@@ -2,12 +2,13 @@ import type { ApplyTx, ReadTx, SubjectRef } from '@heynixie/kernel';
 import { findAskingThread } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
-import { CONVERSATION_ID, TASK_SUBJECT_TYPE } from '../../constants.ts';
+import { CONVERSATION_ID, RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TasksScope } from '../../types.ts';
 import { readAnsweredAsks } from '../asks/read-answered-asks.ts';
 import { writeAsksAnswered } from '../asks/write-asks-answered.ts';
 import { TASK_KINDS } from '../constants.ts';
 import type { MessageSent } from '../operations/message-sent.ts';
+import { readOpenRuns } from '../state/read-open-runs.ts';
 import { readTaskName } from '../state/read-task-name.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
 import { buildMessageRefusal } from './build-message-refusal.ts';
@@ -156,6 +157,10 @@ async function writeDelivered(
     await writeMessageUnwoken(tx, either, delivered.messageID);
   }
 
+  if (isWaking && !delivered.wakes) {
+    await writeStarterFreed(tx, message.from, task);
+  }
+
   if (task !== null) {
     await writeAsksAnswered(tx, answered, {
       why: threadID === null ? 'user-wrote' : 'answered',
@@ -180,6 +185,32 @@ async function writeDelivered(
           })
         : null,
   };
+}
+
+// Of two tasks where one started the other, the starter waits for the other no more once a message
+// between them can't wake its reader.
+async function writeStarterFreed(
+  tx: ApplyTx<TasksScope, never>,
+  from: TaskItem | null,
+  to: TaskItem | null,
+): Promise<void> {
+  if (from === null || to === null) {
+    return;
+  }
+
+  const started = [from, to].find(
+    (one) => one.started_by === from.task_id || one.started_by === to.task_id,
+  );
+
+  const [run] = started === undefined ? [] : await readOpenRuns(tx, started.task_id);
+
+  if (run !== undefined) {
+    await tx.append({
+      kind: TASK_KINDS.starterFreed,
+      subject: { type: RUN_SUBJECT_TYPE, id: run.run_id },
+      clear: {},
+    });
+  }
 }
 
 async function readReceiverName(tx: ReadTx<TasksScope>, task: TaskItem | null): Promise<string> {

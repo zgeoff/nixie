@@ -7,6 +7,9 @@ import type { NamedModel, PickedSkills, TaskAccount } from '../types.ts';
 // what a task has that names nothing.
 export interface AskedSettings {
   readonly actions?: readonly string[] | null | undefined;
+
+  // Each in the one form that rules compare.
+  readonly places?: readonly string[] | undefined;
   readonly context?:
     | { readonly persona?: boolean | undefined; readonly memory?: boolean | undefined }
     | undefined;
@@ -48,6 +51,7 @@ export type ChangedField =
   | 'brief'
   | 'when'
   | 'actions'
+  | 'places'
   | 'persona'
   | 'memory'
   | 'turns'

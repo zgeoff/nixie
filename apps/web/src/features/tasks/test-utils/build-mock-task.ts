@@ -21,6 +21,7 @@ export function buildMockTask(overrides: Partial<Task> = {}): Task {
     run: null,
     waitsFor: [],
     waitedForBy: [],
+    startedBy: null,
     openActions: 0,
     lastActiveAtMs: 1_800_000_000_000,
     createdAtMs: 1_800_000_000_000,

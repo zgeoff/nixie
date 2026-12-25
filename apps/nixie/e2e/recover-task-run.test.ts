@@ -83,6 +83,7 @@ async function setupTest() {
       const created = await opened.nixie.you.act('tasks.create', {
         name: 'Gutters',
         brief: 'Check the gutters.',
+        actions: [],
         when: {
           on: 'time.repeats',
           match: { schedule: { repeat: { frequency: 'daily', at: [at] } } },

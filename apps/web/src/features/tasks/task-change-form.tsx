@@ -12,15 +12,15 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildChangeInput } from './build-change-input.ts';
 import type { TaskDraft } from './build-task-draft.ts';
 import { buildTaskDraft } from './build-task-draft.ts';
-import type { OfferedRules, WholeTask } from './types.ts';
+import type { ChangeOffer, WholeTask } from './types.ts';
 import { useTaskRefresh } from './use-task-refresh.ts';
 
 export interface TaskChangeFormProps {
   readonly task: WholeTask;
   readonly onClosed: () => void;
 
-  // told the rules the change offers, or null for none
-  readonly onChanged: (rules: OfferedRules | null) => void;
+  // told what the change asks you to allow, or null for nothing
+  readonly onChanged: (offer: ChangeOffer | null) => void;
 }
 
 const field = css({ display: 'flex', flexDirection: 'column', fontSize: 'sm', gap: '1' });
@@ -47,6 +47,11 @@ const TEXT_FIELDS: readonly {
     name: 'actions',
     label: 'Tools and areas, one on each line. Empty gives everything, "nothing" gives none',
     rows: 3,
+  },
+  {
+    name: 'places',
+    label: 'Places it may send to, one on each line, such as address sam@shop.example',
+    rows: 2,
   },
   { name: 'turns', label: 'Most turns for each run. Empty takes the usual limit', rows: 1 },
   { name: 'dollars', label: 'Most dollars for each run. Empty takes the usual limit', rows: 1 },
@@ -89,7 +94,12 @@ export function TaskChangeForm(props: TaskChangeFormProps): ReactNode {
       return runForValue(press, built.input);
     },
     onSuccess: (changed) => {
-      props.onChanged(changed.rules);
+      const offer =
+        changed.rules === null
+          ? null
+          : { rules: changed.rules, isWaiting: changed.kind === 'waits' };
+
+      props.onChanged(offer);
       props.onClosed();
     },
     onSettled: refresh,

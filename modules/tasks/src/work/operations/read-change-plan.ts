@@ -4,10 +4,13 @@ import type { z } from 'zod';
 import { readEventWords } from '../../state/read-event-words.ts';
 import type { TasksScope } from '../../types.ts';
 import { pickActionNames } from '../choice/pick-action-names.ts';
+import { pickWaitIssue } from '../choice/pick-wait-issue.ts';
 import { pickWaitOperations } from '../choice/pick-wait-operations.ts';
 import { collectChangedFields } from '../definition/collect-changed-fields.ts';
+import { parseAskedPlaces } from '../definition/parse-asked-places.ts';
 import { pickNextDefinition } from '../definition/pick-next-definition.ts';
 import { pickSettingEffects } from '../definition/pick-setting-effects.ts';
+import { readNamingRefusal } from '../definition/read-naming-refusal.ts';
 import { readSettingFacts } from '../definition/read-setting-facts.ts';
 import type { ChangedField } from '../definition/types.ts';
 import type { ChangeTaskInput } from '../inputs/change-task-input.ts';
@@ -67,10 +70,19 @@ export async function readChangePlan(
   const facts = await readSettingFacts(tx, parts, action, input);
 
   const when = input.when === undefined ? before.when : input.when;
+  const places = parseAskedPlaces(parts, input.places);
+
+  if (places.kind === 'invalid') {
+    return places;
+  }
 
   const next = pickNextDefinition(
     task.definition,
-    { ...input, ...(input.when === undefined ? {} : { startsOn: input.when?.on ?? null }) },
+    {
+      ...input,
+      places: places.places,
+      ...(input.when === undefined ? {} : { startsOn: input.when?.on ?? null }),
+    },
     facts,
   );
 
@@ -87,6 +99,24 @@ export async function readChangePlan(
     ...(isWhenChanged ? ['when' as const] : []),
     ...settings,
   ];
+
+  const isLater = task.is_ongoing === 1 || next.definition.startsOn !== null;
+  const wasLater = task.is_ongoing === 1 || task.definition.startsOn !== null;
+
+  // Only a change of what it uses or reaches has to name it, so a task that came over as it was keeps
+  // going on.
+  const unnamed =
+    settings.some((one) => one === 'actions' || one === 'places') || isLater !== wasLater
+      ? await readNamingRefusal(tx, parts, {
+          definition: next.definition,
+          isOngoing: task.is_ongoing === 1,
+          tools: facts.tools,
+        })
+      : null;
+
+  if (unnamed !== null) {
+    return { kind: 'refused', refusal: unnamed };
+  }
 
   // The same trigger again sets a wait that broke.
   const isMended = input.when !== undefined && when !== null && task.wait_break !== null;
@@ -131,6 +161,12 @@ export async function readChangePlan(
   const isWaitSet = when !== null && (isWhenChanged || isMended || isHeardAnew);
 
   if (isWaitSet) {
+    const issue = pickWaitIssue(pickActionNames(next.definition), when.on, facts.triggers);
+
+    if (issue !== null) {
+      return invalid(['actions'], issue);
+    }
+
     const refused = await parts.waits.check(tx.wired, {
       key: task.task_id,
       when,

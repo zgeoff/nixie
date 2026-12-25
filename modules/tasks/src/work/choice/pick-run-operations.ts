@@ -1,5 +1,6 @@
 import { END_TASK_OPERATION, KEPT_AREAS } from '../constants.ts';
 import { isCovered } from './is-covered.ts';
+import { isNamedOnly } from './is-named-only.ts';
 
 export interface RunChoice {
   // null for all that a task may hold.
@@ -17,7 +18,9 @@ export function pickRunOperations(choice: RunChoice, allowed: readonly string[])
   const actions = choice.actions;
 
   if (actions === null) {
-    return allowed.filter((name) => choice.isOngoing || name !== END_TASK_OPERATION);
+    return allowed.filter(
+      (name) => (choice.isOngoing || name !== END_TASK_OPERATION) && !isNamedOnly(name),
+    );
   }
 
   const kept = [...actions, ...KEPT_AREAS, ...(choice.kept ?? [])];

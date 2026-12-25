@@ -1,0 +1,151 @@
+import type { WriteTx } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
+import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
+import type { TaskRunRow, TasksScope } from '../../types.ts';
+import { TASK_KINDS } from '../constants.ts';
+import type { EndedAs } from '../messages/ended-as.ts';
+import { renderStartedEnded } from '../messages/render-started-ended.ts';
+import { renderStartedFailed } from '../messages/render-started-failed.ts';
+import { writeMessageUnwoken } from '../messages/write-message-unwoken.ts';
+import { writeTaskWoken } from '../messages/write-task-woken.ts';
+import { readOpenRuns } from '../state/read-open-runs.ts';
+import type { TaskItem, TaskParts } from '../types.ts';
+import { readOpenStarter } from './read-open-starter.ts';
+
+export type StarterNews =
+  | { readonly kind: 'report'; readonly name: string; readonly text: string }
+  | {
+      readonly kind: 'failed';
+      readonly name: string;
+      readonly text: string;
+      readonly lastError: string | null;
+    }
+  | {
+      readonly kind: 'ended';
+
+      // null once it was forgotten.
+      readonly name: string | null;
+      readonly state: EndedAs;
+      readonly reason: string | null;
+    };
+
+export interface ToldStarter {
+  // Stable for one piece of news.
+  readonly key: string;
+  readonly news: StarterNews;
+  readonly run: Pick<TaskRunRow, 'run_id' | 'thread_id'> | null;
+  readonly wake: boolean;
+}
+
+// Tells the task that started this one what became of it. A starter between its starts reads it at the
+// next one. Nothing goes to a starter that has ended.
+export async function writeStarterTold(
+  tx: WriteTx<TasksScope>,
+  parts: TaskParts,
+  task: TaskItem,
+  told: ToldStarter,
+): Promise<void> {
+  const starter = await readOpenStarter(tx, task);
+
+  if (starter === null) {
+    return;
+  }
+
+  const [open] = await readOpenRuns(tx, starter.task_id);
+
+  const threadID = starter.thread_id ?? open?.thread_id ?? null;
+
+  if (threadID === null) {
+    await writeNewsKept(tx, task, starter, told);
+
+    return;
+  }
+
+  // A copy of what was forgotten would take the news with it.
+  const isForgotten = told.news.kind === 'ended' && told.news.name === null;
+  const run = told.run;
+
+  const delivery = {
+    key: told.key,
+    copies: [
+      { type: TASK_SUBJECT_TYPE, id: starter.task_id },
+      ...(isForgotten ? [] : [{ type: TASK_SUBJECT_TYPE, id: task.task_id }]),
+    ],
+    wake: told.wake,
+    ...(run === null || isForgotten ? {} : { from: { thread: run.thread_id } }),
+  };
+
+  const delivered = await match(told.news)
+    .with({ kind: 'report' }, (news) =>
+      parts.messages.deliver(tx.wired, threadID, 'startedReport', {
+        ...delivery,
+        value: { name: news.name, text: news.text },
+      }),
+    )
+    .with({ kind: 'failed' }, (news) =>
+      parts.messages.deliver(tx.wired, threadID, 'startedFailed', {
+        ...delivery,
+        value: { name: news.name, text: news.text, lastError: news.lastError },
+      }),
+    )
+    .with({ kind: 'ended' }, (news) =>
+      parts.messages.deliver(tx.wired, threadID, 'startedEnded', {
+        ...delivery,
+        value: { name: news.name, state: news.state, reason: news.reason },
+      }),
+    )
+    .exhaustive();
+
+  if (delivered.kind !== 'accepted' || !told.wake) {
+    return;
+  }
+
+  if (delivered.wakes) {
+    await writeTaskWoken(tx, starter);
+
+    return;
+  }
+
+  await writeMessageUnwoken(tx, starter, delivered.messageID);
+
+  if (run !== null) {
+    await tx.append({
+      kind: TASK_KINDS.starterFreed,
+      subject: { type: RUN_SUBJECT_TYPE, id: run.run_id },
+      clear: {},
+    });
+  }
+}
+
+async function writeNewsKept(
+  tx: WriteTx<TasksScope>,
+  task: TaskItem,
+  starter: TaskItem,
+  told: ToldStarter,
+): Promise<void> {
+  const news = told.news;
+
+  // Its next start would read words that a forget took.
+  if (news.kind === 'ended' && news.name === null) {
+    return;
+  }
+
+  const text = match(news)
+    .with({ kind: 'report' }, (one) => one.text)
+    .with({ kind: 'failed' }, (one) => renderStartedFailed(one))
+    .with({ kind: 'ended' }, (one) => renderStartedEnded(one))
+    .exhaustive();
+
+  await tx.append({
+    kind: TASK_KINDS.messageKept,
+    subject: { type: TASK_SUBJECT_TYPE, id: starter.task_id },
+    references: [{ role: 'copies', target: { type: TASK_SUBJECT_TYPE, id: task.task_id } }],
+    clear: {
+      from: task.task_id,
+      by: 'task',
+      threadID: told.run?.thread_id ?? null,
+      actionID: null,
+    },
+    payload: { text },
+  });
+}

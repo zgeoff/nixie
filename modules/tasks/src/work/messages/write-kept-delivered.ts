@@ -30,7 +30,7 @@ export async function writeKeptDelivered(
       message.row.from_task_id === null ? null : await readTask(tx, message.row.from_task_id);
 
     const from =
-      message.row.sent_by === 'user'
+      message.row.sent_by === 'user' && message.row.action_id !== null
         ? {
             action: {
               id: message.row.action_id,

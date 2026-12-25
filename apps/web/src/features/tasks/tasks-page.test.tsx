@@ -46,6 +46,7 @@ test('it says how a task stands, what starts it next and whom it waits for', asy
         { kind: 'card', what: 'Dig a bed', sinceMs: null },
       ],
       waitedForBy: [{ taskID: 'task-2', name: 'Harbour log' }],
+      startedBy: { taskID: 'task-3', name: 'Garden round' },
       run: {
         runID: 'run-1',
         openedAtMs: 1_800_000_000_000,
@@ -61,7 +62,7 @@ test('it says how a task stands, what starts it next and whom it waits for', asy
   const row = await rendered.findByRole('listitem', { name: 'Water the ferns' });
 
   expect(row).toHaveTextContent(
-    /waiting · last active .* · 2 actions under way.*Starts: every day at 09:00 · next at .*late: it was due .* · 3 of 8 turns · \$0\.25.*Waits for an answer from Tide tables.*Waits for you to answer: Dig a bed.*Harbour log waits for its answer.*shed\.paint has gone\./u,
+    /waiting · last active .* · 2 actions under way.*Started by Garden round.*Starts: every day at 09:00 · next at .*late: it was due .* · 3 of 8 turns · \$0\.25.*Waits for an answer from Tide tables.*Waits for you to answer: Dig a bed.*Harbour log waits for its answer.*shed\.paint has gone\./u,
   );
 });
 

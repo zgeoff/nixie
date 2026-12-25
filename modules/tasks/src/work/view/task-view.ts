@@ -25,7 +25,7 @@ const waitedForView = z.object({
   sinceMs: field.time().nullable(),
 });
 
-const askerView = z.object({ taskID: field.id('tasks.task'), name: z.string() });
+const taskNameView = z.object({ taskID: field.id('tasks.task'), name: z.string() });
 
 // One task as the list and a read of it show it.
 export const taskView = z.object({
@@ -60,9 +60,12 @@ export const taskView = z.object({
   // The run that is open now.
   run: openRunView.nullable(),
 
-  // What that run waits for, and the tasks that asked this one and wait.
+  // What the task waits for, and the tasks that asked or started this one and wait.
   waitsFor: z.array(waitedForView),
-  waitedForBy: z.array(askerView),
+  waitedForBy: z.array(taskNameView),
+
+  // The task that started it, or null for the user and the conversation.
+  startedBy: taskNameView.nullable(),
 
   // How many of its actions are queued or begun.
   openActions: z.int(),

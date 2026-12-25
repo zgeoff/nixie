@@ -69,12 +69,12 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'scripts.run': scripters,
     'scripts.result': ['you', ...scripters],
     'scripts.stop': ['you', ...scripters],
-    'tasks.create': ['you', 'conversation'],
+    'tasks.create': ['you', 'conversation', 'tasks'],
     'tasks.change': ['you', 'conversation'],
     'tasks.list': ['you', 'conversation', 'reader', 'tasks'],
     'tasks.read': ['you', 'conversation'],
     'tasks.runs': ['you', 'conversation'],
-    'tasks.stop': ['you', 'conversation'],
+    'tasks.stop': ['you', 'conversation', 'tasks'],
     'tasks.message': ['conversation'],
     'tasks.questions': ['you', 'conversation'],
 
@@ -86,6 +86,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'tasks.notices': ['you'],
     'tasks.read-unwoken': ['you'],
     'tasks.undo': ['you'],
+    'tasks.ask-again': ['you'],
 
     // Only an ongoing task ends itself. Anyone else stops it.
     'tasks.end': ['tasks'],

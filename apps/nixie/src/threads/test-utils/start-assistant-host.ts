@@ -6,7 +6,6 @@ import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedClear } from '@heynixie/events/test-utils';
 import { files } from '@heynixie/files';
 import { createOutsideStorage, createShed, encodeTestPicture } from '@heynixie/files/test-utils';
-import { toBroughtReach } from '@heynixie/kernel';
 import type { Actor, OperationsOf, Policy, SubjectRef } from '@heynixie/kernel';
 import {
   buildMarket,
@@ -33,6 +32,7 @@ import { RESULTS_KEPT_MS } from '../../start/constants.ts';
 import type { Actors } from '../../start/types.ts';
 import { buildDevices } from './build-devices.ts';
 import { buildScriptedModel } from './build-scripted-model.ts';
+import { COLUMNS, TRIGGERS, WORK } from './constants.ts';
 import { listTestTaskTools } from './list-test-task-tools.ts';
 import { pickLastInput } from './pick-last-input.ts';
 
@@ -52,55 +52,7 @@ const ZONE = 'Europe/London';
 
 // A Tuesday, when London's clocks read UTC.
 const START_MS = Date.parse('2027-03-02T18:00:00Z');
-
-const WORK = [
-  'files.look',
-  'yard.plant',
-  'shed.order',
-  'shed.paint',
-  'threads.read',
-  'time.now',
-  'conversation.quiet',
-];
-
 const DEFAULT_WAKE_LIMIT = 20;
-
-// A letter stands for what comes from outside, as mail does.
-const TRIGGERS = ['time.at', 'time.repeats', 'post.arrived'];
-
-const STEERS_TASKS = [
-  'tasks.create',
-  'tasks.change',
-  'tasks.stop',
-  'tasks.list',
-  'tasks.read',
-  'tasks.runs',
-  'tasks.message',
-  'tasks.questions',
-];
-
-const WAITS = ['threads.wait', 'threads.list-waits', 'threads.stop-wait'];
-
-// What the servers that the user opens bring.
-const SERVERS = toBroughtReach('market');
-
-// What each kind of thread may do, as the app's capabilities table says it.
-const COLUMNS = new Map([
-  ['conversation', [...WORK, ...TRIGGERS, ...WAITS, ...STEERS_TASKS]],
-  [
-    'tasks',
-    [
-      ...WORK,
-      SERVERS,
-      ...TRIGGERS,
-      ...WAITS,
-      'tasks.list',
-      'tasks.send',
-      'tasks.end',
-      'kernel.withdraw',
-    ],
-  ],
-]);
 
 export interface AssistantHostOptions {
   // The operations the user is asked about first.
@@ -150,6 +102,9 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
   // The accounts that are on, which a test sets.
   const accounts: TaskAccount[] = [];
+
+  // The kinds of place that a tool sends to, by its operation, which a test sets.
+  const placeKinds = new Map<string, readonly string[]>();
 
   // What each request of a task costs, or null while its model has no price.
   const prices: { dollarsEach: number | null } = { dollarsEach: 0 };
@@ -209,13 +164,15 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
         return grant === null ? null : { ...grant, actorID: ASSISTANT.id };
       },
+      onTaskAnswered: (wired, answered) => tasks.recordGrantAnswer(wired, answered),
     });
 
     const tasks = createTasks({
       threadID: 'conversation',
       toToolName: (operation) => operation.replace('.', '_'),
-      listTriggers: () => TRIGGERS,
+      listTriggers: () => [...TRIGGERS, 'conversation.quiet'],
       listModels: () => Promise.resolve(taskModels),
+      readPlaceKinds: (_wired, operation) => Promise.resolve(placeKinds.get(operation) ?? null),
       accounts: { types: ['mail.account'], list: () => Promise.resolve(accounts) },
       readPassed: time.readPassed,
       listTools: () => listTestTaskTools(columns.get('tasks') ?? [], market),
@@ -234,6 +191,9 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       rules: {
         offer: (wired, grant) => rules.offerTaskRules(wired, { ...grant, actorID: ASSISTANT.id }),
         takeBack: rules.takeBackTask,
+        trim: (wired, grant) => rules.trimTaskRules(wired, { ...grant, actorID: ASSISTANT.id }),
+        parsePlaces: rules.parseTaskPlaces,
+        collectWiderPlaces: rules.collectWiderPlaces,
       },
     });
 
@@ -352,6 +312,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     policy,
     resultsKeptMs: RESULTS_KEPT_MS,
     outbox: (wired, notice) => parts.outbox(wired, notice),
+    onAnswered: (wired, answered) => parts.rules.recordAnswer(wired, answered),
   });
 
   const clock = testHost.clock;
@@ -418,6 +379,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     model,
     prices,
     taskModels,
+    placeKinds,
     accounts,
     parcels: post,
     fileReads,

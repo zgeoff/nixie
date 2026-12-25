@@ -1,35 +1,34 @@
 import type { ReadTx } from '@heynixie/kernel';
-import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TasksScope } from '../../types.ts';
-import { pickActionNames } from '../choice/pick-action-names.ts';
-import { pickGivenOperations } from '../choice/pick-given-operations.ts';
-import { readTaskTools } from '../read-task-tools.ts';
-import { readTaskName } from '../state/read-task-name.ts';
 import { readTask } from '../state/read-task.ts';
-import type { TaskGrant, TaskParts } from '../types.ts';
+import type { TaskGrant, TaskItem, TaskParts } from '../types.ts';
+import { pickMergedDefinition } from './pick-merged-definition.ts';
+import { readDefinedGrant } from './read-defined-grant.ts';
+import { readPendingChange } from './read-pending-change.ts';
 
-// What rules for the task would cover, or null for no such task or one that has ended.
+// What the card of a task asks for: the change that waits, or else all that the task has. null for no
+// such task or one that has ended.
 export async function readTaskGrant(
   tx: ReadTx<TasksScope>,
-  parts: Pick<TaskParts, 'options' | 'waits'>,
+  parts: Pick<TaskParts, 'options'>,
   taskID: string,
 ): Promise<TaskGrant | null> {
   const task = await readTask(tx, taskID);
 
-  if (task?.state !== 'open') {
-    return null;
-  }
+  return task?.state === 'open' ? readOpenGrant(tx, parts, task) : null;
+}
 
-  const actions = pickActionNames(task.definition);
+export async function readOpenGrant(
+  tx: ReadTx<TasksScope>,
+  parts: Pick<TaskParts, 'options'>,
+  task: TaskItem,
+): Promise<TaskGrant> {
+  const pending = await readPendingChange(tx, task.task_id);
 
-  const wait = await parts.waits.read(tx.wired, taskID);
-
-  return {
-    name: await readTaskName(tx, task),
-    task: { type: TASK_SUBJECT_TYPE, id: taskID },
-    runType: RUN_SUBJECT_TYPE,
-    operations: actions === null ? [] : pickGivenOperations(readTaskTools(parts), actions),
-    places: [],
-    startsLater: task.is_ongoing === 1 || wait !== null,
-  };
+  return pending === null
+    ? readDefinedGrant(tx, parts, task, { definition: task.definition, agreed: null })
+    : readDefinedGrant(tx, parts, task, {
+        definition: pickMergedDefinition(task.definition, pending),
+        agreed: task.definition,
+      });
 }

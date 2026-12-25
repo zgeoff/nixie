@@ -1,21 +1,12 @@
 import { field } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
-import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { renderLimitNotice } from '../../limits/render-limit-notice.ts';
 import { runMeter } from '../state/run-meter.ts';
-
-// finished: the start that was asked is over, and the task itself may go on. forgotten: its name is
-// gone too.
-export const endedAs = z.enum([
-  'finished',
-  'done',
-  'failed',
-  'stopped',
-  'ended',
-  'skipped',
-  'forgotten',
-]);
+import { endedAs, renderEndedAs } from './ended-as.ts';
+import { renderLastError } from './render-last-error.ts';
+import { renderStartedEnded } from './render-started-ended.ts';
+import { renderStartedFailed } from './render-started-failed.ts';
 
 const named = z.object({ name: z.string(), text: z.string() });
 const goneActions = z.object({ actions: z.array(z.string()) });
@@ -54,7 +45,7 @@ const askEnded = threads.messages.type({
   isForThread: true,
   value: z.object({ name: z.string().nullable(), state: endedAs }),
   formatWords: (shown) =>
-    `${shown.name === null ? 'A task' : `The task "${shown.name}"`} that you asked ${renderEndedAs(shown.state)}, so no answer will come. Go on without it.`,
+    `${shown.name === null ? 'A task' : `The task "${shown.name}"`} that you asked ${renderEndedAs(shown.state, 'finished without answering')}, so no answer will come. Go on without it.`,
 });
 
 // What a run came to, in its own last words.
@@ -64,17 +55,19 @@ const report = threads.messages.type({
   formatWords: (shown) => `Report from the task "${shown.name}":\n\n${shown.text}`,
 });
 
+const failure = z.object({
+  name: z.string(),
+
+  // Why, in nixie's own words.
+  text: z.string(),
+
+  // The provider's own words for the last request that failed.
+  lastError: field.outsideText().nullable(),
+});
+
 const failed = threads.messages.type({
   pickShownAs,
-  value: z.object({
-    name: z.string(),
-
-    // Why, in nixie's own words.
-    text: z.string(),
-
-    // The provider's own words for the last request that failed.
-    lastError: field.outsideText().nullable(),
-  }),
+  value: failure,
   formatWords: (shown) =>
     `The task "${shown.name}" failed and did no more work.\n\n${shown.text}${renderLastError(shown.lastError)}`,
 });
@@ -112,6 +105,30 @@ const toolGone = threads.messages.type({
   pickShownAs: () => 'events',
   value: goneActions,
   formatWords: (shown) => shown.actions.map((action) => `${action}.`).join(' '),
+});
+
+// The same news for the task that started one, whose page shows it as words.
+const startedReport = threads.messages.type({
+  hasWords: true,
+  pickShownAs,
+  value: named,
+  formatWords: (shown) =>
+    `Report from the task "${shown.name}", which you started:\n\n${shown.text}`,
+});
+
+const startedFailed = threads.messages.type({
+  hasWords: true,
+  pickShownAs,
+  value: failure,
+  formatWords: renderStartedFailed,
+});
+
+// Tells a task that one it started ended with no report. reason is the task's own, or null.
+const startedEnded = threads.messages.type({
+  hasWords: true,
+  pickShownAs,
+  value: z.object({ name: z.string().nullable(), state: endedAs, reason: z.string().nullable() }),
+  formatWords: renderStartedEnded,
 });
 
 const said = threads.messages.type({
@@ -156,6 +173,22 @@ const skipped = threads.messages.type({
     `The task "${shown.name}" ended, because its only start time passed while it was paused. If it should still run, create it again.`,
 });
 
+// What became of a change that gave a task more, so it waited for the user. ownerName is the user's name
+// at the start of a sentence.
+const changeAnswered = threads.messages.type({
+  pickShownAs,
+  value: z.object({
+    name: z.string(),
+    ownerName: z.string(),
+    answer: z.enum(['yes', 'no']),
+
+    // Why it couldn't apply after a yes, or null.
+    refusal: z.string().nullable(),
+  }),
+  formatWords: (shown) => renderChangeAnswer(shown, shown.ownerName),
+  formatUserWords: (shown) => renderChangeAnswer(shown, 'You'),
+});
+
 // The messages tasks sends, by the name each is delivered under.
 export const TASK_MESSAGE_TYPES = {
   brief,
@@ -167,12 +200,16 @@ export const TASK_MESSAGE_TYPES = {
   limited,
   raised,
   toolGone,
+  startedReport,
+  startedFailed,
+  startedEnded,
   said,
   told,
   ended,
   waitBroken,
   startMissed,
   skipped,
+  changeAnswered,
 } as const;
 
 // The element that a model reads each in, as the messages of a task.
@@ -180,17 +217,18 @@ function pickShownAs(): string {
   return 'task-messages';
 }
 
-function renderEndedAs(state: z.infer<typeof endedAs>): string {
-  return match(state)
-    .with('finished', 'done', () => 'finished without answering')
-    .with('failed', () => 'failed')
-    .with('stopped', () => 'was stopped')
-    .with('ended', () => 'ended itself')
-    .with('skipped', () => 'missed its only time')
-    .with('forgotten', () => 'was removed')
-    .exhaustive();
+interface ChangeAnswer {
+  readonly name: string;
+  readonly answer: 'yes' | 'no';
+  readonly refusal: string | null;
 }
 
-function renderLastError(lastError: string | null): string {
-  return lastError === null ? '' : ` The last error:\n${lastError}`;
+function renderChangeAnswer(shown: ChangeAnswer, owner: string): string {
+  if (shown.answer === 'no') {
+    return `${owner} said no to the change of the task "${shown.name}", so it goes on as it was.`;
+  }
+
+  return shown.refusal === null
+    ? `${owner} agreed to the change of the task "${shown.name}", so it applies now.`
+    : `${owner} agreed to the change of the task "${shown.name}", but it goes on as it was: ${shown.refusal}`;
 }

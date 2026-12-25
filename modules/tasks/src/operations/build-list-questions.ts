@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { READS_TASKS, TASK_SUBJECT_TYPE } from '../constants.ts';
 import { pickEventWords } from '../state/pick-event-words.ts';
 import type { TasksScope } from '../types.ts';
+import { findTaskID } from '../work/state/find-task-id.ts';
 import { parseDefinitionWords } from '../work/state/parse-definition-words.ts';
 
 const DESCRIPTION = [
@@ -137,7 +138,10 @@ async function readTaskQuestions(
   const listed: ListedQuestion[] = [];
 
   for (const one of started) {
-    const questions = await tx.readOpenQuestions({ type: TASK_SUBJECT_TYPE, id: one.taskID });
+    const about = await tx.readOpenQuestions({ type: TASK_SUBJECT_TYPE, id: one.taskID });
+
+    // A task that another one started has its own entry.
+    const questions = about.filter((question) => findTaskID(question.cause) === one.taskID);
 
     if (questions.length === 0) {
       continue;

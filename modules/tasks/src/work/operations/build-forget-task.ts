@@ -58,7 +58,7 @@ export function buildForgetTask(
 
       if (task.state === 'open') {
         await writeAskedEnded(tx, parts, task.task_id, 'forgotten');
-        await writeTaskStopped(tx, parts, task);
+        await writeTaskStopped(tx, parts, task, 'forgotten');
       }
 
       const erased = await tx.forget({ type: TASK_SUBJECT_TYPE, id: task.task_id });

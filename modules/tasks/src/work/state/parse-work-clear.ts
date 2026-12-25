@@ -105,6 +105,26 @@ export function parseWorkClear(kind: string, clear: unknown): WorkClear {
       kind: named,
       clear: parseStored(named, WORK_SCHEMAS.modelTaken, clear),
     }))
+    .with(TASK_KINDS.cardSet, (named) => ({
+      kind: named,
+      clear: parseStored(named, WORK_SCHEMAS.cardSet, clear),
+    }))
+    .with(TASK_KINDS.runRenewed, (named) => ({
+      kind: named,
+      clear: parseStored(named, WORK_SCHEMAS.runRenewed, clear),
+    }))
+    .with(TASK_KINDS.changeWaits, (named) => ({
+      kind: named,
+      clear: parseStored(named, WORK_SCHEMAS.changeWaits, clear),
+    }))
+    .with(TASK_KINDS.changeDropped, (named) => ({
+      kind: named,
+      clear: parseStored(named, WORK_SCHEMAS.changeDropped, clear),
+    }))
+    .with(TASK_KINDS.starterFreed, (named) => ({
+      kind: named,
+      clear: parseStored(named, WORK_SCHEMAS.starterFreed, clear),
+    }))
     .with(TASK_KINDS.ending, TASK_KINDS.woken, (named) => ({ kind: named }))
     .otherwise(() => {
       throw new Error(`${kind} is not a tasks event kind`);

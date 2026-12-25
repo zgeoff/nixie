@@ -7,6 +7,8 @@ import { readEventWords } from '../../state/read-event-words.ts';
 import type { TaskTool, TasksScope } from '../../types.ts';
 import { readAccounts } from '../choice/read-accounts.ts';
 import { toAccountNames } from '../choice/to-account-names.ts';
+import { toFieldLabel } from '../definition/to-field-label.ts';
+import { readPendingChange } from '../grant/read-pending-change.ts';
 import { passedView } from '../passed/passed-view.ts';
 import { readPassed } from '../passed/read-passed.ts';
 import { readTaskTools } from '../read-task-tools.ts';
@@ -14,6 +16,7 @@ import { parseDefinitionWords } from '../state/parse-definition-words.ts';
 import { readTask } from '../state/read-task.ts';
 import { reportMode, storedMeters } from '../state/stored-definition.ts';
 import type { TaskDefinition } from '../state/stored-definition.ts';
+import { taskCard } from '../state/work-schemas.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
 import { readTaskView } from '../view/read-task-view.ts';
 import { readUnread, unreadMessage } from '../view/read-unread.ts';
@@ -33,6 +36,16 @@ const readTaskOutput = taskView.extend({
 
   // What it was given by name, or null for everything a task may use.
   actions: names.nullable(),
+
+  // What became of the card for all that it may do. none: it needs none. covered: the yes to the task
+  // that started it covers it.
+  card: taskCard,
+
+  // Each part of a change that waits for the user's yes, or null when none waits.
+  waitingChange: names.nullable(),
+
+  // Where its tools may send, each as a kind and a place.
+  places: names,
 
   // Each null takes the default as a run opens. uses is by the tool's name.
   limits: storedMeters.extend({ uses: usesView }),
@@ -63,7 +76,7 @@ export function buildReadTask(
 > {
   return {
     description:
-      'Reads one task in full: its whole brief, what starts it, its tools, limits, skills, model and accounts, how it reports, what it waits for, the last times that came late or were skipped, and the messages its next start will read. Use it before you change a task, or to say what a task does. For its past runs and their reports, use tasks_runs.',
+      'Reads one task in full: its whole brief, what starts it, its tools, places, limits, skills, model and accounts, how it reports, what it waits for, the last times that came late or were skipped, and the messages its next start will read. Use it before you change a task, or to say what a task does. For its past runs and their reports, use tasks_runs.',
     toolName: 'tasks_read',
     input: taskIDInput,
     output: readTaskOutput,
@@ -93,6 +106,7 @@ export function buildReadTask(
       });
 
       const unread = await readUnread(tx, task.task_id);
+      const pending = await readPendingChange(tx, task.task_id);
 
       const definition = task.definition;
 
@@ -101,6 +115,9 @@ export function buildReadTask(
         brief: words?.brief ?? null,
         when: words?.when ?? null,
         actions: definition.actions?.map((action) => action.name) ?? null,
+        card: task.card,
+        waitingChange: pending?.fields.map((one) => toFieldLabel(one)) ?? null,
+        places: definition.places,
         limits: {
           turns: definition.limits.turns,
           dollars: definition.limits.dollars,

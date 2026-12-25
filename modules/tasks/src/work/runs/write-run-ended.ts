@@ -4,6 +4,8 @@ import type { TaskRunRow, TasksScope } from '../../types.ts';
 import { readAsksByHearing } from '../asks/read-asks-by-hearing.ts';
 import { writeAskedEnded } from '../asks/write-asked-ended.ts';
 import { writeAsksEnded } from '../asks/write-asks-ended.ts';
+import { writeCoverChecked } from '../grant/write-cover-checked.ts';
+import { writeRulesSettled } from '../grant/write-rules-settled.ts';
 import { readTask } from '../state/read-task.ts';
 import type { TaskParts } from '../types.ts';
 import { writeTaskEnded } from '../write-task-ended.ts';
@@ -46,6 +48,12 @@ export async function writeRunEnded(
     const asks = await readAsksByHearing(tx, parts, run);
 
     await writeAsksEnded(tx, parts, [...asks.heard, ...asks.gone], asked);
+  }
+
+  // Work under way kept the rules and the cover that it began with.
+  if (!isOver) {
+    await writeRulesSettled(tx, parts, run.task_id);
+    await writeCoverChecked(tx, parts, run.task_id);
   }
 }
 

@@ -502,6 +502,7 @@ test.each([
     `await nixie.tasks.create({
       name: 'Water',
       brief: 'Water the marrows.',
+      actions: [],
       when: {
         on: 'time.repeats',
         match: { schedule: { repeat: { frequency: 'daily', at: ['14:00'] } } },

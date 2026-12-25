@@ -32,12 +32,14 @@ async function writeAsked(nixie: StoryNixie): Promise<void> {
   const asked = await writeStoryTask(nixie, {
     name: 'Keep the seed list',
     brief: 'Know which seeds are left.',
+    actions: [],
     ongoing: true,
   });
 
   const asker = await writeStoryTask(nixie, {
     name: 'Plan the beds',
     brief: 'Say what goes where.',
+    actions: [],
     ongoing: true,
   });
 
@@ -90,6 +92,7 @@ async function writeKept(nixie: StoryNixie): Promise<void> {
   const taskID = await writeStoryTask(nixie, {
     name: 'Walk the rows',
     brief: 'Say what changed.',
+    actions: [],
     when: {
       on: 'time.repeats',
       match: { schedule: { repeat: { frequency: 'hourly' } } },
@@ -141,6 +144,7 @@ async function writeChanged(nixie: StoryNixie): Promise<void> {
   const taskID = await writeStoryTask(nixie, {
     name: 'Air the greenhouse',
     brief: 'Open two vents.',
+    actions: ['time_now'],
     ongoing: true,
     when: { on: 'time.at', match: { at: STORY_START_MS + 240 * HOUR_MS } },
   });
@@ -155,7 +159,6 @@ async function writeChanged(nixie: StoryNixie): Promise<void> {
           input: {
             taskID,
             brief: 'Open three vents.',
-            actions: ['time_now'],
             limits: { turns: 5, uses: { time_now: 2 } },
             when: null,
           },

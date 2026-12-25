@@ -5,6 +5,7 @@ import type { TaskDefinition } from '../state/stored-definition.ts';
 export function buildNewDefinition(startsOn: string | null): TaskDefinition {
   return {
     actions: null,
+    places: [],
     context: { persona: true, memory: true },
     limits: { turns: null, dollars: null, uses: {} },
     report: startsOn === null ? 'wake' : 'next-turn',

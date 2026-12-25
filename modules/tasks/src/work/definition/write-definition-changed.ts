@@ -14,6 +14,10 @@ import { collectChangedFields } from './collect-changed-fields.ts';
 export interface DefinitionChange {
   readonly words: DefinitionWords;
   readonly definition: TaskDefinition;
+
+  // The ID of the actor that asked for a change which waited for the user's yes. Left out, whoever acts
+  // now asks for it.
+  readonly askedBy?: string;
 }
 
 // Keeps all that the task has from now on, in one event, so an undo needs only the event before it. It
@@ -38,7 +42,7 @@ export async function writeDefinitionChanged(
   await tx.append({
     kind: TASK_KINDS.changed,
     subject: { type: TASK_SUBJECT_TYPE, id: task.task_id },
-    clear: { fields, definition: { ...change.definition } },
+    clear: { fields, definition: { ...change.definition }, askedBy: change.askedBy ?? null },
     payload: { ...change.words },
   });
 

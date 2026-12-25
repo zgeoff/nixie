@@ -5,6 +5,7 @@ import { briefField } from '../../inputs/brief-field.ts';
 import { changeLimitsField } from '../../inputs/limits-field.ts';
 import { modelField } from '../../inputs/model-field.ts';
 import { namesField } from '../../inputs/names-field.ts';
+import { placesField } from '../../inputs/places-field.ts';
 import { taskIDField } from '../../inputs/task-id-field.ts';
 import { reportMode } from '../state/stored-definition.ts';
 
@@ -22,7 +23,12 @@ export const changeTaskInput = z.strictObject({
     .nullable()
     .exactOptional()
     .describe(
-      'The whole new list of tools, areas and triggers. null gives everything a task may use.',
+      'The whole new list of tools, areas and triggers. null gives everything a task may use, which only a task that starts once and now can have.',
+    ),
+  places: placesField
+    .exactOptional()
+    .describe(
+      'The whole new list of places that its tools may send to or change, as in tasks_create.',
     ),
   context: z
     .strictObject({ persona: z.boolean().exactOptional(), memory: z.boolean().exactOptional() })

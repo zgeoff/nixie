@@ -8,7 +8,7 @@ import type { WorkClear } from './parse-work-clear.ts';
 test.each<Extract<WorkClear, { readonly clear: unknown }>>([
   {
     kind: TASK_KINDS.created,
-    clear: { isOngoing: true, definition: buildMockDefinition() },
+    clear: { isOngoing: true, definition: buildMockDefinition(), startedBy: ['task-2', 'task-3'] },
   },
   {
     kind: TASK_KINDS.changed,
@@ -24,6 +24,7 @@ test.each<Extract<WorkClear, { readonly clear: unknown }>>([
         onlyUses: [{ type: 'mail.account', in: ['work'] }],
         startsOn: 'time.repeats',
       },
+      askedBy: null,
     },
   },
   {
@@ -37,8 +38,25 @@ test.each<Extract<WorkClear, { readonly clear: unknown }>>([
       threadID: 'thread-1',
       limits: { turns: 5, dollars: null },
       startedBy: { on: 'time.at', dueAtMs: 1000, isLate: false },
+      isCardHeld: true,
     },
   },
+  {
+    kind: TASK_KINDS.runRenewed,
+    clear: { taskID: 'task-1', limits: { turns: null, dollars: 2 } },
+  },
+  { kind: TASK_KINDS.cardSet, clear: { card: 'waiting' } },
+  {
+    kind: TASK_KINDS.changeWaits,
+    clear: {
+      fields: ['places', 'turns'],
+      definition: buildMockDefinition(),
+      cause: [{ type: 'threads.thread', id: 'conversation' }],
+      undoes: null,
+    },
+  },
+  { kind: TASK_KINDS.changeDropped, clear: {} },
+  { kind: TASK_KINDS.starterFreed, clear: {} },
   {
     kind: TASK_KINDS.asked,
     clear: { taskID: 'task-1', asked: 'conversation', messageKey: 'action-1' },
@@ -81,6 +99,7 @@ test('it drops a field it does not know at each level', () => {
     threadID: 'thread-1',
     limits: { turns: 5, dollars: null, stale: true },
     startedBy: null,
+    isCardHeld: false,
     stale: true,
   });
 
@@ -91,6 +110,7 @@ test('it drops a field it does not know at each level', () => {
       threadID: 'thread-1',
       limits: { turns: 5, dollars: null },
       startedBy: null,
+      isCardHeld: false,
     },
   });
 });

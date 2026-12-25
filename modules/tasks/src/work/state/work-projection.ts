@@ -2,16 +2,17 @@ import type { EventEnvelope, Projection } from '@heynixie/kernel';
 import type { Transaction } from 'kysely';
 import { match } from 'ts-pattern';
 import { TASK_SUBJECT_TYPE } from '../../constants.ts';
-import type { TaskChangeRow, TaskItemRow, TasksTables } from '../../types.ts';
+import type { TaskCard, TaskChangeRow, TaskItemRow, TasksTables } from '../../types.ts';
 import { TASK_KINDS } from '../constants.ts';
 import { parseAskKeys } from './parse-ask-keys.ts';
 import { parseDefinition } from './parse-definition.ts';
 import { parseWorkClear } from './parse-work-clear.ts';
 import type { WorkClear } from './parse-work-clear.ts';
-import type { TaskDefinition } from './stored-definition.ts';
 import { toTaskThreadID } from './to-task-thread-id.ts';
 
 const TABLES = [
+  'tasks_pending',
+  'tasks_ancestors',
   'tasks_unwoken',
   'tasks_changes',
   'tasks_kept',
@@ -53,14 +54,13 @@ async function applyWorkEvent(db: TasksDb, event: EventEnvelope): Promise<void> 
 
   await match(parseWorkClear(event.kind, event.clear))
     .with({ kind: TASK_KINDS.created }, (created) => insertTask(db, event, created.clear))
-    .with({ kind: TASK_KINDS.changed }, (changed) =>
-      applyChanged(db, event, changed.clear.definition),
-    )
+    .with({ kind: TASK_KINDS.changed }, (changed) => applyChanged(db, event, changed.clear))
     .with({ kind: TASK_KINDS.undone }, (undone) => applyUndone(db, id, undone.clear))
     .with({ kind: TASK_KINDS.runOpened }, (opened) => insertRun(db, event, opened.clear))
     .with({ kind: TASK_KINDS.replied }, (replied) =>
       setRun(db, replied.clear.runID, {
         reply_event_id: event.eventID,
+        reply_seq: event.seq,
         last_active_at_ms: event.atMs,
       }),
     )
@@ -159,7 +159,11 @@ async function applyWorkEvent(db: TasksDb, event: EventEnvelope): Promise<void> 
         .executeTakeFirst();
 
       const earlier = open === undefined ? [] : parseAskKeys(open.message_keys);
-      const keys = { message_keys: JSON.stringify([...earlier, asked.clear.messageKey]) };
+
+      const keys = {
+        message_keys: JSON.stringify([...earlier, asked.clear.messageKey]),
+        asked_seq: event.seq,
+      };
 
       await db
         .insertInto('tasks_asks')
@@ -201,6 +205,29 @@ async function applyWorkEvent(db: TasksDb, event: EventEnvelope): Promise<void> 
         .execute();
     })
     .with({ kind: TASK_KINDS.modelTaken }, (taken) => applyModelTaken(db, id, taken.clear.model))
+    .with({ kind: TASK_KINDS.cardSet }, (set) => applyCardSet(db, event, set.clear.card))
+    .with({ kind: TASK_KINDS.runRenewed }, (renewed) => applyRunRenewed(db, id, renewed.clear))
+    .with({ kind: TASK_KINDS.changeWaits }, async (waits) => {
+      const pending = {
+        event_id: event.eventID,
+        fields: JSON.stringify(waits.clear.fields),
+        definition: JSON.stringify(waits.clear.definition),
+        cause: JSON.stringify(waits.clear.cause),
+        actor_id: event.actorID,
+        undoes: waits.clear.undoes,
+        since_ms: event.atMs,
+      };
+
+      await db
+        .insertInto('tasks_pending')
+        .values({ task_id: id, ...pending })
+        .onConflict((conflict) => conflict.column('task_id').doUpdateSet(pending))
+        .execute();
+    })
+    .with({ kind: TASK_KINDS.changeDropped }, async () => {
+      await db.deleteFrom('tasks_pending').where('task_id', '=', id).execute();
+    })
+    .with({ kind: TASK_KINDS.starterFreed }, () => setRun(db, id, { is_unawaited: 1 }))
     .with({ kind: TASK_KINDS.messageUnwoken }, async (unwoken) => {
       await db
         .insertInto('tasks_unwoken')
@@ -244,8 +271,18 @@ async function insertTask(
       ended_at_ms: null,
       wait_break: null,
       reply_event_id: null,
+      card: 'none',
+      card_since_ms: event.atMs,
+      started_by: created.startedBy[0] ?? null,
     })
     .execute();
+
+  for (const [depth, ancestorID] of created.startedBy.entries()) {
+    await db
+      .insertInto('tasks_ancestors')
+      .values({ task_id: taskID, ancestor_id: ancestorID, depth })
+      .execute();
+  }
 
   await insertChange(db, event, {
     kind: 'scheduled',
@@ -260,6 +297,9 @@ interface Change {
   readonly isOnTrigger: boolean;
   readonly definitionEventID: string;
   readonly before: Pick<TaskItemRow, 'definition_event_id' | 'definition'> | null;
+
+  // Who made it, where that isn't whoever wrote the event.
+  readonly actorID?: string;
 }
 
 async function insertChange(db: TasksDb, event: EventEnvelope, change: Change): Promise<void> {
@@ -270,7 +310,7 @@ async function insertChange(db: TasksDb, event: EventEnvelope, change: Change): 
       seq: event.seq,
       task_id: event.subject.id,
       kind: change.kind,
-      actor_id: event.actorID,
+      actor_id: change.actorID ?? event.actorID,
       at_ms: event.atMs,
       is_on_trigger: change.isOnTrigger ? 1 : 0,
       definition_event_id: change.definitionEventID,
@@ -284,8 +324,10 @@ async function insertChange(db: TasksDb, event: EventEnvelope, change: Change): 
 async function applyChanged(
   db: TasksDb,
   event: EventEnvelope,
-  definition: TaskDefinition,
+  changed: ClearOf<typeof TASK_KINDS.changed>,
 ): Promise<void> {
+  const definition = changed.definition;
+
   const before = await readTaskRow(db, event.subject.id);
 
   if (before === undefined) {
@@ -302,6 +344,7 @@ async function applyChanged(
     isOnTrigger: definition.startsOn !== null || hasTrigger(before),
     definitionEventID: event.eventID,
     before,
+    actorID: changed.askedBy ?? event.actorID,
   });
 }
 
@@ -335,6 +378,7 @@ async function applyUndone(
       ending_event_id: null,
       wait_break: null,
       thread_id: undone.threadID,
+      card: 'none',
     });
   }
 }
@@ -367,6 +411,7 @@ async function insertRun(
       used_dollars: 0,
       limit_meter: null,
       reply_event_id: null,
+      reply_seq: null,
       failure_event_id: null,
       opened_seq: event.seq,
       opened_at_ms: event.atMs,
@@ -376,6 +421,8 @@ async function insertRun(
       due_at_ms: opened.startedBy?.dueAtMs ?? null,
       is_late: opened.startedBy?.isLate === true ? 1 : 0,
       has_unheard: 0,
+      is_card_held: opened.isCardHeld ? 1 : 0,
+      is_unawaited: 0,
       is_transcript_erased: 0,
     })
     .execute();
@@ -405,6 +452,7 @@ async function applyEnded(
   await setTask(db, taskID, { state, ended_at_ms: event.atMs });
 
   await db.deleteFrom('tasks_kept').where('task_id', '=', taskID).execute();
+  await db.deleteFrom('tasks_pending').where('task_id', '=', taskID).execute();
 
   if (state === 'stopped' && before !== undefined) {
     await insertChange(db, event, {
@@ -427,6 +475,39 @@ async function applyModelTaken(db: TasksDb, runID: string, model: string | null)
     const definition = { ...parseDefinition(run.definition), model };
 
     await setRun(db, runID, { definition: JSON.stringify(definition) });
+  }
+}
+
+// Once the user answered, no run waits for the card any more.
+async function applyCardSet(db: TasksDb, event: EventEnvelope, card: TaskCard): Promise<void> {
+  const taskID = event.subject.id;
+
+  await setTask(db, taskID, { card, card_since_ms: event.atMs });
+
+  if (card !== 'waiting') {
+    await db
+      .updateTable('tasks_runs')
+      .set({ is_card_held: 0 })
+      .where('task_id', '=', taskID)
+      .execute();
+  }
+}
+
+async function applyRunRenewed(
+  db: TasksDb,
+  runID: string,
+  renewed: ClearOf<typeof TASK_KINDS.runRenewed>,
+): Promise<void> {
+  const task = await readTaskRow(db, renewed.taskID);
+
+  if (task !== undefined) {
+    await setRun(db, runID, {
+      definition_event_id: task.definition_event_id,
+      definition: task.definition,
+      limit_turns: renewed.limits.turns,
+      limit_dollars: renewed.limits.dollars,
+      limit_meter: null,
+    });
   }
 }
 

@@ -1197,6 +1197,7 @@ test('it keeps the waits of an ongoing task on a repeat after its first run ends
     name: 'Ferns',
     brief: 'Water the ferns.',
     ongoing: true,
+    actions: ['triggers_set'],
     when: {
       on: 'time.repeats',
       match: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },

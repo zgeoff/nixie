@@ -7,10 +7,13 @@ export interface TurnFacts {
   // The limit the run reached, or null while it has room.
   readonly meter: RunMeter | null;
 
-  // What the run still waits for: cards of its own, answers to what it asked, messages that wake the
+  // What the run still waits for: cards of its own, answers to what it asked, reports, messages that wake the
   // thread and no turn has read yet, and triggers it set to wake itself.
   readonly openQuestions: number;
   readonly openAsks: number;
+
+  // How many tasks that it started still work for it.
+  readonly openStarted: number;
   readonly waiting: number;
   readonly ownWaits: number;
 }
@@ -22,7 +25,8 @@ export type RunEnd = 'goes-on' | 'held' | 'reported-held' | 'done' | 'failed' | 
 
 // What a run comes to as one of its turns ends.
 export function pickRunEnd(facts: TurnFacts): RunEnd {
-  const isWaiting = facts.openQuestions + facts.openAsks + facts.waiting + facts.ownWaits > 0;
+  const isWaiting =
+    facts.openQuestions + facts.openAsks + facts.openStarted + facts.waiting + facts.ownWaits > 0;
 
   if (facts.outcome === 'finished' && !isWaiting) {
     return facts.meter === null ? 'done' : 'reported-held';

@@ -8,7 +8,7 @@ import type { TaskChangeRow, TasksScope } from '../../types.ts';
 import { pickUndoState } from '../changes/pick-undo-state.ts';
 import { readLatestChangeID } from '../changes/read-latest-change-id.ts';
 import { writeChangeUndone } from '../changes/write-change-undone.ts';
-import { offeredRules } from '../grant/write-rules-offered.ts';
+import { offeredRules } from '../grant/to-offered-rules.ts';
 import { readTask } from '../state/read-task.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
 import { notFoundRefusal, versionForgottenRefusal } from './change-refusal.ts';

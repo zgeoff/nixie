@@ -1,20 +1,20 @@
 import type { WriteTx } from '@heynixie/kernel';
-import type { z } from 'zod';
 import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TaskAskRow, TasksScope } from '../../types.ts';
 import { TASK_KINDS } from '../constants.ts';
-import type { endedAs } from '../messages/task-message-types.ts';
+import type { EndedAs } from '../messages/ended-as.ts';
 import { readRun } from '../state/read-run.ts';
 import { readTaskName } from '../state/read-task-name.ts';
 import { readTask } from '../state/read-task.ts';
 import type { TaskParts } from '../types.ts';
+import { isToldByReport } from './is-told-by-report.ts';
 
 // Closes questions that no answer will come to, and wakes who asked.
 export async function writeAsksEnded(
   tx: WriteTx<TasksScope>,
   parts: Pick<TaskParts, 'messages'>,
   asks: readonly TaskAskRow[],
-  state: z.infer<typeof endedAs>,
+  state: EndedAs,
 ): Promise<void> {
   for (const ask of asks) {
     const run = await readRun(tx, ask.run_id);
@@ -26,7 +26,7 @@ export async function writeAsksEnded(
       clear: { asked: ask.asked, why: 'ended', isUnheard: false },
     });
 
-    if (run?.state !== 'open' || asked === null) {
+    if (run?.state !== 'open' || asked === null || isToldByReport(asked, ask)) {
       continue;
     }
 

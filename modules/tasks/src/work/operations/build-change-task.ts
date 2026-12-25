@@ -1,13 +1,17 @@
 import { done, field, refuse } from '@heynixie/kernel';
 import type { DescriptionField, Operation, ReadTx } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { CHANGES_TASKS, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TasksScope } from '../../types.ts';
 import { GUARDED_MODEL_EFFECT, OWN_NOTES_EFFECT } from '../constants.ts';
 import { SETTING_LABELS } from '../definition/constants.ts';
 import { formatSetting } from '../definition/format-setting.ts';
-import { writeTaskChanged } from '../definition/write-task-changed.ts';
-import { offeredRules } from '../grant/write-rules-offered.ts';
+import { toFieldLabel } from '../definition/to-field-label.ts';
+import type { ChangedField } from '../definition/types.ts';
+import { isUserAsking } from '../grant/is-user-asking.ts';
+import { offeredRules } from '../grant/to-offered-rules.ts';
+import { writeChange } from '../grant/write-change.ts';
 import { changeTaskInput } from '../inputs/change-task-input.ts';
 import type { ChangeTaskInput } from '../inputs/change-task-input.ts';
 import type { DefinitionWords } from '../state/parse-definition-words.ts';
@@ -17,17 +21,26 @@ import { changeRefusal, describeChangeRefusal } from './change-refusal.ts';
 import { readChangePlan } from './read-change-plan.ts';
 import type { PlannedChange } from './read-change-plan.ts';
 
-const changeTaskOutput = z.object({
-  kind: z.literal('changed'),
-  firstAtMs: field.time().nullable(),
-  rules: offeredRules.nullable(),
-});
+// Each part of an earlier change that waited for the user's yes and now waits no more.
+const replaced = z.array(z.string());
+
+const changeTaskOutput = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('changed'),
+    firstAtMs: field.time().nullable(),
+    rules: offeredRules.nullable(),
+    replaced,
+  }),
+
+  // It gives the task more, so it waits for the user's yes to a card, and the task goes on as it was.
+  z.object({ kind: z.literal('waits'), rules: offeredRules, replaced }),
+]);
 
 const DESCRIPTION = [
   'Changes a task that has not ended, and keeps its ID, its thread and all that you leave out.',
   'Use it to give a task a new brief, another time or trigger, other tools or limits, or another way to report.',
   'An ongoing task gets a new brief as a message and works by it from then on. A task that starts fresh each time works by it from its next start. New limits hold from the next run.',
-  "When the result lists rule changes, nixie shows {{ owner.name }} one card for all of them, so don't ask for them yourself.",
+  'A change that gives a task more, such as another tool or a higher limit, comes back as waits: nixie shows {{ owner.name }} one card for it, the task goes on as it was, and you hear the answer.',
   'To give a task one more piece of work, use tasks_message.',
 ].join(' ');
 
@@ -85,11 +98,29 @@ export function buildChangeTask(
         return refuse({ kind: 'wait-refused', sentence: plan.message } as const);
       }
 
-      const changed = await writeTaskChanged(tx, parts, plan);
+      const changed = await writeChange(tx, parts, {
+        ...plan,
+        cause: tx.action.cause,
+        isByUser: isUserAsking(parts.options, tx.action),
+        undoes: null,
+      });
 
-      return changed.kind === 'refused'
-        ? refuse({ kind: 'wait-refused', sentence: changed.sentence } as const)
-        : done({ kind: 'changed', firstAtMs: changed.firstAtMs, rules: changed.rules } as const);
+      return match(changed)
+        .with({ kind: 'refused' }, (refused) =>
+          refuse({ kind: 'wait-refused', sentence: refused.sentence } as const),
+        )
+        .with({ kind: 'waits' }, (waits) =>
+          done({ kind: 'waits', rules: waits.rules, replaced: toLabels(waits.replaced) } as const),
+        )
+        .with({ kind: 'changed' }, (applied) =>
+          done({
+            kind: 'changed',
+            firstAtMs: applied.firstAtMs,
+            rules: applied.rules,
+            replaced: toLabels(applied.replaced),
+          } as const),
+        )
+        .exhaustive();
     },
   };
 }
@@ -133,4 +164,8 @@ function readWait(
   words: DefinitionWords,
 ): Promise<string> {
   return words.when === null ? Promise.resolve('Nothing') : readWhenText(tx, parts, words.when);
+}
+
+function toLabels(fields: readonly ChangedField[]): string[] {
+  return fields.map((one) => toFieldLabel(one));
 }

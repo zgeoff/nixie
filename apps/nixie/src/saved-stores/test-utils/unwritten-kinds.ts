@@ -47,6 +47,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'secrets.sign-in-sent': NO_BROWSER_SIGN_IN,
   'secrets.trouble-changed': NO_BROWSER_SIGN_IN,
   'skills.skill-flagged': 'no operation, worker or import of skills flags a skill',
+  'tasks.starter-freed':
+    'only news between two tasks that passed the limit on wakes in a row writes it, which takes 20 turns',
   'tasks.model-taken':
     'only a run whose model has gone writes it, and the standard distribution lets a task name no model yet',
   'tasks.tool-gone':

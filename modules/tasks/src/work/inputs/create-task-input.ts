@@ -6,6 +6,7 @@ import { limitsField } from '../../inputs/limits-field.ts';
 import { modelField } from '../../inputs/model-field.ts';
 import { nameField } from '../../inputs/name-field.ts';
 import { namesField } from '../../inputs/names-field.ts';
+import { placesField } from '../../inputs/places-field.ts';
 import { reportMode } from '../state/stored-definition.ts';
 
 const contextField = z.strictObject({
@@ -35,7 +36,12 @@ export const createTaskInput = z.strictObject({
   actions: actionsField
     .exactOptional()
     .describe(
-      'The only things the task may use: a tool by its name, or an area for all of its tools, such as "notebook". An outside server is an area too, so "garden" gives all its tools and "garden.dig" only that one. Name each trigger it may wait for here too, apart from times, which it always may. Leave it out to give the task everything a task may use.',
+      'The only things the task may use: a tool by its name, or an area for all of its tools, such as "notebook". An outside server is an area too, so "garden" gives all its tools and "garden.dig" only that one. Name each trigger it may wait for here too, apart from times, which it always may. A task with a when and an ongoing one need this list, and [] is none. Leave it out for any other to give the task everything a task may use.',
+    ),
+  places: placesField
+    .exactOptional()
+    .describe(
+      'Where its tools may send or change something, each as a kind and a place, such as "address sam@shop.example", or "address @known" for everybody {{ owner.name }} marked known. A task with a when or an ongoing one needs a place for each tool that sends.',
     ),
   context: contextField
     .exactOptional()

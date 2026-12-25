@@ -326,7 +326,9 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'code_run',
     'files_send',
     'execute',
+    'tasks_create',
     'tasks_list',
+    'tasks_stop',
     'log_read',
     'triggers_set',
     'triggers_list',
@@ -466,7 +468,9 @@ test('it gives the conversation and a task their operations in order, the code o
       'memory.pin',
       'code.run',
       'code.send-file',
+      'tasks.create',
       'tasks.list',
+      'tasks.stop',
       'tasks.send',
       'tasks.end',
       'threads.read',
@@ -521,14 +525,18 @@ test('it keeps from you only what a task, the host command and sign-in do, start
   ]);
 });
 
-test('it lets the conversation create a task, and no task', () => {
+test('it lets the conversation and a task create and stop a task, and the conversation alone change one', () => {
+  const steering = ['tasks.create', 'tasks.stop', 'tasks.change'];
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
   expect({
-    conversation: capabilities.forKind('conversation').includes('tasks.create'),
-    tasks: capabilities.forKind('tasks').includes('tasks.create'),
-  }).toStrictEqual({ conversation: true, tasks: false });
+    conversation: steering.filter((name) => capabilities.forKind('conversation').includes(name)),
+    tasks: steering.filter((name) => capabilities.forKind('tasks').includes(name)),
+  }).toStrictEqual({
+    conversation: ['tasks.create', 'tasks.stop', 'tasks.change'],
+    tasks: ['tasks.create', 'tasks.stop'],
+  });
 });
 
 test('it keeps forgetting, the notices and their undo from the assistant, and gives memory.context only to the turn context', () => {

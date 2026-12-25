@@ -109,6 +109,7 @@ export function pickNextDefinition(
     kind: 'next',
     definition: {
       actions,
+      places: [...(asked.places ?? base.places)],
       context: {
         persona: asked.context?.persona ?? base.context.persona,
         memory: asked.context?.memory ?? base.context.memory,

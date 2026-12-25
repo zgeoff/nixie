@@ -19,6 +19,7 @@ export function formatSetting(
         'Everything a task may use',
       ),
     )
+    .with('places', () => formatNames(definition.places, 'None'))
     .with('persona', () => formatFlag(definition.context.persona))
     .with('memory', () => formatFlag(definition.context.memory))
     .with('turns', () => String(definition.limits.turns ?? 'The default'))

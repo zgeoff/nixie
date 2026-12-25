@@ -15,6 +15,9 @@ const storedUseLimit = z.object({ type: text, in: z.array(text) });
 export const storedDefinition = z.object({
   // null for all that a task may hold.
   actions: storedActions.nullable(),
+
+  // Where its tools may send, each in the one form that rules compare.
+  places: z.array(text),
   context: z.object({ persona: flag, memory: flag }),
 
   // Each null meter takes the user's default as a run opens. uses counts calls by operation.

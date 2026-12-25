@@ -17,3 +17,11 @@ export type ThreadEntry = OutputOf<'threads.read'>['entries'][number];
 export type TaskTurn = OutputOf<'agent.turns'>[number];
 
 export type OfferedRules = NonNullable<OutputOf<'tasks.change'>['rules']>;
+
+// What a change of a task asks you to allow.
+export interface ChangeOffer {
+  readonly rules: OfferedRules;
+
+  // Whether the change itself waits for your yes, and not only what the task may do unasked.
+  readonly isWaiting: boolean;
+}

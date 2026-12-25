@@ -33,6 +33,7 @@ export function buildChangeInput(task: WholeTask, draft: TaskDraft): BuiltChange
     ...(draft.brief === before.brief ? {} : { brief: draft.brief.trim() }),
     ...(when !== null && 'value' in when ? { when: when.value } : {}),
     ...(draft.actions === before.actions ? {} : { actions: pickNamesOrAll(draft.actions) }),
+    ...(draft.places === before.places ? {} : { places: collectNames(draft.places) }),
     ...(isContextEdited ? { context: { persona: draft.hasPersona, memory: draft.hasMemory } } : {}),
     ...('value' in limits && limits.value !== null ? { limits: limits.value } : {}),
     ...(draft.report === before.report ? {} : { report: draft.report }),

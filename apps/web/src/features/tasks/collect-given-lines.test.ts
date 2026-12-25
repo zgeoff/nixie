@@ -5,6 +5,7 @@ import { buildMockWholeTask } from './test-utils/build-mock-whole-task.ts';
 test('it says what a task has when it was given nothing by name', () => {
   expect(collectGivenLines(buildMockWholeTask())).toStrictEqual([
     'Tools: everything a task may use',
+    'Places it may send to: none',
     'Turns for each run: the usual limit',
     'Dollars for each run: the usual limit',
     'Model: the usual one',
@@ -17,6 +18,7 @@ test('it says what a task has when it was given nothing by name', () => {
 test('it names each thing that a task was given', () => {
   const task = buildMockWholeTask({
     actions: ['notebook', 'shed_dig'],
+    places: ['address sam@shop.example'],
     limits: { turns: 4, dollars: 0.5, uses: { shed_dig: 2 } },
     model: 'Quick',
     skills: [],
@@ -28,6 +30,7 @@ test('it names each thing that a task was given', () => {
 
   expect(collectGivenLines(task)).toStrictEqual([
     'Tools: notebook, shed_dig',
+    'Places it may send to: address sam@shop.example',
     'Turns for each run: 4',
     'Dollars for each run: $0.50',
     'Most uses in a run: shed_dig 2',

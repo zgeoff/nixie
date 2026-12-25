@@ -183,6 +183,10 @@ test('it offers no code tools with no code runner, even to a task you gave code_
     when: { on: 'time.at', match: { at: Date.now() + 3_600_000 } },
   });
 
+  invariant(created.kind === 'done', `the create ended ${created.kind}`);
+
+  // Your yes, without which no start of the task works.
+  await testHost.nixie.you.act('rules.grant-task', { taskID: created.value.taskID });
   await testHost.nixie.you.act('conversation.post', { text: 'Plant the garlic in March.' });
 
   testHost.advanceClock(3_600_000);
@@ -199,10 +203,9 @@ test('it offers no code tools with no code runner, even to a task you gave code_
       .toSorted();
 
   expect({
-    created: created.kind,
     conversation: readCodeTools(false),
     task: readCodeTools(true),
-  }).toStrictEqual({ created: 'done', conversation: [], task: [] });
+  }).toStrictEqual({ conversation: [], task: [] });
 });
 
 test("it leaves out of a new task's tools a code tool you named with no code runner", async () => {

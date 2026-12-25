@@ -9,12 +9,41 @@ const skipReason = z.enum(['held', 'working']);
 const waitBreak = z.enum(['match', 'source-gone', 'refused', 'missed', 'held']);
 const runOutcome = z.enum(['done', 'failed', 'stopped']);
 const endState = z.enum(['done', 'failed', 'stopped', 'ended', 'skipped']);
+
+// What became of the card for all that a task may do. none: it needs none. waiting: no start works until
+// the user answers. covered: the yes to the task that started it covers it.
+export const taskCard = z.enum(['none', 'waiting', 'yes', 'no', 'covered']);
+
+const changedField = z.enum([
+  'brief',
+  'when',
+  'actions',
+  'places',
+  'persona',
+  'memory',
+  'turns',
+  'dollars',
+  'uses',
+  'report',
+  'model',
+  'skills',
+  'accounts',
+  'ownNotes',
+]);
+
 const startedBy = z.object({ on: text, dueAtMs: count.nullable(), isLate: flag });
 
 // What each event of a task and its runs holds in the clear: IDs, counts and states.
 export const WORK_SCHEMAS = {
-  created: z.object({ isOngoing: flag, definition: storedDefinition }),
-  changed: z.object({ fields: z.array(text), definition: storedDefinition }),
+  // startedBy has the task that started it and each task above that, the nearest first.
+  created: z.object({ isOngoing: flag, definition: storedDefinition, startedBy: z.array(text) }),
+
+  // askedBy is the actor that asked for a change which waited for a yes, and null for any other.
+  changed: z.object({
+    fields: z.array(text),
+    definition: storedDefinition,
+    askedBy: text.nullable(),
+  }),
 
   // threadID is the new thread of an ongoing task that came back, and null for any other undo.
   undone: z.object({ changeID: text, isReopened: flag, threadID: text.nullable() }),
@@ -23,7 +52,27 @@ export const WORK_SCHEMAS = {
     threadID: text,
     limits: storedMeters,
     startedBy: startedBy.nullable(),
+
+    // Whether it waits until the user answers the task's card.
+    isCardHeld: flag,
   }),
+
+  // A run that waited for the card works by what the task has now.
+  runRenewed: z.object({ taskID: text, limits: storedMeters }),
+  cardSet: z.object({ card: taskCard }),
+
+  // fields are the parts that change, and definition holds each as it will be. cause is that of the
+  // action that asked. undoes is the change that it takes back, or null.
+  changeWaits: z.object({
+    fields: z.array(changedField),
+    definition: storedDefinition,
+    cause: z.array(z.object({ type: text, id: text })),
+    undoes: text.nullable(),
+  }),
+  changeDropped: z.object({}),
+
+  // The task that started this run's task waits for it no more.
+  starterFreed: z.object({}),
   replied: z.object({ runID: text }),
   runEnded: z.object({ outcome: runOutcome }),
   ended: z.object({ state: endState }),
@@ -59,7 +108,9 @@ export const WORK_SCHEMAS = {
 
     // The thread that wrote, or null for the user.
     threadID: text.nullable(),
-    actionID: text,
+
+    // null for what became of a task, which nixie itself tells the task that started it.
+    actionID: text.nullable(),
   }),
 
   // A message that one thread sent another and that woke nobody.

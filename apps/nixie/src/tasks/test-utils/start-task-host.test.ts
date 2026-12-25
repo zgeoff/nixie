@@ -80,7 +80,7 @@ test("it names a task's thread on what nixie itself says of the task", async () 
 test('it returns the same task for the same name and brief, and refuses the name with another brief until it ends', async () => {
   const ctx = await startTaskHost();
 
-  const sow = { name: 'Sow', brief: 'Sow peas.', when: ctx.daily };
+  const sow = { name: 'Sow', brief: 'Sow peas.', when: ctx.daily, actions: [] };
 
   const first = await ctx.createTask(sow);
   const again = await ctx.createTask(sow);
@@ -180,8 +180,20 @@ test('it refuses a repeat with no when as a task that is already open', async ()
 test('it refuses a taken name before it asks you, and again once you say yes', async () => {
   const ctx = await startTaskHost({ asks: ['tasks.create'] });
 
-  await ctx.attempt('tasks.create', { name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
-  await ctx.attempt('tasks.create', { name: 'Sow', brief: 'Sow beans.', when: ctx.daily });
+  await ctx.attempt('tasks.create', {
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: [],
+  });
+
+  await ctx.attempt('tasks.create', {
+    name: 'Sow',
+    brief: 'Sow beans.',
+    when: ctx.daily,
+    actions: [],
+  });
+
   await ctx.answer('approve');
   await ctx.answer('approve');
 
@@ -189,6 +201,7 @@ test('it refuses a taken name before it asks you, and again once you say yes', a
     name: 'Sow',
     brief: 'Sow leeks.',
     when: ctx.daily,
+    actions: [],
   });
 
   expect({
@@ -249,6 +262,7 @@ test('it closes the cards that would stop or message a task once the task ends, 
     brief: 'Sow peas.',
     ongoing: true,
     when: ctx.daily,
+    actions: [],
   });
 
   const to = await ctx.readShortID({ type: 'tasks.task', id: taskID });
@@ -315,7 +329,7 @@ test('it shows the tools a task has on the card that sets its wait again', async
 test('it hands the time of a one-off that still works to the run it has, and opens no other', async () => {
   const ctx = await startTaskHost();
 
-  const sow = { name: 'Sow', brief: 'Sow peas.' };
+  const sow = { name: 'Sow', brief: 'Sow peas.', actions: [] };
   const gate = Promise.withResolvers<void>();
 
   ctx.script(
@@ -365,6 +379,7 @@ test('it says when a task that waits for a quiet conversation may next start, co
     name: 'Sow',
     brief: 'Sow peas.',
     when: { on: 'conversation.quiet', match: { from: '01:00', to: '05:00', quietMinutes: 30 } },
+    actions: ['conversation.quiet'],
   });
 
   await ctx.pass(6 * 3_600_000 + 50 * 60_000);
@@ -395,7 +410,12 @@ test('it gives each firing of a one-off a clean thread, with its brief first', a
     { text: 'Noted.', when: ctx.isForConversation },
   );
 
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: [],
+  });
 
   await ctx.pass(3_600_000);
   await ctx.pass(86_400_000);
@@ -453,7 +473,12 @@ test('it starts a one-off at each later time of its repeat, though a run of it s
     { text: 'Noted.', when: ctx.isForConversation },
   );
 
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: ['triggers_set'],
+  });
 
   await ctx.pass(3_600_000);
 
@@ -541,7 +566,14 @@ test('it keeps one thread for an ongoing task, with what its earlier runs said',
     { text: 'Noted.', when: ctx.isForConversation },
   );
 
-  await ctx.createTask({ name: 'Peas', brief: 'Count peas.', ongoing: true, when: ctx.daily });
+  await ctx.createTask({
+    name: 'Peas',
+    brief: 'Count peas.',
+    ongoing: true,
+    when: ctx.daily,
+    actions: [],
+  });
+
   await ctx.pass(3_600_000);
   await ctx.pass(86_400_000);
 
@@ -574,6 +606,7 @@ test('it ends itself after its turn, keeps the result of that call, and starts n
     brief: 'Watch.',
     ongoing: true,
     when: ctx.daily,
+    actions: [],
   });
 
   await ctx.pass(3_600_000);
@@ -614,6 +647,7 @@ test('it leaves the question of a task that ends itself open, and tells the conv
     brief: 'Watch.',
     ongoing: true,
     when: ctx.daily,
+    actions: ['yard_plant'],
   });
 
   await ctx.pass(3_600_000);
@@ -638,7 +672,13 @@ test('it leaves the question of a task that ends itself open, and tells the conv
 
 test('it refuses a message to a task that has ended', async () => {
   const ctx = await startTaskHost();
-  const taskID = await ctx.createTask({ name: 'Peas', brief: 'Count.', ongoing: true });
+
+  const taskID = await ctx.createTask({
+    name: 'Peas',
+    brief: 'Count.',
+    ongoing: true,
+    actions: [],
+  });
 
   await ctx.act('tasks.stop', { taskID });
 
@@ -984,6 +1024,7 @@ test('it holds a run at the maximum in force as the run opens, below the limit i
     brief: 'Sow peas.',
     limits: { dollars: 5 },
     when: ctx.daily,
+    actions: [],
   });
 
   await ctx.act('tasks.set-limits', { default: { dollars: 1 }, max: { dollars: 1 } });
@@ -1077,6 +1118,7 @@ test('it starts an ongoing task at its next time after you forgot the message th
     ongoing: true,
     limits: { dollars: 5 },
     when: ctx.daily,
+    actions: [],
   });
 
   ctx.prices.dollarsEach = null;
@@ -1129,7 +1171,13 @@ test('it starts an ongoing task at its next time after you forgot the message th
 
 test('it skips the time of a task you paused, and starts at the next one once you resume it', async () => {
   const ctx = await startTaskHost();
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: [],
+  });
 
   const only = { type: 'tasks.task', id: taskID };
 
@@ -1159,7 +1207,7 @@ test('it skips the time of a task you paused, and starts at the next one once yo
 test('it keeps the time that came in a pause of all nixie, and starts once that ends', async () => {
   const ctx = await startTaskHost();
 
-  await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+  await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily, actions: [] });
   await ctx.act('kernel.pause', {});
   await ctx.pass(3_600_000);
 
@@ -1525,14 +1573,14 @@ test('it gives the card for the rules of a task 14 days to wait for an answer', 
   });
 });
 
-test('it offers no rules for a task that was given everything a task may use', async () => {
+test('it offers no rules for a task that was given no tool', async () => {
   const ctx = await startTaskHost({ isRuled: true });
 
   const own = { name: 'work', ruling: 'allow', effects: ['tasks.*', 'rules.*'] };
 
   await ctx.act('rules.change', { kind: 'write', body: own });
 
-  const sow = { name: 'Sow', brief: 'Sow peas.', when: ctx.daily };
+  const sow = { name: 'Sow', brief: 'Sow peas.', when: ctx.daily, actions: [] };
 
   const taskID = await ctx.createTask(sow);
   const again = await ctx.act('tasks.create', sow);
@@ -1577,6 +1625,7 @@ test.each([
       brief: 'Count peas.',
       ongoing: true,
       when: ctx.daily,
+      actions: [],
     });
 
     const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
@@ -1621,7 +1670,14 @@ test.each([
 
 test('it tells the conversation that a reply will not wake a task at the wake limit', async () => {
   const ctx = await startTaskHost({ wakeLimit: 1 });
-  const taskID = await ctx.createTask({ name: 'Peas', brief: 'Count peas.', ongoing: true });
+
+  const taskID = await ctx.createTask({
+    name: 'Peas',
+    brief: 'Count peas.',
+    ongoing: true,
+    actions: [],
+  });
+
   const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
 
   ctx.script(
@@ -1652,6 +1708,7 @@ test('it tells the conversation when the task can no longer start on its own', a
     name: 'Sow',
     brief: 'Sow peas.',
     when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+    actions: [],
   });
 
   ctx.columns.set('tasks', []);
@@ -1673,7 +1730,7 @@ test('it tells the conversation when the task can no longer start on its own', a
 test('it starts again once the conversation sets a broken wait again, with the same name and brief', async () => {
   const ctx = await startTaskHost();
 
-  const sow = { name: 'Sow', brief: 'Sow peas.' };
+  const sow = { name: 'Sow', brief: 'Sow peas.', actions: [] };
   const may = ctx.columns.get('tasks') ?? [];
 
   const taskID = await ctx.createTask({
@@ -1718,7 +1775,12 @@ test('it keeps an interrupted task waiting, and goes on with your next message',
 
   ctx.script({ text: 'one two', gate: never, when: ctx.isFor('Sow') });
 
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', ongoing: true });
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    ongoing: true,
+    actions: [],
+  });
 
   await ctx.act('tasks.post', { to: taskID, text: 'Start.' });
   await ctx.act('agent.interrupt', { threadID: `tasks/${taskID}` });
@@ -1757,7 +1819,12 @@ test('it shows an interrupted task at work again as soon as it reads your next m
     { text: 'three', gate: never, when: ctx.isFor('Sow') },
   );
 
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', ongoing: true });
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    ongoing: true,
+    actions: [],
+  });
 
   await ctx.act('tasks.post', { to: taskID, text: 'Start.' });
   await ctx.act('agent.interrupt', { threadID: `tasks/${taskID}` });
@@ -1780,6 +1847,7 @@ test('it goes on with an interrupted task when its next time comes', async () =>
     brief: 'Sow peas.',
     ongoing: true,
     when: ctx.daily,
+    actions: [],
   });
 
   await ctx.act('tasks.post', { to: taskID, text: 'Start.' });
@@ -1804,6 +1872,7 @@ test('it ends a one-off whose only time came while you had it paused, and tells 
     name: 'Sow',
     brief: 'Sow peas.',
     when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+    actions: [],
   });
 
   ctx.script({ text: 'Noted.', when: ctx.isForConversation });
@@ -1838,6 +1907,7 @@ test('it tells you once that an ongoing task missed its only start while you had
     brief: 'Sow peas.',
     ongoing: true,
     when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+    actions: [],
   });
 
   const only = { type: 'tasks.task', id: taskID };
@@ -1875,6 +1945,7 @@ test('it starts an ongoing task that missed its only start with a message, which
     brief: 'Sow peas.',
     ongoing: true,
     when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+    actions: [],
   });
 
   const only = { type: 'tasks.task', id: taskID };
@@ -1907,6 +1978,7 @@ test('it keeps the problem of a missed start through a message that wakes nothin
     brief: 'Sow peas.',
     ongoing: true,
     when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+    actions: [],
   });
 
   ctx.script({ text: 'Noted.', when: ctx.isForConversation });
@@ -1925,7 +1997,7 @@ test('it keeps the problem of a missed start through a message that wakes nothin
 test('it drops the problem of a missed start for a new time', async () => {
   const ctx = await startTaskHost();
 
-  const sow = { name: 'Sow', brief: 'Sow peas.', ongoing: true };
+  const sow = { name: 'Sow', brief: 'Sow peas.', ongoing: true, actions: [] };
 
   const taskID = await ctx.createTask({
     ...sow,
@@ -1955,6 +2027,7 @@ test('it says nothing of a missed start when a message that starts the task alre
     brief: 'Sow peas.',
     ongoing: true,
     when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+    actions: [],
   });
 
   await ctx.act('kernel.pause', { only: { type: 'tasks.task', id: taskID } });
@@ -1984,6 +2057,7 @@ test('it says that an ongoing task at its limit missed its only start', async ()
     ongoing: true,
     when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
     limits: { turns: 1 },
+    actions: [],
   });
 
   await ctx.act('tasks.post', { to: taskID, text: 'Start.' });
@@ -2014,6 +2088,7 @@ test('it drops the problem of a missed start once a raised limit wakes the task'
     ongoing: true,
     when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
     limits: { turns: 1 },
+    actions: [],
   });
 
   await ctx.act('tasks.post', { to: taskID, text: 'Start.' });
@@ -2037,6 +2112,7 @@ test('it drops the problem of a missed start once you stop the task', async () =
     brief: 'Sow peas.',
     ongoing: true,
     when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+    actions: [],
   });
 
   ctx.script({ text: 'Noted.', when: ctx.isForConversation });
@@ -2067,6 +2143,7 @@ test('it skips the time of an ongoing task that is at its limit', async () => {
     ongoing: true,
     when: ctx.daily,
     limits: { turns: 1 },
+    actions: [],
   });
 
   await ctx.pass(3_600_000);
@@ -2347,6 +2424,7 @@ test('it refuses to raise the limits of a task that is not held at one', async (
     brief: 'Count.',
     when: ctx.daily,
     ongoing: true,
+    actions: [],
   });
 
   const raised = await ctx.attempt('tasks.raise-limits', { taskID, turns: 50 });
@@ -2378,6 +2456,7 @@ test('it keeps the name of a forgotten task out of every data file', async () =>
     name: 'marker-kettle-3048',
     brief: 'Count.',
     ongoing: true,
+    actions: [],
   });
 
   await ctx.act('tasks.stop', { taskID });
@@ -2394,12 +2473,19 @@ test('it keeps the name of a forgotten task out of every data file', async () =>
 
 test('it keeps the result of creating a task after you forget another that was open', async () => {
   const ctx = await startTaskHost();
-  const sown = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+
+  const sown = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: [],
+  });
 
   const watering = await ctx.attempt('tasks.create', {
     name: 'Water',
     brief: 'Water the beds.',
     when: ctx.daily,
+    actions: [],
   });
 
   invariant(watering.kind === 'done', 'the task was created');
@@ -2418,7 +2504,7 @@ test('it keeps the result of creating a task after you forget another that was o
 test('it erases the result of creating a task and of setting its time again once you forget it', async () => {
   const ctx = await startTaskHost();
 
-  const sow = { name: 'Sow', brief: 'Sow peas.', when: ctx.daily };
+  const sow = { name: 'Sow', brief: 'Sow peas.', when: ctx.daily, actions: [] };
 
   const first = await ctx.attempt('tasks.create', sow);
   const again = await ctx.attempt('tasks.create', sow);
@@ -2448,7 +2534,13 @@ test('it erases the result of creating a task and of setting its time again once
 test('it keeps the card, the words and the result of a task that waits for nothing after you forget another', async () => {
   const ctx = await startTaskHost({ asks: ['tasks.create'] });
 
-  await ctx.attempt('tasks.create', { name: 'Sow', brief: 'Sow peas.', ongoing: true });
+  await ctx.attempt('tasks.create', {
+    name: 'Sow',
+    brief: 'Sow peas.',
+    ongoing: true,
+    actions: [],
+  });
+
   await ctx.answer('approve');
 
   const [sow] = await ctx.readTasks();
@@ -2457,12 +2549,20 @@ test('it keeps the card, the words and the result of a task that waits for nothi
     name: 'Water',
     brief: 'Water the beds.',
     ongoing: true,
+    actions: [],
   });
 
   invariant(asked.kind === 'asked', 'the create waits for an answer');
 
   await ctx.answer('approve');
-  await ctx.attempt('tasks.create', { name: 'Dig', brief: 'Dig a bed.', ongoing: true });
+
+  await ctx.attempt('tasks.create', {
+    name: 'Dig',
+    brief: 'Dig a bed.',
+    ongoing: true,
+    actions: [],
+  });
+
   await ctx.act('tasks.forget', { taskID: sow?.taskID });
 
   const open = await ctx.readQuestions();
@@ -2489,7 +2589,10 @@ test('it keeps the card, the words and the result of a task that waits for nothi
         },
         sources: withoutSow,
       },
-      input: { kind: 'present', value: { name: 'Water', brief: 'Water the beds.', ongoing: true } },
+      input: {
+        kind: 'present',
+        value: { name: 'Water', brief: 'Water the beds.', ongoing: true, actions: [] },
+      },
       card: null,
     },
     listed: expect.objectContaining({ records: [expect.objectContaining({ summary })] }),
@@ -2513,6 +2616,7 @@ test.each([
       brief: 'Count the marker-lids-77.',
       when: { on: 'time.at', match: { at: ctx.startMs + 60_000 } },
       ...kind,
+      actions: [],
     });
 
     await ctx.pass(60_000);
@@ -2569,7 +2673,12 @@ test('it erases what the model read of each ended run of a one-off, and keeps it
     { text: 'Noted.', when: ctx.isForConversation },
   );
 
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: [],
+  });
 
   await ctx.pass(3_600_000);
 
@@ -2614,6 +2723,7 @@ test('it erases what the model read of an ongoing task only once the task ends',
     brief: 'Count peas.',
     ongoing: true,
     when: ctx.daily,
+    actions: [],
   });
 
   await ctx.pass(3_600_000);
@@ -2703,7 +2813,14 @@ test('it holds a task that asks the conversation until the answer comes, and sho
 
 test('it lets one task ask another, and shows each who waits', async () => {
   const ctx = await startTaskHost({ asks: ['yard.plant'] });
-  const keeper = await ctx.createTask({ name: 'Keeper', brief: 'Keep the shed.', ongoing: true });
+
+  const keeper = await ctx.createTask({
+    name: 'Keeper',
+    brief: 'Keep the shed.',
+    ongoing: true,
+    actions: ['yard_plant'],
+  });
+
   const keeperID = await ctx.readShortID({ type: 'tasks.task', id: keeper });
 
   ctx.script(
@@ -2753,7 +2870,14 @@ test('it lets one task ask another, and shows each who waits', async () => {
 
 test('it gives the last words of an ongoing task to the task that asked it', async () => {
   const ctx = await startTaskHost();
-  const keeper = await ctx.createTask({ name: 'Keeper', brief: 'Keep the shed.', ongoing: true });
+
+  const keeper = await ctx.createTask({
+    name: 'Keeper',
+    brief: 'Keep the shed.',
+    ongoing: true,
+    actions: [],
+  });
+
   const keeperID = await ctx.readShortID({ type: 'tasks.task', id: keeper });
 
   ctx.script(
@@ -2819,7 +2943,14 @@ test('it gives the last words of a one-off to the task that asked it as it worke
 
 test('it gives the last words of a task that ends itself to the task that asked it', async () => {
   const ctx = await startTaskHost();
-  const keeper = await ctx.createTask({ name: 'Keeper', brief: 'Keep the shed.', ongoing: true });
+
+  const keeper = await ctx.createTask({
+    name: 'Keeper',
+    brief: 'Keep the shed.',
+    ongoing: true,
+    actions: [],
+  });
+
   const keeperID = await ctx.readShortID({ type: 'tasks.task', id: keeper });
 
   ctx.script(
@@ -2853,9 +2984,16 @@ test('it leaves a question open for the next run of an ongoing task when this on
 
   const gate = Promise.withResolvers<void>();
 
-  const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', ongoing: true });
+  const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', ongoing: true, actions: [] });
   const sowID = await ctx.readShortID({ type: 'tasks.task', id: sow });
-  const keeper = await ctx.createTask({ name: 'Keeper', brief: 'Keep the shed.', ongoing: true });
+
+  const keeper = await ctx.createTask({
+    name: 'Keeper',
+    brief: 'Keep the shed.',
+    ongoing: true,
+    actions: [],
+  });
+
   const keeperID = await ctx.readShortID({ type: 'tasks.task', id: keeper });
 
   ctx.script(
@@ -2910,7 +3048,14 @@ test.each([
   },
 ])('it tells a task that the one it asked $title, and wakes it', async (row) => {
   const ctx = await startTaskHost({ asks: ['yard.plant'] });
-  const keeper = await ctx.createTask({ name: 'Keeper', brief: 'Keep the shed.', ongoing: true });
+
+  const keeper = await ctx.createTask({
+    name: 'Keeper',
+    brief: 'Keep the shed.',
+    ongoing: true,
+    actions: ['yard_plant'],
+  });
+
   const keeperID = await ctx.readShortID({ type: 'tasks.task', id: keeper });
 
   ctx.script(
@@ -2953,7 +3098,13 @@ test('it tells a task that asked a repeating one-off once the run that heard it 
 
   ctx.script({ text: 'Counted.', when: ctx.isFor('Count'), gate: gate.promise });
 
-  const count = await ctx.createTask({ name: 'Count', brief: 'Count peas.', when: ctx.daily });
+  const count = await ctx.createTask({
+    name: 'Count',
+    brief: 'Count peas.',
+    when: ctx.daily,
+    actions: [],
+  });
+
   const countID = await ctx.readShortID({ type: 'tasks.task', id: count });
 
   await ctx.pass(3_600_000);
@@ -3001,7 +3152,14 @@ test.each([
   },
 ])('it tells a task that asked an ongoing one whose run $title', async (row) => {
   const ctx = await startTaskHost();
-  const keeper = await ctx.createTask({ name: 'Keeper', brief: 'Keep the shed.', ongoing: true });
+
+  const keeper = await ctx.createTask({
+    name: 'Keeper',
+    brief: 'Keep the shed.',
+    ongoing: true,
+    actions: [],
+  });
+
   const keeperID = await ctx.readShortID({ type: 'tasks.task', id: keeper });
 
   ctx.script(
@@ -3031,9 +3189,16 @@ test('it tells a task that asked once its question was forgotten before the aske
 
   const gate = Promise.withResolvers<void>();
 
-  const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', ongoing: true });
+  const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', ongoing: true, actions: [] });
   const sowID = await ctx.readShortID({ type: 'tasks.task', id: sow });
-  const keeper = await ctx.createTask({ name: 'Keeper', brief: 'Keep the shed.', ongoing: true });
+
+  const keeper = await ctx.createTask({
+    name: 'Keeper',
+    brief: 'Keep the shed.',
+    ongoing: true,
+    actions: [],
+  });
+
   const keeperID = await ctx.readShortID({ type: 'tasks.task', id: keeper });
 
   ctx.script(
@@ -3083,7 +3248,14 @@ test('it tells a task that asked once its question was forgotten before the aske
 
 test('it refuses a question that wakes nobody, and one to a task between its starts', async () => {
   const ctx = await startTaskHost();
-  const count = await ctx.createTask({ name: 'Count', brief: 'Count peas.', when: ctx.daily });
+
+  const count = await ctx.createTask({
+    name: 'Count',
+    brief: 'Count peas.',
+    when: ctx.daily,
+    actions: [],
+  });
+
   const countID = await ctx.readShortID({ type: 'tasks.task', id: count });
 
   const sow = { to: countID, text: 'How many?', asks: true };
@@ -3119,7 +3291,14 @@ test('it refuses a question that wakes nobody, and one to a task between its sta
 
 test('it says that an answer did not wake the task past the limit on wakes, until you write to it', async () => {
   const ctx = await startTaskHost({ wakeLimit: 1 });
-  const taskID = await ctx.createTask({ name: 'Peas', brief: 'Count peas.', ongoing: true });
+
+  const taskID = await ctx.createTask({
+    name: 'Peas',
+    brief: 'Count peas.',
+    ongoing: true,
+    actions: [],
+  });
+
   const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
 
   ctx.script(
@@ -3270,6 +3449,7 @@ test('it holds a task to the accounts it was given, whatever comes to another', 
     brief: 'Read the letters.',
     accounts: ['Red box'],
     when: { on: 'post.arrived', match: {} },
+    actions: ['post.arrived'],
   });
 
   ctx.script({ text: 'Read.', when: ctx.isFor('Tiles') });
@@ -3305,6 +3485,7 @@ test('it ends the run of an ongoing task that set itself a wait with no end, and
     brief: 'Count peas.',
     ongoing: true,
     when: ctx.daily,
+    actions: ['triggers_set', 'post.arrived'],
   });
 
   ctx.script(
@@ -3423,7 +3604,14 @@ test('it wakes the conversation when a start on a trigger fails, though its repo
     { text: 'Noted.', when: ctx.isForConversation },
   );
 
-  await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', report: 'none', when: ctx.daily });
+  await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    report: 'none',
+    when: ctx.daily,
+    actions: [],
+  });
+
   await ctx.pass(3_600_000);
 
   expect(ctx.readConversationInput()).toContain('the orchard is shut');
@@ -3437,7 +3625,13 @@ test('it gives a message to a one-off between its starts to the next start, afte
     { text: 'Sown again.', when: ctx.isFor('Sow') },
   );
 
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: [],
+  });
+
   const sent = await ctx.act('tasks.post', { to: taskID, text: 'The green ones.' });
 
   await ctx.pass(3_600_000);
@@ -3514,6 +3708,7 @@ test('it changes a task in place: a new brief as a message, new limits from its 
     brief: 'Count peas.',
     ongoing: true,
     when: ctx.daily,
+    actions: [],
   });
 
   ctx.script({ text: 'Counted.', when: ctx.isFor('Peas') });
@@ -3534,7 +3729,7 @@ test('it changes a task in place: a new brief as a message, new limits from its 
   const read = await ctx.act('tasks.read', { taskID });
 
   expect({ changed, early, inputs: ctx.readTaskInputs('Peas'), read }).toStrictEqual({
-    changed: { kind: 'changed', firstAtMs: ctx.startMs + 7_200_000, rules: null },
+    changed: { kind: 'changed', firstAtMs: ctx.startMs + 7_200_000, rules: null, replaced: [] },
     early: 0,
     inputs: [
       expect.stringContaining('Count peas.'),
@@ -3563,7 +3758,12 @@ test('it gives a one-off that works its old brief to the end, and its next start
     { text: 'Watered.', when: ctx.isFor('Sow') },
   );
 
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: [],
+  });
 
   await ctx.pass(3_600_000);
   await ctx.act('tasks.change', { taskID, brief: 'Water the peas.' });
@@ -3586,8 +3786,15 @@ test('it gives a one-off that works its old brief to the end, and its next start
 
 test('it refuses a change that changes nothing, one of a task that ended, and one that leaves a one-off no start', async () => {
   const ctx = await startTaskHost();
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
-  const same = await ctx.attempt('tasks.change', { taskID, brief: 'Sow peas.', actions: null });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: [],
+  });
+
+  const same = await ctx.attempt('tasks.change', { taskID, brief: 'Sow peas.', actions: [] });
   const never = await ctx.attempt('tasks.change', { taskID, when: null });
 
   await ctx.act('tasks.stop', { taskID });
@@ -3611,6 +3818,7 @@ test('it shows each part of a change before and after on the card', async () => 
     brief: 'Count peas.',
     ongoing: true,
     when: ctx.daily,
+    actions: [],
   });
 
   await ctx.attempt('tasks.change', { taskID, actions: ['yard_plant'], report: 'none' });
@@ -3623,7 +3831,7 @@ test('it shows each part of a change before and after on the card', async () => 
       fields: [
         { label: 'Task', value: 'Peas' },
         { label: 'Tools', value: 'yard.plant' },
-        { label: 'Tools before', value: 'Everything a task may use' },
+        { label: 'Tools before', value: 'None' },
         { label: 'Report', value: 'Stays with the task' },
         { label: 'Report before', value: "Waits for the assistant's next turn" },
       ],
@@ -3673,7 +3881,7 @@ test('it always asks before a task gets a model that asks first, and never again
     },
   });
 
-  const create = { name: 'Peas', brief: 'Count peas.', ongoing: true };
+  const create = { name: 'Peas', brief: 'Count peas.', ongoing: true, actions: [] };
 
   await ctx.haveAssistantCall('tasks_create', { ...create, model: 'Quick', name: 'Water' });
 
@@ -3727,7 +3935,7 @@ test("it asks once before a task on a trigger may write the assistant's own note
     },
   });
 
-  const peas = { name: 'Peas', brief: 'Count peas.', ongoing: true, ownNotes: true };
+  const peas = { name: 'Peas', brief: 'Count peas.', ongoing: true, ownNotes: true, actions: [] };
 
   const refused = await ctx.attempt('tasks.create', peas);
 
@@ -3749,6 +3957,7 @@ test('it tells you what the assistant changed about a task on a trigger, and put
     brief: 'Count peas.',
     ongoing: true,
     when: ctx.daily,
+    actions: [],
   });
 
   const [task] = await ctx.readTasks();
@@ -3800,6 +4009,7 @@ test('it undoes a new schedule by stopping the task', async () => {
     name: 'Sow',
     brief: 'Sow peas.',
     when: ctx.daily,
+    actions: [],
   });
 
   const [notice] = await ctx.readNotices();
@@ -3823,6 +4033,7 @@ test('it brings back an ongoing task that the assistant stopped, on a new thread
     brief: 'Count peas.',
     ongoing: true,
     when: ctx.daily,
+    actions: [],
   });
 
   ctx.script(
@@ -3868,7 +4079,7 @@ test('it brings back an ongoing task that the assistant stopped, on a new thread
 test('it refuses to bring a stopped task back while another has its name', async () => {
   const ctx = await startTaskHost();
 
-  const sow = { name: 'Sow', brief: 'Sow peas.', when: ctx.daily };
+  const sow = { name: 'Sow', brief: 'Sow peas.', when: ctx.daily, actions: [] };
 
   const taskID = await ctx.createTask(sow);
   const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
@@ -3893,7 +4104,12 @@ test('it lists the past runs with what each used and how it ended, and the times
     },
   );
 
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: [],
+  });
 
   const about = { type: 'tasks.task', id: taskID };
 
@@ -3955,7 +4171,13 @@ test('it lists the past runs with what each used and how it ended, and the times
 
 test('it says that a start came late after nixie was off', async () => {
   const ctx = await startTaskHost();
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: [],
+  });
 
   ctx.script({ text: 'Sown.', when: ctx.isFor('Sow') });
 
@@ -3971,7 +4193,13 @@ test('it says that a start came late after nixie was off', async () => {
 
 test('it lists a time once that came late and found the task paused', async () => {
   const ctx = await startTaskHost();
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: [],
+  });
 
   await ctx.act('kernel.pause', { only: { type: 'tasks.task', id: taskID } });
   await ctx.sleep(2 * 3_600_000);
@@ -3995,7 +4223,12 @@ test('it holds a start while the limits cannot be read, refuses a new task, and 
 
   await ctx.act('tasks.set-limits', { max: { turns: 9 } });
 
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: [],
+  });
 
   await ctx.damageClear('tasks.settings-changed');
   await ctx.sleep(1000);
@@ -4035,7 +4268,12 @@ test('it leaves alone a one-off run that woke and works when its next time comes
 
   const gate = Promise.withResolvers<void>();
 
-  const taskID = await ctx.createTask({ name: 'Tiles', brief: 'Order tiles.', when: ctx.daily });
+  const taskID = await ctx.createTask({
+    name: 'Tiles',
+    brief: 'Order tiles.',
+    when: ctx.daily,
+    actions: ['triggers_set', 'post.arrived'],
+  });
 
   ctx.script(
     {
@@ -4088,6 +4326,7 @@ test('it holds a one-off that opened with no readable limits to its own, whateve
     brief: 'Sow peas.',
     when: ctx.daily,
     limits: { turns: 1 },
+    actions: [],
   });
 
   await ctx.damageClear('tasks.settings-changed');
@@ -4110,7 +4349,12 @@ test('it tells the conversation when a run held for its limits still waits for a
 
   await ctx.act('tasks.set-limits', { default: { dollars: 1 } });
 
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: [],
+  });
 
   await ctx.damageClear('tasks.settings-changed');
   await ctx.sleep(1000);
@@ -4146,6 +4390,7 @@ test('it keeps the cap on a tool that is away through a change and a start', asy
     brief: 'Dig a bed.',
     ongoing: true,
     limits: { uses: { garden_dig: 1 } },
+    actions: ['garden_dig'],
   });
 
   await ctx.act('market.close', garden);
@@ -4173,6 +4418,7 @@ test('it changes and brings back an ongoing task whose only start time has come'
     brief: 'Count peas.',
     ongoing: true,
     when: { on: 'time.at', match: { at: ctx.startMs + 60_000 } },
+    actions: ['yard_plant'],
   });
 
   const [task] = await ctx.readTasks();
@@ -4183,7 +4429,7 @@ test('it changes and brings back an ongoing task whose only start time has come'
 
   await ctx.pass(60_000);
 
-  const changed = await ctx.act('tasks.change', { taskID, actions: ['yard_plant'] });
+  const changed = await ctx.act('tasks.change', { taskID, actions: [] });
 
   await ctx.haveAssistantCall('tasks_stop', { taskID });
 
@@ -4255,6 +4501,7 @@ test('it refuses a change that comes as a one-off works from its only start time
     name: 'Sow',
     brief: 'Sow peas.',
     when: { on: 'time.at', match: { at: ctx.startMs + 60_000 } },
+    actions: [],
   });
 
   ctx.script({ text: 'Sown.', gate: gate.promise, when: ctx.isFor('Sow') });
@@ -4278,6 +4525,7 @@ test('it undoes a change of an ongoing task whose earlier start time has passed'
     brief: 'Count peas.',
     ongoing: true,
     when: { on: 'time.at', match: { at: ctx.startMs + 60_000 } },
+    actions: [],
   });
 
   ctx.script({ text: 'Counted.', when: ctx.isFor('Peas') });
@@ -4313,6 +4561,7 @@ test('it hands a one-off that started on a quiet conversation the next quiet, th
     name: 'Sow',
     brief: 'Sow peas.',
     when: { on: 'conversation.quiet', match: { from: '01:00', to: '05:00', quietMinutes: 30 } },
+    actions: ['conversation.quiet', 'triggers_set', 'post.arrived'],
   });
 
   await ctx.pass(7 * 3_600_000 + 60_000);
@@ -4356,6 +4605,7 @@ test('it hands the next letter that would start a one-off to the run that waits 
     name: 'Tiles',
     brief: 'Read the letters.',
     when: { on: 'post.arrived', match: { box: 'red' } },
+    actions: ['post.arrived', 'triggers_set'],
   });
 
   await ctx.takeInLetter('red', 'robin');
@@ -4381,6 +4631,7 @@ test('it runs a one-off once whose only start came while the limits could not be
     name: 'Sow',
     brief: 'Sow peas.',
     when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+    actions: [],
   });
 
   await ctx.damageClear('tasks.settings-changed');
@@ -4414,7 +4665,13 @@ test('it wakes the asker once for an answer that the asked run sends in its last
 
   const gate = Promise.withResolvers<void>();
 
-  const count = await ctx.createTask({ name: 'Count', brief: 'Count peas.', when: ctx.daily });
+  const count = await ctx.createTask({
+    name: 'Count',
+    brief: 'Count peas.',
+    when: ctx.daily,
+    actions: [],
+  });
+
   const countID = await ctx.readShortID({ type: 'tasks.task', id: count });
 
   ctx.script({ text: 'Counting.', gate: gate.promise, when: ctx.isFor('Count') });
@@ -4465,6 +4722,7 @@ test('it leaves none of the briefs of a task that was changed twice once you for
     name: 'Peas',
     brief: 'marker-brief one',
     when: ctx.daily,
+    actions: [],
   });
 
   await ctx.act('tasks.change', { taskID, brief: 'marker-brief two' });
@@ -4497,6 +4755,7 @@ test('it gives a one-off that waits for a model that is gone the new one at once
     model: 'Quick',
     limits: { dollars: 1 },
     when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+    actions: [],
   });
 
   ctx.taskModels.shift();
@@ -4569,6 +4828,7 @@ test('it asks before a one-off whose model is gone takes one that asks first', a
     model: 'Quick',
     limits: { dollars: 1 },
     when: { on: 'time.at', match: { at: ctx.startMs + 3_600_000 } },
+    actions: [],
   });
 
   const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
@@ -4639,6 +4899,7 @@ test('it gives a one-off whose model goes the one that its task was changed to b
     model: 'Quick',
     limits: { dollars: 1 },
     when: ctx.daily,
+    actions: [],
   });
 
   ctx.script(
@@ -4687,7 +4948,13 @@ test('it lets a one-off that asked go on, and starts it anew only once it has re
     { text: 'Let me think.', when: ctx.isForConversation },
   );
 
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: [],
+  });
+
   const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
 
   await ctx.pass(3_600_000);
@@ -4736,6 +5003,7 @@ test('it words the times of a task with no start date unless you chose one', asy
     name: 'Sow',
     brief: 'Sow peas.',
     when: { on: 'time.repeats', match: { schedule: { repeat } } },
+    actions: [],
   });
 
   const chosen = await ctx.createTask({
@@ -4745,6 +5013,7 @@ test('it words the times of a task with no start date unless you chose one', asy
       on: 'time.repeats',
       match: { schedule: { repeat: { ...repeat, starts: '2027-04-05' } } },
     },
+    actions: [],
   });
 
   const shown = [await ctx.readTask(plain), await ctx.readTask(chosen)];
@@ -4774,6 +5043,7 @@ test.each([
       model: 'Quick',
       ongoing: row.ongoing,
       when: ctx.daily,
+      actions: [],
     });
 
     ctx.taskModels.shift();
@@ -4798,7 +5068,14 @@ test.each([
 
 test('it keeps what one task told another in the record that the page of the reader shows', async () => {
   const ctx = await startTaskHost();
-  const keeper = await ctx.createTask({ name: 'Keeper', brief: 'Keep the shed.', ongoing: true });
+
+  const keeper = await ctx.createTask({
+    name: 'Keeper',
+    brief: 'Keep the shed.',
+    ongoing: true,
+    actions: [],
+  });
+
   const keeperID = await ctx.readShortID({ type: 'tasks.task', id: keeper });
 
   ctx.script(
@@ -4837,7 +5114,13 @@ test('it keeps what one task told another in the record that the page of the rea
 
 test('it shows what you wrote to a resting one-off until its next start reads it', async () => {
   const ctx = await startTaskHost();
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: [],
+  });
 
   await ctx.act('tasks.post', { to: taskID, text: 'Skip the long bed.' });
 
@@ -4873,7 +5156,14 @@ test('it shows what you wrote to a resting one-off until its next start reads it
 
 test('it keeps which task wrote to a resting one-off, before its next start and after', async () => {
   const ctx = await startTaskHost();
-  const sow = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+
+  const sow = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: [],
+  });
+
   const sowID = await ctx.readShortID({ type: 'tasks.task', id: sow });
 
   ctx.script(
@@ -4914,7 +5204,13 @@ test('it keeps which task wrote to a resting one-off, before its next start and 
 
 test('it drops what a resting one-off was sent once you stop it', async () => {
   const ctx = await startTaskHost();
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: [],
+  });
 
   await ctx.act('tasks.post', { to: taskID, text: 'Skip the long bed.' });
   await ctx.act('tasks.stop', { taskID });
@@ -4926,7 +5222,13 @@ test('it drops what a resting one-off was sent once you stop it', async () => {
 
 test('it erases what a resting one-off was sent once you forget it', async () => {
   const ctx = await startTaskHost();
-  const taskID = await ctx.createTask({ name: 'Sow', brief: 'Sow peas.', when: ctx.daily });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: [],
+  });
 
   await ctx.act('tasks.post', { to: taskID, text: 'marker-skip the long bed.' });
 
@@ -4941,5 +5243,752 @@ test('it erases what a resting one-off was sent once you forget it', async () =>
     before: expect.arrayContaining(['tasks.message-kept']),
     read: { refusal: { kind: 'not-found' } },
     after: [],
+  });
+});
+
+test('it holds the start of a task until you allow what it may do, and lets it go then', async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: ['yard_plant'],
+  });
+
+  await ctx.pass(3_600_000);
+
+  const held = await ctx.readTask(taskID);
+
+  const requestsBefore = ctx.countTaskRequests('Sow');
+
+  ctx.script(
+    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
+    { text: 'Sown.', when: ctx.isFor('Sow') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.act('rules.grant-task', { taskID });
+
+  const after = await ctx.act('tasks.read', { taskID });
+  const asked = await ctx.readQuestions();
+
+  expect({ held, requestsBefore, after, asked }).toStrictEqual({
+    held: expect.objectContaining({
+      state: 'waiting',
+      waitsFor: [
+        { kind: 'card', what: 'what it may do without asking', sinceMs: expect.any(Number) },
+      ],
+    }),
+    requestsBefore: 0,
+    after: expect.objectContaining({ card: 'yes', report: 'Sown.' }),
+    asked: [],
+  });
+});
+
+test('it starts a task that you said no to, and asks you about each use of a tool', async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: ['yard_plant'],
+  });
+
+  await ctx.pass(3_600_000);
+
+  ctx.script(
+    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
+    { text: 'I asked.', when: ctx.isFor('Sow') },
+  );
+
+  await ctx.answer('reject');
+  await ctx.settle();
+
+  const questions = await ctx.readQuestions();
+  const read = await ctx.act('tasks.read', { taskID });
+
+  expect({ asked: questions.map((question) => question.operation), read }).toStrictEqual({
+    asked: ['yard.plant'],
+    read: expect.objectContaining({ card: 'no', state: 'waiting' }),
+  });
+});
+
+test('it asks again about a task that you said no to once you want the card back', async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: ['yard_plant'],
+  });
+
+  const early = await ctx.attempt('tasks.ask-again', { taskID });
+
+  await ctx.answer('reject');
+
+  const again = await ctx.act('tasks.ask-again', { taskID });
+  const [card] = await ctx.readQuestions();
+
+  await ctx.answer('approve');
+
+  const read = await ctx.act('tasks.read', { taskID });
+
+  expect({ early, again, card, read }).toMatchObject({
+    early: { kind: 'refused', refusal: { kind: 'not-declined' } },
+    again: { kind: 'asked-again', rules: { changes: [expect.stringContaining('yard.plant')] } },
+    card: { operation: 'rules.grant-task' },
+    read: { card: 'yes' },
+  });
+});
+
+test.each([
+  ['starts later', (ctx: TaskHost) => ({ when: ctx.daily })],
+  ['goes on', () => ({ ongoing: true })],
+])('it refuses a task that %s and names no tools', async (_title, toInput) => {
+  const ctx = await startTaskHost();
+
+  const refused = await ctx.attempt('tasks.create', {
+    name: 'Sow',
+    brief: 'Sow peas.',
+    ...toInput(ctx),
+  });
+
+  expect(refused).toMatchObject({
+    refusal: { kind: 'tools-not-named', tools: expect.arrayContaining(['yard_plant']) },
+  });
+});
+
+test('it wants the places of a task that sends, and keeps each in the form that your rules compare', async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  ctx.placeKinds.set('yard.plant', ['address']);
+
+  const sow = { name: 'Sow', brief: 'Sow peas.', when: ctx.daily, actions: ['yard_plant'] };
+
+  const refused = await ctx.attempt('tasks.create', sow);
+  const taskID = await ctx.createTask({ ...sow, places: ['Address Sam@Shop.example'] });
+  const read = await ctx.act('tasks.read', { taskID });
+
+  const same = await ctx.attempt('tasks.change', {
+    taskID,
+    places: ['address sam@SHOP.example'],
+  });
+
+  const [card] = await ctx.readQuestions();
+
+  expect({ refused, read, same, card: JSON.stringify(card?.description) }).toMatchObject({
+    refused: {
+      refusal: { kind: 'places-not-named', tools: [{ tool: 'yard_plant', kinds: ['address'] }] },
+    },
+    read: { places: ['address sam@shop.example'] },
+    same: { refusal: { kind: 'nothing-to-change' } },
+    card: expect.stringContaining('sam@shop.example'),
+  });
+});
+
+test.each([
+  { answer: 'approve', tools: ['yard_plant', 'shed_paint'], told: /agreed to the change/u },
+  { answer: 'reject', tools: ['yard_plant'], told: /said no/u },
+] as const)(
+  'it keeps a change that gives a task more until you $answer it, and tells the conversation at its next turn',
+  async (row) => {
+    const ctx = await startTaskHost({ isRuled: true });
+
+    const taskID = await ctx.createTask({
+      name: 'Sow',
+      brief: 'Sow peas.',
+      when: ctx.daily,
+      actions: ['yard_plant'],
+    });
+
+    await ctx.answer('approve');
+
+    const changed = await ctx.act('tasks.change', {
+      taskID,
+      brief: 'Sow beans.',
+      actions: ['yard_plant', 'shed_paint'],
+    });
+
+    const during = await ctx.act('tasks.read', { taskID });
+
+    await ctx.answer(row.answer);
+
+    const after = await ctx.act('tasks.read', { taskID });
+
+    const requestsBefore = ctx.requests.length;
+
+    const notices = await ctx.readNotices();
+
+    ctx.script({ text: 'Fine.', when: ctx.isForConversation });
+
+    await ctx.post({ text: 'What is new?' });
+
+    const heard = JSON.stringify(ctx.requests.at(-1)?.messages);
+
+    expect({ changed, during, after, notices, requestsBefore, heard }).toMatchObject({
+      changed: { kind: 'waits', replaced: [] },
+      during: {
+        brief: 'Sow peas.',
+        tools: ['yard_plant'],
+        card: 'yes',
+        waitingChange: ['Brief', 'Tools'],
+      },
+      after: { tools: row.tools, card: 'yes', waitingChange: null },
+      notices: [],
+      requestsBefore: 0,
+      heard: expect.stringMatching(row.told),
+    });
+  },
+);
+
+test('it makes a change that gives a task less at once, and takes back the rule for the tool it lost', async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: ['yard_plant', 'shed_paint'],
+  });
+
+  await ctx.answer('approve');
+
+  const changed = await ctx.act('tasks.change', { taskID, actions: ['yard_plant'] });
+  const rules = await ctx.act('rules.list', {});
+  const asked = await ctx.readQuestions();
+
+  expect({ changed, rules, asked }).toStrictEqual({
+    changed: expect.objectContaining({ kind: 'changed' }),
+    rules: [
+      expect.objectContaining({ body: expect.objectContaining({ effects: ['yard.plant'] }) }),
+    ],
+    asked: [],
+  });
+});
+
+test('it drops a change that waits once another change sets the same part', async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: ['yard_plant'],
+  });
+
+  await ctx.answer('approve');
+  await ctx.act('tasks.change', { taskID, brief: 'Sow beans.', actions: ['shed_paint'] });
+
+  const changed = await ctx.act('tasks.change', { taskID, brief: 'Sow leeks.' });
+  const asked = await ctx.readQuestions();
+  const read = await ctx.act('tasks.read', { taskID });
+
+  expect({ changed, asked, read }).toMatchObject({
+    changed: { kind: 'changed', replaced: ['Brief', 'Tools'] },
+    asked: [],
+    read: { brief: 'Sow leeks.', tools: ['yard_plant'], waitingChange: null },
+  });
+});
+
+test('it takes your own higher limit at once, and holds the one that the assistant asks for', async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  await ctx.act('rules.change', {
+    kind: 'write',
+    body: { name: 'work', ruling: 'allow', effects: ['tasks.change'] },
+  });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: ['yard_plant'],
+    limits: { turns: 3 },
+  });
+
+  await ctx.answer('approve');
+
+  const own = await ctx.act('tasks.change', { taskID, limits: { turns: 5 } });
+  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+
+  await ctx.haveAssistantCall('tasks_change', { taskID: shortID, limits: { turns: 9 } });
+
+  const read = await ctx.act('tasks.read', { taskID });
+
+  await ctx.answer('approve');
+
+  const after = await ctx.act('tasks.read', { taskID });
+
+  // The user said yes, and the assistant asked for it.
+  const notices = await ctx.readNotices();
+
+  expect({ own, read, after, notices: notices.map((notice) => notice.kind) }).toMatchObject({
+    own: { kind: 'changed' },
+    read: { limits: { turns: 5 }, waitingChange: ['Most turns'] },
+    after: { limits: { turns: 9 }, waitingChange: null },
+    notices: ['changed'],
+  });
+});
+
+test('it brings the report of a task to the task that started it, which goes on from there', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_create', input: { name: 'Sow', brief: 'Sow peas.' } }],
+      when: ctx.isFor('Garden'),
+    },
+    { text: 'Sow works on it.', when: ctx.isFor('Garden') },
+    { text: 'Sown in two rows.', when: ctx.isFor('Sow') },
+    { text: 'The garden is done.', when: ctx.isFor('Garden') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  const garden = await ctx.createTask({
+    name: 'Garden',
+    brief: 'Do the garden.',
+    actions: ['yard_plant', 'tasks_create'],
+  });
+
+  const tasks = await ctx.readTasks();
+
+  const sow = tasks.find((task) => task.name === 'Sow');
+
+  expect({
+    sow,
+    garden: await ctx.readTask(garden),
+    gardenHeard: ctx.readTaskInputs('Garden').at(-1),
+    conversationHeard: ctx.readConversationInput(),
+  }).toStrictEqual({
+    sow: expect.objectContaining({
+      state: 'done',
+      startedBy: { taskID: garden, name: 'Garden' },
+      tools: ['yard_plant'],
+    }),
+    garden: expect.objectContaining({ state: 'done', report: 'The garden is done.' }),
+    gardenHeard: expect.stringMatching(/Sow[\s\S]*Sown in two rows\./u),
+    conversationHeard: expect.not.stringContaining('Sown in two rows.'),
+  });
+});
+
+test('it refuses a task that another would give more than it has, or start later', async () => {
+  const ctx = await startTaskHost();
+
+  const sow = { name: 'Sow', brief: 'Sow peas.' };
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_create', input: { ...sow, actions: ['shed_paint'] } },
+        { name: 'tasks_create', input: { ...sow, when: ctx.daily, actions: ['yard_plant'] } },
+      ],
+      when: ctx.isFor('Garden'),
+    },
+    { text: 'I could not.', when: ctx.isFor('Garden') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.createTask({
+    name: 'Garden',
+    brief: 'Do the garden.',
+    actions: ['yard_plant', 'tasks_create'],
+  });
+
+  const heard = JSON.stringify(
+    ctx.requests.findLast((request) => ctx.isFor('Garden')(request))?.messages,
+  );
+
+  const tasks = await ctx.readTasks();
+
+  expect({ heard, names: tasks.map((task) => task.name) }).toStrictEqual({
+    heard: expect.stringMatching(/it has no shed_paint[\s\S]*leave when out/u),
+    names: ['Garden'],
+  });
+});
+
+test.each([
+  {
+    title: 'fails',
+    reply: { fail: { error: 'invalid_request', detail: 'the peas rolled away' } },
+    heard: 'the peas rolled away',
+  },
+  { title: 'reports nothing', reply: { text: '' }, heard: 'Sow' },
+] as const)('it tells the task that started another once that one $title', async (row) => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_create', input: { name: 'Sow', brief: 'Sow peas.' } }],
+      when: ctx.isFor('Garden'),
+    },
+    { text: 'Sow works on it.', when: ctx.isFor('Garden') },
+    { ...row.reply, when: ctx.isFor('Sow') },
+    { text: 'The garden is done.', when: ctx.isFor('Garden') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  const garden = await ctx.createTask({
+    name: 'Garden',
+    brief: 'Do the garden.',
+    actions: ['tasks_create'],
+  });
+
+  expect({
+    garden: await ctx.readTask(garden),
+    heard: ctx.readTaskInputs('Garden').at(-1),
+  }).toStrictEqual({
+    garden: expect.objectContaining({ state: 'done', report: 'The garden is done.' }),
+    heard: expect.stringContaining(row.heard),
+  });
+});
+
+test.each([
+  { title: 'stop', operation: 'tasks.stop', heard: 'stopped' },
+  { title: 'forget', operation: 'tasks.forget', heard: 'removed' },
+])('it tells the task that started another once you $title that one', async (row) => {
+  const ctx = await startTaskHost({ asks: ['yard.plant'] });
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_create', input: { name: 'Sow', brief: 'Sow peas.' } }],
+      when: ctx.isFor('Garden'),
+    },
+    { text: 'Sow works on it.', when: ctx.isFor('Garden') },
+    { toolUses: [{ name: 'yard_plant', input: { seed: 'peas' } }], when: ctx.isFor('Sow') },
+    { text: 'I asked.', when: ctx.isFor('Sow') },
+  );
+
+  const garden = await ctx.createTask({
+    name: 'Garden',
+    brief: 'Do the garden.',
+    actions: ['yard_plant', 'tasks_create'],
+  });
+
+  const during = await ctx.readTask(garden);
+  const tasks = await ctx.readTasks();
+
+  const sow = tasks.find((task) => task.name === 'Sow');
+
+  ctx.script(
+    { text: 'The garden is done.', when: ctx.isFor('Garden') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.act(row.operation, { taskID: sow?.taskID });
+
+  expect({
+    during,
+    after: await ctx.readTask(garden),
+    heard: ctx.readTaskInputs('Garden').at(-1),
+  }).toStrictEqual({
+    during: expect.objectContaining({
+      state: 'waiting',
+      waitsFor: [{ kind: 'answer', what: 'Sow', sinceMs: expect.any(Number) }],
+    }),
+    after: expect.objectContaining({ state: 'done', report: 'The garden is done.' }),
+    heard: expect.stringContaining(row.heard),
+  });
+});
+
+test('it lets a task stop what it started and no other task', async () => {
+  const ctx = await startTaskHost();
+
+  const other = await ctx.createTask({
+    name: 'Water',
+    brief: 'Water the beds.',
+    when: ctx.daily,
+    actions: [],
+  });
+
+  const otherID = await ctx.readShortID({ type: 'tasks.task', id: other });
+
+  ctx.script(
+    { toolUses: [{ name: 'tasks_stop', input: { taskID: otherID } }], when: ctx.isFor('Garden') },
+    { text: 'I could not.', when: ctx.isFor('Garden') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.createTask({
+    name: 'Garden',
+    brief: 'Do the garden.',
+    actions: ['tasks_stop'],
+  });
+
+  const heard = JSON.stringify(
+    ctx.requests.findLast((request) => ctx.isFor('Garden')(request))?.messages.at(-1),
+  );
+
+  expect({ heard, water: await ctx.readTask(other) }).toStrictEqual({
+    heard: expect.stringContaining('started'),
+    water: expect.objectContaining({ state: 'waiting' }),
+  });
+});
+
+test('it lets a task go on when the one that started it is stopped, and brings its report to nobody', async () => {
+  const ctx = await startTaskHost();
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_create', input: { name: 'Sow', brief: 'Sow peas.' } }],
+      when: ctx.isFor('Garden'),
+    },
+    { text: 'Sow works on it.', when: ctx.isFor('Garden') },
+    { text: 'Sown in two rows.', gate: gate.promise, when: ctx.isFor('Sow') },
+  );
+
+  const garden = await ctx.createTask({
+    name: 'Garden',
+    brief: 'Do the garden.',
+    actions: ['tasks_create'],
+  });
+
+  await ctx.act('tasks.stop', { taskID: garden });
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const tasks = await ctx.readTasks();
+
+  expect({
+    sow: tasks.find((task) => task.name === 'Sow'),
+    requests: ctx.countTaskRequests('Garden'),
+    conversation: ctx.readConversationInput(),
+  }).toStrictEqual({
+    sow: expect.objectContaining({ state: 'done', report: 'Sown in two rows.' }),
+    requests: 2,
+    conversation: null,
+  });
+});
+
+test('it answers a question that a task put to the one that started it with the last words of that one', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_create', input: { name: 'Sow', brief: 'Sow peas.' } }],
+      when: ctx.isFor('Garden'),
+    },
+    { text: 'Sow works on it.', when: ctx.isFor('Garden') },
+  );
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script({ text: 'I look first.', gate: gate.promise, when: ctx.isFor('Sow') });
+
+  const garden = await ctx.createTask({
+    name: 'Garden',
+    brief: 'Do the garden.',
+    actions: ['tasks_create'],
+  });
+
+  const gardenID = await ctx.readShortID({ type: 'tasks.task', id: garden });
+  const tasks = await ctx.readTasks();
+
+  const sow = tasks.find((task) => task.name === 'Sow')?.taskID;
+
+  await ctx.act('tasks.post', { to: sow, text: 'Ask which bed.' });
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_message', input: { to: gardenID, text: 'Which bed?', asks: true } },
+      ],
+      when: ctx.isFor('Sow'),
+    },
+    { text: 'I wait.', when: ctx.isFor('Sow') },
+    { text: 'The long bed.', when: ctx.isFor('Garden') },
+    { text: 'Sown in the long bed.', when: ctx.isFor('Sow') },
+    { text: 'The garden is done.', when: ctx.isFor('Garden') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  expect({
+    sowHeard: ctx.readTaskInputs('Sow').at(-1),
+    garden: await ctx.readTask(garden),
+  }).toStrictEqual({
+    sowHeard: expect.stringContaining('The long bed.'),
+    garden: expect.objectContaining({ state: 'done', report: 'The garden is done.' }),
+  });
+});
+
+test('it opens the card again in place of one that you left unanswered', async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: ['yard_plant'],
+  });
+
+  const before = await ctx.readQuestions();
+
+  await ctx.pass(15 * 86_400_000);
+
+  const after = await ctx.readQuestions();
+  const read = await ctx.act('tasks.read', { taskID });
+
+  expect({
+    kinds: [...before, ...after].map((question) => question.operation),
+    isSame: before[0]?.id === after[0]?.id,
+    read,
+    requests: ctx.countTaskRequests('Sow'),
+  }).toStrictEqual({
+    kinds: ['rules.grant-task', 'rules.grant-task'],
+    isSame: false,
+    read: expect.objectContaining({ card: 'waiting' }),
+    requests: 0,
+  });
+});
+
+test('it asks about a task again once you take back its stop', async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  await ctx.act('rules.change', {
+    kind: 'write',
+    body: { name: 'work', ruling: 'allow', effects: ['tasks.stop'] },
+  });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: ['yard_plant'],
+  });
+
+  await ctx.answer('approve');
+
+  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+
+  await ctx.haveAssistantCall('tasks_stop', { taskID: shortID });
+
+  const [notice] = await ctx.readNotices();
+  const stopped = await ctx.act('rules.list', {});
+
+  await ctx.act('tasks.undo', { changeID: notice?.changeID });
+
+  const cards = await ctx.readQuestions();
+  const read = await ctx.act('tasks.read', { taskID });
+
+  expect({ stopped, cards, read }).toStrictEqual({
+    stopped: [expect.objectContaining({ body: expect.objectContaining({ name: 'work' }) })],
+    cards: [expect.objectContaining({ operation: 'rules.grant-task' })],
+    read: expect.objectContaining({ card: 'waiting', state: 'waiting' }),
+  });
+});
+
+test('it covers a task by the yes to the one that started it, and asks about it once that one ends', async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  await ctx.act('rules.change', {
+    kind: 'write',
+    body: { name: 'work', ruling: 'allow', effects: ['tasks.create'] },
+  });
+
+  const garden = await ctx.createTask({
+    name: 'Garden',
+    brief: 'Do the garden.',
+    when: ctx.daily,
+    actions: ['yard_plant', 'tasks_create'],
+  });
+
+  await ctx.answer('approve');
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'tasks_create',
+          input: { name: 'Sow', brief: 'Sow peas.', ongoing: true, actions: ['yard_plant'] },
+        },
+      ],
+      when: ctx.isFor('Garden'),
+    },
+    { text: 'Sow works on it.', when: ctx.isFor('Garden') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.pass(3_600_000);
+
+  const tasks = await ctx.readTasks();
+
+  const sow = tasks.find((task) => task.name === 'Sow')?.taskID;
+
+  const during = await ctx.act('tasks.read', { taskID: sow });
+  const asked = await ctx.readQuestions();
+
+  await ctx.act('tasks.stop', { taskID: garden });
+
+  const after = await ctx.act('tasks.read', { taskID: sow });
+  const cards = await ctx.readQuestions();
+
+  expect({ during, asked, after, cards }).toMatchObject({
+    during: { card: 'covered' },
+    asked: [],
+    after: { card: 'waiting' },
+    cards: [{ operation: 'rules.grant-task' }],
+  });
+});
+
+test('it keeps the news of a task for the next start of the one that started it', async () => {
+  const ctx = await startTaskHost();
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_create', input: { name: 'Sow', brief: 'Sow peas.' } }],
+      when: ctx.isFor('Garden'),
+    },
+    {
+      fail: { error: 'invalid_request', detail: 'the gate fell shut' },
+      when: ctx.isFor('Garden'),
+    },
+    { text: 'Sown in two rows.', gate: gate.promise, when: ctx.isFor('Sow') },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  const garden = await ctx.createTask({
+    name: 'Garden',
+    brief: 'Do the garden.',
+    when: ctx.daily,
+    actions: ['tasks_create'],
+  });
+
+  await ctx.pass(3_600_000);
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const between = ctx.countTaskRequests('Garden');
+
+  ctx.script(
+    { text: 'All sown.', when: ctx.isFor('Garden') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  await ctx.pass(86_400_000);
+
+  expect({
+    between,
+    after: ctx.countTaskRequests('Garden'),
+    heard: ctx.readTaskInputs('Garden').join(' '),
+    garden: await ctx.readTask(garden),
+  }).toStrictEqual({
+    between: 2,
+    after: 3,
+    heard: expect.stringContaining('Sown in two rows.'),
+    garden: expect.objectContaining({ report: 'All sown.' }),
   });
 });

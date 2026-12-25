@@ -6,6 +6,7 @@ import type { TaskRunRow, TasksScope } from '../../types.ts';
 import { writeAskedEnded } from '../asks/write-asked-ended.ts';
 import { writeAsksReplied } from '../asks/write-asks-replied.ts';
 import { LATE_MS, TASK_KINDS } from '../constants.ts';
+import { readAncestorIDs } from '../grant/read-ancestor-ids.ts';
 import { readEarlierStartMs } from '../runs/read-earlier-start-ms.ts';
 import { writeOneOffOpened } from '../runs/write-one-off-opened.ts';
 import { writeReport } from '../runs/write-report.ts';
@@ -40,10 +41,14 @@ export async function writeFired(
   }
 
   const open = await readOpenRuns(tx, taskID);
+  const above = await readAncestorIDs(tx, taskID);
+
+  // A run that waits for the user's card alone counts as one that works, so what comes joins it.
+  const limited = open.filter((run) => run.is_card_held === 0 || run.limit_meter !== null);
 
   const state = await tx.readCauseState([
-    { type: TASK_SUBJECT_TYPE, id: taskID },
-    ...open.map((run) => ({ type: RUN_SUBJECT_TYPE, id: run.run_id })),
+    ...[taskID, ...above].map((id) => ({ type: TASK_SUBJECT_TYPE, id })),
+    ...limited.map((run) => ({ type: RUN_SUBJECT_TYPE, id: run.run_id })),
   ]);
 
   const idle = state.held === null ? await readIdleRun(tx, parts, task) : null;

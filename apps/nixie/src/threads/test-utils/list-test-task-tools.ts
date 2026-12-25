@@ -10,6 +10,8 @@ const GIVEN: ReadonlySet<string> = new Set([
   'threads.read',
   'time.now',
   'threads.wait',
+  'tasks.create',
+  'tasks.stop',
   'tasks.list',
 ]);
 

@@ -43,6 +43,7 @@ export interface RuleProposal {
   // Operations that a rule left as it is may still ask about, and those a deny refuses in each run.
   readonly mayStillAsk: readonly string[];
   readonly refused: readonly string[];
+  readonly refusedPlaces: readonly string[];
 
   // What asks wherever the rules stand, as words for the assistant.
   readonly elsewhere: string;
@@ -61,13 +62,52 @@ export interface TaskGrant {
 
   // false for a one-off that started at once
   readonly startsLater: boolean;
+
+  // Each limit, cap, skill and account that the user's yes covers beside its tools and places.
+  readonly settings: readonly TaskSetting[];
+
+  // What the user agreed to before, for a change that gives a task more, or null for its first card.
+  readonly agreed: {
+    readonly operations: readonly string[];
+    readonly places: readonly string[];
+  } | null;
+}
+
+export interface TaskSetting {
+  readonly label: string;
+
+  // null when it stays as it is.
+  readonly before: readonly string[] | null;
+  readonly after: readonly string[];
+}
+
+// What became of the card for a task. not-needed: the user's rules allow all of it by now.
+export interface TaskAnswer {
+  readonly task: SubjectRef;
+  readonly answer: 'yes' | 'no' | 'not-needed';
 }
 
 // The rules feature, as far as tasks needs it. The distribution passes its ports.
 export interface TaskRules {
-  // Has nixie ask the user for the rules that let the task run without asking, on one card, and says what
-  // it asks. Null when none are due.
+  // Has nixie ask the user for the rules that let the task run without asking, on one card in place of any
+  // that waits, and says what it asks. Null when no card is due.
   readonly offer: WiredPort<[grant: TaskGrant], RuleProposal | null>;
+
+  // Each place in the one form that rules compare, or why one of them is no place.
+  readonly parsePlaces: (
+    lines: readonly string[],
+  ) =>
+    | { readonly kind: 'parsed'; readonly places: readonly string[] }
+    | { readonly kind: 'invalid'; readonly sentence: string };
+
+  // The places asked for that none of the others covers. Both hold parsed places.
+  readonly collectWiderPlaces: (
+    asked: readonly string[],
+    had: readonly string[],
+  ) => readonly string[];
+
+  // Takes out of what a yes added each tool and place that the task no longer has.
+  readonly trim: WiredPort<[grant: TaskGrant], void>;
 
   // Takes back what a yes to the task's rules added, once the task has ended, and closes a card that waits.
   readonly takeBack: WiredPort<[task: SubjectRef], void>;
@@ -202,6 +242,10 @@ export interface CreateTasksOptions {
 
   // How many messages in a row threads may wake each other with, as the threads service counts them.
   readonly wakeLimit: number;
+
+  // The kinds of place that a tool sends to, by its operation, or null for one that sends nothing. Left
+  // out, no tool does.
+  readonly readPlaceKinds?: WiredReadPort<[operation: string], readonly string[] | null>;
 
   // Left out, a new task proposes no rules.
   readonly rules?: TaskRules;

@@ -16,7 +16,9 @@ import type { TasksScope, TasksTables } from '../types.ts';
 import { runTranscriptCleanup } from './cleanup/run-transcript-cleanup.ts';
 import { CLEANUP_EVERY_MS, PRICES_EVERY_MS, TASK_KINDS } from './constants.ts';
 import { readTaskGrant } from './grant/read-task-grant.ts';
+import { writeCardAnswered } from './grant/write-card-answered.ts';
 import { TASK_MESSAGE_TYPES } from './messages/task-message-types.ts';
+import { buildAskAgain } from './operations/build-ask-again.ts';
 import { buildChangeTask } from './operations/build-change-task.ts';
 import { buildCreateTask } from './operations/build-create-task.ts';
 import { buildEndTask } from './operations/build-end-task.ts';
@@ -49,6 +51,7 @@ import { writeWaitBroken } from './triggers/write-wait-broken.ts';
 import type {
   CreateTasksOptions,
   SummaryTarget,
+  TaskAnswer,
   TaskContext,
   TaskParts,
   WorkFrame,
@@ -134,6 +137,7 @@ export function createTasks(options: CreateTasksOptions) {
       'tasks.list': kit.operation(buildListTasks(parts)),
       'tasks.read': kit.operation(buildReadTask(parts)),
       'tasks.runs': kit.operation(buildListRuns(parts)),
+      'tasks.ask-again': kit.operation(buildAskAgain(parts)),
       'tasks.notices': kit.operation(buildListNotices(parts)),
       'tasks.undo': kit.operation(buildUndoChange(parts)),
       'tasks.read-unwoken': kit.operation(buildReadUnwoken()),
@@ -174,8 +178,13 @@ export function createTasks(options: CreateTasksOptions) {
   return {
     feature,
 
-    // What rules for a task would cover, or null once it has ended.
+    // What the card for a task asks for, or null once it has ended.
     readTaskGrant: kit.readPort((tx, taskID: string) => readTaskGrant(tx, parts, taskID)),
+
+    // Hears what became of the card for a task, in the commit that settles it.
+    recordGrantAnswer: kit.port((tx, answered: TaskAnswer) =>
+      writeCardAnswered(tx, parts, answered),
+    ),
 
     // The name of the task that a thread works for, or null for any other thread.
     readTaskName: kit.readPort(async (tx, threadID: string): Promise<string | null> => {

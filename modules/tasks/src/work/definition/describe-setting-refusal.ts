@@ -29,5 +29,14 @@ export function describeSettingRefusal(refusal: SettingRefusal): string {
       { kind: 'unknown-uses' },
       (one) => `The task doesn't get ${one.unknown.join(', ')}, so nothing there can be capped.`,
     )
+    .with(
+      { kind: 'tools-not-named' },
+      () => 'A task that starts later or goes on has to name its tools.',
+    )
+    .with(
+      { kind: 'places-not-named' },
+      (one) =>
+        `The task has to name the places that ${one.tools.map((entry) => entry.tool).join(' and ')} may send to.`,
+    )
     .exhaustive();
 }

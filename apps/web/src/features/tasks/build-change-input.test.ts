@@ -40,6 +40,10 @@ test.each<{ edits: Partial<TaskDraft>; fields: object }>([
   { edits: { actions: '' }, fields: { actions: null } },
   { edits: { actions: ' nothing ' }, fields: { actions: [] } },
   { edits: { actions: 'notebook\n\n shed_dig ' }, fields: { actions: ['notebook', 'shed_dig'] } },
+  {
+    edits: { places: 'address sam@shop.example\n' },
+    fields: { places: ['address sam@shop.example'] },
+  },
   { edits: { turns: '', dollars: '1.5' }, fields: { limits: { turns: null, dollars: 1.5 } } },
   { edits: { uses: '' }, fields: { limits: { uses: null } } },
   { edits: { uses: 'shed_dig: 3' }, fields: { limits: { uses: { shed_dig: 3 } } } },

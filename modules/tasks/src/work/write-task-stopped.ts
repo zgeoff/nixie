@@ -2,15 +2,23 @@ import type { WriteTx } from '@heynixie/kernel';
 import { RUN_SUBJECT_TYPE } from '../constants.ts';
 import type { TasksScope } from '../types.ts';
 import { TASK_KINDS } from './constants.ts';
+import { writeStarterTold } from './started/write-starter-told.ts';
+import { writeStartersSettled } from './started/write-starters-settled.ts';
 import { readOpenRuns } from './state/read-open-runs.ts';
+import { readTaskName } from './state/read-task-name.ts';
 import type { TaskItem, TaskParts } from './types.ts';
 import { writeTaskEnded } from './write-task-ended.ts';
 
-// Calls off each run of the task with what it asked, ends its threads and stops its wait.
+// What the task that started this one hears of the stop, or null when it stopped the task itself.
+type StopTold = 'stopped' | 'forgotten' | null;
+
+// Calls off each run of the task with what it asked, ends its threads and stops its wait. The tasks that
+// it started go on.
 export async function writeTaskStopped(
   tx: WriteTx<TasksScope>,
   parts: TaskParts,
   task: TaskItem,
+  told: StopTold,
 ): Promise<void> {
   const runs = await readOpenRuns(tx, task.task_id);
 
@@ -30,4 +38,20 @@ export async function writeTaskStopped(
   }
 
   await writeTaskEnded(tx, parts, task.task_id, 'stopped');
+
+  if (told !== null && task.definition.report !== 'none') {
+    await writeStarterTold(tx, parts, task, {
+      key: `stopped/${task.task_id}/${tx.newID()}`,
+      news: {
+        kind: 'ended',
+        name: told === 'forgotten' ? null : await readTaskName(tx, task),
+        state: told,
+        reason: null,
+      },
+      run: null,
+      wake: task.definition.report === 'wake',
+    });
+  }
+
+  await writeStartersSettled(tx, parts, task);
 }

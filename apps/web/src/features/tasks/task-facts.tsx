@@ -29,6 +29,18 @@ export function TaskFacts(props: TaskFactsProps): ReactNode {
         {task.isOngoing ? ' · ongoing' : null}
         {task.openActions === 0 ? null : ` · ${formatOpenActions(task.openActions)}`}
       </p>
+      {task.startedBy === null ? null : (
+        <p className={pageStyles.muted}>
+          Started by{' '}
+          <Link
+            className={pageStyles.link}
+            params={{ taskID: task.startedBy.taskID }}
+            to="/tasks/$taskID"
+          >
+            {task.startedBy.name}
+          </Link>
+        </p>
+      )}
       {task.startsWhen === null ? null : (
         <p className={pageStyles.muted}>
           Starts: {task.startsWhen}

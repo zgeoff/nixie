@@ -15,13 +15,14 @@ import { isStoppable } from './format-task-state.ts';
 import { PassedList } from './passed-list.tsx';
 import { RuleOffer } from './rule-offer.tsx';
 import { RunRow } from './run-row.tsx';
+import { TaskCard } from './task-card.tsx';
 import { TaskChangeForm } from './task-change-form.tsx';
 import { TaskControls } from './task-controls.tsx';
 import { TaskFacts } from './task-facts.tsx';
 import { TaskGiven } from './task-given.tsx';
 import { TaskMessageBox } from './task-message-box.tsx';
 import { TaskThread } from './task-thread.tsx';
-import type { OfferedRules, WholeTask } from './types.ts';
+import type { ChangeOffer, WholeTask } from './types.ts';
 import { UnreadList } from './unread-list.tsx';
 
 export interface TaskPageProps {
@@ -84,7 +85,7 @@ function TaskView(props: TaskViewProps): ReactNode {
   const task = props.task;
   const nixie = useNixieClient();
   const [open, setOpen] = useState<'change' | 'forget' | null>(null);
-  const [rules, setRules] = useState<OfferedRules | null>(null);
+  const [offer, setOffer] = useState<ChangeOffer | null>(null);
 
   // How many changes were made here. Each makes an offer of its own, which an earlier yes says nothing of.
   const [changes, setChanges] = useState(0);
@@ -95,6 +96,7 @@ function TaskView(props: TaskViewProps): ReactNode {
     <>
       <h1 className={pageStyles.heading}>{task.name ?? 'A forgotten task'}</h1>
       <TaskFacts task={task} />
+      <TaskCard task={task} />
       <TaskControls shownBy="tasks.read" task={task} threadID={task.threadID} />
       <p className={words}>{task.brief ?? 'Its brief is forgotten.'}</p>
       <TaskGiven task={task} />
@@ -104,8 +106,14 @@ function TaskView(props: TaskViewProps): ReactNode {
           <p className={words}>{formatOutsideText(task.report)}</p>
         </section>
       )}
-      {rules === null ? null : (
-        <RuleOffer key={changes} rules={rules} shownBy="tasks.read" taskID={task.taskID} />
+      {offer === null ? null : (
+        <RuleOffer
+          isChangeWaiting={offer.isWaiting}
+          key={changes}
+          rules={offer.rules}
+          shownBy="tasks.read"
+          taskID={task.taskID}
+        />
       )}
       {open === null ? (
         <div className={pageStyles.actions}>
@@ -136,7 +144,7 @@ function TaskView(props: TaskViewProps): ReactNode {
       {open === 'change' ? (
         <TaskChangeForm
           onChanged={(offered) => {
-            setRules(offered);
+            setOffer(offered);
             setChanges(changes + 1);
           }}
           onClosed={() => {

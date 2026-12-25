@@ -48,7 +48,14 @@ function setupTest(task: WholeTask) {
     'tasks.change': {
       kind: 'changed',
       firstAtMs: null,
-      rules: { changes: ['Let it use shed_dig'], mayStillAsk: [], refused: [], elsewhere: '' },
+      replaced: [],
+      rules: {
+        changes: ['Let it use shed_dig'],
+        mayStillAsk: [],
+        refused: [],
+        refusedPlaces: [],
+        elsewhere: '',
+      },
     },
     'rules.grant-task': { rules: ['rule-1'] },
     'tasks.post': {
@@ -299,4 +306,70 @@ test('it waits for its newest messages before it opens at the one a link names',
   );
 
   expect(opened).toStrictEqual(['The taskMisted again.']);
+});
+
+test('it asks your yes to a change that waits, and lists the places that a rule refuses', async () => {
+  const ctx = setupTest(buildMockWholeTask({ card: 'yes' }));
+
+  ctx.stub.updateValue('tasks.change', {
+    kind: 'waits',
+    rules: {
+      changes: [],
+      mayStillAsk: [],
+      refused: [],
+      refusedPlaces: ['address kim@shop.example'],
+      elsewhere: '',
+    },
+    replaced: [],
+  });
+
+  const rendered = ctx.render();
+
+  const change = await rendered.findByRole('button', { name: 'Change' });
+
+  await ctx.user.click(change);
+  await ctx.user.type(rendered.getByRole('textbox', { name: /^Most turns/u }), '9');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save the change' }));
+
+  const offer = await rendered.findByRole('region', { name: 'Allow what the task does' });
+
+  const shown = offer.textContent;
+
+  await ctx.user.click(within(offer).getByRole('button', { name: 'Agree to the change' }));
+  await rendered.findByText('The task changed.');
+
+  expect({ shown, last: ctx.stub.calls.map((call) => call.operation) }).toStrictEqual({
+    shown: expect.stringMatching(
+      /^The change waits for your yes\..*A rule refuses these places:address kim@shop\.example/u,
+    ),
+    last: expect.arrayContaining(['rules.grant-task']),
+  });
+});
+
+test('it says which parts of a change wait for your yes', async () => {
+  const ctx = setupTest(buildMockWholeTask({ card: 'yes', waitingChange: ['Tools', 'Places'] }));
+  const rendered = ctx.render();
+
+  const link = await rendered.findByRole('link', { name: 'waits for your yes' });
+
+  expect(link.closest('p')).toHaveTextContent(
+    'A change waits for your yes: Tools, Places. The task goes on as it is until then.',
+  );
+});
+
+test('it opens the card again for a task that you said no to', async () => {
+  const ctx = setupTest(buildMockWholeTask({ card: 'no' }));
+
+  ctx.stub.updateValue('tasks.ask-again', { kind: 'asked-again', rules: null });
+
+  const rendered = ctx.render();
+
+  const again = await rendered.findByRole('button', { name: 'Show me the card again' });
+
+  await ctx.user.click(again);
+  await rendered.findByText(/^The card/u);
+
+  expect(ctx.stub.calls).toContainEqual(
+    expect.objectContaining({ operation: 'tasks.ask-again', input: { taskID: 'task-1' } }),
+  );
 });

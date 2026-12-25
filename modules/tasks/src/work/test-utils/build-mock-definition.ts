@@ -4,6 +4,7 @@ import type { TaskDefinition } from '../state/stored-definition.ts';
 export function buildMockDefinition(overrides: Partial<TaskDefinition> = {}): TaskDefinition {
   return {
     actions: [{ name: 'shed.dig', source: 'nixie' }],
+    places: [],
     context: { persona: true, memory: false },
     limits: { turns: null, dollars: 2, uses: { 'shed.dig': 3 } },
     report: 'wake',

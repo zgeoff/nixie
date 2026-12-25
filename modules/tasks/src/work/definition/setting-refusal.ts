@@ -15,6 +15,7 @@ export const limitsDamagedRefusal = z.object({
 });
 
 const namedModel = z.object({ name: z.string(), about: z.string() });
+const sendingTool = z.object({ tool: z.string(), kinds: names });
 
 // Why a task can't be given what a call asks for, each with what would do.
 export const SETTING_REFUSALS = [
@@ -29,6 +30,14 @@ export const SETTING_REFUSALS = [
   z.object({ kind: z.literal('unknown-accounts'), unknown: names, accounts: names }),
   z.object({ kind: z.literal('own-notes-need-a-trigger') }),
   z.object({ kind: z.literal('unknown-uses'), unknown: names }),
+
+  // One yes answers for a task that starts later, so it has to say what it will use, and where its
+  // sending tools go.
+  z.object({ kind: z.literal('tools-not-named'), tools: names }),
+  z.object({
+    kind: z.literal('places-not-named'),
+    tools: z.array(sendingTool),
+  }),
 ] as const;
 
 const settingRefusal = z.discriminatedUnion('kind', SETTING_REFUSALS);

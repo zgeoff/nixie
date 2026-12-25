@@ -1621,6 +1621,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'scripts.stop',
     'secrets.reveal',
     'skills.list',
+    'tasks.ask-again',
     'tasks.end',
     'tasks.forget',
     'tasks.limits',

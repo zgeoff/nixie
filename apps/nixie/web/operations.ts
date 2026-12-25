@@ -4846,7 +4846,37 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Changes a task that has not ended, and keeps its ID, its thread and all that you leave out. Use it to give a task a new brief, another time or trigger, other tools or limits, or another way to report. An ongoing task gets a new brief as a message and works by it from then on. A task that starts fresh each time works by it from its next start. New limits hold from the next run. When the result lists rule changes, nixie shows {{ owner.name }} one card for all of them, so don't ask for them yourself. To give a task one more piece of work, use tasks_message.
+    // Opens the card for what a task may do without asking again, after a no to it.
+    // effects: tasks.ask-again
+    readonly 'tasks.ask-again': {
+      readonly input: {
+        // field: id of tasks.task
+        readonly taskID: string;
+      };
+      readonly output: {
+        readonly kind: 'asked-again';
+        readonly rules: {
+          readonly changes: readonly string[];
+          readonly mayStillAsk: readonly string[];
+          readonly refused: readonly string[];
+          readonly refusedPlaces: readonly string[];
+          readonly elsewhere: string;
+        } | null;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-found';
+          }
+        | {
+            readonly kind: 'ended';
+            readonly state: 'done' | 'failed' | 'stopped' | 'ended' | 'skipped';
+          }
+        | {
+            readonly kind: 'not-declined';
+          };
+    };
+
+    // Changes a task that has not ended, and keeps its ID, its thread and all that you leave out. Use it to give a task a new brief, another time or trigger, other tools or limits, or another way to report. An ongoing task gets a new brief as a message and works by it from then on. A task that starts fresh each time works by it from its next start. New limits hold from the next run. A change that gives a task more, such as another tool or a higher limit, comes back as waits: nixie shows {{ owner.name }} one card for it, the task goes on as it was, and you hear the answer. To give a task one more piece of work, use tasks_message.
     // effects: tasks.change, tasks.use-guarded-model, tasks.give-own-note
     readonly 'tasks.change': {
       readonly input: {
@@ -4858,6 +4888,7 @@ declare module '@heynixie/contract' {
           readonly match: unknown;
         } | null;
         readonly actions?: readonly string[] | null;
+        readonly places?: readonly string[];
         readonly context?: {
           readonly persona?: boolean;
           readonly memory?: boolean;
@@ -4873,16 +4904,30 @@ declare module '@heynixie/contract' {
         readonly accounts?: readonly string[];
         readonly ownNotes?: boolean;
       };
-      readonly output: {
-        readonly kind: 'changed';
-        readonly firstAtMs: number | null;
-        readonly rules: {
-          readonly changes: readonly string[];
-          readonly mayStillAsk: readonly string[];
-          readonly refused: readonly string[];
-          readonly elsewhere: string;
-        } | null;
-      };
+      readonly output:
+        | {
+            readonly kind: 'changed';
+            readonly firstAtMs: number | null;
+            readonly rules: {
+              readonly changes: readonly string[];
+              readonly mayStillAsk: readonly string[];
+              readonly refused: readonly string[];
+              readonly refusedPlaces: readonly string[];
+              readonly elsewhere: string;
+            } | null;
+            readonly replaced: readonly string[];
+          }
+        | {
+            readonly kind: 'waits';
+            readonly rules: {
+              readonly changes: readonly string[];
+              readonly mayStillAsk: readonly string[];
+              readonly refused: readonly string[];
+              readonly refusedPlaces: readonly string[];
+              readonly elsewhere: string;
+            };
+            readonly replaced: readonly string[];
+          };
       readonly refusal:
         | {
             readonly kind: 'unknown-tools';
@@ -4924,6 +4969,17 @@ declare module '@heynixie/contract' {
             readonly unknown: readonly string[];
           }
         | {
+            readonly kind: 'tools-not-named';
+            readonly tools: readonly string[];
+          }
+        | {
+            readonly kind: 'places-not-named';
+            readonly tools: readonly {
+              readonly tool: string;
+              readonly kinds: readonly string[];
+            }[];
+          }
+        | {
             readonly kind: 'wait-refused';
             readonly sentence: string;
           }
@@ -4948,7 +5004,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Creates a task that works on its own from your brief, and returns its taskID. Its report reaches you as a message after this turn. Use it for work that needs its own context or can run in the background, such as research, and for work that repeats, such as a weekly summary. When an open task may already cover the work, check tasks_list and send the work to it with tasks_message. For a task that repeats, name its tools in actions, so that {{ owner.name }} can answer for all of them once. When the result lists rule changes, nixie shows {{ owner.name }} one card for all of them, so don't ask for them yourself. To change a task that has not ended, use tasks_change.
+    // Creates a task that works on its own from your brief, and returns its taskID. Its report reaches you as a message after this turn. Use it for work that needs its own context or can run in the background, such as research, and for work that repeats, such as a weekly summary. When an open task may already cover the work, check tasks_list and send the work to it with tasks_message. For a task with a when or an ongoing one, name its tools in actions, so that {{ owner.name }} can answer for all of them once. When the result lists rule changes, nixie shows {{ owner.name }} one card for all of them, so don't ask for them yourself. To change a task that has not ended, use tasks_change.
     // effects: tasks.create, tasks.use-guarded-model, tasks.give-own-note
     readonly 'tasks.create': {
       readonly input: {
@@ -4962,6 +5018,7 @@ declare module '@heynixie/contract' {
           readonly match: unknown;
         };
         readonly actions?: readonly string[];
+        readonly places?: readonly string[];
         readonly context?: {
           readonly persona?: false;
           readonly memory?: false;
@@ -4990,6 +5047,7 @@ declare module '@heynixie/contract' {
           readonly changes: readonly string[];
           readonly mayStillAsk: readonly string[];
           readonly refused: readonly string[];
+          readonly refusedPlaces: readonly string[];
           readonly elsewhere: string;
         } | null;
       };
@@ -5032,6 +5090,27 @@ declare module '@heynixie/contract' {
         | {
             readonly kind: 'unknown-uses';
             readonly unknown: readonly string[];
+          }
+        | {
+            readonly kind: 'tools-not-named';
+            readonly tools: readonly string[];
+          }
+        | {
+            readonly kind: 'places-not-named';
+            readonly tools: readonly {
+              readonly tool: string;
+              readonly kinds: readonly string[];
+            }[];
+          }
+        | {
+            readonly kind: 'wider-than-starter';
+            readonly actions: readonly string[];
+            readonly places: readonly string[];
+            readonly skills: readonly string[];
+            readonly accounts: readonly string[];
+          }
+        | {
+            readonly kind: 'starts-now-only';
           }
         | {
             readonly kind: 'name-taken';
@@ -5151,6 +5230,11 @@ declare module '@heynixie/contract' {
             readonly taskID: string;
             readonly name: string;
           }[];
+          readonly startedBy: {
+            // field: id of tasks.task
+            readonly taskID: string;
+            readonly name: string;
+          } | null;
           readonly openActions: number;
 
           // field: time
@@ -5279,7 +5363,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Reads one task in full: its whole brief, what starts it, its tools, limits, skills, model and accounts, how it reports, what it waits for, the last times that came late or were skipped, and the messages its next start will read. Use it before you change a task, or to say what a task does. For its past runs and their reports, use tasks_runs.
+    // Reads one task in full: its whole brief, what starts it, its tools, places, limits, skills, model and accounts, how it reports, what it waits for, the last times that came late or were skipped, and the messages its next start will read. Use it before you change a task, or to say what a task does. For its past runs and their reports, use tasks_runs.
     // effects: tasks.read
     readonly 'tasks.read': {
       readonly input: {
@@ -5340,6 +5424,11 @@ declare module '@heynixie/contract' {
           readonly taskID: string;
           readonly name: string;
         }[];
+        readonly startedBy: {
+          // field: id of tasks.task
+          readonly taskID: string;
+          readonly name: string;
+        } | null;
         readonly openActions: number;
 
         // field: time
@@ -5354,6 +5443,9 @@ declare module '@heynixie/contract' {
           readonly match: unknown;
         } | null;
         readonly actions: readonly string[] | null;
+        readonly card: 'none' | 'waiting' | 'yes' | 'no' | 'covered';
+        readonly waitingChange: readonly string[] | null;
+        readonly places: readonly string[];
         readonly limits: {
           readonly turns: number | null;
           readonly dollars: number | null;
@@ -5499,7 +5591,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Stops a task for good: it does no more work, sends no report, and nothing starts it again. Use it for a task that is no longer needed, whether it is working, waiting for its next time or resting. A stopped task keeps its record, and tasks_list still shows it with include set to all. It refuses a task that has already ended.
+    // Stops a task for good: it does no more work, sends no report, and nothing starts it again. Use it for a task that is no longer needed, whether it is working, waiting for its next time or resting. A stopped task keeps its record, and tasks_list still shows it with include set to all. It refuses a task that has already ended. A task can stop only the tasks that it started.
     // effects: tasks.stop
     readonly 'tasks.stop': {
       readonly input: {
@@ -5516,6 +5608,9 @@ declare module '@heynixie/contract' {
         | {
             readonly kind: 'ended';
             readonly state: 'done' | 'failed' | 'stopped' | 'ended' | 'skipped';
+          }
+        | {
+            readonly kind: 'not-started-by-you';
           };
     };
 
@@ -5532,6 +5627,7 @@ declare module '@heynixie/contract' {
           readonly changes: readonly string[];
           readonly mayStillAsk: readonly string[];
           readonly refused: readonly string[];
+          readonly refusedPlaces: readonly string[];
           readonly elsewhere: string;
         } | null;
       };

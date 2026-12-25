@@ -1,7 +1,6 @@
 import type { WriteTx } from '@heynixie/kernel';
-import type { z } from 'zod';
 import type { TasksScope } from '../../types.ts';
-import type { endedAs } from '../messages/task-message-types.ts';
+import type { EndedAs } from '../messages/ended-as.ts';
 import type { TaskParts } from '../types.ts';
 import { readAsksOf } from './read-asks-of.ts';
 import { writeAsksEnded } from './write-asks-ended.ts';
@@ -11,7 +10,7 @@ export async function writeAskedEnded(
   tx: WriteTx<TasksScope>,
   parts: Pick<TaskParts, 'messages'>,
   taskID: string,
-  state: z.infer<typeof endedAs>,
+  state: EndedAs,
 ): Promise<void> {
   const asks = await readAsksOf(tx, taskID);
 

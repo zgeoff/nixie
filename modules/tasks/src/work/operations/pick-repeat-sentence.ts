@@ -30,6 +30,7 @@ function nameField(field: ChangedField): string {
     .with('brief', () => 'its brief')
     .with('when', () => 'what starts it')
     .with('actions', () => 'its tools')
+    .with('places', () => 'its places')
     .with('persona', () => 'whether it reads the persona')
     .with('memory', () => 'whether it reads the memory')
     .with('turns', () => 'its limit of turns')

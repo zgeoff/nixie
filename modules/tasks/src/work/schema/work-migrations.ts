@@ -77,10 +77,34 @@ export const WORK_MIGRATIONS: readonly Migration[] = [
         ),
         ended_at_ms INTEGER,
         wait_break TEXT,
-        reply_event_id TEXT
+        reply_event_id TEXT,
+        card TEXT NOT NULL CHECK (card IN ('none', 'waiting', 'yes', 'no', 'covered')),
+        card_since_ms INTEGER NOT NULL,
+        started_by TEXT
       ) STRICT`.execute(db);
 
       await sql`CREATE INDEX tasks_tasks_state ON tasks_tasks (state, created_at_ms)`.execute(db);
+      await sql`CREATE INDEX tasks_tasks_starter ON tasks_tasks (started_by)`.execute(db);
+
+      await sql`CREATE TABLE tasks_ancestors (
+        task_id TEXT NOT NULL,
+        ancestor_id TEXT NOT NULL,
+        depth INTEGER NOT NULL,
+        PRIMARY KEY (task_id, ancestor_id)
+      ) STRICT`.execute(db);
+
+      await sql`CREATE INDEX tasks_ancestors_ancestor ON tasks_ancestors (ancestor_id)`.execute(db);
+
+      await sql`CREATE TABLE tasks_pending (
+        task_id TEXT PRIMARY KEY,
+        event_id TEXT NOT NULL,
+        fields TEXT NOT NULL,
+        definition TEXT NOT NULL,
+        cause TEXT NOT NULL,
+        actor_id TEXT NOT NULL,
+        undoes TEXT,
+        since_ms INTEGER NOT NULL
+      ) STRICT`.execute(db);
 
       await sql`CREATE TABLE tasks_runs (
         run_id TEXT PRIMARY KEY,
@@ -97,6 +121,7 @@ export const WORK_MIGRATIONS: readonly Migration[] = [
           limit_meter IN ('turns', 'dollars', 'unpriced', 'no-price', 'limits-damaged')
         ),
         reply_event_id TEXT,
+        reply_seq INTEGER,
         failure_event_id TEXT,
         opened_seq INTEGER NOT NULL,
         opened_at_ms INTEGER NOT NULL,
@@ -106,6 +131,8 @@ export const WORK_MIGRATIONS: readonly Migration[] = [
         due_at_ms INTEGER,
         is_late INTEGER NOT NULL CHECK (is_late IN (0, 1)),
         has_unheard INTEGER NOT NULL CHECK (has_unheard IN (0, 1)),
+        is_card_held INTEGER NOT NULL CHECK (is_card_held IN (0, 1)),
+        is_unawaited INTEGER NOT NULL CHECK (is_unawaited IN (0, 1)),
         is_transcript_erased INTEGER NOT NULL CHECK (is_transcript_erased IN (0, 1))
       ) STRICT`.execute(db);
 
@@ -143,6 +170,7 @@ export const WORK_MIGRATIONS: readonly Migration[] = [
         task_id TEXT NOT NULL,
         asked TEXT NOT NULL,
         message_keys TEXT NOT NULL,
+        asked_seq INTEGER NOT NULL,
         since_ms INTEGER NOT NULL,
         PRIMARY KEY (run_id, asked)
       ) STRICT`.execute(db);
@@ -157,7 +185,7 @@ export const WORK_MIGRATIONS: readonly Migration[] = [
         sent_by TEXT NOT NULL CHECK (sent_by IN ('task', 'thread', 'user')),
         from_thread_id TEXT,
         actor_id TEXT NOT NULL,
-        action_id TEXT NOT NULL,
+        action_id TEXT,
         at_ms INTEGER NOT NULL
       ) STRICT`.execute(db);
 

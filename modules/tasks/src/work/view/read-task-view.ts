@@ -6,6 +6,7 @@ import type { TaskRunRow, TasksScope } from '../../types.ts';
 import { pickActionNames } from '../choice/pick-action-names.ts';
 import { pickGivenTools } from '../choice/pick-given-tools.ts';
 import { pickGoneActions } from '../choice/pick-gone-actions.ts';
+import { readAncestorIDs } from '../grant/read-ancestor-ids.ts';
 import { pickTaskStatus } from '../operations/pick-task-status.ts';
 import { renderTaskProblem } from '../operations/render-task-problem.ts';
 import { readTaskTools } from '../read-task-tools.ts';
@@ -18,6 +19,7 @@ import { readWhenText } from '../triggers/read-when-text.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
 import { cutToLine } from './cut-to-line.ts';
 import { probeWorking } from './probe-working.ts';
+import { readNamedView } from './read-named-view.ts';
 import { readWaitedForBy } from './read-waited-for-by.ts';
 import { readWaitsFor } from './read-waits-for.ts';
 import type { TaskView } from './task-view.ts';
@@ -68,7 +70,12 @@ export async function readTaskView(
   const isStepping = run === null ? false : await parts.work.isStepping(tx.wired, run.thread_id);
 
   const wait = await parts.waits.read(tx.wired, taskID);
-  const state = await tx.readCauseState([{ type: TASK_SUBJECT_TYPE, id: taskID }]);
+  const above = await readAncestorIDs(tx, taskID);
+
+  // A pause of a task above it holds it too.
+  const state = await tx.readCauseState(
+    [taskID, ...above].map((id) => ({ type: TASK_SUBJECT_TYPE, id })),
+  );
 
   const meter = runs.find((one) => one.limit_meter !== null)?.limit_meter ?? null;
 
@@ -80,7 +87,7 @@ export async function readTaskView(
     state: pickTaskStatus(task.state, {
       isPaused: state.held?.scope === 'cause',
       isAtLimit: meter !== null,
-      isRunning: isAtWork && isWorking,
+      isRunning: isAtWork && isWorking && run?.is_card_held !== 1,
     }),
     isStepping,
     tools: pickGivenTools(tools, pickActionNames(task.definition)).map((tool) => tool.name),
@@ -103,8 +110,9 @@ export async function readTaskView(
       ownerName: reader.ownerName,
     }),
     run: run === null ? null : toOpenRunView(run),
-    waitsFor: run === null ? [] : await readWaitsFor(tx, parts, run),
-    waitedForBy: await readWaitedForBy(tx, taskID),
+    waitsFor: task.state === 'open' ? await readWaitsFor(tx, parts, task, run) : [],
+    waitedForBy: await readWaitedForBy(tx, task),
+    startedBy: task.started_by === null ? null : await readNamedView(tx, task.started_by),
     openActions: reader.openActions.get(taskID) ?? 0,
     lastActiveAtMs: await readLastActiveAtMs(tx, task),
     createdAtMs: task.created_at_ms,

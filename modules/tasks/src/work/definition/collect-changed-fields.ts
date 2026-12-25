@@ -3,6 +3,7 @@ import type { ChangedField } from './types.ts';
 
 const FIELDS = [
   'actions',
+  'places',
   'persona',
   'memory',
   'turns',
@@ -31,6 +32,7 @@ function toFieldTexts(
 ): Readonly<Record<(typeof FIELDS)[number], string>> {
   return {
     actions: toSortedText(definition.actions?.map((action) => action.name)),
+    places: toSortedText(definition.places),
     persona: String(definition.context.persona),
     memory: String(definition.context.memory),
     turns: String(definition.limits.turns),

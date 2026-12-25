@@ -86,7 +86,12 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       testHost.scripted.push(...added);
     },
     createOngoing: async (name: string, brief: string) => {
-      const created = await readYou().act('tasks.create', { name, brief, ongoing: true });
+      const created = await readYou().act('tasks.create', {
+        name,
+        brief,
+        ongoing: true,
+        actions: [],
+      });
 
       invariant(created.kind === 'done', `the create ended ${created.kind}`);
 
@@ -117,6 +122,11 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       });
 
       invariant(created.kind === 'done', `the create ended ${created.kind}`);
+
+      // Your yes to its card, without which no start of it works.
+      const granted = await readYou().act('rules.grant-task', { taskID: created.value.taskID });
+
+      invariant(granted.kind === 'done', `the yes ended ${granted.kind}`);
 
       return created.value;
     },
@@ -172,6 +182,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
           on: 'conversation.quiet',
           match: { from: '09:00', to: '17:00', quietMinutes: 30 },
         },
+        actions: ['conversation.quiet'],
       });
 
       invariant(created.kind === 'done', `the create ended ${JSON.stringify(created)}`);
@@ -335,6 +346,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
           on: 'time.repeats',
           match: { schedule: { repeat: { frequency: 'hourly' } } },
         },
+        actions: [],
       });
 
       invariant(created.kind === 'done', `the create ended ${created.kind}`);
@@ -671,6 +683,7 @@ test('it starts a task the model scheduled once you approve, and reports to you 
             name: 'Compare kettles',
             brief: 'Compare three kettles and report the quietest.',
             when: { on: 'time.at', match: { at } },
+            actions: [],
           },
         },
       ],
@@ -1851,6 +1864,7 @@ test.each([
       name: 'Water the figs',
       brief: 'Water the figs.',
       when: { on: 'time.at', match: { at: new Date(atMs).toISOString() } },
+      actions: [],
     }),
   ],
   [

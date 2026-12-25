@@ -8,9 +8,9 @@ import { toSubjectID } from '../../to-subject-id.ts';
 import type { TaskChangeRow, TasksScope } from '../../types.ts';
 import { TASK_KINDS } from '../constants.ts';
 import { collectChangedFields } from '../definition/collect-changed-fields.ts';
-import { writeTaskChanged } from '../definition/write-task-changed.ts';
-import { writeRulesOffered } from '../grant/write-rules-offered.ts';
-import type { offeredRules } from '../grant/write-rules-offered.ts';
+import type { OfferedRules } from '../grant/to-offered-rules.ts';
+import { writeChange } from '../grant/write-change.ts';
+import { writeFirstCard } from '../grant/write-first-card.ts';
 import type { versionForgottenRefusal } from '../operations/change-refusal.ts';
 import type { nameTakenRefusal, waitRefusal } from '../operations/create-refusal.ts';
 import { writeFirstThread } from '../runs/write-first-thread.ts';
@@ -25,7 +25,7 @@ import type { TaskItem, TaskParts } from '../types.ts';
 import { writeTaskStopped } from '../write-task-stopped.ts';
 
 type Undone =
-  | { readonly kind: 'undone'; readonly rules: z.infer<typeof offeredRules> | null }
+  | { readonly kind: 'undone'; readonly rules: OfferedRules | null }
   | z.infer<typeof versionForgottenRefusal>
   | z.infer<typeof nameTakenRefusal>
   | z.infer<typeof waitRefusal>;
@@ -38,7 +38,7 @@ export async function writeChangeUndone(
   change: TaskChangeRow,
 ): Promise<Undone> {
   if (change.kind === 'scheduled') {
-    await writeTaskStopped(tx, parts, task);
+    await writeTaskStopped(tx, parts, task, 'stopped');
     await writeUndone(tx, task, { changeID: change.change_id, isReopened: false, threadID: null });
 
     return { kind: 'undone', rules: null };
@@ -105,27 +105,38 @@ async function writePutBack(
   const isWhenBack = JSON.stringify(now?.when ?? null) !== JSON.stringify(back.words.when);
   const isSpent = isWhenSpent(tx, parts, task, back.words.when);
 
-  if (isWhenBack && isSpent) {
-    await parts.waits.stop(tx.wired, task.task_id);
-  }
-
-  const changed = await writeTaskChanged(tx, parts, {
+  const changed = await writeChange(tx, parts, {
     task,
     words: back.words,
     definition,
+    fields: [
+      ...(now?.brief === back.words.brief ? [] : ['brief' as const]),
+      ...(isWhenBack ? ['when' as const] : []),
+      ...settings,
+    ],
     isBriefNew: now?.brief !== back.words.brief,
     isWaitSet: !isSpent && (isWhenBack || isHeardAnew),
+    cause: tx.action.cause,
+    isByUser: true,
+    undoes: back.change.change_id,
   });
 
   if (changed.kind === 'refused') {
     return { kind: 'wait-refused', sentence: changed.sentence };
   }
 
-  await writeUndone(tx, task, {
-    changeID: back.change.change_id,
-    isReopened: false,
-    threadID: null,
-  });
+  // A change that waits for a yes is undone once that comes.
+  if (changed.kind === 'changed') {
+    if (isWhenBack && isSpent) {
+      await parts.waits.stop(tx.wired, task.task_id);
+    }
+
+    await writeUndone(tx, task, {
+      changeID: back.change.change_id,
+      isReopened: false,
+      threadID: null,
+    });
+  }
 
   return { kind: 'undone', rules: changed.rules };
 }
@@ -177,7 +188,11 @@ async function writeReopened(
 
   const when = back.words.when;
   const isSpent = isWhenSpent(tx, parts, task, when);
-  const refused = when === null || isSpent ? null : await writeTaskWait(tx, parts, reopened, when);
+
+  const refused =
+    when === null || isSpent
+      ? null
+      : await writeTaskWait(tx, parts, reopened, { when, cause: tx.action.cause });
 
   if (refused !== null) {
     return { kind: 'wait-refused', sentence: refused };
@@ -185,5 +200,5 @@ async function writeReopened(
 
   await writeFirstThread(tx, parts, reopened);
 
-  return { kind: 'undone', rules: await writeRulesOffered(tx, parts, reopened) };
+  return { kind: 'undone', rules: await writeFirstCard(tx, parts, reopened) };
 }

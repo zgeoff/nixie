@@ -10,7 +10,13 @@ test('it warns before the undo of a stop, and offers the rules that the undo too
   const stub = buildStubNixie({
     'tasks.undo': {
       taskID: 'task-1',
-      rules: { changes: ['Let it use shed_dig'], mayStillAsk: [], refused: [], elsewhere: '' },
+      rules: {
+        changes: ['Let it use shed_dig'],
+        mayStillAsk: [],
+        refused: [],
+        refusedPlaces: [],
+        elsewhere: '',
+      },
     },
   });
 

@@ -609,6 +609,7 @@ test('it asks you once by itself for the rules that a task needs, under your rul
       changes: [expect.stringContaining('notebook.forget')],
       mayStillAsk: [],
       refused: [],
+      refusedPlaces: [],
       elsewhere: expect.stringContaining('a place outside nixie'),
     },
     questions: [
