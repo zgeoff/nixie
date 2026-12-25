@@ -803,6 +803,8 @@ test("it gives a task the regular tools and a way back to its starter, and the c
   }).toStrictEqual({
     granted: [
       'actions_list',
+      'calls_list',
+      'calls_ring',
       'code_run',
       'files_look',
       'files_send',
@@ -890,6 +892,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
     ],
     task: [
       'actions_list',
+      'calls_list',
       'code_run',
       'files_look',
       'files_send',
@@ -981,6 +984,8 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'actions_list',
       'backups_read',
       'backups_stage',
+      'calls_brief',
+      'calls_list',
       'code_run',
       'files_look',
       'files_send',

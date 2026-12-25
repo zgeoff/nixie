@@ -11,6 +11,7 @@ import { buildNotebookReplies } from './build-notebook-replies.ts';
 import { buildPlaceReplies } from './build-place-replies.ts';
 import { buildPromptReplies } from './build-prompt-replies.ts';
 import { buildReminderReplies } from './build-reminder-replies.ts';
+import { buildRingReplies } from './build-ring-replies.ts';
 import { buildSkillReplies } from './build-skill-replies.ts';
 import { buildWebReplies } from './build-web-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
@@ -67,6 +68,7 @@ export function buildScriptedReplies(
     ...backup,
     ...codeRun,
     ...draw,
+    ...buildRingReplies(reply),
     ...buildWebReplies(reply),
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
     {

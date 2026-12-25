@@ -1,3 +1,4 @@
+import { isCallThreadID } from '@heynixie/calls';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { ActionOrigin, WiredRead } from '@heynixie/kernel';
 import { memory } from '@heynixie/memory';
@@ -77,9 +78,10 @@ export function buildNixieMemory(needs: NixieMemoryNeeds) {
     },
     probeOwnTurn: (wired, action) => probeOwnTurn(needs, wired, action),
 
-    // The conversation writes the assistant's notes about itself, and a task only when it was given that.
+    // The conversation writes the assistant's notes about itself, and so does a call, where the
+    // assistant talks with you too. A task does only when it was given that.
     readOwnNotesGrant: (wired, threadID) =>
-      threadID === CONVERSATION_THREAD_ID
+      threadID === CONVERSATION_THREAD_ID || isCallThreadID(threadID)
         ? Promise.resolve(true)
         : needs.readTaskOwnNotes(wired, threadID),
   });

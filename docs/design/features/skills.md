@@ -111,7 +111,9 @@ export function skills(options: SkillsOptions) {
 ```ts
 // The distribution
 const readListed = async (wired: WiredRead, threadID: string) =>
-  threadID === CONVERSATION_THREAD_ID ? 'all' : tasked.readTaskSkills(wired, threadID);
+  threadID === CONVERSATION_THREAD_ID || isCallThreadID(threadID)
+    ? 'all'
+    : tasked.readTaskSkills(wired, threadID);
 
 const skilling = skills({
   isOwner, // what anyone else writes is the assistant's
@@ -134,7 +136,7 @@ createTasks({ pickSkills: skilling.pickNamed, … });
 code({ readSkill: skilling.readFolder, … });
 
 // Who may call what
-'skills.read': ['you', 'conversation', 'tasks'],
+'skills.read': ['you', 'conversation', 'tasks', 'calls'],
 'skills.write': ['you', 'conversation'], // a task only reads
 'skills.edit': ['you', 'conversation'],
 'skills.retire': ['you', 'conversation'],
@@ -172,11 +174,12 @@ readonly readListed: WiredReadPort<[threadID: string], 'all' | readonly string[]
 readonly included: readonly { name: string; files: Readonly<Record<string, string>> }[];
 ```
 
-`'all'` is every skill in force that is on. A list is those names alone. A task that names no skills
-has an empty list. `null`, for a thread of any other feature, is none. `readFolder` and every
-operation with a name ask this one port. The catalog and the gate ask it too, each through the reads
-that the app hands them. An operation finds its thread with `findAskingThread(tx.action.cause)`.
-When you ask yourself, there is no thread, and you have every skill in force.
+`'all'`, for the conversation and for a call, is every skill in force that is on. A list is those
+names alone. A task that names no skills has an empty list. `null`, for a thread of any other
+feature, is none. `readFolder` and every operation with a name ask this one port. The catalog and
+the gate ask it too, each through the reads that the app hands them. An operation finds its thread
+with `findAskingThread(tx.action.cause)`. When you ask yourself, there is no thread, and you have
+every skill in force.
 
 - A name off the list is refused as `not-listed`, before a card shows.
 - The list of a task holds names, so it follows a skill that the assistant changes while the task

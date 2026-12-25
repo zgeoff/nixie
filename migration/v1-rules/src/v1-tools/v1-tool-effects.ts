@@ -2,6 +2,8 @@
 // An effect a v1 prepare step could add is listed too: an allow keeps the tool only when it lists
 // every one, and a hold takes it on any one, so the import never lets more through than v1 did.
 export const V1_TOOL_EFFECTS: ReadonlyMap<string, readonly string[]> = new Map([
+  ['call.hang_up', ['write']],
+  ['call.ring', ['write']],
   ['code.run', ['code_run']],
   ['contact.mark_known', ['policy_widen']],
   ['device.add_package', ['install_package']],

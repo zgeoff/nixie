@@ -55,7 +55,7 @@ export async function readFetchTarget(
     return refuseTarget({
       kind: 'failed',
       reason:
-        'nixie keeps a page only for a conversation or a task, and this call comes from neither',
+        'nixie keeps a page only for a conversation, a call or a task, and this fetch comes from none of them',
     });
   }
 

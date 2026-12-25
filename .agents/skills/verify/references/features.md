@@ -15,6 +15,7 @@
 - [skills](feature-skills.md): Read, change, switch off and undo a skill
 - [notebook](feature-notebook.md): Read notes, open a private one, and forget one
 - [reminders](feature-reminders.md): Set, change and forget a reminder, and see it come
+- [calls](feature-calls.md): Talk with the assistant on a call, and answer when it rings
 - [screens](feature-screens.md): Sign a screen in with a code, and show something on it
 - [widgets](feature-widgets.md): Put widgets on a screen, tap one, and forget one
 - [moments](feature-moments.md): Keep a stretch, read it back, and forget it

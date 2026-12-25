@@ -43,6 +43,8 @@ export const V1_TOOL_NAMES: V1ToolNames = {
   'skill.write': { kind: 'renamed', operation: 'skills.write' },
   'skill.edit': { kind: 'renamed', operation: 'skills.edit' },
   'skill.retire': { kind: 'renamed', operation: 'skills.retire' },
+  'call.ring': { kind: 'renamed', operation: 'calls.ring' },
+  'call.hang_up': { kind: 'renamed', operation: 'calls.goodbye' },
   'file.send': { kind: 'renamed', operation: 'code.send-file' },
   'image.draw': { kind: 'renamed', operation: 'images.draw' },
   'image.forget': { kind: 'renamed', operation: 'images.forget' },
