@@ -13,6 +13,7 @@
 - [instructions](feature-instructions.md): Write the persona, and change a prompt part by part
 - [notebook](feature-notebook.md): Browse, retire and forget notes
 - [reminders](feature-reminders.md): Set, change and forget a reminder, and see it come
+- [calls](feature-calls.md): Talk with the assistant on a call, and answer when it rings
 
 ## Approvals
 
