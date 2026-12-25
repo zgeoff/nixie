@@ -14,7 +14,7 @@ export async function readForgetPlan(
   nixie: NixieClient,
   modules: readonly WebModule[],
   subject: SubjectRef,
-  openedResult: ActionResult = null,
+  openedPrivateResult: ActionResult = null,
 ): Promise<ForgetPlan> {
   const read: ReadAct = (name, input) => runRead(nixie, name, input);
 
@@ -23,7 +23,7 @@ export async function readForgetPlan(
       const describing = runWithinLimit(
         nixie,
         { operation: module.name, limitMs },
-        () => module.describeForget?.(subject, read, openedResult) ?? Promise.resolve(null),
+        () => module.describeForget?.(subject, read, openedPrivateResult) ?? Promise.resolve(null),
       );
 
       return { module, answer: await toSettledResult(describing) };

@@ -33,7 +33,7 @@ export interface ForgetConfirmationProps {
   readonly ranBy?: string | null;
 
   // what came back from the action you forget, when you opened its private words
-  readonly openedResult?: ActionResult;
+  readonly openedPrivateResult?: ActionResult;
 
   // the read that showed the subject, which keeps the forget off while it may be old
   readonly shownBy: OperationName;
@@ -44,7 +44,7 @@ export interface ForgetConfirmationProps {
 // Says what a forget takes and leaves, then forgets on a second press. The button waits for the
 // answers, so you read them first, and a module that can't answer never keeps it off.
 export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
-  const plan = useForgetPlan(props.subject, props.openedResult ?? null).data;
+  const plan = useForgetPlan(props.subject, props.openedPrivateResult ?? null).data;
   const call = plan?.call ?? null;
   const press = usePress(call?.operation ?? 'kernel.forget', props.subject.id);
   const isCatchingUp = useCatchingUp(props.shownBy);

@@ -14,7 +14,7 @@ export interface ActionForgetControlProps {
   readonly actionID: string;
 
   // null unless you opened the action's private words
-  readonly openedResult: ActionResult;
+  readonly openedPrivateResult: ActionResult;
   readonly onForgotten: (mayLeaveQuotes: boolean) => void;
 }
 
@@ -52,7 +52,7 @@ export function ActionForgetControl(props: ActionForgetControlProps): ReactNode 
         void queryClient.resetQueries({ queryKey: PRIVATE_WORDS_KEY });
         void readAgain(queryClient, buildOperationKey('kernel.activity'));
       }}
-      openedResult={props.openedResult}
+      openedPrivateResult={props.openedPrivateResult}
     />
   );
 }
@@ -76,7 +76,7 @@ function ActionForgetConfirmation(props: ActionForgetConfirmationProps): ReactNo
       label="Forget this action"
       onClosed={props.onClosed}
       onForgotten={props.onForgotten}
-      openedResult={props.openedResult}
+      openedPrivateResult={props.openedPrivateResult}
       question="Forget this action for good? nixie erases its record of what the action was given and what came back. An action that has not happened yet never will."
       ranBy={left.ranBy}
       shownBy="kernel.result"
