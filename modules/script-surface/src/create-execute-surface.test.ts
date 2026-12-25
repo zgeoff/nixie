@@ -174,7 +174,7 @@ async function setupTest() {
       const host = createSurfaceHost({
         host: running.host.host,
         words,
-        findOperation: running.host.capability().findListing,
+        findListing: running.host.capability().findListing,
       });
 
       return openSurfaces(

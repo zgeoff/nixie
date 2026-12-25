@@ -64,7 +64,7 @@ const signature = await kit.uses.vapid.sign(ref, bytes); // ES256, 64 raw bytes
 
 ```ts
 // The secrets module.
-interface PasswordRules {
+interface PasswordLimits {
   maxLength?: number; // 8 to 64. The password has 24 characters, or this many when fewer
   symbols?: boolean; // true
 }
@@ -73,7 +73,7 @@ interface PutSecret {
   // …existing fields: ref, label, sites, signIn. A key pair takes only label and shortID
   shortID?: string | null; // of the record it belongs to. Given with a new secret, and kept for good
   value?: string; // exactly one of value and make
-  make?: PasswordRules | 'key-pair';
+  make?: PasswordLimits | 'key-pair';
 }
 
 interface KeptSecret {
@@ -101,7 +101,7 @@ const secretsService = secrets.create({
   keyHolder: vault.keyHolder, // left out, no secret can be sealed
   // For browser sign-ins. Left out, nixie refuses to start with a feature that signs in through your browser.
   browsers: {
-    isSessionOpen: signedIn.isSessionOpen,
+    isSessionOpen: devices.isSessionOpen,
     sessionType: SESSION_SUBJECT_TYPE,
     returnURL: buildSignInReturnURL(origin), // null while nixie has no address
   },

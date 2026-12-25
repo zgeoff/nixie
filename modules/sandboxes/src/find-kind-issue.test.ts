@@ -48,8 +48,8 @@ test.each<{ name: string; kind: Partial<PersistentKind>; issue: RegExp }>([
   { name: 'an empty list of hosts', kind: { network: { hosts: [] } }, issue: /names none/u },
   {
     name: 'an account that tunnels and no public network',
-    kind: { tunnels: 'browser' },
-    issue: /names the account browser in tunnels/u,
+    kind: { tunnelAccount: 'browser' },
+    issue: /names the account browser in tunnelAccount/u,
   },
   {
     name: 'network access the runtime lacks',

@@ -74,8 +74,8 @@ await act('vault.read-lock', {});
 // The distribution says what each operation opens. A missing line opens nothing.
 const vault = createVault({
   clock,
-  isPasskeyLive: signedIn.isPasskeyLive,
-  hasPasskeyEnded: signedIn.hasPasskeyEnded, // no for one that nixie holds no record of
+  isPasskeyLive: devices.isPasskeyLive,
+  hasPasskeyEnded: devices.hasPasskeyEnded, // no for one that nixie holds no record of
   readAskedAction: ports.readAskedAction, // finds an action, or the one behind a card
   readActionWork: ports.readActionWork, // says whether an action ended, and what it works for
   opens: { 'wallet.pay': wallet.readRefsToOpen }, // WiredReadPort<[input: unknown], readonly string[]>
@@ -330,29 +330,11 @@ types nothing, and the card asks for your passkey again.
 - **An opened value stays in nixie's memory until its tab leaves the page or closes,** also after
   the attempt ends. The page holds the same value for as long.
 
-## Build order
+## Not built yet
 
-1. The key pair, its copies and the recovery flow, once devices has passkeys and passes the salt.
-2. `lock`, `unlock`, and the key of a tap.
-3. A [locked fill](../core/page-fills.md), last.
-
-Write this test before any other about locks: lock a password, end every passkey with a host code,
-add a new one, type the recovery code, and open the password.
-
-## Done when
-
-- The first test above passes in a real browser with a virtual passkey.
-- Two pages that set up a lock at once leave one key pair, and what the first locked still opens.
-- A stale recovery copy and a stale passkey copy change nothing.
-- An app without the vault starts with no table, operation, worker or page of a lock.
-- `secrets.reveal` shows a locked password with its tap's key, and refuses without it.
-- A key whose passkey ended after the tap opens nothing.
-- After a restart, or a pause and a resume, a queued locked fill types nothing and asks again.
-- While all of nixie is paused, or restored and not yet resumed, `secrets.reveal` shows a locked
-  password with its tap's key.
-- Unlocking and replacing the recovery code each make a backup due.
-- No event, action, log line or error holds an opened value, a tap's key or a recovery code.
-- The v1 tests named in the table pass under their titles.
+- `importLocks` doesn't take the passkeys' copies of the private half.
+- nixie can't type a locked value into a page yet. [The computer](computer.md) is to drive the
+  browser for it.
 
 ## Builder decides
 

@@ -96,7 +96,7 @@ const kit = defineFeature<ComputerTables>()({
   name: 'computer',
   subjects: {
     desktop: { shortIDPrefix: 'dsk', forget: 'never' },
-    view: { shortIDPrefix: 'vue' },
+    view: { shortIDPrefix: 'vue', forget: 'plain' },
     clearing: { shortIDPrefix: 'clr', forget: 'never' }, // nixie forgets it once the site is clear
   },
   migrations: COMPUTER_MIGRATIONS,
@@ -106,7 +106,7 @@ const kit = defineFeature<ComputerTables>()({
       image: options.image,
       limits: options.limits,
       network: 'public',
-      tunnels: 'browser', // the one account whose pages are encrypted
+      tunnelAccount: 'browser', // the one account whose pages are encrypted
       idleMs: 3 * 60_000, // the worker stay-awake holds it for longer
       carryOver: copyDisk, // the profile and the files, without the browser's caches
     }),
@@ -144,7 +144,7 @@ const computer = createComputer({
   image, // NEW setting NIXIE_COMPUTER_IMAGE, by digest
   limits,
   clock,
-  threadID: CONVERSATION_ID,
+  threadID: CONVERSATION_THREAD_ID,
   ownerName: settings.ownerName,
   scanText: secretsService.scanText,
   pageChecks: secretsService.unsealing.pageChecks,
@@ -213,6 +213,7 @@ const click = kit.operation({
       contacts: [], // the browser sends it. nixie sends nothing of its own
       effects: target.isLink ? ['computer.fetch'] : ['computer.fetch', 'computer.send'],
       uses: [DESKTOP], // so a take-over makes it wait
+      price: 0,
     };
   },
   describe: describeClick, // the site, the control and the tab, in words
@@ -242,7 +243,9 @@ const click = kit.operation({
 // the desktop, with the sites still to clear. An action may not once its thread is forgotten, or the
 // view it answered with. The next newest is tried then, so a forgotten page doesn't lock the others.
 async function openDesktop(opening: DesktopOpening | null, signal): Promise<OpenSandbox> {
-  if (opening === null) throw new SendRefusedError('no page is open. Open one first');
+  if (opening === null) {
+    throw new SendRefusedError('no page is open. Open one first', { changed: 'nothing' });
+  }
 
   const desktop = await kit.uses.desktop.open('main', {
     action: opening.actionID,
@@ -250,7 +253,9 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
     whenMoving: 'refuse',
   });
 
-  if (desktop === null) throw new SendRefusedError('the computer is moving to a new version');
+  if (desktop === null) {
+    throw new SendRefusedError('the computer is moving to a new version', { changed: 'nothing' });
+  }
 
   await clearSites(desktop, opening.sitesToClear, signal); // after a forget in the vault
 
@@ -283,10 +288,11 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
   ends with that action.
 - While a restored copy of nixie is held, no opening counts and the desktop stays asleep.
 - `browser-download` also lists `computer.files-changed` in its `recordsUse`.
-- Every operation that waits or is refused while you hold the computer has `uses: [DESKTOP]`. The
-  refused ones look at the take-over in `check`: `browser-open`, `browser-navigate`,
-  `browser-reload`, `browser-close`, `browser-download`, `browser-scroll`, `screen-scroll`,
-  `write-file` and `export-file`.
+- Every send here has `price: 0`. Every operation that waits or is refused while you hold the
+  computer has `uses: [DESKTOP]`, and every other send, a hand-back too, has `uses: []`. The refused
+  ones look at the take-over in `check`: `browser-open`, `browser-navigate`, `browser-reload`,
+  `browser-close`, `browser-download`, `browser-scroll`, `screen-scroll`, `write-file` and
+  `export-file`.
 
 ### The browser
 
@@ -398,7 +404,7 @@ const watch: LiveConnection = {
 };
 
 const takeOver = kit.operation({
-  // It uses no desktop in its impact, so its own hold doesn't stop it.
+  // Its impact has uses: [] and price: 0. It leaves the desktop out, so its own hold doesn't stop it.
   apply: async (tx, input) => {
     await tx.hold(DESKTOP, 'computer.taken-over'); // from here no new act starts
 

@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatMemoryMeta } from './format-memory-meta.ts';
@@ -108,7 +108,7 @@ function MemoryResults(props: MemoryResultsProps): ReactNode {
   }
 
   if (found.isError) {
-    return <p role="alert">The search did not finish. {describeCallError(found.error)}</p>;
+    return <p role="alert">The search did not finish. {describeRequestError(found.error)}</p>;
   }
 
   const mode = formatSearchMode(found.data);

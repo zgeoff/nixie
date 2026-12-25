@@ -70,9 +70,9 @@ export function createTexts(options: TextsOptions) {
   const kit = defineFeature<TextsTables>()({
     name: 'texts',
     subjects: {
-      text: { shortIDPrefix: 'txt' },
+      text: { shortIDPrefix: 'txt', forget: 'plain' },
       number: { shortIDPrefix: 'num', forget: 'never' }, // texts.disconnect ends it
-      send: { shortIDPrefix: 'tsn' }, // one open send, for the probe
+      send: { shortIDPrefix: 'tsn', forget: 'never' }, // one open send, for the probe. It ends with its attempt
     },
     migrations: TEXTS_MIGRATIONS,
     uses: {
@@ -169,8 +169,8 @@ texts_provider_url: https://api.twilio.com
 | `texts.disconnect` | none                                                                                                               | no number is connected                                                                   |
 
 - **Sending** has the number as its one destination, of the kind `phone-number`, and the provider as
-  its contact. The card shows the number and the words, and you can edit the words. `content` is
-  `['body']`.
+  its contact. Its `uses` names the connected number, and its price is 0. The card shows the number
+  and the words, and you can edit the words. `content` is `['body']`.
 - **Connecting** widens access, takes `keySecret` as a secret input and names the provider in
   `contacts`. It asks for an API key because you can revoke that key alone, while the account's main
   token opens everything.
@@ -208,8 +208,8 @@ send: {
   `texts.send-ended`. The note holds only a keyed digest, so a forget of the send's action leaves it
   until the attempt has ended. The probe never answers `missing`, because nixie would then send the
   text again.
-- The provider's own refusal ends the send with its words. A rate limit, a server error or silence
-  is an unknown outcome, as in v1.
+- A definite refusal by the provider ends the send with its words, as a `SendRefusedError` with
+  `changed: 'nothing'`. A rate limit, a server error or silence is an unknown outcome, as in v1.
 
 ### Hearing a text
 
@@ -255,11 +255,11 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
 - **The poll** is a worker that asks every `options.pollIntervalMs`. After a failure it waits a
   minute, then twice as long each time, up to an hour. The poll keeps that wait itself and hands the
   kernel its `failures`, so nixie tries a new key as soon as you connect it. A worker's `backOffMs`
-  would hold the poll asleep even then. The poll uses `runsWhileHeld: 'paused'`, so it goes on in a
-  pause and waits in a restored store. Its `reaches` is the provider, `coveredBy` the action that
-  connected the number. New texts, their firings and the poll's place are one commit. The health
-  page shows a poll that keeps failing, as it shows each worker that does, so texts has no check of
-  its own.
+  would hold the poll asleep even then. The poll uses `runsWhileHeld: 'only-a-pause'`, so it goes on
+  in a pause and waits in a restored store. Its `reaches` is the provider, `coveredBy` the action
+  that connected the number. New texts, their firings and the poll's place are one commit. The
+  health page shows a poll that keeps failing, as it shows each worker that does, so texts has no
+  check of its own.
 - **For a sign-up code**, the tools' own words tell the assistant to set the wait first with a short
   window, type the code, then forget the text. When a site refuses the number, it asks you to take
   over.

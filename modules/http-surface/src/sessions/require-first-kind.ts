@@ -5,11 +5,11 @@ import type { SignInErrors } from './require-signed-in.ts';
 // The session, when it is one of the user's own browsers. Any other kind, such as a wall screen,
 // answers FORBIDDEN.
 export function requireFirstKind(
-  signedIn: SessionPort,
+  signIn: SessionPort,
   session: RequestSession,
   errors: SignInErrors,
 ): RequestSession {
-  if (session.sessionKind !== signedIn.sessionKinds[0].name) {
+  if (session.sessionKind !== signIn.sessionKinds[0].name) {
     throw errors.FORBIDDEN();
   }
 

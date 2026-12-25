@@ -10,24 +10,20 @@ test('it places a note after the replies of the turn it happened in', () => {
         {
           messageID: 'm1',
           atMs: 1000,
-          author: { kind: 'actor', actorID: 'actor-owner' },
-          state: 'present',
+          place: 'opens-turn',
         },
         {
           messageID: 'm2',
           atMs: 3000,
-          author: { kind: 'actor', actorID: 'actor-assistant' },
-          state: 'present',
+          place: 'in-turn',
         },
         {
           messageID: 'm3',
           atMs: 5000,
-          author: { kind: 'actor', actorID: 'actor-owner' },
-          state: 'present',
+          place: 'opens-turn',
         },
       ],
       [note],
-      'actor-owner',
     ),
   ).toStrictEqual(new Map([['m2', [note]]]));
 });
@@ -41,12 +37,10 @@ test('it places a note made after the last message under that message', () => {
         {
           messageID: 'm1',
           atMs: 1000,
-          author: { kind: 'actor', actorID: 'actor-owner' },
-          state: 'present',
+          place: 'opens-turn',
         },
       ],
       [note],
-      'actor-owner',
     ),
   ).toStrictEqual(new Map([['m1', [note]]]));
 });
@@ -58,12 +52,10 @@ test('it leaves out a note older than every message shown', () => {
         {
           messageID: 'm1',
           atMs: 5000,
-          author: { kind: 'actor', actorID: 'actor-owner' },
-          state: 'present',
+          place: 'opens-turn',
         },
       ],
       [{ key: 'n1', atMs: 1000 }],
-      'actor-owner',
     ),
   ).toStrictEqual(new Map());
 });
@@ -78,12 +70,10 @@ test('it groups the notes of one turn oldest first', () => {
         {
           messageID: 'm1',
           atMs: 1000,
-          author: { kind: 'actor', actorID: 'actor-owner' },
-          state: 'present',
+          place: 'opens-turn',
         },
       ],
       [newer, older],
-      'actor-owner',
     ),
   ).toStrictEqual(new Map([['m1', [older, newer]]]));
 });
@@ -98,24 +88,20 @@ test('it ends a turn at a fresh start, with a note from before it above the line
         {
           messageID: 'm1',
           atMs: 1000,
-          author: { kind: 'actor', actorID: 'actor-owner' },
-          state: 'present',
+          place: 'opens-turn',
         },
         {
           messageID: 'm2',
           atMs: 3000,
-          author: { kind: 'sender', sender: 'assistant' },
-          state: 'present',
+          place: 'in-turn',
         },
         {
           messageID: 'line',
           atMs: 5000,
-          author: { kind: 'sender', sender: 'conversation' },
-          state: 'fresh-start',
+          place: 'fresh-start',
         },
       ],
       [before, after],
-      'actor-owner',
     ),
   ).toStrictEqual(
     new Map([
@@ -134,18 +120,15 @@ test('it places a note above a fresh start of the same millisecond', () => {
         {
           messageID: 'm1',
           atMs: 1000,
-          author: { kind: 'actor', actorID: 'actor-owner' },
-          state: 'present',
+          place: 'opens-turn',
         },
         {
           messageID: 'line',
           atMs: 2000,
-          author: { kind: 'sender', sender: 'conversation' },
-          state: 'fresh-start',
+          place: 'fresh-start',
         },
       ],
       [note],
-      'actor-owner',
     ),
   ).toStrictEqual(new Map([['m1', [note]]]));
 });

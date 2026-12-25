@@ -5,7 +5,7 @@ import type { PersistentKind, SandboxKind } from './types.ts';
 // which leaves that check for when it answers.
 export function findKindIssue(
   name: string,
-  kind: SandboxKind & Pick<PersistentKind, 'tunnels'>,
+  kind: SandboxKind & Pick<PersistentKind, 'tunnelAccount'>,
   networks: SandboxRuntime['networks'] | null,
 ): string | null {
   const network = kind.network ?? 'none';
@@ -19,8 +19,8 @@ export function findKindIssue(
     return `${name} has public network and an answer from the host; give it one of the two`;
   }
 
-  if (network !== 'public' && kind.tunnels !== undefined) {
-    return `${name} names the account ${kind.tunnels} in tunnels, which only a kind with public network has`;
+  if (network !== 'public' && kind.tunnelAccount !== undefined) {
+    return `${name} names the account ${kind.tunnelAccount} in tunnelAccount, which only a kind with public network has`;
   }
 
   const needed = typeof network === 'object' ? 'hosts' : network;

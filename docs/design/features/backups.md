@@ -88,7 +88,7 @@ health: createHealth({ clock, checks: [backups.check] });
 
 ```ts
 // NEW: the web module
-export const backupsModule: WebModule = {
+export const backupsModule: WebModule<'backups'> = {
   name: 'backups',
   needs: ['backups.read'],
   watches: [{ eventKindPrefix: 'backups.', operations: ['backups.read'] }],

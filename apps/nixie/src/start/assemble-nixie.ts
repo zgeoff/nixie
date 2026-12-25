@@ -30,7 +30,7 @@ export function assembleNixie(
     policy: built.ruling.policy,
     onAnswered: built.ruling.recordAnswer,
     policyTimeoutMs: POLICY_TIMEOUT_MS,
-    you: actors.owner.id,
+    yourActorID: actors.owner.id,
     whenUnknown: { read: 'fail', change: 'ask' },
     resultsKeptMs: RESULTS_KEPT_MS,
     readFileFacts: built.files.readFileFacts,
