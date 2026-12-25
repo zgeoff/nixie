@@ -51,6 +51,8 @@ test('it reads again each list and record that a forget can take words from, onc
     'google.read-setup',
     'health.read',
     'images.read-settings',
+    'mail.connect',
+    'mail.read-mailbox',
     'models.read',
     'models.read-sign-in',
     'notifications.read',
