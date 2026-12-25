@@ -157,6 +157,7 @@ const screens = createScreens({
   readDeviceName: devices.readDeviceName,
   readLastWriter, // from the thread's record and the action behind it: the browser that sent your last message
   library: images.library, // keeps a saved preview, and says which picture counts as a photo of yours
+  readShortID, // from the running host: the ID that the assistant reads for a picture, for nixie.image
   // for the files of widgets, from the settings file: 256 MiB and 4 GiB unless you change them
   limits: { projectBytes: settings.projectsProjectBytes, totalBytes: settings.projectsTotalBytes },
   readCallSession, // NEW, from calls. Left out until calls lands
@@ -387,8 +388,10 @@ await act('screens.switch', { isOn: true });
 - nixie strips the tags named under Widgets from a page's HTML before it serves the page.
 - Each web page of nixie frames its own origin alone. When a page sends its frame to another
   address, the screen closes the page and reports the error.
-- A declared picture is at `pictures/<file_id>` beside the page, under the ID that the manifest
-  names.
+- A declared picture is at `pictures/<file_id>` beside the page, under its file's full ID. A page
+  gets that address from `nixie.image()`, which takes the full ID, the short ID that the assistant
+  reads, or the picture's v1 ID. nixie looks the short ID up as it serves the page, because nothing
+  translates an ID inside a script.
 - The frame has no session and can't call nixie. It tells the web page around it, which taps with
   the session's own right.
 - A ticket is random, opens one region's page or one picture of a show or an idle scene, and lasts

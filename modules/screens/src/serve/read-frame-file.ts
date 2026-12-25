@@ -1,3 +1,4 @@
+import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import type { FrameAnswer } from '@heynixie/http-surface';
 import { buildPageDocument, parsePackageBundle } from '@heynixie/screen-page';
 import { readPackages } from '../packages/read-packages.ts';
@@ -12,7 +13,7 @@ import { readFileAnswer } from './read-file-answer.ts';
 import type { ReadScreens } from './types.ts';
 
 export interface FrameFileParts {
-  readonly screens: Pick<ScreensParts, 'files' | 'versions'>;
+  readonly screens: Pick<ScreensParts, 'files' | 'options' | 'versions'>;
   readonly read: ReadScreens;
 }
 
@@ -51,7 +52,7 @@ export async function readFrameFile(
 
     return answer === null || path !== (body.manifest.entry ?? DEFAULT_ENTRY)
       ? answer
-      : readEntry(source, body, { answer, origin });
+      : readEntry(parts, source, body, { answer, origin });
   }
 
   if (path.startsWith(PICTURES)) {
@@ -71,6 +72,7 @@ interface Entry {
 }
 
 async function readEntry(
+  parts: FrameFileParts,
   source: PageSource,
   body: WidgetBody,
   entry: Entry,
@@ -81,13 +83,25 @@ async function readEntry(
     return null;
   }
 
+  const readShortID = parts.screens.options.readShortID;
+
+  const images = await parts.read((tx) =>
+    Promise.all(
+      body.images.map(async (image) => {
+        const subject = { type: FILE_SUBJECT_TYPE, id: image.originalID };
+
+        return { ...image, shortID: await readShortID(tx.wired, subject) };
+      }),
+    ),
+  );
+
   const html = entry.answer.body;
 
   return {
     body: buildPageDocument({
       html: typeof html === 'string' ? html : new TextDecoder().decode(html),
       inputs,
-      pictures: buildPicturePaths(body.images, body.manifest.entry ?? DEFAULT_ENTRY),
+      pictures: buildPicturePaths(images, body.manifest.entry ?? DEFAULT_ENTRY),
       sources: (body.manifest.sources ?? []).map((declared) => declared.url),
     }),
     mediaType: 'text/html; charset=utf-8',

@@ -6,6 +6,8 @@ import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
 import type { JsonObject } from '@heynixie/kernel';
+import { screenMessage } from '@heynixie/screen-page';
+import type { ScreenMessage } from '@heynixie/screen-page';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -66,6 +68,96 @@ async function setupTest() {
 
     // Gives the whole result, for an operation that refuses.
     actByName: nixie.you.actByName,
+
+    // Signs a browser in, holds its screen open and shows the newest widget on all of it. Waits for the
+    // page there, and gives its address below the web server's.
+    showWidget: async () => {
+      const hostCommands = nixie.host.capability(nixie.actors.host, [
+        'devices.issue-operator-code',
+      ]);
+
+      const issued = await hostCommands.act('devices.issue-operator-code', {});
+
+      invariant(issued.kind === 'done', 'nixie issued a code');
+
+      const enrolled = await nixie
+        .openCapability({ kind: 'signed-out' })
+        .actByName('devices.enrol', {
+          clientActionID: 'enrol',
+          deviceName: 'desk',
+          code: issued.value.code,
+        });
+
+      invariant(enrolled.kind === 'done', 'the browser is signed in');
+
+      const sessionID = z.object({ sessionID: z.string() }).parse(enrolled.value).sessionID;
+
+      const viewed = await nixie.youOn(sessionID).actByName('screens.view', {});
+
+      invariant(viewed.kind === 'done', 'the browser has a screen');
+
+      const screenID = z.object({ screenID: z.string() }).parse(viewed.value).screenID;
+      const received: ScreenMessage[] = [];
+
+      const handlers = nixie.screens.view.open(
+        { screenID },
+        {
+          sessionID,
+          send: (data) => {
+            const message: unknown = JSON.parse(String(data));
+
+            received.push(screenMessage.parse(message));
+
+            return true;
+          },
+          readWaitingBytes: () => 0,
+          close: () => {},
+        },
+      );
+
+      onTestFinished(() => {
+        handlers.closed();
+      });
+
+      const listed = await act('screens.list-widgets', {});
+
+      const widgetID = z.array(z.object({ widgetID: z.string() })).parse(listed)[0]?.widgetID;
+
+      await act('screens.publish-widget', { widgetID, revision: 1 });
+
+      const added = await act('screens.add-instance', { widgetID, name: 'Pond', inputs: {} });
+
+      const region = { region: 'main', column: 1, row: 1 };
+
+      await act('screens.set-layout', {
+        screenID,
+        columns: ['1fr'],
+        rows: ['1fr'],
+        regions: [region],
+      });
+
+      await act('screens.place', {
+        screenID,
+        region: 'main',
+        instanceID: z.object({ instanceID: z.string() }).parse(added).instanceID,
+      });
+
+      return {
+        waitForPath: (isWanted: (path: string) => boolean = () => true): Promise<string> =>
+          waitFor(() => {
+            const scene = received.findLast((message) => message.kind === 'scene')?.scene;
+            const path = scene?.layout?.regions[0]?.page?.path;
+
+            invariant(path !== undefined && isWanted(path), 'the page is there');
+
+            return path;
+          }),
+      };
+    },
+
+    // One request of a page in a frame, as the web server passes it on.
+    readFrame: (path: string) =>
+      nixie.screens.page.answer(path, { origin: 'https://nixie.example' }),
 
     // Has the conversation's model use one tool, and gives back what the model reads of it.
     runTool: async (name: string, input: JsonObject) => {
@@ -252,6 +344,67 @@ test('it stops the assistant at the allowance of drawing, in words that say when
 
   expect(stopped).toContain('budget reached: images.draw-day. Resets at midnight.');
   expect(ctx.apis.requests).toHaveLength(1);
+});
+
+test('it shows a drawn picture on a page whose script names it by the ID that the assistant read', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+
+  const drawn = await ctx.runTool('images_draw', { prompt: 'a heron at dawn' });
+
+  const fileID = /fle_\w+/u.exec(drawn)?.[0] ?? '';
+
+  await ctx.runTool('tool_search', { query: 'screens_write_widget' });
+
+  await ctx.runTool('screens_write_widget', {
+    name: 'Heron',
+    manifest: { images: [fileID] },
+    put: [{ path: 'index.html', text: `<script>nixie.image('${fileID}')</script>` }],
+  });
+
+  const screen = await ctx.showWidget();
+  const path = await screen.waitForPath();
+  const page = await ctx.readFrame(path);
+
+  // Where the page's own script looks the name up.
+  const address = new RegExp(`"${fileID}":"(?<address>[^"]+)"`, 'u').exec(String(page?.body));
+
+  const folder = path.slice(0, path.indexOf('/'));
+
+  const picture = await ctx.readFrame(`${folder}/${address?.groups?.['address'] ?? ''}`);
+
+  expect(picture?.mediaType).toBe('image/png');
+});
+
+test('it loads an open page again without a picture that you forget on the Images page', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+  await ctx.runTool('images_draw', { prompt: 'a heron at dawn' });
+
+  const [heron] = await ctx.readImages();
+
+  await ctx.act('screens.write-widget', {
+    name: 'Heron',
+    manifest: { images: [heron?.fileID ?? ''] },
+    put: [{ path: 'index.html', text: '<p>Heron</p>' }],
+  });
+
+  const screen = await ctx.showWidget();
+  const before = await screen.waitForPath();
+
+  await ctx.act('images.forget', { imageID: heron?.imageID ?? '' });
+
+  // Only a new address makes a browser load the page again.
+  const after = await screen.waitForPath((path) => path !== before);
+
+  const folder = after.slice(0, after.indexOf('/'));
+
+  const page = await ctx.readFrame(after);
+  const picture = await ctx.readFrame(`${folder}/pictures/${heron?.fileID ?? ''}`);
+
+  expect([page?.mediaType, picture]).toStrictEqual(['text/html; charset=utf-8', null]);
 });
 
 test("it takes a widget's copy of a drawn picture with the picture that you forget", async () => {

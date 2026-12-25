@@ -192,6 +192,7 @@ export function buildNixieFeatures(
       readActionWork: ports.readActionWork,
     }),
     library: imaging.library,
+    readShortID: assistant.readShortID,
     drawing:
       parts.render === undefined
         ? null

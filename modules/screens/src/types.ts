@@ -205,6 +205,10 @@ export interface ScreensOptions {
 
   // Null in a nixie without images, where no picture counts as a photo and no preview can be saved there.
   readonly library: PictureLibrary | null;
+
+  // The ID that the assistant reads for a thing, or null. A page's script names a picture by it, and
+  // nothing turns an ID inside a script into a full one.
+  readonly readShortID: WiredReadPort<[subject: SubjectRef], string | null>;
   readonly limits: ScreensLimits;
 
   // Null in a nixie that draws no previews, which takes no packages either.

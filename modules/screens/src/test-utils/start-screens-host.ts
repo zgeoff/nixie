@@ -167,6 +167,7 @@ export async function startScreensHost(options: ScreensHostOptions = {}) {
       readDeviceName: (_wired, id) => Promise.resolve(sessions.get(id)?.name ?? null),
       readLastWriter: () => Promise.resolve(last.writer),
       library: options.hasImages === false ? null : library,
+      readShortID: (wired, subject) => running.host.host.shortIDs.readShortID(subject, wired),
       drawing:
         options.hasRenderer === false
           ? null
