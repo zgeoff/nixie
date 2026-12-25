@@ -31,7 +31,13 @@ test('it moves a topic with its sub-topics and retired items, and the thread hea
   await ctx.owner.act('memory.retire', { itemID: library.itemID, version: 1 });
 
   const before = await readDoneValue(
-    ctx.assistant.act('memory.context', { threadID: 'thread-1', opens: true, text: '', given: [] }),
+    ctx.assistant.act('memory.context', {
+      threadID: 'thread-1',
+      epoch: 'start',
+      opens: true,
+      text: '',
+      given: [],
+    }),
   );
 
   const moved = await ctx.owner.act('memory.move-topic', {
@@ -42,6 +48,7 @@ test('it moves a topic with its sub-topics and retired items, and the thread hea
   const after = await readDoneValue(
     ctx.assistant.act('memory.context', {
       threadID: 'thread-1',
+      epoch: 'start',
       opens: false,
       text: '',
       given: [],

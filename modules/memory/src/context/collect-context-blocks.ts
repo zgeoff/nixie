@@ -3,12 +3,14 @@ import { ALL_PINS_SHOWN, MEMORY_ITEM_TYPE, SHOWN_NEWS_PREFIX } from '../constant
 import type { ToldPin } from '../inputs/context-input.ts';
 import type { ContextOutput } from '../operations/reads/build-context.ts';
 import { renderIndex } from '../topics/render-index.ts';
-import { MEMORIES_LINE } from './constants.ts';
+import type { RecalledItem } from '../types.ts';
+import { collectMemoryFacts } from './collect-memory-facts.ts';
+import type { MemoryView } from './collect-memory-facts.ts';
+import { formatElementsLine } from './format-elements-line.ts';
 import { formatItemCount } from './format-item-count.ts';
-import { formatMemoryLine } from './format-memory-line.ts';
-import type { MemoryLineView } from './format-memory-line.ts';
+import { renderElements } from './render-elements.ts';
+import { renderMemory } from './render-memory.ts';
 import { renderNews } from './render-news.ts';
-import { renderParts } from './render-parts.ts';
 import { toShownMemory } from './to-shown-memory.ts';
 import { toShownPin } from './to-shown-pin.ts';
 import { toShownUnreadPin } from './to-shown-unread-pin.ts';
@@ -25,7 +27,7 @@ export interface MemoryContextBlock {
   readonly opensAs?: string;
 }
 
-export interface ContextView extends MemoryLineView {
+export interface ContextView extends MemoryView {
   // The pins the thread's next request tells of, so it needs only what changed, or null when it
   // says nothing of them.
   readonly told: readonly ToldPin[] | null;
@@ -35,7 +37,7 @@ export interface ContextView extends MemoryLineView {
 }
 
 // The pins or their changes, the index as a transcript opens, the news, the turn's matches and the
-// step's. Each line has the item's short ID and version, so the model can edit it. Each item is a
+// step's. Each element has the item's short ID and version, so the model can edit it. Each item is a
 // source, so a forget erases the transcript's copy; its shown item names the last words version.
 export function collectContextBlocks(
   output: ContextItems,
@@ -45,16 +47,16 @@ export function collectContextBlocks(
     ...buildPinsBlock(output, view),
     ...buildIndexBlock(output, view),
     ...buildNewsBlock(output, view),
-    ...buildItemsBlock('Memory that may bear on this turn', output.triggered, view),
+    ...buildItemsBlock('Memory that may bear on this turn', output, output.triggered, view),
     ...collectRelatedBlocks(output, view),
   ];
 }
 
 export function collectRelatedBlocks(
-  output: Pick<ContextItems, 'related'>,
-  view: MemoryLineView,
+  output: Pick<ContextItems, 'related' | 'key'>,
+  view: MemoryView,
 ): readonly MemoryContextBlock[] {
-  return buildItemsBlock('Memory that may bear on what you just did', output.related, view);
+  return buildItemsBlock('Memory that may bear on what you just did', output, output.related, view);
 }
 
 function buildPinsBlock(output: ContextItems, view: ContextView): readonly MemoryContextBlock[] {
@@ -94,14 +96,34 @@ function renderPins(items: ContextItems, view: ContextView): string {
   }
 
   return [
-    `From your memory, things you always keep in mind, as they stood when this session opened. ${MEMORIES_LINE}`,
+    `From your memory, things you always keep in mind, as they stood when this session opened. ${formatElementsLine(items.key, view.ownerName)}`,
     ...items.unread.map((item) => formatUnread(item.shortID)),
-    ...renderParts(items.pinned, view.ownerName, (item) => formatMemoryLine(item, view)),
+    ...renderElements(items.pinned, { key: items.key, ownerName: view.ownerName }, (item) =>
+      renderItem(items, item, view),
+    ),
   ].join('\n');
 }
 
 function formatUnread(shortID: string): string {
   return `- [${shortID}] is pinned, and its words could not be read.`;
+}
+
+// One item, after what changed about its pin when that is what the block tells of.
+function renderItem(
+  output: Pick<ContextItems, 'key'>,
+  item: RecalledItem,
+  view: MemoryView,
+  change?: 'pinned' | 'changed',
+): string {
+  return renderMemory({
+    key: output.key,
+    attributes: [
+      ...(change === undefined ? [] : [['change', change] as const]),
+      ...collectMemoryFacts(item, view),
+    ],
+    text: item.text,
+    quote: item.quote,
+  });
 }
 
 // The words for what changed since the thread was told of the pins, or null when nothing did.
@@ -115,10 +137,10 @@ function renderPinChanges(
   const lines = [
     ...items.unread.map((item) => formatUnread(item.shortID)),
     ...items.unpinned.map((item) => `- ${item.isEnded ? 'Ended' : 'Unpinned'} [${item.shortID}]`),
-    ...renderParts(items.pinned, view.ownerName, (item) => {
-      const change = toldIDs.has(item.itemID) ? 'Changed' : 'Pinned';
+    ...renderElements(items.pinned, { key: items.key, ownerName: view.ownerName }, (item) => {
+      const change = toldIDs.has(item.itemID) ? 'changed' : 'pinned';
 
-      return `- ${change} [${item.shortID}]:\n  ${formatMemoryLine(item, view)}`;
+      return renderItem(items, item, view, change);
     }),
   ];
 
@@ -129,7 +151,7 @@ function renderPinChanges(
   const core = items.core;
 
   return [
-    `The pinned memory changed since your last turn. Where these differ from the pinned memory this session opened with, or from anything said earlier, these hold. ${MEMORIES_LINE}`,
+    `The pinned memory changed since your last turn. Where these differ from the pinned memory this session opened with, or from anything said earlier, these hold. ${formatElementsLine(items.key, view.ownerName)}`,
     ...lines,
     `Pinned memory now: ${formatItemCount(core.items)}, ${core.tokens} of ${core.budgetTokens} tokens.`,
   ].join('\n');
@@ -163,7 +185,10 @@ function buildNewsBlock(output: ContextItems, view: ContextView): readonly Memor
     : [
         {
           title: 'Memory news',
-          text: renderNews(news, { ownerName: view.ownerName, leftOut: output.newsLeftOut }),
+          text: renderNews(news, {
+            ownerName: view.ownerName,
+            leftOut: output.newsLeftOut,
+          }),
           sources: toSources(news.filter((item) => item.change !== 'forgotten')),
           shownItems: [
             ...news.flatMap((item) =>
@@ -177,8 +202,9 @@ function buildNewsBlock(output: ContextItems, view: ContextView): readonly Memor
 
 function buildItemsBlock(
   title: string,
+  output: Pick<ContextItems, 'key'>,
   items: ContextItems['related'],
-  view: MemoryLineView,
+  view: MemoryView,
 ): readonly MemoryContextBlock[] {
   return items.length === 0
     ? []
@@ -186,8 +212,10 @@ function buildItemsBlock(
         {
           title,
           text: [
-            MEMORIES_LINE,
-            ...renderParts(items, view.ownerName, (item) => formatMemoryLine(item, view)),
+            formatElementsLine(output.key, view.ownerName),
+            ...renderElements(items, { key: output.key, ownerName: view.ownerName }, (item) =>
+              renderItem(output, item, view),
+            ),
           ].join('\n'),
           sources: toSources(items),
           shownItems: items.map((item) => toShownMemory(item.itemID, item.wordsVersion)),

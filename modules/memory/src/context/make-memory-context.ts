@@ -53,6 +53,7 @@ export function makeMemoryContext(options: MemoryContextOptions): ContextSource 
 
     const result = await query.act('memory.context', {
       threadID: query.threadID,
+      epoch: query.epoch,
       opens,
       text: query.text,
       given: collectGivenItems(query.givenItems),

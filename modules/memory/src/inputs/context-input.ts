@@ -15,6 +15,10 @@ const toldPin = z.strictObject({
 // a pin left out of it would be told again on every turn.
 export const contextInput = z.strictObject({
   threadID: z.string().min(1).describe('The thread the turn belongs to.'),
+  epoch: z
+    .string()
+    .min(1)
+    .describe('What names the transcript: it changes when the thread drops its earlier context.'),
   opens: z.boolean().describe('Whether a transcript opens now, so the index comes too.'),
   text: z
     .string()

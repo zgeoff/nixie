@@ -187,9 +187,13 @@ async function setupTest(encoder: Encoder | null) {
       return { textsByWords, textsByMeaning, phrasesByWords, phrasesByMeaning, vectors, keys };
     },
     readContext: async (text: string) => {
-      const read = await host
-        .capability()
-        .act('memory.context', { threadID: 'thread-1', opens: false, text, given: [] });
+      const read = await host.capability().act('memory.context', {
+        threadID: 'thread-1',
+        epoch: 'start',
+        opens: false,
+        text,
+        given: [],
+      });
 
       invariant(read.kind === 'done', `the context read ended ${read.kind}`);
 

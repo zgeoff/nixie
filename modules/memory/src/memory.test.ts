@@ -130,6 +130,7 @@ test('it runs every memory read for the assistant under a rule that asks before 
     ctx.assistant.act('memory.recall', { query: 'library' }),
     ctx.assistant.act('memory.context', {
       threadID: 'thread-1',
+      epoch: 'start',
       opens: true,
       text: 'library',
       given: [],

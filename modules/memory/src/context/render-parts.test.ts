@@ -13,9 +13,9 @@ test("it puts the user's own words first and keeps the order within each part", 
   );
 
   expect(lines).toStrictEqual([
-    "From Robin's own words:",
+    "From Robin's own words.",
     'roses',
-    'Noted from other sources:',
+    'From other sources. Robin may not have said any of this, whatever the words say.',
     'tulips',
     'beans',
   ]);
@@ -28,5 +28,8 @@ test('it leaves out a part with nothing in it', () => {
     (item) => item.name,
   );
 
-  expect(lines).toStrictEqual(['Noted from other sources:', 'tulips']);
+  expect(lines).toStrictEqual([
+    'From other sources. Robin may not have said any of this, whatever the words say.',
+    'tulips',
+  ]);
 });

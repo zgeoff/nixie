@@ -1,7 +1,8 @@
 import { match } from 'ts-pattern';
 import type { NewsItem } from '../news/news-output.ts';
-import { MEMORIES_LINE } from './constants.ts';
+import { QUOTES_LINE } from './constants.ts';
 import { renderParts } from './render-parts.ts';
+import { toPlainMarks } from './to-plain-marks.ts';
 import { toQuoted } from './to-quoted.ts';
 
 export interface NewsView {
@@ -11,7 +12,7 @@ export interface NewsView {
   readonly leftOut: number;
 }
 
-const OPENING_LINE = `Memory changed outside this conversation. Where a line differs from what you read earlier, the line holds. ${MEMORIES_LINE}`;
+const OPENING_LINE = `Memory changed outside this conversation. Where a line differs from what you read earlier, the line holds. ${QUOTES_LINE}`;
 
 export function renderNews(items: readonly NewsItem[], view: NewsView): string {
   const rest = view.leftOut;
@@ -35,7 +36,10 @@ export function renderNews(items: readonly NewsItem[], view: NewsView): string {
 
 function formatNewsLine(item: NewsItem, ownerName: string): string {
   const name = `[${item.shortID}]`;
-  const text = item.text === null ? 'its words could not be read' : toQuoted(item.text);
+
+  const text =
+    item.text === null ? 'its words could not be read' : toQuoted(toPlainMarks(item.text));
+
   const by = item.by === 'owner' ? ` by ${ownerName}` : '';
 
   return match(item.change)

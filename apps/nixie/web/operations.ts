@@ -2335,6 +2335,7 @@ declare module '@heynixie/contract' {
     readonly 'memory.context': {
       readonly input: {
         readonly threadID: string;
+        readonly epoch: string;
         readonly opens: boolean;
         readonly text: string;
         readonly given: readonly string[];
@@ -3046,6 +3047,7 @@ declare module '@heynixie/contract' {
               readonly quote?: string;
             }
         )[];
+        readonly key: string;
         readonly searchMode: 'keyword' | 'hybrid';
         readonly fallback?: 'rebuilding' | 'encoder-failed';
       };

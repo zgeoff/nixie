@@ -11,6 +11,7 @@ import {
   READS_MEMORY,
   SURFACED_KIND,
 } from '../../constants.ts';
+import { toPlainMarks } from '../../context/to-plain-marks.ts';
 import { recallInput } from '../../inputs/recall-input.ts';
 import type { RecallInput } from '../../inputs/recall-input.ts';
 import { pickTopicSpelling } from '../../items/pick-topic-spelling.ts';
@@ -162,7 +163,7 @@ async function readTopicPage(
   const rows = await readRows(tx, parts, input.subjects);
 
   const held = rows
-    .filter((row) => row.state === 'active' && isUnderTopic(row.topic, topic))
+    .filter((row) => row.state === 'active' && isShownUnder(row.topic, topic))
     .toSorted(
       (left, right) =>
         MEMORY_SUBJECTS.indexOf(left.subject) - MEMORY_SUBJECTS.indexOf(right.subject),
@@ -201,6 +202,11 @@ async function readRows(
   const rows = await readLabelRows(tx, parts.labels);
 
   return subjects === undefined ? rows : rows.filter((row) => subjects.includes(row.subject));
+}
+
+// The assistant may name a topic as the index showed it, with its marks replaced.
+function isShownUnder(held: string, topic: string): boolean {
+  return isUnderTopic(toPlainMarks(held), toPlainMarks(topic));
 }
 
 interface Page<Entry> {

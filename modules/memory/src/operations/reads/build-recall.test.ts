@@ -280,6 +280,23 @@ test('it opens a topic as one line for each item, its sub-topics too, and lists 
   ]);
 });
 
+test('it opens a topic by its name as the index shows it, with its marks replaced', async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Opens at nine',
+      subject: 'owner',
+      topic: 'Cafe \u{201C}Fern\u{201D}',
+    }),
+  );
+
+  const opened = await ctx.assistant.act('memory.recall', { topic: "Cafe 'Fern'" });
+
+  expect(readDone(opened)).toMatchObject({ lines: [{ itemID: written.itemID }] });
+});
+
 test('it counts what the assistant found, and nothing that you read', async () => {
   const ctx = await setupTest();
 
