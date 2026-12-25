@@ -163,6 +163,9 @@ export interface WebModule<Feature extends string> {
   // while it has nothing to say.
   readonly Notice?: ComponentType;
 
+  // One line under a forget that is done, such as whether a backup still holds what you forgot.
+  readonly AfterForget?: ComponentType;
+
   // What a lock that you press would end in any tab of this browser, such as "Your call ends." The
   // page asks before it locks. null for nothing.
   readonly describeLock?: (read: ReadAct) => Promise<string | null>;

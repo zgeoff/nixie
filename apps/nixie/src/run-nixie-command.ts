@@ -121,8 +121,6 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
       filesDir: settings.NIXIE_FILES_DIR ?? null,
       backupDir: settings.NIXIE_BACKUP_DIR ?? null,
       rootKeyPath: settings.NIXIE_ROOT_KEY_PATH ?? null,
-      sendsBackups:
-        settings.NIXIE_BACKUP_DIR !== undefined && settings.NIXIE_BACKUP_EVERY !== 'off',
     });
   }
 
@@ -259,8 +257,6 @@ interface CopyPaths {
   readonly filesDir: string | null;
   readonly backupDir: string | null;
   readonly rootKeyPath: string | null;
-
-  readonly sendsBackups: boolean;
 }
 
 // Chooses the store's adapter, the clock and the ID source for a backup or a restore, which hold
@@ -303,7 +299,6 @@ function runCopyCommand(
     rootKeyPath: paths.rootKeyPath,
     isConfirmed: parsed.isConfirmed,
     print: io.print,
-    sendsBackups: paths.sendsBackups,
     log: makePlainLog(io.print),
     clock,
     ids: systemIDs,

@@ -152,6 +152,7 @@ export function buildNixieFeatures(
 
     // Files in the store are in every copy of it.
     listKeptFiles: parts.fileStorage?.isInStore === false ? files.listKept : null,
+    readZone,
   });
 
   const health = createHealth({

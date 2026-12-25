@@ -41,6 +41,9 @@ export interface BackupsOptions {
     [asked: { readonly savedBeforeMs: number }],
     readonly string[]
   > | null;
+
+  // The user's time zone, for the line about the last backup in the health report.
+  readonly readZone: WiredReadPort<[], string>;
 }
 
 // What a client shows as waiting for the user, in the shape that notifications read.
@@ -52,26 +55,6 @@ export interface WaitingItem {
 
 export interface WaitingRead {
   readonly items: readonly WaitingItem[];
-
-  // When the answer changes with no event, or null when it doesn't.
-  readonly nextAtMs: number | null;
-}
-
-export interface NoticeOptions {
-  readonly everyMs: number;
-  readonly startedAtMs: number;
-}
-
-export interface Notice {
-  readonly cause: 'failed' | 'late' | 'check';
-  readonly sinceMs: number;
-
-  // The oldest set in trouble, so the user hears of one outage once. Null when none was staged.
-  readonly setID: string | null;
-}
-
-export interface PickedNotice {
-  readonly notice: Notice | null;
 
   // When the answer changes with no event, or null when it doesn't.
   readonly nextAtMs: number | null;

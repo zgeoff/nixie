@@ -287,7 +287,6 @@
       "name": "@heynixie/web",
       "version": "0.0.0",
       "dependencies": {
-        "@heynixie/backup-set": "workspace:*",
         "@heynixie/contract": "workspace:*",
         "@orpc/client": "catalog:",
         "@simplewebauthn/browser": "catalog:",

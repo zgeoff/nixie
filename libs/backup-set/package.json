@@ -2,11 +2,10 @@
   "name": "@heynixie/backup-set",
   "version": "0.0.0",
   "private": true,
-  "description": "the backup sets that nixie and the backup job share: their file names, what each file holds, which keys fit which data, and the warning before a resume ends some",
+  "description": "the backup sets that nixie and the backup job share: their file names, what each file holds, and which keys fit which data",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./resume-warning": "./src/resume-warning.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
   "dependencies": {

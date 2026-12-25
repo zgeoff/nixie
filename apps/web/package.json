@@ -15,7 +15,6 @@
     "postinstall": "panda codegen --silent"
   },
   "dependencies": {
-    "@heynixie/backup-set": "workspace:*",
     "@heynixie/contract": "workspace:*",
     "@orpc/client": "catalog:",
     "@simplewebauthn/browser": "catalog:",

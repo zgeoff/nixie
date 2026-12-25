@@ -1460,27 +1460,6 @@ test("it adds each of the backup's files that the files folder lacks, and leaves
   });
 });
 
-test.each([
-  ['warns which backups a resume ends where nixie backs itself up', '1h', 1],
-  ['warns of no backup that a resume ends with scheduled backups off', 'off', 0],
-])('it %s', async (_name, every, warnings) => {
-  const ctx = setupTest();
-
-  await ctx.writeInstalledStore();
-  await ctx.run(['backup', '--to', join(ctx.folder, 'saved')]);
-
-  const code = await ctx.run(['restore', '--from', join(ctx.folder, 'saved'), '--yes'], {
-    NIXIE_BACKUP_DIR: join(ctx.folder, 'shared'),
-    NIXIE_BACKUP_EVERY: every,
-  });
-
-  const told = ctx.lines.filter((line) =>
-    line.startsWith('Do you want a later backup from storage'),
-  );
-
-  expect({ code, warnings: told.length }).toStrictEqual({ code: 0, warnings });
-});
-
 test('it keeps a file you forgot after the backup forgotten through a restore onto the live store, and removes the bytes that the restore brought back', async () => {
   const ctx = setupTest();
 
@@ -2734,7 +2713,7 @@ test('it answers health with each part once a start has checked it', async () =>
         { part: 'store', isReady: true },
         { part: 'disk', isReady: true },
         { part: 'files', isReady: true },
-        { part: 'backups', isReady: true, note: 'backups are off' },
+        { part: 'backups', isReady: true, note: 'Off: this nixie keeps no backups.' },
         { part: 'turns', isReady: true },
         { part: 'models', isReady: true },
         { part: 'work', isReady: true },
@@ -2781,7 +2760,7 @@ test('it names the sandboxes in its health when their host is away as nixie star
       { part: 'disk', isReady: true },
       { part: 'files', isReady: true },
       { part: 'sandboxes', isReady: false, reason: 'The sandbox host does not answer.' },
-      { part: 'backups', isReady: true, note: 'backups are off' },
+      { part: 'backups', isReady: true, note: 'Off: this nixie keeps no backups.' },
       { part: 'turns', isReady: true },
       { part: 'models', isReady: true },
       { part: 'work', isReady: true },
