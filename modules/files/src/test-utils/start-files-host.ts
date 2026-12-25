@@ -184,6 +184,10 @@ export async function startFilesHost(changed: Partial<FilesOptions> = {}) {
         fileID,
       ),
 
+    // Reads what a file was made with, as a feature does before it saves a copy.
+    readMadeWith: (fileID: string) =>
+      running.host.host.readPorts((wired) => current.parts.shed.files.readMadeWith(wired, fileID)),
+
     // Reads a file's facts in the transaction of an operation's check, for the thread that acts.
     readInfoInCheck: (threadID: string, fileID: string) =>
       running.host.read(current.parts.shed.feature, (tx) =>

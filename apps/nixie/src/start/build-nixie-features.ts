@@ -10,6 +10,7 @@ import type { OperationsOf, WiredRead } from '@heynixie/kernel';
 import { createLogExport } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
 import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
+import { isPublicHost } from '@heynixie/network';
 import { canHoldRegistration, createNotifications } from '@heynixie/notifications';
 import { createFrankfurterRates } from '@heynixie/rates-frankfurter';
 import { createRules } from '@heynixie/rules';
@@ -22,6 +23,7 @@ import { createSpending } from '@heynixie/spending';
 import { createVault } from '@heynixie/vault';
 import type { Vault } from '@heynixie/vault';
 import invariant from 'tiny-invariant';
+import { buildComputerFeature } from '../computer/build-computer-feature.ts';
 import { buildNixieFiles } from '../files/build-nixie-files.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import type { NixieAssistantNeeds, NixieReach } from '../loop/build-nixie-assistant.ts';
@@ -123,12 +125,18 @@ export function buildNixieFeatures(
   const own = buildNixieServices(readZone, {
     runtime: pickSandboxRuntime(parts),
     guestProxies: parts.guestProxies ?? null,
-    scan: makeGuestScan(secretsService.scanText),
+    scan: makeGuestScan(
+      secretsService.scanText,
+      secretsService.unsealing.pageChecks.findRequestRefusal,
+    ),
     onFailure: sandboxLog.logSandboxFailure,
   });
 
   const searching = buildNixieSearch(parts.encoder ?? null, parts.ownerName ?? null, log);
-  const places = buildNixiePlaces(actors);
+
+  // The browser that the assistant drives could be showing your places page.
+  const readIsActing = (): Promise<boolean> => Promise.resolve(computer.readIsActing());
+  const places = buildNixiePlaces(actors, readIsActing);
   const ruleSettings = parts.ruleSettings ?? RULE_SETTINGS;
 
   const ruling = createRules({
@@ -202,6 +210,18 @@ export function buildNixieFeatures(
     listSurfaces,
   });
 
+  const computer = buildComputerFeature({
+    computer: parts.computer,
+    settings: parts.computerSettings,
+    clock: parts.clock,
+    threadID: CONVERSATION_THREAD_ID,
+    ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
+    scanText: secretsService.scanText,
+    pageChecks: secretsService.unsealing.pageChecks,
+    wasTyped: assistant.threads.wasTyped,
+    timeZone: () => parts.homeZone,
+  });
+
   const imaging = buildNixieImages({
     isOwner: assistant.isOwner,
     isCodeFile: assistant.isCodeFile,
@@ -249,6 +269,8 @@ export function buildNixieFeatures(
     },
     packageRegistry: parts.screensPackageRegistry ?? PACKAGE_REGISTRY,
     scanText: secretsService.scanText,
+    isPublicSite: (site) =>
+      parts.network?.localOrigins.has(site) !== true && isPublicHost(new URL(site).hostname),
   });
 
   const backups = createBackups({
@@ -276,7 +298,7 @@ export function buildNixieFeatures(
   });
 
   const notifications = createNotifications({
-    sources: [ruling.waiting],
+    sources: [ruling.waiting, computer.waiting],
     origin,
     readZone,
     batchSeconds: parts.noticeBatchSeconds ?? NOTICE_WAITS.batchSeconds,
@@ -324,6 +346,7 @@ export function buildNixieFeatures(
     spending,
     calls,
     assistant,
+    computer,
     screens,
     health,
     backups,
@@ -339,6 +362,7 @@ export function buildNixieFeatures(
       backups.feature,
       vault.feature,
       notifications.feature,
+      computer.feature,
       calls.feature,
       ...assistant.features,
       screens.feature,
@@ -355,19 +379,27 @@ export function buildNixieFeatures(
   };
 }
 
-// The one service runs the sandboxes of the model, of its code, of its scripts, of the previews and
-// of the pages it reads, so all name one runtime.
+// The one service runs the sandboxes of the model, of its code, of the computer, of its scripts, of
+// the previews and of the pages it reads, so all name one runtime.
 function pickSandboxRuntime(
-  parts: Pick<NixieParts, 'model' | 'code' | 'render' | 'scripts' | 'pages'>,
+  parts: Pick<NixieParts, 'model' | 'code' | 'computer' | 'render' | 'scripts' | 'pages'>,
 ): NixieRuntime | null {
-  const users = [parts.model?.sandboxes, parts.code, parts.render, parts.scripts, parts.pages];
+  const users = [
+    parts.model?.sandboxes,
+    parts.code,
+    parts.computer,
+    parts.render,
+    parts.scripts,
+    parts.pages,
+  ];
+
   const named = users.flatMap((user) => (user === undefined ? [] : [user.runtime]));
 
   const runtimes = new Set(named);
 
   invariant(
     runtimes.size <= 1,
-    'the model, its code, its scripts, the previews and its pages run on one sandbox runtime',
+    'the model, its code, the computer, its scripts, the previews and its pages run on one sandbox runtime',
   );
 
   return named[0] ?? null;

@@ -161,6 +161,37 @@ test('it copies a file that you can open, and loses the copy when you forget the
   ]);
 });
 
+test('it keeps nothing that a copied page names outside the copy itself', async () => {
+  const ctx = await setupTest();
+
+  const added = await ctx.edit(1, {
+    put: { path: 'index.html', text: '<script src="absent.js"></script>' },
+  });
+
+  const written = await ctx.readText('index.html');
+
+  invariant(written.kind === 'done', 'the page has a text');
+
+  const fileID = written.sources?.find((source) => source.type === 'files.file')?.id;
+
+  const copied = await ctx.edit(2, { put: { path: 'index.html', fileID } });
+  const payloads = await ctx.readKind('screens.widget-edited');
+
+  expect([added, copied, payloads]).toMatchObject([
+    { kind: 'done' },
+    { kind: 'done' },
+    [
+      {
+        kind: 'present',
+        payload: {
+          body: { needs: { problems: ['index.html: the widget has no file absent.js'] } },
+        },
+      },
+      { kind: 'present', payload: { body: { needs: { problems: [] } } } },
+    ],
+  ]);
+});
+
 test('it reads the text of a copied file apart from what the assistant wrote, after a change of it too', async () => {
   const ctx = await setupTest();
   const written = await ctx.readText('index.html');
@@ -246,4 +277,26 @@ test('it forgets a retired widget with every revision and file, and nothing else
     [{ name: 'Moon', widgetID: moon.widgetID }],
     ['erased', 'present'],
   ]);
+});
+
+test('it keeps a text as plain text when the ending of its path gives no type', async () => {
+  const ctx = await setupTest();
+
+  await ctx.edit(
+    1,
+    { put: { path: 'notes', text: 'Low at six.' } },
+    { put: { path: 'data.yaml', text: 'port: North' } },
+    { put: { path: 'chart.css', text: 'p {}' } },
+  );
+
+  const read = await ctx.conversation.run('screens.read-widget', { widgetID: ctx.widgetID });
+
+  expect(read).toMatchObject({
+    files: [
+      { path: 'chart.css', mediaType: 'text/css' },
+      { path: 'data.yaml', mediaType: 'text/plain' },
+      { path: 'index.html', mediaType: 'text/html' },
+      { path: 'notes', mediaType: 'text/plain' },
+    ],
+  });
 });

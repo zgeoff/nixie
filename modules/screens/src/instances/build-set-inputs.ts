@@ -16,7 +16,11 @@ import { writeInstance } from './write-instance.ts';
 const input = z.strictObject({
   instanceID: instanceIDField,
   name: nameInput.describe('A new name for it. Left out, the name stays.').optional(),
-  merge: inputsField.describe('The inputs to change. The others stay.').optional(),
+  merge: inputsField
+    .describe(
+      'The inputs to change, such as {"city": "Hobart"}. Each one replaces the whole old value, what is nested in it too. The others stay.',
+    )
+    .optional(),
   replace: inputsField.describe('All of its inputs, in place of merge.').optional(),
 });
 
@@ -56,7 +60,7 @@ export function buildSetInputs(kit: ScreensKit, parts: ScreensParts) {
 
   return kit.operation({
     description:
-      'Changes the inputs or the name of one instance, on every screen that shows it, at once. It returns how many open pages have it, and how many of them listen for a change of inputs. A page that listens to none is loaded again. To change what the page itself does, use screens_edit_widget. To send it something that is not kept, use screens_send_to_page.',
+      "Changes the inputs or the name of one instance, on every screen that shows it, at once. It returns how many open pages have it as mounted, and how many of them handle a change of inputs as listening. A page that doesn't handle one goes on showing the old inputs until it loads again. To change what the page itself does, use screens_edit_widget. To send it something that is not kept, use screens_send_to_page. Neither count confirms that a page took the change in.",
     input,
     content: ['name', 'merge', 'replace'],
     output: z.object({ mounted: count, listening: count }),
