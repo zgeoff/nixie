@@ -118,9 +118,9 @@ interface ImagesOptions {
   readonly defaults: ImagesSettings; // what holds until you change it
   readonly isOwner: (actor: Actor) => boolean; // whether you act, as memory takes it
 
-  // Whether a code run wrote the file, so it is no photo of yours. The code feature fills it. Left
-  // out, every imported picture counts as a photo.
-  readonly isCodeFile?: WiredReadPort<[fileID: string], boolean>;
+  // Whether a code run wrote the file and was given no file, so it is no photo of yours. The code
+  // feature fills it. Left out, every imported picture counts as a photo.
+  readonly isDrawnByCode?: WiredReadPort<[fileID: string], boolean>;
   readonly paid: PaidPort; // the port that spending fills
   readonly clock: Clock; // times the waits between the tries of one draw
 }
@@ -170,7 +170,7 @@ const images = createImages({
     },
   },
   isOwner,
-  isCodeFile: codeRuns.isCodeFile, // NEW in modules/code
+  isDrawnByCode: codeRuns.isDrawnByCode, // NEW in modules/code
   paid: spending.paidFor('images.draw'),
   clock: options.clock,
 });
@@ -284,7 +284,9 @@ const draw = kit.operation({
   answers it before it draws.
 - **The card** shows the provider, the prompt, the size and each picture that would go. "Always
   allow" on it lets later draws from any photo go to that provider, at up to the same price.
-- **A picture counts as your photo** when it was imported from a file that no code run wrote, when
+- **A picture counts as your photo** when it was imported from a file, unless a code run wrote that
+  file and was given no file itself. A code run that gets your photo can crop it, so what it writes
+  still counts. A chart from a table that you sent counts too, and asks. A picture also counts when
   another feature kept it and said that it shows one, and when it was drawn from such a picture or
   with one as a reference. An import of a file that the library itself holds keeps the mark of that
   picture. `has_photo` stores this with each picture, so a long chain of edits needs no walk.
@@ -330,15 +332,16 @@ can be named, pinned and edited at once.
 
 `library.isPhoto(tx, fileID)` says whether a picture must be treated as a photo of yours. For a file
 that the library holds, it gives that picture's mark. For any other image it gives `true`, unless
-`isCodeFile` says that a code run wrote it. It gives `false` for a file that is no image, and for
-one that the thread asking can't open. An import takes its mark from the same function. It takes the
-transaction of the caller's own check or `apply`, which says who asks. A feature that copies a file
-asks as it copies, and keeps the answer with the copy, so the answer still stands once the original
-is forgotten.
+`isDrawnByCode` says that a code run made it from no file. It gives `false` for a file that is no
+image, and for one that the thread asking can't open. An import takes its mark from the same
+function. It takes the transaction of the caller's own check or `apply`, which says who asks. A
+feature that copies a file asks as it copies, and keeps the answer with the copy, so the answer
+still stands once the original is forgotten.
 
-`isCodeFile` is a read port that `modules/code` returns beside its feature, over its built table
-`code_outputs`. The table has a row for each file that a code run wrote, the imported ones included.
-`isPhoto` calls the port with `tx.wired`, so it reads in the caller's own transaction.
+`isDrawnByCode` is a read port that `modules/code` returns beside its feature, over its built table
+`code_outputs`. The table has a row for each file that a code run wrote, the imported ones included,
+and says whether that code run was given a file (NEW). `isPhoto` calls the port with `tx.wired`, so
+it reads in the caller's own transaction.
 
 ### What is stored
 
@@ -446,7 +449,7 @@ nixie adds nothing to a turn for images. With no provider connected, the assista
 
 Nothing of the feature is built. The files service, sends, secrets and the thumbnail route are. It
 waits for the web client's own step, which brings `Thumbnail`, for `paid` from
-[spending](spending.md), and for `isCodeFile` from [code runs](scripts.md).
+[spending](spending.md), and for `isDrawnByCode` from [code runs](scripts.md).
 
 1. The library, with v1's `convert-to-png.ts` and its few lines for padding: `pad-png.ts`,
    `encode-png.ts` and `read-png-pixels.ts`. Import, list, read, name, pin, unpin and forget, with
@@ -474,8 +477,9 @@ takes the place of `model.list`.
 
 The tests cover the rule on photos. A draw that sends a picture which counts as your photo asks,
 whether the picture is the source or a reference. A draw from words alone doesn't ask, and neither
-does an edit of a picture that was drawn from words alone or that a code run wrote. The test of
-`follow-sources` forgets a message and a code run, and sees each import go and the edits stay.
+does an edit of a picture that was drawn from words alone, or that a code run made from no file. An
+edit of a photo that a code run cropped asks. The test of `follow-sources` forgets a message and a
+code run, and sees each import go and the edits stay.
 
 `bun verify` proves it on the local build, with a stub provider and v1's `script-reply --draw`
 brought over:
