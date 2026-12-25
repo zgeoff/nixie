@@ -17,7 +17,7 @@ const takenClear = z.object({ connection: z.string(), thread: z.string().nullabl
 
 // how: who or what ended it. lastTab: the newest tab that the user left open.
 const handedClear = z.object({
-  how: z.enum(['handed-back', 'taken-back', 'idle', 'lost']),
+  how: z.enum(['handed-back', 'taken-back', 'closed', 'idle', 'lost']),
   lastTab: z.string().nullable(),
 });
 

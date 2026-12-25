@@ -24,13 +24,22 @@ export interface ExpectedWatch {
   readonly facts: DesktopFacts;
 }
 
+export interface LiveHolder {
+  readonly connectionID: string;
+  lastInputAtMs: number;
+  hasInput: boolean;
+
+  // when the page closed, or null while it is open
+  closedAtMs: number | null;
+}
+
 // The live views and the take-over of this start of nixie. A restart ends every one of them.
 export interface LiveDesk {
   readonly expected: Map<string, ExpectedWatch>;
   readonly watches: Map<string, LiveWatch>;
 
   // The page that holds the desktop, or null. Its input stops a moment before the take-over ends.
-  holder: { readonly connectionID: string; lastInputAtMs: number; hasInput: boolean } | null;
+  holder: LiveHolder | null;
 
   // What the assistant last heard of the live view.
   isToldWatched: boolean;

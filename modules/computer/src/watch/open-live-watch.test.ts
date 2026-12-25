@@ -78,6 +78,21 @@ test('it lifts every key that the page still presses as the page closes', async 
   });
 });
 
+test('it tells the other pages that nobody holds the desktop once the page that held it closes', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.openPage();
+  const other = await ctx.openPage();
+
+  await ctx.user.act('computer.take-over', { connectionID: page.connectionID });
+
+  page.close();
+
+  expect(other.news.slice(-2)).toStrictEqual([
+    { kind: 'control', holder: 'elsewhere' },
+    { kind: 'control', holder: 'nobody' },
+  ]);
+});
+
 test('it closes a page that floods it', async () => {
   const ctx = await setupTest();
   const page = await ctx.openPage();

@@ -13,8 +13,9 @@ import { tellThread, toSentenceStart } from './tell-thread.ts';
 export type HandBackRead = Extract<GuestReply, { kind: 'handed-back' }>;
 
 export interface HandBack {
-  // taken-back: the assistant ended it. idle: nobody used it. lost: nixie restarted.
-  readonly how: 'handed-back' | 'idle' | 'lost' | 'taken-back';
+  // taken-back: the assistant ended it. closed: the page that held it closed. idle: nobody used it.
+  // lost: nixie restarted.
+  readonly how: 'closed' | 'handed-back' | 'idle' | 'lost' | 'taken-back';
   readonly read: HandBackRead | null;
 }
 

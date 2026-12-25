@@ -1,7 +1,7 @@
 import type { ConnectionHandlers, ConnectionSocket } from '@heynixie/http-surface';
 import type { ActionID } from '@heynixie/kernel';
 import { ignoreRejection, toTagged } from '@zgeoff/std';
-import { buildControlNews } from '../control/create-live-desk.ts';
+import { buildControlNews, writeClosed } from '../control/create-live-desk.ts';
 import type { ExpectedWatch, LiveDesk, PageNews } from '../control/types.ts';
 import { connectDesktop, openWithAction } from '../session/open-desktop.ts';
 import type { Desktop, DesktopPlan } from '../session/open-desktop.ts';
@@ -195,7 +195,7 @@ export function openLiveWatch(
       }
     },
     closed: () => {
-      live.watches.delete(run.connectionID);
+      writeClosed(live, run.connectionID, plan.now());
 
       // Once the stream is open, the desktop has to stay reachable for the releases.
       if (state.stream === null) {

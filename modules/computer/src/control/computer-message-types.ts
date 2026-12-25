@@ -29,7 +29,7 @@ const handedBack = threads.messages.type({
   pickShownAs: () => WORK_ELEMENT,
   value: z.object({
     ownerName,
-    how: z.enum(['handed-back', 'taken-back', 'idle', 'lost']),
+    how: z.enum(['handed-back', 'taken-back', 'closed', 'idle', 'lost']),
     minutes: z.int(),
     hasRestarted: z.boolean(),
 
@@ -47,6 +47,7 @@ const handedBack = threads.messages.type({
     const first = {
       'handed-back': `${shown.ownerName} handed the computer back after ${minutes}.`,
       'taken-back': `You took the computer back after ${minutes}.`,
+      closed: `The computer came back to you after ${minutes}, because ${shown.ownerName} closed the page that held it.`,
       idle: `The computer came back to you after ${minutes}, because nobody used it.`,
       lost: 'The computer came back to you when nixie restarted, and its tabs are closed.',
     }[shown.how];

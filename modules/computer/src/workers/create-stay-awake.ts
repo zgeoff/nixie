@@ -8,6 +8,7 @@ import {
 import { askHandBack } from '../control/ask-hand-back.ts';
 import type { ControlPlan } from '../control/build-take-over.ts';
 import { tellThread, toSentenceStart } from '../control/tell-thread.ts';
+import type { LiveHolder } from '../control/types.ts';
 import { writeHandBack } from '../control/write-hand-back.ts';
 import type { HandBackRead } from '../control/write-hand-back.ts';
 import { connectWith, openWithLast } from '../session/open-desktop.ts';
@@ -67,7 +68,8 @@ export function createStayAwake(plan: StayAwakePlan): Worker<ComputerScope> {
 
 type WorkerContext = Parameters<Worker<ComputerScope>['work']>[0];
 
-// Ends a take-over that nixie's restart cut off, and one that nobody used for a while.
+// Ends a take-over that nixie's restart cut off, one whose page closed, and one that nobody used for a
+// while.
 async function endTakeOver(plan: StayAwakePlan, kept: Kept, context: WorkerContext): Promise<void> {
   const control = await context.read(readControl);
 
@@ -85,9 +87,11 @@ async function endTakeOver(plan: StayAwakePlan, kept: Kept, context: WorkerConte
     return;
   }
 
-  if (!holder.hasInput || context.atMs < getIdleAtMs(plan, holder.lastInputAtMs)) {
+  if (!holder.hasInput || context.atMs < getEndsAtMs(plan, holder)) {
     return;
   }
+
+  const how = holder.closedAtMs === null ? 'idle' : 'closed';
 
   holder.hasInput = false;
 
@@ -98,11 +102,16 @@ async function endTakeOver(plan: StayAwakePlan, kept: Kept, context: WorkerConte
   const guest = watch?.guest ?? kept.desktop?.guest ?? null;
   const read = guest === null ? null : await readIdle(guest);
 
-  await context.write((tx) => writeHandBack(tx, plan, { how: 'idle', read }));
+  await context.write((tx) => writeHandBack(tx, plan, { how, read }));
 }
 
-function getIdleAtMs(plan: StayAwakePlan, lastInputAtMs: number): number {
-  return lastInputAtMs + (plan.handBackAfterMs ?? HAND_BACK_AFTER_MS);
+// How long a page of the user has to take over again, once the page that held the desktop closed.
+const CLOSED_FOR_MS = 60_000;
+
+function getEndsAtMs(plan: StayAwakePlan, holder: LiveHolder): number {
+  return holder.closedAtMs === null
+    ? holder.lastInputAtMs + (plan.handBackAfterMs ?? HAND_BACK_AFTER_MS)
+    : holder.closedAtMs + CLOSED_FOR_MS;
 }
 
 const GUEST_LIMIT_MS = 10_000;
@@ -288,7 +297,7 @@ function pickNextAtMs(plan: StayAwakePlan, facts: Facts, untilMs: number | null)
 
   const times = [
     facts.control?.ask_lapses_at_ms ?? Infinity,
-    holder === null ? Infinity : getIdleAtMs(plan, holder.lastInputAtMs),
+    holder === null ? Infinity : getEndsAtMs(plan, holder),
     untilMs ?? Infinity,
   ];
 

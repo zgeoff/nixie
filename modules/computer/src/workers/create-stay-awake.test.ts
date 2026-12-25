@@ -102,6 +102,57 @@ test('it ends a take-over that nobody used for 30 minutes', async () => {
   expect(JSON.stringify(heard)).not.toContain('what the window says');
 });
 
+test('it ends a take-over a minute after its page closed', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.openPage();
+
+  await ctx.user.act('computer.take-over', { connectionID: page.connectionID });
+
+  page.close();
+  ctx.clock.advance(59_000);
+
+  await ctx.runWorker('computer.stay-awake');
+
+  const early = await ctx.user.act('computer.read', {});
+
+  ctx.clock.advance(1000);
+
+  await ctx.runWorker('computer.stay-awake');
+
+  const heard = await ctx.readHeard();
+
+  expect(early).toMatchObject({ value: { hold: { sinceMs: expect.any(Number) } } });
+
+  expect(heard).toContainEqual(
+    expect.objectContaining({
+      type: 'computer.handedBack',
+      value: expect.objectContaining({ how: 'closed', minutes: 1 }),
+    }),
+  );
+});
+
+test('it leaves the take-over with the page that took over after the first closed', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.openPage();
+
+  await ctx.user.act('computer.take-over', { connectionID: first.connectionID });
+
+  first.close();
+
+  const second = await ctx.openPage();
+  const taken = await ctx.user.act('computer.take-over', { connectionID: second.connectionID });
+
+  ctx.clock.advance(120_000);
+
+  await ctx.runWorker('computer.stay-awake');
+
+  const handed = await ctx.user.act('computer.hand-back', { connectionID: second.connectionID });
+  const ran = await ctx.assistant.act('computer.run', { command: 'ls' });
+
+  expect(second.news[0]).toStrictEqual({ kind: 'control', holder: 'nobody' });
+  expect([taken.kind, handed.kind, ran.kind]).toStrictEqual(['done', 'done', 'done']);
+});
+
 test('it ends a take-over that a restart of nixie cut off', async () => {
   const ctx = await setupTest();
   const page = await ctx.openPage();
