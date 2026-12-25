@@ -193,6 +193,15 @@ test.each([
     JSON.stringify({ 'SKILL.md': 'Turn it weekly.\n' }),
     'written-skill-unreadable',
   ],
+  [
+    'an escaped hidden character that shows once its header is written again',
+    'f45381be2a19011321262854f59fe02f01e06a29d1d37ec6bd300c161e8f667e',
+    JSON.stringify({
+      'SKILL.md':
+        '---\nname: compost\ndescription: Turns the heap.\n"covered-tools": [time.now]\nmetadata:\n  a: "q\\u200Bz"\n---\nTurn it weekly.\n',
+    }),
+    'written-skill-unreadable',
+  ],
 ])('#collectDefinitionsPlan refuses a written skill with %s', (_case, skillHash, files, code) => {
   const plan = collectDefinitionsPlan(
     {

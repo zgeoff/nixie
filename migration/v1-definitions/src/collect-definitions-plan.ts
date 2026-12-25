@@ -1,6 +1,5 @@
 import { checkWrittenSkill } from '@heynixie/skills';
 import type { ConversionItem } from '@heynixie/v1-import/extension';
-import invariant from 'tiny-invariant';
 import { collectDefinitionsAccounts } from './collect-definitions-accounts.ts';
 import { buildUncoveredItems } from './convert/build-uncovered-items.ts';
 import { collectConversionPlan } from './convert/collect-conversion-plan.ts';
@@ -187,13 +186,9 @@ function toImportedSkill(
         );
 
   if (files === null || checked === null || checked.kind === 'refused') {
-    return {
-      kind: 'refused',
-      refusal: {
-        code: 'written-skill-unreadable',
-        detail: `the written skill ${row.name} fails v2's skill checks${checked?.kind === 'refused' ? ` (${checked.problems.join('; ')})` : ''}. Retire it in v1, or fix its files there, then stop v1 and import again.`,
-      },
-    };
+    const problems = checked?.kind === 'refused' ? checked.problems : [];
+
+    return refuseUnreadable(row.name, problems);
   }
 
   if (checked.skill.version !== row.skill_hash) {
@@ -217,7 +212,10 @@ function toImportedSkill(
     })),
   );
 
-  invariant(converted.kind === 'checked', `the skill ${row.name} fails once its tools are renamed`);
+  // A header that has to be written out again shows a character that v1's text held as an escape.
+  if (converted.kind === 'refused') {
+    return refuseUnreadable(row.name, converted.problems);
+  }
 
   return {
     kind: 'imported',
@@ -252,6 +250,18 @@ function parseFiles(text: string): Readonly<Record<string, string>> | null {
   return entries.every(([, value]) => typeof value === 'string')
     ? Object.fromEntries(entries.map(([path, value]) => [path, String(value)]))
     : null;
+}
+
+function refuseUnreadable(name: string, problems: readonly string[]): ImportedOrRefused {
+  const found = problems.length === 0 ? '' : ` (${problems.join('; ')})`;
+
+  return {
+    kind: 'refused',
+    refusal: {
+      code: 'written-skill-unreadable',
+      detail: `the written skill ${name} fails v2's skill checks${found}. Retire it in v1, or fix its files there, then stop v1 and import again.`,
+    },
+  };
 }
 
 // v1 ran an approved prompt or persona override only once its export merged into the definitions
