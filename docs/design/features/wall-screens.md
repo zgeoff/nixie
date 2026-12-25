@@ -529,12 +529,12 @@ The feature is built, except for the parts that wait for another feature. The pr
 preview and unpacks a package is a package of its own, `adapters/draw-chromium`. These steps are
 left:
 
-1. With [images](images.md): a preview's `save`, the photo mark of a picture that nixie copies to a
-   screen or into a widget, and v1's declared pictures in the import. Until then the import lists
-   those pictures in its report.
-2. With [calls](calls.md): `isOnCall` in `screens.list`.
+1. Build these with [images](images.md): a preview's `save`, the photo mark of a picture that nixie
+   copies to a screen or into a widget, and v1's declared pictures in the import. Until then the
+   import lists those pictures in its report.
+2. Build `isOnCall` in `screens.list` with [calls](calls.md).
 
-The tests hold what these v1 tests prove:
+The tests prove the same behaviour as these v1 tests:
 
 - In `modules/devices/src`, each with `.test.ts`: `page/record-page-event`, `page/read-page-frame`,
   `fetch/run-fetch-pass`, `fetch/start-page-fetches`, `stream/follow-device`,
@@ -547,7 +547,7 @@ The tests hold what these v1 tests prove:
 - In `apps/web/src/device`, each with `.test.tsx`: `layout-view`, `page-region` and
   `widget-inspector`.
 
-Other tests hold that two tabs of one browser count as one screen, that a tap in your own browser
+Other tests prove that two tabs of one browser count as one screen, that a tap in your own browser
 doesn't read as your message, and that a screen refuses another screen's layout.
 
 Two journeys of `bun verify` come from v1's `feature-devices` and `feature-device-layout` maps:
@@ -557,9 +557,9 @@ Two journeys of `bun verify` come from v1's `feature-devices` and `feature-devic
   layout, replace it and restore it. Tap a widget and see the assistant wake. Approve a site from
   the card of a publish.
 
-The core pages own the rest: [connections and frames](../core/web-connections.md),
+Find the rest in the core pages: [connections and frames](../core/web-connections.md),
 [background network](../core/background-network.md),
 [devices and taps](../core/devices-and-taps.md),
-[threads and triggers](../core/threads-and-triggers.md) and [files](../core/files.md). The
-[projects design](projects.md) covers widget files, and the [skills design](skills.md) covers the
-included skill.
+[threads and triggers](../core/threads-and-triggers.md) and [files](../core/files.md). Find widget
+files in the [projects design](projects.md), and the included skill in the
+[skills design](skills.md).

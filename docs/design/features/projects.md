@@ -143,10 +143,10 @@ type EditRefusal =
 
 ## How it's built
 
-It is built, as a part of wall screens. These v1 tests say what it must do:
+The feature is built, as a part of wall screens. Find what it must do in these v1 tests:
 
 - `modules/projects/src/edit/build-tree.test.ts`, for the path rules.
-- `modules/projects/src/start-projects.test.ts`, except what it says of scopes, pins by name, file
-  IDs that survive a move, and changing the storage adapter.
+- `modules/projects/src/start-projects.test.ts`, except its tests of scopes, pins by name, file IDs
+  that survive a move, and changing the storage adapter.
 
-The `feature-widgets` journey of wall screens proves it with `bun verify`.
+Check it with the `feature-widgets` journey of wall screens in `bun verify`.

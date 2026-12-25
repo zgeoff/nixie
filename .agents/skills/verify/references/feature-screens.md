@@ -27,8 +27,8 @@ out. Each browser the user is signed in to is a screen too.
 
 ## How to drive it
 
-The browser holds one session at a time, so it is the user's first, and then the wall's. Get a code
-and read it:
+The browser holds one session at a time, so use it as the user first, and then as the wall screen.
+Get a code and read it:
 
 ```wringer
 bun verify browser goto /screens
@@ -55,7 +55,9 @@ To remove the wall screen, run `sign-in --reset`, open `/screens`, press the but
 
 - nixie answers its live connections at `localhost` alone, so another name for the test build shows
   "Connecting to nixie…" for good.
-- A show on a screen that is off is refused, and only a press on the screen itself switches it on.
-- The buttons of `/screen` go after 4 seconds, so hover over the page just before you press one. To
-  hover over a page that holds a widget, use the ref of something inside the widget.
+- nixie refuses to show anything on a screen that is off, and only a press on the screen itself
+  switches it on.
+- The buttons of `/screen` go after 4 seconds, so hover over the page just before you press one.
+  When a widget covers the page, hover by the ref of something inside the widget, because no other
+  locator looks inside it.
 - A screen counts as online for 60 seconds after its last tab closes.

@@ -8,8 +8,8 @@ and the assistant hears it.
 - layout: a screen is split into regions, and each region shows one instance of a widget with its
   own inputs.
 - change: new inputs reach an open page at once, with no reload.
-- tap: a page sends an event. One that asks for the wake starts a turn, and any other waits for the
-  next turn.
+- tap: a page sends an event. An event sent with `wake: true` starts a turn, and any other waits for
+  the next turn.
 - saved-layout: the assistant saves a layout under a name, and puts it back later.
 - widget-row: on `/screens`, each widget opens to its instances, their inputs, where they show, and
   its files as text.
@@ -41,6 +41,13 @@ Queue the reply to the tap before you press "Refresh" in the page, by its ref, b
 locator looks inside a page. Read what the assistant heard with `model input`. To change the open
 page, queue `screens_set_inputs` with `"merge":{"port":"South"}`.
 
+To bring a layout back, queue `screens_save_layout` with a `name`, then clear the layout, then queue
+`screens_restore_layout` with the `layoutID` that the save gave.
+
+To be asked about a site, publish a widget whose manifest holds
+`"sources":[{"url":"https://tides.example/buoy.json"}]`, and open `/approvals`. Its card names the
+address and has "Publish".
+
 To forget the widget, queue calls that clear the layout with `screens_set_layout` and
 `"clear":true`, then retire the instance and the widget with `screens_retire`. Open `/screens`,
 press the widget's name, "Forget", then "Forget it for good".
@@ -51,4 +58,4 @@ press the widget's name, "Forget", then "Forget it for good".
   in the same conversation.
 - An approval starts a turn of its own. Queue a reply for it, and wait for that turn before you send
   the next message, or one turn takes both.
-- A widget can be retired only when no screen and no saved layout holds it.
+- nixie retires a widget only when no screen and no saved layout holds it.
