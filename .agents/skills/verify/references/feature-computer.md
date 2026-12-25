@@ -30,13 +30,16 @@ Build the image from the repo root with
 `NIXIE_VERIFY_COMPUTER=computer:local`. Open only `http://tide-shop.example/`, a shop that the test
 build serves. Any other address goes out to the internet.
 
-Queue the assistant's steps, and send a message as the [chat map](feature-chat.md) says. In a step,
+Queue the assistant's steps, then one plain reply for the turn that your answer to the card starts,
+and send a message as the [chat map](feature-chat.md) says. Open the card and approve it. In a step,
 `use` names the tool, `input` holds its fields, and `control` picks a control by its name from the
 page as the assistant last read it:
 
 ```wringer
 bun verify action script-reply --computer '[{"use":"browser_open","input":{"url":"http://tide-shop.example/"}},{"use":"browser_read"},{"use":"browser_fill","control":"Name","input":{"value":"Marlow"}}]' --text 'I typed the name.'
+bun verify action script-reply --text 'Your name is in.'
 bun verify browser goto /approvals
+bun verify browser click --role button --name 'Fill in "Name" on tide-shop.example'
 bun verify browser click --role button --name 'Fill in'
 ```
 
