@@ -24,12 +24,14 @@ interface NixieServeSettings {
   readonly origin: string | null;
 }
 
-// The owner name, the idle wake and memory's settings reach the host plan under the plan's own names.
-// Each is left out when unset, and an install leaves all of them out.
-export interface NixieSettings extends Pick<
+// These reach the host plan under the plan's own names. Each is left out when unset, and an install
+// leaves them all out.
+type PlanSettings = Pick<
   NixiePlanOptions,
-  'ownerName' | 'wakeAfterMs' | 'memory'
-> {
+  'ownerName' | 'wakeAfterMs' | 'memory' | 'remindersMinGapMinutes'
+>;
+
+export interface NixieSettings extends PlanSettings {
   readonly dataPath: string;
   readonly rootKeyPath: string;
   readonly homeZone: string;
@@ -127,6 +129,7 @@ export function pickNixieSettings(
   }
 
   const ownerName = settings.NIXIE_OWNER_NAME;
+  const remindersMinGapMinutes = settings.NIXIE_REMINDERS_MIN_GAP_MINUTES;
   const requestCopiesDir = settings.NIXIE_REQUEST_COPIES_DIR;
   const filesDir = settings.NIXIE_FILES_DIR ?? null;
   const memory = pickMemorySettings(settings);
@@ -148,6 +151,7 @@ export function pickNixieSettings(
       ...(ownerName === undefined ? {} : { ownerName }),
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),
       ...(memory === null ? {} : { memory }),
+      ...(remindersMinGapMinutes === undefined ? {} : { remindersMinGapMinutes }),
     },
   };
 }

@@ -501,7 +501,11 @@ test('it runs a read that a rule asks about once you approve its card', async ()
           type: 'tool_use',
           id: 'toolu_set',
           name: 'reminders_set',
-          input: { text: 'Water the ferns', dueAt: '2026-12-17T12:00:00.000Z' },
+          input: {
+            name: 'Ferns',
+            note: 'Water the ferns',
+            when: { at: '2026-12-17T12:00:00.000Z' },
+          },
         },
       ],
       stopReason: 'tool_use',
@@ -528,7 +532,7 @@ test('it runs a read that a rule asks about once you approve its card', async ()
   await laptop.act('conversation.post', { text: 'Remind me to water the ferns, then list it.' });
   await page.signIn();
   await page.view.navigate(`${served.url}/approvals`);
-  await page.waitForText('List upcoming reminders');
+  await page.waitForText('List reminders');
   await page.waitForSelector('button[name=approve]:enabled');
   await page.view.click('button[name=approve]');
   await page.waitForText('Approved. nixie ran it.');

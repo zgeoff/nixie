@@ -9,7 +9,7 @@ import { makeStatusContext } from './make-status-context.ts';
 import type { StatusContextOptions } from './make-status-context.ts';
 
 export interface ContextReaderNeeds extends Omit<StatusContextOptions, 'version'> {
-  readonly skillCatalog: ContextSource;
+  readonly readSkills: ContextSource;
 
   // A fresh random ID, for the tags around each memory's words.
   readonly newID: () => string;
@@ -18,8 +18,7 @@ export interface ContextReaderNeeds extends Omit<StatusContextOptions, 'version'
   readonly readTaskContext: (wired: WiredRead, threadID: string) => Promise<TaskContext>;
 }
 
-// Reads the context sources of a thread: its status lines, then the skills for the conversation, then
-// memory. A task reads memory only when it was given it.
+// Reads the context sources of a thread: its status lines, then the skills it has, then memory. A task reads memory only when it was given it.
 export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never>['readContext'] {
   const status = { nowMs: needs.nowMs, ownerName: needs.ownerName };
 
@@ -36,17 +35,13 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
 
   return async (wired, feature, threadID) => {
     if (feature !== TASKS_FEATURE) {
-      return [
-        makeStatusContext({ ...status, version: NIXIE_VERSION }),
-        needs.skillCatalog,
-        remember,
-      ];
+      return [makeStatusContext({ ...status, version: NIXIE_VERSION }), needs.readSkills, remember];
     }
 
     const context = await needs.readTaskContext(wired, threadID);
 
     const opening = makeStatusContext({ ...status, version: null });
 
-    return context.memory ? [opening, remember] : [opening];
+    return context.memory ? [opening, needs.readSkills, remember] : [opening, needs.readSkills];
   };
 }

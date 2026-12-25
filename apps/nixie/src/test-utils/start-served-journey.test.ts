@@ -714,8 +714,9 @@ test('it tells the model how long nixie was off while a reminder came due', asyn
   const laptop = await first.enrol('Laptop');
 
   await first.client(laptop.token).act('reminders.set', {
-    text: 'water the beans',
-    dueAtMs: ctx.clock.now() + 3_600_000,
+    name: 'Beans',
+    note: 'water the beans',
+    when: { at: ctx.clock.now() + 3_600_000 },
   });
 
   await first.stop();

@@ -1,5 +1,6 @@
 import { checkWrittenSkill } from '../definitions/check-written-skill.ts';
 import type { SkillBody } from '../schema/skill-body-schema.ts';
+import { toFileList } from '../state/to-file-list.ts';
 
 export type SkillVersion =
   | {
@@ -17,9 +18,13 @@ export function buildSkillVersion(
   name: string,
   files: Readonly<Record<string, string>>,
 ): SkillVersion {
-  const checked = checkWrittenSkill(name, files);
+  const checked = checkWrittenSkill(name, toFileList(files));
 
   return checked.kind === 'refused'
     ? checked
-    : { kind: 'checked', body: { name, files: { ...files } }, version: checked.skill.version };
+    : {
+        kind: 'checked',
+        body: { name, files: Object.fromEntries(checked.skill.files) },
+        version: checked.skill.version,
+      };
 }
