@@ -339,6 +339,43 @@ test('it takes the words of a session away once its earlier history finds it for
   });
 });
 
+test('it keeps the words of a forgotten session away when an answer from before the forget comes late', async () => {
+  const ctx = setupTest(buildMockSession({ next: 5 }));
+  const rendered = ctx.render();
+
+  const earlier = await rendered.findByRole('button', { name: 'Show earlier' });
+
+  const late = ctx.stub.hold('coding.open');
+
+  await ctx.readAgainAfterErase();
+
+  ctx.stub.release('coding.open');
+
+  ctx.stub.updateResult('coding.open', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'unknown-session' },
+    sentence: 'nixie knows no such coding session.',
+  });
+
+  await ctx.user.click(earlier);
+  await rendered.findByText('No session has this ID. It may be forgotten.');
+
+  ctx.stub.updateValue('coding.open', buildMockSession({ next: 5 }));
+  late.resolve();
+
+  // the late answer has landed by the time the page reads again, and that read never ends
+  await rendered.findByText('No session has this ID. It may be forgotten.');
+
+  ctx.stub.hold('coding.open');
+
+  await ctx.readAgainAfterErase();
+
+  expect(rendered.getByRole('main').textContent).toBe(
+    'CodingNo session has this ID. It may be forgotten.',
+  );
+});
+
 test('it keeps the buttons of the next session on after one was forgotten while the page was hidden', async () => {
   const ctx = setupTest(buildMockSession());
   const rendered = ctx.render();

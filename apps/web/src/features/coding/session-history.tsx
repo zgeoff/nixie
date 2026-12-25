@@ -30,9 +30,14 @@ export function SessionHistory(props: SessionHistoryProps): ReactNode {
         ...(page.pageParam === null ? {} : { before: page.pageParam }),
       });
 
-      // the whole page goes, and this read may be the first to learn it
+      // The whole page goes, and this read may be the first to learn it. A read of the session still on
+      // its way may bring an answer from before the forget.
       if (session === null) {
-        page.client.setQueryData(buildSessionQuery(nixie, props.visit).queryKey, null);
+        const queryKey = buildSessionQuery(nixie, props.visit).queryKey;
+
+        await page.client.cancelQueries({ queryKey });
+
+        page.client.setQueryData(queryKey, null);
       }
 
       return session;
