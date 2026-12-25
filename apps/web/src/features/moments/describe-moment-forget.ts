@@ -7,33 +7,35 @@ import { readMomentWords } from './read-moment-words.ts';
 import type { MomentRead } from './types.ts';
 
 // What a forget means for the moments. One of a message or a tool use leaves a gap in each moment that
-// has it, and one of a moment leaves its conversation.
+// has it, and one of a moment leaves its conversation. A tool use that a moment keeps can hold the
+// words of any of them, or of an item that moments link to, and those words stay.
 export async function describeMomentForget(
   subject: SubjectRef,
   read: ReadAct,
+  linkedType: string | null,
 ): Promise<ForgetDescription<'moments'> | null> {
   if (subject.type === MOMENT_SUBJECT_TYPE) {
     return describeWholeMoment(subject.id, read);
   }
 
-  if (subject.type !== MESSAGE_SUBJECT_TYPE && subject.type !== ACTION_SUBJECT_TYPE) {
+  if (![MESSAGE_SUBJECT_TYPE, ACTION_SUBJECT_TYPE, linkedType].includes(subject.type)) {
     return null;
   }
 
   const holding = await read('moments.list-holding', { subject });
 
-  const count = holding.momentIDs.length;
+  const sentences = [
+    ...formatHolders(holding.momentIDs.length),
+    ...(holding.hasToolUses
+      ? [
+          'A tool use that a moment keeps can still hold these words, such as a read of the log. Forget that tool use, or the moment. An imported tool use goes only with its moment.',
+        ]
+      : []),
+  ];
 
-  if (count === 0) {
-    return null;
-  }
-
-  const sentence =
-    count === 1
-      ? 'It is part of 1 moment, which keeps its place and loses these words.'
-      : `It is part of ${String(count)} moments. Each keeps its place and loses these words.`;
-
-  return { lines: [{ sentence, items: [] }] };
+  return sentences.length === 0
+    ? null
+    : { lines: sentences.map((sentence) => ({ sentence, items: [] })) };
 }
 
 async function describeWholeMoment(
@@ -87,4 +89,16 @@ function buildDescription(momentID: string, moment: MomentRead): ForgetDescripti
     ],
     forget: { operation: 'moments.forget', input: { momentID, version: moment.version } },
   };
+}
+
+function formatHolders(count: number): readonly string[] {
+  if (count === 0) {
+    return [];
+  }
+
+  return [
+    count === 1
+      ? 'It is part of 1 moment, which keeps its place and shows a gap there.'
+      : `It is part of ${String(count)} moments. Each keeps its place and shows a gap there.`,
+  ];
 }

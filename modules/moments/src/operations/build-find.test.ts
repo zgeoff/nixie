@@ -19,6 +19,23 @@ test('it lists the newest first, a page at a time', async () => {
   ]);
 });
 
+test('it says where the newest forget stands to you, and to no thread', async () => {
+  const ctx = await startMomentHost();
+  const plant = await ctx.plant();
+  const before = await ctx.readList({});
+
+  await ctx.you('garden.pull', { plant });
+
+  const after = await ctx.readList({});
+  const own = await ctx.actAs('home', 'moments.find', {});
+
+  expect(after.lastForgetSeq).toBeGreaterThan(before.lastForgetSeq ?? Infinity);
+
+  expect(own).toMatchObject({
+    value: expect.not.objectContaining({ lastForgetSeq: expect.anything() }),
+  });
+});
+
 test('it searches titles, notes and reflections by words, and says that meaning is not ready', async () => {
   const ctx = await startMomentHost();
   const message = await ctx.post('How is the bean bed?');

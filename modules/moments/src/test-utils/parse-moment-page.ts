@@ -24,6 +24,7 @@ const found = z.strictObject({
   moments: z.array(listed),
   next: z.string().nullable(),
   isMeaningReady: z.boolean(),
+  lastForgetSeq: z.int().exactOptional(),
 });
 
 // What a read, a keep or a find returned. A result that isn't done fails the test with what it was.

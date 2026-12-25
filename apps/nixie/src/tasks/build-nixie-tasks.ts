@@ -7,7 +7,7 @@ type NixieTaskPrices = Pick<ReturnType<typeof createModels<never>>, 'findPrice' 
 
 export interface NixieTasksOptions extends Omit<
   CreateTasksOptions,
-  'family' | 'findPrice' | 'hasPrices'
+  'family' | 'findPrice' | 'hasPrices' | 'maxActions'
 > {
   readonly prices: NixieTaskPrices;
 }
@@ -25,6 +25,9 @@ const QUESTION_FAMILY: Readonly<Record<string, QuestionFamily>> = {
   'instructions.edit': 'prompt',
 };
 
+// A few reflections that say something new are worth more than one on each moment.
+const MAX_ACTIONS: Readonly<Record<string, number>> = { 'moments.reflect': 3 };
+
 // The tasks feature as the standard distribution wires it, on the model chosen for tasks.
 export function buildNixieTasks(options: NixieTasksOptions) {
   const { prices, ...wiring } = options;
@@ -32,6 +35,7 @@ export function buildNixieTasks(options: NixieTasksOptions) {
   return createTasks({
     ...wiring,
     family: QUESTION_FAMILY,
+    maxActions: MAX_ACTIONS,
     findPrice: prices.findPrice,
     hasPrices: (wired) => prices.hasPrices(wired, { role: 'task' }),
   });

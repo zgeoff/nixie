@@ -26,8 +26,12 @@ export function buildMomentsModule(options: MomentsModuleOptions): WebModule<'mo
     watches: [
       { eventKindPrefix: 'moments.', operations: ['moments.find', 'moments.read'] },
 
-      // a forgotten message or tool use leaves a gap in each moment that has it
-      { eventKindPrefix: 'events.erased', operations: ['moments.find', 'moments.read'] },
+      // a forgotten message or tool use leaves a gap in each moment that has it, and a forgotten
+      // memory leaves the search for one to link
+      {
+        eventKindPrefix: 'events.erased',
+        operations: ['moments.find', 'moments.read', 'moments.find-items'],
+      },
     ],
     subjects: { types: [MOMENT_SUBJECT_TYPE], name: nameMomentSubject },
 
@@ -37,7 +41,8 @@ export function buildMomentsModule(options: MomentsModuleOptions): WebModule<'mo
       operation: 'moments.forget',
       input: { momentID: subject.id, version: 1 },
     }),
-    describeForget: describeMomentForget,
+    describeForget: (subject, read) =>
+      describeMomentForget(subject, read, options.memory?.type ?? null),
     erasingOperations: ['moments.forget'],
     useTimelineNotes: useMomentNotices,
   };

@@ -47,9 +47,13 @@ function LinkedMemories(props: LinkedMemoriesProps): ReactNode {
       ) : (
         <ul className={pageStyles.list}>
           {items.map((item) => (
-            <li aria-label={item.subject.id} className={pageStyles.row} key={item.subject.id}>
+            <li
+              aria-label={item.shortID ?? item.subject.id}
+              className={pageStyles.row}
+              key={item.subject.id}
+            >
               <Link className={pageStyles.link} search={{ item: item.subject.id }} to={memory.to}>
-                {item.subject.id}
+                {item.shortID ?? item.subject.id}
               </Link>
               {item.words === null ? (
                 <span className={pageStyles.muted}>nixie cannot read this memory.</span>

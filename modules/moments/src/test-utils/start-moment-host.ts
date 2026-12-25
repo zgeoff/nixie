@@ -63,7 +63,9 @@ interface ReadMore {
 export async function startMomentHost(options: MomentHostOptions = {}) {
   const calls: { threadID: string; call: ThreadToolUse }[] = [];
 
-  const taskNames = new Map([['plan', 'Garden plan']]);
+  const tasks = new Map<string, { name: string; task: SubjectRef }>([
+    ['plan', { name: 'Garden plan', task: { type: 'garden.plant', id: 'plan' } }],
+  ]);
 
   const models = new Map([
     ['home', { provider: 'brook', model: 'brook-large' }],
@@ -128,10 +130,13 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
       // Stands for the feature that owns the plants. Every plant is a fern.
       linked: {
         describe: (_wired, action) => {
-          const words = action.actor.id === USER.id ? (options.plantWords ?? 'A shady fern') : null;
+          const fern = { shortID: 'pla_fern', words: options.plantWords ?? 'A shady fern' };
+          const described = action.actor.id === USER.id ? fern : null;
 
-          return Promise.resolve(words);
+          return Promise.resolve(described);
         },
+        cutResult: (use) => use.result,
+        readResult: (_wired, _action, use) => Promise.resolve(use.result),
         search: {
           encode: () => Promise.resolve({ kind: 'none', reason: 'no-encoder' }),
           read: (_wired, query) =>
@@ -143,7 +148,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
       readRecord: service.readRecord,
       readToolUses,
       readThreadModel: (_wired, threadID) => Promise.resolve(models.get(threadID) ?? null),
-      readTaskName: (_wired, threadID) => Promise.resolve(taskNames.get(threadID) ?? null),
+      readTask: (_wired, threadID) => Promise.resolve(tasks.get(threadID) ?? null),
       wordForUser: (_wired, message) => Promise.resolve(formatMessage(message)),
     });
 
@@ -267,6 +272,15 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
 
     return parseMomentPage(read);
   };
+
+  const writePlant = () =>
+    current.host.write(current.parts.garden.feature, async (tx) => {
+      const plant = tx.newSubject('garden.plant');
+
+      await tx.append({ kind: 'garden.planted', subject: plant });
+
+      return plant;
+    });
 
   const readOpenQuestions = async () => {
     const questions = await current.host.capability().act('kernel.questions', { state: 'open' });
@@ -425,14 +439,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
       });
     },
 
-    plant: () =>
-      current.host.write(current.parts.garden.feature, async (tx) => {
-        const plant = tx.newSubject('garden.plant');
-
-        await tx.append({ kind: 'garden.planted', subject: plant });
-
-        return plant;
-      }),
+    plant: writePlant,
     readWeekLine: () =>
       current.host.read(current.parts.bench.feature, (tx) =>
         current.parts.moments.readWeekLine(tx.wired),
@@ -455,6 +462,15 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
       await seedDamagedPayload(current.host.store, row.event_id);
     },
     forgetModel: (threadID: string) => models.delete(threadID),
+
+    // Names the task of a thread. A plant stands for the task, so pulling it forgets the task.
+    nameTask: async (threadID: string, name: string): Promise<SubjectRef> => {
+      const task = await writePlant();
+
+      tasks.set(threadID, { name, task });
+
+      return task;
+    },
 
     // Another model takes the thread over from here on.
     changeModel: (threadID: string, model: string) => {

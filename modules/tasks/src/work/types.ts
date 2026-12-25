@@ -126,6 +126,10 @@ export interface CreateTasksOptions {
   // The family each operation's question lists under, for each operation that isn't a plain action.
   readonly family?: Readonly<Record<string, QuestionFamily>>;
 
+  // How often one run may use an operation, such as one that few uses do well. One left out has no
+  // limit.
+  readonly maxActions?: Readonly<Record<string, number>>;
+
   // How many tasks run at once. The rest wait their turn.
   readonly slots?: number;
 }

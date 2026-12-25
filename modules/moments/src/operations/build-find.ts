@@ -1,7 +1,7 @@
 import { done, field } from '@heynixie/kernel';
 import type { ReadTx } from '@heynixie/kernel';
 import type { QueryVector } from '@heynixie/search';
-import { THREAD_SUBJECT_TYPE } from '@heynixie/threads';
+import { THREAD_SUBJECT_TYPE, findAskingThread } from '@heynixie/threads';
 import { z } from 'zod';
 import {
   DEFAULT_FIND_LIMIT,
@@ -72,6 +72,10 @@ const findOutput = z.strictObject({
 
   // false when a search went by words alone.
   isMeaningReady: z.boolean(),
+
+  // Where the newest forget of anything stands in the log. A reader of many pages starts again when
+  // it moved, so it holds no forgotten words. No thread gets it.
+  lastForgetSeq: z.int().exactOptional(),
 });
 
 export function buildFind(parts: MomentParts) {
@@ -83,7 +87,6 @@ export function buildFind(parts: MomentParts) {
     output: findOutput,
     impact: () => READS_MOMENTS,
     describe: () => ({ sentence: 'Find moments', fields: [] }),
-    sources: (output) => output.moments.map((one) => ({ type: MOMENT_TYPE, id: one.momentID })),
     prepare: (input): Promise<QueryVector | null> => {
       const query = input.query?.trim() ?? '';
 
@@ -91,6 +94,11 @@ export function buildFind(parts: MomentParts) {
     },
     apply: async (tx, input, vector) => {
       const limit = input.limit ?? DEFAULT_FIND_LIMIT;
+
+      const forgets =
+        findAskingThread(tx.action.cause) === null
+          ? { lastForgetSeq: await tx.readLastForgetSeq() }
+          : {};
 
       if (vector === null) {
         const rows = await selectStretches(tx, input)
@@ -108,6 +116,7 @@ export function buildFind(parts: MomentParts) {
           moments: await readFound(tx, parts, page),
           next: rows.length > limit && last !== undefined ? String(last.kept_seq) : null,
           isMeaningReady: true,
+          ...forgets,
         });
       }
 
@@ -129,6 +138,7 @@ export function buildFind(parts: MomentParts) {
         moments: await readFound(tx, parts, hits),
         next: null,
         isMeaningReady: found.mode === 'hybrid' && found.fallback === undefined,
+        ...forgets,
       });
     },
   });
@@ -191,9 +201,9 @@ async function readFound(
   const taskNames = new Map<string, string | null>();
 
   for (const threadID of threadIDs) {
-    const taskName = await parts.options.readTaskName(tx.wired, threadID);
+    const worked = await parts.options.readTask(tx.wired, threadID);
 
-    taskNames.set(threadID, taskName);
+    taskNames.set(threadID, worked?.name ?? null);
   }
 
   return rows.map((row, index) => {

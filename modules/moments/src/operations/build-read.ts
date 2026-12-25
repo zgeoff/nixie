@@ -49,8 +49,13 @@ const reflection = z.strictObject({
   atMs: field.time(),
 });
 
-// What the moment links to. words is null for anyone but the user, and when it can't be read.
-const linkedItem = z.strictObject({ subject: field.subject(), words: z.string().nullable() });
+// What the moment links to. shortID and words are null for anyone but the user, and words is null when
+// the item can't be read too.
+const linkedItem = z.strictObject({
+  subject: field.subject(),
+  shortID: z.string().nullable(),
+  words: z.string().nullable(),
+});
 
 const readOutput = z.strictObject({
   momentID: momentIDOutput,
@@ -166,6 +171,7 @@ async function readPage(
     after: cursor.kind === 'entry' && cursor.after.seq >= body.firstSeq ? cursor.after : null,
     includesToolUses: request.includesToolUses,
     readerID: findAskingThread(request.action.cause),
+    action: request.action,
     maxBytes: room - picked.usedBytes,
     isFirstForced: note === null && picked.shown.length === 0,
   });
@@ -257,7 +263,7 @@ interface LinkRow {
   readonly item_id: string;
 }
 
-// The linked items in the order given, each with its words for the user alone.
+// The linked items in the order given, each with its short ID and its words for the user alone.
 async function readItems(
   tx: ReadTx<MomentScope>,
   parts: MomentParts,
@@ -270,9 +276,13 @@ async function readItems(
 
   for (const link of links) {
     const subject = itemID.parse({ type: link.item_type, id: link.item_id });
-    const words = linked === null ? null : await linked.describe(tx.wired, action, subject);
+    const described = linked === null ? null : await linked.describe(tx.wired, action, subject);
 
-    items.push({ subject, words });
+    items.push({
+      subject,
+      shortID: described?.shortID ?? null,
+      words: described?.words ?? null,
+    });
   }
 
   return items;

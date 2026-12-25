@@ -1,4 +1,4 @@
-import type { AgentReads } from '@heynixie/agent';
+import type { AgentReads, ThreadToolUse } from '@heynixie/agent';
 import type { ActionOrigin, FeatureKit, SubjectID, SubjectRef, WiredRead } from '@heynixie/kernel';
 import type { QueryVector, SearchQueries } from '@heynixie/search';
 import type { Message, ReadRecord, Threads } from '@heynixie/threads';
@@ -10,17 +10,45 @@ export type SubjectType = `${string}.${string}`;
 
 export type MomentID = SubjectID<'moments.moment'>;
 
+// The name of a tool as the thread's model called it, how its use ended, and what it read back.
+interface ToolUseResult extends Pick<ThreadToolUse, 'name' | 'result'> {
+  readonly outcome: string | null;
+}
+
+interface TaskOfThread {
+  readonly name: string;
+  readonly task: SubjectRef;
+}
+
 interface LinkedItem {
   readonly subject: SubjectRef;
   readonly words: string;
 }
 
+interface DescribedItem {
+  readonly shortID: string;
+
+  // null when they can't be read.
+  readonly words: string | null;
+}
+
 interface LinkedItems {
-  // The item's words, or null when they can't be read or the user isn't the one that asks.
+  // The item's short ID and its words, or null when the user isn't the one that asks.
   readonly describe: (
     wired: WiredRead,
     action: ActionOrigin,
     item: SubjectRef,
+  ) => Promise<DescribedItem | null>;
+
+  // What a moment keeps of a tool use's result. A result that holds items keeps which ones they were,
+  // and none of their words, so the words go with the item.
+  readonly cutResult: (use: ToolUseResult) => string | null;
+
+  // A kept result as the action may read it now, with the words that its items have today.
+  readonly readResult: (
+    wired: WiredRead,
+    action: ActionOrigin,
+    use: ToolUseResult,
   ) => Promise<string | null>;
 
   // The best matches of a query that was encoded before the transaction, up to 10.
@@ -58,8 +86,8 @@ export interface MomentOptions {
   readonly readToolUses: AgentReads['readToolUses'];
   readonly readThreadModel: AgentReads['readThreadModel'];
 
-  // The name of the task whose thread it is, or null for any other thread.
-  readonly readTaskName: (wired: WiredRead, threadID: string) => Promise<string | null>;
+  // The task whose thread it is and its name, or null for any other thread.
+  readonly readTask: (wired: WiredRead, threadID: string) => Promise<TaskOfThread | null>;
 
   // A stored message in words, as the user's own page shows it, or null when nothing is left to read.
   readonly wordForUser: (

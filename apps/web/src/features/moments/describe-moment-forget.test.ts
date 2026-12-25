@@ -14,28 +14,57 @@ function setupTest() {
 }
 
 test.each([
-  [1, ['moment-1'], 'It is part of 1 moment, which keeps its place and loses these words.'],
+  [1, ['moment-1'], 'It is part of 1 moment, which keeps its place and shows a gap there.'],
   [
     2,
     ['moment-1', 'moment-2'],
-    'It is part of 2 moments. Each keeps its place and loses these words.',
+    'It is part of 2 moments. Each keeps its place and shows a gap there.',
   ],
 ])('it says that a message is part of %i', async (_count, momentIDs, sentence) => {
   const ctx = setupTest();
 
-  ctx.stub.updateValue('moments.list-holding', { momentIDs });
+  ctx.stub.updateValue('moments.list-holding', { momentIDs, hasToolUses: false });
 
-  const described = await describeMomentForget({ type: 'threads.message', id: 'm-1' }, ctx.read);
+  const described = await describeMomentForget(
+    { type: 'threads.message', id: 'm-1' },
+    ctx.read,
+    'memory.item',
+  );
 
   expect(described).toStrictEqual({ lines: [{ sentence, items: [] }] });
 });
 
+test.each(['threads.message', 'kernel.action', 'memory.item'])(
+  'it says of a %s that a tool use which a moment keeps may still hold the words, and what forgets it',
+  async (type) => {
+    const ctx = setupTest();
+
+    ctx.stub.updateValue('moments.list-holding', { momentIDs: [], hasToolUses: true });
+
+    const described = await describeMomentForget({ type, id: 'one' }, ctx.read, 'memory.item');
+
+    expect(described).toStrictEqual({
+      lines: [
+        {
+          sentence:
+            'A tool use that a moment keeps can still hold these words, such as a read of the log. Forget that tool use, or the moment. An imported tool use goes only with its moment.',
+          items: [],
+        },
+      ],
+    });
+  },
+);
+
 test('it says nothing of an action that no moment has', async () => {
   const ctx = setupTest();
 
-  ctx.stub.updateValue('moments.list-holding', { momentIDs: [] });
+  ctx.stub.updateValue('moments.list-holding', { momentIDs: [], hasToolUses: false });
 
-  const described = await describeMomentForget({ type: 'kernel.action', id: 'a-1' }, ctx.read);
+  const described = await describeMomentForget(
+    { type: 'kernel.action', id: 'a-1' },
+    ctx.read,
+    'memory.item',
+  );
 
   expect(described).toBeNull();
 });
@@ -43,7 +72,11 @@ test('it says nothing of an action that no moment has', async () => {
 test('it asks nixie nothing about a subject that no moment can have', async () => {
   const ctx = setupTest();
 
-  const described = await describeMomentForget({ type: 'garden.bed', id: 'bed-1' }, ctx.read);
+  const described = await describeMomentForget(
+    { type: 'garden.bed', id: 'bed-1' },
+    ctx.read,
+    'memory.item',
+  );
 
   expect(described).toBeNull();
   expect(ctx.stub.calls).toStrictEqual([]);
@@ -61,13 +94,20 @@ test('it lists every word a moment holds of its own, and forgets the version it 
       reflections: [
         { reflectionID: 'r-1', model: 'claude-test-4', text: 'The order matters.', atMs },
       ],
-      items: [{ subject: { type: 'memory.item', id: 'item-1' }, words: 'Waters the ferns first' }],
+      items: [
+        {
+          subject: { type: 'memory.item', id: 'item-1' },
+          shortID: 'mem_4k2p',
+          words: 'Waters the ferns first',
+        },
+      ],
     }),
   );
 
   const described = await describeMomentForget(
     { type: 'moments.moment', id: 'moment-1' },
     ctx.read,
+    'memory.item',
   );
 
   expect(described).toStrictEqual({
@@ -117,7 +157,11 @@ test('it reads on until it has each reflection, and never into the conversation'
     return ctx.read(name, input);
   };
 
-  const described = await describeMomentForget({ type: 'moments.moment', id: 'moment-1' }, read);
+  const described = await describeMomentForget(
+    { type: 'moments.moment', id: 'moment-1' },
+    read,
+    null,
+  );
 
   expect(described?.lines[0]?.items).toStrictEqual([
     'The title: How the garden gets watered',
@@ -143,6 +187,7 @@ test('it still offers the forget of a moment that nixie cannot read', async () =
   const described = await describeMomentForget(
     { type: 'moments.moment', id: 'moment-1' },
     ctx.read,
+    'memory.item',
   );
 
   expect(described?.forget).toStrictEqual({
@@ -161,6 +206,6 @@ test('it fails when the moment is gone, so the page says it could not check', as
   });
 
   await expect(
-    describeMomentForget({ type: 'moments.moment', id: 'moment-1' }, ctx.read),
+    describeMomentForget({ type: 'moments.moment', id: 'moment-1' }, ctx.read, 'memory.item'),
   ).rejects.toThrow();
 });

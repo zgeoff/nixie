@@ -18,7 +18,7 @@ function setupTest() {
   const stub = buildStubNixie({
     'kernel.actors': [],
     'moments.read': buildMockMomentRead(),
-    'moments.list-holding': { momentIDs: ['moment-1'] },
+    'moments.list-holding': { momentIDs: ['moment-1'], hasToolUses: false },
     'moments.edit': { version: 2 },
     'moments.note': { version: 2 },
     'moments.remove-reflection': { version: 2 },
@@ -501,7 +501,10 @@ test('it links a memory that you pick from a search, and leaves out one already 
     words: 'Waters the ferns first',
   } as const;
 
-  ctx.stub.updateValue('moments.read', buildMockMomentRead({ items: [linked] }));
+  ctx.stub.updateValue(
+    'moments.read',
+    buildMockMomentRead({ items: [{ ...linked, shortID: 'mem_4k2p' }] }),
+  );
 
   ctx.stub.updateValue('moments.find-items', {
     items: [
@@ -538,6 +541,34 @@ test('it links a memory that you pick from a search, and leaves out one already 
   ]);
 });
 
+test('it takes a memory out of the search once the memory is forgotten', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('moments.find-items', {
+    items: [{ subject: { type: 'memory.item', id: 'item-2' }, words: 'The roses need shade' }],
+  });
+
+  const rendered = ctx.open();
+
+  const pick = await rendered.findByRole('button', { name: 'Link a memory' });
+
+  await ctx.user.click(pick);
+
+  await ctx.user.type(
+    rendered.getByRole('textbox', { name: 'Words in the memory' }),
+    'garden{Enter}',
+  );
+
+  await rendered.findByText('The roses need shade');
+
+  ctx.stub.updateValue('moments.find-items', { items: [] });
+
+  await ctx.pushEvent('events.erased');
+  await rendered.findByText('No other memory matches.');
+
+  expect(rendered.queryByText('The roses need shade')).toBeNull();
+});
+
 test('it says that a search for a memory failed, and links nothing once you close the search', async () => {
   const ctx = setupTest();
   const rendered = ctx.open();
@@ -565,18 +596,22 @@ test('it shows a linked memory with its words and a link to it, and removes the 
     'moments.read',
     buildMockMomentRead({
       items: [
-        { subject: { type: 'memory.item', id: 'item-1' }, words: 'Waters the ferns first' },
-        { subject: { type: 'memory.item', id: 'item-2' }, words: null },
+        {
+          subject: { type: 'memory.item', id: 'item-1' },
+          shortID: 'mem_4k2p',
+          words: 'Waters the ferns first',
+        },
+        { subject: { type: 'memory.item', id: 'item-2' }, shortID: 'mem_7q3n', words: null },
       ],
     }),
   );
 
   const rendered = ctx.open();
 
-  const linked = await rendered.findByRole('listitem', { name: 'item-1' });
+  const linked = await rendered.findByRole('listitem', { name: 'mem_4k2p' });
 
-  const damaged = rendered.getByRole('listitem', { name: 'item-2' }).textContent;
-  const href = within(linked).getByRole('link', { name: 'item-1' }).getAttribute('href');
+  const damaged = rendered.getByRole('listitem', { name: 'mem_7q3n' }).textContent;
+  const href = within(linked).getByRole('link', { name: 'mem_4k2p' }).getAttribute('href');
 
   ctx.stub.updateValue('moments.read', buildMockMomentRead());
 

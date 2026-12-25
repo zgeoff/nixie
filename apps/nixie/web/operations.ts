@@ -4074,6 +4074,7 @@ declare module '@heynixie/contract' {
         }[];
         readonly next: string | null;
         readonly isMeaningReady: boolean;
+        readonly lastForgetSeq?: number;
       };
       readonly refusal: never;
     };
@@ -4168,7 +4169,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Lists the moments whose stretch has a message or a tool use.
+    // Lists the moments whose stretch has a message or a tool use, and says whether any moment keeps the words of a tool use.
     // effects: moments.list-holding
     readonly 'moments.list-holding': {
       readonly input: {
@@ -4180,6 +4181,7 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         readonly momentIDs: readonly string[];
+        readonly hasToolUses: boolean;
       };
       readonly refusal: never;
     };
@@ -4280,6 +4282,7 @@ declare module '@heynixie/contract' {
             readonly type: string;
             readonly id: string;
           };
+          readonly shortID: string | null;
           readonly words: string | null;
         }[];
         readonly entries: readonly (

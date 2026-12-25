@@ -52,7 +52,12 @@ export async function writeRunOpened(
 
   const run = tx.newSubject(RUN_SUBJECT_TYPE);
 
-  await parts.work.begin(tx.wired, threadID, { run, operations, onlyUses });
+  // A run takes a limit only for an operation it has.
+  const maxActions = Object.fromEntries(
+    Object.entries(parts.options.maxActions ?? {}).filter(([name]) => operations.includes(name)),
+  );
+
+  await parts.work.begin(tx.wired, threadID, { run, operations, onlyUses, maxActions });
 
   await tx.append({
     kind: TASK_KINDS.runOpened,

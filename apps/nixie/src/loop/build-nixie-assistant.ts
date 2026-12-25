@@ -41,11 +41,13 @@ import { createExecuteSurface } from '@heynixie/script-surface';
 import type { SecretsService } from '@heynixie/secrets';
 import { skills } from '@heynixie/skills';
 import type { ThreadSkills } from '@heynixie/skills';
+import { toTaskID } from '@heynixie/tasks';
 import { threads } from '@heynixie/threads';
 import { TIME_OPERATIONS, createTime } from '@heynixie/time';
 import { buildCodeFeature } from '../code/build-code-feature.ts';
 import type { CodeWiring } from '../code/build-code-feature.ts';
 import { buildNixieMemory } from '../memory/build-nixie-memory.ts';
+import { buildLinkedMemory } from '../moments/build-linked-memory.ts';
 import { buildNixieMoments } from '../moments/build-nixie-moments.ts';
 import { NIXIE_VERSION } from '../nixie-version.ts';
 import { buildNixieNotebook } from '../notebook/build-nixie-notebook.ts';
@@ -270,9 +272,13 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readRecord: threading.readRecord,
     readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),
     readThreadModel: (wired, threadID) => running.readThreadModel(wired, threadID),
-    readTaskName: (wired, threadID) => tasked.readTaskName(wired, threadID),
+    readTask: async (wired, threadID) => {
+      const name = await tasked.readTaskName(wired, threadID);
+
+      return name === null ? null : { name, task: { type: 'tasks.task', id: toTaskID(threadID) } };
+    },
     wordForUser: (wired, message, threadID) => running.wordForUser(wired, message, threadID),
-    linked: { describe: remembering.describeItem, search: remembering.itemSearch },
+    linked: buildLinkedMemory({ isUser, words, memory: remembering }),
   });
 
   const telling = createTime({

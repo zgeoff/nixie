@@ -112,14 +112,17 @@ const moments = createMoments({
   readRecord: threading.readRecord,
   readToolUses: running.readToolUses,
   readThreadModel: running.readThreadModel, // => { provider, model }
-  readTaskName: tasked.readTaskName,
+  readTask, // (wired, threadID) => { name, task }, so what shows the name is erased with the task
 
   wordForUser: running.wordForUser, // a stored message in words
 
-  // Memory gives both, NEW. Null in an app without memory, which then has no links
+  // Built over memory's describeItem and itemSearch, NEW. Null in an app without memory, which then
+  // has no links
   linked: {
-    describe: remembering.describeItem, // (wired, action, item) => its text, or null unless you ask
+    describe, // (wired, action, item) => { shortID, words }, or null unless you ask
     search: remembering.itemSearch, // for the page's "Link a memory"
+    cutResult, // (toolUse) => what a moment keeps of its result: a recall keeps IDs and versions
+    readResult, // (wired, action, toolUse) => the kept result, a recall with its words for you
   },
 });
 
@@ -168,7 +171,7 @@ is `stale` with the current version. An unknown or forgotten moment is `not-foun
 | `moments.retire`, `.restore` | nothing                                                                                             | `version`                             | `already-retired`, `not-retired`                                     |
 | `moments.find`               | `query?`, `from?`, `to?`, `threadID?`, `includeRetired?`, `after?`, `limit?` of 1 to 50, or else 10 | `moments`, `next`, `isMeaningReady`   |                                                                      |
 | `moments.read`               | `include?` of `conversation` or `all`, `after?`, and no version                                     | one page, below                       |                                                                      |
-| `moments.list-holding`       | `subject`: a message or an action, and no ID or version                                             | the moments whose stretch has it      |                                                                      |
+| `moments.list-holding`       | `subject`: a message, an action or a memory, and no ID or version                                   | `momentIDs`, `hasToolUses`            |                                                                      |
 | `moments.find-items`         | `query`, and no ID or version                                                                       | up to 10 `items` with their words     |                                                                      |
 | `moments.forget`             | nothing                                                                                             | `mayLeaveQuotes?`                     |                                                                      |
 
@@ -187,14 +190,20 @@ is `stale` with the current version. An unknown or forgotten moment is `not-foun
 - A reflection stores the provider and the model of the asking thread as it is saved, and the date.
   It may be rewritten when both match. When you change the thread's model while a reflection waits
   for your approval, nixie credits the new model.
-- `moments.list-holding` counts retired moments too, because they still open.
+- One task run may use `moments.reflect` 3 times, rewrites included. The tasks feature counts them,
+  as it opens each run with a `maxActions` that the distribution sets. The fourth is refused with
+  the reason. The conversation has no such limit.
+- `moments.list-holding` lists the moments whose stretch has the subject, the retired ones too,
+  because they still open. `hasToolUses` says whether any moment keeps the words of a tool use,
+  since nixie can't tell what those words quote.
 - `moments.link` checks the item with `tx.readSubjectState`, so a retired memory can be linked and a
   forgotten one can't.
 - With a query, `moments.find` returns one page, best match first. Without one, it lists the newest
   first and pages. While search by meaning isn't ready it searches by words, and `isMeaningReady` is
   false. Each entry has the ID, the title, when and by whom it was kept, when it was last edited,
   its state, its version and its number of reflections. Your page asks for 50 and shows the matches
-  of a search newest first, as v1 does.
+  of a search newest first, as v1 does. Only you get `lastForgetSeq`, the place in the log of the
+  newest forget of anything, which the export compares.
 - Changes name the moment in `uses` and call `tx.withdrawQuestions`, as the notebook's do. Each card
   shows the title and the words that change. A link and its removal withdraw them too.
 - `note`, `reflect` and `edit` name the moment as their source. A forget of the moment then erases
@@ -220,8 +229,8 @@ interface MomentPage {
   note: { text: string; atMs: number } | null; // on the first page
   // text is marked as text from outside, since a task may have written it
   reflections: { reflectionID: string; model: string; text: string; atMs: number }[];
-  // The linked memories. words is null for anyone but you, and when the text can't be read
-  items: { subject: SubjectRef; words: string | null }[];
+  // The linked memories. Anyone but you gets null for both, and words is null when it can't be read
+  items: { subject: SubjectRef; shortID: string | null; words: string | null }[];
   entries: (Said | PassedOn | ToolUse)[];
   next: string | null;
 }
@@ -279,6 +288,9 @@ edges, when it was kept and the number of reflections), `moments_tool_uses` and 
 - `readToolUses` gives up to 200 tool uses that overlap the places you ask for. Ask again from the
   place after the last one, and keep only those whose own `seq` is inside the stretch and past the
   last one you copied.
+- A copied `memory_recall` keeps the IDs and versions of what it returned, as v1's does, and none of
+  the words. When you open the page or export the moment, each memory that is still there gets its
+  text of now, as `textNow`. The assistant gets the IDs, which it can pass to `memory_recall`.
 - `recordCount` is counted when a moment is kept and when an edge moves.
 - Moving an edge copies the tool uses that the stretch gained and has no copy of. A copy that falls
   outside stays stored and is not shown.
@@ -291,8 +303,8 @@ edges, when it was kept and the number of reflections), `moments_tool_uses` and 
 - `/moments/<momentID>` shows the title with Rename, your note, the reflections with Remove, the
   linked memories, each with a link to it and Remove, and the conversation. A tool use is one line
   with its name and outcome. It opens to the kept words and links to its record in the activity.
-- Each linked memory shows its ID and its text, which `moments.read` gives. The read never makes a
-  fact look recently used.
+- Each linked memory shows its short ID and its text, which `moments.read` gives. The read never
+  makes a fact look recently used.
 - "Link a memory" searches with `moments.find-items`, and links the one you pick. It searches as the
   memory page does, and `prepare` encodes the query.
 - The linked memories are left out in an app without memory.
@@ -305,8 +317,9 @@ edges, when it was kept and the number of reflections), `moments_tool_uses` and 
   and the last.
 - **Export** reads every moment page by page, the retired ones too, and saves one JSON file from the
   browser. It holds the note, the reflections, the links and the whole stretch, with the rule
-  decision beside each tool use from `kernel.activity`. Locking the browser stops it, and a
-  half-read export saves nothing.
+  decision beside each tool use from `kernel.activity`. When something was forgotten while it read,
+  it reads everything again, so the file holds no forgotten words. Locking the browser stops it, and
+  a half-read export saves nothing.
 - Each message has the shared Forget, so you can forget one from here. It then shows as a gap.
 - A turn that kept a moment ends with "Kept a moment: How the garden gets watered", a link to open
   it, and an offer to add a note. The browser remembers when you skip the offer. This is the
@@ -318,8 +331,11 @@ edges, when it was kept and the number of reflections), `moments_tool_uses` and 
   stay, as does a message that quotes the moment. The shared line about backups stands there too,
   before you press. Afterwards the page says that the moment is forgotten and what your backups
   still keep, with "Back to the moments".
-- The module's `describeForget` adds a line to the forget of a message or an action, from
-  `moments.list-holding`: "It is part of 2 moments. Each keeps its place and loses these words."
+- The module's `describeForget` adds to the forget of a message or an action, from
+  `moments.list-holding`: "It is part of 2 moments. Each keeps its place and shows a gap there."
+  When a moment keeps the words of any tool use, the forget of a message, an action or a memory also
+  says: "A tool use that a moment keeps can still hold these words, such as a read of the log.
+  Forget that tool use, or the moment. An imported tool use goes only with its moment."
 
 ### What the assistant is told
 
@@ -327,8 +343,8 @@ Both messages set `isForThread: true`, so your own chat never shows them.
 
 - When a task keeps a moment, the conversation gets a message with `wake: false`: "Another of your
   tasks (Garden plan) kept a moment: How the garden gets watered. Moment mom_7q3n. Moments kept this
-  week: 3." The title and the task's name are each marked as a model's words. It copies the moment,
-  so it goes when the moment does.
+  week: 3." The title and the task's name are each marked as a model's words. It copies the moment
+  and the task, so it goes when either does.
 - When you forget a moment, the conversation gets "Alex forgot moment mom_7q3n" with `wake: false`,
   in the shape of the conversation's own message about a forgotten message:
   `{ momentID, ownerName }`, shown as `events`. `moments.forget` delivers it in the same
@@ -338,14 +354,16 @@ Both messages set `isForThread: true`, so your own chat never shows them.
 
 ### When something is forgotten
 
-| You forget                                   | The moment                                                              |
-| -------------------------------------------- | ----------------------------------------------------------------------- |
-| A message in it                              | Shows a gap there. The note and the reflections stay                    |
-| A tool use in it                             | Keeps the tool's name and outcome, and loses the words                  |
-| The task whose thread it is from             | Shows gaps for that thread's messages, and stays until you forget it    |
-| Something that a kept tool use read or wrote | Can still hold the kept words. Forget that tool use, or the moment      |
-| A linked memory                              | Loses the link                                                          |
-| The moment                                   | Goes with its versions, copies and links. The conversation is untouched |
+| You forget                                       | The moment                                                                                  |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| A message in it                                  | Shows a gap there. The note and the reflections stay                                        |
+| A tool use in it                                 | Keeps the tool's name and outcome, and loses the words                                      |
+| The task whose thread it is from                 | Shows gaps for that thread's messages, loses the task's name, and stays until you forget it |
+| A memory that a kept `memory_recall` returned    | Keeps the memory's ID and version, and loses its words                                      |
+| Anything else that a kept tool use read or wrote | Can still hold the kept words. Forget that tool use, or the moment                          |
+| What an imported tool use read or wrote          | Can still hold the kept words. Forget the moment, because that tool use names no action     |
+| A linked memory                                  | Loses the link                                                                              |
+| The moment                                       | Goes with its versions, copies and links. The conversation is untouched                     |
 
 ## How it's built
 
@@ -366,7 +384,8 @@ first. These steps are left, in order:
    title, note, reflections and tool uses, and without the messages, because v2 keeps those only in
    the imported history. The report names each such moment.
 6. The example task that reflects on up to 3 moments a day, from v1's
-   `docs/guides/examples/moment-reflection/`, as a guide. It uses `moments.reflect`.
+   `docs/guides/examples/moment-reflection/`, as a guide. It uses `moments.reflect`, which refuses
+   the fourth call of one task run.
 
 These v1 tests say what it must do:
 

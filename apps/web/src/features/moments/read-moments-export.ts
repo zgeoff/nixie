@@ -45,6 +45,29 @@ export async function readMomentsExport(
     return value;
   };
 
+  const forgetSeq = await readForgetSeq(read);
+  const moments = await readEveryMoment(read, signal);
+  const newestForgetSeq = await readForgetSeq(read);
+
+  // something forgotten since may be among the words read before it
+  if (newestForgetSeq !== forgetSeq) {
+    return readMomentsExport(nixie, signal);
+  }
+
+  return { exportedAtMs: nixie.now(), moments };
+}
+
+// Where the newest forget of anything stands in nixie's log.
+async function readForgetSeq(read: ReadAct): Promise<number | null> {
+  const found = await read('moments.find', { includeRetired: true, limit: 1 });
+
+  return found.lastForgetSeq ?? null;
+}
+
+async function readEveryMoment(
+  read: ReadAct,
+  signal: AbortSignal,
+): Promise<readonly ExportedMoment[]> {
   const moments: ExportedMoment[] = [];
 
   for (const listed of await readListedMoments(read)) {
@@ -67,7 +90,7 @@ export async function readMomentsExport(
     }
   }
 
-  return { exportedAtMs: nixie.now(), moments };
+  return moments;
 }
 
 async function readWholeMoment(momentID: string, read: ReadAct): Promise<ExportedMoment> {

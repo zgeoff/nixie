@@ -23,7 +23,7 @@ test('it links an item to a moment and takes the link away, and neither counts a
   ]);
 });
 
-test('it gives the words of a linked item to you alone', async () => {
+test('it gives the short ID and the words of a linked item to you alone', async () => {
   const ctx = await startMomentHost();
   const message = await ctx.post('How is the bean bed?');
   const kept = await ctx.keep(message, message);
@@ -36,9 +36,9 @@ test('it gives the words of a linked item to you alone', async () => {
   const tasks = await ctx.read(kept.momentID, { reader: 'plan' });
 
   expect([yours.items, own.items, tasks.items]).toStrictEqual([
-    [{ subject: plant, words: 'A shady fern' }],
-    [{ subject: plant, words: null }],
-    [{ subject: plant, words: null }],
+    [{ subject: plant, shortID: 'pla_fern', words: 'A shady fern' }],
+    [{ subject: plant, shortID: null, words: null }],
+    [{ subject: plant, shortID: null, words: null }],
   ]);
 });
 

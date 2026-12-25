@@ -22,6 +22,6 @@ nights and no task run gets long. It starts with the ones kept longest ago.
 2. The next morning, open "Moments" and pick one that says "1 reflection". Expect: the reflection,
    with the model that wrote it and the date.
 
-To change the time or the number of moments, tell nixie in the conversation. To end the task, press
-"Stop" beside it on "Tasks". To remove a reflection that you don't want, press "Remove this
-reflection" beside it.
+To change the time, or to take fewer moments, tell nixie in the conversation. nixie refuses a fourth
+reflection from the same task run, whatever the brief says. To end the task, press "Stop" beside it
+on "Tasks". To remove a reflection that you don't want, press "Remove this reflection" beside it.

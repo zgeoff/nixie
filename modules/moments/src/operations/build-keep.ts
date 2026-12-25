@@ -100,7 +100,7 @@ async function writeMoment(
 
   const momentID = toMomentID(written.item.item.id);
 
-  await writeToolUses(tx, written.item.item, calls);
+  await writeToolUses(tx, parts.options, written.item.item, calls);
 
   const week = await readWeekCount(tx, parts.options.conversationThreadID);
 
@@ -133,17 +133,17 @@ async function tellConversation(
     return;
   }
 
-  const taskName = await options.readTaskName(tx.wired, kept.threadID);
+  const worked = await options.readTask(tx.wired, kept.threadID);
 
   await parts.messages.deliver(tx.wired, options.conversationThreadID, 'kept', {
     key: `kept/${kept.momentID}`,
     value: MOMENT_MESSAGE_TYPES.kept.value.parse({
       momentID: kept.momentID,
       title: kept.title.replaceAll(/\s+/gu, ' ').trim(),
-      taskName: taskName ?? 'unnamed',
+      taskName: worked?.name ?? 'unnamed',
       keptThisWeek: kept.keptThisWeek,
     }),
-    copies: [{ type: MOMENT_TYPE, id: kept.momentID }],
+    copies: [{ type: MOMENT_TYPE, id: kept.momentID }, ...(worked === null ? [] : [worked.task])],
     wake: false,
   });
 }

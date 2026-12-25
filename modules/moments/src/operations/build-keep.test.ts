@@ -129,6 +129,19 @@ test('it tells the conversation, and only it, of a moment that a task kept', asy
   ]);
 });
 
+test("it takes back what it told of a task's moment once the task is forgotten", async () => {
+  const ctx = await startMomentHost();
+  const task = await ctx.nameTask('plan', 'Quince plan');
+  const message = await ctx.post('Draw the plan.', 'plan');
+
+  await ctx.keep(message, message, { threadID: 'plan', title: 'The plan' });
+  await ctx.you('garden.pull', { plant: task });
+
+  const told = await ctx.readTold();
+
+  expect(told).toStrictEqual([null]);
+});
+
 test('it tells the conversation nothing of a moment that it kept itself', async () => {
   const ctx = await startMomentHost();
   const message = await ctx.post('How is the bean bed?');

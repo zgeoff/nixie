@@ -1,5 +1,5 @@
 import { field, parseStored } from '@heynixie/kernel';
-import type { ReadTx } from '@heynixie/kernel';
+import type { ActionOrigin, ReadTx } from '@heynixie/kernel';
 import type { RecordedMessage } from '@heynixie/threads';
 import { z } from 'zod';
 import { TOOL_USE_KEPT_KIND } from '../constants.ts';
@@ -7,7 +7,7 @@ import { pickPlainText } from '../stretch/pick-plain-text.ts';
 import { readStretchMessages } from '../stretch/read-stretch-messages.ts';
 import type { EntryPlace, MomentOwnTables, MomentParts, MomentScope, Stretch } from '../types.ts';
 import { cutEntry } from './cut-entry.ts';
-import type { MomentEntry } from './entry-output.ts';
+import type { MomentEntry, ToolUseEntry } from './entry-output.ts';
 import { measureJSON } from './measure-json.ts';
 import { toMessageEntry } from './to-message-entry.ts';
 
@@ -22,6 +22,7 @@ export interface EntriesRequest {
 
   // The thread that reads, or null for the user.
   readonly readerID: string | null;
+  readonly action: ActionOrigin;
 
   // The room that the entries have, commas included.
   readonly maxBytes: number;
@@ -135,7 +136,7 @@ async function readBatch(
         const opened = words.get(row.event_id);
         const payload = opened?.kind === 'present' ? opened.payload : null;
 
-        return Promise.resolve(toToolUseEntry(row, payload));
+        return readToolUseEntry(tx, parts, toToolUseEntry(row, payload), request.action);
       },
     })),
   ];
@@ -185,10 +186,23 @@ async function readMessageEntry(
   return toMessageEntry(message, { readerID, words });
 }
 
+async function readToolUseEntry(
+  tx: ReadTx<MomentScope>,
+  parts: Pick<MomentParts, 'options'>,
+  entry: ToolUseEntry,
+  action: ActionOrigin,
+): Promise<MomentEntry> {
+  const linked = parts.options.linked;
+
+  return linked === null
+    ? entry
+    : { ...entry, result: await linked.readResult(tx.wired, action, entry) };
+}
+
 const actionID = field.id('kernel.action');
 const storedWords = z.object({ input: z.string().nullable(), result: z.string().nullable() });
 
-function toToolUseEntry(row: MomentOwnTables['moments_tool_uses'], payload: unknown): MomentEntry {
+function toToolUseEntry(row: MomentOwnTables['moments_tool_uses'], payload: unknown): ToolUseEntry {
   const words =
     payload === null
       ? { input: null, result: null }

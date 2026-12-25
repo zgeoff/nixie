@@ -82,9 +82,11 @@ test('it gives each moment whole, with what your rules decided beside each tool 
   });
 
   expect(ctx.stub.calls.map((call) => [call.operation, call.input])).toStrictEqual([
+    ['moments.find', { includeRetired: true, limit: 1 }],
     ['moments.find', { includeRetired: true, limit: 50 }],
     ['moments.read', { momentID: 'moment-1', include: 'all' }],
     ['kernel.activity', { actionID: 'action-1' }],
+    ['moments.find', { includeRetired: true, limit: 1 }],
   ]);
 });
 
@@ -105,6 +107,33 @@ test('it reads a moment again from the start when it changed between two pages',
   const read = await readMomentsExport(ctx.stub.nixie, ctx.controller.signal);
 
   expect(read.moments).toMatchObject([{ version: 2, entries: [{ text: 'The beans.' }] }]);
+});
+
+test('it reads every moment again when something was forgotten while it ran', async () => {
+  const ctx = setupTest();
+  const said = { messageID: 'message-1', who: 'user', atMs: 0, isCut: false } as const;
+  const nixie: { forgetSeq: number; text: string | null } = { forgetSeq: 4, text: 'The ferns.' };
+
+  ctx.stub.updateValueByInput('moments.find', () => ({
+    moments: [buildMockMomentSummary()],
+    next: null,
+    isMeaningReady: true,
+    lastForgetSeq: nixie.forgetSeq,
+  }));
+
+  ctx.stub.updateValueByInput('moments.read', () => {
+    const read = buildMockMomentRead({ entries: [{ ...said, text: nixie.text }] });
+
+    // another device forgets the message as soon as this one has read it
+    nixie.forgetSeq = 9;
+    nixie.text = null;
+
+    return read;
+  });
+
+  const read = await readMomentsExport(ctx.stub.nixie, ctx.controller.signal);
+
+  expect(read.moments).toMatchObject([{ entries: [{ messageID: 'message-1', text: null }] }]);
 });
 
 test('it says which moment nixie cannot read, and goes on', async () => {

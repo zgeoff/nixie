@@ -76,7 +76,7 @@ export function buildEdit(parts: MomentParts) {
         return planned;
       }
 
-      await writeToolUses(tx, planned.moment.item, planned.calls);
+      await writeToolUses(tx, parts.options, planned.moment.item, planned.calls);
 
       const version = await writeMomentEdit(tx, parts, planned.moment, planned.body);
 
