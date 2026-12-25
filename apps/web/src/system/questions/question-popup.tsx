@@ -11,6 +11,7 @@ import { isCardOnPage } from './is-card-on-page.ts';
 import { pickAskingThreadID } from './pick-asking-thread-id.ts';
 import { PopupThreadsContext } from './popup-threads-context.ts';
 import { QuestionCard } from './question-card.tsx';
+import type { Question } from './types.ts';
 import { useDismissedCards } from './use-dismissed-cards.ts';
 import { useQuestionCards } from './use-question-cards.ts';
 
@@ -85,27 +86,43 @@ export function QuestionPopup(props: QuestionPopupProps): ReactNode {
   const modules = useWebModules();
   const path = useLocation({ select: (location) => location.pathname });
 
-  // A card you answered here stays kept while you look at a page that shows it itself, so you still see
-  // what became of it when you come back.
-  const page = useQuestionCards({ state: 'open' }, (question, isAnswered) => {
+  const isOverPage = (question: Question): boolean => {
     const threadID = pickAskingThreadID(question);
 
-    return (
-      threadID !== null &&
-      (shownIDs.includes(threadID) || isAnywhere(modules, threadID)) &&
-      (isAnswered || !isCardOnPage(question, path))
-    );
-  });
+    return threadID !== null && (shownIDs.includes(threadID) || isAnywhere(modules, threadID));
+  };
 
-  const offPage = page.cards.filter((card) => !isCardOnPage(card.question, path));
+  // A card that popped up once is held on every page, also one that doesn't draw it, so you see what
+  // became of it when you come back, wherever it was answered.
+  const [poppedIDs, setPoppedIDs] = useState<ReadonlySet<string>>(new Set());
+
+  const page = useQuestionCards(
+    { state: 'open' },
+    (question) => poppedIDs.has(question.id) || isOverPage(question),
+  );
+
+  const drawable = page.cards.filter(
+    (card) => isOverPage(card.question) && !isCardOnPage(card.question, path),
+  );
+
   const dismissed = useDismissedCards();
   const [frontID, setFrontID] = useState<string | null>(null);
-  const cards = collectPopupCards(offPage, dismissed.ids, page.nowMs);
+
+  const cards = collectPopupCards(drawable, {
+    dismissedIDs: dismissed.ids,
+    poppedIDs,
+    nowMs: page.nowMs,
+  });
+
   const kept = cards.find((card) => card.question.id === frontID && card.outcome === null);
   const front = kept ?? cards[0];
   const shownID = front?.question.id ?? null;
   const nixie = useNixieClient();
   const [isPressable, setPressable] = useState(false);
+
+  if (cards.some((card) => !poppedIDs.has(card.question.id))) {
+    setPoppedIDs(new Set([...poppedIDs, ...cards.map((card) => card.question.id)]));
+  }
 
   if (shownID !== frontID) {
     setFrontID(shownID);
