@@ -1,0 +1,243 @@
+import invariant from 'tiny-invariant';
+import type {
+  CodingService,
+  NoteLabel,
+  ServiceLine,
+  ServiceReply,
+  SessionRead,
+  SessionState,
+  SessionTurn,
+  TrailEvent,
+} from '../types.ts';
+
+type CallName = keyof CodingService;
+
+type Failure = Exclude<ServiceReply<never>, { kind: 'ok' }>;
+
+export interface StandInSession {
+  readonly sessionID: string;
+  readonly target: string;
+  readonly name: string;
+  readonly folder: string;
+  readonly state: SessionState;
+  readonly question: string | null;
+  readonly lastReply: string | null;
+  readonly prompt: string;
+  readonly turns: readonly SessionTurn[] | null;
+}
+
+// One call as it reached the service.
+export interface StandInCall {
+  readonly call: CallName;
+  readonly sessionID?: string;
+  readonly text?: string;
+  readonly key?: string;
+}
+
+type Said =
+  | { readonly kind: 'note'; readonly label: NoteLabel; readonly text: string }
+  | {
+      readonly kind: 'answered' | 'unanswered';
+      readonly messageRef: string;
+      readonly text: string;
+    };
+
+export interface StandInService {
+  readonly service: CodingService;
+
+  // Every call but the reads of the trail, in order.
+  readonly calls: readonly StandInCall[];
+
+  // The name nixie signed in with on its newest call.
+  readonly getPrincipal: () => string | null;
+  readonly listSessions: () => readonly StandInSession[];
+
+  // Puts a session there that nixie didn't start.
+  readonly addSession: (
+    session: Partial<StandInSession> & Pick<StandInSession, 'sessionID'>,
+  ) => void;
+
+  // Changes a session, and says so in the trail.
+  readonly changeSession: (sessionID: string, changes: Partial<StandInSession>) => void;
+  readonly removeSession: (sessionID: string) => void;
+
+  // Puts what a session says in the trail.
+  readonly say: (sessionID: string, said: Said) => void;
+
+  // Answers each such call this way, with nothing done, until it is set to null.
+  readonly setFailure: (call: CallName, failure: Failure | null) => void;
+
+  // Does what the next such call asks, and loses the answer to it.
+  readonly loseNextReply: (call: CallName) => void;
+}
+
+// A coding service with nothing behind it, whose sessions do only what the test says.
+export function createStandInService(
+  options: { readonly now?: () => number } = {},
+): StandInService {
+  const now = options.now ?? (() => 0);
+
+  const sessions = new Map<string, StandInSession>();
+  const started = new Map<string, string>();
+  const sent = new Map<string, string>();
+  const failures = new Map<CallName, Failure>();
+  const lost = new Set<CallName>();
+
+  const calls: StandInCall[] = [];
+  const trail: TrailEvent[] = [];
+  const signedIn: { principal: string | null } = { principal: null };
+
+  const answer = <Value>(
+    line: ServiceLine,
+    called: StandInCall,
+    work: () => ServiceReply<Value>,
+  ): Promise<ServiceReply<Value>> => {
+    line.signal.throwIfAborted();
+
+    signedIn.principal = line.principal;
+
+    if (called.call !== 'readEvents' && called.call !== 'readCursor') {
+      calls.push(called);
+    }
+
+    const failure = failures.get(called.call);
+
+    if (failure !== undefined) {
+      return Promise.resolve(failure);
+    }
+
+    const reply = work();
+    const isLost = lost.delete(called.call);
+
+    return isLost
+      ? Promise.resolve({ kind: 'unknown', reason: 'no answer came' })
+      : Promise.resolve(reply);
+  };
+
+  const withSession = <Value>(
+    sessionID: string,
+    work: (session: StandInSession) => Value,
+  ): ServiceReply<Value> => {
+    const session = sessions.get(sessionID);
+
+    return session === undefined ? { kind: 'missing' } : { kind: 'ok', value: work(session) };
+  };
+
+  const addEvent = (sessionID: string, said: Said | { readonly kind: 'touched' }): void => {
+    trail.push({ key: `event-${String(trail.length + 1)}`, sessionID, atMs: now(), ...said });
+  };
+
+  const addSession: StandInService['addSession'] = (session) => {
+    sessions.set(session.sessionID, {
+      target: 'studio/default',
+      name: 'Paint the shed',
+      folder: '/work/shed',
+      state: 'running',
+      question: null,
+      lastReply: null,
+      prompt: 'Paint the shed green.',
+      turns: [],
+      ...session,
+    });
+  };
+
+  const changeSession: StandInService['changeSession'] = (sessionID, changes) => {
+    const session = sessions.get(sessionID);
+
+    invariant(session !== undefined, 'the test changes a session that is there');
+
+    sessions.set(sessionID, { ...session, ...changes });
+
+    addEvent(sessionID, { kind: 'touched' });
+  };
+
+  const service: CodingService = {
+    readCursor: (line) =>
+      answer(line, { call: 'readCursor' }, () => ({ kind: 'ok', value: String(trail.length) })),
+    start: (line, brief, key) =>
+      answer(line, { call: 'start', text: brief.prompt, key }, () => {
+        const sessionID = started.get(key) ?? `session-${String(sessions.size + 1)}`;
+
+        if (!started.has(key)) {
+          started.set(key, sessionID);
+
+          addSession({ sessionID, target: brief.target, name: brief.name, prompt: brief.prompt });
+          addEvent(sessionID, { kind: 'touched' });
+        }
+
+        return withSession(sessionID, (session) => ({ sessionID, state: session.state }));
+      }),
+    read: (line, sessionID, asked) =>
+      answer(line, { call: 'read', sessionID }, () =>
+        withSession(sessionID, (session): SessionRead => ({
+          target: session.target,
+          name: session.name,
+          state: session.state,
+          question: session.question,
+          lastReply: session.lastReply,
+          prompt: asked.prompt ? session.prompt : null,
+          turns:
+            asked.turns === 0 || session.turns === null
+              ? session.turns && []
+              : session.turns.slice(-asked.turns),
+        })),
+      ),
+    list: (line, targets) =>
+      answer(line, { call: 'list' }, () => ({
+        kind: 'ok',
+        value: [...sessions.values()].filter((session) => targets.includes(session.target)),
+      })),
+    steer: (line, sessionID, text) =>
+      answer(line, { call: 'steer', sessionID, text }, () => withSession(sessionID, () => null)),
+    message: (line, sessionID, text, key) =>
+      answer(line, { call: 'message', sessionID, text, key }, () =>
+        withSession(sessionID, () => {
+          const messageRef = sent.get(key) ?? `message-${String(sent.size + 1)}`;
+
+          sent.set(key, messageRef);
+
+          return { messageRef };
+        }),
+      ),
+    stop: (line, sessionID) =>
+      answer(line, { call: 'stop', sessionID }, () => {
+        const reply = withSession(sessionID, () => null);
+
+        if (reply.kind === 'ok') {
+          changeSession(sessionID, { state: 'ended' });
+        }
+
+        return reply;
+      }),
+    readEvents: (line, asked) =>
+      answer(line, { call: 'readEvents' }, () => ({
+        kind: 'ok',
+        value: { cursor: String(trail.length), events: trail.slice(Number(asked.cursor)) },
+      })),
+  };
+
+  return {
+    service,
+    calls,
+    getPrincipal: () => signedIn.principal,
+    listSessions: () => [...sessions.values()],
+    addSession,
+    changeSession,
+    removeSession: (sessionID) => {
+      sessions.delete(sessionID);
+
+      addEvent(sessionID, { kind: 'touched' });
+    },
+    say: addEvent,
+    setFailure: (call, failure) => {
+      if (failure === null) {
+        failures.delete(call);
+      } else {
+        failures.set(call, failure);
+      }
+    },
+    loseNextReply: (call) => {
+      lost.add(call);
+    },
+  };
+}

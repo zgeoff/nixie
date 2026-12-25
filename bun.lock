@@ -773,6 +773,20 @@
         "@zgeoff/testing": "catalog:",
       },
     },
+    "modules/coding": {
+      "name": "@heynixie/coding",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+    },
     "modules/conversation": {
       "name": "@heynixie/conversation",
       "version": "0.0.0",
@@ -1577,6 +1591,8 @@
     "@heynixie/backups": ["@heynixie/backups@workspace:modules/backups"],
 
     "@heynixie/code": ["@heynixie/code@workspace:modules/code"],
+
+    "@heynixie/coding": ["@heynixie/coding@workspace:modules/coding"],
 
     "@heynixie/contract": ["@heynixie/contract@workspace:libs/contract"],
 
