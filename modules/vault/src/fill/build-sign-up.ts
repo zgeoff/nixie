@@ -14,7 +14,6 @@ import { readGroups } from '../state/read-groups.ts';
 import type { FillPlan, PageView, VaultKit, VaultReadTx } from '../types.ts';
 import { buildFillFields } from './build-fill-fields.ts';
 import { buildFillImpact } from './build-fill-impact.ts';
-import { buildFillInputs } from './build-fill-inputs.ts';
 import type { FillInputs } from './build-fill-inputs.ts';
 import { buildFillSend } from './build-fill-send.ts';
 import { buildFillResult, fillResult, listResultSources, pickSignInStatus } from './fill-result.ts';
@@ -35,7 +34,7 @@ export function buildSignUp<View extends PageView>(kit: VaultKit, plan: FillPlan
       'signed-in and next-step both mean that the page moved on, and the account is ready, even when the page asks for a code.',
       'stayed means that the page did not move, so the account stays pending until its first sign-in, and message says what to do.',
     ].join(' '),
-    input: buildFillInputs(plan.browser.viewType).signUp,
+    input: plan.inputs.signUp,
     output: fillResult.signUp,
     refusal: vaultRefusal,
     describeRefusal: (refusal) => refusal.message,

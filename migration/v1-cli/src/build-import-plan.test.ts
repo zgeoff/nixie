@@ -3,12 +3,14 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import type { Presence } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { buildListedNixie, startNixieHost, systemIDs } from '@heynixie/nixie';
 import { buildScriptedModels } from '@heynixie/nixie/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, convertV1Rules } from '@heynixie/v1-rules';
 import { buildMockV1RuleSource } from '@heynixie/v1-rules/test-utils';
+import { createTestLockClient } from '@heynixie/vault/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { collectInstalledEffects } from './collect-installed-effects.ts';
@@ -113,6 +115,51 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       const evidence = await copy.authenticator.assert(asked.options);
 
       return nixie.devices.taps.verify({ sessionID, purpose, evidence });
+    },
+
+    // Shows the password of the one entry, with what a tap of a passkey opens.
+    showPassword: async (passkeyID: string, presence: Presence) => {
+      const vault = await nixie.you.act('vault.read-entries', {});
+
+      invariant(vault.kind === 'done', () => `the read of the vault ended ${vault.kind}`);
+
+      const ref = vault.value.entries[0]?.refs[0];
+
+      invariant(ref !== undefined, 'the vault holds no password');
+
+      const needs = await nixie.tapKeys.readNeeds({ operation: 'secrets.reveal', input: { ref } });
+
+      const kept = needs?.copies.find((one) => one.passkeyID === passkeyID);
+
+      invariant(needs?.opens && kept, 'the passkey has a copy that opens the password');
+
+      const client = createTestLockClient();
+      const holder = { kind: 'passkey', passkeyID: copy.authenticator.credentialID } as const;
+      const privateKey = client.openCopy(kept.copy, holder, needs.salt);
+
+      invariant(privateKey, 'the passkey opens its copy');
+
+      const key = client.openSealedKey(needs.opens.sealedKey, privateKey);
+
+      invariant(key !== null, 'the lock opens');
+
+      const shown: { result: unknown } = { result: null };
+
+      await nixie.tapKeys.run(
+        { keyID: needs.opens.keyID, key, passkeyID },
+        needs.for,
+        async (noteAction) => {
+          shown.result = await nixie.you.act(
+            'secrets.reveal',
+            { ref },
+            { onStarted: noteAction, presence },
+          );
+
+          return true;
+        },
+      );
+
+      return shown.result;
     },
     readAssistantID: () => nixie.actors.assistant.id,
     setReminder: (text: string, dueAtMs: number) =>
@@ -961,7 +1008,12 @@ test('it lists a v1 passkey under its ID, with its name and its times', async ()
   expect(listed).toStrictEqual({
     kind: 'done',
     actionID: expect.any(String),
-    sources: [{ type: 'devices.passkey', id: 'aaaaaaaa-0000-4000-8000-0000000000c1' }],
+    sources: [
+      { type: 'devices.passkey', id: 'aaaaaaaa-0000-4000-8000-0000000000c1' },
+      { type: 'vault.lock', id: expect.any(String) },
+      { type: 'vault.lock', id: expect.any(String) },
+      { type: 'vault.lock', id: expect.any(String) },
+    ],
     value: [
       {
         passkeyID: 'aaaaaaaa-0000-4000-8000-0000000000c1',
@@ -971,7 +1023,7 @@ test('it lists a v1 passkey under its ID, with its name and its times', async ()
         addedAtMs: ctx.fixture.startsAtMs - 86_400_000,
         lastUsedAtMs: ctx.fixture.startsAtMs - 3_600_000,
         endedAtMs: null,
-        neededFor: [],
+        neededFor: ['1 locked secret'],
       },
     ],
   });
@@ -994,6 +1046,26 @@ test('it takes a tap of a v1 passkey while nixie keeps its address', async () =>
     kind: 'tapped',
     passkeyID: 'aaaaaaaa-0000-4000-8000-0000000000c1',
   });
+});
+
+test('it signs in with a v1 passkey, and opens a locked entry with it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.restartAt('https://nixie.example');
+
+  const issued = await ctx.issueOperatorCode();
+
+  invariant(issued.kind === 'done', 'the host issued no code');
+
+  await ctx.enrol(issued.value.code);
+
+  const tapped = await ctx.tapV1Passkey();
+
+  invariant(tapped.kind === 'tapped', () => `the tap ended ${tapped.kind}`);
+
+  const shown = await ctx.showPassword(tapped.passkeyID, tapped.presence);
+
+  expect(shown).toMatchObject({ kind: 'done', value: { value: 'sow-deep-at-dawn-7' } });
 });
 
 test.each([

@@ -1,7 +1,8 @@
 import type { ImportRecord } from '@heynixie/events/import';
 import type { JsonObject } from '@heynixie/kernel';
-import { SecretRefusedError } from '@heynixie/secrets';
+import { SecretRefusedError, toPlainBase64url } from '@heynixie/secrets';
 import { LOCK_KINDS, LOCK_SUBJECT_TYPE } from '../lock/constants.ts';
+import { lockInputs } from '../lock/lock-inputs.ts';
 import { pickImportedKey } from './pick-imported-key.ts';
 import { pickImportedLock } from './pick-imported-lock.ts';
 import type { LocksImport } from './types.ts';
@@ -13,7 +14,7 @@ interface LockRecords {
 
 // The events that a running vault writes as it sets up locks and locks each secret. It throws for the
 // first secret that nothing could open here, and names it by its label. With nothing locked, no lock
-// comes in.
+// comes in. A passkey's copy that can't be read stays out, because the recovery code still opens.
 export function buildLockRecords(given: LocksImport): LockRecords {
   const lock = pickImportedLock(given.lock);
 
@@ -32,6 +33,14 @@ export function buildLockRecords(given: LocksImport): LockRecords {
     content: { kind: 'present', payload },
   });
 
+  const buildCopy = (passkeyID: string, text: string): readonly ImportRecord[] => {
+    const copy = lockInputs.addCopy.shape.copy.safeParse(toPlainBase64url(text));
+
+    return copy.success
+      ? [buildRecord(LOCK_KINDS.copyAdded, given.newID(), { passkeyID }, { copy: copy.data })]
+      : [];
+  };
+
   const pair =
     lock.kind === 'closed' || given.keys.length === 0
       ? []
@@ -48,6 +57,7 @@ export function buildLockRecords(given: LocksImport): LockRecords {
             { version: 1 },
             { copy: lock.recoveryCopy },
           ),
+          ...given.copies.flatMap((copy) => buildCopy(copy.passkeyID, copy.copy)),
         ];
 
   const made = given.keys.map((entry) => {

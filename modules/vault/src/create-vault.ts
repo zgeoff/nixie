@@ -32,6 +32,7 @@ import { buildUnlockEntry } from './entry/build-unlock-entry.ts';
 import { writeEntryOverdue } from './entry/write-entry-overdue.ts';
 import { buildAddSite } from './fill/build-add-site.ts';
 import { buildChangePassword } from './fill/build-change-password.ts';
+import { buildFillInputs } from './fill/build-fill-inputs.ts';
 import { buildInspect } from './fill/build-inspect.ts';
 import { buildListAccounts } from './fill/build-list-accounts.ts';
 import { buildSignIn } from './fill/build-sign-in.ts';
@@ -349,6 +350,7 @@ export function createVault<View extends PageView>(options: VaultOptions<View>) 
     timers: kit.uses.timers,
     files: kit.uses.files,
     browser: options.browser,
+    inputs: buildFillInputs(options.browser.viewType),
     isWider: options.isWider,
     readCanLock: async (tx: VaultReadTx) => {
       const view = await readLockView(tx, entries, options);

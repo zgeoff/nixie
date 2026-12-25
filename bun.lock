@@ -480,12 +480,14 @@
         "@heynixie/v1-screens": "workspace:*",
         "@heynixie/v1-spending": "workspace:*",
         "@heynixie/v1-tasks": "workspace:*",
+        "@heynixie/v1-vault": "workspace:*",
         "@zgeoff/std": "catalog:",
       },
       "devDependencies": {
         "@heynixie/agent": "workspace:*",
         "@heynixie/devices": "workspace:*",
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/vault": "workspace:*",
         "@zgeoff/testing": "catalog:",
         "tiny-invariant": "catalog:",
       },
@@ -732,6 +734,23 @@
         "@heynixie/kernel": "workspace:*",
         "@heynixie/time": "workspace:*",
         "@zgeoff/testing": "catalog:",
+      },
+    },
+    "migration/v1-vault": {
+      "name": "@heynixie/v1-vault",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/v1-import": "workspace:*",
+        "@heynixie/vault": "workspace:*",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
+        "tiny-invariant": "catalog:",
       },
     },
     "modules/agent": {
@@ -1734,6 +1753,8 @@
     "@heynixie/v1-spending": ["@heynixie/v1-spending@workspace:migration/v1-spending"],
 
     "@heynixie/v1-tasks": ["@heynixie/v1-tasks@workspace:migration/v1-tasks"],
+
+    "@heynixie/v1-vault": ["@heynixie/v1-vault@workspace:migration/v1-vault"],
 
     "@heynixie/vault": ["@heynixie/vault@workspace:modules/vault"],
 

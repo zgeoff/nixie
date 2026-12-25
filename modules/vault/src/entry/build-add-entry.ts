@@ -1,5 +1,4 @@
 import { done, field } from '@heynixie/kernel';
-import type { Sites } from '@heynixie/secrets';
 import { z } from 'zod';
 import {
   CHANGES_VAULT,
@@ -10,6 +9,7 @@ import {
 import { writeFirstGroup } from '../group/write-first-group.ts';
 import { readGroups } from '../state/read-groups.ts';
 import type { VaultKit, VaultPlan, VaultReadTx } from '../types.ts';
+import { buildCardValues } from './build-card-values.ts';
 import { buildPasswordSites } from './build-password-sites.ts';
 import { vaultInputs } from './vault-inputs.ts';
 import { refuseVault, vaultRefusal } from './vault-refusal.ts';
@@ -113,15 +113,6 @@ function buildNewEntry(input: AddInput, groupID: string): NewEntry {
     groupID,
     isAssistantOwned: false,
     isPending: false,
-    values: [
-      { value: input.number, sites: buildCardSites('number') },
-      { value: input.expiry, sites: buildCardSites('expiry') },
-      { value: input.code, sites: buildCardSites('security-code') },
-    ],
+    values: buildCardValues(input),
   };
-}
-
-// A card goes only where an approved payment says.
-function buildCardSites(cardPart: 'expiry' | 'number' | 'security-code'): Sites {
-  return { approvedByAction: true, placement: { kind: 'typed', cardPart } };
 }

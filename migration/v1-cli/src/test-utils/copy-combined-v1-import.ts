@@ -9,7 +9,7 @@ import { buildV1TaskCodeFiles } from '@heynixie/v1-code/test-utils';
 import { buildMockV1Passkey, buildV1PasskeyContents } from '@heynixie/v1-devices/test-utils';
 import { runImport } from '@heynixie/v1-import';
 import type { ImportOutcome } from '@heynixie/v1-import';
-import { buildV1Record, createV1Source } from '@heynixie/v1-import/test-utils';
+import { buildV1Record, createV1Kept, createV1Source } from '@heynixie/v1-import/test-utils';
 import { buildV1MemorySQL } from '@heynixie/v1-memory/test-utils';
 import {
   buildV1ReminderContents,
@@ -33,6 +33,8 @@ import {
   buildMockV1VersionRow,
   buildV1TaskContents,
 } from '@heynixie/v1-tasks/test-utils';
+import { buildV1VaultContents } from '@heynixie/v1-vault/test-utils';
+import { buildEarlierLock, createTestLockClient } from '@heynixie/vault/test-utils';
 import invariant from 'tiny-invariant';
 import { buildImportPlan } from '../build-import-plan.ts';
 
@@ -246,11 +248,13 @@ async function writeCombinedImport(
     }),
   ]);
 
+  const vault = await createLockedVault(deploymentKeyText, authenticator.credentialID, nowMs);
+
   const files = await createV1Source(folder, {
     deploymentKeyText,
     withErasure: false,
-    extraRecords: [...reminders.records, ...screens.records],
-    extraKeys: screens.keys,
+    extraRecords: [...reminders.records, ...screens.records, ...vault.records],
+    extraKeys: [...screens.keys, ...vault.keys],
     extraSealedRecords: [
       {
         record: meterFiles.record,
@@ -275,6 +279,7 @@ async function writeCombinedImport(
       ...buildV1MemorySQL({ items: [], versions: [], labels: [], keys: [] }),
       ...sends,
       ...screens.sql,
+      ...vault.extraSQL,
     ],
   });
 
@@ -418,6 +423,49 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
       added: { spec: 'leaflet@1.9.4', files: { 'dist/map.js': 'L={}', 'dist/map.css': 'p{}' } },
     },
   };
+}
+
+// A vault with one locked entry, whose lock the source's passkey opens. The passkey's ID stands for
+// what a tap of it derives.
+async function createLockedVault(deploymentKeyText: string, credentialID: string, nowMs: number) {
+  const earlier = buildEarlierLock();
+  const client = createTestLockClient();
+  const recoveryCopy = earlier.lock.recoveryCopy;
+
+  invariant(recoveryCopy !== null, 'the earlier lock has a recovery copy');
+
+  const recovery = { kind: 'recovery', code: earlier.code } as const;
+  const privateKey = client.openCopy(recoveryCopy, recovery, earlier.lock.salt);
+
+  invariant(privateKey, 'the code opens the recovery copy');
+
+  const passkey = { kind: 'passkey', passkeyID: credentialID } as const;
+
+  const contents = buildV1VaultContents({
+    entries: [
+      {
+        entryID: earlier.sealed.boundTo,
+        account: 'a7q2m9x4kd',
+        label: 'Seed merchant',
+        username: 'marlow',
+        secret: earlier.sealed.value,
+        lockedWith: earlier.sealed.key,
+      },
+    ],
+    lock: earlier.lock,
+    copies: [{ credentialID, copy: client.sealCopy(privateKey, passkey, earlier.lock.salt) }],
+    fromSequence: 300,
+    atMs: nowMs - 86_400_000,
+  });
+
+  const keys = await Promise.all(
+    [...contents.kept].map(async ([keyID, kept]) => ({
+      keyID,
+      wrapped: await createV1Kept({ deploymentKeyText, keyID, ...kept }),
+    })),
+  );
+
+  return { ...contents, keys };
 }
 
 function freezeDeep<T>(value: T): T {

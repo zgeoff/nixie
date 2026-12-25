@@ -5,7 +5,9 @@
   "description": "your passwords and cards, how nixie signs in, signs up and changes a password with them, and the passkey locks on the ones that matter most",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./import": "./src/import/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
   },
   "dependencies": {
     "@heynixie/events": "workspace:*",

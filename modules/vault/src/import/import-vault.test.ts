@@ -12,25 +12,29 @@ import {
 import { secrets } from '@heynixie/secrets';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { toSettledResult } from '@zgeoff/std';
+import { waitFor } from '@zgeoff/testing';
 import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createVault } from '../create-vault.ts';
 import { createTestLockClient } from '../lock/cipher/test-utils/create-test-lock-client.ts';
 import { buildVaultParts } from '../test-utils/build-vault-parts.ts';
-import { importLocks } from './import-locks.ts';
+import { importVault } from './import-vault.ts';
 import { buildEarlierLock } from './test-utils/build-earlier-lock.ts';
-import type { ImportedLock } from './types.ts';
+import type { ImportedCopy, ImportedEntry, ImportedForgotten, ImportedLock } from './types.ts';
 
-interface EarlierEntry {
+interface EarlierEntry extends Partial<Omit<ImportedEntry, 'label' | 'value'>> {
   readonly label: string;
-  readonly value?: string;
+  readonly password?: string;
   readonly sealed?: ReturnType<typeof buildEarlierLock>['sealed'];
+  readonly card?: { readonly number: string; readonly expiry: string; readonly code: string };
 }
 
 interface Given {
   readonly kept: readonly EarlierEntry[];
   readonly lock: ImportedLock | null;
+  readonly copies?: readonly ImportedCopy[];
+  readonly forgotten?: readonly ImportedForgotten[];
 }
 
 // A new installation that an import fills with an earlier nixie's secrets before it opens.
@@ -68,48 +72,60 @@ async function setupTest() {
   };
 
   const write = (into: ImportInto<'owner'>, given: Given) =>
-    into.write(async (tx, log) => {
-      const act = { actorID: 'earlier-owner', atMs: 1000, newID: ids.uuid };
+    into.write((tx, log) => {
+      const added = { atMs: 1000, actorID: 'earlier-owner', sourceEventID: null };
 
-      const locked = given.kept.flatMap((entry) =>
-        entry.sealed === undefined ? [] : [{ label: entry.label, sealed: entry.sealed }],
-      );
-
-      const locks = await importLocks(tx, log, {
-        ...act,
-        lock: given.lock,
-        keys: locked.map((entry) => ({ label: entry.label, key: entry.sealed.key })),
-      });
-
-      const home = {
-        feature: 'vault',
-        type: 'entry',
-        sites: { origins: ['https://shop.test'], methods: [], placement: { kind: 'typed' } },
-      } as const;
-
-      return secrets.importKept(tx, log, {
-        ...act,
-        kept: [
-          ...given.kept.flatMap((entry) =>
-            entry.value === undefined ? [] : [{ ...home, label: entry.label, value: entry.value }],
-          ),
-          ...locked.map((entry, index) => ({
-            feature: home.feature,
-            type: home.type,
-            sites: home.sites,
-            label: entry.label,
-            sealed: {
-              keyID: locks.keyIDs[index] ?? '',
-              value: entry.sealed.value,
-              boundTo: entry.sealed.boundTo,
-            },
-          })),
+      return importVault(tx, log, {
+        actorID: 'earlier-owner',
+        atMs: 2000,
+        newID: ids.uuid,
+        groups: [
+          { groupID: 'shed', shortID: 'g7k2m9x4qd', name: 'garden', isDefault: true, added },
         ],
+        entries: given.kept.map((kept, index) => {
+          const { password, sealed, card, ...entry } = kept;
+
+          const open: ImportedEntry['value'] =
+            card === undefined
+              ? { kind: 'password', password: password ?? '' }
+              : { kind: 'card', ...card };
+
+          return {
+            entryID: `entry-${String(index)}`,
+            shortID: `a7q2m9x4k${String(index)}`,
+            groupID: 'shed',
+            isAssistantOwned: false,
+            version: 1,
+            added,
+            username: 'marlow',
+            sites: ['https://shop.test'],
+            pending: null,
+            ...entry,
+            value: sealed === undefined ? open : { ...sealed, kind: 'locked' },
+          };
+        }),
+        forgotten: given.forgotten ?? [],
+        lock: given.lock,
+        copies: given.copies ?? [],
       });
     });
 
   return {
     store,
+    clock: opening.clock,
+
+    // Each entry whose sign-up nixie said is unfinished.
+    readOverdue: async () => {
+      const read = await store.withReadTransaction((tx) =>
+        EVENTS_OWNER.toTables(tx)
+          .selectFrom('events_log')
+          .select('subject_id')
+          .where('kind', '=', 'vault.entry-overdue')
+          .execute(),
+      );
+
+      return read.map((row) => row.subject_id);
+    },
 
     // The subject that holds the present version of a secret.
     readSubjectID: async (ref: string) => {
@@ -122,16 +138,10 @@ async function setupTest() {
       return z.tuple([z.object({ subject_id: z.string() })]).parse(read.rows)[0].subject_id;
     },
 
-    // Fills the installation, and gives the refs that the import brought in.
+    // Fills the installation.
     bringIn: async (given: Given) => {
       const first = create();
-      const brought: { refs: readonly string[] } = { refs: [] };
-
-      const bring = async (into: ImportInto<'owner'>) => {
-        const written = await write(into, given);
-
-        brought.refs = written.refs;
-      };
+      const bring = (into: ImportInto<'owner'>) => write(into, given);
 
       const created = await createInstallation(
         { ...store, close: () => Promise.resolve() },
@@ -145,8 +155,6 @@ async function setupTest() {
       );
 
       invariant(created.kind === 'created', created.kind);
-
-      return brought.refs;
     },
 
     open: async () => {
@@ -171,14 +179,182 @@ async function setupTest() {
 
       invariant(owner !== undefined, 'the installation has an owner');
 
+      const you = capabilityAllExcept(started.host, plan, owner, []);
+
+      const readVault = async () => {
+        const read = await you.act('vault.read-entries', {});
+
+        invariant(read.kind === 'done', read.kind);
+
+        return read.value;
+      };
+
       return {
         vault: built.vault,
         host: started.host,
-        you: capabilityAllExcept(started.host, plan, owner, []),
+        you,
+        readVault,
+
+        // The secret of the first entry.
+        readFirstRef: async () => {
+          const vault = await readVault();
+
+          const ref = vault.entries[0]?.refs[0];
+
+          invariant(ref !== undefined, 'the import brought the entry in');
+
+          return ref;
+        },
       };
     },
   };
 }
+
+test('it lists each password, card and group of an earlier nixie, and shows what it kept', async () => {
+  const ctx = await setupTest();
+
+  await ctx.bringIn({
+    lock: null,
+    kept: [
+      { label: 'Tide shop', password: 'low-tide-at-dawn', isAssistantOwned: true, version: 3 },
+      {
+        label: 'Garden card',
+        username: null,
+        sites: [],
+        card: { number: '4000111122223333', expiry: '11/31', code: '907' },
+      },
+    ],
+    forgotten: [
+      {
+        entryID: 'gone',
+        shortID: 'a0q2m9x4kz',
+        groupID: 'shed',
+        isAssistantOwned: false,
+        kind: 'password',
+        added: { atMs: 500, actorID: 'earlier-owner', sourceEventID: null },
+      },
+    ],
+  });
+
+  const opened = await ctx.open();
+  const vault = await opened.readVault();
+
+  const shown = await Promise.all(
+    vault.entries
+      .flatMap((entry) => entry.refs)
+      .map((ref) => opened.you.act('secrets.reveal', { ref })),
+  );
+
+  const kept = { groupID: 'shed', isPending: false, isLocked: false, isForgotten: false };
+
+  expect(vault).toStrictEqual({
+    groups: [{ groupID: 'shed', name: 'garden', isDefault: true }],
+    takesCards: true,
+    entries: [
+      {
+        ...kept,
+        entryID: 'gone',
+        kind: 'password',
+        label: null,
+        username: null,
+        sites: [],
+        isAssistantOwned: false,
+        isForgotten: true,
+        refs: [],
+        warning: null,
+      },
+      {
+        ...kept,
+        entryID: 'entry-0',
+        kind: 'password',
+        label: 'Tide shop',
+        username: 'marlow',
+        sites: ['https://shop.test'],
+        isAssistantOwned: true,
+        refs: [expect.any(String)],
+        warning: null,
+      },
+      {
+        ...kept,
+        entryID: 'entry-1',
+        kind: 'card',
+        label: 'Garden card',
+        username: null,
+        sites: [],
+        isAssistantOwned: false,
+        refs: [expect.any(String), expect.any(String), expect.any(String)],
+        warning: null,
+      },
+    ],
+  });
+
+  expect(shown.map((one) => (one.kind === 'done' ? one.value : one.kind))).toStrictEqual([
+    { value: 'low-tide-at-dawn' },
+    { value: '4000111122223333' },
+    { value: '11/31' },
+    { value: '907' },
+  ]);
+});
+
+test.each([
+  ['at the time that it was due', { kind: 'due', atMs: 9000 } as const],
+  ['at once when the earlier nixie said so', { kind: 'given' } as const],
+])('it says that a sign-up is unfinished %s', async (_case, pending) => {
+  const ctx = await setupTest();
+
+  await ctx.bringIn({
+    lock: null,
+    kept: [{ label: 'Tide shop', password: 'low-tide-at-dawn', pending }],
+  });
+
+  await ctx.open();
+
+  ctx.clock.advance(4000);
+
+  await waitFor(async () => {
+    const overdue = await ctx.readOverdue();
+
+    expect(overdue).toStrictEqual(['entry-0']);
+  });
+});
+
+test('it opens a password that an earlier nixie locked with the copy of its passkey', async () => {
+  const ctx = await setupTest();
+
+  const earlier = buildEarlierLock();
+  const client = createTestLockClient();
+
+  invariant(earlier.lock.recoveryCopy !== null, 'the earlier nixie made a recovery code');
+
+  const recovery = { kind: 'recovery', code: earlier.code } as const;
+  const passkey = { kind: 'passkey', passkeyID: 'fern' } as const;
+  const earlierHalf = client.openCopy(earlier.lock.recoveryCopy, recovery, earlier.lock.salt);
+
+  invariant(earlierHalf, 'the code opens the recovery copy');
+
+  await ctx.bringIn({
+    kept: [{ label: 'Tide shop', sealed: earlier.sealed }],
+    lock: earlier.lock,
+    copies: [{ passkeyID: 'fern', copy: client.sealCopy(earlierHalf, passkey, earlier.lock.salt) }],
+  });
+
+  const opened = await ctx.open();
+  const ref = await opened.readFirstRef();
+
+  const needs = await opened.host.readPorts((wired) =>
+    opened.vault.readLockNeeds(wired, { operation: 'secrets.reveal', input: { ref } }),
+  );
+
+  const copy = needs?.copies.find((one) => one.passkeyID === 'fern');
+
+  invariant(needs?.opens && copy !== undefined, 'the reveal needs the lock, and the copy came in');
+
+  const privateKey = client.openCopy(copy.copy, passkey, needs.salt);
+
+  invariant(privateKey, 'the passkey opens its copy');
+
+  expect(client.openSealedKey(needs.opens.sealedKey, privateKey)).toBeString();
+});
 
 test('it opens a password that an earlier nixie locked, after its recovery code', async () => {
   const ctx = await setupTest();
@@ -186,14 +362,13 @@ test('it opens a password that an earlier nixie locked, after its recovery code'
   const earlier = buildEarlierLock();
   const client = createTestLockClient();
 
-  const [ref] = await ctx.bringIn({
+  await ctx.bringIn({
     kept: [{ label: 'Tide shop', sealed: earlier.sealed }],
     lock: earlier.lock,
   });
 
-  invariant(ref !== undefined, 'the import brought the password in');
-
   const opened = await ctx.open();
+  const ref = await opened.readFirstRef();
   const before = await opened.you.act('secrets.reveal', { ref });
   const read = await opened.you.act('vault.read-lock', {});
 
@@ -270,7 +445,7 @@ test('it brings in no secret when one that is locked has no recovery copy, and n
   const tried = await toSettledResult(
     ctx.bringIn({
       kept: [
-        { label: 'Home mail', value: 'water-the-beans' },
+        { label: 'Home mail', password: 'water-the-beans' },
         { label: 'Tide shop', sealed: earlier.sealed },
       ],
       lock: { ...earlier.lock, recoveryCopy: null },
@@ -300,14 +475,13 @@ test('it sets up locks that open, in place of the pair that an earlier nixie lef
   const earlier = buildEarlierLock();
   const client = createTestLockClient();
 
-  const [ref] = await ctx.bringIn({
+  await ctx.bringIn({
     kept: [{ label: 'Tide shop', sealed: earlier.sealed }],
     lock: earlier.lock,
   });
 
-  invariant(ref !== undefined, 'the import brought the password in');
-
   const opened = await ctx.open();
+  const ref = await opened.readFirstRef();
   const row = await ctx.readSubjectID(ref);
 
   // The worker that ends an idle pair waits, so the pair of the earlier nixie is still there.

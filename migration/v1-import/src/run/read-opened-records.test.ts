@@ -15,7 +15,10 @@ function setupTest(decrypted: Uint8Array) {
     expiredKeys: [],
   };
 
-  const opener = { open: () => Promise.resolve({ kind: 'open' as const, bytes: decrypted }) };
+  const opener = {
+    open: () => Promise.resolve({ kind: 'open' as const, bytes: decrypted }),
+    openKept: () => Promise.resolve({ kind: 'unreadable' as const }),
+  };
 
   return { read: () => readOpenedRecords(snapshot, new Map([[1, { kind: 'present' }]]), opener) };
 }

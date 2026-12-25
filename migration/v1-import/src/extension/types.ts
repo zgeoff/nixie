@@ -20,6 +20,10 @@ export interface V1Source {
     sealed: Uint8Array,
     additionalData: string,
   ) => Promise<V1Opened>;
+
+  // Opens a value that v1's vault kept in keys.db itself, such as a password, by its key ID and the
+  // column that v1 packed it for.
+  readonly openKept: (keyID: string, column: string) => Promise<V1Opened>;
 }
 
 // A gone record key is missing when the owner forgot its record, discarded as v1's routine cleanup,

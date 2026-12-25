@@ -29,12 +29,14 @@
     "@heynixie/v1-screens": "workspace:*",
     "@heynixie/v1-spending": "workspace:*",
     "@heynixie/v1-tasks": "workspace:*",
+    "@heynixie/v1-vault": "workspace:*",
     "@zgeoff/std": "catalog:"
   },
   "devDependencies": {
     "@heynixie/agent": "workspace:*",
     "@heynixie/devices": "workspace:*",
     "@heynixie/kernel": "workspace:*",
+    "@heynixie/vault": "workspace:*",
     "@zgeoff/testing": "catalog:",
     "tiny-invariant": "catalog:"
   }

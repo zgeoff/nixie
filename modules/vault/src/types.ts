@@ -17,6 +17,7 @@ import type {
   SealableHandle,
 } from '@heynixie/secrets';
 import type { FeatureTimers } from '@heynixie/timers';
+import type { FillInputs } from './fill/build-fill-inputs.ts';
 import type { LocksTables } from './lock/locks-projection.ts';
 
 // State.
@@ -211,6 +212,7 @@ export interface VaultPlan {
 
 export interface FillPlan<View extends PageView> extends VaultPlan {
   readonly browser: VaultBrowser<View>;
+  readonly inputs: FillInputs;
 }
 
 export type FillPurpose = 'change-password' | 'sign-in' | 'sign-up';

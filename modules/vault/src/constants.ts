@@ -1,5 +1,7 @@
 import type { Impact } from '@heynixie/kernel';
 
+export const VAULT_FEATURE_NAME = 'vault';
+
 export const ENTRY_KINDS = {
   added: 'vault.entry-added',
   changed: 'vault.entry-changed',
