@@ -28,7 +28,7 @@ code.run({
     { path: 'plan.md', noteID: 'nte_4f2k' }, // NEW
     { path: 'frost.txt', pageID: 'pag_8d1c' }, // NEW
   ],
-  skills: ['garden-charts'], // NEW. Read-only at /skills/garden-charts/
+  skills: ['garden-charts'], // read-only at /skills/garden-charts/
 });
 // => {
 //   kind: 'ran', run: 'exe_22af', exitCode: 0, signal: null, limit: null,
@@ -88,7 +88,7 @@ const codeRuns = code({
   threadID: CONVERSATION_THREAD_ID, // shows you each file that is sent
   onFailure,
   notes: { subjectType: 'notebook.note', read: notes.readText }, // NEW, from the notebook
-  readSkill: skilling.readFolder, // NEW, from skills
+  readSkill: skilling.readFolder, // from skills
   pages: { subjectType: 'web.page', read: web.readPageText }, // NEW, from web search and fetch
 });
 
@@ -366,9 +366,8 @@ service takes `isListed: false` for an imported file. The steps left:
    save files from last to first, fix the two faults above, let threads send files without a code
    image, and return `isCodeFile` beside the feature. This waits for nothing, and images waits for
    `isCodeFile`. The import's kept streams wait for `isListed` on an imported file.
-2. **Notes and skills.** Add `notes`, `readSkill` and the card's lines, once the notebook has
-   `readText` and skills has `readFolder`.
-3. **Pages.** Add `pages`, once web search and fetch has `readPageText`.
+2. **Notes.** Pass `notes`, once the notebook has `readText`.
+3. **Pages.** Pass `pages`, once web search and fetch has `readPageText`.
 
 Bring these v1 tests across, from `modules/connectors/src/code/`:
 

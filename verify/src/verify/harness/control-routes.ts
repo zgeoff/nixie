@@ -168,6 +168,9 @@ export const controlRoutes = {
 
           // files that nixie holds, which the program reads at each path
           files: z.array(codeFileSchema).optional(),
+
+          // names of skills, whose files the program reads under /skills/
+          skills: skillNamesSchema.optional(),
           send: z.boolean().optional(),
         })
         .optional(),

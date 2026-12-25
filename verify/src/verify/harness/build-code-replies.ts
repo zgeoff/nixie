@@ -19,6 +19,7 @@ export function buildCodeReplies(
           ...(code.files === undefined
             ? {}
             : { files: code.files.map((given) => ({ path: given.path, fileID: given.file })) }),
+          ...(code.skills === undefined ? {} : { skills: code.skills }),
         },
       },
     },
