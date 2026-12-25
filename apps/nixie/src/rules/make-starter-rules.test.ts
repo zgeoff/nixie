@@ -242,6 +242,8 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'skills.restore': { name: 'garden', version: '1' },
     'notebook.link': { fromNoteID: 'note-1', to: { noteID: 'note-2' }, reason: 'Same bed.' },
     'notebook.retire': { noteID: 'note-1' },
+    'images.draw': { prompt: 'A heron in a pond' },
+    'images.forget': { imageID: 'image-1' },
   };
 
   const impacts = await ctx.readImpacts(inputs);
