@@ -333,17 +333,40 @@ test('it edits a picture that a code run wrote without asking, whatever the code
   ]);
 });
 
-test('it stops the assistant at the allowance of drawing, in words that say when it goes on', async () => {
+test.each([
+  { price: 'of 90 dollars', dollars: 90, used: 90, unpriced: 0 },
+  { price: 'that nobody has set', dollars: null, used: 0, unpriced: 1 },
+])('it draws at a price $price without asking, and shows it with the costs', async (row) => {
   const ctx = await setupTest();
 
+  const dollars = { '1024x1024': row.dollars, '1536x1024': 0.05, '1024x1536': 0.05 };
+
   await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
-  await ctx.act('spending.set-allowance', { tool: 'images.draw', period: 'day', dollars: 0.07 });
+
+  await ctx.act('images.change-settings', {
+    profiles: { openai: { provider: 'openai', model: 'orchard-paint', dollars } },
+  });
+
   await ctx.runTool('images_draw', { prompt: 'a heron' });
 
-  const stopped = await ctx.runTool('images_draw', { prompt: 'one more heron' });
+  const images = await ctx.readImages();
+  const cards = await ctx.readCards();
+  const spending = await ctx.act('spending.read', {});
 
-  expect(stopped).toContain('budget reached: images.draw-day. Resets at midnight.');
-  expect(ctx.apis.requests).toHaveLength(1);
+  const count = z.object({ day: z.number(), week: z.number(), month: z.number() });
+  const paidTool = z.object({ tool: z.string(), used: count, unpriced: count });
+  const tools = z.object({ tools: z.array(paidTool) }).parse(spending).tools;
+  const drawing = tools.find((tool) => tool.tool === 'images.draw');
+
+  expect({ prompts: images.map((image) => image.prompt), cards, drawing }).toStrictEqual({
+    prompts: ['a heron'],
+    cards: [],
+    drawing: {
+      tool: 'images.draw',
+      used: { day: row.used, week: row.used, month: row.used },
+      unpriced: { day: row.unpriced, week: row.unpriced, month: row.unpriced },
+    },
+  });
 });
 
 test('it shows a drawn picture on a page whose script names it by the ID that the assistant read', async () => {

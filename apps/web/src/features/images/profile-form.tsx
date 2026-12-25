@@ -39,9 +39,9 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
   const [model, setModel] = useState(profile.model);
 
   const [prices, setPrices] = useState<Readonly<Record<(typeof SIZES)[number]['size'], string>>>({
-    '1024x1024': String(profile.dollars['1024x1024']),
-    '1536x1024': String(profile.dollars['1536x1024']),
-    '1024x1536': String(profile.dollars['1024x1536']),
+    '1024x1024': String(profile.dollars['1024x1024'] ?? ''),
+    '1536x1024': String(profile.dollars['1536x1024'] ?? ''),
+    '1024x1536': String(profile.dollars['1024x1536'] ?? ''),
   });
 
   const [isRefused, setRefused] = useState(false);
@@ -51,8 +51,9 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
     const square = parsePrice(prices['1024x1024']);
     const wide = parsePrice(prices['1536x1024']);
     const tall = parsePrice(prices['1024x1536']);
+    const isPriced = square !== undefined && wide !== undefined && tall !== undefined;
 
-    if (square === null || wide === null || tall === null || model.trim() === '') {
+    if (!isPriced || model.trim() === '') {
       setRefused(true);
 
       return;
@@ -146,7 +147,10 @@ export function ProfileForm(props: ProfileFormProps): ReactNode {
         )}
       </div>
       {isRefused ? (
-        <p role="alert">Write a model, and a price in dollars for each size, such as 0.04.</p>
+        <p role="alert">
+          Write a model, and a price in dollars for each size, such as 0.04. Leave a price empty
+          when you don't know it.
+        </p>
       ) : null}
       <PressWait press={saving.press} />
       {saving.error === null ? null : (

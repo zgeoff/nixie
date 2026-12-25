@@ -57,6 +57,7 @@ test.each([
         keys: [],
         openProposals: 0,
         purgingItemIDs: new Set(),
+        bridges: new Set(),
         quotedKeyIDs: new Map(),
         forgettingSequences: new Set(),
       },

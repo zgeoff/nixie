@@ -15,7 +15,7 @@ import { readFile } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
-import { parseManifest } from '@heynixie/backup-set';
+import { SET_FILES, formatSetName, parseManifest } from '@heynixie/backup-set';
 import { buildNixieClient, clientHeaderName } from '@heynixie/contract';
 import { seedRecordedVersion } from '@heynixie/events/test-utils';
 import { createFolderStorage } from '@heynixie/files';
@@ -518,6 +518,8 @@ test.each([
   ['a rejection with an empty reason', ['proposals', 'reject', 'qst_beans', '--reason', '']],
   ['an end that names no mandate', ['mandates', 'end']],
   ['an approval of a mandate', ['mandates', 'approve', 'man_beans']],
+  ['a forget that names no version', ['memory-forget', 'mem_beans']],
+  ['a reset of everything', ['reset', '--yes']],
 ])('it refuses %s with the usage line and exit code 2', async (_name, argv) => {
   const ctx = setupTest();
 
@@ -829,9 +831,29 @@ test('it names each command with its flags in the usage line', async () => {
 
   expect(ctx.lines).toStrictEqual([
     expect.stringMatching(
-      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie stage-backup \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie health \[--live\] \| nixie rules list \| nixie proposals list \| nixie proposals approve <id> \| nixie proposals reject <id> \[--reason <text>\] \| nixie mandates list \| nixie mandates end <id> \| nixie spending \[--charges <tool> \[--period day\|week\|month\]\] \| nixie sessions \| nixie session-label <session_id> <label> \| nixie passkeys \[revoke <passkey_id>\], /u,
+      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie stage-backup \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie places list \| nixie places mark-known <place> \[--name <name>\] \| nixie places unmark <place ID> \| nixie health \[--live\] \| nixie rules list \| nixie proposals list \| nixie proposals approve <id> \| nixie proposals reject <id> \[--reason <text>\] \| nixie mandates list \| nixie mandates end <id> \| nixie spending \[--charges <tool> \[--period day\|week\|month\]\] \| nixie sessions \| nixie session-label <session_id> <label> \| nixie passkeys \[revoke <passkey_id>\] \| nixie memory-show <item ID> \| nixie memory-edit <item ID>@<version> --text <text> \| nixie memory-retire <item ID>@<version> \| nixie memory-restore <item ID>@<version> \| nixie memory-forget <item ID>@<version> \| nixie memory-pin <item ID> \| nixie memory-unpin <item ID> \| nixie reset --only memories --yes \| nixie sandbox-manifest \| nixie pause \| nixie resume \| nixie recovery \| nixie task-pause <id> \| nixie task-resume <id> \| nixie task-stop <id>, /u,
     ),
   ]);
+});
+
+test('it forgets every fact of a running nixie, and says that it can read none with an ID it does not have', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+  await ctx.startRunning();
+
+  const codes = [
+    await ctx.run(['reset', '--only', 'memories', '--yes']),
+    await ctx.run(['memory-show', 'mem_none']),
+  ];
+
+  expect({ codes, lines: ctx.lines.slice(1) }).toStrictEqual({
+    codes: [0, 1],
+    lines: [
+      "nixie forgot 0 facts. Backups you've already made keep them until you delete them.",
+      expect.stringMatching(/^refused \S+: .*mem_none/u),
+    ],
+  });
 });
 
 test('it prints the rules, the cards and the mandates of a running nixie', async () => {
@@ -907,7 +929,7 @@ test('it prints what nixie spent as one JSON line, and the charges of one tool',
   });
 });
 
-test('it sets no allowance for a caller of the host socket', async () => {
+test("it runs none of the user's own operations for a caller of the host socket", async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
@@ -916,10 +938,7 @@ test('it sets no allowance for a caller of the host socket', async () => {
   const asked = await requestAction(
     ctx.socketPath,
     fetch,
-    {
-      operation: 'spending.set-allowance',
-      input: { tool: 'web.search', period: 'day', dollars: 5 },
-    },
+    { operation: 'conversation.post', input: { text: 'Water the peas.' } },
     5000,
   );
 
@@ -1067,7 +1086,11 @@ test('it exports the log of a running nixie to a new file', async () => {
     lines: [
       `nixie wrote ${readTableRows(path, 'events').length} events to ${path}, with each text decrypted.`,
       '0 texts are gaps, because their keys are gone or their events are damaged.',
-      '0 texts are left out, because they hold a secret or may hold one.',
+
+      // one more once nixie has made its key for notifications, as it starts
+      expect.stringMatching(
+        /^[01] texts are left out, because they hold a secret or may hold one\.$/u,
+      ),
       'The file holds your whole log in clear text and is readable by its owner only.',
     ],
   });
@@ -1859,6 +1882,43 @@ test('it stages a set that says files are missing while the files folder lacks a
   expect(manifest).toMatchObject({ hasFilesFolder: true, lacksFiles: true });
 });
 
+test('it takes an ask for a backup right after the job answered for the set that waited', async () => {
+  const ctx = setupTest();
+  const set = join(ctx.folder, 'shared', formatSetName(1));
+
+  await ctx.writeInstalledStore();
+  await ctx.startRunning({ NIXIE_BACKUP_DIR: join(ctx.folder, 'shared') });
+
+  await waitFor(() => {
+    invariant(
+      ctx.readLog().some((line) => line.event === 'backups.staged'),
+      'the set is not staged yet',
+    );
+  });
+
+  const waits = await ctx.run(['stage-backup']);
+
+  writeFileSync(
+    join(set, SET_FILES.receipt),
+    JSON.stringify({ format: 1, set: 1, outcome: 'published', publish: 1 }),
+  );
+
+  const taken = await ctx.run(['stage-backup']);
+
+  expect({
+    waits,
+    taken,
+    printed: ctx.lines.filter((line) => !line.startsWith('{')).slice(-2),
+  }).toStrictEqual({
+    waits: 1,
+    taken: 0,
+    printed: [
+      'refused set-waits: set 1 still waits for the backup job; check that the job runs',
+      'nixie makes a backup now, and the backup job ships it when it next looks',
+    ],
+  });
+});
+
 test('it refuses a live backup while the files folder lacks a file that nixie keeps, and leaves no backup', async () => {
   const ctx = setupTest();
 
@@ -2283,19 +2343,42 @@ test('it asks for an operator code past every setting it refuses, and names each
     NIXIE_OWNER_ZONE: 'Garden/Shed',
     NIXIE_PORT: 'eighty',
     NIXIE_WAKE_AFTER: 'soon',
-    NIXIE_EGRES_DENY: '10.0.0.0/8',
   });
 
   expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 1,
     lines: [
-      'refused unknown-setting: nixie reads no setting named NIXIE_EGRES_DENY. Did you mean NIXIE_EGRESS_DENY?',
       'refused bad-setting: NIXIE_OWNER_ZONE must be an IANA time zone, such as Australia/Sydney',
       'refused bad-setting: NIXIE_WAKE_AFTER must be a duration such as 500ms, 5s, 10m or 24h',
       'refused bad-setting: NIXIE_PORT must be a port from 1 to 65535, or 0 for any free port',
       `refused not-running: no nixie answers at ${ctx.dataPath}.host.sock; run nixie start first`,
     ],
   });
+});
+
+test('it names a settings file it refuses with each control character escaped', async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['install'], {
+    NIXIE_CONFIG_PATH: `${ctx.folder}/\u{1B}[2J\u{202E}shed.yaml`,
+  });
+
+  expect({ code, lines: ctx.lines }).toStrictEqual({
+    code: 1,
+    lines: [
+      String.raw`refused bad-config: nixie can't read ${ctx.folder}/\u001b[2J\u202eshed.yaml, which NIXIE_CONFIG_PATH names; put the settings file there, and let nixie's user read it`,
+    ],
+  });
+});
+
+test('it logs an unknown setting with each control character of its name escaped', async () => {
+  const ctx = setupTest();
+
+  await ctx.run(['start'], { 'NIXIE_\u{1B}[2J\u{9B}\u{202E}SHED': 'on' });
+
+  expect(ctx.lines[0]).toEndWith(
+    String.raw`"event":"config.unknown_key","level":"warn","key":"NIXIE_\u001b[2J\u009b\u202eSHED"}`,
+  );
 });
 
 test('it answers check-encoder with an empty NIXIE_ENCODER_DIR with the usage line, past every setting it refuses', async () => {
@@ -2413,41 +2496,39 @@ test.each([
   },
 );
 
-test('it refuses a misspelt setting before it opens the store, and prints no value', async () => {
+test('it warns of a misspelt variable and an unknown file key without their values, and starts', async () => {
   const ctx = setupTest();
+  const configPath = join(ctx.folder, 'config.yaml');
+
+  writeFileSync(configPath, 'trowel: Secret-Marker-91\n');
 
   await ctx.writeInstalledStore();
 
-  const before = ctx.readFolder();
-
-  const code = await ctx.run(['start'], { NIXIE_EGRES_DENY: 'Secret-Marker-91' });
-
-  expect({ code, lines: ctx.lines, folder: ctx.readFolder() }).toStrictEqual({
-    code: 1,
-    lines: [
-      'refused unknown-setting: nixie reads no setting named NIXIE_EGRES_DENY. Did you mean NIXIE_EGRESS_DENY?',
-    ],
-    folder: before,
+  const started = await ctx.startRunning({
+    NIXIE_CONFIG_PATH: configPath,
+    NIXIE_EGRES_DENY: 'Secret-Marker-91',
   });
-});
 
-test.each([
-  ['install', ['install']],
-  ['backup', ['backup', '--to', 'saved']],
-  ['restore', ['restore', '--from', 'saved', '--yes']],
-  ['export', ['export', '--to', 'log.db']],
-])('it refuses a misspelt setting for nixie %s, and writes nothing', async (_name, argv) => {
-  const ctx = setupTest();
-  const before = ctx.readFolder();
+  const code = await started.stop();
 
-  const code = await ctx.run(argv, { NIXIE_EGRES_DENY: 'Secret-Marker-91' });
+  const log = ctx.readLog();
 
-  expect({ code, lines: ctx.lines, folder: ctx.readFolder() }).toStrictEqual({
-    code: 1,
-    lines: [
-      'refused unknown-setting: nixie reads no setting named NIXIE_EGRES_DENY. Did you mean NIXIE_EGRESS_DENY?',
+  expect({
+    code,
+    warned: log.slice(0, 2),
+    isValueShown: ctx.lines.join('\n').includes('Secret-Marker-91'),
+  }).toMatchObject({
+    code: 0,
+    warned: [
+      { level: 'warn', event: 'config.unknown_key', key: 'trowel' },
+      {
+        level: 'warn',
+        event: 'config.unknown_key',
+        key: 'NIXIE_EGRES_DENY',
+        hint: 'did you mean NIXIE_EGRESS_DENY?',
+      },
     ],
-    folder: before,
+    isValueShown: false,
   });
 });
 
@@ -3043,5 +3124,22 @@ test('it prints one line from health while another setting is refused', async ()
   expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 1,
     lines: [`refused not-running: no nixie answers at ${ctx.socketPath}; run nixie start first`],
+  });
+});
+
+test('it prints the images its sandboxes run from, with no store and no root key', async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['sandbox-manifest'], {
+    NIXIE_DATA_PATH: '',
+    NIXIE_ROOT_KEY_PATH: '',
+    NIXIE_MODEL_IMAGE: 'bun@sha256:a1',
+    NIXIE_CODE_IMAGE: 'code@sha256:b2',
+    NIXIE_RENDER_IMAGE: 'draw@sha256:c3',
+  });
+
+  expect({ code, lines: ctx.lines }).toStrictEqual({
+    code: 0,
+    lines: ['{"model":"bun@sha256:a1","code":"code@sha256:b2","draw":"draw@sha256:c3"}'],
   });
 });

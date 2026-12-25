@@ -701,10 +701,46 @@ test('it sends nothing for a text that is no price, and says what to write', asy
   await user.click(form.getByRole('button', { name: 'Save' }));
 
   expect(form.getByRole('alert')).toHaveTextContent(
-    'Write a model, and a price in dollars for each size, such as 0.04.',
+    "Write a model, and a price in dollars for each size, such as 0.04. Leave a price empty when you don't know it.",
   );
 
   expect(ctx.readInputs('images.change-settings')).toStrictEqual([]);
+});
+
+test('it saves an empty price as an unknown one, and shows it as an empty field', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+  const rendered = ctx.show('/images');
+
+  const summary = await rendered.findByText('Drawing settings');
+
+  await user.click(summary);
+
+  const first = ctx.settings.profiles['first'];
+  const dollars = { '1024x1024': null, '1536x1024': 0.05, '1024x1536': 0.05 };
+  const changed = { provider: 'orchard', model: 'orchard-paint', dollars };
+  const form = within(rendered.getByRole('form', { name: 'Profile first' }));
+
+  ctx.updateValue('images.read-settings', {
+    ...ctx.settings,
+    profiles: { ...ctx.settings.profiles, first: changed },
+  });
+
+  await user.clear(form.getByLabelText('Square, dollars'));
+  await user.click(form.getByRole('button', { name: 'Save' }));
+
+  await waitFor(() => {
+    const shown = within(rendered.getByRole('form', { name: 'Profile first' }));
+
+    expect(shown.getByLabelText('Square, dollars')).toHaveValue('');
+    expect(shown.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  expect(first?.dollars['1024x1024']).toBe(0.06);
+
+  expect(ctx.readInputs('images.change-settings')).toStrictEqual([
+    { profiles: { ...ctx.settings.profiles, first: changed } },
+  ]);
 });
 
 test('it makes another profile the default on a press', async () => {

@@ -70,6 +70,8 @@ async function setupTest(data: V1NotebookSource, forgottenAtMs: number | null) {
     threadID: 'home',
     ownerName: 'robin',
     describeRecord: () => Promise.resolve(null),
+    readIsRetired: () => Promise.resolve(false),
+    readShortID: () => Promise.resolve(null),
     readThreadModel: () => Promise.resolve(null),
     readZone: () => Promise.resolve('UTC'),
     linksTo: { memory: [MEMORY_ITEM_TYPE], moment: [], event: [] },
@@ -129,6 +131,7 @@ async function setupTest(data: V1NotebookSource, forgottenAtMs: number | null) {
     write: (work) => store.withWriteTransaction((tx) => work(tx, log)),
     read: (work) => store.withReadTransaction((tx) => work(tx, log)),
     eventIDOf,
+    fingerprint: () => '',
     actors: {
       ownerID: owner.id,
       assistantID: assistant.id,

@@ -12,8 +12,8 @@ each picture in one library, which the user browses on the Images page.
 - forget: "Forget", then "Forget for good", takes the picture and its words. An edit of it stays,
   with "Forgotten" on its link.
 - settings: under "Drawing settings", the user saves a key for each provider, sets the model and the
-  prices of each profile, and picks the default profile. The section stands open while no provider
-  is connected.
+  prices of each profile, and picks the default profile. An empty price is an unknown one, and no
+  price stops a drawing. The section stands open while no provider is connected.
 - photo: the assistant asks before a photo of the user's goes to a provider. The approval card shows
   the photo.
 

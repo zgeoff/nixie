@@ -5,10 +5,12 @@ test.each([
   ['0.04', 0.04],
   [' $0.07 ', 0.07],
   ['100', 100],
-  ['0', null],
-  ['101', null],
-  ['4 cents', null],
+  ['0', undefined],
+  ['101', undefined],
+  ['4 cents', undefined],
+  ['$', undefined],
   ['', null],
+  [' ', null],
 ])('it reads "%s" as %p', (text, dollars) => {
   expect(parsePrice(text)).toBe(dollars);
 });

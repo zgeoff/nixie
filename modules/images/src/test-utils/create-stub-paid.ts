@@ -1,34 +1,23 @@
-import type { PaidPort, Room } from '../types.ts';
+import type { PaidPort } from '../types.ts';
 
 export interface StubPaid {
   readonly paid: PaidPort;
 
-  // The dollars of each charge that was not given back, in order.
-  readonly listCharges: () => readonly number[];
-
-  // Refuses every later charge with this.
-  readonly refuseWith: (room: Extract<Room, { kind: 'no-room' }>) => void;
+  // The dollars of each charge that was not taken back, in order. null is an unknown price.
+  readonly listCharges: () => readonly (number | null)[];
 }
 
-// An allowance in memory, for whoever fills the port.
+// The records of what drawing costs, in memory, for whoever fills the port.
 export function createStubPaid(): StubPaid {
-  const charges = new Map<string, number>();
-
-  const state: { room: Room } = { room: { kind: 'room' } };
+  const charges = new Map<string, number | null>();
 
   return {
     listCharges: () => [...charges.values()],
-    refuseWith: (room) => {
-      state.room = room;
-    },
     paid: {
-      readRoom: () => Promise.resolve(state.room),
       charge: (_wired, charge) => {
-        if (state.room.kind === 'room') {
-          charges.set(charge.key, charge.dollars);
-        }
+        charges.set(charge.key, charge.dollars);
 
-        return Promise.resolve(state.room);
+        return Promise.resolve();
       },
       settle: (_wired, key, mayBeBilled) => {
         if (!mayBeBilled) {

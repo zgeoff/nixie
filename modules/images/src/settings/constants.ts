@@ -8,7 +8,8 @@ const dollars = z
   .number()
   .positive('a price is above 0')
   .max(MOST_DOLLARS)
-  .describe('What one picture of this size costs, in dollars, such as 0.04.');
+  .nullable()
+  .describe('What one picture of this size costs, in dollars, such as 0.04, or null when unknown.');
 
 const profileSchema = z.strictObject({
   provider: z

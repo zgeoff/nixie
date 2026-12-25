@@ -136,7 +136,7 @@ interface ImagesSettings {
 interface ImageProfile {
   readonly provider: string; // a provider's ID
   readonly model: string;
-  readonly dollars: Readonly<Record<ImageSize, number>>;
+  readonly dollars: Readonly<Record<ImageSize, number | null>>; // null is an unknown price
 }
 
 // One adapter package fills this for each provider. An adapter imports no feature, so it writes the
@@ -216,7 +216,7 @@ const draw = kit.operation({
   refusal: drawRefusal,
   effects: ['images.draw', 'images.send-photo'],
   isOffered: (tx) => readHasConnection(tx),
-  check: checkDraw, // each refusal below, then paid.readRoom
+  check: checkDraw, // each refusal below
   impact: async (input, tx) => {
     const plan = await readDrawPlan(tx, input);
 
@@ -275,8 +275,7 @@ const draw = kit.operation({
 | `referenceImageIDs` | Up to 4 pictures that the provider sees beside the prompt                                  |
 
 - **Refused before any charge,** by `kind`: `no-image` and `forgotten`, each with the picture's ID;
-  `no-profile`, `not-connected` and `takes-no-picture`, each with the profiles and their models; and
-  `no-room`, which passes on the period and the day from the paid port.
+  and `no-profile`, `not-connected` and `takes-no-picture`, each with the profiles and their models.
 - **Refused by the provider or its reply:** `provider-refused`, with the provider's words, and
   `failed`, for a failure that was billed and for a picture that can't be kept. Both list the
   profiles, and the assistant decides whether to try another.
@@ -299,14 +298,15 @@ const draw = kit.operation({
   passes 8 MiB, fails, and its charge stands.
 - **The price is the profile's, and is fixed before the draw.** As in v1, the adapter sends OpenAI
   no quality, and asks Gemini for the 1K size. The defaults round the provider's price up, because a
-  prompt and a picture that goes with it cost a little too.
+  prompt and a picture that goes with it cost a little too. You can leave a price empty. The draw
+  then goes as any other, and [spending](spending.md) shows its price as unknown.
 - **No result shows a price.**
 
 ### The charge
 
 `settle` gets `true`, which keeps the charge, for a picture, for a refusal or a failure that the
 provider billed, and for an outcome that says `mayHaveGone`. It gets `false`, which gives the money
-back, for everything else, such as a draw that never went. The port and its allowances belong to
+back, for everything else, such as a draw that never went. The port belongs to
 [spending](spending.md).
 
 ### The other operations

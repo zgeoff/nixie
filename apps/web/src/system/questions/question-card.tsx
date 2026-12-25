@@ -15,6 +15,7 @@ import { usePrivateWords } from '../private-words/use-private-words.ts';
 import type { GivenAnswer } from './build-answer-input.ts';
 import { buildAnswerInput } from './build-answer-input.ts';
 import { canHaveRun } from './can-have-run.ts';
+import { CardFieldList } from './card-field-list.tsx';
 import { CardIntro } from './card-intro.tsx';
 import { CardLine } from './card-line.tsx';
 import type { CardFold } from './card-line.tsx';
@@ -28,23 +29,28 @@ import type { RuleOffer, SavedRule } from './find-rule-offer.ts';
 import { findRuleOffer } from './find-rule-offer.ts';
 import { formatAnswer } from './format-answer.ts';
 import { formatRuleFailure } from './format-rule-failure.ts';
+import { GrantUndoPart } from './grant-undo-part.tsx';
 import { isApprovedOutcome } from './is-approved-outcome.ts';
-import { isDoneOutcome } from './is-done-outcome.ts';
 import { isEditableField } from './is-editable-field.ts';
 import { isSettledAnswer } from './is-settled-answer.ts';
+import { NoteField } from './note-field.tsx';
 import { OfferButton } from './offer-button.tsx';
 import { PermissionOffer } from './permission-offer.tsx';
 import { pickAnsweredField } from './pick-answered-field.ts';
+import { pickChoiceLabel } from './pick-choice-label.ts';
 import { pickDrawingVersion } from './pick-drawing-version.ts';
 import { pickFieldDraft } from './pick-field-draft.ts';
 import type { CardOutcome, PageAnswer } from './pick-question-cards.ts';
 import { ProgramPart } from './program-part.tsx';
 import { QuestionField } from './question-field.tsx';
 import { QuestionLaterMenu } from './question-later-menu.tsx';
+import { toFieldKey } from './to-field-key.ts';
 import type { Question } from './types.ts';
 import { useCardNames } from './use-card-names.ts';
 import { useCardSeen } from './use-card-seen.ts';
+import { useFollowedFields } from './use-followed-fields.ts';
 import { useHeldHeight } from './use-held-height.ts';
+import { useListTicks } from './use-list-ticks.ts';
 import { useRuleCardParts } from './use-rule-card-parts.ts';
 
 export interface QuestionCardProps {
@@ -108,22 +114,6 @@ const title = css({
 
 const meta = css({ color: 'textMuted', fontSize: 'sm' });
 
-const fieldList = css({
-  backgroundColor: 'surface',
-  borderRadius: 'md',
-  display: 'grid',
-  fontSize: 'sm',
-  gap: '2',
-  padding: '3',
-  '& > div': {
-    display: 'grid',
-    gridTemplateColumns: 'clamp(6rem, 28%, 8rem) minmax(0, 1fr)',
-    gap: '2',
-  },
-  '& dt': { color: 'textMuted', fontWeight: 'medium' },
-  '& dd': { gridColumn: '2', overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' },
-});
-
 const changed = css({
   borderColor: 'borderStrong',
   borderInlineStartWidth: '4px',
@@ -169,8 +159,6 @@ const controls = css({
   },
 });
 
-const noteBox = css({ display: 'flex', flexBasis: '100%', flexDirection: 'column', gap: '1' });
-
 // One question as a card. Its words come from the drawn description, the rule that asked and the
 // API's answer, never from a model's reply, and the raw input shows only in the closed part of a
 // card that runs a program. The answer names the description shown, which nixie refuses once stale.
@@ -203,8 +191,30 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   // The version the answer names is still the one on the card, so nixie refuses the answer when the
   // words it opened are of a later drawing.
   const fields = (hasPrivate ? words.opened?.card?.fields : undefined) ?? drawn?.fields ?? [];
-  const edits = collectEdits(fields, drafts, schemaDrafts);
-  const isUnsendable = [...schemaDrafts.values()].some((draft) => draft.kind === 'invalid');
+  const isWhole = props.fold === undefined || props.fold.isOpen;
+
+  const lists = useListTicks({
+    question,
+    fields,
+    isReading: props.outcome === null && isWhole && answerPress.state === 'idle',
+  });
+
+  const hasTicksOff = lists.offCount > 0;
+  const edits = [...collectEdits(fields, drafts, schemaDrafts), ...lists.edits];
+  const outcomeEdits = props.outcome === null || isApprovedOutcome(props.outcome) ? edits : [];
+
+  const followed = useFollowedFields({
+    question,
+    fields,
+    edits: outcomeEdits,
+    opened: words.opened,
+  });
+
+  const isUnsendable =
+    followed.isBehind ||
+    lists.isUnsendable ||
+    [...schemaDrafts.values()].some((draft) => draft.kind === 'invalid');
+
   const offer = isUnsendable ? null : findRuleOffer(question, edits);
   const cardOffers = collectCardOffers(question);
 
@@ -218,6 +228,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
 
   const answer = useMutation({
     onMutate: () => {
+      lists.keepAnswered();
       props.onBusy?.(question, true);
     },
     mutationFn: async (given: CardAnswer) => {
@@ -245,7 +256,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
     onSettled: (result) => {
       const isSettled = result !== undefined && isSettledAnswer(result);
 
-      props.onBusy?.(question, !isSettled && (isEditing || isRejecting));
+      props.onBusy?.(question, !isSettled && (isEditing || isRejecting || hasTicksOff));
       void queryClient.invalidateQueries({ queryKey: buildOperationKey('kernel.questions') });
     },
   });
@@ -253,7 +264,6 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   // The list can drop a question before the reply to this page's answer lands, and the reply says
   // how it ended.
   const outcome = props.outcome?.kind === 'gone' && answer.isPending ? null : props.outcome;
-  const isWhole = props.fold === undefined || props.fold.isOpen;
   const cardRef = useCardSeen(question.id, outcome === null && isWhole);
 
   // A reply can add lines above the buttons, so the card keeps its height from the press on, until it
@@ -287,7 +297,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       ? { ...drawn, sentence: drawn.approveLabel ?? question.operation, fields: [] }
       : null;
 
-  const description = erased ?? (drawn === null ? null : { ...drawn, fields });
+  const description = erased ?? (drawn === null ? null : { ...drawn, fields: followed.fields });
   const sentence = description?.sentence ?? question.operation;
   const hasChanged = isStale || pickDrawingVersion(first) !== version;
 
@@ -312,25 +322,15 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const isPutOffOffered = question.description.kind === 'drawn';
 
   const answeredDrafts = new Map([
+    ...lists.answered,
     ...drafts,
     ...[...schemaDrafts].map(
-      ([label, draft]) =>
-        [label, (draft.kind === 'built' ? draft.words : undefined) ?? 'As you changed it'] as const,
+      ([key, draft]) =>
+        [key, (draft.kind === 'built' ? draft.words : undefined) ?? 'As you changed it'] as const,
     ),
   ]);
 
-  const noteField = (
-    <label className={noteBox}>
-      Note (optional)
-      <textarea
-        maxLength={500}
-        onChange={(event) => {
-          setNote(event.target.value);
-        }}
-        value={note}
-      />
-    </label>
-  );
+  const noteField = <NoteField note={note} onNote={setNote} />;
 
   return (
     <section aria-label={`Question ${question.operation}`} className={card} ref={cardRef}>
@@ -351,46 +351,43 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
             names={names}
             question={question}
           />
-          {description === null || description.fields.length === 0 ? null : (
-            <dl className={fieldList}>
-              {description.fields.map((field, index) => (
-                <div key={index}>
-                  <dt>{field.label}</dt>
-                  <dd>
-                    <QuestionField
-                      actionID={question.actionID}
-                      draft={
-                        outcome?.kind === 'answered'
-                          ? null
-                          : pickFieldDraft(field, drafts, isEditing)
-                      }
-                      field={
-                        outcome?.kind === 'answered'
-                          ? pickAnsweredField(field, answeredDrafts, isApproved)
-                          : field
-                      }
-                      isEditing={isEditing && outcome === null}
-                      isReadOnly={props.outcome !== null || answer.isPending}
-                      isRule={isSuggestion}
-                      schemaDraft={schemaDrafts.get(field.label) ?? null}
-                      onSchemaDraft={(draft) => {
-                        setSchemaDrafts(
-                          new Map([
-                            ...[...schemaDrafts].filter(([label]) => label !== field.label),
-                            ...(draft === null ? [] : [[field.label, draft] as const]),
-                          ]),
-                        );
-                      }}
-                      onDraft={(value) => {
-                        setDrafts(new Map(drafts).set(field.label, value));
-                        props.onBusy?.(question, true);
-                      }}
-                    />
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
+          <CardFieldList
+            fields={description?.fields ?? []}
+            renderField={(field) => (
+              <QuestionField
+                actionID={question.actionID}
+                draft={
+                  outcome?.kind === 'answered' ? null : pickFieldDraft(field, drafts, isEditing)
+                }
+                field={
+                  outcome?.kind === 'answered'
+                    ? pickAnsweredField(field, answeredDrafts, isApproved)
+                    : field
+                }
+                isEditing={isEditing && outcome === null}
+                isReadOnly={props.outcome !== null || answer.isPending}
+                isRule={isSuggestion}
+                schemaDraft={schemaDrafts.get(toFieldKey(field)) ?? null}
+                ticks={outcome === null ? (lists.ticks.get(toFieldKey(field)) ?? null) : null}
+                onTick={(item, isOn) => {
+                  lists.update(toFieldKey(field), item, isOn);
+                  props.onBusy?.(question, isEditing || isRejecting || !isOn || lists.offCount > 1);
+                }}
+                onSchemaDraft={(draft) => {
+                  setSchemaDrafts(
+                    new Map([
+                      ...[...schemaDrafts].filter(([key]) => key !== toFieldKey(field)),
+                      ...(draft === null ? [] : [[toFieldKey(field), draft] as const]),
+                    ]),
+                  );
+                }}
+                onDraft={(value) => {
+                  setDrafts(new Map(drafts).set(toFieldKey(field), value));
+                  props.onBusy?.(question, true);
+                }}
+              />
+            )}
+          />
           {hasPrivate && (outcome === null || words.opened !== null) ? (
             <PrivateWordsControl
               areChanged={
@@ -412,8 +409,18 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       {outcome === null ? null : <CardOutcomeText outcome={outcome} questionID={question.id} />}
       {ruleError === null ? null : <p role="alert">{ruleError}</p>}
       {ruleParts === null || savedRule === null ? null : <ruleParts.RuleAdded saved={savedRule} />}
-      {question.operation === ruleParts?.grantOperation && isDoneOutcome(outcome) ? (
-        <ruleParts.GrantUndo grantActionID={question.actionID} />
+      {question.operation === ruleParts?.grantOperation ? (
+        <GrantUndoPart
+          actionID={question.actionID}
+          GrantUndo={ruleParts.GrantUndo}
+          outcome={outcome}
+        />
+      ) : null}
+      {followed.isFailed ? (
+        <p role="alert">
+          nixie could not check what your change does, so you can&apos;t approve it yet. Change it
+          again, or cancel the edit.
+        </p>
       ) : null}
       {outcome === null &&
       (answer.data?.kind === 'not-run' || answer.data?.kind === 'invalid-edit') ? (
@@ -439,7 +446,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
             disabled={answer.isPending}
             onClick={() => {
               setRejecting(false);
-              props.onBusy?.(question, isEditing);
+              props.onBusy?.(question, isEditing || hasTicksOff);
             }}
             type="button"
           >
@@ -473,7 +480,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
               key={cardOffer.label}
               offer={cardOffer}
               onBusy={(isBusy) => {
-                props.onBusy?.(question, isBusy || isEditing);
+                props.onBusy?.(question, isBusy || isEditing || hasTicksOff);
               }}
               onDone={() => {
                 answer.mutate({ choice: 'approve' });
@@ -488,12 +495,12 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
               onClick={() => {
                 setEditing(!isEditing);
                 setSchemaDrafts(new Map());
-                props.onBusy?.(question, !isEditing);
+                props.onBusy?.(question, !isEditing || hasTicksOff);
 
                 setDrafts(
                   new Map(
-                    [...drafts].filter(([label]) =>
-                      fields.some((field) => field.label === label && !('value' in field)),
+                    [...drafts].filter(([key]) =>
+                      fields.some((field) => toFieldKey(field) === key && !('value' in field)),
                     ),
                   ),
                 );
@@ -533,16 +540,4 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       <PressWait press={rulePress} />
     </section>
   );
-}
-
-type Choice = Question['choices'][number];
-
-type Drawing = Extract<Question['description'], { kind: 'drawn' }>['value'];
-
-function pickChoiceLabel(choice: Choice, drawing: Drawing | null, isSuggestion: boolean): string {
-  if (choice.choice === 'approve') {
-    return drawing?.approveLabel ?? choice.label;
-  }
-
-  return choice.choice === 'reject' && isSuggestion ? 'Not now' : choice.label;
 }

@@ -17,7 +17,9 @@ export type DrawPlan =
 
       // the size the provider draws at
       readonly size: ImageSize;
-      readonly dollars: number;
+
+      // null is an unknown price
+      readonly dollars: number | null;
 
       // the picture an edit starts from
       readonly source: ImageRow | null;

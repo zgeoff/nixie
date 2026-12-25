@@ -16,7 +16,7 @@ export function readV1MemoryRows(source: V1Source): V1MemoryRows {
   const versions = source
     .all(
       `SELECT item_id, version, change, state, sealed, evidence, intent_evidence, origin, source,
-         sequence, recorded_at, until, sources FROM memory_versions ORDER BY item_id, version`,
+         model, sequence, recorded_at, until, sources FROM memory_versions ORDER BY item_id, version`,
     )
     .map((row) => ({
       item_id: readText(row, 'item_id'),
@@ -28,6 +28,7 @@ export function readV1MemoryRows(source: V1Source): V1MemoryRows {
       intent_evidence: readOptionalText(row, 'intent_evidence'),
       origin: readText(row, 'origin'),
       source: readText(row, 'source'),
+      model: readOptionalText(row, 'model'),
       sequence: readInteger(row, 'sequence'),
       recorded_at: readInteger(row, 'recorded_at'),
       until: readOptionalInteger(row, 'until'),
@@ -101,6 +102,13 @@ export function readV1MemoryRows(source: V1Source): V1MemoryRows {
       source
         .all('SELECT DISTINCT item_id FROM memory_evidence_purges WHERE purged_sequence IS NULL')
         .map((row) => readText(row, 'item_id')),
+    ),
+    bridges: new Set(
+      source
+        .all(
+          'SELECT item_id, bridge_version FROM memory_evidence_purges WHERE purged_sequence IS NOT NULL AND bridge_version IS NOT NULL',
+        )
+        .map((row) => `${readText(row, 'item_id')}/${String(readInteger(row, 'bridge_version'))}`),
     ),
     quotedKeyIDs: new Map(
       quotedSequences.map((sequence) => [

@@ -134,8 +134,7 @@ async function setupTest(contents: V1Contents) {
     },
     isOwner: (actor) => actor.id === owner.id,
     paid: {
-      readRoom: () => Promise.resolve({ kind: 'room' }),
-      charge: () => Promise.resolve({ kind: 'room' }),
+      charge: () => Promise.resolve(),
       settle: () => Promise.resolve(),
     },
     clock,
@@ -290,6 +289,7 @@ async function setupTest(contents: V1Contents) {
     write: (work) => store.withWriteTransaction((tx) => work(tx, log)),
     read: (work) => store.withReadTransaction((tx) => work(tx, log)),
     eventIDOf,
+    fingerprint: () => '',
     actors: { ownerID: owner.id, assistantID: assistant.id, systemID: 'system/history' },
   };
 

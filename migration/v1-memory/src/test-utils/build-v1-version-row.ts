@@ -13,6 +13,7 @@ export function buildV1VersionRow(
     intent_evidence: null,
     origin: 'conversation',
     source: 'owner',
+    model: null,
     recorded_at: overrides.sequence * 1000,
     until: null,
     sources: null,

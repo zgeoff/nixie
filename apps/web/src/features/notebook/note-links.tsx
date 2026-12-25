@@ -122,12 +122,16 @@ function LinkTarget(props: LinkTargetProps): ReactNode {
     );
   }
 
-  const page = props.linkedRecords.find((record) => record.type === link.to.type)?.to;
+  const record = props.linkedRecords.find((linked) => linked.type === link.to.type);
 
-  return page === undefined ? (
+  return record?.to === undefined ? (
     (link.title ?? kind)
   ) : (
-    <Link className={pageStyles.link} to={page}>
+    <Link
+      className={pageStyles.link}
+      search={record.buildSearch?.(link.to.id) ?? {}}
+      to={record.to}
+    >
       {link.title ?? kind}
     </Link>
   );

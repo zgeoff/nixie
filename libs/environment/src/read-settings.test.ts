@@ -26,6 +26,7 @@ test('it reads each setting, fills in a default, and leaves other variables alon
   expect(ctx.read({ SHED_DOOR: 'oak', SHED_PORT: '8080', PATH: '/usr/bin' })).toStrictEqual({
     kind: 'read',
     settings: { SHED_DOOR: 'oak', SHED_PORT: 8080, SHED_ROOF_COLOUR: 'green' },
+    unknownKeys: [],
   });
 });
 
@@ -37,29 +38,45 @@ test('it counts an empty value as left out, for a name it knows and one it does 
   ).toStrictEqual({
     kind: 'read',
     settings: { SHED_ROOF_COLOUR: 'green' },
+    unknownKeys: [],
   });
 });
 
-test('it refuses every unknown name, sorted, then every bad value, and still reads the rest', () => {
+test('it lists every unknown name, sorted and without its value, and reads the rest', () => {
   const ctx = setupTest();
 
   const read = ctx.read({
     SHED_WINDOW: 'marker-larkspur',
-    SHED_PORT: 'marker-larkspur',
     SHED_ROOF_COLOR: 'marker-larkspur',
     SHED_KEY: 'marker-larkspur',
     SHED_DOOR: 'oak',
   });
 
   expect(read).toStrictEqual({
-    kind: 'refused',
-    lines: [
-      'refused unknown-setting: nixie reads no setting named SHED_KEY: it belongs to the gate, and nixie must not hold it',
-      'refused unknown-setting: nixie reads no setting named SHED_ROOF_COLOR. Did you mean SHED_ROOF_COLOUR?',
-      'refused unknown-setting: nixie reads no setting named SHED_WINDOW',
-      'refused bad-setting: SHED_PORT must be a port number',
-    ],
+    kind: 'read',
     settings: { SHED_DOOR: 'oak', SHED_ROOF_COLOUR: 'green' },
+    unknownKeys: [
+      { key: 'SHED_KEY', hint: 'it belongs to the gate, and nixie must not hold it' },
+      { key: 'SHED_ROOF_COLOR', hint: 'did you mean SHED_ROOF_COLOUR?' },
+      { key: 'SHED_WINDOW' },
+    ],
+  });
+});
+
+test('it refuses a value it can not read without repeating it, and still reads the rest', () => {
+  const ctx = setupTest();
+
+  const read = ctx.read({
+    SHED_WINDOW: 'marker-larkspur',
+    SHED_PORT: 'marker-larkspur',
+    SHED_DOOR: 'oak',
+  });
+
+  expect(read).toStrictEqual({
+    kind: 'refused',
+    lines: ['refused bad-setting: SHED_PORT must be a port number'],
+    settings: { SHED_DOOR: 'oak', SHED_ROOF_COLOUR: 'green' },
+    unknownKeys: [{ key: 'SHED_WINDOW' }],
   });
 });
 
@@ -73,11 +90,11 @@ test.each([
   const ctx = setupTest();
 
   expect(ctx.read({ [name]: value })).toStrictEqual({
-    kind: 'refused',
-    lines: [
-      `refused unknown-setting: nixie reads no setting named ${name}. Kubernetes adds it: set enableServiceLinks: false on the pod`,
-    ],
+    kind: 'read',
     settings: { SHED_ROOF_COLOUR: 'green' },
+    unknownKeys: [
+      { key: name, hint: 'Kubernetes adds it: set enableServiceLinks: false on the pod' },
+    ],
   });
 });
 
@@ -90,17 +107,16 @@ test('it says how to stop Kubernetes setting a port that nixie reads itself', ()
       'refused bad-setting: SHED_PORT holds an address that Kubernetes adds: set enableServiceLinks: false on the pod',
     ],
     settings: { SHED_ROOF_COLOUR: 'green' },
+    unknownKeys: [],
   });
 });
 
-test('it keeps its own advice for an address set on a setting that is no port', () => {
+test('it keeps its own hint for an address set on a setting that is no port', () => {
   const ctx = setupTest();
 
   expect(ctx.read({ SHED_ROOF_COLOR: 'tcp://10.0.0.7:80' })).toStrictEqual({
-    kind: 'refused',
-    lines: [
-      'refused unknown-setting: nixie reads no setting named SHED_ROOF_COLOR. Did you mean SHED_ROOF_COLOUR?',
-    ],
+    kind: 'read',
     settings: { SHED_ROOF_COLOUR: 'green' },
+    unknownKeys: [{ key: 'SHED_ROOF_COLOR', hint: 'did you mean SHED_ROOF_COLOUR?' }],
   });
 });

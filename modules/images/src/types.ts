@@ -84,8 +84,8 @@ export interface ImageProfile {
   readonly provider: string;
   readonly model: string;
 
-  // what one picture of each size costs
-  readonly dollars: Readonly<Record<ImageSize, number>>;
+  // what one picture of each size costs, or null for a price that nobody has set
+  readonly dollars: Readonly<Record<ImageSize, number | null>>;
 }
 
 export interface ImagesSettings {
@@ -94,22 +94,19 @@ export interface ImagesSettings {
   readonly profiles: Readonly<Record<string, ImageProfile>>;
 }
 
-// resetsOn is the date that drawing works again, such as 2026-11-04, or null when the allowance can't
-// be read.
-export type Room =
-  | { readonly kind: 'room' }
-  | {
-      readonly kind: 'no-room';
-      readonly period: 'day' | 'week' | 'month';
-      readonly resetsOn: string | null;
-    };
+interface Charge {
+  readonly key: string;
 
-// Whoever keeps the allowance of drawing.
+  // null is an unknown price.
+  readonly dollars: number | null;
+}
+
+// Whoever keeps the records of what drawing costs.
 export interface PaidPort {
-  readonly readRoom: WiredReadPort<[dollars: number], Room>;
-  readonly charge: WiredPort<[charge: { readonly key: string; readonly dollars: number }], Room>;
+  // Records the cost once for each key, and refuses nothing.
+  readonly charge: WiredPort<[charge: Charge], void>;
 
-  // false gives the money back.
+  // false takes the cost back.
   readonly settle: WiredPort<[key: string, mayBeBilled: boolean], void>;
 }
 

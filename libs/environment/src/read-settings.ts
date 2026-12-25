@@ -2,17 +2,31 @@ import invariant from 'tiny-invariant';
 import type { z } from 'zod';
 import { findClosestName } from './find-closest-name.ts';
 
+// A name that starts with the prefix and is no setting. Its fields go into a log line as they are, and
+// none holds its value.
+export interface UnknownKey {
+  readonly key: string;
+
+  // What to do about it, such as the name it most likely stands for.
+  readonly hint?: string;
+}
+
+interface ReadParts<Settings> {
+  // What was read, with each refused setting taken as left out, for a command that goes on.
+  readonly settings: Settings;
+
+  // Each name that it read nothing from, sorted, for a warning. None stops a program.
+  readonly unknownKeys: readonly UnknownKey[];
+}
+
 export type SettingsRead<Settings> =
-  | { readonly kind: 'read'; readonly settings: Settings }
-  | {
+  | ({ readonly kind: 'read' } & ReadParts<Settings>)
+  | ({
       readonly kind: 'refused';
 
       // One line for each setting refused, ready to print. No line holds a value.
       readonly lines: readonly string[];
-
-      // What was read, with each refused setting taken as left out, for a command that goes on.
-      readonly settings: Settings;
-    };
+    } & ReadParts<Settings>);
 
 interface SettingsSource<Schema extends z.ZodObject> {
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -25,14 +39,14 @@ interface SettingsSource<Schema extends z.ZodObject> {
   // a sentence that starts with the name, and never repeats the value.
   readonly schema: Schema;
 
-  // Why nixie refuses a name that something else reads, by that name.
+  // The hint for a name that something else reads, by that name.
   readonly elsewhere: Readonly<Record<string, string>>;
 }
 
 const SERVICE_LINKS_FIX = 'set enableServiceLinks: false on the pod';
 
-// Reads every variable that starts with the prefix, and refuses each one the schema doesn't know or
-// can't read. An empty value counts as left out.
+// Reads every variable that starts with the prefix, refuses each one the schema can't read, and lists
+// each one it doesn't know. An empty value counts as left out.
 export function readSettings<Schema extends z.ZodObject>(
   source: SettingsSource<Schema>,
 ): SettingsRead<z.output<Schema>> {
@@ -44,26 +58,24 @@ export function readSettings<Schema extends z.ZodObject>(
       : [],
   );
 
-  const unknownLines = given
+  const unknownKeys = given
     .filter(([name]) => !known.includes(name))
     .toSorted(([left], [right]) => (left < right ? -1 : 1))
-    .map(([name, value]) => formatUnknown(name, value, source));
+    .map(([name, value]) => buildUnknownKey(name, value, source));
 
   const values = new Map(given.filter(([name]) => known.includes(name)));
 
   const parsed = source.schema.safeParse(Object.fromEntries(values));
 
   if (parsed.success) {
-    return unknownLines.length === 0
-      ? { kind: 'read', settings: parsed.data }
-      : { kind: 'refused', lines: unknownLines, settings: parsed.data };
+    return { kind: 'read', settings: parsed.data, unknownKeys };
   }
 
   const badMessages = new Map(
     parsed.error.issues.map((issue) => [String(issue.path[0]), issue.message]),
   );
 
-  const badLines = [...badMessages].map(([name, message]) =>
+  const lines = [...badMessages].map(([name, message]) =>
     isServicePort(name, values.get(name) ?? '')
       ? `refused bad-setting: ${name} holds an address that Kubernetes adds: ${SERVICE_LINKS_FIX}`
       : `refused bad-setting: ${name} ${message}`,
@@ -75,23 +87,22 @@ export function readSettings<Schema extends z.ZodObject>(
 
   invariant(rest.success, 'the schema of the settings refuses an environment that leaves some out');
 
-  return { kind: 'refused', lines: [...unknownLines, ...badLines], settings: rest.data };
+  return { kind: 'refused', lines, settings: rest.data, unknownKeys };
 }
 
-function formatUnknown(
+function buildUnknownKey(
   name: string,
   value: string,
   source: Pick<SettingsSource<z.ZodObject>, 'prefix' | 'schema' | 'elsewhere'>,
-): string {
-  const refusal = `refused unknown-setting: nixie reads no setting named ${name}`;
+): UnknownKey {
   const reason = source.elsewhere[name];
 
   if (reason !== undefined) {
-    return `${refusal}: ${reason}`;
+    return { key: name, hint: reason };
   }
 
   if (isServiceName(name) || isServicePort(name, value)) {
-    return `${refusal}. Kubernetes adds it: ${SERVICE_LINKS_FIX}`;
+    return { key: name, hint: `Kubernetes adds it: ${SERVICE_LINKS_FIX}` };
   }
 
   const closest = findClosestName(
@@ -99,7 +110,9 @@ function formatUnknown(
     Object.keys(source.schema.shape).map((known) => known.slice(source.prefix.length)),
   );
 
-  return closest === null ? refusal : `${refusal}. Did you mean ${source.prefix}${closest}?`;
+  return closest === null
+    ? { key: name }
+    : { key: name, hint: `did you mean ${source.prefix}${closest}?` };
 }
 
 // Kubernetes adds these names to each pod, for every service in the pod's namespace.

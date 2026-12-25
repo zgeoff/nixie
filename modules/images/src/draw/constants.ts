@@ -55,11 +55,6 @@ export const drawRefusal = z.discriminatedUnion('kind', [
     profile: z.string(),
     profiles: listedProfiles,
   }),
-  z.object({
-    kind: z.literal('no-room'),
-    period: z.enum(['day', 'week', 'month']),
-    resetsOn: z.string().nullable(),
-  }),
 
   // The provider said no, in its own words.
   z.object({

@@ -35,8 +35,6 @@ export function buildDraw(
   DrawIntent,
   SentDraw
 > {
-  const paid = parts.options.paid;
-
   return {
     description:
       "Draws a new picture or changes one of the library, keeps it, and returns its ID. You see the picture at once, and {{ owner.name }} sees it in the chat only when you send its file with files_send. Use it when {{ owner.name }} asks for a picture or a change to one. To change a picture, name it in fromImageID, because each change starts from the kept picture and never from your memory of it. To bring in a photo or a code run's picture first, use images_import. When a provider refuses, the result lists the profiles, and you decide whether to try another.",
@@ -58,13 +56,7 @@ export function buildDraw(
 
       const plan = await readDrawPlan(tx, profiles, input);
 
-      if (plan.kind === 'refused') {
-        return refuse(plan.refusal);
-      }
-
-      const room = await paid.readRoom(tx.wired, plan.dollars);
-
-      return room.kind === 'room' ? undefined : refuse(room);
+      return plan.kind === 'refused' ? refuse(plan.refusal) : undefined;
     },
     impact: async (input, tx) => {
       const plan = await readDrawPlan(tx, profiles, input);
@@ -122,11 +114,7 @@ export function buildDraw(
         return refuse(plan.refusal);
       }
 
-      const room = await paid.charge(tx.wired, { key: tx.action.id, dollars: plan.dollars });
-
-      if (room.kind === 'no-room') {
-        return refuse(room);
-      }
+      await parts.options.paid.charge(tx.wired, { key: tx.action.id, dollars: plan.dollars });
 
       return tx.send({
         chargeKey: tx.action.id,

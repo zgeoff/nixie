@@ -94,7 +94,7 @@ export const scheduleSchema = z
       hours: z
         .strictObject({ from: clockTime, until: clockTime })
         .describe(
-          'Limits it to a part of the day, such as { "from": "09:00", "until": "17:00" } for an hourly repeat.',
+          'The part of the day it may come in, both times included, such as { "from": "09:00", "until": "17:00" } for an hourly repeat. An until earlier than from runs past midnight. Leave it out for any hour.',
         )
         .exactOptional(),
       zone: z

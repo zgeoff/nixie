@@ -1,53 +1,46 @@
 import { expect, test } from 'bun:test';
 import { formatMemoryMeta } from './format-memory-meta.ts';
+import { buildMockMemoryItem } from './test-utils/build-mock-memory-item.ts';
 
-test('it describes an active item nixie wrote about the owner from one message', () => {
-  const item = {
-    itemID: 'item-1',
-    shortID: 'm-7',
-    version: 2,
-    state: 'active' as const,
-    subject: 'owner' as const,
-    provenance: 'untrusted' as const,
-    text: 'Cycles to the allotment on Saturdays',
-    gist: 'Saturday cycling',
-    topic: 'home/garden',
-    triggers: [],
-    isPinned: false,
-    untilMs: null,
-    createdAtMs: 1,
-    editedAtMs: 2,
-    sources: [{ source: { type: 'conversation.message', id: 'event-1' }, isForgotten: false }],
-  };
-
-  expect(formatMemoryMeta(item)).toBe(
-    'm-7 · about you · nixie wrote it · cites 1 event · version 2',
-  );
-});
-
-test('it marks a retired pinned self-note the owner wrote, with its forgotten sources', () => {
-  const item = {
-    itemID: 'item-2',
-    shortID: 'm-8',
-    version: 5,
-    state: 'retired' as const,
-    subject: 'self' as const,
-    provenance: 'owner' as const,
-    text: 'Answer in short lines',
-    gist: 'short lines',
-    topic: 'style',
-    triggers: [],
-    isPinned: true,
-    untilMs: null,
-    createdAtMs: 1,
-    editedAtMs: 2,
-    sources: [
-      { source: { type: 'conversation.message', id: 'event-1' }, isForgotten: true },
-      { source: { type: 'conversation.message', id: 'event-2' }, isForgotten: false },
-    ],
-  };
-
-  expect(formatMemoryMeta(item)).toBe(
-    "m-8 · Retired · Pinned · nixie's self-note · you wrote it · cites 2 events, 1 forgotten · version 5",
-  );
+test.each([
+  [
+    'an item nixie wrote from one record',
+    buildMockMemoryItem({
+      provenance: 'untrusted',
+      writtenBy: 'assistant',
+      sources: [
+        { source: { type: 'threads.message', id: 'message-1' }, isForgotten: false, words: null },
+      ],
+    }),
+    'm-7 · about you · nixie wrote it · 1 source · never came up · version 2',
+  ],
+  [
+    'an item nixie wrote from your messages alone',
+    buildMockMemoryItem({
+      writtenBy: 'assistant',
+      sources: [
+        {
+          source: { type: 'threads.message', id: 'message-1' },
+          isForgotten: false,
+          words: 'I water the ferns.',
+        },
+      ],
+    }),
+    'm-7 · about you · from your own words · 1 source · never came up · version 2',
+  ],
+  [
+    'a retired self-note that you wrote, with a forgotten source',
+    buildMockMemoryItem({
+      state: 'retired',
+      subject: 'self',
+      isPinned: true,
+      sources: [
+        { source: { type: 'threads.message', id: 'message-1' }, isForgotten: true, words: null },
+        { source: { type: 'threads.message', id: 'message-2' }, isForgotten: false, words: null },
+      ],
+    }),
+    "m-7 · Retired · Pinned · nixie's self-note · you wrote it · 2 sources, 1 forgotten · never came up · version 2",
+  ],
+])('it describes %s', (_case, item, expected) => {
+  expect(formatMemoryMeta(item)).toBe(expected);
 });

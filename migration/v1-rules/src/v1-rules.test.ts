@@ -38,6 +38,7 @@ function setupTest(rows: V1RuleSource) {
     eventIDOf: () => {
       throw new Error('the rules importer named an imported event');
     },
+    fingerprint: () => '',
     actors: { ownerID: 'owner-1', assistantID: 'assistant-1', systemID: 'system-1' },
   };
 
@@ -367,6 +368,7 @@ test.each([
       eventIDOf: () => {
         throw new Error('the rules importer named an imported event');
       },
+      fingerprint: () => '',
       actors: { ownerID: 'owner-1', assistantID: 'assistant-1', systemID: 'system-1' },
     });
 
@@ -421,6 +423,7 @@ test('it still holds a tool on an effect the definitions folder took off it in v
     eventIDOf: () => {
       throw new Error('the rules importer named an imported event');
     },
+    fingerprint: () => '',
     actors: { ownerID: 'owner-1', assistantID: 'assistant-1', systemID: 'system-1' },
   });
 

@@ -78,7 +78,8 @@ function SettingsDetails(props: SettingsDetailsProps): ReactNode {
         <h3 className={pageStyles.subheading}>Profiles</h3>
         <p className={pageStyles.muted}>
           The assistant draws with the default profile, or with another when you ask it to. nixie
-          counts each picture at the price here, so keep the prices as your provider lists them.
+          shows each picture's cost at the price here, so keep the prices as your provider lists
+          them. Leave a price empty when you don't know it. No price stops a drawing.
         </p>
         {Object.entries(settings.profiles).map(([name, profile]) => (
           <ProfileForm

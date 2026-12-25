@@ -47,6 +47,12 @@ const writtenRuleSchema = z.strictObject({
   effects: effectsSchema,
 });
 
+const proposedPlaceSchema = z.strictObject({
+  place: z.string().min(1),
+  level: z.enum(['known', 'blocked']),
+  why: z.string().min(1),
+});
+
 const toolCallSchema = z.strictObject({ name: z.string().min(1), input: toolInputSchema });
 const toolCallsSchema = z.strictObject({ calls: z.array(toolCallSchema).min(1) });
 
@@ -89,6 +95,14 @@ const drawSteps = {
 
 const drawnSchema = z.strictObject({ prompt: z.string().min(1), ...drawSteps });
 const importedSchema = z.strictObject({ file: z.string().min(1), ...drawSteps });
+
+const webFetchSchema = z.strictObject({
+  url: z.string().min(1).optional(),
+  linkID: z.string().min(1).optional(),
+  lastPage: z.boolean().optional(),
+  find: z.string().min(1).optional(),
+  part: z.int().positive().optional(),
+});
 
 // part is left out for the persona
 const promptAppendSchema = z.strictObject({
@@ -200,6 +214,19 @@ export const controlRoutes = {
       // a lasting rule that the model proposes with the rule tool before its reply
       ruleWrite: writtenRuleSchema.optional(),
 
+      // the places the model proposes with the places tool before its reply
+      placeProposal: z.array(proposedPlaceSchema).min(1).optional(),
+
+      // the one contact the model proposes to know before its reply
+      contactProposal: z
+        .strictObject({ place: z.string().min(1), name: z.string().min(1).optional() })
+        .optional(),
+
+      // the place on the list that the model blocks, and the ID of the one it takes off, before its
+      // reply
+      blockPlace: z.string().min(1).optional(),
+      removePlace: z.string().min(1).optional(),
+
       // a task the model creates with the task tool before its reply, and the task's first reply
       task: startedTaskSchema.optional(),
 
@@ -246,10 +273,17 @@ export const controlRoutes = {
       // pins it as asked, with the default profile unless the script names one
       draw: z.union([drawnSchema, importedSchema]).optional(),
 
+      // a search the model makes with the web search tool before its reply
+      webSearch: z.strictObject({ query: z.string().min(1) }).optional(),
+
+      // the pages the model then fetches, in order; lastPage names the page of the fetch before
+      webFetches: z.array(webFetchSchema).min(1).optional(),
+
       // 2 notes the model writes with the notebook tool before its reply, and the link between them
       notebook: writtenNotesSchema.optional(),
 
-      // the tools the model calls in order, each with its whole input, before its reply
+      // the tools the model calls in order, each with its whole input, before its reply. The text
+      // $message in a list of an input stands for the ID of the user's newest message.
       toolCalls: toolCallsSchema.optional(),
 
       // the ID of a note that the model retires, or asks to forget, before its reply

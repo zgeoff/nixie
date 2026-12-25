@@ -74,17 +74,17 @@ no tap, and a mandate's rules stop on time even while nixie is off.
 
 Some actions ask you every time, and "Always allow" never shows on their cards. The app lists them:
 
-| What asks                                                        | Name in the code                               | In v1 |
-| ---------------------------------------------------------------- | ---------------------------------------------- | ----- |
-| a rule or a mandate that lets nixie do more                      | none, because all that lets nixie do more asks | asks  |
-| marking places known or blocked, when the assistant proposes it  | `places.propose`                               | asks  |
-| marking one contact known, when the assistant proposes it        | `places.propose-contact`                       | asks  |
-| adding a site to a saved password                                | `vault.add-site`                               | asks  |
-| opening a locked password                                        | `vault.open-locked`                            | asks  |
-| opening a locked card                                            | `wallet.open-locked`                           | asks  |
-| a payment that repeats an unconfirmed one                        | `wallet.repeat-unconfirmed`                    | asks  |
-| a payment whose total nixie can't be sure of                     | `wallet.unclear-total`                         | asks  |
-| a task that may write facts about the assistant itself in Memory | `tasks.give-own-note`                          | asks  |
+| What asks                                                              | Name in the code                               | In v1 |
+| ---------------------------------------------------------------------- | ---------------------------------------------- | ----- |
+| a rule or a mandate that lets nixie do more                            | none, because all that lets nixie do more asks | asks  |
+| marking places known or blocked, when the assistant proposes it        | `places.propose`                               | asks  |
+| marking one contact known, when the assistant proposes it              | `places.propose-contact`                       | asks  |
+| adding a site to a saved password                                      | `vault.add-site`                               | asks  |
+| opening a locked password                                              | `vault.open-locked`                            | asks  |
+| opening a locked card                                                  | `wallet.open-locked`                           | asks  |
+| a payment that repeats an unconfirmed one                              | `wallet.repeat-unconfirmed`                    | asks  |
+| a payment whose total nixie can't be sure of, or with no exchange rate | `wallet.unclear-total`                         | asks  |
+| a task that may write facts about the assistant itself in Memory       | `tasks.give-own-note`                          | asks  |
 
 Anything else that lets nixie do more asks too, on the list or not.
 
@@ -109,7 +109,7 @@ A rule for `wallet.*`, or one that names no action, still asks. The rest follows
   `widensAccess: true`, or names an effect that always asks. A test of the app refuses a shipped
   rule that names an action which lets nixie do more. The consent option `widenByRule` holds that
   test's exceptions: what the host's commands may do by rule alone.
-- A deny, an ask rule and an unknown price still win over such a rule.
+- A deny and an ask rule still win over such a rule.
 - A rule with `widensAccess: true` also covers `rules.propose-mandate`, `rules.suggest` and
   `rules.grant`. A mandate, a suggested rule and a new task's rules then count at once, with no
   card.
@@ -152,7 +152,7 @@ const consent = {
   questionLimitByOperationMs, // 14 days for a skill, an instruction, a rule. NEW: 'rules.suggest'
 };
 
-// NEW, from rules. The app gives it a label and a page, and hands it to notifications.
+// NEW, from rules. The app hands it to notifications.
 rules.waiting; // { wakesOn: ['kernel.question'], read }
 ```
 
@@ -319,7 +319,13 @@ stands after the cards that wait.
   and after. nixie refuses an answer to the old one, and your next press answers the new one.
 - A field that its feature marks as a list folds under its count when it holds more than 5 items.
   Text that only looks like a list shows in full, because whoever asks could hide a line in it.
-- The card of a rule change opens with the rule in words, the same words as on the rules page.
+- The card of a rule change opens with the rule in words, the same words as on the rules page. The
+  card of a mandate opens with all its rules. A rule's name and a mandate's title stand in quotes
+  beside their label, because whoever asks writes them.
+- A rule with a condition shows it in words and as written. The label of a rule's note shows who
+  wrote the note, you or nixie.
+- The button is named for what your yes does: "Apply the rule change", "Start the mandate", "Allow
+  this rule" or "Let the task run without asking".
 - A card whose details are gone says so. It keeps **Reject** alone, so you can clear it.
 
 **After you press "Always allow"**, the card says "Rule added", with the rule in words. **Undo**
@@ -336,8 +342,8 @@ tells the assistant to call `rules_grant`. When the card lapses, the task goes o
 each action.
 
 The merged `Grant` holds `name`, `runType`, `actorID`, `runsAgain` and `operations`. These parts of
-it are NEW: the places, and a line for each limit, skill and account. `runsAgain` also becomes true
-for a task with a single `when`, which rules refuses today.
+it are NEW: the places, and a line for each skill and account. `runsAgain` also becomes true for a
+task with a single `when`, which rules refuses today.
 
 The card lists the task's places. It adds one rule for what has no destination and no contact, as
 today, one for the sites among the places, and one for the rest. A list with a site in it holds each
@@ -348,9 +354,9 @@ task's places, the rule covers an effect in `neverStanding` too, such as a click
 holds for a place given as a pattern or a list, such as `*.shop.example` or `@known`. The rule never
 holds an effect in `alwaysAsk`, so such an action still asks.
 
-A change that gives a task more opens a card of its own, which shows each limit, skill and account
-before and after. The change itself applies at once. When the task changes while a card waits, nixie
-closes the card and opens a new one. [Tasks](tasks.md#your-one-yes) says when. Only the worker calls
+A change that gives a task more opens a card of its own, which shows each skill and account before
+and after. The change itself applies at once. When the task changes while a card waits, nixie closes
+the card and opens a new one. [Tasks](tasks.md#your-one-yes) says when. Only the worker calls
 `rules.grant`. When a rule of yours lifts the question for it, the task gets its rules at once, and
 no card opens.
 

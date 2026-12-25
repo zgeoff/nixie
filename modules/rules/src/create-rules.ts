@@ -402,9 +402,7 @@ export function createRules(options: RulesOptions) {
       },
     }),
 
-    'rules.change': kit.operation(
-      buildChangeRule({ items, writeEmptyEnded: mandates.writeEmptyEnded, readZone }),
-    ),
+    'rules.change': kit.operation(buildChangeRule({ you: consent.you, items, mandates, readZone })),
 
     'rules.grant': kit.operation(
       buildGrantRules({

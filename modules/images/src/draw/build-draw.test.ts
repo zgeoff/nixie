@@ -452,20 +452,28 @@ test('it refuses a size beside a picture to change', async () => {
   expect(invalid).toMatchObject({ kind: 'invalid', issues: [{ path: ['size'] }] });
 });
 
-test('it refuses a draw past the allowance with the day it works again, and no request leaves', async () => {
-  const ctx = await setupTest();
+test('it draws at a price that nobody has set, and tells the rules and the charge that it is unknown', async () => {
+  const prices: unknown[] = [];
 
-  ctx.spending.refuseWith({ kind: 'no-room', period: 'day', resetsOn: '2026-11-04' });
+  const ctx = await startImagesHost({
+    policy: (_wired, input) => {
+      if (input.operation === 'images.draw') {
+        prices.push(input.impact.price);
+      }
 
-  const refused = await ctx.assistant('images.draw', { prompt: 'a cove' });
-
-  expect(refused).toMatchObject({
-    kind: 'refused',
-    refusal: { kind: 'no-room', period: 'day', resetsOn: '2026-11-04' },
-    sentence: 'budget reached: images.draw-day. Resets at midnight.',
+      return Promise.resolve({ kind: 'allow', reason: { text: 'all goes', credits: [] } });
+    },
   });
 
-  expect(ctx.keysSent).toStrictEqual([]);
+  const dollars = { '1024x1024': null, '1536x1024': 0.06, '1024x1536': 0.06 };
+
+  await ctx.you('images.change-settings', {
+    profiles: { main: { provider: 'main', model: 'model-a', dollars } },
+  });
+
+  const drawn = await ctx.assistant('images.draw', { prompt: 'a cove' });
+
+  expect([drawn.kind, prices[0], ctx.spending.listCharges()]).toStrictEqual(['done', null, [null]]);
 });
 
 test('it tells the price to the rules, and never to the assistant', async () => {

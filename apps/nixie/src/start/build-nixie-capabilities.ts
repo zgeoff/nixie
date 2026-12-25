@@ -67,11 +67,13 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'reminders.snooze': ['you', ...threads],
     'reminders.cancel': ['you', ...threads],
     'memory.remember': ['you', ...threads],
-    'memory.edit': ['you', ...threads],
-    'memory.recall': ['you', ...threads],
-    'memory.retire': ['you', ...threads],
-    'memory.restore': ['you', ...threads],
-    'memory.pin': ['you', ...threads],
+    'memory.edit': ['you', ...threads, 'host'],
+    'memory.recall': ['you', ...threads, 'host'],
+    'memory.retire': ['you', ...threads, 'host'],
+    'memory.restore': ['you', ...threads, 'host'],
+    'memory.pin': ['you', ...threads, 'host'],
+    'memory.move-topic': ['you', ...threads],
+    'memory.list-unused': ['you', ...threads],
     'screens.view': ['you', 'screen'],
     'screens.tap': ['you', 'screen'],
     'screens.switch': ['you', 'screen'],
@@ -118,7 +120,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'scripts.stop': ['you', ...scripters],
     'tasks.create': ['you', 'conversation'],
     'tasks.list': ['you', 'conversation', 'reader'],
-    'tasks.stop': ['you', 'conversation'],
+    'tasks.stop': ['you', 'conversation', 'host'],
 
     // Only what starts a task picks its model.
     'models.list-for-tasks': ['conversation'],
@@ -141,7 +143,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'threads.stop-wait': ['you', ...threads],
 
     // What a restore cut, for the page that shows it.
-    'threads.read-restored': ['you'],
+    'threads.read-restored': ['you', 'host'],
 
     // Only the asker takes a question back, and your own action never asks; you reject instead.
     'kernel.withdraw': threads,
@@ -160,6 +162,16 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'rules.list-standing': ['you', 'conversation', 'host'],
     'rules.propose-mandate': ['you', 'conversation'],
     'rules.end-mandate': ['you', 'host'],
+
+    // The assistant blocks and takes off only what is on the list. It proposes the rest, on a card.
+    'places.list': ['you', ...threads, 'host'],
+    'places.block': ['you', ...threads],
+    'places.remove': ['you', ...threads, 'host'],
+    'places.propose': threads,
+    'places.propose-contact': threads,
+    'places.mark': ['you', 'host'],
+    'places.rename': ['you'],
+    'places.lift-block': ['you'],
 
     // Only nixie's own round suggests a rule.
     'rules.suggest': [],
@@ -214,9 +226,19 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'images.change-settings': ['you'],
     'images.connect': ['you'],
     'images.disconnect': ['you'],
+    'notifications.read': ['you'],
+    'notifications.turn-on': ['you'],
+    'notifications.change-settings': ['you'],
+
+    // Only the feature's own worker sends one.
+    'notifications.push': [],
     'spending.read': ['you', 'host'],
     'spending.list-charges': ['you', 'host'],
-    'spending.set-allowance': ['you'],
+    'web.fetch': threads,
+    'web.search': threads,
+    'web.connection': ['you'],
+    'web.connect': ['you'],
+    'web.disconnect': ['you'],
     'conversation.post': ['you'],
     'conversation.read': ['you', 'reader'],
     'conversation.forget': ['you'],
@@ -228,12 +250,16 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'skills.open': ['you'],
     'skills.switch': ['you'],
     'skills.notices': ['you'],
-    'memory.forget': ['you'],
+    'memory.forget': ['you', 'host'],
+    'memory.list': ['you'],
+    'memory.list-citing': ['you'],
+    'memory.read-versions': ['you'],
     'notebook.open-private': ['you'],
     'notebook.list-linking': ['you'],
     'memory.notices': ['you'],
     'memory.undo': ['you'],
     'instructions.list': ['you', 'conversation'],
+    'instructions.preview': ['you'],
     'instructions.read': ['you', 'conversation'],
     'instructions.versions': ['you'],
 
@@ -252,8 +278,8 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'kernel.result': ['you'],
     'kernel.forget': ['you'],
     'kernel.actors': ['you'],
-    'kernel.pause': ['you'],
-    'kernel.resume': ['you'],
+    'kernel.pause': ['you', 'host'],
+    'kernel.resume': ['you', 'host'],
     'files.upload': ['you'],
     'files.open': ['you'],
     'files.list': ['you'],

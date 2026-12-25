@@ -320,6 +320,8 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 
 ### Restoring
 
+- A restore refuses a backup when either file has a damaged page or was cut short, because such a
+  file can still join into a store that doesn't start. The refusal leaves the store as it was.
 - When a store is already there, the restore uses its newer keys, so what you forgot since the
   backup stays forgotten. On an empty host, it uses the newest keys that were published.
 - A restore refuses data that is newer than the keys, or from a line that the keys never saw. So
@@ -352,6 +354,8 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 - The job fetches the two databases and lists the names of the files. nixie opens the copy, reads 20
   sealed values, and checks that each file it kept from before the copy's `takenAtMs` is in the
   list.
+- The check goes on between a restore and the resume. It leaves out the names of the files then,
+  because the newest backup lacks each file that you forgot after the backup you restored.
 - The job has a day to answer. When nixie restarts in that time, the day counts from the restart.
 - A `broken` check and one with no answer make `backups.check` not ready, and put one item in
   `backups.waiting`, until a later check passes.

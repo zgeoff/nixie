@@ -1,15 +1,29 @@
 import { seedDamagedPayload } from '@heynixie/events/test-utils';
-import type { Actor, PolicyInput, Ruling, SubjectRef } from '@heynixie/kernel';
+import type { Actor, PolicyInput, Ruling, Service, SubjectRef } from '@heynixie/kernel';
 import { capabilityAllExcept, startTestHost } from '@heynixie/kernel/test-utils';
 import { search } from '@heynixie/search';
 import type { Encoder, SearchFailure } from '@heynixie/search';
 import invariant from 'tiny-invariant';
 import { memory } from '../memory.ts';
+import type { IndexSettings } from '../types.ts';
 import { buildLetters } from './build-letters.ts';
+import { buildMessages } from './build-messages.ts';
 import { buildWordIndex } from './build-word-index.ts';
 
 const OWNER: Actor = { id: 'owner', label: 'Owner' };
 const ASSISTANT: Actor = { id: 'assistant', label: 'Assistant' };
+
+const THREAD_REACH = [
+  'memory.remember',
+  'memory.edit',
+  'memory.retire',
+  'memory.restore',
+  'memory.pin',
+  'memory.move-topic',
+  'memory.recall',
+  'memory.list-unused',
+  'memory.context',
+] as const;
 
 export interface MemoryHostOptions {
   readonly startMs?: number;
@@ -21,12 +35,28 @@ export interface MemoryHostOptions {
   // a keyword score per word in place of the stand-in index's 5, to place a match beside a floor
   readonly wordScores?: Readonly<Record<string, number>>;
   readonly pinnedCoreTokens?: number;
+  readonly index?: IndexSettings;
+
+  // whether only the owner's messages came in as the asking turn began. Left out: they did
+  readonly probeOwnTurn?: () => boolean;
+
+  // whether tasks may write the assistant's notes about itself. Left out: every thread may.
+  readonly allowsOwnNotes?: boolean;
+
+  // memory gets no port that says which tasks may write those notes
+  readonly omitsOwnNotesPort?: true;
+
+  // where the transcript of every thread opened
+  readonly readOpenedSeq?: () => number;
 
   // the policy asks the owner before each change the assistant makes
   readonly asksBeforeAssistantChanges?: true;
 
   // the policy asks before every action that can't be undone, as no starter rule allows a forget
   readonly asksWhatCannotBeUndone?: true;
+
+  // hears each input that the policy judges, and allows it
+  readonly onJudged?: (operation: string, input: unknown) => void;
 }
 
 // Starts memory on the real kernel over a test's own store, with search wired as the distribution
@@ -43,6 +73,7 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
     startMs: options.startMs ?? 0,
     ...(options.asksBeforeAssistantChanges === true ? { policy: pickAssistantRuling } : {}),
     ...(options.asksWhatCannotBeUndone === true ? { policy: pickUndoRuling } : {}),
+    ...(options.onJudged === undefined ? {} : { policy: makeHeardPolicy(options.onJudged) }),
   });
 
   const wrap = (host: typeof testHost, built: typeof first) => ({
@@ -50,6 +81,12 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
     reported,
     owner: host.capability(),
     assistant: capabilityAllExcept(host.host, built, ASSISTANT, []),
+
+    // The assistant at work on a thread, which its changes and reads then name.
+    inThread: (threadID: string) =>
+      host.host.capability(ASSISTANT, THREAD_REACH, {
+        cause: [{ type: 'threads.thread', id: threadID }],
+      }),
     writeLetter: () =>
       host.write(built.letters, async (tx) => {
         const subject = tx.newSubject('letters.letter');
@@ -58,10 +95,56 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
 
         return subject;
       }),
+
+    // A message of the owner's, which an item can cite.
+    writeMessage: () =>
+      host.write(built.messages, async (tx) => {
+        const subject = tx.newSubject('threads.message');
+
+        await tx.append({ kind: 'threads.message-sent', subject });
+
+        return subject;
+      }),
     forgetLetter: (letter: SubjectRef) =>
       host
         .capability()
         .act('letters.forget', { letter: { type: 'letters.letter', id: letter.id } }),
+
+    // What another feature reads of an item, for an actor.
+    describeItem: (actor: 'owner' | 'assistant', itemID: string) =>
+      host.host.readPorts((wired) =>
+        built.ports.describeItem(
+          wired,
+          { actor: actor === 'owner' ? OWNER : ASSISTANT },
+          { type: 'memory.item', id: itemID },
+        ),
+      ),
+    readFoundItems: async (query: string) => {
+      const encoded = await built.ports.itemSearch.encode(query);
+
+      return host.host.readPorts((wired) => built.ports.itemSearch.read(wired, query, encoded));
+    },
+
+    // A card asks with no action, and an action may or may not recall memory.
+    readGist: (
+      reader: 'card' | 'may-recall' | 'may-not-recall',
+      itemID: string,
+      type: SubjectRef['type'] = 'memory.item',
+    ) => {
+      const mayUse = (name: string) => reader === 'may-recall' && name === 'memory.recall';
+      const action = reader === 'card' ? null : { mayUse };
+
+      return host.host.readPorts((wired) =>
+        built.ports.readGist(wired, action, { type, id: itemID }),
+      );
+    },
+    readIsRetired: (reader: 'may-recall' | 'may-not-recall', itemID: string) => {
+      const mayUse = (name: string) => reader === 'may-recall' && name === 'memory.recall';
+
+      return host.host.readPorts((wired) =>
+        built.ports.readIsRetired(wired, { mayUse }, { type: 'memory.item', id: itemID }),
+      );
+    },
     readChangeIDs: async () => {
       const rows = await host.read(built.memory, (tx) =>
         tx.db.selectFrom('memory_item_changes').select('change_id').orderBy('seq').execute(),
@@ -102,8 +185,13 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
     },
   });
 
+  const letter = await wrap(testHost, first).writeLetter();
+
   return {
     ...wrap(testHost, first),
+
+    // What every new item needs, for a test that is about something else.
+    labels: { gist: 'a note', topic: 'Misc', sourceIDs: [letter] },
 
     // A new process over the same store: fresh feature and search objects, so nothing in memory
     // survives but what replay rebuilds.
@@ -127,21 +215,36 @@ function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure
     },
   });
 
-  const feature = memory({
+  const { feature, ...ports } = memory({
     isOwner: (actor) => actor.id === OWNER.id,
     ownerName: 'Robin',
     ...(options.pinnedCoreTokens === undefined
       ? {}
       : { pinnedCoreTokens: options.pinnedCoreTokens }),
+    ...(options.index === undefined ? {} : { index: options.index }),
+    readThreadModel: () => Promise.resolve({ model: 'scripted-1' }),
+    readTranscript: () => Promise.resolve({ openedSeq: options.readOpenedSeq?.() ?? 0 }),
+    describeRecord: (_wired, _action, subject) => Promise.resolve(`the ${subject.type}`),
+
+    // Every message a test sends is the owner's.
+    probeOwnMessage: () => Promise.resolve(true),
+    probeOwnTurn: () => Promise.resolve(options.probeOwnTurn?.() ?? true),
+    ...(options.omitsOwnNotesPort === true
+      ? {}
+      : { readOwnNotesGrant: () => Promise.resolve(options.allowsOwnNotes ?? true) }),
   });
 
   const letters = buildLetters();
+  const messages = buildMessages();
+  const threads: Service = { key: 'threads', owner: messages, start: () => ({}) };
 
   return {
     memory: feature,
+    ports,
     letters,
+    messages,
     features: [feature, letters] as const,
-    services: [searching] as const,
+    services: [searching, threads] as const,
   };
 }
 
@@ -160,4 +263,12 @@ function pickUndoRuling(_wired: unknown, input: PolicyInput): Promise<Ruling> {
     kind: input.impact.undoable ? 'allow' : 'ask',
     reason: { text: "test policy: can't undo asks", credits: [] },
   });
+}
+
+function makeHeardPolicy(onJudged: NonNullable<MemoryHostOptions['onJudged']>) {
+  return (_wired: unknown, input: PolicyInput): Promise<Ruling> => {
+    onJudged(input.operation, input.input);
+
+    return Promise.resolve({ kind: 'allow', reason: { text: 'test policy', credits: [] } });
+  };
 }
