@@ -1083,7 +1083,7 @@ test('it lets you press an old approval or forget old words only after a tab you
   });
 });
 
-test('it never lets you press Stop for a turn that ended while the tab was hidden, and sends what you write while it catches up', async () => {
+test('it never lets you press Interrupt for a turn that ended while the tab was hidden, and sends what you write while it catches up', async () => {
   const ctx = await setupTest();
 
   const answer = Promise.withResolvers<void>();
@@ -1102,9 +1102,9 @@ test('it never lets you press Stop for a turn that ended while the tab was hidde
 
   await page.signIn();
   await page.send('How do the beans look?');
-  await page.waitForText('Stop');
+  await page.waitForText('Interrupt');
   await page.hide();
-  await page.watchPressable('Stop');
+  await page.watchPressable('Interrupt');
   await page.holdReplies('conversation.read');
 
   answer.resolve();
@@ -1131,7 +1131,7 @@ test('it never lets you press Stop for a turn that ended while the tab was hidde
   // Until the page hears that nixie took the message, it could show the message's copy beside it.
   await page.waitForText('And the ferns? Sent');
 
-  const couldStop = await page.readPressable();
+  const couldInterrupt = await page.readPressable();
 
   await page.releaseReplies();
 
@@ -1142,11 +1142,11 @@ test('it never lets you press Stop for a turn that ended while the tab was hidde
   const answered = await page.waitForText('So do the ferns.');
 
   expect({
-    couldStop,
+    couldInterrupt,
     sent: answered.match(/And the ferns\?/gu)?.length,
     hasReply: answered.includes('The beans need water.'),
   }).toStrictEqual({
-    couldStop: false,
+    couldInterrupt: false,
     sent: 1,
     hasReply: true,
   });
