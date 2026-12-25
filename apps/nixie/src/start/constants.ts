@@ -59,8 +59,22 @@ export const NIXIE_TRIGGERS = [
   'screens.changed',
 ] as const;
 
-// How many messages in a row threads may wake each other with before one waits for you.
-export const WAKE_LIMIT = 20;
+// What starts a task by each trigger, for a wait that has no words of its own.
+export const TRIGGER_DESCRIPTIONS = {
+  'time.at': 'One time comes.',
+  'time.repeats': 'A time comes again and again.',
+  'conversation.quiet': 'The conversation has been quiet for a while.',
+  'screens.changed': 'A wall screen goes online or offline.',
+} as const satisfies Record<(typeof NIXIE_TRIGGERS)[number], string>;
+
+// The memory and skill operations that a task has by a setting of its own, and what comes with the tool
+// that starts a task. A list of tools has to name those that write memory.
+export const TASK_SETTING_TOOLS = {
+  memoryReads: ['memory.recall'],
+  memoryWrites: ['memory.remember', 'memory.edit', 'memory.retire', 'memory.restore', 'memory.pin'],
+  skillReads: ['skills.read'],
+  starterReads: ['models.list-for-tasks'],
+} as const satisfies Record<string, readonly (keyof NixieOperations)[]>;
 
 // What a host command does, as a rule's effects: issue the codes that sign a device in while
 // nobody can.
@@ -189,10 +203,14 @@ export const LONG_QUESTIONS = {
 
 export const LONG_QUESTION_OPERATIONS = Object.values(LONG_QUESTIONS).flat();
 
-// What asks whatever a rule says, beside what widens access. A feature that has such an effect adds
-// it. Those of places widen access, so they ask anyway. Here a task's card can name each among what
-// may still ask.
-export const ALWAYS_ASK: readonly Effect[] = ['places.propose', 'places.propose-contact'];
+// What asks whatever a rule says, beside what widens access: letting a task write facts about the
+// assistant itself. Those of places widen access, so they ask anyway. Here a task's card can name each
+// among what may still ask.
+export const ALWAYS_ASK: readonly Effect[] = [
+  'tasks.give-own-note',
+  'places.propose',
+  'places.propose-contact',
+];
 
 // The transport that your own client's capability takes, and that every passkey tap names.
 export const WEB_TRANSPORT = 'http';

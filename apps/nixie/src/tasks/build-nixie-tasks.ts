@@ -1,38 +1,26 @@
 import type { createModels } from '@heynixie/models';
 import { createTasks } from '@heynixie/tasks';
-import type { CreateTasksOptions, QuestionFamily } from '@heynixie/tasks';
+import type { CreateTasksOptions } from '@heynixie/tasks';
 
-// The models feature's prices, read inside the caller's transaction.
-type NixieTaskPrices = Pick<ReturnType<typeof createModels<never>>, 'findPrice' | 'hasPrices'>;
+// The models feature's ports, read inside the caller's transaction.
+type NixieTaskModels = Pick<ReturnType<typeof createModels<never>>, 'findPrice' | 'listTaskModels'>;
 
-export interface NixieTasksOptions extends Omit<
-  CreateTasksOptions,
-  'family' | 'findPrice' | 'hasPrices'
-> {
-  readonly prices: NixieTaskPrices;
+export interface NixieTasksOptions extends Omit<CreateTasksOptions, 'findPrice' | 'listModels'> {
+  readonly models: NixieTaskModels;
 }
 
-// The family each question lists under for the assistant. Every other operation's question is an
-// action.
-const QUESTION_FAMILY: Readonly<Record<string, QuestionFamily>> = {
-  'skills.write': 'skill',
-  'skills.edit': 'skill',
-  'skills.retire': 'skill',
-  'skills.restore': 'skill',
-  'rules.change': 'rule_change',
-  'rules.grant': 'rule_change',
-  'rules.propose-mandate': 'rule_change',
-  'instructions.edit': 'prompt',
-};
-
-// The tasks feature as the standard distribution wires it, on the model chosen for tasks.
+// The tasks feature as the standard distribution wires it, on the model chosen for tasks or the one a
+// task asks for by name.
 export function buildNixieTasks(options: NixieTasksOptions) {
-  const { prices, ...wiring } = options;
+  const { models, ...wiring } = options;
 
   return createTasks({
     ...wiring,
-    family: QUESTION_FAMILY,
-    findPrice: prices.findPrice,
-    hasPrices: (wired) => prices.hasPrices(wired, { role: 'task' }),
+    listModels: async (wired) => {
+      const listed = await models.listTaskModels(wired);
+
+      return listed.map((model) => ({ name: model.name, about: model.about }));
+    },
+    findPrice: models.findPrice,
   });
 }

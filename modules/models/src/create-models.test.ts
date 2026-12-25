@@ -63,8 +63,6 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
     readModel: (
       asked: AskedFor & { inTurn?: { provider: string; model: string; effort: string } },
     ) => testHost.host.writePorts((wired) => built.models.readModel(wired, asked)),
-    readHasPrices: (asked: AskedFor) =>
-      testHost.host.writePorts((wired) => built.models.hasPrices(wired, asked)),
     listTaskModels: () => testHost.host.writePorts((wired) => built.models.listTaskModels(wired)),
     readPrice: (model: Pick<ModelChoice, 'provider' | 'model'>) =>
       testHost.host.writePorts((wired) => built.models.findPrice(wired, model, usage)),
@@ -203,7 +201,7 @@ test('it runs the conversation, tasks and a named task model each on the model c
       { url: 'https://orchard.test/v1', authorization: 'Bearer orchard-key-1111' },
       { url: 'https://meadow.test/v1', authorization: 'Bearer meadow-key-2222' },
     ],
-    taskModels: [{ name: 'careful', about: 'For long research.', isPriced: true }],
+    taskModels: [{ name: 'careful', about: 'For long research.' }],
   });
 });
 
@@ -753,7 +751,7 @@ test.each([
   },
 );
 
-test("it names an unset task role when the conversation's profile, which tasks then run on, sets no prices", async () => {
+test('it finds no price for a model whose provider sets none, and the price of the same model elsewhere', async () => {
   const ctx = await setupTest({
     providers: [
       buildTestProvider({
@@ -766,20 +764,10 @@ test("it names an unset task role when the conversation's profile, which tasks t
     ],
   });
 
-  await ctx.act('models.choose', { conversation: { provider: 'orchard', model: 'pear-1' } });
+  const orchard = await ctx.readPrice({ provider: 'orchard', model: 'pear-1' });
+  const meadow = await ctx.readPrice({ provider: 'meadow', model: 'pear-1' });
 
-  const unset = await ctx.readHasPrices({ taskModel: null });
-
-  await ctx.act('models.choose', { task: { provider: 'meadow', model: 'pear-1' } });
-
-  expect({
-    unset,
-    set: await ctx.readHasPrices({ taskModel: null }),
-    prices: [
-      await ctx.readPrice({ provider: 'orchard', model: 'pear-1' }),
-      await ctx.readPrice({ provider: 'meadow', model: 'pear-1' }),
-    ],
-  }).toStrictEqual({ unset: false, set: true, prices: [null, 3] });
+  expect({ orchard, meadow }).toStrictEqual({ orchard: null, meadow: 3 });
 });
 
 test('it reads the selectable models and the task run limits that the config sets into their typed shape', async () => {
@@ -798,9 +786,7 @@ test('it reads the selectable models and the task run limits that the config set
 
   const taskModels = await ctx.listTaskModels();
 
-  expect(taskModels).toStrictEqual([
-    { name: 'careful', about: 'For long research.', isPriced: true },
-  ]);
+  expect(taskModels).toStrictEqual([{ name: 'careful', about: 'For long research.' }]);
 });
 
 test("it holds a request to the smaller of the window you set and the model's own, tasks and named task models on theirs", async () => {

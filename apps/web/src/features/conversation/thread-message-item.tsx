@@ -32,7 +32,7 @@ export function ThreadMessageItem(props: ThreadMessageItemProps): ReactNode {
       {origin === null ? (
         'Received a message…'
       ) : (
-        <Link className={pageStyles.link} to={origin.to}>
+        <Link className={pageStyles.link} hash={origin.hash ?? ''} to={origin.to}>
           Received a message from {origin.label}
         </Link>
       )}

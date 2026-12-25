@@ -14,5 +14,7 @@ test('it builds an empty source with the given tables in place', () => {
     triggers: [],
     changes: [],
     keyDefinitionIDs: [],
+    headAtMs: 0,
+    folderTasks: null,
   });
 });

@@ -31,7 +31,7 @@ const forgotten = threads.messages.type({
   isForThread: true,
   pickShownAs: () => 'events',
   value: z.object({ messageID: field.id('threads.message'), ownerName: z.string() }),
-  formatWords: (shown) => `${shown.ownerName} forgot message ${String(shown.messageID)}`,
+  formatWords: (shown) => `${shown.ownerName} forgot message ${shown.messageID}`,
 });
 
 // The user pressed Retry after a turn came to nothing. ownerName is their name at the start of a

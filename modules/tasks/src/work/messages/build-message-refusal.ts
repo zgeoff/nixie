@@ -21,7 +21,7 @@ export function buildMessageRefusal(
     .with(
       'resting',
       () =>
-        'That task starts fresh each time, and none of its runs works now, so nothing would read the message. For a task you can talk to between runs, create an ongoing one.',
+        'That task starts fresh each time, and it is not working now, so it could not answer until its next start. Leave asks out, and its next start reads the message.',
     )
     .exhaustive();
 

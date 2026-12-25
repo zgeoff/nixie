@@ -188,6 +188,12 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
     },
   },
   {
+    name: 'add-about-threads',
+    up: async (db) => {
+      await sql`ALTER TABLE threads_messages ADD COLUMN about_thread_id TEXT`.execute(db);
+    },
+  },
+  {
     name: 'drop-user-turns',
     up: async (db) => {
       await sql`ALTER TABLE threads_threads DROP COLUMN is_user_turn`.execute(db);

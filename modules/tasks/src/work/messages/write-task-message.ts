@@ -1,24 +1,33 @@
 import type { ApplyTx, ReadTx, SubjectRef } from '@heynixie/kernel';
 import { findAskingThread } from '@heynixie/threads';
-import { TASK_SUBJECT_TYPE } from '../../constants.ts';
-import type { TaskItemRow, TasksScope } from '../../types.ts';
+import { match } from 'ts-pattern';
+import { CONVERSATION_ID, TASK_SUBJECT_TYPE } from '../../constants.ts';
+import { readWakeLimit } from '../../settings/read-wake-limit.ts';
+import type { TasksScope } from '../../types.ts';
+import { readAnsweredAsks } from '../asks/read-answered-asks.ts';
+import { writeAsksClosed } from '../asks/write-asks-closed.ts';
+import { TASK_KINDS } from '../constants.ts';
 import type { MessageSent } from '../operations/message-sent.ts';
 import { readTaskName } from '../state/read-task-name.ts';
-import type { TaskParts } from '../types.ts';
+import type { TaskItem, TaskParts } from '../types.ts';
 import { buildMessageRefusal } from './build-message-refusal.ts';
 import type { RefusedMessage } from './build-message-refusal.ts';
 import { readMessageReceiver } from './read-message-receiver.ts';
+import type { MessageReceiver } from './read-message-receiver.ts';
 import { renderHeldNote } from './render-held-note.ts';
 import { writeTaskWoken } from './write-task-woken.ts';
 
 export interface TaskMessage {
   // The task that sends it, or null for the conversation or the user.
-  readonly from: TaskItemRow | null;
+  readonly from: TaskItem | null;
 
   // A task's ID, or conversation.
   readonly to: string;
   readonly text: string;
   readonly wake: boolean;
+
+  // Whether the sender waits for an answer, which nobody gives between starts.
+  readonly asks: boolean;
 
   // The zone of the device it was written on, for one from the user.
   readonly zone?: string;
@@ -27,26 +36,96 @@ export interface TaskMessage {
 type Sent = MessageSent | RefusedMessage;
 
 // Sends a message from the thread that acts, or from the user when no thread does, to the thread that
-// works for the receiver. The threads service counts the messages that threads wake each other with.
+// works for the receiver, or keeps it for the receiver's next start. The threads service counts the
+// messages that threads wake each other with.
 export async function writeTaskMessage(
   tx: ApplyTx<TasksScope, never>,
   parts: TaskParts,
   message: TaskMessage,
 ): Promise<Sent> {
-  const receiver = await readMessageReceiver(tx, message);
+  const receiver = await readMessageReceiver(tx, parts, message);
 
-  if (receiver.kind === 'refused') {
-    return receiver;
-  }
+  return match(receiver)
+    .returnType<Promise<Sent>>()
+    .with({ kind: 'refused' }, (refused) => Promise.resolve(refused))
+    .with({ kind: 'between-starts' }, (resting) =>
+      message.asks
+        ? Promise.resolve(buildMessageRefusal('resting'))
+        : writeKept(tx, message, resting.task),
+    )
+    .with({ kind: 'home' }, { kind: 'task' }, (reader) =>
+      writeDelivered(tx, parts, message, reader),
+    )
+    .exhaustive();
+}
 
+async function writeKept(
+  tx: ApplyTx<TasksScope, never>,
+  message: TaskMessage,
+  task: TaskItem,
+): Promise<MessageSent> {
   const threadID = findAskingThread(tx.action.cause);
+
+  const kept = await tx.append({
+    kind: TASK_KINDS.messageKept,
+    subject: { type: TASK_SUBJECT_TYPE, id: task.task_id },
+    copies: toTaskRefs(message.from),
+    clear: {
+      from: message.from?.task_id ?? null,
+      by: message.from === null ? pickSenderKind(threadID === null) : 'task',
+      threadID,
+      actionID: tx.action.id,
+    },
+    payload: {
+      text: message.text,
+      ...(message.zone === undefined ? {} : { zone: message.zone }),
+    },
+  });
+
+  return {
+    kind: 'sent',
+    messageID: kept.eventID,
+    woke: false,
+    note: 'This task starts fresh each time, and it is not working now. Its next start reads the message.',
+  };
+}
+
+function toTaskRefs(task: TaskItem | null): readonly SubjectRef[] {
+  return task === null ? [] : [{ type: TASK_SUBJECT_TYPE, id: task.task_id }];
+}
+
+function pickSenderKind(isFromUser: boolean): 'thread' | 'user' {
+  return isFromUser ? 'user' : 'thread';
+}
+
+async function writeDelivered(
+  tx: ApplyTx<TasksScope, never>,
+  parts: TaskParts,
+  message: TaskMessage,
+  receiver: Extract<MessageReceiver, { readonly kind: 'home' | 'task' }>,
+): Promise<Sent> {
+  const threadID = findAskingThread(tx.action.cause);
+  const task = receiver.kind === 'task' ? receiver.task : null;
+
+  const answered =
+    task === null
+      ? []
+      : await readAnsweredAsks(tx, task.task_id, {
+          isUser: message.from === null && threadID === null,
+          asked: message.from?.task_id ?? CONVERSATION_ID,
+        });
+
+  // A task that waits for an answer wakes for it, whatever its sender chose.
+  const isWaking = message.wake || answered.length > 0;
 
   const delivery = {
     key: tx.action.id,
-    copies: [toTaskRef(message.from?.task_id), toTaskRef(receiver.task?.task_id)].flat(),
-    wake: message.wake,
+    copies: [...toTaskRefs(message.from), ...toTaskRefs(task)],
+    wake: isWaking,
     from: threadID === null ? { action: tx.action } : { thread: threadID },
   };
+
+  const type = task === null ? 'said' : 'told';
 
   const delivered =
     message.from === null
@@ -57,7 +136,7 @@ export async function writeTaskMessage(
             ...(message.zone === undefined ? {} : { zone: message.zone }),
           },
         })
-      : await parts.messages.deliver(tx.wired, receiver.threadID, 'said', {
+      : await parts.messages.deliver(tx.wired, receiver.threadID, type, {
           ...delivery,
           value: { name: await readTaskName(tx, message.from), text: message.text },
         });
@@ -68,33 +147,34 @@ export async function writeTaskMessage(
     return buildMessageRefusal(reason);
   }
 
-  if (receiver.task !== undefined && delivered.wakes) {
-    await writeTaskWoken(tx, receiver.task);
-  }
+  await writeAsksClosed(tx, answered, {
+    why: threadID === null ? 'user-wrote' : 'answered',
+    isUnheard: !delivered.wakes,
+  });
 
-  const isHeld = message.wake && !delivered.wakes;
+  if (task !== null && delivered.wakes) {
+    await writeTaskWoken(tx, task);
+  }
 
   return {
     kind: 'sent',
     messageID: delivered.messageID,
     woke: delivered.wakes,
-    note: isHeld
-      ? renderHeldNote({
-          to: await readReceiverName(tx, receiver.task),
-          times: parts.options.wakeLimit,
-          ownerName: parts.options.ownerName,
-        })
-      : null,
+    note: isWaking && !delivered.wakes ? await readHeldNote(tx, parts, task) : null,
   };
 }
 
-function toTaskRef(taskID: string | undefined): readonly SubjectRef[] {
-  return taskID === undefined ? [] : [{ type: TASK_SUBJECT_TYPE, id: taskID }];
+async function readHeldNote(
+  tx: ReadTx<TasksScope>,
+  parts: TaskParts,
+  task: TaskItem | null,
+): Promise<string> {
+  const to = await readReceiverName(tx, task);
+  const limit = await readWakeLimit(tx);
+
+  return renderHeldNote({ to, times: limit.times, ownerName: parts.options.ownerName });
 }
 
-async function readReceiverName(
-  tx: ReadTx<TasksScope>,
-  task: TaskItemRow | undefined,
-): Promise<string> {
-  return task === undefined ? 'the conversation' : `"${await readTaskName(tx, task)}"`;
+async function readReceiverName(tx: ReadTx<TasksScope>, task: TaskItem | null): Promise<string> {
+  return task === null ? 'the conversation' : `"${await readTaskName(tx, task)}"`;
 }

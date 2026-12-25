@@ -85,6 +85,9 @@ export interface ThreadsTables {
 
     // The action that sent it, for a message from an actor.
     from_action_id: string | null;
+
+    // The ID of the thread it tells of, or null when its sender named none.
+    about_thread_id: string | null;
     wakes: 0 | 1;
 
     // The earliest time it may start a step; 0 for at once.

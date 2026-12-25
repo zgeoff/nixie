@@ -41,6 +41,7 @@ import { createExecuteSurface } from '@heynixie/script-surface';
 import type { SecretsService } from '@heynixie/secrets';
 import { skills } from '@heynixie/skills';
 import type { ThreadSkills } from '@heynixie/skills';
+import { pickTaskTools, pickToolName } from '@heynixie/tasks';
 import { threads } from '@heynixie/threads';
 import { TIME_OPERATIONS, createTime } from '@heynixie/time';
 import { buildCodeFeature } from '../code/build-code-feature.ts';
@@ -53,12 +54,13 @@ import { makeDescribeRecord } from '../records/make-describe-record.ts';
 import {
   CONTEXT_CALLER,
   CONVERSATION_FEATURE,
+  NIXIE_TRIGGERS,
   TASKS_FEATURE,
-  WAKE_LIMIT,
+  TASK_SETTING_TOOLS,
+  TRIGGER_DESCRIPTIONS,
 } from '../start/constants.ts';
 import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
-import { pickTaskTools } from '../tasks/pick-task-tools.ts';
 import { ABILITIES } from './abilities.ts';
 import { buildHostReads } from './build-host-reads.ts';
 import { buildNixieWorkingLine } from './build-nixie-working-line.ts';
@@ -89,7 +91,10 @@ export interface NixieReach {
 export interface NixieAssistantNeeds {
   readonly files: FilesService;
   readonly secretsService: Pick<SecretsService, 'scrubText' | 'scanText'>;
-  readonly ruling: Pick<ReturnType<typeof createRules>, 'offerGrant' | 'takeBackGrant'>;
+  readonly ruling: Pick<
+    ReturnType<typeof createRules>,
+    'collectWiderPlaces' | 'offerGrant' | 'parseGrantPlaces' | 'takeBackGrant' | 'trimGrant'
+  >;
   readonly modelChoice: ReturnType<typeof createModels<ProviderProfile>>;
 
   // Hears what each model request used as it ends.
@@ -147,7 +152,10 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     userID: actors.owner.id,
     operationsFor: (kind) => [...reach.forKind(kind), ...listContextOperations()],
     isKindNamed: reach.isKindNamed,
-    wakeLimit: { times: WAKE_LIMIT, tells: CONVERSATION_THREAD_ID },
+    wakeLimit: {
+      times: (wired): Promise<number> => tasked.readWakeLimit(wired),
+      tells: CONVERSATION_THREAD_ID,
+    },
     isRecordSearchable: true,
     giveFiles: needs.files.give,
     homeZone: parts.homeZone,
@@ -190,7 +198,12 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const skilling = skills({
     isOwner,
-    readListed: readThreadSkills,
+
+    // The conversation has every skill that is on, and a task those it was given.
+    readListed: (wired, threadID): Promise<ThreadSkills> =>
+      threadID === CONVERSATION_THREAD_ID
+        ? Promise.resolve('all')
+        : tasked.readTaskSkills(wired, threadID),
     included: [WIDGET_SKILL],
     renderOutsideText: (text) => renderOutsideText(text, newFence()),
   });
@@ -267,6 +280,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       running.readThreadModel(wired, threadID),
     readTranscript: (wired, action): Promise<{ readonly openedSeq: number } | null> =>
       running.readTranscript(wired, action),
+    readTaskOwnNotes: (wired, threadID): Promise<boolean> =>
+      tasked.readOwnNotesGrant(wired, threadID),
   });
 
   const telling = createTime({
@@ -309,22 +324,41 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const surfaces = needs.listSurfaces(execute);
 
+  const collectOperations = (features: readonly Feature[]) =>
+    Object.fromEntries(
+      [...features, threading.owner].flatMap((feature) => Object.entries(feature.operations)),
+    );
+
   const listTools = () => {
     const features = reach.listFeatures();
 
     return pickTaskTools({
       grantable: reach.listGrantable(),
       usable: reach.forKind(TASKS_FEATURE),
-      operations: Object.fromEntries(
-        [...features, threading.owner].flatMap((feature) => Object.entries(feature.operations)),
-      ),
+      triggers: NIXIE_TRIGGERS,
+      operations: collectOperations(features),
       features,
       surfaces,
     });
   };
 
+  const listTriggers = () => {
+    const usable = reach.forKind(TASKS_FEATURE);
+
+    return NIXIE_TRIGGERS.filter((trigger) => usable.includes(trigger)).map((name) => ({
+      name,
+      description: TRIGGER_DESCRIPTIONS[name],
+    }));
+  };
+
   const tasked = buildNixieTasks({
+    threadID: CONVERSATION_THREAD_ID,
     listTools,
+    listTriggers,
+    settingTools: TASK_SETTING_TOOLS,
+    pickSkills: skilling.pickNamed,
+    toToolName: (operation) => pickToolName(operation, collectOperations(reach.listFeatures())),
+    readPassed: telling.readPassed,
     renderSystem: (_wired, task) =>
       Promise.resolve(
         instructing.renderTask({
@@ -338,12 +372,15 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     time: TIME_OPERATIONS,
     ownerName,
     isOwner,
-    prices: needs.modelChoice,
-    wakeLimit: WAKE_LIMIT,
+    models: needs.modelChoice,
+    ...(parts.taskRunners === undefined ? {} : { slots: parts.taskRunners }),
     rules: {
       offer: (wired, task, grant, cause) =>
         needs.ruling.offerGrant(wired, task, { ...grant, actorID: actors.assistant.id }, cause),
       takeBack: needs.ruling.takeBackGrant,
+      trim: needs.ruling.trimGrant,
+      parsePlaces: needs.ruling.parseGrantPlaces,
+      collectWiderPlaces: needs.ruling.collectWiderPlaces,
     },
     ...(readCarriedTask === undefined
       ? {}
@@ -364,7 +401,10 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     harness: parts.model?.harness ?? null,
     ...(guest === undefined ? {} : { guest: sandboxes.persistent(guest) }),
     model: needs.modelChoice.buildAgentModel({
-      tasks: { feature: TASKS_FEATURE, needsPrice: tasked.needsPrice },
+      tasks: {
+        feature: TASKS_FEATURE,
+        readTaskModel: tasked.readTaskModel,
+      },
       readSandboxHost: needs.readSandboxHost,
       alsoWakesOn: ['rules.rule'],
       onRequestPriced: needs.onRequestPriced,
@@ -444,13 +484,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       workingLine.feature,
     ] as const,
   };
-}
-
-// The conversation has every skill that is on. A task names no skills, so it has none.
-function readThreadSkills(_wired: WiredRead, threadID: string): Promise<ThreadSkills> {
-  const listed = threadID === CONVERSATION_THREAD_ID ? 'all' : null;
-
-  return Promise.resolve(listed);
 }
 
 // The device the owner writes from: the one their session signed in on.

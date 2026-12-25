@@ -453,6 +453,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
         name,
         brief,
         when: { on: 'time.at', match: { at: atMs } },
+        actions: [],
       });
 
       invariant(created.kind === 'done', `the create ended ${created.kind}`);
@@ -1464,6 +1465,7 @@ test('it skips and then moves the next time of a task by the triggerID that its 
       on: 'time.repeats',
       match: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
     },
+    actions: [],
   });
 
   const created = await ctx.callTool('tasks_list', {});
@@ -1699,7 +1701,9 @@ test('it asks the model for a readable time only in the fields that carry a time
     'reminders_snooze',
     'rules_change',
     'rules_propose_mandate',
+    'tasks_change',
     'tasks_create',
+    'tasks_runs',
     'triggers_postpone',
     'triggers_set',
   ]);
@@ -2828,7 +2832,7 @@ test('it lists a change that waits for you among the proposals about a prompt', 
     reason: 'Two plants share the name bluebell.',
   });
 
-  const listed = await ctx.callTool('proposals_list', { family: 'prompt' });
+  const listed = await ctx.callTool('proposals_list', { tool: 'instructions_edit' });
 
   expect(listed).toContain('in the prompt of the conversation');
 });

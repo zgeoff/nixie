@@ -1,12 +1,13 @@
 import { expect, expectTypeOf, test } from 'bun:test';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { defineFeature } from '@heynixie/kernel';
-import type { Actor, Ruling, SubjectRef, WriteTx } from '@heynixie/kernel';
+import type { Actor, Ruling, SubjectID, SubjectRef, WriteTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { RecordQuery } from './record/types.ts';
+import type { ThreadsOptions } from './service/types.ts';
 import { readThreadRow } from './state/read-thread-row.ts';
 import { StepOverError } from './steps/step-over-error.ts';
 import { note } from './test-utils/build-desk.ts';
@@ -32,7 +33,10 @@ import type {
   ThreadsTables,
 } from './types.ts';
 
-async function setupTest(workers: 'running' | 'manual' = 'manual') {
+async function setupTest(
+  workers: 'running' | 'manual' = 'manual',
+  wakeTimes: ThreadsOptions['wakeLimit']['times'] = 4,
+) {
   const user: Actor = { id: 'user', label: 'User' };
   const assistant: Actor = { id: 'assistant', label: 'Assistant' };
   const screen: Actor = { id: 'screen', label: 'Wall screen' };
@@ -153,7 +157,7 @@ async function setupTest(workers: 'running' | 'manual' = 'manual') {
           ])
           .otherwise(() => ['yard.dig', 'yard.fetch', 'yard.plant', 'yard.unlock']),
       isKindNamed: () => true,
-      wakeLimit: { times: 4, tells: 'home' },
+      wakeLimit: { times: wakeTimes, tells: 'home' },
     });
 
     return { desk, crew, yard, bench, service };
@@ -685,10 +689,14 @@ test('it words a message with the formatWords of its type, from the value as a m
   expect(words).toBe('water the peas, due Tuesday at 9:00');
 });
 
-test('it hands formatWords the value as a model reads it, with a number as text too', () => {
-  expectTypeOf<Shown<{ dueAtMs: number; tags: string[] }>>().toEqualTypeOf<{
+test('it hands formatWords the value as a model reads it, with a number and an ID as text too', () => {
+  expectTypeOf<
+    Shown<{ dueAtMs: number; tags: string[]; bedID: SubjectID<'yard.bed'>; state: 'dug' | 'sown' }>
+  >().toEqualTypeOf<{
     readonly dueAtMs: number | string;
     readonly tags: readonly string[];
+    readonly bedID: string;
+    readonly state: 'dug' | 'sown';
   }>();
 });
 
@@ -2954,6 +2962,71 @@ test.each([
   await ctx.runDesk();
 
   expect(ctx.script.heard.length - before).toBe(6);
+});
+
+test.each([
+  { name: 'lower', to: 2, turns: 3 },
+  { name: 'higher', to: 6, turns: 7 },
+])('it holds a $name wake limit from the next message between two threads', async (row) => {
+  const limit = { times: 4 };
+
+  const ctx = await setupTest('manual', () => Promise.resolve(limit.times));
+
+  ctx.script.turnEnded = async (tx, end) => {
+    if (end.threadID === 'home') {
+      return;
+    }
+
+    const other = end.threadID === 'a' ? 'b' : 'a';
+
+    await ctx.parts().desk.messages.deliver(tx.wired, other, 'text', {
+      key: tx.newID(),
+      value: { text: 'and you?' },
+      copies: [],
+      wake: true,
+      from: { thread: end.threadID },
+    });
+
+    // The first message went out under a limit of 4.
+    limit.times = row.to;
+  };
+
+  await ctx.openDesk('home');
+  await ctx.openDesk('a');
+  await ctx.openDesk('b');
+  await ctx.tell('a', 'say hello to b');
+  await ctx.runDesk();
+
+  const home = await ctx.readTranscript('home');
+  const first = await ctx.readTranscript('a');
+  const second = await ctx.readTranscript('b');
+
+  expect({
+    home,
+    turns: [...first, ...second].filter((line) => line === 'ok').length,
+  }).toStrictEqual({ home: ['the wake limit', 'ok'], turns: row.turns });
+});
+
+test('it asks for a wake limit that can change only for a message from a thread', async () => {
+  const asked = { count: 0 };
+
+  const ctx = await setupTest('manual', () => {
+    asked.count += 1;
+
+    return Promise.resolve(4);
+  });
+
+  await ctx.openDesk('a');
+  await ctx.openDesk('b');
+  await ctx.tell('a', 'from a feature');
+  await ctx.postAs('user', 'from the user', 'phone', 'a');
+  await ctx.runDesk();
+
+  const others = asked.count;
+
+  await ctx.tell('a', 'from a thread', { from: { thread: 'b' } });
+
+  expect({ others, thread: asked.count }).toStrictEqual({ others: 0, thread: 1 });
 });
 
 test.each([0, -1, 1.5])('it refuses a wake limit of %p', (times) => {

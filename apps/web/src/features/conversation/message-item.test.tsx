@@ -320,3 +320,48 @@ test('it draws a fresh start as a line that a link can open, with its time and n
     buttons: [],
   });
 });
+
+test("it keeps the words of a feature's own message about a thread, with a link to its page", async () => {
+  const stub = buildStubNixie({});
+
+  const rendered = renderWithRouter(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      message={{
+        messageID: 'msg-1',
+        atMs: 1200,
+        author: { kind: 'sender', sender: 'garden', threadID: 'garden/bed-1', isAbout: true },
+        state: 'present',
+        text: 'The bed missed its rain.',
+      }}
+      onForgotten={() => {}}
+    />,
+    {
+      nixie: stub.nixie,
+      modules: [
+        {
+          name: 'garden',
+          describeThread: (thread) =>
+            Promise.resolve({
+              label: `the bed of ${thread.threadID}`,
+              to: '/beds/bed-1',
+              hash: `at-${String(thread.atMs)}`,
+            }),
+        },
+        { name: 'shed', describeThread: () => Promise.resolve(null) },
+      ],
+    },
+  );
+
+  const link = await rendered.findByRole('link');
+
+  expect({
+    text: link.textContent,
+    to: link.getAttribute('href'),
+    words: rendered.queryByText('The bed missed its rain.')?.textContent,
+  }).toStrictEqual({
+    text: 'the bed of garden/bed-1',
+    to: '/beds/bed-1#at-1200',
+    words: 'The bed missed its rain.',
+  });
+});

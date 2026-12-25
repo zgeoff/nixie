@@ -32,3 +32,19 @@ test.each([
     author,
   );
 });
+
+test("it says which thread a feature's own message tells of", () => {
+  const author = pickMessageAuthor({
+    from: { kind: 'feature', name: 'garden' },
+    sender: 'garden',
+    threadID: 'conversation',
+    about: 'garden/bed-1',
+  });
+
+  expect(author).toStrictEqual({
+    kind: 'sender',
+    sender: 'garden',
+    threadID: 'garden/bed-1',
+    isAbout: true,
+  });
+});

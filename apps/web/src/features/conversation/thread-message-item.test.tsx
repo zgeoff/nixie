@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { userEvent } from '@testing-library/user-event';
-import type { ThreadOrigin } from '../../system/modules/types.ts';
+import type { Origin } from '../../system/modules/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { ThreadMessageItem } from './thread-message-item.tsx';
@@ -10,7 +10,7 @@ function setupTest() {
 
   return {
     user: userEvent.setup(),
-    render: (describeThread: () => Promise<ThreadOrigin | null>) =>
+    render: (describeThread: () => Promise<Origin | null>) =>
       renderWithRouter(
         <ThreadMessageItem atMs={1200} messageID="msg-1" threadID="garden/bed-1">
           <li>The bed is dug.</li>
@@ -28,7 +28,10 @@ function setupTest() {
 
 test('it shows a message from another thread as one line that opens the page of that thread', async () => {
   const ctx = setupTest();
-  const rendered = ctx.render(() => Promise.resolve({ label: 'the north bed', to: '/beds' }));
+
+  const rendered = ctx.render(() =>
+    Promise.resolve({ label: 'the north bed', to: '/beds', hash: 'at-1200' }),
+  );
 
   const link = await rendered.findByRole('link', {
     name: 'Received a message from the north bed',
@@ -38,9 +41,9 @@ test('it shows a message from another thread as one line that opens the page of 
 
   await ctx.user.click(link);
 
-  expect({ words, page: rendered.router.state.location.pathname }).toStrictEqual({
+  expect({ words, page: rendered.router.state.location.href }).toStrictEqual({
     words: 'Received a message from the north bed',
-    page: '/beds',
+    page: '/beds#at-1200',
   });
 });
 

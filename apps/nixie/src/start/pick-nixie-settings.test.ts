@@ -422,6 +422,19 @@ test('it reads the idle wake of a start with a model as milliseconds', () => {
   });
 });
 
+test('it passes on how many tasks work at once', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_TASKS_RUNNERS: '5',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({ kind: 'picked', settings: { taskRunners: 5 } });
+});
+
 test('it answers usage for a start that sets an idle wake with no model to wake', () => {
   const picked = pickNixieSettings(
     readNixieSettings({

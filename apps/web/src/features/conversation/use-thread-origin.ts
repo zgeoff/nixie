@@ -1,6 +1,6 @@
 import { useQueries } from '@tanstack/react-query';
 import { useReadAct } from '../../system/act/use-read-act.ts';
-import type { AskedThread, ThreadOrigin } from '../../system/modules/types.ts';
+import type { Origin, SourceThread } from '../../system/modules/types.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { buildSubjectNameKey } from '../../system/subjects/build-subject-name-key.ts';
 
@@ -9,12 +9,12 @@ export interface ThreadOriginRead {
   readonly isPending: boolean;
 
   // null when no module says what page the thread has
-  readonly origin: ThreadOrigin | null;
+  readonly origin: (Origin & { readonly to: string }) | null;
 }
 
 // What page shows a thread, from the module that owns it. A module that fails to answer counts as one
 // that doesn't own it.
-export function useThreadOrigin(asked: AskedThread): ThreadOriginRead {
+export function useThreadOrigin(asked: SourceThread): ThreadOriginRead {
   const read = useReadAct();
   const modules = useWebModules().filter((module) => module.describeThread !== undefined);
 
@@ -31,7 +31,9 @@ export function useThreadOrigin(asked: AskedThread): ThreadOriginRead {
       staleTime: Number.POSITIVE_INFINITY,
     })),
     combine: (answers) => {
-      const origin = answers.find((answer) => (answer.data ?? null) !== null)?.data ?? null;
+      const [origin = null] = answers.flatMap((answer) =>
+        answer.data?.to === undefined ? [] : [{ ...answer.data, to: answer.data.to }],
+      );
 
       return { origin, isPending: origin === null && answers.some((answer) => answer.isPending) };
     },
