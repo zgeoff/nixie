@@ -23,7 +23,7 @@ export type PayAttempt =
   | {
       readonly kind: 'paid';
 
-      // what the page shows after the payment, or null when nixie read none
+      // what the page shows after the payment, or null when nixie has no page from after it
       readonly text: string | null;
     }
 
@@ -93,7 +93,7 @@ export async function runPayAttempt<View extends CheckoutView>(
     };
   }
 
-  // The page was read as pay was pressed, so after a bank's check it still shows the check.
+  // The page was read before the bank's check ended, so once that passed it still shows the check.
   const text = landing.bankCheck === 'passed' ? null : report.page.text;
   const issue = pickLandingIssue(landing, ready.view.origin);
 

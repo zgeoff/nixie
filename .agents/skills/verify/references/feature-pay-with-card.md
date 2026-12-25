@@ -74,6 +74,9 @@ For a total that changes after you approved, pay with the locked card at
 `https://tide-shop.example/checkout?way=changing`. Press "Pay" once the page has been open for 30
 seconds, when its total turns to 9.00 EUR. The model hears that nothing was charged.
 
+Unlock "Reef card" on the "Vault" page before the checks below, because nixie asks before each
+payment with a locked card.
+
 To cancel, queue the payment with `"repeats":"yearly"` in its input, and read the purchase's short
 ID in what the model received. Then queue
 `--tool-calls '{"calls":[{"name":"wallet_cancel","input":{"purchaseID":"<purchase>"}}]}'`, and check
@@ -84,10 +87,10 @@ press "Forget", then "Forget for good". "Wallet" then lists the purchase as "Som
 with its amounts.
 
 For an error of the shop, use `https://tide-shop.example/checkout?way=declined`. The shop takes no
-money and asks for a card again, so the payment ends as unconfirmed.
+money and asks for a card again, so the payment ends as unconfirmed. Press "Never charged" on the
+purchase before you go on, or the next payment asks first.
 
-Drive the payment that nixie's end cuts off last. Unlock "Reef card" on the "Vault" page first,
-because nixie asks before each payment with a locked card. Queue the same reply with the address
+Drive the payment that nixie's end cuts off last. Queue the same reply with the address
 `https://tide-shop.example/checkout?way=silent`, where the shop takes the payment and never answers.
 Once the log holds `wallet.payment-started`, wait 5 seconds and end nixie with `kill -9`, as the
 [sign-in map](feature-sign-in.md) says. The harness starts it again, and the payment is unconfirmed.
@@ -100,8 +103,8 @@ and press "Never charged".
 
 ## Gotchas
 
-- "Pay" on a card that waits takes a passkey tap, or one from the last 10 minutes. With no passkey
-  yet, press "Add a passkey" in the sheet that opens.
+- "Pay" takes a passkey tap, or one from the last 10 minutes. With a locked card, it takes a new tap
+  every time. With no passkey yet, press "Add a passkey" in the sheet that opens.
 - The computer holds 5 tabs, and `browser_open` takes a new one each time. Close some with
   `browser_close` and their `tabID`, such as `t1`, before a sixth payment.
 - After an unconfirmed payment of 8.00 EUR, nixie asks before each later one, until you mark the
