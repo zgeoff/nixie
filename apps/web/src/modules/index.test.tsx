@@ -9,6 +9,7 @@ import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../system/forget/constants.ts';
 import { LiveProvider } from '../system/live/live-provider.tsx';
 import type { CardOutcome } from '../system/questions/pick-question-cards.ts';
 import { QuestionCard } from '../system/questions/question-card.tsx';
+import { QuestionsPage } from '../system/questions/questions-page.tsx';
 import { buildLiveStreams } from '../system/test-utils/build-live-streams.ts';
 import { buildMockActionRecord } from '../system/test-utils/build-mock-action-record.ts';
 import { buildMockQuestion } from '../system/test-utils/build-mock-question.ts';
@@ -348,4 +349,147 @@ test('it says that the whole code run goes before you press anything and again a
   expect(changes).toStrictEqual([
     { operation: 'code.forget', input: { run: 'run-1' }, clientActionID: expect.any(String) },
   ]);
+});
+
+test('it says on an open card that its place is blocked now, and stops offering to mark it known, once you block it', async () => {
+  const streams = buildLiveStreams();
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'kernel.questions': [
+      buildMockQuestion({
+        reason: {
+          kind: 'ruling',
+          reason: {
+            text: 'no rule allows web.fetch',
+            credits: [],
+            detail: {
+              answerTakes: 'none',
+              offers: [
+                {
+                  label: 'Mark harbour.example known',
+                  operation: 'places.mark',
+                  input: { place: 'harbour.example', onCard: true },
+                },
+              ],
+            },
+          },
+          sendID: null,
+        },
+      }),
+    ],
+    'places.list': { places: [], total: 0, nextAfter: null },
+  });
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <QuestionsPage />
+    </LiveProvider>,
+    {
+      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+      modules: [placesModule],
+    },
+  );
+
+  const line = await rendered.findByRole('button', { name: 'Water the tomato bed' });
+
+  await user.click(line);
+
+  const offer = await rendered.findByRole('button', { name: 'Mark harbour.example known' });
+
+  await waitFor(() => {
+    expect(offer).toBeEnabled();
+  });
+
+  stub.updateValue('places.list', {
+    places: [
+      {
+        placeID: 'place-1',
+        place: 'harbour.example',
+        kind: 'site',
+        level: 'blocked',
+        name: null,
+        addedAtMs: 1_800_000_000_000,
+      },
+    ],
+    total: 1,
+    nextAfter: null,
+  });
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'places.added' }),
+  });
+
+  const warning = await rendered.findByRole('alert');
+
+  expect(warning).toHaveTextContent(
+    'harbour.example is blocked now. If you approve this, nixie still goes ahead this once.',
+  );
+
+  expect(offer).not.toBeInTheDocument();
+  expect(rendered.getByRole('button', { name: 'Water' })).toBeEnabled();
+
+  // the closed card can still be approved with others
+  await user.click(line);
+
+  expect(rendered.getByRole('alert')).toBe(warning);
+});
+
+test('it takes no approval of a card until it knows how the place it offers to mark known stands', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'kernel.questions': [
+      buildMockQuestion({
+        reason: {
+          kind: 'ruling',
+          reason: {
+            text: 'no rule allows web.fetch',
+            credits: [],
+            detail: {
+              offers: [
+                {
+                  label: 'Mark harbour.example known',
+                  operation: 'places.mark',
+                  input: { place: 'harbour.example', onCard: true },
+                },
+              ],
+            },
+          },
+          sendID: null,
+        },
+      }),
+    ],
+    'places.list': { places: [], total: 0, nextAfter: null },
+  });
+
+  const gate = stub.hold('places.list');
+
+  const rendered = renderWithRouter(<QuestionsPage />, {
+    nixie: stub.nixie,
+    modules: [placesModule],
+  });
+
+  const line = await rendered.findByRole('button', { name: 'Water the tomato bed' });
+
+  await user.click(line);
+
+  const approve = await rendered.findByRole('button', { name: 'Water' });
+
+  await waitFor(() => {
+    expect(stub.calls.map((call) => call.operation)).toContain('places.list');
+  });
+
+  const isOffBefore = approve.hasAttribute('disabled');
+
+  gate.resolve();
+
+  await waitFor(() => {
+    expect(approve).toBeEnabled();
+  });
+
+  expect(isOffBefore).toBeTrue();
 });
