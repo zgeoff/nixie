@@ -83,13 +83,6 @@ Everything else stays as in v1. These are easy to miss:
   so the assistant can stop it. An answer to a draft it sent wakes nobody.
 - A label that doesn't exist is made when added, and skipped when removed.
 
-## Choices only you can make
-
-- **When Google's answer about an invitation is lost, should nixie ask you or try again?** v1 asks,
-  because a second try could email the guests twice. I'd try again. Google refuses a second event
-  under the same ID, and each change leaves a mark on the event, so nixie can tell that the first
-  try worked, and the guests get one email. This covers changing, cancelling and answering too.
-
 ## The detail a builder needs
 
 ### The feature and its wiring
@@ -353,12 +346,14 @@ if (isHeard) await tx.append(toSeen(message, mail)); // mail that nobody waits f
   and cancelling declare both effects, and each action reports exactly one, because an empty report
   counts as both. `calendar-respond` declares and reports only `google.calendar-invite`.
 - `not-organizer`, `cancelled`, `not-invited` and `no-organizer` refuse before a card.
-- Each write uses `retry: { kind: 'with-key', windowMs: 604_800_000 }` and has no probe. An attempt
-  reads the event first. It is done when the event holds the mark of this action, the answer or the
-  cancellation. Otherwise it compares the guests with `context.destinations`, refuses when they
-  differ, and writes with `If-Match`. When Google answers 412, the event changed since, so the
-  attempt reads it again from the start. The mark is a private property that guests can't see. When
-  its tries run out, nixie asks you.
+- An attempt reads the event first, and compares its guests with `context.destinations`. It refuses
+  when they differ, and writes with `If-Match`. When Google answers 412, the event changed since, so
+  the attempt reads it again from the start. It leaves the mark of this action on the event, in a
+  private property that guests can't see.
+- Each write uses `retry: { kind: 'never' }` and a probe, which only reads. It answers `landed` when
+  it finds the event of this action, its mark, the answer or the cancellation. When it finds none,
+  it answers `missing` for a write that emails nobody, and nixie writes again. For one that emails
+  somebody it answers `unknown`, and nixie asks you, as in v1.
 
 ### Drive
 
@@ -472,13 +467,13 @@ When you forget one, the message says that a Google account was removed, and not
 
 ### What arrives in the middle
 
-| Arrives                      | What happens                                                                                               |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| you forget the original mail | A reply that hasn't gone ends. One that is out is still recorded, without its words                        |
-| a pause                      | Sends wait, and the 24 hours go on counting. The poll goes on, and wakes come at the resume                |
-| a crash during a poll        | The place didn't move, so the next poll reads the same mail, and a wait hears each once                    |
-| Google is silent             | A read fails and says so. Mail is looked for after 5 minutes, then nixie asks you. The rest is tried again |
-| Google names a time to wait  | `retryAfterMs` carries it, for that call or that account's poll alone                                      |
+| Arrives                      | What happens                                                                                                                                                     |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| you forget the original mail | A reply that hasn't gone ends. One that is out is still recorded, without its words                                                                              |
+| a pause                      | Sends wait, and the 24 hours go on counting. The poll goes on, and wakes come at the resume                                                                      |
+| a crash during a poll        | The place didn't move, so the next poll reads the same mail, and a wait hears each once                                                                          |
+| Google is silent             | A read fails and says so. Mail is looked for after 5 minutes, then nixie asks you. An invitation is looked for too, then nixie asks you. The rest is tried again |
+| Google names a time to wait  | `retryAfterMs` carries it, for that call or that account's poll alone                                                                                            |
 
 `readAccounts` gives [tasks](tasks.md) the accounts that are on, so a new task is held to them and
 an account you connect later never joins it. `check` tells health which account's poll keeps
@@ -513,8 +508,9 @@ These v1 tests move over with their cases, and with `fake-gmail`, `fake-calendar
 - `apps/server/e2e`: `journey-google-off.browser`, `recover-connection-forget`,
   `runtime-gmail-card-edit`, `runtime-gmail-wake-forget` and `runtime-drive-trash`.
 
-New tests cover a wait on a forgotten account, a retried invitation that emails once, mail that
-nobody waits for and that leaves no event, and an answer that arrives before the send is recorded.
+New tests cover a wait on a forgotten account, an invitation whose answer is lost and that nixie
+asks you about, mail that nobody waits for and that leaves no event, and an answer that arrives
+before the send is recorded.
 
 These journeys in `bun verify` prove it, against the fake Google. Its actions `connect-google` and
 `deliver-gmail`, and the reads `gmail sent`, `calendar written` and `drive files`, are NEW in v2:
