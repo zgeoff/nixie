@@ -53,7 +53,7 @@ export function buildCancelReminder(
       const reminder = { type: REMINDER_SUBJECT_TYPE, id: input.reminderID } as const;
 
       await ports.timers.cancel(tx.wired, input.reminderID);
-      await tx.append({ kind: 'reminders.cancelled', subject: reminder, copies: [], payload: {} });
+      await tx.append({ kind: 'reminders.cancelled', subject: reminder });
       await tx.withdrawQuestions(reminder);
 
       return done({ reminderID: toReminderID(input.reminderID) });
