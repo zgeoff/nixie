@@ -486,7 +486,7 @@ test("it drops v1's budgets and its limits on searches and turns, and names each
       'search.daily_call_cap',
       'models.limits.day.turns',
       'models.limits.month.turns',
-    ].map((what) => ({ what, detail: expect.stringMatching(/^dropped, because /u) })),
+    ].map((what) => ({ what, detail: expect.stringMatching(/^dropped.* because /u) })),
   });
 });
 

@@ -37,32 +37,41 @@ function readSearchDayCount(source: V1Source): number {
 
 const DROPPED = 'dropped, because nixie shows costs and caps none: set a cap at the provider';
 
+const CALLS_DROPPED =
+  'dropped if v1 had voice on, because nixie shows costs and caps none: set a cap at the provider';
+
 const TURNS_DROPPED =
-  'dropped, because nixie limits no turns: a cap at the provider limits what they cost';
+  'dropped if v1 had its spending stop on, because nixie limits no turns: a cap at the provider limits what they cost';
 
 // The budgets that v1 held each paid tool and each call to when its definitions named no budget with
 // the same ID. They were in v1's code, so no table holds them.
-const BUILT_IN_BUDGETS = [
-  'audio.listen-day',
-  'audio.listen-month',
-  'call-day',
-  'call-month',
-  'image.draw-day',
-  'image.draw-month',
-  'web.search-day',
-  'web.search-month',
+const BUILT_IN_BUDGETS: readonly (readonly [budgetID: string, detail: string])[] = [
+  ['audio.listen-day', DROPPED],
+  ['audio.listen-month', DROPPED],
+  ['call-day', CALLS_DROPPED],
+  ['call-month', CALLS_DROPPED],
+  ['image.draw-day', DROPPED],
+  ['image.draw-month', DROPPED],
+  ['web.search-day', DROPPED],
+  ['web.search-month', DROPPED],
 ];
 
 // The report always names the limits on searches and on turns: v1 kept them in its settings file,
-// which the import doesn't read, and had a number of its own for each one that the file left out.
+// which the import doesn't read, and had a number of its own for each one that the file left out. The
+// same file turned calls and the limits on turns on, so their lines say what they depend on.
 function buildReport(budgetIDs: readonly string[], searchDays: number): ConversionReport {
-  const dropped = [...new Set([...budgetIDs, ...BUILT_IN_BUDGETS])].toSorted();
+  const dropped = new Map([
+    ...BUILT_IN_BUDGETS,
+    ...budgetIDs.map((budgetID) => [budgetID, DROPPED] as const),
+  ]);
 
   return {
     applied: [],
     pending: [],
     unrepresentable: [
-      ...dropped.map((budgetID) => ({ what: `budgets.${budgetID}`, detail: DROPPED })),
+      ...[...dropped]
+        .toSorted(([left], [right]) => (left < right ? -1 : 1))
+        .map(([budgetID, detail]) => ({ what: `budgets.${budgetID}`, detail })),
       { what: 'search.daily_call_cap', detail: DROPPED },
       { what: 'models.limits.day.turns', detail: TURNS_DROPPED },
       { what: 'models.limits.month.turns', detail: TURNS_DROPPED },

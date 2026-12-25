@@ -36,6 +36,7 @@ function setupTest(budgets: readonly V1BudgetRow[], searchDays: readonly string[
 test('it sets nothing, and names each v1 budget that it dropped with the reason, one that v1 built in only once', async () => {
   const ctx = setupTest([
     { id: 'web.search-day', counts: 'tool:web.search', micros: 2_500_000, period: 'day' },
+    { id: 'call-day', counts: 'tool:call', micros: 3_000_000, period: 'day' },
     { id: 'all-models', counts: 'spend', micros: 4_000_000, period: 'month' },
   ]);
 
@@ -44,7 +45,10 @@ test('it sets nothing, and names each v1 budget that it dropped with the reason,
   const detail = 'dropped, because nixie shows costs and caps none: set a cap at the provider';
 
   const turnsDetail =
-    'dropped, because nixie limits no turns: a cap at the provider limits what they cost';
+    'dropped if v1 had its spending stop on, because nixie limits no turns: a cap at the provider limits what they cost';
+
+  const callsDetail =
+    'dropped if v1 had voice on, because nixie shows costs and caps none: set a cap at the provider';
 
   expect({ acts: ctx.acts, report }).toStrictEqual({
     acts: [],
@@ -56,7 +60,7 @@ test('it sets nothing, and names each v1 budget that it dropped with the reason,
         { what: 'budgets.audio.listen-day', detail },
         { what: 'budgets.audio.listen-month', detail },
         { what: 'budgets.call-day', detail },
-        { what: 'budgets.call-month', detail },
+        { what: 'budgets.call-month', detail: callsDetail },
         { what: 'budgets.image.draw-day', detail },
         { what: 'budgets.image.draw-month', detail },
         { what: 'budgets.web.search-day', detail },
@@ -71,7 +75,7 @@ test('it sets nothing, and names each v1 budget that it dropped with the reason,
           imported: 0,
           skipped: 0,
           pending: 0,
-          unrepresentable: 2,
+          unrepresentable: 3,
         },
         search_calls: {
           kind: 'rows',
@@ -105,7 +109,7 @@ test("it names v1's built-in budgets and its limits on searches and turns from a
       'search.daily_call_cap',
       'models.limits.day.turns',
       'models.limits.month.turns',
-    ].map((what) => ({ what, detail: expect.stringMatching(/^dropped, because /u) })),
+    ].map((what) => ({ what, detail: expect.stringMatching(/^dropped.* because /u) })),
     accounted: {
       budgets_in_force: {
         kind: 'rows',
