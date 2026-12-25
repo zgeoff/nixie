@@ -38,7 +38,7 @@ export async function writeTaskStopped(
   }
 
   // First, because it closes what the starter asked, so the starter hears of the stop once.
-  if (told !== null && task.definition.report !== 'none') {
+  if (told !== null) {
     await writeStarterTold(tx, parts, task, {
       key: `stopped/${task.task_id}/${tx.newID()}`,
       news: {

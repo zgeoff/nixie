@@ -127,7 +127,14 @@ const startedFailed = threads.messages.type({
 const startedEnded = threads.messages.type({
   hasWords: true,
   pickShownAs,
-  value: z.object({ name: z.string().nullable(), state: endedAs, reason: z.string().nullable() }),
+  value: z.object({
+    name: z.string().nullable(),
+    state: endedAs,
+    reason: z.string().nullable(),
+
+    // The same news as the page of the task that started it shows.
+    text: z.string(),
+  }),
   formatWords: renderStartedEnded,
 });
 

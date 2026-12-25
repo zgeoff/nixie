@@ -126,10 +126,6 @@ async function writeSilentEnd(
   task: TaskItem,
   run: TaskRunRow,
 ): Promise<void> {
-  if (task.definition.report === 'none') {
-    return;
-  }
-
   await writeStarterTold(tx, parts, task, {
     key: `silent/${run.run_id}`,
     news: { kind: 'ended', name: await readTaskName(tx, task), state: 'finished', reason: null },
@@ -145,7 +141,8 @@ interface FailedRun {
 }
 
 // A run that a trigger started tells of its failure whatever its report does, because nobody waits for
-// it and would notice.
+// it and would notice. So does a run of a task that another started, which never wakes the starter under
+// none.
 async function writeFailure(
   tx: WriteTx<TasksScope>,
   parts: TaskParts,
@@ -156,7 +153,7 @@ async function writeFailure(
   const lastError = failed.failure?.lastError ?? null;
   const report = run.started_on === null ? task.definition.report : 'wake';
 
-  if (report === 'none') {
+  if (report === 'none' && task.started_by === null) {
     return;
   }
 

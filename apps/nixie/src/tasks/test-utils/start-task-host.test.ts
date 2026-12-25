@@ -5859,6 +5859,113 @@ test('it lets a task go on when the one that started it is stopped, and brings i
   });
 });
 
+test('it tells the task that started others how each ended though their reports stay with them, and wakes it for none', async () => {
+  const ctx = await startTaskHost();
+
+  const gate = Promise.withResolvers<void>();
+
+  ctx.script(
+    {
+      toolUses: ['Sow', 'Weed', 'Prune', 'Dig'].map((name) => ({
+        name: 'tasks_create',
+        input: { name, brief: 'Do it.', report: 'none' },
+      })),
+      when: ctx.isFor('Garden'),
+    },
+    { text: 'They work on it.', when: ctx.isFor('Garden') },
+    { text: 'Sown in two rows.', when: ctx.isFor('Sow') },
+    { text: '', when: ctx.isFor('Weed') },
+    {
+      fail: { error: 'invalid_request', detail: 'the shears are blunt' },
+      when: ctx.isFor('Prune'),
+    },
+    { text: 'Dug.', gate: gate.promise, when: ctx.isFor('Dig') },
+  );
+
+  const garden = await ctx.createTask({
+    name: 'Garden',
+    brief: 'Do the garden.',
+    ongoing: true,
+    report: 'none',
+    actions: ['tasks_create'],
+  });
+
+  await ctx.act('tasks.post', { to: garden, text: 'Start.' });
+
+  const tasks = await ctx.readTasks();
+
+  const dig = tasks.find((task) => task.name === 'Dig')?.taskID ?? '';
+
+  await ctx.act('tasks.stop', { taskID: dig });
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  const unwoken = ctx.countTaskRequests('Garden');
+
+  ctx.script({ text: 'All heard.', when: ctx.isFor('Garden') });
+
+  await ctx.act('tasks.post', { to: garden, text: 'How is it going?' });
+
+  const heard = ctx.readTaskInputs('Garden').join('\n');
+
+  expect({
+    unwoken,
+    finished: heard.includes(
+      'The task "Sow", which you started, finished, and its report stays on its own page.',
+    ),
+    hasWords: heard.includes('Sown in two rows.'),
+    silent: heard.includes('The task "Weed", which you started, finished and said nothing.'),
+    failed: heard.includes('The task "Prune", which you started, failed and did no more work.'),
+    stopped: heard.includes('The task "Dig", which you started, was stopped.'),
+  }).toStrictEqual({
+    unwoken: 2,
+    finished: true,
+    hasWords: false,
+    silent: true,
+    failed: true,
+    stopped: true,
+  });
+});
+
+test('it shows how each started task ended in the record that the page of its starter shows', async () => {
+  const ctx = await startTaskHost();
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'tasks_create', input: { name: 'Sow', brief: 'Sow peas.', report: 'none' } },
+        { name: 'tasks_create', input: { name: 'Weed', brief: 'Pull weeds.' } },
+      ],
+      when: ctx.isFor('Garden'),
+    },
+    { text: 'They work on it.', when: ctx.isFor('Garden') },
+    { text: 'Sown in two rows.', when: ctx.isFor('Sow') },
+    { text: '', when: ctx.isFor('Weed') },
+  );
+
+  const garden = await ctx.createTask({
+    name: 'Garden',
+    brief: 'Do the garden.',
+    ongoing: true,
+    report: 'none',
+    actions: ['tasks_create'],
+  });
+
+  await ctx.act('tasks.post', { to: garden, text: 'Start.' });
+
+  const read = await ctx.act('threads.read', { threadID: `tasks/${garden}`, include: ['others'] });
+
+  const entry = z.looseObject({ text: z.string().nullable() });
+  const page = z.object({ entries: z.array(entry) });
+
+  expect(page.parse(read).entries.map((shown) => shown.text)).toIncludeAllMembers([
+    'The task "Sow" finished, and its report stays on its own page.',
+    'The task "Weed" finished and said nothing.',
+  ]);
+});
+
 test('it answers a question that a task put to the one that started it with the next message of that one', async () => {
   const ctx = await startTaskHost();
 

@@ -30,10 +30,7 @@ export async function writeReport(
     clear: { replyID },
   });
 
-  if (task.definition.report === 'none') {
-    return true;
-  }
-
+  const isKept = task.definition.report === 'none';
   const isWaking = task.definition.report === 'wake';
 
   const name = await readTaskName(tx, task);
@@ -41,11 +38,17 @@ export async function writeReport(
   if (task.started_by !== null) {
     await writeStarterTold(tx, parts, task, {
       key: `report/${replyID}`,
-      news: { kind: 'report', name, text: words.text },
+      news: isKept
+        ? { kind: 'ended', name, state: 'reported', reason: null }
+        : { kind: 'report', name, text: words.text },
       run,
       wake: isWaking,
     });
 
+    return true;
+  }
+
+  if (isKept) {
     return true;
   }
 
