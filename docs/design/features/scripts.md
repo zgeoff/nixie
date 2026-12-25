@@ -38,7 +38,6 @@ code.run({
 //   stderr: { text: '', bytes: 0, isCut: false, fileID: null },
 //   files: [{ fileID: 'fle_9c2e', path: 'out/charts/harvest.png' }], // NEW: the path
 //   pictures: ['fle_9c2e'], // NEW: the assistant sees these
-//   isPrivate: false, // NEW
 // }
 
 code.sendFile({ fileID: 'fle_9c2e', caption: 'The harvest so far' });
@@ -57,16 +56,13 @@ await act('code.read-sent', { fileIDs: ['fle_9c2e', 'fle_3k9a'] }); // => { sent
   or something other than a file, gets a different answer before that. So a thread that guesses one
   can learn that it exists, and never what it names or whose it is.
 - **A forget during a code run lets the program end, and then keeps nothing of it,** when the
-  forgotten thing was an input. v1 destroys the sandbox when you forget the conversation. nixie
-  still does that when you forget or stop the thread that asked.
+  forgotten thing was an input. v1 destroys the sandbox when you forget the conversation, and nixie
+  still does that when you forget or stop the thread that asked. In v2 a forget takes one item, so
+  an input can go while the thread stands.
 - **One starter rule covers code runs, sent files and scripts.** `allow-undoable-changes` lets each
   go without asking, because all of them stay inside nixie and can be undone. v1 has a rule for a
   code run and one for a sent file. Your own rule on any of them still wins, and each change that a
   script makes meets your rules by itself.
-
-- **In an app with notes, you press once to read why a code run was refused or failed.** The
-  activity page keeps the reason closed, and the words of a card that waits, even when no note was
-  involved. A program that ran and ended with an error isn't one of these, so its output stays open.
 
 Scripts are an addition, which v1 doesn't have. The assistant writes one program in place of many
 single actions.
@@ -152,7 +148,6 @@ type ReadCodeText = WiredReadPort<
 interface CodeText {
   readonly subject: SubjectRef; // the note or the page
   readonly text: string;
-  readonly isPrivate: boolean;
 }
 
 interface CodeSkill {
@@ -214,11 +209,7 @@ const codeRunOutput = z.object({
   seconds: z.number(), // from the program's start to its end, to a tenth
   files: z.array(z.object({ fileID: field.file(), path: field.outsideText() })),
   pictures: z.array(field.file({ isShown: true })).max(4),
-  isPrivate: z.boolean(),
 });
-
-// Only when the app wires notes
-isPrivate: (_input, output) => output.isPrivate,
 ```
 
 - `path` starts at the work folder, because the files service keeps only the bare name, and a
@@ -228,12 +219,6 @@ isPrivate: (_input, output) => output.isPrivate,
   marked `isShown`, whatever their type, so 4 tables would hide a chart.
 - Inside a script the result is data. The script calls `nixie.scripts.show` to put a picture in
   front of the assistant.
-- `isPrivate` is true when any note among the inputs is private. The activity page then keeps the
-  output closed until you open it, as it does for a read of that note. This doesn't cover the files
-  that the program wrote, or a later code run that reads them.
-- `code.run` declares `isPrivate` only when the app wires `notes`. The kernel can't tell whether a
-  refused, failed or waiting call would have been private. It therefore closes every one of them on
-  the activity page for an operation that declares it.
 
 ### The card
 
@@ -324,42 +309,31 @@ page says so first. So does forgetting the code run where [its row](./activity.m
 the activity page or in the conversation.
 
 Such a forget takes the files, what the program printed, and each message that sent one of the
-files. The confirmation is the same wherever you start the forget, and its own lines come before the
-general one, which says that replies and memories can still repeat the text:
-
-| When                                              | What the confirmation says                                                                                                                                                                                                                 |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| You forget a code run                             | "The program stays in nixie's own record, and the caption of each file it sent stays too."                                                                                                                                                 |
-| Another code run may have read its files          | "If another code run read one of them, what that run printed goes too, with the full copy of a long output. The files that run wrote stay until you forget it, and may still hold the words."                                              |
-| It wrote no file that the Files page lists        | "nixie forgets the whole code run: its output, with the full copy of a long output." The second line then says "read that copy" in place of "read one of them".                                                                            |
-| Its result is private, and you have not opened it | "The result of this run is private, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. To take those too, choose Keep, press Show private, and then forget it."        |
-| You forget a message with files                   | "If a code run read one of them, what that run printed goes too. The files it wrote stay, and so does the full copy of a long output. They may still hold the words. To take the full copy too, forget the file first, on the Files page." |
-
-Once you open a private result, the page shows which code run it was, so the forget takes the whole
-code run. The page never opens the result by itself, because nixie notes each time you do.
-
-For a single file, the second line opens with "If a code run read it,". A code run from v1 that read
-the file can keep what it printed, and the import's report gives the number of such code runs once,
-as `runsWithoutInputs`. Two things stay, because
-[a forget is narrow](../../decisions/0072-forget-is-narrow.md):
+files. The confirmation is v1's line, with what stays: "Forgetting a file forgets the whole code
+run: its output and all 3 of its files. The program and the captions stay in nixie's own record."
+Three things stay, because [a forget is narrow](../../decisions/0072-forget-is-narrow.md):
 
 - the caption of a sent file, in the input and the card of the action that sent it;
 - the program and the caption as the model wrote them, in its transcript, with any words of a file
-  that the program spells out.
+  that the program spells out;
+- the files of another code run that read one of these. What that code run printed goes.
+
+A code run from v1 that read the file can keep what it printed. The import's report gives the number
+of such code runs once, as `runsWithoutInputs`.
 
 For a file that v1 sent, v1's own record of that call keeps the caption too.
 
 ## When something goes wrong
 
-| What happens                                      | What you and the assistant get                                                                          |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| You forget an input while the program works       | The action fails, says that a forget came, and keeps nothing                                            |
-| You forget an input later                         | What the program printed goes, a kept stream too. The files it wrote stay, and may still hold the words |
-| You pause nixie                                   | A program under way finishes, because nothing leaves nixie                                              |
-| nixie crashes                                     | The action fails and never runs again by itself. The next start destroys the sandbox                    |
-| The same request comes twice                      | The second gets the result of the first                                                                 |
-| The sandbox is slow to go after the program ended | The result still comes. Waiting for the sandbox never uses up the 120 s of the call. To build           |
-| The program names a file in a broken encoding     | That file is left out, and `filesLeftOut` counts it. The output and the other files stay. To build      |
+| What happens                                      | What you and the assistant get                                                                              |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| You forget an input while the program works       | The action fails, says that a forget came, and keeps nothing                                                |
+| You forget an input later                         | What the program printed goes, a kept stream too. The files it wrote stay, and may still hold the words     |
+| You pause nixie                                   | A program under way finishes, because nothing leaves nixie                                                  |
+| nixie crashes                                     | The action fails and never runs again by itself. The next start destroys the sandbox                        |
+| The same request comes twice                      | The second gets the result of the first                                                                     |
+| The sandbox is slow to go after the program ended | The result waits for it, 60 s at most, and then comes. That wait is outside the 120 s of the call. To build |
+| The program names a file in a broken encoding     | That file is left out, and `filesLeftOut` counts it. The output and the other files stay. To build          |
 
 The last two are faults today: each loses the whole output of a program that did its work.
 
@@ -375,16 +349,16 @@ feature handles scripts by itself.
 
 Built: the sandbox, its limits and its clean-up, files in and out, sending, forgetting, the card and
 the import of v1's code runs. Scripts are built too. The
-[build issue](https://github.com/zgeoff/nixie/issues/2338) still has two steps for them: what
-`execute` shows the model of the actions it can call, and a check with models from other providers.
-The rest of this page asks nothing of the core:
+[build issue](https://github.com/zgeoff/nixie/issues/2338) still has one step for them: what
+`execute` shows the model of the actions it can call. The rest of this page asks nothing of the
+core:
 
 1. **The result and the sending.** Give the result the fields above, refuse to send a kept stream,
    record each sent file, add `code.read-sent`, save files from last to first, fix the two faults
    above, let threads send files without a code image, and return `isCodeFile` beside the feature.
    This waits for nothing, and images waits for `isCodeFile`.
-2. **Notes and skills.** Add `notes`, `readSkill`, `isPrivate` and the card's lines, once the
-   notebook has `readText` and skills has `readFolder`.
+2. **Notes and skills.** Add `notes`, `readSkill` and the card's lines, once the notebook has
+   `readText` and skills has `readFolder`.
 3. **Pages.** Add `pages`, once web search and fetch has `readPageText`.
 
 Bring these v1 tests across, from `modules/connectors/src/code/`:
@@ -402,10 +376,10 @@ Bring these v1 tests across, from `modules/connectors/src/code/`:
 - From `build-file-send-tool.test.ts`: `it refuses a kept stream of a code run`.
 - From `build-code-run-body-fields.test.ts`, the skills by name on the card.
 
-Write new tests for a private note, for 4 tables beside a chart, for a forget of a note during and
-after a code run, for each of the two faults, for a sent file in a nixie with no code image, for the
-mark of a sent file before and after a forget, for a kept stream that the import brings, and for
-`isCodeFile` on a file that a code run wrote, an imported one and one that you uploaded.
+Write new tests for 4 tables beside a chart, for a forget of a note during and after a code run, for
+each of the two faults, for a sent file in a nixie with no code image, for the mark of a sent file
+before and after a forget, for a kept stream that the import brings, and for `isCodeFile` on a file
+that a code run wrote, an imported one and one that you uploaded.
 
 Write two more for a kept stream. In one, you forget a note that a code run printed past 32 KiB. In
 the other, you forget an earlier code run whose file a later one printed past 32 KiB, once live and

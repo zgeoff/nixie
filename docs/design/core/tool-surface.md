@@ -156,7 +156,7 @@ interface ToolGroup {
 }
 
 interface ToolOutcome {
-  // …existing fields. kind gains 'over-limit'
+  // …existing fields
   loads?: readonly ToolSpec[]; // whole, because the agent keeps them with the result
   pictures?: readonly { fileID: string; region?: PictureRegion }[];
   changed?: { operation: string; text: string };
@@ -346,7 +346,6 @@ already began with input that reads differently, it answers what became of the f
 | `sent`, `failed` or `abandoned` with `mayHaveGone`                                                 | No answer came and it may have happened, so look before you repeat it. This also holds for `failed` after a refusal      |
 | `failed` with `tooLate`, and no `mayHaveGone`                                                      | It was not sent, because its time had passed, and nothing went out                                                       |
 | `failed`, any other                                                                                | the words it has today                                                                                                   |
-| `over-limit`                                                                                       | How many such actions this task run may take, and that this one did not happen                                           |
 | `diverged`                                                                                         | never reached, because each caller acts through `actOnce`                                                                |
 
 ### Messages

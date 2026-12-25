@@ -36,24 +36,21 @@ await you.act('texts.disconnect', {});
 ## What changes from v1, and why
 
 - **An approved text that hasn't gone 24 hours after your yes is dropped**, and whoever asked hears
-  so. A late text misleads. v1 had no such limit. The time counts from the request when no card was
-  needed.
+  so. A late text misleads. This was asked for, and v1 had no such limit. The time counts from the
+  request when no card was needed.
 - **Each text arrives as a message of its own**, at once, and the window holds back only the wake.
-  Forgetting one then removes only that one. v1 joined the later ones into one text.
+  Forgetting one then removes only that one, which was asked for. v1 joined the later ones into one
+  text.
 - **The three wake tools are the ones that every trigger shares.**
 - **The message that wakes the assistant shows the text, and not which wait matched.** v1 names each
-  one, with what it matches and when it ends. The assistant finds the wait with `triggers_list`.
+  one, with what it matches and when it ends. In v2 a trigger fires with one message for every wait
+  that hears it, so the message can't name one. The assistant finds the wait with `triggers_list`.
 - **A task given only some tools names `texts.arrived` among them to hear texts.** [Tasks](tasks.md)
   takes a trigger's name there, as it takes a tool's.
 - **A task texts a stranger unasked only at a number in its `places`.** Your one yes to
   [the task](tasks.md#your-one-yes) covers them. In v1 a task's definition can list numbers.
-- **The app's code sets the poll time and the provider's address.** v1 had both in the deployment's
-  settings.
-- **You connect the number on a page.** v1 read it from the deployment's files, and in v2 only the
-  secrets service holds a key.
-- **An addition: the same page lists the texts that came in, so you can forget one.** v1 has no page
-  for texts. The mail page [asks you about its own list](mail.md#choices-only-you-can-make), and
-  this one follows your answer.
+- **You connect the number on a page.** v1 read it from the deployment's files. In v2 only the
+  secrets service holds a key, and the poll stands on the action that connected the number.
 
 Everything else stays as in v1. These are easy to miss:
 
@@ -62,11 +59,6 @@ Everything else stays as in v1. These are easy to miss:
 - After an outage, a text that is over an hour old is kept and wakes nobody.
 - The assistant may forget a text without asking. The provider keeps its own copy, and the next poll
   doesn't bring the text back.
-
-## Choices only you can make
-
-- **Are the assistant's tools called `texts_…` or `phone_…`?** v1 says `phone_send`. I'd say
-  `texts_send`, because `phone` reads like calls, which are another feature.
 
 ## The detail a builder needs
 
@@ -100,8 +92,7 @@ export function createTexts(options: TextsOptions) {
 
 interface TextsOptions {
   provider: TextProvider;
-  pollEveryMs: number; // 20 seconds
-  sendWithinMs: number; // 24 hours
+  pollIntervalMs: number; // from the settings file
 }
 
 // The port. Its one adapter is adapters/texts-twilio, and tests bring one that lives in memory.
@@ -132,9 +123,9 @@ type Outside = Pick<AttemptContext, 'network' | 'signal'> & {
 'texts.connect': ['you'],
 'texts.disconnect': ['you'],
 'texts.send': threads,
-'texts.list': ['you', ...threads],
-'texts.read': ['you', ...threads],
-'texts.forget': ['you', ...threads],
+'texts.list': threads,
+'texts.read': threads,
+'texts.forget': threads,
 'texts.arrived': threads, // the trigger, which NIXIE_TRIGGERS lists too
 
 // The starter rules. The existing allow-reads covers list and read.
@@ -150,11 +141,18 @@ type Outside = Pick<AttemptContext, 'network' | 'signal'> & {
 
 // apps/nixie, build-nixie-features.ts
 const texts = createTexts({
-  provider: createTwilioTexts({ origin: 'https://api.twilio.com' }),
-  pollEveryMs: 20_000,
-  sendWithinMs: 24 * HOUR_MS,
+  provider: createTwilioTexts({ origin: settings.textsProviderURL }),
+  pollIntervalMs: settings.textsPollIntervalMs,
 });
 createPlaces({ own: [texts.readOwnPlaces, …] }); // so @owner covers the assistant's number
+```
+
+As in v1, two settings are yours, in the settings file that [deployment](deployment.md) describes.
+The wait before a text wakes somebody again is `wake_rules_window`, which [mail](mail.md) shows.
+
+```yaml
+texts_poll_interval: 20s # how often nixie asks the provider for new texts
+texts_provider_url: https://api.twilio.com
 ```
 
 ### Operations
@@ -176,9 +174,9 @@ createPlaces({ own: [texts.readOwnPlaces, …] }); // so @owner covers the assis
   token opens everything.
 - **Forgetting** says `undoable: false` and erases the text's words, the messages that woke for it
   and the results that opened it. The provider's ID stays, so the poll knows the text.
-- `isOffered` hides the assistant's four tools until a number is connected. After a disconnect,
-  `texts.list` and `texts.read` stay for the texts that are kept. It hides them from your browser
-  too, so the page is there for whoever may use `texts.connect`, and never waits for a read.
+- `isOffered` hides the assistant's four tools while no number is connected, also after a
+  disconnect. The texts are kept, and the tools come back with a number. The page is there for
+  whoever may use `texts.connect`.
 
 ### Sending once
 
@@ -187,8 +185,8 @@ send: {
   intent: sendIntent,
   retry: { kind: 'never' },
   startBeforeMs: (_intent, times) =>
-    (times.approvedAtMs ?? times.queuedAtMs) + options.sendWithinMs,
-  waitMs: 60_000, // longer than an attempt, the time it settles in and the probe take together
+    (times.approvedAtMs ?? times.queuedAtMs) + 24 * HOUR_MS,
+  waitMs: 10_000, // as in v1. What takes longer reaches the assistant later, as a late result
   attempt, // provider.sendText, for 15 seconds at most
   settlesWithinMs: 10_000,
   probe, // one match is landed, and anything else is unknown, which asks you
@@ -205,12 +203,8 @@ send: {
   and `foundID` lets no other send claim it. The probe answers `unknown` for none or several, while
   another open send has the same number and words, and always in a restored store. It never answers
   `missing`, because nixie would then send the text again.
-- The provider's own refusal ends the send with its words. A rate limit is one too, because Twilio
-  [sends no text that it answers with 429](https://www.twilio.com/docs/api/errors/20429). A server
-  error or silence is an unknown outcome.
-- With the 60-second wait, the caller hears that no answer came. A 5-second wait would end while the
-  text is still going, because an attempt alone may take 15 seconds before nixie asks the provider
-  about it.
+- The provider's own refusal ends the send with its words. A rate limit, a server error or silence
+  is an unknown outcome, as in v1.
 
 ### Hearing a text
 
@@ -227,7 +221,7 @@ const arrivedTrigger = {
 
 await kit.uses.triggers.fire(tx.wired, 'arrived', {
   fromMs: text.receivedAtMs, // a wait that ended before the text came doesn't hear it
-  atMs: tx.nowMs, // one set after the text came, and before this read, does
+  atMs: text.receivedAtMs, // and neither does one set after it came
   uses: [number],
   isMatch: (match) => isTextMatch(match, text),
   message: {
@@ -242,18 +236,17 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
   so.
 - `checkWait` refuses a wait while no number is connected. A wait names a sender and words, never a
   text, so forgetting a text ends none.
-- The poll reads a text up to 20 seconds after it came. A wait set in between finds the text missing
-  from `recent`, so it hears the text at that read. Otherwise the text would reach nobody.
+
 - `recent` holds the texts of the connected number alone, and none from a number that you
   disconnected.
-- nixie compares a sender that is a number by its plus and digits, so `+1 555-010-0001` finds
-  `+15550100001`. It compares a name whole, in any case.
+- nixie compares a sender whole, in any capitals and in one Unicode form (NFC). `+15550100001` and
+  `+1 555-010-0001` are therefore two senders.
 - A task needs no tool to read the text that woke it, because the message holds the words.
-- **The poll** is a worker that asks every `options.pollEveryMs`. After a failure it waits a minute,
-  then twice as long each time, up to an hour. The poll keeps that wait itself and hands the kernel
-  its `failures`, so nixie tries a new key as soon as you connect it. A worker's `backOffMs` would
-  hold the poll asleep even then. The poll uses `runsWhileHeld: 'paused'`, so it goes on in a pause
-  and waits in a restored store. Its `reaches` is the provider, `coveredBy` the action that
+- **The poll** is a worker that asks every `options.pollIntervalMs`. After a failure it waits a
+  minute, then twice as long each time, up to an hour. The poll keeps that wait itself and hands the
+  kernel its `failures`, so nixie tries a new key as soon as you connect it. A worker's `backOffMs`
+  would hold the poll asleep even then. The poll uses `runsWhileHeld: 'paused'`, so it goes on in a
+  pause and waits in a restored store. Its `reaches` is the provider, `coveredBy` the action that
   connected the number. New texts, their firings and the poll's place are one commit. The health
   page shows a poll that keeps failing, as it shows each worker that does, so texts has no check of
   its own.
@@ -274,8 +267,7 @@ The tables are `texts_number` (one row, with the poll's place) and `texts_texts`
 direction, time). A sender is sealed, so a list from one sender opens the texts to filter them.
 
 The page is `/texts`, a `WebModule` that needs `texts.connect`. It has the form to connect a number,
-or the connected number with buttons to replace its key and to disconnect it, and the texts that
-came in, each with a button to forget it.
+or the connected number with buttons to replace its key and to disconnect it.
 
 ### The import from v1
 

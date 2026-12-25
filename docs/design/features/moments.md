@@ -34,14 +34,14 @@ await you.act('moments.note', { momentID: 'mom_7q3n', version: 2, text: 'Still t
   moment, such as a task's report, reaches the assistant in the words of your page. nixie's notice
   that a task hit a limit then says "you", where the assistant would read your name. Text that
   another model wrote loses its own mark inside such a message, and text from a website keeps its
-  own. The whole message is marked as text from outside.
+  own. The whole message is marked as text from outside. nixie stores such a message as facts and
+  has one wording for it, which is written for you.
 - **You pick instead of typing.** v1's page takes raw record numbers to move an edge and a memory's
   ID to link it. Here you pick the first and last message from the conversation, and the memory from
   a search.
 - **The page builds the preview of a forget itself.** It shows the same things as v1's. The forget
-  names the version you saw, and is refused when the words or the edges changed since. The line
-  about backups comes before the forget, and nothing afterwards says which backups still hold the
-  moment.
+  names the version you saw, and is refused when the words or the edges changed since. A line about
+  backups comes before the forget, and one after it.
 - **A link, a retirement and a restoration don't count as a change.** An edit made from what you
   read before one still goes through. In v1 a retirement makes an edit stale, and any of the three
   makes a forget stale. The words that you saw are the ones that go, so nothing is lost unseen.
@@ -49,7 +49,7 @@ await you.act('moments.note', { momentID: 'mom_7q3n', version: 2, text: 'Still t
   `/moments` has its own Export button, because memory knows nothing of moments.
 - **A picture from another thread may not open.** A thread opens only the files that it made or was
   given, so a task that reads your moment may get the picture's marker alone. The
-  [images](images.md) page asks you about the same limit, and one answer settles both.
+  [images](images.md) page has the same limit.
 - **An addition: a tool use on your page opens to its kept words.** v1 shows only the tool's name.
 - **The assistant looks up the rule decision beside a tool use with `actions_list`**, by the
   action's ID. v1 prints the decision inside the moment. In v2 a feature can't read what the rules
@@ -105,7 +105,6 @@ const moments = createMoments({
   conversationThreadID: CONVERSATION_THREAD_ID,
   linksTo: ['memory.item'], // the types of subject that a moment may link to
   ownerName,
-  tellsForgets: true, // false keeps a forget of a moment from the assistant
 
   readRecord: threading.readRecord,
   readCalls: running.readCalls,
@@ -309,8 +308,8 @@ edges, when it was kept and the number of reflections), `moments_tool_uses` and 
 - Forgetting a moment uses the shared confirmation. It lists the title, your note, each reflection
   with its model and date, and the number of links. It says that the 12 records of the conversation
   stay, as does a message that quotes the moment. The shared line about backups stands there too,
-  before you press. Afterwards the page says that the moment is forgotten, with "Back to the
-  moments".
+  before you press. Afterwards the page says that the moment is forgotten and what your backups
+  still keep, with "Back to the moments".
 - The module's `describeForget` adds a line to the forget of a message or an action, from
   `moments.list-holding`: "It is part of 2 moments. Each keeps its place and loses these words."
 

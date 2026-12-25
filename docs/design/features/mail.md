@@ -42,7 +42,7 @@ export function createMail(options: MailOptions) {
       messages: threads.messages.use({ arrived: mailArrived }),
       triggers: threads.triggers.offer<MailScope, typeof OFFERS>({
         offers: OFFERS, // arrived
-        checkWait: findWaitRefusal, // no mailbox, or a thread that is unknown or forgotten
+        checkWait: findWaitRefusal, // no mailbox
         readCopies: readNewestInThread, // forgetting that mail ends the wait
         readRecent: readRecentMatches,
       }),
@@ -76,15 +76,13 @@ export function createMail(options: MailOptions) {
 
 - **You connect the mailbox in the app, and only there.** v1 reads the address and the token from
   the deployment's settings. In v2 only the secrets service holds a token, and the page that
-  connects a model provider already works this way.
-- **The poll interval, the longest wait between wakes and the 7 days for a reply are options in the
-  app's code**, with v1's values. In v1 you can set them in the deployment's settings.
+  connects a model provider already works this way. The background poll also stands on the action
+  that connected the mailbox.
 - **An approved mail that can't go within 24 hours is dropped**, and whoever asked for it hears so.
-  v1 has no such limit.
+  v1 has no such limit. This was asked for.
 - **Each mail that wakes the assistant is a message of its own.** v1 puts several in one message.
-  Here, forgetting one mail takes only that one with it. One wake still covers a burst.
-- **The 7 days for a reply count from when nixie knows what became of your mail.** v1 counts them
-  from the first attempt.
+  Here, forgetting one mail takes only that one with it, which was asked for. One wake still covers
+  a burst.
 - **A task with a list of tools names `mail.arrived` there before it can wait for mail.**
   [Tasks](tasks.md) takes a trigger's name in that list, as it takes a tool's. The answer to a mail
   that the task sent wakes it whatever its list.
@@ -92,20 +90,20 @@ export function createMail(options: MailOptions) {
   `triggers_stop`. v1 has wake tools of mail's own. Setting a wait still returns the matching mail
   of the last 10 minutes.
 - **The message that wakes the assistant shows the mail, and not which wait matched.** v1 names each
-  wake rule that matched, with what it matches and when it ends. Here the assistant finds the wait
+  wake rule that matched, with what it matches and when it ends. In v2 a trigger fires with one
+  message for every wait that hears it, so the message can't name one. The assistant finds the wait
   with `triggers_list`, and can stop it from there.
 - **A task mails a stranger unasked only at an address in its `places`.** Your one yes to
   [the task](tasks.md#your-one-yes) covers them. In v1 a task's definition can list addresses, and
   the send rule allows them by the name `@task`.
 
-Three things are additions, which v1 lacks:
-
 - **You can edit the subject and the text of a mail on its card before you approve it.** The
-  assistant reads what you changed. In v1 only a Gmail card can be edited.
-- **A page lists the mailbox's mail, so you can forget one.** In v1 you forget a mail from its
-  record in the log. The page shows sent mail too, because you can only forget a mail that you can
-  see. The assistant's own list holds received mail alone, as in v1.
-- **A wait for a mail thread that you forgot is refused**, with the reason.
+  assistant reads what you changed. In v1 only a Gmail card can be edited, and in v2 any card can
+  take edits.
+- **You forget a mail on the Mailbox page.** In v1 you forget it from its record in the log. In v2
+  the activity page lists actions, and a mail that arrives is no action, so the Mailbox page lists
+  the mail. It shows sent mail too, because you forget that in v1 as well. The assistant's own list
+  holds received mail alone, as in v1.
 
 Everything else stays as in v1. A builder could overlook these:
 
@@ -123,12 +121,6 @@ Everything else stays as in v1. A builder could overlook these:
 
 - **The hook that lets a mail service announce new mail.** Only the test host fills it. The Fastmail
   adapter doesn't, so real mail comes by the poll.
-
-## Choices only you can make
-
-**Should the Mailbox page list the mail?** My pick is yes, with the person, the subject, the time
-and Forget, and no way to open a mail there. Without the list, you have no way to forget a mail. v1
-has no mail page.
 
 ## The detail a builder needs
 
@@ -179,8 +171,9 @@ has no mail page.
 | `mail.disconnect`         | a change inside nixie                     | nothing is connected                                                              |
 
 - With no mailbox connected, `isOffered` hides the tools, and a wait for `mail.arrived` is refused.
-  `mail.list`, `mail.read` and `mail.forget` stay while nixie keeps any mail. `isOffered` hides a
-  tool from your browser too, so it never hides `mail.connect`, and the page needs that one alone.
+  `mail.list` and `mail.forget` stay while nixie keeps any mail, because the page needs them.
+  `isOffered` hides a tool from your browser too, so it never hides `mail.connect`, and the page
+  needs that one alone.
 - Everything that came from a mail is `field.outsideText()`: names, addresses, the subject, the text
   and attachment names. A saved attachment is an untrusted file that the calling thread may open.
 - `mail.list` opens stored mail 50 at a time, newest first, until its page is full. No index holds
@@ -209,11 +202,11 @@ apply: async (tx, input) => {
   const mail = tx.newSubject('mail.mail'); // the Message-ID is built from it
   const threadID = await writeQueued(tx, mail, input); // the row that a reply finds
 
-  const replyWakeMs = readReplyWakeMs(input, options); // null for 'off'
+  const replyWakeMs = readReplyWakeMs(input, settings); // null for 'off'
 
   const wait = replyWakeMs === null ? null : await triggers.setForAsker(tx.wired, tx.action, {
     key: mail.id, name: 'arrived', match: { threadID }, copies: [mail],
-    windowMs: Math.min(options.replyWindowMs, replyWakeMs), // a window can't outlast its wait
+    windowMs: Math.min(settings.wakeWindowMs, replyWakeMs), // a window can't outlast its wait
   });
 
   // one Date for every attempt, and the wait's ID, which the result gives back as replyTriggerID
@@ -221,16 +214,18 @@ apply: async (tx, input) => {
 },
 send: {
   retry: { kind: 'never' }, // a plain refusal still gets 5 tries. An uncertain one asks you
-  startBeforeMs: (_intent, times) => (times.approvedAtMs ?? times.queuedAtMs) + options.sendWithinMs,
-  attempt: sendThroughHost,
+  startBeforeMs: (_intent, times) => (times.approvedAtMs ?? times.queuedAtMs) + 24 * HOUR_MS,
+  attempt: sendThroughHost, // returns the time that it began, as the probe does
   probe: findByMessageID, // landed or unknown, and never missing
   foundID: (sent) => sent.hostID,
   timeLimitMs: 60_000, // an attempt that hears nothing for this long is given up on
   settlesWithinMs: 10_000, // then the probe looks
-  waitMs: 150_000, // longer than a silent attempt, the settling and a silent probe together
+  waitMs: 10_000, // as in v1. What takes longer reaches the assistant later, as a late result
   record: async (tx, intent, outcome) => {
+    const fromMs = outcome.kind === 'done' ? (outcome.sent?.startedAtMs ?? tx.nowMs) : tx.nowMs;
+
     await (outcome.kind === 'done' || outcome.mayHaveGone
-      ? triggers.endForAsker(tx.wired, intent.mailID, tx.nowMs + intent.replyWakeMs)
+      ? triggers.endForAsker(tx.wired, intent.mailID, fromMs + intent.replyWakeMs)
       : triggers.stopForAsker(tx.wired, intent.mailID)); // nothing went, so nobody answers
 
     return writeOutcome(tx, intent, outcome);
@@ -246,6 +241,9 @@ send: {
 - **A reply** is refused when the original has no sender address that a mail can go to.
 - **A fast reply** always finds its thread and its wait, because both are stored before the mail
   goes.
+- **The time that a reply still wakes** counts from the attempt that sent the mail, as in v1. When
+  only you can say that it went, the time counts from your answer, because `record` isn't told when
+  that attempt began.
 - **Before it sends**, an attempt compares `intent.to` with `context.destinations`, reads each file,
   and checks that the original of a reply still stands. If one fails, it throws `SendRefusedError`,
   and nothing goes.
@@ -260,7 +258,7 @@ send: {
 ```ts
 kit.worker({
   name: 'poll',
-  everyMs: options.pollEveryMs,
+  everyMs: settings.hostPollIntervalMs,
   wakesOn: { kinds: ['mail.connected'] }, // so a new token is tried at once
   runsWhileHeld: 'paused', // mail comes in during a pause, and waits after a restore
   reaches: (tx) => readReaches(tx), // each origin, with coveredBy: the action that connected it
@@ -369,8 +367,8 @@ one had queued is refused, because an attempt sends only from the mailbox its ma
 - **Forgetting a mail** erases its words, its files, the messages that named it and the results that
   opened it. Its row stays, with the service's ID, so no poll brings it back, and with its digest,
   so a later reply still joins the thread. The copy at the mail service stays, and the page says so.
-- **A thread counts as forgotten** when every mail in it is. `findWaitRefusal` refuses a wait for
-  it. A wait for a thread that stands copies its newest mail, so forgetting that mail ends the wait.
+- **A wait for a thread** copies the thread's newest mail, so forgetting that mail ends the wait. A
+  wait for a thread that is unknown or forgotten is accepted, as in v1, and hears nothing.
 
 ### The page
 
@@ -412,10 +410,8 @@ const mail = createMail({
   // WiredPort<[action: ActionOrigin, read: { text: string; links: readonly string[] }], string | null>
   tagLinks: web.tagLinks,
   isYours: places.isOwn, // for a wait on @owner. A ListKeeper, wired here and not imported
-  pollEveryMs: 30_000, // this and the next two are v1's values
-  replyWindowMs: 15 * MINUTE_MS,
-  replyWakeMs: 7 * DAY_MS,
-  sendWithinMs: DAY_MS,
+    settings, // from the settings file, as below
+
 });
 
 createRules({ /* … */ placeLists: { /* …the lists of places */ '@assistant': mail.isOwnAddress } });
@@ -432,6 +428,19 @@ createRules({ /* … */ placeLists: { /* …the lists of places */ '@assistant':
 'mail.disconnect': ['you'],
 'mail.read-mailbox': ['you'],
 ```
+
+Four settings come from v1, with its values as defaults. You write them in the settings file that
+[deployment](deployment.md) describes:
+
+```yaml
+mail_host_poll_interval: 30s # how often nixie asks the mail service for new mail
+mail_session_url: https://api.fastmail.com/jmap/session # it has to stay on the service's own host
+wake_rules_window: 15m # the longest that a wait collects mail, texts or messages before it wakes
+wake_rules_reply_expiry: 7d # how long an answer still wakes whoever sent the mail
+```
+
+The last two hold for [texts](texts.md) and [Gmail](google.md) too. Each takes 1 minute to 3650
+days, and nixie refuses a window that is longer than the reply's time.
 
 A mail to people you know goes at once by the starter rule `allow-sends-to-known`, which
 [places](places.md) shows. Mail adds its effect, `mail.send`, and the list `@assistant` to it.
@@ -463,12 +472,11 @@ Port these v1 tests to prove it:
 - `apps/server/src/mail/*.test.ts` and `apps/server/e2e/runtime-mail-off.test.ts`: the wiring, and
   nixie with no mailbox.
 
-Add tests for a reply that arrives before the send's record, a wait for a forgotten thread, a wait
-of a task whose tools lack `mail.arrived`, the answer to a mail that such a task sent, an approved
-mail that is 24 hours old, and a new regional host in a send and in a poll. Add tests for stopping a
-reply's wait by the ID in the result, a reply time shorter than the window, a reply to a mail with
-no usable sender address, the thread headers of a reply, a mail that was cut short, and each timing
-that the app sets.
+Add tests for a reply that arrives before the send's record, a wait of a task whose tools lack
+`mail.arrived`, the answer to a mail that such a task sent, an approved mail that is 24 hours old,
+and a new regional host in a send and in a poll. Add tests for stopping a reply's wait by the ID in
+the result, a reply time shorter than the window, a reply to a mail with no usable sender address,
+the thread headers of a reply, a mail that was cut short, and each setting.
 
 In `bun verify`, bring back the journeys of v1's mail map: a mail that nothing waits for, a mail
 that wakes the conversation, links by ID, a long mail in parts, the read state, and the round trip

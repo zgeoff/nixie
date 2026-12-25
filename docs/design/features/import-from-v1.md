@@ -36,6 +36,7 @@ comes over as it was, including what you forgot, which stays forgotten.
 | Signed-in browsers                          | Each browser signs in once more, because its session belongs to the old server                                                                                  |
 | Browsers that get notifications             | You turn notifications on again in each browser, because nixie makes its own push keys                                                                          |
 | MCP servers                                 | Each one comes over. For one that needs a sign-in, you add nixie's new return address to its client, then press "Sign in" once                                  |
+| Your second currency                        | You set `display_currency` in the settings file again                                                                                                           |
 | Backups                                     | v2 backs up to a new place. v1's backups stay where they are                                                                                                    |
 
 These are easy to overlook, and today's importers leave most of them out:
@@ -49,6 +50,11 @@ These are easy to overlook, and today's importers leave most of them out:
 - **A task that you keep open stays open.** It rests, and your next message wakes it.
 - **A note keeps its links** to memories and moments, and those that start at one item of a list.
 - **Your own words for the summary and for calls** come over with your other prompts.
+- **The history comes over as it is.** Each blocked place also becomes an entry in
+  [places](places.md). The old records of the two block rules still name it, so it stays in the
+  history when you forget the entry. The report says so.
+- **You move once, after every feature that you use is in v2.** The log takes old events only while
+  the store is new, so nothing can be added after the move.
 
 ## What shouldn't come along
 
@@ -63,22 +69,8 @@ These are easy to overlook, and today's importers leave most of them out:
   has no gateway to apply it to.
 - **v1's suggested rules, and the counts of how often a rule fired.** The rules in v2 are new ones,
   so their counts start again. The changes you made to your rules stay readable in the history.
-- **The lists of blocked places in the history.** Each blocked place comes over as an entry in
-  [places](places.md), which alone keeps the list, so a forget of the entry reaches it. In the
-  history, each change to the two block rules keeps who changed the rule, when, and whether a place
-  was added or removed, without the list. The history then no longer says which place you once
-  unblocked. The old records of a place that has no entry here keep no words either. The answer to a
-  call that one of the two rules stopped can name a place, and it stays until you forget its
-  conversation. The report says so. Any other rule keeps its sentence, so a place that it names
-  stays in the history when you forget the entry.
 
 Each one stays in the report with its count of rows and this reason.
-
-## Choices only you can make
-
-**Does the move wait until every feature you use is there?** My pick is yes. The log takes old
-events only while the store is new, so nothing can be added after the move, and a feature that lands
-later would start empty. v1 has no import, so there is nothing to compare.
 
 ## The detail a builder needs
 
@@ -126,8 +118,7 @@ as if you had made it in the app. Nothing fires, sends or reaches outside while 
 ### The command
 
 ```text
---source <stopped v1 folder>  --key-file <v1 deployment key>  --fingerprint <sha256sum of both databases>
---target <new store>  --target-key-file <v2 root key>  [--v1-config <v1's config.yaml>]
+--source <stopped v1 folder>  --key-file <v1 deployment key>  --target <new store>  --target-key-file <v2 root key>  [--v1-config <v1's config.yaml>]
 
 NIXIE_FILES_DIR        the folder that nixie start will use. Required, and empty or not there yet. NEW
 NIXIE_OWNER_ZONE       needed when a v1 task's schedule reads in your zone
@@ -143,7 +134,8 @@ You run it from a checkout, because no published image holds `migration/`.
 
 ### What it refuses
 
-Each refusal says what to do next, and nothing is left behind.
+Each refusal says what to do next, and nothing is left behind. The command checks all of this before
+you start v2, because the log can't take an old event later.
 
 - v1 is still running, is paused, or was stopped part-way through a restore or a forget.
 - A task is part-way through its work, a card is open, or an action hasn't settled. Settle it in v1.
@@ -152,7 +144,6 @@ Each refusal says what to do next, and nothing is left behind.
 - A task uses a tool that v2 has no match for. The refusal names both. Take the tool out in v1.
 - The definitions folder is missing, or differs from what v1 last read.
 - The key opens none of the records, or the two databases come from different moments.
-- The files differ from the fingerprint, before the import or at its end.
 - v1 is at another schema than the one the import reads.
 - A table with rows has no importer and no written reason, or an importer's counts don't add up to
   the table's rows.
@@ -169,39 +160,40 @@ doesn't know stays in the history, and the report lists it too.
 
 "Built" means that the importer exists. Every other importer comes with its feature's port.
 
-| Area of v1                                                    | How it comes over                                                                                                                                | State                                              |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
-| Every record                                                  | an old event with its ID, its time and its place in the order                                                                                    | built                                              |
-| Conversation and model turns, memory, notebook, reminders     | old events of the v2 feature, tied to the records they came from, so a forget takes both                                                         | built, but for the gaps below                      |
-| Skills the assistant wrote                                    | the same                                                                                                                                         | built                                              |
-| Code files                                                    | the same, with their bytes in the files folder. Long output that v1 kept as a file stays off the Files page, as [code runs](scripts.md) says     | bytes go in the store                              |
-| Persona, prompts and your skills                              | `instructions.edit` and the skills operations, as you                                                                                            | built, but for the gaps below                      |
-| Tasks with a schedule                                         | `tasks.create`, as whoever made it. It counts on from the last time v1 handled, and keeps the ID of its last v1 task                             | built, but for the gaps below                      |
-| Tasks that are turned off                                     | the same, then `kernel.pause` with `only` set to the task                                                                                        | to build                                           |
-| Tasks that you keep open, and those that only a message wakes | `tasks.create` with `ongoing: true` and no `when`. It arrives resting, and its transcript opens with its brief, its messages and its last report | to build                                           |
-| Tasks that have ended                                         | history alone                                                                                                                                    | built                                              |
-| Model profiles and roles                                      | `models.set-model` for a model that v2's list lacks, then `models.choose`, as you. [Models](models.md#what-comes-across-from-v1) has the rest    | built, but for the parts that the models page adds |
-| Rules                                                         | history alone, without the lists of the two block rules. The report lists the ID and last change of each rule in force                           | to change                                          |
-| Kept keys, and Google's sign-ins                              | `secrets.importKept`, which is built, called for the feature that uses each one                                                                  | with their features                                |
-| The vault's entries                                           | the vault's `importLocks`, then `secrets.importKept`, in one write. A locked entry stays locked, and the import never sees its value             | with the vault                                     |
-| The copies of the lock's key                                  | NEW: `importLocks` takes v1's copy for each passkey, under the passkey's new ID                                                                  | with the vault                                     |
-| The computer's disk                                           | the import keeps the name of v1's sandbox. The computer copies its disk at its first use in v2, when both use the same sandbox host              | with the computer                                  |
-| Passkeys                                                      | old events of the devices service, with their public keys, when the address is the same                                                          | to build                                           |
-| Mail and its wake rules, texts, calls, Google                 | old events of the v2 feature                                                                                                                     | with their features                                |
-| MCP servers                                                   | an `mcp.connected` for each, as `needs-sign-in`                                                                                                  | with MCP                                           |
-| Images, moments, projects, coding sessions                    | the same, with bytes in the files folder                                                                                                         | with their features                                |
-| The budgets of paid tools                                     | `spending.set-allowance`, as you. [Spending](spending.md#what-comes-across-from-v1) has the rest                                                 | with spending                                      |
-| Places, wallet, wall screens                                  | the same                                                                                                                                         | with their features                                |
-| Leases, read models, search indexes                           | nothing. v2 builds its own                                                                                                                       | built                                              |
+| Area of v1                                                    | How it comes over                                                                                                                                                   | State                                              |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Every record                                                  | an old event with its ID, its time and its place in the order                                                                                                       | built                                              |
+| Conversation and model turns, memory, notebook, reminders     | old events of the v2 feature, tied to the records they came from, so a forget takes both                                                                            | built, but for the gaps below                      |
+| Skills the assistant wrote                                    | the same                                                                                                                                                            | built                                              |
+| Code files                                                    | the same, with their bytes in the files folder. Long output that v1 kept as a file stays off the Files page, as [code runs](scripts.md) says                        | bytes go in the store                              |
+| Persona, prompts and your skills                              | `instructions.edit` and the skills operations, as you                                                                                                               | built, but for the gaps below                      |
+| Tasks with a schedule                                         | `tasks.create`, as whoever made it. It counts on from the last time v1 handled, and keeps the ID of its last v1 task                                                | built, but for the gaps below                      |
+| Tasks that are turned off                                     | the same, then `kernel.pause` with `only` set to the task                                                                                                           | to build                                           |
+| Tasks that you keep open, and those that only a message wakes | `tasks.create` with `ongoing: true` and no `when`. It arrives resting, and its transcript opens with its brief, its messages and its last report                    | to build                                           |
+| Tasks that have ended                                         | history alone                                                                                                                                                       | built                                              |
+| Model profiles and roles                                      | `models.set-model` for a model that v2's list lacks, then `models.choose`, as you. [Models](models.md#what-comes-across-from-v1) has the rest                       | built, but for the parts that the models page adds |
+| Rules                                                         | history alone, as v1 kept it. The report lists the ID and last change of each rule in force, and says that old records of the two block rules still name the places | the report's line is to build                      |
+| Kept keys, and Google's sign-ins                              | `secrets.importKept`, which is built, called for the feature that uses each one                                                                                     | with their features                                |
+| The vault's entries                                           | the vault's `importLocks`, then `secrets.importKept`, in one write. A locked entry stays locked, and the import never sees its value                                | with the vault                                     |
+| The copies of the lock's key                                  | NEW: `importLocks` takes v1's copy for each passkey, under the passkey's new ID                                                                                     | with the vault                                     |
+| The computer's disk                                           | the import keeps the name of v1's sandbox. The computer copies its disk at its first use in v2, when both use the same sandbox host                                 | with the computer                                  |
+| Passkeys                                                      | old events of the devices service, with their public keys, when the address is the same                                                                             | to build                                           |
+| Mail and its wake rules, texts, calls, Google                 | old events of the v2 feature                                                                                                                                        | with their features                                |
+| MCP servers                                                   | an `mcp.connected` for each, as `needs-sign-in`                                                                                                                     | with MCP                                           |
+| Images, moments, projects, coding sessions                    | the same, with bytes in the files folder                                                                                                                            | with their features                                |
+| The budgets of paid tools                                     | `spending.set-allowance`, as you. [Spending](spending.md#what-comes-across-from-v1) has the rest                                                                    | with spending                                      |
+| Places, wallet, wall screens                                  | the same                                                                                                                                                            | with their features                                |
+| Leases, read models, search indexes                           | nothing. v2 builds its own                                                                                                                                          | built                                              |
 
 The gaps in the importers that exist:
 
 - The conversation importer leaves pictures and recordings in the history, where nothing shows them.
   Save each as a file, opened to the conversation, and name it on its message.
 - The tasks importer drops a task's model, its skills, how it reports, its accounts and its own
-  notes, and refuses one that caps how often it uses a tool. Each has a field in [tasks](tasks.md).
-  Bring Google and the other accounts over first, then pass `accounts` as every account that the
-  task's tools were held to, by its new ID.
+  notes. Each has a field in [tasks](tasks.md). It also refuses a task that caps how often it uses a
+  tool. v2 has no field for that, so drop the cap and name it in the report. Bring Google and the
+  other accounts over first, then pass `accounts` as every account that the task's tools were held
+  to, by its new ID.
 - v1 holds each tool to its own accounts, and v2 holds the whole task. Where passing them all would
   let a tool use an account that it couldn't, or an account is gone, the task arrives paused and the
   report says why. When such a task has one time alone, the report gives it, because a one-off that
@@ -340,8 +332,8 @@ report, and the importers marked "built".
    an old copy in v2 yet. Delete it afterwards.
 6. Each port adds its importer, and closes the gaps listed above for its feature. Repeat the trial
    after the last one, with your translated rules.
-7. **Move.** Settle what is open in v1, stop it, take the fingerprint, run the import, read the
-   report, start v2 and take a first backup.
+7. **Move.** Settle what is open in v1, stop it, run the import, read the report, start v2 and take
+   a first backup.
 8. **Delete the code**, once you say that the move is good:
    - `migration/`, with the edges, ignores and scripts that name it;
    - every feature's and service's `src/import`, and the events and kernel entries that only an

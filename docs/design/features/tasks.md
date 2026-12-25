@@ -89,14 +89,19 @@ These are additions, which v1 lacks:
   for the second.
 - nixie says when nothing can start a task any more, an hour after its trigger went away.
 
+These differ from v1 because the core already works that way:
+
+- You can forget a whole task. v1 forgets one message or one result at a time.
+- A brief has up to 20,000 characters and a name up to 120. v1 stops at 8,000 and 80.
+- A model with no price can do a task that has no dollar limit. v1 refuses it.
+
 Everything else stays as in v1. These are the parts to watch for:
 
-- A brief has up to 8,000 characters and a name up to 80.
 - A one-off ends with its own work, also when a task that it started still works.
 - A task that was given `tasks.stop` can stop any resting task that has no `when`, but not itself.
-- A model with no price can't do tasks, because a task's dollar limit counts by the price.
+
 - When a card lapses, after 14 days, the task goes on and asks about each action.
-- You can't forget a whole task. You forget one message or one result at a time.
+
 - A pause waits for the step that runs. A paused task skips its times, and a pause of all of nixie
   keeps them. A task you resume by itself works through a pause of the rest, its times included.
 - A stop cancels what is queued, and what has begun runs to its end. A result that comes after the
@@ -156,6 +161,7 @@ await act('tasks.questions', { by: 'tasks' }); // cards that wait for you
 // Yours alone
 await act('tasks.raise-limits', { taskID, dollars: 1 }); // a task run that is held at its limit
 await act('tasks.set-limits', { default: { turns: 30 }, max: { dollars: 5 } });
+await act('tasks.forget', { taskID });
 
 await act('tasks.notices', { limit: 50 }); // NEW. The assistant's changes, for the conversation
 await act('tasks.undo', { changeID }); // NEW
@@ -215,6 +221,7 @@ const tasked = createTasks({
 'tasks.raise-limits': ['you'],
 'tasks.limits': ['you'],
 'tasks.set-limits': ['you'],
+'tasks.forget': ['you'],
 
 'tasks.notices': ['you'], // NEW
 'tasks.undo': ['you'], // NEW
@@ -650,7 +657,8 @@ await parts.work.begin(tx.wired, threadID, {
 - A task at a limit shows what it used, with a field for the new limit.
 - `/tasks` also has the default and the most for turns and dollars, because the web client has no
   settings page. Empty is no limit, which is how nixie starts.
-- `describeTaskFile` links to the task's page in place of the list.
+- `describeTaskFile` links to the task's page in place of the list. A forget of the task names what
+  goes, through `describeForget`: its brief, its transcripts and its reports.
 - A task's page draws the [working line](./activity.md) beside its spinner while the task works,
   with `useWorkingLine(threadID)`. In an app with no working line, it draws the spinner alone.
 - The pages, the card and the notices show a trigger in words.
@@ -671,6 +679,8 @@ await parts.work.begin(tx.wired, threadID, {
 - **Your stored limits can't be read.** `tasks.create`, `tasks.change` and `tasks.raise-limits` are
   refused. A start from a trigger opens held, as at a limit, and says why. It goes on as soon as you
   set the limits, so no start is lost.
+- **You forget a task.** It stops first. Its brief, transcripts and reports go, its trigger fires no
+  more, and its asks close.
 - **The same create comes twice**, from a replayed script or a second try. With no `when`, it is
   refused with the ID of the first task. With one, the wait is set again and the task is returned.
 - **A one-off that started without a trigger gets a message after its report.** The refusal says
@@ -701,9 +711,7 @@ work.readTurnState(wired, threadID); // 'asking' | 'open' | 'over' | 'interrupte
 Built: every operation without `NEW`, triggers, limits, the rules card, reports, the 20 wakes, the
 cleanup of old transcripts and a list page with a stop button. The steps left:
 
-1. Fix `tasks.raise-limits`, stop on damaged limits, and remove the `unpriced` and `no-price` holds,
-   with `needsPrice` and `hasPrices`. Remove `tasks.forget`, and mark the task's subject
-   `neverForgotten`.
+1. Fix `tasks.raise-limits`, and stop on damaged limits.
 2. Take `threadID` as an option, replace `family`, and move `pickTaskTools` out of the app into this
    package.
 3. Keep a task run open for the waits it set itself, and add `asks`.

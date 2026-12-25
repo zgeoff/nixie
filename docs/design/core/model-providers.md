@@ -127,7 +127,7 @@ await act('models.choose', {
   conversation: { provider: 'chatgpt-plan', model: 'reed-5', effort: 'high' },
   small: { provider: 'openrouter', model: 'garden/moss-mini', effort: 'low' },
   taskModels: {
-    careful: { choice, about: 'Slow and thorough. For long research.', asksFirst: true },
+    careful: { choice, about: 'Slow and thorough. For long research.' },
   },
 });
 await act('models.choose', { task: null }); // back to the conversation's model
@@ -140,7 +140,7 @@ await act('models.read', {});
 //     conversation: { choice, waiting: null },
 //     task: { choice: null, waiting: null },
 //     small: null,
-//     taskModels: { careful: { choice, about, asksFirst, waiting: "OpenRouter isn't connected." } },
+//     taskModels: { careful: { choice, about, waiting: "OpenRouter isn't connected." } },
 //     issues: [] } // stored choices that nixie can't read, so it ignores them
 ```
 
@@ -174,7 +174,7 @@ const chosen = await models.readModel(wired, { role: 'task', inTurn }); // inTur
 await models.readModel(wired, { role: 'small' }); // → null while it is off
 await models.readModel(wired, { taskModel: 'careful' });
 await models.hasPrices(wired, { taskModel: 'careful' }); // null in its place asks about the task role
-await models.listTaskModels(wired); // → [{ name: 'careful', about, asksFirst: true, isPriced: true }]
+await models.listTaskModels(wired); // → [{ name: 'careful', about, isPriced: true }]
 ```
 
 ```ts
@@ -205,8 +205,6 @@ type WaitReason =
 // Wired to the agent's onRequestPriced, in the write that ends the request.
 models.noteRequestEnded(wired, end); // end: { provider, model, usage, startedSeq, error: FailureKind | null }
 await models.findPrice(wired, { provider: end.provider, model: end.model }, end.usage);
-
-models.readWaiting; // { wakesOn, read }, for what needs you. Its read answers { items, nextAtMs }
 ```
 
 ### What is stored
@@ -304,22 +302,16 @@ turn, so the model knows what it already did.
 - You may choose a provider that isn't connected. The role then waits.
 - nixie never moves work to another provider by itself.
 - A task keeps the name of its model. When you remove that name, the task waits with `model-gone`.
-- A model with `asksFirst` makes the start of that task ask, through an effect the tasks feature
-  names.
 
 ### Waiting
 
-- The wait's text names the provider and what is wrong. It is the same on the page, in the
-  conversation and in a notice.
+- The wait's text names the provider and what is wrong. It is the same on the page and in the
+  conversation.
 - The wait ends when the provider is connected or the choice changes. The agent looks at once when
   either happens, and every minute besides. `buildAgentModel()` lists the subject types of both in
   the agent's `wakesOn`, with `secrets.secret`. The distribution adds `rules.rule` through
   `alsoWakesOn`.
-- `readWaiting.wakesOn` is `['models.provider', 'models.settings', 'secrets.secret']`. The last one
-  tells of a sign-in that ended.
-- `readWaiting` has one item for each provider that you use and that ended, refused its key, or is
-  within 14 days of its last day. `nextAtMs` is the next time a last day comes that near. Past its
-  last day, a key is still tried.
+- Past its last day, a key is still tried.
 - A role `small` that waits gives no answer, and nothing else waits for it.
 
 ### When a request fails
@@ -396,7 +388,7 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
   known provider. With a context window, nixie takes the model there as a model at home.
 - nixie refuses a context window, `NIXIE_MODEL_WITHIN` or `NIXIE_MODEL_SEES_PICTURES` for a known
   provider, because you may have meant your own server and left out its address.
-- A profile that no role names becomes a task model of the same name that asks first.
+- A profile that no role names stays behind, and the import names it in its report.
 - A stored choice of a model that the provider doesn't list stays, and waits with `model-gone`. The
   import can't choose such a model, so it reports the choice, and you choose again.
 - The import brings no key. It names each provider to connect, and reports what has no place here,
@@ -417,13 +409,12 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 
 ## Contracts shared with other pieces
 
-| Contract                                                              | Owner                     | Who uses it                                  |
-| --------------------------------------------------------------------- | ------------------------- | -------------------------------------------- |
-| `readModel`, `ModelChoice`, the wait's text                           | models                    | the agent, tasks, the page                   |
-| the turn's wait, `retryAtMs`, `PricedRequest`, `cacheWriteHourTokens` | [the agent](agent.md)     | models and every adapter                     |
-| `openNetwork` for `models.step` and `models.ask`, and `coveredBy`     | the kernel                | the agent, with the chosen model's `reaches` |
-| a credential, its renewal and `SecretRefusedError.why`                | [secrets](secrets.md)     | models                                       |
-| the shape of `readWaiting`                                            | the notifications feature | models exports a value of it, with no import |
+| Contract                                                              | Owner                 | Who uses it                                  |
+| --------------------------------------------------------------------- | --------------------- | -------------------------------------------- |
+| `readModel`, `ModelChoice`, the wait's text                           | models                | the agent, tasks, the page                   |
+| the turn's wait, `retryAtMs`, `PricedRequest`, `cacheWriteHourTokens` | [the agent](agent.md) | models and every adapter                     |
+| `openNetwork` for `models.step` and `models.ask`, and `coveredBy`     | the kernel            | the agent, with the chosen model's `reaches` |
+| a credential, its renewal and `SecretRefusedError.why`                | [secrets](secrets.md) | models                                       |
 
 ## Designer's calls and assumptions
 
@@ -463,8 +454,8 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
    comes here for turns and compactions, and asks join it later.
 3. The adapters for pasted keys, with their lists, prices and the hour's cache writes.
 4. The deployment's first key and the model at home.
-5. [Signing in with a code](model-code-sign-in.md), then `readWaiting` and the page. First test: two
-   local servers run side by side with their own keys, and no event, error or log holds either.
+5. [Signing in with a code](model-code-sign-in.md), then the page. First test: two local servers run
+   side by side with their own keys, and no event, error or log holds either.
 
 ## Done when
 

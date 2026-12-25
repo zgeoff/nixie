@@ -404,7 +404,7 @@ const readText = kit.readPort(
 
     if (!action.holds('notebook.read', [note])) return 'not-allowed';
 
-    // The whole current version as Markdown, checked items too: { subject, text, isPrivate }.
+    // The whole current version as Markdown, checked items too: { subject, text }.
     // null when it is unknown or forgotten, and when you ask for a private one
     return readWholeNote(tx, note, action);
   },

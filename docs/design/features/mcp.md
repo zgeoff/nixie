@@ -32,9 +32,9 @@ const kit = defineFeature<object>()({
   },
   migrations: [],
   uses: {
-    signIns: secrets.signIns.use<MCPScope>({ type: 'sign-in', onSignedIn, onFailed, onChanged }), // NEW, mcp
-    messages: threads.messages.use({ 'tools-listed': toolsListed, 'tools-changed': toolsChanged }), // NEW, mcp
-    files: files.use(), // NEW, mcp: the pictures in a reply
+    signIns: secrets.signIns.use<MCPScope>({ type: 'sign-in', onSignedIn, onFailed, onChanged }),
+    messages: threads.messages.use({ 'tools-listed': toolsListed, 'tools-changed': toolsChanged }),
+    files: files.use(), // the pictures in a reply
   },
 });
 
@@ -51,51 +51,39 @@ return kit.feature({
 
 - **A changed tool counts at once.** v1 stops a tool whose input grew until you accept the change.
   You trusted the server when you connected it, so nixie tells you and carries on. The pins, the
-  holds and their approval cards go.
+  holds and their approval cards go, and so do the host commands `mcp allow` and `mcp notices`. This
+  was asked for.
 - **You connect a server on its page,** and its tools load at once. v1 reads servers from the config
-  file and needs a restart. You lose the list of servers beside your other settings.
-- **A call that waited while its tool changed is refused,** and the assistant makes it again. In v1
-  a second card asks you, with no new call.
+  file and needs a restart. In v2 the background listing stands on the action that connected the
+  server. You lose the list of servers beside your other settings.
 - **nixie looks for changed tools as the assistant or a task starts work,** as v1 does, but the work
   no longer waits for the server. A new tool can therefore miss the first step and come with the
-  next. nixie looks every hour too, so you hear of a change when nothing is at work.
+  next. In v2 a background worker lists the tools, so that no step waits on the network.
 - **nixie's return address for a sign-in is a new one.** Add it to the client that you registered on
   each server before you sign in there again. The server's row on the page shows it.
-- **A tool takes only the arguments that its form names.** You lose a tool that works only with
-  arguments it doesn't name. The assistant reads that the tool takes no such argument.
+
 - **A new private range means a new sign-in too.** A sign-in is renewed only within the range that
   it began with.
-
-These are additions:
-
 - **You read every change yourself.** A line in the conversation names the tools that are new,
-  changed or gone.
-- **A server on nixie's own machine works** when its origin is in `NIXIE_LOCAL_ORIGINS`, as a model
-  at home does.
+  changed or gone. This was asked for.
 
 Everything else stays as in v1. These are easy to overlook:
 
-- nixie speaks both the protocol's current form and the older one that starts with a handshake. The
-  code built so far speaks only the current one, so a server that hasn't moved yet fails.
-- nixie never repeats a call by itself, and never follows a redirect.
+- nixie speaks both the protocol's current form and the older one that starts with a handshake.
+- nixie never repeats a call by itself, unless [your corrections](#your-corrections-to-a-tool) say
+  how a repeat is safe. It never follows a redirect.
+- Each server has an https address. nixie refuses a server on its own machine.
+- A call whose tool changed while it waited asks you once more, with no new call by the assistant.
+- A tool may take arguments that its form allows and doesn't name.
+- nixie looks for changed tools when work starts and when a call needs it, and after a failed look.
 - A tool with no hints counts as one that changes things and can't be undone. A tool whose hints say
   that it destroys nothing counts as undoable, so a rule can tell the two apart.
 - A tool that the server dropped stays on the page, marked as gone.
 - You connect a server by signing in to it. nixie takes no key.
 - A change to a server keeps its tools, your rules and its place in tasks, and keeps its sign-in
-  unless the change is about where that may go.
+  unless you change where the sign-in may go.
 - A server's error reply is a refusal in the server's words, and asks you nothing.
 - Your own one-line description of a server heads its tools in the assistant's list.
-
-### What shouldn't come along
-
-- **The override files.** With one, you could correct what a tool says it does, name the arguments
-  that hold a recipient or an amount, fill in a key that makes a repeat safe, or name a tool that
-  checks whether a lost call arrived. A rule on the tool does the first, and nixie asks you once
-  when an answer is lost. You lose a rule that reads who a server's tool writes to, or how much it
-  spends.
-- **The two host commands,** `mcp allow` and `mcp notices`. The first has nothing left to allow, and
-  the conversation shows the changes.
 
 ## How the app wires it
 
@@ -104,18 +92,18 @@ Everything else stays as in v1. These are easy to overlook:
 const mcp = createMCP({
   usableBy: ['you', 'conversation', 'tasks'], // who may use the tools of every server
   clock: parts.clock,
-  news: { threadID: CONVERSATION_THREAD_ID }, // NEW, mcp: where a change of tools is told
-  returnURL: origin === null ? null : buildSignInReturnURL(origin), // NEW, mcp: shown on the page
-  limits: { listingMs: 10_000, textChars: 100_000 }, // NEW, mcp: optional, and these are the defaults
+    news: { threadID: CONVERSATION_THREAD_ID }, // where a change of tools is told
+  returnURL: origin === null ? null : buildSignInReturnURL(origin), // shown on the page
+  settings, // the three below
 });
 
-// NEW, mcp. For tasks: ['server'] for a server's tool that changes something, and null for the rest
+// For tasks: ['server'] for a server's tool that changes something, and null for the rest
 mcp.readPlaceKinds(wired, 'garden.dig');
 
 // The capabilities table. A server's tools need no row, because usableBy covers them.
 'mcp.connect': ['you'],
 'mcp.disconnect': ['you'],
-'mcp.find-sign-in': ['you'], // NEW, mcp, as are the next two
+'mcp.find-sign-in': ['you'],
 'mcp.sign-in': ['you'],
 'mcp.list-servers': ['you', 'conversation'],
 ```
@@ -131,14 +119,44 @@ tools in its list.
 A server's tools never start loaded. The assistant finds them by search in the regular tools, and
 calls them by name in `execute`. Neither way of acting needs a line for MCP.
 
-## Choices only you can make
+As in v1, nixie takes none of the protocol's extras: a server can't send events, run a tool for an
+hour, ask you something in the middle of a call or show a page of its own.
 
-1. **Do the protocol's extras wait?** With them, a server could send events that wake a task, run a
-   tool for an hour, ask you something in the middle of a call, or show a page of its own. Pick: all
-   of them wait, and events come first after that. v1 has none of them.
-2. **May CI test against the protocol project's own test server?** Pick: yes, with
-   `@modelcontextprotocol/server-everything` pinned as a development dependency. A stand-in that
-   nixie wrote can share nixie's own mistakes. v1 tests against a stand-in.
+### Your corrections to a tool
+
+As in v1, you can correct what a tool says of itself. You write that in the settings file that
+[deployment](deployment.md) describes, beside two limits that also come from v1:
+
+```yaml
+mcp_listing_timeout_seconds: 10
+mcp_result_text_chars: 100000
+mcp_tool_overrides:
+  garden.order-seeds:
+    changes_data: true # what the tool does, in place of its hints
+    undoable: false
+    destinations: { email: address } # the argument that names whom it reaches, and the kind of place
+    amount: total # the argument that holds what it spends
+    content: [note] # the free text. Left out, each argument that can hold text
+    repeat_key: requestID # an argument that nixie fills in, so that the server never acts twice
+  garden.water:
+    changes_data: true
+    check: garden.read-log # a tool that only reads, which tells whether a lost call arrived
+```
+
+- A correction takes the place of all the tool's hints. `changes_data` is the one field it needs,
+  and `undoable` is false when you leave it out.
+- The recipients join the server among the destinations of the call, and the amount is its price. A
+  rule for `server garden` alone then no longer covers the call, and a rule on people or on a price
+  can.
+- With `repeat_key`, the assistant never sees that argument. nixie fills it with the send's key, and
+  sends a lost call again for up to 24 hours.
+- With `check`, nixie calls the tool it names with the same arguments after a lost call. An answer
+  with content means that the call arrived, and an empty one means that it didn't, so nixie sends it
+  again. An error, or an answer of pictures alone, proves nothing, and nixie asks you.
+- `repeat_key` and `check` exclude each other. A repeat key can't be a recipient, an amount or a
+  content argument.
+- When a correction names an argument that the form lacks, or a check that the server lacks, nixie
+  leaves the tool out, and the page says why.
 
 ## The detail a builder needs
 
@@ -152,24 +170,23 @@ calls them by name in `execute`. Neither way of acting needs a line for MCP.
 | `mcp.disconnect`   | `server`                                                                          | whether it was connected                                                                   | Changes data, can't be undone, stays inside nixie                                                                             |
 | `mcp.list-servers` | nothing                                                                           | each server and `returnURL`, as below                                                      | A read inside nixie                                                                                                           |
 
-`mcp.connect` and `mcp.disconnect` are built. `mcp.connect` gains four fields:
+`mcp.connect` takes these fields beside the name and the address:
 
 - `about` is one line of 200 characters at most. It becomes the `about` of the server's feature.
 - `within` is one private range, such as `192.168.1.0/24`, that the server's address may be in. It
   is refused unless it is inside `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10` or
-  `fc00::/7`. The range goes with the origin in every contact, reach and sign-in of the server. The
-  address is https inside a range, on nixie's own machine too.
-- `signIn` takes the place of `key`, which goes.
+  `fc00::/7`. The range goes with the origin in every contact, reach and sign-in of the server.
+- `signIn` holds the client that you registered for nixie on the server, and what nixie may do
+  there.
 - `replaces: true` changes the connected server of that name. Without it, the name is taken. The
   server keeps its ID and its tools, and the next listing is compared with them, so you hear of what
   changed. A sign-in ends when the address, the client ID or the range changes, or a scope goes, and
   the server then needs you to sign in. An added scope takes effect the next time you sign in, and a
   new description changes nothing else.
 
-`mcp.connect` refuses a `name-taken` and a change of a server that is `not-connected`. It also
-refuses a `name-used`, which a server that you disconnected had at another address, because your
-rules for that name would cover the new server. Pick another name. `mcp.find-sign-in`, `mcp.sign-in`
-and `mcp.disconnect` take the name of a connected server. The first two refuse `not-connected`.
+`mcp.connect` refuses an address that isn't https, a taken name as `name-taken`, and a change of a
+server that isn't connected as `not-connected`. `mcp.find-sign-in`, `mcp.sign-in` and
+`mcp.disconnect` take the name of a connected server. The first two refuse `not-connected`.
 `mcp.sign-in` refuses `no-site` when no site was found, and `no-address` while nixie has no web
 address of its own.
 
@@ -190,7 +207,7 @@ interface ListedServer {
   signIn: { clientID: string; scopes: string[]; isEnded: boolean };
   trouble: { reason: string; nextTryAtMs: number } | null; // nixie's words. null while listings work
   isUnhealthy: boolean; // the third failure in a row, until a listing works
-  asksAgainAtMs: number | null; // set while nixie leaves alone a server that changed too often
+
   tools: { name: string; isReadOnly: boolean }[] | null; // null until the first listing
   leftOut: { name: string; reason: string }[]; // each tool that nixie can't offer
   gone: string[]; // the last 50 tools that this connection listed once and the server has dropped
@@ -200,71 +217,68 @@ interface ListedServer {
 
 ### A server's tool
 
-Built, apart from the lines marked `NEW`, which are all mcp's own:
-
 ```ts
 [`${server.name}.${tool.name}`]: kit.operation({
   description: tool.description,
   input, // the server's own form, checked before the call
-  content: collectTextArguments(tool.inputSchema), // NEW
+  content: collectTextArguments(tool.inputSchema),
   output: z.object({
     text: field.outsideText(),
-    data: toOutputSchema(tool.outputSchema), // NEW: only for a tool that lists an output form
-    pictures: z.array(field.file({ isShown: true })), // NEW
+    data: toOutputSchema(tool.outputSchema), // only for a tool that lists an output form
+    pictures: z.array(field.file({ isShown: true })),
   }),
-  refusal: unavailable, // NEW: { kind: 'unavailable', why: 'needs-sign-in' | 'unreachable', nextTryAtMs }
-  check: () => findTrouble(server), // NEW: refuses before anybody is asked to approve
-  // NEW: the server alone is the destination, so a rule for `server garden` covers the call. Its origin
-  // and range are the contact, and a block of the site catches that
+  refusal: unavailable, // { kind: 'unavailable', why: 'needs-sign-in' | 'unreachable', nextTryAtMs }
+  check: () => findTrouble(server), // refuses before anybody is asked to approve
+  // The server is the destination, so a rule for `server garden` covers the call. Its origin and range
+  // are the contact, and a block of the site catches that. A correction adds recipients and a price
   impact,
-  // NEW: undoable is true for a read, and when destructiveHint is false
-  describe, // basis: tool.version. NEW: in place of the connection's ID
-  apply: (tx, given) => tx.send({ version: tool.version, input: given, actionID: tx.action.id }), // NEW
-  send: { intent, retry: { kind: 'never' }, waitMs: 65_000, timeLimitMs: 65_000, attempt, record }, // NEW: 65, not 30
+  // undoable is true for a read, and when destructiveHint is false
+  describe, // basis: tool.version
+  apply: (tx, given) => tx.send({ version: tool.version, input: given, actionID: tx.action.id }),
+  // retry is with-key when a correction names a repeat key, and a check is the probe
+  send: { intent, retry: { kind: 'never' }, waitMs: 10_000, timeLimitMs: 65_000, attempt, record },
 });
 ```
 
 - `version` is a digest of the server's ID, its address and the tool's whole form: its name,
   description, hints, input and output. A change makes an open card go stale. An attempt whose
-  `version` is an older one throws a `SendRefusedError` that says the tool changed and to make the
-  call again, and sends nothing.
+  `version` is an older one sends nothing and throws a `NeedsUserError`, which names the change and
+  shows the arguments again. Your yes lets the call go to the tool as you then saw it, when its
+  arguments fit the tool's form. When the server's address changed, or the arguments no longer fit,
+  the attempt throws a `SendRefusedError` in place of asking.
+- An attempt lists the server first when no listing has worked since nixie started and the next try
+  is due. So no call goes to a tool that changed while nixie was off.
 - `content` names each top-level argument whose form can hold free text, inside an object, a list or
   a reference too. A rule's condition can then read the numbers, the yes-or-no arguments and the
   words that the form gives to choose from. A rule from "allow from now on" covers only calls with
   the same ones, whatever the free text is.
-- A call with an argument that the form doesn't name is refused, because no rule could tell what it
-  holds. That is so for a form that allows others outright too, and nixie shows the assistant such a
-  form as one that takes only the arguments it names, with `additionalProperties: false`. When a
-  branch of the form names an argument that its top doesn't, that keyword would forbid the branch's
-  own arguments, so nixie leaves it out there. nixie still refuses a call with an unnamed argument.
-  An argument that is an object may still hold any names inside it, and it counts as free text.
-- A tool is left out when the top of its form requires an argument that the form names nowhere,
-  because no call could fit.
-- A tool is left out when a reference stands in place of its arguments, because the rules read the
-  names of the arguments and follow no reference.
+- nixie checks a call against the server's own form, as the server gave it, and shows the assistant
+  the same form. An argument that the form allows and doesn't name goes through, and a rule reads it
+  by its name, as it reads any other.
 - `toOutputSchema` checks the data as `toInputSchema` checks the input, and marks the whole value
   with `field: 'outside-text'`. A script then reads the fields by name, in the server's own form.
   nixie fills in the references only in the part of the form that it checks, whose size has a limit.
   A reference inside an example could otherwise keep nixie busy for good.
-- A call takes 60 seconds at most, and the caller waits for all of them. The attempt keeps this
-  limit itself with the clock, as a listing does with `withLimit`, over every request of the call.
-  The send's own limit starts again with each byte, so a server that trickles would hold the call
-  open. That limit and the caller's wait are 5 seconds longer than the attempt's own, so the attempt
-  ends first and the caller hears that no answer came.
+- A call takes 60 seconds at most. The caller waits for 10 of them, as in v1, and hears a later
+  answer as a late result. The attempt keeps the limit of 60 seconds itself with the clock, as a
+  listing does with `withLimit`, over every request of the call. The send's own limit starts again
+  with each byte, so a server that trickles would hold the call open. That limit is 5 seconds longer
+  than the attempt's own, so the attempt ends first.
 - When no answer comes, a tool that only reads fails, and one that changes things asks you once
   whether it happened. The app's `whenUnknown` already says so.
 
 What the call answers with:
 
-| The server sends                               | What nixie returns                                                                                          |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| texts                                          | the texts with a blank line between, cut at 100,000 characters with a last line that gives the whole length |
-| data, from a tool that lists an output form    | `data`, checked against the form and never cut. Any texts beside it are left out, and `text` is empty       |
-| data, from a tool that lists no output form    | the texts, or the data as JSON when there are none, as built                                                |
-| the first 20 PNG, JPEG, WebP or GIF pictures   | `pictures`                                                                                                  |
-| any other part, or a picture nixie can't store | a last line that counts the parts left out                                                                  |
-| an error, or data that breaks the output form  | a refusal that may have changed something                                                                   |
-| a question for you                             | a refusal that may have changed something, as built                                                         |
+| The server sends                               | What nixie returns                                                                                               |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| texts                                          | the texts with a blank line between, cut at `mcp_result_text_chars` with a last line that gives the whole length |
+| data, from a tool that lists an output form    | `data`, checked against the form and never cut. Any texts beside it are left out, and `text` is empty            |
+| data, from a tool that lists no output form    | the texts, or the data as JSON when there are none                                                               |
+| each PNG, JPEG, WebP or GIF picture            | `pictures`                                                                                                       |
+| any other part, or a picture nixie can't store | a last line that counts the parts left out                                                                       |
+| an error                                       | a refusal that may have changed something                                                                        |
+| data that breaks the output form               | an unknown outcome, because the server may have acted. A read fails, and a change asks you                       |
+| a question for you                             | a refusal that may have changed something                                                                        |
 
 The attempt stages each picture with `files.stage(picture, context)` and returns the staged IDs.
 `record` saves them with the action as the first of `copies`, so forgetting the call forgets its
@@ -272,20 +286,19 @@ pictures. The action's ID comes from the intent, because `record` gets no action
 
 ### Listing the tools
 
-One worker, `mcp.list-tools`, lists each server on its own schedule. It is built for the first
-listing of a server. Three things are left:
+One worker, `mcp.list-tools`, lists each server on its own schedule:
 
-- **Look again.** The worker wakes on `threads.thread` too, which the start of any work writes to. A
-  server is then due when its last listing is more than a minute old. Every server is due when nixie
-  starts, and an hour after its last listing. A server that needs a sign-in isn't due. A listing
-  that changed nothing appends nothing.
-- **Go on during a pause,** with `runsWhileHeld: 'paused'`, so a server you connect then still
+- **It looks again when work starts.** The worker wakes on `threads.thread` too, which the start of
+  any work writes to. A server is then due when its last listing is more than a minute old. Every
+  server is due when nixie starts. A server that needs a sign-in isn't due. A listing that changed
+  nothing appends nothing.
+- **It goes on during a pause,** with `runsWhileHeld: 'paused'`, so a server you connect then still
   lists. In a restored store it waits until you resume.
-- **Say why a tool was left out.** `buildListedTools` returns the reason for each: a name that the
-  assistant can't use, a form that nixie can't check, an argument that it needs and its form doesn't
-  name, or a hint that isn't true or false. A name is too long when `garden_dig` would pass 64
-  characters. Two tools whose names differ only in a dot, a hyphen or a capital clash, and the later
-  one is left out.
+- **It says why a tool was left out.** `buildListedTools` returns the reason for each: a name that
+  the assistant can't use, a form that nixie can't check, a correction of yours that doesn't fit, or
+  a hint that isn't true or false. A name is too long when `garden_dig` would pass 64 characters.
+  Two tools whose names differ only in a dot, a hyphen or a capital clash, and the later one is left
+  out.
 
 **When the tools changed,** the commit that appends `mcp.listed` also delivers two messages, which
 wake nobody. The first listing after you connect a server tells nobody.
@@ -302,23 +315,16 @@ nixie records each listing that differs from the last, up to 1 MiB, whatever ord
 in. A changed tool puts a line in the conversation. A change to the tools left out shows only on the
 page.
 
-**A server that keeps changing its tools** can't fill your disk, even when nobody watches:
+nixie keeps the words of a server's latest listing alone. The commit that appends `mcp.listed` drops
+those of the one before with `dropWords`, and disconnecting the server drops the last. Each listing
+is a subject of its own for this. It also holds the names of the dropped tools, so a start opens one
+listing for each server.
 
-- nixie keeps the words of a server's latest listing alone. The commit that appends `mcp.listed`
-  drops those of the one before with `dropWords`, and disconnecting the server drops the last. Each
-  listing is a subject of its own for this. It also holds the names of the dropped tools and the
-  times that the limit below counts, so a start reads one listing for each server.
-- nixie records 10 listings of a server in any 24 hours, its first among them. It then asks the
-  server for its tools no more until the oldest of the 10 is a day old. The tools that nixie knows
-  keep working, and the page says when nixie looks again. When you save a change to the server,
-  nixie looks at once and counts from zero. Without this limit, each change would still add a line
-  to the conversation and a small record to the log.
-
-**When a listing fails,** the next one waits a minute, then twice as long each time, up to an hour,
-as built. Until one works, `check` refuses each call of the server's tools as `unreachable` with the
+**When a listing fails,** the next one waits a minute, then twice as long each time, up to an hour.
+Until the next try is due, `check` refuses each call of the server's tools as `unreachable` with the
 time of the next try. The third failure in a row appends `mcp.health-changed`, and so does the
 listing that works again, so an open page follows. After a restart the stored tools show at once,
-and a call goes out before the first listing is back.
+and the first call of a server that hasn't listed yet lists it first.
 
 ### The two forms of the protocol
 
@@ -384,24 +390,23 @@ All but `mcp.listed` are about `mcp.server`, whose ID is new when you connect a 
 through a change. `mcp.listed` is about `mcp.listing`, which is new each time. Everything they hold
 is sealed.
 
-| Event                                | Holds                                                                                                                                                                      |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mcp.connected`, `mcp.changed`       | the name, address, range and description, the client ID and scopes, and the action's ID, which an import leaves empty                                                      |
-| `mcp.sign-in-found`                  | the sign-in site's addresses and issuer                                                                                                                                    |
-| `mcp.sign-in-began`, `mcp.signed-in` | the sign-in's ID and the action's ID, and then the reference of its token                                                                                                  |
-| `mcp.sign-in-ended`                  | nothing                                                                                                                                                                    |
-| `mcp.listed`                         | the server's ID, every tool with its whole form, those left out with the reason, the protocol's form, the names of the dropped tools and the times of the last 10 listings |
-| `mcp.health-changed`                 | whether it is unhealthy, and nixie's words for why                                                                                                                         |
-| `mcp.disconnected`                   | nothing                                                                                                                                                                    |
+| Event                                | Holds                                                                                                                                   |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `mcp.connected`, `mcp.changed`       | the name, address, range and description, the client ID and scopes, and the action's ID, which an import leaves empty                   |
+| `mcp.sign-in-found`                  | the sign-in site's addresses and issuer                                                                                                 |
+| `mcp.sign-in-began`, `mcp.signed-in` | the sign-in's ID and the action's ID, and then the reference of its token                                                               |
+| `mcp.sign-in-ended`                  | nothing                                                                                                                                 |
+| `mcp.listed`                         | the server's ID, every tool with its whole form, those left out with the reason, the protocol's form and the names of the dropped tools |
+| `mcp.health-changed`                 | whether it is unhealthy, and nixie's words for why                                                                                      |
+| `mcp.disconnected`                   | nothing                                                                                                                                 |
 
 ### The page
 
 "Servers" is at `/servers`. It reads `mcp.list-servers` again on each `mcp.` event.
 
 - Each server shows its name, your description, its address, how it is connected and its trouble
-  with the next try. For a server that changed its tools too often, it says when nixie looks again.
-  Its tools follow, each marked "only reads" or "changes things", and then those left out, with why,
-  and those the server dropped.
+  with the next try. Its tools follow, each marked "only reads" or "changes things", and then those
+  left out, with why, and those the server dropped.
 - Each has "Disconnect" and "Change", which opens the form below filled in. It also has "Sign in",
   or "Sign in again" once you have signed in to it before.
 - "Connect a server" asks for the name, the address, the description and the private range, and then
@@ -415,7 +420,8 @@ is sealed.
 | Arrives                                     | What happens                                                                                      |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | you disconnect the server                   | Its tools and its token go in one commit, and the sign-in site is told. A queued call ends unsent |
-| a new address or server under the same name | An approved call for the old one is refused, because the `version` differs                        |
+| a new address or server under the same name | An approved call for the old one is refused                                                       |
+| the tool changed under an approved call     | nixie asks you again before anything goes                                                         |
 | a pause                                     | Calls wait, and listings go on                                                                    |
 | a crash during a call                       | The same as when no answer comes                                                                  |
 | a forget of a call                          | Its words and pictures go. The server keeps what it got                                           |
@@ -423,14 +429,10 @@ is sealed.
 
 ## How it's built
 
-Built: disconnecting, the first listing with its limits and waits, and a call with a text reply. A
-server connects with a key today, and that goes. No app has it yet.
-
-1. **Calls and forms.** The older protocol, `version`, `content`, output forms, pictures, and the
-   reasons for tools left out.
+1. **Calls and forms.** The older protocol, `version`, `content`, output forms, pictures, the
+   reasons for tools left out, and your corrections.
 2. **Listing again.** The schedule, the change message, health, `check`, and `mcp.list-servers`.
-3. **Signing in.** The new fields of connect in place of `key`, the two operations and the three
-   hooks.
+3. **Signing in.** The new fields of connect, the two operations and the three hooks.
 4. **The app.** The wiring above, the page, and a verify map with a stand-in server.
 5. **The import.** `buildMCPImportEvents` writes an `mcp.connected` for each server that v1 has
    added, with its name, address, range, client ID and scopes. It arrives as `needs-sign-in`. Add
@@ -438,12 +440,7 @@ server connects with a key today, and that goes. No app has it yet.
    v1 keeps the description only in its config file, so the import takes it from `--v1-config`.
    Without that file, you type it again under "Change".
 
-**A server that somebody else wrote, in CI.** Today that test is skipped unless a variable names a
-running server, and nothing sets it. It moves to `apps/nixie/e2e/`, which runs after each merge, and
-starts the server from the second choice. It lists, calls a text tool and a picture tool, and
-disconnects, in the current form and in the older one. The package, at 2.5.0, serves both forms and
-runs under Bun. It never changes its tools on demand, so the stand-in server covers a change of
-tools.
+**In CI, a stand-in server** answers in the current form and in the older one, as in v1.
 
 **Tests to carry over from v1,** in `modules/mcp/src/` on v1:
 
@@ -457,6 +454,10 @@ tools.
 - `name/pick-name-refusal.test.ts`, `registry/pick-form-refusal.test.ts`,
   `declaration/pick-annotation-effects.test.ts` and `listing/pick-listing-refusal.test.ts`: which
   tools and listings nixie takes, and what a hint means.
+- `declaration/`, `override/` and `call/pick-check-response`, for your corrections, the repeat key
+  and the check.
+- `call/build-action-connector.test.ts` and `call/pick-call-gate.test.ts`, for a tool that changed
+  while a call waited, a reply that breaks the form, and a listing before the first call.
 - `signin/create-sign-in.heavy.test.ts` and `signin/discover-authorization.test.ts`.
 - `notice/make-tool-change-notifier.heavy.test.ts`: who hears of a change, and that nobody wakes.
 - `apps/web/src/routes/settings.mcp.test.tsx`, without the cases on proposals.

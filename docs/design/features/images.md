@@ -34,20 +34,25 @@ await you.act('images.disconnect', { provider: 'openai' });
   [settings and secrets in the app](../../decisions/0076-settings-and-secrets-are-two-stores.md), so
   you can change one with no restart.
 - **You turn drawing off by disconnecting every provider.** v1 also hides the library when images
-  are off. In v2 you can still look at your pictures and forget them.
+  are off, because one section of its settings holds the whole feature. In v2 only the key goes, so
+  you can still look at your pictures and forget them.
 - **The assistant reads the profiles and their models with `images.profiles`.** v1 lists them with
-  the models for tasks, in one tool.
+  the models for tasks, in one tool. In v2 neither feature knows the other.
 - **An import names one file ID.** v1 takes a code run's file, or a message and the photo's number
   in it. Every photo is a file with an ID in v2, and so is a picture from a mail or from the
   computer. [Drawing](#drawing) says which pictures count as your photo.
 - **An import goes a moment after what it came from,** when you forget the message or the code run
-  that brought the file. In v1 both go at once.
+  that brought the file. In v1 both go at once. In v2 each feature follows a forget by itself.
 - **A forget leaves the words of the request that drew the picture,** by the
   [decision on forgetting](../../decisions/0072-forget-is-narrow.md). It still takes the picture,
   its prompt in the library, its name and each result that showed them.
 - **You can forget a picture that a waiting action uses.** v1 refuses until you cancel the action.
   In v2 the forget withdraws the question itself, as it does for every other item, and a draw that
   hasn't left fails with no charge.
+- **A task opens only a photo or a recording that it was given.** In v1 a task can open any photo
+  that you sent. The [files service](../core/files.md) opens a file to the thread that it belongs
+  to. So the conversation gives the task the file, or imports the photo and gives the task the
+  picture's ID, which every thread can use. The same holds for [moments](moments.md).
 
 Everything else stays as in v1. These behaviours are easy to miss:
 
@@ -59,13 +64,6 @@ Everything else stays as in v1. These behaviours are easy to miss:
 - A forgotten picture keeps its place in the chain of edits, with no prompt and no name. The
   assistant's list still shows it, marked as forgotten, and your page leaves it out.
 - The assistant forgets only what it drew, and you can forget any picture.
-
-## A choice only you can make
-
-- **May a task open a photo or a recording that you sent in the conversation?** My pick is no. The
-  conversation gives the task the file, or imports the photo and gives the task the picture's ID,
-  which every thread can use. The cost is that a task can't fetch an old photo by itself. One answer
-  holds here and for [moments](moments.md).
 
 ## The detail a builder needs
 
@@ -278,23 +276,23 @@ const draw = kit.operation({
   profiles, and the assistant decides whether to try another.
 - **Tried again:** a rate limit, or a failure that cost nothing, up to 3 tries in all. nixie waits
   the time that the provider names, or else 1 second and then 2, and starts no wait that would end
-  more than 15 seconds after the call began. nixie never tries again after a charge or a refusal.
-  Google bills no request that it answers with an error. OpenAI doesn't say whether it does, so
-  nixie counts a server error from OpenAI as billed. A 503 counts as unbilled, because OpenAI
-  answers it before it draws.
+  more than 15 seconds after the call began. nixie never tries again after a charge or a refusal. A
+  server error counts as unbilled, as in v1.
 - **The card** shows the provider, the prompt, the size and each picture that would go. "Always
   allow" on it lets later draws from any photo go to that provider, at up to the same price.
-- **A picture counts as your photo** when it was imported from a file that no code run wrote, when
-  another feature kept it and said that it shows one, and when it was drawn from such a picture or
-  with one as a reference. An import of a file that the library itself holds keeps the mark of that
-  picture. `has_photo` stores this with each picture, so a long chain of edits needs no walk.
+- **A picture counts as your photo** when it was imported from a file that no code run wrote, and
+  when another feature kept it and said that it shows one. An import of a file that the library
+  itself holds keeps the mark of that picture. A picture from a mail or from the computer counts
+  too, because each picture arrives as a file, and only the mark of a code run says that no photo is
+  in it. `has_photo` keeps the answer with the import.
+- **A drawn picture never counts as your photo.** So an edit of an edit doesn't ask.
 - **An edit's size** is its source's own when the provider draws that size. Otherwise it is the size
   with the nearest ratio, and the source is centred on transparent pixels.
 - **What the provider returns** is stored as a PNG in its own size. One that doesn't decode, or that
   passes 8 MiB, fails, and its charge stands.
-- **The price is fixed before the draw.** A provider's `auto` quality has no fixed price, so each
-  adapter asks for one quality: `high` from OpenAI, and the 1K size from Gemini. The defaults round
-  the provider's price up, because a prompt and a picture that goes with it cost a little too.
+- **The price is the profile's, and is fixed before the draw.** As in v1, the adapter sends OpenAI
+  no quality, and asks Gemini for the 1K size. The defaults round the provider's price up, because a
+  prompt and a picture that goes with it cost a little too.
 - **No result shows a price.**
 
 ### The charge
@@ -310,7 +308,7 @@ back, for everything else, such as a draw that never went. The port and its allo
 | ---------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
 | `images.import`              | `fileID`                                                        | `{ imageID, size, fileID }` with the picture shown. Refuses a file that the thread can't open, and one that isn't a picture                                                                                                                        | changes data, undoable     |
 | `images.list`                | `isPinned?`, `isForgotten?`, `fromImageID?`, `limit?`, `after?` | Newest first, 20 a page and at most 50. Each has its ID, file ID, name, prompt, pin, source picture, origin, time and `isForgotten`. The page passes `isForgotten: false`                                                                          | read                       |
-| `images.read`                | `imageID`, `region?`                                            | The same facts for one picture, and the picture shown, whole or the part that `region` names, enlarged. A forgotten one has `isForgotten: true`, its source picture's ID and nothing else                                                          | read                       |
+| `images.read`                | `imageID`, `region?`                                            | The same facts for one picture, and the picture shown, whole or the part that `region` names, enlarged. Refuses an unknown picture, and a forgotten one as `forgotten`, with its source picture's ID for the page's link                           | read                       |
 | `images.name`                | `imageID`, `name` up to 200 characters, or null                 | Refuses an unknown or forgotten picture                                                                                                                                                                                                            | changes data, undoable     |
 | `images.pin`, `images.unpin` | `imageID`                                                       | The same                                                                                                                                                                                                                                           | changes data, undoable     |
 | `images.forget`              | `imageID`                                                       | The same. When `isOwner` is false, it also refuses an import                                                                                                                                                                                       | changes data, not undoable |
@@ -342,14 +340,14 @@ is forgotten.
 
 ### What is stored
 
-| Event                              | Clear                                                                        | Sealed     |
-| ---------------------------------- | ---------------------------------------------------------------------------- | ---------- |
-| `images.drawn`                     | file, source, references, profile, model, size, whether it counts as a photo | the prompt |
-| `images.imported`                  | file, size, whether it counts as a photo                                     | none       |
-| `images.named`                     | none                                                                         | the name   |
-| `images.pinned`, `images.unpinned` | none                                                                         | none       |
-| `images.connected`                 | provider, the secret's ref                                                   | none       |
-| `images.disconnected`              | provider                                                                     | none       |
+| Event                              | Clear                                          | Sealed     |
+| ---------------------------------- | ---------------------------------------------- | ---------- |
+| `images.drawn`                     | file, source, references, profile, model, size | the prompt |
+| `images.imported`                  | file, size, whether it counts as a photo       | none       |
+| `images.named`                     | none                                           | the name   |
+| `images.pinned`, `images.unpinned` | none                                           | none       |
+| `images.connected`                 | provider, the secret's ref                     | none       |
+| `images.disconnected`              | provider                                       | none       |
 
 `images_images` holds the clear facts, the pin, and the IDs of the events that hold the prompt and
 the name. `images_sources` holds the source of each import, usually a file, and the sources of a
@@ -392,8 +390,7 @@ forgotten picture always stays.
 - A picture that v1 had forgotten stays out, and so does one that can't be decrypted. The report
   counts both. An edit of such a picture comes in without the link back.
 - nixie asks before a picture that counts as your photo leaves. A picture from v1 counts as one when
-  it came from a photo, when it was drawn from a picture that counts as one, or when v1 doesn't say
-  what it was drawn from. A picture that a code run wrote doesn't count.
+  v1 imported it from a photo.
 - Every thread can show an imported picture, and the Files page leaves it out, as for a new one. So
   the files service lets an import set `isShared: true` too (NEW, in files).
 - Forgetting an imported picture erases the v1 records of its call, its result and its names.
@@ -474,8 +471,8 @@ takes the place of `model.list`.
 
 The tests cover the rule on photos. A draw that sends a picture which counts as your photo asks,
 whether the picture is the source or a reference. A draw from words alone doesn't ask, and neither
-does an edit of a picture that was drawn from words alone or that a code run wrote. The test of
-`follow-sources` forgets a message and a code run, and sees each import go and the edits stay.
+does an edit of a picture that nixie drew, even from your photo, or that a code run wrote. The test
+of `follow-sources` forgets a message and a code run, and sees each import go and the edits stay.
 
 `bun verify` proves it on the local build, with a stub provider and v1's `script-reply --draw`
 brought over:

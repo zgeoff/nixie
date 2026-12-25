@@ -22,9 +22,8 @@ await assistant.act('wallet.pay', {
 await assistant.act('wallet.read', { limit: 20 }); // cards, purchases and what repeats
 await assistant.act('wallet.cancel', { purchaseID }); // after it cancelled on the shop's own site
 
-// You, on the Wallet page.
-await you.act('wallet.mark-not-charged', { purchaseID });
-await you.act('wallet.forget', { purchaseID });
+await you.act('wallet.mark-not-charged', { purchaseID }); // on the Wallet page
+await you.act('wallet.forget', { purchaseID }); // from the payment, in the conversation
 ```
 
 ## What changes from v1, and why
@@ -34,11 +33,14 @@ await you.act('wallet.forget', { purchaseID });
   before it presses pay, as in v1.
 - **Exchange rates are fetched once a day.** The rules judge a payment from what nixie has stored,
   so they can't wait for a rates site. v1 fetched one for each payment.
+- **The card names the site of each payment frame.** nixie types a card only into a frame that the
+  payment's action names, as [page fills](../core/page-fills.md) say. A rule that asks or denies can
+  name one too.
 
 Everything else stays as in v1. A builder could overlook these:
 
 - Forgetting a purchase erases what you bought and keeps the amounts, so the month's total stays
-  right.
+  right. You forget it from the payment in the conversation, and the Wallet page has no button.
 - From the first key that nixie types, a payment that stops for any reason is unconfirmed. nixie
   never tries it again.
 - A payment that matches an unconfirmed one asks you, whatever your rules say. It matches when the
@@ -97,7 +99,7 @@ export interface WalletOptions {
   };
 
   readonly rates: RateSource; // readRates({ network, signal }): every currency in dollars, and the date
-  readonly conversionMargin?: number; // 0.03, for the fee of your bank
+  readonly conversionMargin: number; // for the fee of your bank
 }
 ```
 
@@ -114,7 +116,10 @@ const wallet = createWallet({
     readPageCopy: computer.readPageCopy,
   },
   cards: { readCard: vault.readCard, listCards: vault.listCards, seal: vault.sealCard },
-  rates: createFrankfurterRates(), // adapters/rates-frankfurter, from v1, asking for every currency at once
+  // adapters/rates-frankfurter, from v1, asking for every currency at once. The settings are v1's:
+  // rates_url, and wallet_conversion_margin, 0.03 when left out
+  rates: createFrankfurterRates({ url: settings.ratesURL }),
+  conversionMargin: settings.walletConversionMargin,
 });
 
 createVault({ opens: { 'wallet.pay': (wired, input) => wallet.readRefsToOpen(wired, input) } /* … */ });
@@ -135,7 +140,8 @@ tapLevels: { 'wallet.open-locked': 'fresh' },
 | Operation                                  | Who may call it                 |
 | ------------------------------------------ | ------------------------------- |
 | `wallet.pay`                               | the conversation and tasks      |
-| `wallet.read`, `wallet.cancel`             | you, the conversation and tasks |
+| `wallet.read`                              | you, the conversation and tasks |
+| `wallet.cancel`                            | the conversation and tasks      |
 | `wallet.forget`, `wallet.mark-not-charged` | you alone                       |
 
 ### `wallet.pay`
@@ -263,12 +269,12 @@ repeat it names the unconfirmed purchase and when it was made.
 
 ### The other operations
 
-| Operation          | Input                                              | What it does                                                                                                                     |
-| ------------------ | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `read`             | `limit?` 1 to 50, 20 left out; `before?`; `month?` | Each card with its label, group, whether it is locked and what it spent this month, then the purchases, and the ones that repeat |
-| `cancel`           | `purchaseID`                                       | Marks a repeating purchase as cancelled. It cancels nothing at the shop. Refused with `unknown-purchase` or `not-repeating`      |
-| `mark-not-charged` | `purchaseID`                                       | Takes an unconfirmed purchase out of the totals, and an equal payment then asks no more. Refused for a paid one                  |
-| `forget`           | `purchaseID`                                       | Erases the item, the page and the results that showed it. The amounts, the shop and the date stay                                |
+| Operation          | Input                                                                | What it does                                                                                                                     |
+| ------------------ | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `read`             | `limit?` 1 to 50, 20 left out; `before?`, and `month?` for you alone | Each card with its label, group, whether it is locked and what it spent this month, then the purchases, and the ones that repeat |
+| `cancel`           | `purchaseID`                                                         | Marks a repeating purchase as cancelled. It cancels nothing at the shop. Refused with `unknown-purchase` or `not-repeating`      |
+| `mark-not-charged` | `purchaseID`                                                         | Takes an unconfirmed purchase out of the totals, and an equal payment then asks no more. Refused for a paid one                  |
+| `forget`           | `purchaseID`                                                         | Erases the item, the page and the results that showed it. The amounts, the shop and the date stay                                |
 
 An unconfirmed purchase counts in the month's total until you mark it, because the money may have
 gone.
@@ -280,8 +286,8 @@ gone.
 - The worker `rates` looks every hour, and asks the site when it has no rate from today. Its
   `reaches` names the rates site. It asks for every currency at once, so the site doesn't learn what
   you buy.
-- When the site is silent, the last rate stays in use for a week. After that a payment in another
-  currency has no price, so it asks. A purchase keeps the rate and its date.
+- When the worker has read no rate for 24 hours, a payment in another currency has no price, so it
+  asks. v1 asks too when the site is silent. A purchase keeps the rate and its date.
 
 ### What other features get
 
@@ -289,10 +295,6 @@ gone.
 // The secrets that a payment may open: the three of the card that its input names, or of your only
 // card. Empty when it names none. The app puts it in the vault's `opens`.
 wallet.readRefsToOpen; // WiredReadPort<[input: unknown], readonly string[]>
-
-// How many dollars one unit of a currency is worth, by the newest rate the wallet has. Spending shows
-// your costs in a second currency with it.
-wallet.readRate; // WiredReadPort<[currency: string], { rate: string; date: string } | null>
 ```
 
 ### Events and tables
@@ -318,7 +320,9 @@ holds a card's number, expiry or code.
 - **Purchases** lists the item, shop, date, charge and total on the page, what allowed it, whether
   it repeats, and a link to the conversation or task that paid. One that you marked says "You marked
   it as never charged".
-- **Never charged** is a button on an unconfirmed purchase, and **Forget** is on every one.
+- **Never charged** is a button on an unconfirmed purchase.
+- The page has no Forget. The wallet's module gives `describeForget` for a payment, so Forget on the
+  payment in the conversation runs `wallet.forget`.
 - You add and lock cards on the [Vault](vault.md) page, and this page links there.
 - The page watches `wallet.` events.
 
@@ -342,9 +346,9 @@ rules are built. The feature isn't. The [computer](computer.md) and the [vault](
 first.
 
 1. The cards that the vault hands over, and `wallet.read`.
-2. The rates, with the adapter from v1 and `readRate`.
+2. The rates, with the adapter from v1.
 3. `wallet.pay`, its note and its probe.
-4. Cancel, never charged and forget, then the page.
+4. Cancel, never charged and forget, then the page and `describeForget`.
 
 These v1 tests come across under their titles:
 

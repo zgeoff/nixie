@@ -34,37 +34,35 @@ await you.act('google.connect', {}); // → { authorizeURL, expiresAtMs }
 - **nixie keeps the facts of each item it showed.** That is what a card needs: the people, the
   subject or title, the times and the version, and never the body of a mail or a file. Only a draft
   that nixie wrote or read keeps its words, for its card. The words go 90 days after nixie last
-  showed the item. v1 kept nothing, and asked Google before each card.
+  showed the item. v1 kept nothing, and asked Google before each card. This was asked for.
 - **A draft that you change in Gmail has to be read again before it goes.** The assistant is told
   so, and the new words then show on the card. v1 read the draft again by itself at each send.
-- **A lost answer about a move to the trash no longer asks you.** nixie reads the file again, and is
-  done when the file is in the trash.
+
 - **The passkey tap for a new account comes before you leave for Google.** The return from Google is
   no action of yours, so it can't take a tap. v1 opened a page to finish the connection.
+- **nixie's return address for Google is a new one.** Register it on the client in your Google
+  project before you sign in. The page shows it.
 - **An event with guests uses the same tool as one without.** v1 had two for each change, because a
   tool's effect was fixed. In v2 each action says whom it reaches, so the card and the rules stay as
   they were.
-- **Gmail's three wake tools are the ones that every trigger shares.** With several accounts, a wait
-  has to name one, as in v1. A wait you set while you had one account names none, so it also hears
-  an account you connect later, where v1 fixed it to the one you had.
-- **Mail that hasn't gone 24 hours after your yes is dropped**, and whoever asked hears so. v1 had
-  no such limit. The time counts from the request when no card was needed. A calendar change has no
-  end time, as in v1.
+- **Gmail's three wake tools are the ones that every trigger shares.** Each wait names its account,
+  and hears that one alone. v1 filled the account in when you had only one.
+- **Mail that hasn't gone 24 hours after your yes is dropped**, and whoever asked hears so. This was
+  asked for, and v1 had no such limit. The time counts from the request when no card was needed. A
+  calendar change has no end time, as in v1.
 - **Each mail arrives as a message of its own.** The first wakes at once, and one wake covers the
-  rest of the window. Forgetting one mail then removes only that one. v1 joined them into one text.
+  rest of the window. Forgetting one mail then removes only that one, which was asked for. v1 joined
+  them into one text.
 - **The message that wakes the assistant shows the mail, and not which wait matched.** v1 names each
-  one, with what it matches and when it ends. The assistant finds the wait with `triggers_list`.
+  one, with what it matches and when it ends. In v2 a trigger fires with one message for every wait
+  that hears it, so the message can't name one. The assistant finds the wait with `triggers_list`.
 - **A task given only some tools names `google.mail-arrived` among them to hear new mail.**
   [Tasks](tasks.md) takes a trigger's name there, as it takes a tool's. An answer to a mail that the
   task sent still wakes it, whatever its list says.
 - **A task mails a stranger unasked only at an address in its `places`.** Your one yes to
   [the task](tasks.md#your-one-yes) covers them. In v1 a task's definition can list addresses.
 - **The count of failed calls leaves out a change that is refused before its card.** v1 counted
-  those too.
-- **The app's code sets the times,** such as how often nixie looks for mail. v1 had them in the
-  deployment's settings.
-- **The wait for an answer counts its 7 days from when nixie knows that the mail went**, so it
-  outlasts a question to you about it. v1 counted from the first attempt.
+  those too. In v2 such a refusal comes from `check`, which can only read, so nothing can count it.
 
 Everything else stays as in v1. These are easy to miss:
 
@@ -111,7 +109,7 @@ export function createGoogle(options: GoogleOptions) {
         checkWait,
         readCopies,
       }),
-      due: timers.use({ onDue: writeAccountNews }), // 2 days after a break, 3 days before an end
+      due: timers.use({ onDue: writeAccountNews }), // breakNoticeMs after a break, 3 days before an end
       files: files.use(),
       html: sandboxes.disposable({
         name: 'html',
@@ -139,10 +137,11 @@ interface GoogleOptions {
     string | null
   > | null;
   htmlImage: string;
-  pollEveryMs: number; // 2 minutes
-  replyWakeMs: number; // 7 days
-  sendWithinMs: number; // 24 hours
-  keepSeenMs: number; // 90 days
+  // From the settings file
+  gmailPollIntervalMs: number;
+  breakNoticeMs: number;
+  replyExpiryMs: number; // of every wait for a reply, with wakeWindowMs
+  wakeWindowMs: number;
 }
 ```
 
@@ -180,11 +179,20 @@ const google = createGoogle({
   runType: tasked.runType,
   returnURL: origin === null ? null : buildSignInReturnURL(origin),
   tagLinks: web.tagLinks,
-  // …the image and the four times
+  // …the image, and the four times from the settings file
 });
 createPlaces({ own: [google.readOwnPlaces, …] }); // your Google addresses count as yours
 createHealth({ checks: [google.check, …] });
 makeContextReader({ …, googleStatus: google.statusContext }); // beside memory's and the skills'
+```
+
+Two settings are Google's own, as in v1. `wake_rules_window` and `wake_rules_reply_expiry` are
+shared, and [mail](mail.md) shows them. You write them all in the settings file that
+[deployment](deployment.md) describes.
+
+```yaml
+google_gmail_poll_interval: 2m # how often nixie looks for new mail in each account
+google_break_notice: 2d # how long an account stays broken before the assistant hears of it again
 ```
 
 ### Which account
@@ -251,13 +259,14 @@ const mailSend = {
   send: {
     intent: mailIntent,
     retry: { kind: 'never' },
-    startBeforeMs: (_intent, times) =>
-      (times.approvedAtMs ?? times.queuedAtMs) + options.sendWithinMs,
+    startBeforeMs: (_intent, times) => (times.approvedAtMs ?? times.queuedAtMs) + 24 * HOUR_MS,
     settlesWithinMs: 300_000, // Gmail's search can lag
     attempt, // refuses when the live recipients or the draft differ from context.destinations
     probe, // landed when Gmail has the Message-ID that nixie made from the send's key, else unknown
     foundID: (sent) => sent.googleMessageID,
-    record, // appends google.mail-sent, then endForAsker, or stopForAsker when nothing went
+    // Appends google.mail-sent, then endForAsker, or stopForAsker when nothing went. The 7 days count
+    // from the attempt that sent the mail, whose start the attempt and the probe return
+    record,
   },
 };
 ```
@@ -280,7 +289,7 @@ const mailSend = {
 ```ts
 const mailArrivedTrigger = {
   match: z.strictObject({
-    accountID: field.id('google.account').optional(), // needed once you have several
+    accountID: field.id('google.account'), // so a wait never hears an account you connect later
     from: z.array(z.string()).min(1).optional(), // an address, or @library.example for its domain
     subject: z.string().min(1).optional(), // part of it, in any case
     threadID: field.id('google.thread').optional(),
@@ -310,9 +319,7 @@ if (isHeard) await tx.append(toSeen(message, mail)); // mail that nobody waits f
 
 - `checkWait` refuses a wait on an account or a thread that nixie doesn't know or that you forgot,
   on an account that is off, needs a new sign-in or has no Gmail permission, and when no account
-  could fire it. With several accounts, the match has to name one, and the refusal points at
-  `google.list-accounts`, because `checkWait` can't tell which accounts the task may know of. The
-  check happens again when you approve a card for the wait.
+  could fire it. The check happens again when you approve a card for the wait.
 - `readCopies` returns the account and the thread of the match, so forgetting either ends the wait.
 - A wait returns no list of recent mail, as in v1, because nixie has none. The assistant searches.
 - A wait hears only the accounts that its thread was held to when it was set. A task needs no Gmail
@@ -365,8 +372,9 @@ if (isHeard) await tx.append(toSeen(message, mail)); // mail that nobody waits f
 | `drive-change` (`drive_change`) | `fileID`, `name`, `text`                                         | Replaces the whole text. Refuses a file that is shared, in the trash or of another type, and looks again just before the upload                                                                                                                                                                                      |
 | `drive-trash` (`drive_trash`)   | `fileID`                                                         | One private file of yours, and no folder. Refused when its name, folder, type or version differs from the card. `undoable: false`, so it asks, because Google empties the trash                                                                                                                                      |
 
-A change and a move to the trash use `with-key`, as Calendar does: the file holds the action's mark,
-or is in the trash. A new file and a new draft have no ID to read, so a probe looks for the mark
+A change to a file is looked for after 5 minutes by the mark that the action left on it, and goes
+again when the mark isn't there. A move to the trash whose answer is lost has no probe, so nixie
+asks you, as in v1. A new file and a new draft have no ID to read, so a probe looks for the mark
 after 5 minutes. It answers `missing` when it finds none, and nixie makes the file again. At worst
 you have two private copies.
 
@@ -421,9 +429,9 @@ read is a send with `retry: { kind: 'repeatable' }` and `contacts` alone. It lis
 `recordsUse`, and its `record` appends it. The tables are `google_accounts`, `google_items` (looked
 up by the digest) and `google_sent` (the threads the poll has yet to read).
 
-Once a day, `dropOldCopies` calls `tx.dropWords` on each item that nixie last showed more than
-`keepSeenMs` ago. The results that quote it stay, and so does its row, so a wait on its thread still
-hears. An action that names it gets `unknown-item`. Showing an item again starts its time again, so
+Once a day, `dropOldCopies` calls `tx.dropWords` on each item that nixie last showed more than 90
+days ago. The results that quote it stay, and so does its row, so a wait on its thread still hears.
+An action that names it gets `unknown-item`. Showing an item again starts its time again, so
 `google.seen` is also appended for an unchanged item in the second half of that time.
 
 ### The page, and what the assistant hears
@@ -437,10 +445,11 @@ The page shows its web origin too. Then it lists each account with its address, 
 and last success, and the buttons to sign in again, turn off or on, and forget. For a permission
 that is missing, it says why and which tools that holds back.
 
-The thread in `news` gets one message, with no wake, when an account breaks, 2 days later if it is
-still broken, when it works again, when a grant has 3 days left, and when you turn an account off or
-on. The first says why it broke, when it last worked, which tools stop and where to sign in again.
-When you forget one, the message says that a Google account was removed, and not which.
+The thread in `news` gets one message, with no wake, when an account breaks, once more after
+`google_break_notice` if it is still broken, when it works again, when a grant has 3 days left, and
+when you turn an account off or on. The first says why it broke, when it last worked, which tools
+stop and where to sign in again. When you forget one, the message says that a Google account was
+removed, and not which.
 
 - **When an account works again,** the message counts the calls that failed and the task runs that
   went without it. The `record` of a failed call appends `google.call-failed` while the account is
@@ -467,13 +476,13 @@ When you forget one, the message says that a Google account was removed, and not
 
 ### What arrives in the middle
 
-| Arrives                      | What happens                                                                                                                                                     |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| you forget the original mail | A reply that hasn't gone ends. One that is out is still recorded, without its words                                                                              |
-| a pause                      | Sends wait, and the 24 hours go on counting. The poll goes on, and wakes come at the resume                                                                      |
-| a crash during a poll        | The place didn't move, so the next poll reads the same mail, and a wait hears each once                                                                          |
-| Google is silent             | A read fails and says so. Mail is looked for after 5 minutes, then nixie asks you. An invitation is looked for too, then nixie asks you. The rest is tried again |
-| Google names a time to wait  | `retryAfterMs` carries it, for that call or that account's poll alone                                                                                            |
+| Arrives                      | What happens                                                                                                                                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| you forget the original mail | A reply that hasn't gone ends. One that is out is still recorded, without its words                                                                                                                    |
+| a pause                      | Sends wait, and the 24 hours go on counting. The poll goes on, and wakes come at the resume                                                                                                            |
+| a crash during a poll        | The place didn't move, so the next poll reads the same mail, and a wait hears each once                                                                                                                |
+| Google is silent             | A read fails and says so. Mail is looked for after 5 minutes, then nixie asks you. An invitation is looked for too, then nixie asks you. A move to the trash asks you at once. The rest is tried again |
+| Google names a time to wait  | `retryAfterMs` carries it, for that call or that account's poll alone                                                                                                                                  |
 
 `readAccounts` gives [tasks](tasks.md) the accounts that are on, so a new task is held to them and
 an account you connect later never joins it. `check` tells health which account's poll keeps
@@ -508,9 +517,9 @@ These v1 tests move over with their cases, and with `fake-gmail`, `fake-calendar
 - `apps/server/e2e`: `journey-google-off.browser`, `recover-connection-forget`,
   `runtime-gmail-card-edit`, `runtime-gmail-wake-forget` and `runtime-drive-trash`.
 
-New tests cover a wait on a forgotten account, an invitation whose answer is lost and that nixie
-asks you about, mail that nobody waits for and that leaves no event, and an answer that arrives
-before the send is recorded.
+New tests cover a wait on a forgotten account, a wait that doesn't hear an account you connect
+later, an invitation whose answer is lost and that nixie asks you about, mail that nobody waits for
+and that leaves no event, and an answer that arrives before the send is recorded.
 
 These journeys in `bun verify` prove it, against the fake Google. Its actions `connect-google` and
 `deliver-gmail`, and the reads `gmail sent`, `calendar written` and `drive files`, are NEW in v2:
