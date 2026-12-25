@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://github.com/zgeoff/nixie/releases/latest/download/config.schema.json
-# What nixie needs to know about this machine. nixie refuses to start on a key it doesn't know.
+# What nixie needs to know about this machine. nixie warns in its log of a key it doesn't know.
 # After a change, run: docker compose up --detach --force-recreate --wait
 
 # The address your browser opens. Change it with NIXIE_PORT in .env, or to the https address of the

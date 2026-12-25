@@ -31,13 +31,5 @@ export function collectRecipeFailures(seen: RecipeObservations): string[] {
     failures.push('a restart signed the device out');
   }
 
-  if (seen.endedSession !== 401) {
-    failures.push('the restore left a session of before it signed in');
-  }
-
-  if (seen.fetchedCopies !== '') {
-    failures.push(`a fetched backup stayed after it was deleted: ${seen.fetchedCopies}`);
-  }
-
   return failures;
 }

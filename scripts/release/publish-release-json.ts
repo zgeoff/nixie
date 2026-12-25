@@ -1,14 +1,12 @@
-import { appendFileSync, chmodSync, copyFileSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { $ } from 'bun';
-import { writePinnedRecipe } from '../compose/write-pinned-recipe.ts';
 import { getStepEnv } from '../lib/get-step-env.ts';
 import { buildReleaseJSON } from './build-release-json.ts';
 import { configSchemaPath, readReleaseChanges } from './read-release-changes.ts';
 
-// Uploads what a deployment takes from a release: the settings schema, the Compose folder on the
-// release's images, its compose.yaml alone for an upgrade, and release.json last, so whoever finds
-// release.json finds the rest. A rerun uploads only what the release lacks, and replaces nothing.
+// Uploads the settings schema, then release.json, so whoever finds release.json finds the schema that
+// it names. A rerun uploads only what the release lacks, and replaces nothing.
 async function runCLI(): Promise<void> {
   const tag = getStepEnv(process.env, 'TAG');
   const folder = mkdtempSync(join(getStepEnv(process.env, 'RUNNER_TEMP'), 'release-'));
@@ -25,23 +23,13 @@ async function runCLI(): Promise<void> {
   });
 
   const text = `${JSON.stringify(release, null, 2)}\n`;
-  const recipePath = join(folder, 'nixie');
 
-  writePinnedRecipe(recipePath, release.images);
-
-  // the person who unpacks it writes the storage's passwords and nixie's tokens into these
-  chmodSync(join(recipePath, 'backup.env'), 0o600);
-  chmodSync(join(recipePath, 'secrets'), 0o700);
-
-  await $`tar -czf ${join(folder, 'nixie-compose.tar.gz')} -C ${folder} nixie`;
-
-  copyFileSync(join(recipePath, 'compose.yaml'), join(folder, 'compose.yaml'));
   copyFileSync(configSchemaPath, join(folder, 'config.schema.json'));
   writeFileSync(join(folder, 'release.json'), text);
 
   const held = await $`gh release view ${tag} --json assets --jq ${'.assets[].name'}`.text();
 
-  const names = ['config.schema.json', 'nixie-compose.tar.gz', 'compose.yaml', 'release.json'];
+  const names = ['config.schema.json', 'release.json'];
 
   for (const name of names.filter((asset) => !held.split('\n').includes(asset))) {
     await $`gh release upload ${tag} ${join(folder, name)}`;

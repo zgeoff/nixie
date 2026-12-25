@@ -5,7 +5,6 @@ function setupTest() {
   const volumes = [
     { source: 'data', target: '/backup', volume: { subpath: 'backup' } },
     { source: 'data', target: '/files', read_only: true, volume: { subpath: 'files' } },
-    { source: 'restore', target: '/restore', volume: {} },
   ];
 
   return {
@@ -61,6 +60,6 @@ test('it finds a backup service with no mount', () => {
   const ctx = setupTest();
 
   expect(findCredentialBreach(ctx.build({}, []))).toBe(
-    'the backup service mounts nothing, not data/backup writes, data/files reads, restore/ writes',
+    'the backup service mounts nothing, not data/backup writes, data/files reads',
   );
 });

@@ -12,8 +12,6 @@ function setupTest() {
     hasShipped: true,
     heldPasswords: [],
     keptOperations: operations,
-    endedSession: 401,
-    fetchedCopies: '',
   };
 
   return { passing };
@@ -41,16 +39,6 @@ test.each<[string, Partial<RecipeObservations>, string]>([
     "nixie's container holds a password of the backup's storage",
   ],
   ['signs out on a restart', { keptOperations: 401 }, 'a restart signed the device out'],
-  [
-    'keeps a session over a restore',
-    { endedSession: ['devices.list'] },
-    'the restore left a session of before it signed in',
-  ],
-  [
-    'keeps the fetched backup',
-    { fetchedCopies: 'newest' },
-    'a fetched backup stayed after it was deleted: newest',
-  ],
 ])('it names a recipe that %s', (_name, change, failure) => {
   expect(collectRecipeFailures({ ...setupTest().passing, ...change })).toStrictEqual([failure]);
 });

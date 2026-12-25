@@ -13,8 +13,8 @@ const connection: CheckConnection = { url, clientName: 'recipe-check', fetch };
 const passwords = ['invented-data-password', 'invented-key-password'];
 
 // Drives the Compose recipe in the folder as a person who installs nixie would: installs it, signs a
-// browser in with a code, ships a backup to a folder, restarts it, then restores the backup. Exits 1
-// with one line per expectation it missed.
+// browser in with a code, ships a backup to a folder, then restarts it. Exits 1 with one line per
+// expectation it missed.
 async function runRecipeCheck(folder: string): Promise<number> {
   const compose = (args: readonly string[]): RunResult => {
     const ended = Bun.spawnSync(['docker', 'compose', ...args], { cwd: folder, stderr: 'pipe' });
@@ -58,30 +58,13 @@ async function runRecipeCheck(folder: string): Promise<number> {
 
   const keptOperations = await readOperations(token);
 
-  const fetched = compose(['run', '--rm', 'backup', 'fetch', '--to', '/restore/newest']);
-
-  compose(['stop']);
-
-  const restore = ['restore', '--from', '/restore/newest', '--yes'];
-  const restored = compose(['run', '--rm', 'nixie', ...restore]);
-  const resumed = compose(['up', '--detach', '--wait']);
-
-  const endedSession = await readOperations(token);
-
-  // the fetched copy holds its keys beside its data, so the guide has you delete it
-  const removal = ['--no-deps', '--entrypoint', 'rm', 'nixie', '-r', '/restore/newest'];
-  const removed = compose(['run', '--rm', ...removal]);
-  const left = compose(['exec', '-T', 'nixie', 'ls', '-A', '/restore']);
-
   const failures = collectRecipeFailures({
-    steps: { install, up, restarted, fetched, restored, resumed, removed, left },
+    steps: { install, up, restarted },
     served: { url, page, operations },
     second,
     hasShipped: shipped,
     heldPasswords: passwords.filter((password) => nixieEnv.includes(password)),
     keptOperations,
-    endedSession,
-    fetchedCopies: left.output.trim(),
   });
 
   for (const failure of failures) {
@@ -90,7 +73,7 @@ async function runRecipeCheck(folder: string): Promise<number> {
 
   if (failures.length === 0) {
     console.log(
-      'the recipe installs nixie, signs a device in, ships a backup, keeps the session over a restart, restores the backup with every session ended, and deletes the fetched copy',
+      'the recipe installs nixie, signs a device in, ships a backup, keeps the session over a restart, and gives nixie no password of the storage',
     );
   }
 

@@ -290,7 +290,7 @@ jobs:
           RECIPE_DIR: ${{ runner.temp }}/recipe
         run: bun run --silent ci:compose:check-backup-credentials
 
-      - name: Check that the recipe installs, signs in, backs up, restarts and restores
+      - name: Check that the recipe installs, signs in, backs up and restarts
         env:
           RECIPE_DIR: ${{ runner.temp }}/recipe
         run: bun run --silent ci:compose:check-recipe

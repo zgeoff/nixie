@@ -27,19 +27,10 @@ async function setupTest() {
   mkdirSync(join(folder, 'runner'));
   writeFileSync(summaryPath, '');
 
-  const recipe = readFileSync(
-    join(import.meta.dir, '..', '..', 'deploy', 'compose', 'compose.yaml'),
-    'utf8',
-  );
-
   const repo = await createGitRepo(env, [
     {
       message: 'feat: add beds',
       files: {
-        'deploy/compose/compose.yaml': recipe,
-        'deploy/compose/config.yaml': 'origin: http://localhost:8080\n',
-        'deploy/compose/backup.env': 'NIXIE_BACKUP_DATA_PASSWORD=\n',
-        'deploy/compose/secrets/.gitignore': '*\n',
         'apps/nixie/src/schema/revisions.txt': 'garden 0 create-beds aa11\n',
         'apps/nixie/config.schema.json': '{"properties":{"hue":{}}}\n',
       },
@@ -107,52 +98,25 @@ async function setupTest() {
   };
 }
 
-test('it uploads the schema and the recipe on the images of the release, and release.json last', async () => {
+test('it uploads the schema, then release.json with the images and the changes of the release', async () => {
   const ctx = await setupTest();
   const result = await ctx.runScript('publish-release-json.ts');
 
   expect({ exitCode: result.exitCode, uploads: ctx.readUploads() }).toStrictEqual({
     exitCode: 0,
-    uploads: ['config.schema.json', 'nixie-compose.tar.gz', 'compose.yaml', 'release.json'],
+    uploads: ['config.schema.json', 'release.json'],
   });
 
-  const recipe: unknown = Bun.YAML.parse(
-    readFileSync(join(ctx.assetsPath, 'compose.yaml'), 'utf8'),
-  );
-
-  expect({ recipe, release: ctx.readRelease() }).toMatchObject({
-    recipe: {
-      services: {
-        nixie: { image: `r/nixie:1.2.3@sha256:${'a'.repeat(64)}` },
-        backup: { image: `r/nixie-backup:1.2.3@sha256:${'b'.repeat(64)}` },
-      },
-    },
-    release: {
-      format: 2,
-      version: '1.2.3',
-      tag: 'v1.2.3',
-      commit: 'a1b2c3',
-      images: { code: `r/nixie-code:1.2.3@sha256:${'c'.repeat(64)}` },
-      since: 'v1.2.2',
-      migrations: [{ owner: 'garden', name: 'add-notes' }],
-      settings: { asset: 'config.schema.json', added: ['origin'], removed: ['hue'] },
-    },
+  expect(ctx.readRelease()).toMatchObject({
+    format: 2,
+    version: '1.2.3',
+    tag: 'v1.2.3',
+    commit: 'a1b2c3',
+    images: { code: `r/nixie-code:1.2.3@sha256:${'c'.repeat(64)}` },
+    since: 'v1.2.2',
+    migrations: [{ owner: 'garden', name: 'add-notes' }],
+    settings: { asset: 'config.schema.json', added: ['origin'], removed: ['hue'] },
   });
-});
-
-test('it packs the files that take secrets so that nobody else on the host can read them', async () => {
-  const ctx = await setupTest();
-
-  await ctx.runScript('publish-release-json.ts');
-
-  const listed = await run(['tar', '-tvzf', join(ctx.assetsPath, 'nixie-compose.tar.gz')]);
-
-  expect(
-    listed.stdout
-      .split('\n')
-      .filter((line) => /backup\.env$|secrets\/$/u.test(line))
-      .map((line) => line.split(' ', 1).join('')),
-  ).toIncludeSameMembers(['-rw-------', 'drwx------']);
 });
 
 test.each([
@@ -177,9 +141,9 @@ test.each([
 
 test('it stops before release.json when an upload fails, and a rerun uploads only the rest', async () => {
   const ctx = await setupTest();
-  const failed = await ctx.runScript('publish-release-json.ts', { FAILS: 'compose.yaml' });
+  const failed = await ctx.runScript('publish-release-json.ts', { FAILS: 'release.json' });
 
-  const left = readdirSync(ctx.assetsPath).toSorted();
+  const left = readdirSync(ctx.assetsPath);
 
   const again = await ctx.runScript('publish-release-json.ts');
 
@@ -189,8 +153,8 @@ test('it stops before release.json when an upload fails, and a rerun uploads onl
     uploads: ctx.readUploads(),
   }).toStrictEqual({
     codes: [1, 0],
-    left: ['config.schema.json', 'nixie-compose.tar.gz'],
-    uploads: ['config.schema.json', 'nixie-compose.tar.gz', 'compose.yaml', 'release.json'],
+    left: ['config.schema.json'],
+    uploads: ['config.schema.json', 'release.json'],
   });
 });
 

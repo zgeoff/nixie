@@ -1,8 +1,7 @@
 import { isRecord } from '@zgeoff/std';
 
-// What the backup job may mount: nixie's two folders, the files read-only, and where a fetched backup
-// lands.
-const backupMounts = ['data/backup writes', 'data/files reads', 'restore/ writes'];
+// What the backup job may mount: nixie's two folders, the files read-only.
+const backupMounts = ['data/backup writes', 'data/files reads'];
 
 // The storage's passwords reach the backup container alone, and nixie's secrets never reach it. Reads
 // what `docker compose config` prints, and returns what is wrong, or null.

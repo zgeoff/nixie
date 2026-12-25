@@ -1,7 +1,6 @@
-# Runs nixie and its backup job from the images of one release, on one host. Take this file from a
-# release, whose copy names each image by its version and digest: the images in the repository's copy
-# don't exist. The guide in docs/guides/compose.md has each step. You change config.yaml, backup.env,
-# .env and the files in secrets/, and never this file, so an upgrade replaces it whole.
+# Runs nixie and its backup job from the images of one release, on one host. The images named here
+# don't exist: set each to the one in a release's notes, by its version and digest. The guide in
+# docs/guides/compose.md has each step.
 name: nixie
 
 services:
@@ -27,7 +26,6 @@ services:
         make_folder /data/files
         make_folder /data/backup
         chown 10001:10001 /data
-        make_folder /restore
         # each secret changes in one rename, so a start never reads half of one
         chown 0:10001 /secrets
         chmod 0750 /secrets
@@ -45,7 +43,6 @@ services:
         done
     volumes:
       - data:/data
-      - restore:/restore
       - secrets:/secrets
       - ./secrets:/host:ro
     network_mode: none
@@ -67,6 +64,8 @@ services:
       NIXIE_LISTEN: 0.0.0.0
       NIXIE_FILES_DIR: /data/files
       NIXIE_BACKUP_DIR: /data/backup
+      # no backup takes this folder
+      NIXIE_REQUEST_COPIES_DIR: /data/request-copies
     # this host alone reaches the port, until NIXIE_BIND in .env names another of its addresses. nixie
     # speaks plain http, so put a proxy that ends https in front before another machine opens it
     ports:
@@ -75,7 +74,6 @@ services:
       - data:/data
       - secrets:/run/secrets:ro
       - ./config.yaml:/etc/nixie/config.yaml:ro
-      - restore:/restore
     tmpfs:
       - /tmp:size=64m
     read_only: true
@@ -113,8 +111,6 @@ services:
         read_only: true
         volume:
           subpath: files
-      # where a backup that you fetch lands, for nixie to restore
-      - restore:/restore
     # restic keeps its cache here
     tmpfs:
       - /tmp:size=256m
@@ -127,5 +123,4 @@ services:
 
 volumes:
   data:
-  restore:
   secrets:
