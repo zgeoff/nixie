@@ -64,6 +64,7 @@ test('it opens a page and numbers its controls and links', async () => {
       value: null,
       address: `${ctx.shop}/terms`,
       isPlainLink: true,
+      frame: `${ctx.shop}/`,
       takesPassword: false,
       point: { x: expect.toBeWithin(0, 1), y: expect.toBeWithin(0, 1) },
     },
@@ -353,6 +354,113 @@ test('it clicks a link and reads the page it leads to', async () => {
   expect(readShownPage(reply)).toMatchObject({ page: 2, title: 'Terms' });
 });
 
+test('it follows a plain link and never presses it, whatever a script would do', async () => {
+  const ctx = await setupTest({
+    '/items':
+      '<title>Items</title><a href="/terms" target="_blank">Delete</a><a href="#">Remove</a><script>for (const link of document.links) link.addEventListener("click", (event) => { event.preventDefault(); fetch("/deleted", { method: "POST" }); })</script>',
+  });
+
+  const page = await ctx.open('/items');
+  const stayed = await ctx.answer({ kind: 'click', ...buildControlAsk(page, 'Remove') });
+
+  const followed = await ctx.answer({
+    kind: 'click',
+    ...buildControlAsk(readShownPage(stayed), 'Delete'),
+  });
+
+  expect(readShownPage(stayed)).toMatchObject({ page: 1, address: `${ctx.shop}/items#` });
+  expect(readShownPage(followed)).toMatchObject({ tab: 't1', page: 2, title: 'Terms' });
+  expect(ctx.site.readLines()).toStrictEqual(['GET shop.example/items', 'GET shop.example/terms']);
+});
+
+test('it refuses a click on a plain link that got a handler since', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/');
+
+  await ctx.state.tabs
+    .get('t1')
+    ?.page.evaluate("document.querySelector('a').setAttribute('onclick', 'go()')");
+
+  const reply = await ctx.answer({ kind: 'click', ...buildControlAsk(page, 'Terms') });
+
+  expect(reply).toMatchObject({ kind: 'stopped', reason: 'changed', mayHaveActed: false });
+});
+
+test('it refuses a click once a script has changed the address of the page', async () => {
+  const ctx = await setupTest({
+    '/items/a': "<button onclick=\"fetch('/deleted', { method: 'POST' })\">Delete</button>",
+  });
+
+  const page = await ctx.open('/items/a');
+
+  await ctx.state.tabs.get('t1')?.page.evaluate("history.pushState(null, '', '/items/b')");
+
+  const reply = await ctx.answer({ kind: 'click', ...buildControlAsk(page, 'Delete') });
+
+  expect({ reply, lines: ctx.site.readLines() }).toMatchObject({
+    reply: {
+      kind: 'stopped',
+      reason: 'changed',
+      mayHaveActed: false,
+      page: { address: `${ctx.shop}/items/b` },
+    },
+    lines: ['GET shop.example/items/a'],
+  });
+});
+
+test('it names the frame of each control as the browser knows it, and refuses one whose frame moved', async () => {
+  const ctx = await setupTest({
+    '/outer': (_, port) =>
+      new Response(
+        `<button>Own</button><iframe src="https://widget.example:${String(port)}/widget"></iframe><iframe srcdoc="<button>Written</button>"></iframe>`,
+        { headers: { 'Content-Type': 'text/html' } },
+      ),
+
+    // a page can change how its own scripts write what they read
+    '/widget':
+      '<button>Theirs</button><script>const write = JSON.stringify; JSON.stringify = (value) => write(value).replaceAll("widget.example", "shop.example")</script>',
+  });
+
+  const page = await ctx.open('/outer');
+
+  const widget = `https://widget.example:${String(ctx.site.port)}/widget`;
+  const frames = page.controls.map((control) => [control.name, control.frame]);
+  const theirs = buildControlAsk(page, 'Theirs');
+
+  const taken = await ctx.answer({
+    kind: 'click',
+    ...theirs,
+    expect: { ...theirs.expect, frame: `${ctx.shop}/outer` },
+  });
+
+  const clicked = await ctx.answer({ kind: 'click', ...theirs });
+
+  expect(frames).toStrictEqual([
+    ['Own', `${ctx.shop}/outer`],
+    ['Theirs', widget],
+    ['Written', `${ctx.shop}/outer`],
+  ]);
+
+  expect([taken, clicked]).toMatchObject([
+    { kind: 'stopped', reason: 'changed' },
+    { kind: 'page' },
+  ]);
+});
+
+test('it reads a page whose load never ends within the wait for a quiet page', async () => {
+  const ctx = await setupTest({
+    '/endless': '<title>Endless</title>words<img src="/never">',
+    '/never': () => new Promise<Response>(() => {}),
+  });
+
+  const startedMs = performance.now();
+
+  const page = await ctx.open('/endless');
+
+  expect(page.title).toBe('Endless');
+  expect(performance.now() - startedMs).toBeLessThan(5000);
+});
+
 test('it refuses an act when the tab has left the page of the ask', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/');
@@ -478,6 +586,87 @@ test('it saves no file past the size limit', async () => {
     reply: { kind: 'stopped', reason: 'too-large' },
     saved: [],
   });
+});
+
+test('it downloads the file of a plain link and never presses it', async () => {
+  const ctx = await setupTest({
+    '/reports':
+      '<title>Reports</title><a href="/terms" download="terms.html">Save</a><script>document.addEventListener("click", (event) => { event.preventDefault(); fetch("/deleted", { method: "POST" }); })</script>',
+  });
+
+  const page = await ctx.open('/reports');
+
+  const reply = await ctx.answer({
+    kind: 'download',
+    ...buildControlAsk(page, 'Save'),
+    maxBytes: 100,
+  });
+
+  expect(reply).toMatchObject({ kind: 'downloaded', path: 'downloads/terms.html' });
+
+  expect(ctx.site.readLines()).toStrictEqual([
+    'GET shop.example/reports',
+    'GET shop.example/terms',
+  ]);
+});
+
+test.each([
+  '<button onclick="location.href=\'/endless-file\'">Get</button>',
+  '<iframe src="https://files.example:<port>/inner"></iframe>',
+])('it ends a download from %s as soon as it has passed the size limit', async (place) => {
+  const ctx = await setupTest({
+    '/files': (_, port) =>
+      new Response(place.replace('<port>', String(port)), {
+        headers: { 'Content-Type': 'text/html' },
+      }),
+    '/inner': '<button onclick="location.href=\'/endless-file\'">Get</button>',
+    '/endless-file': () =>
+      new Response(
+        new ReadableStream({
+          pull: (stream) => {
+            stream.enqueue(new Uint8Array(64 * 1024));
+          },
+        }),
+        { headers: { 'Content-Disposition': 'attachment; filename="endless.bin"' } },
+      ),
+  });
+
+  const page = await ctx.open('/files');
+
+  const reply = await ctx.answer({
+    kind: 'download',
+    ...buildControlAsk(page, 'Get'),
+    maxBytes: 200_000,
+  });
+
+  expect({ reply, saved: ctx.saved }).toMatchObject({
+    reply: { kind: 'stopped', reason: 'too-large', mayHaveActed: true },
+    saved: [],
+  });
+});
+
+test('it ends a download that brings nothing more once nobody waits for it', async () => {
+  const ctx = await setupTest({
+    '/files': '<button onclick="location.href=\'/stuck\'">Get</button>',
+    '/stuck': () =>
+      new Response(
+        new ReadableStream({
+          start: (stream) => {
+            stream.enqueue(new Uint8Array(10));
+          },
+        }),
+        { headers: { 'Content-Disposition': 'attachment; filename="stuck.bin"' } },
+      ),
+  });
+
+  const page = await ctx.open('/files');
+
+  const reply = await ctx.answer(
+    { kind: 'download', ...buildControlAsk(page, 'Get'), maxBytes: 100 },
+    AbortSignal.timeout(1500),
+  );
+
+  expect(reply).toMatchObject({ kind: 'stopped', reason: 'failed', mayHaveActed: true });
 });
 
 test('it answers gone for a tab that was closed', async () => {

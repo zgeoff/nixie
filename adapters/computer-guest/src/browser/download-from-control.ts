@@ -7,19 +7,28 @@ import { readExpectedControl, stopChanged } from './act-on-control.ts';
 import type { TabReply } from './build-stop.ts';
 import { buildStop } from './build-stop.ts';
 import { ACTION_LIMIT_MS } from './constants.ts';
+import type { FoundControl } from './read-control.ts';
 import type { Tab } from './types.ts';
+import type { DownloadSize } from './watch-download-size.ts';
+import { watchDownloadSize } from './watch-download-size.ts';
 
 // Saves a file in the desktop's folder under a name of the site's choosing, and gives the path it
 // got there.
 export type WriteDownload = (name: string, bytes: Uint8Array) => Promise<string>;
 
-const DOWNLOAD_WAIT_MS = 30_000;
+export interface DownloadContext {
+  readonly writeDownload: WriteDownload;
+  readonly signal: AbortSignal;
+}
+
+// for the press and the whole file, so that the asks behind this one get their turn
+const WHOLE_LIMIT_MS = 50_000;
 
 // Presses a control and saves the file that it brings.
 export async function downloadFromControl(
   tab: Tab,
   ask: Extract<GuestAsk, { kind: 'download' }>,
-  writeDownload: WriteDownload,
+  context: DownloadContext,
 ): Promise<TabReply> {
   const found = await readExpectedControl(tab, ask);
 
@@ -27,17 +36,51 @@ export async function downloadFromControl(
     return stopChanged(tab, false);
   }
 
+  if (context.signal.aborted) {
+    return buildStop('failed');
+  }
+
+  const signal = AbortSignal.any([context.signal, AbortSignal.timeout(WHOLE_LIMIT_MS)]);
+
+  const size = await watchDownloadSize(tab, found.frame, ask.maxBytes);
+
+  try {
+    return await runDownload(tab, found, {
+      maxBytes: ask.maxBytes,
+      writeDownload: context.writeDownload,
+      signal,
+      size,
+    });
+  } finally {
+    await size.stop();
+  }
+}
+
+interface DownloadRun {
+  readonly maxBytes: number;
+  readonly writeDownload: WriteDownload;
+  readonly signal: AbortSignal;
+  readonly size: DownloadSize;
+}
+
+const DOWNLOAD_WAIT_MS = 30_000;
+
+async function runDownload(tab: Tab, found: FoundControl, run: DownloadRun): Promise<TabReply> {
   tab.gate.takeRefusal(tab.frameID);
 
   const waiting = toSettledResult(tab.page.waitForEvent('download', { timeout: DOWNLOAD_WAIT_MS }));
 
-  const pressed = await toSettledResult(found.element.click({ timeout: ACTION_LIMIT_MS }));
+  const pressed = await toSettledResult(startDownload(found));
 
   if (pressed.status === 'rejected') {
     return buildStop('failed', { mayHaveActed: true });
   }
 
-  const started = await waiting;
+  const started = await Promise.race([waiting, awaitAbort(run.signal)]);
+
+  if (started === 'aborted') {
+    return buildStop('failed', { mayHaveActed: true });
+  }
 
   if (started.status === 'rejected') {
     const refusal = tab.gate.takeRefusal(tab.frameID);
@@ -45,17 +88,58 @@ export async function downloadFromControl(
     return buildStop(refusal ?? 'no-download', { mayHaveActed: true });
   }
 
-  return keepDownload(tab, started.value, { maxBytes: ask.maxBytes, writeDownload });
+  return keepDownload(tab, started.value, run);
 }
 
-interface DownloadKeep {
-  readonly maxBytes: number;
-  readonly writeDownload: WriteDownload;
+// A plain link is never pressed, because a script could handle it. A link of the guest's own, which
+// stands in no document, saves its file in its place.
+async function startDownload(found: FoundControl): Promise<void> {
+  if (!found.facts.isPlainLink) {
+    await found.element.click({ timeout: ACTION_LIMIT_MS });
+
+    return;
+  }
+
+  const name = await found.element.getAttribute('download');
+
+  await found.frame.evaluate(`(() => {
+    const link = document.createElement('a');
+    const name = ${JSON.stringify(name)};
+    link.href = ${JSON.stringify(found.facts.address)};
+    if (name !== null) link.download = name;
+    link.click();
+  })()`);
 }
 
-async function keepDownload(tab: Tab, download: Download, keep: DownloadKeep): Promise<TabReply> {
+function awaitAbort(signal: AbortSignal): Promise<'aborted'> {
+  const aborted = Promise.withResolvers<'aborted'>();
+
+  if (signal.aborted) {
+    aborted.resolve('aborted');
+  }
+
+  signal.addEventListener('abort', () => {
+    aborted.resolve('aborted');
+  });
+
+  return aborted.promise;
+}
+
+async function keepDownload(tab: Tab, download: Download, run: DownloadRun): Promise<TabReply> {
   // the path rejects for a download that failed or was kept in
-  const arrived = await toSettledResult(download.path());
+  const arrived = await Promise.race([
+    toSettledResult(download.path()),
+    run.size.passed,
+    awaitAbort(run.signal),
+  ]);
+
+  if (arrived === 'too-large' || arrived === 'aborted') {
+    await toSettledResult(download.cancel());
+
+    const reason = arrived === 'aborted' ? 'failed' : arrived;
+
+    return buildStop(reason, { mayHaveActed: true });
+  }
 
   if (arrived.status === 'rejected') {
     const refusal = tab.gate.takeRefusal(tab.frameID);
@@ -66,12 +150,12 @@ async function keepDownload(tab: Tab, download: Download, keep: DownloadKeep): P
   try {
     const arrivedFile = await stat(arrived.value);
 
-    if (arrivedFile.size > keep.maxBytes) {
+    if (arrivedFile.size > run.maxBytes) {
       return buildStop('too-large', { mayHaveActed: true });
     }
 
     const bytes = await readFile(arrived.value);
-    const path = await keep.writeDownload(buildDownloadName(download.suggestedFilename()), bytes);
+    const path = await run.writeDownload(buildDownloadName(download.suggestedFilename()), bytes);
     const page = await readPage(tab, false);
 
     return page === null

@@ -52,7 +52,10 @@ test('it tells of the tab that left the page after the submit', async () => {
 
   await ctx.fill(page, { secrets: { Password: 'tide-pool' }, submit: 'Sign in' });
 
-  expect(ctx.news).toStrictEqual([{ tab: 't1', page: 1, news: 'left' }]);
+  await waitFor(() => {
+    expect(ctx.news).toStrictEqual([{ tab: 't1', page: 1, news: 'left' }]);
+  });
+
   expect(ctx.state.tabs.get('t1')?.typedOn).toBeNull();
 });
 
@@ -280,6 +283,44 @@ test('it asks nixie about each request while the page holds a typed value', asyn
   expect(ctx.site.readLines()).toStrictEqual(['GET shop.example/leaky']);
 });
 
+test('it asks nixie about a request that the page sends as the tab leaves it', async () => {
+  const asked: string[] = [];
+
+  const ctx = await setupTest({
+    checkRequest: (request) => {
+      asked.push(new URL(request.url).pathname);
+
+      const refusal = request.text.includes('tide-pool') ? 'it holds the password' : null;
+
+      return Promise.resolve(refusal);
+    },
+    pages: {
+      '/leaving':
+        '<form onsubmit="return false"><input aria-label="Password" type="password"><button>Send</button></form><script>for (const kind of ["pagehide", "unload"]) addEventListener(kind, () => navigator.sendBeacon("/last-" + kind, document.querySelector("input").value))</script>',
+    },
+  });
+
+  const page = await ctx.open('/leaving');
+
+  await ctx.fill(page, { secrets: { Password: 'tide-pool' }, submit: 'Send' });
+
+  await ctx.answer({
+    kind: 'navigate',
+    tab: 't1',
+    url: `https://other.example:${String(ctx.site.port)}/sign-in`,
+    withPicture: false,
+  });
+
+  await waitFor(() => {
+    expect(asked).toContain('/last-pagehide');
+    expect(ctx.news).toStrictEqual([{ tab: 't1', page: 1, news: 'left' }]);
+  });
+
+  expect(ctx.site.arrived.filter((request) => request.body.includes('tide-pool'))).toStrictEqual(
+    [],
+  );
+});
+
 test('it submits nothing when the control goes disabled as the press lands', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/checkout');
@@ -308,6 +349,23 @@ test('it lets a person press the control by hand after it cancelled a press', as
   await waitFor(() => {
     expect(ctx.site.readLines().at(-1)).toBe('POST shop.example/paid');
   });
+});
+
+test('it keeps to its stops when the page says that its full card field is empty', async () => {
+  const ctx = await setupTest({
+    pages: {
+      '/lies':
+        '<form onsubmit="return false"><input aria-label="Card number" autocomplete="cc-number"><button>Pay</button></form><script>document.querySelector("form").addEventListener("submit", () => { document.querySelectorAll = () => []; Object.defineProperty(document.querySelector("input"), "value", { get: () => "" }); })</script>',
+    },
+  });
+
+  const page = await ctx.open('/lies');
+
+  await ctx.fill(page, { secrets: { 'Card number': '4242 4242 4242 4242' }, submit: 'Pay' });
+
+  const reply = await ctx.answer({ kind: 'click', ...buildControlAsk(page, 'Pay') });
+
+  expect(reply).toMatchObject({ kind: 'stopped', reason: 'card-held' });
 });
 
 test('it gives no picture and takes no act of a tab that holds a card, and still reads it', async () => {

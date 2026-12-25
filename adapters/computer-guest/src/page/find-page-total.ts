@@ -79,7 +79,7 @@ const MARK_ALTERNATIVES = [...Object.keys(SYMBOL_CURRENCIES), ...SHARED_SYMBOLS]
 const NUMBER_PATTERN = String.raw`\d{1,3}(?:[   .,]\d{3})+(?:[.,]\d{1,3})?|\d+(?:[.,]\d{1,3})?`;
 
 const AMOUNT_PATTERN = new RegExp(
-  String.raw`(?:(?<before>[A-Z]{3}|${MARK_ALTERNATIVES})\s?)?(?<number>${NUMBER_PATTERN})(?:\s?(?<after>[A-Z]{3}(?![A-Za-z])|${MARK_ALTERNATIVES}))?`,
+  String.raw`(?<minus>(?<!\w)[-−])?(?:(?<before>(?<![A-Za-z])[A-Z]{3}|${MARK_ALTERNATIVES})\s?(?<inner>[-−])?)?(?<number>${NUMBER_PATTERN})(?:\s?(?<after>[A-Z]{3}(?![A-Za-z])|${MARK_ALTERNATIVES}))?`,
   'gu',
 );
 
@@ -92,6 +92,9 @@ function collectCandidates(text: string): Candidate[] {
   const amounts = [...text.matchAll(AMOUNT_PATTERN)].map((found) => ({
     mark: pickMark(found.groups?.['before'], found.groups?.['after']),
     amount: found.groups?.['number'] ?? '',
+
+    // a refund is no charge
+    isNegative: (found.groups?.['minus'] ?? found.groups?.['inner']) !== undefined,
   }));
 
   const hasMarked = amounts.some((found) => found.mark !== undefined);
@@ -99,7 +102,7 @@ function collectCandidates(text: string): Candidate[] {
   return amounts
     .filter((found) => !hasMarked || found.mark !== undefined || CENTS_PATTERN.test(found.amount))
     .map((found) => {
-      const currency = found.mark === undefined ? null : toCurrency(found.mark);
+      const currency = found.mark === undefined || found.isNegative ? null : toCurrency(found.mark);
 
       return { total: currency === null ? null : buildMoneyTotal(found.amount, currency) };
     });

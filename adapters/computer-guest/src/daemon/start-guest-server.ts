@@ -77,13 +77,13 @@ interface LastAsk {
 
 const LAST_REPLY_LIMIT_MS = 2000;
 
-const FAILED_REPLY: GuestReply = {
+const FAILED_REPLY = {
   kind: 'stopped',
   reason: 'failed',
   mayHaveActed: true,
   page: null,
   front: null,
-};
+} as const satisfies GuestReply;
 
 // Serves the desktop to every bridge that connects. One ask runs at a time, whichever connection it
 // came from, and the screen of each watcher goes on meanwhile.
@@ -211,20 +211,33 @@ export async function startGuestServer(options: GuestServerOptions): Promise<Gue
 
     connection.asks.set(id, controller);
 
-    const reply = await turns.runInTurn(() => answerAsk(connection, asked, controller.signal));
+    const reply = await turns.runInTurn(async () => {
+      const answered = await answerAsk(connection, asked, controller.signal);
+
+      // nixie copies the disk or stops the computer once it hears back, so its reply comes last. The
+      // end begins within this turn, so no ask that waits behind it runs.
+      if (asked.ask.kind === 'end') {
+        ending.lastAsk ??= { socket: connection.socket, id };
+
+        ignoreRejection(stop(), 'the exit follows whatever failed');
+      }
+
+      return answered;
+    });
 
     connection.asks.delete(id);
 
-    // nixie copies the disk or stops the computer once it hears back, so its reply comes last
     if (asked.ask.kind === 'end') {
-      ending.lastAsk ??= { socket: connection.socket, id };
-
-      await stop();
-
       return;
     }
 
-    if (reply !== null && !controller.signal.aborted) {
+    if (reply === null && ending.done !== null) {
+      sendMessage(connection.socket, {
+        kind: 'reply',
+        id,
+        reply: { ...FAILED_REPLY, mayHaveActed: false },
+      });
+    } else if (reply !== null && !controller.signal.aborted) {
       sendMessage(connection.socket, { kind: 'reply', id, reply });
     }
   };

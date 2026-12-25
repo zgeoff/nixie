@@ -1,18 +1,20 @@
 import type { Front, GuestAsk } from '@heynixie/computer-wire';
 import type { Clock } from '@zgeoff/std';
 import { toSettledResult } from '@zgeoff/std';
+import type { Page } from 'playwright-core';
 import { match } from 'ts-pattern';
 import type { TabReply } from '../browser/build-stop.ts';
 import { buildStop } from '../browser/build-stop.ts';
 import { probeCardShown } from '../browser/probe-card-shown.ts';
 import type { Picture } from '../page/take-picture.ts';
 import { readPicture } from '../page/take-picture.ts';
+import { buildKeyNames } from './build-key-names.ts';
 import { parseChord } from './parse-chord.ts';
 import type { ScreenCheck } from './pick-screen-refusal.ts';
 import { pickScreenRefusal } from './pick-screen-refusal.ts';
 import type { Screen } from './read-front.ts';
 import { describeFront, readTarget } from './read-front.ts';
-import type { Chord, ScreenSelection } from './types.ts';
+import type { Chord, ScreenSelection, ScreenTarget } from './types.ts';
 
 export type ScreenAsk = Extract<
   GuestAsk,
@@ -86,14 +88,19 @@ async function actOnScreen(
   }
 
   const driver = options.driver;
+  const page = findPage(options, front);
 
   await match(ask)
     .with({ kind: 'screen-click' }, (click) => driver.click(click.x, click.y, click.button))
     .with({ kind: 'screen-scroll' }, (scroll) => driver.scroll(scroll.x, scroll.y, scroll.by))
     .with({ kind: 'screen-type', typed: { kind: 'text' } }, (type) =>
-      driver.typeText(type.typed.text),
+      page === null ? driver.typeText(type.typed.text) : page.keyboard.type(type.typed.text),
     )
-    .with({ kind: 'screen-type' }, () => driver.pressChord(planned.chord))
+    .with({ kind: 'screen-type' }, () =>
+      page === null
+        ? driver.pressChord(planned.chord)
+        : page.keyboard.press(buildKeyNames(planned.chord, 'browser')),
+    )
     .exhaustive();
 
   await options.clock.sleep(options.settleMs);
@@ -144,4 +151,12 @@ function isExpectedFront(front: Front, expected: ScreenActAsk['expect']): boolea
     .with({ kind: 'terminal' }, () => front.kind === 'terminal')
     .with({ kind: 'other' }, (other) => front.kind === 'other' && front.window === other.window)
     .exhaustive();
+}
+
+// The page that a browser window shows, or null for any other window. Keys go to the page itself, so
+// none reaches the address bar when the focus was left there.
+function findPage(options: ScreenAnswererOptions, target: ScreenTarget): Page | null {
+  const id = target.binding.tab;
+
+  return id === undefined ? null : (options.findBrowser()?.tabs.get(id)?.page ?? null);
 }

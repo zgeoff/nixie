@@ -56,10 +56,8 @@ export const VNC_SOCKET_PATH = `${VNC_SOCKET_FOLDER}/vnc.sock`;
 // second of the first try, and a supervised restart waits a second more.
 export const VNC_CONNECT_WAIT_MS = 5000;
 
-// Where xterm logs what the terminal shows, in a folder that only the terminal account and the guest
-// open. A hand-back reads the last lines of it to tell the assistant what the screen held.
-export const TERMINAL_LOG_FOLDER = '/var/lib/nixie-terminal';
-export const TERMINAL_LOG_PATH = `${TERMINAL_LOG_FOLDER}/terminal.log`;
+// The home of the terminal app, which is not there, so the app reads no settings of its account's.
+export const NO_HOME = '/nonexistent';
 
 // the memory that the terminal's processes and every command share, so a heavy command ends itself
 // before it takes Chromium's memory

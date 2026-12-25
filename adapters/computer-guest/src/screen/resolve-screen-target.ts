@@ -75,11 +75,12 @@ async function readTabs(tabs: ScreenTabs): Promise<ReadTab[]> {
 }
 
 // The viewport's top on the display is the window's top plus the height that its tab strip and
-// address bar take, which the page reads as the gap between its outer and inner height.
+// address bar take, which the page reads as the gap between its outer and inner height. The inner
+// height is in the page's own pixels, which its zoom makes larger or smaller than the display's.
 const READ_PAGE_SCRIPT = `JSON.stringify({
   title: document.title,
   isVisible: document.visibilityState === 'visible',
-  pageTop: Math.round(window.screenY + window.outerHeight - window.innerHeight),
+  pageTop: Math.round(window.screenY + window.outerHeight - window.innerHeight * window.devicePixelRatio),
   left: window.screenX,
   top: window.screenY,
   width: window.outerWidth,

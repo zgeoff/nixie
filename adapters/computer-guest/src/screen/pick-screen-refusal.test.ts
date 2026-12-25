@@ -29,6 +29,7 @@ test.each([
   'ctrl+t',
   'ctrl+n',
   'ctrl+shift+n',
+  'alt+shift+t',
   'shift+ctrl+n',
   'CTRL+L',
 ])('it refuses the chord %s on a browser window', (keys) => {

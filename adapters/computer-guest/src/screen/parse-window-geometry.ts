@@ -18,11 +18,19 @@ export function parseWindowGeometry(output: string): WindowGeometry | null {
     return null;
   }
 
-  return { x, y, width, height, isViewable: /Map State:\s*IsViewable/u.test(output) };
+  return { x, y, width, height, isViewable: findLast(output, 'Map State') === 'IsViewable' };
 }
 
 function findNumber(output: string, label: string): number | null {
-  const found = new RegExp(`${label}:\\s*(?<value>-?\\d+)`, 'u').exec(output);
+  const value = findLast(output, label);
 
-  return found?.groups?.['value'] === undefined ? null : Number(found.groups['value']);
+  return value === null || !/^-?\d+$/u.test(value) ? null : Number(value);
+}
+
+// The window's title stands before every value, and can hold lines that read like one, so the last
+// line with a label counts.
+function findLast(output: string, label: string): string | null {
+  const lines = [...output.matchAll(new RegExp(`^\\s*${label}:\\s*(?<value>\\S+)\\s*$`, 'gmu'))];
+
+  return lines.at(-1)?.groups?.['value'] ?? null;
 }

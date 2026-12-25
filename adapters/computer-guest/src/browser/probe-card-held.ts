@@ -1,3 +1,4 @@
+import { evaluateIsolatedInFrames } from '../screen/evaluate-isolated-in-frames.ts';
 import type { Tab } from './types.ts';
 
 // Whether an input that names a card part holds a value. A list always holds one, and only ever a
@@ -13,19 +14,10 @@ export async function probeCardHeld(tab: Tab): Promise<boolean> {
     return false;
   }
 
-  const held = await Promise.all(
-    tab.page.frames().map(async (frame) => {
-      try {
-        const holdsValue: unknown = await frame.evaluate(HOLDS_VALUE_SCRIPT);
+  // out of reach of the page's own scripts, which could say that a full field is empty
+  const held = await evaluateIsolatedInFrames(tab.page, HOLDS_VALUE_SCRIPT);
 
-        return holdsValue === true;
-      } catch {
-        return false;
-      }
-    }),
-  );
-
-  tab.holdsCard = held.some(Boolean);
+  tab.holdsCard = held.includes(true);
 
   return tab.holdsCard;
 }

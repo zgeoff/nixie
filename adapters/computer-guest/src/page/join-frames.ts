@@ -13,7 +13,7 @@ export interface FrameSnapshot {
 
   // the frame's words, with the place of each frame inside it as its index between two marks
   readonly text: string;
-  readonly controls: readonly (Omit<PageControl, 'point'> & { readonly box: Box })[];
+  readonly controls: readonly (Omit<PageControl, 'frame' | 'point'> & { readonly box: Box })[];
 
   // the number of the next new control name
   readonly next: number;
@@ -59,7 +59,7 @@ function joinFrame(
   const controls = frame.controls.map((held) => {
     const { box, ...control } = held;
 
-    return { ...control, point: pickPoint(box, place) };
+    return { ...control, frame: frame.address, point: pickPoint(box, place) };
   });
 
   const inner = new Map(

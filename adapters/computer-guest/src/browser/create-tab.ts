@@ -32,7 +32,7 @@ export async function createTab(state: BrowserState, page: Page): Promise<Tab> {
     if (navigated.frame.parentId === undefined) {
       tab.documents += 1;
 
-      leaveTyped(tab);
+      leaveTyped(state, tab);
     }
   });
 
@@ -75,7 +75,7 @@ export async function createTab(state: BrowserState, page: Page): Promise<Tab> {
   page.on('close', () => {
     state.tabs.delete(id);
 
-    leaveTyped(tab);
+    leaveTyped(state, tab);
     ignoreRejection(session.detach(), 'the page took its session with it');
   });
 
@@ -84,14 +84,27 @@ export async function createTab(state: BrowserState, page: Page): Promise<Tab> {
   return tab;
 }
 
-// Nothing that nixie typed is left once the tab shows another document.
-function leaveTyped(tab: Tab): void {
+// how long the scripts of a page that a tab left can still send something
+const LAST_REQUESTS_MS = 2000;
+
+// Nothing that nixie typed is left once the tab shows another document. Chromium runs the last
+// scripts of the old page after that, so nixie hears of it, and stops checking requests, only later.
+function leaveTyped(state: BrowserState, tab: Tab): void {
   const onLeft = tab.onLeft;
 
   tab.typedOn = null;
   tab.holdsCard = false;
   tab.onLeft = null;
-  onLeft?.();
+
+  if (onLeft !== null) {
+    state.leavingPages += 1;
+
+    setTimeout(() => {
+      state.leavingPages -= 1;
+
+      onLeft();
+    }, LAST_REQUESTS_MS);
+  }
 }
 
 function isPageLoad(request: Request, page: Page): boolean {

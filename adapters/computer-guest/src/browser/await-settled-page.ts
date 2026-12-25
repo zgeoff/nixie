@@ -1,20 +1,25 @@
 import { toSettledResult } from '@zgeoff/std';
-import { ACTION_LIMIT_MS } from './constants.ts';
 import type { Tab } from './types.ts';
 
 const POLL_MS = 250;
-const ROUND_LIMIT = 100;
+
+// the longest wait in all, for a tab that goes from page to page or a page that never ends
+const WHOLE_LIMIT_MS = 20_000;
 
 // Waits until the page has loaded, has no fetch under way, and its text reads the same twice in a
 // row. A page that never goes quiet goes on after the limit. The limit starts again on a new page,
 // and a page load that is under way doesn't count towards it.
 export async function awaitSettledPage(tab: Tab, quietMs: number): Promise<void> {
   const state = { waitedMs: 0, text: '' };
+  const startedMs = performance.now();
 
-  for (let round = 0; round < ROUND_LIMIT && state.waitedMs < quietMs; round += 1) {
+  while (state.waitedMs < quietMs && performance.now() - startedMs < WHOLE_LIMIT_MS) {
+    const roundMs = performance.now();
     const documents = tab.documents;
 
-    await toSettledResult(tab.page.waitForLoadState('load', { timeout: ACTION_LIMIT_MS }));
+    await toSettledResult(
+      tab.page.waitForLoadState('load', { timeout: Math.ceil(quietMs - state.waitedMs) }),
+    );
 
     const text = await readText(tab);
 
@@ -24,18 +29,18 @@ export async function awaitSettledPage(tab: Tab, quietMs: number): Promise<void>
       return;
     }
 
-    if (documents !== tab.documents) {
-      state.waitedMs = 0;
-    } else if (!isLoading) {
-      state.waitedMs += POLL_MS;
-    }
-
     state.text = text;
 
     const waited = await toSettledResult(tab.page.waitForTimeout(POLL_MS));
 
     if (waited.status === 'rejected') {
       return;
+    }
+
+    if (documents !== tab.documents) {
+      state.waitedMs = 0;
+    } else if (!isLoading) {
+      state.waitedMs += performance.now() - roundMs;
     }
   }
 }

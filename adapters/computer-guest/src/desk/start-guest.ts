@@ -1,4 +1,4 @@
-import { chown, mkdir } from 'node:fs/promises';
+import { lchown, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { GUEST_PROXY_PORT, GUEST_TUNNEL_PORT } from '@heynixie/sandbox';
 import type { Clock } from '@zgeoff/std';
@@ -24,7 +24,6 @@ import {
   SHOT_FOLDER,
   TERMINAL_ACCOUNT,
   TERMINAL_CGROUP_NAME,
-  TERMINAL_LOG_PATH,
   TERMINAL_MEMORY_LIMIT_BYTES,
   VNC_CONNECT_WAIT_MS,
   VNC_SOCKET_PATH,
@@ -46,7 +45,6 @@ import { BRIDGE_PORT, buildUnshareArgv } from '../shell/build-unshare-argv.ts';
 import { makeShellAnswerer } from '../shell/make-shell-answerer.ts';
 import { startProxySocket } from '../shell/start-proxy-socket.ts';
 import { makeSeparateAccount } from '../shell/terminal-account.ts';
-import { makeTerminalTextReader } from '../takeover/make-terminal-text-reader.ts';
 import { connectVNC } from '../vnc/connect-vnc.ts';
 import { makeDesk } from './make-desk.ts';
 
@@ -210,7 +208,6 @@ export async function startGuest(start: GuestStart): Promise<void> {
         shell,
         connectScreen: (events) =>
           connectVNC({ path: VNC_SOCKET_PATH, waitMs: VNC_CONNECT_WAIT_MS }, events),
-        readTerminalText: makeTerminalTextReader(TERMINAL_LOG_PATH),
         clock: start.clock,
       }),
     stopDesktop,
@@ -234,5 +231,5 @@ async function removeDesktop(clock: Clock): Promise<void> {
 // they left in its place, so root never changes the owner of what a link points at.
 async function restoreFilesFolder(folder: string): Promise<void> {
   await mkdir(folder, { mode: 0o700 });
-  await chown(folder, TERMINAL_ACCOUNT.uid, TERMINAL_ACCOUNT.gid);
+  await lchown(folder, TERMINAL_ACCOUNT.uid, TERMINAL_ACCOUNT.gid);
 }

@@ -352,6 +352,42 @@ test('it answers the ask to end only once the browser and the desktop have stopp
   expect({ heard, reply }).toStrictEqual({ heard: ['ready'], reply: { kind: 'done' } });
 });
 
+test('it runs no ask that waits behind the end, and says that it did not act', async () => {
+  const ctx = await setupTest();
+
+  const ending = ctx.connect();
+  const acting = ctx.connect();
+
+  await ending.greet();
+  await acting.greet();
+
+  acting.startAsk(ctx.run);
+
+  await waitFor(() => {
+    expect(ctx.desk.calls).toStrictEqual(['run']);
+  });
+
+  const last = ending.startAsk({ kind: 'end' });
+
+  // the server hears the ask after the end, which it answers with a hello of its own
+  await ctx.connect().greet();
+
+  const behind = acting.startAsk({ kind: 'close', tab: 't1' });
+
+  await ctx.connect().greet();
+
+  ctx.desk.release();
+
+  const replies = await Promise.all([ending.readReply(last), acting.readReply(behind)]);
+
+  expect(ctx.desk.calls).toStrictEqual(['run', 'end', 'stopped', 'desktop stopping']);
+
+  expect(replies).toMatchObject([
+    { kind: 'done' },
+    { kind: 'stopped', reason: 'failed', mayHaveActed: false },
+  ]);
+});
+
 test('it says that the end failed when the desktop did not stop', async () => {
   const ctx = await setupTest({
     stopDesktop: () => Promise.reject(new Error('a process stayed')),

@@ -2,6 +2,7 @@ import type { GuestAsk } from '@heynixie/computer-wire';
 import { toSettledResult } from '@zgeoff/std';
 import type { ElementHandle } from 'playwright-core';
 import { readPage } from '../page/read-page.ts';
+import { toFrameAddress } from '../page/to-frame-address.ts';
 import { awaitSettledPage } from './await-settled-page.ts';
 import type { TabReply } from './build-stop.ts';
 import { buildStop } from './build-stop.ts';
@@ -73,6 +74,10 @@ export async function readExpectedControl(
 
   const isSame =
     found !== null &&
+    tab.documents === ask.page &&
+    tab.page.url() === ask.expect.pageAddress &&
+    toFrameAddress(found.frame) === ask.expect.frame &&
+    found.facts.isPlainLink === ask.expect.isPlainLink &&
     found.facts.role === ask.expect.role &&
     found.facts.name === ask.expect.name &&
     found.facts.address === ask.expect.address;

@@ -44,6 +44,10 @@ export interface BrowserState {
   // of an earlier one.
   lastTab: number;
 
+  // How many pages that held a typed value a tab has only just left. Such a page can still send a
+  // last request.
+  leavingPages: number;
+
   // true while an ask opens a tab, so the tab is not taken for one that a person opened
   isOpening: boolean;
 }

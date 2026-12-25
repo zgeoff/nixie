@@ -1,1 +1,1 @@
-export { COMPUTER_GUEST_ARGV } from './constants.ts';
+export { writeComputerGuest } from './build/write-computer-guest.ts';

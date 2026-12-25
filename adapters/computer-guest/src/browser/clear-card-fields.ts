@@ -1,3 +1,4 @@
+import { evaluateIsolatedInFrames } from '../screen/evaluate-isolated-in-frames.ts';
 import type { Tab } from './types.ts';
 
 const CLEAR_SCRIPT = `(() => {
@@ -13,7 +14,5 @@ const CLEAR_SCRIPT = `(() => {
 // Empties every field of the tab that names a card part, in every frame, so a payment that ended
 // before its click leaves no card number on the page
 export async function clearCardFields(tab: Tab): Promise<void> {
-  await Promise.all(
-    tab.page.frames().map((frame) => frame.evaluate(CLEAR_SCRIPT).catch(() => null)),
-  );
+  await evaluateIsolatedInFrames(tab.page, CLEAR_SCRIPT);
 }

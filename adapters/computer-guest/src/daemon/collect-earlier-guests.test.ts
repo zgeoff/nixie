@@ -5,7 +5,7 @@ test('it collects another guest of the same program and user, whatever its other
   const guests = collectEarlierGuests(
     [
       { pid: 7, uid: 0, argv: ['bun', '/opt/nixie/guest.js', 'serve'] },
-      { pid: 5, uid: 0, argv: ['bun', '/opt/nixie/guest.js', 'serve', '--idle-ms=900'] },
+      { pid: 5, uid: 0, argv: ['bun', '/opt/nixie/guest.js', 'serve', '--again'] },
       { pid: 6, uid: 0, argv: ['bun', '/opt/nixie/guest.js', 'connect'] },
       { pid: 8, uid: 1002, argv: ['bun', '/opt/nixie/guest.js', 'serve'] },
       { pid: 9, uid: 0, argv: ['setsid', '--fork', 'bun', '/opt/nixie/guest.js', 'serve'] },

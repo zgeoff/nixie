@@ -19,6 +19,10 @@ test.each([
   { text: 'Total $8.00 CAD', expected: '8.00 CAD' },
   { text: 'Total EUR 8.00 AUDIT', expected: '8.00 EUR' },
   { text: 'Total US$8.00', expected: '8.00 USD' },
+  { text: 'TOTAL 8.00 €', expected: '8.00 EUR' },
+  { text: 'TOTAL\n8.00 €', expected: '8.00 EUR' },
+  { text: 'Total - €8.00', expected: '8.00 EUR' },
+  { text: 'Total (2-5 days) €8.00', expected: '8.00 EUR' },
 ])('#findPageTotal reads $expected from the text', (row) => {
   expect(findPageTotal(row.text)).toBe(row.expected);
 });
@@ -51,6 +55,9 @@ test.each([
     name: 'a higher amount before its label on the next line',
     text: 'Order total 8.00 USD\n80.00 USD due today',
   },
+  { name: 'a refund', text: 'Total\n-€5.00' },
+  { name: 'a refund with its minus after the symbol', text: 'Total €-5.00' },
+  { name: 'a refund with its minus before the number', text: 'Total −5.00 €' },
   { name: 'no text', text: '' },
 ])('#findPageTotal finds no total for $name', (row) => {
   expect(findPageTotal(row.text)).toBeNull();

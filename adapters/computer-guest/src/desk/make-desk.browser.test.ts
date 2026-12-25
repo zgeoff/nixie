@@ -19,6 +19,7 @@ function setupTest(firstTab = 1) {
           { headers: { 'Content-Type': 'text/html; charset=utf-8' } },
         ),
       '/receipt': '<p>Paid in full</p><input value="4242">',
+      '/notes': '<h1>Notes</h1><div contenteditable>draft</div>',
       '/account': '<input type="password" aria-label="Password">',
     },
     firstTab,
@@ -100,7 +101,14 @@ test('it saves a download among the files, and names a second one apart', async 
     tab: 't1',
     page: page.page,
     control: link?.control ?? '',
-    expect: { role: link?.role ?? '', name: link?.name ?? '', address: link?.address ?? null },
+    expect: {
+      role: link?.role ?? '',
+      name: link?.name ?? '',
+      address: link?.address ?? null,
+      isPlainLink: link?.isPlainLink ?? false,
+      frame: page.address,
+      pageAddress: page.address,
+    },
     maxBytes: 1000,
   } as const;
 
@@ -171,6 +179,18 @@ test('it hands back each site once, with the tabs and the text of the page in fr
     front: { kind: 'browser', tab: 't1' },
     text: 'Tools',
   });
+});
+
+test('it leaves out of a hand-back the words that a person can edit', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('/notes');
+  await ctx.ask({ kind: 'take-over' });
+  await ctx.listPages()[0]?.fill('[contenteditable]', 'my own words');
+
+  const reply = await ctx.ask({ kind: 'hand-back' });
+
+  expect(reply).toMatchObject({ kind: 'handed-back', text: 'Notes' });
 });
 
 test('it says at a hand-back that the browser ended meanwhile', async () => {

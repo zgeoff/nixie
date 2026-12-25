@@ -130,6 +130,16 @@ test('it gives a command no route out except the proxy', async () => {
   expect(reply).toMatchObject({ stdout: { text: '0\n0\n' } });
 });
 
+test('it lets no command take its own /proc away and see the processes under it', async () => {
+  const ctx = await setupTest();
+
+  const reply = await ctx.run(
+    'umount --lazy /proc 2>/dev/null; echo $?; mount --bind / /mnt 2>/dev/null; echo $?; ps -e | wc -l',
+  );
+
+  expect(reply).toMatchObject({ stdout: { text: expect.stringMatching(/^32\n32\n\d\n$/u) } });
+});
+
 test('it shows a command only its own processes', async () => {
   const ctx = await setupTest();
   const reply = await ctx.run(`ls /proc | grep -c '^${String(process.pid)}$'; ps -e | wc -l`);

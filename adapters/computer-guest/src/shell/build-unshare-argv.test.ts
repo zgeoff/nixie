@@ -5,7 +5,7 @@ function setupTest() {
   return { script: '/opt/nixie/bridge.js', socketPath: '/run/nixie-computer/proxy.sock' };
 }
 
-test('it puts a command in new user, network, process and mount namespaces, with its own /proc, behind the bridge to the proxy', () => {
+test('it puts a command in new user, network, process and mount namespaces, with its own /proc that it cannot take away, behind the bridge to the proxy', () => {
   const ctx = setupTest();
 
   expect(buildUnshareArgv(ctx, ['bash', '-lc', 'ls'], 'closed')).toStrictEqual([
@@ -18,6 +18,10 @@ test('it puts a command in new user, network, process and mount namespaces, with
     '--mount-proc',
     '--fork',
     '--kill-child',
+    'sh',
+    '-c',
+    'ip link set lo up && exec unshare --user --map-root-user --mount "$@"',
+    'sh',
     process.execPath,
     '/opt/nixie/bridge.js',
     '/run/nixie-computer/proxy.sock',

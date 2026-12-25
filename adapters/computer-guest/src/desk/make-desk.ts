@@ -28,7 +28,6 @@ export interface DeskOptions {
   readonly driver: DesktopDriver;
   readonly shell: ShellAnswerer;
   readonly connectScreen: ConnectVNC;
-  readonly readTerminalText: () => Promise<string>;
   readonly clock: Clock;
 }
 
@@ -57,12 +56,7 @@ export function makeDesk(options: DeskOptions): Desk {
     settleMs: SCREEN_SETTLE_MS,
   });
 
-  const hold = makeHold({
-    keeper,
-    screen,
-    originLog,
-    readTerminalText: options.readTerminalText,
-  });
+  const hold = makeHold({ keeper, screen, originLog });
 
   const answerBrowser = async (ask: BrowserAsk, signal: AbortSignal): Promise<TabReply> => {
     // a tab closes with its browser, so only a new one starts it
