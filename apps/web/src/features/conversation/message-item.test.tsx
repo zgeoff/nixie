@@ -64,6 +64,30 @@ test("it shows the last error in a failed task's message without the marks for t
   expect(error.textContent).toBe('The last error:\nthe kettle model refused it');
 });
 
+test('it shows a reminder as plain text, with its name and its time on lines of their own', () => {
+  const stub = buildStubNixie({});
+
+  const text =
+    'Reminder: Call the dentist about the **crown**.\nName: Dentist\nIt was set for Tue 9 Mar, 03:00, Lisbon.';
+
+  const rendered = render(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      message={{
+        messageID: 'msg-1',
+        atMs: 1_800_000_000_000,
+        author: { kind: 'sender', sender: 'reminders' },
+        state: 'present',
+        text,
+      }}
+      onForgotten={() => {}}
+    />,
+    { nixie: stub.nixie },
+  );
+
+  expect(rendered.getByText(/^Reminder:/u).textContent).toBe(text);
+});
+
 test("it puts a message's forget above its files, which can grow as they load", () => {
   const stub = buildStubNixie({});
 

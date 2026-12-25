@@ -41,6 +41,7 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
   const message = props.message;
   const modules = useWebModules();
   const isYours = message.author.kind === 'actor' && message.author.actorID === props.actors.youID;
+  const isReminder = message.author.kind === 'sender' && message.author.sender === 'reminders';
   const fileView = modules.find((module) => module.FileView !== undefined)?.FileView;
 
   // kept past the forget that drops its words
@@ -63,7 +64,7 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
 
           return (
             <>
-              {isYours ? (
+              {isYours || isReminder ? (
                 <span className={ownerText}>{present.text}</span>
               ) : (
                 <ReplyText
