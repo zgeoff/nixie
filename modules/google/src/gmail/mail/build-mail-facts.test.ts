@@ -44,6 +44,17 @@ test('it reads the people, the subject and the chain of a mail from its headers'
   });
 });
 
+test('it keeps the 100 nearest of the mails that a mail answers', () => {
+  const ctx = setupTest();
+  const ids = Array.from({ length: 150 }, (_, index) => `${String(index)}@example.org`);
+
+  const facts = ctx.readFacts([
+    { name: 'References', value: ids.map((id) => `<${id}>`).join(' ') },
+  ]);
+
+  expect(facts.references).toStrictEqual(ids.slice(50).toReversed());
+});
+
 test.each([
   ['a repeat', 'a@example.org, A@example.org', ['a@example.org']],
   ['a group with no address', 'undisclosed-recipients:;', []],

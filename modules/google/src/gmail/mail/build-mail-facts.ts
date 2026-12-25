@@ -4,6 +4,7 @@ import type { MailFacts } from './mail-facts.ts';
 
 const MOST_SUBJECT_CHARS = 1000;
 const MOST_FROM_CHARS = 1000;
+const MOST_REFERENCES = 100;
 
 export function buildMailFacts(message: GmailMessage): MailFacts {
   const headers: MailHeaders = message.payload?.headers ?? new Map();
@@ -22,7 +23,7 @@ export function buildMailFacts(message: GmailMessage): MailFacts {
         ...collectIDs(headers.get('in-reply-to') ?? []),
         ...collectIDs(headers.get('references') ?? []).toReversed(),
       ]),
-    ],
+    ].slice(0, MOST_REFERENCES),
     from: pick('from').slice(0, MOST_FROM_CHARS),
     fromAddress: collect('from')[0] ?? '',
     replyTo: collect('reply-to'),
@@ -33,11 +34,8 @@ export function buildMailFacts(message: GmailMessage): MailFacts {
   };
 }
 
-const MOST_IDS = 100;
-
 function collectIDs(values: readonly string[]): string[] {
   return values
     .flatMap((value) => [...value.matchAll(/<(?<id>[^<>\s]{1,998})>/gu)])
-    .map((match) => match.groups?.['id'] ?? '')
-    .slice(0, MOST_IDS);
+    .map((match) => match.groups?.['id'] ?? '');
 }
