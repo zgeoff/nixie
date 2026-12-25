@@ -139,7 +139,7 @@ interface StoryNixie {
   checkToken: (token: string) => Promise<void>; // as each request of a device does
   upload: (file: StoryUpload) => Promise<string>; // sends a file as a client does, and gives its ID
   // the sign-in page's work with passkeys and the lock
-  signedIn: () => Pick<DevicesService, 'passkeys' | 'taps' | 'recordInput' | 'unlock'>;
+  devices: () => Pick<DevicesService, 'passkeys' | 'taps' | 'recordInput' | 'unlock'>;
   runWorker: (name: string) => Promise<void>;
   failWorker: (name: string, reason: string) => Promise<void>; // a round that failed, as nixie logs it
   addRead: (read: { operation: string; input: JsonValue }) => void; // names an ID the store gave

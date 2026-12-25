@@ -37,7 +37,7 @@ async function setupTest() {
 test('it signs a device in, whose token then checks as its live session', async () => {
   const ctx = await setupTest();
   const phone = await signInDevice(ctx.nixie, 'phone');
-  const checked = await ctx.nixie.signedIn.sessions.check(phone.token, { for: 'call' });
+  const checked = await ctx.nixie.devices.sessions.check(phone.token, { for: 'call' });
 
   expect(checked).toStrictEqual({
     kind: 'live',

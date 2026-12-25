@@ -251,11 +251,11 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
 - **The poll** is a worker that asks every `options.pollIntervalMs`. After a failure it waits a
   minute, then twice as long each time, up to an hour. The poll keeps that wait itself and hands the
   kernel its `failures`, so nixie tries a new key as soon as you connect it. A worker's `backOffMs`
-  would hold the poll asleep even then. The poll uses `runsWhileHeld: 'paused'`, so it goes on in a
-  pause and waits in a restored store. Its `reaches` is the provider, `coveredBy` the action that
-  connected the number. New texts, their firings and the poll's place are one commit. The health
-  page shows a poll that keeps failing, as it shows each worker that does, so texts has no check of
-  its own.
+  would hold the poll asleep even then. The poll uses `runsWhileHeld: 'only-a-pause'`, so it goes on
+  in a pause and waits in a restored store. Its `reaches` is the provider, `coveredBy` the action
+  that connected the number. New texts, their firings and the poll's place are one commit. The
+  health page shows a poll that keeps failing, as it shows each worker that does, so texts has no
+  check of its own.
 - **For a sign-up code**, the tools' own words tell the assistant to set the wait first with a short
   window, type the code, then forget the text. When a site refuses the number, it asks you to take
   over.

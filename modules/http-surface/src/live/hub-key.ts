@@ -30,7 +30,7 @@ interface ShowRequest {
 }
 
 // Where the hub hears of the lock or the end of a session that showed nixie.
-export type ShowPorts = Pick<HTTPTransportOptions, 'log' | 'signedIn'>;
+export type ShowPorts = Pick<HTTPTransportOptions, 'log' | 'signIn'>;
 
 export interface LiveHub {
   readonly subscribe: (wantsPreviews: boolean, sessionID: string) => LiveSubscription;

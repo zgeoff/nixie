@@ -63,7 +63,7 @@ export async function startModelWords(listing: Listing) {
   });
 
   const wording: WordingOptions = {
-    threadNames: (_wired, threadID) =>
+    readThreadNames: (_wired, threadID) =>
       Promise.resolve({ other: THREAD_NAMES[threadID] ?? threadID }),
     wordRuling: renderHeld,
     ownerName: 'your human',
@@ -110,7 +110,7 @@ export async function startModelWords(listing: Listing) {
       testHost.host.readPorts((wired) =>
         surface.wordMessage(wired, message, {
           threadID: reader.threadID,
-          findOperation: () => reader.listing,
+          findListing: () => reader.listing,
         }),
       ),
   };

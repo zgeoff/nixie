@@ -22,7 +22,7 @@ export interface SurfaceHostParts {
   readonly files?: Pick<ThreadFiles, 'readInfo' | 'subjectType'>;
 
   // Left out, no operation is installed.
-  readonly findOperation?: WordsHost['findOperation'];
+  readonly findListing?: WordsHost['findListing'];
 
   // Left out, nobody reads the log.
   readonly log?: Log;
@@ -46,7 +46,7 @@ export function createSurfaceHost(parts: SurfaceHostParts): WordsHost {
     words,
     shortIDs: parts.host.shortIDs,
     read: parts.host.readPorts,
-    findOperation: parts.findOperation ?? (() => null),
+    findListing: parts.findListing ?? (() => null),
     log: parts.log ?? (() => {}),
     newFence: () => 'c0ffee123456',
     clock: { now: () => parts.nowMs ?? 0 },

@@ -1,7 +1,7 @@
 import type { ContractInputs, ContractOutputs } from '@heynixie/contract';
 import { ORPCError } from '@orpc/client';
 import { useEffect, useRef, useState } from 'react';
-import { describeCallError } from '../errors/describe-call-error.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
 import type { NixieClient } from '../types.ts';
 import { describePasskeyRefusal } from './describe-passkey-refusal.ts';
 import type { PasskeyOptions, PasskeyResponse } from './types.ts';
@@ -144,7 +144,7 @@ export function useAddPasskey(
         }
       } catch (error) {
         if (isCurrent) {
-          setMessage(describeCallError(error));
+          setMessage(describeRequestError(error));
 
           const next = isForbidden(error) ? 'blocked' : 'ready';
 
@@ -241,7 +241,7 @@ export function useAddPasskey(
       try {
         await goOn(typed);
       } catch (error) {
-        setMessage(describeCallError(error));
+        setMessage(describeRequestError(error));
       } finally {
         setStoring(false);
         setPending(false);
