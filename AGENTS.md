@@ -58,10 +58,9 @@ remove a package, change a description, or change an edge in `.oxlintrc.json`, r
 that other packages can import, so add a second one, such as `./test-utils`, only when another
 package needs it. Never add a wildcard, which exports every file.
 
-Each release publishes two packages to npm: the API contract in `libs/contract/` and the Pulumi
-component in `deploy/pulumi-k8s/`. Keep `private: true` in the `package.json` of both, because the
-release writes the published one itself. `deploy/` also holds the Compose recipe, which is no
-package.
+Each release publishes the API contract in `libs/contract/` and the Pulumi component in
+`deploy/pulumi-k8s/` to npm. Keep `private: true` in the `package.json` of both, because the release
+writes the published one itself. `deploy/` also holds the Compose recipe, which is no package.
 
 ## Packages
 
