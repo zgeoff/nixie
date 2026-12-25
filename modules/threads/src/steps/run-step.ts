@@ -388,9 +388,9 @@ type SteppingThread =
   | { readonly kind: 'open'; readonly thread: ThreadRow }
   | { readonly kind: 'over'; readonly end: StepOutcome };
 
-// The thread as the step begins, or how the step ends at once: the thread is no longer open, a hold
-// came since it was listed, or its cause was stopped. The holds and stops are read again here, so
-// one that committed since wins. A thread with no run lets its feature begin one first.
+// The thread as the step begins, or how the step ends at once: it is no longer open, it is held and
+// nobody interrupted it, or its cause was stopped. The holds and stops are read again here, so one that
+// committed since the listing wins. A thread with no run lets its feature begin one first.
 async function writeSteppingThread(
   deps: StepDeps,
   tx: WriteTx<ThreadsScope>,
@@ -404,11 +404,12 @@ async function writeSteppingThread(
 
   const before = await readCauseScope(deps, tx, thread);
 
-  if (before === 'revoked' || before === 'none') {
+  if (before === 'revoked' || (before === 'none' && thread.is_interrupted === 0)) {
     return { kind: 'over', end: before === 'revoked' ? 'revoked' : 'ended' };
   }
 
-  const stepping = await writeWokenRun(deps, tx, thread);
+  // A held thread steps only to end the turn that was interrupted, so it begins no run.
+  const stepping = before === 'none' ? thread : await writeWokenRun(deps, tx, thread);
 
   if (stepping?.state !== 'open') {
     return { kind: 'over', end: 'ended' };

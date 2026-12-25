@@ -53,7 +53,8 @@ export async function readNextThread(
 
     const state = await tx.readCauseState(collectThreadSubjects(thread));
 
-    if (pickStepScope(state.held, runner.runsWhileHeld) === 'any') {
+    // A hold keeps a turn from going on, and never from ending when you interrupt it.
+    if (thread.is_interrupted === 1 || pickStepScope(state.held, runner.runsWhileHeld) === 'any') {
       free.push(thread);
     }
   }
