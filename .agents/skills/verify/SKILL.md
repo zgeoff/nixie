@@ -93,7 +93,8 @@ These hold for every feature, so keep them here and out of each map. The help ma
   `bun verify attach`, as [the prod check](references/prod-check.md) says.
 - Run `NIXIE_VERIFY_CODE=1 bun verify up --restart` for a map that names that start variable, such
   as the [code map](references/feature-code.md). nixie then runs the model's code in Docker
-  containers. You need Docker only for these maps.
+  containers. You need Docker only for these maps and the
+  [computer map](references/feature-computer.md).
 - Find a page element by its role and accessible name, or by its text where a map says so. Wait for
   what a user would see next with `browser snapshot --until-text`. Wait for a fixed time only to
   show that nothing happens, such as a paused task that doesn't start.

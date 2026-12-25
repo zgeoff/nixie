@@ -448,6 +448,86 @@ declare module '@heynixie/contract' {
       };
     };
 
+    // Hands the computer back to the assistant, from the page that holds it.
+    // effects: computer.hand-back
+    readonly 'computer.hand-back': {
+      readonly input: {
+        readonly connectionID: string;
+      };
+      readonly output: {
+        readonly heldForMs: number;
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'already-asked'
+          | 'held'
+          | 'no-computer'
+          | 'not-asked'
+          | 'not-held'
+          | 'page-closed';
+        readonly message: string;
+      };
+    };
+
+    // Says who holds the computer, and whether the assistant asks for a take-over.
+    // effects: computer.read
+    readonly 'computer.read': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly hold: {
+          readonly sinceMs: number;
+        } | null;
+        readonly ask: {
+          // field: outside-text
+          readonly reason: string;
+          readonly askedAtMs: number;
+          readonly lapsesAtMs: number;
+        } | null;
+      };
+      readonly refusal: never;
+    };
+
+    // Takes over the computer from the assistant, in the page that shows it live.
+    // effects: computer.take-over
+    readonly 'computer.take-over': {
+      readonly input: {
+        readonly connectionID: string;
+      };
+      readonly output: {
+        readonly takenOverAtMs: number;
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'already-asked'
+          | 'held'
+          | 'no-computer'
+          | 'not-asked'
+          | 'not-held'
+          | 'page-closed';
+        readonly message: string;
+      };
+    };
+
+    // Shows the screen of the computer live. It opens over a live connection.
+    // effects: computer.watch
+    readonly 'computer.watch': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly connectionID: string;
+        readonly actionID: string;
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'already-asked'
+          | 'held'
+          | 'no-computer'
+          | 'not-asked'
+          | 'not-held'
+          | 'page-closed';
+        readonly message: string;
+      };
+    };
+
     // Forgets a message: erases its words and the records that copied them.
     // effects: conversation.forget
     readonly 'conversation.forget': {

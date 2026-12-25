@@ -35,6 +35,7 @@ test.each(['', undefined])(
         impdTokenPath: '/run/secrets/impd-token',
         image: `guest@sha256:${'a'.repeat(64)}`,
         codeImage: null,
+        computerImage: null,
         renderImage: null,
       },
     });
@@ -79,6 +80,7 @@ test('it reads every model setting, with the key and the token left in their fil
       impdTokenPath: '/run/secrets/impd-token',
       image: `guest@sha256:${'a'.repeat(64)}`,
       codeImage: null,
+      computerImage: null,
       renderImage: null,
     },
   });
@@ -141,6 +143,7 @@ test.each([
       impdTokenPath: '/run/secrets/impd-token',
       image: `guest@sha256:${'a'.repeat(64)}`,
       codeImage: null,
+      computerImage: null,
       renderImage: null,
     },
   });
@@ -292,6 +295,7 @@ test.each([
     {
       NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
       NIXIE_CODE_IMAGE: `code@sha256:${'b'.repeat(64)}`,
+      NIXIE_COMPUTER_IMAGE: `computer@sha256:${'d'.repeat(64)}`,
       NIXIE_RENDER_IMAGE: `render@sha256:${'c'.repeat(64)}`,
     },
   ],
@@ -581,4 +585,16 @@ test.each([
   expect(pickModelSettings(settings)).toMatchObject({
     settings: { home: { contextWindow: 200_000, ...row.seen } },
   });
+});
+
+test.each([
+  { title: 'the image of the computer', image: 'computer@sha256:d4', read: 'computer@sha256:d4' },
+  { title: 'an empty image as no computer', image: '', read: null },
+])('it reads $title beside the model', (row) => {
+  const settings = readNixieSettings({
+    ...setupTest().full,
+    NIXIE_COMPUTER_IMAGE: row.image,
+  }).settings;
+
+  expect(pickModelSettings(settings)).toMatchObject({ settings: { computerImage: row.read } });
 });

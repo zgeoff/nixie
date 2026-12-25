@@ -48,6 +48,9 @@ export interface NixieModelSettings {
   // tools
   readonly codeImage: string | null;
 
+  // the sandbox image of the computer, pinned by its digest; null gives nixie no computer
+  readonly computerImage: string | null;
+
   // the sandbox image that draws previews of a screen and unpacks a widget's packages, pinned by its
   // digest; null draws none and takes none
   readonly renderImage: string | null;
@@ -92,6 +95,7 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
     impdTokenPath: String(settings.NIXIE_IMPD_TOKEN_PATH),
     image: String(settings.NIXIE_MODEL_IMAGE),
     codeImage,
+    computerImage: settings.NIXIE_COMPUTER_IMAGE ?? null,
     renderImage,
   };
 

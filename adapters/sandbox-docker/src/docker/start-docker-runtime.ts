@@ -4,7 +4,7 @@ import invariant from 'tiny-invariant';
 import type { StartedRelay } from '../relay/start-relay.ts';
 import { startRelay } from '../relay/start-relay.ts';
 import { buildCreateArgv } from './build-create-argv.ts';
-import type { RootProfile } from './build-create-argv.ts';
+import type { MachineProfile, RootProfile } from './build-create-argv.ts';
 import { buildDockerGuest } from './build-docker-guest.ts';
 import { makeTurns } from './make-turns.ts';
 import { removeContainer } from './remove-container.ts';
@@ -22,9 +22,9 @@ export interface DockerRuntimeOptions {
   // the bundled relay, which a sandbox with an answer runs with the Bun in its image
   readonly relayScript: string;
 
-  // Runs each sandbox as root with these folders writable, as the code image's VM does. Left out,
-  // each runs as an unprivileged user.
-  readonly root?: RootProfile;
+  // Runs each sandbox as root with these folders writable, as the code image's VM does, or as a
+  // machine of its own, as the computer's does. Left out, each runs as an unprivileged user.
+  readonly root?: RootProfile | MachineProfile;
 
   // Left out, Bun's own.
   readonly serve?: ServeAnswer;
