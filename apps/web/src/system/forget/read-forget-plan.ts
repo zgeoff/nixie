@@ -1,4 +1,3 @@
-import type { InputOf, OperationName, OutputOf } from '@heynixie/contract';
 import { toSettledResult } from '@zgeoff/std';
 import { runRead } from '../act/run-read.ts';
 import { runWithinLimit } from '../act/run-within-limit.ts';
@@ -15,28 +14,14 @@ import type { ForgetPlan } from './types.ts';
 
 const limitMs = 5000;
 
-type OpenedReads = {
-  readonly [Name in OperationName]?: (input: InputOf<Name>) => OutputOf<Name> | null;
-};
-
 // Asks every module at once what a forget of the subject takes and leaves. Each question goes to
-// nixie, because the page may hold an older answer. Only the private words that you opened of the
-// action itself come from the page, because nixie notes each opening.
+// nixie, because the page may hold an older answer.
 export async function readForgetPlan(
   nixie: NixieClient,
   modules: readonly WebModule<string>[],
   subject: SubjectRef,
-  opened: OutputOf<'kernel.result'> | null = null,
 ): Promise<ForgetPlan> {
-  const openedReads: OpenedReads = {
-    'kernel.result': (input) => (input.actionID === subject.id ? opened : null),
-  };
-
-  const read: ReadAct = (name, input) => {
-    const held = openedReads[name]?.(input) ?? null;
-
-    return held === null ? runRead(nixie, name, input) : Promise.resolve(held);
-  };
+  const read: ReadAct = (name, input) => runRead(nixie, name, input);
 
   const asked = await Promise.all(
     modules.map(async (module) => {

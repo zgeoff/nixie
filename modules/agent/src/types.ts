@@ -239,7 +239,7 @@ export interface ContextBlock {
   readonly opensAs?: string;
 }
 
-// What an action that ended as done changed, by its content. A private action has none.
+// What an action that ended as done changed, by its content.
 export interface Changed {
   readonly operation: string;
   readonly text: string;
@@ -330,14 +330,11 @@ export interface ToolOutcome {
   // The action the text is the result of, so the copy expires with it. Left out when nothing acted.
   readonly actionID?: string;
 
-  // true when only the assistant may read the words, such as a private note's.
-  readonly isPrivate: boolean;
-
   // One per item the result delivers, in a context block's form, such as skills:k3f9@4.
   // The loop stores them with the result and gives them back while the next request carries it.
   readonly shownItems?: readonly string[];
 
-  // What the action changed, left out when it changed nothing, or is private.
+  // What the action changed, left out when it changed nothing.
   readonly changed?: Changed;
 
   // The tools that the result loads, whole. The agent keeps them with the result, and the model can use

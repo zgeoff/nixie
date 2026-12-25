@@ -1,14 +1,10 @@
 import { pick } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
-import { P, isMatching } from 'ts-pattern';
 import type { JsonObject, JsonValue, SubjectRef } from '../core-tier/types.ts';
 import type { KernelWriteTx } from '../kernel-parts.ts';
 import type { ActionID, ActionResult } from '../types.ts';
 import { ACTION_SETTLED } from './constants.ts';
-import { isPrivateEnd } from './is-private-end.ts';
-import type { ActionPrivacy } from './is-private-end.ts';
 import { parsePlainData } from './parse-plain-data.ts';
-import { pickMaskedEnd } from './pick-masked-end.ts';
 import { scrubResult } from './scrub-result.ts';
 import { scrubStrings } from './scrub-strings.ts';
 
@@ -42,10 +38,6 @@ export interface Settle {
   readonly reads: readonly SubjectRef[];
   readonly stored: StoredForm;
 
-  // The result with the private words that the result leaves out, which only the read that asks for
-  // private words opens.
-  readonly opened?: SettledResult;
-
   // Subjects the result came from beyond those it names itself.
   readonly sources?: readonly SubjectRef[];
 
@@ -67,7 +59,7 @@ export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promis
 
   const row = await ktx.db
     .selectFrom('kernel_actions')
-    .select(['routine', 'is_summary_private', 'has_private_line', 'input_event_id'])
+    .select('routine')
     .where('action_id', '=', actionID)
     .executeTakeFirstOrThrow();
 
@@ -77,16 +69,7 @@ export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promis
   const isRoutine = row.routine === 1 && result.kind === 'done';
 
   // Known secrets go before the plain-data check, so the caller and the log get the same result.
-  const ended = markPrivateEnd(scrubResult(result, ktx.scrubText), {
-    isSummaryPrivate: row.is_summary_private === 1,
-    hasPrivateLine: row.has_private_line === 1,
-  });
-
-  // An edited action can fail with words the user typed, which whoever asked for it never gave. So
-  // the result leaves them out for every reader.
-  const masked = row.input_event_id === null ? null : pickMaskedEnd(ended);
-  const kept = pickStoredResult(actionID, masked ?? ended);
-  const opened = settle.opened ?? (masked === null ? undefined : ended);
+  const kept = pickStoredResult(actionID, scrubResult(result, ktx.scrubText));
 
   await ktx.append({
     kind: ACTION_SETTLED,
@@ -106,25 +89,11 @@ export async function writeSettledAs(ktx: KernelWriteTx, settle: Settle): Promis
         : {}),
       ...(settle.reach === undefined ? {} : { reach: [...settle.reach] }),
     },
-    payload: isRoutine
-      ? { routine: true }
-      : {
-          ...pickPayload(kept, settle.stored, ktx.scrubText),
-          ...(opened === undefined
-            ? {}
-            : { opened: pickStoredResult(actionID, scrubResult(opened, ktx.scrubText)).stored }),
-        },
+    payload: isRoutine ? { routine: true } : pickPayload(kept, settle.stored, ktx.scrubText),
   });
 
   // The caller gets the secret output its operation declares whole; the log keeps none of it.
   return settle.stored.kind === 'value' && kept.result.kind === 'done' ? result : kept.result;
-}
-
-function markPrivateEnd(result: SettledResult, privacy: ActionPrivacy): SettledResult {
-  return isPrivateEnd(result, privacy) &&
-    isMatching({ kind: P.union('refused', 'failed', 'sent') }, result)
-    ? { ...result, isPrivate: true }
-    : result;
 }
 
 interface StoredResult {

@@ -1,4 +1,3 @@
-import type { OutputOf } from '@heynixie/contract';
 import { useMutation } from '@tanstack/react-query';
 import { isRecord } from '@zgeoff/std';
 import type { ReactNode } from 'react';
@@ -30,9 +29,6 @@ export interface ForgetConfirmationProps {
   // the module whose program made the subject. When it can't answer, the files may stay.
   readonly ranBy?: string | null;
 
-  // the private words of the action you forget, when you opened them
-  readonly opened?: OutputOf<'kernel.result'> | null;
-
   // the read that showed the subject, which keeps the forget off while it may be old
   readonly shownBy: OperationName;
   readonly onClosed: () => void;
@@ -44,7 +40,7 @@ export interface ForgetConfirmationProps {
 // Says what a forget takes and leaves, then forgets on a second press. The button waits for the
 // answers, so you read them first, and a module that can't answer never keeps it off.
 export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
-  const plan = useForgetPlan(props.subject, props.opened ?? null).data;
+  const plan = useForgetPlan(props.subject).data;
   const call = plan?.call ?? null;
   const press = usePress(call?.operation ?? 'kernel.forget', props.subject.id);
   const isCatchingUp = useCatchingUp(props.shownBy);

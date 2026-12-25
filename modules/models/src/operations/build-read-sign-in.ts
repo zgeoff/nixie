@@ -31,7 +31,6 @@ export function buildReadSignIn(): Operation<
     impact: () => READS_MODELS,
     describe: () => ({ sentence: 'Show the code of a sign-in', fields: [] }),
     secret: { output: ['code'] },
-    isPrivate: () => true,
     sources: () => [],
     apply: async (tx, input) => {
       const signIn = await readSignIn(tx, input.provider);

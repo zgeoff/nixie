@@ -212,7 +212,6 @@ async function setupTest() {
 
           return done({ labelID: subject.id });
         },
-        isPrivate: (input) => input.text.startsWith('secret'),
       }),
       'garden.unsourced': kit.operation({
         ...shape,
@@ -414,19 +413,6 @@ test('#act fails an action that names a source it neither read nor wrote', async
     kind: 'failed',
     actionID: expect.any(String),
     reason: 'a source the action neither read nor wrote: garden.label elsewhere',
-  });
-});
-
-test('#act marks a result private when the operation says it is', async () => {
-  const ctx = await setupTest();
-  const result = await ctx.act('garden.label', 'secret tomato');
-
-  expect(result).toStrictEqual({
-    kind: 'done',
-    actionID: expect.any(String),
-    value: { labelID: expect.any(String) },
-    sources: [{ type: 'garden.label', id: expect.any(String) }],
-    isPrivate: true,
   });
 });
 

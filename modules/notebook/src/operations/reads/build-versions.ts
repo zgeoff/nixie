@@ -58,7 +58,6 @@ export function buildVersions(
     describeRefusal: describeNoteRefusal,
     impact: () => READS_NOTES,
     describe: () => ({ sentence: 'List the versions of a note', fields: [] }),
-    isPrivate: (_input, output) => output.kind === 'versions' && output.isPrivate,
     apply: async (tx, input) => {
       const note = await readNoteRow(tx, input.noteID);
 

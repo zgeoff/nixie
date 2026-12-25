@@ -8,9 +8,11 @@ import { SecretRefusedError } from '../secret-refused-error.ts';
 import type { ServiceScope } from '../sign-in/sign-ins-plan.ts';
 import type { SecretRef } from '../stored/types.ts';
 import type { SecretScrub } from '../types.ts';
-import { readAllOwnSites, readOwnSites } from './own-sites.ts';
+import type { SecretOptions } from './attach-use.ts';
+import { readAllOwnSites, readOwnSites, writeSitesDrop } from './own-sites.ts';
 import type { SitesRead } from './own-sites.ts';
 import type { Running } from './service-parts.ts';
+import { SITES_KINDS } from './sites-projection.ts';
 
 export interface ValueWritesPlan {
   readonly kit: SecretsKit;
@@ -258,6 +260,37 @@ export function createValueWrites(plan: ValueWritesPlan) {
     return true;
   });
 
+  // Its last step comes with it, because no provider waits to hear that it ended.
+  const writeDrop = kit.port(async (tx, ref: SecretRef, holder: Pick<SecretOptions, 'signIn'>) => {
+    const own = await readOwnSites(tx, ref);
+
+    const signIn = (own.kind === 'own' ? own.signIn : undefined) ?? holder.signIn;
+
+    if (signIn !== undefined) {
+      throw new SecretRefusedError('a sign-in ends at its provider first, so it is never dropped');
+    }
+
+    const isDropped = await stored.drop(tx, ref);
+
+    if (!isDropped) {
+      return false;
+    }
+
+    await writeSitesDrop(tx, ref);
+
+    await tx.append({
+      kind: SITES_KINDS.removed,
+      subject: tx.newSubject('secrets.secret'),
+      clear: { ref, outcome: own.kind === 'lost' ? 'unknown' : 'not-attempted' },
+    });
+
+    tx.afterCommit(() => {
+      getRunning().door.cutRemoved(ref);
+    });
+
+    return true;
+  });
+
   return {
     readKeyID,
     readDoesOpen,
@@ -268,6 +301,7 @@ export function createValueWrites(plan: ValueWritesPlan) {
     addKeyPair,
     write: writeValue,
     remove: writeRemoval,
+    drop: writeDrop,
     seal: sealSecrets,
     open: openSecrets,
   };

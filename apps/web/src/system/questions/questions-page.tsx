@@ -31,8 +31,9 @@ const parted = css({ display: 'flex', flexDirection: 'column', gap: '3' });
 const idleList = css({ fontSize: 'sm' });
 const summary = css({ cursor: 'pointer', fontSize: 'lg', fontWeight: 'semibold' });
 
-// Everything that waits for you: what nixie can't tell the outcome of, what always asks, what is routine
-// under its task, and what you put off. Each card is one line that opens, but for the first part.
+// Everything that waits for you: what needs your passkey to go on, what nixie can't tell the outcome of,
+// what always asks, what is routine under its task, and what you put off. Each card is one line that
+// opens, but for the first two parts.
 export function QuestionsPage(): ReactNode {
   const isCatchingUp = useCatchingUp('kernel.questions');
   const page = useQuestionCards({ state: 'open' });
@@ -100,7 +101,7 @@ export function QuestionsPage(): ReactNode {
         onSettled={onSettled}
         outcome={card.outcome}
         question={card.question}
-        {...(card.part === 'unknown' && !isEnded ? {} : { fold })}
+        {...((card.part === 'tap' || card.part === 'unknown') && !isEnded ? {} : { fold })}
       />
     );
   };
@@ -151,6 +152,7 @@ export function QuestionsPage(): ReactNode {
       {page.isRead && page.error === null && cards.length === 0 ? (
         <p className={pageStyles.muted}>Nothing waits for your approval.</p>
       ) : null}
+      <CardsPart cards={pickPart('tap')} renderCard={renderCard} title="Waiting for a tap" />
       <CardsPart cards={pickPart('unknown')} renderCard={renderCard} title="Did it happen?" />
       <CardsPart cards={pickPart('always')} renderCard={renderCard} title="Always asks" />
       <RoutineGroups cards={routineCards} renderCard={renderCard} />

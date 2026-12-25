@@ -36,10 +36,9 @@ export interface ThreadToolUse {
 
   // null while it runs.
   readonly outcome: ToolUseOutcome | null;
-  readonly isPrivate: boolean;
 
   // The input as JSON text, and the words the model read. Each is whole, with every known secret cut
-  // out, and null when it is private, forgotten, expired or damaged.
+  // out, and null when it is forgotten, expired or damaged.
   readonly input: string | null;
   readonly result: string | null;
 }

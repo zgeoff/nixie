@@ -120,7 +120,7 @@ sealed part
 
 ```ts
 const outcome = await surface.use(use);
-// → { kind: 'done', text: 'Set for Friday, 9:00.', isError: false, sources: [], isPrivate: false,
+// → { kind: 'done', text: 'Set for Friday, 9:00.', isError: false, sources: [],
 //     actionID: '71aa…', changed: { operation: 'reminders.set', text: 'Return the library books' } }
 
 interface ToolOutcome {
@@ -130,7 +130,7 @@ interface ToolOutcome {
   changed?: Changed;
 }
 
-// What an action that ended as done changed, by its content. None for a private one.
+// What an action that ended as done changed, by its content.
 type Changed = { operation: string; text: string };
 
 interface ToolUse {
@@ -287,7 +287,7 @@ sent with.
 - The sources are asked once for each answer whose tool uses changed something, with every change of
   that answer in order.
 - Nothing is asked when the turn has ended, was interrupted or has reached its limit.
-- An action that waits for you, failed, or was private brings no `changed`.
+- An action that waits for you or failed brings no `changed`.
 - All sources share 3 seconds. One that is late or fails adds nothing, says nothing to the model and
   is logged without its words. At a turn's start, a failed source still says so to the model.
 - Forgetting what an action's result came from also erases each block given for its change, even a

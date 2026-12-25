@@ -114,7 +114,7 @@ test('it lets a table of a feature v2 has not ported yet through, with its rows'
   const summary = buildSourceSummary({
     tableRowCounts: new Map([
       ['records', 1],
-      ['vault_entries', 3],
+      ['moments', 3],
     ]),
   });
 

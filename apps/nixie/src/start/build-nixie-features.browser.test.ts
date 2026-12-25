@@ -1,0 +1,226 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { ScriptedToolUse } from '@heynixie/agent/test-utils';
+import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { createAccountSite } from '../computer/test-utils/create-account-site.ts';
+import { startComputerJourney } from '../computer/test-utils/start-computer-journey.ts';
+import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
+import { openBrowserPage } from '../test-utils/open-browser-page.ts';
+import { readStoredTexts } from '../test-utils/read-stored-texts.ts';
+import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
+import { writeWebClientBuild } from '../test-utils/write-web-client-build.ts';
+
+async function setupTest() {
+  const folder = await mkdtemp(join(tmpdir(), 'nixie-vault-'));
+
+  // the store closes before its folder goes
+  const opened: { stop: (() => Promise<void>) | null } = { stop: null };
+
+  onTestFinished(async () => {
+    await opened.stop?.();
+
+    await rm(folder, { recursive: true, force: true });
+  });
+
+  const installedAtMs = Date.UTC(2026, 11, 16, 12);
+
+  const store = await writeInstalledStore(folder, installedAtMs);
+
+  const started = await startComputerJourney({
+    store,
+    webDir: await writeWebClientBuild(folder),
+    clock: buildJourneyClock(installedAtMs),
+    replies: [],
+  });
+
+  opened.stop = started.stop;
+
+  const site = createAccountSite(started.desktop);
+
+  const browser = await openBrowserPage(started.url, started.issueCode);
+
+  const requests = started.scripted.requests;
+
+  await browser.signInWithPasskey();
+
+  // Asks the assistant for one tool use, and waits until every answer of the script is taken.
+  const askFor = async (toolUse: ScriptedToolUse, texts: readonly string[]): Promise<string> => {
+    started.scripted.push({ toolUses: [toolUse] }, ...texts.map((text) => ({ text })));
+
+    await started.nixie.you.act('conversation.post', { text: 'Carry on at the library.' });
+
+    await waitFor(() => {
+      expect(started.scripted.countLeft()).toBe(texts.length - 1);
+    });
+
+    return JSON.stringify(requests.at(-1)?.messages);
+  };
+
+  return {
+    ...started,
+    site,
+    browser,
+
+    // Keeps an account of the site in the vault, and locks it on the Vault page.
+    addLocked: async (username: string, password: string): Promise<string> => {
+      const added = await started.nixie.you.act('vault.add', {
+        kind: 'password',
+        label: 'Library card',
+        sites: ['https://library.example'],
+        username,
+        password,
+        isAssistantOwned: false,
+      });
+
+      invariant(added.kind === 'done', `the entry ended ${added.kind}`);
+
+      await browser.view.navigate(`${started.url}/vault`);
+      await browser.clickButton('Lock');
+      await browser.waitForSelector('[aria-label="Recovery code"]');
+
+      return added.value.entryID;
+    },
+
+    // The assistant opens a page of the site, and gives the ID of the view.
+    openForm: async (path: string): Promise<string> => {
+      const url = `https://library.example${path}`;
+
+      const heard = await askFor({ name: 'computer_browser_open', input: { url } }, [
+        'It is open.',
+      ]);
+
+      const viewID = /vue_[a-z\d]+/u.exec(heard)?.[0];
+
+      invariant(viewID !== undefined, 'the page came with a view');
+
+      return viewID;
+    },
+    askFor,
+
+    // Approves the one card that waits, with a tap of the passkey.
+    approve: async () => {
+      await browser.view.navigate(`${started.url}/approvals`);
+      await browser.openCards();
+      await browser.clickButton('Approve');
+    },
+
+    // What the assistant heard, once it took every answer of the script.
+    readHeard: async (): Promise<string> => {
+      await waitFor(() => {
+        expect(started.scripted.countLeft()).toBe(0);
+      });
+
+      return JSON.stringify(requests.at(-1)?.messages);
+    },
+
+    // Stops nixie, and names each place that holds one of the passwords. secrets.secret-stored seals
+    // the password itself.
+    readHolders: async (passwords: readonly string[]): Promise<readonly string[]> => {
+      await started.stop();
+
+      opened.stop = null;
+
+      const stored = await readStoredTexts(store, ['secrets.secret-stored']);
+
+      const texts = [
+        ...stored,
+        ...started.logged.map((text) => ({ name: 'the server log', text })),
+        ...requests.map((request) => ({
+          name: 'a model request',
+          text: JSON.stringify(request),
+        })),
+      ];
+
+      return texts
+        .filter((one) => passwords.some((password) => one.text.includes(password)))
+        .map((one) => one.name);
+    },
+  };
+}
+
+test('it signs in with a locked account once you tap for it, and no event, log line, file or model request holds the password', async () => {
+  const ctx = await setupTest();
+
+  ctx.site.passwords.set('marlow', 'orchard-gate-plum-41');
+
+  const entryID = await ctx.addLocked('marlow', 'orchard-gate-plum-41');
+  const viewID = await ctx.openForm('/sign-in');
+
+  await ctx.askFor({ name: 'vault_sign_in', input: { viewID, entryID, submit: 'E3' } }, [
+    'I wait for your yes.',
+    'I am signed in.',
+  ]);
+
+  await ctx.approve();
+
+  const heard = await ctx.readHeard();
+  const holders = await ctx.readHolders(['orchard-gate-plum-41']);
+
+  expect(heard).toInclude('signed-in');
+  expect(heard).toInclude('Your account');
+  expect(holders).toStrictEqual([]);
+});
+
+test('it changes the password of a locked account once you tap for it, and no event, log line, file or model request holds either password', async () => {
+  const ctx = await setupTest();
+
+  ctx.site.passwords.set('marlow', 'orchard-gate-plum-41');
+
+  const entryID = await ctx.addLocked('marlow', 'orchard-gate-plum-41');
+  const viewID = await ctx.openForm('/change');
+
+  await ctx.askFor({ name: 'vault_change_password', input: { viewID, entryID, submit: 'E4' } }, [
+    'I wait for your yes.',
+    'The password is changed.',
+  ]);
+
+  await ctx.approve();
+
+  const heard = await ctx.readHeard();
+
+  const made = ctx.site.passwords.get('marlow');
+
+  invariant(made !== undefined, 'the site keeps the account');
+
+  const holders = await ctx.readHolders(['orchard-gate-plum-41', made]);
+
+  expect(made).not.toBe('orchard-gate-plum-41');
+  expect(heard).toInclude('Your account');
+  expect(holders).toStrictEqual([]);
+});
+
+test('it signs up with a password that nixie makes once you approve it, and no event, log line, file or model request holds it', async () => {
+  const ctx = await setupTest();
+  const viewID = await ctx.openForm('/join');
+
+  await ctx.askFor(
+    {
+      name: 'vault_sign_up',
+      input: { viewID, submit: 'E3', label: 'Library card', username: 'marlow' },
+    },
+    ['I wait for your yes.', 'I have an account.'],
+  );
+
+  await ctx.approve();
+
+  const heard = await ctx.readHeard();
+
+  const made = ctx.site.passwords.get('marlow');
+
+  invariant(made !== undefined, 'the site made the account');
+
+  const listed = await ctx.nixie.you.act('vault.read-entries', {});
+  const holders = await ctx.readHolders([made]);
+
+  expect(heard).toInclude('Your account');
+
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: { entries: [{ label: 'Library card', username: 'marlow', isPending: false }] },
+  });
+
+  expect(holders).toStrictEqual([]);
+});

@@ -1,5 +1,5 @@
 import { done, refuse } from '@heynixie/kernel';
-import type { Operation, ReadTx, SubjectRef } from '@heynixie/kernel';
+import type { Operation, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { readLinkLines } from '../../cards/read-link-lines.ts';
 import { CHANGES_NOTES, LINKED_KIND, LINKS_TO_ROLE, NOTE_SUBJECT_TYPE } from '../../constants.ts';
@@ -8,19 +8,13 @@ import type { LinkInput } from '../../inputs/link-input.ts';
 import { readLinkRefusal } from '../../links/read-link-refusal.ts';
 import { readSameLink } from '../../links/read-same-link.ts';
 import { readLinkReasons } from '../../reads/read-link-reasons.ts';
-import { readNoteRow } from '../../reads/read-note-row.ts';
 import { readNote } from '../../reads/read-note.ts';
 import { describeNoteRefusal } from '../../refusals/describe-note-refusal.ts';
 import { linkRefusal } from '../../refusals/note-refusals.ts';
 import type { LinkRefusal } from '../../refusals/note-refusals.ts';
-import type { LinksTable, NoteRow, NotebookParts, NotebookScope } from '../../types.ts';
+import type { LinksTable, NotebookParts, NotebookScope } from '../../types.ts';
 
-const linkOutput = z.strictObject({
-  kind: z.enum(['linked', 'replaced', 'unchanged']),
-
-  // whether a note at either end is private, so the reason stays folded
-  isPrivate: z.boolean(),
-});
+const linkOutput = z.strictObject({ kind: z.enum(['linked', 'replaced', 'unchanged']) });
 
 export function buildLink(
   parts: NotebookParts,
@@ -48,7 +42,6 @@ export function buildLink(
       fields: await readLinkLines(tx, parts, input),
       approveLabel: 'Link',
     }),
-    isPrivate: (_input, output) => output.isPrivate,
     apply: async (tx, input) => {
       const from = await readNote(tx, input.fromNoteID);
       const refusal = await readLinkRefusal(tx, parts, from, input);
@@ -57,16 +50,13 @@ export function buildLink(
         return refuse(refusal ?? { kind: 'not-found' });
       }
 
-      const target = await readTargetNote(tx, input.to);
-
-      const isPrivate = from.row.isPrivate || target?.isPrivate === true;
       const reason = input.reason ?? null;
 
       const same = await readSameLink(tx, input);
       const isSame = await readHasReason(tx, same, reason);
 
       if (isSame) {
-        return done({ kind: 'unchanged', isPrivate });
+        return done({ kind: 'unchanged' });
       }
 
       await tx.append({
@@ -84,13 +74,9 @@ export function buildLink(
         references: [{ role: LINKS_TO_ROLE, target: input.to }],
       });
 
-      return done({ kind: same === undefined ? 'linked' : 'replaced', isPrivate });
+      return done({ kind: same === undefined ? 'linked' : 'replaced' });
     },
   };
-}
-
-function readTargetNote(tx: ReadTx<NotebookScope>, to: SubjectRef): Promise<NoteRow | null> {
-  return to.type === NOTE_SUBJECT_TYPE ? readNoteRow(tx, to.id) : Promise.resolve(null);
 }
 
 // A reason that can't be read is replaced, even by no reason.

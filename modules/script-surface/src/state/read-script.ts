@@ -80,7 +80,6 @@ export async function readScript(
         kind: one.kind,
         actionID: one.action_id,
         sources: subjectList.parse(JSON.parse(one.sources)),
-        isPrivate: one.is_private === 1,
         ...heardPayload.parse(read.payload),
       },
     ];

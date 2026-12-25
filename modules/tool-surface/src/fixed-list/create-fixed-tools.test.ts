@@ -216,7 +216,6 @@ test('it answers a search with the form of each waiting tool in plain words', as
     ].join('\n'),
     isError: false,
     sources: [],
-    isPrivate: false,
   });
 });
 
