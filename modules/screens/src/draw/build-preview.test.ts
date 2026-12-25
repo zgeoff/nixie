@@ -129,7 +129,7 @@ test('it says that an offline screen has no picture, and gives the errors of its
 
   invariant(shownID !== undefined, 'the region shows a page');
 
-  tab.report({ kind: 'error', shownID, message: 'tide is not defined' });
+  tab.report({ kind: 'error', shownID, revision: 1, message: 'tide is not defined' });
   tab.close();
   ctx.advance(60 * 60_000);
 
@@ -199,7 +199,7 @@ test('it gives an error once when the page that is open on the screen and its dr
     views: [{ viewID: 'view-1', shownID, inputKey: page.inputKey, handlers: [] }],
   });
 
-  tab.report({ kind: 'error', shownID, message: 'tide is not defined' });
+  tab.report({ kind: 'error', shownID, revision: 1, message: 'tide is not defined' });
 
   ctx.renderer.draw = () =>
     Promise.resolve({
@@ -234,9 +234,9 @@ test('it gives each error the time when its page reported it', async () => {
 
   invariant(shownID !== undefined, 'the region shows a page');
 
-  tab.report({ kind: 'error', shownID, message: 'tide is not defined' });
+  tab.report({ kind: 'error', shownID, revision: 1, message: 'tide is not defined' });
   ctx.advance(60_000);
-  tab.report({ kind: 'error', shownID, message: 'moon is not defined' });
+  tab.report({ kind: 'error', shownID, revision: 1, message: 'moon is not defined' });
   ctx.advance(60_000);
 
   const drawn = await ctx.conversation.act('screens.preview', { screenID: tab.screenID });
@@ -270,7 +270,7 @@ test('it leaves out the errors from before the widget was published again', asyn
 
   invariant(shownID !== undefined, 'the region shows a page');
 
-  tab.report({ kind: 'error', shownID, message: 'tide is not defined' });
+  tab.report({ kind: 'error', shownID, revision: 1, message: 'tide is not defined' });
 
   const put = { path: 'index.html', text: '<p>Ebb</p>' };
 
@@ -280,6 +280,47 @@ test('it leaves out the errors from before the widget was published again', asyn
   const drawn = await ctx.conversation.act('screens.preview', { screenID: tab.screenID });
 
   expect(drawn).toMatchObject({ kind: 'done', value: { errors: [] } });
+});
+
+test('it gives what the drawing found while the open page still runs the revision from before a publish', async () => {
+  const ctx = await setupTest();
+  const tab = await ctx.openTab('ses-desk');
+
+  ctx.reportSize(tab);
+
+  const widget = await ctx.addWidget();
+
+  const widgetID = widget.widgetID;
+
+  await ctx.fillScreen(tab.screenID, widget.instanceID);
+
+  const scene = await tab.waitForScene((one) => (one.layout?.regions[0]?.page ?? null) !== null);
+
+  const page = scene.layout?.regions[0]?.page;
+
+  invariant(page, 'the region shows a page');
+
+  const shownID = page.shownID;
+
+  tab.report({
+    kind: 'views',
+    views: [{ viewID: 'view-1', shownID, inputKey: page.inputKey, handlers: [] }],
+  });
+
+  const put = { path: 'index.html', text: '<p>Ebb</p>' };
+
+  await ctx.conversation.run('screens.edit-widget', { widgetID, revision: 1, changes: [{ put }] });
+  await ctx.conversation.run('screens.publish-widget', { widgetID, revision: 2 });
+
+  ctx.renderer.draw = () =>
+    Promise.resolve({ kind: 'drawn', errors: [{ shownID, message: 'ebb is not defined' }] });
+
+  const drawn = await ctx.conversation.act('screens.preview', { screenID: tab.screenID });
+
+  expect(drawn).toMatchObject({
+    kind: 'done',
+    value: { errors: [{ region: 'main', message: 'ebb is not defined' }] },
+  });
 });
 
 test('it keeps the newest 20 errors of a region when the drawing of a closed page adds one', async () => {
@@ -299,7 +340,7 @@ test('it keeps the newest 20 errors of a region when the drawing of a closed pag
   invariant(shownID !== undefined, 'the region shows a page');
 
   for (let count = 1; count <= 20; count += 1) {
-    tab.report({ kind: 'error', shownID, message: `broken ${String(count)}` });
+    tab.report({ kind: 'error', shownID, revision: 1, message: `broken ${String(count)}` });
   }
 
   ctx.advance(60_000);

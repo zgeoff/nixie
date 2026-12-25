@@ -55,9 +55,6 @@ export interface LiveScreens {
   // The open pages of one shown thing that were heard from lately, over every tab.
   readonly listViews: (shownID: string, nowMs: number) => readonly LiveView[];
 
-  // The revision that the tab's own page of one shown thing runs, or null while nixie doesn't know it.
-  readonly pickRevision: (tab: LiveTab, shownID: string) => number | null;
-
   // Errors are held for each revision apart, so a publish leaves those of the older one behind.
   readonly addError: (page: RevisionPage, error: PageError) => void;
   readonly listErrors: (page: RevisionPage) => readonly PageError[];

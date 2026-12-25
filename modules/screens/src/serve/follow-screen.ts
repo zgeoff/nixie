@@ -132,14 +132,9 @@ function writeReport(parts: ServeParts, tab: LiveTab, scene: Scene | null, messa
       live.setViews(tab, views, listPages(scene), nowMs);
     })
     .with({ kind: 'error' }, (report) => {
-      const shownID = report.shownID;
-      const page = findPage(scene, shownID);
-
-      if (page !== null) {
-        // The tab may still run the revision from before a publish.
-        const revision = live.pickRevision(tab, shownID) ?? page.revision;
-
-        live.addError({ shownID, revision }, { atMs: nowMs, message: report.message });
+      // One of a page that still runs the revision from before a publish counts for nothing.
+      if (findPage(scene, report.shownID)?.revision === report.revision) {
+        live.addError(report, { atMs: nowMs, message: report.message });
       }
     })
     .exhaustive();

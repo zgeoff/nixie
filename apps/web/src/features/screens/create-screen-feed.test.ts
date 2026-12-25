@@ -130,6 +130,17 @@ test('it tells nixie its size and its open pages again after a drop', async () =
   ]);
 });
 
+test('it names the revision of the page that failed, and cuts a long message', () => {
+  const ctx = setupTest();
+
+  ctx.open();
+  ctx.feed.reportError({ shownID: 'shown-1', revision: 3 }, 'e'.repeat(1200));
+
+  expect(ctx.listSent()).toStrictEqual([
+    { kind: 'error', shownID: 'shown-1', revision: 3, message: 'e'.repeat(1000) },
+  ]);
+});
+
 test('it puts the parts of a reply together, and asks again when the connection dropped first', async () => {
   const ctx = setupTest();
 

@@ -1,6 +1,7 @@
 import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { done, field, refuse } from '@heynixie/kernel';
 import type { PrepareContext, SubjectRef } from '@heynixie/kernel';
+import type { ScenePage } from '@heynixie/screen-page';
 import { z } from 'zod';
 import { PAGE_MEMORY, REVISION_IMPACT, SCREEN_TYPE } from '../constants.ts';
 import type { ScreensKit } from '../define-screens-kit.ts';
@@ -206,9 +207,7 @@ async function stageScreen(
     errors,
     openRegions: new Set(
       (current.layout?.regions ?? []).flatMap((region) =>
-        region.page !== null && parts.live.listViews(region.page.shownID, read.nowMs).length > 0
-          ? [region.region]
-          : [],
+        isPageOpen(parts, region.page, read.nowMs) ? [region.region] : [],
       ),
     ),
     nowMs: read.nowMs,
@@ -267,6 +266,18 @@ async function readTarget(
     ),
     ...shown,
   };
+}
+
+// Whether a tab runs the page in its published revision, so that it tells of the page's own faults.
+function isPageOpen(
+  parts: Pick<ScreensParts, 'live'>,
+  page: ScenePage | null,
+  nowMs: number,
+): boolean {
+  return (
+    page !== null &&
+    parts.live.listViews(page.shownID, nowMs).some((view) => view.revision === page.revision)
+  );
 }
 
 // The newest errors of each region, oldest first.

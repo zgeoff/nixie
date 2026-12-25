@@ -70,10 +70,10 @@ three ask in v1 too.
 - **An open page counts as soon as it connects again.** v1 leaves out a page that comes back with
   older inputs until it takes the newer ones. v2 lists it, with `null` for its revision and its
   inputs, because nixie doesn't know them yet.
-- **A preview lists a fault that only its drawing shows, for a page that no tab has open.** v1 lists
-  only what the screen reported. When the page is open, v2 does the same, so one fault is listed
-  once. A fault that a page reported before it closed, and that the drawing shows again, has the
-  time of the drawing.
+- **A preview lists a fault that only its drawing shows, for a page that no tab has open in its
+  published revision.** v1 lists only what the screen reported. When the page is open, v2 does the
+  same, so one fault is listed once. A fault that a page reported before it closed, and that the
+  drawing shows again, has the time of the drawing.
 - **A preview's picture is a file.** The assistant can send it without saving it first. `save` still
   puts it in your images, where it can be named, pinned and edited.
 
@@ -422,8 +422,8 @@ await act('screens.switch', { isOn: true });
   It keeps up to 16 views and 20 errors for a page, in memory. With each view it keeps the revision
   and the inputs that the page holds, from the scene that the tab was last sent.
 - nixie keeps the errors of each revision apart, and a read or a preview gives those of the
-  published one. So a publish drops the errors from before it, and those that a page of the old
-  revision still reports.
+  published one. So a publish drops the errors from before it. Each error that a tab reports names
+  the revision of its page, and nixie drops one that a page of an older revision reports.
 - A tab reports its size, its theme and its time zone when it connects and after each change. nixie
   holds them in memory, and a preview draws with them. A tab that draws the screen reports that
   area, and any other its window. The latest from a tab that draws it counts, or else the latest of

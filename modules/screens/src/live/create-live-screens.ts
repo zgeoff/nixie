@@ -101,8 +101,6 @@ export function createLiveScreens(): LiveScreens {
         .flatMap((state) => state.views)
         .filter((view) => view.shownID === shownID && nowMs - view.atMs < VIEW_TIMES.forgetMs)
         .slice(0, PAGE_MEMORY.views),
-    pickRevision: (tab, shownID) =>
-      tabs.get(tab)?.views.find((view) => view.shownID === shownID)?.revision ?? null,
     addError: (page, error) => {
       const key = buildErrorKey(page);
       const kept = [...(errors.get(key) ?? []), error].slice(-PAGE_MEMORY.errors);

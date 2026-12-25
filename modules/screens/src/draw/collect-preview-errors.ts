@@ -8,7 +8,7 @@ export interface PreviewErrors {
   // What the pages reported while they were drawn.
   readonly drawn: readonly DrawnError[];
 
-  // The regions whose page is open on the screen.
+  // The regions whose page is open on the screen in its published revision.
   readonly openRegions: ReadonlySet<string>;
 }
 

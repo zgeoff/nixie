@@ -204,7 +204,7 @@ test('it gives each error with the region of the page that reported it', async (
 
   invariant(shownID !== undefined, 'the side shows a page');
 
-  ctx.tab.report({ kind: 'error', shownID, message: 'tide is not defined' });
+  ctx.tab.report({ kind: 'error', shownID, revision: 1, message: 'tide is not defined' });
 
   const read = await ctx.readInstance();
 
@@ -229,7 +229,7 @@ test('it drops the errors of a page once its widget is published again', async (
 
   const shownID = ctx.page.shownID;
 
-  ctx.tab.report({ kind: 'error', shownID, message: 'tide is not defined' });
+  ctx.tab.report({ kind: 'error', shownID, revision: 1, message: 'tide is not defined' });
 
   await ctx.publishNext();
 
@@ -243,11 +243,9 @@ test('it leaves out an error of a page that still runs the revision from before 
 
   const shownID = ctx.page.shownID;
 
-  ctx.reportView(ctx.tab, ctx.page);
-
   await ctx.publishNext();
 
-  ctx.tab.report({ kind: 'error', shownID, message: 'tide is not defined' });
+  ctx.tab.report({ kind: 'error', shownID, revision: 1, message: 'tide is not defined' });
 
   const read = await ctx.readInstance();
 
@@ -259,13 +257,9 @@ test('it gives an error of a page that loaded the newly published revision', asy
 
   const shownID = ctx.page.shownID;
 
-  ctx.reportView(ctx.tab, ctx.page);
-
   await ctx.publishNext();
 
-  // The browser takes the old page away, and the new one fails before it says what it handles.
-  ctx.tab.report({ kind: 'views', views: [] });
-  ctx.tab.report({ kind: 'error', shownID, message: 'ebb is not defined' });
+  ctx.tab.report({ kind: 'error', shownID, revision: 2, message: 'ebb is not defined' });
 
   const read = await ctx.readInstance();
 
