@@ -3,6 +3,7 @@ import { formatSkillPlace } from './format-skill-place.ts';
 
 test.each([
   [{ layer: 'yours', state: 'in-force' }, 'Yours'],
+  [{ layer: 'included', state: 'in-force' }, 'Comes with nixie'],
   [{ layer: 'assistant', state: 'retired' }, "The assistant's · Retired"],
   [
     { layer: 'yours', state: 'stood-in-for' },

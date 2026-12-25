@@ -71,7 +71,10 @@ test("it opens no skill of yours behind the assistant's once you forget yours", 
   const yours = skills.find((skill) => skill.layer === 'yours');
   const written = skills.find((skill) => skill.layer === 'assistant');
 
-  invariant(yours !== undefined && written !== undefined, 'both skills are listed');
+  invariant(
+    typeof yours?.skillID === 'string' && typeof written?.skillID === 'string',
+    'both skills are listed',
+  );
 
   await ctx.you().act('kernel.forget', { subject: { type: 'skills.skill', id: yours.skillID } });
 

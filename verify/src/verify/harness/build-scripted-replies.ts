@@ -8,6 +8,7 @@ import { buildMemoryReplies } from './build-memory-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
 import { buildPromptReplies } from './build-prompt-replies.ts';
 import { buildReminderReplies } from './build-reminder-replies.ts';
+import { buildRingReplies } from './build-ring-replies.ts';
 import { buildSkillReplies } from './build-skill-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
 import { isWorkingLineRequest } from './is-working-line-request.ts';
@@ -41,11 +42,8 @@ export function buildScriptedReplies(
       ? ['backups_stage', 'backups_read'].map((name) => ({ toolUse: { name, input: {} } }))
       : [];
 
-  const calls: ScriptedReply[] = [];
-
-  for (const call of reply.toolCalls?.calls ?? []) {
-    calls.push({ toolUse: call, ...forConversation });
-  }
+  const calls =
+    reply.toolCalls === undefined ? [] : buildCallReplies(reply.toolCalls, forConversation);
 
   const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
   const named = (reply.toolCalls?.calls ?? []).map((call) => call.name);
@@ -61,7 +59,7 @@ export function buildScriptedReplies(
     ...buildSkillReplies(reply),
     ...backup,
     ...codeRun,
-    ...buildCallReplies(reply),
+    ...buildRingReplies(reply),
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
     {
       text: reply.text,

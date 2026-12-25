@@ -14,6 +14,7 @@ import { canHoldRegistration, createNotifications } from '@heynixie/notification
 import { createFrankfurterRates } from '@heynixie/rates-frankfurter';
 import { createRules } from '@heynixie/rules';
 import type { Grant } from '@heynixie/rules';
+import { createScreens } from '@heynixie/screens';
 import { secrets } from '@heynixie/secrets';
 import type { SecretsService } from '@heynixie/secrets';
 import { createSpending } from '@heynixie/spending';
@@ -24,6 +25,7 @@ import { buildNixieFiles } from '../files/build-nixie-files.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import type { NixieAssistantNeeds, NixieReach } from '../loop/build-nixie-assistant.ts';
 import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
+import { makeLastWriterRead } from '../screens/make-last-writer-read.ts';
 import type { NixieRuntime } from '../types.ts';
 import { buildNixieCalls } from './build-nixie-calls.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
@@ -32,10 +34,12 @@ import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import {
   DEFAULT_RATES_URL,
+  PACKAGE_REGISTRY,
   PAID_TOOLS,
   READER_KIND,
   RULE_SETTINGS,
   WEB_TRANSPORT,
+  WIDGET_FILE_LIMITS,
 } from './constants.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
 import { makeSandboxLog } from './make-sandbox-log.ts';
@@ -71,6 +75,7 @@ export function buildNixieFeatures(
     // You can still end the call that a browser carries once that browser has locked itself.
     whileLocked: [{ operation: 'calls.hang-up', by: 'idle' }],
     onSessionEnd: [
+      (wired, sessionID, how) => screens.handleSessionEnd(wired, sessionID, how),
       (wired, sessionID) => notifications.handleSessionEnd(wired, sessionID),
       (wired, sessionID) => calls.handleSessionEnd(wired, sessionID),
     ],
@@ -177,6 +182,36 @@ export function buildNixieFeatures(
     listSurfaces,
   });
 
+  const screens: ReturnType<typeof createScreens> = createScreens({
+    threadID: CONVERSATION_THREAD_ID,
+    pickSessionID: (cause) =>
+      cause.find((subject) => subject.type === SESSION_SUBJECT_TYPE)?.id ?? null,
+    screenActorID: actors.screen.id,
+    isSessionOpen: devices.isSessionOpen,
+    isSessionLive: devices.isSessionLive,
+    readDeviceName: devices.readDeviceName,
+    readLastWriter: makeLastWriterRead({
+      readRecord: assistant.threads.readRecord,
+      readActionWork: ports.readActionWork,
+    }),
+    readCallSession: (wired) => calls.readCallSession(wired),
+    library: null,
+    drawing:
+      parts.render === undefined
+        ? null
+        : {
+            image: parts.render.image,
+            clock: parts.clock,
+            readPage: parts.readDrawingPage ?? (() => Promise.resolve(null)),
+          },
+    limits: {
+      projectBytes: parts.projectsProjectBytes ?? WIDGET_FILE_LIMITS.projectBytes,
+      totalBytes: parts.projectsTotalBytes ?? WIDGET_FILE_LIMITS.totalBytes,
+    },
+    packageRegistry: parts.screensPackageRegistry ?? PACKAGE_REGISTRY,
+    scanText: secretsService.scanText,
+  });
+
   const backups = createBackups({
     source: parts.backups ?? null,
     clock: parts.clock,
@@ -249,6 +284,7 @@ export function buildNixieFeatures(
     spending,
     calls,
     assistant,
+    screens,
     health,
     features: [
       ruling.feature,
@@ -261,6 +297,7 @@ export function buildNixieFeatures(
       notifications.feature,
       calls.feature,
       ...assistant.features,
+      screens.feature,
     ] as const,
     services: [
       devices,
@@ -277,15 +314,18 @@ export function buildNixieFeatures(
 // The one service runs the sandboxes of the model, of its code and of its scripts, so all name one
 // runtime.
 function pickSandboxRuntime(
-  parts: Pick<NixieParts, 'model' | 'code' | 'scripts'>,
+  parts: Pick<NixieParts, 'model' | 'code' | 'render' | 'scripts'>,
 ): NixieRuntime | null {
-  const named = [parts.model?.sandboxes, parts.code, parts.scripts].flatMap((user) =>
+  const named = [parts.model?.sandboxes, parts.code, parts.render, parts.scripts].flatMap((user) =>
     user === undefined ? [] : [user.runtime],
   );
 
   const runtimes = new Set(named);
 
-  invariant(runtimes.size <= 1, 'the model, its code and its scripts run on one sandbox runtime');
+  invariant(
+    runtimes.size <= 1,
+    'the model, its code, its scripts and the previews run on one sandbox runtime',
+  );
 
   return named[0] ?? null;
 }

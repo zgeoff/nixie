@@ -1,37 +1,71 @@
+import { isRecord } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { z } from 'zod';
+import { collectToolResults } from './collect-tool-results.ts';
+import { earlierResultSchema } from './control-routes.ts';
 import type { controlRoutes } from './control-routes.ts';
 import type { ScriptedBody, ScriptedReply } from './types.ts';
 
-type CallScript = Pick<z.output<typeof controlRoutes.addReply.input>, 'callRing' | 'callBrief'>;
+type CallScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['toolCalls']>;
 
-// A ring, then words passed to the call that the conversation last heard of.
-export function buildCallReplies(script: CallScript): ScriptedReply[] {
-  const brief = script.callBrief;
-
-  return [
-    ...(script.callRing === undefined
-      ? []
-      : [{ toolUse: { name: 'calls_ring', input: { reason: script.callRing } } }]),
-    ...(brief === undefined
-      ? []
-      : [
-          {
-            toolUse: {
-              name: 'calls_brief',
-              input: (body: ScriptedBody) => ({ callID: getLastCallID(body), text: brief }),
-            },
-          },
-        ]),
-  ];
+// Each call in order, with the values that an earlier result holds filled in when the model asks.
+export function buildCallReplies(
+  script: CallScript,
+  match: Pick<ScriptedReply, 'when'> = {},
+): ScriptedReply[] {
+  return script.calls.map((call) => ({
+    toolUse: {
+      name: call.name,
+      input: (body: ScriptedBody) => buildInput(body, call.input),
+    },
+    ...match,
+  }));
 }
 
-function getLastCallID(body: ScriptedBody): string {
-  const callID = JSON.stringify(body.messages ?? [])
-    .match(/\bcal_[a-z0-9]+/gu)
-    ?.at(-1);
+function buildInput(body: ScriptedBody, input: Readonly<Record<string, unknown>>) {
+  return Object.fromEntries(
+    Object.entries(input).map(([key, value]) => [key, resolveValue(body, value)]),
+  );
+}
 
-  invariant(callID !== undefined, 'the request names no call');
+function resolveValue(body: ScriptedBody, value: unknown): unknown {
+  const earlier = earlierResultSchema.safeParse(value).data;
 
-  return callID;
+  if (earlier !== undefined) {
+    return getEarlierField(body, earlier);
+  }
+
+  if (Array.isArray(value)) {
+    return value.map((item) => resolveValue(body, item));
+  }
+
+  return isRecord(value) ? buildInput(body, value) : value;
+}
+
+type EarlierResult = z.output<typeof earlierResultSchema>;
+
+// The newest item that matches: an item of a result that is a list, or else a call's input with its
+// result.
+function getEarlierField(body: ScriptedBody, earlier: EarlierResult): unknown {
+  const items = collectToolResults(body, earlier.from).flatMap((result): unknown[] =>
+    Array.isArray(result.value)
+      ? result.value
+      : [{ ...result.input, ...(isRecord(result.value) ? result.value : {}) }],
+  );
+
+  const wanted = Object.entries(earlier.where ?? {});
+
+  const found = items
+    .filter((item) => isRecord(item))
+    .findLast(
+      (item) =>
+        item[earlier.field] !== undefined && wanted.every(([key, value]) => item[key] === value),
+    );
+
+  invariant(
+    found !== undefined,
+    `no result of ${earlier.from} holds ${earlier.field} for ${JSON.stringify(earlier.where ?? {})}`,
+  );
+
+  return found[earlier.field];
 }

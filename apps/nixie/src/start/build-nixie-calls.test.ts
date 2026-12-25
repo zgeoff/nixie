@@ -140,6 +140,23 @@ async function setupTest() {
       return page.parse(read.value).entries.map((entry) => [entry.who, entry.text]);
     },
     readLastRequest: () => JSON.stringify(scripted.requests.at(-1)?.messages ?? []),
+
+    // Opens the screen page of the browser that calls, and of a second one.
+    openScreens: async () => {
+      const phone = await signInDevice(nixie, 'Phone');
+
+      await desk.act('screens.view', {});
+      await nixie.youOn(phone.sessionID).act('screens.view', {});
+    },
+
+    // The name of each screen, with whether it carries the call.
+    readOnCall: async () => {
+      const listed = await nixie.you.act('screens.list', {});
+
+      invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
+
+      return Object.fromEntries(listed.value.map((screen) => [screen.name, screen.isOnCall]));
+    },
   };
 }
 
@@ -339,6 +356,44 @@ test('it ends the call as the browser that carries it signs out', async () => {
   const read = await ctx.nixie.you.act('calls.read', {});
 
   expect(read).toMatchObject({ kind: 'done', value: { call: null } });
+});
+
+test('it marks the browser that carries a live call in the list of screens', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openScreens();
+  await ctx.startCall();
+
+  const onCall = await ctx.readOnCall();
+
+  expect(onCall).toStrictEqual({ Desk: true, Phone: false });
+});
+
+test('it marks no screen while a call still connects', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openScreens();
+  await ctx.desk.act('calls.start', { tabID: 'tab-one-1' });
+
+  const onCall = await ctx.readOnCall();
+
+  expect(onCall).toStrictEqual({ Desk: false, Phone: false });
+});
+
+test('it marks no screen once the call has ended', async () => {
+  const ctx = await setupTest();
+
+  ctx.summaries.push({ text: 'Nothing was said.' });
+
+  await ctx.openScreens();
+
+  const call = await ctx.startCall();
+
+  await ctx.desk.act('calls.hang-up', { callID: call.callID });
+
+  const onCall = await ctx.readOnCall();
+
+  expect(onCall).toStrictEqual({ Desk: false, Phone: false });
 });
 
 test('it lets the conversation ring you, and says when no browser can', async () => {

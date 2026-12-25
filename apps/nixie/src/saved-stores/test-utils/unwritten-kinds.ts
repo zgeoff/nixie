@@ -42,6 +42,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'notifications.turned-off':
     'nixie forgets a browser in the write that turns it off, and a forgotten event has no shape',
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
+  'screens.package-added': 'the story adds no package, because its network answers no registry',
+  'screens.widget-flagged': 'no operation, worker or import of screens flags a widget',
   'secrets.sign-in-asked': NO_BROWSER_SIGN_IN,
   'secrets.sign-in-ended': NO_BROWSER_SIGN_IN,
   'secrets.sign-in-sent': NO_BROWSER_SIGN_IN,
