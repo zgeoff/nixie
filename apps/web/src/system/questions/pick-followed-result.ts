@@ -10,6 +10,9 @@ export interface FollowedReads {
 
   // the action's result, or undefined until it loads and after a forget drops it
   readonly result: OutputOf<'kernel.result'>['result'] | undefined;
+
+  // whether nixie failed to read the result again, so it can be from before the send ended
+  readonly isResultOld: boolean;
   readonly record: ActionRecord | undefined;
 }
 
@@ -25,7 +28,11 @@ export function pickFollowedResult(reads: FollowedReads): AnsweredResult | null 
     return reads.first;
   }
 
-  return match(reads.result)
+  // only a record can say more than an old result
+  const isReplaced = reads.isResultOld && send !== undefined && canStillEnd(reads.result);
+  const result = isReplaced ? undefined : reads.result;
+
+  return match(result)
     .returnType<AnsweredResult | null>()
     .with({ kind: 'sent', outcome: { kind: 'unknown' } }, (sent) =>
       send?.outcome === 'pending'
@@ -50,6 +57,13 @@ export function pickFollowedResult(reads: FollowedReads): AnsweredResult | null 
             reason: pickHiddenReason(unreadable),
           }),
     );
+}
+
+// Whether the send can still end otherwise: it is under way, or nobody knows yet whether it went.
+function canStillEnd(result: FollowedReads['result']): boolean {
+  return (
+    result?.kind === 'sending' || (result?.kind === 'sent' && result.outcome.kind === 'unknown')
+  );
 }
 
 // The answer without the reason it gave, once nixie says that the action holds none any more.

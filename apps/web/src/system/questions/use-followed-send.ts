@@ -1,4 +1,3 @@
-import type { OutputOf } from '@heynixie/contract';
 import { useQuery } from '@tanstack/react-query';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
@@ -35,17 +34,12 @@ export function useFollowedSend(options: FollowedSendOptions): AnsweredResult | 
     enabled: options.isFollowing && (hasSend(options.first) || (record?.sends.length ?? 0) > 0),
   });
 
-  // a result that nixie failed to read again may be from before the send ended, which the record tells
-  const result = read.isError && canStillEnd(read.data?.result) ? undefined : read.data?.result;
-
   return options.isFollowing
-    ? pickFollowedResult({ first: options.first, result, record })
+    ? pickFollowedResult({
+        first: options.first,
+        result: read.data?.result,
+        isResultOld: read.isError,
+        record,
+      })
     : options.first;
-}
-
-// Whether the send can still end otherwise: it is under way, or nobody knows yet whether it went.
-function canStillEnd(result: OutputOf<'kernel.result'>['result'] | undefined): boolean {
-  return (
-    result?.kind === 'sending' || (result?.kind === 'sent' && result.outcome.kind === 'unknown')
-  );
 }

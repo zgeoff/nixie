@@ -9,6 +9,7 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
     reads: {
       first: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
       result: undefined,
+      isResultOld: false,
       record: undefined,
     },
     expected: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
@@ -18,6 +19,7 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
     reads: {
       first: null,
       result: { kind: 'done', actionID: 'action-1', value: null },
+      isResultOld: false,
       record: buildMockActionRecord({ result: 'done', sends: [] }),
     },
     expected: null,
@@ -27,6 +29,7 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
     reads: {
       first: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
       result: { kind: 'refused', actionID: 'action-1', refusal: null, sentence: 'No such seed.' },
+      isResultOld: false,
       record: buildMockActionRecord({
         result: 'refused',
         sends: [{ sendID: 'send-1', outcome: 'done', sources: [] }],
@@ -43,6 +46,7 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
         actionID: 'action-1',
         outcome: { kind: 'unknown', attempts: 2 },
       },
+      isResultOld: false,
       record: buildMockActionRecord({
         result: 'sent',
         sends: [{ sendID: 'send-1', outcome: 'pending', state: 'attempting', sources: [] }],
@@ -60,6 +64,7 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
         reason: 'only the asker may read it',
         isPrivate: true,
       },
+      isResultOld: false,
       record: buildMockActionRecord({
         result: 'sending',
         sends: [{ sendID: 'send-1', outcome: 'pending', state: 'queued', sources: [] }],
@@ -77,6 +82,7 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
         reason: 'only the asker may read it',
         isPrivate: true,
       },
+      isResultOld: false,
       record: buildMockActionRecord({
         result: 'sent',
         sends: [{ sendID: 'send-1', outcome: 'done', sources: [] }],
@@ -98,6 +104,7 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
         reason: 'only the asker may read it',
         isPrivate: true,
       },
+      isResultOld: false,
       record: buildMockActionRecord({
         result: 'done',
         sends: [{ sendID: 'send-1', outcome: 'done', sources: [] }],
@@ -115,6 +122,7 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
         reason: 'only the asker may read it',
         isPrivate: true,
       },
+      isResultOld: false,
       record: buildMockActionRecord({
         result: 'refused',
         sends: [{ sendID: 'send-1', outcome: 'done', sources: [] }],
@@ -132,6 +140,7 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
         reason: 'only the asker may read it',
         isPrivate: true,
       },
+      isResultOld: false,
       record: buildMockActionRecord({
         result: 'sent',
         sends: [{ sendID: 'send-1', outcome: 'failed', mayHaveGone: true, sources: [] }],
@@ -153,6 +162,7 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
         outcome: { kind: 'failed', reason: 'the shop refused the gift note' },
         isPrivate: true,
       },
+      isResultOld: false,
       record: undefined,
     },
     expected: {
@@ -173,6 +183,7 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
         sentence: 'The shop takes no gift notes.',
         isPrivate: true,
       },
+      isResultOld: false,
       record: undefined,
     },
     expected: { kind: 'refused', actionID: 'action-1', refusal: null },
@@ -190,12 +201,44 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
         actionID: 'action-1',
         reason: 'the record of this action was forgotten',
       },
+      isResultOld: false,
       record: undefined,
     },
     expected: {
       kind: 'sent',
       actionID: 'action-1',
       outcome: { kind: 'failed', reason: 'the record of this action was forgotten' },
+    },
+  },
+  {
+    name: 'the end from the record when the result did not load again',
+    reads: {
+      first: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
+      result: { kind: 'sent', actionID: 'action-1', outcome: { kind: 'unknown', attempts: 1 } },
+      isResultOld: true,
+      record: buildMockActionRecord({
+        result: 'sent',
+        sends: [{ sendID: 'send-1', outcome: 'done', sources: [] }],
+      }),
+    },
+    expected: {
+      kind: 'sent',
+      actionID: 'action-1',
+      outcome: { kind: 'done', sent: null, confirmedBy: null },
+    },
+  },
+  {
+    name: 'the last result when neither it nor the record loads',
+    reads: {
+      first: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
+      result: { kind: 'sent', actionID: 'action-1', outcome: { kind: 'unknown', attempts: 1 } },
+      isResultOld: true,
+      record: undefined,
+    },
+    expected: {
+      kind: 'sent',
+      actionID: 'action-1',
+      outcome: { kind: 'unknown', attempts: 1 },
     },
   },
   {
@@ -208,6 +251,7 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
         reason: 'only the asker may read it',
         isPrivate: true,
       },
+      isResultOld: false,
       record: buildMockActionRecord({
         result: 'sent',
         sends: [{ sendID: 'send-1', outcome: 'unknown', sources: [] }],
@@ -228,6 +272,7 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
         actionID: 'action-1',
         reason: 'the record of this action was forgotten',
       },
+      isResultOld: false,
       record: buildMockActionRecord({
         result: 'sent',
         sends: [{ sendID: 'send-1', outcome: 'abandoned', sources: [] }],
@@ -248,6 +293,7 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
         actionID: 'action-1',
         reason: 'the record of this action was forgotten',
       },
+      isResultOld: false,
       record: buildMockActionRecord({
         result: 'sent',
         sends: [{ sendID: 'send-1', outcome: 'failed', sources: [] }],
