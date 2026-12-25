@@ -8,7 +8,7 @@ export async function readThreadNames(
   wired: WiredRead,
   threadID: string,
 ): Promise<ThreadNames> {
-  const named = await parts.options.threadNames?.(wired, threadID);
+  const named = await parts.options.readThreadNames?.(wired, threadID);
 
   if (named !== undefined && named !== null) {
     return named;

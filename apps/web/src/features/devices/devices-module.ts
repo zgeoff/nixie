@@ -6,7 +6,7 @@ import { nameSessionSubject } from './name-session-subject.ts';
 import { PasskeysPage } from './passkeys-page.tsx';
 
 // The browsers signed in to nixie, which a card and an activity row name, and your passkeys.
-export const devicesModule: WebModule = {
+export const devicesModule: WebModule<'devices'> = {
   name: 'devices',
   nav: [
     { label: 'Devices', to: '/devices' },

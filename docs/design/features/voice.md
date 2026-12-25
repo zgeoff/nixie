@@ -66,8 +66,8 @@ export function createRecordings(options: RecordingsOptions) {
     name: 'recordings',
     subjects: {
       // Neither holds words of yours, and a forget would leave a key behind.
-      listener: { shortIDPrefix: 'lis', neverForgotten: true },
-      settings: { shortIDPrefix: 'rcs', neverForgotten: true },
+      listener: { shortIDPrefix: 'lis', forget: 'never' },
+      settings: { shortIDPrefix: 'rcs', forget: 'never' },
     },
     migrations: [...settings.migrations, ...RECORDINGS_MIGRATIONS],
     uses: { files: files.use(), keys: secrets.use({ type: 'listener-key' }) },
@@ -89,6 +89,7 @@ export function createRecordings(options: RecordingsOptions) {
       widensAccess: false,
       destinations: [], // the kernel takes the contact's host
       contacts: [listener.origin],
+      uses: [],
       price: await readPrice(tx, input.fileID),
     }),
     apply: chargeAndSend, // options.paid.charge and tx.send, in one commit
@@ -109,7 +110,15 @@ export function createRecordings(options: RecordingsOptions) {
   });
 
   return {
-    feature: kit.feature({ operations: { ask, read, connect, change, disconnect } }),
+    feature: kit.feature({
+      operations: {
+        'recordings.ask': ask,
+        'recordings.read': read,
+        'recordings.connect': connect,
+        'recordings.change': change,
+        'recordings.disconnect': disconnect,
+      },
+    }),
     isListening: kit.readPort(hasKey),
   };
 }
@@ -162,9 +171,11 @@ connecting is your own act.
   forgotten or an allowance spent meanwhile still refuses.
 - `connect` takes the key as secret input, widens access, and names the listener's origin in
   `contacts`. The key may go to that origin alone, in its own header.
-- `change` takes `model`, `dollarsPerSecond` and `dollarsPerQuestion`. It changes data and can be
-  undone. A question that waits to be sent keeps the model and the price it was asked with. One that
-  still waits on a card uses the new ones, so an approval never holds to an old price.
+- `change` takes `model`, `dollarsPerSecond` and `dollarsPerQuestion`. It refuses a
+  `dollarsPerQuestion` below the listener's default as `price-too-low`, as v1 does, because the
+  allowance would then count less than the service bills. It changes data and can be undone. A
+  question that waits to be sent keeps the model and the price it was asked with. One that still
+  waits on a card uses the new ones, so an approval never holds to an old price.
 - `disconnect` removes the key. Sound files are refused from then on, and the ones you sent stay.
 
 ### The listener
@@ -182,10 +193,12 @@ interface Listener {
     readonly dollarsPerQuestion: number;
   };
 
-  // Gives the answer. It throws SendRefusedError with the sentence for the assistant, and with
-  // mayHaveChanged when the service may have billed. The kernel keeps that sentence for the
-  // assistant, and tells record whether the file may have been heard. Any other error ends as
-  // "it got no answer", and its charge stands.
+  // Gives the answer. It throws SendRefusedError with the sentence for the assistant, which the
+  // kernel keeps. changed is 'nothing' only when the service billed nothing, and
+  // 'unknown' when it may have billed. canClear: true beside 'nothing' says that the failure may
+  // pass, so the kernel tries again. A question that is too long and a refused key leave it out.
+  // The kernel tells record whether the file may have been heard. Any other error ends as "it got
+  // no answer", and its charge stands.
   readonly ask: (asked: Asked, context: ListenerContext) => Promise<string>; // the answer
 }
 
@@ -203,7 +216,8 @@ The adapter keeps v1's request to Gemini:
 
 - **Size.** A request of up to 20 MB carries the file. A larger file is uploaded first, waited for
   with a look each second, and deleted after the answer. The delete gets 10 seconds, and a failed
-  one is no error, because the service drops the file after 48 hours.
+  one is no error, because the service drops the file after 48 hours. So an upload doesn't count as
+  a change, and only a charge does.
 - **Part.** The request names a start or an end only when the question does.
 - **Upload address.** An upload address on another origin than the listener's is refused.
 - **Instructions.** They say where the part starts, that times count from the whole file, to say so
@@ -228,9 +242,9 @@ When the listener gives no answer:
 | gives an empty or unreadable answer                      | that no answer came                                                 | stands     |
 | takes longer than 240 seconds                            | that it took too long                                               | stands     |
 
-An answer that stops at 500 tokens comes back as it is. A failure that wasn't billed is tried again,
-3 tries in all. The kernel waits 30 seconds and then 2 minutes between them, and v1 waited 1 and 2
-seconds.
+An answer that stops at 500 tokens comes back as it is. A failure that wasn't billed and may pass is
+tried again, 3 tries in all. The kernel waits 30 seconds and then 2 minutes between them, and v1
+waited 1 and 2 seconds.
 
 ### What is stored
 

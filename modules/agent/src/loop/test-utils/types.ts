@@ -84,7 +84,9 @@ export interface GardenRecord {
   readonly kind: (typeof LOOP_KINDS)[keyof typeof LOOP_KINDS];
   readonly clear: JsonObject;
   readonly payload: JsonObject;
-  readonly references?: readonly { readonly role: string; readonly target: SubjectRef }[];
+
+  // Left out, it copies nothing.
+  readonly copies?: readonly SubjectRef[];
 }
 
 // Code that runs at a point of a step, such as one that crashes the host there.

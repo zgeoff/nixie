@@ -71,7 +71,7 @@ async function setupTest() {
 
     // adds a passkey to a browser that has just signed in
     addPasskey: async (sessionID: string, label: string) => {
-      const begun = await nixie.signedIn.passkeys.begin({
+      const begun = await nixie.devices.passkeys.begin({
         sessionID,
         by: { kind: 'sign-in-code' },
         endsOthers: false,
@@ -81,7 +81,7 @@ async function setupTest() {
 
       const authenticator = await createTestAuthenticator();
 
-      const finished = await nixie.signedIn.passkeys.finish({
+      const finished = await nixie.devices.passkeys.finish({
         sessionID,
         clientActionID: `add ${label}`,
         response: await authenticator.register(begun.options),

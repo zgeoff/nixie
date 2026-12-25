@@ -53,9 +53,10 @@ and the assistant can do none of it.
   the name of one setting, so every setting also works as a variable, which is how the image sets
   its own defaults.
 - **Secrets are mounted files.** The files are the root key, the sandbox host's token, a first model
-  key and the tokens that may only read. You paste every other key in the app, and nixie seals it.
-  With four files left, nixie decrypts no SOPS file. With Compose, you decrypt yours before the
-  start.
+  key, the tokens that may only read, and the key of the captcha solver, at
+  `captcha_solver_key_path`, which the [computer](computer.md#challenges) uses. Both recipes mount
+  each one that you give. You paste every other key in the app, and nixie seals it. With five files
+  left, nixie decrypts no SOPS file. With Compose, you decrypt yours before the start.
 - **Installing is a step of its own.** When a volume goes missing, `nixie start` refuses, and never
   comes up as an empty nixie that looks well.
 - **The image names its own sandbox images.** v1 carried a list in the image and checked the
@@ -151,25 +152,29 @@ One rule holds for every feature:
 
 These settings belong to the features, with v1's defaults. The page of each one says what it means:
 
-| Page                                            | Settings, with their defaults                                                                                                                        |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Tasks](tasks.md)                               | `tasks_messaging_hop_limit` (20), `tasks_runners` (3)                                                                                                |
-| [Reminders](reminders.md)                       | `reminders_min_gap_minutes` (15)                                                                                                                     |
-| [Spending](spending.md)                         | `display_currency` (none), `rates_url`                                                                                                               |
-| [Wallet](wallet.md)                             | `wallet_conversion_margin` (0.03)                                                                                                                    |
-| [Devices](devices.md)                           | `passkey_window_minutes` (10)                                                                                                                        |
-| [Rules](rules.md#settings)                      | the 11 of `proposed_rules_`, `mandates_` and `approvals_`, listed there                                                                              |
-| [Models](models.md#the-settings-file)           | the 4 of `compaction_` and the 3 of `request_copies`, listed there, and `model_calls_per_turn` (100), `unanswered_requests` (3), `key_warn_days` (3) |
-| [Notifications](notifications.md)               | `notice_presence_seconds` (120), `notice_batch_seconds` (30)                                                                                         |
-| [Computer](computer.md)                         | `computer_locale` (none), `computer_idle_hand_back_minutes` (30), `computer_handover_expiry_minutes` (60), and the 2 of the captcha solver           |
-| [Mail](mail.md)                                 | `mail_host_poll_interval` (30s), `mail_session_url`, `wake_rules_window` (15m), `wake_rules_reply_expiry` (7d)                                       |
-| [Texts](texts.md)                               | `texts_poll_interval` (20s), `texts_provider_url`                                                                                                    |
-| [Google](google.md)                             | `google_gmail_poll_interval` (2m), `google_break_notice` (2d)                                                                                        |
-| [MCP servers](mcp.md)                           | `mcp_listing_timeout_seconds` (10), `mcp_result_text_chars` (100000), `mcp_tool_overrides` (none)                                                    |
-| [Web search and fetch](web-search-and-fetch.md) | the 13 of `web_fetch_` and the 3 of `search_`, listed there                                                                                          |
-| [Coding](coding.md)                             | `coding_tool_wait_ms` (5000), `coding_wake_started`, `coding_wake_joined`                                                                            |
-| [Memory](memory.md)                             | the 7 of `memory_`, listed there                                                                                                                     |
-| [Notebook](notebook.md)                         | `notebook_max_notes` (250), `notebook_note_chars` (50000)                                                                                            |
+| Page                                            | Settings, with their defaults                                                                                                                                       |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Tasks](tasks.md)                               | `tasks_messaging_hop_limit` (20), `tasks_runners` (3)                                                                                                               |
+| [Reminders](reminders.md)                       | `reminders_min_gap_minutes` (15)                                                                                                                                    |
+| [Spending](spending.md)                         | `display_currency` (none), `rates_url`                                                                                                                              |
+| [Wallet](wallet.md)                             | `wallet_conversion_margin` (0.03)                                                                                                                                   |
+| [Devices](devices.md)                           | `passkey_window_minutes` (10)                                                                                                                                       |
+| [Rules](rules.md#settings)                      | the 11 of `proposed_rules_`, `mandates_` and `approvals_`, listed there                                                                                             |
+| [Models](models.md#the-settings-file)           | the 4 of `compaction_`, the 4 of `request_copies` and `home_models`, listed there, and `model_calls_per_turn` (100), `unanswered_requests` (3), `key_warn_days` (3) |
+| [Notifications](notifications.md)               | `notice_presence_seconds` (120), `notice_batch_seconds` (30)                                                                                                        |
+| [Computer](computer.md)                         | `computer_locale` (none), `computer_idle_hand_back_minutes` (30), `computer_handover_expiry_minutes` (60), and the 2 of the captcha solver                          |
+| [Mail](mail.md)                                 | `mail_host_poll_interval` (30s), `mail_session_url`, `wake_rules_window` (15m), `wake_rules_reply_expiry` (7d)                                                      |
+| [Texts](texts.md)                               | `texts_poll_interval` (20s), `texts_provider_url`                                                                                                                   |
+| [Google](google.md)                             | `google_gmail_poll_interval` (2m), `google_break_notice` (2d)                                                                                                       |
+| [MCP servers](mcp.md)                           | `mcp_listing_timeout_seconds` (10), `mcp_result_text_chars` (100000), `mcp_tool_overrides` (none)                                                                   |
+| [Web search and fetch](web-search-and-fetch.md) | the 13 of `web_fetch_` and the 3 of `search_`, listed there                                                                                                         |
+| [Coding](coding.md)                             | `coding_tool_wait_ms` (5000), `coding_wake_started`, `coding_wake_joined`                                                                                           |
+| [Memory](memory.md)                             | the 7 of `memory_`, listed there                                                                                                                                    |
+| [Wall screens](wall-screens.md)                 | `screens_package_registry` (`https://registry.npmjs.org`)                                                                                                           |
+| [Vault](vault.md)                               | `vault_pending_notice_after` (7d), `vault_dumps_kept` (50)                                                                                                          |
+| [Projects](projects.md)                         | `projects_project_bytes` (268435456), `projects_total_bytes` (4294967296)                                                                                           |
+| [Outages](#when-something-goes-wrong)           | `outage_notice_minutes` (10)                                                                                                                                        |
+| [Notebook](notebook.md)                         | `notebook_max_notes` (250), `notebook_note_chars` (50000)                                                                                                           |
 
 ### Compose
 
@@ -189,6 +194,7 @@ services:
       NIXIE_LISTEN: 0.0.0.0 # inside the container; refused without an origin
       NIXIE_FILES_DIR: /data/files
       NIXIE_BACKUP_DIR: /data/backup
+      NIXIE_REQUEST_COPIES_DIR: /data/request-copies # no backup takes it
     ports: ['${NIXIE_BIND:-127.0.0.1}:${NIXIE_PORT:-8080}:8080'] # your own HTTPS proxy goes in front
     volumes:
       - data:/data
@@ -256,7 +262,11 @@ These pages hold the rest: [rules](rules.md#the-hosts-commands), [devices](devic
 - `nixie task-interrupt` reads the task with `tasks.read` for the thread that works now, and ends
   the turn there. Each task run of a one-off has a thread of its own, so the task's ID alone doesn't
   name it.
-- The host socket takes the operation's name, and refuses any that isn't behind a host command. A
+- The capabilities table and `HOST_ACTIONS` (NEW) name what the host may call for these commands:
+  `kernel.pause`, `kernel.resume`, `threads.read-restored`, `agent.interrupt`, `tasks.read`,
+  `tasks.stop` and `tasks.raise-limits`. All seven are NEW for the host.
+  [Rules](rules.md#the-hosts-commands) lists the operations of its own commands.
+- The host socket takes the operation's name, and refuses any that `HOST_ACTIONS` doesn't hold. A
   command of another feature, such as [spending](spending.md), uses the same call, so the socket
   needs no new one.
 - v1's `task-restart` and `task-close` stay out, because v2 has no operation for them.
@@ -281,6 +291,7 @@ These pages hold the rest: [rules](rules.md#the-hosts-commands), [devices](devic
   long upgrade is live and not ready, so nothing restarts nixie in the middle of one.
 - The pod gets 60 seconds to stop. nixie waits 30 for the steps under way to commit. A rollout may
   take 30 minutes, because the first start waits for the sandbox host to pull its images.
+- The pod sets the same folders as Compose does, `NIXIE_REQUEST_COPIES_DIR` too.
 - Each secret and the settings get a generated name, so a change restarts the pod.
 - `backup` also takes `image`, `pullSecret`, `schedule`, `timeZone` and `script`, as in v1. A
   `script` runs on the whole data volume, in place of the image's job. `createNixie` also takes
@@ -339,8 +350,9 @@ you. CI has no real sandbox host, so a change to the sandboxes has its
   `/data/nixie.db.schema-<n>`, and loses its own keys at the first good start. Stop nixie, restore
   that copy beside the store that is in place, which lends its keys, then start the old release. You
   lose everything since the upgrade. nixie starts paused.
-- **The host restarts.** nixie starts by itself. When it was off for more than 10 minutes and
-  something came due meanwhile, it tells the assistant.
+- **The host restarts.** nixie starts by itself. When it was off for longer than
+  `outage_notice_minutes`, 10 unless you change it, and something came due meanwhile, it tells the
+  assistant.
 - **You upgrade while nixie is paused.** It stays paused.
 
 ## How it's built
@@ -354,12 +366,17 @@ built. These steps are left:
    place of `NIXIE_BACKUP_STAGING_DIR`. Add the job's `loop` and `NIXIE_BACKUP_POLL_SECONDS` with
    it, as the [backups](backups.md) feature describes them, because the Compose recipe runs the
    loop.
-3. Add the settings file: `NIXIE_CONFIG_PATH`, its loader and `config.schema.json`. Then add
+3. Add the settings file: `NIXIE_CONFIG_PATH`, its loader and `config.schema.json`. Have nixie and
+   the backup job log a setting that they don't know, where today `readSettings` refuses it and the
+   start ends. Read `outage_notice_minutes` in place of the fixed 10 minutes. Then add
    `deploy/compose` and the recipe job, with v1's checks in `scripts/compose/`.
 4. Add `deploy/pulumi-k8s`, tested on Pulumi's mocks as in v1.
 5. Add the release jobs, with v1's `scripts/release/` and its `attest-image` action, and the setup
    guides for Compose and Kubernetes.
 6. Add the `prod` target to `bun verify`, with its reference page.
+7. Replace the fixed commands of the host socket, in `adapters/local-server`, with one call that
+   takes an operation's name. Then add the host's grants, `HOST_ACTIONS`, `allow-host-tasks` and the
+   commands for the pause and for tasks. The commands of another feature join with that feature.
 
 Port these v1 tests:
 

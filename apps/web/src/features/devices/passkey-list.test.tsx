@@ -52,7 +52,7 @@ test('it removes a passkey with a tap, and says that a synced one stays in your 
 
   stub.updateResult('devices.revoke-passkey', {
     kind: 'needs-tap',
-    level: 'fresh',
+    level: 'every-time',
     hasPasskey: true,
   });
 
@@ -104,7 +104,7 @@ test('it changes nothing when you close the passkey sheet, and lets you press ag
 
   stub.updateResult('devices.revoke-passkey', {
     kind: 'needs-tap',
-    level: 'fresh',
+    level: 'every-time',
     hasPasskey: true,
   });
 

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../act/build-operation-query.ts';
 import { runRead } from '../act/run-read.ts';
-import { describeCallError } from '../errors/describe-call-error.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
 import { PrivateWordsControl } from '../private-words/private-words-control.tsx';
 import { usePrivateWords } from '../private-words/use-private-words.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
@@ -48,7 +48,7 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
   if (read.isError) {
     return (
       <p role="alert">
-        This did not load. {describeCallError(read.error)}{' '}
+        This did not load. {describeRequestError(read.error)}{' '}
         <button
           onClick={() => {
             void read.refetch();

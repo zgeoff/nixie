@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { SendRefusedError } from '@heynixie/kernel';
 import type { ActionID } from '@heynixie/kernel';
 import { manualClock, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { toSettledResult, toTagged } from '@zgeoff/std';
@@ -171,6 +172,30 @@ test('it keeps the values known when a fill fails part way, and scrubs them from
   await expect(filled).rejects.toThrow('the script threw on [secret removed]');
 
   expect(ctx.scrub.scrubText('code 123')).toBe('code [secret removed]');
+});
+
+test.each([
+  { when: 'before the browser gets a value', opensFirst: false, changed: 'nothing' },
+  { when: 'once the browser has the values', opensFirst: true, changed: 'unknown' },
+] as const)('it says that $changed changed when a secret is removed $when', async (row) => {
+  const ctx = setupTest();
+  const field = { control: 'E1', value: 'shop-only-beetroot', origins: ['https://shop.test'] };
+
+  const filled = ctx.fillPage([field], {}, async (fill) => {
+    const opening = row.opensFirst ? [fill.open(buildFoundPage('https://shop.test', 'E1'))] : [];
+
+    await Promise.all(opening);
+
+    ctx.door.cut(buildTypedField(field).held.ref);
+    fill.signal.throwIfAborted();
+
+    return { kind: 'filled', hasFilled: true, page: { text: 'Thanks' } };
+  });
+
+  await expect(filled).rejects.toMatchObject({
+    message: 'nixie may no longer use this secret',
+    changed: row.changed,
+  });
 });
 
 test('it keeps a saved card code known after the tab leaves the page it typed it into', async () => {
@@ -566,6 +591,16 @@ test('it gives a browser the values once', async () => {
     hasFilled: true,
     page: { text: 'rejected' },
   });
+});
+
+test('it says that something may have changed when a browser that asked for no value says so', async () => {
+  const ctx = setupTest();
+
+  const filled = ctx.fillPage([], { values: [{ control: 'E1', value: 'marlow' }] }, () =>
+    Promise.reject(new SendRefusedError('the tab closed', { changed: 'unknown' })),
+  );
+
+  await expect(filled).rejects.toMatchObject({ message: 'the tab closed', changed: 'unknown' });
 });
 
 test('it gives no value to a browser that asks once the fill is over', async () => {

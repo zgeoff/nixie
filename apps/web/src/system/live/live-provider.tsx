@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react';
 import { buildOperationKey } from '../act/build-operation-query.ts';
 import { readAgain } from '../act/read-again.ts';
 import { useBrowserLock } from '../lock/use-browser-lock.ts';
+import { buildFileMarksKey } from '../modules/build-file-marks-key.ts';
+import { collectWatchedFileMarkers } from '../modules/collect-watched-file-markers.ts';
 import { collectWatchedOperations } from '../modules/collect-watched-operations.ts';
 import { collectWatchedSubjectTypes } from '../modules/collect-watched-subject-types.ts';
 import type { LiveWatch } from '../modules/types.ts';
@@ -14,6 +16,7 @@ import { buildSubjectNameKey } from '../subjects/build-subject-name-key.ts';
 import type { OperationName, WireEvent } from '../types.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { CatchUpContext } from './catch-up-context.ts';
+import { ERASED_EVENT_KIND } from './constants.ts';
 import { createLiveFeed } from './create-live-feed.ts';
 import { createReadBatcher } from './create-read-batcher.ts';
 import { LiveFeedContext } from './live-feed-context.ts';
@@ -40,10 +43,7 @@ const systemWatches: readonly LiveWatch[] = [
   { eventKindPrefix: 'kernel.reach-ruled', operations: ['kernel.status'] },
   { eventKindPrefix: 'kernel.action-edited', operations: ['kernel.result'] },
   { eventKindPrefix: 'kernel.action-settled', operations: ['kernel.result'] },
-  { eventKindPrefix: 'events.erased', operations: ['kernel.result'] },
-
-  // "Lock now" shows only while you have a passkey
-  { eventKindPrefix: 'devices.passkey-', operations: ['devices.list-passkeys'] },
+  { eventKindPrefix: ERASED_EVENT_KIND, operations: ['kernel.result'] },
   { eventKindPrefix: '', operations: ['kernel.activity'] },
 ];
 
@@ -83,7 +83,7 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
         return true;
       }
 
-      if (event?.eventKind === 'events.erased' && erasableOperations.has(operation)) {
+      if (event?.eventKind === ERASED_EVENT_KIND && erasableOperations.has(operation)) {
         await Promise.all([
           queryClient.resetQueries({ queryKey: buildOperationKey(operation) }),
           queryClient.resetQueries({ queryKey: PRIVATE_WORDS_KEY }),
@@ -114,6 +114,11 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
           // A subject's name reads its module's shared reads, so it reads again only after them.
           for (const type of collectWatchedSubjectTypes(modules, operation)) {
             void queryClient.invalidateQueries({ queryKey: buildSubjectNameKey(type) });
+          }
+
+          // So does a module's mark on a file.
+          for (const name of collectWatchedFileMarkers(modules, operation)) {
+            void queryClient.invalidateQueries({ queryKey: buildFileMarksKey(name) });
           }
 
           return isCurrent;

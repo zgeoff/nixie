@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Fragment, createElement, useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { readPasskeyNotes } from '../../system/passkeys/read-passkey-notes.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -89,7 +89,7 @@ export function PasskeyAddForm(props: PasskeyAddFormProps): ReactNode {
 
   const typedCode = code.trim();
   const typedLabel = label.trim();
-  const sentence = add.isError ? describeCallError(add.error) : (add.data?.sentence ?? null);
+  const sentence = add.isError ? describeRequestError(add.error) : (add.data?.sentence ?? null);
 
   return (
     <>

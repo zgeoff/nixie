@@ -11,8 +11,7 @@ minutes. You can also lock a browser, sign a wall screen in as an actor of its o
 with a code from the host after you lose every passkey.
 
 Devices is a core service, like files. It owns sessions, sign-in codes, passkeys, the check of a
-tap, the window after a tap, and the lock. The web server calls it and keeps none of it. All of it
-is built.
+tap, the window after a tap, and the lock. The web server calls it and keeps none of it.
 
 ## Shape
 
@@ -31,29 +30,32 @@ flowchart LR
 
 ## Behaviours
 
-| What v1 does                                                                                             | v2          | v1 test to carry across, or the reason for a change                                                                              |
-| -------------------------------------------------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| A code signs one browser in, once, for 15 minutes, typed in any case and without its dash                | kept, built | v2 has its tests                                                                                                                 |
-| The host, or a signed-in browser, makes a code and chooses what it signs in                              | kept        | `it starts a device session from a code`                                                                                         |
-| A session ends after 30 idle days, or when you sign it out                                               | kept        | `it refuses a session unused for more than 30 days`                                                                              |
-| Only a screen stays signed in because something is open                                                  | kept        | `it leaves the last seen time of a full session alone while its page and device streams are open`                                |
-| A renamed browser puts its new name on the next message, and leaves older ones                           | kept        | `it puts a renamed label on the next message, and leaves the message before it as it was`                                        |
-| A refused token is recorded once an hour for each ended session, and once an hour for all unknown tokens | kept        | `it writes one refusal an hour for every token nixie never issued`                                                               |
-| A token listed in the settings reads the conversation and tasks, and nothing else                        | kept        | `it writes no identity row and no refusal for a read-only token`                                                                 |
-| The first passkey takes a second code from the host                                                      | changed     | The code that signed you in adds it too, so you need one code                                                                    |
-| A later passkey takes a live passkey or a host code, up to ten                                           | kept        | `#passkeys.registrationOptions refuses an 11th live passkey with TOO_MANY_PASSKEYS`                                              |
-| A host code is spent as you start to add a passkey                                                       | changed     | It is spent when the passkey is stored, so closing the browser's window costs you nothing                                        |
-| One authenticator holds one passkey                                                                      | kept        | `#passkeys.registrationOptions lists each live passkey in excludeCredentials`                                                    |
-| The list says how each passkey was allowed, and an unnamed one takes its browser's name                  | kept        | `#passkeys.register labels a passkey with the session label when none is given, and lists a single-device passkey as not synced` |
-| Every live passkey is on one address                                                                     | kept        | `#passkeys.registrationOptions refuses another origin while a passkey is live`                                                   |
-| A passkey needs an `https` address with a domain name                                                    | changed     | `http://localhost` works too, for a nixie on your own machine                                                                    |
-| The host removes a passkey with no tap                                                                   | changed     | Adding one with a host code can end the old ones, so the host needs no command for it                                            |
-| Removing a passkey takes a fresh tap from any live one, itself too                                       | kept        | `#passkeys.revoke lets a passkey revoke itself and leaves the revoked row in the list`                                           |
-| A passkey that locked secrets still need can't be removed                                                | kept, built | `it refuses to remove a passkey that something needs, says what, and ends nothing`                                               |
-| A challenge lasts 5 minutes, and one try uses it up, even a failed one                                   | kept        | `#passkeys.register fails once the options lapse after 5 minutes`                                                                |
-| A tap covers the exact input and session it was asked for                                                | kept        | `#checkPasskey refuses an assertion issued for another action even in an open window`                                            |
-| A tap opens a window of 10 minutes for that session, which a second tap restarts and a use doesn't       | kept        | `#checkPasskey leaves the close time alone when the window covers a check`                                                       |
-| The window opens only after the commit                                                                   | kept        | `#runApprovalAnswer leaves the window shut when the handler fails after a passed assertion`                                      |
+v2 does every row, except where a row says otherwise. The tests named are v1's, and v2 covers them
+under its own titles.
+
+| What v1 does                                                                                             | v2      | v1 test, or the reason for a change                                                                                                                                  |
+| -------------------------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A code signs one browser in, once, for 15 minutes, typed in any case and without its dash                | kept    | v2 has its tests                                                                                                                                                     |
+| The host, or a signed-in browser, makes a code and chooses what it signs in                              | kept    | `it starts a device session from a code`                                                                                                                             |
+| A session ends after 30 idle days, or when you sign it out                                               | kept    | `it refuses a session unused for more than 30 days`                                                                                                                  |
+| Only a screen stays signed in because something is open                                                  | kept    | `it leaves the last seen time of a full session alone while its page and device streams are open`. Built in part: the standard distribution has no kind for a screen |
+| A renamed browser puts its new name on the next message, and leaves older ones                           | kept    | `it puts a renamed label on the next message, and leaves the message before it as it was`                                                                            |
+| A refused token is recorded once an hour for each ended session, and once an hour for all unknown tokens | kept    | `it writes one refusal an hour for every token nixie never issued`                                                                                                   |
+| A token listed in the settings reads the conversation and tasks, and nothing else                        | kept    | `it writes no identity row and no refusal for a read-only token`                                                                                                     |
+| The first passkey takes a second code from the host                                                      | changed | The code that signed you in adds it too, so you need one code                                                                                                        |
+| A later passkey takes a live passkey or a host code, up to ten                                           | kept    | `#passkeys.registrationOptions refuses an 11th live passkey with TOO_MANY_PASSKEYS`                                                                                  |
+| A host code is spent as you start to add a passkey                                                       | changed | It is spent when the passkey is stored, so closing the browser's window costs you nothing                                                                            |
+| One authenticator holds one passkey                                                                      | kept    | `#passkeys.registrationOptions lists each live passkey in excludeCredentials`                                                                                        |
+| The list says how each passkey was allowed, and an unnamed one takes its browser's name                  | kept    | `#passkeys.register labels a passkey with the session label when none is given, and lists a single-device passkey as not synced`                                     |
+| Every live passkey is on one address                                                                     | kept    | `#passkeys.registrationOptions refuses another origin while a passkey is live`                                                                                       |
+| A passkey needs an `https` address with a domain name                                                    | changed | `http://localhost` works too, for a nixie on your own machine                                                                                                        |
+| The host removes a passkey with no tap                                                                   | kept    | `nixie passkeys revoke` does it, as the [devices](../features/devices.md) page says                                                                                  |
+| Removing a passkey takes a fresh tap from any live one, itself too                                       | kept    | `#passkeys.revoke lets a passkey revoke itself and leaves the revoked row in the list`                                                                               |
+| A passkey that locked secrets still need can't be removed                                                | kept    | `it refuses to remove a passkey that something needs, says what, and ends nothing`                                                                                   |
+| A challenge lasts 5 minutes, and one try uses it up, even a failed one                                   | kept    | `#passkeys.register fails once the options lapse after 5 minutes`                                                                                                    |
+| A tap covers the exact input and session it was asked for                                                | kept    | `#checkPasskey refuses an assertion issued for another action even in an open window`                                                                                |
+| A tap opens a window of 10 minutes for that session, which a second tap restarts and a use doesn't       | kept    | `#checkPasskey leaves the close time alone when the window covers a check`                                                                                           |
+| The window opens only after the commit                                                                   | kept    | `#runApprovalAnswer leaves the window shut when the handler fails after a passed assertion`                                                                          |
 
 ## Contracts
 
@@ -61,7 +63,7 @@ flowchart LR
 
 ```ts
 // The distribution. Each kind of session acts as an actor the installation declares.
-const signedIn = createDevices({
+const devices = createDevices({
   sessionKinds: [
     { name: 'app', actor: actors.owner, hasFeed: true }, // the kind a code gives by default
     { name: 'screen', actor: actors.screen, staysWhileOpen: true },
@@ -75,8 +77,9 @@ const signedIn = createDevices({
   onLockByHand: [calls.handleLock],
   passkeyHooks: vault.passkeyHooks,
 });
-const services = [signedIn /* …the rest */];
-const policy = signedIn.guard(rules.policy); // the rules hold tapLevels, and get isPresent from here
+// The host puts the devices guard in front of the policy.
+const services = [devices /* …the rest */];
+const policy = rules.policy; // the rules hold tapLevels, and get isPresent from devices
 ```
 
 ```ts
@@ -98,9 +101,15 @@ interface DevicesOptions {
 // All three come together, because a lock would fail unseen without one. The first two run in the
 // write that adds or ends the passkey.
 interface PasskeyHooks {
-  onAdded: WiredPort<[added: AddedPasskey], void>; // vault-locks.md has its shape
+  onAdded: WiredPort<[added: PasskeyAddition], void>;
   onEnd: WiredPort<[passkeyID: string], void>;
   readNeeds: WiredReadPort<[passkeyID: string], readonly string[]>; // ['2 locked secrets']
+}
+
+interface PasskeyAddition {
+  passkeyID: string;
+  allowedBy: string | null; // the passkey whose tap allowed it, or null for a code
+  keyCopy?: { publicKeyDigest: string; copy: string }; // the copy that the browser made for the new passkey
 }
 
 type SessionEnd = 'signed-out' | 'lapsed' | 'restored';
@@ -119,11 +128,11 @@ interface SessionKind {
 
 ```ts
 // Each opens a write of its own, so never call one inside a transaction.
-const caller = await signedIn.sessions.check(token, { for: 'call' });
+const caller = await devices.sessions.check(token, { for: 'call' });
 // → { kind: 'live', sessionID, sessionKind: 'app', lock: 'open' }
 // for: 'open' rechecks a feed or connection, or checks a live.show. The check counts as use only
 // for a kind that staysWhileOpen
-await signedIn.recordRefusedToken(sessionID); // null for an unknown token
+await devices.recordRefusedToken(sessionID); // null for an unknown token
 
 type CheckedSession =
   | {
@@ -136,10 +145,11 @@ type CheckedSession =
   | { kind: 'stopped' } // before the start and after the stop: the client keeps its session
   | { kind: 'failed'; step: 'read-session' | 'record-use'; error: unknown };
 
-await signedIn.waitForClose({ sessionID, until: 'ended', signal }); // → 'ended'. A stop rejects it
-await signedIn.sessions.readDeviceName(sessionID); // → string or null
-await signedIn.sessions.checkCode(code); // → 'open' | 'closed' | 'stopped'. 'open' until it lapses
-signedIn.sessionKinds; // as declared, the first kind first
+await devices.waitForClose({ sessionID, until: 'ended', signal }); // → 'ended'. A stop rejects it
+await devices.sessions.readDeviceName(sessionID); // → string or null
+await devices.sessions.checkCode(code); // → 'open' | 'closed' | 'stopped'. 'open' until it lapses
+devices.sessionKinds; // as declared, the first kind first
+devices.operations; // → { enrol, signOut }: the names of the two that the web server runs
 
 // These run in the caller's transaction.
 isSessionLive: WiredReadPort<[sessionID: string], boolean>;
@@ -148,27 +158,27 @@ isPasskeyLive: WiredReadPort<[passkeyID: string], boolean>;
 hasPasskeyEnded: WiredReadPort<[passkeyID: string], boolean>; // no for one that nixie holds no record of
 isSessionOpen: WiredReadPort<[sessionID: string], boolean>; // live, and not locked now
 hasLock: WiredReadPort<[sessionID: string], boolean>; // locked now, or locks by itself
-readDeviceName: WiredReadPort<[sessionID: string], string | null>; // built
+readDeviceName: WiredReadPort<[sessionID: string], string | null>;
 ```
 
 ### Taking a tap
 
 ```ts
 // The web server, for one act.
-const asked = await signedIn.taps.ask({ sessionID, purpose, salt });
+const asked = await devices.taps.ask({ sessionID, purpose, salt });
 // → { kind: 'asked', options, passkeys: [{ passkeyID, credentialID }] } or { kind: 'no-passkey' }
 // salt: for the key that a passkey derives, left out when none is needed. Devices never sees that key
 // passkeys: for a page that offers only the passkeys with a copy of the key that the act needs
 
-const tap = await signedIn.taps.verify({ sessionID, purpose, evidence });
+const tap = await devices.taps.verify({ sessionID, purpose, evidence });
 // → { kind: 'tapped', passkeyID, presence, settle } or { kind: 'refused', why: 'lapsed' }
 
 const result = await you.actByName(operation, input, { presence: tap.presence });
 
-await tap.settle(isNewAndDone(foundBefore, result)); // true opens the window
+await tap.settle(isNewAndDone({ operation, foundBefore, result })); // true opens the window
 
-await signedIn.taps.readWindow(sessionID); // → Presence or null, for an act that brings no tap
-await signedIn.taps.readHasPasskey(); // → whether a live passkey belongs to this address
+await devices.taps.readWindow(sessionID); // → Presence or null, for an act that brings no tap
+await devices.taps.readHasPasskey(); // → whether a live passkey belongs to this address
 
 type TapPurpose =
   | { kind: 'act'; operation: string; inputDigest: string }
@@ -182,14 +192,15 @@ type TapEvidence =
   | { kind: 'tap'; passkeyID: string; lockNumber: number }
   | { kind: 'window'; passkeyID: string; lockNumber: number; untilMs: number };
 
-// What the rules ask. 'recent' takes a tap or the window, and 'fresh' a tap alone.
-isPresent: (presence: Presence, level: 'recent' | 'fresh') => boolean; // compares no digest and no time
+// What the rules ask. 'recent' takes a tap or the window, and 'every-time' a tap alone.
+// It compares no digest and no time.
+isPresent: (presence: Presence, level: 'recent' | 'every-time') => boolean;
 ```
 
 The distribution's `tapLevels` says what takes a tap, and the [rules](./rules.md) apply it. For this
-module it holds `'none'` for `devices.issue-code`, and `'fresh'` for `devices.revoke-passkey` and
-`devices.set-auto-lock`. With a null `origin`, the distribution sets `'none'` for the whole table,
-so an install writes its starter rules with no tap.
+module it holds `'none'` for `devices.issue-code`, and `'every-time'` for `devices.revoke-passkey`
+and `devices.set-auto-lock`. With a null `origin`, the distribution sets `'none'` for the whole
+table, so an install writes its starter rules with no tap.
 
 ### Passkeys
 
@@ -227,10 +238,9 @@ type SetUpRefusal = 'bad-code' | 'code-used' | 'no-proof' | 'lapsed' | 'session-
 // …or refused { kind: 'wrong-session' }
 'devices.issue-operator-code'; // { sessionKind?: 'app' }, for the host
 'devices.rename'; // { sessionID, deviceName } → null, or refused { kind: 'not-found' }
-'devices.list'; // each gains sessionKind, isThisOne, lock, and issuedOn: the session whose code made it
+'devices.list'; // each has sessionKind, isThisOne, lock, and issuedOn: the session whose code made it
 'devices.revoke'; // { sessionID } → { ended: ['laptop', 'kitchen screen'] }
-// …with null for a name nixie can't read, or refused { kind: 'not-found' }. It no longer takes a
-// clientActionID.
+// …with null for a name nixie can't read, or refused { kind: 'not-found' }
 'devices.sign-out'; // {} → the same as revoke, for the session that asks
 'devices.sign-out-all'; // {} → { ended: number }. The host's column alone
 ```
@@ -238,12 +248,13 @@ type SetUpRefusal = 'bad-code' | 'code-used' | 'no-proof' | 'lapsed' | 'session-
 ### What is stored
 
 ```ts
-// Added to the events of devices. Every reader accepts a stored event without the new fields.
+// The events of devices. No kept store is older than these fields, so a reader requires the ones
+// that every writer writes.
 type NewDeviceEvents = {
-  'devices.code-issued': { /* …existing fields */ sessionKind?: string; issuedOn?: string }; // issuedOn: the session
-  'devices.enrolled': { /* …existing fields */ sessionKind?: string; issuedOn?: string };
+  'devices.code-issued': { /* …other fields */ sessionKind: string; issuedOn: string | null }; // issuedOn: the session
+  'devices.enrolled': { /* …other fields */ sessionKind: string; issuedOn: string | null };
   'devices.code-ended': Record<string, never>; // on the code, when its maker or a restore ends it
-  'devices.revoked': { how?: SessionEnd }; // absent in an older event, which was always a sign-out
+  'devices.revoked': { how: SessionEnd };
   'devices.renamed': { deviceName: string };
   'devices.token-refused': Record<string, never>; // on the session, or on 'devices.unknown-token'
   'devices.passkey-added': {
@@ -277,8 +288,8 @@ Sessions:
 - `devices.sign-out-all` ends every live session and every code, whoever made it and whether or not
   it reads as unused, in one write. After a restore, the start runs it through `endRestoredSessions`
   before the server answers anything but health, and stops when it fails.
-- Sessions, codes and passkeys are `neverForgotten`, so a forget of one is refused and names the
-  action that ends it.
+- Sessions, codes and passkeys are declared with `forget: 'never'`, so a forget of one is refused
+  and names the action that ends it.
 - An unknown or ended token is refused at once, and a check alone writes nothing but a use or a
   refusal, each at most once an hour.
 - A fixed token holds only its kind's column of the capabilities table, has no session and can't
@@ -298,6 +309,8 @@ Taps:
 - A window ends with its session, its passkey, any change of the lock, and a restart. It is read
   against the lock as it stands, so an idle lock that nobody noticed ends it. Unlocking and setting
   the lock open none.
+- The devices service brings its guard as `Service.guard`, and the host puts it in front of the
+  distribution's policy. Turning devices on turns the guard on.
 - The guard reads the session in the cause, in the write that commits. It refuses a new action, and
   an answer to a card, when that session has ended, or is locked and `canRunLocked` is false. It
   takes away a tap or a window whose passkey has ended, one whose `lockNumber` no longer holds, and
@@ -340,7 +353,7 @@ Passkeys:
 | A crash or a restart            | The options are gone, and the code is unspent. Start again. A `finish` whose answer was lost gets it on a repeat | The challenge and the window are gone. A committed action answers its stored result. A tap whose action never began is spent |
 | The authenticator never answers | The options lapse after 5 minutes                                                                                | The same, and the card stays                                                                                                 |
 | The same request twice          | `finish` answers the first result                                                                                | The stored result, with the second tap unused                                                                                |
-| An older store                  | A session or code with no kind is the first kind. A code that no session made is still a host code               | Nothing kept                                                                                                                 |
+| An older store                  | None is older than the fields above                                                                              | Nothing kept                                                                                                                 |
 | A restore                       | Every session and code ends, and you sign in with a host code. Passkeys return as they were in the copy          | Approvals in the copy are asked again                                                                                        |
 
 ## Getting back in
@@ -378,44 +391,18 @@ stolen session can read, but it can't widen a rule, add a passkey or open a lock
   code from the host removes it.
 - **An act that needs no tap, sent before a lock, can commit after you unlock.** The session could
   have sent it again by then. You see it in activity.
-- **A session whose maker is unknown stays when you sign out the browser whose code made it.** The
-  list says that its maker is unknown, and you sign it out there.
-- **Passkeys you removed after a copy was made come back with a restore.** The page lists them, and
-  using one still needs a session signed in from the host.
 
-## Build order
+- **Passkeys you removed after a copy was made come back with a restore.** `devices.list-passkeys`
+  lists them, and using one still needs a session signed in from the host.
 
-1. Make devices a core service, first in `services`, with kinds, names, hooks,
-   `devices.sign-out-all` and `neverForgotten`. Add it to the core kinds, its zone and its edge.
-2. Add fixed tokens, `staysWhileOpen`, and `waitForClose` for the end of a session.
-3. Add passkeys, taps and the window, and then turn `tapLevels` on. A tap and a window already carry
-   `lockNumber`.
-4. Build [the lock](browser-lock.md), with the purpose `unlock`.
-5. Add `salt`, `keyCopy`, `neededFor` and `passkeyHooks`, once the vault has locks.
+## Not built yet
 
-**Write these tests first:**
-
-- An act refused for a tap, then tapped, commits once and opens the window.
-- A window read before a lock commits nothing after the unlock.
-- A browser signed out between its check and its answer approves nothing, and one signed out before
-  the hold of its answer has no answer held.
-- A code spent after a copy was made signs nobody in once that copy is restored.
-
-## Done when
-
-- [ ] In a real browser with a software passkey, you widen a rule, tap, and the rule changes. A
-      second widening within ten minutes asks for no tap, and one in another browser does.
-- [ ] A stale, held or closed answer to a card opens no window.
-- [ ] An action whose session was signed out, or locked, while it prepared writes nothing.
-- [ ] A removed passkey refuses the approval it gave during a pause, and the card opens again.
-- [ ] A passkey that locked secrets need can't be removed, and none can be forgotten.
-- [ ] After every passkey is lost, a host code brings you back, and the recovery code opens a locked
-      password.
-- [ ] A restored store has no live session or code at its first answered request, and a second start
-      ends none.
-- [ ] A store from before this change opens with every browser still signed in.
-- [ ] By hand, adding a passkey and tapping work on a phone, in Safari and in Firefox.
-- [ ] Each v1 test named above passes in its v2 form.
+- **A kind of session for a screen.** The standard distribution has two kinds: the app, and the
+  reader when reader tokens are set. `nixie enrol-code` can't choose a kind.
+  [Wall screens](../features/wall-screens.md) are to add one.
+- The standard distribution passes no `whileLocked`, `onSessionEnd` or `onLockByHand`, so the lines
+  for calls, notifications and screens in the sketch are examples.
+- Nobody has recorded that adding a passkey and tapping work on a phone, in Safari and in Firefox.
 
 ## Builder decides
 

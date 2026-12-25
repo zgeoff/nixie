@@ -31,7 +31,7 @@ await act('notebook.link', { fromNoteID: noteID, to: memory, type: 'cites' });
 export function notebook(options: NotebookOptions) {
   const kit = defineFeature<NotebookTables>()({
     name: 'notebook',
-    subjects: { note: { shortIDPrefix: 'nte' } },
+    subjects: { note: { shortIDPrefix: 'nte', forget: 'plain' } },
     migrations: [...notes.migrations, ...NOTEBOOK_MIGRATIONS],
     uses: {
       search: search.use(NOTE_TEXTS), // NEW here: notes are found by meaning
@@ -123,7 +123,7 @@ code({ notes: { subjectType: 'notebook.note', read: notes.readText } }); // NEW:
 
 // The other notebook tools wait for a search.
 const startsLoaded = ['notebook.edit', 'notebook.find', 'notebook.read', 'notebook.write'];
-({ surfaces: [createToolSurface({ startsLoaded }), execute.surface] });
+agent.create({ startsLoaded, surfaces: [createToolSurface(), execute.surface] });
 
 // Who may call what
 const threads = ['conversation', 'tasks'];
@@ -336,7 +336,8 @@ clear: { characters, model, threadID }, // NEW, on a written or edited note. The
 subject: { type: 'notebook.note', id: fromNoteID },
 payload: { reason }, // sealed
 clear: { item, to, type },
-references: [{ role: 'links-to', target: to }], // forgetting the target leaves the link, as gone
+copies: [], // forgetting the target leaves the link, as gone
+references: [{ role: 'links-to', target: to }],
 
 // notebook.private-opened and notebook.note-read, NEW. Neither holds a word of the note
 clear: { version },
@@ -402,7 +403,7 @@ const readText = kit.readPort(
   async (tx, action: ActionOrigin, noteID: string): Promise<CodeText | 'not-allowed' | null> => {
     const note = { type: 'notebook.note', id: noteID };
 
-    if (!action.holds('notebook.read', [note])) return 'not-allowed';
+    if (!action.mayUse('notebook.read', [note])) return 'not-allowed';
 
     // The whole current version as Markdown, checked items too: { subject, text }.
     // null when it is unknown or forgotten, and when you ask for a private one

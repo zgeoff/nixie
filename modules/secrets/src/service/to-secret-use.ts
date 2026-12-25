@@ -1,4 +1,4 @@
-import type { ActionID, AskedNetwork, ServiceContext } from '@heynixie/kernel';
+import type { ActionID, ServiceContext, WorkNetwork } from '@heynixie/kernel';
 import { listBindings } from '../binding/list-bindings.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
 import type { SecretRef } from '../stored/types.ts';
@@ -51,7 +51,7 @@ export function toSecretUse(target: SealedFor, kept: KeptParts): SecretUse {
   const coverage = kept.signedInBy === null ? {} : { coveredBy: kept.signedInBy };
 
   // In the name of the feature that holds the sign-in, which never names the site itself.
-  const askNetwork = (asked: GrantAsked): Promise<AskedNetwork> =>
+  const askNetwork = (asked: GrantAsked): Promise<WorkNetwork> =>
     kept.openNetwork({
       feature: target.ref.slice(0, target.ref.indexOf('/')),
       work: asked.work,

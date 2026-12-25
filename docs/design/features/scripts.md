@@ -40,7 +40,7 @@ code.run({
 //   pictures: ['fle_9c2e'], // NEW: the assistant sees these
 // }
 
-code.sendFile({ fileID: 'fle_9c2e', caption: 'The harvest so far' });
+files.send({ fileID: 'fle_9c2e', caption: 'The harvest so far' }); // the tool files_send
 
 // NEW. The Files page asks which files were sent to you, and marks them.
 await act('code.read-sent', { fileIDs: ['fle_9c2e', 'fle_3k9a'] }); // => { sent: ['fle_9c2e'] }
@@ -157,11 +157,11 @@ interface CodeSkill {
 }
 ```
 
-| Port        | Who may read, as its own feature decides                                                           | What the program gets                         |
-| ----------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `notes`     | an action for which `action.holds('notebook.read', [note])` is true, except you for a private note | the body of the current version, as Markdown  |
-| `pages`     | the transcript that fetched the page, while the page is stored                                     | the stored text of the page, all parts joined |
-| `readSkill` | a thread that has the skill on its own list, and you for every skill in force                      | every file of the skill, at its path          |
+| Port        | Who may read, as its own feature decides                                                            | What the program gets                         |
+| ----------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `notes`     | an action for which `action.mayUse('notebook.read', [note])` is true, except you for a private note | the body of the current version, as Markdown  |
+| `pages`     | the transcript that fetched the page, while the page is stored                                      | the stored text of the page, all parts joined |
+| `readSkill` | a thread that has the skill on its own list, and you for every skill in force                       | every file of the skill, at its path          |
 
 - The app passes the subject type of a note and of a page beside the port. The assistant writes a
   short ID such as `nte_4f2k`, and nixie turns it into the full ID only when the input's field names
@@ -208,7 +208,14 @@ const codeRunOutput = z.object({
     .nullable(),
   filesLeftOut: z.int(), // files under out/ whose names are in a broken encoding
   seconds: z.number(), // from the program's start to its end, to a tenth
-  files: z.array(z.object({ fileID: field.file(), path: field.outsideText() })),
+  files: z.array(
+    z.object({
+      fileID: field.file(),
+      path: field.outsideText(),
+      bytes: z.int(),
+      mediaType: z.string(), // from the file's bytes for a picture, or else from its ending
+    }),
+  ),
   pictures: z.array(field.file({ isShown: true })).max(4),
 });
 ```
@@ -218,6 +225,7 @@ const codeRunOutput = z.object({
 - `pictures` holds the first 4 files, in the order of their paths, that are a PNG, JPEG, GIF or WebP
   by their bytes. It is a field of its own because the agent shows the first 4 files of a field
   marked `isShown`, whatever their type, so 4 tables would hide a chart.
+- `code.send-file` returns `fileID`, `name` as outside text, `bytes` and `mediaType`.
 - Inside a script the result is data. The script calls `nixie.scripts.show` to put a picture in
   front of the assistant.
 
@@ -285,11 +293,11 @@ stream has no such link either. The import counts those streams in its report, a
 `streamsWithoutInputs`.
 
 **Sent files.** `code.send-file` appends `code.file-sent` in the same transaction as the message.
-Its subject is a new one, `code.send`. The new table `code_sends` holds the event's ID and the
-file's ID, and `code.read-sent` reads it. When a forget erases the event, its row goes, and so does
-the mark. The import writes the same event for each file that v1 sent, so an old file keeps its
-mark. That event copies the code run and names no record of v1, so a forget of the code run keeps
-v1's own record of the send.
+Its subject is a new one, `code.send`, with `forget: 'plain'`. The new table `code_sends` holds the
+event's ID and the file's ID, and `code.read-sent` reads it. When a forget erases the event, its row
+goes, and so does the mark. The import writes the same event for each file that v1 sent, so an old
+file keeps its mark. That event copies the code run and names no record of v1, so a forget of the
+code run keeps v1's own record of the send.
 
 These need two migrations at the end of the feature's list, one for sent files and one for the new
 column, and share a new version of the projection.
@@ -349,12 +357,15 @@ feature handles scripts by itself.
 ## How it's built
 
 Built: the sandbox, its limits and its clean-up, files in and out, sending, forgetting, the card and
-the import of v1's code runs. Scripts are built too. This page asks nothing of the core:
+the import of v1's code runs. Scripts are built too. This page asks one thing of the core: the files
+service takes `isListed: false` for an imported file. The steps left:
 
-1. **The result and the sending.** Give the result the fields above, refuse to send a kept stream,
-   record each sent file, add `code.read-sent`, save files from last to first, fix the two faults
-   above, let threads send files without a code image, and return `isCodeFile` beside the feature.
-   This waits for nothing, and images waits for `isCodeFile`.
+1. **The result and the sending.** Give both results the fields above. Stop sealing `stdout` and
+   `stderr` in `code.ran`. Make a kept stream a copy of each input too, and of the earlier code run
+   that wrote an input. Refuse to send a kept stream, record each sent file, add `code.read-sent`,
+   save files from last to first, fix the two faults above, let threads send files without a code
+   image, and return `isCodeFile` beside the feature. This waits for nothing, and images waits for
+   `isCodeFile`. The import's kept streams wait for `isListed` on an imported file.
 2. **Notes and skills.** Add `notes`, `readSkill` and the card's lines, once the notebook has
    `readText` and skills has `readFolder`.
 3. **Pages.** Add `pages`, once web search and fetch has `readPageText`.

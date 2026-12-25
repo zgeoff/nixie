@@ -1,4 +1,4 @@
-import { useKey } from '@heynixie/kernel';
+import { serviceUseMark } from '@heynixie/kernel';
 import { attachKey } from './attach-key.ts';
 import type { KindHost, SandboxUse } from './attach-key.ts';
 import { SANDBOXES_SERVICE } from './constants.ts';
@@ -49,7 +49,7 @@ export function createPersistentUse(kind: PersistentKind): PersistentSandboxes &
         held.life?.giveUpMove(key);
       });
     },
-    [useKey]: { bind: () => () => {} },
+    [serviceUseMark]: { bind: () => () => {} },
     [attachKey]: {
       kind,
       attach: (host) => {
