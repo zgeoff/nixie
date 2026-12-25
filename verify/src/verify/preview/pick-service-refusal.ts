@@ -43,6 +43,20 @@ export function pickServiceRefusal(
     };
   }
 
+  if (failure.code === 'service-not-found') {
+    return {
+      message: `the preview service refused: ${reason}`,
+      hint: 'Add the service to preview/compose.yaml, push, then run `bun verify attach --restart`.',
+    };
+  }
+
+  if (failure.code === 'run-interrupted') {
+    return {
+      message: `the preview service refused: ${reason}`,
+      hint: 'The command may still be running in the preview. Check what it changed before you run it again.',
+    };
+  }
+
   if (failure.kind === 'refused') {
     return {
       message: `the preview service refused: ${reason}`,

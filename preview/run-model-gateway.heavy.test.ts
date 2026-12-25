@@ -18,7 +18,8 @@ async function setupTest() {
   // the folder is the script's whole PATH, so it runs no program the test did not name
   const runScript = async () => {
     const child = Bun.spawn([join(import.meta.dir, 'run-model-gateway.sh')], {
-      env: { PATH: stubDirectory, NIXIE_PREVIEW_ROOT: root },
+      cwd: root,
+      env: { PATH: stubDirectory, HOME: root, TMPDIR: root, NIXIE_PREVIEW_ROOT: root },
       stdout: 'pipe',
       stderr: 'pipe',
     });

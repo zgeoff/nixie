@@ -33,6 +33,18 @@ test.each([
     hint: 'bun verify use --target local',
   },
   {
+    name: 'a recipe without the service that the command names',
+    failure: { kind: 'refused', code: 'service-not-found', message: 'No such service.' },
+    message: 'the preview service refused: No such service.',
+    hint: 'Add the service to preview/compose.yaml',
+  },
+  {
+    name: 'a command that was cut off and may still run',
+    failure: { kind: 'refused', code: 'run-interrupted', message: 'The connection dropped.' },
+    message: 'the preview service refused: The connection dropped.',
+    hint: 'Check what it changed before you run it again.',
+  },
+  {
     name: 'another refusal',
     failure: { kind: 'refused', code: 'not-running', message: 'The service is not running.' },
     message: 'the preview service refused: The service is not running.',
