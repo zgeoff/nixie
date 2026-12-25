@@ -1,4 +1,5 @@
-import type { ActionID, SubjectID } from '@heynixie/kernel';
+import type { ActionID, ActionOrigin, SubjectID, WiredPort } from '@heynixie/kernel';
+import type { PageReader } from '@heynixie/page-text';
 import type { ChangedSignIn, SecretHandle, SignInHandle } from '@heynixie/secrets';
 import type { PERMISSIONS } from './constants.ts';
 
@@ -18,6 +19,31 @@ export interface GoogleOptions {
 
   // How long nixie keeps the words of an item after it last showed the item.
   readonly keepSeenMs: number;
+
+  // Reads a mail that has HTML alone, or null while nixie has no sandbox to read one in.
+  readonly reader: PageReader | null;
+
+  // Puts a link ID in place of each link of a mail's text. Null when the action comes from no
+  // conversation.
+  readonly tagLinks: WiredPort<
+    [action: Pick<ActionOrigin, 'cause'>, read: LinkedText],
+    string | null
+  >;
+
+  // How often nixie looks for new mail.
+  readonly pollEveryMs: number;
+
+  // How long an answer to a mail wakes whoever sent the mail, when they name no time.
+  readonly replyWakeMs: number;
+
+  // How long after your yes a mail may still go.
+  readonly sendWithinMs: number;
+}
+
+// A text with a mark where each link stands, and the target of each by its index.
+export interface LinkedText {
+  readonly text: string;
+  readonly links: readonly string[];
 }
 
 export type GoogleClients = Pick<SecretHandle, 'put' | 'remove' | 'seal'>;

@@ -790,8 +790,11 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/agent": "workspace:*",
+        "@heynixie/files": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/mail-text": "workspace:*",
+        "@heynixie/page-text": "workspace:*",
+        "@heynixie/sandboxes": "workspace:*",
         "@heynixie/secrets": "workspace:*",
         "@heynixie/threads": "workspace:*",
         "@heynixie/timers": "workspace:*",

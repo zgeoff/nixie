@@ -1,6 +1,10 @@
 import { onTestFinished } from 'bun:test';
+import { files } from '@heynixie/files';
+import { createOutsideStorage } from '@heynixie/files/test-utils';
 import type { ActionResult, Actor, SubjectRef, UseLimit } from '@heynixie/kernel';
 import { buildSubjectsService, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
+import { sandboxes } from '@heynixie/sandboxes';
+import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import type { SecretsService } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
@@ -14,6 +18,8 @@ import { DAY_MS } from '../constants.ts';
 import { createGoogle } from '../create-google.ts';
 import { toAccountAddress } from '../state/to-account-address.ts';
 import type { GoogleOptions, Permission } from '../types.ts';
+import { buildGmailOptions } from './gmail/build-gmail-options.ts';
+import type { GmailState } from './gmail/build-gmail-options.ts';
 import { startStandInGoogle } from './start-stand-in-google.ts';
 import type { StandInAccount } from './start-stand-in-google.ts';
 
@@ -50,7 +56,12 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
 
   onTestFinished(() => google.stop());
 
+  const gmail: GmailState = { readsHTML: true, isInConversation: true };
+  const runtime = createFakeRuntime();
+  const outside = createOutsideStorage();
+
   const options: GoogleOptions = {
+    ...buildGmailOptions(gmail),
     news: { threadID: 'home' },
     runType: RUN_TYPE,
     ownerName: 'Wren',
@@ -95,6 +106,15 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
         service,
         timers.create(),
         buildSubjectsService('desk', ['session']),
+        files.create({
+          storage: outside.storage,
+          userID: YOU.id,
+          threadType: 'threads.thread',
+          opensUploads: () => true,
+          scrubBytes: (bytes) => bytes,
+          uploads: [{ types: ['text/csv'], maxBytes: 30 * 1024 * 1024 }],
+        }),
+        sandboxes.create({ runtime: runtime.runtime, onFailure: () => {} }),
         threads.create({
           actorID: ASSISTANT.id,
           userID: YOU.id,
@@ -129,6 +149,8 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
     workers: 'running',
   });
 
+  google.gmail.settings.nowMs = () => testHost.clock.now();
+
   const now = { host: testHost, parts: first };
 
   // Returns once every worker sleeps and no request is out. A worker goes on in the turns after an
@@ -145,6 +167,35 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
 
   const act = (operation: string, input: object = {}, cause: readonly SubjectRef[] = []) =>
     now.host.capability(undefined, { cause }).actByName(operation, input);
+
+  // Acts while the clock runs a second at a time, for an answer that comes only later, and says how long
+  // it took. It gives up after 10 minutes.
+  const actOverTime = async (operation: string, input: object = {}) => {
+    const startMs = testHost.clock.now();
+    const ended: { atMs: number | null } = { atMs: null };
+
+    const actAndNote = async () => {
+      const result = await act(operation, input);
+
+      ended.atMs = testHost.clock.now();
+
+      return result;
+    };
+
+    const acting = actAndNote();
+
+    await settle();
+
+    while (ended.atMs === null && testHost.clock.now() < startMs + 10 * 60_000) {
+      testHost.clock.advance(1000);
+
+      await settle();
+    }
+
+    const result = await acting;
+
+    return { result, tookMs: (ended.atMs ?? 0) - startMs };
+  };
 
   // Does it as you do on the page, from a browser that you signed in to nixie.
   const actInBrowser = (operation: string, input: object = {}) =>
@@ -190,11 +241,13 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
 
   return {
     google,
+    gmail,
 
     // What the rules were asked, in order.
     judged,
     clock: testHost.clock,
     act,
+    actOverTime,
     actInBrowser,
     finish,
     settle,

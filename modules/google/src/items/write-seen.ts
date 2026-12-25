@@ -23,6 +23,9 @@ export async function writeSeen<const Type extends ItemType>(
   tx: WriteTx<GoogleScope>,
   item: SeenItem<Type>,
   keepSeenMs: number,
+
+  // The ID that nixie gave the item before Google had it.
+  givenID?: string,
 ): Promise<string> {
   const digest = buildItemDigest(tx, item);
 
@@ -37,11 +40,8 @@ export async function writeSeen<const Type extends ItemType>(
     return row.item_id;
   }
 
-  // One that you forgot comes back as a new item.
-  const isKept =
-    row !== null && (await tx.readSubjectState({ type: item.type, id: row.item_id })) === 'present';
-
-  const subject = isKept ? { type: item.type, id: row.item_id } : tx.newSubject(item.type);
+  const id = row === null ? givenID : await readKeptID(tx, item.type, row.item_id);
+  const subject = id === undefined ? tx.newSubject(item.type) : { type: item.type, id };
 
   await tx.append({
     kind: SEEN_KIND,
@@ -52,4 +52,15 @@ export async function writeSeen<const Type extends ItemType>(
   });
 
   return subject.id;
+}
+
+// One that you forgot comes back as a new item.
+async function readKeptID(
+  tx: Pick<WriteTx<GoogleScope>, 'readSubjectState'>,
+  type: ItemType,
+  id: string,
+): Promise<string | undefined> {
+  const state = await tx.readSubjectState({ type, id });
+
+  return state === 'present' ? id : undefined;
 }

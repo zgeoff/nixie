@@ -1,5 +1,7 @@
+import { files } from '@heynixie/files';
 import { defineFeature } from '@heynixie/kernel';
 import type { HealthCheck, WriteTx } from '@heynixie/kernel';
+import { sandboxes } from '@heynixie/sandboxes';
 import { secrets } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
 import { timers } from '@heynixie/timers';
@@ -13,6 +15,7 @@ import { writeSignedIn } from './accounts/write-signed-in.ts';
 import { buildCheckAccounts } from './checks/build-check-accounts.ts';
 import { checkRetries } from './checks/check-retries.ts';
 import { ACCOUNT_SUBJECT_TYPE, CLIENT_SUBJECT_TYPE, SIGN_IN_KINDS } from './constants.ts';
+import { buildGmailOperations } from './gmail/build-gmail-operations.ts';
 import { buildDropOldCopies } from './items/build-drop-old-copies.ts';
 import { buildConnect } from './operations/build-connect.ts';
 import { buildForgetAccount } from './operations/build-forget-account.ts';
@@ -37,6 +40,18 @@ const timerPayload = z.object({ accountID: z.string().min(1) });
 export function createGoogle(options: GoogleOptions) {
   const memory: AccountMemory = { lastWorkedAtMs: new Map(), retries: new Map() };
   const accountNews = makeAccountNews(options.ownerName);
+  const reader = options.reader;
+
+  const readers =
+    reader === null
+      ? null
+      : sandboxes.disposable({
+          name: 'html',
+          image: reader.image,
+          limits: reader.limits,
+          network: 'none',
+          slots: 1,
+        });
 
   const desk: NewsDesk = {
     tell: async (tx, key, news) => {
@@ -97,12 +112,27 @@ export function createGoogle(options: GoogleOptions) {
             desk,
           ),
       }),
+      files: files.use(),
+      ...(readers === null ? {} : { readers }),
     },
   });
 
   const clients = kit.uses.clients;
   const signIns = kit.uses.accounts;
   const callAccount = makeAccountCaller({ signIns, memory });
+
+  const mail = buildGmailOperations({
+    options,
+    callAccount,
+    files: kit.uses.files,
+    html: reader === null || readers === null ? null : { reader, sandboxes: readers },
+  });
+
+  const gmail = {
+    'google.mail-search': kit.operation(mail.search),
+    'google.mail-read': kit.operation(mail.read),
+    'google.mail-read-attachment': kit.operation(mail.readAttachment),
+  };
 
   const feature = kit.feature({
     about: 'work in the Gmail, Google Calendar and Google Drive of {{ owner.name }}.',
@@ -118,6 +148,7 @@ export function createGoogle(options: GoogleOptions) {
         buildListAccounts(signIns, (accountID) => memory.lastWorkedAtMs.get(accountID) ?? null),
       ),
       'google.read-status': kit.operation(buildReadStatus(options)),
+      ...gmail,
     },
     projections: [
       kit.projection(clientProjection),
