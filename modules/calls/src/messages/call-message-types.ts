@@ -26,8 +26,7 @@ const news = threads.messages.type({
     // Why another thread rang.
     reason: field.modelText().nullable(),
   }),
-  formatWords: (shown) =>
-    renderNews({ ...shown, callID: String(shown.callID), threadID: String(shown.threadID) }),
+  formatWords: renderNews,
 });
 
 const report = threads.messages.type({
@@ -46,8 +45,7 @@ const report = threads.messages.type({
     // What came for the call too late for it to hear, such as the answer to a card.
     unheard: z.array(words).exactOptional(),
   }),
-  formatWords: (shown) =>
-    renderReport({ ...shown, callID: String(shown.callID), threadID: String(shown.threadID) }),
+  formatWords: renderReport,
 });
 
 const brief = threads.messages.type({
