@@ -45,6 +45,10 @@ export interface AssistantTestHost {
 
   // Moves the host's clock on, which otherwise runs with the system's.
   readonly advanceClock: (durationMs: number) => void;
+
+  // Takes the host that a test started again on the same folder, after it stopped the one before.
+  // The cleanups then stop this one, before the folder goes.
+  readonly replaceHost: (nixie: NonNullable<HeldHost['nixie']>) => void;
 }
 
 export interface AssistantTestHostOptions {
@@ -193,6 +197,9 @@ export async function startAssistantTestHost(
           sleeper.wake.abort();
         }
       }
+    },
+    replaceHost: (nixie) => {
+      held.nixie = nixie;
     },
   };
 }

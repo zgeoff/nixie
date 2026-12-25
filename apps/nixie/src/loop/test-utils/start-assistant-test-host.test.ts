@@ -152,6 +152,37 @@ test('it hands its cleanups to a caller that asks for them', async () => {
   expect(existsSync(testHost.folder)).toBeFalse();
 });
 
+test('it stops the host that replaced its own before the folder goes', async () => {
+  const cleanups: (() => void | Promise<void>)[] = [];
+
+  const testHost = await startAssistantTestHost([], {
+    addCleanup: (cleanup) => {
+      cleanups.push(cleanup);
+    },
+  });
+
+  await testHost.nixie.stop({ graceMs: 0 });
+
+  const isFolderThere: boolean[] = [];
+
+  testHost.replaceHost({
+    stop: () => {
+      isFolderThere.push(existsSync(testHost.folder));
+
+      return Promise.resolve();
+    },
+  });
+
+  for (const cleanup of cleanups) {
+    await cleanup();
+  }
+
+  expect({ isFolderThere, isFolderLeft: existsSync(testHost.folder) }).toStrictEqual({
+    isFolderThere: [true],
+    isFolderLeft: false,
+  });
+});
+
 test('it shows the model the same short IDs on each run with the same ID source', async () => {
   const startAtMs = Date.parse('2027-05-08T07:00:00Z');
 
