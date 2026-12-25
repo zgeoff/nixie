@@ -24,6 +24,18 @@ function setupTest() {
   };
 }
 
+test('it asks for the currency that the address names, and for euros otherwise', async () => {
+  const ctx = setupTest();
+
+  const plain = await ctx.readText('https://tide-shop.example/checkout');
+  const named = await ctx.readText('https://tide-shop.example/checkout?currency=GBP');
+
+  expect([plain, named]).toStrictEqual([
+    expect.stringContaining('Total: 8.00 EUR'),
+    expect.stringContaining('Total: 8.00 GBP'),
+  ]);
+});
+
 test('it leads to a receipt that repeats the card', async () => {
   const ctx = setupTest();
 
@@ -76,7 +88,6 @@ test('it takes no money from a card that it declines, and asks for a card again'
 
 test.each([
   { way: 'plain', total: 'Total: 8.00 EUR' },
-  { way: 'no-rate', total: 'Total: 8.00 GBP' },
   { way: 'no-total', total: 'You pay what the harbour office told you.' },
   { way: 'changing', total: 'Total: 9.00 EUR' },
 ])('it shows the total of the $way checkout', async (row) => {

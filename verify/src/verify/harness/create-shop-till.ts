@@ -6,9 +6,9 @@ const BANK_HOST = 'tide-bank.example';
 const BANK_CHECK = `<title>Your bank</title>
 <h1>Your bank checks this payment</h1>`;
 
-// The shop's checkout, for as long as one check runs. It takes 8.00 EUR from whatever card it gets,
-// and counts each time that it was paid. The way that the address names says what is odd about it: the
-// currency, the total, or what comes after the payment.
+// The shop's checkout, for as long as one check runs. It takes 8.00 from whatever card it gets, in EUR
+// or the currency that the address names, and counts each time that it was paid. The way in the address
+// says what is odd about it: the total that it shows, or what comes after the payment.
 export function createShopTill() {
   const charges: string[] = [];
 
@@ -22,7 +22,13 @@ export function createShopTill() {
       }
 
       if (url.pathname === '/checkout') {
-        return buildShopPage(renderCheckout(url.searchParams.get('way') ?? 'plain', null));
+        return buildShopPage(
+          renderCheckout({
+            way: url.searchParams.get('way') ?? 'plain',
+            currency: url.searchParams.get('currency') ?? 'EUR',
+            problem: null,
+          }),
+        );
       }
 
       if (url.pathname === '/receipt') {
@@ -44,7 +50,9 @@ export function createShopTill() {
       const way = form.get('way');
 
       if (way === 'declined') {
-        return buildShopPage(renderCheckout(way, 'Your card was declined.'));
+        return buildShopPage(
+          renderCheckout({ way, currency: 'EUR', problem: 'Your card was declined.' }),
+        );
       }
 
       charges.push(form.get('number') ?? '');
@@ -52,6 +60,14 @@ export function createShopTill() {
       return answerPayment(way);
     },
   };
+}
+
+interface Checkout {
+  readonly way: string;
+  readonly currency: string;
+
+  // why the shop took no money the last time
+  readonly problem: string | null;
 }
 
 // How long the changing checkout shows its first total, so a check can approve the payment after it.
@@ -64,18 +80,20 @@ const CHANGING_TOTAL = `<p id="total">Total: 8.00 EUR</p>
   }, ${String(CHANGE_SECONDS * 1000)});
 </script>`;
 
-// What a checkout says that it costs, by its way. Any other way asks 8.00 EUR.
+// What a checkout says that it costs, by its way. Any other way asks 8.00.
 const TOTALS: ReadonlyMap<string, string> = new Map([
-  ['no-rate', '<p>Total: 8.00 GBP</p>'],
   ['no-total', '<p>You pay what the harbour office told you.</p>'],
   ['changing', CHANGING_TOTAL],
 ]);
 
-function renderCheckout(way: string, problem: string | null): string {
+function renderCheckout(checkout: Checkout): string {
+  const way = checkout.way;
+  const total = `<p>Total: 8.00 ${Bun.escapeHTML(checkout.currency)}</p>`;
+
   return `<title>Pay the tide shop</title>
 <h1>Pay for your tide table</h1>
-${problem === null ? '' : `<p>${problem}</p>`}
-${TOTALS.get(way) ?? '<p>Total: 8.00 EUR</p>'}
+${checkout.problem === null ? '' : `<p>${checkout.problem}</p>`}
+${TOTALS.get(way) ?? total}
 <form action="/pay" method="post">
   <input type="hidden" name="way" value="${Bun.escapeHTML(way)}">
   <p><label>Card number <input name="number" autocomplete="cc-number"></label></p>
