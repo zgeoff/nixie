@@ -1,4 +1,4 @@
-import { mkdir, readdir, symlink } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, symlink } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { isRecord } from '@zgeoff/std';
 import { $ } from 'bun';
@@ -73,6 +73,9 @@ export async function packNpmPackage(options: PackOptions): Promise<string> {
   }
 
   await writeDeclarations(options.folder, outputPath);
+
+  // npm shows it on the package's page
+  await copyFile(join(packagePath, 'README.md'), join(buildPath, 'README.md'));
 
   await $`bun pm pack --quiet --destination ${outputPath}`.cwd(buildPath).quiet();
 

@@ -25,6 +25,20 @@ test('it packs the Kubernetes component with its types and the backup image of i
   expect(types).toInclude("from './create-nixie.js'");
 });
 
+test.each(['deploy/pulumi-k8s', 'libs/contract'])('it packs the README of %s', async (folder) => {
+  const tarball = await packNpmPackage({
+    folder,
+    version: '1.2.3',
+    outputPath: createTempDir('nixie-pack').path,
+    backupImage: 'ghcr.io/example/nixie-backup:1.2.3',
+  });
+
+  const packed = await $`tar -xzOf ${tarball} package/README.md`.text();
+  const written = await Bun.file(join(import.meta.dir, '../..', folder, 'README.md')).text();
+
+  expect(packed).toBe(written);
+});
+
 test('it packs the contract of the API, which needs nothing of the repository', async () => {
   const tarball = await packNpmPackage({
     folder: 'libs/contract',
