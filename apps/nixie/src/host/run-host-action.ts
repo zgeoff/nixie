@@ -2,12 +2,16 @@ import type { HostAction, HostActionAnswer } from '@heynixie/contract/host';
 import { isOneOf } from '@zgeoff/std';
 import { P, match } from 'ts-pattern';
 import { z } from 'zod';
-import { HOST_ACTIONS } from '../start/constants.ts';
+import { HOST_ACTIONS, HOST_MEMORY_ACTIONS } from '../start/constants.ts';
 import type { NixieHost } from '../start/open-nixie-host.ts';
 
-const refusalSchema = z.object({ code: z.string() });
+// Rules names a refusal's reason code, and memory names it kind.
+const refusalSchema = z.union([
+  z.object({ code: z.string() }).transform((refusal) => refusal.code),
+  z.object({ kind: z.string() }).transform((refusal) => refusal.kind),
+]);
 
-// what each refusal of these operations means, by its code
+// what a refusal means when its operation gives no sentence, by its reason
 const REFUSAL_WORDS: Readonly<Record<string, string>> = {
   missing: 'nothing has that ID',
   ended: 'it has already ended',
@@ -19,7 +23,7 @@ export async function runHostAction(
   hostCommands: Pick<NixieHost['hostCommands'], 'actByName'>,
   action: HostAction,
 ): Promise<HostActionAnswer> {
-  if (!isOneOf(action.operation, HOST_ACTIONS)) {
+  if (!isOneOf(action.operation, [...HOST_ACTIONS, ...HOST_MEMORY_ACTIONS])) {
     return {
       kind: 'refused',
       reason: 'unknown-action',
@@ -39,9 +43,13 @@ export async function runHostAction(
     })
     .with({ kind: 'asked' }, () => ({ kind: 'asked' }))
     .with({ kind: 'refused' }, (refused) => {
-      const code = refusalSchema.parse(refused.refusal).code;
+      const reason = refusalSchema.parse(refused.refusal);
 
-      return { kind: 'refused', reason: code, detail: REFUSAL_WORDS[code] ?? code };
+      return {
+        kind: 'refused',
+        reason,
+        detail: REFUSAL_WORDS[reason] ?? refused.sentence ?? reason,
+      };
     })
     .with({ kind: 'denied' }, (denied) => ({
       kind: 'refused',

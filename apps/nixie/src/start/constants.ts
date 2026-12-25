@@ -64,6 +64,16 @@ export const HOST_ACTIONS = [
   'kernel.answer',
 ] as const satisfies readonly (keyof NixieOperations)[];
 
+// What the host's commands do with memory, each through act.
+export const HOST_MEMORY_ACTIONS = [
+  'memory.recall',
+  'memory.edit',
+  'memory.retire',
+  'memory.restore',
+  'memory.pin',
+  'memory.forget',
+] as const satisfies readonly (keyof NixieOperations)[];
+
 // What sign-in does, as a rule's effects, before a client has a session.
 export const SIGN_IN_OPERATIONS = ['devices.enrol'] as const;
 

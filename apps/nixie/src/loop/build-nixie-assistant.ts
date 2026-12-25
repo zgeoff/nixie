@@ -163,7 +163,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const keeping = buildNixieNotebook({ assistantActorID: actors.assistant.id });
 
   const remembering = buildNixieMemory({
-    isOwner,
+    // The user types each command on the host, so its change of a fact is the user's own.
+    isOwner: (actor) => isOwner(actor) || actor.id === actors.host.id,
     ownerName,
     settings: parts.memory ?? {},
     readRecord: threading.readRecord,
