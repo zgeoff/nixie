@@ -12,8 +12,8 @@ export function buildNixieGoogle(
   parts: Pick<NixieParts, 'google' | 'origin' | 'ownerName' | 'pages' | 'wakes'>,
   tagLinks: NonNullable<GoogleOptions['tagLinks']>,
 ) {
-  const times = parts.google ?? GOOGLE_SETTINGS;
-  const wakes = parts.wakes ?? WAKE_SETTINGS;
+  const times = { ...GOOGLE_SETTINGS, ...parts.google };
+  const wakes = { ...WAKE_SETTINGS, ...parts.wakes };
 
   return createGoogle({
     news: { threadID: CONVERSATION_THREAD_ID },

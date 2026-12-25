@@ -188,8 +188,8 @@ export interface WakeSettings {
 export interface NixiePlanOptions {
   // Left out, each setting is at its default.
   readonly ruleSettings?: RuleSettings;
-  readonly google?: GoogleSettings;
-  readonly wakes?: WakeSettings;
+  readonly google?: Partial<GoogleSettings>;
+  readonly wakes?: Partial<WakeSettings>;
 
   // The IANA zone each time is in until a message of the user's carries one, such as
   // Australia/Sydney.

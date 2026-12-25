@@ -1,7 +1,7 @@
+import { toExactOptional } from '@zgeoff/std';
 import { pickModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieEnvSettings } from '../types.ts';
-import { GOOGLE_SETTINGS } from './constants.ts';
 import { isThisMachineAlone } from './is-this-machine-alone.ts';
 import { pickLoopSettings } from './pick-loop-settings.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
@@ -170,6 +170,11 @@ export function pickNixieSettings(
     return { kind: 'usage', issue: wakes.issue };
   }
 
+  const google = toExactOptional({
+    gmailPollIntervalMs: settings.NIXIE_GOOGLE_GMAIL_POLL_INTERVAL,
+    breakNoticeMs: settings.NIXIE_GOOGLE_BREAK_NOTICE,
+  });
+
   const ownerName = settings.NIXIE_OWNER_NAME;
   const keyWarnDays = settings.NIXIE_KEY_WARN_DAYS;
   const displayCurrency = settings.NIXIE_DISPLAY_CURRENCY;
@@ -192,12 +197,8 @@ export function pickNixieSettings(
       network: pickNetworkSettings(settings),
       ruleSettings: pickRuleSettings(settings),
       web: pickWebSettings(settings),
-      google: {
-        gmailPollIntervalMs:
-          settings.NIXIE_GOOGLE_GMAIL_POLL_INTERVAL ?? GOOGLE_SETTINGS.gmailPollIntervalMs,
-        breakNoticeMs: settings.NIXIE_GOOGLE_BREAK_NOTICE ?? GOOGLE_SETTINGS.breakNoticeMs,
-      },
-      wakes: wakes.wakes,
+      ...(Object.keys(google).length === 0 ? {} : { google }),
+      ...(Object.keys(wakes.wakes).length === 0 ? {} : { wakes: wakes.wakes }),
       ...(Object.keys(loop.loop).length === 0 ? {} : { loop: loop.loop }),
       ...(keyWarnDays === undefined ? {} : { keyWarnDays }),
       ...(ownerName === undefined ? {} : { ownerName }),

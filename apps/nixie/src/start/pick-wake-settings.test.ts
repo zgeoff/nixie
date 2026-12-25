@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
 import { pickWakeSettings } from './pick-wake-settings.ts';
 
-test('it collects news for 15 minutes and hears answers for 7 days with no setting', () => {
+test('it leaves out both times with no setting', () => {
   expect(pickWakeSettings({ NIXIE_OWNER_ZONE: 'UTC' })).toStrictEqual({
     kind: 'picked',
-    wakes: { windowMs: 900_000, replyExpiryMs: 604_800_000 },
+    wakes: {},
   });
 });
 
@@ -31,6 +31,11 @@ test.each([
     'an expiry over 3650 days',
     { NIXIE_WAKE_RULES_REPLY_EXPIRY: 315_360_000_001 },
     'NIXIE_WAKE_RULES_REPLY_EXPIRY must be a duration from 1m to 3650d',
+  ],
+  [
+    'an expiry under the usual window of 15 minutes',
+    { NIXIE_WAKE_RULES_REPLY_EXPIRY: 899_999 },
+    'NIXIE_WAKE_RULES_WINDOW must be at most NIXIE_WAKE_RULES_REPLY_EXPIRY',
   ],
   [
     'a window past the expiry',
