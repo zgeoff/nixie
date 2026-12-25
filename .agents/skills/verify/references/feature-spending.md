@@ -9,10 +9,10 @@ tool or a model because of its cost.
   charge of the day, the week or the month. A search that the service didn't bill shows as given
   back.
 - an unknown price: a charge that nixie knows no price for shows as an unknown price, and the total
-  reads "at least". To see one, empty the price of a square picture under "Drawing settings" and
-  draw a picture, as the [images map](feature-images.md) says.
+  reads "at least", or "unknown" when it holds nothing else. To see one, empty the price of a square
+  picture under "Drawing settings" and draw a picture, as the [images map](feature-images.md) says.
 - models: what each model cost today and this month, by provider. A total reads "at least" when
-  nixie can't tell what one of its requests cost.
+  nixie can't tell what one of its requests cost, and "unknown" when it can't tell for any of them.
 - a second currency: each figure also shows about how much it is in the currency set in
   `NIXIE_DISPLAY_CURRENCY`, with the date of the rate. Can't be driven: the test build sets no
   second currency.
@@ -44,5 +44,5 @@ bun verify db query "select date, provider, model, micros, unpriced from spendin
 ## Gotchas
 
 - The scripted model has no price until you type one in, as the [models map](feature-models.md)
-  says. Until then its cost reads "at least $0.00".
+  says. Until then its cost reads "unknown".
 - The day starts at midnight in the user's zone, so `action advance-clock` past it starts a new day.

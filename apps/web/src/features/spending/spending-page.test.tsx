@@ -63,7 +63,7 @@ test('it says how much of the cost of a tool it knows', async () => {
 
   const tool = await ctx.page.findByRole('listitem', { name: 'Web search' });
 
-  expect(tool).toHaveTextContent('Today: $0.00This week: at least $0.00This month: at least $2.00');
+  expect(tool).toHaveTextContent('Today: $0.00This week: unknownThis month: at least $2.00');
 });
 
 test('it opens the charges of a tool, for each period you press, and closes them', async () => {
@@ -138,7 +138,7 @@ test('it shows each model under its provider, and says how much of a cost it kno
   const tables = await ctx.page.findAllByRole('table');
 
   expect(tables.map((table) => table.textContent)).toStrictEqual([
-    'orchardModelTodayThis monthfern-4at least $0.00at least $3.20',
+    'orchardModelTodayThis monthfern-4unknownat least $3.20',
     'shedModelTodayThis monthmoss$0.50$2.00',
   ]);
 });

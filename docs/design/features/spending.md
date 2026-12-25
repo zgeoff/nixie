@@ -166,7 +166,8 @@ They take the place of v1's `budgets list` and `budgets ledger`, and use the sam
 - A paid read stays a read, because `charge` and `settle` name the events they write with
   `recordsUse`.
 - A call charges each minute before the minute starts.
-- A total that holds an unknown price reads "at least".
+- A total that holds an unknown price reads "at least". When it holds nothing else, it reads
+  "unknown".
 - The app picks the tool's name, and the compiler refuses one that isn't in its list. So no paid
   feature can charge under the wrong name.
 
@@ -181,7 +182,7 @@ count model requests alone.
   On a plan you pay up front, the figure is what the same work would have cost.
 - A request that models marks with `isFree` costs 0, such as one that the provider refused before it
   began. One that reported no use, or whose model has no price, counts as unpriced.
-- A total with unpriced requests reads "at least".
+- A total with unpriced requests reads "at least", or "unknown" when no other request cost anything.
 - When `recordRequest` throws, models catches it and logs it. The turn goes on, the figure misses
   that request, and what models wrote about a refused key stands.
 
