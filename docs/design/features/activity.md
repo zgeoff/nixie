@@ -15,6 +15,7 @@ The page adds no operation. It reads the kernel's own:
 
 ```ts
 await nixie.act('kernel.activity', { newestFirst: true, limit: 200 }); // a page of the list
+await nixie.act('kernel.activity', { state: 'open', newestFirst: true, limit: 200 }); // what runs now
 
 await nixie.act('kernel.result', { actionID }); // its input and result, once you open it
 await nixie.act('kernel.result', { actionID, showPrivate: true }); // private words, noted
@@ -96,6 +97,8 @@ The line is off until you pick the small model on [the models page](./models.md)
 
 Everything else stays as in v1. These behaviours are easy to miss:
 
+- An action that needed no approval stands first on the page while it runs. One that you approved
+  keeps its place in the list.
 - You forget a result in the conversation, where the assistant got it. The activity page and a
   task's page have no forget.
 - The line appears 6 seconds into a turn, then changes at most every 15 seconds, and only when the
