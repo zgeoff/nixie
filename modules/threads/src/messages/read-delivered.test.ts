@@ -14,7 +14,14 @@ async function setupTest() {
     wakeLimit: { times: 4, tells: 'home' },
   });
 
-  const host = await startTestHost({ features: [desk.feature], services: [service] });
+  const host = await startTestHost({
+    features: [desk.feature],
+    services: [service],
+    actors: [
+      { id: 'owner', label: 'Owner' },
+      { id: 'assistant', label: 'Assistant' },
+    ],
+  });
 
   await host.write(desk.feature, async (tx) => {
     await desk.work.open(tx.wired, { id: 'home', cause: [] });
@@ -22,13 +29,14 @@ async function setupTest() {
   });
 
   return {
-    send: (threadID: string, key: string) =>
+    runStep: () => host.runWorker('threads.desk-1'),
+    send: (threadID: string, key: string, wake = false) =>
       host.write(desk.feature, async (tx) => {
         const sent = await desk.messages.deliver(tx.wired, threadID, 'text', {
           key,
           value: { text: 'Sow the peas.' },
           copies: [],
-          wake: false,
+          wake,
         });
 
         return sent.kind === 'accepted' ? sent.messageID : '';
@@ -40,22 +48,35 @@ async function setupTest() {
   };
 }
 
-test('it says which of its messages a thread has and which were forgotten, and leaves out the rest', async () => {
+test('it says which of its messages a thread read, has yet to read and lost to a forget, and leaves out the rest', async () => {
   const ctx = await setupTest();
 
+  await ctx.send('home', 'draft-6', true);
+  await ctx.runStep();
   await ctx.send('home', 'draft-7');
 
   const forgotten = await ctx.send('home', 'draft-8');
 
   await ctx.send('shed', 'draft-9');
+
+  const keys = ['draft-6', 'draft-7', 'draft-8', 'draft-9', 'draft-10'];
+
+  const before = await ctx.readDelivered(keys);
+
   await ctx.forget(forgotten);
 
-  const delivered = await ctx.readDelivered(['draft-7', 'draft-8', 'draft-9', 'draft-10']);
+  const after = await ctx.readDelivered(keys);
 
-  expect(delivered).toStrictEqual(
-    new Map([
-      ['draft-7', 'present'],
+  expect({ before, after }).toStrictEqual({
+    before: new Map([
+      ['draft-6', 'present'],
+      ['draft-7', 'unread'],
+      ['draft-8', 'unread'],
+    ]),
+    after: new Map([
+      ['draft-6', 'present'],
+      ['draft-7', 'unread'],
       ['draft-8', 'forgotten'],
     ]),
-  );
+  });
 });

@@ -7,6 +7,7 @@ export function buildMockV1TaskRow(fields: Partial<V1TaskRow> = {}): V1TaskRow {
     is_conversation: 0,
     state: 'done',
     definition_id: null,
+    definition_hash: null,
     created_sequence: 2,
     read_cursor: 0,
     ...fields,

@@ -228,6 +228,9 @@ export interface NixiePlanOptions {
   // How many days before a key's last one the assistant hears of it. 3 when left out.
   readonly keyWarnDays?: number;
 
+  // How many tasks work at once. Left out, the tasks feature's own number.
+  readonly taskRunners?: number;
+
   // How much of memory each turn gets. Each one left out takes memory's own default.
   readonly memory?: NixieMemorySettings;
 

@@ -24,12 +24,15 @@ test('it names only operations of this distribution as what each page needs', as
   expect(names).toIncludeAllMembers(webModules.flatMap((module) => module.needs ?? []));
 });
 
-test.each(['time.', 'conversation.quiet-'])(
-  'it lists the tasks again on each event that starts with %s, which can move when one goes on',
+test.each(['time.', 'timers.fired', 'conversation.quiet-', 'screens.removed'])(
+  'it reads the tasks and their runs again on each event that starts with %s, which can change a wait',
   (prefix) => {
     const watches = webModules.flatMap((module) => module.watches ?? []);
 
-    expect(watches).toContainEqual({ eventKindPrefix: prefix, operations: ['tasks.list'] });
+    expect(watches).toContainEqual({
+      eventKindPrefix: prefix,
+      operations: ['tasks.list', 'tasks.read', 'tasks.runs'],
+    });
   },
 );
 

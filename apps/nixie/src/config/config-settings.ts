@@ -326,6 +326,10 @@ export const CONFIG_SETTINGS = {
     shape: 'integer',
     about: 'How many days a card for a change of the prompt waits for you before it lapses.',
   },
+  NIXIE_TASKS_RUNNERS: {
+    shape: 'integer',
+    about: 'How many tasks work at once, up to 1000. 3 by default.',
+  },
   NIXIE_OUTAGE_NOTICE_MINUTES: {
     shape: 'integer',
     about:

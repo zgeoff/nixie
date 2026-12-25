@@ -36,7 +36,7 @@ const startedTaskSchema = z.strictObject({
 
   // a task that stays open after its report, and the only tools it may use
   ongoing: z.boolean().optional(),
-  actions: z.array(z.string().min(1)).min(1).optional(),
+  actions: z.array(z.string().min(1)).optional(),
 });
 
 const effectsSchema = z.array(z.string().min(1)).min(1);
@@ -158,6 +158,9 @@ export const controlRoutes = {
     path: '/control/add-reply',
     input: z.strictObject({
       text: z.string().min(1),
+
+      // the open task whose turn this answers; absent, any turn takes it
+      as: z.string().min(1).optional(),
 
       // how long the reply waits in real time, which keeps its turn open
       holdSeconds: z.int().min(1).max(300).optional(),

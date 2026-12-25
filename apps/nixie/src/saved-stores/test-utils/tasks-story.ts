@@ -13,11 +13,11 @@ const SEEDLINGS = {
   when: { on: 'time.at', match: { at: Date.parse('2030-03-02T13:00:00Z') } },
 };
 
-// Tasks that reach each limit, report, fail, and are stopped and forgotten.
+// Tasks that report, fail, wait, and are stopped and forgotten.
 export const TASKS_STORY: StoryPart = {
   feature: 'tasks',
   write: async (nixie) => {
-    await writeRaised(nixie);
+    await writeReported(nixie);
     await writePriced(nixie);
     await writeFailed(nixie);
     await writeForgotten(nixie);
@@ -31,7 +31,7 @@ export const TASKS_STORY: StoryPart = {
   },
   reads: [
     { operation: 'tasks.list', input: { include: 'all' } },
-    { operation: 'tasks.limits', input: {} },
+    { operation: 'tasks.read-wake-limit', input: {} },
     {
       operation: 'threads.read',
       input: { threadID: 'conversation', include: ['assistant', 'others'] },
@@ -44,55 +44,44 @@ export const TASKS_STORY: StoryPart = {
 
 const TASKS = 'threads.tasks-1';
 
-// A run stops at its limit of turns, and goes on once the user raises it.
-async function writeRaised(nixie: StoryNixie): Promise<void> {
-  await nixie.act('tasks.set-limits', { default: { turns: 20 } });
-  await nixie.act('tasks.set-limits', { max: { turns: 40, dollars: 5 } });
+// The user sets how often in a row tasks may wake each other, and a run takes two requests.
+async function writeReported(nixie: StoryNixie): Promise<void> {
+  await nixie.act('tasks.set-wake-limit', { times: 12 });
 
-  const taskID = await writeStoryTask(nixie, {
+  await writeStoryTask(nixie, {
     name: 'Compare the seed trays',
     brief: 'Say which tray drains best.',
-    limits: { turns: 1 },
     context: { persona: false, memory: false },
   });
 
-  nixie.queueAnswers({ toolUses: [{ name: 'time_now', input: {} }] });
-
-  await nixie.runWorker(TASKS);
-  await nixie.act('tasks.raise-limits', { taskID, turns: 5 });
-
-  nixie.queueAnswers({ text: 'The deep tray drains best.' });
+  nixie.queueAnswers(
+    { toolUses: [{ name: 'time_now', input: {} }] },
+    { text: 'The deep tray drains best.' },
+  );
 
   await nixie.runWorker(TASKS);
 }
 
 const USAGE = { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 100, outputTokens: 20 };
 
-// A run with a limit in dollars waits until its model has a price, and then spends it. The next one
-// stops because its answer doesn't say what it used, so nixie can't price it.
+// The model of the first run has a price. The answer of the next one doesn't say what it used, so
+// nixie can't price it.
 async function writePriced(nixie: StoryNixie): Promise<void> {
-  await writeStoryTask(nixie, {
-    name: 'Price the compost',
-    brief: 'Find the cheapest compost.',
-    limits: { dollars: 0.0001 },
-  });
-
   await nixie.act('models.choose', { task: { provider: 'shed', model: 'orchard-small' } });
 
   // A choice holds from the moment after it was made.
   nixie.advance(1);
 
-  await nixie.runWorker('tasks.prices');
+  await writeStoryTask(nixie, {
+    name: 'Price the compost',
+    brief: 'Find the cheapest compost.',
+  });
 
   nixie.queueAnswers({ text: 'The shed sells the cheapest.', usage: USAGE });
 
   await nixie.runWorker(TASKS);
 
-  await writeStoryTask(nixie, {
-    name: 'Price the grit',
-    brief: 'Find the cheapest grit.',
-    limits: { dollars: 2 },
-  });
+  await writeStoryTask(nixie, { name: 'Price the grit', brief: 'Find the cheapest grit.' });
 
   nixie.queueAnswers({ text: 'The quarry sells the cheapest.' });
 
@@ -124,17 +113,7 @@ async function writeForgotten(nixie: StoryNixie): Promise<void> {
   await nixie.act('tasks.forget', { taskID: forgotten });
 }
 
-// The list says that the run is at its limit.
+// The list says when the task starts next.
 async function writeLeftWaiting(nixie: StoryNixie): Promise<void> {
   await writeStoryTask(nixie, SEEDLINGS);
-
-  await writeStoryTask(nixie, {
-    name: 'Count the slugs',
-    brief: 'Count them all.',
-    limits: { turns: 1 },
-  });
-
-  nixie.queueAnswers({ toolUses: [{ name: 'time_now', input: {} }] });
-
-  await nixie.runWorker(TASKS);
 }

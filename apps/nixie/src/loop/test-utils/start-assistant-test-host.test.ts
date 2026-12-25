@@ -152,6 +152,37 @@ test('it hands its cleanups to a caller that asks for them', async () => {
   expect(existsSync(testHost.folder)).toBeFalse();
 });
 
+test('it stops the host that replaced its own before the folder goes', async () => {
+  const cleanups: (() => void | Promise<void>)[] = [];
+
+  const testHost = await startAssistantTestHost([], {
+    addCleanup: (cleanup) => {
+      cleanups.push(cleanup);
+    },
+  });
+
+  await testHost.nixie.stop({ graceMs: 0 });
+
+  const isFolderThere: boolean[] = [];
+
+  testHost.replaceHost({
+    stop: () => {
+      isFolderThere.push(existsSync(testHost.folder));
+
+      return Promise.resolve();
+    },
+  });
+
+  for (const cleanup of cleanups) {
+    await cleanup();
+  }
+
+  expect({ isFolderThere, isFolderLeft: existsSync(testHost.folder) }).toStrictEqual({
+    isFolderThere: [true],
+    isFolderLeft: false,
+  });
+});
+
 test('it shows the model the same short IDs on each run with the same ID source', async () => {
   const startAtMs = Date.parse('2027-05-08T07:00:00Z');
 
@@ -195,12 +226,17 @@ test('it offers the conversation and a task the code tools when it is given a co
 
   await testHost.nixie.you.act('conversation.post', { text: 'Plant the garlic in March.' });
 
-  await waitFor(() => {
-    expect(testHost.scripted.requests).toHaveLength(2);
+  // The conversation asks a third time once it hears the task's report, which this test leaves out.
+  const requests = await waitFor(() => {
+    const first = testHost.scripted.requests.slice(0, 2);
+
+    expect(first).toHaveLength(2);
+
+    return first;
   });
 
   const readCodeTools = (isTask: boolean) =>
-    testHost.scripted.requests
+    requests
       .filter((request) => request.system.includes('Compare kettles') === isTask)
       .flatMap((request) => request.tools.map((tool) => tool.name))
       .filter((name) => /^(?:code_|files_send)/u.test(name))
@@ -228,30 +264,53 @@ test('it offers no code_run with no code runner, even to a task you gave it, and
     when: { on: 'time.at', match: { at: Date.now() + 3_600_000 } },
   });
 
+  invariant(created.kind === 'done', `the create ended ${created.kind}`);
+
+  // Your yes, without which no start of the task works.
+  const card = await waitFor(async () => {
+    const open = await testHost.nixie.you.act('kernel.questions', { state: 'open' });
+
+    invariant(open.kind === 'done', `the questions read ended ${open.kind}`);
+
+    const [question] = open.value;
+
+    invariant(question?.description.kind === 'drawn', 'the card is open');
+
+    return { id: question.id, version: question.description.version };
+  });
+
+  const answered = await testHost.nixie.you.act('kernel.answer', {
+    questionID: card.id,
+    choice: 'approve',
+    seenDescriptionVersion: card.version,
+  });
+
+  invariant(answered.kind === 'done', `the yes ended ${answered.kind}`);
+
   await testHost.nixie.you.act('conversation.post', { text: 'Plant the garlic in March.' });
 
   testHost.advanceClock(3_600_000);
 
-  await waitFor(() => {
-    expect(testHost.scripted.requests).toHaveLength(2);
+  // The conversation asks a third time once it hears the task's report, which this test leaves out.
+  const requests = await waitFor(() => {
+    const first = testHost.scripted.requests.slice(0, 2);
+
+    expect(first).toHaveLength(2);
+
+    return first;
   });
 
   const readCodeTools = (isTask: boolean) =>
-    testHost.scripted.requests
+    requests
       .filter((request) => request.system.includes('Compare kettles') === isTask)
       .flatMap((request) => request.tools.map((tool) => tool.name))
       .filter((name) => /^(?:code_|files_send)/u.test(name))
       .toSorted();
 
   expect({
-    created: created.kind,
     conversation: readCodeTools(false),
     task: readCodeTools(true),
-  }).toStrictEqual({
-    created: 'done',
-    conversation: ['files_send'],
-    task: [],
-  });
+  }).toStrictEqual({ conversation: ['files_send'], task: [] });
 });
 
 test("it leaves out of a new task's tools a code tool you named with no code runner", async () => {
@@ -265,5 +324,6 @@ test("it leaves out of a new task's tools a code tool you named with no code run
 
   invariant(created.kind === 'done', `the create ended ${created.kind}`);
 
-  expect(created.value).toMatchObject({ kind: 'created', tools: ['time_now'] });
+  // Every task with memory reads it.
+  expect(created.value).toMatchObject({ kind: 'created', tools: ['time_now', 'memory_recall'] });
 });

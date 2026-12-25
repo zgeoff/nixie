@@ -50,6 +50,17 @@ test.each([
   expect(client.openCopy(copy, row.holder, row.salt)).toBeNull();
 });
 
+test('it gives 4 clients created in a row a key pair each', () => {
+  const digests = [
+    createTestLockClient().publicKeyDigest,
+    createTestLockClient().publicKeyDigest,
+    createTestLockClient().publicKeyDigest,
+    createTestLockClient().publicKeyDigest,
+  ];
+
+  expect(new Set(digests).size).toBe(4);
+});
+
 test('it opens no key that was sealed to another pair', () => {
   const client = createTestLockClient();
   const other = createTestLockClient();

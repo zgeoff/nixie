@@ -51,11 +51,13 @@ export interface MessageWords<V = unknown> {
 // A value as a model reads it: an ID and a time are text by then.
 export type Shown<V> = V extends number
   ? number | string
-  : V extends readonly (infer Entry)[]
-    ? readonly Shown<Entry>[]
-    : V extends object
-      ? { readonly [Key in keyof V]: Shown<V[Key]> }
-      : V;
+  : V extends string & z.$brand
+    ? string
+    : V extends readonly (infer Entry)[]
+      ? readonly Shown<Entry>[]
+      : V extends object
+        ? { readonly [Key in keyof V]: Shown<V[Key]> }
+        : V;
 
 // What a kind of message says, as a value with a schema, like an operation's output.
 export interface MessageType<V = unknown> extends Omit<MessageWords<V>, 'pickShownAs'> {
@@ -90,6 +92,9 @@ export interface Message<V = unknown> {
   // it as work that waited.
   readonly dueAtMs?: number;
   readonly from: Sender;
+
+  // The ID of the thread it tells of, where its sender named one.
+  readonly about?: string;
 
   // The thread said it, and whoever heard it may not have heard it all.
   readonly isCutShort?: true;
@@ -149,6 +154,10 @@ export interface Delivery<V> {
 
   // When what it tells of was due, such as a time that came while nixie was held.
   readonly dueAtMs?: number;
+
+  // The ID of the thread it tells of, for the feature's own words about work on another thread. It
+  // changes neither who the message is from nor what it wakes.
+  readonly about?: string;
 }
 
 export type Delivered =
@@ -164,8 +173,9 @@ export type Delivered =
   | { readonly kind: 'unknown' }
   | FileRefusal;
 
-// What became of a message the feature delivered. forgotten: nothing of what it said is left.
-export type DeliveredState = 'present' | 'forgotten';
+// What became of a message the feature delivered. unread: no step has taken it. present: a step took
+// it, or it only shows to the user. forgotten: nothing of what it said is left.
+export type DeliveredState = 'unread' | 'present' | 'forgotten';
 
 export type ThreadState = 'open' | 'ended';
 

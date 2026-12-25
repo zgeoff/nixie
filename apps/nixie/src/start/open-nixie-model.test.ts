@@ -286,8 +286,9 @@ test('it leaves no sandbox for a task that ends', async () => {
     brief: 'Compare three kettles and report the quietest.',
   });
 
+  // The first is the task's. The conversation, which hears the report, may have made its own by now.
   await waitFor(() => {
-    expect(ctx.made.map(ctx.probeHeld)).toStrictEqual([false]);
+    expect(ctx.made.slice(0, 1).map((id) => ctx.probeHeld(id))).toStrictEqual([false]);
   });
 });
 

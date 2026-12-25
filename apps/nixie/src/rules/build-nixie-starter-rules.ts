@@ -129,6 +129,7 @@ export function buildNixieStarterRules(actors: Actors, solverHost: string): read
       ruling: 'allow',
       effects: [
         'tasks.create',
+        'tasks.change',
         'tasks.message',
         'tasks.send',
         'tasks.stop',

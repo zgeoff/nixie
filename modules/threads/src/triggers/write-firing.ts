@@ -58,6 +58,7 @@ export async function writeFiring(
     const heard = await deps.hear(tx.wired, {
       target: getHearTarget(deps.getKnown(), row, {
         whileRunning: offer.trigger.whileRunning,
+        dueAtMs: firing.message.dueAtMs ?? null,
         isLast,
       }),
       sender: offer.feature,
@@ -259,7 +260,7 @@ async function writeBreakTold(
 function getHearTarget(
   known: KnownTriggers,
   row: WaitRow,
-  facts: Pick<Fired, 'whileRunning' | 'isLast'>,
+  facts: Pick<Fired, 'whileRunning' | 'dueAtMs' | 'isLast'>,
 ): HearTarget {
   if (row.thread_id !== null) {
     return { kind: 'thread', threadID: row.thread_id };

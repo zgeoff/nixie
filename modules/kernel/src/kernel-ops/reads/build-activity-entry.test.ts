@@ -515,6 +515,30 @@ test.each([
   expect(page.kind).toBe('invalid');
 });
 
+test('it keeps no summary of an action that was denied or only read something, and one of a private action for whoever asked', async () => {
+  const ctx = await setupTest();
+
+  await ctx.capability.act('shelf.lend', { title: 'deny Emma' });
+  await ctx.capability.act('shelf.count', { title: 'Dune' });
+  await ctx.capability.act('shelf.lend', { title: 'diary of Mina' });
+
+  const activity = await ctx.capability.act('kernel.activity', {});
+
+  invariant(activity.kind === 'done', 'activity reads');
+
+  const listed = activity.value.records.map((record) => [
+    record.operation,
+    record.result,
+    record.summary?.sentence ?? null,
+  ]);
+
+  expect(listed).toStrictEqual([
+    ['shelf.lend', 'denied', null],
+    ['shelf.count', 'done', null],
+    ['shelf.lend', 'done', 'Lend diary of Mina.'],
+  ]);
+});
+
 test('it shows a private summary only to the actor who asked for the action', async () => {
   const ctx = await setupTest();
 

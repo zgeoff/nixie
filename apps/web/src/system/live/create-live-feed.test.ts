@@ -7,6 +7,7 @@ import { buildStubLock } from '../test-utils/build-stub-lock.ts';
 import { buildStubPage } from '../test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import type { LiveEvent } from '../types.ts';
+import { burstQuietMs } from './create-burst-gatherer.ts';
 import { createLiveFeed, liveFallbackMs } from './create-live-feed.ts';
 import type { ShownPage } from './create-show-sender.ts';
 import { streamOpenLimitMs } from './run-live-connection.ts';
@@ -757,4 +758,180 @@ test('it tells nixie nothing more once its stream breaks, until the next one ope
     whileAway: 1,
     feeds: ['feed-1', 'feed-2'],
   });
+});
+
+test('it reads once after the last of a burst of erases, and drops what each one may have taken at once', async () => {
+  const ctx = setupTest();
+  const dropErased = mock<() => void>();
+  const read = mock<(seq: number | null) => Promise<boolean>>(() => Promise.resolve(true));
+
+  ctx.feed.addReader({
+    operation: 'files.list',
+    shouldRead: () => true,
+    dropErased,
+    read: (event) => read(event?.seq ?? null),
+  });
+
+  ctx.holdOpen();
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(1);
+  });
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'feed-1' });
+
+  for (let seq = 1; seq <= 145; seq += 1) {
+    ctx.streams.opened[0]?.push({
+      kind: 'event',
+      event: buildMockWireEvent({ seq, eventKind: 'events.erased' }),
+    });
+  }
+
+  await waitFor(() => {
+    expect(dropErased).toHaveBeenCalledTimes(145);
+  });
+
+  const duringBurst = [...read.mock.calls];
+
+  ctx.timer.advance(burstQuietMs);
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ seq: 146, eventKind: 'events.erased' }),
+  });
+
+  await waitFor(() => {
+    expect(dropErased).toHaveBeenCalledTimes(146);
+  });
+
+  ctx.timer.advance(burstQuietMs);
+
+  expect({ duringBurst, reads: read.mock.calls }).toStrictEqual({
+    duringBurst: [[null]],
+    reads: [[null], [145], [146]],
+  });
+});
+
+test('it reads once when another event follows an erase, as a forget that ends does', async () => {
+  const ctx = setupTest();
+  const read = mock<(seq: number | null) => Promise<boolean>>(() => Promise.resolve(true));
+
+  ctx.feed.addReader({
+    operation: 'kernel.result',
+    shouldRead: () => true,
+    dropErased: () => {},
+    read: (event) => read(event?.seq ?? null),
+  });
+
+  ctx.holdOpen();
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(1);
+  });
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ seq: 1, eventKind: 'events.erased' }),
+  });
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ seq: 2, eventKind: 'kernel.action-settled' }),
+  });
+
+  await waitFor(() => {
+    expect(read).toHaveBeenCalledWith(2);
+  });
+
+  ctx.timer.advance(burstQuietMs);
+
+  expect(read.mock.calls).toStrictEqual([[2]]);
+});
+
+test('it stays late through an erase that comes while the page catches up, until the read that follows it', async () => {
+  const ctx = setupTest(false);
+  const reads: PromiseWithResolvers<boolean>[] = [];
+  const dropErased = mock<() => void>();
+
+  ctx.feed.addReader({
+    operation: 'files.list',
+    shouldRead: () => true,
+    dropErased,
+    read: () => {
+      const read = Promise.withResolvers<boolean>();
+
+      reads.push(read);
+
+      return read.promise;
+    },
+  });
+
+  ctx.holdOpen();
+  ctx.page.show();
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(1);
+  });
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 0, feedID: 'feed-1' });
+
+  await waitFor(() => {
+    expect(reads).toHaveLength(1);
+  });
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ seq: 1, eventKind: 'events.erased' }),
+  });
+
+  await waitFor(() => {
+    expect(dropErased).toHaveBeenCalledTimes(1);
+  });
+
+  // It began before the erase, so it may bring back what the erase took.
+  reads[0]?.resolve(true);
+
+  // The other reader catches up with no held read, so only this one can still be late.
+  await waitFor(() => {
+    expect(ctx.feed.collectLateOperations()).toStrictEqual(['files.list']);
+  });
+
+  ctx.timer.advance(burstQuietMs);
+
+  const afterBurst = { reads: reads.length, late: ctx.feed.collectLateOperations() };
+
+  reads[1]?.resolve(true);
+
+  await waitFor(() => {
+    expect(ctx.feed.collectLateOperations()).toStrictEqual([]);
+  });
+
+  expect(afterBurst).toStrictEqual({ reads: 2, late: ['files.list'] });
+});
+
+test('it reads nothing for an erase once the page left the screen', async () => {
+  const ctx = setupTest();
+  const dropErased = mock<() => void>();
+  const read = mock<() => Promise<boolean>>(() => Promise.resolve(true));
+
+  ctx.feed.addReader({ operation: 'files.list', shouldRead: () => true, dropErased, read });
+  ctx.holdOpen();
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(1);
+  });
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'events.erased' }),
+  });
+
+  await waitFor(() => {
+    expect(dropErased).toHaveBeenCalledTimes(1);
+  });
+
+  ctx.page.hide();
+  ctx.timer.advance(burstQuietMs);
+
+  expect(read).not.toHaveBeenCalled();
 });
