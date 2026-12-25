@@ -47,6 +47,9 @@ test('it reads every setting, typed, and leaves other variables out', () => {
     NIXIE_MCP_LISTING_TIMEOUT_SECONDS: '20',
     NIXIE_MCP_RESULT_TEXT_CHARS: '5000',
     NIXIE_MCP_TOOL_OVERRIDES: '{"garden.water":{"changes_data":false}}',
+    NIXIE_SCREENS_PACKAGE_REGISTRY: 'https://packages.example/npm/',
+    NIXIE_PROJECTS_PROJECT_BYTES: '1000000',
+    NIXIE_PROJECTS_TOTAL_BYTES: '9000000',
     PATH: '/usr/bin',
   });
 
@@ -116,6 +119,9 @@ test('it reads every setting, typed, and leaves other variables out', () => {
           check: null,
         },
       },
+      NIXIE_SCREENS_PACKAGE_REGISTRY: 'https://packages.example/npm',
+      NIXIE_PROJECTS_PROJECT_BYTES: 1_000_000,
+      NIXIE_PROJECTS_TOTAL_BYTES: 9_000_000,
     },
   });
 });
@@ -275,6 +281,18 @@ test.each([
     '[]',
     'must map each tool, such as garden.water, to what you correct of it, as JSON',
   ],
+  [
+    'NIXIE_SCREENS_PACKAGE_REGISTRY',
+    'http://packages.example',
+    'must be the https address of an npm registry, such as https://registry.npmjs.org',
+  ],
+  [
+    'NIXIE_SCREENS_PACKAGE_REGISTRY',
+    'https://me:word@packages.example',
+    'must be the https address of an npm registry, such as https://registry.npmjs.org',
+  ],
+  ['NIXIE_PROJECTS_PROJECT_BYTES', '256MiB', 'must be a whole number of bytes above 0'],
+  ['NIXIE_PROJECTS_TOTAL_BYTES', '0', 'must be a whole number of bytes above 0'],
 ])('it refuses %s set to %p, and still reads the other settings', (name, value, message) => {
   expect(readNixieSettings({ NIXIE_DATA_PATH: '/data/nixie.db', [name]: value })).toStrictEqual({
     kind: 'refused',

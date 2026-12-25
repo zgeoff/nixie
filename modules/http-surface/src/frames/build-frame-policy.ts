@@ -1,11 +1,11 @@
 import type { FramePolicy } from '../types.ts';
 
 const DIRECTIVES = [
-  ['scripts', 'script-src', true],
-  ['styles', 'style-src', true],
-  ['images', 'img-src', false],
-  ['fonts', 'font-src', false],
-  ['connects', 'connect-src', false],
+  { name: 'scripts', directive: 'script-src', isInline: true, isDataAllowed: false },
+  { name: 'styles', directive: 'style-src', isInline: true, isDataAllowed: false },
+  { name: 'images', directive: 'img-src', isInline: false, isDataAllowed: true },
+  { name: 'fonts', directive: 'font-src', isInline: false, isDataAllowed: true },
+  { name: 'connects', directive: 'connect-src', isInline: false, isDataAllowed: false },
 ] as const;
 
 type BuiltPolicy =
@@ -13,21 +13,26 @@ type BuiltPolicy =
   | { readonly kind: 'refused'; readonly directive: string };
 
 // The content security policy of an HTML page in a frame. A source that is no whole origin refuses
-// the page, because one with a space or a semicolon in it could add a directive of its own.
+// the page, because one with a space or a semicolon in it could add a directive of its own. Pictures
+// and fonts may also come from the page itself, as data: addresses, which send no request.
 export function buildFramePolicy(policy: FramePolicy | undefined): BuiltPolicy {
   const directives = ["default-src 'none'"];
 
-  for (const [name, directive, isInline] of policy === undefined ? [] : DIRECTIVES) {
-    const origins = policy?.[name] ?? [];
+  for (const kind of policy === undefined ? [] : DIRECTIVES) {
+    const named = policy?.[kind.name] ?? [];
 
-    if (!origins.every((origin) => isWholeOrigin(origin))) {
-      return { kind: 'refused', directive };
+    const isAllowed = named.every(
+      (source) => isWholeOrigin(source) || (kind.isDataAllowed && source === 'data:'),
+    );
+
+    if (!isAllowed) {
+      return { kind: 'refused', directive: kind.directive };
     }
 
-    const sources = [...(isInline ? ["'unsafe-inline'"] : []), ...origins];
+    const sources = [...(kind.isInline ? ["'unsafe-inline'"] : []), ...named];
 
     if (sources.length > 0) {
-      directives.push(`${directive} ${sources.join(' ')}`);
+      directives.push(`${kind.directive} ${sources.join(' ')}`);
     }
   }
 

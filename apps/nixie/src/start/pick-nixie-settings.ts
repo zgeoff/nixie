@@ -52,6 +52,9 @@ type PlanSettings = Pick<
   | 'displayCurrency'
   | 'ratesURL'
   | 'mcp'
+  | 'screensPackageRegistry'
+  | 'projectsProjectBytes'
+  | 'projectsTotalBytes'
 >;
 
 export interface NixieSettings extends PlanSettings {
@@ -204,6 +207,11 @@ export function pickNixieSettings(
       ...(Object.keys(mcp).length === 0 ? {} : { mcp }),
       ...(displayCurrency === undefined ? {} : { displayCurrency }),
       ...(ratesURL === undefined ? {} : { ratesURL }),
+      ...toExactOptional({
+        screensPackageRegistry: settings.NIXIE_SCREENS_PACKAGE_REGISTRY,
+        projectsProjectBytes: settings.NIXIE_PROJECTS_PROJECT_BYTES,
+        projectsTotalBytes: settings.NIXIE_PROJECTS_TOTAL_BYTES,
+      }),
     },
   };
 }

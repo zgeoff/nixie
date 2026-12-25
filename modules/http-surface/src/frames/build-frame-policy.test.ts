@@ -40,6 +40,33 @@ test('it names each origin beside what loads from it', () => {
   });
 });
 
+test('it lets pictures and fonts come from the page itself', () => {
+  const policy = buildFramePolicy({
+    images: ['https://seeds.example', 'data:'],
+    fonts: ['data:'],
+  });
+
+  expect(policy).toStrictEqual({
+    kind: 'built',
+    policy: [
+      "default-src 'none'",
+      "script-src 'unsafe-inline'",
+      "style-src 'unsafe-inline'",
+      'img-src https://seeds.example data:',
+      'font-src data:',
+      "base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts",
+    ].join('; '),
+  });
+});
+
+test.each([
+  ['scripts', 'script-src'],
+  ['styles', 'style-src'],
+  ['connects', 'connect-src'],
+])('it refuses data: in %s', (name, directive) => {
+  expect(buildFramePolicy({ [name]: ['data:'] })).toStrictEqual({ kind: 'refused', directive });
+});
+
 test.each([
   'https://seeds.example/',
   'https://seeds.example/packets',
@@ -51,7 +78,10 @@ test.each([
   'https://SEEDS.example',
   'https://seeds.example:443',
   'https:',
-  'data:',
+  'data:image/png',
+  'data: https://weeds.example',
+  'DATA:',
+  'blob:',
   'seeds.example',
   "'self'",
   '*',

@@ -75,6 +75,9 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return { replies: replies.length };
     },
+    postMessage: async (message) => ({
+      messageID: await parts.readSession().app.writeMessage(message.text),
+    }),
     advanceClock: async (advance) => {
       const skipMs = advance.minutes * 60_000;
 

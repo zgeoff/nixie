@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@heynixie/contract": "workspace:*",
+    "@heynixie/screen-page": "workspace:*",
     "@orpc/client": "catalog:",
     "@simplewebauthn/browser": "catalog:",
     "@tanstack/react-query": "catalog:",
