@@ -11,10 +11,14 @@ interface AccountSite {
 
 const ORIGIN = 'https://library.example';
 
+// A sign-up form that takes no account, and stays where it is.
+const STAYING = '/join-full';
+
 // What each form of the site takes, from E1 on. The control after its last field submits it.
 const FORMS: Readonly<Record<string, readonly FieldRole[]>> = {
   '/sign-in': ['username', 'password'],
   '/join': ['username', 'new-password'],
+  [STAYING]: ['username', 'new-password'],
   '/change': ['password', 'new-password', 'new-password'],
 };
 
@@ -70,7 +74,9 @@ export function createAccountSite(desktop: FakeDesktop): AccountSite {
 
     invariant(tab, 'the fill names an open tab');
 
-    const roles = FORMS[new URL(tab.address).pathname] ?? [];
+    const path = new URL(tab.address).pathname;
+
+    const roles = FORMS[path] ?? [];
 
     const typed = new Map([...ask.values, ...answer.values].map((one) => [one.control, one.value]));
 
@@ -90,7 +96,7 @@ export function createAccountSite(desktop: FakeDesktop): AccountSite {
     // A form with no current password makes the account.
     const isRight = current === undefined || passwords.get(username) === current;
 
-    if (isRight && new Set(made).size <= 1) {
+    if (path !== STAYING && isRight && new Set(made).size <= 1) {
       const password = made[0] ?? current ?? '';
 
       passwords.set(username, password);

@@ -8,9 +8,10 @@
   // the shared oxlint config loads the plugin, the synced start-up stub in .claude/ imports
   // the package, and only the hooks run diet, so knip sees none of them
   "ignoreDependencies": ["@stylistic/eslint-plugin", "@zgeoff/agent-hooks", "@zgeoff/diet"],
-  // GitHub's Ubuntu runner has both: only the step that installs restic runs bunzip2, and only the
-  // tests of the computer image run openssl, for a site that they start
-  "ignoreBinaries": ["bunzip2", "openssl"],
+  // GitHub's Ubuntu runner has the first two: only the step that installs restic runs bunzip2, and
+  // only the tests of the computer image run openssl, for a site that they start.
+  // The prod target of the verify CLI reads a cluster with the kubectl on the caller's PATH.
+  "ignoreBinaries": ["bunzip2", "openssl", "kubectl"],
   // each names the types of the web client's own packages by path
   "ignoreIssues": {
     "tsconfig.web.json": ["unlisted"],
@@ -20,9 +21,15 @@
     // the interruption tests start the import child by its path
     "migration/v1-import": { "entry": ["src/test-utils/run-import-child.ts"] },
     // Vite loads the PostCSS config, which runs the style codegen, by its path, and the image build
-    // names the config that builds the page of previews from its entry
+    // names the config that builds the page of previews from its entry; the browser loads the
+    // service worker by its path
     "apps/web": {
-      "entry": ["postcss.config.js", "vite.drawing.config.ts", "src/drawing.tsx!"]
+      "entry": [
+        "postcss.config.js",
+        "vite.drawing.config.ts",
+        "src/drawing.tsx!",
+        "public/service-worker.js"
+      ]
     },
     // the kill tests of the restore and the upgrade copy start each child by its path
     "adapters/store-sqlite": {

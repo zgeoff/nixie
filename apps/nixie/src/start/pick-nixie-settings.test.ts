@@ -184,6 +184,19 @@ test('it starts with the second currency and where its rate comes from', () => {
   });
 });
 
+test('it starts with how many minutes off are an outage to tell of', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_OUTAGE_NOTICE_MINUTES: '45',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({ kind: 'picked', settings: { outageNoticeMinutes: 45 } });
+});
+
 test('it starts with how many minutes one passkey tap covers', () => {
   const picked = pickNixieSettings(
     readNixieSettings({
@@ -344,6 +357,23 @@ test.each([
     expect(picked.settings.remindersMinGapMinutes).toBe(row.expected);
   },
 );
+
+test('it picks both waits of notices for a start', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_NOTICE_PRESENCE_SECONDS: '45',
+      NIXIE_NOTICE_BATCH_SECONDS: '1',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({
+    kind: 'picked',
+    settings: { noticePresenceSeconds: 45, noticeBatchSeconds: 1 },
+  });
+});
 
 test('it picks the package registry and the limits of projects for a start', () => {
   const picked = pickNixieSettings(
@@ -555,6 +585,7 @@ test.each([
   'NIXIE_ENCODER_DIR',
   'NIXIE_MODEL_API',
   'NIXIE_CODE_IMAGE',
+  'NIXIE_COMPUTER_IMAGE',
 ])('it reads an empty %s as unset', (name) => {
   const picked = pickNixieSettings(
     readNixieSettings({

@@ -42,17 +42,18 @@ test.each(['', undefined])(
   },
 );
 
-test('it runs no model with neither NIXIE_MODEL_API nor an image for the guests', () => {
-  const full = setupTest().full;
+test.each([['NIXIE_IMPD_URL'], ['NIXIE_IMPD_TOKEN_PATH'], ['NIXIE_MODEL_IMAGE']])(
+  'it refuses a sandbox host whose settings leave out %s',
+  (name) => {
+    const full = setupTest().full;
+    const settings = readNixieSettings({ ...full, NIXIE_MODEL_API: '', [name]: '' }).settings;
 
-  const settings = readNixieSettings({
-    ...full,
-    NIXIE_MODEL_API: '',
-    NIXIE_MODEL_IMAGE: '',
-  }).settings;
-
-  expect(pickModelSettings(settings)).toStrictEqual({ kind: 'none' });
-});
+    expect(pickModelSettings(settings)).toStrictEqual({
+      kind: 'invalid',
+      issue: `a sandbox host needs all of NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE, so set ${name} too`,
+    });
+  },
+);
 
 test('it reads every model setting, with the key and the token left in their files', () => {
   const full = setupTest().full;
@@ -277,18 +278,6 @@ test('it reads the code image a model runs its code in', () => {
   expect(codeImage).toBe(`code@sha256:${'b'.repeat(64)}`);
 });
 
-test('it refuses a code image with no sandbox to run it in', () => {
-  const settings = readNixieSettings({
-    NIXIE_CODE_IMAGE: `code@sha256:${'b'.repeat(64)}`,
-  }).settings;
-
-  expect(pickModelSettings(settings)).toStrictEqual({
-    kind: 'invalid',
-    issue:
-      "NIXIE_CODE_IMAGE runs the model's code, so set NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too, or unset NIXIE_CODE_IMAGE",
-  });
-});
-
 test('it takes the image that draws previews', () => {
   const full = setupTest().full;
   const image = `render@sha256:${'c'.repeat(64)}`;
@@ -300,20 +289,19 @@ test('it takes the image that draws previews', () => {
   expect(picked).toMatchObject({ kind: 'set', settings: { renderImage: image } });
 });
 
-test('it refuses an image that draws previews with no sandbox to run it in', () => {
-  const settings = readNixieSettings({ NIXIE_RENDER_IMAGE: 'render' }).settings;
-
-  expect(pickModelSettings(settings)).toStrictEqual({
-    kind: 'invalid',
-    issue:
-      'NIXIE_RENDER_IMAGE draws previews of your screens, so set NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too, or unset NIXIE_RENDER_IMAGE',
-  });
-});
-
-test('it runs no model for an empty code image', () => {
-  const settings = readNixieSettings({ NIXIE_CODE_IMAGE: '' }).settings;
-
-  expect(pickModelSettings(settings)).toStrictEqual({ kind: 'none' });
+test.each([
+  [
+    'every sandbox image',
+    {
+      NIXIE_MODEL_IMAGE: `guest@sha256:${'a'.repeat(64)}`,
+      NIXIE_CODE_IMAGE: `code@sha256:${'b'.repeat(64)}`,
+      NIXIE_COMPUTER_IMAGE: `computer@sha256:${'d'.repeat(64)}`,
+      NIXIE_RENDER_IMAGE: `render@sha256:${'c'.repeat(64)}`,
+    },
+  ],
+  ['an empty code image', { NIXIE_CODE_IMAGE: '' }],
+])('it runs no model on %s and no sandbox host', (_name, env) => {
+  expect(pickModelSettings(readNixieSettings(env).settings)).toStrictEqual({ kind: 'none' });
 });
 
 test.each([
@@ -600,24 +588,13 @@ test.each([
 });
 
 test.each([
-  { name: 'NIXIE_CODE_IMAGE', runs: "runs the model's code" },
-  { name: 'NIXIE_COMPUTER_IMAGE', runs: "runs the assistant's computer" },
-])('it refuses $name with nothing to run it on', (row) => {
-  const settings = readNixieSettings({ [row.name]: 'registry.example/image@sha256:1' }).settings;
-
-  expect(pickModelSettings(settings)).toStrictEqual({
-    kind: 'invalid',
-    issue: `${row.name} ${row.runs}, so set NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too, or unset ${row.name}`,
-  });
-});
-
-test('it reads the image of the computer beside the model', () => {
+  { title: 'the image of the computer', image: 'computer@sha256:d4', read: 'computer@sha256:d4' },
+  { title: 'an empty image as no computer', image: '', read: null },
+])('it reads $title beside the model', (row) => {
   const settings = readNixieSettings({
     ...setupTest().full,
-    NIXIE_COMPUTER_IMAGE: 'registry.example/computer@sha256:1',
+    NIXIE_COMPUTER_IMAGE: row.image,
   }).settings;
 
-  expect(pickModelSettings(settings)).toMatchObject({
-    settings: { computerImage: 'registry.example/computer@sha256:1' },
-  });
+  expect(pickModelSettings(settings)).toMatchObject({ settings: { computerImage: row.read } });
 });

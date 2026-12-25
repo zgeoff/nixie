@@ -117,7 +117,9 @@ export async function startModelHost(plan: ModelHostPlan) {
     { ...store, homeZone: 'UTC' },
     {
       ...opened,
-      ...(web === null ? {} : { origin: web.url, live: web.live }),
+      ...(web === null
+        ? {}
+        : { origin: web.url, live: web.live, readLastShownAtMs: web.live.readLastShownAtMs }),
       networkSettings: pickNetworkSettings({
         NIXIE_LOCAL_ORIGINS: [plan.baseURL, plan.shedURL ?? plan.baseURL].map(
           (url) => new URL(url).origin,

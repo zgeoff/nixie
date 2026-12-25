@@ -10,6 +10,7 @@ import type { OperationsOf, WiredRead } from '@heynixie/kernel';
 import { createLogExport } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
 import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
+import { canHoldRegistration, createNotifications } from '@heynixie/notifications';
 import { createFrankfurterRates } from '@heynixie/rates-frankfurter';
 import { createRules } from '@heynixie/rules';
 import type { Grant } from '@heynixie/rules';
@@ -37,6 +38,7 @@ import { buildNixieServices } from './build-nixie-services.ts';
 import {
   DEFAULT_RATES_URL,
   FAILED_PAGES_KEPT,
+  NOTICE_WAITS,
   PACKAGE_REGISTRY,
   PAID_TOOLS,
   PENDING_NOTICE_AFTER_MS,
@@ -72,7 +74,10 @@ export function buildNixieFeatures(
     fixedTokens: readerTokenDigests.map((digest) => ({ sessionKind: READER_KIND, digest })),
     origin,
     transport: WEB_TRANSPORT,
-    onSessionEnd: [(wired, sessionID, how) => screens.handleSessionEnd(wired, sessionID, how)],
+    onSessionEnd: [
+      (wired, sessionID, how) => screens.handleSessionEnd(wired, sessionID, how),
+      (wired, sessionID) => notifications.handleSessionEnd(wired, sessionID),
+    ],
     ...(parts.passkeyWindowMinutes === undefined
       ? {}
       : { passkeyWindowMinutes: parts.passkeyWindowMinutes }),
@@ -137,7 +142,10 @@ export function buildNixieFeatures(
   });
 
   const searching = buildNixieSearch(parts.encoder ?? null, parts.ownerName ?? null, log);
-  const places = buildNixiePlaces(actors);
+
+  // The browser that the assistant drives could be showing your places page.
+  const readIsActing = (): Promise<boolean> => Promise.resolve(computer.readIsActing());
+  const places = buildNixiePlaces(actors, readIsActing);
   const ruleSettings = parts.ruleSettings ?? RULE_SETTINGS;
 
   const ruling = createRules({
@@ -269,6 +277,18 @@ export function buildNixieFeatures(
     readZone,
   });
 
+  const notifications = createNotifications({
+    sources: [ruling.waiting, computer.waiting, vault.waiting],
+    origin,
+    readZone,
+    batchSeconds: parts.noticeBatchSeconds ?? NOTICE_WAITS.batchSeconds,
+    presenceSeconds: parts.noticePresenceSeconds ?? NOTICE_WAITS.presenceSeconds,
+    pickSessionID: (cause) => cause.find((one) => one.type === SESSION_SUBJECT_TYPE)?.id ?? null,
+    isSessionLive: devices.isSessionLive,
+    hasLock: devices.hasLock,
+    readLastShownAtMs: parts.readLastShownAtMs ?? (() => null),
+  });
+
   const health = createHealth({
     checks: [
       ...(parts.checks ?? []),
@@ -283,7 +303,10 @@ export function buildNixieFeatures(
 
   const logExport = createLogExport({
     ports: parts.logExport ?? null,
-    canHoldSecret: (event) => secretsService.canHoldSecret(event) || vault.canHoldSecret(event),
+    canHoldSecret: (event) =>
+      secretsService.canHoldSecret(event) ||
+      vault.canHoldSecret(event) ||
+      canHoldRegistration(event),
     toKeylessPayload: (event, payload) =>
       toKeylessCopyPayload(event, toKeylessPayload(event, payload)),
     scrubText: secretsService.scrubText,
@@ -315,6 +338,7 @@ export function buildNixieFeatures(
       health.feature,
       backups.feature,
       vault.feature,
+      notifications.feature,
       computer.feature,
       ...assistant.features,
       screens.feature,

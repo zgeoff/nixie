@@ -134,8 +134,8 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 
 - Rules keeps an answer only when the ruling asked because no rule matched, and "always allow" could
   have been offered for it. So an effect in `neverStanding`, unmarked free text, a list or an object
-  as a plain argument, `contacts: 'any'` with no argument pinned by `first-words`, an unknown price,
-  a place with a `*` or a space, and a used thing with no short ID each keep nothing.
+  as a plain argument, `contacts: 'any'` with no argument pinned by `first-words`, a place with a
+  `*` or a space, and a used thing with no short ID each keep nothing.
 - An approval that you edited isn't kept.
 - A kept answer holds only the first words of a command, the same ones that a rule would hold.
 - A kept answer copies its action, so forgetting the action erases it, and it no longer counts.
@@ -148,8 +148,8 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 
 - Two answers are alike when their operation, effects, actor, cause types, destinations, contacts,
   used things and the first words of a command are the same, in any order, and either both have a
-  price or neither does. So a rejected `rm` doesn't stop a suggestion for `git status`, and neither
-  does an answer to another command between two approvals.
+  known price or neither does. So a rejected `rm` doesn't stop a suggestion for `git status`, and
+  neither does an answer to another command between two approvals.
 - The suggested rule names all of those, with a check on each plain argument as `pins` says, and the
   highest price among the approvals as `atMost`. An argument gets no check when its value differs
   between them, when it is free text, or when `pins` leaves it open, and the card names it as "any".
@@ -230,9 +230,9 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 
 ## Accepted risks
 
-- **A rule from actions with no price also covers a later one that has a price.** To prevent this,
-  an operation that prices some of its actions has to give the others a price of 0, which the rule
-  then sets as the most a later one may cost.
+- **A rule from actions with no price, or an unknown one, names no price, so it covers a later one
+  that has a price.** An operation that prices only some of its actions gives the free ones a price
+  of 0, which the rule then sets as the most a later one may cost.
 - **A rule for a command's first words covers whatever that command can start.** A rule for `bash`
   covers every script. The card shows the words before you approve them.
 - **A suggestion can come a little late.** A round that failed runs again the next day, and your

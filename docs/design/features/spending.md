@@ -2,70 +2,66 @@
 
 ## What you get
 
-Each tool that costs money for every use, such as web search, has an allowance for the day and the
-month. When one is used up, nixie stops using that tool until the next period, or until you raise
-the allowance. You change one in a few seconds, on the Spending page.
+One page shows what nixie costs you. It lists each tool that costs money for every use, such as web
+search, and each model, with what each cost today and this month, so you can see where the money
+goes without opening each provider's site. The figures can show in your own currency too, when the
+settings name one.
 
-The same page shows what each model has cost you today and this month, so you can see where the
-money goes without opening each provider's site. The figures can show in your own currency too, when
-the settings name one.
-
-nixie sets no limit on the total. The caps at your providers and your bank do that, as
-[decision 0012](../../decisions/0012-spending-stop.md) says. A task's own limit belongs to
-[tasks](tasks.md).
+nixie shows a cost and never stops at one. The caps at your providers and your bank limit the money,
+as [decision 0012](../../decisions/0012-spending-stop.md) says. A price that nixie doesn't know
+shows as unknown.
 
 ## The whole feature in code
 
 ```ts
-await you.act('spending.read', {}); // → the whole page, under "The three operations"
-await you.act('spending.set-allowance', { tool: 'web.search', period: 'day', dollars: 12 });
+await you.act('spending.read', {}); // → the whole page, under "The two operations"
 await you.act('spending.list-charges', { tool: 'web.search', period: 'day' });
 
-// A paid feature charges in the commit that queues its send
-const room = await options.paid.charge(tx.wired, { key: tx.action.id, dollars: 0.4 });
-// → { kind: 'room' }, or { kind: 'no-room', period: 'day', resetsOn: '2026-11-04' }
+// A paid feature records its cost in the commit that queues its send
+await options.paid.charge(tx.wired, { key: tx.action.id, dollars: 0.4 });
 ```
 
 ## What changes from v1, and why
 
-- **You set an allowance on a page.** v1 reads it from a file on the host. In both, a higher
-  allowance counts at once. The page was asked for, and v2 has no definition files.
+- **No paid tool has a budget.** v1 stops a tool when its budget is used up. nixie shows the cost,
+  and the provider's cap limits it.
 - **The model figures come from nixie's own records.** v1 reads them from its model gateway, and v2
   has no gateway.
-- **The page shows paid tools beside models.** You set the allowances there, so it shows what is
-  used of each. v1 shows tools only through a command on the host.
-- **A paid call is charged before it goes, so it never passes an allowance.** The kernel commits the
-  charge with the [queued send](../core/sends.md). v1 records an approved call's charge with its
-  result.
+- **The page shows paid tools beside models.** v1 lists what the tools used with a command on the
+  host.
+- **A paid call is recorded before it goes.** The kernel commits the charge with the
+  [queued send](../core/sends.md), so a crash can't lose it. v1 records an approved call's charge
+  with its result.
 
-Everything else stays as in v1. Six things are easy to miss: the settings name the second currency,
-a charge may use up an allowance exactly, a call that may have been billed keeps its charge, a
-credit goes back to the periods it came from, the last good exchange rate stays when its source is
-silent, and the assistant never reads a dollar figure from this feature.
+Everything else stays as in v1. Five things are easy to miss: the settings name the second currency,
+a call that may have been billed keeps its charge, a credit goes back to the periods it came from,
+the last good exchange rate stays when its source is silent, and the assistant never reads a dollar
+figure from this feature.
 
 ## What shouldn't come along
 
-- **The caps on all model spending and on all turns, with their stop and their raise.** Your
-  provider's cap does this job.
-- **The reset of a model's count.** It let work go on after a cap, and nothing stops at that count
-  now.
+- **The budgets on paid tools, and the caps on all model spending and on all turns, with their stop
+  and their raise.** A cap that you set at your provider limits the money, and nothing counts turns.
+- **The reset of a model's count.** It let work go on after a cap, or corrected a count, and nothing
+  stops at a count now. A wrong figure stays until its period ends, and your provider's own figure
+  is right.
+- **The notice above the conversation that a budget is used up.** There is none to use up.
 
 ## The wiring
 
 ```ts
 // modules/spending, NEW. Every name in it is new.
 const spending = createSpending({
-  // The paid tools of this app, and the dollars each starts with. A week can be set too
-  allowances: {
-    'web.search': { label: 'Web search', day: 5, month: 50 },
-    'images.draw': { label: 'Drawing', day: 2, month: 20 },
-    'recordings.ask': { label: 'Listening to recordings', day: 1, month: 10 },
-    'calls.minute': { label: 'Calls', day: 5, month: 50 },
+  // The paid tools of this app, and the name that the page gives each
+  tools: {
+    'web.search': 'Web search',
+    'images.draw': 'Drawing',
+    'recordings.ask': 'Listening to recordings',
+    'calls.minute': 'Calls',
   },
   findPrice: modelChoice.findPrice, // built: what a model request cost, or null
   readZone, // built: your day starts at midnight in this zone
-  // The second currency. The settings display_currency and rates_url are v1's. null shows dollars
-  // alone
+  // The second currency, from the settings display_currency and rates_url. null shows dollars alone
   show: settings.displayCurrency === null
     ? null
     : { currency: settings.displayCurrency, rates: createFrankfurterRates({ url: settings.ratesURL }) },
@@ -74,7 +70,7 @@ const spending = createSpending({
 // The app hands the port to each paid feature
 createImages({ paid: spending.paidFor('images.draw') /* … */ }); // a name from the list above
 
-// The app also passes each priced model request on
+// The app also passes each model request on as it ends, with a known price or without one
 modelChoice.buildAgentModel({
   // …existing options
   onRequestPriced: spending.recordRequest, // NEW option, from models, called after its own write
@@ -83,33 +79,25 @@ modelChoice.buildAgentModel({
 // The capabilities table. The assistant has none of these.
 'spending.read': ['you', 'host'], // host: the command that prints it
 'spending.list-charges': ['you', 'host'],
-'spending.set-allowance': ['you'],
 ```
 
 A paid feature declares the port it needs, and never learns who fills it:
 
 ```ts
 interface PaidPort {
-  // For check, so nobody approves a call that has no room
-  readRoom: WiredReadPort<[dollars: number], Room>;
-  // For apply, in the commit that queues the send
-  charge: WiredPort<[charge: Charge], Room>;
-  // For record, in the commit that ends the send. false gives the money back
+  // For apply, in the commit that queues the send. It records the cost, and refuses nothing
+  charge: WiredPort<[charge: Charge], void>;
+  // For record, in the commit that ends the send. false takes the cost back out of the figures
   settle: WiredPort<[key: string, mayBeBilled: boolean], void>;
 }
 
 interface Charge {
   key: string; // the action's ID, or a call and its minute. A tool charges one key once
-  dollars: number;
+  dollars: number | null; // null when the feature doesn't know the price
 }
-
-type Room =
-  | { kind: 'room' }
-  // '2026-11-04', or null when nixie can't read the allowance
-  | { kind: 'no-room'; period: 'day' | 'week' | 'month'; resetsOn: string | null };
 ```
 
-## The three operations
+## The two operations
 
 **`spending.read`** is a read.
 
@@ -120,10 +108,8 @@ type Room =
     {
       tool: 'web.search',
       label: 'Web search',
-      allowances: { day: 5, week: null, month: 50 },
       used: { day: 1.2, week: 4.4, month: 9 },
-      // { period: 'day', resetsOn: '2026-11-04' } once a period has no room
-      full: null,
+      unpriced: { day: 0, week: 0, month: 1 }, // how many charges had no known price
     },
   ],
   models: [
@@ -141,25 +127,14 @@ type Room =
     currency: 'EUR',
     rate: { dollars: '1.084', date: '2026-11-03' }, // dollars for one euro. null with no rate
   },
-  issues: [], // a sentence for each thing that nixie can't read, such as a damaged allowance
+  issues: [], // a sentence when some charges can't be read, and one when some model requests can't
 }
 ```
 
-**`spending.set-allowance`** takes a tool, a period and its dollars, above 0 as in v1. It takes null
-to go back to the amount that the app starts the tool with. A week has none, so null ends its limit.
-
-- A lower allowance than the period's use stops the next call, and takes back nothing.
-- A tool that isn't in the app's list is refused, with the names that are.
-- It changes data and doesn't widen access. It is your own action, so it raises no card.
-- Its record names the tool and the period, and keeps the dollars private, because the assistant can
-  read what you did in [Activity](activity.md).
-- The dollars are rounded up to a millionth once, as a charge is, and that number is kept, shown and
-  held to.
-
 **`spending.list-charges`** takes a tool and a period, and returns the charges of the day, week or
 month that runs now, oldest first: `{ charges: [{ key, dollars, atMs, isCredited }], isCut }`. The
-key names the action, or the call and its minute. It gives the newest 200, and `isCut` says that
-there are more.
+key names the action, or the call and its minute. `dollars` is null for an unknown price. It gives
+the newest 200, and `isCut` says that there are more.
 
 On the host, two commands ask the running nixie, and each prints its answer as one line of JSON:
 
@@ -174,43 +149,29 @@ They take the place of v1's `budgets list` and `budgets ledger`, and use the sam
 ## Charging
 
 - Money is a whole number of millionths of a dollar, rounded up.
-- `charge` refuses when a period's charges and this one together pass its allowance. Every period
-  needs room, or nothing is charged. It reads and writes in one commit, so two calls can't both take
-  the last of the room.
-- When more than one period is full, the refusal names the shortest, as in v1.
-- When nixie can't read an allowance that you set, there is no room, and the page says why. Falling
-  back to the app's list could raise an allowance that you lowered. Set an allowance again to go on.
-  The other tools then start from the app's list, and the page shows those amounts before you save.
+- `charge` records the cost and refuses nothing, whatever you have spent and whether or not the
+  price is known.
+- A paid feature that doesn't know its price passes null, both as `price` in the action's impact and
+  as `dollars` to `charge`. A rule that names no price decides as usual. An allow rule that names
+  one doesn't match, and an ask or a deny rule that names one does.
 - The day is the date in your zone when the charge is made. A week starts on Monday.
-- A key that was charged already returns `room` and charges nothing. So a send that tries again has
-  one charge.
+- A key that was charged already charges nothing more. So a send that tries again has one charge.
 - A key belongs to its tool, so one paid feature never rides on the charge of another.
 - A credit lowers the day, the week and the month that the charge was made in. A second credit does
-  nothing.
-- A key whose charge was given back is charged again, and needs room again. Otherwise the second use
-  would be free.
+  nothing. A credit for an unknown price lowers the count of unknown prices.
+- A key whose charge was given back is charged again. Otherwise the second use would show as free.
 - `mayBeBilled` is false only when the service said that it didn't bill, or nothing was sent. The
-  paid feature decides, because it knows its service. A service that says so and bills anyway gets
-  past the allowance. The provider's cap still holds.
+  paid feature decides, because it knows its service. When a service says so and bills anyway, the
+  page shows less than the service billed.
 - A paid read stays a read, because `charge` and `settle` name the events they write with
   `recordsUse`.
-- A call charges each minute before the minute starts. With no room, the [call](calls.md) ends.
+- A call charges each minute before the minute starts.
+- A total that holds an unknown price reads "at least".
 - The app picks the tool's name, and the compiler refuses one that isn't in its list. So no paid
-  feature can name the wrong allowance.
+  feature can charge under the wrong name.
 
-The assistant reads which allowance is used up and when it starts again, in v1's form, such as
-"budget reached: web.search-day. Resets at midnight." A week reads "Resets on Monday." and a month
-"Resets on December 1." When nixie can't read the allowance, the sentence says that, and sends the
-reader to the Spending page. The assistant reads no figure, so it doesn't hold back while there is
-room. The words belong to the paid feature's refusal.
-
-You see the same sentence above the conversation, as in v1, until a later call ends some other way.
-Every paid feature refuses with `kind: 'no-room'`, and the conversation's part of the client looks
-for that kind in the last call that ended. It finds the call in the transcript, and reads the
-refusal with `kernel.result`.
-
-A paid tool's price doesn't count toward a task's own dollar limit. As in v1, that limit counts
-model requests alone.
+A paid tool's price stays out of the dollars that a [task run](tasks.md) shows. As in v1, those
+count model requests alone.
 
 ## Model requests
 
@@ -218,102 +179,90 @@ model requests alone.
 
 - The dollars come from `findPrice(wired, { provider, model }, usage)`, at the model's listed price.
   On a plan you pay up front, the figure is what the same work would have cost.
-- A request that the provider refused costs 0. One that reported no use, or whose model has no
-  price, counts as unpriced.
+- A request that models marks with `isFree` costs 0, such as one that the provider refused before it
+  began. One that reported no use, or whose model has no price, counts as unpriced.
 - A total with unpriced requests reads "at least".
 - When `recordRequest` throws, models catches it and logs it. The turn goes on, the figure misses
   that request, and what models wrote about a refused key stands.
 
 ## What is stored
 
-| Event                       | Clear                                                 | Sealed     |
-| --------------------------- | ----------------------------------------------------- | ---------- |
-| `spending.charged`          | key, tool, date, millionths of a dollar               |            |
-| `spending.credited`         | key, tool                                             |            |
-| `spending.requested`        | date, provider, model, millionths of a dollar or null |            |
-| `spending.settings-changed` | which settings                                        | the values |
-| `spending.rate-read`        | the currency, its rate and the date                   |            |
+| Event                | Clear                                                 |
+| -------------------- | ----------------------------------------------------- |
+| `spending.charged`   | key, tool, date, millionths of a dollar or null       |
+| `spending.credited`  | key, tool                                             |
+| `spending.requested` | date, provider, model, millionths of a dollar or null |
+| `spending.rate-read` | the currency, its rate and the date                   |
 
-The subjects are `spending.charge`, `spending.request`, `spending.settings` and `spending.rate`.
-Each has `forget: 'never'`, because forgetting a charge or an allowance could give a tool more room.
-
-The allowances are kept with `settingsFor`. An allowance that you never set follows the app's list.
+The subjects are `spending.charge`, `spending.request` and `spending.rate`. Each has
+`forget: 'never'`, because the totals are true only while every charge stays.
 
 The tables are `spending_charges`, by tool and key, `spending_requests`, one row for each date,
 provider and model, and `spending_rates`, one row for each second currency. All three are built
-again from the events. No event holds your words, so forgetting a message or a task changes no
-figure.
+again from the events. A charge's amount may be null, so a migration allows it in
+`spending_charges`. No event holds your words, so forgetting a message or a task changes no figure.
 
 The worker `rates` reads the rate of the second currency once a day and keeps the last one. When the
 site is silent, the last one stays, and the next try comes a day later, as in v1. Its `reaches`
 names the rates site. In an app whose settings name no currency, there is no such worker. A rate
-changes only what the page shows, and every limit is in dollars.
+changes only what the page shows.
 
 ## The Spending page
 
 The page is `/spending`.
 
-- **Paid tools** come first. Each has its name, a bar of the use against each allowance, and each
-  allowance in a field with **Save**. Its charges open under it. A tool with none left says when it
-  works again. When nixie can't read an allowance that you set, the page tells you to set one again,
-  and that the others then go back to the app's list.
+- **Paid tools** come first. Each has its name, with today, this week and this month. Its charges
+  open under it, and one with no known price says that its price is unknown.
 - **Models** follow, by provider, each model with today and this month. A line says that these are
   list prices, and that a plan costs what you pay for the plan.
 - When the settings name a second currency, each figure reads "$14.10, about €13.01", with the date
   of the rate. With no rate yet, it shows dollars alone.
 
-The page opens with one read, and reads again when a charge or a setting changes.
+The page opens with one read, and reads again after any `spending.` event: a charge, a model request
+or a new rate. When `issues` has a sentence, the page shows it above the figures, because a total
+may then be too low.
 
 ## What comes across from v1
 
-The import turns each v1 budget of a paid tool into its allowance, through `spending.set-allowance`
-as you. When two budgets count the same tool and period, the lower one comes across. For a period
-that v1 didn't limit, the tool keeps the allowance that the app starts it with. When v1 has a budget
-on all model spending, the report tells you to set it at your provider. What v1 charged stays
-behind, so each period starts from nothing.
+Nothing does. Each period starts from nothing, and what v1 charged stays behind. The import's report
+gives one line to each v1 budget that it drops, for a paid tool or for all model spending, and says
+that a cap belongs at the provider.
 
 ## When something arrives in the middle
 
-A drawing costs 40 cents, and 50 cents of the day's allowance are left.
+A drawing costs 40 cents.
 
-1. **Two are asked for at once.** Both pass `check`. The first charges, and the second is refused in
-   its own commit.
+1. **Two are asked for at once.** Both go, and each has its own charge.
 2. **A card waits past midnight.** Nothing is charged until you approve, so it counts in the new
    day.
 3. **You pause, then stop the task.** The charge stands while the send waits. Stopping ends the send
    before it left, which gives the 40 cents back.
 4. **nixie crashes while the service draws.** The drawing fails, says that it may have gone, and
    keeps its charge.
-5. **You raise the allowance.** The next call goes. Nothing that was refused starts by itself.
-6. **You restore a backup.** The totals go back to the copy, so each period can spend more than you
-   set. The provider's cap still holds.
+5. **You restore a backup.** The totals go back to the copy, so the page misses what was spent
+   since. The provider's own figures still have it.
 
 ## How it's built
 
-Nothing is built yet. The prices, the hook for each request and settings are.
+These steps build it:
 
 1. The port, the charges and their tables. The first paid feature needs only this step.
-2. The three operations, the host's commands, the page's paid tools, and the notice above the
-   conversation, in `apps/web/src/features/conversation/`.
+2. The two operations, the host's commands and the page's paid tools.
 3. The models option, `recordRequest` and the page's models.
-4. The second currency, with its two settings, the worker, and v1's rates adapter that the
-   [wallet](wallet.md) uses too.
+4. The second currency, with its two settings, the worker, and the adapter
+   `adapters/rates-frankfurter`, which the [wallet](wallet.md) uses too.
 
-Carry these v1 tests across:
+Carry these v1 tests across, without their cases for a budget that is used up:
 
-- `modules/budgets/src/charge/`: `charge-budgets-in-transaction.test.ts`,
-  `check-budget-room.test.ts`, `credit-budget-charges-in-transaction.test.ts` and
-  `pick-charge-refusal.test.ts`
+- `modules/budgets/src/charge/charge-budgets-in-transaction.test.ts`
+- `modules/budgets/src/charge/credit-budget-charges-in-transaction.test.ts`
 - `modules/budgets/src/ledger/to-micros-up.test.ts`
-- `modules/budgets/src/read/read-budget-statuses.test.ts`
 - `modules/spend/src/rate/create-display-rates.test.ts`
 - `apps/web/src/spend/format-spend-amount.test.ts`
-- `apps/web/src/components/budget-notice.test.tsx`
 - `apps/server/src/budget/create-budget-commands.test.ts`
 
-The tests cover two charges at once, a charge on each side of midnight, a repeated key, and a throw
-in `recordRequest` that leaves the note of a refused key.
+The tests cover two charges at once, a charge on each side of midnight, a repeated key, a charge
+with no known price, and a throw in `recordRequest` that leaves the note of a refused key.
 
-With `bun verify`, add a map for spending. Use up the day's allowance, and see the assistant's
-search refused with when it works again. Raise it and see the search go. Send a message and see its
-cost under the model.
+With `bun verify`, add a map for spending. Have the assistant search the web, and see the search
+under its tool. Send a message and see its cost under the model.

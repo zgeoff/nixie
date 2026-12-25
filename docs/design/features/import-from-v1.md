@@ -45,8 +45,8 @@ These are easy to overlook, and today's importers leave most of them out:
   keeps its address. At another address, you add them again and use your recovery code once.
 
 - **Old pictures and recordings still show** in the message that brought them.
-- **A task keeps its model, its skills, its accounts, its limits and how it reports.** One that was
-  turned off arrives paused.
+- **A task keeps its model, its skills, its accounts and how it reports.** One that was turned off
+  arrives paused.
 - **A task that you keep open stays open.** It rests, and your next message wakes it.
 - **A note keeps its links** to memories and moments, and those that start at one item of a list.
 - **Your own words for the summary and for calls** come over with your other prompts.
@@ -73,6 +73,10 @@ These are easy to overlook, and today's importers leave most of them out:
   every screen signs in again after the move. [Widgets](wall-screens.md) come along.
 - **The holds, raises and stops of v1's model gateway.** Each belongs to one day or month, and v2
   has no gateway to apply it to.
+- **The limits on a task's turns and dollars, their defaults and the most a task may have, and the
+  budgets of paid tools.** nixie
+  [stops nothing because of a price](../../decisions/0012-spending-stop.md), so set a cap at the
+  provider. The report names each limit and budget that it drops.
 - **v1's suggested rules, and the counts of how often a rule fired.** The rules in v2 are new ones,
   so their counts start again. The changes you made to your rules stay readable in the history.
 
@@ -190,7 +194,7 @@ doesn't know stays in the history, and the report lists it too.
 | Mail, texts, calls, Google                                    | old events of the v2 feature. The waits for mail and texts stay out                                                                                                 | with their features                                |
 | MCP servers                                                   | an `mcp.connected` for each, as `needs-sign-in`. The report prints your corrections of tools for the settings file                                                  | with MCP                                           |
 | Images, moments, projects, coding sessions                    | the same, with bytes in the files folder                                                                                                                            | with their features                                |
-| The budgets of paid tools                                     | `spending.set-allowance`, as you. [Spending](spending.md#what-comes-across-from-v1) has the rest                                                                    | with spending                                      |
+| The budgets of paid tools                                     | nothing. The report gives a line to each one, as [spending](spending.md#what-comes-across-from-v1) says                                                             | with spending                                      |
 | Places, wallet                                                | the same                                                                                                                                                            | with their features                                |
 | Widgets                                                       | the same, after the images importer, because a widget's pictures come from there under their v1 IDs. Its packages come from `device-packages/` in v1's folder       | built, but for the pictures                        |
 | Leases, read models, search indexes                           | nothing. v2 builds its own                                                                                                                                          | built                                              |

@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildControl } from '@heynixie/computer/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { startComputerJourney } from './test-utils/start-computer-journey.ts';
 
@@ -23,9 +23,11 @@ async function setupTest() {
     await rm(folder, { recursive: true, force: true });
   });
 
+  const clock = buildJourneyClock(Date.now());
+
   const started = await startComputerJourney({
     store: await writeInstalledStore(folder),
-    clock: systemClock,
+    clock,
     webDir: null,
     replies: [],
   });
@@ -34,6 +36,32 @@ async function setupTest() {
 
   return {
     ...started,
+    clock,
+
+    // Opens a page, and keeps the browser at it until the test lets go.
+    holdBrowser: async () => {
+      const held = Promise.withResolvers<null>();
+
+      started.desktop.web.set('https://tide.example/', {});
+
+      started.desktop.reply = (ask) => (ask.kind === 'open' ? held.promise : null);
+
+      const opening = started.assistant.act('computer.browser-open', {
+        url: 'https://tide.example/',
+      });
+
+      await waitFor(() => {
+        expect(started.desktop.asked).toHaveLength(1);
+      });
+
+      return {
+        letGo: async () => {
+          held.resolve(null);
+
+          await opening;
+        },
+      };
+    },
     readView: async () => {
       const shot = await started.assistant.act('computer.screenshot', {});
 
@@ -141,6 +169,39 @@ test('it keeps a page from the assistant, and closes its tab, when a site redire
     }),
     tabs: [],
   });
+});
+
+test('it refuses your change of a place while the assistant acts in the browser, and takes it once that is done', async () => {
+  const ctx = await setupTest();
+  const browser = await ctx.holdBrowser();
+  const during = await ctx.nixie.you.act('places.mark', { place: 'reef.example' });
+
+  await browser.letGo();
+
+  ctx.clock.advance(5000);
+
+  const after = await ctx.nixie.you.act('places.mark', { place: 'reef.example' });
+
+  expect([during, after]).toMatchObject([
+    { kind: 'refused', refusal: { kind: 'assistant-acting' } },
+    { kind: 'done', value: { isNew: true } },
+  ]);
+});
+
+test('it takes a change of a place from the assistant and from a host command while the assistant acts in the browser', async () => {
+  const ctx = await setupTest();
+
+  const host = ctx.nixie.host.capability(ctx.nixie.actors.host, ['places.mark']);
+
+  await ctx.nixie.you.act('places.mark', { place: 'reef.example' });
+
+  const browser = await ctx.holdBrowser();
+  const blocked = await ctx.assistant.act('places.block', { place: 'reef.example' });
+  const marked = await host.act('places.mark', { place: 'shop.example' });
+
+  await browser.letGo();
+
+  expect([blocked.kind, marked.kind]).toStrictEqual(['done', 'done']);
 });
 
 test.each([

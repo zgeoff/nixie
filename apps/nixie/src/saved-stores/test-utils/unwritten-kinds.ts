@@ -1,10 +1,7 @@
 import type { UnwrittenKinds } from './types.ts';
 
-const NEVER_AGAIN =
-  'only the computer and the web send. The computer tries each act once and gives up on one whose answer never came, and each send of the web in the story ends well at once';
-
-const NO_WAIT =
-  'only the computer and the web send, and no part of the story pauses nixie or restores a backup while one of their sends waits';
+const NO_SEND =
+  'only a send that ends badly, or that a restart or a restored backup finds under way, writes it, and each send of the story, a push to a browser included, is answered at its first try';
 
 const NO_BROWSER_SIGN_IN = 'no feature of the standard distribution signs in through your browser';
 
@@ -23,13 +20,13 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'only a notice whose action has no row is dropped, and nixie never removes the row of an action, even when it forgets the action',
   'kernel.notice-waiting':
     'only a thread that could not take a notice makes it wait, and the standard distribution takes each one at once unless a write fails',
-  'kernel.send-answered': NEVER_AGAIN,
-  'kernel.send-held': NO_WAIT,
-  'kernel.send-probed': NEVER_AGAIN,
-  'kernel.send-restored': NO_WAIT,
-  'kernel.send-retry-scheduled': NEVER_AGAIN,
-  'kernel.send-unknown': NEVER_AGAIN,
-  'kernel.send-working': NEVER_AGAIN,
+  'kernel.send-answered': NO_SEND,
+  'kernel.send-held': NO_SEND,
+  'kernel.send-probed': NO_SEND,
+  'kernel.send-restored': NO_SEND,
+  'kernel.send-retry-scheduled': NO_SEND,
+  'kernel.send-unknown': NO_SEND,
+  'kernel.send-working': NO_SEND,
   'models.connect-asked': 'the story asks no provider for a code to sign in with',
   'models.connect-failed': 'the story asks no provider for a code to sign in with',
   'models.connect-started': 'the story asks no provider for a code to sign in with',
@@ -40,6 +37,10 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'models.key-refused': 'the story sends no model request that a provider could refuse',
   'models.key-taken': 'the story sets up no key file',
   'notebook.note-flagged': 'no operation, worker or import of the notebook flags a note',
+  'notifications.ring-asked':
+    'only a call rings your browsers, and the standard distribution has no calls',
+  'notifications.turned-off':
+    'nixie forgets a browser in the write that turns it off, and a forgotten event has no shape',
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
   'screens.package-added': 'the story adds no package, because its network answers no registry',
   'screens.widget-flagged': 'no operation, worker or import of screens flags a widget',
