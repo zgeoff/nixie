@@ -224,6 +224,127 @@
       ]
     },
     {
+      "what": "v2 offers the tools of the image library, which v1 kept out of the recording because no provider that draws was set up there",
+      "why": {
+        "kind": "choice",
+        "choice": "The images design offers every tool but images_draw before a provider is connected"
+      },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool images_forget",
+          "digest": "da25b27d8dfc",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool images_import",
+          "digest": "9dcf5e0d440a",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool images_list",
+          "digest": "b3e3e8494873",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool images_name",
+          "digest": "d00f3da5829b",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool images_pin",
+          "digest": "4e8856ce5415",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool images_profiles",
+          "digest": "ff5316aa4a4d",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool images_read",
+          "digest": "fc49cfa0bcf2",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool images_unpin",
+          "digest": "357f12ffc272",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool images_forget",
+          "digest": "da25b27d8dfc",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool images_import",
+          "digest": "9dcf5e0d440a",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool images_list",
+          "digest": "b3e3e8494873",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool images_name",
+          "digest": "d00f3da5829b",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool images_pin",
+          "digest": "4e8856ce5415",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool images_profiles",
+          "digest": "ff5316aa4a4d",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool images_read",
+          "digest": "fc49cfa0bcf2",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool images_unpin",
+          "digest": "357f12ffc272",
+          "steps": [6]
+        }
+      ]
+    },
+    {
       "what": "v1 offers the forget tools, which v2 lacks",
       "why": {
         "kind": "feature",
@@ -894,70 +1015,70 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool places_block",
-          "digest": "37544ec5db11",
+          "digest": "8200340d0e28",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool places_list",
-          "digest": "b13bacde8235",
+          "digest": "41704b1f4732",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool places_propose",
-          "digest": "2c544d3f8679",
+          "digest": "32eea10f6a4e",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool places_propose_contact",
-          "digest": "f45b4492af88",
+          "digest": "c5a998705d6d",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool places_remove",
-          "digest": "f9ce36af6992",
+          "digest": "ce615e312f32",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool places_block",
-          "digest": "37544ec5db11",
+          "digest": "8200340d0e28",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool places_list",
-          "digest": "b13bacde8235",
+          "digest": "41704b1f4732",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool places_propose",
-          "digest": "2c544d3f8679",
+          "digest": "6ef73f903f97",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool places_propose_contact",
-          "digest": "f45b4492af88",
+          "digest": "c5a998705d6d",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool places_remove",
-          "digest": "f9ce36af6992",
+          "digest": "ce615e312f32",
           "steps": [6]
         }
       ]
@@ -1890,7 +2011,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "0f0548685ac4",
+          "digest": "7f881942ccee",
           "steps": [6]
         },
         {
@@ -2408,14 +2529,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_preview",
-          "digest": "b1238f03370e",
+          "digest": "15573aaa80db",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_preview",
-          "digest": "b1238f03370e",
+          "digest": "15573aaa80db",
           "steps": [6]
         },
         {

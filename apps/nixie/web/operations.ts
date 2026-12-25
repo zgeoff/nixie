@@ -682,6 +682,216 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
+    // Changes the profiles that draw pictures, their prices and the default.
+    // effects: images.change-settings
+    readonly 'images.change-settings': {
+      readonly input: {
+        readonly defaultProfile?: string;
+        readonly profiles?: Readonly<
+          Record<
+            string,
+            {
+              readonly provider: string;
+              readonly model: string;
+              readonly dollars: {
+                readonly '1024x1024': number | null;
+                readonly '1536x1024': number | null;
+                readonly '1024x1536': number | null;
+              };
+            }
+          >
+        >;
+      };
+      readonly output: null;
+      readonly refusal:
+        | {
+            readonly kind: 'no-provider';
+            readonly provider: string;
+          }
+        | {
+            readonly kind: 'no-profile';
+            readonly profile: string;
+          };
+    };
+
+    // Connects an image provider with a pasted key, or replaces its key.
+    // effects: images.connect
+    readonly 'images.connect': {
+      readonly input: {
+        readonly provider: string;
+        readonly key: string;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'no-provider';
+        readonly provider: string;
+      };
+    };
+
+    // Disconnects an image provider, and erases its key. The pictures stay.
+    // effects: images.disconnect
+    readonly 'images.disconnect': {
+      readonly input: {
+        readonly provider: string;
+      };
+      readonly output: boolean;
+      readonly refusal: never;
+    };
+
+    // Forgets a picture you drew, for good: the picture, its prompt and its name. Use it to remove a drawing you no longer want. It can't be undone, and what you drew from the picture stays. A picture that came from a photo or a file is for {{ owner.name }} to forget.
+    // effects: images.forget
+    readonly 'images.forget': {
+      readonly input: {
+        // field: id of images.image
+        readonly imageID: string;
+      };
+      readonly output: {
+        // field: id of images.image
+        readonly imageID: string;
+        readonly mayLeaveQuotes?: true;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-image';
+
+            // field: id of images.image
+            readonly imageID: string;
+          }
+        | {
+            readonly kind: 'forgotten';
+
+            // field: id of images.image
+            readonly imageID: string;
+          }
+        | {
+            readonly kind: 'imported';
+
+            // field: id of images.image
+            readonly imageID: string;
+          };
+    };
+
+    // Lists the pictures of the library, newest first, with the ID, the name, the prompt and the time of each. Use it to find a picture from earlier. To look at one, use images_read. A forgotten picture stays in the list with no name and no prompt.
+    // effects: images.list
+    readonly 'images.list': {
+      readonly input: {
+        readonly isPinned?: boolean;
+        readonly isForgotten?: boolean;
+
+        // field: id of images.image
+        readonly fromImageID?: string;
+        readonly limit?: number;
+
+        // field: id of images.image
+        readonly after?: string;
+      };
+      readonly output: {
+        readonly images: readonly {
+          // field: id of images.image
+          readonly imageID: string;
+          readonly fileID: string | null;
+          readonly fromImageID: string | null;
+          readonly origin: 'drawn' | 'file' | 'photo';
+          readonly size: string;
+          readonly name: string | null;
+          readonly prompt: string | null;
+          readonly isPinned: boolean;
+          readonly isForgotten: boolean;
+
+          // field: time
+          readonly madeAtMs: number;
+        }[];
+        readonly next: string | null;
+      };
+      readonly refusal: {
+        readonly kind: 'no-image';
+
+        // field: id of images.image
+        readonly imageID: string;
+      };
+    };
+
+    // Shows you a picture of the library again, whole or one part of it enlarged, with its name and the prompt it was drawn from. Use it to look at a picture from earlier before you change it or talk about it. To find one, use images_list.
+    // effects: images.read
+    readonly 'images.read': {
+      readonly input: {
+        // field: id of images.image
+        readonly imageID: string;
+        readonly region?: {
+          readonly left: number;
+          readonly top: number;
+          readonly width: number;
+          readonly height: number;
+        };
+      };
+      readonly output: {
+        // field: id of images.image
+        readonly imageID: string;
+        readonly fromImageID: string | null;
+        readonly origin: 'drawn' | 'file' | 'photo';
+        readonly size: string;
+        readonly name: string | null;
+        readonly prompt: string | null;
+        readonly isPinned: boolean;
+
+        // field: time
+        readonly madeAtMs: number;
+        readonly picture: {
+          // field: file
+          readonly fileID: string;
+          readonly region?: {
+            readonly left: number;
+            readonly top: number;
+            readonly width: number;
+            readonly height: number;
+          };
+        };
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-image';
+
+            // field: id of images.image
+            readonly imageID: string;
+          }
+        | {
+            readonly kind: 'forgotten';
+
+            // field: id of images.image
+            readonly imageID: string;
+            readonly fromImageID: string | null;
+          };
+    };
+
+    // Reads the profiles that draw pictures, their prices, and which provider has a key.
+    // effects: images.read-settings
+    readonly 'images.read-settings': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly defaultProfile: string;
+        readonly profiles: Readonly<
+          Record<
+            string,
+            {
+              readonly provider: string;
+              readonly model: string;
+              readonly dollars: {
+                readonly '1024x1024': number | null;
+                readonly '1536x1024': number | null;
+                readonly '1024x1536': number | null;
+              };
+            }
+          >
+        >;
+        readonly providers: readonly {
+          readonly id: string;
+          readonly name: string;
+          readonly isConnected: boolean;
+        }[];
+      };
+      readonly refusal: never;
+    };
+
     // Edits one part of a prompt that says how you work, or your persona, and returns the new version. Use it for guidance that a skill or a memory cannot carry. For how you talk with {{ owner.name }}, edit the conversation part of session. Read the text and its version with instructions_read first. The change holds from the next turn on. Each text can hold up to 1,048,576 characters.
     // effects: instructions.edit
     readonly 'instructions.edit': {
@@ -4359,7 +4569,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Blocks a place that is on the list, at once, so nixie never reaches it, and returns its ID. Use it when {{ owner.name }} wants nothing more to do with a place. To block a place that is not on the list, use places_propose.
+    // Blocks a place that is on the list, at once, so nixie never reaches it, and returns its ID. Use it when {{ owner.name }} wants nothing more to do with a place. To mark a place known, or to block one that is not on the list, use places_propose. A place that is blocked already is refused, and so is one of {{ owner.name }}'s own.
     // effects: places.block
     readonly 'places.block': {
       readonly input: {
@@ -4468,7 +4678,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Lists the sites, addresses, mail domains and phone numbers that {{ owner.name }} knows or has blocked, and {{ owner.name }}'s own ones, oldest first, each with its ID, its level and its name. Use it to see whether nixie may reach a place before you use it, or to find the ID of one to take off. The result gives the next page's after in nextAfter.
+    // Lists the sites, addresses, mail domains and phone numbers that {{ owner.name }} knows or has blocked, and {{ owner.name }}'s own ones, oldest first, each with its ID, its level and its name, and total, the count of every match. Use it to see whether nixie may reach a place before you use it, or to find the ID of one to take off. The result gives the next page's after in nextAfter.
     // effects: places.list
     readonly 'places.list': {
       readonly input: {
@@ -4558,7 +4768,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Takes a place you know off the list of places, at once. A blocked place is refused, because only {{ owner.name }} lifts a block.
+    // Takes a known place off the list of places, at once. Use it when {{ owner.name }} no longer wants the place known. A blocked place is refused, because only {{ owner.name }} lifts a block.
     // effects: places.remove
     readonly 'places.remove': {
       readonly input: {
@@ -6351,6 +6561,7 @@ declare module '@heynixie/contract' {
       readonly input: {
         // field: id of screens.screen
         readonly screenID: string;
+        readonly save?: boolean;
       };
       readonly output: {
         readonly picture: string | null;
@@ -6364,6 +6575,7 @@ declare module '@heynixie/contract' {
           // field: outside-text
           readonly message: string;
         }[];
+        readonly imageID: string | null;
       };
       readonly refusal:
         | {
@@ -6371,6 +6583,9 @@ declare module '@heynixie/contract' {
           }
         | {
             readonly kind: 'screen-off';
+          }
+        | {
+            readonly kind: 'images-off';
           };
     };
 

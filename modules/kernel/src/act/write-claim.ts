@@ -4,8 +4,8 @@ import type { ActDeps } from './types.ts';
 import { readEarlier, writeStarted } from './write-new-action.ts';
 import type { ClaimedStart, NewAction } from './write-new-action.ts';
 
-// Records the start of an action under a key before its prepare reaches outside, so a crash in the
-// prepare leaves proof that it began, and nothing runs it again.
+// Records the start of an action under a key, with the ruling that allowed it, before its prepare
+// reaches outside. A crash in the prepare then leaves proof that it began, and nothing runs it again.
 export function writeClaim(
   deps: ActDeps,
   action: Omit<NewAction, 'before'>,
