@@ -68,7 +68,7 @@ Everything else stays as in v1. These are easy to overlook:
 
 ```ts
 // The web module. It has the name, the watch on devices.list and the subject today.
-export const devicesModule: WebModule = {
+export const devicesModule: WebModule<'devices'> = {
   name: 'devices',
   nav: [
     { label: 'Devices', to: '/devices' }, // NEW

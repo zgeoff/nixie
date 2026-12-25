@@ -93,11 +93,11 @@ export function createGoogle(options: GoogleOptions) {
     subjects: {
       client: { shortIDPrefix: 'gcl', forget: 'never' },
       account: { shortIDPrefix: 'gac', forget: 'never' }, // forget-account ends the grant too
-      message: { shortIDPrefix: 'gms' },
-      thread: { shortIDPrefix: 'gth' },
-      draft: { shortIDPrefix: 'gdr' },
-      event: { shortIDPrefix: 'gev' },
-      file: { shortIDPrefix: 'gfi' },
+      message: { shortIDPrefix: 'gms', forget: 'plain' },
+      thread: { shortIDPrefix: 'gth', forget: 'plain' },
+      draft: { shortIDPrefix: 'gdr', forget: 'plain' },
+      event: { shortIDPrefix: 'gev', forget: 'plain' },
+      file: { shortIDPrefix: 'gfi', forget: 'plain' },
     },
     migrations: GOOGLE_MIGRATIONS,
     uses: {
@@ -221,7 +221,9 @@ settles the account in this order, and `apply` does it again after a card:
 Each action names its account in `uses`, so an account outside a task's own is denied, and no
 refusal lists it. `isOffered` hides a tool until an account that is on has its permission. It never
 hides `google.list-accounts`, which the page needs before the first account. An attempt reads the
-account's state again before each request, and throws `SendRefusedError` when it is off or gone.
+account's state again before each request, and throws `SendRefusedError` when it is off or gone. The
+error says `changed: 'nothing'` before the attempt sends its first change, and `'unknown'` after
+that. Every send here gives `price: 0`.
 
 ### Gmail
 
@@ -254,6 +256,7 @@ const mailSend = {
       destinations: mail.recipients.map((id) => ({ kind: 'address', id })), // Cc and Bcc too
       contacts: [GMAIL],
       uses: [mail.account],
+      price: 0,
       effects: ['google.mail-send'],
     };
   },

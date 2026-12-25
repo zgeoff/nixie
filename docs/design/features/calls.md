@@ -95,9 +95,9 @@ Everything else stays as in v1. These are easy to overlook:
 const kit = defineFeature<CallsTables>()({
   name: 'calls',
   subjects: {
-    call: { shortIDPrefix: 'cal' },
-    settings: { shortIDPrefix: 'cst' },
-    speech: { shortIDPrefix: 'csp' }, // the kept key, on a record of its own
+    call: { shortIDPrefix: 'cal', forget: 'plain' },
+    settings: { shortIDPrefix: 'cst', forget: 'never' },
+    speech: { shortIDPrefix: 'csp', forget: 'never' }, // the kept key, on a record of its own. calls.disconnect ends it
   },
   migrations: CALLS_MIGRATIONS,
   uses: {
