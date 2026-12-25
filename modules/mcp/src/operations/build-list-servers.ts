@@ -4,9 +4,8 @@ import { z } from 'zod';
 import type { ServerTimes } from '../servers/collect-listings.ts';
 import type { ServerList } from '../servers/create-server-list.ts';
 import { isSignInNeeded } from '../servers/is-sign-in-needed.ts';
-import { pickAsksAgain } from '../servers/pick-asks-again.ts';
 import { toReason } from '../servers/to-reason.ts';
-import type { ConnectedServer, MCPScope } from '../types.ts';
+import type { ConnectedServer, MCPScope, Offer, PickOffer } from '../types.ts';
 
 const listServersInput = z.strictObject({});
 
@@ -32,9 +31,6 @@ const listedServerSchema = z.object({
   trouble: troubleSchema.nullable(),
   isUnhealthy: z.boolean(),
 
-  // Set while nixie leaves alone a server that changed its tools too often.
-  asksAgainAtMs: field.time().nullable(),
-
   // null until the first listing.
   tools: z.array(toolSchema).nullable(),
   leftOut: z.array(leftOutSchema),
@@ -51,6 +47,7 @@ const listServersOutput = z.object({
 // Every connected server, as the page and the assistant read it.
 export function buildListServers(
   list: ServerList,
+  pickOffer: PickOffer,
   returnURL: string | null,
 ): Operation<MCPScope, z.output<typeof listServersInput>, z.output<typeof listServersOutput>> {
   return {
@@ -66,11 +63,11 @@ export function buildListServers(
       contacts: [],
     }),
     describe: () => ({ sentence: 'List the connected tool servers', fields: [] }),
-    apply: (tx) =>
+    apply: () =>
       done({
         servers: list
           .list()
-          .map((server) => toListedServer(server, list.times.get(server.id), tx.nowMs)),
+          .map((server) => toListedServer(server, pickOffer(server), list.times.get(server.id))),
         returnURL,
       }),
   };
@@ -80,8 +77,8 @@ type ListedServer = z.output<typeof listedServerSchema>;
 
 function toListedServer(
   server: ConnectedServer,
+  offer: Offer,
   times: ServerTimes | undefined,
-  nowMs: number,
 ): ListedServer {
   const access = server.access;
   const retry = times?.retry ?? null;
@@ -96,11 +93,11 @@ function toListedServer(
     trouble:
       retry === null ? null : { reason: toReason(retry.error), nextTryAtMs: retry.retryAtMs },
     isUnhealthy: server.isUnhealthy,
-    asksAgainAtMs: pickAsksAgain(server, nowMs),
     tools:
-      server.listing?.tools.map((tool) => ({ name: tool.name, isReadOnly: tool.isReadOnly })) ??
-      null,
-    leftOut: [...(server.listing?.leftOut ?? [])],
+      server.listing === null
+        ? null
+        : offer.tools.map((tool) => ({ name: tool.name, isReadOnly: tool.isReadOnly })),
+    leftOut: [...offer.leftOut],
     gone: [...server.gone],
   };
 }

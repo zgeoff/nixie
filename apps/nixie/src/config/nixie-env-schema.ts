@@ -8,6 +8,7 @@ import { parseListenAddress } from '../start/parse-listen-address.ts';
 import { parseLocalOrigins } from '../start/parse-local-origins.ts';
 import { parseDuration } from './parse-duration.ts';
 import { parseOrigin } from './parse-origin.ts';
+import { parseToolOverrides } from './parse-tool-overrides.ts';
 
 const text = z.string().optional();
 
@@ -43,6 +44,30 @@ const contextWindow = buildSetting(
 const minutes = buildSetting('must be a whole number of minutes, 1 or more', (value) =>
   parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
 );
+
+const seconds = buildSetting('must be a whole number of seconds, 1 or more', (value) =>
+  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
+const characters = buildSetting('must be a whole number of characters, 1 or more', (value) =>
+  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
+// Its message says which part of the mapping is wrong.
+const toolOverrides = z
+  .string()
+  .transform((value, ctx) => {
+    const parsed = parseToolOverrides(value);
+
+    if (parsed.kind === 'invalid') {
+      ctx.issues.push({ code: 'custom', input: value, message: parsed.message });
+
+      return z.NEVER;
+    }
+
+    return parsed.overrides;
+  })
+  .optional();
 
 const yesOrNo = buildSetting('must be yes or no', (value) =>
   value === 'yes' || value === 'no' ? value : null,
@@ -98,6 +123,9 @@ export const nixieEnvSchema = z.object({
   NIXIE_EGRESS_DENY: ranges,
   NIXIE_LOCAL_ORIGINS: localOrigins,
   NIXIE_REMINDERS_MIN_GAP_MINUTES: minutes,
+  NIXIE_MCP_LISTING_TIMEOUT_SECONDS: seconds,
+  NIXIE_MCP_RESULT_TEXT_CHARS: characters,
+  NIXIE_MCP_TOOL_OVERRIDES: toolOverrides,
 });
 
 // A setting that parse turns into its value, or into null when it can't. The message follows the

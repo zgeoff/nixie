@@ -3,9 +3,11 @@ import { defineFeature } from '@heynixie/kernel';
 import type { Clock, WiredRead } from '@heynixie/kernel';
 import { secrets } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
+import type { CallParts } from './call/types.ts';
 import { toolsChanged } from './changes/tools-changed.ts';
 import { toolsListed } from './changes/tools-listed.ts';
 import { SERVER_SHORT_ID_PREFIX } from './constants.ts';
+import { makeOfferPicker } from './corrections/make-offer-picker.ts';
 import { buildConnect } from './operations/build-connect.ts';
 import { buildDisconnect } from './operations/build-disconnect.ts';
 import { buildFindSignIn } from './operations/build-find-sign-in.ts';
@@ -18,7 +20,18 @@ import { makeServerFeatures } from './servers/make-server-features.ts';
 import { buildSignInHooks } from './sign-in/build-sign-in-hooks.ts';
 import { buildServerFeature } from './tools/build-server-feature.ts';
 import { pickPlaceKinds } from './tools/pick-place-kinds.ts';
-import type { MCPLimits, MCPScope } from './types.ts';
+import type { MCPScope, ToolCorrections } from './types.ts';
+
+export interface MCPSettings {
+  // How long a server may take to list its tools. 10 when left out.
+  readonly listingTimeoutSeconds?: number;
+
+  // How much of a text reply a caller reads. 100,000 when left out.
+  readonly resultTextChars?: number;
+
+  // The user's corrections of what tools say of themselves. None when left out.
+  readonly toolOverrides?: ToolCorrections;
+}
 
 export interface MCPOptions {
   // Who may use the tools of the servers, by the caller names of the capabilities table.
@@ -33,17 +46,20 @@ export interface MCPOptions {
   // Where each sign-in site sends the user's browser back to, or null while nixie has no web address.
   readonly returnURL: string | null;
 
-  // 10 seconds and 100,000 characters when left out.
-  readonly limits?: MCPLimits;
-}
+  // What the user set. Each has a default.
+  readonly settings?: MCPSettings;
 
-const DEFAULT_LIMITS: MCPLimits = { listingMs: 10_000, textChars: 100_000 };
+  // The origins on nixie's own machine that other work may reach, such as a model's. A server at one is
+  // refused. None when left out.
+  readonly localOrigins?: readonly string[];
+}
 
 // The MCP servers that the user connected. Each is a feature that this one brings while nixie runs.
 export function createMCP(options: MCPOptions) {
   const clock = options.clock;
-  const limits = options.limits ?? DEFAULT_LIMITS;
-  const list = createServerList();
+  const settings = options.settings ?? {};
+  const pickOffer = makeOfferPicker(settings.toolOverrides ?? {});
+  const list = createServerList(new Set(options.localOrigins));
 
   const kit = defineFeature<object>()({
     name: 'mcp',
@@ -66,22 +82,24 @@ export function createMCP(options: MCPOptions) {
 
   const signIns = kit.uses.signIns;
 
-  const listFeatures = makeServerFeatures(list, (server) =>
-    buildServerFeature(server, {
-      signIns,
-      files: kit.uses.files,
-      clock,
-      limits,
-      findTrouble: (id) => findTrouble(list.findByID(id), list.times),
-    }),
-  );
+  const callParts: CallParts = {
+    signIns,
+    files: kit.uses.files,
+    clock,
+    textChars: settings.resultTextChars ?? 100_000,
+    pickOffer,
+    findTrouble: (id) => findTrouble(list.findByID(id), list.times, clock.now()),
+    findServer: list.findByID,
+    waitForListing: (id, signal) => list.waitForListing(id, clock, signal),
+    asked: new Map(),
+  };
 
   const lister = buildToolLister({
     list,
     signIns,
-    news: { messages: kit.uses.messages, threadID: options.news.threadID },
+    news: { messages: kit.uses.messages, threadID: options.news.threadID, pickOffer },
     clock,
-    listingMs: limits.listingMs,
+    listingMs: (settings.listingTimeoutSeconds ?? 10) * 1000,
   });
 
   const feature = kit.feature({
@@ -91,9 +109,9 @@ export function createMCP(options: MCPOptions) {
       'mcp.find-sign-in': kit.operation(buildFindSignIn(list, clock)),
       'mcp.sign-in': kit.operation(buildSignIn(list, { signIns, returnURL: options.returnURL })),
       'mcp.disconnect': kit.operation(buildDisconnect(list, signIns)),
-      'mcp.list-servers': kit.operation(buildListServers(list, options.returnURL)),
+      'mcp.list-servers': kit.operation(buildListServers(list, pickOffer, options.returnURL)),
     },
-    features: listFeatures,
+    features: makeServerFeatures(list, (server) => buildServerFeature(server, callParts)),
     usableBy: options.usableBy,
     inMemory: [list.projection],
     workers: [kit.worker(lister)],
@@ -105,6 +123,6 @@ export function createMCP(options: MCPOptions) {
     // The kinds of place that a server's tool goes to when it changes something, or null for any other
     // tool. The servers are in memory, so it reads nothing through wired.
     readPlaceKinds: (_wired: WiredRead, tool: string): readonly string[] | null =>
-      pickPlaceKinds(list, tool),
+      pickPlaceKinds(list, pickOffer, tool),
   };
 }

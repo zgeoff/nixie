@@ -2413,7 +2413,7 @@ declare module '@heynixie/contract' {
         readonly state: 'listing' | 'needs-sign-in';
       };
       readonly refusal: {
-        readonly kind: 'name-taken' | 'name-used' | 'not-connected';
+        readonly kind: 'own-machine' | 'name-taken' | 'not-connected';
         readonly server: string;
       };
     };
@@ -2438,7 +2438,7 @@ declare module '@heynixie/contract' {
         readonly site: string;
       };
       readonly refusal: {
-        readonly kind: 'not-connected' | 'no-site' | 'no-address';
+        readonly kind: 'not-connected' | 'own-machine' | 'no-site' | 'no-address';
         readonly server: string;
       };
     };
@@ -2466,7 +2466,6 @@ declare module '@heynixie/contract' {
             readonly nextTryAtMs: number;
           } | null;
           readonly isUnhealthy: boolean;
-          readonly asksAgainAtMs: number | null;
           readonly tools:
             | readonly {
                 // field: outside-text
@@ -2497,7 +2496,7 @@ declare module '@heynixie/contract' {
         readonly expiresAtMs: number;
       };
       readonly refusal: {
-        readonly kind: 'not-connected' | 'no-site' | 'no-address';
+        readonly kind: 'not-connected' | 'own-machine' | 'no-site' | 'no-address';
         readonly server: string;
       };
     };

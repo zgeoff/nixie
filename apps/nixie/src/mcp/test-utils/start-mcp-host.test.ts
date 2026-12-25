@@ -286,13 +286,16 @@ test('it holds a tool whose form allows other arguments to the named ones, when 
   });
 });
 
-test('it sends nothing for an argument that the form does not name, even when the form allows others', async () => {
+test('it sends an argument that the form does not name when the form allows others', async () => {
   const ctx = await setupTest();
   const felled = await ctx.you.actByName('orchard.fell_tree', { tree: 'pear', root: true });
 
   expect({ kind: felled.kind, requests: ctx.server.requests }).toStrictEqual({
-    kind: 'invalid',
-    requests: [{ method: 'tools/list', tool: null }],
+    kind: 'done',
+    requests: [
+      { method: 'tools/list', tool: null },
+      { method: 'tools/call', tool: 'fell_tree' },
+    ],
   });
 });
 
@@ -372,6 +375,11 @@ test.each([
   ['a name that the kernel has', { server: 'kernel' }, { kind: 'refused' }],
   ['a name that the kernel keeps back', { server: 'sqlite' }, { kind: 'refused' }],
   ['a query in the address', { url: 'https://orchard.example/mcp?key=pear' }, { kind: 'invalid' }],
+  [
+    'an address that NIXIE_LOCAL_ORIGINS lets a model use',
+    { url: 'https://model.example/mcp' },
+    { kind: 'refused' },
+  ],
   ['an address with no https', { url: 'http://localhost:8080/mcp' }, { kind: 'invalid' }],
 ])('it refuses %s', async (_name, wrong, refused) => {
   const ctx = await setupTest();

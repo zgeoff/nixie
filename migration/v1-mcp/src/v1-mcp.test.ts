@@ -6,15 +6,20 @@ import { MCP_KINDS } from '@heynixie/mcp/import';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import type { StagedStore } from '@heynixie/v1-import/extension';
 import { buildV1Record, createV1TestSource } from '@heynixie/v1-import/test-utils';
+import { buildV1CorrectionsSQL } from './test-utils/build-v1-corrections-sql.ts';
 import { buildV1ServerSQL } from './test-utils/build-v1-server-sql.ts';
 import type { V1ServerFixture } from './test-utils/build-v1-server-sql.ts';
 import { v1MCP } from './v1-mcp.ts';
 
-// A v1 source that holds the servers, and a staged store with a real event log.
-async function setupTest(servers: readonly V1ServerFixture[]) {
+// A v1 source that holds the servers and each seed's corrections, and a staged store with a real event
+// log.
+async function setupTest(
+  servers: readonly V1ServerFixture[],
+  corrections: readonly unknown[] = [],
+) {
   const v1 = createV1TestSource({
     records: [buildV1Record({ sequence: 1, kind: 'mcp.server_changed' })],
-    extraSQL: [...buildV1ServerSQL(servers)],
+    extraSQL: [...buildV1ServerSQL(servers), ...buildV1CorrectionsSQL(corrections)],
   });
 
   onTestFinished(() => {
@@ -136,6 +141,41 @@ test('it lists a sign-in that waits for you for each server that came over', asy
   });
 
   expect(converted?.pending.map((item) => item.what)).toStrictEqual(['mcp.sign-in.orchard']);
+});
+
+test('it prints the corrections that v1 worked by last, in the form of the settings file', async () => {
+  const correction = {
+    effects: ['communicate'],
+    destinations: ['to'],
+    amount: null,
+    content: null,
+    reconcile: null,
+  };
+
+  const ctx = await setupTest(
+    [{ serverID: 'orchard' }],
+    [{ orchard: { prune: correction } }, { orchard: { order: correction } }],
+  );
+
+  const converted = await ctx.importer.convert?.(ctx.source, {
+    act: () => Promise.reject(new Error('it acts nothing')),
+  });
+
+  const printed = converted?.pending.find((item) => item.what === 'mcp_tool_overrides');
+  const [, ...yaml] = (printed?.detail ?? '').split('\n');
+
+  expect(Bun.YAML.parse(yaml.join('\n'))).toStrictEqual({
+    mcp_tool_overrides: {
+      'orchard.order': { changes_data: true, destinations: { to: null } },
+    },
+  });
+});
+
+test('it refuses corrections that break the shape of v1', async () => {
+  const ctx = await setupTest([{ serverID: 'orchard' }], [{ orchard: { prune: 7 } }]);
+  const refusals = await ctx.importer.check(ctx.source);
+
+  expect(refusals.map((refusal) => refusal.code)).toStrictEqual(['source-damaged']);
 });
 
 test('it refuses a table that breaks the shape of v1', async () => {

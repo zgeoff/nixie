@@ -1,8 +1,10 @@
-import type { MemoryProjection } from '@heynixie/kernel';
+import type { Clock, MemoryProjection } from '@heynixie/kernel';
+import { waitUntil } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { MCP_KINDS } from '../constants.ts';
-import type { ConnectedServer, ServerAddress } from '../types.ts';
+import type { ConnectedServer } from '../types.ts';
 import type { ServerTimes } from './collect-listings.ts';
+import { findTrouble } from './find-trouble.ts';
 import { parseHealthChanged } from './parse-health-changed.ts';
 import { parseListed } from './parse-listed.ts';
 import { parseServerFacts } from './parse-server-facts.ts';
@@ -16,27 +18,39 @@ export interface ServerList {
   readonly findByID: (id: string) => ConnectedServer | null;
   readonly findNamed: (name: string) => ConnectedServer | null;
 
-  // Where the server that had this name last was as the user disconnected it, or null when none had it.
-  readonly findLeftAddress: (name: string) => ServerAddress | null;
+  // The origins on nixie's own machine that other work may reach. No server may be at one.
+  readonly localOrigins: ReadonlySet<string>;
 
-  // When each server was asked last, by its ID, kept by whoever asks. A restart asks each again, and so
-  // does a change of the server or its sign-in, which takes its entry away.
-  readonly times: Map<string, ServerTimes>;
+  // How the listings of each server went, by its ID. A restart asks each again, and so does a change of
+  // the server or its sign-in, which takes its entry away.
+  readonly times: ReadonlyMap<string, ServerTimes>;
+  readonly noteTimes: (id: string, times: ServerTimes) => void;
 
   // Calls the listener after each server that there is a new reason to ask at once.
   readonly onChanged: (listener: () => void) => void;
+
+  // Comes back once a listing of the server worked, or once none can for now. False when the signal
+  // ended the wait.
+  readonly waitForListing: (id: string, clock: Clock, signal: AbortSignal) => Promise<boolean>;
 }
 
 // The connected servers, kept in memory from the feature's own events.
-export function createServerList(): ServerList {
+export function createServerList(localOrigins: ReadonlySet<string>): ServerList {
   const held = new Map<string, ConnectedServer>();
   const times = new Map<string, ServerTimes>();
-  const leftAddresses = new Map<string, ServerAddress>();
 
   const listeners: (() => void)[] = [];
 
+  const waiting = new Set<() => void>();
+
   const keep = (server: ConnectedServer) => {
     held.set(server.id, server);
+  };
+
+  const wakeWaiting = () => {
+    for (const wake of waiting) {
+      wake();
+    }
   };
 
   const askAgain = (id: string) => {
@@ -45,6 +59,15 @@ export function createServerList(): ServerList {
     for (const listener of listeners) {
       listener();
     }
+
+    wakeWaiting();
+  };
+
+  const remove = (id: string) => {
+    held.delete(id);
+    times.delete(id);
+
+    wakeWaiting();
   };
 
   // An event can come after its server is gone, such as a listing that was under way.
@@ -57,15 +80,49 @@ export function createServerList(): ServerList {
   };
 
   const list = () => [...held.values()];
+  const findByID = (id: string) => held.get(id) ?? null;
 
   return {
     list,
-    findByID: (id) => held.get(id) ?? null,
+    findByID,
     findNamed: (name) => list().find((server) => server.name === name) ?? null,
-    findLeftAddress: (name) => leftAddresses.get(name) ?? null,
+    localOrigins,
     times,
+    noteTimes: (id, noted) => {
+      times.set(id, noted);
+
+      wakeWaiting();
+    },
     onChanged: (listener) => {
       listeners.push(listener);
+    },
+    waitForListing: async (id, clock, signal) => {
+      const waited = await waitUntil({
+        read: () => {
+          const server = findByID(id);
+
+          return Promise.resolve(
+            server === null ||
+              typeof times.get(id)?.listedAtMs === 'number' ||
+              findTrouble(server, times, clock.now()) !== null,
+          );
+        },
+        isDone: (isOver) => isOver,
+        onChange: (wake) => {
+          waiting.add(wake);
+
+          return () => {
+            waiting.delete(wake);
+          };
+        },
+        clock: {
+          now: clock.now,
+          sleep: (delayMs, ended) => clock.sleep(delayMs, ended ?? signal),
+        },
+        signal,
+      });
+
+      return waited.done;
     },
     projection: {
       name: 'mcp.servers',
@@ -81,7 +138,6 @@ export function createServerList(): ServerList {
               listing: null,
               listingID: null,
               gone: [],
-              keptAtMs: [],
               isUnhealthy: false,
             });
 
@@ -91,7 +147,6 @@ export function createServerList(): ServerList {
             change(id, (server) => ({
               ...server,
               ...parseServerFacts(kind, event.data, server),
-              keptAtMs: [],
               isUnhealthy: false,
             }));
 
@@ -121,11 +176,13 @@ export function createServerList(): ServerList {
               ...withSignIn(server, { isEnded: true }),
               isUnhealthy: false,
             }));
+
+            wakeWaiting();
           })
           .with(MCP_KINDS.listed, () => {
-            const { serverID, gone, keptAtMs, ...listing } = parseListed(event.data);
+            const { serverID, gone, ...listing } = parseListed(event.data);
 
-            change(serverID, (server) => ({ ...server, listing, listingID: id, gone, keptAtMs }));
+            change(serverID, (server) => ({ ...server, listing, listingID: id, gone }));
           })
           .with(MCP_KINDS.healthChanged, () => {
             change(id, (server) => ({
@@ -134,27 +191,20 @@ export function createServerList(): ServerList {
             }));
           })
           .with(MCP_KINDS.disconnected, () => {
-            const server = held.get(id);
-
-            if (server !== undefined) {
-              leftAddresses.set(server.name, server.address);
-            }
-
-            held.delete(id);
-            times.delete(id);
+            remove(id);
           })
           .otherwise(() => {});
       },
 
       // A listing that lost its words has no entry here, and the one that took its place holds the tools.
       forget: (event) => {
-        held.delete(event.subject.id);
-        times.delete(event.subject.id);
+        remove(event.subject.id);
       },
       clear: () => {
         held.clear();
         times.clear();
-        leftAddresses.clear();
+
+        wakeWaiting();
       },
     },
   };

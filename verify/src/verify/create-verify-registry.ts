@@ -139,7 +139,7 @@ export function createVerifyRegistry(): Wringer {
     .action({
       name: 'tool-server',
       summary:
-        'Give the address of the stand-in tool server, which a new store is signed in to as greenhouse. --state off makes it refuse every request, --state changed lists other tools, and --state on brings back the first ones. nixie lists the tools again within an hour, so move the clock with `advance-clock`',
+        'Give the address of the stand-in tool server, which a new store is signed in to as greenhouse. --state off makes it refuse every request, --state changed lists other tools, and --state on brings back the first ones. nixie lists the tools again when work starts more than a minute after the last list, so move the clock with `advance-clock`, then send a message',
       effect: 'write',
       input: controlRoutes.toolServer.input,
       data: controlRoutes.toolServer.output,

@@ -242,6 +242,7 @@ async function openHost(
   const hosted = await openCopiedHost(opened, settings, {
     ...deps,
     networkSettings: settings.network,
+    toolServerOrigins: io.toolServerOrigins ?? [],
     readerTokenDigests: readers.digests,
     ...(outage === null ? {} : { outage }),
     onUpdate: makePreviewWriter(live),

@@ -12,8 +12,10 @@ import type {
   V1Source,
 } from '@heynixie/v1-import/extension';
 import { z } from 'zod';
+import { buildToolOverrides } from './build-tool-overrides.ts';
 import { collectServerPlan } from './collect-server-plan.ts';
 import type { ServerPlan } from './collect-server-plan.ts';
+import { readV1Corrections } from './read-v1-corrections.ts';
 import { readV1Descriptions } from './read-v1-descriptions.ts';
 import { readV1Servers } from './read-v1-servers.ts';
 
@@ -34,7 +36,7 @@ export function v1MCP(options: V1MCPOptions): FeatureImporter {
     tables: ['mcp_servers'],
     check: (source) => Promise.resolve(readRefusals(source)),
     run: (source, target) => runServerImport(source, target, options),
-    convert: (source) => readSignIns(source, options),
+    convert: (source) => readPending(source, options),
     verify: (source, target) => readMismatches(source, target, options),
   };
 }
@@ -42,6 +44,7 @@ export function v1MCP(options: V1MCPOptions): FeatureImporter {
 function readRefusals(source: V1Source): readonly Refusal[] {
   try {
     readV1Servers(source);
+    readV1Corrections(source);
 
     return [];
   } catch (error) {
@@ -50,7 +53,7 @@ function readRefusals(source: V1Source): readonly Refusal[] {
     return [
       {
         code: 'source-damaged',
-        detail: `the v1 table of MCP servers can't be read: ${detail}. Restore the v1 data from a backup taken by v1, and import again.`,
+        detail: `v1's MCP servers and your corrections of their tools can't be read: ${detail}. Restore the v1 data from a backup taken by v1, and import again.`,
       },
     ];
   }
@@ -124,23 +127,35 @@ function buildEvents(plan: ServerPlan, ownerID: string, newShortID: () => string
   );
 }
 
-// Every server that came over waits for you to sign in, which no import can do.
-async function readSignIns(source: V1Source, options: V1MCPOptions): Promise<ConversionReport> {
+// What waits for you, because no import can do it: a sign-in to each server that came over, and your
+// corrections of their tools, which live in your settings file.
+async function readPending(source: V1Source, options: V1MCPOptions): Promise<ConversionReport> {
   const plan = await readPlan(source, options);
 
   const events = buildEvents(plan, '', () => SERVER_SHORT_ID_PREFIX);
 
   const leftOut = new Set(events.leftOut.map((server) => server.name));
 
+  const names = plan.servers.map((server) => server.name).filter((name) => !leftOut.has(name));
+  const overrides = buildToolOverrides(readV1Corrections(source), names);
+
   return {
     applied: [],
-    pending: plan.servers
-      .filter((server) => !leftOut.has(server.name))
-      .map((server) => ({
-        what: `mcp.sign-in.${server.name}`,
+    pending: [
+      ...names.map((name) => ({
+        what: `mcp.sign-in.${name}`,
         detail:
           "add nixie's return address, which the Servers page shows, to the client that you registered on the server, then sign in on that page",
       })),
+      ...(overrides === null
+        ? []
+        : [
+            {
+              what: 'mcp_tool_overrides',
+              detail: `paste this into your settings file, and write the kind of place, such as address, in place of each null:\n${Bun.YAML.stringify({ mcp_tool_overrides: overrides }, null, 2)}`,
+            },
+          ]),
+    ],
     unrepresentable: [],
   };
 }

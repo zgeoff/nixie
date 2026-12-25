@@ -459,8 +459,9 @@ test('it refuses calls as needing a sign-in once the site ended it, and works ag
 
   ctx.site.endSignIns();
 
+  // The token has run out by then, so the next listing asks the site for another.
   await ctx.advance(60 * 60_000);
-  await ctx.advance(60_000);
+  await ctx.lookAgain();
 
   const ended = await ctx.readServer();
   const refused = await ctx.you().actByName('orchard.prune', {});

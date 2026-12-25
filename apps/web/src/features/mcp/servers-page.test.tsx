@@ -218,20 +218,33 @@ test('it says what keeps a server from working and when nixie tries it again', a
   ]);
 });
 
-test('it says when nixie looks again at a server that changed its tools too often', async () => {
-  const ctx = setupTest({ servers: [buildMockServer({ asksAgainAtMs: 1_800_000_060_000 })] });
+test('it drops what you typed in the change of a server when you cancel it', async () => {
+  const ctx = setupTest({ servers: [buildMockServer({ url: 'https://orchard.example/mcp' })] });
 
-  const status = await ctx.page.findByRole('status');
+  const change = await ctx.page.findByRole('button', { name: 'Change' });
 
-  expect([status.textContent, status.querySelector('time')?.dateTime]).toStrictEqual([
-    expect.toSatisfy(
-      (text: string) =>
-        text.startsWith(
-          'This server changed its tools too often, so nixie stopped looking at them. It looks again ',
-        ) && text.endsWith(', or when you save a change to the server.'),
-    ),
-    '2027-01-15T08:01:00.000Z',
-  ]);
+  await ctx.user.click(change);
+  await ctx.user.type(ctx.page.getByLabelText('Address'), '/other');
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Cancel' }));
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Change' }));
+
+  expect(ctx.page.getByLabelText('Address')).toHaveValue('https://orchard.example/mcp');
+  expect(ctx.readPresses()).toStrictEqual([]);
+});
+
+test('it keeps a server when you press Keep', async () => {
+  const ctx = setupTest({ servers: [buildMockServer()] });
+
+  const disconnect = await ctx.page.findByRole('button', { name: 'Disconnect' });
+
+  await ctx.user.click(disconnect);
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Keep' }));
+
+  expect([
+    ctx.page.queryByRole('button', { name: 'Disconnect it' }),
+    ctx.page.queryByRole('button', { name: 'Disconnect' }),
+    ctx.readPresses(),
+  ]).toStrictEqual([null, expect.anything(), []]);
 });
 
 test('it finds the site of a server and opens it when you sign in', async () => {

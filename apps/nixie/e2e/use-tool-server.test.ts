@@ -39,7 +39,7 @@ async function setupTest(speaks: 'current' | 'older') {
   const nixie = await createFaultNixie(folder, {
     ...model.env,
     NODE_EXTRA_CA_CERTS: trustPath,
-    NIXIE_LOCAL_ORIGINS: `${String(model.env['NIXIE_LOCAL_ORIGINS'])} ${server.origin}`,
+    NIXIE_TEST_TOOL_SERVER_ORIGIN: server.origin,
   });
 
   return {

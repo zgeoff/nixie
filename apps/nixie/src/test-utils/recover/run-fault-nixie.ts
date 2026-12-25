@@ -25,6 +25,7 @@ const {
   NIXIE_TEST_SKIPPED_MS: skippedMs,
   NIXIE_TEST_SANDBOX_HOST_OFF_PATH: sandboxHostOffPath,
   NIXIE_TEST_TOOL_SERVER: toolServer,
+  NIXIE_TEST_TOOL_SERVER_ORIGIN: toolServerOrigin,
   ...env
 } = process.env;
 
@@ -82,6 +83,7 @@ process.exitCode = await runNixieCommand({
   print,
   stopRequested,
   clock,
+  toolServerOrigins: toolServerOrigin === undefined ? [] : [toolServerOrigin],
   openRuntime: async (_settings, images) => {
     // beside the store, so whoever removes the store removes them
     const processes = startProcessSandboxes(dirname(env['NIXIE_DATA_PATH'] ?? tmpdir()));

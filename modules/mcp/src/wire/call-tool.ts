@@ -1,8 +1,9 @@
 import { SendRefusedError } from '@heynixie/kernel';
 import type { JsonObject } from '@heynixie/kernel';
 import { buildReply } from '../call/build-reply.ts';
-import type { ReplyPlan, ToolReply } from '../call/build-reply.ts';
+import type { ReplyPlan } from '../call/build-reply.ts';
 import { cutText } from '../call/cut-text.ts';
+import type { DoneReply } from '../call/types.ts';
 import { ServerFaultError } from '../server-fault-error.ts';
 import { toReason } from '../servers/to-reason.ts';
 import type { ProtocolForm, ServerLine } from '../types.ts';
@@ -22,8 +23,6 @@ export interface ToolCall extends ReplyPlan {
 }
 
 const MAX_REPLY_BYTES = 8 * 1024 * 1024;
-
-type DoneReply = Extract<ToolReply, { kind: 'done' }>;
 
 // Runs one tool and returns what it answers with. It throws a refusal when the server said no, and any
 // other error when nobody can tell what became of the call.
@@ -58,6 +57,10 @@ export async function callTool(line: ServerLine, call: ToolCall): Promise<DoneRe
 
   if (reply.kind === 'refused') {
     throw buildRefusal(reply.reason);
+  }
+
+  if (reply.kind === 'broken') {
+    throw new ServerFaultError(reply.reason);
   }
 
   return reply;

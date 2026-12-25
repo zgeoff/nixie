@@ -7,7 +7,7 @@ test('it has a server that was not asked yet due at once, beside one that waits 
   const fresh = buildConnectedServer({ id: 'fresh' });
 
   const times = new Map([
-    ['waits', { listedAtMs: null, retry: { failures: 1, error: 'refused', retryAtMs: 9000 } }],
+    ['waits', { listedAtMs: 1000, retry: { failures: 1, error: 'refused', retryAtMs: 9000 } }],
   ]);
 
   expect(collectListings([waits, fresh], times, 5000)).toStrictEqual({
@@ -24,28 +24,31 @@ test('it has a server that failed due once its own wait is over', () => {
     ['first', { listedAtMs: null, retry: { failures: 1, error: 'refused', retryAtMs: 5000 } }],
   ]);
 
-  expect(collectListings([server], times, 5000).due).toStrictEqual([server]);
-});
-
-test('it leaves a server alone until a minute after its listing, and starts a round for it after an hour', () => {
-  const server = buildConnectedServer({ id: 'listed' });
-
-  const times = new Map([['listed', { listedAtMs: 1000, retry: null }]]);
-
-  expect(collectListings([server], times, 60_999)).toStrictEqual({
-    due: [],
-    later: [{ server, atMs: 3_601_000 }],
-    nextAtMs: 3_601_000,
+  expect(collectListings([server], times, 5000)).toStrictEqual({
+    due: [server],
+    later: [],
+    nextAtMs: 5000,
   });
 });
 
-test('it has a listed server due in a round that begins a minute later', () => {
-  const server = buildConnectedServer({ id: 'listed' });
+test.each([
+  ['less than a minute old', 60_999, 0],
+  ['a minute old', 61_000, 1],
+  ['a day old', 86_400_000, 1],
+])(
+  'it starts no round for a listing that worked, and has it due in the next one when it is %s',
+  (_name, nowMs, due) => {
+    const server = buildConnectedServer({ id: 'listed' });
 
-  const times = new Map([['listed', { listedAtMs: 1000, retry: null }]]);
+    const times = new Map([['listed', { listedAtMs: 1000, retry: null }]]);
 
-  expect(collectListings([server], times, 61_000).due).toStrictEqual([server]);
-});
+    expect(collectListings([server], times, nowMs)).toStrictEqual({
+      due: due === 1 ? [server] : [],
+      later: [],
+      nextAtMs: null,
+    });
+  },
+);
 
 test('it never asks a server that needs a sign-in', () => {
   const server = buildConnectedServer({

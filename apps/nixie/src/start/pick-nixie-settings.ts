@@ -1,3 +1,4 @@
+import { toExactOptional } from '@zgeoff/std';
 import { pickModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieEnvSettings } from '../types.ts';
@@ -25,7 +26,10 @@ interface NixieServeSettings {
 
 // These reach the host plan under the plan's own names. Each is left out when unset, and an install
 // leaves them all out.
-type PlanSettings = Pick<NixiePlanOptions, 'ownerName' | 'wakeAfterMs' | 'remindersMinGapMinutes'>;
+type PlanSettings = Pick<
+  NixiePlanOptions,
+  'ownerName' | 'wakeAfterMs' | 'remindersMinGapMinutes' | 'mcp'
+>;
 
 export interface NixieSettings extends PlanSettings {
   readonly dataPath: string;
@@ -126,6 +130,13 @@ export function pickNixieSettings(
 
   const ownerName = settings.NIXIE_OWNER_NAME;
   const remindersMinGapMinutes = settings.NIXIE_REMINDERS_MIN_GAP_MINUTES;
+
+  const mcp = toExactOptional({
+    listingTimeoutSeconds: settings.NIXIE_MCP_LISTING_TIMEOUT_SECONDS,
+    resultTextChars: settings.NIXIE_MCP_RESULT_TEXT_CHARS,
+    toolOverrides: settings.NIXIE_MCP_TOOL_OVERRIDES,
+  });
+
   const requestCopiesDir = settings.NIXIE_REQUEST_COPIES_DIR;
   const filesDir = settings.NIXIE_FILES_DIR ?? null;
 
@@ -146,6 +157,7 @@ export function pickNixieSettings(
       ...(ownerName === undefined ? {} : { ownerName }),
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),
       ...(remindersMinGapMinutes === undefined ? {} : { remindersMinGapMinutes }),
+      ...(Object.keys(mcp).length === 0 ? {} : { mcp }),
     },
   };
 }

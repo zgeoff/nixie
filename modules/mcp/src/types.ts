@@ -1,6 +1,7 @@
 import type { ActionID, FeatureNetwork, SealedSecret } from '@heynixie/kernel';
 import type { SignInHandle } from '@heynixie/secrets';
 import type { z } from 'zod';
+import type { toolOverridesSchema } from './corrections/tool-overrides-schema.ts';
 import type { leftOutToolSchema } from './schema/left-out-tool-schema.ts';
 import type { listedToolSchema } from './schema/listed-tool-schema.ts';
 import type { protocolFormSchema } from './schema/protocol-form-schema.ts';
@@ -38,6 +39,24 @@ export interface Listing {
   readonly protocol: ProtocolForm;
 }
 
+// The user's corrections, by the full name of each tool, such as garden.water.
+export type ToolCorrections = z.output<typeof toolOverridesSchema>;
+
+export type ToolCorrection = ToolCorrections[string];
+
+// A tool as the assistant gets it, once the user's correction took the place of its hints.
+export type OfferedTool = ListedTool & { readonly correction: ToolCorrection | null };
+
+export interface Offer {
+  readonly tools: readonly OfferedTool[];
+  readonly leftOut: readonly LeftOutTool[];
+}
+
+export type PickOffer = (server: Pick<ConnectedServer, 'name' | 'listing'>) => Offer;
+
+// A digest of the server and where it is, then one of all that the tool is.
+export type ToolVersion = `${string}-${string}`;
+
 export interface SignInAccess {
   readonly clientID: string;
   readonly scopes: readonly string[];
@@ -70,9 +89,6 @@ export interface ConnectedServer {
 
   // Each tool that it listed once and has dropped.
   readonly gone: readonly string[];
-
-  // When the last listings that nixie kept came, the oldest first, since the user last changed it.
-  readonly keptAtMs: readonly number[];
   readonly isUnhealthy: boolean;
 }
 
@@ -83,12 +99,4 @@ export interface ServerLine {
   readonly url: string;
   readonly network: FeatureNetwork;
   readonly secret: SealedSecret;
-}
-
-export interface MCPLimits {
-  // How long one server may take over all the pages of a listing.
-  readonly listingMs: number;
-
-  // How much of a text reply a caller reads.
-  readonly textChars: number;
 }

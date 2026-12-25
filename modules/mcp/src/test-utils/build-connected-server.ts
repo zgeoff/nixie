@@ -1,5 +1,5 @@
 import { toServerAddress } from '../address/to-server-address.ts';
-import type { ConnectedServer, ListedTool, SignInAccess } from '../types.ts';
+import type { ConnectedServer, ListedTool, OfferedTool, SignInAccess } from '../types.ts';
 
 // The orchard server, signed in to and not listed yet, with what the test changes.
 export function buildConnectedServer(changed: Partial<ConnectedServer> = {}): ConnectedServer {
@@ -13,7 +13,6 @@ export function buildConnectedServer(changed: Partial<ConnectedServer> = {}): Co
     listing: null,
     listingID: null,
     gone: [],
-    keptAtMs: [],
     isUnhealthy: false,
     ...changed,
   };
@@ -28,8 +27,14 @@ export function buildListedTool(changed: Partial<ListedTool> = {}): ListedTool {
     outputSchema: null,
     isReadOnly: false,
     isUndoable: false,
+    hasOddHints: false,
     ...changed,
   };
+}
+
+// The same tool, as nixie offers it with no correction.
+export function buildOfferedTool(changed: Partial<OfferedTool> = {}): OfferedTool {
+  return { ...buildListedTool(), correction: null, ...changed };
 }
 
 // A way to sign in that nobody has used yet.

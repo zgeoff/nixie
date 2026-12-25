@@ -9,11 +9,12 @@ export interface ServerTrouble {
   readonly nextTryAtMs: number | null;
 }
 
-// Why a call to the server can't work now, or null. A server counts as unreachable from the first
-// listing that failed until one works.
+// Why a call to the server can't work now, or null. A server that failed its last listing counts as
+// unreachable until its next try is due.
 export function findTrouble(
   server: ConnectedServer | null,
   times: ReadonlyMap<string, ServerTimes>,
+  nowMs: number,
 ): ServerTrouble | null {
   if (server === null) {
     return null;
@@ -25,5 +26,7 @@ export function findTrouble(
 
   const retry = times.get(server.id)?.retry ?? null;
 
-  return retry === null ? null : { why: 'unreachable', nextTryAtMs: retry.retryAtMs };
+  return retry === null || retry.retryAtMs <= nowMs
+    ? null
+    : { why: 'unreachable', nextTryAtMs: retry.retryAtMs };
 }

@@ -15,4 +15,7 @@ export const listedToolSchema = z.object({
 
   // The hints say that it destroys nothing.
   isUndoable: z.boolean(),
+
+  // A hint is neither true nor false, so nixie offers the tool only once the user corrects it.
+  hasOddHints: z.boolean(),
 });

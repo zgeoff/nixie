@@ -1,12 +1,14 @@
 import type { ConnectedServer } from '../types.ts';
 import type { ListingRetry } from './build-listing-retry.ts';
 import { isSignInNeeded } from './is-sign-in-needed.ts';
-import { pickAsksAgain } from './pick-asks-again.ts';
 
-// When nixie last heard a server's tools, and how it failed since. A server that is not in the map
-// was not asked since nixie started, or since it last changed.
+// How the listings of one server went. A server that is not in the map was not asked since nixie started,
+// or since it last changed.
 export interface ServerTimes {
+  // When a listing last worked, or null when none did.
   readonly listedAtMs: number | null;
+
+  // Set while the latest listing failed.
   readonly retry: ListingRetry | null;
 }
 
@@ -17,15 +19,16 @@ interface LaterListing {
 
 export interface Listings {
   readonly due: readonly ConnectedServer[];
+
+  // Each server that failed, whose next try is still to come.
   readonly later: readonly LaterListing[];
 
-  // When the next round has something to do by the clock alone, or null for no server that nixie can
-  // ask.
+  // When the next round has something to do by the clock alone, or null for never.
   readonly nextAtMs: number | null;
 }
 
-// Which servers to ask now, and when to ask each other. A round begins when some work starts or a time
-// comes, so a server whose listing is no longer fresh is due in each.
+// Which servers to ask now, and when to ask each that failed again. A round begins when some work starts
+// or a try is due, so a server whose listing is no longer fresh is due in each.
 export function collectListings(
   servers: readonly ConnectedServer[],
   times: ReadonlyMap<string, ServerTimes>,
@@ -33,40 +36,32 @@ export function collectListings(
 ): Listings {
   const asked = servers
     .filter((server) => !isSignInNeeded(server))
-    .map((server) => {
-      const known = times.get(server.id) ?? { listedAtMs: null, retry: null };
-      const next = pickTimes(known, nowMs);
-      const notBeforeMs = pickAsksAgain(server, nowMs) ?? 0;
+    .map((server) => ({ server, next: pickNextListing(times.get(server.id), nowMs) }));
 
-      return {
-        server,
-        dueAtMs: Math.max(next.dueAtMs, notBeforeMs),
-        wakeAtMs: Math.max(next.wakeAtMs, notBeforeMs),
-      };
-    });
+  const wakes = asked.flatMap((entry) => (entry.next.isTimed ? [entry.next.atMs] : []));
 
   return {
-    due: asked.filter((entry) => entry.dueAtMs <= nowMs).map((entry) => entry.server),
+    due: asked.filter((entry) => entry.next.atMs <= nowMs).map((entry) => entry.server),
     later: asked
-      .filter((entry) => entry.dueAtMs > nowMs)
-      .map((entry) => ({ server: entry.server, atMs: entry.wakeAtMs })),
-    nextAtMs: asked.length === 0 ? null : Math.min(...asked.map((entry) => entry.wakeAtMs)),
+      .filter((entry) => entry.next.atMs > nowMs && entry.next.isTimed)
+      .map((entry) => ({ server: entry.server, atMs: entry.next.atMs })),
+    nextAtMs: wakes.length === 0 ? null : Math.min(...wakes),
   };
 }
 
 // The start of any work asks for a listing, which one this fresh still answers.
 const FRESH_MS = 60_000;
-const EVERY_MS = 60 * 60_000;
 
-// dueAtMs is when a round may ask again, and wakeAtMs when the clock starts one for it.
-function pickTimes(times: ServerTimes, nowMs: number): { dueAtMs: number; wakeAtMs: number } {
-  if (times.retry !== null) {
-    return { dueAtMs: times.retry.retryAtMs, wakeAtMs: times.retry.retryAtMs };
+// atMs is when a round may ask again, and isTimed whether the clock alone starts one for it.
+function pickNextListing(
+  times: ServerTimes | undefined,
+  nowMs: number,
+): { atMs: number; isTimed: boolean } {
+  if (times === undefined) {
+    return { atMs: nowMs, isTimed: true };
   }
 
-  if (times.listedAtMs === null) {
-    return { dueAtMs: nowMs, wakeAtMs: nowMs };
-  }
-
-  return { dueAtMs: times.listedAtMs + FRESH_MS, wakeAtMs: times.listedAtMs + EVERY_MS };
+  return times.retry === null
+    ? { atMs: (times.listedAtMs ?? nowMs) + FRESH_MS, isTimed: false }
+    : { atMs: times.retry.retryAtMs, isTimed: true };
 }

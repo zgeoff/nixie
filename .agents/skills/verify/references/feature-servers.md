@@ -9,15 +9,14 @@ nixie's own. The page is `/servers`.
   tools. Each tool is marked "only reads" or "changes things".
 - connect: "Connect a server" opens a form that takes the name, the address, a client ID and scopes,
   and shows the return address to register. "Connect it" takes a passkey, and the server then needs
-  you to sign in. A name that a disconnected server had at another address is refused.
+  you to sign in. nixie refuses an address on its own machine that `NIXIE_LOCAL_ORIGINS` names.
 - change: the same form filled in. A new address, range or client ends the sign-in, and so does
   taking a scope away.
 - disconnect: removes the server, its tools and its sign-in after a confirmation.
 - use: the assistant finds a server's tool by search. A read runs at once, and a change waits for
   the user's approval.
-- changed tools: a line in the conversation names the tools that are new, changed or gone. After 10
-  changed lists in a day, the page says that nixie stopped looking and when it looks again. Saving a
-  change to the server makes nixie look at once.
+- changed tools: a line in the conversation names the tools that are new, changed or gone. A call
+  that the user approved asks once more when its tool changed since.
 - sign in: "Sign in", or "Sign in again", opens the server's sign-in site. Drive it only as far as
   the button, because the browser trusts no sign-in site of the test build.
 
@@ -41,29 +40,29 @@ snapshot with any https address. When nixie holds no passkey, "Connect it" opens
 
 To use a tool, queue a reply that calls it, and send a message. `read_beds` and `draw_plan` only
 read, and `draw_plan` answers with a picture. `water_bed` waits for approval. It takes `bed` and
-`flood`, and its form allows other arguments, which nixie refuses. Queue another reply for the turn
-that the approval starts, then approve the call on "Approvals":
+`flood`, and its form allows other arguments, which the card shows too. Queue another reply for the
+turn that the approval starts, then approve the call on "Approvals":
 
 ```wringer
 bun verify action script-reply --text Watered. --server-tool '{"server":"greenhouse","tool":"water_bed"}'
 bun verify proposals --tool greenhouse.water_bed
 ```
 
-Change the server's tools, and read the line in the conversation. Then make the server refuse every
-request with `--state off`, move the clock again, reload `/servers`, and read the trouble and the
-next try:
+Change the server's tools, and move the clock. Queue a reply, send a message, and read the line in
+the conversation:
 
 ```wringer
 bun verify action tool-server --state changed
-bun verify action advance-clock --minutes 61
+bun verify action advance-clock --minutes 2
 ```
 
-To see nixie stop looking, switch between `--state changed` and `--state on` 9 times, and move the
-clock 61 minutes after each.
+To see a server's trouble, use `--state off` in the same way. Then move the clock 2 minutes more,
+reload `/servers`, and read the reason and the next try.
 
 ## Gotchas
 
-- Move the clock after each `tool-server --state`, because nixie lists the tools again only when
-  work starts or an hour passed.
+- Send a message after each `tool-server --state`, because nixie lists the tools again when work
+  starts, and only when the last list is more than a minute old. The clock alone brings the next try
+  of a list that failed.
 - Reload the page to see the first 2 failures in a row. An open page shows the third by itself.
 - Only the scripted model can call a tool by `script-reply`.

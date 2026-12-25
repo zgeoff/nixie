@@ -224,6 +224,22 @@ test.each([
   },
 );
 
+test('it picks the settings of tool servers', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_MCP_LISTING_TIMEOUT_SECONDS: '20',
+      NIXIE_MCP_RESULT_TEXT_CHARS: '5000',
+    }).settings,
+    'start',
+  );
+
+  invariant(picked.kind === 'picked', `the settings answered ${picked.kind}`);
+
+  expect(picked.settings.mcp).toStrictEqual({ listingTimeoutSeconds: 20, resultTextChars: 5000 });
+});
+
 test('it reads the idle wake of a start with a model as milliseconds', () => {
   const picked = pickNixieSettings(
     readNixieSettings({

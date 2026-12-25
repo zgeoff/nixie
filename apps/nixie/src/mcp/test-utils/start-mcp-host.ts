@@ -54,7 +54,6 @@ export async function startMCPHost(name: string, server: SignInDoor) {
     { clock: systemClock, log: throwHookFailure },
   );
 
-  const networkSettings = { hostAddresses: [], deniedRanges: [], localOrigins: [origin] };
   const scripted = buildScriptedProvider([]);
   const lines: string[] = [];
 
@@ -67,11 +66,21 @@ export async function startMCPHost(name: string, server: SignInDoor) {
         log: (kind, fields) => {
           lines.push(JSON.stringify([kind, fields]));
         },
-        networkSettings,
+        networkSettings: {
+          hostAddresses: [],
+          deniedRanges: [],
+          localOrigins: ['https://model.example'],
+        },
+        toolServerOrigins: [origin],
         model: { ...buildScriptedModels(), harness: () => scripted.provider },
       },
       network: openTestNetwork(
-        { ...networkSettings, resolveHost: resolveHostAddresses },
+        {
+          hostAddresses: [],
+          deniedRanges: [],
+          localOrigins: [origin],
+          resolveHost: resolveHostAddresses,
+        },
         server.certificate,
       ),
     });

@@ -1,7 +1,6 @@
 import { RESERVED_NAMES, done, refuse } from '@heynixie/kernel';
 import type { Operation, WiredRead } from '@heynixie/kernel';
 import { z } from 'zod';
-import { isSameAddress } from '../address/is-same-address.ts';
 import { toServerAddress } from '../address/to-server-address.ts';
 import { toServerContact } from '../address/to-server-contact.ts';
 import { MCP_KINDS, SERVER_SUBJECT_TYPE } from '../constants.ts';
@@ -18,15 +17,14 @@ const connectOutput = z.object({
 });
 
 const connectRefusal = z.object({
-  kind: z.enum(['name-taken', 'name-used', 'not-connected']),
+  kind: z.enum(['own-machine', 'name-taken', 'not-connected']),
   server: z.string(),
 });
 
 const REFUSALS = {
+  'own-machine': () => "nixie uses no tool server on nixie's own machine.",
   'name-taken': (server: string) =>
     `nixie already has something called ${server}. Choose another name.`,
-  'name-used': (server: string) =>
-    `A server that you disconnected was called ${server} at another address, and your rules for that name would cover this one. Choose another name.`,
   'not-connected': (server: string) => `No server called ${server} is connected.`,
 } as const;
 
@@ -46,21 +44,19 @@ export function buildConnect(
 > {
   // Another connect can have taken the name, or a disconnect freed it, while this one waited.
   const findRefusal = (input: ConnectInput, installed: Installed) => {
+    if (list.localOrigins.has(toInputAddress(input).origin)) {
+      return { kind: 'own-machine' as const, server: input.server };
+    }
+
     const isConnected = list.findNamed(input.server) !== null;
 
     if (input.replaces === true) {
       return isConnected ? null : { kind: 'not-connected' as const, server: input.server };
     }
 
-    if (isConnected || isUsedName(input.server, installed)) {
-      return { kind: 'name-taken' as const, server: input.server };
-    }
-
-    const left = list.findLeftAddress(input.server);
-
-    return left === null || isSameAddress(left, toInputAddress(input))
-      ? null
-      : { kind: 'name-used' as const, server: input.server };
+    return isConnected || isUsedName(input.server, installed)
+      ? { kind: 'name-taken' as const, server: input.server }
+      : null;
   };
 
   return {
@@ -130,6 +126,10 @@ export function buildConnect(
   };
 }
 
+function toInputAddress(input: Pick<ConnectInput, 'url' | 'within'>): ServerAddress {
+  return toServerAddress(input.url, input.within ?? null);
+}
+
 // Whether a part of nixie has the name, which every operation, subject type and piece of work starts
 // with.
 function isUsedName(name: string, installed: Installed): boolean {
@@ -140,8 +140,4 @@ function isUsedName(name: string, installed: Installed): boolean {
   ];
 
   return RESERVED_NAMES.has(name) || used.some((taken) => taken.startsWith(`${name}.`));
-}
-
-function toInputAddress(input: Pick<ConnectInput, 'url' | 'within'>): ServerAddress {
-  return toServerAddress(input.url, input.within ?? null);
 }

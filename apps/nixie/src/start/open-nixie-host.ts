@@ -229,7 +229,13 @@ async function resolveNixiePlan(
   }
 
   const settings = deps.networkSettings ?? pickNetworkSettings({});
-  const network = buildStoppableNetwork(wiring.openNetwork(settings));
+
+  const network = buildStoppableNetwork(
+    wiring.openNetwork({
+      ...settings,
+      localOrigins: [...settings.localOrigins, ...(deps.toolServerOrigins ?? [])],
+    }),
+  );
 
   const nixie = wiring.buildNixie(installation.actors, {
     ...options,

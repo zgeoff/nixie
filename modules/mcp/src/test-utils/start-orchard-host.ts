@@ -164,9 +164,26 @@ export async function startOrchardHost(options: OrchardOptions) {
   await openThread('task');
   await waitForQuiet();
 
+  const advance = async (durationMs: number) => {
+    clock.advance(durationMs);
+    running.host.clock.advance(durationMs);
+
+    await waitForQuiet();
+  };
+
   return {
     you,
     steps,
+
+    // Moves the time of the host and of the feature, and lets what fell due end.
+    advance,
+
+    // Waits a minute and starts a work, which lists each server that is due.
+    lookAgain: async () => {
+      await advance(60_000);
+      await openThread(crypto.randomUUID());
+      await waitForQuiet();
+    },
 
     // Lets no file be stored from now on.
     breakStorage: storage.break,
@@ -253,14 +270,6 @@ export async function startOrchardHost(options: OrchardOptions) {
       running.parts = createParts();
 
       running.host = await running.host.restart(running.parts.features, running.parts.services);
-
-      await waitForQuiet();
-    },
-
-    // Moves the time of the host and of the feature, and lets what fell due end.
-    advance: async (durationMs: number) => {
-      clock.advance(durationMs);
-      running.host.clock.advance(durationMs);
 
       await waitForQuiet();
     },

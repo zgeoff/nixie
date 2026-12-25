@@ -24,7 +24,13 @@ test('it returns what the tool answers', async () => {
 
   const reply = await ctx.call();
 
-  expect(reply).toStrictEqual({ kind: 'done', text: 'Dug.', pictures: [], leftOut: 0 });
+  expect(reply).toStrictEqual({
+    kind: 'done',
+    text: 'Dug.',
+    pictures: [],
+    leftOut: 0,
+    isBlank: false,
+  });
 });
 
 test.each([
@@ -81,6 +87,7 @@ test.each([
     'a reply that nixie cannot read',
     new Response('done', { headers: { 'content-type': 'text/plain' } }),
   ],
+  ['a result that is none', { result: { content: 'Dug.' } }],
 ])('it leaves open what became of a call after %s', async (_name, response) => {
   const ctx = setupTest(response);
 

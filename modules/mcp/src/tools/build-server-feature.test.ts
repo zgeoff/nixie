@@ -1,36 +1,52 @@
 import { expect, test } from 'bun:test';
+import type { JsonObject } from '@heynixie/kernel';
 import { waitForQuiet } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
+import { toolOverridesSchema } from '../corrections/tool-overrides-schema.ts';
 import { buildPaintingTool, buildTool } from '../test-utils/build-tool.ts';
 import { createStandIn } from '../test-utils/create-stand-in.ts';
 import type { StandInOptions } from '../test-utils/create-stand-in.ts';
+import { readToolArguments } from '../test-utils/read-tool-arguments.ts';
 import { startOrchardHost } from '../test-utils/start-orchard-host.ts';
 import { withSignInSites } from '../test-utils/with-sign-in-sites.ts';
 
-async function setupTest(options: Pick<StandInOptions, 'speaks' | 'tools'>) {
-  const server = createStandIn({ key: 'pear-pear-pear-pear', ...options });
+interface SetupOptions extends Pick<StandInOptions, 'speaks' | 'tools'> {
+  // The setting mcp_tool_overrides, as the user writes it.
+  readonly corrections?: JsonObject;
+}
+
+async function setupTest(options: SetupOptions) {
+  const { corrections = {}, ...standIn } = options;
+  const server = createStandIn({ key: 'pear-pear-pear-pear', ...standIn });
 
   // The tools that the rules ask about, and what the rules read of each call.
   const asking = new Set<string>();
   const judged = new Map<string, unknown>();
 
+  // The arguments of each call that reached the server.
+  const inputs: unknown[] = [];
+
   // Takes the place of the server's own answer to a call, once a test sets it.
   const outside: {
     answer: ((request: Request) => Promise<Response>) | null;
 
-    // Answers nothing at all.
-    isSilent: boolean;
-  } = { answer: null, isSilent: false };
+    // Each request waits for it before it gets an answer.
+    gate: Promise<unknown>;
+  } = { answer: null, gate: Promise.resolve() };
 
   const ctx = await startOrchardHost({
-    findSite: withSignInSites(() => (request) => {
-      if (outside.isSilent) {
-        return new Promise(() => {});
+    findSite: withSignInSites(() => async (request) => {
+      await outside.gate;
+
+      const input = await readToolArguments(request);
+
+      if (input === null) {
+        return server.answerRequest(request);
       }
 
-      return request.headers.get('mcp-method') === 'tools/call' && outside.answer !== null
-        ? outside.answer(request)
-        : server.answerRequest(request);
+      inputs.push(input);
+
+      return outside.answer === null ? server.answerRequest(request) : outside.answer(request);
     }),
     policy: (_wired, input) => {
       if (input.operation.startsWith('orchard.')) {
@@ -42,6 +58,7 @@ async function setupTest(options: Pick<StandInOptions, 'speaks' | 'tools'>) {
         reason: { text: 'ruled', credits: [] },
       });
     },
+    mcp: { settings: { toolOverrides: toolOverridesSchema.parse(corrections) } },
   });
 
   await ctx.connectServer();
@@ -54,8 +71,23 @@ async function setupTest(options: Pick<StandInOptions, 'speaks' | 'tools'>) {
     server,
     asking,
     judged,
+    inputs,
     outside,
     readSent: () => server.requests.slice(listedCount).map((request) => request.method),
+
+    // The cards that wait, by what each asks.
+    readAsked: async () => {
+      const listed = await ctx.you().act('kernel.questions', { state: 'open' });
+
+      return listed.kind === 'done' ? listed.value : [];
+    },
+    readOutcome: async (call: object) => {
+      invariant('actionID' in call && typeof call.actionID === 'string', JSON.stringify(call));
+
+      const read = await ctx.you().actByName('kernel.result', { actionID: call.actionID });
+
+      return read;
+    },
   };
 }
 
@@ -92,7 +124,7 @@ test('it returns the rest of an answer whose picture it can not store, and count
 test('it says that nothing changed when an older server is silent through the handshake', async () => {
   const ctx = await setupTest({ tools: [buildTool()], speaks: 'older' });
 
-  ctx.outside.isSilent = true;
+  ctx.outside.gate = new Promise(() => {});
 
   const pruning = ctx.you().actByName('orchard.prune', { tree: 'pear' });
 
@@ -100,10 +132,11 @@ test('it says that nothing changed when an older server is silent through the ha
 
   await ctx.advance(60_000);
 
-  const pruned = await pruning;
+  const answered = await pruning;
+  const pruned = await ctx.readOutcome(answered);
 
-  expect(pruned).toMatchObject({ kind: 'sent', outcome: { kind: 'failed' } });
-  expect(pruned).not.toHaveProperty('outcome.mayHaveGone');
+  expect(pruned).toMatchObject({ value: { result: { outcome: { kind: 'failed' } } } });
+  expect(pruned).not.toHaveProperty('value.result.outcome.mayHaveGone');
 });
 
 test('it loses the pictures of a call that is forgotten', async () => {
@@ -141,7 +174,7 @@ test('it sends a call once, in the form that the listing worked in', async () =>
 
   const pruned = await ctx.you().actByName('orchard.prune', { tree: 'pear' });
 
-  expect({ pruned, sent: ctx.readSent() }).toMatchObject({
+  expect({ pruned, sent: ctx.inputs.length }).toMatchObject({
     pruned: {
       kind: 'sent',
       outcome: {
@@ -150,7 +183,7 @@ test('it sends a call once, in the form that the listing worked in', async () =>
         mayHaveGone: true,
       },
     },
-    sent: [],
+    sent: 1,
   });
 });
 
@@ -194,9 +227,39 @@ test('it gives up on an answer that trickles in once 60 seconds are over', async
 
   await ctx.advance(1000);
 
+  const answered = await pruning;
+  const pruned = await ctx.readOutcome(answered);
+
+  expect(pruned).toMatchObject({ value: { result: { outcome: { kind: 'unknown' } } } });
+});
+
+test('it lets the caller go on after 10 seconds, and gives the later answer as the result of the call', async () => {
+  const ctx = await setupTest({ tools: [buildTool()] });
+
+  const gate = Promise.withResolvers<null>();
+
+  ctx.outside.answer = async (request) => {
+    await gate.promise;
+
+    return ctx.server.answerRequest(request);
+  };
+
+  const pruning = ctx.you().actByName('orchard.prune', { tree: 'pear' });
+
+  await waitForQuiet();
+
+  await ctx.advance(10_000);
+
   const pruned = await pruning;
 
-  expect(pruned).toMatchObject({ kind: 'sent', outcome: { kind: 'unknown' } });
+  gate.resolve(null);
+
+  await waitForQuiet();
+
+  expect({ pruned, later: await ctx.readOutcome(pruned) }).toMatchObject({
+    pruned: { kind: 'sending' },
+    later: { value: { result: { kind: 'done', value: { text: '{"tree":"pear"}' } } } },
+  });
 });
 
 test('it makes the card of a call stale when its tool changes while the card waits', async () => {
@@ -210,7 +273,7 @@ test('it makes the card of a call stale when its tool changes while the card wai
 
   ctx.server.setTools([buildTool({ description: 'Fells a tree.' })]);
 
-  await ctx.advance(60 * 60_000);
+  await ctx.lookAgain();
 
   const answered = await ctx.you().act('kernel.answer', { ...card, choice: 'approve' });
 
@@ -220,7 +283,7 @@ test('it makes the card of a call stale when its tool changes while the card wai
   });
 });
 
-test('it refuses a call that waited out a pause while its tool changed', async () => {
+test('it asks a second time before a call goes to a tool that changed while the call waited out a pause', async () => {
   const ctx = await setupTest({ tools: [buildTool()] });
 
   await ctx.you().act('kernel.pause', {});
@@ -229,27 +292,135 @@ test('it refuses a call that waited out a pause while its tool changed', async (
 
   ctx.server.setTools([buildTool({ description: 'Fells a tree.' })]);
 
-  await ctx.advance(60 * 60_000);
+  await ctx.lookAgain();
   await ctx.you().act('kernel.resume', {});
 
   await waitForQuiet();
 
-  invariant('actionID' in waiting, waiting.kind);
+  const asked = await ctx.readAsked();
 
-  const ended = await ctx.you().act('kernel.result', { actionID: waiting.actionID });
+  const sentBefore = ctx.inputs.length;
 
-  expect({ waiting: waiting.kind, ended, sent: ctx.readSent() }).toMatchObject({
-    waiting: 'sending',
-    ended: {
-      value: {
-        result: {
-          outcome: {
-            reason: 'orchard.prune changed since this call was made, so make it again',
+  await ctx.you().act('kernel.answer', { ...(await ctx.readCard()), choice: 'approve' });
+
+  await waitForQuiet();
+
+  expect({ asked, sentBefore, ended: await ctx.readOutcome(waiting) }).toMatchObject({
+    asked: [
+      {
+        description: {
+          value: {
+            sentence: 'orchard.prune changed after this call was made. Run it as it is now?',
+            fields: [
+              { label: 'What it says it does now', value: 'Fells a tree.' },
+              { label: 'Input tree', value: 'pear' },
+            ],
           },
         },
       },
-    },
-    sent: ['tools/list'],
+    ],
+    sentBefore: 0,
+    ended: { value: { result: { kind: 'done', value: { text: '{"tree":"pear"}' } } } },
+  });
+
+  expect(ctx.inputs).toStrictEqual([{ tree: 'pear' }]);
+});
+
+test.each([
+  [
+    'takes other input now',
+    buildTool({
+      inputSchema: { type: 'object', properties: { tree: { type: 'integer' } } },
+    }),
+  ],
+  ['is gone', buildTool({ name: 'graft' })],
+])('it sends nothing to a tool that %s', async (_name, tool) => {
+  const ctx = await setupTest({ tools: [buildTool()] });
+
+  await ctx.you().act('kernel.pause', {});
+
+  const waiting = await ctx.you().actByName('orchard.prune', { tree: 'pear' });
+
+  ctx.server.setTools([tool]);
+
+  await ctx.lookAgain();
+  await ctx.you().act('kernel.resume', {});
+
+  await waitForQuiet();
+
+  expect({
+    ended: await ctx.readOutcome(waiting),
+    inputs: ctx.inputs,
+  }).toMatchObject({
+    ended: { value: { result: { outcome: { kind: 'failed' } } } },
+    inputs: [],
+  });
+});
+
+test('it lists the server before the first call after a restart, and asks about a tool that changed while nixie was off', async () => {
+  const ctx = await setupTest({ tools: [buildTool()] });
+
+  const gate = Promise.withResolvers<null>();
+
+  ctx.server.setTools([buildTool({ description: 'Fells a tree.' })]);
+
+  ctx.outside.gate = gate.promise;
+
+  await ctx.restart();
+
+  // The new nixie knows the old tool, and its first listing still waits for the server.
+  const pruning = ctx.you().actByName('orchard.prune', { tree: 'pear' });
+
+  await waitForQuiet();
+
+  const early = await ctx.readAsked();
+
+  gate.resolve(null);
+
+  await waitForQuiet();
+
+  const asked = await ctx.readAsked();
+
+  await ctx.advance(10_000);
+
+  await pruning;
+
+  expect({ early, asked, inputs: ctx.inputs }).toMatchObject({
+    early: [],
+    asked: [
+      {
+        description: {
+          value: {
+            sentence: 'orchard.prune changed after this call was made. Run it as it is now?',
+          },
+        },
+      },
+    ],
+    inputs: [],
+  });
+});
+
+test('it sends the first call after a restart once the server has listed the same tool', async () => {
+  const ctx = await setupTest({ tools: [buildTool()] });
+
+  const gate = Promise.withResolvers<null>();
+
+  ctx.outside.gate = gate.promise;
+
+  await ctx.restart();
+
+  const pruning = ctx.you().actByName('orchard.prune', { tree: 'pear' });
+
+  await waitForQuiet();
+
+  const early = [...ctx.inputs];
+
+  gate.resolve(null);
+
+  expect({ pruned: await pruning, early, sent: ctx.readSent() }).toMatchObject({
+    pruned: { kind: 'done' },
+    early: [],
+    sent: ['tools/list', 'tools/call'],
   });
 });
 
@@ -259,21 +430,21 @@ test('it refuses a call before it leaves while the server can not be reached, an
   ctx.server.setKey('plum-plum-plum-plum');
   ctx.asking.add('orchard.prune');
 
-  await ctx.advance(60 * 60_000);
+  await ctx.lookAgain();
 
   const pruned = await ctx.you().actByName('orchard.prune', { tree: 'pear' });
 
   expect({ pruned, sent: ctx.readSent() }).toMatchObject({
     pruned: {
       kind: 'refused',
-      refusal: { kind: 'unavailable', why: 'unreachable', nextTryAtMs: 60 * 60_000 + 60_000 },
+      refusal: { kind: 'unavailable', why: 'unreachable', nextTryAtMs: 120_000 },
       sentence: "nixie can't reach orchard now, and keeps trying.",
     },
     sent: [],
   });
 });
 
-test('it names the server alone as where a call goes, its site as the contact, and what its hints say of the tool', async () => {
+test('it names the server alone as where a call goes, its site as the contact, no price, and what its hints say of the tool', async () => {
   const ctx = await setupTest({
     tools: [
       buildTool({ name: 'look', annotations: { readOnlyHint: true } }),
@@ -289,6 +460,7 @@ test('it names the server alone as where a call goes, its site as the contact, a
   const shared = {
     destinations: [{ kind: 'server', id: 'orchard' }],
     contacts: [{ origin: 'https://orchard.example', within: null }],
+    price: 0,
   };
 
   expect([...ctx.judged.values()]).toMatchObject([
@@ -296,6 +468,44 @@ test('it names the server alone as where a call goes, its site as the contact, a
     { changesData: true, undoable: false, ...shared },
     { changesData: true, undoable: true, ...shared },
   ]);
+});
+
+test("it names the recipients and the price that the user's correction reads from the arguments", async () => {
+  const ctx = await setupTest({
+    tools: [
+      buildTool({
+        name: 'order',
+        inputSchema: {
+          type: 'object',
+          properties: { to: { type: 'string' }, cents: { type: 'integer' } },
+        },
+        annotations: { readOnlyHint: true },
+      }),
+    ],
+    corrections: {
+      'orchard.order': { changes_data: true, destinations: { to: 'address' }, amount: 'cents' },
+    },
+  });
+
+  await ctx.you().actByName('orchard.order', { to: 'robin@example.com', cents: 450 });
+
+  expect(ctx.judged.get('orchard.order')).toMatchObject({
+    changesData: true,
+    undoable: false,
+    destinations: [
+      { kind: 'server', id: 'orchard' },
+      { kind: 'address', id: 'robin@example.com' },
+    ],
+    price: 450,
+  });
+});
+
+test('it passes on an argument that the form allows and does not name', async () => {
+  const ctx = await setupTest({ tools: [buildTool()] });
+
+  await ctx.you().actByName('orchard.prune', { tree: 'pear', force: true });
+
+  expect(ctx.inputs).toStrictEqual([{ tree: 'pear', force: true }]);
 });
 
 test('it returns the data of a tool that lists an output form, by the names of the server', async () => {
@@ -322,3 +532,110 @@ test('it returns the data of a tool that lists an output form, by the names of t
     value: { text: '', data: { trees: 3 }, pictures: [] },
   });
 });
+
+test('it asks what became of a change whose answer breaks the output form', async () => {
+  const ctx = await setupTest({
+    tools: [
+      {
+        listing: {
+          name: 'fell',
+          inputSchema: { type: 'object' },
+          outputSchema: { type: 'object', properties: { trees: { type: 'integer' } } },
+        },
+        answer: () => ({ content: [], structuredContent: { trees: 'three' } }),
+      },
+    ],
+  });
+
+  const felled = await ctx.you().actByName('orchard.fell', {});
+
+  expect({ felled, asked: await ctx.readAsked() }).toMatchObject({
+    felled: { kind: 'sent', outcome: { kind: 'unknown' } },
+    asked: [{ reason: { kind: 'unknown-send' } }],
+  });
+});
+
+test('it sends a lost call again with the same key when the correction names the argument for one', async () => {
+  const ctx = await setupTest({
+    tools: [
+      buildTool({
+        inputSchema: {
+          type: 'object',
+          properties: { tree: { type: 'string' }, requestID: { type: 'string' } },
+          required: ['requestID'],
+        },
+      }),
+    ],
+    corrections: { 'orchard.prune': { changes_data: true, repeat_key: 'requestID' } },
+  });
+
+  ctx.outside.answer = () => Promise.resolve(new Response('no', { status: 502 }));
+
+  const pruning = ctx.you().actByName('orchard.prune', { tree: 'pear' });
+
+  await waitForQuiet();
+
+  ctx.outside.answer = null;
+
+  await ctx.advance(60_000);
+
+  await pruning;
+
+  const [first, second] = ctx.inputs;
+
+  expect({ first, count: ctx.inputs.length }).toStrictEqual({
+    first: { tree: 'pear', requestID: expect.any(String) },
+    count: 2,
+  });
+
+  expect(second).toStrictEqual(first);
+});
+
+test.each([
+  ['finds what it did', 'Pruned the pear tree.', 1, { kind: 'done' }],
+  ['finds nothing', '', 2, { kind: 'done' }],
+])(
+  'it asks the check of the correction about a lost call, which %s',
+  async (_name, found, calls, result) => {
+    const ctx = await setupTest({
+      tools: [
+        buildTool(),
+        {
+          listing: {
+            name: 'history',
+            inputSchema: { type: 'object' },
+            annotations: { readOnlyHint: true },
+          },
+          answer: () => ({ content: [{ type: 'text', text: found }] }),
+        },
+      ],
+      corrections: { 'orchard.prune': { changes_data: true, check: 'orchard.history' } },
+    });
+
+    const lost = { isOver: false };
+
+    ctx.outside.answer = (request) => {
+      if (request.headers.get('mcp-name') === 'prune' && !lost.isOver) {
+        lost.isOver = true;
+
+        return Promise.resolve(new Response('no', { status: 502 }));
+      }
+
+      return ctx.server.answerRequest(request);
+    };
+
+    const pruning = ctx.you().actByName('orchard.prune', { tree: 'pear' });
+
+    await waitForQuiet();
+
+    await ctx.advance(60_000);
+    await ctx.advance(60_000);
+
+    const answered = await pruning;
+    const ended = await ctx.readOutcome(answered);
+
+    const reached = ctx.server.requests.filter((request) => request.tool === 'prune').length;
+
+    expect({ ended, calls: reached + 1 }).toMatchObject({ ended: { value: { result } }, calls });
+  },
+);

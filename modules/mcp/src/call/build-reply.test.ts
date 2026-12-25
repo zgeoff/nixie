@@ -1,12 +1,20 @@
 import { expect, test } from 'bun:test';
-import { z } from 'zod';
+import type { JsonValue } from '@heynixie/kernel';
+import { toOutputSchema } from '../tools/to-output-schema.ts';
 import { buildReply } from './build-reply.ts';
 
 function setupTest() {
   return {
     // A tool that lists no output form, and one that does.
     plain: { data: null, textChars: 1000 },
-    counting: { data: z.object({ count: z.int() }), textChars: 10 },
+    counting: {
+      data: toOutputSchema({
+        type: 'object',
+        properties: { count: { type: 'integer' } },
+        required: ['count'],
+      }),
+      textChars: 10,
+    },
     picture: Uint8Array.fromHex('89504e470d0a1a0a'),
   };
 }
@@ -24,7 +32,13 @@ test('it joins the texts with a blank line between them', () => {
     ctx.plain,
   );
 
-  expect(reply).toStrictEqual({ kind: 'done', text: 'one\n\ntwo', pictures: [], leftOut: 0 });
+  expect(reply).toStrictEqual({
+    kind: 'done',
+    text: 'one\n\ntwo',
+    pictures: [],
+    leftOut: 0,
+    isBlank: false,
+  });
 });
 
 test('it gives each picture by the type of its bytes, and counts every other part', () => {
@@ -48,7 +62,16 @@ test('it gives each picture by the type of its bytes, and counts every other par
     text: 'one',
     pictures: [{ mediaType: 'image/png', bytes: ctx.picture }],
     leftOut: 3,
+    isBlank: false,
   });
+});
+
+test('it gives every picture of an answer that holds many', () => {
+  const ctx = setupTest();
+  const image = { type: 'image', data: ctx.picture.toBase64() };
+  const reply = buildReply({ content: Array.from({ length: 25 }, () => image) }, ctx.plain);
+
+  expect(reply).toMatchObject({ pictures: { length: 25 }, leftOut: 0, isBlank: true });
 });
 
 test('it counts only the words of the server against the limit', () => {
@@ -57,7 +80,7 @@ test('it counts only the words of the server against the limit', () => {
     { data: null, textChars: 4 },
   );
 
-  expect(reply).toStrictEqual({ kind: 'done', text: 'abcd', pictures: [], leftOut: 1 });
+  expect(reply).toMatchObject({ kind: 'done', text: 'abcd', leftOut: 1 });
 });
 
 test.each([
@@ -67,7 +90,19 @@ test.each([
   const ctx = setupTest();
   const reply = buildReply({ content, structuredContent: { count: 3 } }, ctx.plain);
 
-  expect(reply).toStrictEqual({ kind: 'done', text, pictures: [], leftOut: 0 });
+  expect(reply).toStrictEqual({ kind: 'done', text, pictures: [], leftOut: 0, isBlank: false });
+});
+
+test.each<[string, readonly { type: string; text: string }[], JsonValue]>([
+  ['no part', [], null],
+  ['only blanks', [{ type: 'text', text: ' \n' }], { rows: [1] }],
+  ['data whose every value is empty', [], { rows: [], note: '', next: null }],
+  ['an empty list', [], []],
+])('it calls an answer with %s blank', (_name, content, structuredContent) => {
+  const ctx = setupTest();
+  const reply = buildReply({ content, structuredContent }, ctx.plain);
+
+  expect(reply).toMatchObject({ kind: 'done', isBlank: true });
 });
 
 test('it gives the whole data of a tool that lists an output form, and no text', () => {
@@ -85,21 +120,28 @@ test('it gives the whole data of a tool that lists an output form, and no text',
     data: structuredContent,
     pictures: [],
     leftOut: 0,
+    isBlank: false,
   });
 });
 
 test.each([
   ['no data', {}],
   ['data that breaks the form', { structuredContent: { count: 'three' } }],
-])('it refuses %s from a tool that lists an output form', (_name, answer) => {
+])('it calls %s broken from a tool that lists an output form', (_name, answer) => {
   const ctx = setupTest();
 
   expect(
     buildReply({ content: [{ type: 'text', text: 'x' }], ...answer }, ctx.counting),
   ).toStrictEqual({
-    kind: 'refused',
+    kind: 'broken',
     reason: "the server's data doesn't fit the form that it lists",
   });
+});
+
+test('it calls an answer broken that is no result at all', () => {
+  const ctx = setupTest();
+
+  expect(buildReply('nope', ctx.plain).kind).toBe('broken');
 });
 
 test('it gives an error of the tool in the words of the server, cut, whatever form the tool lists', () => {
@@ -112,11 +154,8 @@ test('it gives an error of the tool in the words of the server, cut, whatever fo
   });
 });
 
-test.each([
-  ['no result at all', 'nope'],
-  ['a question for the user', { resultType: 'input_required' }],
-])('it refuses %s', (_name, answer) => {
+test('it refuses a question for the user', () => {
   const ctx = setupTest();
 
-  expect(buildReply(answer, ctx.plain).kind).toBe('refused');
+  expect(buildReply({ resultType: 'input_required' }, ctx.plain).kind).toBe('refused');
 });

@@ -27,19 +27,23 @@ export type ToolReply =
 
       // How many parts of the answer it holds nothing of.
       readonly leftOut: number;
+
+      // Neither the words nor the data say anything. It may still hold pictures or parts left out.
+      readonly isBlank: boolean;
     }
 
-  // The tool may have changed something before it failed.
-  | { readonly kind: 'refused'; readonly reason: string };
+  // The server said no, and may have changed something before it did.
+  | { readonly kind: 'refused'; readonly reason: string }
 
-const MAX_PICTURES = 20;
+  // The tool may have done its work, and nixie can't read what came of it.
+  | { readonly kind: 'broken'; readonly reason: string };
 
 // What a call gives its caller, out of the result that the server sent.
 export function buildReply(result: unknown, plan: ReplyPlan): ToolReply {
   const parsed = toolResultSchema.safeParse(result).data;
 
   if (parsed === undefined) {
-    return { kind: 'refused', reason: "the server answered in a form that nixie can't read" };
+    return { kind: 'broken', reason: "the server answered in a form that nixie can't read" };
   }
 
   if (parsed.resultType !== undefined && parsed.resultType !== 'complete') {
@@ -64,25 +68,27 @@ export function buildReply(result: unknown, plan: ReplyPlan): ToolReply {
 
   const pictures = parsed.content
     .flatMap((block) => (block.type === 'image' ? [parsePicture(block.data)] : []))
-    .filter((picture) => picture !== null)
-    .slice(0, MAX_PICTURES);
+    .filter((picture) => picture !== null);
+
+  const data = parsed.structuredContent;
 
   if (plan.data !== null) {
-    return parsed.structuredContent !== undefined &&
-      plan.data.safeParse(parsed.structuredContent).success
-      ? { kind: 'done', text: '', data: parsed.structuredContent, pictures, leftOut: 0 }
-      : { kind: 'refused', reason: "the server's data doesn't fit the form that it lists" };
+    return data !== undefined && plan.data.safeParse(data).success
+      ? { kind: 'done', text: '', data, pictures, leftOut: 0, isBlank: isBlankData(data) }
+      : { kind: 'broken', reason: "the server's data doesn't fit the form that it lists" };
   }
 
-  const leftOut = parsed.content.length - texts.length - pictures.length;
-
   // A server that answers with data should repeat it as text, so the data counts only alone.
-  const body =
-    texts.length === 0 && parsed.structuredContent !== undefined
-      ? JSON.stringify(parsed.structuredContent)
-      : texts.join('\n\n');
+  const lone = texts.length === 0 ? data : undefined;
+  const body = lone === undefined ? texts.join('\n\n') : JSON.stringify(lone);
 
-  return { kind: 'done', text: cutText(body, plan.textChars), pictures, leftOut };
+  return {
+    kind: 'done',
+    text: cutText(body, plan.textChars),
+    pictures,
+    leftOut: parsed.content.length - texts.length - pictures.length,
+    isBlank: lone === undefined ? body.trim() === '' : isBlankData(lone),
+  };
 }
 
 function parsePicture(data: string | undefined): Picture | null {
@@ -99,4 +105,18 @@ function parsePicture(data: string | undefined): Picture | null {
   } catch {
     return null;
   }
+}
+
+function isBlankData(data: JsonValue): boolean {
+  return typeof data === 'object' && data !== null
+    ? Object.values(data).every((value) => isBlankValue(value))
+    : isBlankValue(data);
+}
+
+function isBlankValue(value: JsonValue): boolean {
+  if (typeof value === 'string') {
+    return value.trim() === '';
+  }
+
+  return value === null || (typeof value === 'object' && Object.keys(value).length === 0);
 }

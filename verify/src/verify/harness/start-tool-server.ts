@@ -26,7 +26,7 @@ export interface ToolServerOptions {
 
 const TOKEN = 'a-made-up-token';
 
-// It allows arguments that it doesn't name, which nixie refuses.
+// It allows arguments that it doesn't name, which nixie passes on.
 const waterForm = {
   type: 'object',
   properties: { bed: { type: 'string' }, flood: { type: 'boolean' } },

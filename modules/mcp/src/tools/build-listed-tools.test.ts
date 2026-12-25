@@ -22,6 +22,7 @@ test('it reads what each tool says of itself', () => {
         outputSchema: null,
         isReadOnly: false,
         isUndoable: false,
+        hasOddHints: false,
       },
       {
         name: 'count',
@@ -30,6 +31,7 @@ test('it reads what each tool says of itself', () => {
         outputSchema: { type: 'object' },
         isReadOnly: true,
         isUndoable: true,
+        hasOddHints: false,
       },
     ],
     leftOut: [],
@@ -56,17 +58,30 @@ test.each([
   },
 );
 
-test('it leaves out a tool that needs an argument its form does not name, and keeps one whose branch names it', () => {
-  const needsHose = { type: 'object', properties: { bed: {} }, required: ['bed', 'hose'] };
+test.each([
+  [
+    'needs an argument that its form does not name',
+    { inputSchema: { type: 'object', properties: { bed: {} }, required: ['bed', 'hose'] } },
+    false,
+  ],
+  [
+    'has a form that is a reference',
+    {
+      inputSchema: { type: 'object', $ref: '#/$defs/bed', $defs: { bed: { type: 'object' } } },
+    },
+    false,
+  ],
+  [
+    'says neither true nor false of itself',
+    { inputSchema: { type: 'object' }, annotations: { readOnlyHint: 'yes' } },
+    true,
+  ],
+])('it keeps a tool that %s', (_name, listing, hasOddHints) => {
+  const listed = buildListedTools('orchard', [{ name: 'water', ...listing }]);
 
-  const listed = buildListedTools('orchard', [
-    { name: 'water', inputSchema: needsHose },
-    { name: 'soak', inputSchema: { ...needsHose, anyOf: [{ properties: { hose: {} } }] } },
-  ]);
-
-  expect({ kept: listed.tools.map((tool) => tool.name), leftOut: listed.leftOut }).toStrictEqual({
-    kept: ['soak'],
-    leftOut: [{ name: 'water', reason: "it needs an argument that its form doesn't name" }],
+  expect({ tools: listed.tools, leftOut: listed.leftOut }).toMatchObject({
+    tools: [{ name: 'water', isReadOnly: false, isUndoable: false, hasOddHints }],
+    leftOut: [],
   });
 });
 
@@ -82,7 +97,6 @@ test('it leaves out each tool that it cannot offer with the reason, and keeps th
     { name: 'Dig.Bed', inputSchema: { type: 'object' } },
     { name: 'water', inputSchema: { type: 'object', not: {} } },
     { name: 'graft', inputSchema: { type: 'object' }, outputSchema: badPart },
-    { name: 'count', inputSchema: { type: 'object' }, annotations: { readOnlyHint: 'yes' } },
   ]);
 
   expect({ names: listed.tools.map((tool) => tool.name), leftOut: listed.leftOut }).toStrictEqual({
@@ -106,7 +120,6 @@ test('it leaves out each tool that it cannot offer with the reason, and keeps th
       },
       { name: 'water', reason: "nixie can't check its input against the form that it gives" },
       { name: 'graft', reason: "nixie can't check its answer against the form that it gives" },
-      { name: 'count', reason: 'what it says about itself is neither true nor false' },
     ],
   });
 });

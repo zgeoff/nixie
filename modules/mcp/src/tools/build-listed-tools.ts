@@ -4,7 +4,6 @@ import { jsonObjectSchema } from '../schema/json-object-schema.ts';
 import { ServerFaultError } from '../server-fault-error.ts';
 import type { LeftOutTool, ListedTool, Listing } from '../types.ts';
 import { buildToolForm } from './build-tool-form.ts';
-import { collectArgumentForms } from './collect-argument-forms.ts';
 import { toInputSchema } from './to-input-schema.ts';
 import { toOutputSchema } from './to-output-schema.ts';
 import { toToolName } from './to-tool-name.ts';
@@ -98,21 +97,11 @@ function parseTool(serverName: string, listed: JsonObject, taken: ReadonlySet<st
     );
   }
 
-  const hints = hintsSchema.optional().safeParse(listed['annotations']);
-
-  if (!hints.success) {
-    return leaveOut('what it says about itself is neither true nor false');
-  }
-
   const input = jsonObjectSchema.safeParse(listed['inputSchema']).data;
   const inputForm = input === undefined ? null : buildToolForm(input);
 
   if (inputForm === null || toInputSchema(inputForm) === null) {
     return leaveOut("nixie can't check its input against the form that it gives");
-  }
-
-  if (isMissingArgument(inputForm)) {
-    return leaveOut("it needs an argument that its form doesn't name");
   }
 
   const output = z.optional(jsonObjectSchema).safeParse(listed['outputSchema']);
@@ -128,6 +117,7 @@ function parseTool(serverName: string, listed: JsonObject, taken: ReadonlySet<st
 
   const description = listed['description'];
   const words = typeof description === 'string' ? description.trim() : '';
+  const hints = hintsSchema.optional().safeParse(listed['annotations']);
   const isReadOnly = hints.data?.readOnlyHint === true;
 
   return {
@@ -141,20 +131,13 @@ function parseTool(serverName: string, listed: JsonObject, taken: ReadonlySet<st
       // A tool with no hint counts as one that changes things and can't be undone.
       isReadOnly,
       isUndoable: isReadOnly || hints.data?.destructiveHint === false,
+      hasOddHints: !hints.success,
     },
   };
 }
 
 function leaveOut(reason: string): ParsedTool {
   return { kind: 'left-out', reason };
-}
-
-// nixie refuses an argument that the form doesn't name, so no call could ever fit.
-function isMissingArgument(form: JsonObject): boolean {
-  const required = Array.isArray(form['required']) ? form['required'] : [];
-  const named = collectArgumentForms(form);
-
-  return required.some((name) => typeof name === 'string' && !named.has(name));
 }
 
 const MAX_SHOWN_NAME_CHARS = 128;

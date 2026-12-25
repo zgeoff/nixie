@@ -2,11 +2,12 @@ import { expect, test } from 'bun:test';
 import { z } from 'zod';
 import { toInputSchema } from './to-input-schema.ts';
 
-test('it checks a call against the form, and shows the form with no room for other arguments', () => {
+test('it checks a call against the form, and shows the form as the server gave it', () => {
   const form = {
     type: 'object',
     properties: { row: { type: 'integer', minimum: 1 }, name: { type: 'string', pattern: '^p' } },
     required: ['row'],
+    additionalProperties: true,
   };
 
   const schema = toInputSchema(form);
@@ -15,11 +16,7 @@ test('it checks a call against the form, and shows the form with no room for oth
     fits: schema?.safeParse({ row: 2 }).success,
     misses: schema?.safeParse({ row: 0 }).success,
     shown: schema === null ? null : z.toJSONSchema(schema),
-  }).toStrictEqual({
-    fits: true,
-    misses: false,
-    shown: expect.objectContaining({ ...form, additionalProperties: false }),
-  });
+  }).toStrictEqual({ fits: true, misses: false, shown: expect.objectContaining(form) });
 });
 
 test("it leaves a server's pattern for the server to check, because one can keep nixie busy for good", () => {
@@ -53,14 +50,6 @@ test('it adds no default of the server to a call, and still wants an argument th
 test.each([
   ['a form for something other than an object', { type: 'string' }],
   [
-    'a form whose arguments are behind a reference',
-    { type: 'object', $ref: '#/$defs/row', $defs: { row: { properties: {} } } },
-  ],
-  [
-    'a form with a branch behind a reference',
-    { type: 'object', allOf: [{ $ref: '#/$defs/row' }], $defs: { row: { properties: {} } } },
-  ],
-  [
     'a form that points at a part it does not have',
     { type: 'object', properties: { row: { $ref: '#/$defs/row' } } },
   ],
@@ -73,45 +62,39 @@ test.each([
 });
 
 test.each([
-  ['an argument that the form names', { row: 2 }, true],
-  ['an argument that a branch of the form names', { depth: 2 }, true],
-  ['one that the form names nowhere', { row: 2, note: 'pear' }, false],
-])('it answers whether a call may hold %s', (_name, input, fits) => {
-  const schema = toInputSchema({
-    type: 'object',
-    properties: { row: { type: 'integer' } },
-    anyOf: [{ properties: { depth: { type: 'integer' } } }, { required: ['row'] }],
-  });
+  ['says nothing of others', {}, { row: 2, note: 'pear' }, true],
+  ['takes any other', { additionalProperties: true }, { row: 2, note: 'pear' }, true],
+  ['takes others of one form', { additionalProperties: { type: 'string' } }, { note: 'p' }, true],
+  ['wants another form of it', { additionalProperties: { type: 'string' } }, { note: 7 }, false],
+  ['takes no other', { additionalProperties: false }, { row: 2, note: 'pear' }, false],
+  ['needs one that it does not name', { required: ['note'] }, { note: 'pear' }, true],
+])(
+  'it goes by the form for an argument that it does not name, when the form %s',
+  (_name, rest, input, fits) => {
+    const schema = toInputSchema({
+      type: 'object',
+      properties: { row: { type: 'integer' } },
+      ...rest,
+    });
 
-  expect(schema?.safeParse(input).success).toBe(fits);
-});
+    const parsed = schema?.safeParse(input);
+
+    expect([parsed?.success, parsed?.data]).toStrictEqual([fits, fits ? input : undefined]);
+  },
+);
 
 test.each([
-  ['any other argument', true],
-  ['any other argument of one form', { type: 'string' }],
-])('it refuses an argument that a form with room for %s does not name', (_name, other) => {
-  const schema = toInputSchema({
-    type: 'object',
-    properties: { row: { type: 'integer' } },
-    additionalProperties: other,
-  });
+  ['fits', { row: 2, note: 'pear' }, true],
+  ['misses', { row: 'two' }, false],
+])(
+  'it checks a call against a form whose arguments are behind a reference, when it %s',
+  (_name, input, fits) => {
+    const schema = toInputSchema({
+      type: 'object',
+      allOf: [{ $ref: '#/$defs/row' }],
+      $defs: { row: { type: 'object', properties: { row: { type: 'integer' } } } },
+    });
 
-  expect({
-    named: schema?.safeParse({ row: 2 }).success,
-    unnamed: schema?.safeParse({ row: 2, note: 'pear' }).success,
-    shown: schema === null ? null : z.toJSONSchema(schema).additionalProperties,
-  }).toStrictEqual({ named: true, unnamed: false, shown: false });
-});
-
-test('it shows no closed form when a branch names an argument, because the form would then refuse it', () => {
-  const schema = toInputSchema({
-    type: 'object',
-    properties: { row: { type: 'integer' } },
-    anyOf: [{ properties: { depth: { type: 'integer' } } }],
-    additionalProperties: true,
-  });
-
-  const shown = schema === null ? null : z.toJSONSchema(schema);
-
-  expect([shown?.type, shown?.additionalProperties]).toStrictEqual(['object', undefined]);
-});
+    expect(schema?.safeParse(input).success).toBe(fits);
+  },
+);

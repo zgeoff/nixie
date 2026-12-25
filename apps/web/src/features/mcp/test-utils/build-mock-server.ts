@@ -11,7 +11,6 @@ export function buildMockServer(overrides: Partial<ShownServer> = {}): ShownServ
     signIn: { clientID: 'nixie-orchard', scopes: ['trees.read'], isEnded: false },
     trouble: null,
     isUnhealthy: false,
-    asksAgainAtMs: null,
     tools: [{ name: 'count-trees', isReadOnly: true }],
     leftOut: [],
     gone: [],

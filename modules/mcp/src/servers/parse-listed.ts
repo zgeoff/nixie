@@ -13,7 +13,6 @@ const listedSchema = z.object({
   // What the listings before it left, because their words are dropped.
   serverID: z.string(),
   gone: z.array(z.string()),
-  keptAtMs: z.array(z.number()),
 });
 
 export function parseListed(payload: unknown): z.output<typeof listedSchema> {

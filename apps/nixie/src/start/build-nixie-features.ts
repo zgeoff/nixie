@@ -140,6 +140,10 @@ export function buildNixieFeatures(
     clock: parts.clock,
     news: { threadID: CONVERSATION_THREAD_ID },
     returnURL,
+    settings: parts.mcp ?? {},
+    localOrigins: (parts.networkSettings?.localOrigins ?? []).filter(
+      (local) => parts.toolServerOrigins?.includes(local) !== true,
+    ),
   });
 
   const assistant = buildNixieAssistant(actors, parts, {

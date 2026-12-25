@@ -56,6 +56,10 @@ export interface CommandIO extends Pick<NixieModelPorts, 'openRuntime' | 'readGu
 
   // The clock the host and the served API read. Left out, the system clock.
   readonly clock?: Clock;
+
+  // The origins on this machine where a tool server may be. The test build passes that of its own
+  // stand-in. Left out, as nixie itself leaves it, there are none, and no setting adds one.
+  readonly toolServerOrigins?: readonly string[];
 }
 
 const usage =

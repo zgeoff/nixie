@@ -12,6 +12,7 @@ import type {
   Log,
 } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
+import type { MCPSettings } from '@heynixie/mcp';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelsOptions } from '@heynixie/models';
 import type { Network } from '@heynixie/network';
@@ -127,6 +128,10 @@ export interface NixieHostDeps {
   // What the network a start opens may reach. Left out, it reaches every public address and no other.
   readonly networkSettings?: NetworkSettings;
 
+  // The origins on this machine where a tool server may be, such as the stand-in of the test build.
+  // Left out, nixie refuses each server on its own machine. No setting holds this.
+  readonly toolServerOrigins?: readonly string[];
+
   // Each secret the start read from a mounted file, for the secrets service to scrub. Left out, the secrets service knows
   // only the secrets it keeps.
   readonly mountedSecrets?: Set<string>;
@@ -152,6 +157,9 @@ export interface NixiePlanOptions {
 
   // The least time between two times of a repeating reminder. Left out, it is 15 minutes.
   readonly remindersMinGapMinutes?: number;
+
+  // What the user set about tool servers. Left out, each has its default.
+  readonly mcp?: MCPSettings;
 }
 
 export interface NixieParts extends NixiePlanOptions, NixieHostDeps {

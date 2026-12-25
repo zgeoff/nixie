@@ -1,34 +1,43 @@
 import { expect, test } from 'bun:test';
 import { waitForQuiet } from '@heynixie/kernel/test-utils';
+import type { MCPSettings } from '../create-mcp.ts';
 import { buildTool } from '../test-utils/build-tool.ts';
 import { createStandIn } from '../test-utils/create-stand-in.ts';
 import type { StandInOptions } from '../test-utils/create-stand-in.ts';
 import { startOrchardHost } from '../test-utils/start-orchard-host.ts';
 import { withSignInSites } from '../test-utils/with-sign-in-sites.ts';
 
-async function setupTest(options: Partial<StandInOptions> = {}) {
+async function setupTest(options: Partial<StandInOptions & { settings: MCPSettings }> = {}) {
+  const { settings = {}, ...standIn } = options;
+
   const server = createStandIn({
     key: 'pear-pear-pear-pear',
     tools: [buildTool(), buildTool({ name: 'water' })],
-    ...options,
+    ...standIn,
   });
 
   // The works that the rules ask about.
   const asking = new Set<string>();
 
+  const outside = { isSilent: false };
+
   const ctx = await startOrchardHost({
-    findSite: withSignInSites(() => server.answerRequest),
+    findSite: withSignInSites(
+      () => (request) => (outside.isSilent ? new Promise(() => {}) : server.answerRequest(request)),
+    ),
     policy: (_wired, input) =>
       Promise.resolve({
         kind: asking.has(input.operation) ? 'ask' : 'allow',
         reason: { text: 'ruled', credits: [] },
       }),
+    mcp: { settings },
   });
 
   return {
     ...ctx,
     server,
     asking,
+    outside,
     connect: () => ctx.connectServer(),
     countListings: () =>
       server.requests.filter((request) => request.method === 'tools/list').length,
@@ -54,17 +63,13 @@ test('it lists a server again as work starts, once its last listing is a minute 
   expect({ early, late: ctx.countListings() }).toStrictEqual({ early: 1, late: 2 });
 });
 
-test('it lists a server again an hour after the last listing when nothing works', async () => {
+test('it lists no server again while nothing works', async () => {
   const ctx = await setupTest();
 
   await ctx.connect();
-  await ctx.advance(3_599_000);
+  await ctx.advance(24 * 60 * 60_000);
 
-  const early = ctx.countListings();
-
-  await ctx.advance(1000);
-
-  expect({ early, late: ctx.countListings() }).toStrictEqual({ early: 1, late: 2 });
+  expect(ctx.countListings()).toBe(1);
 });
 
 test('it tells nobody of the first listing', async () => {
@@ -81,14 +86,15 @@ test('it keeps no record of a listing that changed nothing, and tells nobody', a
   const ctx = await setupTest();
 
   await ctx.connect();
-  await ctx.advance(3_600_000);
+  await ctx.lookAgain();
 
   const listed = await ctx.host.readKindPayloads('mcp.listed');
 
-  expect({ listed: listed.length, news: await ctx.readNews('home') }).toStrictEqual({
-    listed: 1,
-    news: [],
-  });
+  expect({
+    asked: ctx.countListings(),
+    listed: listed.length,
+    news: await ctx.readNews('home'),
+  }).toStrictEqual({ asked: 2, listed: 1, news: [] });
 });
 
 test('it keeps no record of a listing that gives the same tools in another order', async () => {
@@ -98,7 +104,7 @@ test('it keeps no record of a listing that gives the same tools in another order
 
   ctx.server.setTools([buildTool({ name: 'water' }), buildTool()]);
 
-  await ctx.advance(3_600_000);
+  await ctx.lookAgain();
 
   const listed = await ctx.host.readKindPayloads('mcp.listed');
 
@@ -115,7 +121,7 @@ test('it tells the user every change of the tools, and each thread that may use 
 
   ctx.server.setTools([buildTool({ description: 'Fells a tree.' }), buildTool({ name: 'graft' })]);
 
-  await ctx.advance(3_600_000);
+  await ctx.lookAgain();
 
   const toldThread = {
     type: 'mcp.tools-changed',
@@ -144,38 +150,20 @@ test('it tells the user every change of the tools, and each thread that may use 
   });
 });
 
-test('it keeps 10 lists of a server in a day, then asks it no more until the first is a day old', async () => {
+test('it takes every change of a server that changes its tools each minute', async () => {
   const ctx = await setupTest();
 
   await ctx.connect();
 
-  for (let hour = 1; hour <= 23; hour += 1) {
-    ctx.server.setTools([buildTool({ description: `Prunes tree ${String(hour)}.` })]);
+  for (let round = 1; round <= 12; round += 1) {
+    ctx.server.setTools([buildTool({ description: `Prunes tree ${String(round)}.` })]);
 
-    await ctx.advance(3_600_000);
+    await ctx.lookAgain();
   }
 
-  const [stopped] = await ctx.readServers();
+  const listed = await ctx.host.readKindPayloads('mcp.listed');
 
-  const asked = ctx.countListings();
-
-  const kept = await ctx.host.readKindPayloads('mcp.listed');
-
-  await ctx.advance(3_600_000);
-
-  expect({
-    asked,
-    kept: kept.length,
-    stopped,
-    tools: ctx.listTools(),
-    askedAfterADay: ctx.countListings(),
-  }).toStrictEqual({
-    asked: 10,
-    kept: 10,
-    stopped: expect.objectContaining({ asksAgainAtMs: 86_400_000, trouble: null }),
-    tools: ['orchard.prune'],
-    askedAfterADay: 11,
-  });
+  expect(listed).toHaveLength(13);
 });
 
 test('it keeps the words of the latest list alone, and none once the server is disconnected', async () => {
@@ -185,7 +173,7 @@ test('it keeps the words of the latest list alone, and none once the server is d
 
   ctx.server.setTools([buildTool()]);
 
-  await ctx.advance(3_600_000);
+  await ctx.lookAgain();
 
   const listed = await ctx.host.readKindPayloads('mcp.listed');
 
@@ -206,11 +194,11 @@ test('it shows the same tools and the same dropped ones after a restart', async 
 
   ctx.server.setTools([buildTool()]);
 
-  await ctx.advance(3_600_000);
+  await ctx.lookAgain();
 
   ctx.server.setTools([buildTool({ name: 'dig' })]);
 
-  await ctx.advance(3_600_000);
+  await ctx.lookAgain();
 
   const before = await ctx.readServers();
 
@@ -222,50 +210,6 @@ test('it shows the same tools and the same dropped ones after a restart', async 
   });
 });
 
-test('it counts the lists of a day over a restart too', async () => {
-  const ctx = await setupTest();
-
-  await ctx.connect();
-
-  for (let hour = 1; hour <= 9; hour += 1) {
-    ctx.server.setTools([buildTool({ description: `Prunes tree ${String(hour)}.` })]);
-
-    await ctx.advance(3_600_000);
-  }
-
-  await ctx.restart();
-
-  expect(ctx.countListings()).toBe(10);
-});
-
-test('it asks a server that changed too often again once the user saves a change to it', async () => {
-  const ctx = await setupTest();
-
-  await ctx.connect();
-
-  for (let hour = 1; hour <= 10; hour += 1) {
-    ctx.server.setTools([buildTool({ description: `Prunes tree ${String(hour)}.` })]);
-
-    await ctx.advance(3_600_000);
-  }
-
-  await ctx.you().act('mcp.connect', {
-    server: 'orchard',
-    url: 'https://orchard.example/mcp',
-    signIn: { clientID: 'nixie-orchard', scopes: ['trees.read'] },
-    replaces: true,
-  });
-
-  await waitForQuiet();
-
-  const [server] = await ctx.readServers();
-
-  expect({ asked: ctx.countListings(), asksAgainAtMs: server?.asksAgainAtMs }).toStrictEqual({
-    asked: 11,
-    asksAgainAtMs: null,
-  });
-});
-
 test('it wakes nobody when the tools change', async () => {
   const ctx = await setupTest();
 
@@ -273,7 +217,7 @@ test('it wakes nobody when the tools change', async () => {
 
   ctx.server.setTools([buildTool({ description: 'Fells a tree.' })]);
 
-  await ctx.advance(3_600_000);
+  await ctx.lookAgain();
 
   expect(ctx.steps).toStrictEqual([]);
 });
@@ -285,13 +229,13 @@ test('it keeps a tool that the server dropped on the list as gone, until the ser
 
   ctx.server.setTools([buildTool()]);
 
-  await ctx.advance(3_600_000);
+  await ctx.lookAgain();
 
   const [dropped] = await ctx.readServers();
 
   ctx.server.setTools([buildTool(), buildTool({ name: 'water' })]);
 
-  await ctx.advance(3_600_000);
+  await ctx.lookAgain();
 
   const [back] = await ctx.readServers();
 
@@ -305,7 +249,7 @@ test('it counts a server as unhealthy from the third failure in a row until a li
 
   ctx.server.setKey('plum-plum-plum-plum');
 
-  await ctx.advance(3_600_000);
+  await ctx.lookAgain();
   await ctx.advance(60_000);
 
   const [second] = await ctx.readServers();
@@ -325,7 +269,7 @@ test('it counts a server as unhealthy from the third failure in a row until a li
     second: { isUnhealthy: false, trouble: { reason: 'the server refused the sign-in' } },
     third: {
       isUnhealthy: true,
-      trouble: { nextTryAtMs: 4_020_000 },
+      trouble: { nextTryAtMs: 480_000 },
       tools: [{ name: 'prune' }, { name: 'water' }],
     },
     works: { isUnhealthy: false, trouble: null },
@@ -333,6 +277,26 @@ test('it counts a server as unhealthy from the third failure in a row until a li
       { payload: { isUnhealthy: true, reason: 'the server refused the sign-in' } },
       { payload: { isUnhealthy: false, reason: null } },
     ],
+  });
+});
+
+test('it gives a silent server as long to list its tools as the user set', async () => {
+  const ctx = await setupTest({ settings: { listingTimeoutSeconds: 3 } });
+
+  ctx.outside.isSilent = true;
+
+  await ctx.connect();
+  await ctx.advance(2999);
+
+  const [waiting] = await ctx.readServers();
+
+  await ctx.advance(1);
+
+  const [over] = await ctx.readServers();
+
+  expect({ waiting: waiting?.trouble, over: over?.trouble }).toMatchObject({
+    waiting: null,
+    over: { reason: 'the server took more than 3 seconds to list its tools' },
   });
 });
 

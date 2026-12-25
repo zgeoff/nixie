@@ -26,6 +26,7 @@ async function setupTest() {
 
       return Promise.resolve({ kind: 'allow', reason: { text: 'ruled', credits: [] } });
     },
+    mcp: { localOrigins: ['https://shed.example'] },
   });
 
   const connect = async (given: Record<string, unknown> = {}) => {
@@ -136,59 +137,28 @@ test('it refuses a name that is taken, and a change of a server that is not conn
   });
 });
 
-test.each([
-  ['address', { url: 'https://meadow.example/mcp' }],
-  ['path', { url: 'https://orchard.example/shed' }],
-  ['range', { within: '10.0.0.0/8' }],
-])(
-  'it refuses a name that a disconnected server had at another %s, also after a restart',
-  async (_name, moved) => {
-    const ctx = await setupTest();
-
-    await ctx.connect();
-    await ctx.disconnect();
-
-    const before = await ctx.connect(moved);
-
-    await ctx.restart();
-
-    const after = await ctx.connect(moved);
-
-    expect([before, after]).toMatchObject([
-      { kind: 'refused', refusal: { kind: 'name-used', server: 'orchard' } },
-      { kind: 'refused', refusal: { kind: 'name-used', server: 'orchard' } },
-    ]);
-  },
-);
-
-test('it connects a disconnected server again under its name, however its address and range are written', async () => {
+test('it takes the name of a disconnected server for one at another address, which starts with no sign-in', async () => {
   const ctx = await setupTest();
 
-  await ctx.connect({ within: '10.0.0.0/8' });
+  await ctx.connectServer();
   await ctx.disconnect();
 
-  const again = await ctx.connect({
-    url: 'HTTPS://Orchard.Example:443/shed/../mcp',
-    within: ' 10.4.7.9/8 ',
-  });
+  const again = await ctx.connect({ url: 'https://meadow.example/mcp' });
 
-  expect(again).toMatchObject({ kind: 'done', value: { server: 'orchard' } });
+  expect(again).toMatchObject({
+    kind: 'done',
+    value: { server: 'orchard', state: 'needs-sign-in' },
+  });
 });
 
-test('it goes by the address that a server had last, when the user moved it before disconnecting it', async () => {
+test("it refuses a server at an address of nixie's own machine that other work may reach", async () => {
   const ctx = await setupTest();
+  const refused = await ctx.connect({ url: 'https://shed.example/mcp' });
 
-  await ctx.connect();
-  await ctx.connect({ url: 'https://meadow.example/mcp', replaces: true });
-  await ctx.disconnect();
-
-  const first = await ctx.connect();
-  const last = await ctx.connect({ url: 'https://meadow.example/mcp' });
-
-  expect([first, last]).toMatchObject([
-    { kind: 'refused', refusal: { kind: 'name-used', server: 'orchard' } },
-    { kind: 'done', value: { server: 'orchard' } },
-  ]);
+  expect({ refused, servers: await ctx.readServers() }).toMatchObject({
+    refused: { kind: 'refused', refusal: { kind: 'own-machine', server: 'orchard' } },
+    servers: [],
+  });
 });
 
 test('it names the range beside the address to the rules, in the form that it keeps', async () => {

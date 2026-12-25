@@ -25,13 +25,16 @@ export interface ToolListerParts {
   readonly listingMs: number;
 }
 
-const EVERY_MS = 60 * 60_000;
+// The longest that a timer holds. No server is due by the clock alone but one that failed, and a round
+// gives the time of its next try.
+const EVERY_MS = 2 ** 31 - 1;
 
 // For a round that broke. A server that fails its listing has a wait of its own.
 const BACK_OFF_MS = 60_000;
 
-// Lists the tools of each server that is due: once it is connected or changed, as any work starts and
-// every hour. The user's own action stands in for their answer when the rules would ask about the place.
+// Lists the tools of each server that is due: once nixie starts or it is connected or changed, as any
+// work starts, and again after a failure. The user's own action stands in for their answer when the
+// rules would ask about the place.
 export function buildToolLister(parts: ToolListerParts): Worker<MCPScope> {
   const list = parts.list;
   const clock = parts.clock;
@@ -82,10 +85,10 @@ export function buildToolLister(parts: ToolListerParts): Worker<MCPScope> {
     server: ConnectedServer,
     error: unknown,
   ): Promise<ListingRetry> => {
-    const previous = list.times.get(server.id)?.retry ?? null;
-    const retry = buildListingRetry(previous, error, clock.now());
+    const previous = list.times.get(server.id);
+    const retry = buildListingRetry(previous?.retry ?? null, error, clock.now());
 
-    list.times.set(server.id, { listedAtMs: null, retry });
+    list.noteTimes(server.id, { listedAtMs: previous?.listedAtMs ?? null, retry });
 
     if (retry.failures >= UNHEALTHY_AFTER && list.findByID(server.id)?.isUnhealthy === false) {
       await context.write((tx) =>
@@ -131,7 +134,7 @@ export function buildToolLister(parts: ToolListerParts): Worker<MCPScope> {
       }
 
       if (asked.status === 'fulfilled' || isSignInOver(asked.reason)) {
-        list.times.set(server.id, { listedAtMs: clock.now(), retry: null });
+        list.noteTimes(server.id, { listedAtMs: clock.now(), retry: null });
 
         return;
       }
