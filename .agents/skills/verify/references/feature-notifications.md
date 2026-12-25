@@ -1,8 +1,8 @@
 # notifications
 
 nixie tells each browser with notices on how many things wait, and never what they are. To a browser
-that locks by itself, it says only that there is an update. It sends no sound while the user looks
-at nixie or in quiet hours. The page is `/notices`.
+that locks by itself, it says only that there is an update. It stays silent while the user looks at
+nixie and through quiet hours. The page is `/notices`.
 
 ## Sub-features
 
