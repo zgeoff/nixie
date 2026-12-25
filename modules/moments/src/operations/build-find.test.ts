@@ -30,10 +30,7 @@ test('it says where the newest forget stands to you, and to no thread', async ()
   const own = await ctx.actAs('home', 'moments.find', {});
 
   expect(after.lastForgetSeq).toBeGreaterThan(before.lastForgetSeq ?? Infinity);
-
-  expect(own).toMatchObject({
-    value: expect.not.objectContaining({ lastForgetSeq: expect.anything() }),
-  });
+  expect(own).toHaveProperty('value', { moments: [], next: null, isMeaningReady: true });
 });
 
 test('it searches titles, notes and reflections by words, and says that meaning is not ready', async () => {
