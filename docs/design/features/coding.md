@@ -301,9 +301,9 @@ send: {
 },
 ```
 
-A forget of the session leaves the intent of its send in the log, so no intent holds words. The
+No intent holds words, because a forget of the session leaves the intent of its send in the log. The
 words of a start, a join, a steer and a message stay in an event of the session, and the attempt
-reads them there. The key of the action is the service's key.
+reads them there. The service tells a repeated call by the key of the action.
 
 A kept cursor means that an earlier attempt may have reached the service. The next attempt then goes
 out even after a stop, because repeating the key is how nixie learns which session to stop. When the

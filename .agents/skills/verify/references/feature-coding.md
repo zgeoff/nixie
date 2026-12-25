@@ -27,7 +27,7 @@ or writes a note.
 
 ## How to drive it
 
-Connect the stand-in, with any key of 8 characters or more:
+Connect the stand-in, with any key of 8 characters or more, because nixie refuses a shorter one:
 
 ```wringer
 bun verify browser goto /coding
@@ -37,20 +37,22 @@ bun verify browser type --role textbox --name 'Machines, the usual one first' --
 bun verify browser click --role button --name 'Save'
 ```
 
-Queue a start, then send a message as the [chat map](feature-chat.md) says. Mark `code.example`
-known first, as the [places map](feature-places.md) says, for a start with no card:
+For a start with no card, first mark `code.example` known, as the [places map](feature-places.md)
+says. Queue the start, then send a message as the [chat map](feature-chat.md) says:
 
 ```wringer
 bun verify action script-reply --tool-calls '{"calls":[{"name":"coding_start","input":{"name":"Fix the gate","brief":"Make the gate close.","repo":{"url":"https://code.example/garden/gate.git","ref":"main"}}}]}' --text 'It is started.'
 ```
 
-Say what the session does next, with a reply queued for the turn that nixie wakes the assistant for.
-Read what reached the service with `coding sessions`:
+Say what the session does next. Queue one reply before each event below, because each one wakes the
+assistant that started the session. Read what reached the service with `coding sessions`:
 
 ```wringer
 bun verify action script-reply --text 'It asks about the wood.'
 bun verify action coding-session --name 'Fix the gate' --state waiting --question 'Oak or pine?'
+bun verify action script-reply --text 'It lacks a hinge.'
 bun verify action coding-session --name 'Fix the gate' --note '{"label":"blocked","text":"The hinge is gone."}'
+bun verify action script-reply --text 'It is done.'
 bun verify action coding-session --name 'Fix the gate' --state ended --reply 'The gate closes.'
 bun verify coding sessions
 ```
@@ -66,11 +68,12 @@ bun verify action coding-session --name 'Paint the shed' --add
 bun verify action script-reply --tool-calls '{"calls":[{"name":"coding_find_sessions","input":{}},{"name":"coding_start","input":{"name":"Paint the shed","brief":"Say when it is done.","session":{"from":"coding_find_sessions","where":{"name":"Paint the shed"},"field":"codingID"}}}]}' --text 'I asked to join it.'
 ```
 
-Steer or stop it the same way, with `coding_steer` or `coding_stop` and the `codingID` that
-`coding_list` gives. A session that nixie joined keeps running in `coding sessions` after the stop.
+Steer or stop it the same way, with `coding_steer` or `coding_stop` and the `codingID` from
+`coding_list`. A session that nixie joined keeps running in `coding sessions` after the stop.
 
-To restart nixie while a start is out, hold the start, send the message, and restart once
-`coding sessions` lists the session:
+To restart nixie while a start is out, hold the start with the first command, and send the message.
+Once `coding sessions` lists the session, run the second, which stops nixie, moves its clock and
+starts it again:
 
 ```wringer
 bun verify action coding-service --hold-start
@@ -82,9 +85,9 @@ To have the service refuse the key, run `bun verify action coding-service --key 
 
 ## Gotchas
 
-- A session does nothing by itself: each event comes from `action coding-session`.
+- Give a session each event with `action coding-session`, because it does nothing by itself.
 - nixie asks for the state of a session only after an event of the session, so give the event before
   you look for the state on the page.
-- Pause nixie as the [pause map](feature-pause.md) says to see a message to a session wait. A stop
+- To see a message to a session wait, pause nixie as the [pause map](feature-pause.md) says. A stop
   still goes out, and a note still arrives.
 - Two sessions can have the same name. `--name` picks the newest.
