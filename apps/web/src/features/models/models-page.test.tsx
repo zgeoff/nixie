@@ -219,7 +219,7 @@ test('it chooses the model you pick for the conversation, at its usual effort', 
   ]);
 });
 
-test('it says that a new transcript opens before you move the conversation to another provider', async () => {
+test('it promises no summary when you pick a model at another provider', async () => {
   const ctx = setupTest({
     providers: [
       buildMockProvider({ state: 'connected' }),
@@ -244,9 +244,10 @@ test('it says that a new transcript opens before you move the conversation to an
 
   await ctx.user.selectOptions(form.getByLabelText('Model'), 'Plum 2');
 
-  expect(form.getByRole('note').textContent).toBe(
-    'The conversation goes on in a new transcript that opens with a summary of this one.',
-  );
+  expect({
+    canSave: !form.getByRole('button', { name: 'Use it' }).hasAttribute('disabled'),
+    note: form.queryByRole('note'),
+  }).toStrictEqual({ canSave: true, note: null });
 });
 
 test('it gives tasks back the model of the conversation', async () => {
@@ -518,14 +519,14 @@ test('it adds a model that the list lacks, with the usual effort first', async (
           contextWindow: 256_000,
           efforts: ['high', 'medium'],
           prices: { input: 1.5, output: 6 },
-          canLoadTools: false,
+          canLoadTools: true,
         },
       },
     },
   ]);
 });
 
-test('it adds a price for long prompts, the pictures and the tools of a model', async () => {
+test('it adds a price for long prompts and the pictures of a model that can’t load tools', async () => {
   const ctx = setupTest({});
 
   const add = await ctx.page.findByText('Add a model');
@@ -561,7 +562,7 @@ test('it adds a price for long prompts, the pictures and the tools of a model', 
           longPrompt: { input: 3, output: 12, overTokens: 200_000 },
         },
         pictures: { count: 4, bytes: 8 * 1024 * 1024 },
-        canLoadTools: true,
+        canLoadTools: false,
       },
     },
   ]);
@@ -668,6 +669,39 @@ test.each([
   expect(ctx.readPresses()).toStrictEqual([
     { operation: 'models.keep-copies', input: { forHours: row.forHours } },
   ]);
+});
+
+test.each([
+  { button: 'Stop and delete the copies', copies: { isOn: true, untilMs: null } },
+  { button: 'Delete the copies', copies: { isOn: false, untilMs: null } },
+])('it deletes the copies of requests once you confirm $button', async (row) => {
+  const ctx = setupTest({ copies: row.copies });
+
+  const open = await ctx.page.findByRole('button', { name: row.button });
+
+  await ctx.user.click(open);
+
+  const before = ctx.readPresses();
+
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Delete them' }));
+  await ctx.page.findByRole('button', { name: row.button });
+
+  expect({ before, after: ctx.readPresses() }).toStrictEqual({
+    before: [],
+    after: [{ operation: 'models.keep-copies', input: { forHours: null, drop: true } }],
+  });
+});
+
+test('it deletes no copies when you press Keep', async () => {
+  const ctx = setupTest({ copies: { isOn: true, untilMs: null } });
+
+  const open = await ctx.page.findByRole('button', { name: 'Stop and delete the copies' });
+
+  await ctx.user.click(open);
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Keep' }));
+
+  expect(ctx.page.queryByRole('button', { name: 'Delete them' })).toBeNull();
+  expect(ctx.readPresses()).toStrictEqual([]);
 });
 
 test('it offers no copies where the deployment keeps none', async () => {
