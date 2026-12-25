@@ -104,9 +104,7 @@ async function readRevision(
   for (const file of listed.data.files) {
     let content = read.contents.get(file.blob) ?? null;
 
-    if (content === null) {
-      content = await readContent(blobs, openSealed, keyID, file.blob);
-    }
+    content ??= await readContent(blobs, openSealed, keyID, file.blob);
 
     if (content === null) {
       return lost;

@@ -52,7 +52,7 @@ type EarlierResult = z.output<typeof earlierResultSchema>;
 // The newest item that matches: an item of a result that is a list, or else a call's input with its
 // result.
 function getEarlierField(body: ScriptedBody, earlier: EarlierResult): unknown {
-  const items = collectToolResults(body, earlier.from).flatMap((result) =>
+  const items = collectToolResults(body, earlier.from).flatMap((result): unknown[] =>
     Array.isArray(result.value)
       ? result.value
       : [{ ...result.input, ...(isRecord(result.value) ? result.value : {}) }],
