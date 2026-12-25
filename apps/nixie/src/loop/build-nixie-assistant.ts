@@ -133,7 +133,7 @@ export interface NixieAssistantNeeds {
 interface StartedHost {
   readonly readPorts: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
   readonly writePorts: <T>(work: (wired: WiredTx) => Promise<T>) => Promise<T>;
-  readonly shortIDs: Pick<ShortIDs, 'readShortID'>;
+  readonly shortIDs: Pick<ShortIDs, 'readShortID' | 'resolve'>;
 }
 
 // The conversation, the tasks and what both work with, and the services that run every thread on a
@@ -460,6 +460,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     threads: threading,
     agent: running,
     readShortID: hostReads.readShortID,
+    resolveShortID: hostReads.resolveShortID,
 
     // What the speech model is told as a call opens.
     renderCallPrompt: (): Promise<string> => Promise.resolve(instructing.render('call', {})),

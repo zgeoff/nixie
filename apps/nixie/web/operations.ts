@@ -1186,6 +1186,7 @@ declare module '@heynixie/contract' {
         readonly images: readonly {
           // field: id of images.image
           readonly imageID: string;
+          readonly shortID: string;
           readonly fileID: string | null;
           readonly fromImageID: string | null;
           readonly origin: 'drawn' | 'file' | 'photo';
@@ -1224,6 +1225,7 @@ declare module '@heynixie/contract' {
       readonly output: {
         // field: id of images.image
         readonly imageID: string;
+        readonly shortID: string;
         readonly fromImageID: string | null;
         readonly origin: 'drawn' | 'file' | 'photo';
         readonly size: string;

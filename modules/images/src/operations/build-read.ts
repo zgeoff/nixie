@@ -1,11 +1,11 @@
 import { done, field, refuse } from '@heynixie/kernel';
-import type { Operation } from '@heynixie/kernel';
+import type { Operation, ReadTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { READS_IMAGES } from '../constants.ts';
+import { IMAGE_SUBJECT_TYPE, READS_IMAGES } from '../constants.ts';
 import { readImageRow } from '../state/read-image-row.ts';
 import { toImageID } from '../state/to-image-id.ts';
-import type { ImagesScope } from '../types.ts';
+import type { ImageRow, ImagesOptions, ImagesScope } from '../types.ts';
 import { imageFacts, imageIDField, readRefusal } from './constants.ts';
 import { describeImageRefusal } from './describe-image-refusal.ts';
 import { readImageFacts } from './read-image-facts.ts';
@@ -37,7 +37,11 @@ const readOutput = imageFacts.omit({ fileID: true, isForgotten: true }).extend({
   picture: shownPicture,
 });
 
-export function buildRead(): Operation<
+type ShortIDPorts = Pick<ImagesOptions, 'readShortID' | 'resolveShortID'>;
+
+export function buildRead(
+  options: ShortIDPorts,
+): Operation<
   ImagesScope,
   z.infer<typeof readInput>,
   z.infer<typeof readOutput>,
@@ -53,7 +57,7 @@ export function buildRead(): Operation<
     impact: () => READS_IMAGES,
     describe: () => ({ sentence: 'Look at a picture of the library', fields: [] }),
     apply: async (tx, input) => {
-      const row = await readImageRow(tx, input.imageID);
+      const row = await readNamedRow(tx, options, input.imageID);
 
       if (row === null) {
         return refuse({ kind: 'no-image', imageID: input.imageID });
@@ -67,7 +71,7 @@ export function buildRead(): Operation<
         });
       }
 
-      const [facts] = await readImageFacts(tx, [row]);
+      const [facts] = await readImageFacts(tx, options, [row]);
 
       invariant(facts !== undefined, 'one row gives one picture');
 
@@ -82,4 +86,22 @@ export function buildRead(): Operation<
       });
     },
   };
+}
+
+// A link to the page can hold the ID that the assistant reads, which nothing turns into the whole one
+// on the way here.
+async function readNamedRow(
+  tx: Pick<ReadTx<ImagesScope>, 'db' | 'wired'>,
+  options: ShortIDPorts,
+  imageID: string,
+): Promise<ImageRow | null> {
+  const row = await readImageRow(tx, imageID);
+
+  if (row !== null) {
+    return row;
+  }
+
+  const subject = await options.resolveShortID(tx.wired, imageID);
+
+  return subject?.type === IMAGE_SUBJECT_TYPE ? readImageRow(tx, subject.id) : null;
 }

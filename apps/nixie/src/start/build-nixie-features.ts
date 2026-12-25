@@ -241,6 +241,8 @@ export function buildNixieFeatures(
     isOwner: assistant.isOwner,
     isCodeFile: assistant.isCodeFile,
     paid: spending.paidFor('images.draw'),
+    readShortID: assistant.readShortID,
+    resolveShortID: assistant.resolveShortID,
     clock: parts.clock,
   });
 

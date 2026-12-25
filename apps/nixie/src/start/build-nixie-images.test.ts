@@ -308,6 +308,35 @@ test('it draws with the other provider when the assistant names its profile', as
   ]);
 });
 
+test('it tells the assistant every profile with its model when the one it names has no provider', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+
+  const told = await ctx.runTool('images_draw', { prompt: 'a heron asleep', profile: 'google' });
+
+  expect(told).toBe(
+    "The provider of the profile google isn't connected. The profiles are openai (gpt-image-2.6-flare, the default); google (gemini-nano-banana-3, not connected).",
+  );
+
+  expect(ctx.apis.requests).toStrictEqual([]);
+});
+
+test('it opens a picture for you under the ID that the assistant reads', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+
+  const told = await ctx.runTool('images_draw', { prompt: 'a heron at dawn' });
+
+  const shortID = /"imageID":"(?<shortID>img_\w+)"/u.exec(told)?.groups?.['shortID'];
+
+  const [heron] = await ctx.readImages();
+  const read = await ctx.act('images.read', { imageID: shortID });
+
+  expect(read).toMatchObject({ imageID: heron?.imageID, shortID });
+});
+
 test('it asks before a photo of yours leaves, and draws from it once you approve', async () => {
   const ctx = await setupTest();
 

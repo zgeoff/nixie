@@ -12,7 +12,7 @@ function setupTest() {
   return { ...api, provider: createGeminiImages() };
 }
 
-test('it sends the prompt, the source and each reference in order, with the key in its header', async () => {
+test('it sends the prompt, the source and each reference in order, with the key and the API revision in headers', async () => {
   const ctx = setupTest();
 
   const reply = await ctx.provider.draw(
@@ -31,10 +31,12 @@ test('it sends the prompt, the source and each reference in order, with the key 
   expect([
     new URL(request?.url ?? '').pathname,
     request?.headers.get('x-goog-api-key'),
+    request?.headers.get('api-revision'),
     JSON.parse(new TextDecoder().decode(request?.body)),
   ]).toStrictEqual([
     '/v1beta/interactions',
     'pear-pear-pear-pear',
+    '2026-05-20',
     {
       model: 'model-a',
       input: [
