@@ -225,7 +225,9 @@ do more from then on. The rules of a mandate sit under the mandate.
 `rules.list` returns two more fields for each rule:
 
 ```ts
-words: RuleWords | null, // the words the cards use. null when the rule can't be read
+// the words the cards use. null when the rule can't be read. A condition's words say who wrote its
+// note, 'you' or 'nixie', and the page shows it as "Your note" or "nixie's note"
+words: RuleWords | null,
 mandateID: string | null, // 'man_4k2' while a mandate holds the rule
 ```
 

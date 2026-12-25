@@ -25,6 +25,9 @@ import type { MandateInput, MandateRefusal } from './types.ts';
 
 export interface ProposeMandateDeps {
   readonly maxHours: number;
+
+  // your actor's ID, which tells your notes from nixie's
+  readonly you: string;
   readonly readZone: WiredReadPort<[], string>;
   readonly writeRule: (tx: WriteTx<RulesScope>, body: RuleBody) => Promise<WrittenRule>;
   readonly writeOpened: Mandates['writeOpened'];
@@ -148,7 +151,15 @@ export function buildProposeMandate(
         });
 
         ruleIDs.push(written.item.id);
-        rules.push({ rule: written.shortID, ...toRuleWords(body, wordsZone) });
+
+        rules.push({
+          rule: written.shortID,
+          ...toRuleWords(body, {
+            zone: wordsZone,
+            writerID: tx.action.actor.id,
+            you: deps.you,
+          }),
+        });
       }
 
       const mandate = await deps.writeOpened(tx, {

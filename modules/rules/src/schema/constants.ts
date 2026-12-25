@@ -5,7 +5,15 @@ export const ruleIDSchema = z.string().min(1).describe("The rule's short ID, suc
 const ruleStateSchema = z.enum(['active', 'retired']);
 
 export const listInputSchema = z.object({ state: z.enum(['active', 'retired', 'any']).optional() });
-const conditionWordsSchema = z.object({ note: z.string(), words: z.string(), cel: z.string() });
+
+const conditionWordsSchema = z.object({
+  note: z.string(),
+
+  // who wrote the note: you, or nixie for a rule that the assistant or nixie itself wrote
+  noteBy: z.enum(['you', 'nixie']),
+  words: z.string(),
+  cel: z.string(),
+});
 
 export const ruleWordsSchema = z.object({
   words: z.string(),
