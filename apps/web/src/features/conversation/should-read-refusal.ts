@@ -1,13 +1,13 @@
+import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import type { WireEvent } from '../../system/types.ts';
 import { pickField } from '../../system/utils/pick-field.ts';
-import { conversationThreadID } from './constants.ts';
 
 // Whether the event may change which refused call the conversation shows, so a turn whose calls all go
 // well never reads its transcript for it.
 export function shouldReadRefusal(event: WireEvent, mayShowRefusal: boolean): boolean {
   return (
     event.eventKind === 'agent.tool-use-ended' &&
-    event.subject.id === conversationThreadID &&
+    event.subject.id === CONVERSATION_THREAD_ID &&
     (mayShowRefusal || pickField(event.clear, 'outcome') === 'refused')
   );
 }
