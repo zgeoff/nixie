@@ -1550,7 +1550,7 @@ test('it opens one card by itself for the rules of a task, and takes them back o
   });
 });
 
-test("it leaves the task run that made a task out of what led to its card, so the run's end can't close the card", async () => {
+test('it gives the card of a task that another one started a cause of its own task alone', async () => {
   const ctx = await startTaskHost({ isRuled: true });
 
   await ctx.act('rules.change', {
@@ -1579,17 +1579,104 @@ test("it leaves the task run that made a task out of what led to its card, so th
   });
 
   const maker = await ctx.readTask(garden);
+  const tasks = await ctx.readTasks();
   const cards = await ctx.readQuestions();
+
+  const sow = tasks.find((task) => task.name === 'Sow');
+
+  invariant(sow !== undefined, 'the starter made the task');
 
   expect({ maker: maker.state, causes: cards.map((card) => card.cause) }).toStrictEqual({
     maker: 'done',
-    causes: [
-      [
-        { type: 'threads.thread', id: expect.stringContaining(garden) },
-        { type: 'tasks.task', id: garden },
-      ],
-    ],
+    causes: [[{ type: 'tasks.task', id: sow.taskID }]],
   });
+});
+
+test('it takes your yes for a task that another one started while the starter is paused, and shows the card as nothing the starter waits for', async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  const gate = Promise.withResolvers<void>();
+
+  await ctx.act('rules.change', {
+    kind: 'write',
+    body: { name: 'work', ruling: 'allow', effects: ['tasks.create'] },
+  });
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'tasks_create',
+          input: { name: 'Sow', brief: 'Sow peas.', ongoing: true, actions: ['yard_plant'] },
+        },
+      ],
+      when: ctx.isFor('Garden'),
+    },
+    { text: 'Sow works on it.', gate: gate.promise, when: ctx.isFor('Garden') },
+  );
+
+  const garden = await ctx.createTask({
+    name: 'Garden',
+    brief: 'Do the garden.',
+    actions: ['yard_plant', 'tasks_create'],
+  });
+
+  await ctx.settle();
+
+  const maker = await ctx.readTask(garden);
+
+  await ctx.act('kernel.pause', { only: { type: 'tasks.task', id: garden } });
+  await ctx.answer('approve');
+
+  const rules = await ctx.act('rules.list', {});
+
+  gate.resolve();
+
+  const own = expect.objectContaining({ name: 'work' });
+  const added = expect.objectContaining({ effects: ['yard.plant'] });
+
+  expect({ waitsFor: maker.waitsFor, rules }).toStrictEqual({
+    waitsFor: [],
+    rules: expect.toIncludeSameMembers([
+      expect.objectContaining({ body: own }),
+      expect.objectContaining({ body: added }),
+    ]),
+  });
+});
+
+test('it keeps the card of a task that another one started once the starter is forgotten', async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  await ctx.act('rules.change', {
+    kind: 'write',
+    body: { name: 'work', ruling: 'allow', effects: ['tasks.create'] },
+  });
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'tasks_create',
+          input: { name: 'Sow', brief: 'Sow peas.', ongoing: true, actions: ['yard_plant'] },
+        },
+      ],
+      when: ctx.isFor('Garden'),
+    },
+    { text: 'Sow works on it.', when: ctx.isFor('Garden') },
+    { text: 'Good.', when: ctx.isForConversation },
+  );
+
+  const garden = await ctx.createTask({
+    name: 'Garden',
+    brief: 'Do the garden.',
+    actions: ['yard_plant', 'tasks_create'],
+  });
+
+  await ctx.act('tasks.forget', { taskID: garden });
+
+  const cards = await ctx.readQuestions();
+
+  expect(cards.map((card) => card.operation)).toStrictEqual(['rules.grant']);
 });
 
 test('it finds no rules to offer for a subject that is no task, whatever its ID', async () => {

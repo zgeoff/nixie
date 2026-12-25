@@ -1,5 +1,5 @@
 import type { ReadTx } from '@heynixie/kernel';
-import { CONVERSATION_ID, TASK_SUBJECT_TYPE } from '../../constants.ts';
+import { CONVERSATION_ID, RUN_SUBJECT_TYPE } from '../../constants.ts';
 import type { TaskRunRow, TasksScope } from '../../types.ts';
 import { readOwnAsks } from '../asks/read-own-asks.ts';
 import { readTaskName } from '../state/read-task-name.ts';
@@ -15,16 +15,14 @@ export async function readWaitsFor(
   tx: ReadTx<TasksScope>,
   parts: Pick<TaskParts, 'work'>,
   task: Pick<TaskItem, 'task_id'>,
-  run: Pick<TaskRunRow, 'thread_id'> | null,
+  run: Pick<TaskRunRow, 'run_id' | 'thread_id'> | null,
 ): Promise<WaitsFor> {
   if (run === null) {
     return [];
   }
 
-  const taskID = task.task_id;
-
-  const questions = await tx.readOpenQuestions({ type: TASK_SUBJECT_TYPE, id: taskID });
-  const asks = await readOwnAsks(tx, taskID);
+  const questions = await tx.readOpenQuestions({ type: RUN_SUBJECT_TYPE, id: run.run_id });
+  const asks = await readOwnAsks(tx, task.task_id);
   const ownWaits = await parts.work.countWaits(tx.wired, run.thread_id);
 
   const waitsFor: WaitsFor = questions.map((question) => ({
