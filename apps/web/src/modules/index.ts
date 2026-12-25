@@ -7,6 +7,7 @@ export { modelsModule } from '../features/models/models-module.ts';
 export { notebookModule } from '../features/notebook/notebook-module.tsx';
 export { remindersModule } from '../features/reminders/reminders-module.ts';
 export { rulesModule } from '../features/rules/rules-module.tsx';
+export { skillsModule } from '../features/skills/skills-module.tsx';
 export { tasksModule } from '../features/tasks/tasks-module.ts';
 export { timeModule } from '../features/time/time-module.ts';
 export { vaultModule } from '../features/vault/vault-module.ts';
