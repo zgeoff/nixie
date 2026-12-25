@@ -37,7 +37,8 @@ runs a turn of the model, records the reply, and shows the reply under the messa
   an alert with the button "Retry" stands above the composer.
 - forget: each message and reply has a "Forget" button. When you press it, nixie says what text
   stays, and asks you to choose "Forget for good" or "Keep". A forgotten message stays in the list
-  as "— forgotten", with a line that starts with "Key backups:" until you leave the page.
+  as "— forgotten", with a line that starts with "Key backups:" until you leave the page. An opened
+  tool has a "Forget" button of its own, which takes its input and its result.
 - forget-asked: the assistant can ask to forget a message, or a tool call of its own. A card on
   "Approvals" asks you first. Once you approve it, the conversation shows "Removed a message of
   yours at nixie's request."
@@ -127,20 +128,18 @@ bun verify browser snapshot --until-text 'You interrupted this turn.'
 bun verify conversation turn
 ```
 
-To stop the conversation, press "Stop" and answer its question. Send a message, and read that no
-reply comes. Then press "Restart", and read the reply:
+To stop the conversation, press "Stop", then "Stop the conversation", and read the event that nixie
+stored:
 
 ```wringer
 bun verify browser click --role button --name Stop
 bun verify browser click --role button --name 'Stop the conversation'
 bun verify browser snapshot --until-text 'button "Restart"'
-bun verify action script-reply --text 'The geese came back.'
-bun verify browser type --role textbox --name Message --value 'Any news of the geese?'
-bun verify browser click --role button --name Send
 bun verify db query "select kind, clear from events_log where kind = 'conversation.stopped' order by seq desc limit 1"
-bun verify browser click --role button --name Restart
-bun verify browser snapshot --until-text 'The geese came back.'
 ```
+
+While it is stopped, queue a reply and send a message, and read that no reply comes. Press
+"Restart", and read the reply. To check a pause, do the same with "Pause" and "Resume".
 
 To crash nixie in the middle of a turn, first send a message to use up any reply that an interrupted
 turn left. Then queue and send the same program. While the page shows "Interrupt", end nixie with

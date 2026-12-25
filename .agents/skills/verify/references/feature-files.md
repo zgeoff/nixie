@@ -72,4 +72,5 @@ Read the short ID of each file with
   why in the `scripted-model.refused` record.
 - `browser click` shows that the download started with no error on the page. `bun verify` can't open
   the downloaded file, so say so in `--not-reached`.
-- A user can't attach a file to a message in the web client.
+- A user attaches a picture or a recording to a message with "Photos" or "Camera". `bun verify`
+  can't pick a file, so name that path in `--not-reached`.
