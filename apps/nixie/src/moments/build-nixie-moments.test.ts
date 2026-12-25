@@ -553,54 +553,6 @@ test("it leaves a forgotten task's name in no list of moments, and in no message
   });
 });
 
-test('it refuses the fourth reflection of one task run, and says that the run has had its 3', async () => {
-  const ctx = await setupTest();
-
-  await ctx.turn('The beans want shade.', { name: 'log_read', input: {} }, 'By the wall.');
-
-  const [first = null] = ctx.readShown('log_read', /(?<id>msg_[a-z0-9]{4})/u);
-
-  await ctx.turn(
-    'Keep that.',
-    { name: 'moments_keep', input: { first, last: first, title: 'The shady bed' } },
-    'Kept.',
-  );
-
-  const [momentID = null] = ctx.readShown('moments_keep', /(?<id>mom_[a-z0-9]{4})/u);
-
-  ctx.scripted.push(
-    ...[1, 2, 3, 4].map((version) => ({
-      toolUses: [
-        {
-          name: 'moments_reflect',
-          input: { momentID, version, text: `Reading ${String(version)}.` },
-        },
-      ],
-      when: ctx.isOfNightTask,
-    })),
-    { text: 'I reflected.', when: ctx.isOfNightTask },
-    { text: 'Noted.', when: (request) => !ctx.isOfNightTask(request) },
-  );
-
-  await ctx.you.act('tasks.create', { name: 'Reflect on moments', brief: 'Reflect on each.' });
-
-  await waitFor(() => {
-    expect(ctx.scripted.requests.filter(ctx.isOfNightTask)).toHaveLength(5);
-  });
-
-  const last = ctx.scripted.requests.findLast(ctx.isOfNightTask)?.messages.at(-1);
-
-  const moment = await ctx.readOnlyMoment();
-
-  expect(last).toMatchObject({ name: 'moments_reflect', text: expect.stringMatching(/\b3\b/u) });
-
-  expect(moment.reflections.map((one) => one.text)).toStrictEqual([
-    'Reading 1.',
-    'Reading 2.',
-    'Reading 3.',
-  ]);
-});
-
 test("it tells the conversation of a task's moment with its title and the task's name marked as a model's words, even ones that close a quote or a bracket", async () => {
   const ctx = await setupTest();
 

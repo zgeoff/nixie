@@ -277,10 +277,6 @@ export interface CreateTasksOptions {
   // The rules that let a task run without asking, or null in an app whose tasks propose none.
   readonly rules: TaskRules | null;
 
-  // How often one run may use an operation, such as one that few uses do well. One left out has no
-  // limit.
-  readonly maxActions?: Readonly<Record<string, number>>;
-
   // How many tasks run at once. The rest wait their turn.
   readonly slots?: number;
 }

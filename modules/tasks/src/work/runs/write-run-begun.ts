@@ -52,16 +52,10 @@ export async function writeRunBegun(
     [...allowed.operations, ...allowed.triggers],
   );
 
-  // A run takes a limit only for an operation it has.
-  const maxActions = Object.fromEntries(
-    Object.entries(parts.options.maxActions ?? {}).filter(([name]) => operations.includes(name)),
-  );
-
   await parts.work.begin(tx.wired, threadID, {
     run: on.run,
     operations,
     onlyUses: [...serverUses, ...pickHeldUses(parts, definition)],
-    maxActions,
   });
 
   return tools;

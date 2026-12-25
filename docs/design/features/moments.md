@@ -194,9 +194,6 @@ is `stale` with the current version. An unknown or forgotten moment is `not-foun
 - A reflection stores the provider and the model of the asking thread as it is saved, and the date.
   It may be rewritten when both match. When you change the thread's model while a reflection waits
   for your approval, nixie credits the new model.
-- One task run may use `moments.reflect` 3 times, rewrites included. The tasks feature counts them,
-  as it opens each run with a `maxActions` that the distribution sets. The fourth is refused with
-  the reason. The conversation has no such limit.
 - `moments.list-holding` lists the moments whose stretch has the subject, the retired ones too,
   because they still open. `hasToolUses` says whether any moment keeps a tool use, since nixie can't
   tell what its result quotes.
@@ -391,9 +388,9 @@ first. These steps are left, in order:
    has a place of its own, and position 0. A moment that v1 kept on a task's thread arrives with its
    title, note, reflections and tool uses, and without the messages, because v2 keeps those only in
    the imported history. The report names each such moment.
-6. The example task that reflects on up to 3 moments a day, from v1's
-   `docs/guides/examples/moment-reflection/`, as a guide. It uses `moments.reflect`, which refuses
-   the fourth call of one task run.
+6. The example task that reflects on moments each day, from v1's
+   `docs/guides/examples/moment-reflection/`, as a guide. Its brief asks for at most 3 moments in
+   one task run.
 
 These v1 tests say what it must do:
 

@@ -943,7 +943,6 @@ threads.opened clear{cause:[{id:string,type:string}],feature:string,followed:{ki
 threads.opened clear{cause:[{id:string,type:string}],feature:string,inheritedUses:[],kind:string,startedBy:string,withheld:[]} payload{} references[for:calls.call] attachments[]
 threads.opened clear{cause:[{id:string,type:string}],feature:string,inheritedUses:[],kind:string,startedBy:string,withheld:[]} payload{} references[for:tasks.task] attachments[]
 threads.restored clear{copiedAtMs:number,threads:[{hasOpenRun:boolean,hasOpenStep:boolean,kind:string,openActions:number,threadID:string}]} payload{} references[] attachments[]
-threads.run-began clear{maxActions:{*:number},onlyUses:[],operations:[string],run:{id:string,type:string}} payload{} references[] attachments[]
 threads.run-began clear{onlyUses:[],operations:[string],run:{id:string,type:string}} payload{} references[] attachments[]
 threads.run-began clear{onlyUses:[],operations:null,run:{id:string,type:string}} payload{} references[] attachments[]
 threads.said clear{sender:string,threadID:string} payload{value:{text:string}} references[] attachments[]
