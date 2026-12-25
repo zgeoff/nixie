@@ -123,6 +123,16 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'places.rename': ['you'],
     'places.lift-block': ['you'],
 
+    // Your Google accounts are yours to connect, turn off and forget. The assistant sees which there are.
+    'google.read-setup': ['you'],
+    'google.set-client': ['you'],
+    'google.remove-client': ['you'],
+    'google.connect': ['you'],
+    'google.turn-off': ['you'],
+    'google.turn-on': ['you'],
+    'google.forget-account': ['you'],
+    'google.list-accounts': ['you', ...threads],
+
     // Only nixie's own round suggests a rule.
     'rules.suggest': [],
 
@@ -135,6 +145,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
 
     // Whether the key of its model ends soon, which no model sees as a tool either.
     'models.context': ['you', 'context'],
+
+    // Which Google accounts need you, which no model sees as a tool either.
+    'google.read-status': ['context'],
 
     'agent.interrupt': ['you'],
     'agent.transcript': ['you'],

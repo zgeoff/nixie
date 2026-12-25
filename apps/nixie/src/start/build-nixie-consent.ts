@@ -4,6 +4,7 @@ import {
   HOST_CODE_OPERATIONS,
   LONG_QUESTION_OPERATIONS,
   TAP_LEVELS,
+  TASK_RUN_TYPE,
 } from './constants.ts';
 import type { Actors } from './types.ts';
 
@@ -31,7 +32,7 @@ export function buildNixieConsent(actors: Actors, taps: TapSource): ConsentOptio
     alwaysAsk: [],
     neverAsk: CONTEXT_OPERATIONS,
     neverStanding: [],
-    neverNamed: ['tasks.run'],
+    neverNamed: [TASK_RUN_TYPE],
     tapLevels: taps.canTap ? TAP_LEVELS : 'none',
     isPresent: taps.isPresent,
     latestWordWins: true,

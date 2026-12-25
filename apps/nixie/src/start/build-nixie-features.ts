@@ -26,6 +26,7 @@ import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
 import type { NixieRuntime } from '../types.ts';
 import { buildNixieWeb } from '../web-pages/build-nixie-web.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
+import { buildNixieGoogle } from './build-nixie-google.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
@@ -107,7 +108,8 @@ export function buildNixieFeatures(
   });
 
   const searching = buildNixieSearch(parts.encoder ?? null, parts.ownerName ?? null, log);
-  const places = buildNixiePlaces(actors);
+  const google = buildNixieGoogle(parts);
+  const places = buildNixiePlaces(actors, [google.readOwnPlaces]);
 
   const ruling = createRules({
     maxMandateHours: MAX_MANDATE_HOURS,
@@ -163,6 +165,7 @@ export function buildNixieFeatures(
     },
     readDeviceName: signedIn.readDeviceName,
     readSandboxHost: own.readHost,
+    googleStatus: google.statusContext,
     log,
     onCodeFailure: sandboxLog.logCodeFailure,
     reach,
@@ -192,6 +195,7 @@ export function buildNixieFeatures(
       backups.check,
       assistant.agent.healthCheck,
       modelChoice.check,
+      google.check,
       createWorkCheck(ports.readStatus),
     ],
     clock: parts.clock,
@@ -221,6 +225,7 @@ export function buildNixieFeatures(
     features: [
       ruling.feature,
       places.feature,
+      google.feature,
       modelChoice.feature,
       spending.feature,
       web.feature,

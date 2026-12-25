@@ -83,6 +83,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'code_run',
       'files_look',
       'files_send',
+      'google_list_accounts',
       'log_read',
       'memory_edit',
       'memory_pin',
@@ -138,6 +139,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'code_run',
       'files_look',
       'files_send',
+      'google_list_accounts',
       'log_read',
       'memory_edit',
       'memory_pin',
@@ -213,6 +215,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'backups_read',
       'backups_stage',
       'files_look',
+      'google_list_accounts',
       'log_read',
       'memory_edit',
       'memory_pin',
@@ -266,6 +269,7 @@ test("it offers the conversation's model and a task's model their tools by name,
     task: [
       'actions_list',
       'files_look',
+      'google_list_accounts',
       'log_read',
       'memory_edit',
       'memory_pin',
@@ -349,6 +353,7 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'places_block',
     'places_remove',
     'places_propose',
+    'google_list_accounts',
     'web_fetch',
     'web_search',
     'files_look',
@@ -453,6 +458,7 @@ test('it gives the conversation and a task their operations in order, the code o
       'places.block',
       'places.remove',
       'places.propose',
+      'google.list-accounts',
       'agent.read-results',
       'web.fetch',
       'web.search',
@@ -501,6 +507,7 @@ test('it gives the conversation and a task their operations in order, the code o
       'places.block',
       'places.remove',
       'places.propose',
+      'google.list-accounts',
       'agent.read-results',
       'web.fetch',
       'web.search',
@@ -524,7 +531,7 @@ test('it keeps the code operations from the conversation and a task with no code
   });
 });
 
-test('it keeps from you only what a task, the host command and sign-in do, starting a script, taking back a question, proposing a place, reading back what tools returned, a fetch and a search of the web, a rule that nixie suggests, the triggers a wait names, and the look at a picture, which only a model needs', () => {
+test('it keeps from you only what a task, the host command and sign-in do, starting a script, taking back a question, proposing a place, reading back what tools returned, a fetch and a search of the web, a rule that nixie suggests, the state of your Google accounts as a turn begins, the triggers a wait names, and the look at a picture, which only a model needs', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -542,6 +549,7 @@ test('it keeps from you only what a task, the host command and sign-in do, start
     'kernel.withdraw',
     'places.propose',
     'rules.suggest',
+    'google.read-status',
     'agent.read-results',
     'web.fetch',
     'web.search',
@@ -594,7 +602,10 @@ test('it keeps forgetting, the notices and their undo from the assistant, and gi
       assistant.has(name),
     ),
     context: capabilities.forKind('context'),
-  }).toStrictEqual({ assistant: [], context: ['memory.context', 'models.context'] });
+  }).toStrictEqual({
+    assistant: [],
+    context: ['memory.context', 'models.context', 'google.read-status'],
+  });
 });
 
 test('it never asks before the reads of the turn context, and gives none of them to a thread', () => {

@@ -5,7 +5,13 @@ import {
   makeFenceSource,
   renderOutsideText,
 } from '@heynixie/agent';
-import type { AgentOptions, AgentService, AgentSurface, PricedRequest } from '@heynixie/agent';
+import type {
+  AgentOptions,
+  AgentService,
+  AgentSurface,
+  ContextSource,
+  PricedRequest,
+} from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
@@ -77,6 +83,9 @@ export interface NixieAssistantNeeds {
 
   // How the host of the model's sandbox is. While it isn't ready, each turn waits for it.
   readonly readSandboxHost: () => SandboxHost;
+
+  // The status lines of the Google accounts.
+  readonly googleStatus: ContextSource;
   readonly log: Log;
 
   // Gets each code run that broke partway.
@@ -251,6 +260,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       nowMs: () => parts.clock.now(),
       ownerName,
       skillCatalog: skilling.catalog,
+      googleStatus: needs.googleStatus,
       readTaskContext: tasked.readTaskContext,
     }),
     listContextOperations,
