@@ -139,8 +139,11 @@ export function buildTestRules(
         })),
       });
 
-      // a new rule has no versions yet
-      const versions = await readNoteVersions(tx, deps.items, drafted.draft.item);
+      // A new rule has no versions yet, and the words of a rule without a condition leave the note out.
+      const versions =
+        draft.rule === null || draft.body.condition === undefined
+          ? []
+          : await readNoteVersions(tx, deps.items, drafted.draft.item);
 
       const noteBy = pickNoteWriter(
         [...versions, { actorID: draft.writerID, body: draft.body }],

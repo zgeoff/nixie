@@ -58,7 +58,6 @@ export function buildListStanding(
         .execute();
 
       const active = await deps.readActiveRules(tx);
-      const noteWriters = await readNoteWriters(tx, active, deps);
 
       const versions = new Map(written.map((row) => [row.item_id, row.version]));
 
@@ -91,7 +90,7 @@ export function buildListStanding(
         ),
       );
 
-      const rules = active.flatMap((rule) => {
+      const standing = active.flatMap((rule) => {
         const body = rule.body;
 
         if (
@@ -106,15 +105,27 @@ export function buildListStanding(
 
         return [
           {
-            rule: rule.shortID,
-            name: body.name,
-            ruling: body.ruling,
+            item: rule.item,
+            shortID: rule.shortID,
             version: rule.version,
+            ruling: body.ruling,
             body,
-            ...toRuleWords(body, { zone, noteBy: noteWriters.get(rule.item.id) }),
           },
         ];
       });
+
+      const noteWriters = await readNoteWriters(tx, standing, deps);
+
+      const rules = standing.flatMap((rule) => [
+        {
+          rule: rule.shortID,
+          name: rule.body.name,
+          ruling: rule.ruling,
+          version: rule.version,
+          body: rule.body,
+          ...toRuleWords(rule.body, { zone, noteBy: noteWriters.get(rule.item.id) }),
+        },
+      ]);
 
       return done({ mandates, rules });
     },

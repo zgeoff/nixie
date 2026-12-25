@@ -230,6 +230,19 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
     });
   };
 
+  // Has the assistant ask for a rule and approves it, and gives the rule's short ID.
+  const writeAssistantRule = async (body: RuleBody) => {
+    await assistant.act('rules.change', { kind: 'write', body });
+
+    await approveFirst();
+
+    const listed = await owner.act('rules.list', {});
+
+    invariant(listed.kind === 'done' && listed.value[0] !== undefined, 'the rule is in force');
+
+    return listed.value[0].rule;
+  };
+
   return {
     zone,
     knownHosts,
@@ -354,19 +367,34 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
     ownerWithTap,
     assistant,
 
-    // Has the assistant ask for a rule and approves it, and gives the rule's short ID.
-    writeAssistantRule: async (body: RuleBody) => {
-      await assistant.act('rules.change', { kind: 'write', body });
+    writeAssistantRule,
 
-      await approveFirst();
+    // Writes a rule as the writer that the key names, retires it and has the other one restore it,
+    // and gives the rule's short ID.
+    writeRestoredRule: {
+      nixie: async (body: RuleBody) => {
+        const rule = await writeAssistantRule(body);
 
-      const listed = await owner.act('rules.list', {});
+        await owner.act('rules.change', { kind: 'retire', rule, base: 1 });
+        await owner.act('rules.change', { kind: 'restore', rule, base: 1 });
 
-      invariant(listed.kind === 'done' && listed.value[0] !== undefined, 'the rule is in force');
+        return rule;
+      },
+      you: async (body: RuleBody) => {
+        const written = await owner.act('rules.change', { kind: 'write', body });
 
-      return listed.value[0].rule;
+        invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
+
+        const rule = written.value.rule;
+
+        await owner.act('rules.change', { kind: 'retire', rule, base: 1 });
+        await assistant.act('rules.change', { kind: 'restore', rule, base: 1 });
+
+        await approveFirst();
+
+        return rule;
+      },
     },
-    approveFirst,
 
     // Who wrote the note of an active rule, as the page shows it.
     readNoteBy: async (rule: string) => {
@@ -1329,58 +1357,44 @@ test('it shows the whole rule on a card, before and after an edit', async () => 
   });
 });
 
-test("it keeps a note of nixie's as nixie's on the page and on a card once you restore the rule", async () => {
+test.each([
+  { title: "nixie's as nixie's on the page once you restore", writer: 'nixie' },
+  { title: 'yours as yours on the page once nixie restores', writer: 'you' },
+] as const)('it keeps a note of $title the rule', async (row) => {
   const ctx = await setupTest();
 
-  const body: RuleBody = {
+  const rule = await ctx.writeRestoredRule[row.writer]({
     name: 'notes by day',
     ruling: 'ask',
     effects: ['notebook.write'],
     condition: 'now.getHours("UTC") > 6',
     note: 'by day',
-  };
-
-  const rule = await ctx.writeAssistantRule(body);
-
-  await ctx.owner.act('rules.change', { kind: 'retire', rule, base: 1 });
-  await ctx.owner.act('rules.change', { kind: 'restore', rule, base: 1 });
+  });
 
   const noteBy = await ctx.readNoteBy(rule);
-  const card = await ctx.describeChange({ kind: 'retire', rule, base: 1 });
 
-  expect({ noteBy, card: card.fields.at(-1) }).toStrictEqual({
-    noteBy: 'nixie',
-    card: { label: 'Rule note by nixie', value: 'by day' },
-  });
+  expect(noteBy).toBe(row.writer);
 });
 
-test('it keeps your note as yours on the page and on a card once nixie restores the rule', async () => {
+test.each([
+  { title: "nixie's as nixie's on a card once you restore", writer: 'nixie' },
+  { title: 'yours as yours on a card once nixie restores', writer: 'you' },
+] as const)('it keeps a note of $title the rule', async (row) => {
   const ctx = await setupTest();
 
-  const body: RuleBody = {
+  const rule = await ctx.writeRestoredRule[row.writer]({
     name: 'notes by day',
     ruling: 'ask',
     effects: ['notebook.write'],
     condition: 'now.getHours("UTC") > 6',
     note: 'by day',
-  };
+  });
 
-  const written = await ctx.owner.act('rules.change', { kind: 'write', body });
-
-  invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
-
-  const rule = written.value.rule;
-
-  await ctx.owner.act('rules.change', { kind: 'retire', rule, base: 1 });
-  await ctx.assistant.act('rules.change', { kind: 'restore', rule, base: 1 });
-  await ctx.approveFirst();
-
-  const noteBy = await ctx.readNoteBy(rule);
   const card = await ctx.describeChange({ kind: 'retire', rule, base: 1 });
 
-  expect({ noteBy, card: card.fields.at(-1) }).toStrictEqual({
-    noteBy: 'you',
-    card: { label: 'Rule note by you', value: 'by day' },
+  expect(card.fields.at(-1)).toStrictEqual({
+    label: `Rule note by ${row.writer}`,
+    value: 'by day',
   });
 });
 
