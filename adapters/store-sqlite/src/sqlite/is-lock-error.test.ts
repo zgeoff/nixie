@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
+import { DatabaseError } from './database-error.ts';
 import { isLockError } from './is-lock-error.ts';
-import { DatabaseError } from './sqlite/database-error.ts';
 
 test.each([
   ['SQLITE_BUSY', true],

@@ -20,6 +20,9 @@ export interface BackupCommand extends Omit<BackupRequest, 'folder'> {
   readonly checkFile: typeof checkDataFile;
   readonly openStore: (path: string) => Promise<OpenStore>;
   readonly writeBackup: typeof writeBackup;
+
+  // Whether an error of the adapter's says that another program locks the store.
+  readonly isLockError: (error: unknown) => boolean;
 }
 
 // Backs up the store of a running nixie through its host, which holds the store, or opens the store
@@ -89,17 +92,20 @@ async function writeStoppedBackup(command: BackupCommand, folder: string): Promi
   if (opened.kind === 'opened') {
     try {
       return await command.writeBackup(opened.store, { ...command, folder });
+    } catch (error) {
+      // Another program may lock only the writes, which still lets the store open.
+      if (command.isLockError(error)) {
+        return { kind: 'refused', reason: 'store-locked', detail: formatLock(command) };
+      }
+
+      throw error;
     } finally {
       await opened.store.close();
     }
   }
 
   const detail = match(opened)
-    .with(
-      { kind: 'locked' },
-      () =>
-        `${command.dataPath} is locked by a nixie that did not answer at ${command.socketPath}, by a restore, or by another program, such as a database tool; try again once it has ended`,
-    )
+    .with({ kind: 'locked' }, () => formatLock(command))
     .with(
       { kind: 'hard-linked' },
       () =>
@@ -113,4 +119,8 @@ async function writeStoppedBackup(command: BackupCommand, folder: string): Promi
     .exhaustive();
 
   return { kind: 'refused', reason: `store-${opened.kind}`, detail };
+}
+
+function formatLock(command: BackupCommand): string {
+  return `${command.dataPath} is locked by a nixie that did not answer at ${command.socketPath}, by a restore, or by another program, such as a database tool; try again once it has ended`;
 }

@@ -11,6 +11,7 @@ import { openSqliteStore } from '../open-sqlite-store.ts';
 import { openWriterLock } from '../open-writer-lock.ts';
 import type { HeldWriterLock } from '../open-writer-lock.ts';
 import { restoreStoreCopy } from '../restore-store-copy.ts';
+import { isLockError } from '../sqlite/is-lock-error.ts';
 import { COPY_FILES, writeStoreCopy } from '../write-store-copy.ts';
 import { BACKUP_FILES_FOLDER, RESTORE_KEYS_SUFFIX, RESTORING_SUFFIX } from './constants.ts';
 import { formatShellWord } from './format-shell-word.ts';
@@ -43,9 +44,12 @@ export interface BackupRestoreRequest {
   readonly ids: IDSource;
 }
 
-// The steps that change what is on the disk, in the order a restore takes them.
+// The steps that touch the disk, in the order a restore takes them.
 export interface RestoreSteps {
   readonly openLock: typeof openWriterLock;
+
+  // Opens the store at the data path, to copy its keys.
+  readonly openStore: typeof openSqliteStore;
   readonly writeCopy: typeof writeStoreCopy;
   readonly restoreCopy: typeof restoreStoreCopy;
 
@@ -61,6 +65,7 @@ export interface RestoreSteps {
 
 export const RESTORE_STEPS: RestoreSteps = {
   openLock: openWriterLock,
+  openStore: openSqliteStore,
   writeCopy: writeStoreCopy,
   restoreCopy: restoreStoreCopy,
   writeMissingFiles,
@@ -359,27 +364,30 @@ async function writeLiveKeys(
   lock: HeldWriterLock,
   folders: KeysFolders,
 ): Promise<LiveKeys | Refused> {
-  const opened = await openSqliteStore(request.dataPath, {
+  const opened = await steps.openStore(request.dataPath, {
     writerLock: lock,
     log: request.log,
   });
 
-  // The restore holds the writer lock, so the lock is another program's, on the store's own file.
-  if (opened.kind === 'locked') {
-    return {
-      kind: 'refused',
-      reason: 'store-locked',
-      detail: `${request.dataPath} is locked by another program, such as a database tool; try again once it has ended`,
-    };
-  }
-
   if (opened.kind !== 'opened') {
-    const detail =
-      opened.kind === 'unreadable'
-        ? `${request.dataPath}: ${opened.reason}; move it aside to restore with the backup's own keys`
-        : `${request.dataPath} has a second hard link`;
-
-    return { kind: 'refused', reason: `store-${opened.kind}`, detail };
+    return match(opened)
+      .with({ kind: 'locked' }, () => buildLockRefusal(request.dataPath))
+      .with({ kind: 'hard-linked' }, () => ({
+        kind: 'refused' as const,
+        reason: 'store-hard-linked',
+        detail: `${request.dataPath} has a second hard link`,
+      }))
+      .with({ kind: 'unreadable', isDamaged: true }, (damaged) => ({
+        kind: 'refused' as const,
+        reason: 'store-unreadable',
+        detail: `${request.dataPath}: ${damaged.reason}; move it aside to restore with the backup's own keys, and anything you forgot after the backup comes back`,
+      }))
+      .with({ kind: 'unreadable' }, (unreadable) => ({
+        kind: 'refused' as const,
+        reason: 'store-unreadable',
+        detail: `${request.dataPath}: ${unreadable.reason}; check that this user can read the store, then try again`,
+      }))
+      .exhaustive();
   }
 
   try {
@@ -400,9 +408,25 @@ async function writeLiveKeys(
       path: join(folders.keysFolder, COPY_FILES.apart),
       putsBack: marked !== null && realpathSync(marked.folder) === realpathSync(folders.from),
     };
+  } catch (error) {
+    // Another program may lock only the writes, which still lets the store open.
+    if (isLockError(error)) {
+      return buildLockRefusal(request.dataPath);
+    }
+
+    throw error;
   } finally {
     await opened.store.close();
   }
+}
+
+// The restore holds nixie's writer lock, so only another program can lock the store's own file.
+function buildLockRefusal(dataPath: string): Refused {
+  return {
+    kind: 'refused',
+    reason: 'store-locked',
+    detail: `${dataPath} is locked by another program, such as a database tool; try again once it has ended`,
+  };
 }
 
 type RestoreRefusal = Extract<Awaited<ReturnType<typeof restoreStoreCopy>>, { kind: 'refused' }>;
