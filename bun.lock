@@ -373,6 +373,13 @@
         "zod": "catalog:",
       },
     },
+    "libs/text-edit": {
+      "name": "@heynixie/text-edit",
+      "version": "0.0.0",
+      "dependencies": {
+        "tiny-invariant": "catalog:",
+      },
+    },
     "libs/wire": {
       "name": "@heynixie/wire",
       "version": "0.0.0",
@@ -978,6 +985,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/text-edit": "workspace:*",
         "@heynixie/versions": "workspace:*",
         "@zgeoff/std": "catalog:",
         "tiny-invariant": "catalog:",
@@ -1470,6 +1478,8 @@
     "@heynixie/store-sqlite": ["@heynixie/store-sqlite@workspace:adapters/store-sqlite"],
 
     "@heynixie/tasks": ["@heynixie/tasks@workspace:modules/tasks"],
+
+    "@heynixie/text-edit": ["@heynixie/text-edit@workspace:libs/text-edit"],
 
     "@heynixie/threads": ["@heynixie/threads@workspace:modules/threads"],
 

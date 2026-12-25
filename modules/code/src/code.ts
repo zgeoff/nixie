@@ -28,7 +28,7 @@ export function code(options: CodeOptions) {
 
   const kit = defineFeature<CodeTables>()({
     name: 'code',
-    subjects: { run: { shortIDPrefix: RUN_SHORT_ID_PREFIX } },
+    subjects: { run: { shortIDPrefix: RUN_SHORT_ID_PREFIX, forget: 'plain' } },
     migrations: CODE_MIGRATIONS,
     uses: {
       files: files.use(),

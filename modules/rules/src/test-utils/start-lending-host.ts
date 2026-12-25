@@ -12,7 +12,7 @@ type Tap = 'none' | 'recent' | 'fresh';
 export async function startLendingHost() {
   const kit = defineFeature<object>()({
     name: 'shed',
-    subjects: { loan: { shortIDPrefix: 'lon' } },
+    subjects: { loan: { shortIDPrefix: 'lon', forget: 'plain' } },
     migrations: [],
   });
 
@@ -27,6 +27,8 @@ export async function startLendingHost() {
       undoable: false,
       destinations: [{ kind: 'service', id: 'lock.test' }],
       widensAccess: true,
+      uses: [],
+      price: 0,
     }),
     describe: (input) => ({ sentence: `Lend the key to ${input.to}`, fields: [] }),
     apply: (tx, input) => tx.send({ to: input.to }),
@@ -48,6 +50,7 @@ export async function startLendingHost() {
 
   const rules = createRules({
     maxMandateHours: 24,
+    grants: null,
     consent: {
       you: 'owner',
       widensAccess: 'ask',

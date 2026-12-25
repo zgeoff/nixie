@@ -152,6 +152,8 @@ async function setupTest(change: Partial<Binding> = {}) {
 
             return input.within === undefined ? origin : { origin, within: input.within };
           }),
+          uses: [],
+          price: 0,
         }),
         describe: () => ({ sentence: 'Change the pages', fields: [] }),
         apply: (tx, input) => tx.send(input),

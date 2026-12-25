@@ -5,7 +5,7 @@ import { createRoute } from '@tanstack/react-router';
 
 // The web entry of a made-up second distribution. No nixie installs an orchard, so its page never
 // shows.
-const gardenModules: readonly WebModule[] = [
+const gardenModules: readonly WebModule<string>[] = [
   {
     name: 'garden',
     nav: [{ label: 'Garden', to: '/garden' }],

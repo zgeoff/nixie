@@ -5,10 +5,10 @@
   [0070](../../decisions/0070-a-distribution-chooses-the-model-tools.md),
   [0077](../../decisions/0077-no-bridge-packages.md)
 
-A distribution chooses the features, services and adapters that make one nixie, and joins them. This
-design makes that one function that reads from top to bottom, with nothing filled in afterwards. The
-app then holds only wiring and settings, and every piece of machinery sits in a package that another
-distribution can use. A second, smaller distribution in the same repo proves it.
+A distribution chooses the features, services and adapters that make one nixie, and joins them. One
+function does it, reads from top to bottom, and fills nothing in afterwards. The app holds only
+wiring and settings, and every piece of machinery sits in a package that another distribution can
+use. A second, smaller distribution in the same repo proves it.
 [Starting, stopping and settings](starting.md) covers what happens around that function.
 
 ## Shape
@@ -27,7 +27,10 @@ flowchart LR
 
 ## Behaviours
 
-| What v1 does                                                                     | v2      | v1 test to carry across, or the reason for a change                                                                                             |
+v2 does every row, except where a row says otherwise. The tests named are v1's, and v2 covers them
+under its own titles.
+
+| What v1 does                                                                     | v2      | v1 test, or the reason for a change                                                                                                             |
 | -------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | Leaves out the parts of a feature that is off, and starts without what they need | kept    | `it leaves out a part whose feature is off`. The distribution leaves out the wiring                                                             |
 | Refuses a feature whose needed feature is off, and names both                    | changed | A missing port is a type error, so no release holds that mistake                                                                                |
@@ -41,13 +44,12 @@ flowchart LR
 ### One function, from top to bottom
 
 Every start, install, import and test calls the same function. Each part is a `const`, in this
-order: the kernel's ports, the live feeds, the services with devices first, the features, the web
-server.
+order: the kernel's ports, the services with devices first, the features, the plan. The start makes
+the live feeds and the web server around it, as the sketch below shows.
 
 ```ts
 export function buildNixie(actors: Actors, parts: NixieParts) {
   const ports = createKernelPorts(); // reads of the kernel, for parts made before it runs
-  const live = createLiveFeeds({ clock: parts.clock });
 
   // A core service. It and the vault each take the other's calls, and neither imports the other.
   const signedIn = createDevices({
@@ -68,7 +70,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     hasPasskeyEnded: signedIn.hasPasskeyEnded,
     readAskedAction: ports.readAskedAction,
     readActionWork: ports.readActionWork,
-    opens: {}, // 'wallet.pay': (wired, input): Promise<readonly string[]> => wallet.readRefsToOpen(…)
+    // opens: which secrets an operation may open, such as 'wallet.pay'. Left out, none does
   });
   const secretsService = secrets.create({
     alsoKnown: parts.mountedSecrets, // the host's own, such as the root key. Nothing stores them
@@ -87,6 +89,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
       secretsService.scanText(url, { shapes: !isPage, isAddress: true }) ??
       secretsService.scanText(headers, { shapes: !isPage }) ??
       secretsService.scanText(body, { shapes: !isPage }),
+    onFailure: logSandboxFailure, // hears of a sandbox that broke
   });
   const threading = threads.create({
     operationsFor: (kind): readonly string[] => capabilities.forKind(kind),
@@ -100,15 +103,23 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     maxMandateHours: 24,
 
     // tasks is made below. Nobody calls a port before the host runs, so this is safe.
-    readTask: async (wired, taskID): Promise<RuledTask | null> => {
-      const grant = await tasks.readTaskGrant(wired, taskID);
+    grants: {
+      read: async (wired, subject): Promise<Grant | null> => {
+        const grant = await tasks.readTaskGrant(wired, subject);
 
-      return grant === null ? null : { ...grant, actorID: actors.assistant.id };
+        return grant === null ? null : { ...grant, actorID: actors.assistant.id };
+      },
     },
   });
   const tasks = createTasks({
     listTools: (): readonly TaskTool[] => pickTaskTools(capabilities, features, surfaces),
-    rules: { readProposal: rules.readTaskProposal, takeBack: rules.takeBackTask },
+    time: TIME_OPERATIONS, // the time feature's own names, which every task keeps
+    // null in an app whose tasks propose no rules
+    rules: {
+      readProposal: (wired, task, grant) =>
+        rules.readGrantProposal(wired, task, { ...grant, actorID: actors.assistant.id }),
+      takeBack: rules.takeBackGrant,
+    },
   });
   const running = agent.create({ surfaces /* …, below */ });
 
@@ -138,10 +149,11 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
 
   const plan = {
     ports,
+    you: actors.owner.id, // whose approval counts
     features,
     services,
     capabilities,
-    policy: signedIn.guard(rules.policy),
+    policy: rules.policy,
     onAnswered: rules.recordAnswer,
     outbox: threading.outbox,
     network: withSecrets(parts.network, secretsService.unsealing),
@@ -152,22 +164,26 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
       vault.canHoldSecret(event) ? event.payload : secretsService.scrubPayload(event),
     ...LIMITS,
   };
-  type Operations = OperationsOf<typeof features, typeof services>;
-  const serveWeb = (host: Host<Operations>) =>
-    createHTTPTransport({ signedIn, live /* …, over host */ });
 
-  return { plan, imports: [starterRules(actors)], health: health.status, serveWeb };
+  // built holds the parts that the start needs, such as signedIn, files and health
+  return { plan, capabilities, imports: [starterRules(actors)], built };
 }
 ```
 
-A part that needs one made further down names it inside a function, as `readTask` does. That
+```ts
+// The start. It makes the feeds first, because the host writes to them.
+const live = createLiveFeeds({ clock, ids, log });
+const web = serveWeb(nixie, { live, clock, log /* … */ }); // createHTTPTransport over the running host
+```
+
+A part that needs one made further down names it inside a function, as `grants.read` does. That
 function states its return type, or the compiler goes round in a circle and says so.
 
 ```ts
 // The kernel module.
 interface HostPlan {
   // …existing fields
-  outbox: Outbox; // was a Deferred that the plan filled in. createDeferred goes
+  outbox: Outbox;
   log: Log; // see health and logs
 }
 
@@ -177,19 +193,19 @@ createInstallation(store, {
   ids,
   keyRing,
   roles: ROLES,
-  build: (actors) => buildNixie(actors, parts), // → { plan, imports }
+  build: (actors) => buildNixie(actors, parts), // the kernel reads its plan and imports
 });
 ```
 
 ### Tuning values
 
-A package takes each value that someone may want to tune as an option. The distribution sets it in
-one file.
+A package takes each value that someone may want to tune as an option, and the distribution sets it.
+The small distribution keeps the ones that the kernel needs in a constant:
 
 ```ts
-// apps/nixie, limits.ts. What the kernel must be told, because it has no default of its own.
+// apps/small. What the kernel must be told, because it has no default of its own. Its plan sets
+// whenUnknown: { read: 'fail', change: 'ask' } beside them.
 export const LIMITS = {
-  whenUnknown: { read: 'fail', change: 'ask' },
   policyTimeoutMs: 5000,
   resultsKeptMs: 365 * DAY_MS,
 } as const;
@@ -211,7 +227,8 @@ says.
 const execute = createExecuteSurface({ process, words, ownerName, readZone, clock, … });
 
 agent.create({
-  surfaces: [createToolSurface({ startsLoaded: STARTS_LOADED }), execute.surface],
+  startsLoaded: STARTS_LOADED, // for every tool set. Each finds the rest in its own way
+  surfaces: [createToolSurface(), execute.surface],
   // …
 });
 ```
@@ -317,14 +334,15 @@ program in `src/main.ts` passes neither, so each turn there waits for a model.
 - A second distribution never copies a file of the first. When it would have to, the file moves to a
   package.
 
-| Built in the app                                                                                  | Its home                                                                         |
+| The machinery                                                                                     | Its home                                                                         |
 | ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | Backup, restore, the copy before an upgrade, the files folder, the heartbeat, the export's writer | the store's adapter, which then holds nixie's data folder                        |
 | Reading the root key, and opening or creating the data file                                       | the store's adapter                                                              |
-| The web listener and the socket for host commands                                                 | one new adapter, `adapters/local-server`                                         |
+| The web listener and the socket for host commands                                                 | the adapter `adapters/local-server`                                              |
 | The transport and the live feeds                                                                  | the package of the [web server](web-server.md)                                   |
 | The contract of the host socket                                                                   | an entry of `libs/contract` of its own, so the web client's bundle leaves it out |
-| The model's tools, and how messages read                                                          | the `tool-surface` package                                                       |
+| The regular tools                                                                                 | the `tool-surface` package                                                       |
+| How messages read                                                                                 | the [agent](agent.md)                                                            |
 | The check of the encoder's folder                                                                 | the encoder's adapter                                                            |
 | Reading the environment                                                                           | `libs/environment`                                                               |
 | Printed failures                                                                                  | the log, in [health and logs](health-and-logs.md)                                |
@@ -342,21 +360,21 @@ program in `src/main.ts` passes neither, so each turn there waits for a model.
 | Two features with one name, a tool name used twice for one caller, a wake on a type nobody has | the start refuses, and names both                                                |
 | A tool set without its feature, or a feature without its tool set                              | the start refuses, and names what is missing                                     |
 | An older store whose feature was left out                                                      | nothing. Its events stay, its waits go on when it is back, and a forget finishes |
-| A brought feature with a mistake                                                               | that one is left out, and health shows why                                       |
+| A brought feature with a mistake                                                               | that one is left out. Health counts it, and `kernel.status` shows why            |
 
 ## Contracts shared with other pieces
 
-| Contract                                                                    | Owner                                                    | Who relies on it                                           |
-| --------------------------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------------- |
-| `HostPlan`, `createKernelPorts`, `defineCapabilities`, `createInstallation` | the kernel                                               | every distribution                                         |
-| A create function calls no port while it is made                            | this design                                              | every package                                              |
-| `rules.policy`, `rules.recordAnswer`, `tapLevels` and the consent options   | [rules](rules.md)                                        | the distribution, which sets every option                  |
-| `signedIn.guard`, `isPresent` and the kinds of session                      | [devices and taps](devices-and-taps.md)                  | the plan's policy, and a column of the table for each kind |
-| `withSecrets`, `openNetwork` and the denied ranges                          | [outside access](outside-access.md)                      | the plan's network                                         |
-| `GuestProxies`                                                              | [sandbox network](../../architecture/sandbox-network.md) | the `scan` line of `sandboxes.create`                      |
-| `AgentSurface`, `agent.surfaces.use` and `wordMessage`                      | the [agent](agent.md)                                    | the distribution, each tool set, and threads               |
-| `createLiveFeeds`, `createHTTPTransport`                                    | [web server](web-server.md)                              | the last lines of the function                             |
-| Saved stores and the story                                                  | [stored shapes](stored-shapes.md)                        | the standard distribution's tests                          |
+| Contract                                                                    | Owner                                                    | Who relies on it                                            |
+| --------------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------- |
+| `HostPlan`, `createKernelPorts`, `defineCapabilities`, `createInstallation` | the kernel                                               | every distribution                                          |
+| A create function calls no port while it is made                            | this design                                              | every package                                               |
+| `rules.policy`, `rules.recordAnswer`, `tapLevels` and the consent options   | [rules](rules.md)                                        | the distribution, which sets every option                   |
+| `isPresent`, the kinds of session and the guard, which the host applies     | [devices and taps](devices-and-taps.md)                  | the rules' options, and a column of the table for each kind |
+| `withSecrets`, `openNetwork` and the denied ranges                          | [outside access](outside-access.md)                      | the plan's network                                          |
+| `GuestProxies`                                                              | [sandbox network](../../architecture/sandbox-network.md) | the `scan` line of `sandboxes.create`                       |
+| `AgentSurface`, `agent.surfaces.use` and `wordMessage`                      | the [agent](agent.md)                                    | the distribution, each tool set, and threads                |
+| `createLiveFeeds`, `createHTTPTransport`                                    | [web server](web-server.md)                              | the last lines of the function                              |
+| Saved stores and the story                                                  | [stored shapes](stored-shapes.md)                        | the standard distribution's tests                           |
 
 ## Decisions
 
@@ -372,10 +390,10 @@ program in `src/main.ts` passes neither, so each turn there waits for a model.
 
 ## Designer's calls and assumptions
 
-- **A port may name a part made further down.** Rules read a task and tasks propose rules, so one of
-  them must come first. A type check of the real rules, tasks, threads and capabilities table passes
-  written this way. Turned down: splitting the operation that grants a task its rules into a third
-  feature, which adds a part to hide an order that nothing sees.
+- **A port may name a part made further down.** Rules read what a task was given and tasks propose
+  rules, so one of them must come first. A type check of the real rules, tasks, threads and
+  capabilities table passes written this way. Turned down: splitting the operation that grants a
+  subject its rules into a third feature, which adds a part to hide an order that nothing sees.
 - **The files beside the store stay in the store's adapter.** They exist for that one store, and no
   import rule changes. Turned down: a package for backups that does its own I/O, which needs two
   rules loosened.
@@ -383,8 +401,7 @@ program in `src/main.ts` passes neither, so each turn there waits for a model.
   of whether consent is really the distribution's. Turned down: a copy of the standard one with
   fewer features, which would share its mistakes.
 - **It has a feature of its own that goes outside with a key.** Sending, secrets, the network and a
-  card meet in it before any large feature is ported. The MCP feature joins it once built, for tools
-  that come and go.
+  card meet in it before any large feature is ported.
 - **It is a program, and nobody releases it.** You can install it from the repo and read it first
   when you write your own.
 
@@ -399,32 +416,14 @@ program in `src/main.ts` passes neither, so each turn there waits for a model.
 - The stand-in for the carrier, and the order of the first hour.
 - The names of internal functions, files and tests.
 
+## Not built yet
+
+- **Leaving out any one feature.** No test takes each feature out of `apps/nixie` in turn and shows
+  that what is left builds and starts, or fails with a type error that names the port.
+- No distribution installs the MCP feature, so no tool set has tools that come and go outside a
+  test.
+
 ## Out of scope
 
 - What each option of a package means. The package's own design says so.
 - The words of the prompts and the starter rules.
-
-## Build order
-
-1. Add a plain `outbox` to the kernel, and drop `createDeferred`. Two tests of the timers package
-   import it too.
-2. Build `apps/small` with its policy and sign-in alone, and keep its first-hour test passing as
-   each piece lands.
-3. Turn `apps/nixie` into the one function, on the parts that exist, with the lint rule.
-4. Move each row of the table above to its home, one at a time, with its tests.
-5. Finish the first hour once scripts, secrets and sends are built.
-
-**Write these tests first:**
-
-- `it signs in to the small distribution with a host code, and asks nobody`
-- `it builds the distribution with no file, process or network`
-
-## Done when
-
-- [ ] The first hour passes on the small distribution, which imports nothing from `apps/nixie`.
-- [ ] `nixie/assemble-once` passes on both distributions.
-- [ ] `apps/nixie` opens no file, socket or process outside its entry point, and a lint rule holds
-      it.
-- [ ] Leaving any one feature out of `apps/nixie` leaves a nixie that builds and starts, or a type
-      error that names the port.
-- [ ] Every v1 test named above passes on v2.

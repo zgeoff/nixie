@@ -119,7 +119,7 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
               rows: [...small.capabilities.rows, ...GARDEN_ROWS],
               callers: [...small.capabilities.callers, 'screen'],
             },
-            policy: signedIn.guard((_wired, input) => Promise.resolve(decide(input, runsFreely))),
+            policy: (_wired, input) => Promise.resolve(decide(input, runsFreely)),
           },
         };
       },
@@ -179,7 +179,12 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
     stack.defer(async () => {
       listening.endRequests();
 
-      await listening.stop();
+      const stopping = listening.stop();
+
+      // The stop gives a client that was cut off a moment on this clock, which only a test moves.
+      parts.clock.advance(1000);
+
+      await stopping;
     });
 
     listening.attach({

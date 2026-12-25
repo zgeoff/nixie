@@ -48,6 +48,7 @@ export function buildToolLister(
       tx.append({
         kind: MCP_KINDS.listed,
         subject: { type: SERVER_SUBJECT_TYPE, id: server.connectionID },
+        copies: [],
         payload: { tools: [...tools] },
       }),
     );

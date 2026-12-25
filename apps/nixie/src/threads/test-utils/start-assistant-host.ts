@@ -15,13 +15,14 @@ import {
   waitForQuiet,
 } from '@heynixie/kernel/test-utils';
 import { createRules, renderHeld } from '@heynixie/rules';
+import type { Grant } from '@heynixie/rules';
 import { search } from '@heynixie/search';
 import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
 import { createTasks } from '@heynixie/tasks';
 import { threads } from '@heynixie/threads';
 import type { PastedSpan, Recent } from '@heynixie/threads';
 import { buildChores, buildYard } from '@heynixie/threads/test-utils';
-import { createTime } from '@heynixie/time';
+import { TIME_OPERATIONS, createTime } from '@heynixie/time';
 import { timers } from '@heynixie/timers';
 import { createToolSurface } from '@heynixie/tool-surface';
 import invariant from 'tiny-invariant';
@@ -80,7 +81,7 @@ const SERVERS = toBroughtReach('market');
 
 // What each kind of thread may do, as the app's capabilities table says it.
 const COLUMNS = new Map([
-  ['conversation', [...WORK, ...TRIGGERS, ...WAITS, ...STEERS_TASKS, 'rules.grant-task']],
+  ['conversation', [...WORK, ...TRIGGERS, ...WAITS, ...STEERS_TASKS, 'rules.grant']],
   [
     'tasks',
     [...WORK, SERVERS, ...TRIGGERS, ...WAITS, 'tasks.send', 'tasks.end', 'kernel.withdraw'],
@@ -182,10 +183,12 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       maxMandateHours: 24,
       consent: buildNixieConsent(ACTORS, { canTap: false, isPresent: () => false }),
       readZone,
-      readTask: async (wired, taskID) => {
-        const grant = await tasks.readTaskGrant(wired, taskID);
+      grants: {
+        read: async (wired, subject): Promise<Grant | null> => {
+          const grant = await tasks.readTaskGrant(wired, subject);
 
-        return grant === null ? null : { ...grant, actorID: ASSISTANT.id };
+          return grant === null ? null : { ...grant, actorID: ASSISTANT.id };
+        },
       },
     });
 
@@ -209,15 +212,16 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
           })),
       ],
       renderSystem: (_wired, task) => Promise.resolve(`You are the task "${task.name}".`),
+      time: TIME_OPERATIONS,
       ownerName: 'your human',
       isOwner: (actor) => actor.id === USER.id,
       findPrice: () => Promise.resolve(prices.dollarsEach),
       hasPrices: () => Promise.resolve(prices.dollarsEach !== null),
       wakeLimit,
       rules: {
-        readProposal: (wired, grant) =>
-          rules.readTaskProposal(wired, { ...grant, actorID: ASSISTANT.id }),
-        takeBack: rules.takeBackTask,
+        readProposal: (wired, task, grant) =>
+          rules.readGrantProposal(wired, task, { ...grant, actorID: ASSISTANT.id }),
+        takeBack: rules.takeBackGrant,
       },
     });
 
@@ -251,7 +255,8 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
             send: () => Promise.reject(new Error('the scripted model sends nothing')),
           }),
       },
-      surfaces: [createToolSurface({ startsLoaded: options.startsLoaded ?? 'all' })],
+      startsLoaded: options.startsLoaded ?? 'all',
+      surfaces: [createToolSurface()],
       toolWording: TOOL_WORDING,
       threadNames: async (wired, threadID) => {
         const taskName = await tasks.readTaskName(wired, threadID);
@@ -264,6 +269,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       words: createModelWords({
         readZone,
         files: {
+          subjectType: filing.readThreadFile.subjectType,
           readInfo: (threadID, fileID, wired) => {
             if (fileReads.isBroken) {
               fileReads.failed += 1;
@@ -589,7 +595,7 @@ function buildDevices() {
 
   const kit = defineFeature<object>()({
     name: 'devices',
-    subjects: { session: { shortIDPrefix: 'ses' } },
+    subjects: { session: { shortIDPrefix: 'ses', forget: 'plain' } },
     migrations: [],
     uses: { messages: threads.messages.use({ nudge }) },
   });

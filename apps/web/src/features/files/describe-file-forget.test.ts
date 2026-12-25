@@ -2,13 +2,15 @@ import { expect, test } from 'bun:test';
 import type { OutputOf } from '@heynixie/contract';
 import { runRead } from '../../system/act/run-read.ts';
 import type { ReadAct } from '../../system/modules/types.ts';
-import { buildMockActionRecord } from '../../system/test-utils/build-mock-action-record.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { describeFileForget } from './describe-file-forget.ts';
 
 type FileFacts = OutputOf<'files.list'>['files'][number];
 
-function setupTest(files: readonly Pick<FileFacts, 'name' | 'madeWith'>[], next: number | null) {
+function setupTest(
+  files: readonly Pick<FileFacts, 'name' | 'madeWith'>[],
+  next: number | null = null,
+) {
   const stub = buildStubNixie({
     'files.list': {
       files: files.map((file, index) => ({
@@ -17,408 +19,79 @@ function setupTest(files: readonly Pick<FileFacts, 'name' | 'madeWith'>[], next:
         bytes: 8,
         durationMs: null,
         savedAtMs: 0,
-        feature: 'code',
+        feature: 'garden',
         threadID: 'conversation',
         ...file,
       })),
       next,
     },
-    'conversation.read': [
-      {
-        messageID: 'msg-1',
-        atMs: 0,
-        author: { kind: 'sender', sender: 'code' },
-        state: 'present',
-        text: 'The plan.',
-        files: ['file-0'],
-      },
-    ],
   });
 
   const read: ReadAct = (name, input) => runRead(stub.nixie, name, input);
 
-  return {
-    read,
-    calls: stub.calls,
-    describe: (
-      type: string,
-      id: string,
-      openedPrivateResult?: OutputOf<'kernel.result'>['result'],
-    ) => describeFileForget({ type, id }, read, openedPrivateResult),
-
-    // Sets the one action that nixie knows, and what came back from it.
-    setAction: (
-      record: Parameters<typeof buildMockActionRecord>[0],
-      result: OutputOf<'kernel.result'>['result'],
-    ) => {
-      stub.updateValue('kernel.activity', {
-        records: [buildMockActionRecord({ id: 'action-1', ...record })],
-        nextAfterSeq: 1,
-        nextBeforeSeq: null,
-        hasMore: false,
-        isStoppedEarly: false,
-      });
-
-      stub.updateValue('kernel.result', {
-        result,
-        input: { kind: 'present', value: {} },
-        card: null,
-      });
-    },
-  };
+  return { describe: (type: string, id: string) => describeFileForget({ type, id }, read) };
 }
 
-test('it forgets the whole code run of a file, and names every file that goes', async () => {
-  const run = { type: 'code.run', id: 'run-1' };
-
-  const ctx = setupTest(
-    [
-      { name: 'plan.csv', madeWith: run },
-      { name: null, madeWith: run },
-    ],
-    null,
-  );
-
-  const described = await ctx.describe('files.file', 'file-0');
-
-  expect(described).toStrictEqual({
-    lines: [
-      {
-        sentence:
-          'A code run wrote this file, so nixie forgets the whole run: its output, each message that sent one of its files, and every file it wrote:',
-        items: ['plan.csv', 'a file with a damaged record'],
-      },
-      {
-        sentence:
-          'If another code run read one of them, that run loses what it printed. The files that it wrote stay, and may still hold the words.',
-        items: [],
-      },
-    ],
-    forget: { operation: 'code.forget', input: { run: 'run-1' } },
-  });
-});
-
-test('it says when a code run wrote more files than it names', async () => {
-  const ctx = setupTest([{ name: 'plan.csv', madeWith: { type: 'code.run', id: 'run-1' } }], 40);
-
-  const described = await ctx.describe('files.file', 'file-0');
-
-  expect(described?.lines[1]).toStrictEqual({
-    sentence: 'It wrote more files than these.',
-    items: [],
-  });
-});
-
 test.each([
-  ['threads.message', 'The message that brought it stays.'],
-  ['garden.bed', 'What it came from stays.'],
-])('it forgets a file made with a %s alone', async (type, sentence) => {
-  const ctx = setupTest([{ name: 'fence.png', madeWith: { type, id: 'source-1' } }], null);
-
-  const described = await ctx.describe('files.file', 'file-0');
-
-  expect(described).toStrictEqual({
-    lines: [
-      { sentence: 'Each message in which nixie sent it goes too.', items: [] },
-      {
-        sentence:
-          'If a code run read it, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
-        items: [],
-      },
-      { sentence, items: [] },
-    ],
-  });
-});
-
-test('it says that the messages which sent a file go with it, when nothing says where it came from', async () => {
-  const ctx = setupTest([{ name: 'fence.png', madeWith: null }], null);
-
-  const described = await ctx.describe('files.file', 'file-0');
-
-  expect(described).toStrictEqual({
-    lines: [
-      { sentence: 'Each message in which nixie sent it goes too.', items: [] },
-      {
-        sentence:
-          'If a code run read it, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
-        items: [],
-      },
-    ],
-  });
-});
-
-test.each([
-  [
-    'threads.message',
-    'msg-1',
-    'The files it brought go too. A message in which nixie sent one of them stays, without the file:',
-    [
-      'If a code run read one of them, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
-    ],
-  ],
-  [
-    'code.run',
-    'run-1',
-    'A code run wrote these files, and they stay with the run. To forget the run, forget one of them on the Files page:',
-    [],
-  ],
-  ['garden.bed', 'bed-1', 'These files stay:', []],
+  ['garden.bed', []],
+  ['threads.message', [{ sentence: 'The message that brought it stays.', items: [] }]],
 ])(
-  'it says what a forgotten message does to its file made with a %s',
-  async (type, id, sentence, more) => {
-    const ctx = setupTest([{ name: 'plan.csv', madeWith: { type, id } }], null);
+  'it says what a forget of a file made with a %s takes, and names what made it',
+  async (type, more) => {
+    const madeWith = { type, id: 'source-1' };
+    const ctx = setupTest([{ name: 'fence.png', madeWith }]);
 
-    const described = await ctx.describe('threads.message', 'msg-1');
+    const described = await ctx.describe('files.file', 'file-0');
 
     expect(described).toStrictEqual({
-      lines: [
-        { sentence, items: ['plan.csv'] },
-        ...more.map((line) => ({ sentence: line, items: [] })),
-      ],
+      lines: [{ sentence: 'Each message in which nixie sent it goes too.', items: [] }, ...more],
+      madeWith,
     });
   },
 );
 
-test('it says nothing of a subject that holds no file', async () => {
-  const ctx = setupTest([], null);
+test('it says that the messages which sent a file go with it, when nothing says where it came from', async () => {
+  const ctx = setupTest([{ name: 'fence.png', madeWith: null }]);
 
-  const described = await ctx.describe('notebook.note', 'note-1');
+  const described = await ctx.describe('files.file', 'file-0');
 
-  expect(described).toBeNull();
+  expect(described).toStrictEqual({
+    lines: [{ sentence: 'Each message in which nixie sent it goes too.', items: [] }],
+  });
 });
 
-test('it still forgets the whole code run when its other files do not load', async () => {
-  const ctx = setupTest([{ name: 'plan.csv', madeWith: { type: 'code.run', id: 'run-1' } }], null);
+test('it names the files that go with the message that brought them, and says when there are more', async () => {
+  const madeWith = { type: 'threads.message', id: 'msg-1' };
 
-  const described = await describeFileForget({ type: 'files.file', id: 'file-0' }, (name, input) =>
-    'madeWith' in input ? Promise.reject(new Error('no answer')) : ctx.read(name, input),
+  const ctx = setupTest(
+    [
+      { name: 'plan.csv', madeWith },
+      { name: null, madeWith },
+    ],
+    40,
   );
+
+  const described = await ctx.describe('threads.message', 'msg-1');
 
   expect(described).toStrictEqual({
     lines: [
       {
         sentence:
-          'A code run wrote this file, so nixie forgets the whole run: its output, each message that sent one of its files, and every file it wrote:',
-        items: [],
+          'The files it brought go too. A message in which nixie sent one of them stays, without the file:',
+        items: ['plan.csv', 'a file with a damaged record'],
       },
-      { sentence: 'nixie could not list the files it wrote.', items: [] },
-      {
-        sentence:
-          'If another code run read one of them, that run loses what it printed. The files that it wrote stay, and may still hold the words.',
-        items: [],
-      },
+      { sentence: 'It brought more files than these.', items: [] },
     ],
-    forget: { operation: 'code.forget', input: { run: 'run-1' } },
   });
 });
 
-test('it forgets the whole code run from its action, and names every file that goes', async () => {
-  const run = { type: 'code.run', id: 'run-1' };
-  const ctx = setupTest([{ name: 'plan.csv', madeWith: run }], null);
+test.each(['threads.message', 'notebook.note'])(
+  'it says nothing of a %s that brought no file',
+  async (type) => {
+    const ctx = setupTest([]);
 
-  ctx.setAction(
-    { operation: 'code.run', result: 'done' },
-    { kind: 'done', actionID: 'action-1', value: { kind: 'ran', run: 'run-1' } },
-  );
+    const described = await ctx.describe(type, 'source-1');
 
-  const described = await ctx.describe('kernel.action', 'action-1');
-
-  expect(described).toStrictEqual({
-    lines: [
-      {
-        sentence:
-          'nixie forgets the whole code run: its output, each message that sent one of its files, and every file it wrote:',
-        items: ['plan.csv'],
-      },
-      {
-        sentence:
-          'If another code run read one of them, that run loses what it printed. The files that it wrote stay, and may still hold the words.',
-        items: [],
-      },
-    ],
-    forget: { operation: 'code.forget', input: { run: 'run-1' } },
-  });
-});
-
-test('it says that messages may go too when the list names no file of a code run', async () => {
-  const ctx = setupTest([], null);
-
-  ctx.setAction(
-    { operation: 'code.run', result: 'done' },
-    { kind: 'done', actionID: 'action-1', value: { kind: 'ran', run: 'run-1' } },
-  );
-
-  const described = await ctx.describe('kernel.action', 'action-1');
-
-  expect(described).toStrictEqual({
-    lines: [
-      {
-        sentence:
-          'nixie forgets the whole code run: what it printed, any full copy of a long output, and each message that sent one.',
-        items: [],
-      },
-      {
-        sentence:
-          'If another code run read a full copy, that run loses what it printed. The files that it wrote stay, and may still hold the words.',
-        items: [],
-      },
-    ],
-    forget: { operation: 'code.forget', input: { run: 'run-1' } },
-  });
-});
-
-test.each<{ name: string; result: OutputOf<'kernel.result'>['result']; sentence: string }>([
-  {
-    name: 'is gone',
-    result: {
-      kind: 'failed',
-      actionID: 'action-1',
-      reason: 'the result of this action expired: it is old enough that it was removed',
-    },
-    sentence:
-      'The result of this run is gone already, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. If the run wrote a file, forget that file on the Files page to take those too.',
-  },
-  {
-    name: 'is private',
-    result: { kind: 'done', actionID: 'action-1', value: null, isPrivate: true },
-    sentence:
-      'The result of this run is private, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. To take those too, choose Keep, press Show private, and then forget it.',
-  },
-])(
-  'it takes the action alone, and says what stays, when the result of a code run $name',
-  async (row) => {
-    const ctx = setupTest([], null);
-
-    ctx.setAction({ operation: 'code.run', result: 'done' }, row.result);
-
-    const described = await ctx.describe('kernel.action', 'action-1');
-
-    expect(described).toStrictEqual({ lines: [{ sentence: row.sentence, items: [] }] });
+    expect(described).toBeNull();
   },
 );
-
-test.each([
-  {
-    name: 'a code run that waits for an answer',
-    operation: 'code.run',
-    result: 'asked' as const,
-  },
-  { name: 'a code run that failed', operation: 'code.run', result: 'failed' as const },
-  { name: 'a code run that was refused', operation: 'code.run', result: 'refused' as const },
-  { name: 'a code run that never ran', operation: 'code.run', result: 'denied' as const },
-  { name: 'another action', operation: 'garden.water', result: 'done' as const },
-])('it says nothing of $name', async (row) => {
-  const ctx = setupTest([], null);
-
-  ctx.setAction(
-    { operation: row.operation, result: row.result },
-    { kind: 'done', actionID: 'action-1', value: { kind: 'ran', run: 'run-1' } },
-  );
-
-  await expect(ctx.describe('kernel.action', 'action-1')).resolves.toBeNull();
-});
-
-test('it says what stays when a code run finishes while you decide', async () => {
-  const ctx = setupTest([], null);
-
-  ctx.setAction({ operation: 'code.run', result: 'preparing' }, null);
-
-  const described = await ctx.describe('kernel.action', 'action-1');
-
-  expect(described).toStrictEqual({
-    lines: [
-      {
-        sentence:
-          'This code run is still going. If it finishes before you forget it, any file it wrote and any full copy of a long output stay. To take them too, choose Keep, and forget it once it has finished.',
-        items: [],
-      },
-    ],
-  });
-});
-
-test('it says that files may stay when nixie cannot read what came back from a code run', async () => {
-  const ctx = setupTest([], null);
-
-  ctx.setAction(
-    { operation: 'code.run', result: 'done' },
-    { kind: 'done', actionID: 'action-1', value: { kind: 'ran', run: 'run-1' } },
-  );
-
-  const described = await describeFileForget(
-    { type: 'kernel.action', id: 'action-1' },
-    (name, input) =>
-      name === 'kernel.result' ? Promise.reject(new Error('no answer')) : ctx.read(name, input),
-  );
-
-  expect(described).toStrictEqual({
-    lines: [
-      {
-        sentence:
-          "nixie couldn't check what this run wrote, so its files may stay. You can forget them on the Files page.",
-        items: [],
-      },
-    ],
-  });
-});
-
-test('it forgets the whole code run from the private result that you opened', async () => {
-  const ctx = setupTest([], null);
-
-  ctx.setAction(
-    { operation: 'code.run', result: 'done' },
-    { kind: 'done', actionID: 'action-1', value: null, isPrivate: true },
-  );
-
-  const described = await ctx.describe('kernel.action', 'action-1', {
-    kind: 'done',
-    actionID: 'action-1',
-    value: { kind: 'ran', run: 'run-1' },
-    isPrivate: true,
-  });
-
-  const reads = ctx.calls.map((call) => call.operation);
-
-  expect({ described, readsResult: reads.includes('kernel.result') }).toStrictEqual({
-    readsResult: false,
-    described: {
-      lines: [
-        {
-          sentence:
-            'nixie forgets the whole code run: what it printed, any full copy of a long output, and each message that sent one.',
-          items: [],
-        },
-        {
-          sentence:
-            'If another code run read a full copy, that run loses what it printed. The files that it wrote stay, and may still hold the words.',
-          items: [],
-        },
-      ],
-      forget: { operation: 'code.forget', input: { run: 'run-1' } },
-    },
-  });
-});
-
-test('it says that a private result is closed when what you opened came before the code run ended', async () => {
-  const ctx = setupTest([], null);
-
-  ctx.setAction(
-    { operation: 'code.run', result: 'done' },
-    { kind: 'done', actionID: 'action-1', value: null, isPrivate: true },
-  );
-
-  const described = await ctx.describe('kernel.action', 'action-1', {
-    kind: 'sending',
-    actionID: 'action-1',
-    sendID: 'send-1',
-  });
-
-  expect(described).toStrictEqual({
-    lines: [
-      {
-        sentence:
-          'The result of this run is private, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. To take those too, choose Keep, press Show private, and then forget it.',
-        items: [],
-      },
-    ],
-  });
-});

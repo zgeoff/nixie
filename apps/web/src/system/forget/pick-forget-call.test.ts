@@ -31,7 +31,7 @@ test("it runs the owner's own forget over the kernel's", () => {
   });
 });
 
-test('it runs what the owner described over its own forget', () => {
+test("it runs what a module described over the owner's own forget", () => {
   const ctx = setupTest();
   const whole = { operation: 'code.forget', input: { run: 'run-1' } } as const;
   const picked = pickForgetCall(ctx.subject, ctx.garden, [whole]);
@@ -39,7 +39,7 @@ test('it runs what the owner described over its own forget', () => {
   expect(picked).toStrictEqual(whole);
 });
 
-test('it runs nothing when two forgets were given', () => {
+test('it runs nothing when two forgets were described', () => {
   const ctx = setupTest();
   const one = { operation: 'code.forget', input: { run: 'run-1' } } as const;
   const other = { operation: 'code.forget', input: { run: 'run-2' } } as const;

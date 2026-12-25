@@ -7,30 +7,36 @@ reads the same record when you ask it what happened.
 The working line says what the assistant is doing now. It's one short phrase beside the spinner,
 such as "Sorting the seed list by colour…", which a small model writes while a long turn goes on.
 
+The page is built. The working line is not.
+
 ## The whole feature in code
 
 The page adds no operation. It reads the kernel's own:
 
 ```ts
 await nixie.act('kernel.activity', { newestFirst: true, limit: 200 }); // a page of the list
-await nixie.act('kernel.activity', { actionID }); // one row, however old, for a link to it
+
 await nixie.act('kernel.result', { actionID }); // its input and result, once you open it
 await nixie.act('kernel.result', { actionID, showPrivate: true }); // private words, noted
-await nixie.act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } });
 ```
 
-The working line is a small feature that a distribution can leave out:
+The working line is a small feature that a distribution can leave out. All of it is new:
 
 ```ts
 export function createWorkingLine(options: WorkingLineOptions) {
   const asks = agent.asks.use();
-  const kit = defineFeature()({ name: 'workingline', uses: { asks } });
+  const kit = defineFeature()({
+    name: 'workingline',
+    subjects: {},
+    migrations: [],
+    uses: { asks },
+  });
   const turns = createOpenTurns(options); // in memory: the open turns, each with its line
 
   const write = {
     name: 'write',
     everyMs: 3000, // reads nothing while nobody watches a turn that used a tool
-    runsWhileHeld: true, // your own turn goes on in a pause
+    runsWhileHeld: true, // a turn under way finishes in a pause
     wakesOn: { forgets: true },
     work: async (ctx) => {
       for (const turn of turns.listWatched()) {
@@ -72,22 +78,26 @@ The line is off until you pick the small model on [the models page](./models.md)
 
 ## What changes from v1, and why
 
-- **Private words are hidden, and you can open them.** v1 leaves the words of a private note out of
-  the record. nixie notes each time you open them.
+- **One page lists every action.** v1 shows what the assistant did in the thread where it did it. In
+  v2 every action goes through one record in the kernel, so one list can show them all.
+- **Private words are hidden, and you can open them.** This was asked for. v1 leaves the words of a
+  private note out of the record. nixie notes each time you open them.
 - **You can forget an action that hasn't happened yet.** The forget withdraws its card and drops a
-  send that hasn't left. In v1 you cancel the action first.
+  send that hasn't left. This was asked for. In v1 you cancel the action first.
+- **One page, "What keeps failing", lists the work in the background that fails again and again.**
+  This was asked for.
 - **The working line uses the model that you pick for all small requests.** In v1 the line has a
-  model of its own.
+  model of its own. In v2 every feature asks the small model through the agent.
 - **The line knows only the name of a tool that still runs.** v1's line also reads what the call was
-  given, so it can say more about a long one.
+  given, so it can say more about a long one. nixie learns whether a call is private only when it
+  ends.
 - **No spending stop silences the line,** because nixie has
   [no overall stop](../../decisions/0012-spending-stop.md).
 
-There are two additions. You can forget any action from its row, a task's too, where v1 offers it on
-a result in the conversation. An answered card links to the row of its action.
-
 Everything else stays as in v1. These behaviours are easy to miss:
 
+- You forget a result in the conversation, where the assistant got it. The activity page and a
+  task's page have no forget.
 - The line appears 6 seconds into a turn, then changes at most every 15 seconds, and only when the
   assistant has done something new.
 - It stays away while a card of the thread waits for you, and for the rest of a turn once anything
@@ -106,7 +116,7 @@ const workingLine = createWorkingLine({
   clock,
   readCalls: agent.readCalls,
   readWaitingQuestions: ports.readWaitingQuestions, // the kernel's, for the open cards
-  readPersona: instructing.readPersona, // the instructions feature's
+  readPersona: instructing.readPersona, // NEW, the instructions feature's
   watchers: live.watchers,
   writeLine: live.previewsFor('workingline'),
 });
@@ -122,42 +132,27 @@ No rule or grant names the working line, because nobody calls it.
 
 ### A row
 
-- The forget sits below the result, in the part of the page that shows an action's contents. The
-  conversation opens a tool with the same part, so it gets the forget as well. An approval card
-  shows the input alone, and offers no forget.
-- The confirmation is the web client's own, and asks each module what goes along. For a call that
-  the assistant made, it also says "What nixie wrote to make this call stays in its own record." For
-  a code run it says "The program stays in nixie's own record, and the caption of each file it sent
-  stays too." in its place. The line comes before the general one about other text that repeats the
-  words. The confirmation looks up the action itself, so a tool in the conversation shows the same
-  line.
-- Forgetting a code run from its row takes the whole code run, with each file it wrote, as it does
-  on the [Files page](./files.md). The confirmation names each file before you press, because no
-  file comes back. The files module reads the code run from the action's result, and its
-  `describeForget` gives `code.forget` as the action to run. The page hands each module the result
-  that you opened there, as `describeForget(subject, read, openedPrivateResult)`.
-  `openedPrivateResult` is `null` unless you opened a private result, so nixie never reads one a
-  second time. A module reads any other result by itself. No module owns the actions, so the page
-  takes the `forget` that a module gives for one. When two modules give one, the page forgets
-  nothing and says "nixie can't forget this, because two of its features each have their own way to
-  do it. Nothing was forgotten. This is a fault in nixie."
+- The conversation opens a tool with the same part of the page that shows a row's contents here. In
+  the conversation alone, a forget sits below the result. An approval card shows the input alone,
+  and offers no forget.
+- The confirmation is the web client's own, and asks each module what goes along.
+- Forgetting a code run there takes the whole code run, with each file it wrote, as it does on the
+  [Files page](./files.md). The confirmation names each file before you press, because no file comes
+  back. The code module reads the code run from the action's result, and its `describeForget` gives
+  `code.forget` as the action to run. Each module reads the result by itself, through
+  `describeForget(subject, read)`, which is built. No module owns the actions, so the page takes the
+  `forget` that the code module gives for one. Today the web client asks only the owner of a
+  subject, or of what it was made with, so taking it for an action is NEW.
 - Once the result of a code run is gone, the page can't tell which code run it was. The forget then
   takes the action alone. The confirmation says "The result of this run is gone already, so nixie
   forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a
-  long output. If the run wrote a file, forget that file on the Files page to take those too." A
-  private result that you haven't opened hides it too, because nixie records each time that you open
-  private words, and the page never does that by itself. The confirmation then says "private" in
-  place of "gone already", and that the whole code run goes when you open the result first. Once
-  this page shows the result, the forget takes the code run from what is on screen.
+  long output. If the run wrote a file, forget that file on the Files page to take those too."
 - While a code run is still going, nothing says yet which files it writes. The confirmation says
   "This code run is still going. If it finishes before you forget it, any file it wrote and any full
   copy of a long output stay. To take them too, choose Keep, and forget it once it has finished."
-- When the files module fails or takes over 5 seconds, the forget takes the action alone too. The
+- When the code module fails or takes over 5 seconds, the forget takes the action alone too. The
   confirmation says "nixie couldn't check what this run wrote, so its files may stay. You can forget
   them on the Files page."
-- A link to `/activity?action=<actionID>` opens the page with that one row, already open, above a
-  link to the whole list. When the action is unknown, the page says so. An answered card links
-  there.
 
 ### What nixie knows is on screen
 
@@ -165,7 +160,7 @@ The system half of the web client sends it, once for every page:
 
 ```ts
 // A page that shows a thread
-useShownThread('conversation'); // the web client's system half
+useShownThread('conversation'); // built, in the web client's system half
 
 // What the system half then sends, while the tab is visible and unlocked
 await nixie.live.show({ feedID, threadID: 'conversation' });
@@ -192,16 +187,16 @@ await nixie.live.show({ feedID, threadID: null }); // on a page with no thread
 - It asks nothing before the turn's first call.
 - A request runs beside the worker's rounds. A round that waited for it would leave an old line up
   for as long as 10 seconds after a card or a forget, on every thread.
-- `readCalls` reads every record of the thread, so nixie calls it only once to learn when the turn
-  began, and once for each request.
+- `readCalls` reads every record of the thread, so nixie calls it once to learn when the turn began,
+  and once for each request.
 - A card is open for the thread when the cause of a waiting question names the thread.
 - The turn is quiet when `tx.readLastForgetSeq()` is past the turn's `startedSeq`. The hourly expiry
   of results isn't a forget.
 - It drops an answer that is over 100 characters or on two lines. The ask itself drops one that was
   cut short or holds a known secret.
 - `writeLine({ threadID, value: null })` clears the line when a card opens, something is forgotten
-  or the turn ends. The page can't clear a task's line by itself, because the live feed carries the
-  conversation's turns alone.
+  or the turn ends. The page can't clear a task's line by itself, because the live feed tells it of
+  the conversation's turns alone.
 - Two tabs on one thread show the same line, from one request. nixie sends the line again to a tab
   that opens later or comes back, because the live feed replays nothing.
 - The conversation draws it beside its spinner, in place of words such as "Thinking…", and draws the
@@ -222,8 +217,7 @@ The instructions to the model:
   The assistant's turn never waits for it.
 - **You forget a mail while the model reads about it.** The ask ends as `forgotten`, and the thread
   stays quiet until its next turn. When the forget lands in the instant between the read of the
-  words and the start of the ask, the request still goes out with them, and with a persona that you
-  forgot just then. nixie then drops the line.
+  words and the start of the ask, the request still goes out with them. nixie then drops the line.
 - **A tool reads a page with instructions for the small model in it.** The line can repeat them. The
   line is plain text of 100 characters at most, with no link, and it goes when the turn ends.
 - **nixie restarts in a turn.** The line is gone, and the next step of the turn brings the thread
@@ -231,10 +225,15 @@ The instructions to the model:
 
 ## How it's built
 
-The page is built, with its rows, their contents, private words, the forget, the link to one row and
-the "What keeps failing" page. So is the conversation's working line, and the `bun verify` map for
-both. What is left is to draw the line on a task's page, once the [tasks](./tasks.md) feature builds
-that page.
+The list, its rows and their contents, private words, and the "What keeps failing" page with its
+notice are built. So are what is on screen, the ask and the read of a turn's calls. The conversation
+already says that it is on screen, and a task's page does so with [tasks](./tasks.md). These steps
+are left:
+
+1. Add the forget to an action's contents in the conversation.
+2. Build the `working-line` package, wire it, and draw the line in the conversation. The
+   [tasks](./tasks.md) feature draws it on a task's page.
+3. Write the `bun verify` map for activity, which has none.
 
 These v1 tests say what must still hold:
 
@@ -249,6 +248,6 @@ In the served browser and `bun verify`, these journeys prove it:
    is a time. Move to another page, and the count is 0.
 2. Hold a scripted turn open past 6 seconds with one tool call. The line shows. Forget something,
    and the line goes and stays away until the next turn.
-3. Follow a link to one action, open it and forget it. Its words are gone from the row, and from
-   what the assistant reads next. The call as the model wrote it stays in the transcript, because
+3. Open a tool in the conversation, and forget it. Its words are gone from the row, and from what
+   the assistant reads next. The call as the model wrote it stays in the transcript, because
    [a forget is narrow](../../decisions/0072-forget-is-narrow.md).

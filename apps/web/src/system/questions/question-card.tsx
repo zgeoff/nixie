@@ -180,6 +180,8 @@ const noteField = css({ display: 'flex', flexBasis: '100%', flexDirection: 'colu
 export function QuestionCard(props: QuestionCardProps): ReactNode {
   const question = props.question;
   const answerPress = usePress('kernel.answer', question);
+
+  // oxlint-disable-next-line nixie/declared-names -- a ruling offers a rule and names no operation that saves it
   const rulePress = usePress('rules.change', question);
   const queryClient = useQueryClient();
   const modules = useWebModules();

@@ -3,7 +3,7 @@ import { createRoute } from '@tanstack/react-router';
 import type { WebModule } from '../../system/modules/types.ts';
 import { RemindersPage } from './reminders-page.tsx';
 
-export const remindersModule: WebModule = {
+export const remindersModule: WebModule<'reminders'> = {
   name: 'reminders',
   nav: [{ label: 'Reminders', to: '/reminders' }],
   needs: ['reminders.list'],
