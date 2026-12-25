@@ -46,6 +46,9 @@ export interface KernelTestTargetOptions<Features extends readonly Feature[]> {
   };
   readonly policy?: Policy;
 
+  // The clock of the import and of each host that startImported starts, for a test that moves it.
+  readonly clock?: ReturnType<typeof manualClock>;
+
   // The way out to a stand-in for an outside system. Left out, nothing is reached.
   readonly network?: PassNetwork;
 }
@@ -55,7 +58,7 @@ export interface KernelTestTargetOptions<Features extends readonly Feature[]> {
 export function createKernelTestTarget<const Features extends readonly Feature[] = readonly []>(
   options: KernelTestTargetOptions<Features> = {},
 ): KernelTestTarget<Features> {
-  const clock = manualClock(1_900_000_000_000);
+  const clock = options.clock ?? manualClock(1_900_000_000_000);
   const ids = createTestIDs();
 
   const plan = (actors: TestActors): HostPlan<Features | readonly []> => {

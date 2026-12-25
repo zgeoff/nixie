@@ -180,6 +180,12 @@ const searchURL = buildSetting(
   (value) => (URL.parse(value)?.protocol === 'https:' ? value : null),
 );
 
+// The token of the mailbox goes with each request, so no other origin may take one.
+const mailSessionURL = buildSetting(
+  'must be an address at https://api.fastmail.com, because nixie sends the token of your mailbox there',
+  (value) => (URL.parse(value)?.origin === 'https://api.fastmail.com' ? value : null),
+);
+
 const registry = buildSetting(
   'must be the https address of an npm registry, such as https://registry.npmjs.org',
   parseRegistry,
@@ -297,6 +303,8 @@ export const nixieEnvSchema = z.object({
   NIXIE_WEB_FETCH_SECRET_TYPED_URL_COVERS: typedURLCovers,
   NIXIE_SEARCH_PRICE_MICROS: count,
   NIXIE_SEARCH_API_URL: searchURL,
+  NIXIE_MAIL_HOST_POLL_INTERVAL: duration,
+  NIXIE_MAIL_SESSION_URL: mailSessionURL,
   NIXIE_GOOGLE_GMAIL_POLL_INTERVAL: duration,
   NIXIE_GOOGLE_BREAK_NOTICE: duration,
   NIXIE_WAKE_RULES_WINDOW: duration,
