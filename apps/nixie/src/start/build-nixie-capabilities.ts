@@ -113,18 +113,25 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'scripts.run': scripters,
     'scripts.result': ['you', ...scripters],
     'scripts.stop': ['you', ...scripters],
-    'tasks.create': ['you', 'conversation', 'calls'],
-    'tasks.list': ['you', 'conversation', 'calls', 'reader'],
-    'tasks.stop': ['you', 'conversation', 'host'],
+    'tasks.create': ['you', ...callers],
+    'tasks.change': ['you', 'conversation'],
+    'tasks.list': ['you', ...callers, 'reader'],
+    'tasks.read': ['you', 'conversation', 'host'],
+    'tasks.runs': ['you', 'conversation'],
+    'tasks.stop': ['you', 'conversation', 'tasks', 'host'],
 
-    // Only what starts a task picks its model.
-    'models.list-for-tasks': ['conversation'],
+    // Only what starts a task picks its model, so a task gets it with tasks.create alone.
+    'models.list-for-tasks': threads,
     'tasks.message': ['conversation', 'calls'],
     'tasks.questions': ['you', 'conversation'],
 
     // Each shares its tool name with tasks.message, so only one of the three goes to each caller.
     'tasks.send': ['tasks'],
     'tasks.post': ['you'],
+
+    // What the assistant changed, and the way back, which the conversation shows you.
+    'tasks.notices': ['you'],
+    'tasks.undo': ['you'],
 
     // Only an ongoing task ends itself. Anyone else stops it.
     'tasks.end': ['tasks'],
@@ -274,9 +281,8 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'code.forget': ['you'],
     'code.read-sent': ['you'],
     'tasks.forget': ['you'],
-    'tasks.raise-limits': ['you'],
-    'tasks.limits': ['you'],
-    'tasks.set-limits': ['you'],
+    'tasks.read-wake-limit': ['you'],
+    'tasks.set-wake-limit': ['you'],
     'kernel.answer': ['you', 'host'],
     'kernel.mark-seen': ['you'],
     'kernel.questions': ['you', 'host'],

@@ -22,6 +22,7 @@ export function toMessage(
     wakesAtMs: row.wakes === 1 ? Math.max(row.wakes_at_ms, row.at_ms) : null,
     ...(dueAtMs === null ? {} : { dueAtMs }),
     from: toSender(row),
+    ...(row.about_thread_id === null ? {} : { about: row.about_thread_id }),
     ...(said?.isCutShort === true ? { isCutShort: true } : {}),
     [typeKey]: types.get(row.type) ?? null,
   };

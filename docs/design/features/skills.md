@@ -113,7 +113,7 @@ export function skills(options: SkillsOptions) {
 const readListed = async (wired: WiredRead, threadID: string) =>
   threadID === CONVERSATION_THREAD_ID || isCallThreadID(threadID)
     ? 'all'
-    : tasked.readTaskSkills(wired, threadID); // NEW, tasks'
+    : tasked.readTaskSkills(wired, threadID);
 
 const skilling = skills({
   isOwner, // what anyone else writes is the assistant's
@@ -132,7 +132,7 @@ agent.create({
 // wired is for the list of the thread. The agent asks a context source after the read that listed
 // the sources has ended, so each ask takes a read of its own
 host.readPorts((wired) => skilling.catalog(wired, query, signal));
-createTasks({ pickSkills: skilling.pickNamed, … }); // NEW
+createTasks({ pickSkills: skilling.pickNamed, … });
 code({ readSkill: skilling.readFolder, … });
 
 // Who may call what
@@ -365,12 +365,7 @@ like this:
   `skills.write` beside an edit or a retirement that a rule allows, and the rule then allows a plain
   write too. It names `skills.restore` beside a retirement, because v1's rule on one covers bringing
   a skill back.
-
-The steps left:
-
-1. Give a task the skills it names, once tasks has `readTaskSkills` and calls `pickNamed`. Until
-   then a task has none. The import then brings a task's own list, and turns `devices:widgets` in it
-   into `screens:widgets`.
+- It brings a task's own list, and turns `devices:widgets` in it into `screens:widgets`.
 
 These v1 tests on `main` hold the behaviour that v2 carries over:
 

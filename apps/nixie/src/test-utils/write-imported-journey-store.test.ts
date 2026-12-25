@@ -558,7 +558,9 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
   const listedReminder = z.object({ name: z.string(), state: z.string() });
   const readNote = z.object({ kind: z.literal('note'), body: z.string() });
   const notesJSON: unknown = JSON.parse(resultOf('toolu_notes') ?? 'null');
-  const tasksJSON: unknown = JSON.parse(resultOf('toolu_tasks') ?? 'null');
+
+  // What each task is about stands in a block of its own, after the JSON on the first line.
+  const tasksJSON: unknown = JSON.parse(resultOf('toolu_tasks')?.split('\n')[0] ?? 'null');
   const remindersJSON: unknown = JSON.parse(resultOf('toolu_reminders') ?? 'null');
 
   // the title of each linked note follows the note's own line, in a block for text from outside

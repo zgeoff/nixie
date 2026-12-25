@@ -27,7 +27,14 @@ const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'skills_edit',
   'skills_retire',
   'skills_write',
+  'tasks_change',
   'tasks_create',
+  'tasks_end',
+  'tasks_read',
+  'tasks_runs',
+  'tasks_stop',
+  'triggers_set',
+  'triggers_stop',
 ]);
 
 // The replies with a search before the first use of each tool that waits for one, as a real model has
