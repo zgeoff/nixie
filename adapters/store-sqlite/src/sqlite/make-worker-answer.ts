@@ -153,11 +153,20 @@ function runTransactionEnd(
   return runQuery(database, sql, []);
 }
 
+// Whether a text gives rows never changes, so a text known to give none is prepared once, by the run.
+const rowlessTexts = new Set<string>();
+
+const maxRowlessTexts = 4096;
+
 function runQuery(
   database: Database,
   sql: string,
   parameters: readonly SQLQueryBindings[],
 ): WorkerQueryResult {
+  if (rowlessTexts.has(sql)) {
+    return runRowless(database, sql, parameters);
+  }
+
   const statement = database.prepare(sql);
 
   try {
@@ -165,13 +174,27 @@ function runQuery(
       return { rows: statement.all(...parameters) };
     }
 
-    // Database.run runs every statement in the text, and a prepared statement runs only the first.
-    const changes = database.run(sql, [...parameters]);
+    if (rowlessTexts.size >= maxRowlessTexts) {
+      rowlessTexts.clear();
+    }
 
-    return { rows: [], changes: changes.changes, lastInsertRowid: changes.lastInsertRowid };
+    rowlessTexts.add(sql);
+
+    return runRowless(database, sql, parameters);
   } finally {
     statement.finalize();
   }
+}
+
+// Database.run runs every statement in the text, and a prepared statement runs only the first.
+function runRowless(
+  database: Database,
+  sql: string,
+  parameters: readonly SQLQueryBindings[],
+): WorkerQueryResult {
+  const changes = database.run(sql, [...parameters]);
+
+  return { rows: [], changes: changes.changes, lastInsertRowid: changes.lastInsertRowid };
 }
 
 function toWorkerError(error: unknown): WorkerError {
