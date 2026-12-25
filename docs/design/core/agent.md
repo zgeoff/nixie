@@ -110,7 +110,7 @@ clear part of each event, each field optional but zone
   agent.request-ended    cutBy 'restart' | 'forget' | 'user', retryAtMs
   agent.compacted        zone, null only in an import, cause, only 'threshold' so far, and tokensBefore. A read derives what the summary left
 sealed part
-  agent.opened           tools, as built: the whole form of each tool that started loaded or was carried in
+  agent.opened           tools, as built: the whole form of each tool that started loaded or was carried in, with its catalog
   agent.opened           groups, each with its name, about, isFromOutside and waiting
   agent.tool-use-ended   changed, loads (the whole form of each tool it loaded)
   agent.input            changed, from a late result
@@ -184,6 +184,7 @@ const words = createModelWords({ readZone: threading.readZone, files }); // file
 // holds the contract of AgentSurface, and of the step it gets.
 interface AgentOptions<Profile> {
   // …existing fields
+  startsLoaded: 'all' | readonly string[]; // what every tool set shows from the start, by operation
   surfaces: readonly AgentSurface[];
 }
 
@@ -263,10 +264,10 @@ sent with.
 
 ### Tools on demand
 
-- The digest that opens a new transcript covers the prompt and `loaded`, never `carried` or
-  `groups`.
+- The digest that opens a new transcript covers the prompt and `loaded`, never `carried`, `groups`
+  or the `catalog` of a tool, which lists what the tool can call.
 - The groups follow the opening's status lines. Later, the turn's news names the tools that came and
-  went.
+  went, and the names that a `catalog` gained or lost.
 - A result's `loads` are sent as it first held them, byte for byte, until its record goes. Their
   names outlive the words, so `readTools` gets them as `carried`. They carry over whenever a
   compaction, a changed prompt or model, an expiry or a forget opens a transcript. A fresh start
@@ -403,7 +404,7 @@ sent with.
 | Contract                                                                   | Owner                      | Who else must keep to it                 |
 | -------------------------------------------------------------------------- | -------------------------- | ---------------------------------------- |
 | `ToolOutcome`, `ModelRequest`, `ModelWords`, `AgentSurface`, `SurfaceStep` | agent                      | tool package, scripts, provider adapters |
-| the search, and what starts loaded                                         | tool package               | agent                                    |
+| the search by words, the areas, and the mark of what starts loaded         | agent                      | tool package, scripts                    |
 | `ChosenModel`, its `reaches`, `send`, and the wait's text                  | model providers            | agent                                    |
 | `cutBy`, `retryAtMs`, `ModelWait`                                          | agent                      | model providers                          |
 | `readZone`                                                                 | threads                    | agent, through `ModelWords`              |

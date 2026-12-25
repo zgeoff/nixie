@@ -63,7 +63,8 @@ const execute = createExecuteSurface({
 
 agent.create({
   …
-  surfaces: [createToolSurface({ startsLoaded }), execute.surface], // [execute.surface] alone is enough
+  startsLoaded, // what execute lists as functions. A script's help gives the rest
+  surfaces: [createToolSurface(), execute.surface], // [execute.surface] alone is enough
 });
 
 const features = [execute.feature, …];
@@ -72,8 +73,9 @@ const features = [execute.feature, …];
 No feature adds anything for this. A connected server's tool is there as soon as the thread may use
 it, and each action meets the same rules as a tool call. When 2 names read the same after a dot, a
 script gets neither, and the regular tools offer both. In the descriptions of nixie's own tools, the
-help that a script asks for calls you by `ownerName`, and names each tool that the script can call
-by its function, such as `nixie.tasks.create`.
+[list in `execute`](../../architecture/scripts.md#what-the-model-can-call) and the help that a
+script asks for call you by `ownerName`, and name each tool that the script can call by its
+function, such as `nixie.tasks.create`.
 
 ## Running code
 

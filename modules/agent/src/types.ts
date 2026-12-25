@@ -291,6 +291,10 @@ export interface ToolSpec {
   readonly name: string;
   readonly description: string;
   readonly inputSchema: JsonObject;
+
+  // What the tool can call, which the model reads after the description. A transcript keeps it as it
+  // opened, so a change to it opens no other, and the model hears the names that came and went.
+  readonly catalog?: { readonly text: string; readonly names: readonly string[] };
 }
 
 export interface ToolUse {
