@@ -330,6 +330,61 @@ test('it forgets an image on a second press, and then shows it as forgotten', as
   expect(rendered.getByText(/a message that quotes it may stay/u)).toBeInTheDocument();
 });
 
+test('it shows nothing it read before of an image that you open again, until it has read it again', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('images.list', { images: [ctx.buildListed('pond', null)], next: null });
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
+
+  const rendered = ctx.show('/images?all=true&image=pond');
+
+  await rendered.findByRole('heading', { name: 'Pond' });
+  await user.click(rendered.getByRole('button', { name: 'Close' }));
+
+  const tile = await rendered.findByRole('link', { name: 'Open An image with no name' });
+
+  const gate = ctx.hold('images.read');
+
+  await user.click(tile);
+  await rendered.findByText('Loading the image…');
+
+  expect(rendered.queryByRole('heading', { name: 'Pond' })).toBeNull();
+
+  gate.resolve();
+});
+
+test('it takes a forgotten image off the page when the read after the forget fails', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
+  ctx.updateValue('images.forget', { imageID: 'pond', mayLeaveQuotes: false });
+
+  const rendered = ctx.show('/images?image=pond');
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
+
+  await user.click(forget);
+
+  const confirm = rendered.getByRole('button', { name: 'Forget for good' });
+
+  await waitFor(() => {
+    expect(confirm).toBeEnabled();
+  });
+
+  ctx.updateResult('images.read', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  await user.click(confirm);
+  await rendered.findByText(/^The image did not load\./u);
+
+  expect(rendered.queryByRole('heading', { name: 'Pond' })).toBeNull();
+});
+
 test('it keeps the image when you press Keep', async () => {
   const user = userEvent.setup();
   const ctx = setupTest();

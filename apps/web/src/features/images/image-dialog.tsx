@@ -41,7 +41,9 @@ export function ImageDialog(props: ImageDialogProps): ReactNode {
   const nixie = useNixieClient();
   const ref = useRef<HTMLDialogElement>(null);
   const read = useQuery(buildImageQuery(nixie, props.imageID));
-  const found = read.data;
+
+  // After a read that failed, the image it had before may be forgotten.
+  const found = read.isError ? undefined : read.data;
 
   useEffect(() => {
     const element = ref.current;

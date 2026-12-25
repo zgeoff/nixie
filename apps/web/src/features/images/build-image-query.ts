@@ -26,5 +26,9 @@ export function buildImageQuery(nixie: NixieClient, imageID: string) {
         return forgotten;
       }
     },
+
+    // The image can be forgotten while no page shows it, so its name and prompt never wait in the
+    // cache for the next one.
+    gcTime: 0,
   });
 }

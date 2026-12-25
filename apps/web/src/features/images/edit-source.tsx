@@ -29,7 +29,9 @@ interface EditSourceLinkProps {
 function EditSourceLink(props: EditSourceLinkProps): ReactNode {
   const nixie = useNixieClient();
   const read = useQuery(buildImageQuery(nixie, props.imageID));
-  const source = read.data;
+
+  // After a read that failed, the image it had before may be forgotten.
+  const source = read.isError ? undefined : read.data;
   const known = source?.kind === 'forgotten' ? 'Forgotten' : 'another image';
 
   return (
