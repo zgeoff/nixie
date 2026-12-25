@@ -15,7 +15,7 @@ export function pickServiceRefusal(
 ): { message: string; hint: string } {
   const reason = redactAddresses(failure.message, serviceURL);
 
-  if (failure.code === 'machine-no-room') {
+  if (failure.code === 'machine-no-room' || failure.code === 'busy') {
     return {
       message: `the preview service refused: ${reason}`,
       hint: 'The preview itself is fine. Run the same command again in a few minutes.',

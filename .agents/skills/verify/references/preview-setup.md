@@ -14,9 +14,17 @@ previews already holds both, so check first with
 `test -n "$STICKYBEAK_URL" && test -n "$STICKYBEAK_TOKEN"`.
 
 Otherwise ask your caller for the address, and for the command that reads the token from their
-password manager. Run that command inside the assignment, such as
-`STICKYBEAK_TOKEN="$(<command>)" bun verify attach`, so the token is never printed, written to a
-file or pasted into the chat. Without both variables, report the preview check as blocked.
+password manager. Export both in the same shell call as your `bun verify` commands, with that
+command inside the token's assignment, so the token is never printed, written to a file or pasted
+into the chat:
+
+```bash
+export STICKYBEAK_URL=<address>
+export STICKYBEAK_TOKEN="$(<command>)"
+bun verify attach
+```
+
+Without both variables, report the preview check as blocked.
 
 | Variable           | Holds                              | Example                         |
 | ------------------ | ---------------------------------- | ------------------------------- |

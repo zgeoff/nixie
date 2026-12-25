@@ -9,6 +9,12 @@ test.each([
     hint: 'The preview itself is fine.',
   },
   {
+    name: 'a preview with a deploy still going',
+    failure: { kind: 'refused', code: 'busy', message: 'A deploy is queued or running.' },
+    message: 'the preview service refused: A deploy is queued or running.',
+    hint: 'Run the same command again in a few minutes.',
+  },
+  {
     name: 'a service that did not answer, with none of its words',
     failure: { kind: 'unavailable', message: 'Unable to connect to http://previews.example/rpc' },
     message: 'the preview service did not answer',
