@@ -1,45 +1,31 @@
-// Runs the listener once, when the session ends, unless the returned function runs first. A lock ends
-// no session.
-export type SubscribeToSessionEnd = (onEnd: () => void) => () => void;
-
 export interface SessionEnd {
-  readonly subscribe: SubscribeToSessionEnd;
+  // Aborts when the session the browser holds now ends. A lock ends no session. Whatever outlives a
+  // page, such as a live connection behind a lock, keeps the signal of the session it began in.
+  readonly readSignal: () => AbortSignal;
 
   // Says which session the browser holds. Another one than before means that the last one ended.
   readonly begin: (sessionID: string) => void;
   readonly end: () => void;
 }
 
-// Tells whatever outlives a page, such as a live connection behind a lock, that its session ended.
 export function createSessionEnd(): SessionEnd {
-  const listeners = new Set<() => void>();
-
-  const held: { sessionID: string | null } = { sessionID: null };
+  const held: { sessionID: string | null; controller: AbortController } = {
+    sessionID: null,
+    controller: new AbortController(),
+  };
 
   const end = (): void => {
-    const told = [...listeners];
+    const ended = held.controller;
 
     held.sessionID = null;
 
-    listeners.clear();
+    held.controller = new AbortController();
 
-    for (const onEnd of told) {
-      onEnd();
-    }
+    ended.abort();
   };
 
   return {
-    subscribe: (onEnd) => {
-      const listener = (): void => {
-        onEnd();
-      };
-
-      listeners.add(listener);
-
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    readSignal: () => held.controller.signal,
     begin: (sessionID) => {
       if (held.sessionID !== null && held.sessionID !== sessionID) {
         end();

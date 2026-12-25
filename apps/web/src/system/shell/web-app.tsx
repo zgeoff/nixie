@@ -1,6 +1,6 @@
 import type { NixieClient as ContractNixieClient } from '@heynixie/contract';
 import type { ReactNode } from 'react';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { openBrowserSocket } from '../connections/open-browser-socket.ts';
@@ -47,19 +47,22 @@ export function WebApp(props: WebAppProps): ReactNode {
 
   useEffect(() => lock.start(session.checkAgain), [lock, session.checkAgain]);
 
-  const [coverNixie] = useState((): NixieClient => ({
-    client,
-    now,
-    storage: browserTabStorage,
-    page: browserPageView,
-    startTimer: startPlatformTimer,
-    startLastingTimer: startPlatformTimer,
-    subscribeToSessionEnd: session.subscribeToEnd,
-    openSocket: openBrowserSocket,
+  const coverNixie = useMemo(
+    (): NixieClient => ({
+      client,
+      now,
+      storage: browserTabStorage,
+      page: browserPageView,
+      startTimer: startPlatformTimer,
+      startLastingTimer: startPlatformTimer,
+      sessionSignal: session.signal,
+      openSocket: openBrowserSocket,
 
-    // a locked browser adds no passkey
-    passkeys: { prompts: browserPasskeyPrompts, request: () => Promise.resolve('left') },
-  }));
+      // a locked browser adds no passkey
+      passkeys: { prompts: browserPasskeyPrompts, request: () => Promise.resolve('left') },
+    }),
+    [client, now, session.signal],
+  );
 
   // above the pages, which a lock takes down
   const [finishSignIn] = useState(() => makeSignInFinish(client, props.signInReturn));
@@ -112,7 +115,7 @@ export function WebApp(props: WebAppProps): ReactNode {
         now={now}
         onSignedOut={endSession}
         sessionID={signedIn.sessionID}
-        subscribeToSessionEnd={session.subscribeToEnd}
+        sessionSignal={session.signal}
         you={signedIn.you}
       />
     ))

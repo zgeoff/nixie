@@ -323,7 +323,7 @@ export function buildStubNixie(
       page: { isShown: () => true, subscribe: () => () => {} },
       startTimer: () => () => {},
       startLastingTimer: () => () => {},
-      subscribeToSessionEnd: () => () => {},
+      sessionSignal: new AbortController().signal,
       openSocket: buildStubSockets().openSocket,
       storage: buildStubDevice().buildTab(),
       passkeys: {

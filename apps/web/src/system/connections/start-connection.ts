@@ -49,7 +49,7 @@ export const steadyAfterMs = 30_000;
 // again, until it ends or the caller closes it. It stays open while the page is off screen, because a
 // call and a wall screen do. It opens again behind a lock too, where nixie says whether it may stay.
 export function startConnection<Name extends OperationName>(
-  nixie: Pick<NixieClient, 'openSocket' | 'startLastingTimer' | 'subscribeToSessionEnd'>,
+  nixie: Pick<NixieClient, 'openSocket' | 'startLastingTimer' | 'sessionSignal'>,
   options: ConnectionOptions<Name>,
 ): Connection {
   const state: ConnectionState = {
@@ -74,7 +74,9 @@ export function startConnection<Name extends OperationName>(
     state.isOver = true;
 
     stopWake();
-    leaveSession();
+
+    nixie.sessionSignal.removeEventListener('abort', handleSessionEnd);
+
     leaveSocket();
   };
 
@@ -82,6 +84,10 @@ export function startConnection<Name extends OperationName>(
     stop();
 
     options.onChange({ kind: 'ended', end: reason });
+  };
+
+  const handleSessionEnd = (): void => {
+    end({ kind: 'signed-out' });
   };
 
   const drop = (): void => {
@@ -118,6 +124,14 @@ export function startConnection<Name extends OperationName>(
   };
 
   const open = (): void => {
+    // The page took so long to start this that you signed out. The timer lets the caller hold its
+    // connection before it hears of the end.
+    if (nixie.sessionSignal.aborted) {
+      state.stopTimer = nixie.startLastingTimer(handleSessionEnd, 0);
+
+      return;
+    }
+
     const socket = nixie.openSocket(options.operation, options.input);
 
     // An event of a socket that this connection left says nothing about the one it has now.
@@ -169,9 +183,7 @@ export function startConnection<Name extends OperationName>(
   });
 
   // A connection that waits would otherwise open again as whoever signs in next.
-  const leaveSession = nixie.subscribeToSessionEnd(() => {
-    end({ kind: 'signed-out' });
-  });
+  nixie.sessionSignal.addEventListener('abort', handleSessionEnd);
 
   open();
 

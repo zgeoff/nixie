@@ -16,7 +16,6 @@ import { WebModulesContext } from '../modules/web-modules-context.ts';
 import { browserPasskeyPrompts } from '../passkeys/browser-passkey-prompts.ts';
 import { createPasskeyDesk } from '../passkeys/create-passkey-desk.ts';
 import { PasskeyGate } from '../passkeys/passkey-gate.tsx';
-import type { SubscribeToSessionEnd } from '../session/create-session-end.ts';
 import { pickRetryDelay } from '../session/pick-retry-delay.ts';
 import { pickSessionFailure } from '../session/pick-session-failure.ts';
 import { shouldRetryQuery } from '../session/should-retry-query.ts';
@@ -42,7 +41,7 @@ export interface SignedInAppProps {
   // the actor this session acts as
   readonly you: Actor;
   readonly sessionID: string;
-  readonly subscribeToSessionEnd: SubscribeToSessionEnd;
+  readonly sessionSignal: AbortSignal;
 
   // whether you signed in on this page just now, so nixie offers to add a passkey
   readonly isNewlySignedIn?: boolean;
@@ -114,7 +113,7 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
           }
         }, delayMs),
       startLastingTimer: startPlatformTimer,
-      subscribeToSessionEnd: props.subscribeToSessionEnd,
+      sessionSignal: props.sessionSignal,
     };
 
     const queryClient = new QueryClient({

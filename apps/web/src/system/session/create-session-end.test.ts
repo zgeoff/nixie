@@ -1,50 +1,38 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { createSessionEnd } from './create-session-end.ts';
 
-test('it tells each listener once that the session ended', () => {
+test('it aborts the signal of a session that ended, and gives the next one its own', () => {
   const sessionEnd = createSessionEnd();
-  const first = mock(() => {});
-  const second = mock(() => {});
+  const first = sessionEnd.readSignal();
 
   sessionEnd.begin('session-1');
-  sessionEnd.subscribe(first);
-  sessionEnd.subscribe(second);
   sessionEnd.end();
-  sessionEnd.end();
+  sessionEnd.begin('session-2');
 
-  expect([first.mock.calls, second.mock.calls]).toStrictEqual([[[]], [[]]]);
-});
+  const second = sessionEnd.readSignal();
 
-test('it tells nothing to a listener that left', () => {
-  const sessionEnd = createSessionEnd();
-  const onEnd = mock(() => {});
-  const stop = sessionEnd.subscribe(onEnd);
-
-  stop();
-
-  sessionEnd.end();
-
-  expect(onEnd).not.toHaveBeenCalled();
+  expect([first.aborted, second.aborted]).toStrictEqual([true, false]);
 });
 
 test('it counts another session as the end of the one before', () => {
   const sessionEnd = createSessionEnd();
-  const onEnd = mock(() => {});
+  const first = sessionEnd.readSignal();
 
   sessionEnd.begin('session-1');
-  sessionEnd.subscribe(onEnd);
   sessionEnd.begin('session-2');
 
-  expect(onEnd).toHaveBeenCalledTimes(1);
+  const second = sessionEnd.readSignal();
+
+  expect([first.aborted, second.aborted]).toStrictEqual([true, false]);
 });
 
 test('it ends nothing when the same session begins again, as after a lock', () => {
   const sessionEnd = createSessionEnd();
-  const onEnd = mock(() => {});
+  const signal = sessionEnd.readSignal();
 
   sessionEnd.begin('session-1');
-  sessionEnd.subscribe(onEnd);
   sessionEnd.begin('session-1');
 
-  expect(onEnd).not.toHaveBeenCalled();
+  expect(signal.aborted).toBeFalse();
+  expect(sessionEnd.readSignal()).toBe(signal);
 });
