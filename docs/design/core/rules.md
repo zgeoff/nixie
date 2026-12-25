@@ -144,7 +144,7 @@ interface Grant {
   runType: string; // 'tasks.run'
   actorID: string; // whom its runs act as
   runsAgain: boolean; // a subject with one run and no more is offered no rules
-  operations: readonly string[]; // each one it was given by name; none when it was given everything
+  operations: readonly string[]; // each one it was given, all of them when it was given no list
 }
 
 rules.readGrantProposal(wired, subject, grant); // → the changes in words, writing none

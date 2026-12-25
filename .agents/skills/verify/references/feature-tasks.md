@@ -5,26 +5,27 @@ user can read, message, change, limit and stop it on its own page.
 
 ## Sub-features
 
-- tasks-page: `/tasks` lists each open task with its state, what it waits for and its last report,
-  and sets the limits of every task.
-- task-page: the page of one task has its brief, its runs, what it read and said, and a box to write
-  to it. "Waiting for its next start" lists what a one-off was sent between its starts. "Change"
-  opens a form.
+- tasks-page: `/tasks` lists each open task with its state, what it waits for and its last report.
+  It pauses all of nixie, and sets the limits of every task.
+- task-page: the page of one task has its brief, its thread, and a box to write to it. "Waiting for
+  its next start" lists what a one-off was sent between its starts. "Change" opens a form.
+- past-start: `/tasks/<ID>?thread=<thread ID>` shows one past start of a one-off, with a link to the
+  newest.
 - past-runs: `/tasks/ended` lists the runs that ended, and the start times that came late or were
-  skipped.
+  skipped, each with why.
 - report: a task's report comes into the conversation. The report of a task that a time started
   waits there for the user's next message.
 - card: one card asks for all that a task on a trigger, or an ongoing one, may do without asking
-  again. Its starts wait for the answer. After a no, "Show me the card again" on its page opens the
-  card once more.
-- waiting-change: a change that gives a task more waits for a yes on a card, and the task goes on as
-  it was until then.
-- starting: a task starts another task, reads its report and goes on. The other's page says "Started
-  by" with a link.
-- asking: a task asks another task, waits, and goes on with the answer, which can be a message or
-  the last words of the other's run. Its page marks a message that did not wake its reader.
+  again. The task works while the card waits, and asks about each action.
+- change: a change applies at once. One that gives the task more opens a card for what was added.
+- starting: a task that was given `tasks_create` starts another one, whose page says "Started by"
+  with a link.
+- asking: a task asks another task or the conversation, waits, and goes on with the next message
+  from the one it asked. When a one-off ends without an answer, the task that asked hears why.
 - limits: a task run holds at its limit until the user raises the limit.
 - ongoing: a task that keeps one thread, and rests until a message comes.
+- waiting: a one-off waits for something it set itself to wait for. The times of its schedule are
+  skipped meanwhile.
 - notices: the conversation has a line for each task that the assistant scheduled, changed or
   removed, with "Undo".
 - file-handover: a task sends the user a file. Can't be driven: the model opening that file, because
@@ -33,6 +34,8 @@ user can read, message, change, limit and stop it on its own page.
   `model input` reads only the newest request.
 - interrupt: "Interrupt" ends the turn that works. Can't be driven: the scripted model answers
   before the button can be pressed.
+- lapse: a card nobody answers lapses after 14 days, and the task goes on asking. Move the clock a
+  day at a time.
 - restored: a list of the tasks that a restore cut off. Can't be driven: no command restores a
   backup.
 
@@ -41,7 +44,8 @@ user can read, message, change, limit and stop it on its own page.
 - Ask in the conversation for work. The model creates the task.
 - Open "Tasks" in the main navigation, then press a task's name for its page, or "Past runs".
 - Press the name of a task in a line of the conversation. The name beside a message from a task
-  opens the task's page at that message, or at the newest one when an older start sent it.
+  opens the task's page at that message, on the start that sent it.
+- Press a run on `/tasks/ended` for the page of the task at that start.
 
 ## How to drive it
 
@@ -75,20 +79,22 @@ bun verify browser snapshot --until-text 'paused at its limit'
 Type a higher number into "New limit of turns", and press "Raise and go on". The task then reads the
 answer and reports.
 
-For the card, queue a task that names a tool, send a message, and move the clock before you answer:
+For the card, queue a task that names a tool, send a message, and open the card before you answer:
 
 ```wringer
-bun verify action script-reply --task '{"name":"Tidy notes","brief":"Forget the old ones.","reply":"Tidied.","actions":["notebook_forget"],"when":{"on":"time.repeats","match":{"schedule":{"repeat":{"frequency":"hourly"}}}}}' --text 'It waits for your yes.'
-bun verify browser snapshot --until-text 'It waits for your yes.'
-bun verify action advance-clock --minutes 60
-bun verify browser goto /tasks
-bun verify browser snapshot --until-text 'what it may do without asking'
+bun verify action script-reply --task '{"name":"Tidy notes","brief":"Forget the old ones.","reply":"Tidied.","actions":["notebook_forget"],"when":{"on":"time.repeats","match":{"schedule":{"repeat":{"frequency":"hourly"}}}}}' --text 'Your card is open.'
+bun verify browser snapshot --until-text 'Your card is open.'
+bun verify browser goto /approvals
+bun verify browser snapshot --until-text 'Tidy notes'
 ```
 
 Add a passkey as the [sign-in map](feature-sign-in.md) says, right after `sign-in`, because the yes
-takes a tap. Press "Approve" on the card in `/approvals`. The run that waited then works and
-reports. For a change that waits, open "Change" on the task's page, type a higher number into "Most
-turns for each run", and add a tool.
+takes a tap. To see the task work before the yes, queue a `notebook_forget` of a note for it with
+`--as`, and move the clock to the hour. The task asks about that one action. Press "Approve" on the
+card of the task, and the same action in its next run asks nothing.
+
+For a change, open "Change" on the task's page and add a tool. A card comes for that tool alone. Say
+no, and the next run asks about that tool and nothing else. A new brief brings no card.
 
 For a task that starts another, give the first `"actions":["tasks_create"]`, and queue its
 `tasks_create` call with `--as` and its name:
@@ -100,7 +106,11 @@ bun verify action script-reply --as 'Garden round' --text 'It counts.' --calls '
 - For a one-off that starts now, leave `when` out, or use `--task` as the
   [triggers map](feature-triggers.md) does. For a task with no persona, add `"persona":"none"` to
   the JSON of `--task`.
+- For a one-off that waits by itself, name `triggers_set` and the trigger in `actions`, and queue
+  its `triggers_set` call with `--as` and its name. Then move the clock past its next time, and read
+  the skipped time on `/tasks/ended`.
 - To pause, change, message, stop or forget a task, use the buttons and the box of its page.
+- To undo a change of the assistant, press "Undo" on its line in the conversation.
 - To have a task send a file, start the test build with `NIXIE_VERIFY_CODE=1`, which needs Docker.
   Create the hourly task of the [triggers map](feature-triggers.md), and let it run once, because
   its first task run takes the `reply` in the JSON. Then queue this, and move the clock again:
@@ -112,8 +122,8 @@ bun verify action advance-to-task --name 'Harbour log'
 
 ## Gotchas
 
-- A task on a trigger, and an ongoing one, has to name its tools in `actions`. `[]` names none, and
-  needs no card.
+- A task that leaves `actions` out gets every tool a task may use, and with a trigger one card asks
+  for them all. `[]` names none, and needs no card.
 - The limit on turns counts each request to the model, so a reply with `--calls` uses two.
 - Give each `script-reply` a `--text`, also beside `--calls`, because the command refuses one
   without.
