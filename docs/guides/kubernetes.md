@@ -1,10 +1,10 @@
 # Run nixie on Kubernetes
 
 Run nixie and its backups on a cluster from your Pulumi program, with the component
-`@heynixie/pulumi-k8s`. You need Node 24 or Bun, Pulumi, a storage class on a node's own disk, and
-an ingress that ends HTTPS. nixie refuses a store on a network filesystem. It runs as one pod,
-because one process writes the store. To run nixie on one host without a cluster, follow
-[Run nixie with Compose](compose.md).
+`@heynixie/pulumi-k8s`. You need Node 24 or Bun, Pulumi, a namespace for nixie, a storage class on a
+node's own disk, and an ingress that ends HTTPS. nixie refuses a store on a network filesystem. It
+runs as one pod, because one process writes the store. To run nixie on one host without a cluster,
+follow [Run nixie with Compose](compose.md).
 
 ## Install
 
@@ -97,12 +97,18 @@ A restore replaces the store, and loses what nixie wrote since the backup. On a 
 [install](#install) first, with the root key and both passwords you kept, then restore in place of
 the empty store.
 
-1. Stop nixie:
+1. Stop nixie and its backup job. When the cluster you lost still runs, stop both there too, because
+   a backup job that goes on can replace the keys in storage that you restore from:
 
    ```bash
+   kubectl --namespace nixie patch cronjob nixie-backup --patch '{"spec":{"suspend":true}}'
    kubectl --namespace nixie scale statefulset nixie --replicas=0
    kubectl --namespace nixie wait --for=delete pod/nixie-0 --timeout=90s
+   kubectl --namespace nixie get jobs
    ```
+
+   A backup job that had started still runs. Delete each one that isn't complete with
+   `kubectl --namespace nixie delete job <job_name>`.
 
 2. Find the name of the Secret that holds the root key, for `<secrets_name>` below:
 
@@ -177,7 +183,7 @@ the empty store.
        - { name: data, mountPath: /data }
    ```
 
-4. Read what the restore would do. It changes nothing yet, and the job fails on purpose:
+4. Read what the restore would do. It restores nothing yet, and the job fails on purpose:
 
    ```bash
    kubectl --namespace nixie logs --follow job/nixie-restore --container restore
@@ -198,15 +204,19 @@ the empty store.
 
    Expect: a last line that starts with `restored /data/nixie.db from /restore/newest`.
 
-6. Delete the job, and start nixie:
+6. Delete the job, and start nixie and its backup job:
 
    ```bash
    kubectl --namespace nixie delete job nixie-restore
    kubectl --namespace nixie scale statefulset nixie --replicas=1
+   kubectl --namespace nixie patch cronjob nixie-backup --patch '{"spec":{"suspend":false}}'
    ```
 
-7. Sign in again with a new code. nixie starts held. Press **Resume nixie** in the banner, or run
-   `nixie resume` in the pod as step 5 of [Install](#install) runs `nixie enrol-code`.
+7. Sign in again with a new code. nixie starts held. Check that this is the backup you want, because
+   you can
+   [go forward to a later one](../runbooks/backup-and-restore.md#go-forward-to-a-later-backup) only
+   until you resume. Then press **Resume nixie** in the banner, or run `nixie resume` in the pod as
+   step 5 of [Install](#install) runs `nixie enrol-code`.
 
 ## Remove it
 

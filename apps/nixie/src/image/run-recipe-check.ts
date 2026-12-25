@@ -50,20 +50,18 @@ async function runRecipeCheck(folder: string): Promise<number> {
   const operations = await readOperations(token);
   const shipped = await waitForBackup(() => compose(['logs', '--no-log-prefix', 'nixie']).output);
 
-  const nixieEnv = compose(['exec', '-T', 'nixie', 'env']).output;
-
-  compose(['down']);
-
+  const nixieEnv = compose(['exec', '-T', 'nixie', 'env']);
+  const stopped = compose(['down']);
   const restarted = compose(['up', '--detach', '--wait']);
 
   const keptOperations = await readOperations(token);
 
   const failures = collectRecipeFailures({
-    steps: { install, up, restarted },
+    steps: { install, up, nixieEnv, stopped, restarted },
     served: { url, page, operations },
     second,
     hasShipped: shipped,
-    heldPasswords: passwords.filter((password) => nixieEnv.includes(password)),
+    heldPasswords: passwords.filter((password) => nixieEnv.output.includes(password)),
     keptOperations,
   });
 

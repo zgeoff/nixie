@@ -1,7 +1,7 @@
 import { isRecord } from '@zgeoff/std';
 import { $ } from 'bun';
 import { getStepEnv } from '../lib/get-step-env.ts';
-import { parseImage } from './format-tagged-image.ts';
+import { parseImage } from './parse-image.ts';
 import { pickTagRefusal } from './pick-tag-refusal.ts';
 
 // The code image first and nixie last, so nobody finds a nixie version whose images are untagged.

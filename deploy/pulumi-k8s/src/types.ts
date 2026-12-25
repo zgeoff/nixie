@@ -59,6 +59,7 @@ export interface NixieBackupArgs {
   readonly timeZone?: Input<string>;
 
   // a script of your own, which runs as `backup.sh backup` on the whole data volume in place of the
-  // image's job
+  // image's job; set backup_every to off when it doesn't ship the sets that nixie stages, because
+  // nixie otherwise waits for a receipt of each and reports its backups late
   readonly script?: Input<string>;
 }

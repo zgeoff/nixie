@@ -4,7 +4,8 @@ import { collectDownParts } from './collect-down-parts.ts';
 import type { DownPart } from './collect-down-parts.ts';
 import { pickHealthRefusal } from './pick-health-refusal.ts';
 import type { HealthStatus } from './pick-health-refusal.ts';
-import { runProdKubectl, startProdKubectl } from './run-prod-kubectl.ts';
+import { runProdKubectl } from './run-prod-kubectl.ts';
+import { startProdKubectl } from './start-prod-kubectl.ts';
 import type { Env } from './types.ts';
 
 export interface ProdHealth {
@@ -18,7 +19,8 @@ export async function readProdHealth(env: Env): Promise<ProdHealth> {
   const status = await readStatus(env);
   const logText = await runProdKubectl(env, ['logs', 'nixie-0', '--container', 'nixie']);
 
-  const downParts = collectDownParts(logText);
+  // a log that starts at warn keeps the line of a part that failed, and not of its recovery
+  const downParts = status === 'ready' ? [] : collectDownParts(logText);
   const refusal = pickHealthRefusal(status, downParts);
 
   if (refusal !== null) {

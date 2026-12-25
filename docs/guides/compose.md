@@ -1,9 +1,9 @@
 # Run nixie with Compose
 
 Run nixie and its backups on one host with Docker Compose, from the images of a release. You need
-Docker Engine 28 or later with the Compose plugin, and a local disk, because nixie refuses a store
-on a network filesystem. nixie runs its assistant only once you connect a sandbox host. To run nixie
-on a cluster, follow [Run nixie on Kubernetes](kubernetes.md).
+Docker Engine 28 or later with the Compose plugin 2.30 or later, and a local disk, because nixie
+refuses a store on a network filesystem. nixie runs its assistant only once you connect a sandbox
+host. To run nixie on a cluster, follow [Run nixie on Kubernetes](kubernetes.md).
 
 After you copy the recipe, run every command from its folder, which holds `compose.yaml`.
 
@@ -37,8 +37,8 @@ After you copy the recipe, run every command from its folder, which holds `compo
 5. To let the assistant run, set `impd_url` and `impd_token_path` in `config.yaml`, and put the
    sandbox host's token in `secrets/impd-token`.
 6. In `backup.env`, give the backup job its storage: two restic repositories, a password for each,
-   and the variables that restic needs for them. Put no quotes around a value, because `docker run`
-   would keep them when you restore. Choose the storage as
+   and the variables that restic needs for them. Put no quotes around a value, because Docker takes
+   every character after the `=` as part of it. Choose the storage as
    [Back up on a schedule](../runbooks/backup-and-restore.md#back-up-on-a-schedule) says. Keep both
    passwords beside your copy of the root key.
 7. Make the store, start nixie, and print the code that signs your browser in:
@@ -110,7 +110,9 @@ Replace these placeholders in each command:
 | `<restore_volume>` | a new volume for the fetched backup                    |
 | `<backup_image>`   | the image of the `backup` service, from `compose.yaml` |
 
-1. Stop both services, then let `setup` make the folders and copy your secrets, as a new host needs:
+1. When the host you lost still runs, stop both services there, because a backup job that goes on
+   can replace the keys in storage that you restore from. Stop them on this host too, then let
+   `setup` make the folders and copy your secrets, as a new host needs:
 
    ```bash
    docker compose stop
@@ -148,7 +150,10 @@ Replace these placeholders in each command:
    Expect: `restored /data/nixie.db from /restore/pair`.
 
 5. Sign in again with a new code from `docker compose exec nixie nixie enrol-code`. nixie starts
-   held. Press **Resume nixie** in the banner, or run `docker compose exec nixie nixie resume`.
+   held. Check that this is the backup you want, because you can
+   [go forward to a later one](../runbooks/backup-and-restore.md#go-forward-to-a-later-backup) only
+   until you resume. Then press **Resume nixie** in the banner, or run
+   `docker compose exec nixie nixie resume`.
 6. Once nixie runs on the restored store, remove the volume, because it holds the keys beside the
    data:
 

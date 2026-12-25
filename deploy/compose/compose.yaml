@@ -98,7 +98,10 @@ services:
       setup:
         condition: service_completed_successfully
     command: ['loop']
-    env_file: backup.env
+    # raw, so a password means the same here as to `docker run --env-file`, which a restore uses
+    env_file:
+      - path: backup.env
+        format: raw
     volumes:
       - type: volume
         source: data

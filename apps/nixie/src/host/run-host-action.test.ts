@@ -78,7 +78,7 @@ test('it stops one task unasked', async () => {
   const taskID = await ctx.createTask();
   const stopped = await ctx.act('tasks.stop', { taskID });
 
-  expect(stopped).toMatchObject({ kind: 'done', value: { kind: 'stopped' } });
+  expect(stopped).toStrictEqual({ kind: 'done', value: { kind: 'stopped' } });
 });
 
 test('it raises the limit of a held task unasked', async () => {

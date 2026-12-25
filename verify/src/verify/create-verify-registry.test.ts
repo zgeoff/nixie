@@ -149,8 +149,34 @@ test('it fails the doctor and names the part that is down', async () => {
 
   const doctor = await ctx.run(['doctor']);
 
-  expect(doctor.exitCode).not.toBe(0);
-  expect(JSON.stringify(doctor)).toContain('nixie reports degraded: models (no model answers)');
+  expect(doctor).toMatchObject({
+    ok: false,
+    data: {
+      passed: false,
+      results: expect.arrayContaining([
+        expect.objectContaining({
+          name: 'prod-health',
+          status: 'failed',
+          message: 'nixie reports degraded: models (no model answers)',
+        }),
+      ]),
+    },
+  });
+});
+
+test('it names no part as down once nixie is ready again', async () => {
+  const ctx = await setupTest();
+
+  ctx.writeKubectl(
+    'ready',
+    '{"event":"health.part_unready","level":"warn","part":"models","reason":"no model answers"}',
+  );
+
+  await ctx.run(['attach']);
+
+  const health = await ctx.run(['prod', 'health']);
+
+  expect(health.data).toStrictEqual({ status: 'ready', downParts: [] });
 });
 
 test('it counts the open tasks with one read, and prints nothing of them', async () => {
