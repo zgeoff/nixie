@@ -358,7 +358,8 @@ const view: LiveConnection = {
   operation: 'screens.view', // a read. The first one of a session makes its screen
   open: (value, socket) => followScreen(parseView(value), socket),
 };
-// to the screen:   { kind: 'scene' }, with a ticket for each page and picture, 'inputs', 'message', 'data'
+// to the screen:   { kind: 'scene' }, with a ticket for each page and picture and each page's inputs,
+//                  'message', 'source-changed', 'data'
 // from the screen: { kind: 'size' | 'views' | 'error' | 'read-data' }
 
 // /rpc/pages/screens/<ticket>/index.html, with the widget's other files beside it
@@ -379,6 +380,16 @@ await act('screens.tap', {
 await act('screens.switch', { isOn: true });
 ```
 
+- The messages of both sides, the script around a page and the checks of an event's data are in
+  `libs/screen-page` (NEW), because the server, the web client and the drawing program all read
+  them.
+- Each web page of nixie frames its own origin alone, so a page can't show another site in its
+  frame. When a page sends its frame to another address, the screen closes the page and reports the
+  error.
+- nixie strips the tags named under Widgets from a page's HTML before it serves the page, too, and
+  the page looks up no host of a link early.
+- A declared picture is at `pictures/<file ID>` beside the page, under the ID that the manifest
+  names.
 - The frame has no session and can't call nixie. It tells the web page around it, which taps with
   the session's own right.
 - A ticket is random, opens one region's page or one picture of a show or an idle scene, and lasts
@@ -466,16 +477,18 @@ kit.worker({
 
 ### The pages
 
-- **`/screen`** fills the window, for either kind of session. It shows "Close", "Full screen",
-  "Switch off screen" and "Sign out" for 4 seconds after a touch or a pointer move. A screen that is
-  off shows "Switch on screen". Signed out, the page is the enrolment form. It keeps the display
-  awake while it is connected. A call goes on when you open or leave it, and its bar shows here too.
-- **Screen**, in the menu, draws this browser's own screen inside the app, and leaves room for the
-  call bar. No badge says that something is new on it.
-- **Screens**, in the menu, lists each screen with what it shows. Yours says "This browser", and the
-  others have "Remove", which names the saved layouts that go. It calls `devices.revoke` for a
-  session that still lives, and `screens.remove` for one that doesn't. "Add a screen" shows a code
-  from `devices.issue-code` with `sessionKind: 'screen'`.
+- **`/screen`** fills the window, for either kind of session. It shows "Full screen", "Switch off
+  screen" and "Sign out" for 4 seconds after a touch or a pointer move, and "Close" in your own
+  browser. A wall screen shows this page at every address, so it has nothing to close to. A screen
+  that is off shows "Switch on screen". Signed out, the page is the enrolment form. It keeps the
+  display awake while it is connected. A call goes on when you open or leave it, and its bar shows
+  here too.
+- **Screen**, in the menu at `/my-screen`, draws this browser's own screen inside the app, and
+  leaves room for the call bar. No badge says that something is new on it.
+- **Screens**, in the menu at `/screens`, lists each screen with what it shows. Yours says "This
+  browser", and the others have "Remove", which names the saved layouts that go. It calls
+  `devices.revoke` for a session that still lives, and `screens.remove` for one that doesn't. "Add a
+  screen" shows a code from `devices.issue-code` with `sessionKind: 'screen'`.
 - On the same page, each widget opens to its published and draft files as plain text, its instances,
   their inputs and where they show. A retired widget has "Forget", which names its instances and
   runs `screens.forget-widget`.
