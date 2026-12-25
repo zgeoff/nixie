@@ -5,6 +5,12 @@ import { pickPlainHTTPIssue } from './pick-plain-http-issue.ts';
 import type { ModelSource, ProviderSites } from './types.ts';
 
 interface DeploymentProviderOptions {
+  // Tells one server at home from another. It is kept with the user's choice, so it never changes.
+  // home when left out.
+  readonly id?: string;
+
+  // What the user reads for it.
+  readonly name?: string;
   readonly profile: ProviderProfile;
   readonly contextWindow: number;
 
@@ -46,8 +52,8 @@ export function createDeploymentProvider(
   const readKey = options.readKey;
 
   const provider = buildProvider<DeploymentKey | { readonly kind: 'none' }>({
-    id: 'home',
-    name: 'Your own model server',
+    id: options.id ?? 'home',
+    name: options.name ?? 'Your own model server',
     connect:
       readKey === undefined
         ? { kind: 'none' }

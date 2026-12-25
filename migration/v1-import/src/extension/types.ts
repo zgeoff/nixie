@@ -131,7 +131,8 @@ export type ConversionResult =
   | { readonly kind: 'denied'; readonly detail: string }
   | { readonly kind: 'invalid'; readonly detail: string };
 
-// One v1 definition, named by its v1 ID and never by its content.
+// One v1 definition, named by its v1 ID. Its detail holds none of its content, but for what the user
+// needs to finish it by hand, such as two prices to pick from.
 export interface ConversionItem {
   readonly what: string;
   readonly detail: string;

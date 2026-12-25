@@ -90,6 +90,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'memory_remember',
       'memory_restore',
       'memory_retire',
+      'models_list_for_tasks',
       'nixie_status',
       'notebook_edit',
       'notebook_find',
@@ -129,6 +130,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'triggers_set',
       'triggers_skip',
       'triggers_stop',
+      'web_fetch',
       'turn_end_silently',
     ],
     task: [
@@ -172,6 +174,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'triggers_list',
       'triggers_set',
       'triggers_stop',
+      'web_fetch',
       'turn_end_silently',
     ],
   });
@@ -217,6 +220,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'memory_remember',
       'memory_restore',
       'memory_retire',
+      'models_list_for_tasks',
       'nixie_status',
       'notebook_edit',
       'notebook_find',
@@ -256,6 +260,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'triggers_set',
       'triggers_skip',
       'triggers_stop',
+      'web_fetch',
       'turn_end_silently',
     ],
     task: [
@@ -297,6 +302,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'triggers_list',
       'triggers_set',
       'triggers_stop',
+      'web_fetch',
       'turn_end_silently',
     ],
   });
@@ -343,6 +349,8 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'places_block',
     'places_remove',
     'places_propose',
+    'web_fetch',
+    'web_search',
     'files_look',
   ]);
 });
@@ -426,6 +434,7 @@ test('it gives the conversation and a task their operations in order, the code o
       'tasks.create',
       'tasks.list',
       'tasks.stop',
+      'models.list-for-tasks',
       'tasks.message',
       'tasks.questions',
       'threads.read',
@@ -445,6 +454,8 @@ test('it gives the conversation and a task their operations in order, the code o
       'places.remove',
       'places.propose',
       'agent.read-results',
+      'web.fetch',
+      'web.search',
       'files.look',
     ],
     tasks: [
@@ -491,6 +502,8 @@ test('it gives the conversation and a task their operations in order, the code o
       'places.remove',
       'places.propose',
       'agent.read-results',
+      'web.fetch',
+      'web.search',
       'files.look',
     ],
   });
@@ -511,7 +524,7 @@ test('it keeps the code operations from the conversation and a task with no code
   });
 });
 
-test('it keeps from you only what a task, the host command and sign-in do, starting a script, taking back a question, proposing a place, reading back what tools returned, a rule that nixie suggests, the triggers a wait names, and the look at a picture, which only a model needs', () => {
+test('it keeps from you only what a task, the host command and sign-in do, starting a script, taking back a question, proposing a place, reading back what tools returned, a fetch and a search of the web, a rule that nixie suggests, the triggers a wait names, and the look at a picture, which only a model needs', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -522,6 +535,7 @@ test('it keeps from you only what a task, the host command and sign-in do, start
     'time.repeats',
     'conversation.quiet',
     'scripts.run',
+    'models.list-for-tasks',
     'tasks.message',
     'tasks.send',
     'tasks.end',
@@ -529,6 +543,8 @@ test('it keeps from you only what a task, the host command and sign-in do, start
     'places.propose',
     'rules.suggest',
     'agent.read-results',
+    'web.fetch',
+    'web.search',
     'files.look',
     'devices.issue-operator-code',
     'devices.sign-out-all',
@@ -564,7 +580,7 @@ test('it keeps lifting a block, marking a place known and naming one from the as
   }).toStrictEqual({ assistant: [], host: ['places.list', 'places.remove', 'places.mark'] });
 });
 
-test('it keeps forgetting, the notices and their undo from the assistant, and gives memory.context only to the turn context', () => {
+test('it keeps forgetting, the notices and their undo from the assistant, and gives each read of the turn context only to it', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -578,7 +594,7 @@ test('it keeps forgetting, the notices and their undo from the assistant, and gi
       assistant.has(name),
     ),
     context: capabilities.forKind('context'),
-  }).toStrictEqual({ assistant: [], context: ['memory.context'] });
+  }).toStrictEqual({ assistant: [], context: ['memory.context', 'models.context'] });
 });
 
 test('it never asks before the reads of the turn context, and gives none of them to a thread', () => {

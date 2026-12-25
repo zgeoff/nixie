@@ -5,10 +5,12 @@ import { PROVIDER_KINDS } from '../constants.ts';
 import type { ModelsTables, ProviderRow } from '../types.ts';
 import { parseProviderClear } from './parse-provider-clear.ts';
 
+const NO_CAP = { capped_at_ms: null, capped_model: null, capped_by: null } as const;
+
 // A provider's row holds no words of the user, so a forget leaves it.
 export const PROVIDERS_PROJECTION: Projection<ModelsTables> = {
   name: 'providers',
-  version: 2,
+  version: 3,
   kinds: Object.values(PROVIDER_KINDS),
   reset: async (db) => {
     await db.deleteFrom('models_providers').execute();
@@ -27,6 +29,7 @@ export const PROVIDERS_PROJECTION: Projection<ModelsTables> = {
         origin: connected.clear.origin ?? null,
         fingerprint: connected.clear.fingerprint,
         refused_at_ms: null,
+        ...NO_CAP,
         account_event_id: event.eventID,
         connected_at_ms: event.atMs,
       }))
@@ -42,8 +45,15 @@ export const PROVIDERS_PROJECTION: Projection<ModelsTables> = {
         origin: null,
         fingerprint: null,
         refused_at_ms: null,
+        ...NO_CAP,
         account_event_id: null,
       }))
+      .with({ kind: PROVIDER_KINDS.capReached }, (reached) => ({
+        capped_at_ms: reached.clear.atMs,
+        capped_model: reached.clear.model,
+        capped_by: reached.clear.by,
+      }))
+      .with({ kind: PROVIDER_KINDS.capEnded }, () => NO_CAP)
       .with({ kind: PROVIDER_KINDS.keyTaken }, (taken) => ({ taken_digest: taken.clear.digest }))
       .exhaustive();
 
@@ -71,6 +81,7 @@ async function writeRow(
       origin: null,
       fingerprint: null,
       refused_at_ms: null,
+      ...NO_CAP,
       taken_digest: null,
       account_event_id: null,
       connected_at_ms: null,

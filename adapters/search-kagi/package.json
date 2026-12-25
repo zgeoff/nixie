@@ -1,0 +1,15 @@
+{
+  "name": "@heynixie/search-kagi",
+  "version": "0.0.0",
+  "private": true,
+  "description": "web search through Kagi",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/page-text": "workspace:*",
+    "zod": "catalog:"
+  }
+}

@@ -5,12 +5,12 @@ import {
   makeFenceSource,
   renderOutsideText,
 } from '@heynixie/agent';
-import type { AgentService, AgentSurface } from '@heynixie/agent';
+import type { AgentOptions, AgentService, AgentSurface, PricedRequest } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
 import { DEFAULT_OWNER_NAME, instructions } from '@heynixie/instructions';
-import type { Actor, Feature, Log, SubjectRef, WiredRead } from '@heynixie/kernel';
+import type { Actor, Feature, Log, SubjectRef, WiredRead, WiredTx } from '@heynixie/kernel';
 import { memory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { createModels } from '@heynixie/models';
@@ -65,6 +65,12 @@ export interface NixieAssistantNeeds {
   readonly secretsService: Pick<SecretsService, 'scrubText' | 'scanText'>;
   readonly ruling: Pick<ReturnType<typeof createRules>, 'offerTaskRules' | 'takeBackTask'>;
   readonly modelChoice: ReturnType<typeof createModels<ProviderProfile>>;
+
+  // Hears what each model request used as it ends.
+  readonly onRequestPriced: (wired: WiredTx, end: PricedRequest) => Promise<void>;
+
+  // Hears of each transcript that a thread opens, with the one that ended.
+  readonly onTranscriptOpened: NonNullable<AgentOptions<ProviderProfile>['onTranscriptOpened']>;
 
   // The name of the device that a session signed in on, or null for a session nixie does not know.
   readonly readDeviceName: (wired: WiredRead, sessionID: string) => Promise<string | null>;
@@ -236,6 +242,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       tasks: { feature: TASKS_FEATURE, needsPrice: tasked.needsPrice },
       readSandboxHost: needs.readSandboxHost,
       alsoWakesOn: ['rules.rule'],
+      onRequestPriced: needs.onRequestPriced,
+      log: needs.log,
     }),
     scrubber: needs.secretsService,
     watchedThreadID: CONVERSATION_THREAD_ID,
@@ -246,6 +254,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       readTaskContext: tasked.readTaskContext,
     }),
     listContextOperations,
+    onTranscriptOpened: needs.onTranscriptOpened,
     words,
     ownerName,
     ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),

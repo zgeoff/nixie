@@ -37,13 +37,16 @@ export interface PickedSurfaces {
   readonly missingRow?: string;
 }
 
-export type AddToNixie = (vault: NixieFeatures['vault']) => AddedToNixie;
+export type AddToNixie = (
+  vault: NixieFeatures['vault'],
+  spending: NixieFeatures['spending'],
+) => AddedToNixie;
 
 export interface TestNixiePlan {
   readonly config: NixieStartConfig;
   readonly deps: NixieStartDeps;
 
-  // What the test adds, built on the plan's own vault.
+  // What the test adds, built on the plan's own vault and spending.
   readonly add?: AddToNixie;
 
   readonly surfaces?: PickedSurfaces;
@@ -81,7 +84,7 @@ export function buildTestNixie(
     surfaces?.listSurfaces ?? listNixieSurfaces,
   );
 
-  const added = add?.(built.vault) ?? { features: [], rows: {} };
+  const added = add?.(built.vault, built.spending) ?? { features: [], rows: {} };
 
   const isKept = (name: string) =>
     name !== surfaces?.missingRow &&

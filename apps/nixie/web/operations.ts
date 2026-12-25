@@ -2856,6 +2856,10 @@ declare module '@heynixie/contract' {
             } | null
           >
         >;
+        readonly contextWindows?: {
+          readonly conversation?: number | null;
+          readonly task?: number | null;
+        };
       };
       readonly output: null;
       readonly refusal:
@@ -2905,6 +2909,16 @@ declare module '@heynixie/contract' {
           };
     };
 
+    // Reads whether the key of the model that the conversation runs on ends soon.
+    // effects: models.context
+    readonly 'models.context': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly warning: string | null;
+      };
+      readonly refusal: never;
+    };
+
     // Disconnects a model provider. What runs on it waits until you connect it again or choose another model.
     // effects: models.disconnect
     readonly 'models.disconnect': {
@@ -2949,6 +2963,8 @@ declare module '@heynixie/contract' {
           readonly isPlainHTTP: boolean;
           readonly fingerprint: string | null;
           readonly lastDay: string | null;
+          readonly warning: string | null;
+          readonly cap: 'billing' | 'quota' | null;
           readonly asks: string | null;
           readonly pricesFrom: string | null;
           readonly models: readonly {
@@ -2959,8 +2975,26 @@ declare module '@heynixie/contract' {
             readonly prices: {
               readonly input: number;
               readonly output: number;
+              readonly cachedInput?: number;
+              readonly cacheWrite?: number;
+              readonly cacheWrite1h?: number;
+              readonly longPrompt?: {
+                readonly input: number;
+                readonly output: number;
+                readonly cachedInput?: number;
+                readonly cacheWrite?: number;
+                readonly cacheWrite1h?: number;
+                readonly overTokens: number;
+              };
             } | null;
             readonly canPinUpstream: boolean;
+            readonly pictures?: {
+              readonly count: number;
+              readonly bytes: number;
+            } | null;
+            readonly canLoadTools: boolean;
+            readonly isYours: boolean;
+            readonly isListed: boolean;
           }[];
         }[];
         readonly conversation: {
@@ -3010,6 +3044,14 @@ declare module '@heynixie/contract' {
             }
           >
         >;
+        readonly contextWindows: {
+          readonly conversation: number | null;
+          readonly task: number | null;
+        };
+        readonly copies: {
+          readonly isOn: boolean;
+          readonly untilMs: number | null;
+        } | null;
         readonly issues: readonly string[];
       };
       readonly refusal: never;
@@ -3060,6 +3102,54 @@ declare module '@heynixie/contract' {
         readonly endsAtMs: number;
       } | null;
       readonly refusal: never;
+    };
+
+    // Adds a model that a provider's list lacks, or changes what the list says of one. With null it takes your entry away.
+    // effects: models.set-model
+    readonly 'models.set-model': {
+      readonly input: {
+        readonly provider: string;
+        readonly id: string;
+        readonly model: {
+          readonly contextWindow: number;
+          readonly efforts: readonly ('low' | 'medium' | 'high' | 'xhigh' | 'max')[];
+          readonly prices?: {
+            readonly input: number;
+            readonly output: number;
+            readonly cachedInput?: number;
+            readonly cacheWrite?: number;
+            readonly cacheWrite1h?: number;
+            readonly longPrompt?: {
+              readonly input: number;
+              readonly output: number;
+              readonly cachedInput?: number;
+              readonly cacheWrite?: number;
+              readonly cacheWrite1h?: number;
+              readonly overTokens: number;
+            };
+          };
+          readonly pictures?: {
+            readonly count: number;
+            readonly bytes: number;
+          } | null;
+          readonly canLoadTools?: boolean;
+        } | null;
+      };
+      readonly output: null;
+      readonly refusal:
+        | {
+            readonly kind: 'no-provider';
+            readonly provider: string;
+          }
+        | {
+            readonly kind: 'no-model';
+            readonly name: string;
+            readonly model: string;
+          }
+        | {
+            readonly kind: 'in-use';
+            readonly model: string;
+          };
     };
 
     // Edits a note as a new version, and keeps every older one, which notebook_versions shows. Use it to correct, extend or retitle a note you read. Give at least one of title, body, tags and isPrivate; a field you leave out stays as it is. A retired note can't be edited.
@@ -5150,6 +5240,105 @@ declare module '@heynixie/contract' {
           };
     };
 
+    // Lists the newest 200 charges of a paid tool in the day, week or month that runs now, oldest first.
+    // effects: spending.list-charges
+    readonly 'spending.list-charges': {
+      readonly input: {
+        readonly tool: string;
+        readonly period: 'day' | 'week' | 'month';
+      };
+      readonly output: {
+        readonly charges: readonly {
+          readonly key: string;
+          readonly dollars: number;
+
+          // field: time
+          readonly atMs: number;
+          readonly isCredited: boolean;
+        }[];
+        readonly isCut: boolean;
+      };
+      readonly refusal: {
+        readonly kind: 'no-tool';
+        readonly tool: string;
+        readonly tools: readonly string[];
+      };
+    };
+
+    // Reads what each paid tool used of its allowances, and what each model cost today and this month, in dollars.
+    // effects: spending.read
+    readonly 'spending.read': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly day: string;
+        readonly tools: readonly {
+          readonly tool: string;
+          readonly label: string;
+          readonly allowances: {
+            readonly day: number | null;
+            readonly week: number | null;
+            readonly month: number | null;
+          };
+          readonly used: {
+            readonly day: number;
+            readonly week: number;
+            readonly month: number;
+          };
+          readonly full: {
+            readonly period: 'day' | 'week' | 'month';
+            readonly resetsOn: string | null;
+            readonly isAfterLoss: boolean;
+          } | null;
+        }[];
+        readonly models: readonly {
+          readonly provider: string;
+          readonly model: string;
+          readonly today: number;
+          readonly thisMonth: number;
+          readonly unpricedToday: number;
+          readonly unpricedThisMonth: number;
+        }[];
+        readonly shown: {
+          readonly currency: string | null;
+          readonly rate: {
+            readonly dollars: string;
+            readonly date: string;
+          } | null;
+        } | null;
+        readonly lostThrough: string | null;
+        readonly issues: readonly string[];
+      };
+      readonly refusal: never;
+    };
+
+    // Sets what a paid tool may cost in a day, a week or a month.
+    // effects: spending.set-allowance
+    readonly 'spending.set-allowance': {
+      readonly input: {
+        readonly tool: string;
+        readonly period: 'day' | 'week' | 'month';
+        readonly dollars: number | null;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'no-tool';
+        readonly tool: string;
+        readonly tools: readonly string[];
+      };
+    };
+
+    // Shows each figure of spending in a second currency too, or stops.
+    // effects: spending.show-in
+    readonly 'spending.show-in': {
+      readonly input: {
+        readonly currency: string | null;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'no-rates';
+      };
+    };
+
     // Creates a task that works on its own from your brief, and returns its taskID. Its report reaches you as a message after this turn. Use it for work that needs its own context or can run in the background, such as research, and for work that repeats, such as a weekly summary. When an open task may already cover the work, check tasks_list and send the work to it with tasks_message. When the result lists rule changes, nixie shows {{ owner.name }} one card for all of them, so don't ask for them yourself. To change when an open task starts, create it again with the same name and brief and a new when; nothing else about it changes.
     // effects: tasks.create
     readonly 'tasks.create': {
@@ -5739,6 +5928,38 @@ declare module '@heynixie/contract' {
       readonly refusal: {
         readonly kind: 'has-lock' | 'missing-record' | 'bad-key' | 'no-passkey';
       };
+    };
+
+    // Sets the key that web search uses, or replaces it.
+    // effects: web.connect
+    readonly 'web.connect': {
+      readonly input: {
+        readonly key: string;
+      };
+      readonly output: {
+        readonly isReplaced: boolean;
+      };
+      readonly refusal: never;
+    };
+
+    // Says whether web search has a key, and which.
+    // effects: web.connection
+    readonly 'web.connection': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly isConnected: boolean;
+        readonly provider: string;
+        readonly fingerprint: string | null;
+      };
+      readonly refusal: never;
+    };
+
+    // Stops web search, and erases its key.
+    // effects: web.disconnect
+    readonly 'web.disconnect': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: boolean;
+      readonly refusal: never;
     };
   }
 }

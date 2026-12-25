@@ -49,4 +49,6 @@ export const V1_TOOL_EFFECTS: ReadonlyMap<string, readonly string[]> = new Map([
   ['task.start', ['write']],
   ['task.undefine', ['schedule']],
   ['time.now', ['read']],
+  ['web.fetch', ['fetch']],
+  ['web.search', ['fetch']],
 ]);

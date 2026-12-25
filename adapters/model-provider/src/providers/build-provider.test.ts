@@ -70,7 +70,11 @@ test('it offers each listed model with its window, efforts and prices', () => {
     name: 'Claude Haiku 5.5',
     contextWindow: expect.any(Number),
     efforts: ['medium', 'low', 'high', 'xhigh', 'max'],
-    prices: { input: expect.any(Number), output: expect.any(Number) },
+    prices: expect.objectContaining({
+      input: expect.any(Number),
+      cachedInput: expect.any(Number),
+      longPrompt: expect.objectContaining({ overTokens: 100_000 }),
+    }),
   });
 });
 
@@ -107,10 +111,10 @@ test('it keeps a provider pin only on Messages API key profiles', () => {
 });
 
 test('it lets a user pin the upstream of each OpenRouter model, and of no other', () => {
-  expect([
-    createOpenRouter().models.every((model) => model.canPinUpstream === true),
-    createAnthropicKey().models.some((model) => model.canPinUpstream === true),
-  ]).toStrictEqual([true, false]);
+  expect([createOpenRouter().canPinUpstream, createAnthropicKey().canPinUpstream]).toStrictEqual([
+    true,
+    undefined,
+  ]);
 });
 
 test('it prices usage from the model it names, and knows none for a model off its list', () => {
@@ -237,4 +241,65 @@ test('it offers a model at home that sees no picture', () => {
   });
 
   expect(provider.models[0]?.pictures).toBeNull();
+});
+
+test('it names each model server at home for itself', () => {
+  const ctx = setupTest();
+  const options = { profile: ctx.home, contextWindow: 50_000 };
+
+  const servers = [
+    createDeploymentProvider(options),
+    createDeploymentProvider({ ...options, id: 'attic', name: 'Attic server' }),
+  ];
+
+  expect(servers.map((server) => [server.id, server.name])).toStrictEqual([
+    ['home', 'Your own model server'],
+    ['attic', 'Attic server'],
+  ]);
+});
+
+test("it tells the guest the window of a model that you typed in, and nothing of a listed one's", () => {
+  const ctx = setupTest();
+  const added = { contextWindow: 256_000 };
+  const router = createOpenRouter();
+  const home = createDeploymentProvider({ profile: ctx.home, contextWindow: 50_000 });
+
+  const readWindow = (provider: typeof router | typeof home, model: string) =>
+    provider.buildProfile({ provider: provider.id, model, effort: 'high' }, added).unlisted;
+
+  expect([
+    readWindow(router, 'garden/thistle-2'),
+    readWindow(router, 'anthropic/claude-haiku-5.5'),
+    readWindow(home, 'orchard-large'),
+  ]).toStrictEqual([{ contextWindow: 256_000 }, undefined, { contextWindow: 256_000 }]);
+});
+
+test.each([
+  {
+    title: 'a cache rate that you left out as input',
+    usage: { inputTokens: 0, cacheReadTokens: 50_000, cacheWriteTokens: 50_000, outputTokens: 0 },
+    dollars: 0.2,
+  },
+  {
+    title: 'a long prompt at its long rate, output included',
+    usage: { inputTokens: 200_000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 100_000 },
+    dollars: 0.8 + 1,
+  },
+])('it prices $title, for a model that you typed in', (row) => {
+  const price = createOpenRouter().findPrice('garden/thistle-2', row.usage, {
+    contextWindow: 256_000,
+    prices: { input: 2, output: 6, longPrompt: { overTokens: 128_000, input: 4, output: 10 } },
+  });
+
+  expect(price).toBeCloseTo(row.dollars, 12);
+});
+
+test('it knows no price for a listed model whose entry of yours has none', () => {
+  const usage = { inputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 0 };
+
+  const price = createAnthropicKey().findPrice('claude-haiku-5-5', usage, {
+    contextWindow: 256_000,
+  });
+
+  expect(price).toBeNull();
 });

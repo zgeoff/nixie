@@ -1,7 +1,7 @@
 import type { UnwrittenKinds } from './types.ts';
 
 const NO_SEND =
-  'neither the standard nor the small distribution has an operation that sends, so no store holds one until a feature that sends ships, and the part of that feature writes it';
+  'only a send that ends badly, or that a restart or a restored backup finds under way, writes it, and each send of the story ends well at once';
 
 const NO_BROWSER_SIGN_IN = 'no feature of the standard distribution signs in through your browser';
 
@@ -21,15 +21,14 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'kernel.notice-waiting':
     'only a thread that could not take a notice makes it wait, and the standard distribution takes each one at once unless a write fails',
   'kernel.send-answered': NO_SEND,
-  'kernel.send-attempt-started': NO_SEND,
   'kernel.send-held': NO_SEND,
-  'kernel.send-outcome': NO_SEND,
   'kernel.send-probed': NO_SEND,
-  'kernel.send-queued': NO_SEND,
   'kernel.send-restored': NO_SEND,
   'kernel.send-retry-scheduled': NO_SEND,
   'kernel.send-unknown': NO_SEND,
   'kernel.send-working': NO_SEND,
+  'models.cap-ended': 'the story sends no model request that a provider could refuse',
+  'models.cap-reached': 'the story sends no model request that a provider could refuse',
   'models.connect-asked': 'the story asks no provider for a code to sign in with',
   'models.connect-failed': 'the story asks no provider for a code to sign in with',
   'models.connect-started': 'the story asks no provider for a code to sign in with',

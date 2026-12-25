@@ -90,6 +90,17 @@
         "zod": "catalog:",
       },
     },
+    "adapters/page-reader": {
+      "name": "@heynixie/page-reader",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/page-text": "workspace:*",
+        "@heynixie/sandbox": "workspace:*",
+        "@heynixie/wire": "workspace:*",
+        "tiny-invariant": "catalog:",
+        "zod": "catalog:",
+      },
+    },
     "adapters/sandbox-docker": {
       "name": "@heynixie/sandbox-docker",
       "version": "0.0.0",
@@ -134,6 +145,15 @@
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
         "tiny-invariant": "catalog:",
+      },
+    },
+    "adapters/search-kagi": {
+      "name": "@heynixie/search-kagi",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/page-text": "workspace:*",
+        "zod": "catalog:",
       },
     },
     "adapters/store-sqlite": {
@@ -206,6 +226,8 @@
         "@heynixie/models": "workspace:*",
         "@heynixie/network": "workspace:*",
         "@heynixie/notebook": "workspace:*",
+        "@heynixie/page-reader": "workspace:*",
+        "@heynixie/page-text": "workspace:*",
         "@heynixie/places": "workspace:*",
         "@heynixie/reminders": "workspace:*",
         "@heynixie/rules": "workspace:*",
@@ -216,8 +238,10 @@
         "@heynixie/script-replay": "workspace:*",
         "@heynixie/script-surface": "workspace:*",
         "@heynixie/search": "workspace:*",
+        "@heynixie/search-kagi": "workspace:*",
         "@heynixie/secrets": "workspace:*",
         "@heynixie/skills": "workspace:*",
+        "@heynixie/spending": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
         "@heynixie/tasks": "workspace:*",
@@ -226,6 +250,7 @@
         "@heynixie/timers": "workspace:*",
         "@heynixie/tool-surface": "workspace:*",
         "@heynixie/vault": "workspace:*",
+        "@heynixie/web-pages": "workspace:*",
         "@orpc/client": "catalog:",
         "@orpc/server": "catalog:",
         "@zgeoff/std": "catalog:",
@@ -351,6 +376,13 @@
       "name": "@heynixie/logger",
       "version": "0.0.0",
     },
+    "libs/page-text": {
+      "name": "@heynixie/page-text",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/sandbox": "workspace:*",
+      },
+    },
     "libs/sandbox": {
       "name": "@heynixie/sandbox",
       "version": "0.0.0",
@@ -397,6 +429,7 @@
         "@heynixie/v1-places": "workspace:*",
         "@heynixie/v1-reminders": "workspace:*",
         "@heynixie/v1-rules": "workspace:*",
+        "@heynixie/v1-spending": "workspace:*",
         "@heynixie/v1-tasks": "workspace:*",
         "@zgeoff/std": "catalog:",
       },
@@ -600,6 +633,15 @@
       },
       "devDependencies": {
         "@heynixie/kernel": "workspace:*",
+        "zod": "catalog:",
+      },
+    },
+    "migration/v1-spending": {
+      "name": "@heynixie/v1-spending",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/v1-import": "workspace:*",
+        "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
     },
@@ -1020,6 +1062,23 @@
         "zod": "catalog:",
       },
     },
+    "modules/spending": {
+      "name": "@heynixie/spending",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/agent": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/settings": "workspace:*",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+      },
+    },
     "modules/storage": {
       "name": "@heynixie/storage",
       "version": "0.0.0",
@@ -1147,6 +1206,24 @@
       },
       "devDependencies": {
         "@heynixie/storage": "workspace:*",
+      },
+    },
+    "modules/web-pages": {
+      "name": "@heynixie/web-pages",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/files": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/page-text": "workspace:*",
+        "@heynixie/sandboxes": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/events": "workspace:*",
       },
     },
     "verify": {
@@ -1456,6 +1533,10 @@
 
     "@heynixie/notebook": ["@heynixie/notebook@workspace:modules/notebook"],
 
+    "@heynixie/page-reader": ["@heynixie/page-reader@workspace:adapters/page-reader"],
+
+    "@heynixie/page-text": ["@heynixie/page-text@workspace:libs/page-text"],
+
     "@heynixie/places": ["@heynixie/places@workspace:modules/places"],
 
     "@heynixie/reminders": ["@heynixie/reminders@workspace:modules/reminders"],
@@ -1478,6 +1559,8 @@
 
     "@heynixie/search": ["@heynixie/search@workspace:modules/search"],
 
+    "@heynixie/search-kagi": ["@heynixie/search-kagi@workspace:adapters/search-kagi"],
+
     "@heynixie/secrets": ["@heynixie/secrets@workspace:modules/secrets"],
 
     "@heynixie/settings": ["@heynixie/settings@workspace:modules/settings"],
@@ -1485,6 +1568,8 @@
     "@heynixie/skills": ["@heynixie/skills@workspace:modules/skills"],
 
     "@heynixie/small": ["@heynixie/small@workspace:apps/small"],
+
+    "@heynixie/spending": ["@heynixie/spending@workspace:modules/spending"],
 
     "@heynixie/storage": ["@heynixie/storage@workspace:modules/storage"],
 
@@ -1526,6 +1611,8 @@
 
     "@heynixie/v1-rules": ["@heynixie/v1-rules@workspace:migration/v1-rules"],
 
+    "@heynixie/v1-spending": ["@heynixie/v1-spending@workspace:migration/v1-spending"],
+
     "@heynixie/v1-tasks": ["@heynixie/v1-tasks@workspace:migration/v1-tasks"],
 
     "@heynixie/vault": ["@heynixie/vault@workspace:modules/vault"],
@@ -1535,6 +1622,8 @@
     "@heynixie/versions": ["@heynixie/versions@workspace:modules/versions"],
 
     "@heynixie/web": ["@heynixie/web@workspace:apps/web"],
+
+    "@heynixie/web-pages": ["@heynixie/web-pages@workspace:modules/web-pages"],
 
     "@heynixie/wire": ["@heynixie/wire@workspace:libs/wire"],
 

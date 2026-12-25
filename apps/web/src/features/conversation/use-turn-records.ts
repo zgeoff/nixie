@@ -5,13 +5,18 @@ import { readAgain } from '../../system/act/read-again.ts';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { conversationThreadID } from './constants.ts';
+import { findRefusedAction } from './find-refused-action.ts';
 import { findTurnTrouble } from './find-turn-trouble.ts';
+import { shouldReadRefusal } from './should-read-refusal.ts';
 import { shouldReadTrouble } from './should-read-trouble.ts';
 import type { TurnTrouble } from './types.ts';
 
 export interface TurnRecords {
   // what went wrong with the conversation's last turns
   readonly trouble: TurnTrouble;
+
+  // the action of the last call, when it was refused
+  readonly refusedActionID: string | null;
 
   // the turns that ended, which the live updates may not have told the page
   readonly endedTurnIDs: readonly string[];
@@ -30,15 +35,18 @@ export function useTurnRecords(): TurnRecords {
 
   const records = transcript.data ?? [];
   const trouble = findTurnTrouble(records);
-  const latest = useRef(trouble);
+  const refusedActionID = findRefusedAction(records);
+  const latest = useRef({ trouble, refusedActionID });
 
-  latest.current = trouble;
+  latest.current = { trouble, refusedActionID };
 
   useEffect(
     () =>
       feed.addReader({
         operation: 'agent.transcript',
-        shouldRead: (event) => shouldReadTrouble(event, latest.current),
+        shouldRead: (event) =>
+          shouldReadTrouble(event, latest.current.trouble) ||
+          shouldReadRefusal(event, latest.current.refusedActionID),
         read: () => readAgain(queryClient, buildOperationKey('agent.transcript')),
       }),
     [feed, queryClient],
@@ -46,6 +54,7 @@ export function useTurnRecords(): TurnRecords {
 
   return {
     trouble,
+    refusedActionID,
     endedTurnIDs: records.flatMap((record) =>
       record.kind === 'turn-ended' && record.turnID !== null ? [record.turnID] : [],
     ),

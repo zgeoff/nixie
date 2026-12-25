@@ -34,6 +34,16 @@ export const verifyFeatures = [
     area: 'Work',
   },
   { name: 'models', summary: 'Connect a model provider, and choose a model', area: 'Work' },
+  {
+    name: 'spending',
+    summary: 'Read what tools and models cost, and set an allowance',
+    area: 'Work',
+  },
+  {
+    name: 'web',
+    summary: 'Set the search key, search the web and read a page',
+    area: 'Work',
+  },
   { name: 'pause', summary: 'Pause nixie from any page, and resume it', area: 'Work' },
   { name: 'failures', summary: 'See what keeps failing, and that it recovered', area: 'Work' },
   { name: 'code', summary: 'Run a program in a sandbox, and see its card', area: 'Work' },
