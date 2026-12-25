@@ -28,7 +28,7 @@ export function collectConditionFields(
             label: `${label} condition`,
             value: renderMisleadingMarks(renderCondition({ condition, note: rule.note })),
           },
-          { label: `${label} condition as written`, value: condition },
+          { label: `${label} condition as written`, value: renderMisleadingMarks(condition) },
         ]),
     ...(rule.note === undefined
       ? []
