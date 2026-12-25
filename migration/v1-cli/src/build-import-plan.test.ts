@@ -1259,7 +1259,9 @@ test.each([
     'read',
     [
       'screens.list',
+      'screens.list-layouts',
       'screens.preview',
+      'screens.read',
       'files.look',
       'memory.recall',
       'notebook.find',
@@ -1283,6 +1285,8 @@ test.each([
     'read',
     [
       'screens.list',
+      'screens.list-layouts',
+      'screens.read',
       'files.look',
       'memory.recall',
       'notebook.find',
@@ -1952,10 +1956,6 @@ test("it lists v1's screen as signed out, with the layout that it showed and the
       size: null,
       showing: null,
       layout: null,
-      savedLayouts: [
-        { layoutID: expect.any(String), name: 'Evening (Hallway tablet)', savedAt: 1000 },
-        { layoutID: 'halldevice', name: 'Hallway tablet', savedAt: 1000 },
-      ],
     },
   ]);
 });
