@@ -109,7 +109,7 @@ A rule for `wallet.*`, or one that names no action, still asks. The rest follows
   `widensAccess: true`, or names an effect that always asks. A test of the app refuses a shipped
   rule that names an action which lets nixie do more. The consent option `widenByRule` holds that
   test's exceptions: what the host's commands may do by rule alone.
-- A deny, an ask rule and an unknown price still win over such a rule.
+- A deny and an ask rule still win over such a rule.
 - A rule with `widensAccess: true` also covers `rules.propose-mandate`, `rules.suggest` and
   `rules.grant`. A mandate, a suggested rule and a new task's rules then count at once, with no
   card.

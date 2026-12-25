@@ -68,7 +68,7 @@ impact: (input, tx) => ({
   contacts: ['https://api.mail.example'], // where the request goes
   effects: ['mail.send'], // what this one action does, out of those the operation lists
   uses: [account], // things a rule can name; an operation that sends always says, and [] is none
-  price: 12.5, // in the distribution's currency; null when no rate is known, and 0 for a free send
+  price: 12.5, // in the distribution's currency; null when it is unknown, and 0 for a free send
 }),
 content: ['body'], // on the operation: free text, which no condition reads and no offered rule pins
 ```
@@ -296,7 +296,7 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 ### The ruling
 
 - The order for a new action is fixed: your own action, then a deny, then widening access, then
-  `alwaysAsk`, then an ask, then an unknown price, then an allow. With none of them, nixie asks.
+  `alwaysAsk`, then an ask, then an allow. With none of them, nixie asks.
 - Each other check asks less:
 
 | The kernel checks                            | Rules decide by                                          |
@@ -321,8 +321,8 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 - `alwaysAsk` is checked against the effects of the one action, not against all that its operation
   lists.
 - An allow rule that you wrote yourself lifts the ask for widening and for `alwaysAsk`, as the
-  [rules sketch](../features/rules.md#what-always-asks) says. A deny, an ask rule and an unknown
-  price still win over it.
+  [rules sketch](../features/rules.md#what-always-asks) says. A deny and an ask rule still win over
+  it.
 - Your own action never meets a rule or the `alwaysAsk` list. It takes the tap that approving it
   would.
 - A rule that can't be read asks about every action, and no `allow` gets past it. `neverAsk` does.
@@ -330,6 +330,9 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 - In `effects`, write a connected server's tool as your name for the server, a dot and the tool's
   name exactly as the server spells it, such as `garden.getSoil_v2`. The case has to match.
 - `price.atMost` and `price.over` judge one action. No rule adds amounts up.
+- An unknown price is `price: null`, and never raises a question by itself. A rule that names no
+  price is judged without it. An allow rule that names a price doesn't match an unknown one, and an
+  ask or a deny rule that names a price does (NEW: today null asks ahead of every allow).
 - The policy reads only the store. It never calls a model or the network.
 - An update of the CEL library gets its own pull request, and `renovate.json` keeps it from merging
   by itself, because a new version can change what a condition answers.
@@ -365,9 +368,9 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
   name with a `*` in the same label as a letter outside ASCII, or in an IP address with a part in
   octal or hex.
 - `rules.test` gives the ruling that a real action would get, with what the distribution adds:
-  widening, `alwaysAsk`, `neverAsk` and an unknown price. It takes `contacts`, `uses` and `price`,
-  where null means no known rate. With no `contacts`, the action has none. With no `effects`, it has
-  all that its operation lists.
+  widening, `alwaysAsk` and `neverAsk`. It takes `contacts`, `uses` and `price`, where null means an
+  unknown price. With no `contacts`, the action has none. With no `effects`, it has all that its
+  operation lists.
 - A condition reads `destinations` and never `contacts`.
 
 ### Work with no action
