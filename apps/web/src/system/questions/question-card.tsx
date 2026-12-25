@@ -14,6 +14,7 @@ import { PrivateWordsControl } from '../private-words/private-words-control.tsx'
 import { usePrivateWords } from '../private-words/use-private-words.ts';
 import type { GivenAnswer } from './build-answer-input.ts';
 import { buildAnswerInput } from './build-answer-input.ts';
+import { buildErasedDescription } from './build-erased-description.ts';
 import { canHaveRun } from './can-have-run.ts';
 import { CardFieldList } from './card-field-list.tsx';
 import { CardIntro } from './card-intro.tsx';
@@ -298,7 +299,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   // The words the card drew are words that a forget erased.
   const erased =
     drawn !== null && ((isErasing && canHaveRun(outcome)) || (outcome !== null && isForgotten))
-      ? { ...drawn, sentence: drawn.approveLabel ?? question.operation, fields: [] }
+      ? buildErasedDescription(drawn, question.operation, isForgotten)
       : null;
 
   const description = erased ?? (drawn === null ? null : { ...drawn, fields: followed.fields });

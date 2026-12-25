@@ -1061,6 +1061,7 @@ test('it takes the words off a card whose action you forget while the card follo
           kind: 'drawn',
           value: {
             sentence: 'Send the seed order to Ola',
+            approveLabel: 'Order the beans',
             fields: [{ label: 'Order', value: 'two bags of beans' }],
           },
           version: 'version-1',
