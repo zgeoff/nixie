@@ -1,0 +1,17 @@
+{
+  "name": "@heynixie/draw-chromium",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the program that draws a screen in Chromium and unpacks a package, inside a sandbox with no network",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/screen-page": "workspace:*",
+    "playwright-core": "catalog:"
+  },
+  "devDependencies": {
+    "tiny-invariant": "catalog:"
+  }
+}

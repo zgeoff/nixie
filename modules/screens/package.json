@@ -1,0 +1,32 @@
+{
+  "name": "@heynixie/screens",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the wall screens: what each one shows, the widgets the assistant writes for them with their files and revisions, and the taps that come back",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./import": "./src/import/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/events": "workspace:*",
+    "@heynixie/files": "workspace:*",
+    "@heynixie/http-surface": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/sandboxes": "workspace:*",
+    "@heynixie/screen-page": "workspace:*",
+    "@heynixie/text-edit": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "@heynixie/versions": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/storage": "workspace:*",
+    "@zgeoff/testing": "catalog:"
+  }
+}

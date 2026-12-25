@@ -12,11 +12,11 @@ import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { FileChanges } from './file-changes.tsx';
 import { SkillFilesList } from './skill-files-list.tsx';
-import type { OpenedSkill, SkillChange } from './types.ts';
+import type { SkillChange, WrittenSkill } from './types.ts';
 
 export interface SkillHistoryProps {
   // the newest version of the skill
-  readonly skill: OpenedSkill;
+  readonly skill: WrittenSkill;
 }
 
 // Every change of the skill, newest first. Each version opens to its changed words and its files.

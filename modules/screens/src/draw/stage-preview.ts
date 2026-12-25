@@ -1,0 +1,53 @@
+import type { StagedFile } from '@heynixie/files';
+import type { PrepareContext, SubjectRef } from '@heynixie/kernel';
+import type { ScreensParts, ScreensScope } from '../types.ts';
+import type { DrawnError } from './constants.ts';
+import { drawScene } from './draw-scene.ts';
+import type { DrawSize, SceneToDraw } from './types.ts';
+
+export interface StagedPreview {
+  readonly staged: StagedFile | null;
+  readonly reason: string | null;
+  readonly size: Pick<DrawSize, 'width' | 'height' | 'pixelRatio'> | null;
+  readonly errors: readonly DrawnError[];
+
+  // what the picture shows, so forgetting one of them takes the picture too
+  readonly copies: readonly SubjectRef[];
+}
+
+interface PreviewToStage extends SceneToDraw {
+  readonly name: string;
+  readonly copies: readonly SubjectRef[];
+
+  // what is known of its pages before it is drawn
+  readonly errors: readonly DrawnError[];
+}
+
+// Draws a preview and stages its picture, which the action then saves.
+export async function stagePreview(
+  context: PrepareContext<ScreensScope>,
+  parts: ScreensParts,
+  preview: PreviewToStage,
+): Promise<StagedPreview> {
+  const drawn = await drawScene(parts.drawing, parts.data, preview, context.signal);
+
+  const known = { size: preview.size, copies: preview.copies };
+
+  if (drawn.kind === 'none') {
+    return { ...known, staged: null, reason: drawn.reason, errors: preview.errors };
+  }
+
+  const staged = await parts.files.stage(
+    { name: `${preview.name}.png`, mediaType: 'image/png', bytes: drawn.png },
+    context,
+  );
+
+  const regions = preview.scene.layout?.regions ?? [];
+
+  const reported = drawn.errors.map((error) => ({
+    region: regions.find((region) => region.page?.shownID === error.shownID)?.region ?? null,
+    message: error.message,
+  }));
+
+  return { ...known, staged, reason: null, errors: [...preview.errors, ...reported] };
+}

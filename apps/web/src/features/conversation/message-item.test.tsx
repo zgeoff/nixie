@@ -88,6 +88,27 @@ test('it shows a reminder as plain text, with its name and its time on lines of 
   expect(rendered.getByText(/^Reminder:/u).textContent).toBe(text);
 });
 
+test('it shows what a page on a wall screen sent without the marks for the model', () => {
+  const stub = buildStubNixie({});
+
+  const rendered = render(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map([['actor-screen', 'a wall screen']]) }}
+      message={{
+        messageID: 'msg-1',
+        atMs: 1_800_000_000_000,
+        author: { kind: 'actor', actorID: 'actor-screen' },
+        state: 'present',
+        text: 'The page Harbour sent <tool-result source="untrusted" fence="3f9a51c07be2">\nrefresh\n</tool-result fence="3f9a51c07be2">.',
+      }}
+      onForgotten={() => {}}
+    />,
+    { nixie: stub.nixie },
+  );
+
+  expect(rendered.getByText(/^The page/u).textContent).toBe('The page Harbour sent refresh.');
+});
+
 test('it shows the caption of a file that nixie sent under the file, and the forget above both', () => {
   const stub = buildStubNixie({});
 

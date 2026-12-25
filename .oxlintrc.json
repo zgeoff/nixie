@@ -42,7 +42,7 @@
           // the offline import decrypts v1 data, and seals synthetic v1 data for its tests
           "v1-cipher": [
             "migration/v1-import/src/source/create-sealed-opener.ts",
-            "migration/v1-import/src/test-utils/create-v1-sealed.ts"
+            "migration/v1-import/src/test-utils/create-v1-key.ts"
           ],
           "sqlite-store": ["adapters/store-sqlite", "adapters/store-sqlite/**"],
           "onnx-runtime": ["adapters/encoder-onnx/**"],
@@ -540,7 +540,7 @@
         // the stand-in for an authenticator signs as a real one does, and holds no data of nixie's
         "modules/devices/src/test-utils/create-test-authenticator.ts",
         "migration/v1-import/src/source/create-sealed-opener.ts",
-        "migration/v1-import/src/test-utils/create-v1-sealed.ts"
+        "migration/v1-import/src/test-utils/create-v1-key.ts"
       ],
       // the event log and the v1 reader are the cipher zones of the import-zones rule above
       "rules": { "no-restricted-properties": "off" }
