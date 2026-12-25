@@ -442,20 +442,25 @@ kit.worker({
 
 ### What nixie keeps
 
-| Events of `screens`                                               | Clear                                                         | Sealed                                                  |
-| ----------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------- |
-| `connected`, `disconnected`, `switched`, `removed`                | the session, on or off                                        | nothing                                                 |
-| `shown`, `idle-set`                                               | the file, whether it counts as a photo, the start and the end | the markdown                                            |
-| `layout-set`, `layout-saved`, `layout-restored`, `layout-removed` | the instance in each region                                   | the grid, and the names of the regions and the layout   |
-| `placed`, `tapped`                                                | the instance, the revision, the end, whether it woke          | the region, the event's name and its data               |
-| `instance-changed`, `published`, `retired`, `restored`            | the widget and the revision                                   | the name, the inputs, and the addresses that it fetches |
-| `package-added`                                                   | the hash, the size and the files                              | the name, the version and the publisher                 |
+| Events of `screens`                                                      | Clear                                                  | Sealed                                                  |
+| ------------------------------------------------------------------------ | ------------------------------------------------------ | ------------------------------------------------------- |
+| `connected`, `disconnected`, `switched`, `removed`                       | the session, on or off                                 | nothing                                                 |
+| `shown`, `idle-set`                                                      | how long it lasts, and whether it waits for the screen | the markdown, and the file of a picture                 |
+| `picture-kept`, for each picture copied to a screen                      | the copy's file, and whether it counts as a photo      | the original's ID                                       |
+| `layout-set`, `layout-saved`, `layout-restored`, `layout-removed`        | the instance in each region                            | the grid, and the names of the regions and the layout   |
+| `placed`, `tapped`                                                       | the instance, the revision, the end, whether it woke   | the region, the event's name and its data               |
+| `instance-changed`, `instance-retired`, `instance-restored`, `published` | the widget and the revision                            | the name, the inputs, and the addresses that it fetches |
+| `package-added`                                                          | the hash, the size and the files                       | the name, the version and the publisher                 |
 
 - The tables are `screens_screens`, `screens_regions`, `screens_layouts`, `screens_instances`,
-  `screens_packages`, `screens_widget_files` and the four of a versioned item. They hold IDs, times
-  and states, and no words.
-- An instance copies its widget, and a tap copies its instance. Forgetting a widget erases its
-  revisions, its instances and their taps.
+  `screens_packages`, `screens_widgets`, `screens_widget_files` and the four of a versioned item.
+  They hold IDs, times and states, and no words.
+- `screens_widgets` holds the published revision of each widget. A region keeps everything placed
+  there in one list, newest first, so what `previous` brings back is the next one that has not
+  ended.
+- An instance copies its widget, and a tap copies its instance and its widget, because a forget
+  follows `copies` for one step alone. Forgetting a widget erases its revisions, its instances and
+  their taps.
 - `handleSessionEnd` removes the screen and its layouts for `signed-out` alone. After `lapsed` or
   `restored`, the screen stays on the list until you remove it.
 
