@@ -73,8 +73,9 @@ export interface ThreadsPorts {
   readonly describeWhen: (wired: WiredRead, when: When) => Promise<string | null>;
   readonly stopWait: (wired: WiredTx, feature: string, key: string) => Promise<void>;
 
-  // Refuses a thread that the feature didn't open.
+  // Each refuses a thread that the feature didn't open.
   readonly readWaitCount: (wired: WiredRead, feature: string, threadID: string) => Promise<number>;
+  readonly stopEndlessWaits: (wired: WiredTx, feature: string, threadID: string) => Promise<number>;
 
   // Each takes the feature that offers the trigger, which the service knows from the use.
   readonly setAskerWait: (

@@ -510,7 +510,7 @@ test.each([
   ['with every tool', undefined],
   ['given only the tool that sends', ['gmail_send']],
   ['given the tool that sends and the trigger', ['gmail_send', 'google.mail-arrived']],
-])('it keeps a one-off task open for the answer to a mail it sent, %s', async (_case, actions) => {
+])('it ends a one-off task once it read the answer to its mail, %s', async (_case, actions) => {
   const ctx = await setupTest();
 
   await ctx.connect();
@@ -554,6 +554,12 @@ test.each([
 
   await waitFor(() => {
     expect(readTaskRequests()).toHaveLength(3);
+  });
+
+  await waitFor(async () => {
+    const task = await ctx.readTask(taskID);
+
+    expect(task).toMatchObject({ state: 'done', report: 'They come on Tuesday.', waitsFor: [] });
   });
 
   const woken = JSON.stringify(readTaskRequests()[2]?.messages);
