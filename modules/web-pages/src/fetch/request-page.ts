@@ -88,7 +88,7 @@ async function readAnswer(
 
     if (error instanceof PlaceRefusedError) {
       return error.canClear
-        ? { kind: 'failed', reason: error.message }
+        ? { kind: 'no-answer', reason: error.message }
         : { kind: 'refused', reason: error.message, host: address.host };
     }
 

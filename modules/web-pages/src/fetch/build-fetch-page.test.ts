@@ -372,11 +372,34 @@ test('it says that a site could not be reached', async () => {
 
   ctx.state.closed.add('tides.test');
 
-  const result = await ctx.fetch({ url: 'https://tides.test/spring' });
+  const fetching = ctx.fetch({ url: 'https://tides.test/spring' });
+
+  await ctx.advance(4000, 500);
+
+  const result = await fetching;
 
   expect(result).toMatchObject({
     refusal: { kind: 'failed', reason: expect.stringContaining('no connection opened') },
   });
+});
+
+test('it asks again when no connection opened, and reads the page once one does', async () => {
+  const ctx = await startWebHost();
+
+  ctx.writePage('https://tides.test/spring', 'High at 6.');
+  ctx.state.closed.add('tides.test');
+
+  const fetching = ctx.fetch({ url: 'https://tides.test/spring' });
+
+  await ctx.advance(500);
+
+  ctx.state.closed.clear();
+
+  await ctx.advance(1000, 500);
+
+  const result = await fetching;
+
+  expect(result).toMatchObject({ value: { text: 'High at 6.' } });
 });
 
 test('it fetches the raw file of a GitHub page', async () => {
@@ -839,6 +862,28 @@ test('it stores nothing when the conversation started afresh while the page was 
     { refusal: { kind: 'failed', reason: expect.stringContaining('started afresh') } },
     null,
   ]);
+});
+
+test('it keeps no picture when the conversation started afresh while the picture was out', async () => {
+  const ctx = await startWebHost();
+  const picture = await encodeTestPicture({ width: 30, height: 20 }, 'png');
+
+  const gate = Promise.withResolvers<Response>();
+
+  ctx.writeSite('https://tides.test/chart.png', () => gate.promise);
+
+  const fetching = ctx.fetch({ url: 'https://tides.test/chart.png' });
+
+  await ctx.advance(1);
+  await ctx.startAfresh('second');
+
+  gate.resolve(new Response(new Uint8Array(picture), { headers: { 'content-type': 'image/png' } }));
+
+  const result = await fetching;
+
+  expect(result).toMatchObject({
+    refusal: { kind: 'failed', reason: expect.stringContaining('started afresh') },
+  });
 });
 
 test('it removes the oldest page once the transcript holds too much, and keeps its links', async () => {
