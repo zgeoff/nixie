@@ -29,7 +29,8 @@ Ask your caller where the deployment keeps each one.
 1. Write the kubeconfig to your scratch folder, outside the repo. Its account needs `get` on `pods`,
    `pods/log`, `statefulsets` and `services/proxy` in nixie's namespace, and nothing else.
 2. Set the token from the command that reads it, so it is never printed. With no URL or no token,
-   run the doctor and `prod health` only, and report the other two reads as not run.
+   run only the doctor, `prod health` and `prod mail`, and report `prod conversation` and
+   `prod tasks` as not run.
 
 ## Run it
 
@@ -56,5 +57,6 @@ Read the failed check's `message` in `data.results`:
 - `prod-errors`: nixie logged an error line since its container started, up to an hour back. Report
   each event name in the message, and go to step 8.
 
-**Reply:** each doctor check's result, the status and the two counts from the reads, and each
-command that failed or was refused, with its `error.code` or its check's message.
+**Reply:** each doctor check's result, the status and the two counts from the reads, the mailbox's
+health when you ran `prod mail`, and each command that failed or was refused, with its `error.code`
+or its check's message.

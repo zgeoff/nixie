@@ -224,7 +224,12 @@ test('it refuses to judge the mailbox within a minute of the check mail', async 
 
   await ctx.run(['attach']);
 
-  const mail = await ctx.run(['prod', 'mail', '--since', new Date().toISOString()]);
+  const mail = await ctx.run([
+    'prod',
+    'mail',
+    '--since',
+    new Date(Date.now() - 45_000).toISOString(),
+  ]);
 
   expect(mail.error).toMatchObject({
     code: 'usage',

@@ -28,7 +28,62 @@ test('it counts each failed read and each mail that nixie could not read, and qu
   expect(pickMailRefusal(log, Date.parse('2027-03-09T04:15:00.000Z'))).toStrictEqual({
     state: { health: 'running', failedReads: 3 },
     refusal:
-      'nixie logged 3 failed read(s) of the mailbox since the check mail went: mail.host_read_failed, mail.unreadable',
+      '3 read(s) of the mailbox failed since the check mail went, as these lines of the log say: mail.host_read_failed, mail.unreadable',
+  });
+});
+
+test('it counts a failed read once when nixie logs a failure of the worker beside it', () => {
+  const log = [
+    '{"time":"2027-03-09T04:00:00.000Z","event":"trigger_source.health","source":"mail","health":"running"}',
+    '{"time":"2027-03-09T04:16:00.000Z","event":"mail.host_read_failed","level":"error","failures":1,"reason":"Fastmail answered with status 503"}',
+    '{"time":"2027-03-09T04:16:00.001Z","event":"kernel.worker_failed","level":"warn","worker":"mail.poll","error":"Error"}',
+  ].join('\n');
+
+  expect(pickMailRefusal(log, Date.parse('2027-03-09T04:15:00.000Z')).state).toStrictEqual({
+    health: 'running',
+    failedReads: 1,
+  });
+});
+
+test.each([
+  [
+    'since the check mail went',
+    [
+      '{"time":"2027-03-09T04:16:00.000Z","event":"kernel.worker_failed","worker":"mail.poll","error":"Error"}',
+      '{"time":"2027-03-09T04:17:00.000Z","event":"kernel.worker_recovered","worker":"mail.poll"}',
+    ],
+  ],
+  [
+    'before the check mail went and has not recovered',
+    [
+      '{"time":"2027-03-09T04:10:00.000Z","event":"kernel.worker_failed","worker":"mail.poll","error":"Error"}',
+      '{"time":"2027-03-09T04:16:00.000Z","event":"kernel.worker_recovered","worker":"tasks.runner"}',
+    ],
+  ],
+])('it counts a read that failed inside nixie %s', (_, lines) => {
+  const log = [
+    '{"time":"2027-03-09T04:00:00.000Z","event":"trigger_source.health","source":"mail","health":"running"}',
+    ...lines,
+  ].join('\n');
+
+  expect(pickMailRefusal(log, Date.parse('2027-03-09T04:15:00.000Z'))).toStrictEqual({
+    state: { health: 'running', failedReads: 1 },
+    refusal:
+      '1 read(s) of the mailbox failed since the check mail went, as these lines of the log say: kernel.worker_failed',
+  });
+});
+
+test('it passes over a failure of another worker, and over one that recovered before the check mail', () => {
+  const log = [
+    '{"time":"2027-03-09T04:00:00.000Z","event":"trigger_source.health","source":"mail","health":"running"}',
+    '{"time":"2027-03-09T04:10:00.000Z","event":"kernel.worker_failed","worker":"mail.poll","error":"Error"}',
+    '{"time":"2027-03-09T04:11:00.000Z","event":"kernel.worker_recovered","worker":"mail.poll"}',
+    '{"time":"2027-03-09T04:16:00.000Z","event":"kernel.worker_failed","worker":"tasks.runner","error":"Error"}',
+  ].join('\n');
+
+  expect(pickMailRefusal(log, Date.parse('2027-03-09T04:15:00.000Z'))).toStrictEqual({
+    state: { health: 'running', failedReads: 0 },
+    refusal: null,
   });
 });
 

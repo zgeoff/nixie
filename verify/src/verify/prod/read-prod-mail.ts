@@ -4,12 +4,11 @@ import type { MailState } from './pick-mail-refusal.ts';
 import { runProdKubectl } from './run-prod-kubectl.ts';
 import type { Env } from './types.ts';
 
-// nixie reads the mailbox every 30 seconds unless you set another time, so a window of 2 reads shows
-// one that began after the check mail went.
+// 2 reads, because nixie reads the mailbox every 30 seconds unless you set another time.
 const MIN_WINDOW_MS = 60_000;
 
-// How the assistant's mailbox does, from nixie's log. A read that works writes no line, so the window
-// has to hold at least 2 reads.
+// How the assistant's mailbox does, from nixie's log. A read that works writes no line, so a shorter
+// window would pass before nixie had read the mailbox again.
 export async function readProdMail(env: Env, sinceMs: number): Promise<MailState> {
   const windowMs = Date.now() - sinceMs;
 

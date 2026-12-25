@@ -20,6 +20,7 @@ know. On `local`, a stand-in answers in place of the mail service, so no real ma
   "Did it happen?" in Approvals asks the user.
 - disconnect: the assistant loses its mail tools, and the page keeps its list of mail.
 - real-service: a mail through the real service. Can't be driven: it needs a mailbox of the user's.
+  On `prod`, you can only check the log for reads of the user's own mailbox.
 
 ## How a user reaches it
 
@@ -101,8 +102,12 @@ bun verify prod mail --since 2027-03-09T04:30:00Z
 ```
 
 The command passes when the log says that nixie reads the mailbox, and holds no failed read since
-that time. A read that works writes no line, so the command refuses a shorter wait. When it fails,
-ask the user to look up the `reason` of the lines it names, because a reason can quote a mail.
+that time. nixie logs that once, when the reads start to work. A read that works later writes no
+line, so the command refuses a shorter wait. It needs a log at the level `info` or `debug` that goes
+back to the container's start, and reports `no health` without one.
+
+When it fails, report its message. When the message names `mail.host_read_failed`, ask the user to
+look up the `reason` of that line, because a reason can quote a mail.
 
 ## Gotchas
 
