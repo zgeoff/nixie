@@ -119,7 +119,7 @@ async function setupTest() {
     actors: [owner, helper],
     workers: 'running',
     network: net.network,
-    policy: signedIn.guard(policy),
+    policy,
   });
 
   const host = testHost.host;

@@ -111,7 +111,7 @@ const rules = createRules({
 
 const plan = {
   features: [rules.feature],
-  policy: signedIn.guard(rules.policy), // the devices design owns the guard
+  policy: rules.policy, // the host puts the devices guard in front of it
   onAnswered: rules.recordAnswer,
 };
 ```

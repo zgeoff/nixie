@@ -5,13 +5,13 @@ import { done } from '../authoring/done.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { buildSubjectsService } from '../test-utils/build-subjects-service.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
-import type { Policy, PolicyInput } from '../types.ts';
+import type { Policy, PolicyInput, Service } from '../types.ts';
 
 interface GardenTables {
   readonly garden_beds: { bed_id: string; name: string };
 }
 
-async function setupTest(policy: Policy = allowAll) {
+async function setupTest(policy: Policy = allowAll, services: readonly Service[] = []) {
   const kit = defineFeature<GardenTables>()({
     name: 'garden',
     subjects: { bed: { shortIDPrefix: 'bed' } },
@@ -79,7 +79,7 @@ async function setupTest(policy: Policy = allowAll) {
   const testHost = await startTestHost({
     features: [garden],
     policy,
-    services: [buildSubjectsService('agent', ['thread'])],
+    services: [buildSubjectsService('agent', ['thread']), ...services],
   });
 
   return {
@@ -345,3 +345,41 @@ test.each([
     });
   },
 );
+
+test("#startTestHost asks each service's guard before the policy, the first service first", async () => {
+  const asked: string[] = [];
+
+  const buildGuarded = (key: 'gate' | 'fence', refused: string): Service => ({
+    key,
+    guard: (policy) => (wired, input) => {
+      asked.push(key);
+
+      return JSON.stringify(input).includes(refused)
+        ? Promise.resolve({
+            kind: 'deny',
+            reason: { text: `the ${key} is shut`, credits: [] },
+          })
+        : policy(wired, input);
+    },
+    start: () => ({}),
+  });
+
+  const ctx = await setupTest(allowAll, [
+    buildGuarded('gate', 'south'),
+    buildGuarded('fence', 'east'),
+  ]);
+
+  const south = await ctx.plant('south');
+
+  const askedForSouth = asked.splice(0);
+
+  const east = await ctx.plant('east');
+
+  expect({ south, askedForSouth, east, asked, beds: await ctx.readBedNames() }).toMatchObject({
+    south: { kind: 'denied', reason: { text: 'the gate is shut' } },
+    askedForSouth: ['gate'],
+    east: { kind: 'denied', reason: { text: 'the fence is shut' } },
+    asked: ['gate', 'fence'],
+    beds: [],
+  });
+});

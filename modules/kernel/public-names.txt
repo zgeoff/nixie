@@ -924,6 +924,7 @@
 @heynixie/kernel Service.checkInput.tx.action
 @heynixie/kernel Service.checkInput.tx.wired
 @heynixie/kernel Service.checkInput.value
+@heynixie/kernel Service.guard
 @heynixie/kernel Service.inMemory
 @heynixie/kernel Service.inMemory.feature
 @heynixie/kernel Service.inMemory.projection

@@ -262,6 +262,10 @@ service declares in `access` what it takes of a using feature's transactions, an
 the rest. A service that runs code the feature wrote, such as a timer's handler, declares
 `feature-code`, and review checks each one that does. The feature's author writes nothing for this.
 
+A service can bring a check of its own in `guard`, such as whether the device that asks is still
+signed in. The kernel asks it before the distribution's policy, so turning the service on turns the
+check on.
+
 ## Configuration
 
 Each value of configuration has one owner.

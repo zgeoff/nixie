@@ -205,7 +205,7 @@ export function buildSmall(
     features,
     services,
     capabilities,
-    policy: signedIn.guard((_wired, input) => Promise.resolve(decide(input, runsFreely))),
+    policy: (_wired, input) => Promise.resolve(decide(input, runsFreely)),
     you: actors.owner.id,
     whenUnknown: { read: 'fail', change: 'ask' },
     outbox: threading.outbox,

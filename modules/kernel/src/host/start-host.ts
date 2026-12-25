@@ -305,7 +305,10 @@ async function runStart<
     keyRing: plan.keyRing,
     clock: plan.clock,
     ids: plan.ids,
-    policy: plan.policy,
+    policy: start.services.reduceRight(
+      (policy, service) => service.guard?.(policy) ?? policy,
+      plan.policy,
+    ),
     policyTimeoutMs: plan.policyTimeoutMs,
     network: plan.network ?? null,
     you: plan.you,
