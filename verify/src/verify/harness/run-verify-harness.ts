@@ -59,6 +59,7 @@ export async function runVerifyHarness(): Promise<void> {
         control: serving.control,
         cli: local.cliPath,
         db: serving.dataPath,
+        googlePage: serving.googlePage,
       };
 
       process.stdout.write(`${JSON.stringify(ready)}\n`);

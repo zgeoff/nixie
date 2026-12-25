@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import type { WaitClock } from '../types.ts';
 import { addToolSearches } from './add-tool-searches.ts';
 import { buildCodeReplies } from './build-code-replies.ts';
+import { buildGoogleReplies } from './build-google-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
@@ -59,6 +60,7 @@ export function buildScriptedReplies(
     ...skillRead,
     ...codeRun,
     ...buildWebReplies(reply),
+    ...buildGoogleReplies(reply),
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
     { text: reply.text, ...forConversation },
     ...(reply.task === undefined ? [] : buildTaskTurn(reply.task)),

@@ -1290,6 +1290,8 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/contract": "workspace:*",
+        "@heynixie/google": "workspace:*",
+        "@heynixie/mail-text": "workspace:*",
         "@heynixie/model-provider": "workspace:*",
         "@heynixie/sandbox-docker": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",

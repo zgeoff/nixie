@@ -2,8 +2,13 @@ import type { ScriptedReply } from './types.ts';
 
 // The scripted tools that no transcript holds until a search loads them.
 const WAITING_TOOLS: ReadonlySet<string> = new Set([
+  'calendar_create_event',
   'code_run',
+  'drive_create',
   'files_send',
+  'gmail_reply',
+  'gmail_search',
+  'google_list_accounts',
   'notebook_forget',
   'notebook_link',
   'notebook_retire',
@@ -14,6 +19,7 @@ const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'rules_change',
   'rules_propose_mandate',
   'tasks_create',
+  'triggers_set',
 ]);
 
 // The replies with a search before the first use of each tool that waits for one, as a real model has
