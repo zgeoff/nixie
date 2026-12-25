@@ -81,6 +81,37 @@ test('it says so when the vault holds no entry', async () => {
   expect(line).toBeInTheDocument();
 });
 
+test('it shows the locks only once the entries above them have loaded, so no button moves', async () => {
+  const ctx = setupTest();
+  const gate = ctx.stub.hold('vault.read-entries');
+  const rendered = ctx.show();
+
+  await rendered.findByText('Loading the vault…');
+
+  const early = rendered.queryByRole('heading', { name: 'Locked secrets' });
+
+  gate.resolve();
+
+  await rendered.findByRole('heading', { name: 'Locked secrets' });
+
+  expect({ early, entries: rendered.queryByText('The vault holds no entry yet.') }).toStrictEqual({
+    early: null,
+    entries: expect.any(HTMLElement),
+  });
+});
+
+test('it still shows the locks when the entries did not load', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('vault.read-entries', { kind: 'invalid', issues: [] });
+
+  const rendered = ctx.show();
+
+  await rendered.findByText(/^The vault did not load\./u);
+
+  expect(rendered.getByRole('heading', { name: 'Locked secrets' })).toBeInTheDocument();
+});
+
 test('it shows each entry with its group and its marks, and a forgotten one with its ID alone', async () => {
   const ctx = setupTest();
 
