@@ -161,6 +161,14 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
 
       return shown.result;
     },
+    readWallet: async () => {
+      const read = await nixie.you.act('wallet.read', { month: '2026-03' });
+
+      invariant(read.kind === 'done', () => `the read of the wallet ended ${read.kind}`);
+
+      return read.value;
+    },
+    forgetPurchase: (purchaseID: string) => nixie.you.actByName('wallet.forget', { purchaseID }),
     readAssistantID: () => nixie.actors.assistant.id,
     setReminder: (text: string, dueAtMs: number) =>
       nixie.host
@@ -998,6 +1006,36 @@ test('it signs a device in with that code, unasked, on an imported store', async
   expect(enrolled).toMatchObject({
     kind: 'done',
     value: { kind: 'enrolled', sessionID: expect.any(String) },
+  });
+});
+
+test('it lists what v1 bought, and a forget there takes the item and leaves the amounts', async () => {
+  const ctx = await setupTest();
+  const before = await ctx.readWallet();
+  const forgotten = await ctx.forgetPurchase('p7k2m9x4qd');
+  const after = await ctx.readWallet();
+
+  const kept = {
+    purchaseID: 'p7k2m9x4qd',
+    atMs: ctx.fixture.startsAtMs - 3_600_000,
+    shop: 'shop.example',
+    amount: '8.00 USD',
+    charged: '8.00 USD',
+    status: 'unconfirmed',
+    allowedBy: 'rule',
+    repeats: null,
+  } as const;
+
+  expect({
+    before: before.purchases,
+    forgotten: forgotten.kind,
+    after: after.purchases,
+    gone: after.page?.forgottenCards,
+  }).toStrictEqual({
+    before: [{ ...kept, item: 'Two trays of seedlings' }],
+    forgotten: 'done',
+    after: [{ ...kept, item: null }],
+    gone: '8.00 USD',
   });
 });
 
@@ -1988,6 +2026,11 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'vault.sign-in',
     'vault.sign-up',
     'vault.unlock',
+    'wallet.cancel',
+    'wallet.forget',
+    'wallet.mark-not-charged',
+    'wallet.pay',
+    'wallet.read',
   ]);
 });
 

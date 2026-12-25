@@ -34,6 +34,8 @@ import {
   buildV1TaskContents,
 } from '@heynixie/v1-tasks/test-utils';
 import { buildV1VaultContents } from '@heynixie/v1-vault/test-utils';
+import { buildV1WalletContents } from '@heynixie/v1-wallet/test-utils';
+import type { V1PurchaseFixture } from '@heynixie/v1-wallet/test-utils';
 import { buildEarlierLock, createTestLockClient } from '@heynixie/vault/test-utils';
 import invariant from 'tiny-invariant';
 import { buildImportPlan } from '../build-import-plan.ts';
@@ -66,6 +68,7 @@ interface CombinedV1Fixture {
     readonly sentTo: string | null;
   }[];
   readonly screens: Pick<V1ScreensFixture, 'widget' | 'instance' | 'device' | 'added'>;
+  readonly purchases: readonly V1PurchaseFixture[];
 }
 
 // What a test's own v1 held in place of the combined source's rules.
@@ -250,10 +253,12 @@ async function writeCombinedImport(
 
   const vault = await createLockedVault(deploymentKeyText, authenticator.credentialID, nowMs);
 
+  const wallet = buildV1WalletContents(fixture.purchases, 400);
+
   const files = await createV1Source(folder, {
     deploymentKeyText,
     withErasure: false,
-    extraRecords: [...reminders.records, ...screens.records, ...vault.records],
+    extraRecords: [...reminders.records, ...screens.records, ...vault.records, ...wallet.records],
     extraKeys: [...screens.keys, ...vault.keys],
     extraSealedRecords: [
       {
@@ -267,6 +272,10 @@ async function writeCombinedImport(
         keyID: 'c0de0000-0000-4000-8000-000000000002',
         content: '{"text":"Here is the meter log."}',
       },
+      ...wallet.sealed.map((one, index) => ({
+        ...one,
+        keyID: `c0de0000-0000-4000-8000-0000000001${String(index).padStart(2, '0')}`,
+      })),
     ],
     extraSQL: [
       ...buildV1RuleSQL(buildMockV1RuleSource(fixture.rules)),
@@ -280,6 +289,7 @@ async function writeCombinedImport(
       ...sends,
       ...screens.sql,
       ...vault.extraSQL,
+      ...wallet.extraSQL,
     ],
   });
 
@@ -395,6 +405,17 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
         path: 'out/raw.csv',
         text: '412,413',
         sentTo: null,
+      },
+    ],
+    purchases: [
+      {
+        purchase: 'p7k2m9x4qd',
+        item: 'Two trays of seedlings',
+        merchant: 'shop.example',
+        atMs: startsAtMs - 3_600_000,
+        card: 'print-1',
+        chargedMicros: 8_000_000,
+        status: 'unconfirmed',
       },
     ],
     screens: {

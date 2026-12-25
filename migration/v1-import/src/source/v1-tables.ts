@@ -221,7 +221,7 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
   ['wake_held', { kind: 'no-feature-yet', feature: 'mail wake rules' }],
   ['wake_rule_windows', { kind: 'no-feature-yet', feature: 'mail wake rules' }],
   ['wake_rules', { kind: 'no-feature-yet', feature: 'mail wake rules' }],
-  ['wallet_purchases', { kind: 'no-feature-yet', feature: 'wallet' }],
+  ['wallet_purchases', { kind: 'feature', feature: 'wallet' }],
   ['web_fetch_links', { kind: 'no-feature-yet', feature: 'web fetch' }],
   ['web_fetch_pages', { kind: 'no-feature-yet', feature: 'web fetch' }],
   ['widget_instances', { kind: 'feature', feature: 'wall screens' }],

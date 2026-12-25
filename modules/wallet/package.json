@@ -5,9 +5,11 @@
   "description": "how nixie pays at a checkout with one of your cards, and what it bought",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./import": "./src/import/index.ts"
   },
   "dependencies": {
+    "@heynixie/events": "workspace:*",
     "@heynixie/files": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/logger": "workspace:*",
