@@ -9,6 +9,7 @@ test('it writes each setting, and the path of each secret file, as nixie reads t
       owner_name: '1234: # not a comment',
       model_context_window: 32_000,
       egress_deny: ['203.0.113.0/24', '198.51.100.7'],
+      home_models: [{ id: 'attic', model: 'moss-7b', sees_pictures: false }],
     },
     ['impd_token_path'],
   );
@@ -18,6 +19,7 @@ test('it writes each setting, and the path of each secret file, as nixie reads t
     owner_name: '1234: # not a comment',
     model_context_window: 32_000,
     egress_deny: ['203.0.113.0/24', '198.51.100.7'],
+    home_models: [{ id: 'attic', model: 'moss-7b', sees_pictures: false }],
     impd_token_path: '/run/secrets/impd-token',
   });
 });

@@ -80,6 +80,7 @@ test('it registers one nixie on the claim, the settings and the secrets it creat
                 { name: 'NIXIE_PORT', value: '8080' },
                 { name: 'NIXIE_LISTEN', value: '0.0.0.0' },
                 { name: 'NIXIE_FILES_DIR', value: '/data/files' },
+                { name: 'NIXIE_REQUEST_COPIES_DIR', value: '/data/request-copies' },
                 { name: 'NIXIE_BACKUP_DIR', value: '/data/backup' },
               ],
               startupProbe: {
@@ -189,21 +190,6 @@ test('it registers the root key and each secret file as a secret', async () => {
       value: { 'impd-token': 'an invented token' },
     },
   });
-});
-
-test('it refuses a setting that the component sets itself, before it registers anything', async () => {
-  await setupTest();
-
-  const recorded = recordDependencies();
-
-  expect(() =>
-    createNixie('nixie', { ...buildTestNixieArgs(), settings: { data_path: '/elsewhere.db' } }),
-  ).toThrowWithMessage(
-    Error,
-    'the component sets data_path itself, so leave it out of settings and secretFiles',
-  );
-
-  expect(recorded.all()).toStrictEqual([]);
 });
 
 test('it installs on a claim that outlives the stack, and never again for a new release', async () => {

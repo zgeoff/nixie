@@ -3,8 +3,7 @@ import type { Input } from '@pulumi/pulumi';
 import { BACKUP_FOLDER, DATA_PATH, FILES_FOLDER, NIXIE_USER_ID } from '../constants.ts';
 
 // What every pod of the component has: nixie's user, no access to the Kubernetes API, and none of the
-// variables that Kubernetes adds for each service, such as NIXIE_SERVICE_HOST, which nixie refuses as
-// settings it doesn't know.
+// variables that Kubernetes adds for each service, such as a NIXIE_PORT that nixie can't read.
 export function buildPodBase() {
   return {
     automountServiceAccountToken: false,

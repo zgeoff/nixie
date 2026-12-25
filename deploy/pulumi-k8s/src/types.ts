@@ -1,6 +1,12 @@
 import type { Input, Resource } from '@pulumi/pulumi';
 
-export type NixieSetting = string | number | readonly string[];
+type SettingValue = string | number | boolean;
+
+// one value, a list of them, or a list of mappings, such as home_models
+export type NixieSetting =
+  | SettingValue
+  | readonly string[]
+  | readonly Readonly<Record<string, SettingValue>>[];
 
 export interface NixieArgs {
   readonly namespace: Input<string>;

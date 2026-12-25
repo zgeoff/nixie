@@ -63,6 +63,9 @@ function buildNixieContainer(
     { name: 'NIXIE_PORT', value: String(NIXIE_PORT) },
     { name: 'NIXIE_LISTEN', value: '0.0.0.0' },
     { name: 'NIXIE_FILES_DIR', value: `${DATA_PATH}/${FILES_FOLDER}` },
+
+    // no backup takes this folder
+    { name: 'NIXIE_REQUEST_COPIES_DIR', value: `${DATA_PATH}/request-copies` },
   ];
 
   // nixie reports itself degraded when nobody collects its backups

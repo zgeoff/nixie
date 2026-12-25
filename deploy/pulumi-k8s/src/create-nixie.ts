@@ -10,8 +10,6 @@ import { pickBackupImage } from './release/pick-backup-image.ts';
 import { RELEASE_BACKUP_IMAGE } from './release/release-backup-image.ts';
 import { buildConfigText } from './settings/build-config-text.ts';
 import { buildSecretFileName } from './settings/build-secret-file-name.ts';
-import { checkRootKey } from './settings/check-root-key.ts';
-import { findSettingsIssue } from './settings/find-settings-issue.ts';
 import type { NixieArgs, NixieBackupArgs } from './types.ts';
 
 export interface Nixie {
@@ -30,15 +28,6 @@ export function createNixie(
   args: NixieArgs,
   opts: ComponentResourceOptions = {},
 ): Nixie {
-  const issue = findSettingsIssue(
-    Object.keys(args.settings ?? {}),
-    Object.keys(args.secretFiles ?? {}),
-  );
-
-  if (issue !== null) {
-    throw new Error(issue);
-  }
-
   const component = new ComponentResource(
     'heynixie:k8s:Nixie',
     name,
@@ -112,7 +101,7 @@ function createSecrets(args: NixieArgs, opts: CustomResourceOptions): core.v1.Se
     'nixie-secrets',
     {
       metadata: { namespace: args.namespace },
-      data: { [ROOT_KEY_FILE]: secret(args.rootKey).apply(checkRootKey) },
+      data: { [ROOT_KEY_FILE]: secret(args.rootKey) },
       stringData: Object.fromEntries(files),
     },
     opts,
