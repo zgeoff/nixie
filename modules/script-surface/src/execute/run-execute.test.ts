@@ -65,7 +65,9 @@ async function setupTest() {
             renderForm: () => '',
           },
           watch,
-          listHiddenOperations: () => [],
+          pickOffered: () => ({ functions: new Map(), clashes: [] }),
+          abilities: {},
+          example: null,
           readOutcome: () => Promise.reject(new Error('no script ran')),
           clock: { sleep: () => Promise.resolve() },
           readFunctions: () => {

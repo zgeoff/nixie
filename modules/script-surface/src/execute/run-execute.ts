@@ -1,11 +1,12 @@
 import { buildInvalidOutcome, toSentenceStart } from '@heynixie/agent';
 import type { SurfaceStep, ToolOutcome, ToolUse } from '@heynixie/agent';
+import type { Listing } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CODE_LIMIT_CHARACTERS, SCRIPT_SUBJECT_TYPE } from '../constants.ts';
 import { findUnknownFunction } from '../functions/find-unknown-function.ts';
-import { pickFunctions } from '../functions/pick-functions.ts';
 import { readOutcomeText } from './read-outcome-text.ts';
 import type { ExecuteParts, ReadScriptOutcome } from './types.ts';
+import { wordRunListing } from './word-run-listing.ts';
 
 const executeInput = z.object({ code: z.string() });
 const started = z.object({ scriptID: z.string() });
@@ -20,9 +21,15 @@ export async function runExecute(
   const code = executeInput.safeParse(use.input).data?.code;
   const readFunctions = parts.readFunctions;
 
+  const wordShown = async (listing: Listing): Promise<Listing> => {
+    const offered = await parts.host.read((wired) => step.listOperations(wired));
+
+    return wordRunListing(parts, listing, parts.pickOffered(offered.map((one) => one.listing)));
+  };
+
   // The operation refuses each of these, and says why.
   if (code === undefined || code.length > CODE_LIMIT_CHARACTERS || readFunctions === null) {
-    return step.runToolUse(use);
+    return step.runToolUse(use, { wordShown });
   }
 
   // Stands for the wait until the script's ID is known.
@@ -33,6 +40,7 @@ export async function runExecute(
     return await step.runToolUse(
       { ...use, input: { code } },
       {
+        wordShown,
         check: async () => {
           const refused = await readRefusal({ ...parts, readFunctions }, step, use, code);
 
@@ -79,11 +87,7 @@ async function readRefusal(
 
   const offered = await parts.host.read((wired) => step.listOperations(wired));
 
-  const picked = pickFunctions(
-    offered.map((one) => one.listing),
-    parts.listHiddenOperations(),
-  );
-
+  const picked = parts.pickOffered(offered.map((one) => one.listing));
   const unknown = findUnknownFunction(used.functions, picked);
 
   if (unknown !== null) {

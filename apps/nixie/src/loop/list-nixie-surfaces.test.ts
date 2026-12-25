@@ -5,6 +5,9 @@ import { startScriptJourney } from '../scripts/test-utils/start-script-journey.t
 import { listNixieSurfaces } from './list-nixie-surfaces.ts';
 
 function setupTest() {
+  // No script can read what a tool returned, so execute leaves this sentence out.
+  const readAgain = ' To read again what your tools returned, use results_read.';
+
   return {
     menu: buildMenuSurface({
       operation: 'notebook.find',
@@ -22,7 +25,7 @@ function setupTest() {
       return {
         regular: tools
           .filter((tool) => !/^(?:execute|results_read|tool_search)/u.test(tool.name))
-          .map((tool) => tool.description.replaceAll(names, '<name>'))
+          .map((tool) => tool.description.replace(readAgain, '').replaceAll(names, '<name>'))
           .toSorted(),
         execute: program
           .split('\n')
