@@ -46,8 +46,8 @@ export function FileTile(props: FileTileProps): ReactNode {
   const file = props.file;
   const name = formatFileName(file.name);
   const named = { id: file.file, name };
-  const origins = useFileOrigins(file);
-  const forgetNote = origins.find((origin) => origin.forgetNote !== undefined)?.forgetNote;
+  const asked = useFileOrigins(file);
+  const forgetNote = asked.origins.find((origin) => origin.forgetNote !== undefined)?.forgetNote;
   const queryClient = useQueryClient();
   const isCatchingUp = useCatchingUp('files.list');
   const [isForgetting, setForgetting] = useState(false);
@@ -62,7 +62,7 @@ export function FileTile(props: FileTileProps): ReactNode {
       <span className={pageStyles.muted}>
         Saved <ShownTime atMs={file.savedAtMs} />
       </span>
-      <FileOrigins origins={origins} />
+      <FileOrigins origins={asked.origins} />
       {props.mark === null ? null : <span className={pageStyles.muted}>{props.mark}</span>}
       {isForgetting || forgetNote === undefined ? null : (
         <p className={pageStyles.muted}>{forgetNote}</p>
@@ -86,7 +86,7 @@ export function FileTile(props: FileTileProps): ReactNode {
           <Download file={named} />
           <button
             className={pageStyles.button}
-            disabled={isCatchingUp}
+            disabled={isCatchingUp || asked.isPending}
             onClick={() => {
               setForgetting(true);
             }}
@@ -104,8 +104,7 @@ interface NamedFileProps {
   readonly file: NamedFile;
 }
 
-// The thumbnail draws nothing for an image that doesn't decode, and then no button is left to press.
-const previewButton = css({ cursor: 'zoom-in', display: 'block', _empty: { display: 'none' } });
+const previewButton = css({ cursor: 'zoom-in', height: 'full', maxWidth: 'full' });
 
 function ImagePreview(props: NamedFileProps): ReactNode {
   // How many presses opened the image, or 0 while it is closed. A press after a failure reads the
@@ -114,16 +113,22 @@ function ImagePreview(props: NamedFileProps): ReactNode {
 
   return (
     <>
-      <button
-        aria-label={`Open ${props.file.name} full size`}
-        className={previewButton}
-        onClick={() => {
-          setOpening(opening + 1);
-        }}
-        type="button"
-      >
-        <Thumbnail alt={props.file.name} fileID={props.file.id} />
-      </button>
+      <Thumbnail
+        alt={props.file.name}
+        fileID={props.file.id}
+        wrapPicture={(picture) => (
+          <button
+            aria-label={`Open ${props.file.name} full size`}
+            className={previewButton}
+            onClick={() => {
+              setOpening(opening + 1);
+            }}
+            type="button"
+          >
+            {picture}
+          </button>
+        )}
+      />
       {opening > 0 ? (
         <FullImage
           file={props.file}
