@@ -12,7 +12,6 @@ import type {
   ForgetRequest,
   ReadActions,
   StoredInput,
-  StoredResult,
   TouchedSubjects,
   WaitMarks,
 } from './act/types.ts';
@@ -62,7 +61,6 @@ import type {
   Clock,
   Description,
   Destination,
-  Edit,
   Effect,
   Feature,
   FileFacts,
@@ -209,9 +207,6 @@ export type OutsideApply = (value: unknown, action: OutsideAction) => Promise<Ou
 
 export interface OutsideResult {
   readonly applied: Applied<unknown, unknown>;
-
-  // The same done result with the private words it leaves out, for the read that asks for them.
-  readonly opened?: Applied<unknown, unknown>;
 
   // The subjects the result derives from, such as the question and the action it answered.
   readonly sources: readonly SubjectRef[];
@@ -449,19 +444,6 @@ export interface Actions {
     actionID: ActionID,
   ) => Promise<ActionResult>;
 
-  // The result as the log holds it, or null when the log holds none.
-  readonly readStoredResult: (
-    ktx: KernelReadTx | KernelWriteTx,
-    actionID: ActionID,
-  ) => Promise<StoredResult | null>;
-
-  // Whether an error of the action's own code can quote private words, for the input it holds and
-  // one the user edited it to.
-  readonly readIsFailurePrivate: (
-    ktx: KernelReadTx | KernelWriteTx,
-    actionID: ActionID,
-    edited?: readonly unknown[],
-  ) => Promise<boolean>;
   readonly checkPolicy: (ktx: KernelWriteTx, request: PolicyCheckRequest) => Promise<PolicyCheck>;
 
   readonly readAction: (
@@ -549,17 +531,6 @@ export interface Questions {
     ktx: KernelReadTx,
     filter: QuestionsFilter & { readonly uses?: SubjectRef },
   ) => Promise<readonly Question[]>;
-
-  // The action's open card as it would be drawn now, private lines and all, or null when none waits
-  // or it can't be drawn. Only the user, who asked to see the words, may read it.
-  readonly readPrivateCard: (ktx: KernelReadTx, actionID: ActionID) => Promise<Description | null>;
-
-  // Whether an edit names a private line of the question's card, or none that it can find there.
-  readonly readHasPrivateEdit: (
-    ktx: KernelReadTx,
-    questionID: QuestionID,
-    edits: readonly Edit[],
-  ) => Promise<boolean>;
   readonly readOpen: (ktx: KernelReadTx, about: QuestionsAbout) => Promise<OpenQuestions>;
 
   // Gives each approval held while its work was held again, once nothing holds it. It gives no other

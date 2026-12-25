@@ -37,7 +37,6 @@ test('it reads each call of the open turn, oldest first, with what the model rea
         name: 'garden_dig',
         actionID: expect.toBeString(),
         outcome: 'done',
-        isPrivate: false,
         input: '{"bed":"north"}',
         result: expect.toInclude('The north bed is dug.'),
       },
@@ -98,20 +97,14 @@ test('it finds a call whose result alone lies between the two places', async () 
   expect(late.calls).toStrictEqual(whole.calls);
 });
 
-test('it reads the words of a later call whose provider gave it the ID of a private one', async () => {
+test('it reads the words of each of two calls whose provider gave them the same ID', async () => {
   const ctx = await setupTest({
     tools: [
       {
         name: 'diary_write',
         description: 'Writes in the diary.',
         inputSchema: { type: 'object' },
-        answer: () => ({
-          kind: 'done',
-          text: 'Saved.',
-          isError: false,
-          sources: [],
-          isPrivate: true,
-        }),
+        answer: () => ({ kind: 'done', text: 'Saved.', isError: false, sources: [] }),
       },
     ],
   });
@@ -130,7 +123,10 @@ test('it reads the words of a later call whose provider gave it the ID of a priv
 
   const read = await ctx.readToolUses({ threadID: 'bed', limit: 10, fromSeq: 0, toSeq: 10_000 });
 
-  expect(read.calls.map((call) => call.input)).toStrictEqual([null, '{"bed":"north"}']);
+  expect(read.calls.map((call) => call.input)).toStrictEqual([
+    '{"text":"the key"}',
+    '{"bed":"north"}',
+  ]);
 });
 
 test('it has no open turn once the transcript was erased before its first request', async () => {
@@ -263,41 +259,4 @@ test('it names the newest transcript of the thread that asked, and changes with 
     unasked: null,
     model: { provider: 'greenhouse', model: 'greenhouse-1' },
   });
-});
-
-test('it reads no words of a private call, nor of a call after it in the same turn', async () => {
-  const ctx = await setupTest({
-    tools: [
-      {
-        name: 'diary_write',
-        description: 'Writes in the diary.',
-        inputSchema: { type: 'object' },
-        answer: () => ({
-          kind: 'done',
-          text: 'Saved: the key is in the boot.',
-          isError: false,
-          sources: [],
-          isPrivate: true,
-        }),
-      },
-    ],
-  });
-
-  ctx.script(
-    { toolUses: [{ name: 'diary_write', input: { text: 'the key is in the boot' } }] },
-    { toolUses: [{ name: 'garden_dig', input: { bed: 'by the boot' } }] },
-    { text: 'Done.' },
-  );
-
-  await ctx.say('Keep a secret.');
-  await ctx.settle();
-
-  const read = await ctx.readToolUses({ threadID: 'bed', limit: 10, fromSeq: 0, toSeq: 10_000 });
-
-  expect(
-    read.calls.map((call) => [call.name, call.outcome, call.isPrivate, call.input, call.result]),
-  ).toStrictEqual([
-    ['diary_write', 'done', true, null, null],
-    ['garden_dig', 'done', false, null, null],
-  ]);
 });

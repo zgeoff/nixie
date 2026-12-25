@@ -203,7 +203,7 @@ export interface TranscriptInput {
   readonly limit?: number | undefined;
 }
 
-// One transcript record as the owner inspects it. text is null once erased, or private.
+// One transcript record as the owner inspects it. text is null once erased.
 export interface TranscriptEntry {
   readonly eventID: string;
   readonly atMs: number;

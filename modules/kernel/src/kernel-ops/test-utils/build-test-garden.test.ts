@@ -25,16 +25,3 @@ test('it plants a bed that its projection keeps', async () => {
 
   expect(beds).toStrictEqual([{ name: 'herbs' }]);
 });
-
-test('it keeps the result of a secret bed private', async () => {
-  const ctx = await setupTest();
-  const planted = await ctx.capability.act('garden.plant', { name: 'herbs', secret: true });
-
-  expect(planted).toStrictEqual({
-    kind: 'done',
-    actionID: expect.any(String),
-    value: { bedID: expect.any(String), name: 'herbs' },
-    sources: expect.any(Array),
-    isPrivate: true,
-  });
-});

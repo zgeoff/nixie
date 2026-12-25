@@ -203,12 +203,11 @@ async function resolveUseOutcome(
       text: `${toSentenceStart(parts.host.ownerName)} interrupted this, so the script stops. What it did by then stays done.`,
       isError: true,
       sources: [script],
-      isPrivate: false,
       actionID,
     };
   }
 
-  const base = { kind: 'done' as const, isPrivate: read.isPrivate, actionID };
+  const base = { kind: 'done' as const, actionID };
 
   if (read.isMessage) {
     return {

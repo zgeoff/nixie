@@ -11,7 +11,6 @@ function setupTest() {
       answer: reason === null ? { ok: true, value: null } : { ok: false, kind: 'refused', reason },
       actionID: null,
       sources: [],
-      isPrivate: false,
     }),
   };
 }

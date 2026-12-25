@@ -437,7 +437,6 @@ test.each<{
             text: 'It opened.',
             isError: false,
             sources: [],
-            isPrivate: false,
           };
         },
       },
