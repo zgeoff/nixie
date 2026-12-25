@@ -71,10 +71,11 @@ function pickAccount(connection: V1GoogleConnection, headAtMs: number): PlannedA
   }
 
   const account = connection.account;
+  const email = account?.email ?? '';
   const clientID = connection.clientID;
-  const refreshToken = connection.refreshToken;
+  const refreshToken = connection.refreshToken ?? '';
 
-  if (!account?.email || clientID === null || !refreshToken) {
+  if (account === null || email === '' || clientID === null || refreshToken === '') {
     return "what v1 kept of it can't be read. Connect it again in v2";
   }
 
@@ -82,7 +83,7 @@ function pickAccount(connection: V1GoogleConnection, headAtMs: number): PlannedA
     accountID: connection.connectionID,
     shortID: connection.shortID,
     googleID: account.googleID,
-    email: account.email,
+    email,
     refreshToken,
     clientID,
     scopes: connection.scopes.map((scope) => `${SCOPE_PREFIX}${scope}`),
