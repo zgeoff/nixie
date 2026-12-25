@@ -383,16 +383,21 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
           // Read for each turn, since a step may run several, and the user may change either between them.
           readDefinitions: async (asked) => {
             const now = await read(async (wired) => {
-              const system = await running.options.renderSystem(
-                running.binding.enterRead(wired),
-                threadID,
-              );
+              const tx = running.binding.enterRead(wired);
 
-              return { system, list: await built.tools.readTools({ wired, ...asked }) };
+              const system = await running.options.renderSystem(tx, threadID);
+              const persona = await running.options.readPersona?.(tx, threadID);
+
+              return {
+                system,
+                persona: persona ?? null,
+                list: await built.tools.readTools({ wired, ...asked }),
+              };
             });
 
             return {
               system: now.system,
+              persona: now.persona,
               loaded: now.list.loaded,
               carried: now.list.carried,
               groups: now.list.groups,

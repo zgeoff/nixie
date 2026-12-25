@@ -37,6 +37,7 @@ import {
   HOST_BACKUP_TIMEOUT_MS,
   HOST_EXPORT_TIMEOUT_MS,
 } from './host/constants.ts';
+import { escapeControls } from './host/escape-controls.ts';
 import { ACTION_COMMANDS, parseActionCommand } from './host/parse-action-command.ts';
 import { runActionCommand } from './host/run-action-command.ts';
 import { MEMORY_COMMANDS, parseMemoryArgs } from './memory/parse-memory-args.ts';
@@ -155,7 +156,7 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
       command === 'health' && read.settings.NIXIE_DATA_PATH !== undefined ? [] : read.lines;
 
     for (const line of lines) {
-      io.print(line);
+      io.print(escapeControls(line));
     }
 
     if (!isOneOf(command, LENIENT_COMMANDS)) {
@@ -396,7 +397,7 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
   const log = createLog({
     // print ends each line itself.
     write: (text) => {
-      io.print(text.trimEnd());
+      io.print(escapeControls(text.trimEnd()));
     },
     clock,
     level: settings.NIXIE_LOG_LEVEL ?? 'info',

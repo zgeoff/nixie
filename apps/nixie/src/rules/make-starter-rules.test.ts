@@ -270,6 +270,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'screens.restore': { widgetID: 'widget-1' },
     'notebook.link': { fromNoteID: 'note-1', to: { noteID: 'note-2' }, reason: 'Same bed.' },
     'notebook.retire': { noteID: 'note-1' },
+    'notifications.push': { noticeID: 'notice-1', browserID: 'browser-1' },
     'places.mark': { place: 'shop.example' },
     'places.remove': { placeID: 'place-1' },
   };

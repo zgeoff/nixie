@@ -336,6 +336,14 @@ export const CONFIG_SETTINGS = {
     shape: 'integer',
     about: 'The fewest minutes between two reminders of one series. 15 by default.',
   },
+  NIXIE_NOTICE_PRESENCE_SECONDS: {
+    shape: 'integer',
+    about: 'How many seconds after a page was last on screen an alert waits. 120 by default.',
+  },
+  NIXIE_NOTICE_BATCH_SECONDS: {
+    shape: 'integer',
+    about: 'How many seconds nixie waits for more before it tells your browsers. 30 by default.',
+  },
 } as const satisfies Readonly<
   Record<Exclude<keyof NixieEnvSettings, 'NIXIE_CONFIG_PATH'>, ConfigSetting>
 >;
