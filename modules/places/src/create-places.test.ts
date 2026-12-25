@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
+import { createPlaces } from './create-places.ts';
 import { startPlacesHost } from './test-utils/start-places-host.ts';
 
 test('it marks a place known once, and keeps its entry and its name', async () => {
@@ -350,4 +351,23 @@ test('it shows the rest of the list, and lets you remove an entry, when one reco
     isKept: true,
     lifted: 'done',
   });
+});
+
+test.each([
+  ['places.list' as const, 'total, the count of every match'],
+  ['places.propose' as const, "One place that can't be marked refuses the whole list."],
+  ['places.propose-contact' as const, 'A rule that names @known covers a known contact.'],
+  [
+    'places.block' as const,
+    'To mark a place known, or to block one that is not on the list, use places_propose.',
+  ],
+  [
+    'places.block' as const,
+    "A place that is blocked already is refused, and so is one of {{ owner.name }}'s own.",
+  ],
+  ['places.remove' as const, 'Use it when {{ owner.name }} no longer wants the place known.'],
+])('it tells the assistant of %s: %s', (operation, fact) => {
+  const places = createPlaces({ isYou: () => false, own: [] });
+
+  expect(places.feature.operations[operation].description).toInclude(fact);
 });

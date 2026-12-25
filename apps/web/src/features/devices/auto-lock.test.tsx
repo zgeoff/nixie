@@ -99,3 +99,24 @@ test('it still shows a time that is set once you have no passkey left', async ()
     rendered.findByText('It locks once nobody has touched it for 5 minutes.'),
   ).resolves.toBeInTheDocument();
 });
+
+test.each([
+  [5, null],
+  [25, 25],
+])('it starts the field at %d minutes when the time set is %p', async (shown, afterMinutes) => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('devices.read-lock', {
+    isLocked: false,
+    lockNumber: 1,
+    afterMinutes,
+    locksAtMs: null,
+    nowMs: 0,
+  });
+
+  const rendered = ctx.show();
+
+  await expect(
+    rendered.findByRole('spinbutton', { name: /Minutes without a touch/u }),
+  ).resolves.toHaveValue(shown);
+});
