@@ -7,7 +7,7 @@ import { buildWordIndex } from './build-word-index.ts';
 
 test('it gives the ports that memory needs to start', async () => {
   const host = await startTestHost({
-    features: [memory({ isOwner: () => true, ownerName: 'Robin', ...buildTestPorts() })],
+    features: [memory({ isOwner: () => true, ownerName: 'Robin', ...buildTestPorts() }).feature],
     services: [
       search.create({ openKeywordIndex: () => buildWordIndex(), encoder: null, report: () => {} }),
     ],

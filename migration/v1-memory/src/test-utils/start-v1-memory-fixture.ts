@@ -67,7 +67,7 @@ export function startV1MemoryFixture() {
             ...buildTestPorts(),
             isOwner: (actor) => actor.id === actors.owner.id,
             ownerName: 'Robin',
-          }),
+          }).feature,
         ] as const,
         services: [searching, ...conversing.services],
       };

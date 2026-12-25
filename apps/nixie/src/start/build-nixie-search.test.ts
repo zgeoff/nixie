@@ -52,7 +52,7 @@ async function setupTest(encoder: Encoder | null) {
       ...buildTestPorts(),
       isOwner: (actor) => actor.id === 'owner',
       ownerName: 'Robin',
-    });
+    }).feature;
 
     const [texts, phrases] = remembering.uses.filter(
       (use): use is typeof use & SearchQueries => 'readHits' in use,

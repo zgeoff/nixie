@@ -325,7 +325,7 @@ function buildParts() {
     ...buildTestPorts(),
     isOwner: (actor) => actor.id === OWNER.id,
     ownerName: 'Robin',
-  });
+  }).feature;
 
   return {
     features: [...conversing.features, memoryFeature] as const,

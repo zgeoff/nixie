@@ -219,6 +219,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     isOwner: isUser,
     ownerName,
     readRecord: threading.readRecord,
+    readMemoryGist: (wired, action, item): Promise<string | null> =>
+      remembering.readGist(wired, action, item),
     readTaskName: (wired, threadID): Promise<string | null> => tasked.readTaskName(wired, threadID),
     readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),
     readZone,
@@ -409,7 +411,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       chatting.feature,
       skilling.feature,
       keeping.feature,
-      remembering,
+      remembering.feature,
       instructing.feature,
       telling.feature,
       reminding.feature,

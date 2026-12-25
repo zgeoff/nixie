@@ -1,5 +1,7 @@
 import { defineFeature } from '@heynixie/kernel';
+import type { ActionOrigin, SubjectRef } from '@heynixie/kernel';
 import { search } from '@heynixie/search';
+import type { QueryVector } from '@heynixie/search';
 import {
   DEFAULT_INDEX_SETTINGS,
   DEFAULT_PINNED_CORE_TOKENS,
@@ -21,6 +23,9 @@ import { buildForget } from './operations/writes/build-forget.ts';
 import { buildMoveTopic } from './operations/writes/build-move-topic.ts';
 import { buildPin } from './operations/writes/build-pin.ts';
 import { buildRemember } from './operations/writes/build-remember.ts';
+import { readFoundItems } from './ports/read-found-items.ts';
+import { readItemGist } from './ports/read-item-gist.ts';
+import { readItemText } from './ports/read-item-text.ts';
 import { MEMORY_MIGRATIONS } from './schema/memory-migrations.ts';
 import { MEMORY_PHRASES } from './search/memory-phrases.ts';
 import { MEMORY_TEXTS } from './search/memory-texts.ts';
@@ -56,7 +61,7 @@ export function memory(options: MemoryOptions) {
     triggers: { ...DEFAULT_TRIGGER_SETTINGS, ...options.triggers },
   };
 
-  return kit.feature({
+  const feature = kit.feature({
     about: 'store, change and retire the facts you keep in memory.',
     operations: {
       'memory.remember': kit.operation(buildRemember(parts)),
@@ -85,4 +90,27 @@ export function memory(options: MemoryOptions) {
     inMemory: [labels.projection],
     workers: [kit.worker(buildLapseWorker(items))],
   });
+
+  return {
+    feature,
+
+    // An item's whole text, for a feature that shows its own link to it to the owner.
+    describeItem: kit.readPort((tx, action: Pick<ActionOrigin, 'actor'>, item: SubjectRef) =>
+      readItemText(tx, parts, action, item),
+    ),
+
+    // The search that a feature offers the owner to pick an item. Encode the query before the
+    // transaction, as an operation's prepare does.
+    itemSearch: {
+      encode: (query: string) => parts.search.encodeQuery(query.trim()),
+      read: kit.readPort((tx, query: string, encoded: QueryVector) =>
+        readFoundItems(tx, parts, query, encoded),
+      ),
+    },
+
+    // The one line that stands for an item, for a feature that names it.
+    readGist: kit.readPort((tx, action: Pick<ActionOrigin, 'mayUse'> | null, item: SubjectRef) =>
+      readItemGist(tx, parts, action, item),
+    ),
+  };
 }

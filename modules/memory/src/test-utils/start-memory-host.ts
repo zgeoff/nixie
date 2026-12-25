@@ -109,6 +109,31 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
       host
         .capability()
         .act('letters.forget', { letter: { type: 'letters.letter', id: letter.id } }),
+
+    // What another feature reads of an item, for an actor.
+    describeItem: (actor: 'owner' | 'assistant', itemID: string) =>
+      host.host.readPorts((wired) =>
+        built.ports.describeItem(
+          wired,
+          { actor: actor === 'owner' ? OWNER : ASSISTANT },
+          { type: 'memory.item', id: itemID },
+        ),
+      ),
+    readFoundItems: async (query: string) => {
+      const encoded = await built.ports.itemSearch.encode(query);
+
+      return host.host.readPorts((wired) => built.ports.itemSearch.read(wired, query, encoded));
+    },
+
+    // A card asks with no action, and an action may or may not recall memory.
+    readGist: (reader: 'card' | 'may-recall' | 'may-not-recall', itemID: string) => {
+      const mayUse = (name: string) => reader === 'may-recall' && name === 'memory.recall';
+      const action = reader === 'card' ? null : { mayUse };
+
+      return host.host.readPorts((wired) =>
+        built.ports.readGist(wired, action, { type: 'memory.item', id: itemID }),
+      );
+    },
     readChangeIDs: async () => {
       const rows = await host.read(built.memory, (tx) =>
         tx.db.selectFrom('memory_item_changes').select('change_id').orderBy('seq').execute(),
@@ -179,7 +204,7 @@ function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure
     },
   });
 
-  const feature = memory({
+  const { feature, ...ports } = memory({
     isOwner: (actor) => actor.id === OWNER.id,
     ownerName: 'Robin',
     ...(options.pinnedCoreTokens === undefined
@@ -204,6 +229,7 @@ function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure
 
   return {
     memory: feature,
+    ports,
     letters,
     messages,
     features: [feature, letters] as const,

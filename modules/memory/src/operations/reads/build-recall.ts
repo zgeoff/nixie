@@ -3,7 +3,6 @@ import type { ActionOrigin, ApplyTx, NoIntent, Operation, ReadTx } from '@heynix
 import type { QueryVector } from '@heynixie/search';
 import { z } from 'zod';
 import {
-  DEFAULT_MIN_SIMILARITY,
   DEFAULT_RECALL_LIMIT,
   MAX_RECALL_CHARACTERS,
   MEMORY_ITEM_TYPE,
@@ -31,7 +30,7 @@ import { addLinkedNotes } from './add-linked-notes.ts';
 import { cutRecalledItems } from './cut-recalled-items.ts';
 import { readHitItems } from './read-hit-items.ts';
 import { readRecalledItems } from './read-recalled-items.ts';
-import { readVisibleItems } from './read-visible-items.ts';
+import { readSearchHits } from './read-search-hits.ts';
 
 const recalledOutput = z.object({
   kind: z.literal('recalled'),
@@ -342,17 +341,10 @@ async function readSearchedItems(
   input: RecallInput,
   search: Search,
 ): Promise<Recalled> {
-  const visible = await readVisibleItems(tx, {
-    nowMs: tx.nowMs,
-    ...(input.subjects === undefined ? {} : { subjects: input.subjects }),
-  });
-
-  const found = parts.search.readHits({
-    text: search.text,
-    query: search.vector,
+  const found = await readSearchHits(tx, parts, {
+    ...search,
     limit: input.limit ?? DEFAULT_RECALL_LIMIT,
-    minSimilarity: DEFAULT_MIN_SIMILARITY,
-    isVisible: (subject) => visible.has(subject.id),
+    subjects: input.subjects,
   });
 
   const items = await readHitItems(tx, parts, found.hits, toShape(tx.action, input));

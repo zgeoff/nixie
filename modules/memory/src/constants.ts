@@ -63,6 +63,9 @@ export const MAX_ID_LENGTH = 64;
 export const DEFAULT_RECALL_LIMIT = 20;
 export const MAX_RECALL_LIMIT = 100;
 
+// How many items the search that other features call gives at most.
+export const ITEM_SEARCH_LIMIT = 10;
+
 // About what one tool result may hold. A recall past it leaves out whole items, and says which.
 export const MAX_RECALL_CHARACTERS = 46_000;
 export const MAX_QUERY_LENGTH = 2000;
