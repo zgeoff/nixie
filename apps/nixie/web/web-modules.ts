@@ -6,6 +6,7 @@ import {
   conversationModule,
   devicesModule,
   filesModule,
+  healthModule,
   instructionsModule,
   memoryModule,
   modelsModule,
@@ -53,5 +54,6 @@ export const webModules: readonly WebModule<string>[] = [
   modelsModule,
   spendingModule,
   vaultModule,
+  healthModule,
   backupsModule,
 ];

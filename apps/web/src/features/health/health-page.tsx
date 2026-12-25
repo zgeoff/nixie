@@ -1,53 +1,79 @@
+import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { match } from 'ts-pattern';
-import { useFreshRead } from '../../system/act/use-fresh-read.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { css } from '../../styled-system/css';
+import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { BackupLine } from './backup-line.tsx';
-import { formatHealthStatus } from './format-health-status.ts';
-import { PartList } from './part-list.tsx';
-import { ProviderLines } from './provider-lines.tsx';
-import type { HealthRead } from './types.ts';
+import { formatSentenceStart } from '../../system/utils/format-sentence-start.ts';
+import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 
-// Whether nixie is well, each part that isn't with its reason, and how the backups and the model
-// providers stand.
+// The line that each part of nixie writes about itself, then each part that isn't ready, with its
+// reason.
 export function HealthPage(): ReactNode {
-  const health = useFreshRead('health.read', {});
-
   return (
     <main className={pageStyles.page}>
       <h1 className={pageStyles.heading}>Health</h1>
-      {match(health.shown)
-        .with({ kind: 'loading' }, () => <p className={pageStyles.muted}>Reading how nixie is…</p>)
-        .with({ kind: 'unanswered' }, (unanswered) => (
-          <p role="alert">
-            nixie doesn’t answer, so this page can’t say how it is.{' '}
-            {unanswered.error === null ? null : describeCallError(unanswered.error)}{' '}
-            <button className={pageStyles.button} onClick={health.readAgain} type="button">
-              Read it again
-            </button>
-          </p>
-        ))
-        .with({ kind: 'read' }, (read) => <HealthDetail report={read.value} />)
-        .exhaustive()}
+      <HealthReport />
     </main>
   );
 }
 
-interface HealthDetailProps {
-  readonly report: HealthRead;
-}
+function HealthReport(): ReactNode {
+  const nixie = useNixieClient();
+  const health = useQuery(buildOperationQuery(nixie, 'health.read', {}));
 
-function HealthDetail(props: HealthDetailProps): ReactNode {
-  const parts = props.report.parts;
+  if (health.isError) {
+    return <p role="alert">The health did not load. Reload to try again.</p>;
+  }
+
+  if (!health.isSuccess) {
+    return <p className={pageStyles.muted}>Reading the health…</p>;
+  }
+
+  const parts = health.data.parts;
+
+  const noted = parts.flatMap((part) =>
+    part.isReady && part.note !== undefined ? [{ part: part.part, text: part.note }] : [],
+  );
+
+  const failing = parts.flatMap((part) =>
+    part.isReady ? [] : [{ part: part.part, text: part.reason }],
+  );
 
   return (
     <>
-      <p role="status">{formatHealthStatus(props.report)}</p>
-      <PartList heading="Needs a look" parts={parts.filter((part) => !part.isReady)} />
-      <PartList heading="Well" parts={parts.filter((part) => part.isReady)} />
-      <BackupLine />
-      <ProviderLines />
+      <PartLines label="Health" lines={noted} />
+      {failing.length === 0 ? null : (
+        <section className={pageStyles.stack}>
+          <h2 className={pageStyles.subheading}>Not ready</h2>
+          <PartLines label="Not ready" lines={failing} />
+        </section>
+      )}
     </>
+  );
+}
+
+interface PartLine {
+  readonly part: string;
+  readonly text: string;
+}
+
+interface PartLinesProps {
+  readonly label: string;
+  readonly lines: readonly PartLine[];
+}
+
+const list = css({ display: 'grid', gap: '3' });
+const term = css({ color: 'textMuted' });
+
+function PartLines(props: PartLinesProps): ReactNode {
+  return (
+    <dl aria-label={props.label} className={list}>
+      {props.lines.map((line) => (
+        <div key={line.part}>
+          <dt className={term}>{formatSentenceStart(line.part)}</dt>
+          <dd>{formatSentenceStart(line.text)}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
