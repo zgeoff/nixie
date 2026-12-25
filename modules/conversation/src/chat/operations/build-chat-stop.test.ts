@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
+import { CONVERSATION_THREAD_ID } from '../../constants.ts';
 import { LETTER_WAIT_MS } from '../../test-utils/build-yard.ts';
 import { startTalkHost } from '../../test-utils/start-talk-host.ts';
 
@@ -161,6 +162,174 @@ test('it starts no turn for a message until you press Restart, then answers it',
   expect({ requestsWhileStopped, texts: await ctx.readTexts() }).toStrictEqual({
     requestsWhileStopped: 0,
     texts: ['When do the beans go in?', 'Saturday it is.'],
+  });
+});
+
+test('it ends a turn that waits to try the model again, and promises no other try', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ fail: { error: 'overloaded', detail: 'the queue is long' } });
+
+  await ctx.post('When do the beans go in?');
+  await ctx.settle();
+
+  const updatesBefore = [...ctx.updates];
+
+  await ctx.pressStop();
+  await ctx.settle();
+
+  // Long past the time of the next try.
+  ctx.advanceClock(600_000);
+
+  await ctx.settle();
+
+  expect({
+    updatesBefore,
+    updatesAfter: ctx.updates.slice(updatesBefore.length),
+    turns: await ctx.readTurns(),
+    requests: ctx.requests.length,
+  }).toStrictEqual({
+    updatesBefore: ['turn-started', 'retry-wait'],
+    updatesAfter: ['retry-wait-ended', 'turn-ended'],
+    turns: [{ outcome: 'interrupted', tools: [] }],
+    requests: 1,
+  });
+});
+
+test('it answers a message sent after a Stop that ended a wait for the model once you press Restart', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ fail: { error: 'overloaded', detail: 'the queue is long' } });
+
+  await ctx.post('When do the beans go in?');
+  await ctx.settle();
+  await ctx.pressStop();
+  await ctx.settle();
+  await ctx.post('Make that the peas.');
+  await ctx.settle();
+
+  const requestsWhileStopped = ctx.requests.length;
+
+  ctx.script({ text: 'Saturday it is.' });
+
+  await ctx.pressRestart();
+  await ctx.settle();
+
+  expect({
+    requestsWhileStopped,
+    texts: await ctx.readTexts(),
+    turns: await ctx.readTurns(),
+  }).toStrictEqual({
+    requestsWhileStopped: 1,
+    texts: ['When do the beans go in?', 'Make that the peas.', 'Saturday it is.'],
+    turns: [
+      { outcome: 'interrupted', tools: [] },
+      { outcome: 'finished', tools: [] },
+    ],
+  });
+});
+
+test('it starts no turn on the Restart after such a Stop, and answers the message you send next', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ fail: { error: 'overloaded', detail: 'the queue is long' } });
+
+  await ctx.post('When do the beans go in?');
+  await ctx.settle();
+  await ctx.pressStop();
+  await ctx.settle();
+  await ctx.pressRestart();
+  await ctx.settle();
+
+  const requestsAfterRestart = ctx.requests.length;
+
+  ctx.script({ text: 'Saturday it is.' });
+
+  await ctx.post('Make that the peas.');
+  await ctx.settle();
+
+  expect({ requestsAfterRestart, texts: await ctx.readTexts() }).toStrictEqual({
+    requestsAfterRestart: 1,
+    texts: ['When do the beans go in?', 'Make that the peas.', 'Saturday it is.'],
+  });
+});
+
+test('it goes on with a turn that waits to try the model again after a pause that nobody interrupted', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { fail: { error: 'overloaded', detail: 'the queue is long' } },
+    { text: 'Saturday it is.' },
+  );
+
+  await ctx.post('When do the beans go in?');
+  await ctx.settle();
+
+  await ctx
+    .you()
+    .act('kernel.pause', { only: { type: 'threads.thread', id: CONVERSATION_THREAD_ID } });
+
+  ctx.advanceClock(600_000);
+
+  await ctx.settle();
+
+  const whilePaused = await ctx.readTurns();
+
+  await ctx.pressRestart();
+  await ctx.settle();
+
+  expect({
+    whilePaused,
+    texts: await ctx.readTexts(),
+    turns: await ctx.readTurns(),
+  }).toStrictEqual({
+    whilePaused: [{ outcome: null, tools: [] }],
+    texts: ['When do the beans go in?', 'Saturday it is.'],
+    turns: [{ outcome: 'finished', tools: [] }],
+  });
+});
+
+test('it calls off a queued letter that comes after five hundred others in one press', async () => {
+  const ctx = await setupTest();
+
+  // The letter to Sam keeps the lane, so the one to Ana stays queued.
+  ctx.script({
+    toolUses: [
+      { name: 'yard_mail', input: { to: 'Sam' } },
+      { name: 'yard_mail', input: { to: 'Ana' } },
+    ],
+  });
+
+  await ctx.post('Mail the seed list to Sam and Ana.');
+  await ctx.jobs.get('Sam').begun.promise;
+
+  ctx.advanceClock(LETTER_WAIT_MS);
+
+  await ctx.settle();
+
+  const records = await ctx.readOpen();
+
+  const queued = records
+    .flatMap((record) => record.sends)
+    .find((send) => send.outcome === 'pending' && send.state === 'queued');
+
+  invariant(queued !== undefined, 'the letter to Ana is queued');
+
+  const sendIDs = [
+    ...Array.from({ length: 500 }, (_, index) => `other-${String(index)}`),
+    queued.sendID,
+  ];
+
+  const stopped = await ctx.you().act('conversation.stop', { sendIDs });
+
+  ctx.jobs.get('Sam').finish.resolve();
+
+  await ctx.settle();
+
+  expect({ stopped, posted: ctx.jobs.posted, open: await ctx.readOpen() }).toMatchObject({
+    stopped: { kind: 'done', value: { stopped: sendIDs } },
+    posted: ['Sam'],
+    open: [],
   });
 });
 

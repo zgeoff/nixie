@@ -11,6 +11,9 @@ export interface YardJobs {
   // Each letter that left, by whom it is for, in order.
   readonly posted: string[];
 
+  // Each bed whose digging began, in order.
+  readonly started: string[];
+
   // The job of one bed or one letter, by its name. Both sides may ask first.
   readonly get: (name: string) => Job;
 }
@@ -20,6 +23,7 @@ export function createYardJobs(): YardJobs {
 
   return {
     posted: [],
+    started: [],
     get: (name) => {
       const known = jobs.get(name);
 
@@ -65,6 +69,7 @@ export function buildYard(jobs: YardJobs) {
     prepare: async (input) => {
       const job = jobs.get(input.bed);
 
+      jobs.started.push(input.bed);
       job.begun.resolve();
 
       await job.finish.promise;

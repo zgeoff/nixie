@@ -31,6 +31,9 @@ export async function startTalkHost(
   const scripted = buildScriptedProvider();
   const jobs = createYardJobs();
 
+  // The kind of each update that a page is told, oldest first.
+  const updates: string[] = [];
+
   // The operations that the rules ask about.
   const asking = new Set<string>();
 
@@ -51,6 +54,9 @@ export async function startTalkHost(
       scripted,
       surfaces: [buildPlainSurface()],
       operationsFor: () => ['yard.dig', 'yard.mail', 'conversation.forget'],
+      onUpdate: (update) => {
+        updates.push(update.kind);
+      },
     });
 
     return {
@@ -103,6 +109,7 @@ export async function startTalkHost(
     you,
     asking,
     jobs,
+    updates,
     requests: scripted.requests,
     script: scripted.push,
     settle: () => waitForQuiet(),

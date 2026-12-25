@@ -1,5 +1,5 @@
 import { agent, createModelWords } from '@heynixie/agent';
-import type { AgentService, AgentSurface } from '@heynixie/agent';
+import type { AgentService, AgentSurface, WriteUpdate } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedProvider, ScriptedReply } from '@heynixie/agent/test-utils';
 import { threads } from '@heynixie/threads';
@@ -36,6 +36,9 @@ export interface TestConversationOptions {
 
   // The time a wait counts from, while an import sets it.
   readonly readCarriedAfterMs?: () => number | null;
+
+  // Hears what a page that follows the conversation is told. Left out, nobody does.
+  readonly onUpdate?: WriteUpdate;
 }
 
 // The conversation with the services it runs on, for the test of a package that writes or reads it.
@@ -87,6 +90,7 @@ export function createTestConversation(options: TestConversationOptions) {
     ownerName: 'Robin',
     appVersion: '2.0.0',
     outage: null,
+    ...(options.onUpdate === undefined ? {} : { onUpdate: options.onUpdate }),
   });
 
   const service = threads.create({
