@@ -40,15 +40,14 @@ export function buildScriptedReplies(
       ? ['backups_stage', 'backups_read'].map((name) => ({ toolUse: { name, input: {} } }))
       : [];
 
-  const searchedCalls = reply.toolCalls?.calls ?? [];
   const calls: ScriptedReply[] = [];
 
-  for (const call of [...(reply.calls ?? []), ...searchedCalls]) {
+  for (const call of reply.toolCalls?.calls ?? []) {
     calls.push({ toolUse: call, ...forConversation });
   }
 
   const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
-  const named = searchedCalls.map((call) => call.name);
+  const named = (reply.toolCalls?.calls ?? []).map((call) => call.name);
 
   return addToolSearches(named, [
     ...memory,

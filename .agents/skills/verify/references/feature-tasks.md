@@ -49,11 +49,11 @@ user can read, message, change, limit and stop it on its own page.
 
 ## How to drive it
 
-Queue a reply that creates two tasks, an ongoing one and an hourly one with a limit of 2 turns. Then
+Queue a reply that creates two tasks, an ongoing one and an hourly one with a limit of 3 turns. Then
 send a message as the [chat map](feature-chat.md) says:
 
 ```wringer
-bun verify action script-reply --text 'Both are set.' --calls '[{"name":"tasks_create","input":{"name":"Moon tables","brief":"Know the phases of the moon.","ongoing":true,"actions":[]}},{"name":"tasks_create","input":{"name":"Quay log","brief":"Ask for the phase of the moon, and write it down.","actions":[],"limits":{"turns":2},"when":{"on":"time.repeats","match":{"schedule":{"repeat":{"frequency":"hourly"}}}}}}]'
+bun verify action script-reply --text 'Both are set.' --tool-calls '{"calls":[{"name":"tasks_create","input":{"name":"Moon tables","brief":"Know the phases of the moon.","ongoing":true,"actions":[]}},{"name":"tasks_create","input":{"name":"Quay log","brief":"Ask for the phase of the moon, and write it down.","actions":[],"limits":{"turns":3},"when":{"on":"time.repeats","match":{"schedule":{"repeat":{"frequency":"hourly"}}}}}}]}'
 ```
 
 A task writes to another by its ID, so read both IDs from `data.task.taskID`:
@@ -65,7 +65,7 @@ bun verify task --name 'Quay log'
 
 Queue what each task does with `--as` and the task's name. For the question, use `--as 'Quay log'`
 with
-`--calls '[{"name":"tasks_message","input":{"to":"<Moon tables ID>","text":"Which phase?","asks":true}}]'`.
+`--tool-calls '{"calls":[{"name":"tasks_message","input":{"to":"<Moon tables ID>","text":"Which phase?","asks":true}}]}'`.
 For the answer, use `--as 'Moon tables'` with a `tasks_message` to the ID of "Quay log". Give each a
 `--text` too. Then queue the last reply, and move the clock to the hour:
 
@@ -100,7 +100,7 @@ For a task that starts another, give the first `"actions":["tasks_create"]`, and
 `tasks_create` call with `--as` and its name:
 
 ```wringer
-bun verify action script-reply --as 'Garden round' --text 'It counts.' --calls '[{"name":"tasks_create","input":{"name":"Count the pears","brief":"Count them."}}]'
+bun verify action script-reply --as 'Garden round' --text 'It counts.' --tool-calls '{"calls":[{"name":"tasks_create","input":{"name":"Count the pears","brief":"Count them."}}]}'
 ```
 
 - For a one-off that starts now, leave `when` out, or use `--task` as the
@@ -124,8 +124,9 @@ bun verify action advance-to-task --name 'Harbour log'
 
 - A task that leaves `actions` out gets every tool a task may use, and with a trigger one card asks
   for them all. `[]` names none, and needs no card.
-- The limit on turns counts each request to the model, so a reply with `--calls` uses two.
-- Give each `script-reply` a `--text`, also beside `--calls`, because the command refuses one
+- The limit on turns counts each request to the model. A reply with one call in `--tool-calls` uses
+  three, because the model searches for the tool first.
+- Give each `script-reply` a `--text`, also beside `--tool-calls`, because the command refuses one
   without.
 - Run `up --restart` after you stop a task that never ran, because its reply stays in the queue.
 - Give each task a new name, because when tasks share a name, `task --name` reads only the one that
