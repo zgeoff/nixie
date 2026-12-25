@@ -67,6 +67,9 @@ three ask in v1 too.
   elect a leader that relays to the others.
 - **The screen reports over its connection.** Its size, its open pages, their errors and their reads
   of fetched data are not actions, so they stay out of the activity log.
+- **A preview lists a fault that only its drawing shows, for a page that no tab has open.** v1 lists
+  only what the screen reported. When the page is open, v2 does the same, so one fault is listed
+  once.
 - **A preview's picture is a file.** The assistant can send it without saving it first. `save` still
   puts it in your images, where it can be named, pinned and edited.
 

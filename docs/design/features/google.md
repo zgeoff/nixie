@@ -149,13 +149,14 @@ interface GoogleOptions {
 }
 ```
 
-| Who may call it   | Operations, each `google.…`                                                                                                                                         |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| you               | `read-setup`, `set-client`, `remove-client`, `connect`, `turn-off`, `turn-on`, `forget-account`                                                                     |
-| you and `threads` | `list-accounts`                                                                                                                                                     |
-| `threads`         | `mail-search`, `mail-read`, `mail-read-attachment`, `mail-label`, `mail-draft`, `mail-send`, `mail-reply`, `mail-send-draft`, and the trigger `google.mail-arrived` |
-| `threads`         | `calendar-list`, `calendar-list-events`, `calendar-read-event`, `calendar-create-event`, `calendar-change-event`, `calendar-cancel-event`, `calendar-respond`       |
-| `threads`         | `drive-search`, `drive-read`, `drive-create`, `drive-change`, `drive-trash`                                                                                         |
+| Who may call it       | Operations, each `google.…`                                                                                                                                         |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| you                   | `read-setup`, `set-client`, `remove-client`, `connect`, `turn-off`, `turn-on`, `forget-account`                                                                     |
+| you and `threads`     | `list-accounts`                                                                                                                                                     |
+| `threads`             | `mail-search`, `mail-read`, `mail-read-attachment`, `mail-label`, `mail-draft`, `mail-send`, `mail-reply`, `mail-send-draft`, and the trigger `google.mail-arrived` |
+| `threads` and `calls` | `calendar-list`, `calendar-list-events`, `calendar-read-event`                                                                                                      |
+| `threads`             | `calendar-create-event`, `calendar-change-event`, `calendar-cancel-event`, `calendar-respond`                                                                       |
+| `threads`             | `drive-search`, `drive-read`, `drive-create`, `drive-change`, `drive-trash`                                                                                         |
 
 `threads` is the conversation and tasks, as in the capabilities table. `NIXIE_TRIGGERS` lists the
 trigger too. Only the `context` caller may use `google.read-status`, and no model sees it as a tool.

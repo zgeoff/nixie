@@ -194,6 +194,7 @@ async function stageWidget(
     files,
     size,
     errors: problems.map((message) => ({ region: null, message })),
+    openRegions: new Set(),
     copies: await context.read((tx) =>
       readWidgetCopies(tx, { files: parts.files, library: parts.options.library }, revision),
     ),
