@@ -24,7 +24,7 @@ export async function readPreviewEndpoints(
   );
 
   const opened = previewSchema.parse(answer);
-  const refusal = pickPreviewRefusal(opened);
+  const refusal = pickPreviewRefusal(opened, listed.failure);
 
   if (refusal !== null) {
     throw new WringerError('environment', {

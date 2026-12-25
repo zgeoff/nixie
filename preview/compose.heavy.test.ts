@@ -70,3 +70,11 @@ test('it exits 1 when nothing listens on the server port', async () => {
 
   expect(code).toBe(1);
 });
+
+test('it names the port and the health path that a preview service reads', async () => {
+  const text = await Bun.file(join(import.meta.dir, 'compose.yaml')).text();
+
+  const compose: unknown = Bun.YAML.parse(text);
+
+  expect(compose).toMatchObject({ 'x-preview': { port: 8080, health: '/health/ready' } });
+});

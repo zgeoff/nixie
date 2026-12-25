@@ -24,8 +24,9 @@ Ask your caller for these two values, and pass both to every `bun verify` comman
 3. When `attach` fails with `error.code` `environment`, read its message.
    - While the pull request has no preview yet, or the preview is not ready, run `attach` again each
      minute. After 15 minutes from the first `attach`, tell your caller the preview never built.
-   - When the preview failed to deploy, read the reason in the message and push a fix. When the
-     fault was not in your commit, run `attach` again, which retries the deploy.
+   - When the message says that the deploy failed, or that the try before failed, read the reason.
+     Push a fix when your commit caused it. Otherwise run `attach` again, because opening the
+     preview retries the deploy.
    - When the preview did not wake, or the machine host has no room to wake it, run `attach` again
      each minute, for up to 15 minutes, then tell your caller.
    - When a variable is missing or the service did not answer, check [Set it up](#set-it-up), then
