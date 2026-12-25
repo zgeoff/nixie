@@ -233,6 +233,21 @@ test.each([
     'http://localhost:11434/v1',
     'must hold origins, such as http://localhost:11434, split on commas or spaces',
   ],
+  [
+    'NIXIE_DISPLAY_CURRENCY',
+    'eur',
+    'must be the code of a currency other than US dollars, such as EUR. nixie shows dollars without it',
+  ],
+  [
+    'NIXIE_DISPLAY_CURRENCY',
+    'USD',
+    'must be the code of a currency other than US dollars, such as EUR. nixie shows dollars without it',
+  ],
+  [
+    'NIXIE_RATES_URL',
+    'ftp://rates.example.test',
+    'must be the http or https address of the exchange rates, such as https://api.frankfurter.dev/v1',
+  ],
   ['NIXIE_REMINDERS_MIN_GAP_MINUTES', '0', 'must be a whole number of minutes, 1 or more'],
   ['NIXIE_REMINDERS_MIN_GAP_MINUTES', '1.5', 'must be a whole number of minutes, 1 or more'],
 ])('it refuses %s set to %p, and still reads the other settings', (name, value, message) => {

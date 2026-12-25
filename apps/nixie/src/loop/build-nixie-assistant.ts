@@ -7,7 +7,13 @@ import {
   renderOutsideText,
   toSentenceStart,
 } from '@heynixie/agent';
-import type { AgentService, AgentSurface, SummaryTarget, ThreadToolUses } from '@heynixie/agent';
+import type {
+  AgentService,
+  AgentSurface,
+  PricedRequest,
+  SummaryTarget,
+  ThreadToolUses,
+} from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
@@ -81,6 +87,9 @@ export interface NixieAssistantNeeds {
   readonly secretsService: Pick<SecretsService, 'scrubText' | 'scanText'>;
   readonly ruling: Pick<ReturnType<typeof createRules>, 'offerGrant' | 'takeBackGrant'>;
   readonly modelChoice: ReturnType<typeof createModels<ProviderProfile>>;
+
+  // Hears what each model request used as it ends.
+  readonly onRequestPriced: (wired: WiredTx, end: PricedRequest) => Promise<void>;
 
   // The name of the device that a session signed in on, or null for a session nixie does not know.
   readonly readDeviceName: (wired: WiredRead, sessionID: string) => Promise<string | null>;
@@ -318,6 +327,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       tasks: { feature: TASKS_FEATURE, needsPrice: tasked.needsPrice },
       readSandboxHost: needs.readSandboxHost,
       alsoWakesOn: ['rules.rule'],
+      onRequestPriced: needs.onRequestPriced,
       log: needs.log,
     }),
     scrubber: needs.secretsService,

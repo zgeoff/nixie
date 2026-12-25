@@ -172,6 +172,13 @@ export interface NixiePlanOptions {
   // How long the conversation idles before the clock wakes it. Left out, the clock stays off.
   readonly wakeAfterMs?: number;
 
+  // The currency that each figure of what nixie spent also shows in, such as EUR. Left out, figures
+  // show in dollars alone.
+  readonly displayCurrency?: string;
+
+  // Where the rate of that currency comes from. Left out, it is Frankfurter's public site.
+  readonly ratesURL?: string;
+
   // What the settings change of how the agent's turns work.
   readonly loop?: LoopOptions;
 

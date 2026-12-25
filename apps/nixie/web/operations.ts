@@ -5275,6 +5275,91 @@ declare module '@heynixie/contract' {
           };
     };
 
+    // Lists the newest 200 charges of a paid tool in the day, week or month that runs now, oldest first.
+    // effects: spending.list-charges
+    readonly 'spending.list-charges': {
+      readonly input: {
+        readonly tool: string;
+        readonly period: 'day' | 'week' | 'month';
+      };
+      readonly output: {
+        readonly charges: readonly {
+          readonly key: string;
+          readonly dollars: number;
+
+          // field: time
+          readonly atMs: number;
+          readonly isCredited: boolean;
+        }[];
+        readonly isCut: boolean;
+      };
+      readonly refusal: {
+        readonly kind: 'no-tool';
+        readonly tool: string;
+        readonly tools: readonly string[];
+      };
+    };
+
+    // Reads what each paid tool used of its allowances, and what each model cost today and this month, in dollars.
+    // effects: spending.read
+    readonly 'spending.read': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly day: string;
+        readonly tools: readonly {
+          readonly tool: string;
+          readonly label: string;
+          readonly allowances: {
+            readonly day: number | null;
+            readonly week: number | null;
+            readonly month: number | null;
+          };
+          readonly used: {
+            readonly day: number;
+            readonly week: number;
+            readonly month: number;
+          };
+          readonly full: {
+            readonly period: 'day' | 'week' | 'month';
+            readonly resetsOn: string;
+          } | null;
+        }[];
+        readonly models: readonly {
+          readonly provider: string;
+          readonly model: string;
+          readonly today: number;
+          readonly thisMonth: number;
+          readonly unpricedToday: number;
+          readonly unpricedThisMonth: number;
+        }[];
+        readonly shown: {
+          readonly currency: string;
+          readonly rate: {
+            readonly dollars: string;
+            readonly date: string;
+          } | null;
+        } | null;
+        readonly issues: readonly string[];
+      };
+      readonly refusal: never;
+    };
+
+    // Sets what a paid tool may cost in a day, a week or a month.
+    // effects: spending.set-allowance
+    readonly 'spending.set-allowance': {
+      readonly input: {
+        readonly tool: string;
+        readonly period: 'day' | 'week' | 'month';
+        readonly dollars: number | null;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'no-tool';
+        readonly tool: string;
+        readonly tools: readonly string[];
+      };
+    };
+
     // Creates a task that works on its own from your brief, and returns its taskID. Its report reaches you as a message after this turn. Use it for work that needs its own context or can run in the background, such as research, and for work that repeats, such as a weekly summary. When an open task may already cover the work, check tasks_list and send the work to it with tasks_message. When the result lists rule changes, nixie shows {{ owner.name }} one card for all of them, so don't ask for them yourself. To change when an open task starts, create it again with the same name and brief and a new when; nothing else about it changes.
     // effects: tasks.create
     readonly 'tasks.create': {

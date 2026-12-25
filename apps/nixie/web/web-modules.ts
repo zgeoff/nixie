@@ -12,6 +12,7 @@ import {
   remindersModule,
   rulesModule,
   skillsModule,
+  spendingModule,
   tasksModule,
   timeModule,
   vaultModule,
@@ -48,6 +49,7 @@ export const webModules: readonly WebModule<string>[] = [
   skillsModule,
   rulesModule,
   modelsModule,
+  spendingModule,
   vaultModule,
   backupsModule,
 ];
