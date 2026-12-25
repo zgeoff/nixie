@@ -1,9 +1,5 @@
-import {
-  decodeAttribute,
-  decodeReferences,
-  formatLinkMark,
-  stripLinkMarks,
-} from '@heynixie/page-text';
+import { formatLinkMark, stripLinkMarks } from '@heynixie/page-text';
+import { decodeHTML, decodeHTMLAttribute } from 'entities';
 import { MAX_LINK_CHARS } from '../constants.ts';
 
 // An HTML page's readable text, with a mark where each link ends, and the target of each link by the
@@ -89,7 +85,7 @@ function findBaseURL(html: string, pageURL: URL): URL {
         found.hasHref = true;
 
         const base = URL.parse(
-          decodeAttribute((element.getAttribute('href') ?? '').trim()),
+          decodeHTMLAttribute((element.getAttribute('href') ?? '').trim()),
           pageURL.href,
         );
 
@@ -216,7 +212,7 @@ function collectLink(reading: ReadingState, element: HTMLRewriterTypes.Element):
 }
 
 function findLinkTarget(href: string, base: URL, pageURL: URL): string | null {
-  const target = URL.parse(decodeAttribute(href.trim()), base.href);
+  const target = URL.parse(decodeHTMLAttribute(href.trim()), base.href);
 
   if (target === null || (target.protocol !== 'https:' && target.protocol !== 'http:')) {
     return null;
@@ -308,7 +304,7 @@ function renderParts(parts: readonly TextPart[], linkIndexes: Map<string, number
 
 // a page's own text never keeps a mark character, so every mark in the result is the fetcher's
 function decodeRawText(chunks: readonly string[]): string {
-  return stripLinkMarks(decodeReferences(chunks.join('')));
+  return stripLinkMarks(decodeHTML(chunks.join('')));
 }
 
 function pickLinkIndex(linkIndexes: Map<string, number>, target: string): number {

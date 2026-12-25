@@ -172,7 +172,6 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'spending.read': ['you', 'host'],
     'spending.list-charges': ['you', 'host'],
     'spending.set-allowance': ['you'],
-    'spending.show-in': ['you'],
     'web.fetch': threads,
     'web.search': threads,
     'web.connection': ['you'],

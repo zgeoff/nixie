@@ -3,8 +3,8 @@ import { createRoute } from '@tanstack/react-router';
 import type { WebModule } from '../../system/modules/types.ts';
 import { WebSearchPage } from './web-search-page.tsx';
 
-export const webSearchModule: WebModule = {
-  name: 'web-search',
+export const webPagesModule: WebModule<'web'> = {
+  name: 'web',
   nav: [{ label: 'Web search', to: '/web-search' }],
   needs: ['web.connection'],
   routes: (root: AnyRoute) => [

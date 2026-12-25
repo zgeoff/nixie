@@ -1,6 +1,11 @@
 import type { PageReader, PageText } from '@heynixie/page-text';
 import type { ExecStream } from '@heynixie/sandbox';
-import { MIN_LINK_MARK_BYTES, PAGE_GUEST_PATH, PAGE_LIMITS } from '../constants.ts';
+import {
+  LINK_BYTES_PER_TEXT_BYTE,
+  MIN_LINK_MARK_BYTES,
+  PAGE_GUEST_PATH,
+  PAGE_LIMITS,
+} from '../constants.ts';
 import { pageAnswerSchema } from '../protocol/page-answer-schema.ts';
 import type { PageHead } from '../protocol/page-head-schema.ts';
 
@@ -33,10 +38,10 @@ export function createPageReader(plan: PageReaderPlan): PageReader {
   };
 }
 
-// The targets get as many bytes as the text. In JSON a target is at most twice as long, with 3
-// characters around it, and each has a mark of at least 7 bytes in the text.
+// In JSON a target is at most twice as long, with 3 characters around it, and each has a mark of at
+// least 7 bytes in the text.
 function getMessageLimit(maxTextBytes: number): number {
-  return maxTextBytes * 3 + 1024;
+  return maxTextBytes * (LINK_BYTES_PER_TEXT_BYTE * 2 + 1) + 1024;
 }
 
 async function readAnswer(

@@ -1,7 +1,6 @@
 import type { PricedRequest } from '@heynixie/agent';
 import type { WriteTx } from '@heynixie/kernel';
 import { MODEL_SUBJECT_TYPE, SPENDING_KINDS } from '../constants.ts';
-import { isAmount } from '../money/is-amount.ts';
 import { toMicrosUp } from '../money/to-micros-up.ts';
 import { readToday } from '../period/read-today.ts';
 import type { FindPrice, ReadZone, SpendingScope } from '../types.ts';
@@ -45,7 +44,7 @@ export async function writeRequestCost(
 }
 
 // null when nixie can't tell: no price covers the model, or the request ended without saying what it
-// used, as one that a restart cut, or its provider reported a use that no request has. One that the provider refused cost nothing.
+// used, as one that a restart cut. One that the provider refused cost nothing.
 async function readDollars(
   tx: WriteTx<SpendingScope>,
   findPrice: FindPrice,
@@ -61,5 +60,5 @@ async function readDollars(
     end.usage,
   );
 
-  return dollars !== null && isAmount(dollars) ? dollars : null;
+  return dollars;
 }

@@ -13,7 +13,7 @@ import { sandboxes } from '@heynixie/sandboxes';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
 import invariant from 'tiny-invariant';
-import { createWeb } from '../create-web.ts';
+import { createWebPages } from '../create-web-pages.ts';
 import type { LinkedSource, Room, SearchReply, WebOptions } from '../types.ts';
 import { buildMarkedPage } from './build-marked-page.ts';
 
@@ -89,7 +89,7 @@ export async function startWebHost(changed: Partial<WebOptions> = {}) {
   // The feature's own clock, which moves with the host's.
   const clock = manualClock(0);
 
-  const web = createWeb({
+  const web = createWebPages({
     clock,
     reader: {
       image: 'reader:1',

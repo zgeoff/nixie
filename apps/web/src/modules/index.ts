@@ -12,4 +12,4 @@ export { spendingModule } from '../features/spending/spending-module.ts';
 export { tasksModule } from '../features/tasks/tasks-module.ts';
 export { timeModule } from '../features/time/time-module.ts';
 export { vaultModule } from '../features/vault/vault-module.ts';
-export { webSearchModule } from '../features/web-search/web-search-module.ts';
+export { webPagesModule } from '../features/web-pages/web-pages-module.ts';

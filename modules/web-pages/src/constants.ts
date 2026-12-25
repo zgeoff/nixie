@@ -43,4 +43,6 @@ export const NOTHING_REACHED = {
   undoable: false,
   destinations: [],
   widensAccess: false,
+  uses: [],
+  price: 0,
 } as const;

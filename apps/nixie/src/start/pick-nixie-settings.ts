@@ -5,6 +5,8 @@ import { isThisMachineAlone } from './is-this-machine-alone.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
 import { pickRuleSettings } from './pick-rule-settings.ts';
+import { pickWebSettings } from './pick-web-settings.ts';
+import type { NixieWebSettings } from './pick-web-settings.ts';
 import type { NixiePlanOptions, RuleSettings } from './types.ts';
 
 interface BackupSettings {
@@ -24,9 +26,12 @@ interface NixieServeSettings {
   readonly origin: string | null;
 }
 
-// The owner name and the idle wake reach the host plan under the plan's own names. Each is left out
-// when unset, and an install leaves both out.
-export interface NixieSettings extends Pick<NixiePlanOptions, 'ownerName' | 'wakeAfterMs'> {
+// The owner name, the idle wake and the second currency reach the host plan under the plan's own names.
+// Each is left out when unset, and an install leaves them all out.
+export interface NixieSettings extends Pick<
+  NixiePlanOptions,
+  'ownerName' | 'wakeAfterMs' | 'displayCurrency' | 'ratesURL'
+> {
   readonly dataPath: string;
   readonly rootKeyPath: string;
   readonly homeZone: string;
@@ -60,6 +65,9 @@ export interface NixieSettings extends Pick<NixiePlanOptions, 'ownerName' | 'wak
 
   // What nixie's network may reach. Install reaches nothing, so it reads none of it.
   readonly network: NetworkSettings;
+
+  // What web search and fetch run with. Install reads none of it.
+  readonly web: NixieWebSettings;
 }
 
 export type PickedSettings =
@@ -98,6 +106,7 @@ export function pickNixieSettings(
         backup: null,
         network: pickNetworkSettings({}),
         ruleSettings: pickRuleSettings(settings),
+        web: pickWebSettings({}),
       },
     };
   }
@@ -129,6 +138,8 @@ export function pickNixieSettings(
 
   const ownerName = settings.NIXIE_OWNER_NAME;
   const requestCopiesDir = settings.NIXIE_REQUEST_COPIES_DIR;
+  const displayCurrency = settings.NIXIE_DISPLAY_CURRENCY;
+  const ratesURL = settings.NIXIE_RATES_URL;
   const filesDir = settings.NIXIE_FILES_DIR ?? null;
 
   return {
@@ -145,9 +156,12 @@ export function pickNixieSettings(
       backup: pickBackupSettings(settings),
       network: pickNetworkSettings(settings),
       ruleSettings: pickRuleSettings(settings),
+      web: pickWebSettings(settings),
       ...(requestCopiesDir === undefined ? {} : { requestCopiesDir }),
       ...(ownerName === undefined ? {} : { ownerName }),
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),
+      ...(displayCurrency === undefined ? {} : { displayCurrency }),
+      ...(ratesURL === undefined ? {} : { ratesURL }),
     },
   };
 }

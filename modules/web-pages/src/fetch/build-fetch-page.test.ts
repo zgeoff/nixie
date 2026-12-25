@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import { encodeTestPicture } from '@heynixie/files/test-utils';
+import { waitForQuiet } from '@heynixie/kernel/test-utils';
+import { waitFor } from '@zgeoff/testing';
 import { startWebHost } from '../test-utils/start-web-host.ts';
 
 test('it returns the text of a page, and its links as IDs', async () => {
@@ -333,16 +335,71 @@ test('it fetches an http URL over http when no https connection opens', async ()
   ]);
 });
 
+test('it follows a redirect to an http URL over http, with no https try first', async () => {
+  const ctx = await startWebHost();
+
+  ctx.writeRedirect('https://tides.test/spring', 'http://quay.test/spring');
+  ctx.writePage('http://quay.test/spring', 'High at 6.');
+
+  await ctx.fetch({ url: 'https://tides.test/spring' });
+
+  expect(ctx.requests).toStrictEqual(['https://tides.test/spring', 'http://quay.test/spring']);
+});
+
+test('it names nixie to the site, and asks for Markdown, then HTML, then plain text', async () => {
+  const ctx = await startWebHost();
+
+  const sent: Record<string, string>[] = [];
+
+  ctx.writeSite('https://tides.test/spring', (request) => {
+    sent.push(Object.fromEntries(request.headers));
+
+    return new Response('High at 6.', { headers: { 'content-type': 'text/plain' } });
+  });
+
+  await ctx.fetch({ url: 'https://tides.test/spring' });
+
+  expect(sent).toStrictEqual([
+    {
+      'user-agent': expect.stringContaining('nixie'),
+      accept: expect.stringMatching(/^text\/markdown, text\/html;q=0\.9,.*text\/plain;q=0\.8/u),
+    },
+  ]);
+});
+
 test('it says that a site could not be reached', async () => {
   const ctx = await startWebHost();
 
   ctx.state.closed.add('tides.test');
 
-  const result = await ctx.fetch({ url: 'https://tides.test/spring' });
+  const fetching = ctx.fetch({ url: 'https://tides.test/spring' });
+
+  await ctx.advance(4000, 500);
+
+  const result = await fetching;
 
   expect(result).toMatchObject({
     refusal: { kind: 'failed', reason: expect.stringContaining('no connection opened') },
   });
+});
+
+test('it asks again when no connection opened, and reads the page once one does', async () => {
+  const ctx = await startWebHost();
+
+  ctx.writePage('https://tides.test/spring', 'High at 6.');
+  ctx.state.closed.add('tides.test');
+
+  const fetching = ctx.fetch({ url: 'https://tides.test/spring' });
+
+  await ctx.advance(500);
+
+  ctx.state.closed.clear();
+
+  await ctx.advance(1000, 500);
+
+  const result = await fetching;
+
+  expect(result).toMatchObject({ value: { text: 'High at 6.' } });
 });
 
 test('it fetches the raw file of a GitHub page', async () => {
@@ -458,6 +515,57 @@ test('it leaves a site alone for as long as the site asks, and says until when',
     { value: { status: 429, text: 'Slow down.' } },
     { refusal: { kind: 'paused', host: 'tides.test', untilMs: 60_000 } },
     1,
+  ]);
+});
+
+test('it ends the pause of every site when you forget a page', async () => {
+  const ctx = await startWebHost();
+
+  ctx.writePage('https://tides.test/spring', 'Slow down.', {
+    status: 429,
+    headers: { 'content-type': 'text/plain', 'retry-after': '60' },
+  });
+
+  ctx.writePage('https://tides.test/neap', 'Low at noon.');
+
+  await ctx.fetch({ url: 'https://tides.test/spring' });
+
+  const pageID = await ctx.readNewestPageID();
+
+  await ctx.act('kernel.forget', { subject: { type: 'web.page', id: pageID } });
+
+  const result = await ctx.fetch({ url: 'https://tides.test/neap' });
+
+  expect(result).toMatchObject({ value: { text: 'Low at noon.' } });
+});
+
+test('it asks for a second page only once it has the first', async () => {
+  const ctx = await startWebHost();
+
+  const gate = Promise.withResolvers<Response>();
+
+  ctx.writeSite('https://tides.test/spring', () => gate.promise);
+  ctx.writePage('https://quay.test/', 'The quay.');
+
+  const first = ctx.fetch({ url: 'https://tides.test/spring' });
+
+  await waitFor(() => {
+    expect(ctx.requests).toStrictEqual(['https://tides.test/spring']);
+  });
+
+  const second = ctx.fetch({ url: 'https://quay.test/' });
+
+  await waitForQuiet();
+
+  const asked = [...ctx.requests];
+
+  gate.resolve(new Response('High at 6.', { headers: { 'content-type': 'text/plain' } }));
+
+  await Promise.all([first, second]);
+
+  expect([asked, ctx.requests]).toStrictEqual([
+    ['https://tides.test/spring'],
+    ['https://tides.test/spring', 'https://quay.test/'],
   ]);
 });
 
@@ -754,6 +862,28 @@ test('it stores nothing when the conversation started afresh while the page was 
     { refusal: { kind: 'failed', reason: expect.stringContaining('started afresh') } },
     null,
   ]);
+});
+
+test('it keeps no picture when the conversation started afresh while the picture was out', async () => {
+  const ctx = await startWebHost();
+  const picture = await encodeTestPicture({ width: 30, height: 20 }, 'png');
+
+  const gate = Promise.withResolvers<Response>();
+
+  ctx.writeSite('https://tides.test/chart.png', () => gate.promise);
+
+  const fetching = ctx.fetch({ url: 'https://tides.test/chart.png' });
+
+  await ctx.advance(1);
+  await ctx.startAfresh('second');
+
+  gate.resolve(new Response(new Uint8Array(picture), { headers: { 'content-type': 'image/png' } }));
+
+  const result = await fetching;
+
+  expect(result).toMatchObject({
+    refusal: { kind: 'failed', reason: expect.stringContaining('started afresh') },
+  });
 });
 
 test('it removes the oldest page once the transcript holds too much, and keeps its links', async () => {

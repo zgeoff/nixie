@@ -73,6 +73,7 @@ test('it reads the zone as UTC and serves nothing when neither is set', () => {
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       ruleSettings: RULE_SETTINGS,
+      web: { limits: {}, search: {} },
     },
   });
 });
@@ -105,6 +106,7 @@ test('it reads the owner zone, the port, the address to listen on, the one brows
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       ruleSettings: RULE_SETTINGS,
+      web: { limits: {}, search: {} },
     },
   });
 });
@@ -133,6 +135,7 @@ test('it starts with the encoder folder set, which nixie check-encoder reads in 
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       ruleSettings: RULE_SETTINGS,
+      web: { limits: {}, search: {} },
     },
   });
 });
@@ -151,6 +154,23 @@ test('it starts with a folder for the copies of requests', () => {
   expect(picked).toMatchObject({
     kind: 'picked',
     settings: { filesDir: '/data/files', requestCopiesDir: '/data/files-copies' },
+  });
+});
+
+test('it starts with the second currency and where its rate comes from', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_DISPLAY_CURRENCY: 'EUR',
+      NIXIE_RATES_URL: 'https://rates.example.test/v1',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({
+    kind: 'picked',
+    settings: { displayCurrency: 'EUR', ratesURL: 'https://rates.example.test/v1' },
   });
 });
 
@@ -178,6 +198,7 @@ test('it starts with the files folder set, so the files keep their bytes there',
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       ruleSettings: RULE_SETTINGS,
+      web: { limits: {}, search: {} },
     },
   });
 });
@@ -212,7 +233,24 @@ test("it reads what a start's network may reach", () => {
         localOrigins: ['http://localhost:11434'],
       },
       ruleSettings: RULE_SETTINGS,
+      web: { limits: {}, search: {} },
     },
+  });
+});
+
+test('it hands a start the limits of web search and fetch', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_WEB_FETCH_CACHE_MS: '0',
+      NIXIE_SEARCH_PRICE_MICROS: '15000',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({
+    settings: { web: { limits: { copyMs: 0 }, search: { dollars: 0.015 } } },
   });
 });
 
@@ -240,6 +278,7 @@ test('it reads the owner name a start shows the model, with no model set', () =>
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       ruleSettings: RULE_SETTINGS,
+      web: { limits: {}, search: {} },
       ownerName: 'Robin Ashgrove',
     },
   });
@@ -312,6 +351,7 @@ test('it installs with an owner name and an idle wake but no model, since instal
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       ruleSettings: RULE_SETTINGS,
+      web: { limits: {}, search: {} },
     },
   });
 });
@@ -393,6 +433,7 @@ test('it installs with model and serve settings set, since install runs and serv
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       ruleSettings: RULE_SETTINGS,
+      web: { limits: {}, search: {} },
     },
   });
 });
@@ -455,6 +496,7 @@ test.each([
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       ruleSettings: RULE_SETTINGS,
+      web: { limits: {}, search: {} },
     },
   });
 });
@@ -499,6 +541,7 @@ test('it installs with a code image and no model, since install reads neither', 
       backup: null,
       network: { hostAddresses: [], deniedRanges: [], localOrigins: [] },
       ruleSettings: RULE_SETTINGS,
+      web: { limits: {}, search: {} },
     },
   });
 });

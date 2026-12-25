@@ -97,7 +97,16 @@
         "@heynixie/page-text": "workspace:*",
         "@heynixie/sandbox": "workspace:*",
         "@heynixie/wire": "workspace:*",
+        "entities": "catalog:",
         "tiny-invariant": "catalog:",
+        "zod": "catalog:",
+      },
+    },
+    "adapters/rates-frankfurter": {
+      "name": "@heynixie/rates-frankfurter",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
         "zod": "catalog:",
       },
     },
@@ -152,7 +161,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/kernel": "workspace:*",
-        "@heynixie/page-text": "workspace:*",
+        "entities": "catalog:",
         "zod": "catalog:",
       },
     },
@@ -229,6 +238,7 @@
         "@heynixie/page-reader": "workspace:*",
         "@heynixie/page-text": "workspace:*",
         "@heynixie/places": "workspace:*",
+        "@heynixie/rates-frankfurter": "workspace:*",
         "@heynixie/reminders": "workspace:*",
         "@heynixie/rules": "workspace:*",
         "@heynixie/sandbox": "workspace:*",
@@ -1075,6 +1085,7 @@
       "dependencies": {
         "@heynixie/agent": "workspace:*",
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/logger": "workspace:*",
         "@heynixie/settings": "workspace:*",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
@@ -1231,6 +1242,7 @@
       },
       "devDependencies": {
         "@heynixie/events": "workspace:*",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "verify": {
@@ -1293,6 +1305,7 @@
     "@zgeoff/std": "0.8.4",
     "@zgeoff/testing": "0.5.8",
     "babel-plugin-react-compiler": "1.0.0",
+    "entities": "9.0.0",
     "kysely": "0.29.9",
     "onnxruntime-node": "1.31.1",
     "oxc-parser": "0.162.0",
@@ -1547,6 +1560,8 @@
     "@heynixie/place-form": ["@heynixie/place-form@workspace:libs/place-form"],
 
     "@heynixie/places": ["@heynixie/places@workspace:modules/places"],
+
+    "@heynixie/rates-frankfurter": ["@heynixie/rates-frankfurter@workspace:adapters/rates-frankfurter"],
 
     "@heynixie/reminders": ["@heynixie/reminders@workspace:modules/reminders"],
 
@@ -2390,7 +2405,7 @@
 
     "empathic": ["empathic@2.1.0", "", {}, "sha512-AnfC1ATldl49/cvZdLPDjBfrRNwbDO05aibiOtzQu3qtlbJtomNLhF30HEtn/7iBz50dlMECqATo3fG0LrdEgw=="],
 
-    "entities": ["entities@7.0.1", "", {}, "sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA=="],
+    "entities": ["entities@9.0.0", "", {}, "sha512-oJFNDJg3kTPwAD1cNn2+WmUq4wFoo09npc3Ydf1D7ED4smRiWrsKnaLxykrTWgyGEcusc87P5dxlAleol9kpkg=="],
 
     "env-paths": ["env-paths@2.2.1", "", {}, "sha512-+h1lkLKhZMTYjog1VEpJNG7NZJWcuc2DDk/qsqSTRRCOXiLjeQ1d1/udrUGhqMxUgAlwKNZ0cf2uqan5GLuS2A=="],
 
@@ -3103,6 +3118,8 @@
     "espree/eslint-visitor-keys": ["eslint-visitor-keys@5.0.1", "", {}, "sha512-tD40eHxA35h0PEIZNeIjkHoDR4YjjJp34biM0mDvplBe//mB+IHCqHDGV7pxF+7MklTvighcCPPZC7ynWyjdTA=="],
 
     "gaxios/https-proxy-agent": ["https-proxy-agent@7.0.6", "", { "dependencies": { "agent-base": "^7.1.2", "debug": "4" } }, "sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw=="],
+
+    "happy-dom/entities": ["entities@7.0.1", "", {}, "sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA=="],
 
     "import-fresh/resolve-from": ["resolve-from@4.0.0", "", {}, "sha512-pb/MYmXstAkysRFx8piNI1tGFNQIFA3vkE3Gq4EuA1dF6gHp/+vgZqsCGJapvy8N3Q+4o7FwvquPJcnZ7RYy4g=="],
 

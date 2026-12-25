@@ -60,7 +60,7 @@ const localOrigins = buildSetting(
   parseLocalOrigins,
 );
 
-const count = buildSetting('must be a whole number from 1 to 1000', (value) =>
+const approvals = buildSetting('must be a whole number from 1 to 1000', (value) =>
   parseWholeNumber(value, 1, 1000),
 );
 
@@ -79,6 +79,33 @@ const laterMinutes = buildSetting('must be a whole number of minutes from 1 to 4
 
 const clockTime = buildSetting('must be a time on a 24-hour clock, such as 18:00', (value) =>
   /^(?:[01]\d|2[0-3]):[0-5]\d$/u.test(value) ? value : null,
+);
+
+const count = buildSetting('must be a whole number, 1 or more', (value) =>
+  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
+const countOrZero = buildSetting('must be a whole number, 0 or more', (value) =>
+  parseWholeNumber(value, 0, Number.MAX_SAFE_INTEGER),
+);
+
+const typedURLCovers = buildSetting('must be redirects or named_url', (value) =>
+  value === 'redirects' || value === 'named_url' ? value : null,
+);
+
+const searchURL = buildSetting(
+  'must be the https address of the search service, such as https://kagi.com/api/v1',
+  (value) => (URL.parse(value)?.protocol === 'https:' ? value : null),
+);
+
+const displayCurrency = buildSetting(
+  'must be the code of a currency other than US dollars, such as EUR. nixie shows dollars without it',
+  (value) => (/^[A-Z]{3}$/u.test(value) && value !== 'USD' ? value : null),
+);
+
+const ratesURL = buildSetting(
+  'must be the http or https address of the exchange rates, such as https://api.frankfurter.dev/v1',
+  (value) => (z.url({ protocol: /^https?$/u }).safeParse(value).success ? value : null),
 );
 
 export const nixieEnvSchema = z.object({
@@ -114,7 +141,7 @@ export const nixieEnvSchema = z.object({
   NIXIE_HOST_ADDRESSES: ranges,
   NIXIE_EGRESS_DENY: ranges,
   NIXIE_LOCAL_ORIGINS: localOrigins,
-  NIXIE_PROPOSED_RULES_APPROVALS: count,
+  NIXIE_PROPOSED_RULES_APPROVALS: approvals,
   NIXIE_PROPOSED_RULES_WINDOW_DAYS: days,
   NIXIE_PROPOSED_RULES_QUIET_DAYS: days,
   NIXIE_MANDATES_MAX_HOURS: hours,
@@ -125,6 +152,24 @@ export const nixieEnvSchema = z.object({
   NIXIE_APPROVALS_LAPSE_DAYS_SKILL: days,
   NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE: days,
   NIXIE_APPROVALS_LAPSE_DAYS_PROMPT: days,
+  NIXIE_WEB_FETCH_BODY_BYTES: count,
+  NIXIE_WEB_FETCH_IMAGE_BYTES: count,
+  NIXIE_WEB_FETCH_IMAGE_LONG_EDGE: count,
+  NIXIE_WEB_FETCH_TIMEOUT_MS: count,
+  NIXIE_WEB_FETCH_REDIRECTS: countOrZero,
+  NIXIE_WEB_FETCH_TEXT_BYTES: count,
+  NIXIE_WEB_FETCH_LINK_PATH_CHARS: count,
+  NIXIE_WEB_FETCH_PAGE_STORE_BYTES: count,
+  NIXIE_WEB_FETCH_CACHE_MS: countOrZero,
+  NIXIE_WEB_FETCH_BACKOFF_MS: countOrZero,
+  NIXIE_WEB_FETCH_BACKOFF_CAP_MS: countOrZero,
+  NIXIE_WEB_FETCH_BACKOFF_WAIT_MS: countOrZero,
+  NIXIE_WEB_FETCH_SECRET_TYPED_URL_COVERS: typedURLCovers,
+  NIXIE_SEARCH_DAILY_CALL_CAP: count,
+  NIXIE_SEARCH_PRICE_MICROS: count,
+  NIXIE_SEARCH_API_URL: searchURL,
+  NIXIE_DISPLAY_CURRENCY: displayCurrency,
+  NIXIE_RATES_URL: ratesURL,
 });
 
 // A setting that parse turns into its value, or into null when it can't. The message follows the

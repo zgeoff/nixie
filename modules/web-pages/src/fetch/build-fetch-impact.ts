@@ -5,7 +5,9 @@ import type { AddressTarget } from './read-fetch-target.ts';
 
 // Each site that nixie knows of before the call: the one asked for, the one it asks in its place, and
 // the one that a stored copy came from.
-export function buildFetchImpact(target: AddressTarget): Impact {
+export function buildFetchImpact(
+  target: AddressTarget,
+): Impact & Required<Pick<Impact, 'price' | 'uses'>> {
   const recent = target.recent === null ? null : URL.parse(target.recent.url);
 
   const addresses = [target.given, target.rewritten].filter(

@@ -15,8 +15,8 @@ import { readPage } from './pages/read-page.ts';
 import { writeTranscriptEnded } from './pages/write-transcript-ended.ts';
 import { WEB_MIGRATIONS } from './schema/web-migrations.ts';
 import { buildSearch } from './search/build-search.ts';
+import { buildPagesProjection } from './state/build-pages-projection.ts';
 import { LINKS_PROJECTION } from './state/links-projection.ts';
-import { PAGES_PROJECTION } from './state/pages-projection.ts';
 import { SEARCH_DAYS_PROJECTION } from './state/search-days-projection.ts';
 import type { LinkedSource, PageForProgram, WebOptions, WebTables } from './types.ts';
 
@@ -26,8 +26,9 @@ interface KeyTx {
 
 // Search and pages of the web. A page is read in a sandbox of its own, which reaches nothing, and is
 // kept with the numbers of its links for as long as the transcript that fetched it.
-export function createWeb(options: WebOptions) {
+export function createWebPages(options: WebOptions) {
   const settings = { ...DEFAULT_WEB_SETTINGS, ...options.settings };
+  const pauses = createSitePauses(options.clock, settings);
   const reader = options.reader;
 
   const readers =
@@ -44,11 +45,11 @@ export function createWeb(options: WebOptions) {
   const kit = defineFeature<WebTables>()({
     name: 'web',
     subjects: {
-      page: { shortIDPrefix: 'pag' },
-      links: { shortIDPrefix: 'lnk' },
+      page: { shortIDPrefix: 'pag', forget: 'plain' },
+      links: { shortIDPrefix: 'lnk', forget: 'plain' },
 
       // It holds no words, and a forgotten one would give the day a search more.
-      search: { shortIDPrefix: 'sch', neverForgotten: true },
+      search: { shortIDPrefix: 'sch', forget: 'never' },
     },
     migrations: WEB_MIGRATIONS,
     uses: {
@@ -69,7 +70,7 @@ export function createWeb(options: WebOptions) {
   const fetchDeps = {
     ...options,
     settings,
-    pauses: createSitePauses(options.clock, settings),
+    pauses,
     files: kit.uses.files,
     readers,
   };
@@ -84,7 +85,7 @@ export function createWeb(options: WebOptions) {
       'web.disconnect': kit.operation(buildDisconnect(keys, options.search)),
     },
     projections: [
-      kit.projection(PAGES_PROJECTION),
+      kit.projection(buildPagesProjection(pauses.clear)),
       kit.projection(LINKS_PROJECTION),
       kit.projection(SEARCH_DAYS_PROJECTION),
     ],

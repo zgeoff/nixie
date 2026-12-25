@@ -1,18 +1,17 @@
 import { done } from '@heynixie/kernel';
-import type { Operation, ReadTx, WiredReadPort } from '@heynixie/kernel';
+import type { Operation, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
-import { readChargingDay } from '../charge/read-charging-day.ts';
-import { readLostCharges } from '../charge/read-lost-charges.ts';
-import { readRoom } from '../charge/read-room.ts';
+import { pickRoom } from '../charge/pick-room.ts';
 import { readUsed } from '../charge/read-used.ts';
 import { PERIODS, READS_SPENDING } from '../constants.ts';
 import { toDollars } from '../money/to-dollars.ts';
 import { getPeriodBounds } from '../period/get-period-bounds.ts';
 import { readToday } from '../period/read-today.ts';
+import { CHARGES_PROJECTION } from '../projections/charges-projection.ts';
 import { REQUESTS_PROJECTION } from '../projections/requests-projection.ts';
+import { readRate } from '../rates/read-rate.ts';
 import { readLimits } from '../settings/read-limits.ts';
-import { spendingSettings } from '../settings/spending-settings.ts';
-import type { Limits, Rate, SpendingDeps, SpendingScope } from '../types.ts';
+import type { Limits, SpendingDeps, SpendingScope } from '../types.ts';
 
 const readInput = z.strictObject({});
 
@@ -24,23 +23,15 @@ const readAllowances = z.strictObject({
 
 const readUse = z.strictObject({ day: z.number(), week: z.number(), month: z.number() });
 
-const fullPeriod = z.strictObject({
-  period: z.enum(PERIODS),
-  resetsOn: z.string().nullable(),
-
-  // Whether the period waits because it may hold a charge that nixie can't read.
-  isAfterLoss: z.boolean(),
-});
-
 const readTool = z.strictObject({
   tool: z.string(),
   label: z.string(),
   allowances: readAllowances,
   used: readUse,
 
-  // The period that keeps the tool from its next call, and the date it works again, or null when the
-  // tool waits until its allowance is raised. null with an issue, which says why every tool waits.
-  full: fullPeriod.nullable(),
+  // The period with no room left, and the date it starts again. null with an issue, which says why
+  // every tool waits.
+  full: z.strictObject({ period: z.enum(PERIODS), resetsOn: z.string() }).nullable(),
 });
 
 const readModel = z.strictObject({
@@ -55,7 +46,7 @@ const readModel = z.strictObject({
 const readRateOutput = z.strictObject({ dollars: z.string(), date: z.string() });
 
 const readShownOutput = z.strictObject({
-  currency: z.string().nullable(),
+  currency: z.string(),
   rate: readRateOutput.nullable(),
 });
 
@@ -64,26 +55,22 @@ const readOutput = z.strictObject({
   tools: z.array(readTool),
   models: z.array(readModel),
   shown: readShownOutput.nullable(),
-
-  // The last date that a charge nixie can't read may carry, while an allowance still waits for a new
-  // day, week or month after it.
-  lostThrough: z.string().nullable(),
   issues: z.array(z.string()),
 });
 
 type SpendingRead = z.infer<typeof readOutput>;
 
 export interface ReadSpendingDeps extends SpendingDeps {
-  // null in an app that keeps no exchange rates.
-  readonly readRate: WiredReadPort<[currency: string], Rate | null> | null;
+  // The second currency that figures show in, or null for dollars alone.
+  readonly currency: string | null;
 }
 
 // The page shows the app's own amounts while it says this, so the user sees them before they save.
 const LIMITS_ISSUE =
-  "nixie can't read the allowances you set, so every paid tool has stopped. To start them again, save one allowance. All the others then go back to the amounts this app came with, which you see here, so a tool that you turned off can start again.";
+  "nixie can't read the allowances you set, so every paid tool has stopped. To start them again, save one allowance. All the others then go back to the amounts this app came with, which you see here.";
 
 const CHARGES_ISSUE =
-  "nixie can't read every charge, so every paid tool has stopped. Restart nixie, and it reads them all again. If this line is still here after that, save an allowance. Each allowance then waits for a new day, week or month before its tool works again. That can take up to 4 days for a day, and more than a month for a month. An allowance with No limit doesn't wait.";
+  "nixie can't read every charge, so the paid tools may have used more than this. It reads them all again when it next starts.";
 
 const REQUESTS_ISSUE =
   "nixie can't read every model request, so the models may have cost more than this. It reads them all again when it next starts.";
@@ -101,18 +88,16 @@ export function buildReadSpending(
     apply: async (tx) => {
       const today = await readToday(tx, deps.readZone);
       const limits = await readLimits(tx);
-      const lost = await readLostCharges(tx, limits.lostThrough);
+      const hasCharges = await tx.readIsWhole([CHARGES_PROJECTION.name]);
       const hasRequests = await tx.readIsWhole([REQUESTS_PROJECTION.name]);
 
-      const isKnown = limits.isKnown && lost.kind !== 'unknown';
       const tools: SpendingRead['tools'] = [];
 
       for (const tool of deps.tools) {
-        const chargingDay = await readChargingDay(tx, deps.readZone, tool.tool);
-        const used = await readUsed(tx, tool.tool, chargingDay);
+        const used = await readUsed(tx, tool.tool, today);
 
         // The smallest charge that there is.
-        const room = await readRoom(tx, tool, { micros: 1, today: chargingDay });
+        const room = pickRoom({ today, limits: limits.limitsOf(tool), used }, 1);
 
         tools.push({
           tool: tool.tool,
@@ -124,14 +109,8 @@ export function buildReadSpending(
             month: toDollars(used.month),
           },
           full:
-            isKnown && room.kind === 'no-room'
-              ? {
-                  period: room.period,
-                  resetsOn: room.resetsOn,
-                  isAfterLoss:
-                    lost.kind === 'through' &&
-                    lost.date >= getPeriodBounds(chargingDay, room.period).from,
-                }
+            limits.isKnown && room.kind === 'no-room'
+              ? { period: room.period, resetsOn: room.resetsOn }
               : null,
         });
       }
@@ -140,11 +119,13 @@ export function buildReadSpending(
         day: today,
         tools,
         models: await readModelCosts(tx, today),
-        shown: await readShown(tx, deps.readRate),
-        lostThrough: lost.kind === 'through' ? pickLostThrough(lost.date, today) : null,
+        shown:
+          deps.currency === null
+            ? null
+            : { currency: deps.currency, rate: await readRate(tx, deps.currency) },
         issues: [
           ...(limits.isKnown ? [] : [LIMITS_ISSUE]),
-          ...(lost.kind === 'unknown' ? [CHARGES_ISSUE] : []),
+          ...(hasCharges ? [] : [CHARGES_ISSUE]),
           ...(hasRequests ? [] : [REQUESTS_ISSUE]),
         ],
       });
@@ -202,28 +183,4 @@ async function readModelCosts(
       unpricedThisMonth: row.unpriced,
     };
   });
-}
-
-async function readShown(
-  tx: ReadTx<SpendingScope>,
-  readRate: ReadSpendingDeps['readRate'],
-): Promise<SpendingRead['shown']> {
-  if (readRate === null) {
-    return null;
-  }
-
-  const read = await spendingSettings.read(tx);
-
-  const currency = read.values.showIn;
-
-  return {
-    currency,
-    rate: currency === null ? null : await readRate(tx.wired, currency),
-  };
-}
-
-// null once a new day, week and month have all started after the date, because no total then misses a
-// charge.
-function pickLostThrough(date: string, today: string): string | null {
-  return PERIODS.every((period) => date < getPeriodBounds(today, period).from) ? null : date;
 }

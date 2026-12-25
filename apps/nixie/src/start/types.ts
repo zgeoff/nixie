@@ -25,6 +25,7 @@ import type { NixieCodeRunner } from '../code/build-code-feature.ts';
 import type { NixieRuntime } from '../types.ts';
 import type { NIXIE_ROLES } from './constants.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
+import type { NixieWebSettings } from './pick-web-settings.ts';
 
 export type NixieRole = keyof typeof NIXIE_ROLES;
 
@@ -180,6 +181,16 @@ export interface NixiePlanOptions {
 
   // How long the conversation idles before the clock wakes it. Left out, the clock stays off.
   readonly wakeAfterMs?: number;
+
+  // What web search and fetch run with. Left out, each limit keeps its usual value.
+  readonly web?: NixieWebSettings;
+
+  // The currency that each figure of what nixie spent also shows in, such as EUR. Left out, figures
+  // show in dollars alone.
+  readonly displayCurrency?: string;
+
+  // Where the rate of that currency comes from. Left out, it is Frankfurter's public site.
+  readonly ratesURL?: string;
 }
 
 export interface NixieParts extends NixiePlanOptions, NixieHostDeps {

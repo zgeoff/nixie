@@ -87,6 +87,9 @@ export const RULE_SETTINGS = {
   lapseDays: { action: 3, skill: 14, ruleChange: 14, prompt: 14 },
 } as const satisfies RuleSettings;
 
+// Where the rate of the second currency comes from until you name another site.
+export const DEFAULT_RATES_URL = 'https://api.frankfurter.dev/v1';
+
 // How long a copy of a model request stays, and the room all of them may take.
 export const REQUEST_COPY_DAYS = 7;
 export const REQUEST_COPY_BYTES = 2 * 1024 ** 3;

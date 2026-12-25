@@ -1,23 +1,17 @@
 import { expect, test } from 'bun:test';
 import type { PricedRequest } from '@heynixie/agent';
 import { defineFeature, done, refuse } from '@heynixie/kernel';
-import type { WiredRead } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { z } from 'zod';
 import { createSpending } from './create-spending.ts';
 import { seedDamagedEvent } from './test-utils/seed-damaged-event.ts';
 import { seedSkippedEvent } from './test-utils/seed-skipped-event.ts';
-import type { Charge, Rate, Room } from './types.ts';
+import type { Charge, Room } from './types.ts';
 
 async function setupTest() {
-  const user = { zone: 'UTC', hasZone: true };
+  const user = { zone: 'UTC' };
 
-  const prices = new Map<string, number | null>([
-    ['fern-4', 0.25],
-    ['oak', 2_000_000],
-  ]);
-
-  const rates = new Map<string, Rate>([['EUR', { dollars: '1.084', date: '2026-11-04' }]]);
+  const prices = new Map([['fern-4', 0.25]]);
 
   const createFeatures = () => {
     const spending = createSpending({
@@ -26,10 +20,8 @@ async function setupTest() {
         'orchard.draw': { label: 'Drawing', day: 2 },
       },
       findPrice: (_wired, model) => Promise.resolve(prices.get(model.model) ?? null),
-      readZone: () =>
-        user.hasZone ? Promise.resolve(user.zone) : Promise.reject(new Error('no zone is known')),
-      readRate: (_wired: WiredRead, currency: string) =>
-        Promise.resolve(rates.get(currency) ?? null),
+      readZone: () => Promise.resolve(user.zone),
+      show: null,
     });
 
     const search = spending.paidFor('orchard.search');
@@ -105,7 +97,6 @@ async function setupTest() {
     you,
     createFeatures,
     user,
-    prices,
     spending: built.spending,
     charge: (charge: Charge): Promise<Room> =>
       testHost.host.writePorts((wired) => search.charge(wired, charge)),
@@ -169,6 +160,30 @@ test('it charges the day, the week and the month at once', async () => {
       used: { day: 0.025, week: 0.025, month: 0.025 },
       full: null,
     },
+  });
+});
+
+test('it lets a charge fill an allowance exactly, and then says when the tool works again', async () => {
+  const ctx = await setupTest();
+  const room = await ctx.charge({ key: 'call-1', dollars: 5 });
+  const read = await ctx.read();
+
+  expect({ room, full: read.tools[0]?.full }).toStrictEqual({
+    room: { kind: 'room' },
+    full: { period: 'day', resetsOn: '2026-11-05' },
+  });
+});
+
+test('it finds room for an amount that fits, and writes no charge', async () => {
+  const ctx = await setupTest();
+  const fits = await ctx.readRoom(5);
+  const over = await ctx.readRoom(5.01);
+  const read = await ctx.read();
+
+  expect({ fits, over, day: read.tools[0]?.used.day }).toStrictEqual({
+    fits: { kind: 'room' },
+    over: { kind: 'no-room', period: 'day', resetsOn: '2026-11-05' },
+    day: 0,
   });
 });
 
@@ -253,109 +268,6 @@ test('it starts each day, week and month of the user from nothing', async () => 
   });
 });
 
-test.each([
-  ['is not known', { hasZone: false, zone: 'UTC' }],
-  ['is no zone', { hasZone: true, zone: 'Orchard/Gate' }],
-])('it counts the date in UTC when the zone %s', async (_name, zone) => {
-  const ctx = await setupTest();
-
-  Object.assign(ctx.user, zone);
-
-  await ctx.charge({ key: 'call-1', dollars: 5 });
-
-  const room = await ctx.charge({ key: 'call-2', dollars: 0.01 });
-
-  expect(room).toStrictEqual({ kind: 'no-room', period: 'day', resetsOn: '2026-11-05' });
-});
-
-test('it holds the day a tool used when the date goes back', async () => {
-  const ctx = await setupTest();
-
-  ctx.user.zone = 'Pacific/Kiritimati';
-
-  await ctx.charge({ key: 'call-1', dollars: 5 });
-
-  ctx.user.zone = 'Pacific/Honolulu';
-
-  const room = await ctx.charge({ key: 'call-2', dollars: 0.01 });
-  const read = await ctx.read();
-
-  expect({ room, used: read.tools[0]?.used.day }).toStrictEqual({
-    room: { kind: 'no-room', period: 'day', resetsOn: '2026-11-06' },
-    used: 5,
-  });
-});
-
-test('it never holds a day for a charge that a wrong clock dated far ahead', async () => {
-  const ctx = await setupTest();
-
-  const yearMs = 365 * 24 * 60 * 60_000;
-
-  await ctx.charge({ key: 'call-1', dollars: 2 });
-
-  ctx.testHost.clock.advance(yearMs);
-
-  await ctx.charge({ key: 'call-2', dollars: 5 });
-
-  ctx.testHost.clock.setBack(yearMs);
-
-  const fits = await ctx.charge({ key: 'call-3', dollars: 3 });
-  const over = await ctx.charge({ key: 'call-4', dollars: 0.01 });
-
-  // the day counts what it was charged itself, before the jump and after it
-  expect([fits, over]).toStrictEqual([
-    { kind: 'room' },
-    { kind: 'no-room', period: 'day', resetsOn: '2026-11-05' },
-  ]);
-});
-
-test('it has the whole allowance of today after a clock 3 years ahead is put right', async () => {
-  const ctx = await setupTest();
-
-  const threeYearsMs = 3 * 365 * 24 * 60 * 60_000;
-
-  ctx.testHost.clock.advance(threeYearsMs);
-
-  await ctx.charge({ key: 'call-1', dollars: 5 });
-
-  ctx.testHost.clock.setBack(threeYearsMs);
-
-  const whole = await ctx.charge({ key: 'call-2', dollars: 5 });
-
-  ctx.testHost.clock.advance(threeYearsMs);
-
-  // the charge still counts on its own date
-  const ahead = await ctx.charge({ key: 'call-3', dollars: 0.01 });
-
-  expect([whole, ahead]).toStrictEqual([
-    { kind: 'room' },
-    { kind: 'no-room', period: 'day', resetsOn: '2029-11-04' },
-  ]);
-});
-
-test('it gives one more allowance while a clock is set far back, and none once it is right again', async () => {
-  const ctx = await setupTest();
-
-  const yearMs = 365 * 24 * 60 * 60_000;
-
-  await ctx.charge({ key: 'call-1', dollars: 5 });
-
-  ctx.testHost.clock.setBack(yearMs);
-
-  const back = await ctx.charge({ key: 'call-2', dollars: 5 });
-  const backAgain = await ctx.charge({ key: 'call-3', dollars: 0.01 });
-
-  ctx.testHost.clock.advance(yearMs);
-
-  const right = await ctx.charge({ key: 'call-4', dollars: 0.01 });
-
-  expect([back, backAgain, right]).toStrictEqual([
-    { kind: 'room' },
-    { kind: 'no-room', period: 'day', resetsOn: '2025-11-05' },
-    { kind: 'no-room', period: 'day', resetsOn: '2026-11-05' },
-  ]);
-});
-
 test('it charges a key once, so a send that tries again pays once, even at a full allowance', async () => {
   const ctx = await setupTest();
 
@@ -374,7 +286,7 @@ test('it charges the same key of another tool to that tool', async () => {
 
   const room = await ctx.draw({ key: 'call-1', dollars: 3 });
 
-  expect(room).toStrictEqual({ kind: 'no-room', period: 'day', resetsOn: null });
+  expect(room).toStrictEqual({ kind: 'no-room', period: 'day', resetsOn: '2026-11-05' });
 });
 
 test('it gives a charge back once, to the day it was made on', async () => {
@@ -391,6 +303,17 @@ test('it gives a charge back once, to the day it was made on', async () => {
   const read = await ctx.read();
 
   expect(read.tools[0]?.used).toStrictEqual({ day: 2, week: 2, month: 2 });
+});
+
+test('it gives nothing back for a key that charged nothing', async () => {
+  const ctx = await setupTest();
+
+  await ctx.charge({ key: 'call-1', dollars: 3 });
+  await ctx.settle('call-2', false);
+
+  const read = await ctx.read();
+
+  expect(read.tools[0]?.used.day).toBe(3);
 });
 
 test('it keeps the charge of a call that may have been billed', async () => {
@@ -461,16 +384,24 @@ test('it stops a paid read at its allowance, and lets it go once the user raises
   ]);
 });
 
-test('it holds no limit where the user set none', async () => {
+test('it takes back nothing when the user lowers an allowance below its use', async () => {
   const ctx = await setupTest();
 
-  for (const period of ['day', 'month'] as const) {
-    await ctx.you.act('spending.set-allowance', { tool: 'orchard.search', period, dollars: null });
-  }
+  await ctx.charge({ key: 'call-1', dollars: 3 });
 
-  const room = await ctx.readRoom(900);
+  await ctx.you.act('spending.set-allowance', {
+    tool: 'orchard.search',
+    period: 'day',
+    dollars: 1,
+  });
 
-  expect(room).toStrictEqual({ kind: 'room' });
+  const room = await ctx.charge({ key: 'call-2', dollars: 0.01 });
+  const read = await ctx.read();
+
+  expect({ room, day: read.tools[0]?.used.day }).toStrictEqual({
+    room: { kind: 'no-room', period: 'day', resetsOn: '2026-11-05' },
+    day: 3,
+  });
 });
 
 test('it keeps the totals and the allowances across a crash', async () => {
@@ -501,7 +432,7 @@ test("it charges nothing while the user's allowances can't be read, and says so"
   await ctx.you.act('spending.set-allowance', {
     tool: 'orchard.search',
     period: 'day',
-    dollars: 0,
+    dollars: 1,
   });
 
   await ctx.testHost.write(ctx.spending.feature, async (tx) => {
@@ -509,8 +440,8 @@ test("it charges nothing while the user's allowances can't be read, and says so"
       kind: 'spending.settings-changed',
       subject: tx.newSubject('spending.settings'),
       clear: { settings: { version: 2, keys: ['allowances'] } },
-      copies: [],
       payload: { values: { allowances: 'a lot' } },
+      copies: [],
     });
   });
 
@@ -524,22 +455,42 @@ test("it charges nothing while the user's allowances can't be read, and says so"
   });
 });
 
-test.each([['charges'], ['settings-settings']])(
-  'it charges nothing while its %s projection misses an event',
-  async (projection) => {
-    const ctx = await setupTest();
+test('it charges nothing while it misses a change of an allowance', async () => {
+  const ctx = await setupTest();
 
-    await seedSkippedEvent(ctx.testHost.store, projection);
+  await seedSkippedEvent(ctx.testHost.store, 'settings-settings');
 
-    const room = await ctx.charge({ key: 'call-1', dollars: 0.01 });
-    const read = await ctx.read();
+  const room = await ctx.charge({ key: 'call-1', dollars: 0.01 });
+  const read = await ctx.read();
 
-    expect({ room, issues: read.issues }).toStrictEqual({
-      room: { kind: 'no-room', period: 'day', resetsOn: null },
-      issues: [expect.stringContaining('every paid tool has stopped')],
-    });
-  },
-);
+  expect({ room, issues: read.issues }).toStrictEqual({
+    room: { kind: 'no-room', period: 'day', resetsOn: null },
+    issues: [expect.stringContaining('every paid tool has stopped')],
+  });
+});
+
+test('it goes on while it misses a charge, says so, and reads it again at a restart', async () => {
+  const ctx = await setupTest();
+
+  await ctx.charge({ key: 'call-1', dollars: 3 });
+
+  await seedSkippedEvent(ctx.testHost.store, 'charges');
+
+  const room = await ctx.charge({ key: 'call-2', dollars: 1 });
+  const read = await ctx.read();
+  const next = await ctx.restart();
+  const after = await next.read();
+
+  expect({
+    room,
+    issues: read.issues,
+    after: { issues: after.issues, day: after.tools[0]?.used.day },
+  }).toStrictEqual({
+    room: { kind: 'room' },
+    issues: [expect.stringContaining('may have used more')],
+    after: { issues: [], day: 4 },
+  });
+});
 
 test('it goes on after a use that costs more than an allowance once you raise that one', async () => {
   const ctx = await setupTest();
@@ -554,7 +505,7 @@ test('it goes on after a use that costs more than an allowance once you raise th
   const after = await ctx.charge({ key: 'call-1', dollars: 6 });
 
   expect([before, after]).toStrictEqual([
-    { kind: 'no-room', period: 'day', resetsOn: null },
+    { kind: 'no-room', period: 'day', resetsOn: '2026-11-05' },
     { kind: 'room' },
   ]);
 });
@@ -562,7 +513,7 @@ test('it goes on after a use that costs more than an allowance once you raise th
 test("it shows the app's own allowances before you set one again in place of a damaged one, and then goes on", async () => {
   const ctx = await setupTest();
 
-  await ctx.you.act('spending.set-allowance', { tool: 'orchard.draw', period: 'day', dollars: 0 });
+  await ctx.you.act('spending.set-allowance', { tool: 'orchard.draw', period: 'day', dollars: 1 });
 
   await seedDamagedEvent(ctx.testHost.store, {
     kind: 'spending.settings-changed',
@@ -591,209 +542,12 @@ test("it shows the app's own allowances before you set one again in place of a d
     stopped: { kind: 'no-room', period: 'day', resetsOn: null },
     before: {
       issues: [
-        "nixie can't read the allowances you set, so every paid tool has stopped. To start them again, save one allowance. All the others then go back to the amounts this app came with, which you see here, so a tool that you turned off can start again.",
+        "nixie can't read the allowances you set, so every paid tool has stopped. To start them again, save one allowance. All the others then go back to the amounts this app came with, which you see here.",
       ],
       days: [5, 2],
     },
     started: { kind: 'room' },
     after: { issues: [], days: [3, 2] },
-  });
-});
-
-test('it reads every charge again at a restart, and then goes on', async () => {
-  const ctx = await setupTest();
-
-  await ctx.charge({ key: 'call-1', dollars: 3 });
-
-  await seedSkippedEvent(ctx.testHost.store, 'charges');
-
-  const next = await ctx.restart();
-  const room = await next.charge({ key: 'call-2', dollars: 2 });
-  const read = await next.read();
-
-  expect({ room, issues: read.issues, day: read.tools[0]?.used.day }).toStrictEqual({
-    room: { kind: 'room' },
-    issues: [],
-    day: 5,
-  });
-});
-
-test('it stays stopped at each restart with a charge that is damaged for good, and says what to do', async () => {
-  const ctx = await setupTest();
-
-  await ctx.charge({ key: 'call-1', dollars: 5 });
-
-  await seedDamagedEvent(ctx.testHost.store, { kind: 'spending.charged', projection: 'charges' });
-
-  const next = await ctx.restart();
-
-  ctx.testHost.clock.advance(40 * 24 * 60 * 60_000);
-
-  const room = await next.charge({ key: 'call-2', dollars: 1 });
-  const read = await next.read();
-
-  expect({ room, issues: read.issues }).toStrictEqual({
-    room: { kind: 'no-room', period: 'day', resetsOn: null },
-    issues: [
-      "nixie can't read every charge, so every paid tool has stopped. Restart nixie, and it reads them all again. If this line is still here after that, save an allowance. Each allowance then waits for a new day, week or month before its tool works again. That can take up to 4 days for a day, and more than a month for a month. An allowance with No limit doesn't wait.",
-    ],
-  });
-});
-
-test('it goes on past a charge that is damaged for good in the first new month after you save an allowance', async () => {
-  const ctx = await setupTest();
-
-  const dayMs = 24 * 60 * 60_000;
-
-  await ctx.charge({ key: 'call-1', dollars: 5 });
-
-  await seedDamagedEvent(ctx.testHost.store, { kind: 'spending.charged', projection: 'charges' });
-
-  const next = await ctx.restart();
-
-  await next.you.act('spending.set-allowance', {
-    tool: 'orchard.search',
-    period: 'day',
-    dollars: 5,
-  });
-
-  const now = await next.charge({ key: 'call-2', dollars: 1 });
-  const during = await next.read();
-
-  ctx.testHost.clock.advance(27 * dayMs);
-
-  const later = await next.charge({ key: 'call-2', dollars: 5 });
-  const over = await next.charge({ key: 'call-3', dollars: 0.01 });
-  const read = await next.read();
-
-  expect({
-    now,
-    waits: during.lostThrough,
-    later,
-    over,
-    waitsStill: read.lostThrough,
-  }).toStrictEqual({
-    now: { kind: 'no-room', period: 'month', resetsOn: '2026-12-01' },
-    waits: '2026-11-07',
-    later: { kind: 'room' },
-    over: { kind: 'no-room', period: 'day', resetsOn: '2026-12-02' },
-    waitsStill: null,
-  });
-});
-
-test('it works again on the first new day after a loss once you choose no limit for the month', async () => {
-  const ctx = await setupTest();
-
-  const dayMs = 24 * 60 * 60_000;
-  const search = { tool: 'orchard.search' } as const;
-
-  await ctx.charge({ key: 'call-1', dollars: 5 });
-
-  await seedDamagedEvent(ctx.testHost.store, { kind: 'spending.charged', projection: 'charges' });
-
-  const next = await ctx.restart();
-
-  await next.you.act('spending.set-allowance', { ...search, period: 'day', dollars: 5 });
-
-  const saved = await next.read();
-
-  await next.you.act('spending.set-allowance', { ...search, period: 'month', dollars: null });
-
-  const unlimited = await next.read();
-
-  ctx.testHost.clock.advance(3 * dayMs);
-
-  const lastDay = await next.charge({ key: 'call-2', dollars: 5 });
-
-  ctx.testHost.clock.advance(dayMs);
-
-  const firstDay = await next.charge({ key: 'call-2', dollars: 5 });
-  const over = await next.charge({ key: 'call-3', dollars: 0.01 });
-
-  expect({
-    saved: saved.tools[0]?.full,
-    unlimited: unlimited.tools[0]?.full,
-    lastDay,
-    firstDay,
-    over,
-  }).toStrictEqual({
-    saved: { period: 'month', resetsOn: '2026-12-01', isAfterLoss: true },
-    unlimited: { period: 'day', resetsOn: '2026-11-08', isAfterLoss: true },
-    lastDay: { kind: 'no-room', period: 'day', resetsOn: '2026-11-08' },
-    firstDay: { kind: 'room' },
-    over: { kind: 'no-room', period: 'day', resetsOn: '2026-11-09' },
-  });
-});
-
-test('it never spends a day twice past a damaged charge, not even with the longer limits off', async () => {
-  const ctx = await setupTest();
-
-  const dayMs = 24 * 60 * 60_000;
-
-  ctx.user.zone = 'Pacific/Kiritimati';
-
-  await ctx.charge({ key: 'call-1', dollars: 5 });
-
-  ctx.user.zone = 'Pacific/Honolulu';
-
-  await seedDamagedEvent(ctx.testHost.store, { kind: 'spending.charged', projection: 'charges' });
-
-  const next = await ctx.restart();
-
-  await next.you.act('spending.set-allowance', {
-    tool: 'orchard.search',
-    period: 'month',
-    dollars: null,
-  });
-
-  const rooms: Room[] = [];
-
-  for (const key of ['call-2', 'call-3', 'call-4', 'call-5', 'call-6']) {
-    const room = await next.charge({ key, dollars: 5 });
-
-    rooms.push(room);
-    ctx.testHost.clock.advance(dayMs);
-  }
-
-  // the damaged charge was made on the 5th, and the 8th is the first day that surely can't hold it
-  expect(rooms).toStrictEqual([
-    { kind: 'no-room', period: 'day', resetsOn: '2026-11-08' },
-    { kind: 'no-room', period: 'day', resetsOn: '2026-11-08' },
-    { kind: 'no-room', period: 'day', resetsOn: '2026-11-08' },
-    { kind: 'no-room', period: 'day', resetsOn: '2026-11-08' },
-    { kind: 'room' },
-  ]);
-});
-
-test('it stops again for a charge that is damaged after a save during a fault that a restart healed', async () => {
-  const ctx = await setupTest();
-
-  await ctx.charge({ key: 'call-1', dollars: 1 });
-
-  await seedSkippedEvent(ctx.testHost.store, 'charges');
-
-  await ctx.you.act('spending.set-allowance', {
-    tool: 'orchard.search',
-    period: 'day',
-    dollars: 5,
-  });
-
-  const healed = await ctx.restart();
-
-  ctx.testHost.clock.advance(40 * 24 * 60 * 60_000);
-
-  // a paid read, which says that it changes nothing
-  await healed.you.act('orchard.search', { dollars: 5 });
-
-  await seedDamagedEvent(ctx.testHost.store, { kind: 'spending.charged', projection: 'charges' });
-
-  const next = await ctx.restart();
-  const room = await next.charge({ key: 'call-3', dollars: 5 });
-  const read = await next.read();
-
-  expect({ room, issues: read.issues }).toStrictEqual({
-    room: { kind: 'no-room', period: 'day', resetsOn: null },
-    issues: [expect.stringContaining('Restart nixie')],
   });
 });
 
@@ -820,66 +574,6 @@ test('it stops again for an allowance that is damaged after a save during a faul
   const room = await next.charge({ key: 'call-1', dollars: 1 });
 
   expect(room).toStrictEqual({ kind: 'no-room', period: 'day', resetsOn: null });
-});
-
-test('it never counts a loss as past because the clock was set back before you saved an allowance', async () => {
-  const ctx = await setupTest();
-
-  await ctx.charge({ key: 'call-1', dollars: 1 });
-  await ctx.charge({ key: 'call-2', dollars: 4 });
-
-  await seedDamagedEvent(ctx.testHost.store, { kind: 'spending.charged', projection: 'charges' });
-
-  const next = await ctx.restart();
-
-  ctx.testHost.clock.setBack(25 * 60 * 60_000);
-
-  await next.you.act('spending.set-allowance', {
-    tool: 'orchard.search',
-    period: 'month',
-    dollars: null,
-  });
-
-  const room = await next.charge({ key: 'call-3', dollars: 4 });
-
-  expect(room).toStrictEqual({ kind: 'no-room', period: 'day', resetsOn: '2026-11-06' });
-});
-
-test('it says why the tools wait until a new week and a new month have both started', async () => {
-  const ctx = await setupTest();
-
-  const dayMs = 24 * 60 * 60_000;
-
-  // Monday 28 December, so the loss may be dated the 31st, in a week that ends on 3 January
-  ctx.testHost.clock.advance(54 * dayMs);
-
-  await ctx.charge({ key: 'call-1', dollars: 5 });
-
-  await seedDamagedEvent(ctx.testHost.store, { kind: 'spending.charged', projection: 'charges' });
-
-  const next = await ctx.restart();
-
-  await next.you.act('spending.set-allowance', {
-    tool: 'orchard.search',
-    period: 'week',
-    dollars: 5,
-  });
-
-  ctx.testHost.clock.advance(5 * dayMs);
-
-  const within = await next.read();
-
-  ctx.testHost.clock.advance(2 * dayMs);
-
-  const past = await next.read();
-
-  expect([
-    [within.day, within.lostThrough, within.tools[0]?.full],
-    [past.day, past.lostThrough, past.tools[0]?.full],
-  ]).toStrictEqual([
-    ['2027-01-02', '2026-12-31', { period: 'week', resetsOn: '2027-01-04', isAfterLoss: true }],
-    ['2027-01-04', null, null],
-  ]);
 });
 
 test('it keeps, shows and holds one rounded allowance', async () => {
@@ -919,6 +613,38 @@ test('it changes one period of one tool, and leaves the others as they are', asy
     { day: 12, week: null, month: 50 },
     { day: 2, week: 7, month: null },
   ]);
+});
+
+test("it goes back to the app's own allowance for null, which is no limit for a week", async () => {
+  const ctx = await setupTest();
+
+  const search = { tool: 'orchard.search' } as const;
+
+  await ctx.you.act('spending.set-allowance', { ...search, period: 'day', dollars: 12 });
+  await ctx.you.act('spending.set-allowance', { ...search, period: 'week', dollars: 20 });
+  await ctx.you.act('spending.set-allowance', { ...search, period: 'day', dollars: null });
+  await ctx.you.act('spending.set-allowance', { ...search, period: 'week', dollars: null });
+
+  const read = await ctx.read();
+
+  expect(read.tools[0]?.allowances).toStrictEqual({ day: 5, week: null, month: 50 });
+});
+
+test.each([[0], [-1]])('it takes no allowance of %p dollars', async (dollars) => {
+  const ctx = await setupTest();
+
+  const set = await ctx.you.act('spending.set-allowance', {
+    tool: 'orchard.search',
+    period: 'day',
+    dollars,
+  });
+
+  const read = await ctx.read();
+
+  expect({ kind: set.kind, day: read.tools[0]?.allowances.day }).toStrictEqual({
+    kind: 'invalid',
+    day: 5,
+  });
 });
 
 test('it keeps the dollars of a change out of what the activity tells', async () => {
@@ -1026,7 +752,6 @@ test.each([
   ['that ended with no use reported', { usage: null }, 1],
   ['that a restart cut', { usage: null, cutBy: 'restart' }, 1],
   ['whose model has no price', { model: 'moss' }, 1],
-  ['whose reported use costs more than any request does', { model: 'oak' }, 1],
   ['that the provider refused', { usage: null, isFree: true, error: 'auth' }, 0],
 ] as const)('it counts a request %s', async (_name, end, unpriced) => {
   const ctx = await setupTest();
@@ -1048,46 +773,4 @@ test('it says that the models may have cost more while it misses a request', asy
   const read = await ctx.read();
 
   expect(read.issues).toStrictEqual([expect.stringContaining('may have cost more')]);
-});
-
-test('it shows a second currency at its rate, and takes its code in lower case', async () => {
-  const ctx = await setupTest();
-
-  await ctx.you.act('spending.show-in', { currency: 'eur' });
-
-  const known = await ctx.read();
-
-  await ctx.you.act('spending.show-in', { currency: 'NZD' });
-
-  const unknown = await ctx.read();
-
-  await ctx.you.act('spending.show-in', { currency: null });
-
-  const none = await ctx.read();
-
-  expect([known.shown, unknown.shown, none.shown]).toStrictEqual([
-    { currency: 'EUR', rate: { dollars: '1.084', date: '2026-11-04' } },
-    { currency: 'NZD', rate: null },
-    { currency: null, rate: null },
-  ]);
-});
-
-test('it refuses a second currency in an app that keeps no rates', async () => {
-  const spending = createSpending({
-    allowances: {},
-    findPrice: () => Promise.resolve(null),
-    readZone: () => Promise.resolve('UTC'),
-  });
-
-  const testHost = await startTestHost({ features: [spending.feature] });
-
-  const you = testHost.capability();
-
-  const result = await you.act('spending.show-in', { currency: 'EUR' });
-  const read = await you.act('spending.read', {});
-
-  expect([result, read]).toMatchObject([
-    { kind: 'refused', refusal: { kind: 'no-rates' } },
-    { kind: 'done', value: { shown: null, tools: [] } },
-  ]);
 });

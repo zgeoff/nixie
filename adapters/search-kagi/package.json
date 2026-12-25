@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@heynixie/kernel": "workspace:*",
-    "@heynixie/page-text": "workspace:*",
+    "entities": "catalog:",
     "zod": "catalog:"
   }
 }
