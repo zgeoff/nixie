@@ -10,6 +10,7 @@ export interface MemoryParts extends Pick<
   | 'readTranscript'
   | 'describeRecord'
   | 'probeOwnMessage'
+  | 'probeOutsideText'
   | 'readOwnNotesGrant'
 > {
   readonly items: MemoryItems;

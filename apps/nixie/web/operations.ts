@@ -2606,6 +2606,7 @@ declare module '@heynixie/contract' {
     readonly 'memory.context': {
       readonly input: {
         readonly threadID: string;
+        readonly epoch: string;
         readonly opens: boolean;
         readonly text: string;
         readonly given: readonly string[];
@@ -2658,8 +2659,6 @@ declare module '@heynixie/contract' {
                     readonly replacedBy: number | null;
                     readonly provenance: 'owner';
                     readonly text: string | null;
-                    readonly gist: string | null;
-                    readonly topic: string | null;
                     readonly quote?: string;
                     readonly sources: readonly {
                       // field: subject
@@ -2670,6 +2669,37 @@ declare module '@heynixie/contract' {
                       readonly isForgotten: boolean;
                       readonly words: string | null;
                     }[];
+                    readonly labelsProvenance: 'owner';
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
+
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'owner';
+                    readonly text: string | null;
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                    readonly labelsProvenance: 'untrusted';
+                    readonly gist: string | null;
+                    readonly topic: string | null;
                   }
                 | {
                     readonly version: number;
@@ -2685,6 +2715,7 @@ declare module '@heynixie/contract' {
                     readonly replacedBy: number | null;
                     readonly provenance: 'untrusted';
                     readonly text: string | null;
+                    readonly labelsProvenance: 'owner' | 'untrusted';
                     readonly gist: string | null;
                     readonly topic: string | null;
 
@@ -2707,10 +2738,7 @@ declare module '@heynixie/contract' {
               )[];
               readonly historyLeftOut?: number;
               readonly provenance: 'owner';
-              readonly gist: string;
-              readonly topic: string;
               readonly text: string;
-              readonly triggers: readonly string[];
               readonly sources: readonly {
                 // field: subject
                 readonly source: {
@@ -2721,6 +2749,10 @@ declare module '@heynixie/contract' {
                 readonly words: string | null;
               }[];
               readonly quote?: string;
+              readonly labelsProvenance: 'owner';
+              readonly gist: string;
+              readonly topic: string;
+              readonly triggers: readonly string[];
             }
           | {
               // field: id of memory.item
@@ -2761,8 +2793,6 @@ declare module '@heynixie/contract' {
                     readonly replacedBy: number | null;
                     readonly provenance: 'owner';
                     readonly text: string | null;
-                    readonly gist: string | null;
-                    readonly topic: string | null;
                     readonly quote?: string;
                     readonly sources: readonly {
                       // field: subject
@@ -2773,6 +2803,37 @@ declare module '@heynixie/contract' {
                       readonly isForgotten: boolean;
                       readonly words: string | null;
                     }[];
+                    readonly labelsProvenance: 'owner';
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
+
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'owner';
+                    readonly text: string | null;
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                    readonly labelsProvenance: 'untrusted';
+                    readonly gist: string | null;
+                    readonly topic: string | null;
                   }
                 | {
                     readonly version: number;
@@ -2788,6 +2849,145 @@ declare module '@heynixie/contract' {
                     readonly replacedBy: number | null;
                     readonly provenance: 'untrusted';
                     readonly text: string | null;
+                    readonly labelsProvenance: 'owner' | 'untrusted';
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+
+                    // field: outside-text
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: true;
+                  }
+              )[];
+              readonly historyLeftOut?: number;
+              readonly provenance: 'owner';
+              readonly text: string;
+              readonly sources: readonly {
+                // field: subject
+                readonly source: {
+                  readonly type: string;
+                  readonly id: string;
+                };
+                readonly isForgotten: boolean;
+                readonly words: string | null;
+              }[];
+              readonly quote?: string;
+              readonly labelsProvenance: 'untrusted';
+
+              // field: outside-text
+              readonly gist: string;
+
+              // field: outside-text
+              readonly topic: string;
+              readonly triggers: readonly string[];
+            }
+          | {
+              // field: id of memory.item
+              readonly itemID: string;
+              readonly shortID: string;
+              readonly version: number;
+              readonly wordsVersion: number;
+              readonly state: 'active' | 'retired';
+              readonly subject: 'owner' | 'shared' | 'self';
+              readonly isPinned: boolean;
+              readonly untilMs: number | null;
+
+              // field: time
+              readonly createdAtMs: number;
+
+              // field: time
+              readonly editedAtMs: number;
+              readonly writtenBy: 'owner' | 'assistant';
+              readonly threadID: string | null;
+              readonly model: string | null;
+              readonly usage: string;
+              readonly search?: {
+                readonly score?: number;
+                readonly similarity?: number;
+              };
+              readonly history?: readonly (
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
+
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'owner';
+                    readonly text: string | null;
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                    readonly labelsProvenance: 'owner';
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
+
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'owner';
+                    readonly text: string | null;
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                    readonly labelsProvenance: 'untrusted';
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
+
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'untrusted';
+                    readonly text: string | null;
+                    readonly labelsProvenance: 'owner' | 'untrusted';
                     readonly gist: string | null;
                     readonly topic: string | null;
 
@@ -2812,13 +3012,14 @@ declare module '@heynixie/contract' {
               readonly provenance: 'untrusted';
 
               // field: outside-text
+              readonly text: string;
+              readonly labelsProvenance: 'owner' | 'untrusted';
+
+              // field: outside-text
               readonly gist: string;
 
               // field: outside-text
               readonly topic: string;
-
-              // field: outside-text
-              readonly text: string;
               readonly triggers: readonly string[];
               readonly sources: readonly {
                 // field: subject
@@ -2925,8 +3126,6 @@ declare module '@heynixie/contract' {
                     readonly replacedBy: number | null;
                     readonly provenance: 'owner';
                     readonly text: string | null;
-                    readonly gist: string | null;
-                    readonly topic: string | null;
                     readonly quote?: string;
                     readonly sources: readonly {
                       // field: subject
@@ -2937,6 +3136,37 @@ declare module '@heynixie/contract' {
                       readonly isForgotten: boolean;
                       readonly words: string | null;
                     }[];
+                    readonly labelsProvenance: 'owner';
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
+
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'owner';
+                    readonly text: string | null;
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                    readonly labelsProvenance: 'untrusted';
+                    readonly gist: string | null;
+                    readonly topic: string | null;
                   }
                 | {
                     readonly version: number;
@@ -2952,6 +3182,7 @@ declare module '@heynixie/contract' {
                     readonly replacedBy: number | null;
                     readonly provenance: 'untrusted';
                     readonly text: string | null;
+                    readonly labelsProvenance: 'owner' | 'untrusted';
                     readonly gist: string | null;
                     readonly topic: string | null;
 
@@ -2974,10 +3205,7 @@ declare module '@heynixie/contract' {
               )[];
               readonly historyLeftOut?: number;
               readonly provenance: 'owner';
-              readonly gist: string;
-              readonly topic: string;
               readonly text: string;
-              readonly triggers: readonly string[];
               readonly sources: readonly {
                 // field: subject
                 readonly source: {
@@ -2988,6 +3216,10 @@ declare module '@heynixie/contract' {
                 readonly words: string | null;
               }[];
               readonly quote?: string;
+              readonly labelsProvenance: 'owner';
+              readonly gist: string;
+              readonly topic: string;
+              readonly triggers: readonly string[];
             }
           | {
               // field: id of memory.item
@@ -3028,8 +3260,6 @@ declare module '@heynixie/contract' {
                     readonly replacedBy: number | null;
                     readonly provenance: 'owner';
                     readonly text: string | null;
-                    readonly gist: string | null;
-                    readonly topic: string | null;
                     readonly quote?: string;
                     readonly sources: readonly {
                       // field: subject
@@ -3040,6 +3270,37 @@ declare module '@heynixie/contract' {
                       readonly isForgotten: boolean;
                       readonly words: string | null;
                     }[];
+                    readonly labelsProvenance: 'owner';
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
+
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'owner';
+                    readonly text: string | null;
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                    readonly labelsProvenance: 'untrusted';
+                    readonly gist: string | null;
+                    readonly topic: string | null;
                   }
                 | {
                     readonly version: number;
@@ -3055,6 +3316,145 @@ declare module '@heynixie/contract' {
                     readonly replacedBy: number | null;
                     readonly provenance: 'untrusted';
                     readonly text: string | null;
+                    readonly labelsProvenance: 'owner' | 'untrusted';
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+
+                    // field: outside-text
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: true;
+                  }
+              )[];
+              readonly historyLeftOut?: number;
+              readonly provenance: 'owner';
+              readonly text: string;
+              readonly sources: readonly {
+                // field: subject
+                readonly source: {
+                  readonly type: string;
+                  readonly id: string;
+                };
+                readonly isForgotten: boolean;
+                readonly words: string | null;
+              }[];
+              readonly quote?: string;
+              readonly labelsProvenance: 'untrusted';
+
+              // field: outside-text
+              readonly gist: string;
+
+              // field: outside-text
+              readonly topic: string;
+              readonly triggers: readonly string[];
+            }
+          | {
+              // field: id of memory.item
+              readonly itemID: string;
+              readonly shortID: string;
+              readonly version: number;
+              readonly wordsVersion: number;
+              readonly state: 'active' | 'retired';
+              readonly subject: 'owner' | 'shared' | 'self';
+              readonly isPinned: boolean;
+              readonly untilMs: number | null;
+
+              // field: time
+              readonly createdAtMs: number;
+
+              // field: time
+              readonly editedAtMs: number;
+              readonly writtenBy: 'owner' | 'assistant';
+              readonly threadID: string | null;
+              readonly model: string | null;
+              readonly usage: string;
+              readonly search?: {
+                readonly score?: number;
+                readonly similarity?: number;
+              };
+              readonly history?: readonly (
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
+
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'owner';
+                    readonly text: string | null;
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                    readonly labelsProvenance: 'owner';
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
+
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'owner';
+                    readonly text: string | null;
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                    readonly labelsProvenance: 'untrusted';
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
+
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'untrusted';
+                    readonly text: string | null;
+                    readonly labelsProvenance: 'owner' | 'untrusted';
                     readonly gist: string | null;
                     readonly topic: string | null;
 
@@ -3079,13 +3479,14 @@ declare module '@heynixie/contract' {
               readonly provenance: 'untrusted';
 
               // field: outside-text
+              readonly text: string;
+              readonly labelsProvenance: 'owner' | 'untrusted';
+
+              // field: outside-text
               readonly gist: string;
 
               // field: outside-text
               readonly topic: string;
-
-              // field: outside-text
-              readonly text: string;
               readonly triggers: readonly string[];
               readonly sources: readonly {
                 // field: subject
@@ -3141,8 +3542,6 @@ declare module '@heynixie/contract' {
                     readonly replacedBy: number | null;
                     readonly provenance: 'owner';
                     readonly text: string | null;
-                    readonly gist: string | null;
-                    readonly topic: string | null;
                     readonly quote?: string;
                     readonly sources: readonly {
                       // field: subject
@@ -3153,6 +3552,37 @@ declare module '@heynixie/contract' {
                       readonly isForgotten: boolean;
                       readonly words: string | null;
                     }[];
+                    readonly labelsProvenance: 'owner';
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
+
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'owner';
+                    readonly text: string | null;
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                    readonly labelsProvenance: 'untrusted';
+                    readonly gist: string | null;
+                    readonly topic: string | null;
                   }
                 | {
                     readonly version: number;
@@ -3168,6 +3598,7 @@ declare module '@heynixie/contract' {
                     readonly replacedBy: number | null;
                     readonly provenance: 'untrusted';
                     readonly text: string | null;
+                    readonly labelsProvenance: 'owner' | 'untrusted';
                     readonly gist: string | null;
                     readonly topic: string | null;
 
@@ -3190,10 +3621,7 @@ declare module '@heynixie/contract' {
               )[];
               readonly historyLeftOut?: number;
               readonly provenance: 'owner';
-              readonly gist: string;
-              readonly topic: string;
               readonly text: string;
-              readonly triggers: readonly string[];
               readonly sources: readonly {
                 // field: subject
                 readonly source: {
@@ -3204,6 +3632,10 @@ declare module '@heynixie/contract' {
                 readonly words: string | null;
               }[];
               readonly quote?: string;
+              readonly labelsProvenance: 'owner';
+              readonly gist: string;
+              readonly topic: string;
+              readonly triggers: readonly string[];
             }
           | {
               // field: id of memory.item
@@ -3244,8 +3676,6 @@ declare module '@heynixie/contract' {
                     readonly replacedBy: number | null;
                     readonly provenance: 'owner';
                     readonly text: string | null;
-                    readonly gist: string | null;
-                    readonly topic: string | null;
                     readonly quote?: string;
                     readonly sources: readonly {
                       // field: subject
@@ -3256,6 +3686,37 @@ declare module '@heynixie/contract' {
                       readonly isForgotten: boolean;
                       readonly words: string | null;
                     }[];
+                    readonly labelsProvenance: 'owner';
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
+
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'owner';
+                    readonly text: string | null;
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                    readonly labelsProvenance: 'untrusted';
+                    readonly gist: string | null;
+                    readonly topic: string | null;
                   }
                 | {
                     readonly version: number;
@@ -3271,6 +3732,145 @@ declare module '@heynixie/contract' {
                     readonly replacedBy: number | null;
                     readonly provenance: 'untrusted';
                     readonly text: string | null;
+                    readonly labelsProvenance: 'owner' | 'untrusted';
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+
+                    // field: outside-text
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: true;
+                  }
+              )[];
+              readonly historyLeftOut?: number;
+              readonly provenance: 'owner';
+              readonly text: string;
+              readonly sources: readonly {
+                // field: subject
+                readonly source: {
+                  readonly type: string;
+                  readonly id: string;
+                };
+                readonly isForgotten: boolean;
+                readonly words: string | null;
+              }[];
+              readonly quote?: string;
+              readonly labelsProvenance: 'untrusted';
+
+              // field: outside-text
+              readonly gist: string;
+
+              // field: outside-text
+              readonly topic: string;
+              readonly triggers: readonly string[];
+            }
+          | {
+              // field: id of memory.item
+              readonly itemID: string;
+              readonly shortID: string;
+              readonly version: number;
+              readonly wordsVersion: number;
+              readonly state: 'active' | 'retired';
+              readonly subject: 'owner' | 'shared' | 'self';
+              readonly isPinned: boolean;
+              readonly untilMs: number | null;
+
+              // field: time
+              readonly createdAtMs: number;
+
+              // field: time
+              readonly editedAtMs: number;
+              readonly writtenBy: 'owner' | 'assistant';
+              readonly threadID: string | null;
+              readonly model: string | null;
+              readonly usage: string;
+              readonly search?: {
+                readonly score?: number;
+                readonly similarity?: number;
+              };
+              readonly history?: readonly (
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
+
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'owner';
+                    readonly text: string | null;
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                    readonly labelsProvenance: 'owner';
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
+
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'owner';
+                    readonly text: string | null;
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                    readonly labelsProvenance: 'untrusted';
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
+
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'untrusted';
+                    readonly text: string | null;
+                    readonly labelsProvenance: 'owner' | 'untrusted';
                     readonly gist: string | null;
                     readonly topic: string | null;
 
@@ -3295,13 +3895,14 @@ declare module '@heynixie/contract' {
               readonly provenance: 'untrusted';
 
               // field: outside-text
+              readonly text: string;
+              readonly labelsProvenance: 'owner' | 'untrusted';
+
+              // field: outside-text
               readonly gist: string;
 
               // field: outside-text
               readonly topic: string;
-
-              // field: outside-text
-              readonly text: string;
               readonly triggers: readonly string[];
               readonly sources: readonly {
                 // field: subject
@@ -3317,6 +3918,7 @@ declare module '@heynixie/contract' {
               readonly quote?: string;
             }
         )[];
+        readonly key: string;
         readonly searchMode: 'keyword' | 'hybrid';
         readonly fallback?: 'rebuilding' | 'encoder-failed';
       };
@@ -3471,8 +4073,6 @@ declare module '@heynixie/contract' {
                           readonly replacedBy: number | null;
                           readonly provenance: 'owner';
                           readonly text: string | null;
-                          readonly gist: string | null;
-                          readonly topic: string | null;
                           readonly quote?: string;
                           readonly sources: readonly {
                             // field: subject
@@ -3483,6 +4083,37 @@ declare module '@heynixie/contract' {
                             readonly isForgotten: boolean;
                             readonly words: string | null;
                           }[];
+                          readonly labelsProvenance: 'owner';
+                          readonly gist: string | null;
+                          readonly topic: string | null;
+                        }
+                      | {
+                          readonly version: number;
+                          readonly isRemoved: false;
+
+                          // field: time
+                          readonly atMs: number;
+                          readonly actorID: string;
+                          readonly untilMs: number | null;
+                          readonly writtenBy: 'owner' | 'assistant' | null;
+                          readonly threadID: string | null;
+                          readonly model: string | null;
+                          readonly replacedBy: number | null;
+                          readonly provenance: 'owner';
+                          readonly text: string | null;
+                          readonly quote?: string;
+                          readonly sources: readonly {
+                            // field: subject
+                            readonly source: {
+                              readonly type: string;
+                              readonly id: string;
+                            };
+                            readonly isForgotten: boolean;
+                            readonly words: string | null;
+                          }[];
+                          readonly labelsProvenance: 'untrusted';
+                          readonly gist: string | null;
+                          readonly topic: string | null;
                         }
                       | {
                           readonly version: number;
@@ -3498,6 +4129,7 @@ declare module '@heynixie/contract' {
                           readonly replacedBy: number | null;
                           readonly provenance: 'untrusted';
                           readonly text: string | null;
+                          readonly labelsProvenance: 'owner' | 'untrusted';
                           readonly gist: string | null;
                           readonly topic: string | null;
 
@@ -3520,10 +4152,7 @@ declare module '@heynixie/contract' {
                     )[];
                     readonly historyLeftOut?: number;
                     readonly provenance: 'owner';
-                    readonly gist: string;
-                    readonly topic: string;
                     readonly text: string;
-                    readonly triggers: readonly string[];
                     readonly sources: readonly {
                       // field: subject
                       readonly source: {
@@ -3534,6 +4163,10 @@ declare module '@heynixie/contract' {
                       readonly words: string | null;
                     }[];
                     readonly quote?: string;
+                    readonly labelsProvenance: 'owner';
+                    readonly gist: string;
+                    readonly topic: string;
+                    readonly triggers: readonly string[];
                   }
                 | {
                     // field: id of memory.item
@@ -3574,8 +4207,6 @@ declare module '@heynixie/contract' {
                           readonly replacedBy: number | null;
                           readonly provenance: 'owner';
                           readonly text: string | null;
-                          readonly gist: string | null;
-                          readonly topic: string | null;
                           readonly quote?: string;
                           readonly sources: readonly {
                             // field: subject
@@ -3586,6 +4217,37 @@ declare module '@heynixie/contract' {
                             readonly isForgotten: boolean;
                             readonly words: string | null;
                           }[];
+                          readonly labelsProvenance: 'owner';
+                          readonly gist: string | null;
+                          readonly topic: string | null;
+                        }
+                      | {
+                          readonly version: number;
+                          readonly isRemoved: false;
+
+                          // field: time
+                          readonly atMs: number;
+                          readonly actorID: string;
+                          readonly untilMs: number | null;
+                          readonly writtenBy: 'owner' | 'assistant' | null;
+                          readonly threadID: string | null;
+                          readonly model: string | null;
+                          readonly replacedBy: number | null;
+                          readonly provenance: 'owner';
+                          readonly text: string | null;
+                          readonly quote?: string;
+                          readonly sources: readonly {
+                            // field: subject
+                            readonly source: {
+                              readonly type: string;
+                              readonly id: string;
+                            };
+                            readonly isForgotten: boolean;
+                            readonly words: string | null;
+                          }[];
+                          readonly labelsProvenance: 'untrusted';
+                          readonly gist: string | null;
+                          readonly topic: string | null;
                         }
                       | {
                           readonly version: number;
@@ -3601,6 +4263,145 @@ declare module '@heynixie/contract' {
                           readonly replacedBy: number | null;
                           readonly provenance: 'untrusted';
                           readonly text: string | null;
+                          readonly labelsProvenance: 'owner' | 'untrusted';
+                          readonly gist: string | null;
+                          readonly topic: string | null;
+
+                          // field: outside-text
+                          readonly quote?: string;
+                          readonly sources: readonly {
+                            // field: subject
+                            readonly source: {
+                              readonly type: string;
+                              readonly id: string;
+                            };
+                            readonly isForgotten: boolean;
+                            readonly words: string | null;
+                          }[];
+                        }
+                      | {
+                          readonly version: number;
+                          readonly isRemoved: true;
+                        }
+                    )[];
+                    readonly historyLeftOut?: number;
+                    readonly provenance: 'owner';
+                    readonly text: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                    readonly quote?: string;
+                    readonly labelsProvenance: 'untrusted';
+
+                    // field: outside-text
+                    readonly gist: string;
+
+                    // field: outside-text
+                    readonly topic: string;
+                    readonly triggers: readonly string[];
+                  }
+                | {
+                    // field: id of memory.item
+                    readonly itemID: string;
+                    readonly shortID: string;
+                    readonly version: number;
+                    readonly wordsVersion: number;
+                    readonly state: 'active' | 'retired';
+                    readonly subject: 'owner' | 'shared' | 'self';
+                    readonly isPinned: boolean;
+                    readonly untilMs: number | null;
+
+                    // field: time
+                    readonly createdAtMs: number;
+
+                    // field: time
+                    readonly editedAtMs: number;
+                    readonly writtenBy: 'owner' | 'assistant';
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly usage: string;
+                    readonly search?: {
+                      readonly score?: number;
+                      readonly similarity?: number;
+                    };
+                    readonly history?: readonly (
+                      | {
+                          readonly version: number;
+                          readonly isRemoved: false;
+
+                          // field: time
+                          readonly atMs: number;
+                          readonly actorID: string;
+                          readonly untilMs: number | null;
+                          readonly writtenBy: 'owner' | 'assistant' | null;
+                          readonly threadID: string | null;
+                          readonly model: string | null;
+                          readonly replacedBy: number | null;
+                          readonly provenance: 'owner';
+                          readonly text: string | null;
+                          readonly quote?: string;
+                          readonly sources: readonly {
+                            // field: subject
+                            readonly source: {
+                              readonly type: string;
+                              readonly id: string;
+                            };
+                            readonly isForgotten: boolean;
+                            readonly words: string | null;
+                          }[];
+                          readonly labelsProvenance: 'owner';
+                          readonly gist: string | null;
+                          readonly topic: string | null;
+                        }
+                      | {
+                          readonly version: number;
+                          readonly isRemoved: false;
+
+                          // field: time
+                          readonly atMs: number;
+                          readonly actorID: string;
+                          readonly untilMs: number | null;
+                          readonly writtenBy: 'owner' | 'assistant' | null;
+                          readonly threadID: string | null;
+                          readonly model: string | null;
+                          readonly replacedBy: number | null;
+                          readonly provenance: 'owner';
+                          readonly text: string | null;
+                          readonly quote?: string;
+                          readonly sources: readonly {
+                            // field: subject
+                            readonly source: {
+                              readonly type: string;
+                              readonly id: string;
+                            };
+                            readonly isForgotten: boolean;
+                            readonly words: string | null;
+                          }[];
+                          readonly labelsProvenance: 'untrusted';
+                          readonly gist: string | null;
+                          readonly topic: string | null;
+                        }
+                      | {
+                          readonly version: number;
+                          readonly isRemoved: false;
+
+                          // field: time
+                          readonly atMs: number;
+                          readonly actorID: string;
+                          readonly untilMs: number | null;
+                          readonly writtenBy: 'owner' | 'assistant' | null;
+                          readonly threadID: string | null;
+                          readonly model: string | null;
+                          readonly replacedBy: number | null;
+                          readonly provenance: 'untrusted';
+                          readonly text: string | null;
+                          readonly labelsProvenance: 'owner' | 'untrusted';
                           readonly gist: string | null;
                           readonly topic: string | null;
 
@@ -3625,13 +4426,14 @@ declare module '@heynixie/contract' {
                     readonly provenance: 'untrusted';
 
                     // field: outside-text
+                    readonly text: string;
+                    readonly labelsProvenance: 'owner' | 'untrusted';
+
+                    // field: outside-text
                     readonly gist: string;
 
                     // field: outside-text
                     readonly topic: string;
-
-                    // field: outside-text
-                    readonly text: string;
                     readonly triggers: readonly string[];
                     readonly sources: readonly {
                       // field: subject
@@ -3977,8 +4779,6 @@ declare module '@heynixie/contract' {
                         readonly replacedBy: number | null;
                         readonly provenance: 'owner';
                         readonly text: string | null;
-                        readonly gist: string | null;
-                        readonly topic: string | null;
                         readonly quote?: string;
                         readonly sources: readonly {
                           // field: subject
@@ -3989,6 +4789,37 @@ declare module '@heynixie/contract' {
                           readonly isForgotten: boolean;
                           readonly words: string | null;
                         }[];
+                        readonly labelsProvenance: 'owner';
+                        readonly gist: string | null;
+                        readonly topic: string | null;
+                      }
+                    | {
+                        readonly version: number;
+                        readonly isRemoved: false;
+
+                        // field: time
+                        readonly atMs: number;
+                        readonly actorID: string;
+                        readonly untilMs: number | null;
+                        readonly writtenBy: 'owner' | 'assistant' | null;
+                        readonly threadID: string | null;
+                        readonly model: string | null;
+                        readonly replacedBy: number | null;
+                        readonly provenance: 'owner';
+                        readonly text: string | null;
+                        readonly quote?: string;
+                        readonly sources: readonly {
+                          // field: subject
+                          readonly source: {
+                            readonly type: string;
+                            readonly id: string;
+                          };
+                          readonly isForgotten: boolean;
+                          readonly words: string | null;
+                        }[];
+                        readonly labelsProvenance: 'untrusted';
+                        readonly gist: string | null;
+                        readonly topic: string | null;
                       }
                     | {
                         readonly version: number;
@@ -4004,6 +4835,7 @@ declare module '@heynixie/contract' {
                         readonly replacedBy: number | null;
                         readonly provenance: 'untrusted';
                         readonly text: string | null;
+                        readonly labelsProvenance: 'owner' | 'untrusted';
                         readonly gist: string | null;
                         readonly topic: string | null;
 
@@ -4026,10 +4858,7 @@ declare module '@heynixie/contract' {
                   )[];
                   readonly historyLeftOut?: number;
                   readonly provenance: 'owner';
-                  readonly gist: string;
-                  readonly topic: string;
                   readonly text: string;
-                  readonly triggers: readonly string[];
                   readonly sources: readonly {
                     // field: subject
                     readonly source: {
@@ -4040,6 +4869,10 @@ declare module '@heynixie/contract' {
                     readonly words: string | null;
                   }[];
                   readonly quote?: string;
+                  readonly labelsProvenance: 'owner';
+                  readonly gist: string;
+                  readonly topic: string;
+                  readonly triggers: readonly string[];
                 }
               | {
                   // field: id of memory.item
@@ -4080,8 +4913,6 @@ declare module '@heynixie/contract' {
                         readonly replacedBy: number | null;
                         readonly provenance: 'owner';
                         readonly text: string | null;
-                        readonly gist: string | null;
-                        readonly topic: string | null;
                         readonly quote?: string;
                         readonly sources: readonly {
                           // field: subject
@@ -4092,6 +4923,37 @@ declare module '@heynixie/contract' {
                           readonly isForgotten: boolean;
                           readonly words: string | null;
                         }[];
+                        readonly labelsProvenance: 'owner';
+                        readonly gist: string | null;
+                        readonly topic: string | null;
+                      }
+                    | {
+                        readonly version: number;
+                        readonly isRemoved: false;
+
+                        // field: time
+                        readonly atMs: number;
+                        readonly actorID: string;
+                        readonly untilMs: number | null;
+                        readonly writtenBy: 'owner' | 'assistant' | null;
+                        readonly threadID: string | null;
+                        readonly model: string | null;
+                        readonly replacedBy: number | null;
+                        readonly provenance: 'owner';
+                        readonly text: string | null;
+                        readonly quote?: string;
+                        readonly sources: readonly {
+                          // field: subject
+                          readonly source: {
+                            readonly type: string;
+                            readonly id: string;
+                          };
+                          readonly isForgotten: boolean;
+                          readonly words: string | null;
+                        }[];
+                        readonly labelsProvenance: 'untrusted';
+                        readonly gist: string | null;
+                        readonly topic: string | null;
                       }
                     | {
                         readonly version: number;
@@ -4107,6 +4969,145 @@ declare module '@heynixie/contract' {
                         readonly replacedBy: number | null;
                         readonly provenance: 'untrusted';
                         readonly text: string | null;
+                        readonly labelsProvenance: 'owner' | 'untrusted';
+                        readonly gist: string | null;
+                        readonly topic: string | null;
+
+                        // field: outside-text
+                        readonly quote?: string;
+                        readonly sources: readonly {
+                          // field: subject
+                          readonly source: {
+                            readonly type: string;
+                            readonly id: string;
+                          };
+                          readonly isForgotten: boolean;
+                          readonly words: string | null;
+                        }[];
+                      }
+                    | {
+                        readonly version: number;
+                        readonly isRemoved: true;
+                      }
+                  )[];
+                  readonly historyLeftOut?: number;
+                  readonly provenance: 'owner';
+                  readonly text: string;
+                  readonly sources: readonly {
+                    // field: subject
+                    readonly source: {
+                      readonly type: string;
+                      readonly id: string;
+                    };
+                    readonly isForgotten: boolean;
+                    readonly words: string | null;
+                  }[];
+                  readonly quote?: string;
+                  readonly labelsProvenance: 'untrusted';
+
+                  // field: outside-text
+                  readonly gist: string;
+
+                  // field: outside-text
+                  readonly topic: string;
+                  readonly triggers: readonly string[];
+                }
+              | {
+                  // field: id of memory.item
+                  readonly itemID: string;
+                  readonly shortID: string;
+                  readonly version: number;
+                  readonly wordsVersion: number;
+                  readonly state: 'active' | 'retired';
+                  readonly subject: 'owner' | 'shared' | 'self';
+                  readonly isPinned: boolean;
+                  readonly untilMs: number | null;
+
+                  // field: time
+                  readonly createdAtMs: number;
+
+                  // field: time
+                  readonly editedAtMs: number;
+                  readonly writtenBy: 'owner' | 'assistant';
+                  readonly threadID: string | null;
+                  readonly model: string | null;
+                  readonly usage: string;
+                  readonly search?: {
+                    readonly score?: number;
+                    readonly similarity?: number;
+                  };
+                  readonly history?: readonly (
+                    | {
+                        readonly version: number;
+                        readonly isRemoved: false;
+
+                        // field: time
+                        readonly atMs: number;
+                        readonly actorID: string;
+                        readonly untilMs: number | null;
+                        readonly writtenBy: 'owner' | 'assistant' | null;
+                        readonly threadID: string | null;
+                        readonly model: string | null;
+                        readonly replacedBy: number | null;
+                        readonly provenance: 'owner';
+                        readonly text: string | null;
+                        readonly quote?: string;
+                        readonly sources: readonly {
+                          // field: subject
+                          readonly source: {
+                            readonly type: string;
+                            readonly id: string;
+                          };
+                          readonly isForgotten: boolean;
+                          readonly words: string | null;
+                        }[];
+                        readonly labelsProvenance: 'owner';
+                        readonly gist: string | null;
+                        readonly topic: string | null;
+                      }
+                    | {
+                        readonly version: number;
+                        readonly isRemoved: false;
+
+                        // field: time
+                        readonly atMs: number;
+                        readonly actorID: string;
+                        readonly untilMs: number | null;
+                        readonly writtenBy: 'owner' | 'assistant' | null;
+                        readonly threadID: string | null;
+                        readonly model: string | null;
+                        readonly replacedBy: number | null;
+                        readonly provenance: 'owner';
+                        readonly text: string | null;
+                        readonly quote?: string;
+                        readonly sources: readonly {
+                          // field: subject
+                          readonly source: {
+                            readonly type: string;
+                            readonly id: string;
+                          };
+                          readonly isForgotten: boolean;
+                          readonly words: string | null;
+                        }[];
+                        readonly labelsProvenance: 'untrusted';
+                        readonly gist: string | null;
+                        readonly topic: string | null;
+                      }
+                    | {
+                        readonly version: number;
+                        readonly isRemoved: false;
+
+                        // field: time
+                        readonly atMs: number;
+                        readonly actorID: string;
+                        readonly untilMs: number | null;
+                        readonly writtenBy: 'owner' | 'assistant' | null;
+                        readonly threadID: string | null;
+                        readonly model: string | null;
+                        readonly replacedBy: number | null;
+                        readonly provenance: 'untrusted';
+                        readonly text: string | null;
+                        readonly labelsProvenance: 'owner' | 'untrusted';
                         readonly gist: string | null;
                         readonly topic: string | null;
 
@@ -4131,13 +5132,14 @@ declare module '@heynixie/contract' {
                   readonly provenance: 'untrusted';
 
                   // field: outside-text
+                  readonly text: string;
+                  readonly labelsProvenance: 'owner' | 'untrusted';
+
+                  // field: outside-text
                   readonly gist: string;
 
                   // field: outside-text
                   readonly topic: string;
-
-                  // field: outside-text
-                  readonly text: string;
                   readonly triggers: readonly string[];
                   readonly sources: readonly {
                     // field: subject

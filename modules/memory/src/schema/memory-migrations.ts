@@ -57,6 +57,9 @@ export const MEMORY_MIGRATIONS: readonly Migration[] = [
         .addColumn('provenance', 'text', (column) =>
           column.notNull().check(sql`provenance IN ('owner', 'untrusted')`),
         )
+        .addColumn('labels_provenance', 'text', (column) =>
+          column.notNull().check(sql`labels_provenance IN ('owner', 'untrusted')`),
+        )
         .addColumn('until_ms', 'integer')
         .addColumn('words_version', 'integer', (column) => column.notNull())
         .addColumn('is_by_owner', 'integer', (column) => column.notNull())

@@ -17,9 +17,12 @@ const storedWriter = z.object({
   model: z.string().nullable(),
 });
 
+const storedProvenance = z.enum(['owner', 'untrusted']);
+
 const storedMemory = z.object({
   subject: z.enum(MEMORY_SUBJECTS),
-  provenance: z.enum(['owner', 'untrusted']),
+  provenance: storedProvenance,
+  labelsProvenance: storedProvenance,
   untilMs: z.int().nullable(),
   wordsVersion: z.int(),
   writer: storedWriter,
@@ -44,6 +47,7 @@ export type ParsedClear =
       readonly version: number;
       readonly subject: MemorySubject;
       readonly provenance: Provenance;
+      readonly labelsProvenance: Provenance;
       readonly untilMs: number | null;
       readonly wordsVersion: number;
       readonly writer: VersionWriter;
@@ -66,6 +70,7 @@ export function parseMemoryClear(eventKind: string, clear: unknown): ParsedClear
     version: parseVersionsClear(eventKind, clear).version,
     subject: memory.subject,
     provenance: memory.provenance,
+    labelsProvenance: memory.labelsProvenance,
     untilMs: memory.untilMs,
     wordsVersion: memory.wordsVersion,
     writer: memory.writer,

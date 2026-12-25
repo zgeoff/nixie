@@ -119,6 +119,8 @@ export function buildEdit(
 interface Edit {
   readonly found: FoundItem;
   readonly next: StoredBody;
+  readonly setsLabels: boolean;
+  readonly joinsOutside: boolean;
 }
 
 type Editable =
@@ -176,11 +178,26 @@ async function readEditable(
     core: isPinnedCore ? { budgetTokens: parts.pinnedCoreTokens, itemID: item.item.id } : null,
   });
 
-  return refusal === null ? { kind: 'found', found: lookup, next } : refuse(refusal);
+  return refusal === null
+    ? {
+        kind: 'found',
+        found: lookup,
+        next,
+        setsLabels:
+          input.gist !== undefined && input.topic !== undefined && input.triggers !== undefined,
+        joinsOutside: merged.isFromOutside,
+      }
+    : refuse(refusal);
 }
 
 type MergedSources =
-  | { readonly kind: 'read'; readonly sources: StoredBody['sources'] }
+  | {
+      readonly kind: 'read';
+      readonly sources: StoredBody['sources'];
+
+      // Whether any of the items comes from other sources.
+      readonly isFromOutside: boolean;
+    }
   | { readonly kind: 'refused'; readonly refusal: MemoryRefusal };
 
 async function readMergedSources(
@@ -189,12 +206,13 @@ async function readMergedSources(
   itemIDs: readonly string[],
 ): Promise<MergedSources> {
   if (itemIDs.length === 0) {
-    return { kind: 'read', sources: [] };
+    return { kind: 'read', sources: [], isFromOutside: false };
   }
 
   const lookups = await readMemoryItems(tx, parts.items, itemIDs);
 
   const sources: StoredBody['sources'] = [];
+  let isFromOutside = false;
 
   for (const [index, lookup] of lookups.entries()) {
     if (lookup.kind !== 'found') {
@@ -205,9 +223,11 @@ async function readMergedSources(
     }
 
     sources.push(...lookup.item.body.sources);
+
+    isFromOutside ||= lookup.facts.provenance === 'untrusted';
   }
 
-  return { kind: 'read', sources };
+  return { kind: 'read', sources, isFromOutside };
 }
 
 function buildEditedBody(

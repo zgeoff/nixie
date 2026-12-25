@@ -79,10 +79,12 @@ export function buildRemember(
       const body = remembered.body;
 
       const writer = await readWriter(tx, parts);
+      const provenance = await readProvenance(tx, parts, writer, body.sources);
 
       const options = buildVersionOptions({
         body,
-        provenance: await readProvenance(tx, parts, writer, body.sources),
+        provenance,
+        labelsProvenance: provenance,
         writer,
         wordsVersion: 1,
         maker: writer,

@@ -101,6 +101,16 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
         />
       </label>
       <label className={field}>
+        Comes up with (one phrase on each line)
+        <textarea
+          onChange={(event) => {
+            setDraft({ ...draft, triggers: event.target.value });
+          }}
+          rows={2}
+          value={draft.triggers}
+        />
+      </label>
+      <label className={field}>
         True until (leave it empty for no end)
         <input
           onChange={(event) => {

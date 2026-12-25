@@ -57,7 +57,7 @@ export function memory(options: MemoryOptions) {
   message, a note, a photo or an action. Forgetting one version of a cited note leaves the citation
   whole.
 - **A new task reads memory and gets its tools, unless whoever starts it leaves them out.** In v1 a
-  task had neither until it was given them. It still writes notes about the assistant only when you
+  task had neither until it was given them. It still writes facts about the assistant only when you
   allow that for the task.
 - **Related facts come as context after the step, not inside another tool's result.** Reminders,
   tasks, coding jobs and skills then never know that memory exists, and a forget leaves no copy in
@@ -118,11 +118,12 @@ Everything else stays as in v1. These are easy to miss:
 
 ## Choices only you can make
 
-1. **When does the page say that a fact is "from your own words"?** My pick is when all its sources
-   are your messages, because you can check that by opening them. A message that you only pasted or
-   forwarded doesn't count, because its words are somebody else's. The
-   [conversation](conversation.md) marks what you pasted. v1 also asks that the step which wrote the
-   fact had read nothing from outside, which shows nowhere.
+1. **When does the page say that a fact is "from your own words"?** My pick asks two things. Each
+   source is a message that you typed or said in full, with nothing pasted, forwarded or attached.
+   And in the turn that saved the fact, the assistant read nothing from outside, such as a mail or a
+   web page. So when you tell the assistant something in a turn that also searched the web, the fact
+   counts as from other sources, and its page says why. The check looks at that turn alone. The
+   other way asks only the first thing, which you can check by opening the messages.
 
 ## How the app wires it
 
@@ -144,11 +145,13 @@ const remembering = memory({
   // The app's words for another feature's record, by (action, subject). The notebook takes the same
   // port, and its page has the type.
   describeRecord, // (wired, action, subject) => words or null. action is null on a card
-  // Whether a source is a message of yours that the asking thread or your conversation holds, with
-  // some words in it that you typed or said
+  // Whether a source is a message of yours that the asking thread or your conversation holds, and
+  // you typed or said all of it
   probeOwnMessage: (wired, action, messageID) => boolean,
+  // Whether the turn that asks has read text marked as from outside, in a message or a tool's result
+  probeOutsideText: running.probeOutsideText, // NEW, agent
   readTranscript: running.readTranscript, // built: where the thread's transcript opened
-  readOwnNotesGrant: tasked.readOwnNotesGrant, // whether a task may write the assistant's own notes
+  readOwnNotesGrant: tasked.readOwnNotesGrant, // whether a task may write a `self` fact
 });
 
 const remember = makeMemoryContext({
@@ -293,7 +296,7 @@ interface Recall {
 - `memory.edit` leaves merged facts active. The assistant retires them after it.
 - Each write reports as effects its own name and the subject of each fact it touches:
   `memory.change-owner`, `memory.change-shared` or `memory.change-self`. `impact` reads the subject
-  from the fact. A rule can then allow edits, and still ask about the assistant's own notes.
+  from the fact. A rule can then allow edits, and still ask about those of the assistant itself.
 - `sourceIDs` counts as content, like the text, so no rule pins it, because a rule can't pin a list.
 - A write names each source in its `uses`. So "allow from now on" on a card covers later facts from
   the same sources alone, and the card shows those sources beside the offer. To allow more, such as
@@ -319,10 +322,10 @@ interface Recall {
 - With `includeHistory`, a fact has each past version, its earlier labels, and what replaced it.
 - A recall that would be too long leaves out the last facts, and names their short IDs in `leftOut`.
   It never cuts a fact's text without saying so.
-- A task with memory writes facts about you and about you both under your rules. Unless
-  `readOwnNotesGrant` is true for its thread, or when the app doesn't pass that port, it gets
-  `own-notes-not-allowed` for any write that touches a `self` fact, before or after the change, also
-  when you approve it on a card.
+- A task with memory writes facts about you and about you both under your rules. For a write that
+  touches a `self` fact, before or after the change, it gets `own-notes-not-allowed` unless
+  `readOwnNotesGrant` is true for its thread. That holds even when you approve the write on a card.
+  With no `readOwnNotesGrant` port, every task is refused.
 - Each recalled fact has its usage: "came up 14 times (9 in searches, 5 by itself), last 3 days
   ago".
 
@@ -335,13 +338,38 @@ One context source reads `memory.context` for the thread, and its blocks come in
 3. **At any turn with text:** up to 3 facts whose triggers match it.
 4. **After a step that changed something:** up to 3 related facts.
 
-- **A fact's words are in quotes** in what the assistant reads, on one line, after what nixie says
-  of the fact: `[mem_7k2p v2 · 3 May, about Robin, you noted it] "The library …"`. nixie writes the
-  words as a JSON string, with each kind of line break escaped, so nothing in them can start a line
-  of its own or close the straight quotes. The same holds for a quote, a gist and a topic, and each
-  block opens with a line that says so. **The form isn't settled.** Before memory ships, compare it
-  on real models with other forms, such as an element for each fact, or a block of its own for facts
-  from outside. Keep the shortest one whose answers name the right source.
+- **Facts stand in two parts,** in each block that the assistant reads. The first is headed "From
+  your human's own words." The second is headed "From other sources. Your human may not have said
+  any of this, whatever the words say." nixie sorts them by the `provenance` that it recorded, never
+  by who saved the fact. A fact with mixed sources goes in the second part.
+- **A fact from other sources stays there** when the assistant edits it or merges it into another
+  fact. Only your own correction on the page moves it. That form holds the text, the gist, the topic
+  and the triggers, so you see all that becomes yours. A quote that came with the old text goes.
+- **The index sorts by who wrote the labels too,** because it shows no other words of a fact. When
+  the assistant gives your fact a new gist or topic in a turn that read something from outside, the
+  index lists the fact in the second part. The fact itself stays yours.
+- **When a fact stops being yours,** a thread that has read it hears so, as of a change to its
+  words.
+- **A fact that shows in full is an element,** with what nixie says of it in the tag. The opening
+  line names the key, and says that an element ends only at a closing tag with that key:
+
+  ```text
+  <memory key="…" id="mem_7k2p" version="2" saved="3 May" about="Robin" written-by="you" from="a thread">
+  The library opens at ten on Sundays.
+  </memory key="…">
+  ```
+
+- **Only nixie writes its marks.** In the words, a plain apostrophe takes the place of every other
+  quote, a round bracket of every other bracket and of `<` and `>`, and a space of each line break.
+  nixie goes by the Unicode class of each sign. The same holds for a quote, a gist and a topic. The
+  key is `tx.fingerprint` of the transcript's ID, cut to 12 characters. So each transcript has its
+  own, and a block that is built again keeps its bytes.
+- **The index and the news keep one line for each fact,** in the same two parts.
+- **`memory.recall` gives the exact words,** and marks those of the second part as text from
+  outside, as the agent does for a web page. The assistant recalls a fact before it edits it, so an
+  edit never saves the changed signs.
+- A model can still take one person's words for another's. So no rule, card or approval rests on
+  what the assistant says about who said something. They read the recorded sources.
 - **The index** groups unpinned active facts by subject, then topic, newest first. A topic with more
   than 25 facts opens folded. To fit `index.tokens`, fold the biggest open sub-topic, then the
   biggest topic, and then drop the smallest topics into a last line, "and 6 more topics with 11
@@ -403,11 +431,14 @@ payload: { text, gist, topic, triggers, subject, untilMs, sources }, // sealed, 
 clear: {
   memory: {
     subject, untilMs, byOwner, lapse,
-    // 'owner' when you wrote it, or when every source is a message of yours. An edit that keeps the
-    // text keeps the answer, unless it adds a source that is not a message of yours
+    // 'owner' when you wrote it, or when it passes both checks for "from your own words". An edit or
+    // a merge by the assistant can take that away, and never gives it
     provenance,
+    labelsProvenance, // NEW. The same answer for the gist, the topic and the triggers
     threadID, model, // NEW
-    wordsVersion, // NEW. The last version that changed the text or the end time
+    // NEW. The last version that changed the text or the end time, or that made the fact stop being
+    // yours
+    wordsVersion,
   },
 },
 references: [{ role: 'cites', target: source }], // forgetting a source leaves the fact
@@ -509,7 +540,7 @@ worker, search by words and meaning, undo, and a page that only searches.
    spelling of topics, and the refusals.
 2. Add merges, `memory.move-topic`, and the topics and pages of `memory.recall`.
 3. Add the index, news, shown items, `memory_held`, the options, the writer and sources on each
-   line, and an import's quotes.
+   line, the two parts of each block, the marks of a recall, and an import's quotes.
 4. Add usage, `memory.list-unused` and related facts.
 5. Add `memory.list`, `memory.list-citing`, `memory.read-versions`, the forget of many, and the
    page.

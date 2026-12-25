@@ -3,10 +3,12 @@ import { z } from 'zod';
 import { collectOutsideFields } from '../test-utils/collect-outside-fields.ts';
 import { recalledItemOutput } from './recalled-item-output.ts';
 
-test('it marks every word of an item and a version from other sources, and none of your own', () => {
-  const [own, outside] = recalledItemOutput.options.map((branch) =>
-    collectOutsideFields(z.toJSONSchema(branch), '').toSorted(),
-  );
+test('it marks every word of an item from other sources, the labels alone of your own with labels from elsewhere, and none of your own', () => {
+  const [own, relabelled, outside] = recalledItemOutput.options.map((branch) => {
+    const fields = new Set(collectOutsideFields(z.toJSONSchema(branch), ''));
+
+    return [...fields].toSorted();
+  });
 
   const versionWords = [
     '.history.gist',
@@ -16,8 +18,9 @@ test('it marks every word of an item and a version from other sources, and none 
     '.history.topic',
   ];
 
-  expect({ own, outside }).toStrictEqual({
+  expect({ own, relabelled, outside }).toStrictEqual({
     own: versionWords,
+    relabelled: ['.gist', ...versionWords, '.topic', '.triggers'],
     outside: ['.gist', ...versionWords, '.quote', '.sources.words', '.text', '.topic', '.triggers'],
   });
 });

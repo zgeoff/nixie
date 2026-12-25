@@ -132,6 +132,7 @@ async function readRecalledItem(
     state: item.state,
     subject: body.subject,
     provenance: found.facts.provenance,
+    labelsProvenance: found.facts.labels_provenance,
     text: body.text,
     gist: body.gist,
     topic: body.topic,
@@ -208,6 +209,7 @@ async function readHistory(
 
       // a version whose record can't be read never passes for the owner's words
       provenance: facts?.provenance ?? 'untrusted',
+      labelsProvenance: facts?.labels_provenance ?? 'untrusted',
       text: body?.text ?? null,
       gist: body?.gist ?? null,
       topic: body?.topic ?? null,

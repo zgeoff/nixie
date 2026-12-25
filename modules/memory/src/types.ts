@@ -4,7 +4,8 @@ import type { VersionsTables } from '@heynixie/versions';
 
 export type MemorySubject = 'owner' | 'shared' | 'self';
 
-// owner: the owner wrote it, or it cites only messages of the owner's. untrusted: anything else.
+// owner: the owner wrote the words, or they come from messages of the owner's alone, in a turn that read
+// nothing from outside. untrusted: anything else.
 export type Provenance = 'owner' | 'untrusted';
 
 // Who wrote the words of a version. threadID and model are null for the owner and for an import that
@@ -21,10 +22,13 @@ export interface VersionWriter {
 export interface MemoryClear {
   readonly subject?: MemorySubject | undefined;
   readonly provenance?: Provenance | undefined;
+
+  // The same answer for the gist, the topic and the triggers.
+  readonly labelsProvenance?: Provenance | undefined;
   readonly untilMs?: number | null | undefined;
   readonly writer?: VersionWriter | undefined;
 
-  // The last version that changed the text or the end time.
+  // The last version that changed the text or the end time, or that made the fact stop being the owner's.
   readonly wordsVersion?: number | undefined;
   readonly byOwner?: boolean | undefined;
   readonly threadID?: string | null | undefined;
@@ -39,6 +43,7 @@ export interface FactsTable {
   readonly version: number;
   readonly subject: MemorySubject;
   readonly provenance: Provenance;
+  readonly labels_provenance: Provenance;
   readonly until_ms: number | null;
   readonly words_version: number;
   readonly is_by_owner: 0 | 1;
@@ -158,6 +163,13 @@ export interface MemoryOptions {
     wired: WiredRead,
     action: Pick<ActionOrigin, 'cause'>,
     messageID: string,
+  ) => Promise<boolean>;
+
+  // Whether the turn that asks read text marked as from outside, in a message or a tool's result. Left
+  // out: a fact goes by its sources alone.
+  readonly probeOutsideText?: (
+    wired: WiredRead,
+    action: Pick<ActionOrigin, 'cause'>,
   ) => Promise<boolean>;
 
   // Whether a thread may write the assistant's notes about itself. Left out: no thread may.

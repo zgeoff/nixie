@@ -56,11 +56,17 @@ export const contextOutput = z.object({
   seq: z.int(),
   triggered: z.array(recalledItemOutput),
   related: z.array(recalledItemOutput),
+
+  // What each element of an item carries, the same through a transcript, so a block built again keeps
+  // its bytes.
+  key: z.string(),
   searchMode: searchModeOutput,
   fallback: searchFallbackOutput.optional(),
 });
 
 export type ContextOutput = z.infer<typeof contextOutput>;
+
+const KEY_LENGTH = 12;
 
 interface ContextVectors {
   readonly text: QueryVector;
@@ -174,6 +180,7 @@ export function buildContext(
         newsLeftOut: news.leftOut,
         seq: await readNewsSeq(tx),
         ...matched,
+        key: tx.fingerprint(`elements:${input.threadID}:${input.epoch}`).slice(0, KEY_LENGTH),
       });
     },
   };

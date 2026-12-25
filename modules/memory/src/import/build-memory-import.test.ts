@@ -56,6 +56,7 @@ test('it writes each version with its clear facts and cites, then the pin and th
           memory: {
             subject: 'owner',
             provenance: 'owner',
+            labelsProvenance: 'owner',
             untilMs: null,
             writer: { byOwner: true, threadID: null, model: null },
             wordsVersion: 2,
@@ -90,6 +91,7 @@ test('it writes each version with its clear facts and cites, then the pin and th
           memory: {
             subject: 'owner',
             provenance: 'untrusted',
+            labelsProvenance: 'untrusted',
             untilMs: 9000,
             writer: { byOwner: false, threadID: null, model: null },
             wordsVersion: 3,

@@ -68,7 +68,8 @@ function collectWordsVersions(item: MemoryImportItem): readonly number[] {
       before?.content.kind === 'present' &&
       version.content.kind === 'present' &&
       before.content.text === version.content.text &&
-      before.untilMs === version.untilMs;
+      before.untilMs === version.untilMs &&
+      !(before.provenance === 'owner' && version.provenance === 'untrusted');
 
     const wordsVersion = isSame
       ? (found[index - 1] ?? item.firstVersion)
@@ -95,6 +96,7 @@ function toImportedVersion(
       [MEMORY_CLEAR_KEY]: {
         subject: version.subject,
         provenance: version.provenance,
+        labelsProvenance: version.provenance,
         untilMs: version.untilMs,
         writer: { ...version.writer },
         wordsVersion,

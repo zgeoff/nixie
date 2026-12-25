@@ -616,7 +616,7 @@ test('it brings a pinned memory into the model request after a restart, and leav
     expect(last).toBe('I hold nothing about your bees.');
   });
 
-  const pinnedLine = /\] \\"You keep bees at HIVE-MARK-91\./u;
+  const pinnedLine = />\\nYou keep bees at HIVE-MARK-91\./u;
 
   const after = await you.act('memory.recall', {});
 

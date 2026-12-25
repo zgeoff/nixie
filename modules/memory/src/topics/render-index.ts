@@ -1,13 +1,14 @@
 import { MEMORY_SUBJECTS, PROVENANCES } from '../constants.ts';
-import { MEMORIES_LINE } from '../context/constants.ts';
+import { QUOTES_LINE } from '../context/constants.ts';
 import { formatPartHeading } from '../context/format-part-heading.ts';
+import { toPlainMarks } from '../context/to-plain-marks.ts';
 import { toQuoted } from '../context/to-quoted.ts';
 import type { MemorySubject } from '../types.ts';
 import type { MemoryIndex } from './build-index.ts';
 import type { IndexTopic } from './index-topic-output.ts';
 import { wrapEntries } from './wrap-entries.ts';
 
-const OPENING_LINE = `Your memory index: every item that is not pinned, with one row per topic in each part, its count and each item's ID and gist. ${MEMORIES_LINE} Read an item in full with memory_recall and itemIDs. Open a folded topic, such as people/friends, with memory_recall and topic.`;
+const OPENING_LINE = `Your memory index: every item that is not pinned. Each part has one row per topic, with its count and each item's ID and gist. ${QUOTES_LINE} Read an item in full with memory_recall and itemIDs. Open a folded topic, such as people/friends, with memory_recall and topic.`;
 const ROW_INDENT = '  ';
 const WIDEST_LABEL = 24;
 
@@ -50,7 +51,7 @@ export function renderIndex(index: MemoryIndex, ownerName: string): string {
 }
 
 function formatLabel(topic: IndexTopic): string {
-  const name = topic.topic === '' ? 'no topic' : toQuoted(topic.topic);
+  const name = topic.topic === '' ? 'no topic' : toQuoted(toPlainMarks(topic.topic));
 
   return `${name} (${topic.count})`;
 }
@@ -67,13 +68,13 @@ function listContent(topic: IndexTopic): readonly string[] {
   const gists = topic.gists.map((held, index) => {
     const newest = topic.isFolded && index === 0 ? 'newest: ' : '';
 
-    return `${newest}[${held.shortID}] ${toQuoted(held.gist)}`;
+    return `${newest}[${held.shortID}] ${toQuoted(toPlainMarks(held.gist))}`;
   });
 
   const subTopics = (topic.subTopics ?? []).map((sub, index) => {
     const label = index === 0 ? 'sub-topics: ' : '';
 
-    return `${label}${toQuoted(sub.name)} ${sub.count}`;
+    return `${label}${toQuoted(toPlainMarks(sub.name))} ${sub.count}`;
   });
 
   return [...(topic.isFolded ? ['folded'] : []), ...gists, ...subTopics];

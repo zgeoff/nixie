@@ -170,6 +170,7 @@ test('it imports an item with its short ID, versions, labels, subject, pin and t
       state: 'active',
       subject: 'self',
       provenance: 'untrusted',
+      labelsProvenance: 'untrusted',
       writtenBy: 'assistant',
       threadID: null,
       model: null,
