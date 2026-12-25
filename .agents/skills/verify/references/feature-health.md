@@ -53,8 +53,13 @@ bun verify browser snapshot --until-text 'No backup was received for two interva
 
 - After a change, open the page again with `browser goto /health` until it shows the change, because
   the page never reads on a timer. nixie checks each part about twice a minute.
-- While nixie is out of reach, the page says "Reading the health…" for at least eight minutes,
-  because the web client tries again. Only then does it say that the health did not load.
+- When nixie gives no answer, or says that it is stopping, the web client tries the read again for
+  at least eight minutes. Meanwhile a banner says "nixie is out of reach." or "nixie is stopping or
+  restarting." A page that you just opened says "Reading the health…". A page that had loaded keeps
+  its old report when you return to the tab. Once the tries end, both say that the health did not
+  load.
+- When nixie is still starting, or a proxy answers 502, the web client tries the read once more,
+  after about a second. Then the page says that the health did not load. No banner shows.
 - Each part shows as not checked yet for a moment after nixie starts.
 - Set the disk and the sandbox host back before you check another feature. Both stay as you set them
   when nixie restarts.

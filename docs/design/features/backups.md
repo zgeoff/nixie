@@ -73,7 +73,7 @@ const backups = createBackups({
   source: createBackupSource(store, keyRing, { dataPath, backup, keptFolder }, deps),
   clock,
   listKeptFiles: files.listKept, // null when the files live in the store
-  readZone, // NEW: your time zone, for the line on the Health page
+  readZone, // your time zone, for the line on the Health page
 });
 
 features: [backups.feature];
@@ -210,9 +210,8 @@ when you resume, and the read still answers.
 ## How it's built
 
 The feature and its job are built, with their tests, and `bun verify` starts a local nixie with a
-backup folder and a job that ships into a repository on disk. Two pieces are left to other features.
-The web module of [tasks](tasks.md) draws the list of tasks to check after a restore. The page in
-[health](health.md) draws the line that `backups.check` already writes. The
+backup folder and a job that ships into a repository on disk. One piece is left to another feature.
+The web module of [tasks](tasks.md) draws the list of tasks to check after a restore. The
 [deployment](deployment.md) builds the job's image.
 
 `backups.waiting` is built too, and nothing uses it.
