@@ -4,11 +4,11 @@
 
 nixie keeps every event for good, so a release reads events that much older releases wrote. A
 feature that renames a field or makes a new one required can stop nixie from starting on such a
-store. In this design every reader accepts every shape a kept store holds, and a check that opens
-real older stores catches an author who forgets. A start that is refused tells you the way back.
+store. Every reader accepts every shape a kept store holds, and a check that opens older stores
+catches an author who forgets. A start that is refused tells you the way back.
 
-No saved store is kept until the user asks for the first one, on the day they move to v2. Until
-then, change a stored shape freely, and write no reader for the old one.
+No saved store is kept until you ask for the first one, on the day you move to v2. Until then,
+change a stored shape freely, and write no reader for the old one.
 
 [Events and forgetting](events-and-forgetting.md) covers what erases an event.
 
@@ -26,15 +26,16 @@ flowchart TD
 
 ## Behaviours
 
-Each v1 test named here is ported with the behaviour, reworded for v2's names.
+v2 does every row, except where a row says otherwise. The tests named are v1's, and v2 covers them
+under its own titles.
 
-| What v1 does                                                                              | v2      | v1 test to carry across, or the reason for a change                                                                                    |
+| What v1 does                                                                              | v2      | v1 test, or the reason for a change                                                                                                    |
 | ----------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Opens a store that an older release wrote                                                 | kept    | `it reads the fields an older payload holds when a reader tries it in part`                                                            |
+| Opens a store that an older release wrote                                                 | kept    | `it reads the fields an older payload holds when a reader tries it in part`. Built in part: no saved store exists yet                  |
 | Ignores a stored field that the reader doesn't know                                       | kept    | `it drops a field the schema does not name when it decodes`                                                                            |
 | Refuses to write a payload that doesn't fit its kind                                      | changed | `tx.append` takes any JSON. The projection that applies the event in the same write refuses a bad one, and `shapes.txt` shows the rest |
 | Keeps the reader of a kind it no longer writes                                            | kept    | The saved stores hold such events                                                                                                      |
-| Copies the store before an upgrade, keeps 3 copies, and names the copy when a start fails | kept    | v2 takes the copies before a migration. Taking one before a rebuild, and naming it, are new here                                       |
+| Copies the store before an upgrade, keeps 3 copies, and names the copy when a start fails | kept    | v2 also takes one before a rebuild, and names it                                                                                       |
 | Lets an older release open a newer store when the change allows it                        | changed | v2 refuses. The upgrade copy is the way back, and a wrong guess by an author can't damage a store                                      |
 
 ## Contracts
@@ -78,16 +79,19 @@ class UnreadableEventError extends Error {
 ### A refused start
 
 ```text
-refused projection: reminders.items can't read event 2e70…0b3c: reminders.set has no usable words.
+{"time":"…","event":"nixie.start_refused","level":"error","reason":"projection","detail":"…","wayBack":"…"}
 
-When a migration has already changed the store:
+detail:
+  reminders.items can't read event 2e70…0b3c: reminders.set has no usable words.
+
+wayBack, when a migration has already changed the store:
   The store was upgraded before this. To go back, run nixie restore --from <copy> --yes
   with this release, then start the release you had.
 
-When a newer release wrote the store, and no failed upgrade left its copy:
+wayBack, when a newer release wrote the store and no failed upgrade left its copy:
   Nothing in the store was changed. Start the release that wrote it, or a later one.
 
-Otherwise:
+wayBack, otherwise:
   Nothing in the store was changed. Start the release you had.
 ```
 
@@ -118,6 +122,7 @@ interface StoryPart {
   name?: string; // names its saved stores, for a feature with more than one part
   write: (nixie: StoryNixie) => Promise<void>; // runs each operation and worker that appends
   reads: readonly { operation: string; input: JsonValue }[];
+  origin?: string; // the address a browser opens nixie at, for a part that adds a passkey
   dataKeys?: readonly string[]; // paths whose keys are data, such as 'payload.byFile' or 'input.byFile'
 }
 
@@ -167,10 +172,8 @@ These rules hold for each shape that a kept store may hold.
 - A field whose meaning changes takes a new name or a new event kind.
 - A value is never removed from a stored enum.
 - A kind's reader, and its place in `kinds`, stay after the last writer of the kind goes.
-- A parser ignores a field it doesn't know, with three exceptions, because nobody would notice what
+- A parser ignores a field it doesn't know, with two exceptions, because nobody would notice what
   went wrong:
-  - **A profile's prices.** The provider's parser refuses a rate it doesn't know, and the profile
-    shows as invalid until you set it again. A request would otherwise be priced wrong.
   - **The body of a rule.** An active rule with a field that nixie doesn't know can't be read, and
     nixie treats it as a rule that asks about every action, so no `allow` gets past it. Your own
     actions, the ones you approved and a matching `deny` stay as they were. That ends when you
@@ -184,14 +187,15 @@ These rules hold for each shape that a kept store may hold.
   a whole number, and only goes up.
 - An import writes today's shapes, so a store that an import made follows the same rules.
 
-### Shapes that the core designs add
+### Fields with a default
 
-Give each one its projection's new version and its line in `shapes.txt`. One that comes after the
-first kept store needs its reader's default too.
+Each of these fields is stored, and its reader has the default below. Give a field that you add its
+projection's new version and its line in `shapes.txt`. One that comes after the first kept store
+needs its reader's default too.
 
-| What is stored                                                                            | New field                                      | What a reader takes when it is absent |
+| What is stored                                                                            | Field                                          | What a reader takes when it is absent |
 | ----------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------- |
-| a denied action, in [actions](../../architecture/actions.md)                              | `canRetry`                                     | the denial used up the call's key     |
+| a denied action, in [actions](../../architecture/actions.md)                              | `freesKey`                                     | the denial used up the call's key     |
 | an action asked or sending, in [actions](../../architecture/actions.md)                   | `reach`                                        | the caller holds nothing              |
 | a ruling, in [actions](../../architecture/actions.md)                                     | `credits`, in clear                            | it counts for no item                 |
 | a judged place, in [the background network](background-network.md)                        | `credits`, in clear                            | it counts for no item                 |
@@ -206,8 +210,8 @@ first kept store needs its reader's default too.
   installed projection differs from this release's.
 - A store with a migration this release lacks, or a recorded projection version above this
   release's, is refused. The refusal says that a newer release wrote the store.
-- The message names a copy only when the store holds a migration that the copy lacks. The start
-  command in the distribution words this part, and the kernel says nothing about copies.
+- The message names a copy only when the store holds a migration that the copy lacks. The store's
+  adapter words this part, and the kernel says nothing about copies.
 - An upgrade copy keeps its keys in a file apart, only until the first good start.
 - That start also removes the whole of each upgrade copy that was cut short. Its data file can still
   hold the keys, and a restore refuses such a copy.
@@ -236,8 +240,7 @@ first kept store needs its reader's default too.
   stays inside the limit of one test, and no part depends on what another wrote.
 - The story, `shapes.txt` and its checks run from the first pull request. Until store 0001 exists, a
   line may change freely.
-- The user asks for store 0001 on the day they move to v2. Old data keeps opening from that store
-  on.
+- You ask for store 0001 on the day you move to v2. Old data keeps opening from that store on.
 - Until then, a test saves a store in a temporary folder and opens it, so the check itself is
   proven.
 - CI opens a copy of every saved store with today's code, a clock stopped at `atMs` and no worker
@@ -249,9 +252,9 @@ first kept store needs its reader's default too.
 - Each kind that a projection or a worker names is in `shapes.txt` or in the unwritten kinds, or the
   check fails and names it.
 - A saved store holds invented text only, and a fixed root key that the test code states.
-- No feature of the standard distribution keeps a secret yet, so the story adds a feature that does.
-  It also saves files, because running the program that saves one needs a sandbox. The check adds it
-  too, because a saved store names its operations.
+- The story adds a feature of its own that keeps secrets. It also saves files, because running the
+  program that saves one needs a sandbox. The check adds it too, because a saved store names its
+  operations.
 
 ### What arrives in the middle of a start
 
@@ -292,8 +295,7 @@ first kept store needs its reader's default too.
   tenth of a second, so a story of every feature in one store doesn't fit in the 5 seconds of a
   test. Turned down: one store for all, which also makes each part depend on the clock that the
   parts before it left. A store with three reminders takes 74 KB compressed.
-- **Assumes a restore works after a refused rebuild.** Each half is tested apart. The builder first
-  writes a test that does both, and fixes the restore if it fails.
+- **Assumes a restore works after a refused rebuild.** A test does both.
 
 ## Accepted risks
 
@@ -302,42 +304,15 @@ first kept store needs its reader's default too.
 - **No check compares the saved stores between two commits.** An author can edit or remove one, and
   only review notices.
 
-## Build order
-
-Give each feature its one parser and its story part. That is most of the work: about 30 projections
-and 76 operations.
-
-1. Take the copy before a rebuild, compare versions as numbers, and refuse a newer store.
-2. Test a restore after a refused rebuild. Then word the refusal, and put a failed upgrade back with
-   no hold, in the restore as it is built today.
-3. Add `parseStored`, and give the kernel's kinds and reminders one parser each.
-4. Build the shape writer, the story and the opening check with reminders alone.
-5. Add the other features.
-
-## First tests
-
-- `it takes an upgrade copy before a rebuild when no migration is pending`
-- `it opens a store that was put back after its rebuild was refused`
-- `it asks nothing about a waiting send after a failed upgrade is put back`
-- `it starts held when another restore came after the copy`
-- `it opens a saved store whose reminder holds the old field name`
-
-## Done when
-
-- [ ] Renaming a payload field without reading the old name fails CI on a saved store.
-- [ ] A new shape that the story writes fails CI until `stores:save` has run.
-- [ ] Every kind that a projection or a worker names has a line in `shapes.txt` or a reason.
-- [ ] A release that raises only a projection's version leaves an upgrade copy, and the older
-      release then refuses the store.
-- [ ] A start refused by an unreadable event prints the right way back, with a migration and without
-      one, and following it works.
-- [ ] After a failed upgrade is put back, a waiting send goes out once and nixie asks nothing.
-- [ ] No projection calls a schema's `parse` on an event directly.
-- [ ] Each v1 test named under Behaviours passes in its v2 form.
-
 ## Builder decides
 
 - How each part of the story reaches workers and timers, the order of the parts, and which stand-ins
   serve as the model, the sandbox and outside services.
 - The wording of the refusal for a newer store, and the names of internal functions, files and
   tests.
+
+## Not built yet
+
+- Store 0001 waits for you to ask for it, so `apps/nixie/saved-stores/` holds `shapes.txt` and no
+  store.
+- No story writes a denial with `freesKey`, so the field has no line in `shapes.txt`.
