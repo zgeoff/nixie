@@ -148,8 +148,8 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 
 - Two answers are alike when their operation, effects, actor, cause types, destinations, contacts,
   used things and the first words of a command are the same, in any order, and either both have a
-  price or neither does. So a rejected `rm` doesn't stop a suggestion for `git status`, and neither
-  does an answer to another command between two approvals.
+  known price or neither does. So a rejected `rm` doesn't stop a suggestion for `git status`, and
+  neither does an answer to another command between two approvals.
 - The suggested rule names all of those, with a check on each plain argument as `pins` says, and the
   highest price among the approvals as `atMost`. An argument gets no check when its value differs
   between them, when it is free text, or when `pins` leaves it open, and the card names it as "any".
@@ -184,7 +184,8 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
   and the news in one commit, so the assistant hears only once that a mandate ran out.
 - A mandate is active while one of its rules is still at the version it wrote. `rules.list-standing`
   lists those rules under it, the others as standing rules, and gives the `man_` ID, or `null` for
-  one that you haven't approved.
+  one that you haven't approved. It leaves out a standing rule that can't match the caller's work,
+  such as a task's rule when the conversation asks.
 - Each rule is named "mandate rule", never by the title, so a forget of the proposal leaves no copy
   of the title.
 - `rules.mandate-rule-written` holds the version of each rule that the mandate wrote.

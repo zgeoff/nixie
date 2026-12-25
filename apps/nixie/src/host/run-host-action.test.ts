@@ -84,24 +84,20 @@ test('it refuses a stop of no task in the words of the operation', async () => {
 
   expect(refused).toStrictEqual({
     kind: 'refused',
-    reason: 'refused',
+    reason: 'not-found',
     detail: 'There is no task with that ID.',
   });
 });
 
-test.each([
-  'devices.sign-out-all',
-  'log.export',
-  'conversation.post',
-  'spending.set-allowance',
-  'tasks.raise-limits',
-  '',
-])('it runs nothing for %p, which no host command names', async (operation) => {
-  const ctx = await setupTest();
-  const ran = await ctx.act(operation);
+test.each(['devices.sign-out-all', 'log.export', 'conversation.post', 'tasks.raise-limits', ''])(
+  'it runs nothing for %p, which no host command names',
+  async (operation) => {
+    const ctx = await setupTest();
+    const ran = await ctx.act(operation);
 
-  expect(ran).toBeNull();
-});
+    expect(ran).toBeNull();
+  },
+);
 
 test('it says that nothing ran, and to run it again, once nixie has stopped', async () => {
   const ctx = await setupTest();

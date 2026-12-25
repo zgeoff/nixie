@@ -172,8 +172,9 @@ texts_provider_url: https://api.twilio.com
 | `texts.read-number` | none                                                                                                               | never. It returns null while no number is connected                                      |
 
 - **Sending** has the number as its one destination, of the kind `phone-number`, and the provider as
-  its contact. Its `uses` names the connected number, and its price is 0. The card shows the number
-  and the words, and you can edit the words. `content` is `['body']`.
+  its contact. Its `uses` names the connected number, and its price is null, because nixie doesn't
+  know what the provider charges. The card shows the number and the words, and you can edit the
+  words. `content` is `['body']`.
 - **Connecting** widens access, takes `keySecret` as a secret input and names the provider in
   `contacts`. It asks for an API key because you can revoke that key alone, while the account's main
   token opens everything.

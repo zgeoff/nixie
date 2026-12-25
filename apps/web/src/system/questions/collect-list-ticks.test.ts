@@ -16,7 +16,7 @@ test('it matches each line of a list with its item, and leaves any other line ou
 
   expect([...ticks]).toStrictEqual([
     [
-      'Beds',
+      '["beds"]',
       {
         path: ['beds'],
         lines: ['Water beans', 'Water peas'],
@@ -57,8 +57,29 @@ test.each<[string, InputRead, number[]]>([
       },
     ],
     read,
-    new Map([['Beds', { items: ['beans', 'peas'], off: new Set([1]) }]]),
+    new Map([['["beds"]', { items: ['beans', 'peas'], off: new Set([1]) }]]),
   );
 
-  expect([...(ticks.get('Beds')?.off ?? [])]).toStrictEqual(expected);
+  expect([...(ticks.get('["beds"]')?.off ?? [])]).toStrictEqual(expected);
+});
+
+test('it keeps two lists of one card apart when they share a label', () => {
+  const ticks = collectListTicks(
+    [
+      { label: 'Beds', value: 'Beans\nPeas', edit: { path: ['north'], kind: 'list' } },
+      { label: 'Beds', value: 'Leeks\nKale', edit: { path: ['south'], kind: 'list' } },
+    ],
+    { kind: 'read', input: { north: ['beans', 'peas'], south: ['leeks', 'kale'] } },
+    new Map([['["north"]', { items: ['beans', 'peas'], off: new Set([1]) }]]),
+  );
+
+  expect([...ticks.values()]).toStrictEqual([
+    {
+      path: ['north'],
+      lines: ['Beans', 'Peas'],
+      items: ['beans', 'peas'],
+      off: new Set([1]),
+    },
+    { path: ['south'], lines: ['Leeks', 'Kale'], items: ['leeks', 'kale'], off: new Set() },
+  ]);
 });

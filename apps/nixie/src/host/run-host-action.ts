@@ -5,7 +5,11 @@ import { z } from 'zod';
 import { HOST_ACTIONS } from '../start/constants.ts';
 import type { NixieHost } from '../start/open-nixie-host.ts';
 
-const refusalSchema = z.object({ code: z.string() });
+// Some features name a refusal's reason kind, such as memory, and the others name it code.
+const refusalSchema = z.union([
+  z.object({ code: z.string() }).transform((refusal) => refusal.code),
+  z.object({ kind: z.string() }).transform((refusal) => refusal.kind),
+]);
 
 // what a refusal that brings no sentence means, by its code
 const REFUSAL_WORDS: Readonly<Record<string, string>> = {
@@ -33,7 +37,7 @@ export async function runHostAction(
       .with({ kind: 'done' }, (done) => ({ kind: 'done', value: toJSONValue(done.value) }))
       .with({ kind: 'asked' }, () => ({ kind: 'asked' }))
       .with({ kind: 'refused' }, (refused) => {
-        const code = refusalSchema.safeParse(refused.refusal).data?.code;
+        const code = refusalSchema.safeParse(refused.refusal).data;
         const words = code === undefined ? undefined : REFUSAL_WORDS[code];
 
         return {

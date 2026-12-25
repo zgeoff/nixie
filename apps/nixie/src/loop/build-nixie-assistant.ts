@@ -28,7 +28,7 @@ import type {
   WiredRead,
   WiredTx,
 } from '@heynixie/kernel';
-import { memory } from '@heynixie/memory';
+import { listShownItems as listShownMemory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { createModels } from '@heynixie/models';
 import { DEFAULT_MIN_GAP_MINUTES, createReminders } from '@heynixie/reminders';
@@ -45,8 +45,10 @@ import { threads } from '@heynixie/threads';
 import { TIME_OPERATIONS, createTime } from '@heynixie/time';
 import { buildCodeFeature } from '../code/build-code-feature.ts';
 import type { CodeWiring } from '../code/build-code-feature.ts';
+import { buildNixieMemory } from '../memory/build-nixie-memory.ts';
 import { NIXIE_VERSION } from '../nixie-version.ts';
 import { buildNixieNotebook } from '../notebook/build-nixie-notebook.ts';
+import { makeReadShortID } from '../notebook/make-read-short-id.ts';
 import { makeDescribeRecord } from '../records/make-describe-record.ts';
 import {
   CONTEXT_CALLER,
@@ -165,7 +167,12 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     onUnused: (prompts) => {
       logUnusedPrompts(needs.log, prompts);
     },
-    prompts: { compaction: COMPACTION_PROMPT },
+    prompts: {
+      compaction: {
+        ...COMPACTION_PROMPT,
+        about: 'the instruction that shortens a long conversation',
+      },
+    },
   });
 
   const renderCompaction = (
@@ -201,6 +208,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
       return Promise.resolve(whole);
     },
+    readPersona: instructing.readPersona,
     renderCompaction,
     ownerName,
     readZone,
@@ -218,18 +226,27 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
         }),
   });
 
+  // The user types each command on the host, so what it does is the user's own.
+  const isUser = (actor: Pick<Actor, 'id'>) => isOwner(actor) || actor.id === actors.host.id;
+
+  const describeRecord = makeDescribeRecord({
+    isOwner: isUser,
+    ownerName,
+    readRecord: threading.readRecord,
+    readMemoryGist: (wired, action, item): Promise<string | null> =>
+      remembering.readGist(wired, action, item),
+    readTaskName: (wired, threadID): Promise<string | null> => tasked.readTaskName(wired, threadID),
+    readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),
+    readZone,
+  });
+
   const keeping = buildNixieNotebook({
     isOwner,
     ownerName,
-    describeRecord: makeDescribeRecord({
-      isOwner,
-      ownerName,
-      readRecord: threading.readRecord,
-      readTaskName: (wired, threadID): Promise<string | null> =>
-        tasked.readTaskName(wired, threadID),
-      readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),
-      readZone,
-    }),
+    describeRecord,
+    readIsRetired: (wired, action, subject): Promise<boolean> =>
+      remembering.readIsRetired(wired, action, subject),
+    readShortID: makeReadShortID(words),
     readThreadModel: (wired, threadID): Promise<{ readonly model: string } | null> =>
       running.readThreadModel(wired, threadID),
     readZone,
@@ -237,7 +254,19 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     noteChars: parts.noteChars,
   });
 
-  const remembering = memory({ isOwner, ownerName });
+  const remembering = buildNixieMemory({
+    isOwner: isUser,
+    ownerName,
+    describeRecord,
+    readLinksTo: keeping.readLinksTo,
+    settings: parts.memory ?? {},
+    readRecord: threading.readRecord,
+    readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),
+    readThreadModel: (wired, threadID): Promise<{ readonly model: string } | null> =>
+      running.readThreadModel(wired, threadID),
+    readTranscript: (wired, action): Promise<{ readonly openedSeq: number } | null> =>
+      running.readTranscript(wired, action),
+  });
 
   const telling = createTime({
     readZone,
@@ -345,6 +374,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     watchedThreadID: CONVERSATION_THREAD_ID,
     readContext: makeContextReader({
       nowMs: () => parts.clock.now(),
+      newID: () => parts.ids.uuid(),
       ownerName,
 
       // The read that listed the sources has ended by the time the agent asks one.
@@ -364,7 +394,10 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readThreadNames: makeThreadNames(tasked.readTaskName),
     wordRuling: renderHeld,
     triggers: threading.readTriggers,
-    listShownItems: skilling.listShownItems,
+    listShownItems: (operation, value) => [
+      ...skilling.listShownItems(operation, value),
+      ...listShownMemory(operation, value),
+    ],
     files: needs.files.readThreadFile,
     appVersion: NIXIE_VERSION,
     outage: parts.outage ?? null,
@@ -397,7 +430,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       chatting.feature,
       skilling.feature,
       keeping.feature,
-      remembering,
+      remembering.feature,
       instructing.feature,
       telling.feature,
       reminding.feature,

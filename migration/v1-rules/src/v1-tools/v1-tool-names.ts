@@ -90,14 +90,7 @@ export const V1_TOOL_NAMES: V1ToolNames = {
     fix: 'this release unpins with memory.pin, so name memory.pin with the check { arg: isPinned, op: eq, value: false }',
     successor: 'memory.pin',
   },
-  'memory.retopic': {
-    kind: 'gone',
-    fix: 'this release moves an item to another topic with memory.edit, so name that',
-    successor: 'memory.edit',
-  },
+  'memory.retopic': { kind: 'renamed', operation: 'memory.move-topic' },
   'memory.set_fold': { kind: 'gone', fix: 'this release has no topic folds, so remove the name' },
-  'memory.list_unused': {
-    kind: 'gone',
-    fix: 'this release has no list of unused items, so remove the name',
-  },
+  'memory.list_unused': { kind: 'renamed', operation: 'memory.list-unused' },
 };

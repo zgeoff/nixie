@@ -168,6 +168,36 @@ export const CONFIG_SETTINGS = {
     shape: 'text',
     about: 'The https address of the phone provider. https://api.twilio.com by default.',
   },
+  NIXIE_MEMORY_PINNED_CORE_TOKENS: {
+    shape: 'integer',
+    about: 'The most tokens that the pinned facts take. 2000 by default.',
+  },
+  NIXIE_MEMORY_INDEX_TOKENS: {
+    shape: 'integer',
+    about:
+      'The most tokens that the memory index takes: 3000 or more, or 0 to leave it out. 3000 by default.',
+  },
+  NIXIE_MEMORY_INDEX_OPEN_TOPIC_ITEMS: {
+    shape: 'integer',
+    about: 'How many facts a topic may hold before it opens folded. 25 by default.',
+  },
+  NIXIE_MEMORY_INDEX_TOPIC_PAGE: {
+    shape: 'integer',
+    about: 'How many gists one page of a topic holds. 200 by default.',
+  },
+  NIXIE_MEMORY_TRIGGER_ITEMS: {
+    shape: 'integer',
+    about: "The most facts that a turn's text brings up, 20 at most. 3 by default.",
+  },
+  NIXIE_MEMORY_TRIGGER_MIN_SCORE: {
+    shape: 'number',
+    about: "The least score by words of a fact that a turn's text brings up. 6.4 by default.",
+  },
+  NIXIE_MEMORY_TRIGGER_MIN_SIMILARITY: {
+    shape: 'number',
+    about:
+      "The least likeness by meaning of a fact that a turn's text brings up, from -1 to 1. 0.57 by default.",
+  },
   NIXIE_WEB_FETCH_BODY_BYTES: {
     shape: 'integer',
     about: 'The most bytes that nixie reads of a page. 2097152 by default.',
@@ -223,10 +253,6 @@ export const CONFIG_SETTINGS = {
     shape: 'text',
     about:
       'What an address that you typed with a secret in it allows: redirects for its redirects too, or named_url for that address alone. redirects by default.',
-  },
-  NIXIE_SEARCH_DAILY_CALL_CAP: {
-    shape: 'integer',
-    about: 'How many web searches nixie makes in one day. 200 by default.',
   },
   NIXIE_SEARCH_PRICE_MICROS: {
     shape: 'integer',
@@ -309,6 +335,14 @@ export const CONFIG_SETTINGS = {
   NIXIE_REMINDERS_MIN_GAP_MINUTES: {
     shape: 'integer',
     about: 'The fewest minutes between two reminders of one series. 15 by default.',
+  },
+  NIXIE_NOTICE_PRESENCE_SECONDS: {
+    shape: 'integer',
+    about: 'How many seconds after a page was last on screen an alert waits. 120 by default.',
+  },
+  NIXIE_NOTICE_BATCH_SECONDS: {
+    shape: 'integer',
+    about: 'How many seconds nixie waits for more before it tells your browsers. 30 by default.',
   },
 } as const satisfies Readonly<
   Record<Exclude<keyof NixieEnvSettings, 'NIXIE_CONFIG_PATH'>, ConfigSetting>

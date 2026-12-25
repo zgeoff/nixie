@@ -2,11 +2,16 @@ import { expect, test } from 'bun:test';
 import { pickAnsweredField } from './pick-answered-field.ts';
 
 test.each([
-  { title: 'the words you approved', drafts: { Bed: 'Peas' }, isApproved: true, value: 'Peas' },
+  {
+    title: 'the words you approved',
+    drafts: { '["bed"]': 'Peas' },
+    isApproved: true,
+    value: 'Peas',
+  },
   { title: 'its own words when you wrote none', drafts: {}, isApproved: true, value: 'Tomatoes' },
   {
     title: 'its own words when you approved nothing',
-    drafts: { Bed: 'Peas' },
+    drafts: { '["bed"]': 'Peas' },
     isApproved: false,
     value: 'Tomatoes',
   },
@@ -29,7 +34,7 @@ test.each([
   expect(
     pickAnsweredField(
       { label: 'Code', edit: { path: ['code'], kind: 'text' } },
-      new Map([['Code', '12']]),
+      new Map([['["code"]', '12']]),
       row.isApproved,
     ),
   ).toStrictEqual({ label: 'Code', value: row.value });

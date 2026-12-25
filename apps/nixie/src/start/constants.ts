@@ -79,6 +79,16 @@ export const HOST_APPROVAL_ACTIONS = [
   'kernel.answer',
 ] as const satisfies readonly (keyof NixieOperations)[];
 
+// What the host's commands do with memory.
+export const HOST_MEMORY_ACTIONS = [
+  'memory.recall',
+  'memory.edit',
+  'memory.retire',
+  'memory.restore',
+  'memory.pin',
+  'memory.forget',
+] as const satisfies readonly (keyof NixieOperations)[];
+
 // What the host's commands do to a task that can't be undone, which a starter rule allows.
 export const HOST_TASK_ACTIONS = [
   'tasks.stop',
@@ -88,6 +98,7 @@ export const HOST_TASK_ACTIONS = [
 // runs no other by name.
 export const HOST_ACTIONS = [
   ...HOST_APPROVAL_ACTIONS,
+  ...HOST_MEMORY_ACTIONS,
   ...HOST_TASK_ACTIONS,
   'kernel.pause',
   'kernel.resume',
@@ -140,16 +151,20 @@ export const WIDGET_FILE_LIMITS = {
   totalBytes: 4 * 1024 ** 3,
 } as const;
 
+// How long an alert waits after a page was last on screen, and how long nixie waits for more to tell
+// of at once, unless a setting says otherwise.
+export const NOTICE_WAITS = { presenceSeconds: 120, batchSeconds: 30 } as const;
+
 // Where the packages of widgets come from, unless a setting names another registry.
 export const PACKAGE_REGISTRY = 'https://registry.npmjs.org';
 
-// The tools that cost money for every use, each with the dollars it may cost until you change them.
-// A tool shows on the page with its allowance before its feature is in.
+// The tools that cost money for every use, each with its label. A tool shows on the page before its
+// feature is in.
 export const PAID_TOOLS = {
-  'web.search': { label: 'Web search', day: 5, month: 50 },
-  'images.draw': { label: 'Drawing', day: 2, month: 20 },
-  'recordings.ask': { label: 'Listening to recordings', day: 1, month: 10 },
-  'calls.minute': { label: 'Calls', day: 5, month: 50 },
+  'web.search': 'Web search',
+  'images.draw': 'Drawing',
+  'recordings.ask': 'Listening to recordings',
+  'calls.minute': 'Calls',
 } as const;
 
 // Where the rate of the second currency comes from until you name another site.
