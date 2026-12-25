@@ -56,6 +56,9 @@ export interface AddPasskey {
 
 const PRESS_AGAIN = 'Press again to open the passkey sheet.';
 
+const SIGN_IN_CODE_SPENT =
+  'The code that signed this browser in was used already or lapsed, so nothing was added.';
+
 // Adds one passkey, over as many presses as the browser and nixie need.
 export function useAddPasskey(
   nixie: NixieClient,
@@ -92,13 +95,14 @@ export function useAddPasskey(
   // the passkey that the browser made, until nixie says whether it holds it
   const made = useRef<{ clientActionID: string; response: PasskeyResponse } | null>(null);
 
-  const showRefusal = (refused: Refused): void => {
+  // Shows why nixie refused. signInSentence stands in when it refused the code of the sign-in, which you
+  // never typed.
+  const showRefusal = (refused: Refused, signInSentence: string | null): void => {
     const isCodeRefused = refused.why === 'bad-code' || refused.why === 'code-used';
 
-    // nothing went wrong when you typed no code yet
     const sentence =
       isCodeRefused && allowedBy.current.kind === 'sign-in-code'
-        ? null
+        ? signInSentence
         : describePasskeyRefusal(refused.why);
 
     setMessage(sentence);
@@ -124,7 +128,8 @@ export function useAddPasskey(
     if (answer.kind === 'refused') {
       begun.current = null;
 
-      showRefusal(answer);
+      // the browser made nothing yet, so the page asks for a code and nothing went wrong
+      showRefusal(answer, null);
 
       return null;
     }
@@ -166,7 +171,7 @@ export function useAddPasskey(
           setMayHaveOthers(answer.options.excludeCredentials.length > 0);
           setStep('ready');
         } else {
-          showRefusal(answer);
+          showRefusal(answer, null);
         }
       } catch (error) {
         if (isCurrent) {
@@ -207,7 +212,7 @@ export function useAddPasskey(
     if (answer.kind === 'added') {
       await onAdded();
     } else {
-      showRefusal(answer);
+      showRefusal(answer, SIGN_IN_CODE_SPENT);
     }
   };
 

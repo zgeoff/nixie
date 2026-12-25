@@ -595,3 +595,30 @@ test('it keeps the offer open when the code of the sign-in no longer holds as yo
 
   expect(rendered.queryByRole('alert')).toBeNull();
 });
+
+test('it says that nothing was added when the code of the sign-in is spent as nixie stores the passkey', async () => {
+  const ctx = setupTest();
+
+  ctx.answers.finish.push({ kind: 'refused', why: 'code-used' });
+
+  ctx.sheets.push({
+    kind: 'answered',
+    response: { id: 'fern' },
+    credentialID: 'fern',
+    derived: null,
+  });
+
+  const rendered = ctx.show(true);
+
+  const add = await rendered.findByRole('button', { name: 'Add a passkey' });
+
+  await userEvent.click(add);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent(
+    'The code that signed this browser in was used already or lapsed, so nothing was added.',
+  );
+
+  expect(rendered.getByLabelText(/Code from nixie enrol-code/u)).toBeInTheDocument();
+});
