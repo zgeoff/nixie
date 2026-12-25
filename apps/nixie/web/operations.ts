@@ -7387,7 +7387,7 @@ declare module '@heynixie/contract' {
     };
 
     // Creates a task that works on its own from your brief, and returns its taskID. Its report reaches you as a message after this turn. Use it for work that needs its own context or can run in the background, such as research, and for work that repeats, such as a weekly summary. When an open task may already cover the work, check tasks_list and send the work to it with tasks_message. When the result lists rule changes, nixie shows {{ owner.name }} one card for all of them, so don't ask for them yourself. The task goes on meanwhile. To change a task that has not ended, use tasks_change.
-    // effects: tasks.create, tasks.give-own-note
+    // effects: tasks.create, tasks.change, tasks.give-own-note
     readonly 'tasks.create': {
       readonly input: {
         readonly name: string;

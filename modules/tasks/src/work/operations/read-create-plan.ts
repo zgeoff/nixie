@@ -46,6 +46,12 @@ export type CreatePlan =
       readonly task: WholeTask;
       readonly words: DefinitionWords;
       readonly sentence: string | null;
+
+      // Whether it gives the task another time or trigger, which is a change of the task.
+      readonly isWhenChanged: boolean;
+
+      // What it would do under another name, which you can give it on its card.
+      readonly effects: readonly Effect[];
     }
   | { readonly kind: 'refused'; readonly refusal: z.infer<typeof createRefusal> }
   | InvalidInput;
@@ -101,12 +107,14 @@ export async function readCreatePlan(
     }
   }
 
+  const effects = pickSettingEffects(null, fresh.definition);
+
   if (named === null) {
     return {
       kind: 'new',
       definition: fresh.definition,
       starter: starter?.task ?? null,
-      effects: pickSettingEffects(null, fresh.definition),
+      effects,
     };
   }
 
@@ -131,7 +139,16 @@ export async function readCreatePlan(
     };
   }
 
-  return { kind: 'repeat', task: named.task, words: named.words, sentence };
+  const when = { on: input.when.on, match: input.when.match };
+
+  return {
+    kind: 'repeat',
+    task: named.task,
+    words: named.words,
+    sentence,
+    isWhenChanged: JSON.stringify(named.words.when) !== JSON.stringify(when),
+    effects,
+  };
 }
 
 type Fresh =
