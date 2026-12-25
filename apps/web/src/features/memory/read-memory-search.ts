@@ -1,11 +1,25 @@
-import type { MemorySearch } from './memory-page.tsx';
+import { isOneOf } from '@zgeoff/std';
+import type { MemorySearch } from './types.ts';
 
-// The memory page's search from the address bar: the words and the item the owner opened.
+const views = ['self', 'ending', 'unused', 'retired', 'forgotten'] as const;
+const subjects = ['owner', 'shared', 'self'] as const;
+
+// The memory page's search from the address bar: the words, the list or the topic it shows, and the
+// item the owner opened.
 export function readMemorySearch(search: Record<string, unknown>): MemorySearch {
   const query = readText(search['query']);
   const item = readText(search['item']);
+  const topic = readText(search['topic']);
+  const view = search['view'];
+  const subject = search['subject'];
 
-  return { ...(query === undefined ? {} : { query }), ...(item === undefined ? {} : { item }) };
+  return {
+    ...(query === undefined ? {} : { query }),
+    ...(item === undefined ? {} : { item }),
+    ...(topic === undefined ? {} : { topic }),
+    ...(isOneOf(view, views) ? { view } : {}),
+    ...(isOneOf(subject, subjects) ? { subject } : {}),
+  };
 }
 
 function readText(value: unknown): string | undefined {

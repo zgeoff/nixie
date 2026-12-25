@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import type { SubjectID } from '@heynixie/kernel';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
@@ -21,7 +22,7 @@ async function setupTest() {
   const buildReader = (threadID: string) =>
     nixie.host.capability(
       nixie.actors.assistant,
-      ['notebook.write', 'notebook.link', 'notebook.read'],
+      ['notebook.write', 'notebook.link', 'notebook.read', 'memory.recall'],
       { cause: [{ type: 'threads.thread', id: threadID }] },
     );
 
@@ -88,7 +89,50 @@ async function setupTest() {
       return JSON.stringify(testHost.scripted.requests[2]?.messages.at(-1));
     },
 
-    // The words your page, or the assistant on a thread, shows for the message.
+    // You save a fact, and the note links to it.
+    linkMemory: async () => {
+      const saved = await nixie.you.act('memory.remember', {
+        text: 'The greenhouse vent opens at nine.',
+        gist: 'greenhouse vent hours',
+        topic: 'Garden',
+        subject: 'owner',
+        sourceIDs: [{ type: 'threads.message', id: posted.value.messageID }],
+      });
+
+      invariant(saved.kind === 'done', `the save ended ${saved.kind}`);
+
+      const about = await assistant.act('notebook.link', {
+        fromNoteID: noteID,
+        to: { type: 'memory.item', id: saved.value.itemID },
+        type: 'cites',
+      });
+
+      invariant(about.kind === 'done', `the link ended ${about.kind}`);
+
+      return saved.value.itemID;
+    },
+    forgetMemory: async (itemID: SubjectID<'memory.item'>) => {
+      const forgotten = await nixie.you.act('memory.forget', {
+        items: [{ itemID, version: 1, state: 'active' }],
+      });
+
+      invariant(forgotten.kind === 'done', `the forget ended ${forgotten.kind}`);
+    },
+
+    // The words that an assistant with no memory shows for what the note links to.
+    readTitlesWithoutMemory: async () => {
+      const read = await nixie.host
+        .capability(nixie.actors.assistant, ['notebook.read'], {
+          cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+        })
+        .act('notebook.read', { noteID });
+
+      invariant(read.kind === 'done' && read.value.kind === 'note', 'the note opens');
+
+      return read.value.links?.map((link) => link.title);
+    },
+
+    // The words your page, or the assistant on a thread, shows for each thing the note links to.
     readTitles: async (threadID: string | null) => {
       const reader = threadID === null ? nixie.you : buildReader(threadID);
 
@@ -147,4 +191,41 @@ test.each([
   const titles = await ctx.readTitles(threadID);
 
   expect(titles).toContain(title);
+});
+
+test.each([
+  ['you', null],
+  ['the conversation', CONVERSATION_THREAD_ID],
+  ['a task', 'task-9'],
+] as const)('it shows %s the gist of a memory that a note links to', async (_, threadID) => {
+  const ctx = await setupTest();
+
+  await ctx.linkMemory();
+
+  const titles = await ctx.readTitles(threadID);
+
+  expect(titles).toContain('greenhouse vent hours');
+});
+
+test('it gives a memory no words once it is forgotten', async () => {
+  const ctx = await setupTest();
+  const itemID = await ctx.linkMemory();
+  const before = await ctx.readTitles(null);
+
+  await ctx.forgetMemory(itemID);
+
+  const after = await ctx.readTitles(null);
+
+  expect(before).toContain('greenhouse vent hours');
+  expect(after).not.toContain('greenhouse vent hours');
+});
+
+test('it gives a memory no words for a caller that may not recall it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.linkMemory();
+
+  const titles = await ctx.readTitlesWithoutMemory();
+
+  expect(titles).not.toContain('greenhouse vent hours');
 });

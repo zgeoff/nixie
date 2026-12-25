@@ -106,7 +106,11 @@ export const TOOL_WORDING = {
     },
   },
   'memory.recall': {
-    alongside: { 'notebook.find': 'For your own longer thinking, use notebook_find.' },
+    alongside: {
+      'notebook.find': 'For your own longer thinking, use notebook_find.',
+      'notebook.read':
+        'An item shows up to 25 notes that link to it in linkedNotes; open one with notebook_read.',
+    },
   },
   'files.look': {
     alongside: {

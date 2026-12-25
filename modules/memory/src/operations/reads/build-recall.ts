@@ -1,43 +1,91 @@
-import { done } from '@heynixie/kernel';
-import type { Operation, ReadTx } from '@heynixie/kernel';
+import { done, field } from '@heynixie/kernel';
+import type { ActionOrigin, ApplyTx, NoIntent, Operation, ReadTx } from '@heynixie/kernel';
 import type { QueryVector } from '@heynixie/search';
 import { z } from 'zod';
 import {
-  DEFAULT_MIN_SIMILARITY,
   DEFAULT_RECALL_LIMIT,
+  MAX_RECALL_CHARACTERS,
   MEMORY_ITEM_TYPE,
   MEMORY_SUBJECTS,
   READS_MEMORY,
+  SURFACED_KIND,
 } from '../../constants.ts';
 import { recallInput } from '../../inputs/recall-input.ts';
 import type { RecallInput } from '../../inputs/recall-input.ts';
-import { readMemoryItem } from '../../items/read-memory-item.ts';
+import { readLabelRows } from '../../items/read-label-rows.ts';
+import type { LabelRow } from '../../items/read-label-rows.ts';
 import { readMemoryItems } from '../../items/read-memory-items.ts';
-import type { MemoryScope, RecalledItem } from '../../types.ts';
+import { toItemID } from '../../items/to-item-id.ts';
+import { collectTopicCounts } from '../../topics/collect-topic-counts.ts';
+import { isUnderTopic } from '../../topics/is-under-topic.ts';
+import type { MemoryScope, MemorySubject, RecalledItem } from '../../types.ts';
+import { findReadingThread, writeSurfaced } from '../../usage/write-surfaced.ts';
 import {
   recalledItemOutput,
   searchFallbackOutput,
   searchModeOutput,
 } from '../recalled-item-output.ts';
 import type { MemoryParts } from '../types.ts';
+import { addLinkedNotes } from './add-linked-notes.ts';
+import { cutRecalledItems } from './cut-recalled-items.ts';
 import { readHitItems } from './read-hit-items.ts';
-import { readRecalledItem } from './read-recalled-item.ts';
-import { readVisibleItems } from './read-visible-items.ts';
+import { readRecalledItems } from './read-recalled-items.ts';
+import { readSearchHits } from './read-search-hits.ts';
 
-const recallOutput = z.object({
+const recalledOutput = z.object({
   kind: z.literal('recalled'),
   items: z.array(recalledItemOutput),
 
   // the named items that were not found, or are forgotten
   missing: z.array(z.string()),
+
+  // the short IDs of the items the answer had no room for
+  leftOut: z.array(z.string()).optional(),
   searchMode: searchModeOutput.optional(),
   fallback: searchFallbackOutput.optional(),
+
+  // the next page of a list, or null on the last
+  after: z.string().nullable(),
 });
+
+const subjectOutput = z.enum(['owner', 'shared', 'self']);
+
+const topicLine = z.object({
+  itemID: field.id('memory.item'),
+  shortID: z.string(),
+  gist: field.outsideText(),
+  topic: field.outsideText(),
+  subject: subjectOutput,
+  isPinned: z.boolean(),
+  version: z.int(),
+});
+
+const topicOutput = z.object({
+  kind: z.literal('topic'),
+  lines: z.array(topicLine),
+  total: z.int(),
+  after: z.string().nullable(),
+});
+
+const topicCount = z.object({
+  topic: field.outsideText(),
+  subject: subjectOutput,
+  count: z.int(),
+});
+
+const topicsOutput = z.object({
+  kind: z.literal('topics'),
+  topics: z.array(topicCount),
+  total: z.int(),
+  after: z.string().nullable(),
+});
+
+const recallOutput = z.discriminatedUnion('kind', [recalledOutput, topicOutput, topicsOutput]);
 
 type RecallOutput = z.infer<typeof recallOutput>;
 
 // prepare encodes the query before the transaction. Named items come back in the order named,
-// retired ones too; with neither a query nor names, recall lists the newest items.
+// retired ones too; with no way to pick them, recall lists the newest items.
 export function buildRecall(
   parts: MemoryParts,
 ): Operation<MemoryScope, RecallInput, RecallOutput, never, QueryVector | null> {
@@ -47,149 +95,267 @@ export function buildRecall(
     toolName: 'memory_recall',
     input: recallInput,
     output: recallOutput,
-    content: ['query'],
+    content: ['query', 'topic'],
+    recordsUse: [SURFACED_KIND],
     impact: () => READS_MEMORY,
     describe: () => ({ sentence: 'Recall memory', fields: [] }),
-    sources: (output) => output.items.map((item) => ({ type: MEMORY_ITEM_TYPE, id: item.itemID })),
     prepare: (input) =>
       input.query === undefined || input.query.trim() === ''
         ? Promise.resolve(null)
         : parts.search.encodeQuery(input.query.trim()),
     apply: async (tx, input, vector) => {
-      const limit = input.limit ?? DEFAULT_RECALL_LIMIT;
-      const includeHistory = input.includeHistory === true;
+      if (input.topic !== undefined) {
+        const topicPage = await readTopicPage(tx, parts, input, input.topic);
 
-      if (input.itemIDs !== undefined) {
-        const named = await readNamedItems(tx, parts, {
-          names: input.itemIDs,
-          limit,
-          includeHistory,
-        });
-
-        return done(named);
+        return done(topicPage);
       }
 
-      if (vector !== null && input.query !== undefined) {
-        const searched = await readSearchedItems(tx, parts, {
-          text: input.query.trim(),
-          vector,
-          limit,
-          includeHistory,
-          ...(input.subjects === undefined ? {} : { subjects: input.subjects }),
-        });
+      if (input.topics === true) {
+        const topicsPage = await readTopicsPage(tx, parts, input);
 
-        return done(searched);
+        return done(topicsPage);
       }
 
-      const listed = await readListedItems(tx, parts, input);
+      const { reason, beyondLimit, ...recalled } = await readRecalled(tx, parts, input, vector);
+      const items = await addLinkedNotes(tx, parts, tx.action, recalled.items);
 
-      return done({ kind: 'recalled', items: listed, missing: [] } as const);
+      const cut = parts.isOwner(tx.action.actor)
+        ? { items, leftOut: [] }
+        : cutRecalledItems(items, MAX_RECALL_CHARACTERS);
+
+      await writeSurfaced(tx, parts, {
+        items: cut.items,
+        reason,
+        threadID: findReadingThread(tx.action),
+      });
+
+      const leftOut = [...cut.leftOut, ...beyondLimit];
+
+      return done({
+        kind: 'recalled',
+        ...recalled,
+        items: cut.items,
+        ...(leftOut.length === 0 ? {} : { leftOut }),
+      } as const);
     },
   };
 }
 
-interface NamedRead {
-  readonly names: readonly string[];
-  readonly limit: number;
-  readonly includeHistory: boolean;
-}
-
-async function readNamedItems(
-  tx: ReadTx<MemoryScope>,
-  parts: MemoryParts,
-  read: NamedRead,
-): Promise<RecallOutput> {
-  const items: RecalledItem[] = [];
-  const missing: string[] = [];
-  const names = [...new Set(read.names)];
-
-  const lookups = await readMemoryItems(tx, parts.items, names);
-
-  for (const [index, name] of names.entries()) {
-    const lookup = lookups[index];
-
-    if (lookup?.kind !== 'found') {
-      missing.push(name);
-    } else if (items.length < read.limit) {
-      const item = await readRecalledItem(tx, parts.items, lookup, {
-        includeHistory: read.includeHistory,
-      });
-
-      items.push(item);
-    }
-  }
-
-  return { kind: 'recalled', items, missing };
-}
-
-interface SearchRead {
-  readonly text: string;
-  readonly vector: QueryVector;
-  readonly limit: number;
-  readonly includeHistory: boolean;
-  readonly subjects?: RecallInput['subjects'];
-}
-
-async function readSearchedItems(
-  tx: ReadTx<MemoryScope>,
-  parts: MemoryParts,
-  read: SearchRead,
-): Promise<RecallOutput> {
-  const visible = await readVisibleItems(tx, {
-    nowMs: tx.nowMs,
-    ...(read.subjects === undefined ? {} : { subjects: read.subjects }),
-  });
-
-  const found = parts.search.readHits({
-    text: read.text,
-    query: read.vector,
-    limit: read.limit,
-    minSimilarity: DEFAULT_MIN_SIMILARITY,
-    isVisible: (subject) => visible.has(subject.id),
-  });
-
-  const items = await readHitItems(tx, parts, found.hits, read.includeHistory);
-
-  return {
-    kind: 'recalled',
-    items,
-    missing: [],
-    searchMode: found.mode,
-    ...(found.fallback === undefined ? {} : { fallback: found.fallback }),
-  };
-}
-
-async function readListedItems(
+async function readTopicPage(
   tx: ReadTx<MemoryScope>,
   parts: MemoryParts,
   input: RecallInput,
-): Promise<RecalledItem[]> {
-  const limit = input.limit ?? DEFAULT_RECALL_LIMIT;
+  topic: string,
+): Promise<RecallOutput> {
+  const rows = await readRows(tx, parts, input.subjects);
 
-  const subjects = new Set(input.subjects ?? MEMORY_SUBJECTS);
+  const held = rows
+    .filter((row) => row.state === 'active' && isUnderTopic(row.topic, topic))
+    .toSorted(
+      (left, right) =>
+        MEMORY_SUBJECTS.indexOf(left.subject) - MEMORY_SUBJECTS.indexOf(right.subject),
+    );
 
-  const state = input.includeRetired === true ? 'any' : 'active';
+  const page = cutPage(held, input.after, parts.index.topicPage);
 
-  const heads = await parts.items.list(tx, { state });
+  // Opens the words it shows, so a forget of an item finds this answer.
+  await parts.items.readMany(
+    tx,
+    page.entries.map((row) => ({ type: MEMORY_ITEM_TYPE, id: row.itemID })),
+  );
 
-  const items: RecalledItem[] = [];
+  return {
+    kind: 'topic',
+    lines: page.entries.map((row) => ({
+      itemID: toItemID(row.itemID),
+      shortID: row.shortID,
+      gist: row.gist,
+      topic: row.topic,
+      subject: row.subject,
+      isPinned: row.isPinned,
+      version: row.version,
+    })),
+    total: held.length,
+    after: page.after,
+  };
+}
 
-  // One at a time, because the read stops at the limit and opens no item past it.
-  for (const head of heads) {
-    if (items.length >= limit) {
-      break;
-    }
+async function readRows(
+  tx: ReadTx<MemoryScope>,
+  parts: MemoryParts,
+  subjects: readonly MemorySubject[] | undefined,
+): Promise<readonly LabelRow[]> {
+  const rows = await readLabelRows(tx, parts.labels);
 
-    const lookup = await readMemoryItem(tx, parts.items, head.item.id);
+  return subjects === undefined ? rows : rows.filter((row) => subjects.includes(row.subject));
+}
 
-    if (lookup.kind === 'found' && subjects.has(lookup.item.body.subject)) {
-      const item = await readRecalledItem(tx, parts.items, lookup, {
-        includeHistory: input.includeHistory === true,
-      });
+interface Page<Entry> {
+  readonly entries: readonly Entry[];
+  readonly after: string | null;
+}
 
-      items.push(item);
-    }
+function cutPage<Entry>(
+  all: readonly Entry[],
+  after: string | undefined,
+  size: number,
+): Page<Entry> {
+  const start = after === undefined ? 0 : Number(after);
+  const end = start + size;
+
+  return { entries: all.slice(start, end), after: end < all.length ? String(end) : null };
+}
+
+async function readTopicsPage(
+  tx: ReadTx<MemoryScope>,
+  parts: MemoryParts,
+  input: RecallInput,
+): Promise<RecallOutput> {
+  const rows = await readRows(tx, parts, input.subjects);
+
+  const active = rows.filter((row) => row.state === 'active');
+  const counts = collectTopicCounts(active);
+  const page = cutPage(counts, input.after, parts.index.topicPage);
+
+  const isNamed = (row: LabelRow) =>
+    page.entries.some(
+      (count) =>
+        count.subject === row.subject && count.topic.toLowerCase() === row.topic.toLowerCase(),
+    );
+
+  // A topic's name is the words of the items under it, so a forget of one finds this answer.
+  await parts.items.readMany(
+    tx,
+    active.filter((row) => isNamed(row)).map((row) => ({ type: MEMORY_ITEM_TYPE, id: row.itemID })),
+  );
+
+  return {
+    kind: 'topics',
+    topics: page.entries.map((count) => ({ ...count })),
+    total: counts.length,
+    after: page.after,
+  };
+}
+
+interface Recalled extends Omit<z.infer<typeof recalledOutput>, 'kind' | 'leftOut'> {
+  // An item that was listed or named didn't come up by itself.
+  readonly reason: 'search' | 'named';
+
+  // the short IDs of the named items that the asked limit left no room for
+  readonly beyondLimit: readonly string[];
+}
+
+type Tx = ApplyTx<MemoryScope, NoIntent>;
+
+function readRecalled(
+  tx: Tx,
+  parts: MemoryParts,
+  input: RecallInput,
+  vector: QueryVector | null,
+): Promise<Recalled> {
+  if (input.itemIDs !== undefined) {
+    return readNamedItems(tx, parts, input, input.itemIDs);
   }
 
-  return items;
+  return vector === null || input.query === undefined
+    ? readListedItems(tx, parts, input)
+    : readSearchedItems(tx, parts, input, { text: input.query.trim(), vector });
+}
+
+async function readNamedItems(
+  tx: Tx,
+  parts: MemoryParts,
+  input: RecallInput,
+  named: readonly string[],
+): Promise<Recalled> {
+  const names = [...new Set(named)];
+
+  const lookups = await readMemoryItems(tx, parts.items, names);
+
+  const found = lookups.filter((lookup) => lookup.kind === 'found');
+  const limit = input.limit ?? found.length;
+
+  const items = await readRecalledItems(
+    tx,
+    parts,
+    found.slice(0, limit),
+    toShape(tx.action, input),
+  );
+
+  return {
+    reason: 'named',
+    items,
+    beyondLimit: found.slice(limit).map((lookup) => lookup.item.shortID),
+    missing: names.filter((_name, index) => lookups[index]?.kind !== 'found'),
+    after: null,
+  };
+}
+
+function toShape(action: ActionOrigin, input: RecallInput) {
+  return { action, includeHistory: input.includeHistory === true, describesSources: true };
+}
+
+async function readListedItems(tx: Tx, parts: MemoryParts, input: RecallInput): Promise<Recalled> {
+  const limit = input.limit ?? DEFAULT_RECALL_LIMIT;
+  const beforeSeq = input.after === undefined ? Number.POSITIVE_INFINITY : Number(input.after);
+
+  const rows = await readRows(tx, parts, input.subjects);
+
+  const listed = rows.filter(
+    (row) =>
+      (input.includeRetired === true || row.state === 'active') && row.createdSeq < beforeSeq,
+  );
+
+  const page = listed.slice(0, limit);
+
+  const lookups = await readMemoryItems(
+    tx,
+    parts.items,
+    page.map((row) => row.itemID),
+  );
+
+  const items: RecalledItem[] = await readRecalledItems(
+    tx,
+    parts,
+    lookups,
+    toShape(tx.action, input),
+  );
+
+  return {
+    reason: 'named',
+    items,
+    beyondLimit: [],
+    missing: [],
+    after: listed.length > limit ? String(page.at(-1)?.createdSeq) : null,
+  };
+}
+
+interface Search {
+  readonly text: string;
+  readonly vector: QueryVector;
+}
+
+async function readSearchedItems(
+  tx: Tx,
+  parts: MemoryParts,
+  input: RecallInput,
+  search: Search,
+): Promise<Recalled> {
+  const found = await readSearchHits(tx, parts, {
+    ...search,
+    limit: input.limit ?? DEFAULT_RECALL_LIMIT,
+    subjects: input.subjects,
+  });
+
+  const items = await readHitItems(tx, parts, found.hits, toShape(tx.action, input));
+
+  return {
+    reason: 'search',
+    items,
+    beyondLimit: [],
+    missing: [],
+    searchMode: found.mode,
+    ...(found.fallback === undefined ? {} : { fallback: found.fallback }),
+    after: null,
+  };
 }

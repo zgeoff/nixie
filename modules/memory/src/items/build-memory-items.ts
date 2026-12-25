@@ -16,6 +16,9 @@ export const itemBodySchema = z.object({
   subject: z.enum(MEMORY_SUBJECTS),
   untilMs: z.int().nullable(),
   sources: z.array(subjectRef),
+
+  // What was said when the fact came up. Only an imported fact has one.
+  quote: z.string().exactOptional(),
 });
 
 export type StoredBody = z.infer<typeof itemBodySchema>;

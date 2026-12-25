@@ -135,6 +135,44 @@ test('it folds the rule in words under the card, with a value as code and no ID'
   expect(rendered.getByText('the assistant', { selector: 'code' })).toBeInTheDocument();
 });
 
+test('it shows each line of the card in full while it offers to save a rule', () => {
+  const ctx = setupTest();
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
+        description: {
+          kind: 'drawn',
+          value: {
+            sentence: 'Remember a memory item',
+            fields: [{ label: 'Source', value: 'The spare key is with Ola.' }],
+          },
+          version: 'version-1',
+        },
+        reason: {
+          kind: 'ruling',
+          reason: {
+            text: 'no rule allows garden.water',
+            credits: [],
+            detail: {
+              always: { name: 'always garden.water', ruling: 'allow' },
+              alwaysWords: '**Allow** `garden.water`.',
+            },
+          },
+          sendID: null,
+        },
+      })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  expect(rendered.getByLabelText('Remember a permission')).toBeInTheDocument();
+  expect(rendered.getByText('The spare key is with Ola.')).toBeVisible();
+});
+
 test('it saves the rule as it came, beside the approval', async () => {
   const ctx = setupTest();
   const rule = { name: 'always garden.water', ruling: 'allow', actors: ['actor-7f3e'] };

@@ -11,6 +11,11 @@ import {
 
 export const sourceField = field.subject();
 
+export const topicField = oneLine(
+  MAX_TOPIC_LENGTH,
+  `set topic to a path such as home/garden, of 1 to ${MAX_TOPIC_LENGTH} characters`,
+);
+
 // The fields remember and edit share, each with the words a model reads.
 export const contentFields = {
   text: trimmedText('set text to the fact to remember, in a full sentence').describe(
@@ -23,6 +28,7 @@ export const contentFields = {
     ),
   sourceIDs: z
     .array(sourceField)
+    .min(1, { error: 'set sourceIDs to the short ID of what this item came from' })
     .max(MAX_CITED_SOURCES, {
       error: `set sourceIDs to at most ${MAX_CITED_SOURCES} short IDs of what this item came from`,
     })
@@ -30,24 +36,15 @@ export const contentFields = {
       'The IDs of what the fact came from, such as the message {{ owner.name }} typed it in or a note, so {{ owner.name }} can check the memory against its source. Name only IDs you have seen.',
     ),
   until: field.time().nullable(),
-  gist: z
-    .string()
-    .max(MAX_GIST_LENGTH, {
-      error: `set gist to one line of at most ${MAX_GIST_LENGTH} characters`,
-    })
-    .transform((gist) => gist.trim())
-    .describe(
-      'One line, up to 200 characters, that tells the item apart in a list, such as "library opening hours".',
-    ),
-  topic: z
-    .string()
-    .max(MAX_TOPIC_LENGTH, {
-      error: `set topic to a path such as home/garden, of at most ${MAX_TOPIC_LENGTH} characters`,
-    })
-    .transform((topic) => topic.trim().toLowerCase())
-    .describe(
-      'A path that groups the item with others, up to 100 characters, such as home/garden. Reuse a topic when one fits, and make a new one when none does.',
-    ),
+  gist: oneLine(
+    MAX_GIST_LENGTH,
+    `set gist to one line of 1 to ${MAX_GIST_LENGTH} characters`,
+  ).describe(
+    'One line, up to 80 characters, that tells the item apart in a list, such as "library opening hours".',
+  ),
+  topic: topicField.describe(
+    'A path that groups the item with others, up to 40 characters, such as home/garden. Reuse a topic when one fits, and make a new one when none does.',
+  ),
   triggers: z
     .array(
       z
@@ -62,9 +59,23 @@ export const contentFields = {
       error: `set triggers to at most ${MAX_TRIGGERS} phrases of at most ${MAX_TRIGGER_LENGTH} characters`,
     })
     .describe(
-      'Up to 10 phrases that bring the item to mind when a message mentions them, such as ["dentist"]. Pass only phrases specific to the item, because a broad one such as "home" fits far too many turns.',
+      'Up to 5 phrases that bring the item to mind when a message mentions them, such as ["dentist"]. Pass only phrases specific to the item, because a broad one such as "home" fits far too many turns.',
     ),
 };
+
+function trimmedText(error: string) {
+  return z
+    .string()
+    .transform((text) => text.trim())
+    .refine((text) => text !== '', { error });
+}
+
+function oneLine(limit: number, error: string) {
+  return z
+    .string()
+    .transform((text) => text.trim())
+    .refine((text) => text !== '' && text.length <= limit && !/[\n\r]/u.test(text), { error });
+}
 
 export const itemIDField = field
   .id('memory.item')
@@ -76,10 +87,3 @@ export const versionField = z
   .describe(
     'The version memory_recall shows for the item, such as 2. The call is refused when the item has changed since.',
   );
-
-function trimmedText(error: string) {
-  return z
-    .string()
-    .transform((text) => text.trim())
-    .refine((text) => text !== '', { error });
-}
