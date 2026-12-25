@@ -48,6 +48,7 @@ test('it reads again each list and record that a forget can take words from, onc
     'devices.list',
     'devices.list-passkeys',
     'devices.read-lock',
+    'google.read-setup',
     'health.read',
     'images.read-settings',
     'models.read',
@@ -56,6 +57,8 @@ test('it reads again each list and record that a forget can take words from, onc
     'spending.list-charges',
     'spending.read',
     'tasks.read-wake-limit',
+    'texts.connect',
+    'texts.read-number',
     'vault.set-up-lock',
     'web.connection',
   ]);
