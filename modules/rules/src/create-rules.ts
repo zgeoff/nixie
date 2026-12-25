@@ -15,7 +15,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildChangeRule } from './change/build-change-rule.ts';
 import { createRuleItems } from './change/create-rule-items.ts';
-import { READ_IMPACT } from './constants.ts';
+import { LATER_TIMES, READ_IMPACT } from './constants.ts';
 import { buildTestRules } from './draft/build-test-rules.ts';
 import { buildGrantRules } from './grant/build-grant-rules.ts';
 import { buildOfferWorker } from './grant/build-offer-worker.ts';
@@ -73,6 +73,7 @@ import {
   missingSchema,
   ruleIDSchema,
 } from './schema/constants.ts';
+import type { LaterTimes } from './schema/constants.ts';
 import { ruleBodySchema } from './schema/rule-body-schema.ts';
 import type { RulesScope, RulesTables } from './schema/rules-tables.ts';
 import { buildSuggestRule } from './suggest/build-suggest-rule.ts';
@@ -86,6 +87,7 @@ import { readListed } from './tables/read-listed.ts';
 import { readRuleRef } from './tables/read-rule-ref.ts';
 import { readWriters } from './tables/read-writers.ts';
 import type { InstalledNames, RuleBody, StoredRule } from './types.ts';
+import { buildReadLaterTimes } from './waiting/build-read-later-times.ts';
 import { pickWaiting } from './waiting/pick-waiting.ts';
 import type { WaitingRead } from './waiting/pick-waiting.ts';
 
@@ -119,6 +121,9 @@ export interface RulesOptions {
 
   // when several alike approvals suggest a rule; left out, nixie suggests none
   readonly suggest?: SuggestOptions;
+
+  // the times a card offers when you put it off; left out, an hour, 18:00 and 08:00
+  readonly laterTimes?: LaterTimes;
 
   // how the feature reads the cards that wait, and the operations whose cards never count, such as the
   // one that would tell you of them; left out, nothing waits
@@ -361,6 +366,8 @@ export function createRules(options: RulesOptions) {
         );
       },
     }),
+
+    'rules.read-later-times': kit.operation(buildReadLaterTimes(options.laterTimes ?? LATER_TIMES)),
 
     'rules.history': kit.operation({
       description: 'Lists every version of one rule, oldest first.',

@@ -188,6 +188,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
     'rules.change',
     'rules.list',
     'rules.history',
+    'rules.read-later-times',
     'rules.test',
     'market.open',
     'wallet.add-card',
@@ -420,6 +421,16 @@ test('it refuses an action a deny rule matches, crediting the rule at its versio
         detail: { deniedBy: [{ rule: 'no notes' }] },
       },
     },
+  });
+});
+
+test('it offers an hour, 18:00 and 08:00 for a card you put off, when the distribution sets no times', async () => {
+  const ctx = await setupTest();
+  const times = await ctx.owner.act('rules.read-later-times', {});
+
+  expect(times).toMatchObject({
+    kind: 'done',
+    value: { afterMinutes: 60, eveningAt: '18:00', morningAt: '08:00' },
   });
 });
 

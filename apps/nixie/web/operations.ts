@@ -4372,6 +4372,18 @@ declare module '@heynixie/contract' {
       };
     };
 
+    // Returns the times that a card offers when you put it off.
+    // effects: rules.read-later-times
+    readonly 'rules.read-later-times': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly afterMinutes: number;
+        readonly eveningAt: string;
+        readonly morningAt: string;
+      };
+      readonly refusal: never;
+    };
+
     // Takes back the rules that one approved card wrote, and returns the rules it changed. A rule that was changed since, so that taking it back is not safe, stays, and is returned as left.
     // effects: rules.take-back-grant
     readonly 'rules.take-back-grant': {

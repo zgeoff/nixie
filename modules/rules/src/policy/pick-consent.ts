@@ -47,6 +47,7 @@ export function pickConsent(consent: ConsentOptions, facts: ConsentFacts): Rulin
         ? standing
         : pickTapRuling(consent, input, {
             presence: answer.presence,
+            isRecent: consent.recentWithoutTap?.includes(answer.answeredBy.id) ?? false,
             text: `${answerer} approved it`,
           });
     })
@@ -81,6 +82,9 @@ function buildAllow(text: string): Ruling {
 interface Press {
   readonly presence: Presence | null;
 
+  // whether the press itself counts as a recent tap
+  readonly isRecent?: boolean;
+
   // what the record says when the action goes through
   readonly text: string;
 }
@@ -88,7 +92,11 @@ interface Press {
 function pickTapRuling(consent: ConsentOptions, input: PolicyInput, press: Press): Ruling {
   const level = pickInputTap(consent, input);
 
-  if (level === 'none' || (press.presence !== null && consent.isPresent(press.presence, level))) {
+  if (
+    level === 'none' ||
+    (level === 'recent' && press.isRecent === true) ||
+    (press.presence !== null && consent.isPresent(press.presence, level))
+  ) {
     return buildAllow(press.text);
   }
 
