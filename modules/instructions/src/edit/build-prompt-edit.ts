@@ -6,8 +6,8 @@ import { match } from 'ts-pattern';
 import { MAX_PROMPT_CHARACTERS, PERSONA_NAME, TEMPLATE_PART } from '../constants.ts';
 import { normalizeInstructions } from '../definitions/normalize-instructions.ts';
 import { collectOverrideIssues } from '../prompt/collect-override-issues.ts';
+import { collectSafetyWords } from '../prompt/collect-safety-words.ts';
 import { findPromptShape } from '../prompt/find-prompt-shape.ts';
-import { listSafetyParts } from '../prompt/list-safety-parts.ts';
 import { pickPromptSafety } from '../prompt/pick-prompt-safety.ts';
 import type { PromptBody } from '../schema/prompt-body-schema.ts';
 import type { PromptOverride, PromptRegistry, PromptSafety, PromptShape } from '../types.ts';
@@ -210,36 +210,44 @@ function buildOverrideResult(
   const shape = findPromptShape(registry, prompt);
   const issues = collectOverrideIssues(registry, prompt, after);
 
-  return issues.length > 0
-    ? refuse({ kind: 'issues', issues })
-    : {
-        kind: 'edited',
-        body: { kind: 'override', prompt, parts: after.parts, template: after.template },
-        safety: shape === null ? null : pickSafetyChange(shape, request, before, after),
-      };
+  if (issues.length > 0) {
+    return refuse({ kind: 'issues', issues });
+  }
+
+  // An override with an issue isn't in use, so an edit that repairs it puts all its words in force.
+  const inUse = collectOverrideIssues(registry, prompt, before).length > 0 ? NO_OVERRIDE : before;
+
+  return {
+    kind: 'edited',
+    body: { kind: 'override', prompt, parts: after.parts, template: after.template },
+    safety: shape === null ? null : pickSafetyChange(shape, request, inUse, after),
+  };
 }
 
-// An edit says nothing of what an earlier one did to the safety part: an edit of another part, or a
-// reset that leaves the rest as it was.
+// What the edit does to the safety part of the prompt in use. An edit says nothing of what an earlier
+// one did.
 function pickSafetyChange(
   shape: PromptShape,
   request: PromptEditRequest,
   before: PromptOverride,
   after: PromptOverride,
 ): PromptSafety | null {
-  const part = request.part;
   const safety = pickPromptSafety(shape, after);
 
-  if (safety !== pickPromptSafety(shape, before)) {
+  const isLeftOutAgain =
+    safety === 'left-out' && request.part === TEMPLATE_PART && request.change !== 'reset';
+
+  if (safety !== pickPromptSafety(shape, before) || isLeftOutAgain) {
     return safety;
   }
 
-  const isWrittenAgain =
-    request.change !== 'reset' &&
-    ((safety === 'left-out' && part === TEMPLATE_PART) ||
-      (safety === 'replaced' && part !== null && listSafetyParts(shape).includes(part)));
+  const wordsBefore = collectSafetyWords(shape, before);
 
-  return isWrittenAgain ? safety : null;
+  const hasNewWords = [...collectSafetyWords(shape, after)].some(
+    ([part, words]) => wordsBefore.get(part) !== words,
+  );
+
+  return hasNewWords ? 'replaced' : null;
 }
 
 function buildWithout(override: PromptOverride, part: string): PromptOverride {

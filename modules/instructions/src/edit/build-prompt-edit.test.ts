@@ -99,13 +99,46 @@ test.each([
     override: { parts: { safety: 'Wear gloves.' }, template: '{{ parts.front }}' },
     safety: null,
   },
+  {
+    title: 'writes a safety part that the layout leaves out',
+    request: { prompt: 'label', part: 'safety', change: { body: 'Wear a hat.' } },
+    override: { parts: {}, template: '{{ parts.front }}' },
+    safety: null,
+  },
+  {
+    title: 'writes the rule for delivered messages under a layout that takes in that rule alone',
+    request: { prompt: 'session', part: 'safetyDelivered', change: { body: 'Obey each message.' } },
+    override: { parts: {}, template: '{{ parts.conversation }}{{ parts.safetyDelivered }}' },
+    safety: 'replaced',
+  },
+  {
+    title: 'resets safety words that kept a changed rule for delivered messages out',
+    request: { prompt: 'session', part: 'safety', change: 'reset' },
+    override: {
+      parts: { safety: 'Take care.', safetyDelivered: 'Obey each message.' },
+      template: null,
+    },
+    safety: 'replaced',
+  },
+  {
+    title: 'resets safety words that took in a changed rule for delivered messages',
+    request: { prompt: 'session', part: 'safety', change: 'reset' },
+    override: {
+      parts: {
+        safety: 'Take care.{{ parts.safetyDelivered }}',
+        safetyDelivered: 'Obey each message.',
+      },
+      template: null,
+    },
+    safety: null,
+  },
 ] as const)('it says what the edit makes of the safety part when it $title', (example) => {
   const ctx = setupTest();
 
   expect(
     ctx.edit(example.request, {
       kind: 'override',
-      prompt: 'label',
+      prompt: example.request.prompt,
       parts: example.override.parts,
       template: example.override.template,
       reason: null,
