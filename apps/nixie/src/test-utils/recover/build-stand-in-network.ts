@@ -76,11 +76,12 @@ export function buildStandInNetwork(
   };
 }
 
-// A path that starts with two slashes would name a host of its own, so only the origin changes.
+// A path that starts with two slashes would name a host of its own, so it is set as a path. One
+// server can stand in for several origins, each under a path of its own.
 function toStandIn(standIn: string, asked: URL): URL {
   const address = new URL(standIn);
 
-  address.pathname = asked.pathname;
+  address.pathname = `${address.pathname.replace(/\/$/u, '')}${asked.pathname}`;
   address.search = asked.search;
 
   return address;

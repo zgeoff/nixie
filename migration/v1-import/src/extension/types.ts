@@ -106,6 +106,10 @@ export interface ImportReport {
   // message that has no words, or what stays there after you forget the item it names. The manifest
   // lists each one, so nothing goes out of sight unsaid.
   readonly unseen?: readonly Unseen[];
+
+  // What the owner has to do before v2 can use what came over, in the order to do it, such as a
+  // client to set. The manifest lists each one among its follow-ups. Name things by ID.
+  readonly byHand?: readonly string[];
 }
 
 export interface Unseen {

@@ -28,6 +28,11 @@ export function describeScreensRefusal(refusal: ScreensRefusal): string {
       (it) => `An address at ${it.site} holds a secret, so no page may fetch it.`,
     )
     .with(
+      { kind: 'private-site' },
+      (it) =>
+        `A page can't fetch from ${it.site}, because it may read only sites on the internet. Take the source out of the manifest.`,
+    )
+    .with(
       { kind: 'stale' },
       (it) => `It has changed since. Its newest revision is ${String(it.revision)}.`,
     )
@@ -50,7 +55,8 @@ export function describeScreensRefusal(refusal: ScreensRefusal): string {
     )
     .with(
       { kind: 'in-use' },
-      () => 'It is still on a screen or in a saved layout. Take it out of each place first.',
+      () =>
+        'It is still in use. Take each instance off its screens and out of its saved layouts, then retire it, before you retire or forget the widget.',
     )
     .with({ kind: 'list-changed' }, () => 'The widget changed since you looked. Look again.')
     .with({ kind: 'not-shown-now' }, () => 'The screen shows something else by now.')

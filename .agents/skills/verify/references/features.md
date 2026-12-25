@@ -37,6 +37,7 @@
 - [notifications](feature-notifications.md): Tell a browser that something waits, and stay silent
   while you look
 - [web](feature-web.md): Set the search key, search the web and read a page
+- [google](feature-google.md): Connect a Google account, and use its mail, calendar and files
 - [pause](feature-pause.md): Pause nixie from any page, and resume it
 - [backups](feature-backups.md): Hear when a backup fails or is late, and go back to an earlier hour
 - [failures](feature-failures.md): See what keeps failing, and that it recovered
