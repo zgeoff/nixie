@@ -347,8 +347,9 @@ assistant's.
 
 ## How it's built
 
-Built: every operation, the layers, the checks, the list, the gate, the switches, the page, the line
-in the conversation and the files of a skill in a code run. The import from v1 works like this:
+The built parts are every operation, the layers, the checks, the list, the gate, the switches, the
+page, the line in the conversation and the files of a skill in a code run. The import from v1 works
+like this:
 
 - It brings every skill of yours, and switches off one that v1's list for the conversation doesn't
   name, so a task that names it keeps it.

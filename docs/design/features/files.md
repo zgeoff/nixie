@@ -89,9 +89,9 @@ The page is wired by `filesModule`, which `apps/web/src/modules/index.ts` alread
 
 Where a file came from is a line from each web module's `describeFile`, and its mark comes from
 `markFiles`, both in the [web client](../core/web-client.md#the-list-of-pages). So the files module
-names no other feature. The code module gives the mark, the line on the tile that a forget takes the
-whole code run, and that forget. Tasks says "From the task “Seed order”". Its link goes to that
-task's page in [tasks](tasks.md), `/tasks/$taskID`.
+names no other feature. The code module gives the mark, the forget of a whole code run, and the
+tile's line about that forget. Tasks says "From the task “Seed order”". Its link goes to that task's
+page in [tasks](tasks.md), `/tasks/$taskID`.
 
 `files.list` leaves out a file whose record is damaged, as in v1, so a page can hold fewer than 30
 files and still have a next one. It leaves out what you uploaded. An image that doesn't decode shows
@@ -125,8 +125,8 @@ The assistant has no tool for this list. It reaches a file by the ID that it rea
 
 ## How it's built
 
-All of it is built but the page that a task's file links to, which [tasks](tasks.md) is to add. A
-read of `files.list` that names a `file` or a `madeWith` also gets your uploads and damaged files,
+All of it is built, except the page that a task's file links to, which [tasks](tasks.md) is to add.
+A read of `files.list` that names a `file` or a `madeWith` also gets your uploads and damaged files,
 because the forget of a message and the names on cards look single files up.
 
 These v1 tests hold the behaviour that v2 carries over:

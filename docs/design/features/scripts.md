@@ -7,8 +7,8 @@ watering only the dry beds. You see each code run and each action of a script on
 and your rules decide each one.
 
 This page is mostly about code runs, which are the feature `code`. They come from v1 and are built.
-Two inputs wait for the feature that owns them: a note, and a fetched page. What is marked `NEW`
-isn't built.
+Notes and fetched pages wait, as inputs, for the features that own them. What is marked `NEW` isn't
+built.
 
 Scripts are built, and nothing of them is left to port, because v1 has none.
 [Scripts](../../architecture/scripts.md) says how they work.
@@ -49,9 +49,9 @@ await act('code.read-sent', { fileIDs: ['fle_9c2e', 'fle_3k9a'] }); // => { sent
   one place, so `fileID` names either.
 - **A forgotten file gets the same answer as an unknown one.** The assistant hears that the ID "is
   no ID nixie knows", as for every forgotten item. For a file that nixie still holds but that isn't
-  the asker's, it hears that the file isn't open to it and may have been forgotten. The ID of
-  anything but a file gets an answer that says so. So a thread that guesses an ID can learn that it
-  exists, and never what it names or whose it is.
+  the asker's, it hears that the file isn't open to it and may have been forgotten. For an ID that
+  isn't a file's, it hears that the ID "is the ID of something else". So a thread that guesses an ID
+  can learn that it exists, and never what it names or whose it is.
 - **A forget during a code run lets the program end, and then keeps nothing of it,** when the
   forgotten thing was an input. v1 destroys the sandbox when you forget the conversation, and nixie
   still does that when you forget or stop the thread that asked. In v2 a forget takes one item, so
@@ -277,8 +277,8 @@ The tables `code_runs` and `code_outputs` hold IDs alone, apart from the column 
 
 **Kept streams.** `code.ran` has the clear field `streams`, the IDs from `files` that are kept
 streams. The column `is_stream` of `code_outputs` marks them, and `code.send-file` reads it to
-refuse one. Every `code.ran` and `code.run-imported` event holds the field, and it is empty for no
-kept stream. The import marks v1's kept streams too, and leaves them off the Files page with
+refuse one. Every `code.ran` and `code.run-imported` event holds the field, and it is empty when no
+stream was kept. The import marks v1's kept streams too, and leaves them off the Files page with
 `isListed: false`. It makes each one a copy of the files and notes that v1's record of the call
 names. It brings no page or stored image of v1, so there is nothing to forget there. The record
 names a skill by its name alone, so a forget of a skill leaves an imported stream. An imported code
@@ -346,7 +346,8 @@ feature handles scripts by itself.
 
 ## How it's built
 
-Built: everything on this page but the inputs that wait for another feature. The steps left:
+Everything on this page is built, except the inputs that wait for another feature. These steps are
+left:
 
 1. **Notes.** Pass `notes`, once the notebook has `readText`.
 2. **Pages.** Pass `pages`, once web search and fetch has `readPageText`.

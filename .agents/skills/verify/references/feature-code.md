@@ -72,8 +72,9 @@ bun verify browser snapshot --until-text 'I read the kite skill.'
 bun verify model input
 ```
 
-Then switch the skill off on `/skills`, and queue the same program with other words in `--text`. The
-result in `model input` says `No skill kites is on your skill list.`
+Then switch the skill off on `/skills`. Queue the same program with other words in `--text`, and
+send another message. Expect `No skill kites is on your skill list.` in the result that
+`model input` prints.
 
 To check a program that fails, end it with `exit 3`, and read the exit code with
 `bun verify model input`.

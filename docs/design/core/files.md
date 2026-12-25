@@ -311,7 +311,7 @@ holds the photo, so it uploads again and sends the same message.
 - No table holds a file name. The list opens the sealed records of one page, in one read.
 - A list leaves out what you uploaded, and a file whose record is damaged. The rest of the page
   still loads, and can hold fewer files than its limit. A read that names a `file` or `madeWith`
-  gives both, a damaged one with no name.
+  gives your uploads and damaged files too, with no name on a damaged one.
 - A forgotten file leaves the list in the same transaction, and a page that ends at one still has a
   valid `next`.
 - The projection's version goes from 1 to 2, so the first start after the upgrade fills the columns
