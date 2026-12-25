@@ -74,8 +74,8 @@ await act('vault.read-lock', {});
 // The distribution says what each operation opens. A missing line opens nothing.
 const vault = createVault({
   clock,
-  isPasskeyLive: signedIn.isPasskeyLive,
-  hasPasskeyEnded: signedIn.hasPasskeyEnded, // no for one that nixie holds no record of
+  isPasskeyLive: devices.isPasskeyLive,
+  hasPasskeyEnded: devices.hasPasskeyEnded, // no for one that nixie holds no record of
   readAskedAction: ports.readAskedAction, // finds an action, or the one behind a card
   readActionWork: ports.readActionWork, // says whether an action ended, and what it works for
   opens: { 'wallet.pay': wallet.readRefsToOpen }, // WiredReadPort<[input: unknown], readonly string[]>

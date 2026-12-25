@@ -2,7 +2,7 @@ import { P, match } from 'ts-pattern';
 import { ActionFailureError } from '../act/action-failure-error.ts';
 import { NoAnswerError } from '../act/no-answer-error.ts';
 import { TapEndError } from '../act/tap-end-error.ts';
-import { describeUnfinished } from '../errors/describe-call-error.ts';
+import { describeUnfinished } from '../errors/describe-request-error.ts';
 import type { UnfinishedResult } from '../types.ts';
 
 const notSaved = 'Approved, but nixie did not save the rule';

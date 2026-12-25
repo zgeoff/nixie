@@ -6,7 +6,7 @@ import { typeKey } from '../../messages/type-key.ts';
 import type { Recent, ThreadsScope } from '../../types.ts';
 import type { KnownTriggers } from '../collect-triggers.ts';
 import { pickEndTooNearAtMs } from '../pick-end-too-near-at-ms.ts';
-import { pickTooLateAtMs } from '../pick-too-late-at-ms.ts';
+import { pickExpiresAtMs } from '../pick-expires-at-ms.ts';
 import { readThreadDraft } from '../read-thread-draft.ts';
 import type { ThreadWait } from '../read-thread-draft.ts';
 import { readWaitRefusal } from '../read-wait-refusal.ts';
@@ -150,7 +150,7 @@ function toInvalid(refused: RefusedField): InvalidInput {
 
 // When the wait can no longer be set, because its time has come or its end is too near, or null.
 function pickWaitExpiry(known: KnownTriggers, wait: ThreadWait): number | null {
-  const tooLateAtMs = pickTooLateAtMs(known, wait.when);
+  const tooLateAtMs = pickExpiresAtMs(known, wait.when);
   const endTooNearAtMs = pickEndTooNearAtMs(wait);
 
   return tooLateAtMs === null || endTooNearAtMs === null

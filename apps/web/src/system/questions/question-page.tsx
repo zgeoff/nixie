@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
-import { describeCallError } from '../errors/describe-call-error.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { isPutOff } from './is-put-off.ts';
@@ -32,7 +32,7 @@ export function QuestionPage(props: QuestionPageProps): ReactNode {
         <p className={pageStyles.muted}>Loading the action…</p>
       ) : null}
       {page.error === null ? null : (
-        <p role="alert">The action did not load. {describeCallError(page.error)}</p>
+        <p role="alert">The action did not load. {describeRequestError(page.error)}</p>
       )}
       {card === undefined ? null : (
         <QuestionCard

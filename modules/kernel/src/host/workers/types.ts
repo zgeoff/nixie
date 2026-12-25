@@ -19,8 +19,8 @@ export interface Worker<S extends Scope> {
 
   // Runs while all of nixie is held. Set it only on a worker that acts for nobody, such as one that
   // tidies nixie's own data or finishes what the user is doing on a page. Every other worker waits.
-  // 'paused' goes on in a pause, and waits in a restored store, for one that needs its network.
-  readonly runsWhileHeld?: true | 'paused';
+  // 'only-a-pause', for one that needs its network, goes on in a pause and waits after a restore.
+  readonly runsWhileHeld?: true | 'only-a-pause';
 
   // Does the worker's work again once a transaction commits that appended one of these kinds, or
   // appended or erased an event of one of these subject types, except one its own work wrote. kinds

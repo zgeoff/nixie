@@ -1,4 +1,4 @@
-import { useKey } from '@heynixie/kernel';
+import { serviceUseMark } from '@heynixie/kernel';
 import type { OwnerSearch, SearchDeclaration } from '../types.ts';
 import { SEARCH_SERVICE, attachKey } from './attach-key.ts';
 import type { Attachable, SearchBinding } from './attach-key.ts';
@@ -21,7 +21,7 @@ export type SearchQueries = Pick<OwnerSearch, 'encodeQuery' | 'readHits'>;
 
 export interface SearchUse extends SearchQueries, Attachable {
   readonly service: typeof SEARCH_SERVICE;
-  readonly [useKey]: { readonly bind: (binding: SearchBinding) => () => void };
+  readonly [serviceUseMark]: { readonly bind: (binding: SearchBinding) => () => void };
 }
 
 // Makes a feature's own events searchable. Search feeds the index from them, and keeps its vectors
@@ -51,7 +51,7 @@ export function createSearchUse(options: SearchUseOptions): SearchUse {
       },
       readBinding: () => readInstalled(installed.binding),
     },
-    [useKey]: {
+    [serviceUseMark]: {
       bind: (binding) => {
         installed.binding = binding;
 

@@ -197,7 +197,7 @@ function toNotRunWords(result: z.output<typeof resultSchema>): string {
     return reason;
   }
 
-  return reason.detail?.level === 'fresh'
+  return reason.detail?.level === 'every-time'
     ? 'this card takes a passkey tap of its own, so answer it in the browser'
     : reason.text;
 }

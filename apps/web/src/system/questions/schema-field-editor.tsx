@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
-import { describeCallError } from '../errors/describe-call-error.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
 import { isSameValue } from '../utils/is-same-value.ts';
 import { pickField } from '../utils/pick-field.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
@@ -40,7 +40,7 @@ export function SchemaFieldEditor(props: SchemaFieldEditorProps): ReactNode {
   });
 
   if (read.isError) {
-    return <p role="alert">This did not load. {describeCallError(read.error)}</p>;
+    return <p role="alert">This did not load. {describeRequestError(read.error)}</p>;
   }
 
   if (read.data === undefined || zone === null) {

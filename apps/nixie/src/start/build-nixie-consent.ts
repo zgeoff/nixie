@@ -36,7 +36,7 @@ export function buildNixieConsent(
     alwaysAsk: ALWAYS_ASK,
     neverAsk: CONTEXT_OPERATIONS,
     neverStanding: ONE_PRESS_EFFECTS,
-    neverNamed: ['tasks.run'],
+    leftOutOfOfferedRules: ['tasks.run'],
     tapLevels: taps.canTap ? TAP_LEVELS : 'none',
     recentWithoutTap: [actors.host.id],
     isPresent: taps.isPresent,

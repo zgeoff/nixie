@@ -9,7 +9,7 @@ import { pickField } from '../utils/pick-field.ts';
 
 // A failed call in the owner's words, from the API's answer and never from a model. Each one says
 // what the owner can do next.
-export function describeCallError(error: unknown): string {
+export function describeRequestError(error: unknown): string {
   if (error instanceof ActionFailureError) {
     return describeUnfinished(error.result);
   }

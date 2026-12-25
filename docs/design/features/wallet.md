@@ -129,7 +129,7 @@ createVault({ opens: { 'wallet.pay': (wired, input) => wallet.readRefsToOpen(wir
 
 // Consent. A payment with no exchange rate asks by itself, in the core.
 alwaysAsk: ['wallet.repeat-unconfirmed', 'wallet.unclear-total', 'wallet.open-locked'],
-tapLevels: { 'wallet.open-locked': 'fresh' },
+tapLevels: { 'wallet.open-locked': 'every-time' },
 
 // Starter rules.
 { name: 'allow-spending', ruling: 'allow', effects: ['wallet.pay'] },

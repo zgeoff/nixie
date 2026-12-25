@@ -108,7 +108,7 @@ const kit = defineFeature<ComputerTables>()({
       image: options.image,
       limits: options.limits,
       network: 'public',
-      tunnels: 'browser', // the one account whose pages are encrypted
+      tunnelAccount: 'browser', // the one account whose pages are encrypted
       idleMs: 3 * 60_000, // the worker stay-awake holds it for longer
       carryOver: copyDisk, // the profile and the files, without the browser's caches
     }),
