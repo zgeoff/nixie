@@ -1,3 +1,4 @@
+import { PAGE_ERROR_CHARS } from '@heynixie/screen-page';
 import type { DrawnError } from './constants.ts';
 
 export interface PreviewErrors {
@@ -18,8 +19,17 @@ export function collectPreviewErrors(errors: PreviewErrors): DrawnError[] {
   const added = errors.drawn.filter(
     (error) =>
       (error.region === null || !errors.openRegions.has(error.region)) &&
-      !errors.known.some((one) => one.region === error.region && one.message === error.message),
+      !errors.known.some(
+        (one) =>
+          one.region === error.region && toComparable(one.message) === toComparable(error.message),
+      ),
   );
 
   return [...errors.known, ...added];
+}
+
+// The screen cuts a long message, which the drawing sends whole. The lines after the first hold the
+// addresses of the code, which differ between the two.
+function toComparable(message: string): string {
+  return message.slice(0, PAGE_ERROR_CHARS).split('\n', 1).join('');
 }

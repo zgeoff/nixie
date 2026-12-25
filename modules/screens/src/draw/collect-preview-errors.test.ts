@@ -40,6 +40,22 @@ test.each([
     ],
   },
   {
+    title: 'one error for a closed page whose long message the screen cut',
+    known: [{ region: 'main', message: 'e'.repeat(1000) }],
+    drawn: [{ region: 'main', message: 'e'.repeat(1200) }],
+    openRegions: [],
+    expected: [{ region: 'main', message: 'e'.repeat(1000) }],
+  },
+  {
+    title: 'one error for a closed page whose code has another address in the drawing',
+    known: [{ region: 'main', message: 'Error: no tide\n    at /rpc/pages/screens/k4/draw.js:3' }],
+    drawn: [{ region: 'main', message: 'Error: no tide\n    at /rpc/pages/screens/0/draw.js:3' }],
+    openRegions: [],
+    expected: [
+      { region: 'main', message: 'Error: no tide\n    at /rpc/pages/screens/k4/draw.js:3' },
+    ],
+  },
+  {
     title: 'each error of a widget that is on no screen',
     known: [{ region: null, message: 'gone.js is missing' }],
     drawn: [{ region: 'widget', message: 'tide is not defined' }],
