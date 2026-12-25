@@ -184,9 +184,10 @@ async function setupTest() {
     {
       threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName: 'your human',
+      startsLoaded: 'all',
       triggers: (_wired, threadID) => Promise.resolve(listed.get(threadID) ?? []),
     },
-    [createToolSurface({ startsLoaded: 'all' })],
+    [createToolSurface()],
   );
 
   const openTools = (host: typeof first) =>

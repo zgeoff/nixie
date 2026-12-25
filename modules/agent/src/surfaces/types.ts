@@ -92,6 +92,14 @@ export interface WordingOptions {
   readonly listShownItems?: ListShownItems;
 }
 
+// The operations that every surface shows from the start, by full name, and a model finds the rest. One
+// that isn't installed counts for nothing, and one that takes a trigger is refused.
+export type StartsLoaded = 'all' | readonly string[];
+
+export interface SurfaceOptions extends WordingOptions {
+  readonly startsLoaded: StartsLoaded;
+}
+
 // What the words and the tools read of nixie once it starts.
 export interface WordsHost extends Pick<ServiceContext, 'shortIDs' | 'findOperation'> {
   readonly clock: Pick<ServiceContext['clock'], 'now'>;
@@ -119,13 +127,22 @@ export interface SurfaceHost extends Omit<WordsHost, 'log'> {
   readonly renderForm: (listing: Listing) => string;
 }
 
-// An operation that a thread is offered now, under the name and the words the distribution gives it.
+// An operation that a thread is offered now.
 export interface OfferedOperation {
-  // With each trigger field filled with what the thread may wait for now.
   readonly listing: Listing;
 
-  // A filled field no longer says that it takes a trigger.
-  readonly takesTrigger: boolean;
+  // Whether a surface shows it from the start, or leaves it for the model to find.
+  readonly startsLoaded: boolean;
+}
+
+// The operations that one feature or one connected server gives a thread.
+export interface OfferedArea {
+  readonly name: string;
+
+  // One line that says what it is, or null when it gives none.
+  readonly about: string | null;
+  readonly isFromOutside: boolean;
+  readonly listings: readonly Listing[];
 }
 
 export interface NamedOperation {
@@ -151,9 +168,10 @@ export interface ToolRunOptions {
 // itself. It acts through runToolUse alone, so nothing gets past the instruction gate.
 export interface SurfaceStep extends Pick<ToolStep, 'thread' | 'stopped'> {
   // What the thread is offered now, as the kernel lists it.
-  readonly listOperations: (wired: WiredRead) => Promise<readonly Listing[]>;
+  readonly listOperations: (wired: WiredRead) => Promise<readonly OfferedOperation[]>;
 
-  // The same in the distribution's words, by tool name, so two reads of one list are equal.
+  // The same under the names and the words the distribution gives them, with each trigger field filled
+  // with what the thread may wait for now. They come by tool name, so two reads of one list are equal.
   readonly readOffered: (wired: WiredRead) => Promise<readonly OfferedOperation[]>;
 
   // The operation behind a name that a model uses, or null when the surface has no such tool.
@@ -209,6 +227,11 @@ export interface SurfaceParts {
   readonly options: WordingOptions;
   readonly faults: WordingFaults;
   readonly tools: ToolWords;
+}
+
+// What marks each operation that a thread is offered.
+export interface OfferingParts extends SurfaceParts {
+  readonly startsLoaded: StartsLoaded;
 }
 
 // Who reads the words, and the transaction and the zone to read in.

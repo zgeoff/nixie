@@ -279,8 +279,7 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
   floor passes. The receipt says `failed`.
 - It publishes a set only when its marker is there, its checksums match and its number is above the
   floor. When it can't read the floor, it publishes nothing.
-- Each snapshot carries its publish number, log position and lines of history as tags, with the
-  number of its set and why nixie staged it. Its time is when nixie staged the set.
+- Each snapshot carries its publish number, log position and lines of history as tags.
 - `job.lock` is a lock on the open file, which the system frees when its holder dies. The file being
   there means nothing.
 - A fetch refuses data that the newest keys don't fit, and names data that they do. On any failure
@@ -449,7 +448,7 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 
 ## Out of scope
 
-- Which storage the job writes to, how to look after its credentials, and the backups page.
+- Which storage the job writes to, how to look after its credentials, and what the web client shows.
 
 ## Build order
 

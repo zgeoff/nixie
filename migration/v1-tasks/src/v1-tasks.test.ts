@@ -75,6 +75,7 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
     findPrice: () => Promise.resolve(null),
     hasPrices: () => Promise.resolve(false),
     wakeLimit: 20,
+    rules: null,
   });
 
   const timing = createTime({
