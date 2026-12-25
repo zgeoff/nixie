@@ -19,7 +19,8 @@ nixie isn't ready.
 
 ## How to drive it
 
-Make nixie read its disk as nearly full, with no real disk filled. Then set it back:
+Make nixie read its disk as nearly full, with no real disk filled. Then set it back. For a plan that
+needs a new sign-in, wait for "needs a new sign-in" in the last command, in place of "signed in":
 
 ```wringer
 bun verify action disk --state full

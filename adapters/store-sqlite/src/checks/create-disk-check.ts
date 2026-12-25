@@ -10,7 +10,8 @@ export interface DiskCheckOptions {
   readonly fullPercent: number;
 }
 
-// The size of the volume that holds a path, and what is free of it, in blocks. It throws as statfs does.
+// The size of the volume that holds a path, and what is free of it, in blocks. It throws ENOENT for a
+// path that doesn't exist yet.
 export type ReadVolume = (
   path: string,
 ) => Promise<{ readonly blocks: number; readonly bavail: number }>;

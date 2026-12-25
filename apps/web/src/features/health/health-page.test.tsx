@@ -11,8 +11,6 @@ function setupTest(report: OutputOf<'health.read'>) {
   return {
     stub,
     page,
-
-    // the name of each part in the list with its text beside it
     readLines: (name: string) =>
       [...page.getByLabelText(name, { selector: 'dl' }).querySelectorAll('dt')].map((term) => [
         term.textContent,
