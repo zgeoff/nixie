@@ -97,6 +97,7 @@ bun verify action script-reply --forget-note '<note ID>' --text 'I asked you abo
 - When your change touches private notes, look for the private note's words, with "Show private"
   off, in the list, a search, the page of a note linked with it, "Check", `/activity` and
   `/approvals`.
-- `--notebook` queues 4 replies: the writes, a link between the notes, and the closing text.
+- `--notebook` queues every reply of one turn: the writes, a link between the notes, and the closing
+  text.
 - The address holds "Show private". When you open a page by its plain address, "Show private" is
   off.
