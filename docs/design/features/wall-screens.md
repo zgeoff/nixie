@@ -160,7 +160,7 @@ const screens = createScreens({
   readShortID, // from the running host: the ID that the assistant reads for a picture, for nixie.image
   // for the files of widgets, from the settings file: 256 MiB and 4 GiB unless you change them
   limits: { projectBytes: settings.projectsProjectBytes, totalBytes: settings.projectsTotalBytes },
-  readCallSession, // NEW, from calls. Left out until calls lands
+  readCallSession: calls.readCallSession, // the session whose browser carries your live call
   packageRegistry: settings.screensPackageRegistry, // where add-package reads. The public npm registry by default
   scanText: secretsService.scanText, // with { shapes: true, isAddress: true }, refuses a secret
 });
@@ -237,7 +237,7 @@ interface ListedScreen {
   isOnline: boolean;
   offlineSince: string | null;
   sentLastMessage: boolean;
-  isOnCall: boolean; // the browser that carries your call. Comes with the calls feature
+  isOnCall: boolean; // the browser that carries your live call. False while a call still connects
   size: { width: number; height: number; pixelRatio: number } | null; // null while offline
   showing:
     | { kind: 'show'; fileID: string | null; until: string | null }
@@ -528,9 +528,8 @@ everything that stays out.
 
 ## How it's built
 
-The feature is built, except for the parts that wait for another feature. The program that draws a
-preview and unpacks a package is a package of its own, `adapters/draw-chromium`. `isOnCall` in
-`screens.list` is left, to build with [calls](calls.md).
+The feature is built. The program that draws a preview and unpacks a package is a package of its
+own, `adapters/draw-chromium`.
 
 The tests prove the same behaviour as these v1 tests:
 

@@ -148,6 +148,186 @@ declare module '@heynixie/contract' {
           };
     };
 
+    // Answers a ring, and this tab then carries the call.
+    // effects: calls.answer
+    readonly 'calls.answer': {
+      readonly input: {
+        // field: id of calls.call
+        readonly callID: string;
+        readonly tabID: string;
+      };
+      readonly output: {
+        // field: id of calls.call
+        readonly callID: string;
+        readonly threadID: string;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-found';
+          }
+        | {
+            readonly kind: 'ring-over';
+          };
+    };
+
+    // Changes how calls work, such as the voice, do not disturb or what a minute costs.
+    // effects: calls.change
+    readonly 'calls.change': {
+      readonly input: {
+        readonly model?: string;
+        readonly voice?: string;
+        readonly dollarsPerMinute?: number | null;
+        readonly doNotDisturb?: boolean;
+        readonly ringsInQuietHours?: boolean;
+        readonly ringSeconds?: number;
+        readonly ringsPerHour?: number;
+        readonly reconnectLine?: string;
+      };
+      readonly output: {
+        readonly model: string;
+        readonly voice: string;
+        readonly dollarsPerMinute: number | null;
+        readonly doNotDisturb: boolean;
+        readonly ringsInQuietHours: boolean;
+        readonly ringSeconds: number;
+        readonly ringsPerHour: number;
+        readonly reconnectLine: string;
+      };
+      readonly refusal: {
+        readonly kind: 'no-voice';
+      };
+    };
+
+    // Keeps your key for Grok Voice, in place of an earlier one, so you can call nixie.
+    // effects: calls.connect
+    readonly 'calls.connect': {
+      readonly input: {
+        readonly key: string;
+      };
+      readonly output: null;
+      readonly refusal: never;
+    };
+
+    // Declines a ring, on every browser.
+    // effects: calls.decline
+    readonly 'calls.decline': {
+      readonly input: {
+        // field: id of calls.call
+        readonly callID: string;
+      };
+      readonly output: {
+        readonly endedBy: 'you' | 'nixie' | 'missed' | 'declined' | 'dropped';
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-found';
+          }
+        | {
+            readonly kind: 'answered';
+          };
+    };
+
+    // Erases your key for Grok Voice, and ends a call that is going on.
+    // effects: calls.disconnect
+    readonly 'calls.disconnect': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: boolean;
+      readonly refusal: never;
+    };
+
+    // Ends the call, and says who ended it.
+    // effects: calls.hang-up
+    readonly 'calls.hang-up': {
+      readonly input: {
+        // field: id of calls.call
+        readonly callID: string;
+      };
+      readonly output: {
+        readonly endedBy: 'you' | 'nixie' | 'missed' | 'declined' | 'dropped';
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-found';
+          }
+        | {
+            readonly kind: 'locked';
+          };
+    };
+
+    // Opens the sound of a call, for the tab that carries it.
+    // effects: calls.listen
+    readonly 'calls.listen': {
+      readonly input: {
+        // field: id of calls.call
+        readonly callID: string;
+        readonly tabID: string;
+      };
+      readonly output: {
+        // field: id of calls.call
+        readonly callID: string;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-found';
+          }
+        | {
+            readonly kind: 'other-tab';
+          };
+    };
+
+    // Gives the call that is going on, the settings of calls and the voices.
+    // effects: calls.read
+    readonly 'calls.read': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly isConnected: boolean;
+        readonly service: string;
+        readonly origin: string;
+        readonly voices: readonly string[];
+        readonly defaultModel: string;
+        readonly settings: {
+          readonly model: string;
+          readonly voice: string;
+          readonly dollarsPerMinute: number | null;
+          readonly doNotDisturb: boolean;
+          readonly ringsInQuietHours: boolean;
+          readonly ringSeconds: number;
+          readonly ringsPerHour: number;
+          readonly reconnectLine: string;
+        };
+        readonly call: {
+          // field: id of calls.call
+          readonly callID: string;
+          readonly threadID: string;
+          readonly state: 'ringing' | 'connecting' | 'live';
+          readonly isHere: boolean;
+          readonly startedAtMs: number | null;
+          readonly ringEndsAtMs: number | null;
+        } | null;
+      };
+      readonly refusal: never;
+    };
+
+    // Starts a call with the assistant, which this tab carries.
+    // effects: calls.start
+    readonly 'calls.start': {
+      readonly input: {
+        readonly tabID: string;
+      };
+      readonly output: {
+        // field: id of calls.call
+        readonly callID: string;
+        readonly threadID: string;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-connected';
+          }
+        | {
+            readonly kind: 'call-running';
+          };
+    };
+
     // Forgets a code run: erases what it printed, every file it wrote and each message that sent one. Nothing can bring it back.
     // effects: code.forget
     readonly 'code.forget': {
@@ -6411,7 +6591,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Returns every screen: the wall screens of {{ owner.name }} and the browsers that show a screen page, with whether each is on and online, its size and what it shows. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last. For the instance in one region, use screens_read, and for the saved layouts, screens_list_layouts. To see a screen as a picture, use screens_preview.
+    // Returns every screen: the wall screens of {{ owner.name }} and the browsers that show a screen page, with whether each is on and online, its size and what it shows. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last, and isOnCall the one that carries a live call. For the instance in one region, use screens_read, and for the saved layouts, screens_list_layouts. To see a screen as a picture, use screens_preview.
     // effects: screens.list
     readonly 'screens.list': {
       readonly input: Readonly<Record<string, never>>;
@@ -6428,6 +6608,7 @@ declare module '@heynixie/contract' {
         readonly isOnline: boolean;
         readonly offlineSince: number | null;
         readonly sentLastMessage: boolean;
+        readonly isOnCall: boolean;
         readonly size: {
           readonly width: number;
           readonly height: number;

@@ -2,6 +2,7 @@ import type { WebModule } from '@heynixie/web';
 import {
   backupsModule,
   buildNotebookModule,
+  callsModule,
   codeModule,
   conversationModule,
   devicesModule,
@@ -45,6 +46,7 @@ const taskWaits: WebModule<string> = {
 // The pages of the standard distribution, in the order the bar lists them.
 export const webModules: readonly WebModule<string>[] = [
   conversationModule,
+  callsModule,
   devicesModule,
   filesModule,
   codeModule,
