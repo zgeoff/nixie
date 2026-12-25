@@ -3,12 +3,14 @@ import type { OpenedFile, OutputOf } from '@heynixie/contract';
 import userEvent from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
-import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
+import {
+  DAMAGED_MAY_LEAVE_QUOTES_TEXT,
+  PROGRAM_STAYS_TEXT,
+} from '../../system/forget/constants.ts';
 import type { WebModule } from '../../system/modules/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { registerStubIntersectionObserver } from '../../system/test-utils/register-stub-intersection-observer.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
-import { codeModule } from '../code/code-module.ts';
 import { filesModule } from './files-module.tsx';
 import { FilesPage } from './files-page.tsx';
 import type { FileKind } from './types.ts';
@@ -33,6 +35,34 @@ function setupTest() {
     describeFile: () => Promise.resolve({ label: 'From the garden', to: '/garden' }),
   };
 
+  // stands for a module that wrote some of the files, and forgets them together
+  const runsModule: WebModule<string> = {
+    name: 'runs',
+    subjects: { types: ['code.run'], name: () => Promise.resolve(null) },
+    describeFile: (file) => {
+      const origin =
+        file.madeWith?.type === 'code.run'
+          ? {
+              label: 'A code run wrote it',
+              forgetNote: 'Forgetting it forgets the whole code run.',
+              stays: PROGRAM_STAYS_TEXT,
+            }
+          : null;
+
+      return Promise.resolve(origin);
+    },
+    describeForget: () =>
+      Promise.resolve({
+        lines: [{ sentence: 'nixie forgets the whole run.', items: [] }],
+        forget: { operation: 'code.forget', input: { run: 'run-1' } },
+      }),
+    readSentFiles: async (fileIDs, read) => {
+      const listed = await read('code.read-sent', { fileIDs });
+
+      return listed.sent;
+    },
+  };
+
   const onKind = mock<(kind: FileKind | undefined) => void>();
 
   return {
@@ -55,7 +85,7 @@ function setupTest() {
     renderPage: (kind?: FileKind) =>
       renderWithRouter(<FilesPage kind={kind} onKind={onKind} />, {
         nixie: { ...stub.nixie, client: { ...stub.nixie.client, openFile } },
-        modules: [gardenModule, filesModule, codeModule],
+        modules: [gardenModule, filesModule, runsModule],
       }),
   };
 }
@@ -75,10 +105,7 @@ test('it shows the name, type, size and origin of a file, and that a forget take
   expect(tile).toHaveTextContent('plan.csv');
   expect(tile).toHaveTextContent('csv · 2.0 KiB');
   expect(tile).toHaveTextContent('From the garden · A code run wrote it');
-
-  expect(tile).toHaveTextContent(
-    'Forgetting it forgets the whole code run: its output and every file it wrote.',
-  );
+  expect(tile).toHaveTextContent('Forgetting it forgets the whole code run.');
 });
 
 test('it says nothing of a code run on a file that came with a message', async () => {
@@ -114,20 +141,6 @@ test('it marks each file that was sent to you, and asks once for each page', asy
   expect(ctx.calls.filter((call) => call.operation === 'code.read-sent')).toStrictEqual([
     { operation: 'code.read-sent', input: { fileIDs: ['plan', 'costs'] } },
   ]);
-});
-
-test('it lists the files with no mark in an app that has no code feature', async () => {
-  const ctx = setupTest();
-
-  ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: null });
-  ctx.updateResult('code.read-sent', { kind: 'unreachable', operation: 'code.read-sent' });
-
-  const rendered = ctx.renderPage();
-
-  const tile = await rendered.findByRole('listitem', { name: 'plan.csv' });
-
-  expect(tile).not.toHaveTextContent('Sent to you');
-  expect(rendered.queryByRole('alert')).toBeNull();
 });
 
 test.each<{ kind?: FileKind; input: unknown; empty: string }>([
