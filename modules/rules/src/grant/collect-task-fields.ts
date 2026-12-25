@@ -1,5 +1,4 @@
-import { renderPlainValue } from '../mandate/render-plain-value.ts';
-import { renderQuoted } from '../mandate/render-quoted.ts';
+import { renderCardEntry } from './render-card-entry.ts';
 import { renderPlaces } from './render-places.ts';
 import type { RuledTask } from './types.ts';
 
@@ -40,19 +39,8 @@ function toShown(value: string): string {
   return value === '' ? 'none' : value;
 }
 
-function renderEntries(entries: readonly string[]): string {
-  return entries.map((entry) => renderEntry(entry)).join(', ');
-}
-
 const AMOUNT = /^\$\d+(?:\.\d+)?$/u;
 
-// The card's own words for a list with nothing in it, and between the two sides of a change.
-const CARD_WORD = /^(?:none|from|to)$/iu;
-
-function renderEntry(entry: string): string {
-  if (AMOUNT.test(entry)) {
-    return entry;
-  }
-
-  return CARD_WORD.test(entry) ? renderQuoted(entry) : renderPlainValue(entry);
+function renderEntries(entries: readonly string[]): string {
+  return entries.map((entry) => (AMOUNT.test(entry) ? entry : renderCardEntry(entry))).join(', ');
 }

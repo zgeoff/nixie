@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import type { SubjectRef } from '@heynixie/kernel';
 import type { RuleBody } from '../types.ts';
 
 export interface GrantedRule {
@@ -6,8 +7,8 @@ export interface GrantedRule {
   readonly change: 'added' | 'excepted';
   readonly blocks: number;
 
-  // whether a trim found another block of the card that you had changed
-  readonly leavesSome?: boolean;
+  // The task, when a trim found another block of the card that you had changed.
+  readonly leftFor?: SubjectRef | null;
 
   // the rule as the card left it, and as it stands now; null for one that can't be read
   readonly granted: RuleBody | null;
@@ -40,8 +41,14 @@ export function pickTakenBack(rule: GrantedRule): TakenBack {
   const granted = rule.granted?.except ?? [];
   const added = granted.slice(Math.max(0, granted.length - rule.blocks));
 
-  if (current === null || added.length === 0) {
+  if (current === null) {
     return { kind: 'leave' };
+  }
+
+  const isLeft = hasBlockFor(current.except ?? [], rule.leftFor ?? null);
+
+  if (added.length === 0) {
+    return { kind: (rule.leftFor ?? null) !== null && !isLeft ? 'gone' : 'leave' };
   }
 
   const except = current.except ?? [];
@@ -51,7 +58,7 @@ export function pickTakenBack(rule: GrantedRule): TakenBack {
   const own = granted.slice(0, granted.length - added.length);
 
   const leavesSome =
-    rule.leavesSome === true ||
+    hasBlockFor(kept, rule.leftFor ?? null) ||
     hasChangedBlock(collectOthers(kept, own), collectOthers(added, except));
 
   if (kept.length === except.length) {
@@ -72,6 +79,15 @@ export function pickTakenBack(rule: GrantedRule): TakenBack {
 }
 
 type ExceptBlocks = NonNullable<RuleBody['except']>;
+
+function hasBlockFor(except: ExceptBlocks, task: SubjectRef | null): boolean {
+  return (
+    task !== null &&
+    except
+      .flatMap((block) => block.subjects ?? [])
+      .some((subject) => subject.type === task.type && subject.id === task.id)
+  );
+}
 
 // The blocks without one of each that the card added.
 function collectOthers(except: ExceptBlocks, added: ExceptBlocks): ExceptBlocks {

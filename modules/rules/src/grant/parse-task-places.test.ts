@@ -73,3 +73,23 @@ test.each([
     sentence: expect.stringMatching(reason),
   });
 });
+
+test.each([
+  [
+    ['host', 'host except', 'host bank.test', 'address sam@shop.example'],
+    ['host', 'address sam@shop.example'],
+  ],
+  [['host except-bank.test', 'host *'], ['host']],
+  [['address *@shop.example', 'address except-sam@shop.example'], ['address *@shop.example']],
+  [
+    ['host shop.example', 'host seeds.example'],
+    ['host shop.example', 'host seeds.example'],
+  ],
+])('it writes %j as %j, without what another place covers', (lines, places) => {
+  const ctx = setupTest();
+
+  expect(parseTaskPlaces(lines, { placeLists: new Set(), kinds: ctx.kinds })).toStrictEqual({
+    kind: 'parsed',
+    places,
+  });
+});

@@ -4,6 +4,7 @@ import { collectRuleIssues } from '../match/collect-rule-issues.ts';
 import { normalizeAddress } from '../match/normalize-address.ts';
 import { normalizeHost } from '../match/normalize-host.ts';
 import { normalizeOrigin } from '../match/normalize-origin.ts';
+import { collectWiderPlaces } from './collect-wider-places.ts';
 
 export type ParsedTaskPlaces =
   | { readonly kind: 'parsed'; readonly places: readonly string[] }
@@ -32,7 +33,7 @@ export function parseTaskPlaces(lines: readonly string[], known: KnownPlaces): P
     places.add(read.place);
   }
 
-  return { kind: 'parsed', places: [...places] };
+  return { kind: 'parsed', places: collectWidest([...places]) };
 }
 
 // A kind, then a place with no break in it. Unicode counts the 2 joiners among the unseen marks.
@@ -73,7 +74,7 @@ function parsePlace(line: string, known: KnownPlaces): ParsedPlace {
 
   const written = groups?.['id'];
 
-  if (written === undefined) {
+  if (written === undefined || written === '*') {
     return { kind: 'parsed', place: kind };
   }
 
@@ -116,4 +117,15 @@ function toNoPlace(line: string): ParsedPlace {
     kind: 'invalid',
     sentence: `${JSON.stringify(line)} isn't a place. Write its kind first, such as address sam@shop.example or host shop.example.`,
   };
+}
+
+// The places without each one that another of them covers, which could read as a limit on it.
+function collectWidest(places: readonly string[]): readonly string[] {
+  return places.filter(
+    (place) =>
+      collectWiderPlaces(
+        [place],
+        places.filter((other) => other !== place),
+      ).length > 0,
+  );
 }
