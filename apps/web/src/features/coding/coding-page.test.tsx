@@ -16,6 +16,12 @@ function setupTest(service: ConnectedService | null) {
   return {
     user: userEvent.setup(),
     page: render(<CodingPage />, { nixie: stub.nixie }),
+    loseService: () => {
+      stub.updateResult('coding.read-service', {
+        kind: 'unreachable',
+        operation: 'coding.read-service',
+      });
+    },
     readPresses: () =>
       stub.calls
         .filter((call) => call.clientActionID !== undefined)
@@ -75,6 +81,21 @@ test('it asks for a new key once the service refused the one it has', async () =
   expect(alert).toHaveTextContent(
     'The service refused the key: it does not take this key. Paste a new key.',
   );
+});
+
+test('it keeps the key you typed when it can no longer read the service', async () => {
+  const ctx = setupTest(null);
+
+  const key = await ctx.page.findByLabelText('Key');
+
+  await ctx.user.type(key, 'pear-pear-pear');
+
+  ctx.loseService();
+  globalThis.dispatchEvent(new Event('visibilitychange'));
+
+  await ctx.page.findByText('The coding service did not load.', { exact: false });
+
+  expect(ctx.page.queryByDisplayValue('pear-pear-pear')).toBeInTheDocument();
 });
 
 test('it disconnects on a second press', async () => {

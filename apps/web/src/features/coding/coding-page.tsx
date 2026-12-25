@@ -34,7 +34,9 @@ export function CodingPage(): ReactNode {
       ) : null}
       {read.isSuccess && service === null ? <p>No coding service is connected.</p> : null}
       {service === null ? null : <ServiceState service={service} />}
-      {read.isSuccess ? <ConnectForm key={service?.url ?? 'none'} service={service} /> : null}
+      {read.data === undefined ? null : (
+        <ConnectForm key={service?.url ?? 'none'} service={service} />
+      )}
     </main>
   );
 }
