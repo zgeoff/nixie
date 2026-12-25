@@ -16,6 +16,7 @@ import type { GoogleAccount } from './types.ts';
 
 export interface AccountRowProps {
   readonly account: GoogleAccount;
+  readonly onForgotten: () => void;
 }
 
 // One account: how it stands, what it may be used for, and what you can do with it.
@@ -77,6 +78,8 @@ export function AccountRow(props: AccountRowProps): ReactNode {
             setForgetting(false);
           }}
           onForgotten={() => {
+            props.onForgotten();
+
             void queryClient.invalidateQueries({
               queryKey: buildOperationKey('google.list-accounts'),
             });

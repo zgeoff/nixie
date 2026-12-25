@@ -1,6 +1,8 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import type { WebModule } from '../../system/modules/types.ts';
 import type { PromptEnd } from '../../system/passkeys/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
@@ -49,7 +51,8 @@ function setupTest() {
     sheet,
     leave,
     user: userEvent.setup(),
-    renderPage: () => render(<GooglePage />, { nixie, modules: [googleModule] }),
+    renderPage: (others: readonly WebModule<string>[] = []) =>
+      render(<GooglePage />, { nixie, modules: [googleModule, ...others] }),
     readChanges: () =>
       stub.calls
         .filter((call) => call.clientActionID !== undefined)
@@ -90,6 +93,35 @@ test('it lists the steps in the console until a client is set, and connects no a
     connect: expect.toSatisfy((button: HTMLButtonElement) => button.disabled),
     accounts: expect.anything(),
   });
+});
+
+test("it links each step to the page of Google's console that it names", async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('google.read-setup', {
+    returnURL: 'https://nixie.example/sign-in/return',
+    origin: 'https://nixie.example',
+    clientID: null,
+  });
+
+  const page = ctx.renderPage();
+
+  const steps = await page.findByRole('list', { name: 'Setup steps' });
+
+  const links = within(steps).getAllByRole('link');
+
+  expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toStrictEqual([
+    ['Create a project', 'https://console.cloud.google.com/projectcreate'],
+    ['Gmail API', 'https://console.cloud.google.com/apis/library/gmail.googleapis.com'],
+    [
+      'Google Calendar API',
+      'https://console.cloud.google.com/apis/library/calendar-json.googleapis.com',
+    ],
+    ['Google Drive API', 'https://console.cloud.google.com/apis/library/drive.googleapis.com'],
+    ['Branding', 'https://console.cloud.google.com/auth/branding'],
+    ['Audience', 'https://console.cloud.google.com/auth/audience'],
+    ['Clients', 'https://console.cloud.google.com/auth/clients'],
+  ]);
 });
 
 test('it says how to set a web address when nixie has none, and connects no account', async () => {
@@ -215,6 +247,83 @@ test('it drops the secret once nixie has it, also while the page still shows the
   await waitFor(() => {
     expect(secret).toHaveValue('');
   });
+});
+
+test('it keeps no copy of the secret in the memory of the page once nixie has it', async () => {
+  const ctx = setupTest();
+
+  const queryClient = new QueryClient();
+
+  ctx.updateValue('google.read-setup', {
+    returnURL: 'https://nixie.example/sign-in/return',
+    origin: 'https://nixie.example',
+    clientID: null,
+  });
+
+  const page = render(
+    <QueryClientProvider client={queryClient}>
+      <GooglePage />
+    </QueryClientProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  const id = await page.findByLabelText('Client ID');
+
+  const secret = page.getByLabelText('Client secret');
+
+  await ctx.user.type(id, 'pear.apps.googleusercontent.com');
+  await ctx.user.type(secret, 'plum-plum-plum');
+  await ctx.user.click(page.getByRole('button', { name: 'Save the client' }));
+
+  await waitFor(() => {
+    expect(secret).toHaveValue('');
+  });
+
+  const kept = queryClient
+    .getMutationCache()
+    .getAll()
+    .map((mutation) => mutation.state);
+
+  expect({ saves: kept.length, words: JSON.stringify(kept) }).toStrictEqual({
+    saves: 1,
+    words: expect.not.stringContaining('plum-plum-plum'),
+  });
+});
+
+test('it shows the client that is set when another one got there first', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('google.read-setup', {
+    returnURL: 'https://nixie.example/sign-in/return',
+    origin: 'https://nixie.example',
+    clientID: null,
+  });
+
+  const page = ctx.renderPage();
+
+  const id = await page.findByLabelText('Client ID');
+
+  await ctx.user.type(id, 'pear.apps.googleusercontent.com');
+  await ctx.user.type(page.getByLabelText('Client secret'), 'plum-plum-plum');
+
+  ctx.updateValue('google.read-setup', {
+    returnURL: 'https://nixie.example/sign-in/return',
+    origin: 'https://nixie.example',
+    clientID: 'fern.apps.googleusercontent.com',
+  });
+
+  ctx.updateResult('google.set-client', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'client-in-use', by: 'account' },
+    sentence: 'A Google account uses this client. Forget every account first.',
+  });
+
+  await ctx.user.click(page.getByRole('button', { name: 'Save the client' }));
+
+  await expect(
+    page.findByText('nixie signs you in with the client fern.apps.googleusercontent.com.'),
+  ).resolves.toBeVisible();
 });
 
 test('it keeps what you pasted, and says why, when nixie refuses the client', async () => {
@@ -521,6 +630,41 @@ test("it forgets an account once you confirm it, then shows the erasure apart fr
       "Google hasn't answered yet. nixie keeps asking it to end the sign-in.",
     ],
   });
+});
+
+test("it shows each module's line once an account is forgotten, and not before", async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('google.list-accounts', { accounts: [buildMockGoogleAccount()], forgotten: [] });
+
+  const page = ctx.renderPage([
+    { name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> },
+  ]);
+
+  const forget = await page.findByRole('button', { name: 'Forget' });
+
+  await ctx.user.click(forget);
+
+  const confirm = page.getByRole('button', { name: 'Forget for good' });
+
+  await waitFor(() => {
+    expect(confirm).toBeEnabled();
+  });
+
+  const early = page.queryByText('The shed keeps a copy for a week.');
+
+  ctx.updateValue('google.list-accounts', {
+    accounts: [],
+    forgotten: [{ googleAnswer: 'waiting' }],
+  });
+
+  await ctx.user.click(confirm);
+  await page.findByRole('list', { name: 'Forgotten accounts' });
+
+  expect([early, page.queryByText('The shed keeps a copy for a week.')]).toStrictEqual([
+    null,
+    expect.anything(),
+  ]);
 });
 
 test('it keeps an account when you change your mind about the forget', async () => {

@@ -26,7 +26,7 @@ export function TurnControl(props: TurnControlProps): ReactNode {
         lead: 'The account is still off.',
       } as const);
 
-  const turn = useGoogleChange(words.operation, account);
+  const turn = useGoogleChange(words.operation, account, { accountID: account.accountID });
 
   return (
     <>
@@ -34,7 +34,7 @@ export function TurnControl(props: TurnControlProps): ReactNode {
         className={pageStyles.button}
         disabled={turn.isPending}
         onClick={() => {
-          turn.mutate({ accountID: account.accountID });
+          turn.mutate();
         }}
         type="button"
       >
