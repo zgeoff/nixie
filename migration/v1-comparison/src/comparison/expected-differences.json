@@ -72,10 +72,10 @@
       ]
     },
     {
-      "what": "v1's code_run and file_send name skills, images in a result, and the image, computer and mail tools. v2's code_run takes no skill yet, and v2 has none of those tools. For good, v2's files_send also tells a task to name the file in its report",
+      "what": "v1's code_run and file_send name the image, computer and mail tools, and v2 has none of those tools. Both name skills and images in a result, each in its own words. For good, v2's files_send also tells a task to name the file in its report",
       "why": {
         "kind": "feature",
-        "feature": "skills, images, the computer and mail, until their ports"
+        "feature": "images, the computer and mail, until their ports"
       },
       "parts": [
         {
@@ -96,14 +96,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool code_run",
-          "digest": "c295b98bd56a",
+          "digest": "4c003241e8ee",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool files_send",
-          "digest": "abc32c590464",
+          "digest": "034aacf9ba31",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -1257,14 +1257,14 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool code_run",
-          "digest": "c295b98bd56a",
+          "digest": "4c003241e8ee",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool files_send",
-          "digest": "abc32c590464",
+          "digest": "034aacf9ba31",
           "steps": [6]
         },
         {
