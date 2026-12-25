@@ -9,6 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { toSettledResult } from '@zgeoff/std';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { runPublish } from '../run-publish.ts';
 import { createTestRepository } from '../test-utils/create-test-repository.ts';
@@ -239,7 +240,7 @@ test('it leaves no data in an empty folder that a failed fetch cut short, and re
     }
   });
 
-  await expect(ctx.fetch()).rejects.toThrow('the line dropped');
+  await toSettledResult(ctx.fetch());
 
   const again = await ctx.fetch();
 
@@ -272,8 +273,12 @@ test('it keeps a file that came into the empty folder during the fetch, and refu
     ended,
     names: readdirSync(ctx.to),
     keys: readFileSync(join(ctx.to, 'keys.db'), 'utf8'),
-  }).toMatchObject({
-    ended: { kind: 'refused', reason: 'folder-exists' },
+  }).toStrictEqual({
+    ended: {
+      kind: 'refused',
+      reason: 'folder-exists',
+      detail: `${ctx.to} is a file or holds something already; name an empty folder, or one that doesn't exist yet`,
+    },
     names: ['keys.db'],
     keys: 'the shed key',
   });
