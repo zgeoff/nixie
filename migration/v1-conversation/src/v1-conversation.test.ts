@@ -127,6 +127,7 @@ async function setupTest() {
     eventIDOf: () => {
       throw new Error('the conversation importer names no v1 sequence');
     },
+    fingerprint: () => '',
     actors: { ownerID: owner.id, assistantID: assistant.id, systemID: actorIDs.system },
   };
 

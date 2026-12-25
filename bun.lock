@@ -118,6 +118,18 @@
         "zod": "catalog:",
       },
     },
+    "adapters/page-reader": {
+      "name": "@heynixie/page-reader",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/page-text": "workspace:*",
+        "@heynixie/sandbox": "workspace:*",
+        "@heynixie/wire": "workspace:*",
+        "entities": "catalog:",
+        "tiny-invariant": "catalog:",
+        "zod": "catalog:",
+      },
+    },
     "adapters/rates-frankfurter": {
       "name": "@heynixie/rates-frankfurter",
       "version": "0.0.0",
@@ -170,6 +182,15 @@
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
         "tiny-invariant": "catalog:",
+      },
+    },
+    "adapters/search-kagi": {
+      "name": "@heynixie/search-kagi",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "entities": "catalog:",
+        "zod": "catalog:",
       },
     },
     "adapters/solver-capsolver": {
@@ -257,6 +278,9 @@
         "@heynixie/models": "workspace:*",
         "@heynixie/network": "workspace:*",
         "@heynixie/notebook": "workspace:*",
+        "@heynixie/page-reader": "workspace:*",
+        "@heynixie/page-text": "workspace:*",
+        "@heynixie/places": "workspace:*",
         "@heynixie/rates-frankfurter": "workspace:*",
         "@heynixie/reminders": "workspace:*",
         "@heynixie/rules": "workspace:*",
@@ -268,6 +292,7 @@
         "@heynixie/script-replay": "workspace:*",
         "@heynixie/script-surface": "workspace:*",
         "@heynixie/search": "workspace:*",
+        "@heynixie/search-kagi": "workspace:*",
         "@heynixie/secrets": "workspace:*",
         "@heynixie/skills": "workspace:*",
         "@heynixie/solver-capsolver": "workspace:*",
@@ -280,6 +305,7 @@
         "@heynixie/timers": "workspace:*",
         "@heynixie/tool-surface": "workspace:*",
         "@heynixie/vault": "workspace:*",
+        "@heynixie/web-pages": "workspace:*",
         "@heynixie/working-line": "workspace:*",
         "@orpc/client": "catalog:",
         "@orpc/server": "catalog:",
@@ -415,6 +441,20 @@
       "name": "@heynixie/logger",
       "version": "0.0.0",
     },
+    "libs/page-text": {
+      "name": "@heynixie/page-text",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/sandbox": "workspace:*",
+      },
+    },
+    "libs/place-form": {
+      "name": "@heynixie/place-form",
+      "version": "0.0.0",
+      "dependencies": {
+        "tldts": "catalog:",
+      },
+    },
     "libs/sandbox": {
       "name": "@heynixie/sandbox",
       "version": "0.0.0",
@@ -475,6 +515,7 @@
         "@heynixie/v1-memory": "workspace:*",
         "@heynixie/v1-models": "workspace:*",
         "@heynixie/v1-notebook": "workspace:*",
+        "@heynixie/v1-places": "workspace:*",
         "@heynixie/v1-reminders": "workspace:*",
         "@heynixie/v1-rules": "workspace:*",
         "@heynixie/v1-screens": "workspace:*",
@@ -657,6 +698,24 @@
         "@heynixie/search": "workspace:*",
       },
     },
+    "migration/v1-places": {
+      "name": "@heynixie/v1-places",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/places": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+        "@heynixie/v1-import": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/v1-rules": "workspace:*",
+        "tiny-invariant": "catalog:",
+      },
+    },
     "migration/v1-reminders": {
       "name": "@heynixie/v1-reminders",
       "version": "0.0.0",
@@ -777,6 +836,7 @@
         "@heynixie/backup-set": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/logger": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
@@ -1028,6 +1088,22 @@
       },
       "devDependencies": {
         "@heynixie/events": "workspace:*",
+      },
+    },
+    "modules/places": {
+      "name": "@heynixie/places",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/place-form": "workspace:*",
+        "kysely": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+        "tiny-invariant": "catalog:",
       },
     },
     "modules/reminders": {
@@ -1337,6 +1413,25 @@
         "@heynixie/storage": "workspace:*",
       },
     },
+    "modules/web-pages": {
+      "name": "@heynixie/web-pages",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/files": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/page-text": "workspace:*",
+        "@heynixie/sandboxes": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/events": "workspace:*",
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "modules/working-line": {
       "name": "@heynixie/working-line",
       "version": "0.0.0",
@@ -1413,6 +1508,7 @@
     "@zgeoff/std": "0.8.4",
     "@zgeoff/testing": "0.5.8",
     "babel-plugin-react-compiler": "1.0.0",
+    "entities": "9.0.0",
     "kysely": "0.29.9",
     "onnxruntime-node": "1.31.1",
     "oxc-parser": "0.162.0",
@@ -1668,6 +1764,14 @@
 
     "@heynixie/notebook": ["@heynixie/notebook@workspace:modules/notebook"],
 
+    "@heynixie/page-reader": ["@heynixie/page-reader@workspace:adapters/page-reader"],
+
+    "@heynixie/page-text": ["@heynixie/page-text@workspace:libs/page-text"],
+
+    "@heynixie/place-form": ["@heynixie/place-form@workspace:libs/place-form"],
+
+    "@heynixie/places": ["@heynixie/places@workspace:modules/places"],
+
     "@heynixie/rates-frankfurter": ["@heynixie/rates-frankfurter@workspace:adapters/rates-frankfurter"],
 
     "@heynixie/reminders": ["@heynixie/reminders@workspace:modules/reminders"],
@@ -1693,6 +1797,8 @@
     "@heynixie/script-surface": ["@heynixie/script-surface@workspace:modules/script-surface"],
 
     "@heynixie/search": ["@heynixie/search@workspace:modules/search"],
+
+    "@heynixie/search-kagi": ["@heynixie/search-kagi@workspace:adapters/search-kagi"],
 
     "@heynixie/secrets": ["@heynixie/secrets@workspace:modules/secrets"],
 
@@ -1744,6 +1850,8 @@
 
     "@heynixie/v1-notebook": ["@heynixie/v1-notebook@workspace:migration/v1-notebook"],
 
+    "@heynixie/v1-places": ["@heynixie/v1-places@workspace:migration/v1-places"],
+
     "@heynixie/v1-reminders": ["@heynixie/v1-reminders@workspace:migration/v1-reminders"],
 
     "@heynixie/v1-rules": ["@heynixie/v1-rules@workspace:migration/v1-rules"],
@@ -1763,6 +1871,8 @@
     "@heynixie/versions": ["@heynixie/versions@workspace:modules/versions"],
 
     "@heynixie/web": ["@heynixie/web@workspace:apps/web"],
+
+    "@heynixie/web-pages": ["@heynixie/web-pages@workspace:modules/web-pages"],
 
     "@heynixie/wire": ["@heynixie/wire@workspace:libs/wire"],
 
@@ -2522,7 +2632,7 @@
 
     "empathic": ["empathic@2.1.0", "", {}, "sha512-AnfC1ATldl49/cvZdLPDjBfrRNwbDO05aibiOtzQu3qtlbJtomNLhF30HEtn/7iBz50dlMECqATo3fG0LrdEgw=="],
 
-    "entities": ["entities@7.0.1", "", {}, "sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA=="],
+    "entities": ["entities@9.0.0", "", {}, "sha512-oJFNDJg3kTPwAD1cNn2+WmUq4wFoo09npc3Ydf1D7ED4smRiWrsKnaLxykrTWgyGEcusc87P5dxlAleol9kpkg=="],
 
     "env-paths": ["env-paths@2.2.1", "", {}, "sha512-+h1lkLKhZMTYjog1VEpJNG7NZJWcuc2DDk/qsqSTRRCOXiLjeQ1d1/udrUGhqMxUgAlwKNZ0cf2uqan5GLuS2A=="],
 
@@ -3235,6 +3345,8 @@
     "espree/eslint-visitor-keys": ["eslint-visitor-keys@5.0.1", "", {}, "sha512-tD40eHxA35h0PEIZNeIjkHoDR4YjjJp34biM0mDvplBe//mB+IHCqHDGV7pxF+7MklTvighcCPPZC7ynWyjdTA=="],
 
     "gaxios/https-proxy-agent": ["https-proxy-agent@7.0.6", "", { "dependencies": { "agent-base": "^7.1.2", "debug": "4" } }, "sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw=="],
+
+    "happy-dom/entities": ["entities@7.0.1", "", {}, "sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA=="],
 
     "import-fresh/resolve-from": ["resolve-from@4.0.0", "", {}, "sha512-pb/MYmXstAkysRFx8piNI1tGFNQIFA3vkE3Gq4EuA1dF6gHp/+vgZqsCGJapvy8N3Q+4o7FwvquPJcnZ7RYy4g=="],
 

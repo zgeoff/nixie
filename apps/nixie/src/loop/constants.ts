@@ -20,6 +20,8 @@ export const STARTS_LOADED = [
   'tasks.send',
   'threads.read',
   'time.now',
+  'web.fetch',
+  'web.search',
 ] as const;
 
 // What the description of execute shows a thread that can find notes.

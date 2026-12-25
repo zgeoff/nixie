@@ -65,6 +65,9 @@ export const WAKE_LIMIT = 20;
 // nobody can.
 export const HOST_CODE_OPERATIONS = ['devices.issue-operator-code'] as const;
 
+// What a host command does to the places you know, as a rule's effects.
+export const HOST_PLACE_OPERATIONS = ['places.mark', 'places.remove'] as const;
+
 // What the host's commands do with rules, cards and mandates, which a starter rule allows.
 export const HOST_APPROVAL_ACTIONS = [
   'rules.list',
@@ -78,6 +81,8 @@ export const HOST_APPROVAL_ACTIONS = [
 // runs no other by name.
 export const HOST_ACTIONS = [
   ...HOST_APPROVAL_ACTIONS,
+  'places.list',
+  ...HOST_PLACE_OPERATIONS,
   'spending.read',
   'spending.list-charges',
   'devices.list',
@@ -163,11 +168,14 @@ export const LONG_QUESTION_OPERATIONS = Object.values(LONG_QUESTIONS).flat();
 type VaultEffect = 'vault.end-locked' | 'vault.open-locked' | 'vault.widen-group';
 
 // What asks whatever a rule says, beside what widens access: a new site for an entry, and an act that
-// opens a locked entry. A feature that has such an effect adds it.
-export const ALWAYS_ASK = ['vault.add-site', 'vault.open-locked'] as const satisfies readonly (
-  | VaultEffect
-  | keyof NixieOperations
-)[];
+// opens a locked entry. A feature that has such an effect adds it. Those of places widen access, so
+// they ask anyway. Here a task's card can name each among what may still ask.
+export const ALWAYS_ASK = [
+  'places.propose',
+  'places.propose-contact',
+  'vault.add-site',
+  'vault.open-locked',
+] as const satisfies readonly (VaultEffect | keyof NixieOperations)[];
 
 // Pressing a control of a page, or filling one in. A site can put anything behind a control, so a card
 // for one never offers to allow the next.
@@ -192,6 +200,9 @@ export const TAP_LEVELS = {
   'secrets.reveal': 'every-time',
   'vault.forget': 'recent',
   'vault.widen-group': 'recent',
+
+  // You can take a mark back at once.
+  'places.mark': 'none',
 } as const satisfies Partial<Record<VaultEffect | keyof NixieOperations, Tap>>;
 
 // How long a sign-up stays unfinished before you are told.

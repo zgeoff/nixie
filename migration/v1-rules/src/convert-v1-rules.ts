@@ -5,7 +5,7 @@ import { buildExportDeny } from './build-export-deny.ts';
 import { buildV2Rule } from './build-v2-rule.ts';
 import type { V2RuleRead } from './build-v2-rule.ts';
 import { collectV1RuleExcluded } from './collect-v1-rule-excluded.ts';
-import { LOG_EXPORT } from './constants.ts';
+import { LOG_EXPORT, PLACE_BLOCK_RULE_IDS } from './constants.ts';
 import type {
   ConversionContext,
   ConvertedRule,
@@ -41,7 +41,7 @@ export function convertV1Rules(source: V1RuleSource, context: ConversionContext)
   let expired = 0;
 
   for (const row of source.rules) {
-    if (row.rule_hash === null) {
+    if (row.rule_hash === null || PLACE_BLOCK_RULE_IDS.has(row.rule_id)) {
       continue;
     }
 

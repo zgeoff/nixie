@@ -34,6 +34,7 @@ async function setupTest() {
     read: (work) => store.withReadTransaction((tx) => work(tx, log)),
     eventIDOf: (sequence) => `00000000-0000-4000-8000-${String(sequence).padStart(12, '0')}`,
     actors: { ownerID: 'person', assistantID: 'assistant', systemID: 'system/history' },
+    fingerprint: () => '',
   };
 
   return {

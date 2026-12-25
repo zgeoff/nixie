@@ -147,9 +147,9 @@ test('it shows each rule on the card in plain words, with its condition and its 
     kind: 'drawn',
     version: expect.any(String),
     value: {
-      sentence: expect.stringMatching(/^Act without asking until .*: Notes today$/u),
+      sentence: 'Act without asking until Tue 4 Mar 2031 at 00:00 (Australia/Sydney): Notes today',
       fields: [
-        { label: 'Ends', value: expect.any(String) },
+        { label: 'Ends', value: 'Tue 4 Mar 2031 at 00:00 (Australia/Sydney)' },
         { label: 'Rule 1', value: 'Allow notebook.write when it can be undone.' },
         { label: 'Rule 2', value: 'Allow notebook.tag, when its condition holds.' },
         { label: 'Rule 2 condition', value: 'now.getHours("UTC") < 17' },

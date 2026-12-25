@@ -50,6 +50,7 @@ await act('models.read', {});
 
 await act('models.disconnect', { provider: 'openrouter' });
 await act('models.keep-copies', { forHours: 24 });
+await act('models.keep-copies', { forHours: null, drop: true }); // stops, and deletes every copy
 ```
 
 ## What changes from v1, and why
@@ -210,16 +211,16 @@ home_models: # your own servers. Left out, there is none
 
 ### Operations
 
-| Operation             | Input                                                                            | Output                                       | Refuses                                               |
-| --------------------- | -------------------------------------------------------------------------------- | -------------------------------------------- | ----------------------------------------------------- |
-| `models.read`         | none                                                                             | as above                                     |                                                       |
-| `models.connect`      | `provider`, `key?`, `lastDay?`                                                   | `null`                                       | `no-provider`, `takes-no-key`, `needs-key`            |
-| `models.read-sign-in` | `provider`                                                                       | `address`, `code` and `endsAtMs`, or `null`  |                                                       |
-| `models.disconnect`   | `provider`                                                                       | whether it was connected                     |                                                       |
-| `models.choose`       | any of `conversation`, `task`, `small`, `taskModels`, and `contextWindows` (NEW) | `null`                                       | `no-provider`, `no-model`, `no-effort`, `no-upstream` |
-| `models.keep-copies`  | `forHours`: hours, cut to 24, `'always'`, or `null` to stop                      | `isOn`, `untilMs`                            | `not-offered`                                         |
-| `models.read-copies`  | `threadID`, `untilMs?`                                                           | up to 200 of `requestID`, `atMs` and `bytes` |                                                       |
-| `models.read-copy`    | `requestID`                                                                      | `bytes`, and a route serves the copy         | `no-copy`, `damaged`                                  |
+| Operation             | Input                                                                                                 | Output                                       | Refuses                                               |
+| --------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------- | ----------------------------------------------------- |
+| `models.read`         | none                                                                                                  | as above                                     |                                                       |
+| `models.connect`      | `provider`, `key?`, `lastDay?`                                                                        | `null`                                       | `no-provider`, `takes-no-key`, `needs-key`            |
+| `models.read-sign-in` | `provider`                                                                                            | `address`, `code` and `endsAtMs`, or `null`  |                                                       |
+| `models.disconnect`   | `provider`                                                                                            | whether it was connected                     |                                                       |
+| `models.choose`       | any of `conversation`, `task`, `small`, `taskModels`, and `contextWindows` (NEW)                      | `null`                                       | `no-provider`, `no-model`, `no-effort`, `no-upstream` |
+| `models.keep-copies`  | `forHours`: hours, cut to 24, `'always'`, or `null` to stop. `drop?`: with `null`, deletes every copy | `isOn`, `untilMs`                            | `not-offered`                                         |
+| `models.read-copies`  | `threadID`, `untilMs?`                                                                                | up to 200 of `requestID`, `atMs` and `bytes` |                                                       |
+| `models.read-copy`    | `requestID`                                                                                           | `bytes`, and a route serves the copy         | `no-copy`, `damaged`                                  |
 
 In `models.choose`, what you leave out stays as it is, and `null` for a name in `taskModels` removes
 it. A name is a lowercase word, such as `careful` or `deep-work`. You may choose a model whose
@@ -303,9 +304,11 @@ are NEW:
   is set. Both go when you change the model, because they belong to it.
 - **The window** for the conversation and for tasks, beside the choice. It shows the model's own
   window as the most you can set.
-- **Copies of requests.** A switch for a day, for always or off, with when it ends. It says that a
-  copy holds everything the model was sent. It shows only when `copies` isn't `null`. You open the
-  copies themselves from the conversation, so this page lists none.
+- **Copies of requests.** A switch for a day, for always or off, with when it ends. Another button
+  deletes them all, also while copies are off, and turns copies off when they are on. The page asks
+  before it deletes them, because you can't get them back. It says that a copy holds everything the
+  model was sent. It shows only when `copies` isn't `null`. You open the copies themselves from the
+  conversation, so this page lists none.
 
 ### What nixie keeps
 
@@ -316,7 +319,7 @@ are NEW:
   the models you typed in. `keepCopies` gains `'off'`, which a stop stores. `null` then means that
   you never touched the switch, so `request_copies: always` counts.
 - Each copy has a key of its own in its event, so forgetting the event makes the copy unreadable.
-  Copies go after the days or the bytes in the settings file.
+  Copies go after the days or the bytes in the settings file, or when you delete them.
 
 ### When something fails or arrives in the middle
 
