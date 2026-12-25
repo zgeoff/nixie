@@ -101,6 +101,13 @@ export function buildV1TaskContents(data: V1TaskSource): V1TaskContents {
           ],
         ] as const,
     ),
+    ...data.codingTasks.map(
+      (row) =>
+        [
+          'coding_sessions (task_id, unbound_at)',
+          [row.task_id, row.is_open ? null : data.headAtMs],
+        ] as const,
+    ),
     ...data.keyDefinitionIDs.map(
       (definitionID, index) =>
         [
@@ -123,7 +130,14 @@ export function buildV1TaskContents(data: V1TaskSource): V1TaskContents {
       `INSERT INTO ${table} VALUES (${values.map((value) => toSQLLiteral(value)).join(', ')})`,
   );
 
-  return { extraSQL: [...v1Tables, ...inserts] };
+  // A v1 from before coding sessions has no table of them, and the coding importer refuses one that
+  // has this table alone.
+  const codingTables =
+    data.codingTasks.length === 0
+      ? []
+      : ['CREATE TABLE coding_sessions (task_id TEXT PRIMARY KEY, unbound_at INTEGER)'];
+
+  return { extraSQL: [...v1Tables, ...codingTables, ...inserts] };
 }
 
 function toSeedPayload(tasks: NonNullable<V1TaskSource['folderTasks']>): string {

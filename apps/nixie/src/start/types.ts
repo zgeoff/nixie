@@ -1,5 +1,6 @@
 import type { Harness, LoopOptions, Outage } from '@heynixie/agent';
 import type { BackupSource } from '@heynixie/backups';
+import type { CodingService, CodingSettings } from '@heynixie/coding';
 import type { FileStorage } from '@heynixie/files';
 import type { LiveFeeds } from '@heynixie/http-surface';
 import type {
@@ -120,6 +121,10 @@ export interface NixieHostDeps {
   // What a one-time import carries over into each task and repeating reminder it sets. A running start leaves it out.
   readonly readCarriedTask?: () => CarriedTask | null;
 
+  // Whether a rule's note that a one-time import writes in your name is not in your words. Each rule
+  // keeps the answer, so a running start leaves it out.
+  readonly isImportedNote?: (note: string) => boolean;
+
   // The time nixie was off before this start. Left out, it was not off for long.
   readonly outage?: Outage;
 
@@ -136,6 +141,9 @@ export interface NixieHostDeps {
   // Where previews of your screens are drawn and the packages of widgets are unpacked. Left out, nixie
   // draws none and takes none.
   readonly render?: NixieRenderer;
+
+  // The way to the coding service that you connect. Left out, an atc gateway.
+  readonly codingService?: CodingService;
 
   // The page that draws a preview, as the web build makes it, or null when the build has none.
   readonly readDrawingPage?: () => Promise<DrawingPage | null>;
@@ -269,6 +277,10 @@ export interface NixiePlanOptions {
 
   // The least time between two times of a repeating reminder. Left out, it is 15 minutes.
   readonly remindersMinGapMinutes?: number;
+
+  // How long a steer waits, and which events of a coding session wake the assistant. Left out, each is
+  // the coding feature's own.
+  readonly codingSettings?: Partial<CodingSettings>;
 
   // How long after a page was last on screen an alert waits. Left out, it is 120 seconds.
   readonly noticePresenceSeconds?: number;

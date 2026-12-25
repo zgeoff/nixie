@@ -74,6 +74,14 @@ export interface V1DefinitionChangeRow {
   readonly state: string;
 }
 
+// The task of a coding session, which the coding importer brings in.
+interface V1CodingTaskRow {
+  readonly task_id: string;
+
+  // Whether v1 still works with the session.
+  readonly is_open: boolean;
+}
+
 export interface V1TaskSource {
   readonly tasks: readonly V1TaskRow[];
   readonly runs: readonly V1RunRow[];
@@ -83,6 +91,7 @@ export interface V1TaskSource {
   readonly versions: readonly V1VersionRow[];
   readonly triggers: readonly V1TaskTriggerRow[];
   readonly changes: readonly V1DefinitionChangeRow[];
+  readonly codingTasks: readonly V1CodingTaskRow[];
 
   // The definition each fire key names, one per key, so a one-shot that fired is known as spent.
   readonly keyDefinitionIDs: readonly string[];

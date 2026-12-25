@@ -1,19 +1,18 @@
 import type { Description, DescriptionField } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { collectConditionFields } from '../mandate/collect-condition-fields.ts';
-import type { NoteWriter } from '../mandate/collect-condition-fields.ts';
 import { renderQuoted } from '../mandate/render-quoted.ts';
 import { renderRuleWords } from '../mandate/render-rule-words.ts';
 import type { ChangeInput } from '../schema/constants.ts';
-import type { RuleBody } from '../types.ts';
+import type { NoteWriter, RuleBody } from '../types.ts';
 import type { RuleChange } from './is-widening.ts';
 
 interface ChangeRenderOptions {
   readonly zone: string;
 
-  // who last wrote the rule as it stands. The words that a card would bring are nixie's, because
+  // who wrote the note of the rule as it stands. A note that a card would bring is nixie's, because
   // your own change takes no card.
-  readonly heldBy: NoteWriter;
+  readonly heldNoteBy: NoteWriter;
 }
 
 // What a card says of a rule change. It opens with the rule in words, and shows the name in quotes
@@ -28,7 +27,7 @@ export function renderChange(
   const held = change === null || change.kind === 'write' ? null : change.before;
 
   const heldFields = (label: string): readonly DescriptionField[] =>
-    held === null ? [] : collectConditionFields(held, { label, noteBy: options.heldBy });
+    held === null ? [] : collectConditionFields(held, { label, noteBy: options.heldNoteBy });
 
   const drawn = match(input)
     .with({ kind: 'write' }, (write) => ({
@@ -53,7 +52,10 @@ export function renderChange(
           ...heldFields('Before'),
           ...(held?.name === edit.body.name ? [] : [toNameField('New name', edit.body)]),
           { label: 'After', value: after },
-          ...collectConditionFields(edit.body, { label: 'After', noteBy: 'nixie' }),
+          ...collectConditionFields(edit.body, {
+            label: 'After',
+            noteBy: held?.note === edit.body.note ? options.heldNoteBy : 'nixie',
+          }),
         ],
       };
     })

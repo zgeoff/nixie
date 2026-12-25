@@ -1,0 +1,48 @@
+import type { WriteTx } from '@heynixie/kernel';
+import { CODING_KINDS, SERVICE_SUBJECT_TYPE } from '../constants.ts';
+import { readFollowed } from '../state/read-followed.ts';
+import { readService } from '../state/read-service.ts';
+import type { CodingScope, TrailPage } from '../types.ts';
+import type { LiveState } from './types.ts';
+import { writeState } from './write-state.ts';
+import { writeTrailEvents } from './write-trail-events.ts';
+
+// Saves one page of the trail with the states read after it, and the place that nixie read up to.
+export async function writePage(
+  tx: WriteTx<CodingScope>,
+  serviceID: string,
+  page: TrailPage,
+  states: ReadonlyMap<string, LiveState>,
+): Promise<void> {
+  const service = await readService(tx);
+
+  // You connected another service while the read was out.
+  if (service?.serviceID !== serviceID) {
+    return;
+  }
+
+  // A session that was let go while the read was out is left alone.
+  const followed = await readFollowed(tx);
+
+  for (const session of followed) {
+    await writeTrailEvents(
+      tx,
+      session,
+      page.events.filter((event) => event.sessionID === session.external_id),
+    );
+
+    const live = states.get(session.session_id);
+
+    if (live !== undefined) {
+      await writeState(tx, session, live);
+    }
+  }
+
+  if (page.cursor !== '' && service.cursor !== page.cursor) {
+    await tx.append({
+      kind: CODING_KINDS.trailRead,
+      subject: { type: SERVICE_SUBJECT_TYPE, id: service.serviceID },
+      clear: { cursor: page.cursor },
+    });
+  }
+}

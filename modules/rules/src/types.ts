@@ -13,6 +13,8 @@ export type RuleCheck = NonNullable<MatchFields['checks']>[number];
 
 export type RulingKind = RuleBody['ruling'];
 
+export type NoteWriter = 'you' | 'nixie';
+
 // A rule as one change left it.
 export interface WrittenRule {
   readonly item: SubjectRef;
@@ -49,6 +51,14 @@ export interface StoredRule {
   readonly writerID: string;
   readonly body: RuleBody | null;
 }
+
+// A rule as a list of the rules reads it, a retired one included.
+export type ListedRule = StoredRule & {
+  readonly state: 'active' | 'retired';
+
+  // why the rule can't be read, or null
+  readonly damage: string | null;
+};
 
 // A list that holds a place, such as @known, and the log's place of the event that put it there.
 // sinceSeq is null when the list couldn't be read, so the place may be on it.
