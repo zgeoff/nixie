@@ -4,15 +4,9 @@ import type { PlacedTool } from './types.ts';
 
 // What one tool worked on and how it ended. The record knows how it ended since, such as once you
 // answered its card, and the turn knows only how it ended then.
-export function formatToolOutcome(tool: PlacedTool, isStopped: boolean): string {
-  const record = tool.record;
-
-  if (record !== null) {
-    const isWaiting = record.sends.some((send) => send.outcome === 'pending');
-
-    return isStopped && isWaiting
-      ? `${record.summary?.sentence ?? tool.name} → stopped by you, unless it had already begun`
-      : formatActionRecord(record, '', new Map()).what;
+export function formatToolOutcome(tool: PlacedTool): string {
+  if (tool.record !== null) {
+    return formatActionRecord(tool.record, '', new Map()).what;
   }
 
   const outcome = match(tool.outcome)

@@ -1,11 +1,11 @@
-import type { ActAnswer } from '@heynixie/contract/host';
+import type { HostActionAnswer } from '@heynixie/contract/host';
 import type { LongHostAnswer } from '@heynixie/local-server';
 import { match } from 'ts-pattern';
 import { escapeControls } from './escape-controls.ts';
 
 export interface ActionCommand {
   readonly socketPath: string;
-  readonly requestAction: () => Promise<LongHostAnswer<ActAnswer>>;
+  readonly requestAction: () => Promise<LongHostAnswer<HostActionAnswer>>;
   readonly print: (line: string) => void;
 }
 
@@ -20,7 +20,7 @@ export async function runActionCommand(command: ActionCommand): Promise<number> 
   return requested.kind === 'answered' && requested.answer.kind === 'done' ? 0 : 1;
 }
 
-function formatOutcome(requested: LongHostAnswer<ActAnswer>, socketPath: string): string {
+function formatOutcome(requested: LongHostAnswer<HostActionAnswer>, socketPath: string): string {
   return match(requested)
     .returnType<string>()
     .with({ kind: 'answered' }, (answered) => formatAnswer(answered.answer))
@@ -40,7 +40,7 @@ function formatOutcome(requested: LongHostAnswer<ActAnswer>, socketPath: string)
     .exhaustive();
 }
 
-function formatAnswer(answer: ActAnswer): string {
+function formatAnswer(answer: HostActionAnswer): string {
   return match(answer)
     .returnType<string>()
     .with({ kind: 'done' }, (done) => JSON.stringify(done.value ?? { kind: 'done' }))

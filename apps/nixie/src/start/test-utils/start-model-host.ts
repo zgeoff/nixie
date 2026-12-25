@@ -13,7 +13,6 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import type { Clock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { openHostCommands } from '../../host/open-host-commands.ts';
-import { makePreviewWriter } from '../../loop/make-preview-writer.ts';
 import type { NixieModelSettings } from '../../model-guest/pick-model-settings.ts';
 import { serveWeb } from '../../serve/serve-web.ts';
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
@@ -86,6 +85,7 @@ export async function startModelHost(plan: ModelHostPlan) {
       impdTokenPath: join(folder, 'impd.token'),
       image: TEST_IMAGE,
       codeImage: null,
+      renderImage: null,
     },
     {
       // only impd holds an image under nixie's name for it
@@ -116,7 +116,7 @@ export async function startModelHost(plan: ModelHostPlan) {
     { ...store, homeZone: 'UTC' },
     {
       ...opened,
-      ...(web === null ? {} : { origin: web.url, onUpdate: makePreviewWriter(web.live) }),
+      ...(web === null ? {} : { origin: web.url, live: web.live }),
       networkSettings: pickNetworkSettings({
         NIXIE_LOCAL_ORIGINS: [plan.baseURL, plan.shedURL ?? plan.baseURL].map(
           (url) => new URL(url).origin,

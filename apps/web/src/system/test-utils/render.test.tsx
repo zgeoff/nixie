@@ -28,7 +28,7 @@ test('it gives a page the modules, and the answers of the stand-in nixie', async
   );
 
   const asker = await rendered.findByText(/The gardener/u);
-  const cause = await rendered.findByText(/It came from the tomato bed/u);
+  const cause = await rendered.findByText('the tomato bed');
 
-  expect(asker).toBe(cause);
+  expect([asker.tagName, cause.tagName]).toStrictEqual(['P', 'LI']);
 });

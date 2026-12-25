@@ -21,7 +21,7 @@ export function parseUnsentMessage(text: string): UnsentMessage | null {
     clientActionID: stored['clientActionID'],
     operation: stored['operation'],
     text: stored['text'],
-    pasted: parsePasted(stored['pasted'], stored['text']),
+    pasted: parsePasted(stored['pasted']),
     about: parseAbout(stored['about']),
     sessionID: stored['sessionID'],
     zone: pickText(stored['zone']) ?? 'UTC',
@@ -47,22 +47,24 @@ function parseJSON(text: string): unknown {
 
 const pastedSources = ['pasted', 'dropped'] as const;
 
-// A list that can't be read whole counts all the text as pasted, so no pasted part goes out as yours.
-function parsePasted(value: unknown, text: string): UnsentMessage['pasted'] {
-  const stored: unknown[] = Array.isArray(value) ? value : [value ?? []].flat();
+// A list that can't be read whole gives no spans, so all of the text counts as typed.
+function parsePasted(value: unknown): UnsentMessage['pasted'] {
+  const stored: unknown[] = Array.isArray(value) ? value : [];
 
   const spans = stored.flatMap((span) =>
     isRecord(span) &&
-    typeof span['start'] === 'number' &&
-    typeof span['end'] === 'number' &&
+    isPlace(span['start']) &&
+    isPlace(span['end']) &&
     isOneOf(span['source'], pastedSources)
       ? [{ start: span['start'], end: span['end'], source: span['source'] }]
       : [],
   );
 
-  return spans.length === stored.length
-    ? spans
-    : [{ start: 0, end: text.length, source: 'pasted' }];
+  return spans.length === stored.length ? spans : [];
+}
+
+function isPlace(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
 function parseAbout(value: unknown): UnsentMessage['about'] {

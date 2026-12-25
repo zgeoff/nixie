@@ -6,7 +6,6 @@ import { CONVERSATION_THREAD_ID } from '../../constants.ts';
 import { isPastedPlaced } from '../schema/is-pasted-placed.ts';
 import {
   FILES_ISSUE,
-  PASTED_ISSUE,
   TEXT_ISSUE,
   postInput,
   postOutput,
@@ -29,10 +28,6 @@ const input = postInput
   .refine((asked) => asked.text.trim() !== '' || (asked.files ?? []).length > 0, {
     error: TEXT_ISSUE,
     path: ['text'],
-  })
-  .refine((asked) => isPastedPlaced(asked.text, asked.pasted ?? []), {
-    error: PASTED_ISSUE,
-    path: ['pasted'],
   });
 
 // One action posts one message, so a repeat under the action's own key answers the first message. A
@@ -40,7 +35,7 @@ const input = postInput
 export function buildChatPost(
   kit: ChatKit,
   chat: ChatThread,
-  options: Pick<CreateConversationOptions, 'readToolUses' | 'readDeviceName'>,
+  options: Pick<CreateConversationOptions, 'readDeviceName' | 'readToolUses'>,
 ) {
   return kit.operation({
     description: 'Posts a message in the conversation.',
@@ -65,6 +60,7 @@ export function buildChatPost(
     }),
     apply: async (tx, asked) => {
       const fileIDs = asked.files ?? [];
+      const pasted = asked.pasted ?? [];
 
       const session = await options.readDeviceName?.(tx.wired, tx.action.cause);
 
@@ -74,9 +70,7 @@ export function buildChatPost(
         key: tx.action.id,
         value: {
           text: asked.text,
-          ...(asked.pasted === undefined || asked.pasted.length === 0
-            ? {}
-            : { pasted: asked.pasted }),
+          ...(pasted.length > 0 && isPastedPlaced(asked.text, pasted) ? { pasted } : {}),
           ...(fileIDs.length === 0 ? {} : { fileIDs }),
           ...(session === undefined || session === null ? {} : { session }),
           ...(asked.zone === undefined ? {} : { zone: asked.zone }),

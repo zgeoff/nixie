@@ -1,8 +1,8 @@
-import type { MarkedText, Span } from './types.ts';
+import type { Span, SpanState } from './types.ts';
 
 // Blank space in a pasted or dropped block is content the user brought in, so the trim stops
 // at those blocks' edges. Typed whitespace is trimmed, and a typed span left empty goes.
-export function buildTrimmedMessage(message: MarkedText): MarkedText {
+export function buildTrimmedMessage(message: SpanState): SpanState {
   if (message.text.trim() === '') {
     return { spans: [], text: '' };
   }

@@ -3,6 +3,14 @@ import { z } from 'zod';
 const toolInputSchema = z.record(z.string(), z.json());
 const skillNamesSchema = z.array(z.string().min(1)).min(1);
 
+// a value in a call's input that an earlier result holds, such as an ID that nixie chose: the field
+// of the newest item that matches `where`, in the results of the tool `from`
+export const earlierResultSchema = z.strictObject({
+  from: z.string().min(1),
+  where: toolInputSchema.optional(),
+  field: z.string().min(1),
+});
+
 const listedTaskSchema = z.strictObject({
   taskID: z.string(),
   name: z.string(),
@@ -35,7 +43,28 @@ const startedTaskSchema = z.strictObject({
 
   // what starts the task each time, such as a schedule; absent, the task starts now
   when: toolInputSchema.optional(),
+
+  // a task that stays open after its report, and the only tools it may use
+  ongoing: z.boolean().optional(),
+  actions: z.array(z.string().min(1)).min(1).optional(),
 });
+
+const effectsSchema = z.array(z.string().min(1)).min(1);
+
+const writtenRuleSchema = z.strictObject({
+  name: z.string().min(1),
+  ruling: z.enum(['allow', 'ask', 'deny']),
+  effects: effectsSchema,
+});
+
+const proposedPlaceSchema = z.strictObject({
+  place: z.string().min(1),
+  level: z.enum(['known', 'blocked']),
+  why: z.string().min(1),
+});
+
+const toolCallSchema = z.strictObject({ name: z.string().min(1), input: toolInputSchema });
+const toolCallsSchema = z.strictObject({ calls: z.array(toolCallSchema).min(1) });
 
 const writtenNotesSchema = z.strictObject({
   title: z.string().min(1),
@@ -44,6 +73,18 @@ const writtenNotesSchema = z.strictObject({
   // the second note is private, and links to the first
   privateTitle: z.string().min(1),
   privateBody: z.string().min(1),
+});
+
+const failedSetSchema = z.strictObject({ set: z.int(), failure: z.string() });
+
+// a snapshot in storage, as the job's own list tells of it. The job didn't make one with nulls
+const storedBackupSchema = z.strictObject({
+  repository: z.enum(['data', 'key']),
+  snapshotID: z.string(),
+  time: z.string(),
+  set: z.int().nullable(),
+  why: z.string().nullable(),
+  publish: z.int().nullable(),
 });
 
 // 100 years, which keeps the due time a date that JavaScript can write
@@ -67,6 +108,22 @@ const codeFileSchema = z.strictObject({ path: z.string(), file: z.string() });
 const forgottenMessage = z.strictObject({ messageID: z.string().min(1) });
 const forgottenCall = z.strictObject({ actionID: z.string().min(1) });
 const forgottenSchema = z.union([forgottenMessage, forgottenCall]);
+
+// part is left out for the persona
+const promptAppendSchema = z.strictObject({
+  prompt: z.string().min(1),
+  part: z.string().min(1).optional(),
+  text: z.string().min(1),
+  reason: z.string().min(1),
+});
+
+const reminderTimeSchema = z.strictObject({
+  // one time, that many minutes after the call on nixie's clock
+  inMinutes: z.number().positive().max(maxReminderMinutes).optional(),
+
+  // a repeat, as the reminder tool takes it
+  schedule: toolInputSchema.optional(),
+});
 
 export const controlRoutes = {
   health: {
@@ -110,14 +167,45 @@ export const controlRoutes = {
     input: z.strictObject({
       text: z.string().min(1),
 
+      // how long the model keeps its reply open in real time, once it has sent the words
+      holdSeconds: z.int().min(1).max(300).optional(),
+
+      // what the small model answers when nixie asks what the turn is doing
+      workingLine: z.string().min(1).optional(),
+
       // a memory the model saves with the memory tool before its reply
       memory: z.string().min(1).optional(),
 
-      // a reminder the model sets with the reminder tool before its reply, due that many minutes
-      // after the call on nixie's clock
-      reminder: z
+      // a reminder the model sets before its reply, at one time or on a schedule
+      reminder: reminderTimeSchema
+        .extend({ name: z.string().min(1), note: z.string().min(1) })
+        .refine(
+          (reminder) => (reminder.inMinutes === undefined) !== (reminder.schedule === undefined),
+          'give inMinutes or schedule, and not both',
+        )
+        .optional(),
+
+      // a reminder the model changes before its reply; what is left out stays
+      editReminder: reminderTimeSchema
+        .extend({
+          reminderID: z.string().min(1),
+          name: z.string().min(1).optional(),
+          note: z.string().min(1).optional(),
+        })
+        .refine(
+          (edit) => edit.inMinutes === undefined || edit.schedule === undefined,
+          'give inMinutes or schedule, and not both',
+        )
+        .optional(),
+
+      // the ID of a repeat whose next time the model skips before its reply
+      skipReminder: z.string().min(1).optional(),
+
+      // a repeat whose next time the model moves before its reply, to that many minutes after the
+      // call on nixie's clock
+      snoozeReminder: z
         .strictObject({
-          text: z.string().min(1),
+          reminderID: z.string().min(1),
           inMinutes: z.number().positive().max(maxReminderMinutes),
         })
         .optional(),
@@ -128,11 +216,44 @@ export const controlRoutes = {
         .strictObject({ title: z.string().min(1), cel: z.string().min(1), note: z.string().min(1) })
         .optional(),
 
+      // a lasting rule that the model proposes with the rule tool before its reply
+      ruleWrite: writtenRuleSchema.optional(),
+
+      // the places the model proposes with the places tool before its reply
+      placeProposal: z.array(proposedPlaceSchema).min(1).optional(),
+
+      // the one contact the model proposes to know before its reply
+      contactProposal: z
+        .strictObject({ place: z.string().min(1), name: z.string().min(1).optional() })
+        .optional(),
+
+      // the place on the list that the model blocks, and the ID of the one it takes off, before its
+      // reply
+      blockPlace: z.string().min(1).optional(),
+      removePlace: z.string().min(1).optional(),
+
       // a task the model creates with the task tool before its reply, and the task's first reply
       task: startedTaskSchema.optional(),
 
       // the model reads each of these skills with the skill read tool before its reply
       skillRead: z.strictObject({ names: skillNamesSchema }).optional(),
+
+      // a new skill that the model writes, a passage of a skill that it reads and then replaces, and
+      // the name of a skill that it retires, each before its reply
+      skillWrite: z
+        .strictObject({
+          name: z.string().min(1),
+          description: z.string().min(1),
+          text: z.string().min(1),
+        })
+        .optional(),
+      skillEdit: z
+        .strictObject({ name: z.string().min(1), find: z.string().min(1), replace: z.string() })
+        .optional(),
+      skillRetire: z.string().min(1).optional(),
+
+      // the model asks for a backup, then reads how the backups are, before its reply
+      backup: z.boolean().optional(),
 
       // a program the model runs with the code tool before its reply; with `send`, it then sends the
       // first file the program wrote
@@ -143,7 +264,13 @@ export const controlRoutes = {
 
           // files that nixie holds, which the program reads at each path
           files: z.array(codeFileSchema).optional(),
+
+          // names of skills, whose files the program reads under /skills/
+          skills: skillNamesSchema.optional(),
           send: z.boolean().optional(),
+
+          // the words under the file it sends
+          caption: z.string().min(1).optional(),
         })
         .optional(),
 
@@ -153,6 +280,9 @@ export const controlRoutes = {
 
       // 2 notes the model writes with the notebook tool before its reply, and the link between them
       notebook: writtenNotesSchema.optional(),
+
+      // the tools the model calls in order, each with its whole input, before its reply
+      toolCalls: toolCallsSchema.optional(),
 
       // the ID of a note that the model retires, or asks to forget, before its reply
       retireNote: z.string().min(1).optional(),
@@ -164,14 +294,21 @@ export const controlRoutes = {
       // what the model writes before its first tool call, in the same answer as the call
       sayFirst: z.string().min(1).optional(),
 
-      // how long the model keeps its reply open once it has sent the words
-      holdSeconds: z.int().min(1).max(120).optional(),
+      // words that the model proposes to add to the end of one part of a prompt before its reply
+      promptAppend: promptAppendSchema.optional(),
     }),
     output: z.strictObject({ replies: z.int().positive() }),
   },
+  postMessage: {
+    path: '/control/post-message',
+    input: z.strictObject({ text: z.string().min(1) }),
+    output: z.strictObject({ messageID: z.string() }),
+  },
   advanceClock: {
     path: '/control/advance-clock',
-    input: z.strictObject({ minutes: z.int().min(1).max(1440) }),
+
+    // with `off`, nixie is off while the clock moves, and serves again when the answer comes
+    input: z.strictObject({ minutes: z.int().min(1).max(1440), off: z.boolean().optional() }),
     output: z.strictObject({ minutes: z.int().positive() }),
   },
   advanceToTask: {
@@ -183,6 +320,30 @@ export const controlRoutes = {
     path: '/control/update-sandbox-host',
     input: z.strictObject({ state: z.enum(['on', 'off']) }),
     output: z.strictObject({ state: z.enum(['on', 'off']) }),
+  },
+  shipBackup: {
+    path: '/control/ship-backup',
+
+    // absent, storage works; broken storage refuses the job
+    input: z.strictObject({ storage: z.enum(['works', 'broken']).optional() }),
+
+    // the number of each copy that reached storage, and of each that didn't
+    output: z.strictObject({ published: z.array(z.int()), failed: z.array(failedSetSchema) }),
+  },
+  backups: {
+    path: '/control/backups',
+    input: z.strictObject({}),
+    output: z.strictObject({ backups: z.array(storedBackupSchema) }),
+  },
+  restoreBackup: {
+    path: '/control/restore-backup',
+
+    // setStoreAside restores with the backup's own keys, as a backup newer than the store needs
+    input: z.strictObject({
+      snapshot: z.string().min(1),
+      setStoreAside: z.boolean().optional(),
+    }),
+    output: z.strictObject({ restored: z.string() }),
   },
   updatePlanSignIn: {
     path: '/control/update-plan-sign-in',

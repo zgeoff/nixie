@@ -8,10 +8,14 @@ import { readAgain } from '../../system/act/read-again.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useShownThread } from '../../system/live/use-shown-thread.ts';
+import { useWorkingLine } from '../../system/live/use-working-line.ts';
+import { ThreadQuestions } from '../../system/questions/thread-questions.tsx';
 import { HeldCallsNotice } from '../../system/shell/held-calls-notice.tsx';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { useThreadNotes } from '../../system/timeline/use-thread-notes.tsx';
 import { Composer } from './composer/composer.tsx';
+import { ConversationControls } from './controls/conversation-controls.tsx';
+import { useInterrupt } from './controls/use-interrupt.ts';
 import { ConversationList } from './conversation-list.tsx';
 import { ConversationScroller } from './conversation-scroller.tsx';
 import { isWorking } from './is-working.ts';
@@ -19,11 +23,11 @@ import { NoRoomNotice } from './no-room-notice.tsx';
 import { pickWaitIdentity } from './pick-wait-identity.ts';
 import { RetryWaitContext } from './retry-wait-context.ts';
 import { StartFreshControl } from './start-fresh-control.tsx';
-import { useStop } from './stop/use-stop.ts';
 import { toMessageAnchor } from './to-message-anchor.ts';
 import { toTimelineMessage } from './to-timeline-message.ts';
 import { TurnTroubleNotice } from './turn-trouble-notice.tsx';
 import { collectTurnWindows } from './turns/collect-turn-windows.ts';
+import { placeSentFiles } from './turns/place-sent-files.ts';
 import { placeTurns } from './turns/place-turns.ts';
 import { TranscriptSwitch } from './turns/transcript-switch.tsx';
 import type { TurnEntry } from './turns/types.ts';
@@ -57,11 +61,11 @@ const notice = css({
 });
 
 export interface ConversationProps {
-  // the message that a link opens the page at
-  readonly linkedMessageID?: string | undefined;
-
   // whether anything can listen to a recording. Left out: nothing can.
   readonly canListen?: boolean;
+
+  // the message that a link opens the page at
+  readonly linkedMessageID?: string | undefined;
 }
 
 export function Conversation(props: ConversationProps): ReactNode {
@@ -71,13 +75,25 @@ export function Conversation(props: ConversationProps): ReactNode {
   const conversation = useConversation(isEarlierWanted, linkedMessageID);
   const shownWait = use(RetryWaitContext);
   const transcript = useTranscriptSwitch();
-  const records = useTurnRecords(transcript.isOn, conversation.pageStarts.length);
+  const records = useTurnRecords(transcript.isOn, conversation.pageStarts);
   const outbox = useSharedOutbox();
   const actors = useActors();
+  const line = useWorkingLine(CONVERSATION_THREAD_ID);
+
+  const turns = useTurns(
+    collectTurnWindows(conversation.pageStarts, conversation.hasEarlier),
+    conversation.status === 'ready',
+  );
+
+  const placed = placeSentFiles({
+    messages: conversation.messages,
+    turns: turns.turns,
+    youID: actors.youID,
+  });
 
   const notes = useThreadNotes(
     CONVERSATION_THREAD_ID,
-    conversation.messages.map((message) => toTimelineMessage(message, actors.youID)),
+    placed.messages.map((message) => toTimelineMessage(message, actors.youID)),
   );
 
   const [sends, setSends] = useState(0);
@@ -90,20 +106,11 @@ export function Conversation(props: ConversationProps): ReactNode {
 
   const turn = hasTurnEnded ? null : conversation.turn;
   const retryWait = hasTurnEnded ? null : shownWait;
-  const canStop = turn !== null || retryWait !== null;
-
-  const stop = useStop({
-    identity: turn?.turnID ?? pickWaitIdentity(retryWait),
-    turnID: turn?.turnID ?? null,
-  });
-
-  const turns = useTurns(
-    collectTurnWindows(conversation.pageStarts, conversation.hasEarlier),
-    conversation.status === 'ready',
-  );
+  const hasTurn = turn !== null || retryWait !== null;
+  const interrupt = useInterrupt(turn?.turnID ?? pickWaitIdentity(retryWait));
 
   const lines = placeTurns({
-    messages: conversation.messages,
+    messages: placed.messages,
     turns: turns.turns,
     actions: turns.actions,
     records: records.records,
@@ -144,12 +151,23 @@ export function Conversation(props: ConversationProps): ReactNode {
   return (
     <main className={layout}>
       <StartFreshControl
-        canStop={canStop}
+        hasTurn={hasTurn}
         messages={conversation.messages}
         onStarted={readFreshStart}
       >
-        <TranscriptSwitch isOn={transcript.isOn} onChange={transcript.setOn} />
+        <TranscriptSwitch
+          isOn={transcript.isOn}
+          onChange={(isOn) => {
+            transcript.setOn(isOn);
+
+            // While the switch is off, the page doesn't read the records as a turn writes them.
+            if (isOn) {
+              void readAgain(queryClient, buildOperationKey('agent.transcript'));
+            }
+          }}
+        />
       </StartFreshControl>
+      <ConversationControls hasTurn={hasTurn} />
       {conversation.status === 'pending' ? (
         <p className={notice} role="status">
           Loading the conversation…
@@ -217,32 +235,28 @@ export function Conversation(props: ConversationProps): ReactNode {
         <ConversationList
           actors={actors}
           entries={outbox.entries}
+          filesAfter={placed.filesAfter}
           isWorking={working}
-          isWaiting={retryWait !== null}
+          line={retryWait === null ? line : null}
           lines={conversation.hasEarlier ? dropEarliest(lines) : lines}
-          messages={conversation.messages}
+          messages={placed.messages}
           onDiscard={outbox.discard}
           onForgotten={conversation.onForgotten}
           onSend={outbox.send}
           renderNotesAfter={notes.renderAfter}
-          stoppedActionIDs={stop.stoppedActionIDs}
           turn={turn}
         />
       </ConversationScroller>
       <TurnTroubleNotice retryWait={retryWait} trouble={records.trouble} />
       <NoRoomNotice refusedActionID={records.refusedActionID} />
       <HeldCallsNotice />
-      <PressWait press={stop.press} />
-      {stop.error === null ? null : (
+      <ThreadQuestions threadID={CONVERSATION_THREAD_ID} />
+      <PressWait press={interrupt.press} />
+      {interrupt.error === null ? null : (
         <p className={notice} role="alert">
-          {describePressError('The stop did not go through.', stop.error)}
+          {describePressError('The interrupt did not finish.', interrupt.error)}
         </p>
       )}
-      {stop.isQueueUnread ? (
-        <p className={notice} role="alert">
-          The turn stopped, but mail that it had queued may still go. See Activity.
-        </p>
-      ) : null}
       <div className={composerBar}>
         <Composer
           canListen={props.canListen === true}
@@ -253,7 +267,7 @@ export function Conversation(props: ConversationProps): ReactNode {
 
             outbox.add(message);
           }}
-          onStop={canStop ? stop.stop : undefined}
+          onInterrupt={hasTurn ? interrupt.interrupt : undefined}
         />
       </div>
     </main>

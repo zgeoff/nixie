@@ -2,6 +2,7 @@ import { buildMessagesStream, buildScriptedFetch } from '@heynixie/model-provide
 import type { ScriptedAnswer } from '@heynixie/model-provider/test-utils';
 import { z } from 'zod';
 import { holdAnswer } from './hold-answer.ts';
+import { isWorkingLineRequest } from './is-working-line-request.ts';
 import type { ModelKind, ScriptedBody, ScriptedReply } from './types.ts';
 
 export interface ModelAPI {
@@ -39,7 +40,10 @@ export function startModelAPI(options: ModelAPIOptions): ModelAPI {
   const answerScripted = async (request: Request, text: string, body: ScriptedBody) => {
     // A reply with a `when` answers only a request whose body it accepts, so two threads that ask at
     // the same time each get their own reply.
-    const index = script.findIndex((entry) => entry.when === undefined || entry.when(body));
+    const index = script.findIndex((entry) =>
+      entry.when === undefined ? !isWorkingLineRequest(body) : entry.when(body),
+    );
+
     const reply = index === -1 ? undefined : script.splice(index, 1)[0];
     const answer = buildAnswer(reply, body);
 

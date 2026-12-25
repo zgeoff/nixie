@@ -15,7 +15,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'agent.cursor': 'only the one-time import writes it, and the story starts from a new install',
   'code.run-imported':
     'only the one-time import writes it, straight into the log, and no operation or worker of a running nixie does',
-  'conversation.stopped': NO_SEND,
   'instructions.prompt-flagged': 'no operation, worker or import of instructions flags a prompt',
   'instructions.prompt-restored':
     'no operation, worker or import of instructions restores a prompt',
@@ -44,8 +43,9 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'models.key-refused': 'the story sends no model request that a provider could refuse',
   'models.key-taken': 'the story sets up no key file',
   'notebook.note-flagged': 'no operation, worker or import of the notebook flags a note',
-  'notebook.note-restored': 'no operation, worker or import of the notebook restores a note',
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
+  'screens.package-added': 'the story adds no package, because its network answers no registry',
+  'screens.widget-flagged': 'no operation, worker or import of screens flags a widget',
   'secrets.sign-in-asked': NO_BROWSER_SIGN_IN,
   'secrets.sign-in-ended': NO_BROWSER_SIGN_IN,
   'secrets.sign-in-sent': NO_BROWSER_SIGN_IN,

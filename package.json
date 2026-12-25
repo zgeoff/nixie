@@ -80,6 +80,7 @@
     "check:docs": "chex prose length links readmes skill",
     "check:name-leaks": "chex name-leaks",
     "ci:images:check-code-image": "rig docker apps/nixie/src/code/build-code-feature.docker.test.ts",
+    "ci:images:check-draw-image": "rig docker apps/nixie/src/screens/read-drawing-page.docker.test.ts",
     "ci:images:check-encoder": "bun test adapters/encoder-onnx/src/check-onnx-encoder.test.ts adapters/encoder-onnx/src/start-onnx-encoder.test.ts apps/nixie/src/run-nixie-command.test.ts",
     "ci:images:check-image-size": "bun scripts/images/check-image-size.ts",
     "ci:images:check-nixie-image": "bun apps/nixie/src/image/run-image-check.ts",

@@ -11,7 +11,7 @@ test.each([
 ] as const)('it words a tool that began no action and ended as %p', (outcome, expected) => {
   const tool = { name: 'garden_water', outcome, actionID: null, record: null };
 
-  expect(formatToolOutcome(tool, false)).toBe(expected);
+  expect(formatToolOutcome(tool)).toBe(expected);
 });
 
 test('it says how a tool ended since its turn, such as once you answered its card', () => {
@@ -22,19 +22,5 @@ test('it says how a tool ended since its turn, such as once you answered its car
 
   const tool = { name: 'garden_water', outcome: 'asked', actionID: record.id, record } as const;
 
-  expect(formatToolOutcome(tool, false)).toBe('Water the beans → done');
-});
-
-test('it says that you stopped a mail that still waits in its queue', () => {
-  const record = buildMockActionRecord({
-    summary: { sentence: 'Mail the seed list', fields: [] },
-    result: 'sending',
-    sends: [{ sendID: 'send-1', outcome: 'pending', state: 'queued', sources: [] }],
-  });
-
-  const tool = { name: 'post_mail', outcome: 'sending', actionID: record.id, record } as const;
-
-  expect(formatToolOutcome(tool, true)).toBe(
-    'Mail the seed list → stopped by you, unless it had already begun',
-  );
+  expect(formatToolOutcome(tool)).toBe('Water the beans → done');
 });

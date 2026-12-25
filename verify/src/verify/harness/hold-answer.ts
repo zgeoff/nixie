@@ -1,5 +1,5 @@
 // The answer with its words sent at once, and its end only after the wait. A test can then send a
-// message or press Stop while the model still writes.
+// message or press Interrupt while the model still writes.
 export async function holdAnswer(answer: Response, holdMs: number): Promise<Response> {
   const text = await answer.text();
 

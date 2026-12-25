@@ -17,21 +17,11 @@ export function usePendingInput(
     element?.addEventListener(
       'beforeinput',
       (event) => {
-        const pending = buildPendingInput({
+        pendingInput.current = buildPendingInput({
           inputType: event.inputType,
           selectionEnd: element.selectionEnd,
           selectionStart: element.selectionStart,
         });
-
-        pendingInput.current = pending;
-
-        // The change comes in the same task or never, as with a Backspace at the start. Kept any
-        // longer, the event would explain a later change that it didn't make.
-        setTimeout(() => {
-          if (pendingInput.current === pending) {
-            pendingInput.current = undefined;
-          }
-        }, 0);
       },
       { signal: listening.signal },
     );

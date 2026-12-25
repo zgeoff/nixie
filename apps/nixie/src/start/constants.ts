@@ -1,19 +1,22 @@
+import type { Effect } from '@heynixie/kernel';
 import type { Tap } from '@heynixie/rules';
 import type { NixieFeatures, NixieOperations } from './build-nixie-features.ts';
+import type { RuleSettings } from './types.ts';
 
 // The name of each feature that is in. A list typed by it stops compiling when it names one that is
 // left out.
 export type NixieFeatureName = NixieFeatures['features'][number]['name'];
 
 // The roles every installation stores an actor for, each with its label. The host runs the commands
-// typed on the host, sign-in signs a browser in before it has a session, and a reader is a
-// dashboard or a probe that holds a token of the settings.
+// typed on the host, sign-in signs a browser in before it has a session, a reader is a dashboard or
+// a probe that holds a token of the settings, and a screen is a browser on a wall.
 export const NIXIE_ROLES = {
   owner: 'you',
   assistant: 'the assistant',
   host: 'the host',
   'sign-in': 'sign-in',
   reader: 'a reader',
+  screen: 'a wall screen',
 } as const;
 
 // Stand-in actors for reading what the features are, such as their tables, operations and tools,
@@ -24,10 +27,15 @@ export const LISTED_ACTORS = {
   host: { id: 'host', label: 'the host' },
   'sign-in': { id: 'sign-in', label: 'sign-in' },
   reader: { id: 'reader', label: 'a reader' },
+  screen: { id: 'screen', label: 'a wall screen' },
 };
 
 // The kind of session that a sign-in code gives, which acts as you.
 export const APP_KIND = 'app';
+
+// The kind of session that a wall screen signs in with, which is also its caller's name in the
+// capabilities table.
+export const SCREEN_KIND = 'screen';
 
 // The kind of session that a token of the settings gives, which is also its caller's name in the
 // capabilities table.
@@ -44,7 +52,12 @@ export const CONTEXT_CALLER = 'context';
 export const CONTEXT_OPERATIONS = ['memory.context', 'models.context'] as const;
 
 // What a task may wait for.
-export const NIXIE_TRIGGERS = ['time.at', 'time.repeats', 'conversation.quiet'] as const;
+export const NIXIE_TRIGGERS = [
+  'time.at',
+  'time.repeats',
+  'conversation.quiet',
+  'screens.changed',
+] as const;
 
 // How many messages in a row threads may wake each other with before one waits for you.
 export const WAKE_LIMIT = 20;
@@ -53,8 +66,72 @@ export const WAKE_LIMIT = 20;
 // nobody can.
 export const HOST_CODE_OPERATIONS = ['devices.issue-operator-code'] as const;
 
+// What a host command does to the places you know, as a rule's effects.
+export const HOST_PLACE_OPERATIONS = ['places.mark', 'places.remove'] as const;
+
+// What the host's commands do with rules, cards and mandates, which a starter rule allows.
+export const HOST_APPROVAL_ACTIONS = [
+  'rules.list',
+  'rules.list-standing',
+  'rules.end-mandate',
+  'kernel.questions',
+  'kernel.answer',
+] as const satisfies readonly (keyof NixieOperations)[];
+
+// Every operation that a host command runs by name, for when no browser can sign in. The host socket
+// runs no other by name.
+export const HOST_ACTIONS = [
+  ...HOST_APPROVAL_ACTIONS,
+  'places.list',
+  ...HOST_PLACE_OPERATIONS,
+  'spending.read',
+  'spending.list-charges',
+  'devices.list',
+  'devices.rename',
+  'devices.list-passkeys',
+  'devices.revoke-passkey',
+] as const satisfies readonly (keyof NixieOperations)[];
+
 // What sign-in does, as a rule's effects, before a client has a session.
 export const SIGN_IN_OPERATIONS = ['devices.enrol'] as const;
+
+// What a wall screen does, as a rule's effects.
+export const WALL_SCREEN_OPERATIONS = [
+  'screens.view',
+  'screens.tap',
+  'screens.switch',
+  'devices.sign-out',
+] as const;
+
+// What changes what your screens show, as a rule's effects. A saved layout that goes can't come back,
+// so taking one away is left out.
+export const SCREEN_CHANGES = [
+  'screens.show',
+  'screens.set-idle',
+  'screens.set-layout',
+  'screens.place',
+  'screens.save-layout',
+  'screens.restore-layout',
+  'screens.preview',
+  'screens.preview-widget',
+  'screens.write-widget',
+  'screens.edit-widget',
+  'screens.publish-widget',
+  'screens.add-instance',
+  'screens.set-inputs',
+  'screens.send-to-page',
+  'screens.retire',
+  'screens.restore',
+] as const satisfies readonly (keyof NixieOperations)[];
+
+// The bytes that the files of one widget may take over all its versions, and those of every widget.
+export const WIDGET_FILE_LIMITS = {
+  projectBytes: 256 * 1024 ** 2,
+  totalBytes: 4 * 1024 ** 3,
+} as const;
+
+// Where the packages of widgets come from, unless a setting names another registry.
+export const PACKAGE_REGISTRY = 'https://registry.npmjs.org';
 
 // The tools that cost money for every use, each with the dollars it may cost until you change them.
 // A tool shows on the page with its allowance before its feature is in.
@@ -68,22 +145,30 @@ export const PAID_TOOLS = {
 // Where the rate of the second currency comes from until you name another site.
 export const DEFAULT_RATES_URL = 'https://api.frankfurter.dev/v1';
 
-// The longest a mandate the conversation proposes may last.
-export const MAX_MANDATE_HOURS = 24;
+// The settings of the rules and the approvals that a deployment leaves out.
+export const RULE_SETTINGS = {
+  suggest: { approvals: 3, windowDays: 30, quietDays: 30 },
+  maxMandateHours: 24,
+  laterTimes: { afterMinutes: 60, eveningAt: '18:00', morningAt: '08:00' },
+  lapseDays: { action: 3, skill: 14, ruleChange: 14, prompt: 14 },
+} as const satisfies RuleSettings;
 
-// Three alike approvals in 30 days suggest a rule, and a rejected or lapsed one stays away for 30.
-export const SUGGEST_RULES = { approvals: 3, windowDays: 30, quietDays: 30 } as const;
+// The changes to what the assistant knows or may do, by the setting that says how long each waits for
+// your answer.
+export const LONG_QUESTIONS = {
+  skill: ['skills.write', 'skills.edit', 'skills.retire', 'skills.restore'],
+  ruleChange: ['rules.change', 'rules.grant', 'rules.suggest'],
+  prompt: ['instructions.edit'],
+} as const satisfies Partial<
+  Record<keyof RuleSettings['lapseDays'], readonly (keyof NixieOperations)[]>
+>;
 
-// A change to what the assistant knows or may do waits two weeks for your answer.
-export const LONG_QUESTION_OPERATIONS = [
-  'skills.write',
-  'skills.edit',
-  'skills.retire',
-  'skills.restore',
-  'rules.change',
-  'rules.grant',
-  'instructions.change',
-] as const satisfies readonly (keyof NixieOperations)[];
+export const LONG_QUESTION_OPERATIONS = Object.values(LONG_QUESTIONS).flat();
+
+// What asks whatever a rule says, beside what widens access. A feature that has such an effect adds
+// it. Those of places widen access, so they ask anyway. Here a task's card can name each among what
+// may still ask.
+export const ALWAYS_ASK: readonly Effect[] = ['places.propose', 'places.propose-contact'];
 
 // The transport that your own client's capability takes, and that every passkey tap names.
 export const WEB_TRANSPORT = 'http';
@@ -99,6 +184,9 @@ export const TAP_LEVELS = {
   'vault.add-lock-copy': 'every-time',
   'vault.replace-recovery-copy': 'every-time',
   'secrets.reveal': 'every-time',
+
+  // You can take a mark back at once.
+  'places.mark': 'none',
 } as const satisfies Partial<Record<keyof NixieOperations, Tap>>;
 
 // How long nixie keeps what each action returned before it erases it.

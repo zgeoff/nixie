@@ -71,6 +71,7 @@ test('it stages a scheduled set at once while no set waits', async () => {
     failure: null,
     lastCheck: null,
     forget: 'complete',
+    notice: null,
   });
 });
 
@@ -203,6 +204,7 @@ test('it records a set whose start crashed after the marker, with the receipt th
       failure: null,
       lastCheck: null,
       forget: 'complete',
+      notice: null,
     },
   });
 });
@@ -274,6 +276,85 @@ test('it refuses with the sequence while a set is staged', async () => {
     kind: 'refused',
     refusal: { code: 'set-waits', set: 1 },
   });
+});
+
+test('#recordReceipts lets an ask through right after the job sent the set that waited', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+
+  ctx.publish(1);
+
+  await ctx.recordReceipts();
+
+  const answer = await ctx.stage();
+
+  await ctx.round();
+
+  const received = await ctx.readKind('backups.received');
+
+  expect(answer).toMatchObject({ kind: 'done', value: { kind: 'asked' } });
+
+  expect({
+    received,
+    logged: ctx.logged.filter((line) => Array.isArray(line) && line[0] === 'backups.received'),
+    sets: ctx.staging.readShared().sets,
+    why: ctx.readWhy(),
+  }).toStrictEqual({
+    received: [{ kind: 'present', payload: { set: 1, outcome: 'published', failure: null } }],
+    logged: [['backups.received', { set: 1, outcome: 'published' }]],
+    sets: [2],
+    why: ['asked'],
+  });
+});
+
+test('#recordReceipts keeps a set received that the round was about to withdraw', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+  await ctx.forgetNote();
+
+  // The job answers after the round read which sets wait, and an ask records it first.
+  ctx.staging.setFloorHook(() => {
+    ctx.publish(1);
+
+    return ctx.recordReceipts();
+  });
+
+  await ctx.round();
+
+  expect({
+    received: await ctx.readKind('backups.received'),
+    withdrawn: await ctx.readKind('backups.withdrawn'),
+  }).toStrictEqual({
+    received: [{ kind: 'present', payload: { set: 1, outcome: 'published', failure: null } }],
+    withdrawn: [],
+  });
+});
+
+test('#recordReceipts lets the ask go on when the folder cannot be read', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+
+  ctx.staging.setFailure(new Error('the disk is gone'));
+
+  await ctx.recordReceipts();
+
+  const answer = await ctx.stage();
+
+  expect(answer).toMatchObject({ kind: 'refused', refusal: { code: 'set-waits', set: 1 } });
+});
+
+test('#recordReceipts records nothing for a set that the job has not answered for', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+  await ctx.recordReceipts();
+
+  const answer = await ctx.stage();
+
+  expect(answer).toMatchObject({ kind: 'refused', refusal: { code: 'set-waits', set: 1 } });
 });
 
 test('it shows no card for a backup that a waiting set would refuse', async () => {
@@ -359,7 +440,7 @@ test('it stages nothing with backups off, and says so', async () => {
   }).toStrictEqual({
     sets: [],
     read: { state: 'off' },
-    health: { isReady: true, note: 'backups are off' },
+    health: { isReady: true, note: 'Off: this nixie keeps no backups.' },
     waiting: { items: [], nextAtMs: null },
   });
 
@@ -502,6 +583,34 @@ test('it checks the newest pair once a set is published, and again 30 days after
   });
 });
 
+test('it checks the newest pair between a restore and the resume, and stages nothing', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+
+  ctx.publish(1);
+
+  await ctx.recordReceipts();
+  await ctx.writeRestored('older-copy');
+
+  // A file that you forgot after the restored backup, so the newest pair lacks it.
+  ctx.pair.keptFiles = ['kettle'];
+
+  await ctx.round();
+
+  const asked = ctx.staging.readShared();
+
+  ctx.staging.answerFetch({ kind: 'pair', folder: '/fetched', fileNames: [] });
+
+  await ctx.round();
+
+  expect({ asked, checks: await ctx.readChecks(), after: ctx.staging.readShared() }).toStrictEqual({
+    asked: { sets: [], floor: 0, askedAtMs: ctx.startMs },
+    checks: [{ outcome: 'opens', reason: null }],
+    after: { sets: [], floor: 0, askedAtMs: null },
+  });
+});
+
 test.each([
   ['does not open', { kind: 'broken', reason: 'no mark' }, [], 'no mark'],
   [
@@ -540,7 +649,10 @@ test.each([
     asked: ctx.staging.readShared().askedAtMs,
   }).toStrictEqual({
     checks: [{ outcome: 'broken', reason: row[3] }],
-    health: { isReady: false, reason: "the newest backup doesn't open" },
+    health: {
+      isReady: false,
+      reason: "the newest backup doesn't open. Last good backup: 3 Mar 2031, 22:00.",
+    },
     waiting: 1,
     asked: ctx.startMs + 24 * 3_600_000,
   });
@@ -593,8 +705,124 @@ test('it reports backups ready within twice the interval of a restart, after an 
   ctx.advanceHours(0.1);
 
   expect({ within, after: await ctx.readHealth() }).toStrictEqual({
-    within: { isReady: true },
-    after: { isReady: false, reason: 'no backup was received for two intervals' },
+    within: { isReady: true, note: 'Last good backup: 3 Mar 2031, 22:00.' },
+    after: {
+      isReady: false,
+      reason: 'no backup was received for two intervals. Last good backup: 3 Mar 2031, 22:00.',
+    },
+  });
+});
+
+test('it says nothing of the last backup before its first look, then that none reached storage', async () => {
+  const ctx = await setupTest();
+  const before = await ctx.readHealth();
+
+  await ctx.round();
+
+  expect({ before, after: await ctx.readHealth() }).toStrictEqual({
+    before: { isReady: true },
+    after: { isReady: true, note: 'No backup has reached storage yet.' },
+  });
+});
+
+test('it gives a notice of a backup that nobody took for an interval, until storage takes one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+
+  ctx.advanceHours(1);
+
+  const late = await ctx.read();
+
+  ctx.publish(1);
+
+  await ctx.round();
+
+  const taken = await ctx.read();
+
+  expect([late, taken]).toMatchObject([
+    { notice: { cause: 'late', sinceMs: ctx.startMs + 3_600_000 } },
+    { notice: null },
+  ]);
+});
+
+test('it calls no backup late while a restored nixie waits for the resume', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+  await ctx.writeRestored('older-copy');
+
+  ctx.advanceHours(1);
+
+  const held = await ctx.read();
+
+  await ctx.resume();
+
+  const resumed = await ctx.read();
+
+  expect([held, resumed]).toMatchObject([{ notice: null }, { notice: { cause: 'late' } }]);
+});
+
+test('it calls no withdrawn backup late once a restored nixie is resumed', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+  await ctx.writeRestored('older-copy');
+
+  // The restore clears the folder, so the worker withdraws the set that the copy has on record.
+  ctx.staging.sets.clear();
+  ctx.advanceHours(1);
+
+  await ctx.round();
+  await ctx.resume();
+
+  const read = await ctx.read();
+
+  expect(read).toMatchObject({ waiting: null, notice: null });
+});
+
+test('it counts how late a backup is from the set that waits, not from one that a forget replaced', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+
+  ctx.advanceHours(0.5);
+
+  await ctx.forgetNote();
+  await ctx.round();
+
+  ctx.advanceHours(0.5);
+
+  const early = await ctx.read();
+
+  ctx.advanceHours(0.5);
+
+  const late = await ctx.read();
+
+  expect([early, late]).toMatchObject([
+    { waiting: { set: 2 }, notice: null },
+    { waiting: { set: 2 }, notice: { cause: 'late', sinceMs: ctx.startMs + 1.5 * 3_600_000 } },
+  ]);
+});
+
+test('it gives a notice of a failed backup, also while the next one waits', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+
+  ctx.fail(1, 'no room');
+
+  await ctx.round();
+
+  ctx.advanceHours(1);
+
+  await ctx.round();
+
+  const read = await ctx.read();
+
+  expect(read).toMatchObject({
+    waiting: { set: 2 },
+    notice: { cause: 'failed', sinceMs: ctx.startMs },
   });
 });
 

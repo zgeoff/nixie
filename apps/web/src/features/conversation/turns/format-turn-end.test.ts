@@ -4,7 +4,7 @@ import { formatTurnEnd } from './format-turn-end.ts';
 test.each([
   ['finished', 'msg-2', false, null],
   ['finished', null, false, 'This turn ended with no reply.'],
-  ['interrupted', null, false, 'You stopped this turn.'],
+  ['interrupted', null, false, 'You interrupted this turn.'],
   ['interrupted', null, true, 'Your message cut in.'],
   ['failed', null, false, null],
   [

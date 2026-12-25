@@ -57,22 +57,22 @@ const stageBackupAnswer = z.discriminatedUnion('kind', [
 
 export type StageBackupAnswer = z.output<typeof stageBackupAnswer>;
 
-const actAnswer = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('done'), value: z.unknown() }),
+const hostAction = z.object({ operation: z.string(), input: z.record(z.string(), z.json()) });
 
-  // The user's rules ask first, so it runs only once the user approves.
+export type HostAction = z.output<typeof hostAction>;
+
+const hostActionAnswer = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('done'), value: z.json() }),
+
+  // The user's rules ask first, so nixie acts only once the user approves.
   z.object({ kind: z.literal('asked') }),
-  z.object({ kind: z.literal('refused'), detail: z.string() }),
+  z.object({ kind: z.literal('refused'), reason: z.string(), detail: z.string() }),
 
-  // nixie stopped once it had begun, so part of it may have run.
+  // nixie stopped once it had begun, or still sends it, so part of it may have run.
   z.object({ kind: z.literal('unfinished'), detail: z.string() }),
 ]);
 
-export type ActAnswer = z.output<typeof actAnswer>;
-
-const hostAction = z.object({ operation: z.string(), input: z.record(z.string(), z.unknown()) });
-
-export type HostAction = z.output<typeof hostAction>;
+export type HostActionAnswer = z.output<typeof hostActionAnswer>;
 
 const operatorCode = z.object({ code: z.string(), expiresAtMs: z.int() });
 
@@ -126,7 +126,7 @@ export const hostContract = {
   // any other action.
   exportLog: optionalCall.input(z.object({ path: z.string() })).output(exportAnswer),
 
-  // One of the few operations that a distribution lends its host commands, such as a pause. Any other
-  // name answers UNSUPPORTED. The rules judge it like any other action.
-  act: optionalCall.input(hostAction).output(actAnswer),
+  // One of the few operations that a distribution lends its host commands, such as an answer to a
+  // card. Any other name answers UNSUPPORTED. The rules judge it like any other action.
+  act: optionalCall.input(hostAction).output(hostActionAnswer),
 };

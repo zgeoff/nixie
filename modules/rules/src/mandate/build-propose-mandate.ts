@@ -16,7 +16,7 @@ import {
   proposeMandateOutputSchema,
 } from './constants.ts';
 import type { Mandates } from './create-mandates.ts';
-import { formatZonedISO } from './format-zoned-iso.ts';
+import { formatCardTime } from './format-card-time.ts';
 import { pickMandateEnd } from './pick-mandate-end.ts';
 import type { MandateEnd } from './pick-mandate-end.ts';
 import { renderRuleWords } from './render-rule-words.ts';
@@ -25,6 +25,9 @@ import type { MandateInput, MandateRefusal } from './types.ts';
 
 export interface ProposeMandateDeps {
   readonly maxHours: number;
+
+  // your actor's ID, which tells your notes from nixie's
+  readonly you: string;
   readonly readZone: WiredReadPort<[], string>;
   readonly writeRule: (tx: WriteTx<RulesScope>, body: RuleBody) => Promise<WrittenRule>;
   readonly writeOpened: Mandates['writeOpened'];
@@ -85,7 +88,7 @@ export function buildProposeMandate(
       const zone = await readWordsZone(deps.readZone, tx.wired);
 
       const end = pickEnd(input, tx.nowMs, zone);
-      const ends = end.kind === 'ends' ? formatZonedISO(end.expiresAtMs, zone) : 'never';
+      const ends = end.kind === 'ends' ? formatCardTime(end.expiresAtMs, zone) : 'never';
 
       return {
         sentence: `Act without asking until ${ends}: ${input.title}`,
@@ -148,7 +151,15 @@ export function buildProposeMandate(
         });
 
         ruleIDs.push(written.item.id);
-        rules.push({ rule: written.shortID, ...toRuleWords(body, wordsZone) });
+
+        rules.push({
+          rule: written.shortID,
+          ...toRuleWords(body, {
+            zone: wordsZone,
+            writerID: tx.action.actor.id,
+            you: deps.you,
+          }),
+        });
       }
 
       const mandate = await deps.writeOpened(tx, {

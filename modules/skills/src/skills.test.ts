@@ -1,14 +1,15 @@
 import { expect, test } from 'bun:test';
-import type { PolicyInput, Ruling } from '@heynixie/kernel';
+import type { Actor, PolicyInput, Ruling } from '@heynixie/kernel';
 import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
 import { isRecord } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { skills } from './skills.ts';
+import { startSkillsHost } from './test-utils/start-skills-host.ts';
 
 async function setupTest() {
   const options = {
-    assistantActorID: 'assistant',
-    conversationThreadID: 'conversation',
+    isOwner: (actor: Pick<Actor, 'id'>) => actor.id === 'owner',
+    readListed: () => Promise.resolve('all' as const),
     renderOutsideText: (text: string) => `<outside>\n${text}\n</outside>`,
   };
 
@@ -19,7 +20,7 @@ async function setupTest() {
 
   const testHost = await startTestHost({
     features: [skilling.feature],
-    services: [buildSubjectsService('agent', ['thread'])],
+    services: [buildSubjectsService('threads', ['thread'])],
     actors: [
       { id: 'owner', label: 'Owner' },
       { id: 'assistant', label: 'Assistant' },
@@ -55,18 +56,16 @@ async function setupTest() {
     testHost,
     assistantWrites,
     owner: testHost.capability(),
-    assistant: testHost.host.capability({ id: 'assistant', label: 'Assistant' }, [
-      'skills.read',
-      'skills.write',
-      'skills.edit',
-      'skills.retire',
-      'skills.restore',
-    ]),
+    assistant: testHost.host.capability(
+      { id: 'assistant', label: 'Assistant' },
+      ['skills.read', 'skills.write', 'skills.edit', 'skills.retire', 'skills.restore'],
+      { cause: [{ type: 'threads.thread', id: 'conversation' }] },
+    ),
 
     // The assistant at work in one conversation.
     assistantIn: (threadID: string) =>
       testHost.host.capability({ id: 'assistant', label: 'Assistant' }, ['skills.write'], {
-        cause: [{ type: 'agent.thread', id: threadID }],
+        cause: [{ type: 'threads.thread', id: threadID }],
       }),
     approveOpenQuestion: async () => {
       const read = await testHost.capability().act('kernel.questions', { state: 'open' });
@@ -93,9 +92,7 @@ async function setupTest() {
     restart: async () => {
       const fresh = skills(options);
 
-      await testHost.restart([fresh.feature]);
-
-      return fresh;
+      return { skilling: fresh, testHost: await testHost.restart([fresh.feature]) };
     },
   };
 }
@@ -176,7 +173,29 @@ test.each([
   },
 );
 
-test.each([['../persona.md'], ['/etc/hosts'], ['beds//raised.md']])(
+test.each([['./beds/raised.md'], ['beds//raised.md'], ['beds/../beds/raised.md']])(
+  'it reads the file that the path %s names, and answers its plain path',
+  async (path) => {
+    const ctx = await setupTest();
+
+    await ctx.owner.act('skills.write', {
+      name: 'garden',
+      files: [
+        { path: 'SKILL.md', text: '---\nname: garden\ndescription: Plans a bed.\n---\nWater.\n' },
+        { path: 'beds/raised.md', text: 'Raised beds drain.' },
+      ],
+    });
+
+    const read = await ctx.assistant.act('skills.read', { name: 'garden', path });
+
+    expect(read).toMatchObject({
+      kind: 'done',
+      value: { kind: 'file', path: 'beds/raised.md', text: 'Raised beds drain.' },
+    });
+  },
+);
+
+test.each([['../persona.md'], ['beds/../../persona.md'], ['/etc/hosts'], ['./']])(
   'it refuses a read of the path %s outside the skill folder',
   async (path) => {
     const ctx = await setupTest();
@@ -194,7 +213,7 @@ test.each([['../persona.md'], ['/etc/hosts'], ['beds//raised.md']])(
   },
 );
 
-test("it gives the assistant its own skill in place of the owner's, and the owner still the owner's", async () => {
+test("it gives everyone the assistant's skill in place of the owner's", async () => {
   const ctx = await setupTest();
 
   await ctx.owner.act('skills.write', {
@@ -227,11 +246,11 @@ test("it gives the assistant its own skill in place of the owner's, and the owne
 
   expect(reads).toMatchObject([
     { kind: 'done', value: { text: 'Water at dawn.\n' } },
-    { kind: 'done', value: { text: 'Water.\n' } },
+    { kind: 'done', value: { text: 'Water at dawn.\n' } },
   ]);
 });
 
-test("it brings the owner's skill back when the assistant retires its own of the same name", async () => {
+test("it brings the owner's skill back when the owner retires the assistant's of the same name", async () => {
   const ctx = await setupTest();
 
   await ctx.owner.act('skills.write', {
@@ -257,7 +276,7 @@ test("it brings the owner's skill back when the assistant retires its own of the
     ],
   });
 
-  await ctx.assistant.act('skills.retire', { name: 'garden' });
+  await ctx.owner.act('skills.retire', { name: 'garden' });
 
   const read = await ctx.assistant.act('skills.read', { name: 'garden' });
 
@@ -281,6 +300,39 @@ test("it refuses the assistant's retirement of the owner's skill", async () => {
     actionID: expect.any(String),
     refusal: { kind: 'refused', reason: 'You can only retire an active skill you wrote yourself.' },
     sentence: 'You can only retire an active skill you wrote yourself.',
+  });
+});
+
+test("it refuses the assistant's retirement of its own version of the owner's skill", async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('skills.write', {
+    name: 'garden',
+    files: [
+      { path: 'SKILL.md', text: '---\nname: garden\ndescription: Plans a bed.\n---\nWater.\n' },
+    ],
+  });
+
+  const read = await ctx.assistant.act('skills.read', { name: 'garden' });
+
+  invariant(read.kind === 'done' && read.value.kind === 'skill', 'the skill was read');
+
+  await ctx.assistant.act('skills.edit', {
+    name: 'garden',
+    version: read.value.version,
+    append: 'Mulch.\n',
+  });
+
+  const retired = await ctx.assistant.act('skills.retire', { name: 'garden' });
+
+  expect(retired).toStrictEqual({
+    kind: 'refused',
+    actionID: expect.any(String),
+    refusal: {
+      kind: 'refused',
+      reason: "You can't retire this skill, because it stands in for one you didn't write.",
+    },
+    sentence: "You can't retire this skill, because it stands in for one you didn't write.",
   });
 });
 
@@ -516,7 +568,7 @@ test('it refuses an edit that gives both body and append', async () => {
 
   expect(edited).toStrictEqual({
     kind: 'invalid',
-    issues: [{ path: [], message: 'give body or append, one of them' }],
+    issues: [{ path: [], message: 'give body alone, or changes, append or both' }],
   });
 });
 
@@ -534,6 +586,8 @@ test('it keeps a covered call waiting after a file read, and runs it once skills
     ],
   });
 
+  const gate = ctx.skilling.makeGate(ctx.testHost.host.readPorts);
+
   const signal = new AbortController().signal;
 
   const fileRead = await ctx.assistant.act('skills.read', {
@@ -544,7 +598,7 @@ test('it keeps a covered call waiting after a file read, and runs it once skills
   const fileValue = fileRead.kind === 'done' ? fileRead.value : null;
   const fileItems = ctx.skilling.listShownItems('skills.read', fileValue);
 
-  const afterFile = await ctx.skilling.gate(
+  const afterFile = await gate(
     {
       threadID: 'conversation',
       name: 'notebook_write',
@@ -559,7 +613,7 @@ test('it keeps a covered call waiting after a file read, and runs it once skills
   const readValue = read.kind === 'done' ? read.value : null;
   const shownItems = ctx.skilling.listShownItems('skills.read', readValue);
 
-  const afterInstructions = await ctx.skilling.gate(
+  const afterInstructions = await gate(
     {
       threadID: 'conversation',
       name: 'notebook_write',
@@ -595,16 +649,18 @@ test("it lets a covered call run once the model holds the gate's own showing of 
     ],
   });
 
+  const gate = ctx.skilling.makeGate(ctx.testHost.host.readPorts);
+
   const signal = new AbortController().signal;
 
-  const first = await ctx.skilling.gate(
+  const first = await gate(
     { threadID: 'conversation', name: 'notebook_write', toolName: 'notebook_write', seenItems: [] },
     signal,
   );
 
   const seenItems = first.kind === 'stop' ? first.shownItems : [];
 
-  const second = await ctx.skilling.gate(
+  const second = await gate(
     { threadID: 'conversation', name: 'notebook_write', toolName: 'notebook_write', seenItems },
     signal,
   );
@@ -612,7 +668,42 @@ test("it lets a covered call run once the model holds the gate's own showing of 
   expect(second).toStrictEqual({ kind: 'run' });
 });
 
-test('it erases both the instructions and the file the assistant read when the owner forgets the skill', async () => {
+test("it lets a covered call run after the assistant read the owner's skill and edited it", async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('skills.write', {
+    name: 'garden',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: garden\ndescription: Plans a bed.\ncovered-tools: [notebook_write]\n---\nWater.\n',
+      },
+    ],
+  });
+
+  const read = await ctx.assistant.act('skills.read', { name: 'garden' });
+
+  invariant(read.kind === 'done' && read.value.kind === 'skill', 'the skill was read');
+
+  const seenItems = ctx.skilling.listShownItems('skills.read', read.value);
+
+  await ctx.assistant.act('skills.edit', {
+    name: 'garden',
+    version: read.value.version,
+    append: 'Mulch.\n',
+  });
+
+  const gate = ctx.skilling.makeGate(ctx.testHost.host.readPorts);
+
+  const decision = await gate(
+    { threadID: 'conversation', name: 'notebook_write', toolName: 'notebook_write', seenItems },
+    new AbortController().signal,
+  );
+
+  expect(decision).toStrictEqual({ kind: 'run' });
+});
+
+test('it erases the write, and both the instructions and the file the assistant read, when the owner forgets the skill', async () => {
   const ctx = await setupTest();
 
   await ctx.owner.act('skills.write', {
@@ -640,7 +731,8 @@ test('it erases both the instructions and the file the assistant read when the o
   const again = await ctx.assistant.act('skills.read', { name: 'garden' });
 
   expect({ forgotten, again }).toMatchObject({
-    forgotten: { erasedResults: 2 },
+    // the 2 reads, and the write that gave the text
+    forgotten: { erasedResults: 3 },
     again: { kind: 'done', value: { kind: 'not-listed', skill: 'garden' } },
   });
 });
@@ -667,9 +759,12 @@ test('it gives the catalog of the skills kept before a restart', async () => {
 
   const fresh = await ctx.restart();
 
-  const blocks = await fresh.catalog(
-    { threadID: 'conversation', contextWindow: 200_000, givenItems: [] },
-    new AbortController().signal,
+  const blocks = await fresh.testHost.host.readPorts((wired) =>
+    fresh.skilling.catalog(
+      wired,
+      { threadID: 'conversation', contextWindow: 200_000, givenItems: [] },
+      new AbortController().signal,
+    ),
   );
 
   expect(blocks).toStrictEqual([
@@ -685,7 +780,7 @@ test('it gives the catalog of the skills kept before a restart', async () => {
   ]);
 });
 
-test("it lists the owner's active skills for the owner, with each one's layer, version and files", async () => {
+test('it lists the skills of both layers for the owner, with what each one is', async () => {
   const ctx = await setupTest();
 
   await ctx.owner.act('skills.write', {
@@ -714,10 +809,26 @@ test("it lists the owner's active skills for the owner, with each one's layer, v
     value: {
       skills: [
         {
+          skillID: expect.any(String),
+          name: 'compost',
+          layer: 'assistant',
+          state: 'in-force',
+          isOn: true,
+          description: 'Turns the heap.',
+          version: expect.stringMatching(/^[0-9a-f]{64}$/u),
+          number: 1,
+          coveredTools: [],
+          files: [],
+        },
+        {
+          skillID: expect.any(String),
           name: 'garden',
-          layer: 'owner',
+          layer: 'yours',
+          state: 'in-force',
+          isOn: true,
           description: 'Plans a bed.',
           version: expect.stringMatching(/^[0-9a-f]{64}$/u),
+          number: 1,
           coveredTools: [],
           files: ['beds/raised.md'],
         },
@@ -908,7 +1019,9 @@ test("it gives the assistant's held write the same impact at its check, its appr
     seenDescriptionVersion: question.description.version,
   });
 
-  const uses = [{ type: 'skills.skill', id: 'held-compost' }];
+  const uses = ctx.assistantWrites[0]?.impact.uses;
+
+  expect(uses).toStrictEqual([{ type: 'skills.skill', id: expect.any(String) }]);
 
   expect(ctx.assistantWrites.map((input) => [input.check.kind, input.impact.uses])).toStrictEqual([
     ['new', uses],
@@ -1096,7 +1209,7 @@ test('it asks nobody about a write from a version the skill never had', async ()
   });
 });
 
-test("it writes an approved skill into the assistant's own layer, where the owner's list leaves it out", async () => {
+test("it writes an approved skill into the assistant's own layer", async () => {
   const ctx = await setupTest();
 
   await ctx.assistant.act('skills.write', {
@@ -1123,10 +1236,63 @@ test("it writes an approved skill into the assistant's own layer, where the owne
 
   const listed = await ctx.owner.act('skills.list', {});
 
-  expect(listed).toStrictEqual({
+  expect(listed).toMatchObject({
     kind: 'done',
-    actionID: expect.any(String),
-    value: { skills: [] },
-    sources: [],
+    value: { skills: [{ name: 'held-compost', layer: 'assistant', state: 'in-force' }] },
   });
+});
+
+test('it gives the catalog and the gate of each thread the skills of its own list', async () => {
+  const ctx = await startSkillsHost({ lists: { attic: ['cellar'], shed: null } });
+
+  await ctx.you().act('skills.write', {
+    name: 'garden',
+    files: [
+      {
+        path: 'SKILL.md',
+        text: '---\nname: garden\ndescription: Plans a bed.\ncovered-tools: [notebook_write]\n---\nWater.\n',
+      },
+    ],
+  });
+
+  const readPorts = ctx.testHost.host.readPorts;
+  const gate = ctx.skilling.makeGate(readPorts);
+
+  const signal = new AbortController().signal;
+
+  const readThread = async (threadID: string) => {
+    const blocks = await readPorts((wired) =>
+      ctx.skilling.catalog(wired, { threadID, contextWindow: 200_000, givenItems: [] }, signal),
+    );
+
+    const decision = await gate(
+      { threadID, name: 'notebook_write', toolName: 'notebook_write', seenItems: [] },
+      signal,
+    );
+
+    return { skills: blocks.map((block) => block.sources.length), gate: decision.kind };
+  };
+
+  const conversation = await readThread('conversation');
+  const attic = await readThread('attic');
+  const shed = await readThread('shed');
+
+  expect({ conversation, attic, shed }).toStrictEqual({
+    conversation: { skills: [1], gate: 'stop' },
+    attic: { skills: [0], gate: 'run' },
+    shed: { skills: [], gate: 'run' },
+  });
+});
+
+test("it answers no covered call when the read of the thread's skills fails", async () => {
+  const ctx = await setupTest();
+
+  const gate = ctx.skilling.makeGate(() => Promise.reject(new Error('the read failed')));
+
+  const decision = gate(
+    { threadID: 'conversation', name: 'notebook_write', toolName: 'notebook_write', seenItems: [] },
+    new AbortController().signal,
+  );
+
+  await expect(decision).rejects.toThrow();
 });

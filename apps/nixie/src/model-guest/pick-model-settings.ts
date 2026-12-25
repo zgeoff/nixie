@@ -47,6 +47,10 @@ export interface NixieModelSettings {
   // the sandbox image the model's code runs in, pinned by its digest; null offers the model no code
   // tools
   readonly codeImage: string | null;
+
+  // the sandbox image that draws previews of a screen and unpacks a widget's packages, pinned by its
+  // digest; null draws none and takes none
+  readonly renderImage: string | null;
 }
 
 export type PickedModelSettings =
@@ -55,6 +59,13 @@ export type PickedModelSettings =
   | { readonly kind: 'set'; readonly settings: NixieModelSettings };
 
 const SANDBOX_REQUIRED = ['NIXIE_IMPD_URL', 'NIXIE_IMPD_TOKEN_PATH', 'NIXIE_MODEL_IMAGE'] as const;
+
+// The images that need the sandboxes, and what each does.
+const IMAGES_IN_SANDBOXES = [
+  { name: 'NIXIE_CODE_IMAGE', does: "runs the model's code" },
+  { name: 'NIXIE_RENDER_IMAGE', does: 'draws previews of your screens' },
+] as const;
+
 const REQUIRED = ['NIXIE_MODEL', 'NIXIE_MODEL_EFFORT', ...SANDBOX_REQUIRED] as const;
 
 // What nixie holds itself about each provider that it knows.
@@ -74,6 +85,7 @@ const HOME_ONLY = [
 export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettings {
   const api = settings.NIXIE_MODEL_API;
   const codeImage = settings.NIXIE_CODE_IMAGE ?? null;
+  const renderImage = settings.NIXIE_RENDER_IMAGE ?? null;
   const picked = pickHomeModels(settings);
 
   if (picked.kind === 'invalid') {
@@ -87,6 +99,7 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
     impdTokenPath: String(settings.NIXIE_IMPD_TOKEN_PATH),
     image: String(settings.NIXIE_MODEL_IMAGE),
     codeImage,
+    renderImage,
   };
 
   if (api === undefined) {
@@ -99,11 +112,13 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
       };
     }
 
-    return codeImage === null
+    const unusable = IMAGES_IN_SANDBOXES.find((image) => settings[image.name] !== undefined);
+
+    return unusable === undefined
       ? { kind: 'none' }
       : {
           kind: 'invalid',
-          issue: `NIXIE_CODE_IMAGE runs the model's code, so set ${SANDBOX_REQUIRED.join(', ')} too, or unset NIXIE_CODE_IMAGE`,
+          issue: `${unusable.name} ${unusable.does}, so set ${SANDBOX_REQUIRED.join(', ')} too, or unset ${unusable.name}`,
         };
   }
 
@@ -129,8 +144,12 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
   const named = collectNamedHomes(homeModels, settings);
   const hasAddress = settings.NIXIE_MODEL_BASE_URL !== undefined;
 
+  // A known provider may take either API, so a listed server counts beside it whatever its API.
+  const isKnownToo =
+    listedAddress !== null && homeModels.some((home) => home.profile.model === model);
+
   // The key of one server would go to another.
-  if (!hasAddress && named.length > 0 && (named.length > 1 || listedAddress !== null)) {
+  if (!hasAddress && (named.length > 1 || isKnownToo)) {
     return {
       kind: 'invalid',
       issue:

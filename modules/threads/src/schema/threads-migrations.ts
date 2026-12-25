@@ -187,4 +187,10 @@ export const THREADS_MIGRATIONS: readonly Migration[] = [
       );
     },
   },
+  {
+    name: 'drop-user-turns',
+    up: async (db) => {
+      await sql`ALTER TABLE threads_threads DROP COLUMN is_user_turn`.execute(db);
+    },
+  },
 ];

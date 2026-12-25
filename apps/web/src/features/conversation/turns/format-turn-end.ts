@@ -9,7 +9,7 @@ export function formatTurnEnd(
 ): string | null {
   return match(turn.outcome)
     .with('finished', () => (turn.replyID === null ? 'This turn ended with no reply.' : null))
-    .with('interrupted', () => (hasCutIn ? 'Your message cut in.' : 'You stopped this turn.'))
+    .with('interrupted', () => (hasCutIn ? 'Your message cut in.' : 'You interrupted this turn.'))
     .with(
       'limit',
       () => 'nixie stopped this turn at its limit of model requests. Send a message to go on.',

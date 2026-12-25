@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { waitFor } from '@zgeoff/testing';
+import { SCRIPT_EXAMPLE } from '../../loop/constants.ts';
 import { startScriptJourney } from './start-script-journey.ts';
 
 function setupTest(replies: readonly ScriptedReply[]) {
@@ -8,23 +9,37 @@ function setupTest(replies: readonly ScriptedReply[]) {
 }
 
 test.each([
-  ['a regular tool', { name: 'notebook_find', input: { text: 'marrow' } }],
+  ['a regular tool', { name: 'notebook_find', input: { query: 'marrow' } }],
   [
     'a script',
     {
       name: 'execute',
-      input: { code: "return nixie.notebook.find({ text: 'marrow' })" },
+      input: { code: "return nixie.notebook.find({ query: 'marrow' })" },
     },
   ],
 ])('it reads a note and answers through %s', async (_way, toolUse) => {
   const ctx = await setupTest([{ toolUses: [toolUse] }, { text: 'Sow them in May.' }]);
 
-  await ctx.act('notebook.write', { title: 'Marrows', body: 'Sow each marrow in May.' });
+  await ctx.writeNote({ title: 'Marrows', body: 'Sow each marrow in May.' });
   await ctx.act('conversation.post', { text: 'When do I sow marrows?' });
 
   const read = await ctx.waitForRequest(2);
 
   expect(read).toContain('Marrows');
+});
+
+test('it runs the example that the description of execute shows', async () => {
+  const ctx = await setupTest([
+    { toolUses: [{ name: 'execute', input: { code: SCRIPT_EXAMPLE.code } }] },
+    { text: 'You have one.' },
+  ]);
+
+  await ctx.writeNote({ title: 'Marrow beds', body: 'Behind the garden shed.' });
+  await ctx.act('conversation.post', { text: 'What did I plan outside?' });
+
+  const read = await ctx.waitForRequest(2);
+
+  expect(read).toContain('Marrow beds');
 });
 
 test.each([
@@ -210,14 +225,14 @@ test('it calls off a parcel that a script queued when you stop the turn, through
 
     expect({ sent: ctx.office.sent, sends, questions }).toMatchObject({
       sent: ['the allotment'],
-      sends: [{}],
+      sends: [expect.any(String)],
       questions: [{}],
     });
 
     return sends;
   });
 
-  await ctx.act('conversation.stop', { sends: queued });
+  await ctx.act('conversation.stop', { sendIDs: queued });
   await ctx.restart();
 
   // the lane is free from here on, so only the stop holds the second parcel back
@@ -278,17 +293,13 @@ test('it lets the parcel of a task that the assistant started go, also when your
     return sends;
   });
 
-  const stopped = await ctx.act('conversation.stop', { sends: queued });
+  await ctx.act('kernel.pause', { only: { type: 'threads.thread', id: 'conversation' } });
+  await ctx.act('conversation.stop', { sendIDs: queued });
 
   ctx.office.answer('receipt 14');
 
   await waitFor(() => {
-    expect(ctx.office.sent).toHaveLength(2);
-  });
-
-  expect({ stopped, sent: ctx.office.sent }).toStrictEqual({
-    stopped: { stopped: [] },
-    sent: ['the allotment', 'the shed'],
+    expect(ctx.office.sent).toStrictEqual(['the allotment', 'the shed']);
   });
 });
 
@@ -357,8 +368,8 @@ test('it goes on with the script when nixie restarts while a turn waits for it',
               } catch (error) {
                 became = error.kind;
               }
-              const notes = await nixie.notebook.find({ text: 'peas' });
-              return became + ', with ' + notes.length + ' note';`,
+              const notes = await nixie.notebook.find({ query: 'peas' });
+              return became + ', with ' + notes.notes.length + ' note';`,
           },
         },
       ],
@@ -366,7 +377,7 @@ test('it goes on with the script when nixie restarts while a turn waits for it',
     { text: 'Nobody knows whether it went.' },
   ]);
 
-  await ctx.act('notebook.write', { title: 'Peas', body: 'Sow peas in March.' });
+  await ctx.writeNote({ title: 'Peas', body: 'Sow peas in March.' });
   await ctx.writeRule('allow', 'post.send');
   await ctx.act('conversation.post', { text: 'Post the seeds to the allotment.' });
 
@@ -426,9 +437,9 @@ test('it reads a time in the zone that the script started in, after nixie moves 
         {
           name: 'execute',
           input: {
-            code: `await nixie.reminders.set({ text: 'Sow', dueAtMs: '2027-01-06T09:00' });
+            code: `await nixie.reminders.set({ name: 'Peas', note: 'Sow', when: { at: '2027-01-06T09:00' } });
               await nixie.notebook.write({ title: 'Peas', body: 'Sow peas in March.' });
-              await nixie.reminders.set({ text: 'Water', dueAtMs: '2027-01-06T09:00' });`,
+              await nixie.reminders.set({ name: 'Peas', note: 'Water', when: { at: '2027-01-06T09:00' } });`,
           },
         },
       ],
@@ -446,10 +457,12 @@ test('it reads a time in the zone that the script started in, after nixie moves 
 
   const reminders = await ctx.act('reminders.list', {});
 
-  expect(reminders).toMatchObject([
-    { text: 'Sow', dueAtMs: Date.parse('2027-01-05T22:00:00Z') },
-    { text: 'Water', dueAtMs: Date.parse('2027-01-05T22:00:00Z') },
-  ]);
+  expect(reminders).toMatchObject({
+    reminders: [
+      { note: 'Water', nextAtMs: Date.parse('2027-01-05T22:00:00Z') },
+      { note: 'Sow', nextAtMs: Date.parse('2027-01-05T22:00:00Z') },
+    ],
+  });
 });
 
 test('it shows the model a picture that a script asks to show, with its result', async () => {
@@ -572,14 +585,14 @@ test('it shows the model no word of a note that a script read once you forget th
   const ctx = await setupTest([
     {
       toolUses: [
-        { name: 'execute', input: { code: "return nixie.notebook.find({ text: 'marrow' })" } },
+        { name: 'execute', input: { code: "return nixie.notebook.find({ query: 'marrow' })" } },
       ],
     },
     { text: 'I read it.' },
     { text: 'It is gone.' },
   ]);
 
-  await ctx.act('notebook.write', { title: 'Marrows', body: 'Sow each marrow under glass.' });
+  await ctx.writeNote({ title: 'Marrows', body: 'Sow each marrow under glass.' });
 
   const [note] = await ctx.readNotes('marrow');
 
@@ -830,7 +843,7 @@ test('it gives the script of a task only what the task was given', async () => {
           name: 'execute',
           input: { code: "return nixie.notebook.write({ title: 'Peas', body: 'In March.' })" },
         },
-        { name: 'execute', input: { code: "return nixie.notebook.find({ text: 'peas' })" } },
+        { name: 'execute', input: { code: "return nixie.notebook.find({ query: 'peas' })" } },
       ],
     },
     { text: 'None.' },

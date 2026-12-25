@@ -15,6 +15,9 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { writeStoredNote } from '../notebook/test-utils/write-stored-note.ts';
+import type { TestNote } from '../notebook/test-utils/write-test-note.ts';
 import { startModelHost } from '../start/test-utils/start-model-host.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildSearchTurn } from './build-search-turn.ts';
@@ -87,11 +90,40 @@ async function setupTest() {
 
       return path;
     },
-    readTexts: readModelRequestTexts,
 
-    // The draft of a rule that allows the effects, as the rule's page takes it.
-    buildRuleDraft: (effects: readonly string[]) =>
-      JSON.stringify({ name: 'ferns', ruling: 'allow', effects }),
+    // Writes a tenth of a second of silence as a WAV, and returns its path.
+    writeSilence: async (name: string): Promise<string> => {
+      const path = join(folder, name);
+      const bytes = Buffer.alloc(844, 128);
+
+      bytes.write('RIFF');
+      bytes.writeUInt32LE(836, 4);
+      bytes.write('WAVEfmt ', 8);
+      bytes.writeUInt32LE(16, 16);
+      bytes.writeUInt16LE(1, 20);
+      bytes.writeUInt16LE(1, 22);
+      bytes.writeUInt32LE(8000, 24);
+      bytes.writeUInt32LE(8000, 28);
+      bytes.writeUInt16LE(1, 32);
+      bytes.writeUInt16LE(8, 34);
+      bytes.write('data', 36);
+      bytes.writeUInt32LE(800, 40);
+
+      await writeFile(path, bytes);
+
+      return path;
+    },
+
+    // Writes bytes that no player can decode, and returns their path.
+    writeNoise: async (name: string): Promise<string> => {
+      const path = join(folder, name);
+
+      await writeFile(path, 'this holds no sound');
+
+      return path;
+    },
+    writeNote: (note: TestNote) => writeStoredNote(store, clock, note),
+    readTexts: readModelRequestTexts,
 
     // Puts a server in front of nixie that counts the live streams a browser holds.
     countStreams: (served: ServedJourney): StreamCounter => {
@@ -366,12 +398,12 @@ test('it shows you, in Chrome on the served web client, the reply the model give
 
   expect({
     isYoursShown: shown.includes('I grow sweet peas by the fence.'),
-    titles: notes.kind === 'done' ? notes.value.map((note) => note.title) : [],
+    titles: notes.kind === 'done' ? notes.value.notes.map((note) => note.title) : [],
     result: ctx.readTexts(model.requests[1] ?? '{"messages":[]}'),
   }).toStrictEqual({
     isYoursShown: true,
     titles: ['Sweet peas'],
-    result: [expect.stringContaining('"kind":"written"')],
+    result: [expect.stringContaining('"version":1')],
   });
 });
 
@@ -412,67 +444,6 @@ test('it marks for the model the line you paste into a message, and sends a pict
   );
 });
 
-test('it still marks a line you pasted and deleted once you undo that after a send', async () => {
-  const ctx = await setupTest();
-
-  const model = await ctx.writeModel([
-    () => ({ blocks: [{ type: 'text', text: 'Noted.' }], stopReason: 'end_turn' }),
-    () => ({ blocks: [{ type: 'text', text: 'Noted again.' }], stopReason: 'end_turn' }),
-  ]);
-
-  const served = await ctx.start(model);
-  const page = await openBrowserPage(served.url, served.issueCode);
-
-  await page.signIn();
-  await page.view.click('textarea');
-  await page.view.type('Swap moved to Sat 9am');
-  await page.pressEditKeys('selectAll');
-  await page.pressEditKeys('cut');
-  await page.pressEditKeys('paste');
-  await page.pressEditKeys('selectAll');
-  await page.view.press('Backspace');
-  await page.view.type('Hello');
-  await page.view.press('Enter');
-  await page.waitForText('Noted.');
-
-  // the first undo takes back the word you sent, and the second the delete
-  await page.pressEditKeys('undo');
-  await page.pressEditKeys('undo');
-  await page.view.press('Enter');
-  await page.waitForText('Noted again.');
-
-  const read = ctx.readTexts(model.requests[1] ?? '{"messages":[]}').join('\n');
-
-  expect(read).toMatch(/<pasted [^>]*>Swap moved to Sat 9am<\/pasted /u);
-});
-
-test('it still marks a line you pasted once you delete it and undo that', async () => {
-  const ctx = await setupTest();
-
-  const model = await ctx.writeModel([
-    () => ({ blocks: [{ type: 'text', text: 'Noted.' }], stopReason: 'end_turn' }),
-  ]);
-
-  const served = await ctx.start(model);
-  const page = await openBrowserPage(served.url, served.issueCode);
-
-  await page.signIn();
-  await page.view.click('textarea');
-  await page.view.type('Swap moved to Sat 9am');
-  await page.pressEditKeys('selectAll');
-  await page.pressEditKeys('cut');
-  await page.pressEditKeys('paste');
-  await page.pressEditKeys('selectAll');
-  await page.view.press('Backspace');
-  await page.pressEditKeys('undo');
-  await page.view.press('Enter');
-  await page.waitForText('Noted.');
-
-  const read = ctx.readTexts(model.requests[0] ?? '{"messages":[]}').join('\n');
-
-  expect(read).toMatch(/<pasted [^>]*>Swap moved to Sat 9am<\/pasted /u);
-});
-
 test.each([
   [1280, 860, false],
   [390, 844, true],
@@ -487,9 +458,13 @@ test.each([
 
     const first = await you.act('conversation.post', { text: `The first bed ${'x'.repeat(300)}` });
 
-    for (let index = 0; index < 120; index += 1) {
-      await you.act('conversation.post', { text: `Bed ${index}` });
-    }
+    await Promise.all(
+      Array.from({ length: 100 }, (_, index) =>
+        you.act('conversation.post', { text: `Bed ${index}` }),
+      ),
+    );
+
+    await you.act('conversation.post', { text: 'The last bed' });
 
     invariant(first.kind === 'done', 'the first message was posted');
 
@@ -503,7 +478,7 @@ test.each([
     });
 
     await page.signIn();
-    await page.waitForText('Bed 119');
+    await page.waitForText('The last bed');
     await page.view.navigate(`${served.url}/?message=${first.value.messageID}`);
     await page.waitForText('The first bed');
 
@@ -553,22 +528,19 @@ test('it says that older backups keep the text when you ask to forget a message,
 
 test('it keeps the forget button of a note in place when the history loads', async () => {
   const ctx = await setupTest();
+
+  await ctx.writeNote({ title: 'Spare key', body: 'It is under the blue pot.' });
+
   const model = await ctx.writeModel([]);
   const served = await ctx.start(model);
   const page = await openBrowserPage(served.url, served.issueCode);
-  const laptop = await served.enrol('Laptop');
-
-  await served.client(laptop.token).act('notebook.write', {
-    title: 'Spare key',
-    body: 'It is under the blue pot.',
-  });
 
   await page.signIn();
   await page.waitForText('Pause nixie');
   await page.holdReplies('notebook.versions');
   await page.watchButton('Forget this note');
   await page.view.click('a[href="/notebook"]');
-  await page.view.click('a[href^="/notebook/"]');
+  await page.view.click('ul[aria-label="Notes"] a');
   await page.waitForText('Forget this note');
   await page.waitForPaint();
   await page.releaseReplies();
@@ -640,6 +612,7 @@ test('it brings why an approval was refused into view, on a card taller than a p
 
   await page.signIn();
   await page.view.navigate(`${served.url}/approvals`);
+  await page.openCards();
   await page.waitForSelector('button[name=approve]:enabled');
 
   await page.replaceReplies('kernel.answer', {
@@ -677,7 +650,11 @@ test('it runs a read that a rule asks about once you approve its card', async ()
           type: 'tool_use',
           id: 'toolu_set',
           name: 'reminders_set',
-          input: { text: 'Water the ferns', dueAt: '2026-12-17T12:00:00.000Z' },
+          input: {
+            name: 'Ferns',
+            note: 'Water the ferns',
+            when: { at: '2026-12-17T12:00:00.000Z' },
+          },
         },
       ],
       stopReason: 'tool_use',
@@ -704,7 +681,8 @@ test('it runs a read that a rule asks about once you approve its card', async ()
   await laptop.act('conversation.post', { text: 'Remind me to water the ferns, then list it.' });
   await page.signIn();
   await page.view.navigate(`${served.url}/approvals`);
-  await page.waitForText('List upcoming reminders');
+  await page.openCards();
+  await page.waitForText('List reminders');
   await page.waitForSelector('button[name=approve]:enabled');
   await page.view.click('button[name=approve]');
   await page.waitForText('Approved. nixie ran it.');
@@ -720,25 +698,7 @@ test('it runs a read that a rule asks about once you approve its card', async ()
   expect(told).toInclude('Water the ferns');
 });
 
-test.each([
-  {
-    name: 'ends with a reason taller than its buttons',
-    reply: {
-      kind: 'answered',
-      result: {
-        kind: 'failed',
-        actionID: 'action-1',
-        reason: 'the shed door is stuck and the can is in the shed, '.repeat(30),
-      },
-    },
-    shown: 'Approved, but it failed when it ran',
-  },
-  {
-    name: 'is refused as stale and still waits',
-    reply: { kind: 'stale', current: { sentence: 'Write a note', fields: [] } },
-    shown: 'This changed after you opened it.',
-  },
-])('it keeps the second question in place when the first $name', async (row) => {
+test('it keeps the second question in place when the first is refused as stale and still waits', async () => {
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
@@ -766,30 +726,48 @@ test.each([
   });
 
   await laptop.act('conversation.post', { text: 'Note when to water each bed.' });
+
+  await waitFor(async () => {
+    const open = await laptop.act('kernel.questions', { state: 'open' });
+
+    invariant(open.kind === 'done' && open.value.length === 2, 'both questions do not wait yet');
+  });
+
   await page.signIn();
   await page.view.navigate(`${served.url}/approvals`);
-  await page.waitForSelector('section:nth-of-type(2) button[name=approve]:enabled');
-  await page.replaceReplies('kernel.answer', row.reply);
+  await page.openCards();
+
+  await waitFor(async () => {
+    const readyCount: unknown = await page.view.evaluate(
+      'document.querySelectorAll(\'section[aria-label^="Question "] button[name=approve]:enabled\').length',
+    );
+
+    invariant(readyCount === 2, 'the two cards do not take an answer yet');
+  });
+
+  await page.replaceReplies('kernel.answer', {
+    kind: 'stale',
+    current: { sentence: 'Write a note', fields: [] },
+  });
 
   const readTop = (): Promise<unknown> =>
     page.view.evaluate(
-      "document.querySelector('section:nth-of-type(2) button[name=approve]').getBoundingClientRect().top",
+      "document.querySelectorAll('section[aria-label^=\"Question \"]')[1].querySelector('button[name=approve]').getBoundingClientRect().top",
     );
 
   const before = await readTop();
 
-  await page.view.click('section:nth-of-type(1) button[name=approve]');
-  await page.waitForText(row.shown);
-  await page.waitForPaint();
-
-  const isTaller: unknown = await page.view.evaluate(
-    "(() => { const card = document.querySelector('section:nth-of-type(1)'); return card.scrollHeight > card.clientHeight; })()",
+  await page.view.evaluate(
+    "document.querySelectorAll('section[aria-label^=\"Question \"]')[0].querySelector('button[name=approve]').click()",
   );
+
+  await page.waitForText('This changed after you opened it.');
+  await page.waitForPaint();
 
   const after = await readTop();
 
   expect(before).toBeNumber();
-  expect({ isTaller, after }).toStrictEqual({ isTaller: true, after: before });
+  expect(after).toBe(before);
 });
 
 test.each([
@@ -876,12 +854,12 @@ test('it says that a code run goes with the file it sent, then forgets the run, 
   await page.waitForText('A code run wrote it');
   await page.clickButton('Forget');
 
-  const asked = await page.waitForText('every file it wrote:');
+  const asked = await page.waitForText('The program and the captions stay');
 
   await page.waitForSelector('[aria-label="Forget this file"] button:enabled');
   await page.clickButton('Forget for good');
 
-  const listed = await page.waitForText('nixie keeps no files.');
+  const listed = await page.waitForText('No files yet.');
 
   await page.view.click('a[href="/"]');
 
@@ -892,11 +870,176 @@ test('it says that a code run goes with the file it sent, then forgets the run, 
   );
 
   expect(asked).toInclude(
-    'A code run wrote this file, so nixie forgets the whole run: its output, each message that sent one of its files, and every file it wrote:',
+    'Forgetting a file forgets the whole code run: its output and all 1 of its files.',
   );
 
   expect(listed).not.toInclude('plan.csv');
   expect(conversation).not.toInclude('The sowing plan');
+});
+
+test('it forgets a whole code run from the conversation, with its file and its long output', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeCodeModel([
+    buildSearchTurn(['code_run']),
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_run',
+          name: 'code_run',
+          input: { language: 'bash', program: 'write out/plan.csv row,seeds\nfill 40000' },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({ blocks: [{ type: 'text', text: 'The plan is made.' }], stopReason: 'end_turn' }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const laptop = await served.enrol('Laptop');
+
+  const you = served.client(laptop.token);
+
+  await page.signIn();
+  await page.send('Make me a sowing plan file.');
+  await page.waitForText('The plan is made.');
+
+  const activity = await you.act('kernel.activity', { newestFirst: true, limit: 50 });
+
+  invariant(activity.kind === 'done', 'nixie lists what it did');
+
+  const action = activity.value.records.find((record) => record.operation === 'code.run');
+
+  invariant(action !== undefined, 'nixie recorded the code run');
+
+  const result = await you.act('kernel.result', { actionID: action.id });
+
+  invariant(result.kind === 'done' && result.value.result?.kind === 'done', 'the code run ended');
+
+  const kept = z.object({ fileID: z.string() });
+  const files = z.tuple([kept]);
+  const ran = z.object({ stdout: kept, files }).parse(result.value.result.value);
+
+  await page.view.click('[aria-label="Conversation"] summary');
+  await page.clickButton('Run a bash program in a sandbox with no network → done');
+  await page.waitForText('exitCode');
+
+  await page.view.evaluate(
+    `document.querySelector('section[aria-label=Result]').parentElement.querySelector(':scope > button').click()`,
+  );
+
+  const asked = await page.waitForText('The program and the captions stay');
+
+  await page.waitForSelector('[aria-label="Forget this action"] button:enabled');
+  await page.clickButton('Forget for good');
+
+  const shown = await page.waitForText('This was forgotten.');
+  const file = await you.act('files.open', { file: ran.files[0].fileID });
+  const copy = await you.act('files.open', { file: ran.stdout.fileID });
+
+  expect(asked).toMatch(
+    /nixie forgets the whole code run: its output and all 1 of its files\.\s+plan\.csv/u,
+  );
+
+  expect(shown).not.toInclude('exitCode');
+  expect({ file: file.kind, copy: copy.kind }).toStrictEqual({ file: 'refused', copy: 'refused' });
+});
+
+test('it loads the older files as you scroll, marks the one it sent you, and downloads one from a blob', async () => {
+  const ctx = await setupTest();
+
+  const rows = Array.from({ length: 32 }, (_, index) => String(index + 1).padStart(2, '0'));
+
+  const model = await ctx.writeCodeModel([
+    buildSearchTurn(['code_run', 'files_send']),
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_run',
+          name: 'code_run',
+          input: {
+            language: 'bash',
+            program: rows.map((row) => `write out/row-${row}.csv seeds,${row}`).join('\n'),
+          },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    (body) => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_send',
+          name: 'files_send',
+          input: {
+            fileID: /"file":"(?<id>\w+)"/u.exec(ctx.readTexts(body).join(''))?.groups?.['id'],
+          },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({
+      blocks: [{ type: 'text', text: 'I sent you the first row.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.send('Make me a file for each row.');
+  await page.waitForText('I sent you the first row.');
+  await page.view.click('a[href="/files"]');
+
+  const first = await page.waitForText('row-30.csv');
+
+  await page.view.evaluate("document.querySelector('main').scrollIntoView({ block: 'end' })");
+  await page.waitForText('row-32.csv');
+
+  // Holds back the save, so the test leaves no file on the disk, and keeps what it would save. The
+  // page's policy lets no script fetch a blob URL, so it keeps the blob itself.
+  await page.view.evaluate(`(() => {
+    const createURL = URL.createObjectURL.bind(URL);
+    const blobs = new Map();
+    URL.createObjectURL = (blob) => {
+      const url = createURL(blob);
+      blobs.set(url, blob);
+      return url;
+    };
+    HTMLAnchorElement.prototype.click = function () {
+      globalThis.saved = blobs.get(this.href).text().then((text) => [this.download, text]);
+    };
+  })()`);
+
+  await page.view.scrollTo('button[aria-label="Download row-32.csv"]');
+  await page.view.click('button[aria-label="Download row-32.csv"]');
+  await page.waitForPaint();
+
+  const saved: unknown = await waitFor(
+    async () => {
+      const read: unknown = await page.view.evaluate('globalThis.saved');
+
+      expect(read).toBeArray();
+
+      return read;
+    },
+    { label: 'the saved file' },
+  );
+
+  const sent: unknown = await page.view.evaluate(
+    "[...document.querySelectorAll('li')].filter((tile) => tile.innerText.includes('Sent to you')).map((tile) => tile.ariaLabel)",
+  );
+
+  expect(first).not.toInclude('row-31.csv');
+
+  expect({ saved, sent }).toStrictEqual({
+    saved: ['row-32.csv', 'seeds,32'],
+    sent: ['row-01.csv'],
+  });
 });
 
 test('it says that a turn waits for its model, after a reload too, and tries at once when you press Retry', async () => {
@@ -1074,6 +1217,7 @@ test('it lets you press an old approval or forget old words only after a tab you
   const approvals = await openBrowserPage(served.url, served.issueCode);
 
   await approvals.view.navigate(`${served.url}/approvals`);
+  await approvals.openCards();
   await approvals.waitForSelector('button[name=approve]:enabled');
 
   const label = await approvals.view.evaluate<string>(
@@ -1140,7 +1284,7 @@ test('it lets you press an old approval or forget old words only after a tab you
   });
 });
 
-test('it never lets you press Stop for a turn that ended while the tab was hidden, and sends what you write while it catches up', async () => {
+test('it never lets you press Interrupt for a turn that ended while the tab was hidden, and sends what you write while it catches up', async () => {
   const ctx = await setupTest();
 
   const answer = Promise.withResolvers<void>();
@@ -1159,9 +1303,9 @@ test('it never lets you press Stop for a turn that ended while the tab was hidde
 
   await page.signIn();
   await page.send('How do the beans look?');
-  await page.waitForText('Stop');
+  await page.waitForText('Interrupt');
   await page.hide();
-  await page.watchPressable('Stop');
+  await page.watchPressable('Interrupt');
   await page.holdReplies('conversation.read');
 
   answer.resolve();
@@ -1188,7 +1332,7 @@ test('it never lets you press Stop for a turn that ended while the tab was hidde
   // Until the page hears that nixie took the message, it could show the message's copy beside it.
   await page.waitForText('And the ferns? Sent');
 
-  const couldStop = await page.readPressable();
+  const couldInterrupt = await page.readPressable();
 
   await page.releaseReplies();
 
@@ -1199,11 +1343,11 @@ test('it never lets you press Stop for a turn that ended while the tab was hidde
   const answered = await page.waitForText('So do the ferns.');
 
   expect({
-    couldStop,
+    couldInterrupt,
     sent: answered.match(/And the ferns\?/gu)?.length,
     hasReply: answered.includes('The beans need water.'),
   }).toStrictEqual({
-    couldStop: false,
+    couldInterrupt: false,
     sent: 1,
     hasReply: true,
   });
@@ -1357,6 +1501,89 @@ test('it shows the pages a second distribution lists, and none that the session 
   }).toStrictEqual({ bar: ['Garden', 'Shed', 'Weather'], isOrchardShown: false });
 });
 
+test('it leaves out a recording that the browser cannot decode, and attaches one that it can', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null, undefined, 'test-utils/start-garden-web.tsx');
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const broken = await ctx.writeNoise('broken.wav');
+  const robin = await ctx.writeSilence('robin.wav');
+
+  await page.signIn();
+  await page.updateFileField('input[accept^="audio/"]', broken);
+
+  const refused = await page.waitForText(
+    'This browser could not open a recording, so it was left out.',
+  );
+
+  await page.updateFileField('input[accept^="audio/"]', robin);
+
+  const attached = await page.waitForText('robin.wav');
+
+  expect({
+    isBrokenAttached: refused.includes('broken.wav'),
+    isNoticeGone: !attached.includes('could not open a recording'),
+  }).toStrictEqual({ isBrokenAttached: false, isNoticeGone: true });
+});
+
+test('it ends the wait for a quiet conversation when you stop the conversation', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    buildSearchTurn(['triggers_set']),
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_quiet',
+          name: 'triggers_set',
+          input: {
+            when: {
+              on: 'conversation.quiet',
+              match: { from: '01:00', to: '05:00', quietMinutes: 30 },
+            },
+          },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({
+      blocks: [{ type: 'text', text: 'I will look once you sleep.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  const readWaits = async () => {
+    const read = await laptop.act('threads.list-waits', {});
+
+    return read.kind === 'done' ? read.value.map((wait) => wait.on) : [];
+  };
+
+  await page.signIn();
+  await page.send('Look at the beds once I sleep.');
+  await page.waitForText('I will look once you sleep.');
+
+  const before = await readWaits();
+
+  await page.clickButton('Stop');
+  await page.waitForButton('Stop the conversation');
+  await page.clickButton('Stop the conversation');
+  await page.waitForText('Restart');
+
+  await waitFor(async () => {
+    const after = await readWaits();
+
+    expect(after).toStrictEqual([]);
+  });
+
+  expect(before).toStrictEqual(['conversation.quiet']);
+});
+
 test('it posts once a message whose answer was lost, after nixie restarted and the page reloaded', async () => {
   const ctx = await setupTest();
 
@@ -1467,17 +1694,14 @@ test('it takes one passkey tap for the rules you widen in ten minutes, for the s
   await laptop.clickButton('Add a passkey');
   await laptop.waitForSelector('body:not(:has([role=dialog]))');
   await laptop.view.navigate(`${served.url}/rules/${rule}`);
-  await laptop.waitForSelector('textarea[aria-label=Draft]');
+  await laptop.waitForSelector('main textarea');
   await laptop.countSheets();
-  await laptop.writeField('textarea[aria-label=Draft]', ctx.buildRuleDraft(['notebook.write']));
+  await laptop.updateOption('main select', 'allow');
   await laptop.clickButton('Save');
   await laptop.waitForText('Saved as version 2.');
 
-  await laptop.writeField(
-    'textarea[aria-label=Draft]',
-    ctx.buildRuleDraft(['notebook.write', 'notebook.retire']),
-  );
-
+  // the first box of the form names the actions, one a line
+  await laptop.writeField('main textarea', 'notebook.write\nnotebook.retire');
   await laptop.clickButton('Save');
   await laptop.waitForText('Saved as version 3.');
 
@@ -1487,14 +1711,9 @@ test('it takes one passkey tap for the rules you widen in ten minutes, for the s
   await laptop.view.cdp('Network.clearBrowserCookies');
   await laptop.signIn();
   await laptop.view.navigate(`${served.url}/rules/${rule}`);
-  await laptop.waitForSelector('textarea[aria-label=Draft]');
+  await laptop.waitForSelector('main textarea');
   await laptop.countSheets();
-
-  await laptop.writeField(
-    'textarea[aria-label=Draft]',
-    ctx.buildRuleDraft(['notebook.write', 'notebook.retire', 'memory.forget']),
-  );
-
+  await laptop.writeField('main textarea', 'notebook.write\nnotebook.retire\nmemory.forget');
   await laptop.clickButton('Save');
   await laptop.waitForText('Saved as version 4.');
 
@@ -1542,7 +1761,7 @@ test('it closes the live updates of an idle browser on time, and keeps it locked
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signInWithPasskey();
-  await page.view.navigate(`${served.url}/lock`);
+  await page.view.navigate(`${served.url}/passkeys`);
   await page.waitForSelector('input[type=number]');
   await page.writeField('input[type=number]', '1');
   await page.clickButton('Save');
@@ -1571,7 +1790,7 @@ test('it wakes covered from a sleep past its deadline, before nixie can be reach
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signInWithPasskey();
-  await page.view.navigate(`${served.url}/lock`);
+  await page.view.navigate(`${served.url}/passkeys`);
   await page.waitForSelector('input[type=number]');
   await page.writeField('input[type=number]', '5');
   await page.clickButton('Save');
@@ -1591,7 +1810,7 @@ test('it covers a browser that is offline at once, and tells nixie of the lock w
   const page = await openBrowserPage(served.url, served.issueCode);
 
   await page.signInWithPasskey();
-  await page.waitForText('Pause nixie');
+  await page.waitForText('Lock now');
   await page.setOffline(true);
   await page.clickButton('Lock now');
 
@@ -1601,6 +1820,79 @@ test('it covers a browser that is offline at once, and tells nixie of the lock w
   await page.waitForText('Open with your passkey');
 
   expect(offline).not.toInclude('Pause nixie');
+});
+
+test('it adds a passkey with a code from the host on the Passkeys page, and lists it', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.view.navigate(`${served.url}/passkeys`);
+  await page.addAuthenticator();
+  await page.waitForText('You have no passkey yet.');
+
+  const code = await served.issueCode();
+
+  await page.writeField('form[aria-label="Add a passkey"] label:nth-of-type(1) input', 'Phone');
+  await page.writeField('form[aria-label="Add a passkey"] label:nth-of-type(2) input', code);
+  await page.clickButton('Add with the code');
+  await page.waitForSelector('li[aria-label="Phone"]');
+
+  const shown = await page.waitForText('The passkey was added.');
+
+  expect(shown).toInclude('with a code from the host');
+});
+
+test('it says that a code from the host is wrong, and adds no passkey', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.view.navigate(`${served.url}/passkeys`);
+  await page.addAuthenticator();
+  await page.waitForText('You have no passkey yet.');
+
+  await page.writeField(
+    'form[aria-label="Add a passkey"] label:nth-of-type(2) input',
+    'WRONG-CODE1',
+  );
+
+  await page.clickButton('Add with the code');
+
+  const shown = await page.waitForText('That code is unknown or lapsed.');
+
+  expect(shown).toInclude('You have no passkey yet.');
+});
+
+test('it brings a browser to the enrolment form once another browser signs it out', async () => {
+  const ctx = await setupTest();
+  const model = await ctx.writeModel([]);
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+
+  await page.signIn();
+  await page.view.navigate(`${served.url}/devices`);
+  await page.waitForText('This browser');
+
+  const device = await served.enrol('Potting shed');
+
+  const shed = served.client(device.token);
+
+  const listed = await shed.act('devices.list', {});
+
+  invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
+
+  const other = listed.value.find((session) => !session.isThisOne);
+
+  const ended = await shed.act('devices.revoke', { sessionID: other?.sessionID ?? '' });
+
+  await page.waitForSelector('input[autocomplete=one-time-code]');
+
+  expect(ended).toMatchObject({ kind: 'done', value: { ended: [other?.deviceName] } });
 });
 
 test('it brings a return from an outside sign-in to the page that finishes it, and keeps no code in the address', async () => {

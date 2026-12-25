@@ -24,10 +24,7 @@ const DESCRIPTION = [
 export function buildChatForget(
   kit: ChatKit,
   chat: ChatThread,
-  options: Pick<
-    CreateConversationOptions,
-    'ownerName' | 'readToolUses' | 'tellsForgets' | 'wordForUser'
-  >,
+  options: Pick<CreateConversationOptions, 'ownerName' | 'readToolUses' | 'wordForUser'>,
 ) {
   return kit.operation({
     description: DESCRIPTION,

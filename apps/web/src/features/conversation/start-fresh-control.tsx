@@ -12,8 +12,8 @@ import { useConversationCatchingUp } from './use-conversation-catching-up.ts';
 export interface StartFreshControlProps {
   readonly messages: readonly Message[];
 
-  // the composer shows Stop, for a turn that runs or waits for its model
-  readonly canStop: boolean;
+  // a turn runs or waits for its model
+  readonly hasTurn: boolean;
 
   // reads the line that the press left, and settles once the read ends
   readonly onStarted: () => Promise<void>;
@@ -74,7 +74,7 @@ export function StartFreshControl(props: StartFreshControlProps): ReactNode {
       <p>
         <button
           className={button}
-          disabled={isCatchingUp || start.isPending || isLineMissing || isFresh || props.canStop}
+          disabled={isCatchingUp || start.isPending || isLineMissing || isFresh || props.hasTurn}
           onClick={() => {
             setPressedBelowID(newest?.messageID);
 

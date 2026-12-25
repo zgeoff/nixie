@@ -12,8 +12,12 @@ import {
   stageImport,
 } from '@heynixie/kernel/test-utils';
 import type { StopOptions } from '@heynixie/kernel/test-utils';
+import { MEMORY_ITEM_TYPE } from '@heynixie/memory';
 import { notebook } from '@heynixie/notebook';
+import { search } from '@heynixie/search';
+import { buildFakeKeywordIndex } from '@heynixie/search/test-utils';
 import { createTestStore } from '@heynixie/storage/test-utils';
+import { threads } from '@heynixie/threads';
 import type { StagedStore } from '@heynixie/v1-import/extension';
 import { createV1TestSource } from '@heynixie/v1-import/test-utils';
 import invariant from 'tiny-invariant';
@@ -61,11 +65,41 @@ async function setupTest(data: V1NotebookSource, forgottenAtMs: number | null) {
     roles: { owner: 'Owner', assistant: 'Assistant' },
   };
 
-  const features = [notebook({ assistantActorID: assistant.id })];
+  const notes = notebook({
+    isOwner: (actor) => actor.id === owner.id,
+    threadID: 'home',
+    ownerName: 'robin',
+    describeRecord: () => Promise.resolve(null),
+    readThreadModel: () => Promise.resolve(null),
+    readZone: () => Promise.resolve('UTC'),
+    linksTo: { memory: [MEMORY_ITEM_TYPE], moment: [], event: [] },
+    maxNotes: 250,
+    noteChars: 50_000,
+  });
+
+  const features = [notes.feature];
+
+  const services = [
+    threads.create({
+      actorID: assistant.id,
+      userID: owner.id,
+      operationsFor: () => [],
+      isKindNamed: () => true,
+      wakeLimit: { times: 4, tells: 'home' },
+    }),
+    search.create({
+      openKeywordIndex: () => buildFakeKeywordIndex(),
+      encoder: null,
+      report: (failure) => {
+        throw new Error(`search failed: ${failure.kind}`);
+      },
+    }),
+  ];
 
   const plan = {
     features,
-    capabilities: buildTestCapabilities(features),
+    services,
+    capabilities: buildTestCapabilities(features, services),
     policy: allowAll,
     policyTimeoutMs: 5000,
     yourActorID: owner.id,
@@ -80,6 +114,7 @@ async function setupTest(data: V1NotebookSource, forgottenAtMs: number | null) {
   const staged = await stageImport(kept, {
     ...opening,
     features: plan.features,
+    services,
     importedActors: [owner, assistant],
   });
 
@@ -94,6 +129,7 @@ async function setupTest(data: V1NotebookSource, forgottenAtMs: number | null) {
     write: (work) => store.withWriteTransaction((tx) => work(tx, log)),
     read: (work) => store.withReadTransaction((tx) => work(tx, log)),
     eventIDOf,
+    fingerprint: () => '',
     actors: {
       ownerID: owner.id,
       assistantID: assistant.id,
@@ -309,7 +345,6 @@ test('it imports every note with no refusal or mismatch, and counts what it brou
         'notebook.versionsSkipped': 0,
         'notebook.linksSkipped': 0,
         'notebook.linkReasonsLost': 0,
-        'notebook.readMarksDropped': 0,
       },
       accounted: {
         notebook_notes: { kind: 'rows', imported: 3, skipped: 0, pending: 0, unrepresentable: 0 },
@@ -322,7 +357,6 @@ test('it imports every note with no refusal or mismatch, and counts what it brou
         },
         notebook_links: { kind: 'rows', imported: 1, skipped: 0, pending: 0, unrepresentable: 0 },
       },
-      erasedHistory: [],
       excluded: [],
     },
     mismatches: [],
@@ -437,38 +471,35 @@ test('it keeps an imported note ID, short ID, authors and every version', async 
   const started = await ctx.startImported();
 
   const imported = {
+    first: await started.asOwner('notebook.read', {
+      noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+      version: 1,
+    }),
     versions: await started.asOwner('notebook.versions', {
       noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
     }),
     named: await started.resolveShortID('pondliner1'),
   };
 
-  expect(imported).toStrictEqual({
+  expect(imported).toMatchObject({
     named: { type: 'notebook.note', id: 'aaaaaaaa-0000-4000-8000-000000000001' },
+    first: { kind: 'done', value: { title: 'Pond liner', body: 'Measure twice.', tags: ['pond'] } },
     versions: {
       kind: 'done',
       value: {
-        kind: 'found',
+        kind: 'versions',
         versions: [
           {
-            version: 1,
-            eventID: expect.any(String),
-            atMs: Date.parse('2030-02-01T09:00:00.000Z'),
-            actorID: started.ownerID,
-            isPrivate: false,
-            title: 'Pond liner',
-            body: 'Measure twice.',
-            tags: ['pond'],
-          },
-          {
             version: 2,
-            eventID: expect.any(String),
             atMs: Date.parse('2030-02-02T09:00:00.000Z'),
             actorID: started.assistantID,
-            isPrivate: false,
-            title: 'Pond liner',
-            body: 'Four by three metres.',
-            tags: ['pond', 'summer'],
+            model: 'claude-orchard',
+            characters: 21,
+          },
+          {
+            version: 1,
+            atMs: Date.parse('2030-02-01T09:00:00.000Z'),
+            actorID: started.ownerID,
           },
         ],
       },
@@ -476,7 +507,7 @@ test('it keeps an imported note ID, short ID, authors and every version', async 
   });
 });
 
-test('it hides an imported private note from the owner', async () => {
+test('it closes an imported private note to you until you ask, and shows only that it is private', async () => {
   const ctx = await setupTest(
     buildV1NotebookSource(
       [
@@ -504,11 +535,27 @@ test('it hides an imported private note from the owner', async () => {
 
   const started = await ctx.startImported();
 
-  const read = await started.asOwner('notebook.read', {
-    noteID: 'aaaaaaaa-0000-4000-8000-000000000002',
-  });
+  const shown = {
+    read: await started.asOwner('notebook.read', {
+      noteID: 'aaaaaaaa-0000-4000-8000-000000000002',
+    }),
+    versions: await started.asOwner('notebook.versions', {
+      noteID: 'aaaaaaaa-0000-4000-8000-000000000002',
+    }),
+    listed: await started.asOwner('notebook.list', {}),
+    found: await started.asOwner('notebook.find', { query: 'telescope' }),
+    broken: await started.asOwner('notebook.list-broken-links', {}),
+  };
 
-  expect(read).toStrictEqual({ kind: 'done', value: { kind: 'not-found' } });
+  expect(JSON.stringify(shown)).not.toMatch(/gift|telescope/iu);
+
+  expect(shown).toMatchObject({
+    read: { kind: 'done', value: { kind: 'private' } },
+    versions: { kind: 'done', value: { kind: 'private' } },
+    listed: { kind: 'done', value: { notes: [] } },
+    found: { kind: 'done', value: { notes: [] } },
+    broken: { kind: 'done', value: { links: [], total: 0 } },
+  });
 });
 
 test('it shows an imported private note, retired as v1 retired it, to the assistant', async () => {
@@ -544,30 +591,26 @@ test('it shows an imported private note, retired as v1 retired it, to the assist
     noteID: 'aaaaaaaa-0000-4000-8000-000000000002',
   });
 
-  expect(read).toStrictEqual({
+  expect(read).toMatchObject({
     kind: 'done',
     value: {
-      kind: 'found',
-      note: {
-        noteID: 'aaaaaaaa-0000-4000-8000-000000000002',
-        shortID: 'giftlist01',
-        state: 'retired',
-        version: 1,
-        title: 'Gift list',
-        body: 'Telescope.',
-        tags: ['gifts'],
-        isPrivate: true,
-        createdAtMs: Date.parse('2030-02-03T09:00:00.000Z'),
-        editedAtMs: Date.parse('2030-02-03T09:00:00.000Z'),
-        retiredAtMs: Date.parse('2030-02-04T09:00:00.000Z'),
-        links: [],
-        linkedFrom: [],
-      },
+      kind: 'note',
+      shortID: 'giftlist01',
+      isRetired: true,
+      version: 1,
+      title: 'Gift list',
+      body: 'Telescope.',
+      tags: ['gifts'],
+      isPrivate: true,
+      versionAtMs: Date.parse('2030-02-03T09:00:00.000Z'),
+      retiredAtMs: Date.parse('2030-02-04T09:00:00.000Z'),
+      links: [],
+      linkedFrom: [],
     },
   });
 });
 
-test('it imports a forgotten note as a stub with no content and no links', async () => {
+test('it imports a forgotten note as gone, with no links', async () => {
   const ctx = await setupTest(
     buildV1NotebookSource(
       [
@@ -638,30 +681,12 @@ test('it imports a forgotten note as a stub with no content and no links', async
     }),
   };
 
-  expect(reads).toStrictEqual({
-    stub: {
-      kind: 'done',
-      value: {
-        kind: 'found',
-        note: {
-          noteID: 'aaaaaaaa-0000-4000-8000-000000000003',
-          shortID: 'oldplan001',
-          state: 'forgotten',
-          version: 2,
-          createdAtMs: Date.parse('2030-02-05T09:00:00.000Z'),
-          editedAtMs: Date.parse('2030-02-06T09:00:00.000Z'),
-          forgottenAtMs: Date.parse('2030-02-08T09:00:00.000Z'),
-        },
-      },
-    },
-    linkedFrom: {
-      kind: 'done',
-      value: {
-        kind: 'found',
-        note: expect.objectContaining({ links: [], linkedFrom: [] }),
-      },
-    },
-    owner: { kind: 'done', value: { kind: 'not-found' } },
+  const gone = { kind: 'refused', refusal: { kind: 'not-found' } };
+
+  expect(reads).toMatchObject({
+    stub: gone,
+    linkedFrom: { kind: 'done', value: { kind: 'note', links: [], linkedFrom: [] } },
+    owner: gone,
   });
 });
 
@@ -727,32 +752,26 @@ test('it keeps an imported link with its reason, and a link to an earlier event'
     noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
   });
 
-  expect(read).toStrictEqual({
+  expect(read).toMatchObject({
     kind: 'done',
     value: {
-      kind: 'found',
-      note: expect.objectContaining({
-        links: [
-          {
-            linkID: expect.any(String),
-            fromNoteID: 'aaaaaaaa-0000-4000-8000-000000000001',
-            to: { kind: 'note', noteID: 'aaaaaaaa-0000-4000-8000-000000000004' },
-            toNoteID: 'aaaaaaaa-0000-4000-8000-000000000004',
-            type: 'related',
-            reason: 'the pump sits on the liner',
-            atMs: Date.parse('2030-02-03T09:00:00.000Z'),
-          },
-          {
-            linkID: expect.any(String),
-            fromNoteID: 'aaaaaaaa-0000-4000-8000-000000000001',
-            to: { kind: 'event', eventID: ctx.eventIDOf(1) },
-            toNoteID: null,
-            type: 'cites',
-            reason: null,
-            atMs: Date.parse('2030-02-04T09:00:00.000Z'),
-          },
-        ],
-      }),
+      kind: 'note',
+      links: [
+        {
+          item: null,
+          to: { type: 'notebook.note', id: 'aaaaaaaa-0000-4000-8000-000000000004' },
+          title: 'Pond pump',
+          type: 'related',
+          reason: 'the pump sits on the liner',
+        },
+        {
+          item: null,
+          to: { type: 'history.record', id: '1' },
+          type: 'cites',
+          reason: null,
+          isGone: false,
+        },
+      ],
     },
   });
 });
@@ -826,7 +845,7 @@ test('it erases the v1 history records an imported note was copied from when the
     .filter((event) => event.kind.startsWith('history.') && event.payload.kind === 'erased')
     .map((event) => event.seq);
 
-  expect(erased).toStrictEqual([1, 2, 4]);
+  expect(erased).toStrictEqual([1, 2]);
 });
 
 test('it erases the record of a left-out link to a v1 memory when its note is forgotten', async () => {
@@ -879,125 +898,6 @@ test('it erases the record of a left-out link to a v1 memory when its note is fo
   expect(erased).toStrictEqual([1, 2]);
 });
 
-test('it hides from the owner an imported link to a v1 record of a private note', async () => {
-  const ctx = await setupTest(
-    buildV1NotebookSource(
-      [
-        {
-          noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
-          shortID: 'giftlist01',
-          versions: [
-            {
-              atMs: Date.parse('2030-02-01T09:00:00.000Z'),
-              isByOwner: false,
-              isPrivate: true,
-              title: 'Gift list',
-              body: 'Telescope.',
-              tags: [],
-            },
-          ],
-        },
-        {
-          noteID: 'aaaaaaaa-0000-4000-8000-000000000004',
-          shortID: 'weekplan01',
-          versions: [
-            {
-              atMs: Date.parse('2030-02-02T09:00:00.000Z'),
-              isByOwner: true,
-              isPrivate: false,
-              title: 'Week plan',
-              body: 'Errands.',
-              tags: [],
-            },
-          ],
-        },
-      ],
-      [
-        {
-          fromNoteID: 'aaaaaaaa-0000-4000-8000-000000000004',
-          to: { event: 1 },
-          type: 'cites',
-          reason: 'buy the gift on Friday',
-          atMs: Date.parse('2030-02-03T09:00:00.000Z'),
-        },
-      ],
-    ),
-    Date.parse('2030-02-08T09:00:00.000Z'),
-  );
-
-  await ctx.importNotebook();
-
-  const started = await ctx.startImported();
-
-  const read = await started.asOwner('notebook.read', {
-    noteID: 'aaaaaaaa-0000-4000-8000-000000000004',
-  });
-
-  expect(read).toMatchObject({ kind: 'done', value: { kind: 'found', note: { links: [] } } });
-});
-
-test('it erases an imported link to a v1 record of a note when that note is forgotten', async () => {
-  const ctx = await setupTest(
-    buildV1NotebookSource(
-      [
-        {
-          noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
-          shortID: 'pondliner1',
-          versions: [
-            {
-              atMs: Date.parse('2030-02-01T09:00:00.000Z'),
-              isByOwner: true,
-              isPrivate: false,
-              title: 'Pond liner',
-              body: 'Measure twice.',
-              tags: [],
-            },
-          ],
-        },
-        {
-          noteID: 'aaaaaaaa-0000-4000-8000-000000000004',
-          shortID: 'pondpump01',
-          versions: [
-            {
-              atMs: Date.parse('2030-02-02T09:00:00.000Z'),
-              isByOwner: true,
-              isPrivate: false,
-              title: 'Pond pump',
-              body: 'Solar.',
-              tags: [],
-            },
-          ],
-        },
-      ],
-      [
-        {
-          fromNoteID: 'aaaaaaaa-0000-4000-8000-000000000004',
-          to: { event: 1 },
-          type: 'cites',
-          reason: 'sized to the liner',
-          atMs: Date.parse('2030-02-03T09:00:00.000Z'),
-        },
-      ],
-    ),
-    Date.parse('2030-02-08T09:00:00.000Z'),
-  );
-
-  await ctx.importNotebook();
-
-  const started = await ctx.startImported();
-
-  await started.asOwner('notebook.forget', {
-    noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
-    version: 1,
-  });
-
-  const read = await started.asAssistant('notebook.read', {
-    noteID: 'aaaaaaaa-0000-4000-8000-000000000004',
-  });
-
-  expect(read).toMatchObject({ kind: 'done', value: { kind: 'found', note: { links: [] } } });
-});
-
 test('it shows the latest text of a note v1 edited after retiring it', async () => {
   const ctx = await setupTest(
     buildV1NotebookSource(
@@ -1043,12 +943,12 @@ test('it shows the latest text of a note v1 edited after retiring it', async () 
     mismatches: [],
     read: {
       kind: 'done',
-      value: { kind: 'found', note: { version: 2, body: 'Measure three times.' } },
+      value: { kind: 'note', version: 2, body: 'Measure three times.', isRetired: true },
     },
   });
 });
 
-test('it erases the history of a link to a note v1 forgot, and keeps the history of another link', async () => {
+test('it keeps a link to a note v1 forgot, which reads as gone with its reason', async () => {
   const ctx = await setupTest(
     buildV1NotebookSource(
       [
@@ -1118,22 +1018,27 @@ test('it erases the history of a link to a note v1 forgot, and keeps the history
 
   const imported = await ctx.importNotebook();
   const started = await ctx.startImported();
-  const history = await started.readHistory();
 
-  const linkHistory = history
-    .filter((event) => event.seq === 4 || event.seq === 5)
-    .map((event) => ({ seq: event.seq, payload: event.payload.kind }));
+  const read = await started.asOwner('notebook.read', {
+    noteID: 'aaaaaaaa-0000-4000-8000-000000000002',
+    showPrivate: true,
+  });
 
-  expect({ mismatches: imported.mismatches, linkHistory }).toStrictEqual({
+  expect({ mismatches: imported.mismatches, read }).toMatchObject({
     mismatches: [],
-    linkHistory: [
-      { seq: 4, payload: 'erased' },
-      { seq: 5, payload: 'present' },
-    ],
+    read: {
+      kind: 'done',
+      value: {
+        links: [
+          { reason: 'sized to the liner', title: null, isGone: true },
+          { reason: 'keeps the fish alive', title: 'Pond fish', isGone: false },
+        ],
+      },
+    },
   });
 });
 
-test('it hides the text of an older private version from the owner', async () => {
+test('it lists the versions of a note that was private once and is not now', async () => {
   const ctx = await setupTest(
     buildV1NotebookSource(
       [
@@ -1173,28 +1078,9 @@ test('it hides the text of an older private version from the owner', async () =>
     noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
   });
 
-  expect(versions).toStrictEqual({
+  expect(versions).toMatchObject({
     kind: 'done',
-    value: {
-      kind: 'found',
-      versions: [
-        {
-          version: 1,
-          atMs: Date.parse('2030-02-01T09:00:00.000Z'),
-          actorID: started.assistantID,
-        },
-        {
-          version: 2,
-          eventID: expect.any(String),
-          atMs: Date.parse('2030-02-02T09:00:00.000Z'),
-          actorID: started.assistantID,
-          isPrivate: false,
-          title: 'Pond liner',
-          body: 'Four by three metres.',
-          tags: ['pond'],
-        },
-      ],
-    },
+    value: { kind: 'versions', versions: [{ version: 2 }, { version: 1 }] },
   });
 });
 
@@ -1229,21 +1115,7 @@ test('it imports a note v1 retired and then forgot as forgotten, with no privacy
   const started = await ctx.startImported();
   const listed = await started.asAssistant('notebook.list', { include: 'all' });
 
-  expect(listed).toStrictEqual({
-    kind: 'done',
-    value: [
-      {
-        noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
-        shortID: 'giftlist01',
-        state: 'forgotten',
-        version: 1,
-        title: null,
-        tags: [],
-        isPrivate: false,
-        editedAtMs: Date.parse('2030-02-03T09:00:00.000Z'),
-      },
-    ],
-  });
+  expect(listed).toStrictEqual({ kind: 'done', value: { notes: [], next: null } });
 });
 
 test('it leaves out a kept note whose newest text is lost, with its links, and accounts for each row', async () => {
@@ -1451,24 +1323,13 @@ test('it brings back no older text for a note whose newest text is lost, and kee
     }),
   };
 
-  expect(read).toStrictEqual({
-    liner: { kind: 'done', value: { kind: 'not-found' } },
+  expect(read).toMatchObject({
+    liner: { kind: 'refused', refusal: { kind: 'not-found' } },
     pump: {
       kind: 'done',
       value: {
-        kind: 'found',
-        versions: [
-          {
-            version: 1,
-            eventID: expect.any(String),
-            atMs: Date.parse('2030-02-03T09:00:00.000Z'),
-            actorID: started.ownerID,
-            isPrivate: false,
-            title: 'Pond pump',
-            body: 'Solar.',
-            tags: [],
-          },
-        ],
+        kind: 'versions',
+        versions: [{ version: 1, atMs: Date.parse('2030-02-03T09:00:00.000Z') }],
       },
     },
   });
@@ -1733,6 +1594,7 @@ test('it keeps the title and tags of an imported note as v1 wrote them when an e
 
   await started.asAssistant('notebook.edit', {
     noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+    version: 1,
     body: 'Four by three metres.',
   });
 
@@ -1743,8 +1605,11 @@ test('it keeps the title and tags of an imported note as v1 wrote them when an e
   expect(read).toMatchObject({
     kind: 'done',
     value: {
-      kind: 'found',
-      note: { version: 2, title: ' Pond liner', body: 'Four by three metres.', tags: ['Pond'] },
+      kind: 'note',
+      version: 2,
+      title: ' Pond liner',
+      body: 'Four by three metres.',
+      tags: ['Pond'],
     },
   });
 });
@@ -1920,7 +1785,7 @@ test('it imports a kept note from the version after its lost one, and accounts f
   });
 });
 
-test('it keeps the number of the version after a lost one when a kept note starts there', async () => {
+test('it keeps the number of the version after a lost one, and counts only the versions that came', async () => {
   const source = buildV1NotebookSource(
     [
       {
@@ -1977,23 +1842,19 @@ test('it keeps the number of the version after a lost one when a kept note start
     noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
   });
 
-  expect(versions).toStrictEqual({
-    kind: 'done',
-    value: {
-      kind: 'found',
-      versions: [
-        {
-          version: 3,
-          eventID: expect.any(String),
-          atMs: Date.parse('2030-02-03T09:00:00.000Z'),
-          actorID: started.assistantID,
-          isPrivate: false,
-          title: 'Pond liner',
-          body: 'Order it in March.',
-          tags: ['pond'],
-        },
-      ],
+  const read = await started.asOwner('notebook.read', {
+    noteID: 'aaaaaaaa-0000-4000-8000-000000000001',
+  });
+
+  expect({ versions, read }).toMatchObject({
+    versions: {
+      kind: 'done',
+      value: {
+        kind: 'versions',
+        versions: [{ version: 3, atMs: Date.parse('2030-02-03T09:00:00.000Z') }],
+      },
     },
+    read: { kind: 'done', value: { version: 3, newestVersion: 3, versionCount: 1 } },
   });
 });
 
@@ -2062,4 +1923,91 @@ test('it erases the history of the versions it skipped when the note is forgotte
     .map((event) => event.seq);
 
   expect(erased).toStrictEqual([1, 2, 3]);
+});
+
+test('it keeps the parts of a note that only the new notebook shows: a checklist, a link from an item, a date to retire on, and when it was last read and opened', async () => {
+  const list = 'aaaaaaaa-0000-4000-8000-000000000001';
+  const liner = 'aaaaaaaa-0000-4000-8000-000000000002';
+
+  const ctx = await setupTest(
+    buildV1NotebookSource(
+      [
+        {
+          noteID: list,
+          shortID: 'pondjobs01',
+          versions: [
+            {
+              atMs: Date.parse('2030-02-01T09:00:00.000Z'),
+              isByOwner: false,
+              isPrivate: true,
+              title: 'Pond jobs',
+              body: [
+                { text: 'Dig the hole', checked: true },
+                { text: 'Lay the liner', section: 'Liner', note: 'Two people', checked: false },
+              ],
+              tags: [],
+              retireAtMs: Date.parse('2031-01-01T00:00:00.000Z'),
+            },
+          ],
+          readAtMs: Date.parse('2030-02-05T09:00:00.000Z'),
+          openedAtMs: Date.parse('2030-02-06T09:00:00.000Z'),
+        },
+        {
+          noteID: liner,
+          shortID: 'pondliner1',
+          versions: [
+            {
+              atMs: Date.parse('2030-02-02T09:00:00.000Z'),
+              isByOwner: false,
+              isPrivate: false,
+              title: 'Pond liner',
+              body: 'Four by three metres.',
+              tags: [],
+            },
+          ],
+        },
+      ],
+      [
+        {
+          fromNoteID: list,
+          item: 2,
+          to: { note: liner },
+          type: 'cites',
+          reason: 'the size',
+          atMs: Date.parse('2030-02-03T09:00:00.000Z'),
+        },
+      ],
+    ),
+    null,
+  );
+
+  const imported = await ctx.importNotebook();
+  const started = await ctx.startImported();
+  const shown = await started.asOwner('notebook.read', { noteID: list, showPrivate: true });
+  const read = await started.asAssistant('notebook.read', { noteID: list });
+  const versions = await started.asAssistant('notebook.versions', { noteID: list });
+
+  expect({ mismatches: imported.mismatches, shown, read, versions }).toMatchObject({
+    mismatches: [],
+    shown: {
+      value: {
+        kind: 'note',
+        body: null,
+        readAtMs: Date.parse('2030-02-05T09:00:00.000Z'),
+        privateOpenedAtMs: Date.parse('2030-02-06T09:00:00.000Z'),
+      },
+    },
+    read: {
+      value: {
+        isChecklist: true,
+        checkedCount: 1,
+        body: expect.stringContaining('Two people'),
+        retireAtMs: Date.parse('2031-01-01T00:00:00.000Z'),
+        links: [{ item: 2, type: 'cites', reason: 'the size', title: 'Pond liner' }],
+      },
+    },
+    versions: {
+      value: { versions: [{ model: 'claude-orchard', characters: expect.any(Number) }] },
+    },
+  });
 });

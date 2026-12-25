@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { buildMockPasskey } from '../test-utils/build-mock-passkey.ts';
 import { buildStubLock } from '../test-utils/build-stub-lock.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { render } from '../test-utils/render.tsx';
@@ -8,11 +9,13 @@ import { LockNow } from './lock-now.tsx';
 
 test('it locks at once when the lock ends nothing', async () => {
   const user = userEvent.setup();
-  const stub = buildStubNixie({});
+  const stub = buildStubNixie({ 'devices.list-passkeys': [buildMockPasskey()] });
   const lock = buildStubLock();
   const rendered = render(<LockNow className="" />, { nixie: stub.nixie, lock: lock.lock });
 
-  await user.click(rendered.getByRole('button', { name: 'Lock now' }));
+  const lockNow = await rendered.findByRole('button', { name: 'Lock now' });
+
+  await user.click(lockNow);
 
   await waitFor(() => {
     expect(lock.counts.presses).toBe(1);
@@ -23,7 +26,12 @@ test('it locks at once when the lock ends nothing', async () => {
 
 test('it asks first when the lock would end something, and locks once you say so', async () => {
   const user = userEvent.setup();
-  const stub = buildStubNixie({ 'kernel.actors': [] });
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'devices.list-passkeys': [buildMockPasskey()],
+  });
+
   const lock = buildStubLock();
 
   const rendered = render(<LockNow className="" />, {
@@ -41,7 +49,9 @@ test('it asks first when the lock would end something, and locks once you say so
     ],
   });
 
-  await user.click(rendered.getByRole('button', { name: 'Lock now' }));
+  const lockNow = await rendered.findByRole('button', { name: 'Lock now' });
+
+  await user.click(lockNow);
 
   const dialog = await rendered.findByRole('dialog', { name: 'Lock this browser' });
 
@@ -56,7 +66,7 @@ test('it asks first when the lock would end something, and locks once you say so
 
 test('it locks nothing when you keep the browser open', async () => {
   const user = userEvent.setup();
-  const stub = buildStubNixie({});
+  const stub = buildStubNixie({ 'devices.list-passkeys': [buildMockPasskey()] });
   const lock = buildStubLock();
 
   const rendered = render(<LockNow className="" />, {
@@ -65,7 +75,9 @@ test('it locks nothing when you keep the browser open', async () => {
     modules: [{ name: 'calls', describeLock: () => Promise.resolve('Your call ends.') }],
   });
 
-  await user.click(rendered.getByRole('button', { name: 'Lock now' }));
+  const lockNow = await rendered.findByRole('button', { name: 'Lock now' });
+
+  await user.click(lockNow);
 
   const keep = await rendered.findByRole('button', { name: 'Keep it open' });
 
@@ -76,4 +88,39 @@ test('it locks nothing when you keep the browser open', async () => {
   });
 
   expect(lock.counts.presses).toBe(0);
+});
+
+test('it shows once nixie answers that you have a passkey, and not for one you removed', async () => {
+  const stub = buildStubNixie({
+    'devices.list-passkeys': [buildMockPasskey({ endedAtMs: 1_800_000_000_000 })],
+  });
+
+  const rendered = render(<LockNow className="" />, { nixie: stub.nixie });
+
+  await waitFor(() => {
+    expect(stub.calls).toHaveLength(1);
+  });
+
+  const before = rendered.queryByRole('button', { name: 'Lock now' });
+
+  stub.updateValue('devices.list-passkeys', [buildMockPasskey()]);
+  rendered.unmount();
+
+  const again = render(<LockNow className="" />, { nixie: stub.nixie });
+
+  const button = await again.findByRole('button', { name: 'Lock now' });
+
+  expect(before).toBeNull();
+  expect(button).toBeInTheDocument();
+});
+
+test('it stays hidden when the passkeys did not load', async () => {
+  const stub = buildStubNixie({});
+  const rendered = render(<LockNow className="" />, { nixie: stub.nixie });
+
+  await waitFor(() => {
+    expect(stub.calls).toHaveLength(1);
+  });
+
+  expect(rendered.queryByRole('button', { name: 'Lock now' })).toBeNull();
 });

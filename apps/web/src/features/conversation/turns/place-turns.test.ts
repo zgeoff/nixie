@@ -172,7 +172,7 @@ test('it ends a turn above the message that cut in, with the words that were cut
   ]);
 });
 
-test('it says that you stopped a turn, below a message that waited for its tool', () => {
+test('it says that you interrupted a turn, below a message that waited for its tool', () => {
   const ctx = setupTest();
   const waiting = buildMockMessage({ messageID: 'waiting', atMs: 3000 });
 
@@ -194,7 +194,7 @@ test('it says that you stopped a turn, below a message that waited for its tool'
   });
 
   expect(placed.get('waiting')?.slice(1)).toStrictEqual([
-    { key: 'turn-1/end', atMs: 60_000, kind: 'end', text: 'You stopped this turn.' },
+    { key: 'turn-1/end', atMs: 60_000, kind: 'end', text: 'You interrupted this turn.' },
   ]);
 });
 

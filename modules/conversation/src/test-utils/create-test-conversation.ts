@@ -1,5 +1,5 @@
 import { agent, createModelWords } from '@heynixie/agent';
-import type { AgentService, AgentSurface } from '@heynixie/agent';
+import type { AgentService, AgentSurface, WriteUpdate } from '@heynixie/agent';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedProvider, ScriptedReply } from '@heynixie/agent/test-utils';
 import { threads } from '@heynixie/threads';
@@ -31,17 +31,14 @@ export interface TestConversationOptions {
   // Gives a message's files to the thread it goes to. Left out, each is given.
   readonly giveFiles?: GiveFiles;
 
-  // What an action works for. Left out, none is known.
-  readonly readActionWork?: CreateConversationOptions['readActionWork'];
-
-  // Whether the assistant reads a line about a forget. Left out, it does.
-  readonly tellsForgets?: boolean;
-
   // The words that ask for a summary. Left out, the agent's own.
   readonly renderCompaction?: CreateConversationOptions['renderCompaction'];
 
   // The time a wait counts from, while an import sets it.
   readonly readCarriedAfterMs?: () => number | null;
+
+  // Hears what a page that follows the conversation is told. Left out, nobody does.
+  readonly onUpdate?: WriteUpdate;
 }
 
 // The conversation with the services it runs on, for the test of a package that writes or reads it.
@@ -61,8 +58,6 @@ export function createTestConversation(options: TestConversationOptions) {
       : { readCarriedAfterMs: options.readCarriedAfterMs }),
     wordForUser: () => Promise.resolve(null),
     readToolUses: (wired, query) => running.readToolUses(wired, query),
-    readActionWork: options.readActionWork ?? (() => Promise.resolve(null)),
-    tellsForgets: options.tellsForgets ?? true,
     ...(options.renderCompaction === undefined
       ? {}
       : { renderCompaction: options.renderCompaction }),
@@ -95,6 +90,7 @@ export function createTestConversation(options: TestConversationOptions) {
     ownerName: 'Robin',
     appVersion: '2.0.0',
     outage: null,
+    ...(options.onUpdate === undefined ? {} : { onUpdate: options.onUpdate }),
   });
 
   const service = threads.create({
@@ -113,7 +109,6 @@ export function createTestConversation(options: TestConversationOptions) {
     // Opens the conversation's thread, as each start of nixie does.
     open: chat.open,
     guardPolicy: chat.guardPolicy,
-    guardOutbox: chat.guardOutbox,
     outbox: service.outbox,
 
     // Every request the model got, in order.

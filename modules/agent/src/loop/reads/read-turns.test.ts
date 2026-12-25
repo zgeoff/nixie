@@ -11,6 +11,34 @@ async function setupTest(options: GardenOptions = {}) {
   return ctx;
 }
 
+test('it reads a turn that began and ended at the time where 2 stretches meet in the later one', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ text: 'One.' }, { text: 'Two.' });
+
+  await ctx.say('First.');
+  await ctx.settle();
+
+  ctx.clock.advance(1000);
+
+  const meetMs = ctx.clock.now();
+
+  await ctx.say('Second.');
+  await ctx.settle();
+
+  const all = await ctx.readTurns();
+  const earlier = await ctx.readTurns(0, meetMs);
+  const later = await ctx.readTurns(meetMs);
+
+  invariant(all.kind === 'done' && Array.isArray(all.value), 'the turns were read');
+
+  expect({ count: all.value.length, earlier, later }).toStrictEqual({
+    count: 2,
+    earlier: { ...all, actionID: expect.anything(), value: [all.value[0]] },
+    later: { ...all, actionID: expect.anything(), value: [all.value[1]] },
+  });
+});
+
 test('it tells what a turn did, with no words', async () => {
   const ctx = await setupTest();
 
@@ -95,7 +123,7 @@ test('it reads the turns of an earlier stretch, and none that began at its end o
   await ctx.settle();
 
   const all = await ctx.readTurns();
-  const read = await ctx.readTurns(sinceMs, { untilMs });
+  const read = await ctx.readTurns(sinceMs, untilMs);
 
   invariant(all.kind === 'done' && Array.isArray(all.value), 'the turns were read');
 
@@ -128,7 +156,7 @@ test('it reads a turn that began before the later time and ended after it', asyn
   await ctx.say('And now?');
   await ctx.settle();
 
-  const read = await ctx.readTurns(0, { untilMs });
+  const read = await ctx.readTurns(0, untilMs);
 
   expect(read).toMatchObject({
     kind: 'done',

@@ -113,7 +113,8 @@ export const backupsModule: WebModule<'backups'> = {
 - `backups.read` answers from the database and from what the worker last saw. It never reads the
   backup folder, which can be slow or gone.
 - `notice` is `{ cause: 'failed' | 'late', sinceMs }` or `null`. The page can't work out "late" by
-  itself, because it doesn't know the interval. A copy is late once it has waited one interval.
+  itself, because it doesn't know the interval. A copy is late once it has waited one interval. One
+  that a forget replaced is never late, because the job must not send it.
 
 ### What is stored
 
@@ -172,6 +173,8 @@ sealed:
 - A snapshot's time is when the job shipped it. The number and the reason come from its tags.
 - Give each nixie its own two repositories, as the [runbook](../../runbooks/backup-and-restore.md)
   says, because the job can't tell two copies of one nixie apart.
+- `fetch` takes an empty folder, or one that doesn't exist yet. It works inside an empty one, which
+  can be a mounted disk.
 - `loop` and `snapshots` start from the settings that `run` reads, and `snapshots` needs only read
   access.
 
@@ -206,20 +209,15 @@ when you resume, and the read still answers.
 
 ## How it's built
 
-The schedule, both operations, the health check, the job's `run` and `fetch`, and the restore are
-built, with their tests. These steps are left:
-
-1. Add `notice` to `backups.read`, and draw each module's `Notice` in the web shell.
-2. Add the web module: the notice, the line before a forget and the line after it.
-3. Add `loop` and `snapshots` to the job. The [deployment](deployment.md) builds its image.
-4. Add the list of tasks to check after a restore, in the web module of [tasks](tasks.md).
-5. Start the local nixie of `bun verify` with a backup folder, and add an action that has the job
-   make one pass into a repository on disk.
-6. Have `backups.check` say when the last good backup was, for the Health page.
+The feature and its job are built, with their tests, and `bun verify` starts a local nixie with a
+backup folder and a job that ships into a repository on disk. Two pieces are left to other features.
+The web module of [tasks](tasks.md) draws the list of tasks to check after a restore. The page in
+[health](health.md) draws the line that `backups.check` already writes. The
+[deployment](deployment.md) builds the job's image.
 
 `backups.waiting` is built too, and nothing uses it.
 
-Port these v1 tests:
+These v1 tests are ported:
 
 - `backup-notice.test.tsx`, `format-forget-backup.test.ts` and `pause-banner.test.tsx` in
   `apps/web/src/components/`

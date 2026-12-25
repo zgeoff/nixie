@@ -1,7 +1,9 @@
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { isReadCurrent } from '../../system/act/is-read-current.ts';
 import { readAgain } from '../../system/act/read-again.ts';
+import { ERASED_EVENT_KIND } from '../../system/live/constants.ts';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import type { WireEvent } from '../../system/types.ts';
@@ -10,11 +12,12 @@ import { findRefusedAction } from './find-refused-action.ts';
 import { findTurnTrouble } from './find-turn-trouble.ts';
 import { shouldReadRefusal } from './should-read-refusal.ts';
 import { shouldReadTrouble } from './should-read-trouble.ts';
+import { isTranscriptShort } from './turns/is-transcript-short.ts';
 import { isTurnEvent } from './turns/is-turn-event.ts';
 import type { TranscriptRecord, TurnTrouble } from './types.ts';
 
 export interface TurnRecords {
-  // oldest first
+  // oldest first, from the oldest message shown or before it
   readonly records: readonly TranscriptRecord[];
 
   // what went wrong with the conversation's last turns
@@ -27,58 +30,88 @@ export interface TurnRecords {
   readonly endedTurnIDs: readonly string[];
 }
 
-// The most records that one page of messages asks for.
-const recordsPerPage = 200;
+// The most records that the first read asks for. Each read that falls short asks for twice as many.
+const firstLimit = 200;
 
-// What the conversation's transcript says of its last turns, read whenever the live feed asks for it.
-// pages: how many pages of messages show, each of which asks for more records while the page shows them.
-export function useTurnRecords(showsRecords: boolean, pages: number): TurnRecords {
+// What the conversation's transcript says of the turns shown, read whenever the live feed asks for it.
+// pageStarts: when the first message of each page shown was sent, oldest first. An earlier page of
+// messages reads the records that belong with it.
+export function useTurnRecords(showsRecords: boolean, pageStarts: readonly number[]): TurnRecords {
   const nixie = useNixieClient();
   const queryClient = useQueryClient();
   const feed = useLiveFeed();
+  const [limit, setLimit] = useState(firstLimit);
 
-  const query = buildOperationQuery(nixie, 'agent.transcript', {
-    threadID: CONVERSATION_THREAD_ID,
-    ...(showsRecords ? { limit: recordsPerPage * Math.max(pages, 1) } : {}),
-  });
+  // draws the page again once a forget has emptied the records
+  const [, setErasures] = useState(0);
 
   const transcript = useQuery({
-    ...query,
-    placeholderData: keepPreviousData,
+    ...buildOperationQuery(nixie, 'agent.transcript', {
+      threadID: CONVERSATION_THREAD_ID,
+      limit,
+    }),
+
+    // A new function each time, so a draw after a forget looks again at what the last read holds.
+    placeholderData: (previous) => previous,
     refetchOnWindowFocus: false,
   });
 
   const records = transcript.data ?? [];
+  const isShort = !transcript.isPlaceholderData && isTranscriptShort(records, limit, pageStarts[0]);
+
+  useEffect(() => {
+    if (isShort) {
+      setLimit(limit * 2);
+    }
+  }, [isShort, limit]);
+
   const trouble = findTurnTrouble(records);
   const refusedActionID = findRefusedAction(records);
-  const latest = useRef({ trouble, queryKey: query.queryKey });
+  const latestTrouble = useRef(trouble);
 
-  latest.current = { trouble, queryKey: query.queryKey };
+  latestTrouble.current = trouble;
 
-  useEffect(
-    () =>
-      feed.addReader({
-        operation: 'agent.transcript',
-        shouldRead: (event) => {
-          const queryKey = latest.current.queryKey;
+  useEffect(() => {
+    const query = buildOperationQuery(nixie, 'agent.transcript', {
+      threadID: CONVERSATION_THREAD_ID,
+      limit,
+    });
 
-          // A read on its way may bring a refusal that the event ends, and one that landed may not
-          // show on the page yet.
-          const mayShowRefusal =
-            queryClient.isFetching({ queryKey }) > 0 ||
-            findRefusedAction(queryClient.getQueryData(queryKey) ?? []) !== null;
+    return feed.addReader({
+      operation: 'agent.transcript',
+      shouldRead: (event) => {
+        // A read on its way may bring a refusal that the event ends, and one that landed may not show
+        // on the page yet.
+        const mayShowRefusal =
+          queryClient.isFetching({ queryKey: query.queryKey }) > 0 ||
+          findRefusedAction(queryClient.getQueryData(query.queryKey) ?? []) !== null;
 
-          return (
-            shouldReadTrouble(event, latest.current.trouble) ||
-            shouldReadRefusal(event, mayShowRefusal) ||
-            isRenewal(event) ||
-            (showsRecords && isTurnEvent(event))
-          );
-        },
-        read: () => readAgain(queryClient, buildOperationKey('agent.transcript')),
-      }),
-    [feed, queryClient, showsRecords],
-  );
+        return (
+          shouldReadTrouble(event, latestTrouble.current) ||
+          shouldReadRefusal(event, mayShowRefusal) ||
+          isRenewal(event) ||
+          event.eventKind === ERASED_EVENT_KIND ||
+          (showsRecords && isTurnEvent(event))
+        );
+      },
+      read: async (event) => {
+        const queryKey = buildOperationKey('agent.transcript');
+
+        if (event?.eventKind !== ERASED_EVENT_KIND) {
+          return readAgain(queryClient, queryKey);
+        }
+
+        // A forget may have erased words of the records held here, so they go before the read lands.
+        const landed = queryClient.resetQueries({ queryKey });
+
+        setErasures((count) => count + 1);
+
+        await landed;
+
+        return isReadCurrent(queryClient, queryKey);
+      },
+    });
+  }, [feed, limit, nixie, queryClient, showsRecords]);
 
   return {
     records,

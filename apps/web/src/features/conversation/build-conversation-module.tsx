@@ -47,6 +47,7 @@ export function buildConversationModule(
     describeForget: describeMessageForget,
     describeFile: describeConversationFile,
     erasingOperations: ['conversation.forget'],
+    timerTriggers: ['conversation.quiet'],
     sends: [buildMessageSend('conversation.post', buildPostInput)],
     Provider: ConversationProvider,
   };

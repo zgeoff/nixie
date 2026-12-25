@@ -2,6 +2,9 @@ import type { InputOf, OperationName, OutputOf } from '@heynixie/contract';
 import type { AnyRoute } from '@tanstack/react-router';
 import type { ComponentType, ReactNode } from 'react';
 import type { TapOpener } from '../passkeys/types.ts';
+import type { LaterSettings } from '../questions/build-later-times.ts';
+import type { SchemaDraft } from '../questions/collect-edits.ts';
+import type { OfferedRule, SavedRule } from '../questions/find-rule-offer.ts';
 import type { NixieClient } from '../types.ts';
 import type { MessageSend } from '../unsent/build-message-send.ts';
 
@@ -11,7 +14,15 @@ export interface SubjectRef {
 }
 
 // The core features whose names any module may use. Add one here once a module watches it.
-type CoreFeature = 'agent' | 'devices' | 'events' | 'files' | 'kernel' | 'secrets' | 'threads';
+type CoreFeature =
+  | 'agent'
+  | 'devices'
+  | 'events'
+  | 'files'
+  | 'kernel'
+  | 'secrets'
+  | 'threads'
+  | 'timers';
 
 // The names that a feature may use: its own and core's.
 type NameFor<Feature extends string> = `${CoreFeature | Feature}.${string}`;
@@ -61,6 +72,18 @@ export interface ShownItemsView {
   readonly View: ComponentType<{ readonly items: readonly ShownItem[] }>;
 }
 
+export interface ModelRequestProps {
+  readonly threadID: string;
+  readonly requestID: string;
+
+  // when it went to the model
+  readonly atMs: number;
+}
+
+export type OperationCall = {
+  readonly [Name in OperationName]: { readonly operation: Name; readonly input: InputOf<Name> };
+}[OperationName];
+
 // One operation that erases something for good, with its input.
 export type ForgetCall<Feature extends string = string> = {
   readonly [Name in OperationOf<Feature>]: {
@@ -101,6 +124,22 @@ export interface ListedFile {
 export interface FileOrigin {
   readonly label: string;
   readonly to?: string;
+
+  // What a forget of the file takes with it, which the page shows before you press anything.
+  readonly forgetNote?: string;
+}
+
+export interface AskedThread {
+  readonly threadID: string;
+
+  // the moment in the thread that the link opens at
+  readonly atMs: number;
+}
+
+// The page of a thread, by a noun phrase, such as: the task “Seed order”
+export interface ThreadOrigin {
+  readonly label: string;
+  readonly to: string;
 }
 
 interface ModuleProviderProps {
@@ -122,6 +161,41 @@ export interface SubjectNamer {
 
   // null when the feature has no record of the subject any more
   readonly name: (subject: SubjectRef, read: ReadAct) => Promise<string | null>;
+}
+
+export interface RuleEditorProps {
+  readonly label: string;
+  readonly rule: OfferedRule;
+  readonly zone: string;
+  readonly isReadOnly: boolean;
+
+  // told null while the form says what the action already holds
+  readonly onDraft: (draft: SchemaDraft | null) => void;
+}
+
+export interface RuleAddedProps {
+  readonly saved: SavedRule;
+}
+
+export interface GrantUndoProps {
+  // the action of the approved card that gave the rules
+  readonly grantActionID: string;
+}
+
+// What a question's card shows of the rules, from the module that owns them.
+export interface RuleCardParts<Feature extends string> {
+  // The operation that suggests a rule. It asks for nothing, so leaving its card is one press.
+  readonly suggestOperation: `${Feature}.${string}`;
+
+  // edits the rule that a card suggests
+  readonly RuleEditor: ComponentType<RuleEditorProps>;
+
+  // the rule that Always allow saved
+  readonly RuleAdded: ComponentType<RuleAddedProps>;
+
+  // the operation whose approved card gives a set of rules, which GrantUndo takes back
+  readonly grantOperation: `${Feature}.${string}`;
+  readonly GrantUndo: ComponentType<GrantUndoProps>;
 }
 
 // One opt-in content module. The shell reads each module the build lists and imports none. A module
@@ -157,8 +231,27 @@ export interface WebModule<Feature extends string> {
   // What this module can say of where a file came from. null for nothing.
   readonly describeFile?: (file: ListedFile, read: ReadAct) => Promise<FileOrigin | null>;
 
+  // What page shows a thread that this module's feature owns, which a message from it links to. null
+  // for any other thread.
+  readonly describeThread?: (asked: AskedThread, read: ReadAct) => Promise<ThreadOrigin | null>;
+
+  // A mark on files that this module knows, such as "Sent to you", by the file's ID. The files page
+  // asks once for each page of its list.
+  readonly markFiles?: (
+    files: readonly ListedFile[],
+    read: ReadAct,
+  ) => Promise<ReadonlyMap<string, string>>;
+
   // The zone nixie is set to. One module at most. With none, a page uses the browser's.
   readonly readZone?: (read: ReadAct) => Promise<string>;
+
+  // The triggers of this module's feature that a time fires. A stop of the conversation ends the waits
+  // for them, and leaves every other wait.
+  readonly timerTriggers?: readonly NameFor<Feature>[];
+
+  // The times that a card offers when you put it off. One module at most. Until it answers, or with
+  // none, a card offers the client's own.
+  readonly readLaterTimes?: (read: ReadAct) => Promise<LaterSettings>;
 
   // The operations of this module's feature that erase the user's text for good. The card that asks
   // about one says that backups made before it keep the text.
@@ -168,9 +261,26 @@ export interface WebModule<Feature extends string> {
   // the program out of its fields and shows it in a closed part, "What nixie will run".
   readonly programOperations?: readonly OperationOf<Feature>[];
 
+  // One module at most. With none, a card edits a rule as JSON and shows no way to take one back.
+  readonly ruleCardParts?: RuleCardParts<Feature>;
+
+  // The type of this module's own thing that a rule may name by its ID alone, such as a task. One
+  // module at most. With none, a rule names each thing by its type and its ID.
+  readonly ruleSubject?: NameFor<Feature>;
+
   // Each operation that posts what you write on one of this module's pages. The browser keeps an
   // unsent message with the operation's name, and asks here for its input when it sends it.
   readonly sends?: readonly MessageSend[];
+
+  // The paths of this module's routes that fill the window, with no bar and no notices.
+  readonly fullWindow?: readonly string[];
+
+  // The one page of a session that is no browser of yours, such as a wall screen's. Such a session has
+  // no live feed, no router and no other page.
+  readonly sessionPage?: {
+    readonly sessionKind: string;
+    readonly Page: ComponentType<{ readonly onSignedOut: () => void }>;
+  };
 
   // State the module keeps above every page, such as words the owner has not sent yet.
   readonly Provider?: ComponentType<ModuleProviderProps>;
@@ -178,6 +288,9 @@ export interface WebModule<Feature extends string> {
   // A line above every page, with the shell's own, such as a backup that is late. It draws nothing
   // while it has nothing to say.
   readonly Notice?: ComponentType;
+
+  // One line under a forget that is done, such as whether a backup still holds what you forgot.
+  readonly AfterForget?: ComponentType;
 
   // What a lock that you press would end in any tab of this browser, such as "Your call ends." The
   // page asks before it locks. null for nothing.
@@ -194,6 +307,10 @@ export interface WebModule<Feature extends string> {
   readonly readPasskeyNote?: (nixie: NixieClient) => Promise<ReactNode>;
 
   readonly shownItems?: ShownItemsView;
+
+  // Opens what this module kept of a request to a model. It draws nothing for a request of which it
+  // kept nothing.
+  readonly ModelRequest?: ComponentType<ModelRequestProps>;
 
   // What this module adds to the timeline of the thread on show. A task's page shows a thread too, so
   // a module whose notes belong to the conversation gives none for any other.

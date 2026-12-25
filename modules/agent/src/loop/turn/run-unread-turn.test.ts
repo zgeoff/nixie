@@ -340,35 +340,8 @@ test.each([
   },
 );
 
-test('it answers the user in a pause behind 64 other messages, and starts no turn for a mail that came later', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user' });
-
-  ctx.script({ text: 'One.' }, { text: 'Two.' }, { text: 'Three.' });
-
-  await ctx.sayMany(1, 64, false);
-  await ctx.pause();
-  await ctx.sayMany(65, 1);
-  await ctx.settle();
-  await ctx.tell('Row 66.');
-  await ctx.settle();
-
-  const paused = ctx.requests.length;
-
-  await ctx.resume();
-  await ctx.settle();
-
-  expect({ paused, brought: ctx.readBrought() }).toStrictEqual({
-    paused: 2,
-    brought: [
-      { first: 1, last: 64, count: 64 },
-      { first: 65, last: 65, count: 1 },
-      { first: 66, last: 66, count: 1 },
-    ],
-  });
-});
-
 test('it starts no turn in a pause for a mail once a crash came between the end of a full turn of the user and the next', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user' });
+  const ctx = await setupTest();
 
   const held = ctx.scriptHeld({ text: 'One.' });
 
@@ -558,50 +531,8 @@ test('it opens the next turn for a message that wakes nobody and came before the
   ]);
 });
 
-test('it starts no turn in a pause for a mail when the message of the user that woke the step is forgotten', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user' });
-
-  const reached = Promise.withResolvers<void>();
-  const queued = Promise.withResolvers<void>();
-
-  ctx.script({ text: 'One.' });
-
-  await ctx.pause();
-  await ctx.tell('Row 1.');
-
-  // The step reads its messages in a transaction, so the forget commits just after.
-  ctx.hooks.reading = async () => {
-    delete ctx.hooks.reading;
-    reached.resolve();
-
-    await queued.promise;
-  };
-
-  const said = await ctx.say('Row 2.');
-
-  await reached.promise;
-
-  const forgotten = ctx.forget(said);
-
-  queued.resolve();
-
-  await forgotten;
-
-  await ctx.settle();
-
-  const paused = ctx.requests.length;
-
-  await ctx.resume();
-  await ctx.settle();
-
-  expect({ paused, brought: ctx.readBrought() }).toStrictEqual({
-    paused: 0,
-    brought: [{ first: 1, last: 1, count: 1 }],
-  });
-});
-
-test('it ends a run in a pause once the only message of the user that it was to read is forgotten', async () => {
-  const ctx = await setupTest({ runsWhileHeld: 'user' });
+test('it ends a run that goes on in a pause once the only message that it was to read is forgotten', async () => {
+  const ctx = await setupTest({ runsWhileHeld: true });
 
   await ctx.plant('tide');
   await ctx.pause();

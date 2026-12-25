@@ -60,6 +60,63 @@ test('it lets a tool at work finish, and the same turn then answers the message'
   });
 });
 
+test('it holds a message that comes as the first of two tools works until both have finished', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    {
+      toolUses: [
+        { name: 'yard_dig', input: { bed: 'north' } },
+        { name: 'yard_dig', input: { bed: 'south' } },
+      ],
+    },
+    { text: 'Both are dug, and Saturday is fine.' },
+  );
+
+  await ctx.post('Dig the north bed, then the south one.');
+  await ctx.jobs.get('north').begun.promise;
+  await ctx.settle();
+
+  const begunBefore = [...ctx.jobs.started];
+
+  await ctx.post('Is Saturday fine?');
+
+  ctx.jobs.get('north').finish.resolve();
+
+  await ctx.jobs.get('south').begun.promise;
+  await ctx.settle();
+
+  const requestsBefore = ctx.requests.length;
+
+  ctx.jobs.get('south').finish.resolve();
+
+  await ctx.settle();
+
+  expect({
+    begunBefore,
+    requestsBefore,
+    texts: await ctx.readTexts(),
+    turns: await ctx.readTurns(),
+  }).toStrictEqual({
+    begunBefore: ['north'],
+    requestsBefore: 1,
+    texts: [
+      'Dig the north bed, then the south one.',
+      'Is Saturday fine?',
+      'Both are dug, and Saturday is fine.',
+    ],
+    turns: [
+      {
+        outcome: 'finished',
+        tools: [
+          { name: 'yard_dig', outcome: 'done' },
+          { name: 'yard_dig', outcome: 'done' },
+        ],
+      },
+    ],
+  });
+});
+
 test('it answers two messages in a row in the last turn', async () => {
   const ctx = await setupTest();
 

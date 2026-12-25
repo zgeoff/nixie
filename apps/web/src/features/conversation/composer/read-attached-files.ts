@@ -13,6 +13,9 @@ export interface AttachRequest {
 
   // throws for a picture that the browser can't open
   readonly readPicture: (file: File) => Promise<File>;
+
+  // throws for a recording that the browser can't decode
+  readonly readRecording: (file: File) => Promise<File>;
 }
 
 export interface Attached {
@@ -23,13 +26,14 @@ export interface Attached {
 }
 
 const unreadNotice = 'This browser could not open a picture, so it was left out.';
+const unreadRecordingNotice = 'This browser could not open a recording, so it was left out.';
 const bigPictureNotice = 'A picture can be up to 25 MB.';
 const picturesNotice = 'A message takes up to 4 pictures.';
 const picturesOnlyNotice = 'A message takes pictures only, so a file was left out.';
 const bothNotice = 'A message takes pictures and recordings only, so a file was left out.';
 
-// The files of a pick, a paste or a drop that the message has room for, each opened once. A picture
-// that doesn't open leaves its place to the next one.
+// The files of a pick, a paste or a drop that the message has room for, each opened once. One that
+// doesn't open leaves its place to the next one.
 export async function readAttachedFiles(request: AttachRequest): Promise<Attached> {
   const files: AttachedFile[] = [];
 
@@ -52,10 +56,12 @@ export async function readAttachedFiles(request: AttachRequest): Promise<Attache
         countLeft('recording', RECORDING_LIMITS.count),
       );
 
-      if (notice === null) {
-        files.push({ id: crypto.randomUUID(), kind, file });
+      const read = notice === null ? await readOrNull(file, request.readRecording) : null;
+
+      if (read === null) {
+        notices.add(notice ?? unreadRecordingNotice);
       } else {
-        notices.add(notice);
+        files.push({ id: crypto.randomUUID(), kind, file: read });
       }
     } else if (countLeft('picture', PICTURE_LIMITS.count) <= 0) {
       notices.add(picturesNotice);
@@ -93,10 +99,10 @@ function pickRecordingNotice(file: File, canListen: boolean, left: number): stri
 
 async function readOrNull(
   file: File,
-  readPicture: AttachRequest['readPicture'],
+  readInBrowser: AttachRequest['readPicture'],
 ): Promise<File | null> {
   try {
-    return await readPicture(file);
+    return await readInBrowser(file);
   } catch {
     return null;
   }

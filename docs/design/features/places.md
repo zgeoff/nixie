@@ -121,8 +121,9 @@ and list uses that function.
   v1. Host names are read as a browser reads them, so a lookalike in another alphabet is another
   place. A URL whose host holds a backslash is unreadable.
 - An address is trimmed, put in lower case and in composed letters (NFC), and loses a dot at the end
-  of its domain. It holds one `@` and no space, slash or colon before it. So text with a name around
-  an address, such as `Robin <robin@shop.example>`, is unreadable.
+  of its domain. A mail domain written in its `xn--` form is kept in its own letters, as rules
+  compares it. An address holds one `@` and no space, slash or colon before it. So text with a name
+  around an address, such as `Robin <robin@shop.example>`, is unreadable.
 - A number may hold spaces and dashes after its `+`.
 - `www.` stays when the rest is a public suffix. v1's package for public suffixes, `tldts`, comes
   along.
@@ -287,11 +288,10 @@ The module also names a place for other pages, such as the place "Sam" on the ac
 
 - v1 keeps a place in its directory and a block in one of two rules, `place-blocked` and
   `place-blocked-personal`. The import joins the two. A place that a rule names is blocked, also
-  when the directory has no entry for it. The import of the rules leaves these two out, because
-  `deny-blocked` does their work. The history keeps their changes
-  [without the lists](import-from-v1.md), so those records hold no place that you later forget. The
-  old records of a place that has no entry here, such as one you removed, keep no words either,
-  because nothing could forget them.
+  when the directory has no entry for it. The agent that
+  [translates the rules](import-from-v1.md#your-rules) leaves these two out, because `deny-blocked`
+  does their work. The history keeps their old records as they are, so a place that you forget stays
+  named in them, and the report says so.
 - When one of the two rules stopped a call, the answer to it can name the places on the list, and it
   stays in its conversation. Forgetting the place doesn't reach that, and forgetting the
   conversation does. The report says so.

@@ -5,16 +5,15 @@ import { ReplyText } from '../../../system/text/reply-text.tsx';
 import { RuleLine } from '../rule-line.tsx';
 import type { Message } from '../types.ts';
 import { formatRenewal } from './format-renewal.ts';
-import { formatSummary } from './format-summary.ts';
 import { RecordLine } from './record-line.tsx';
 import { RemovalLine } from './removal-line.tsx';
+import { SummaryLine } from './summary-line.tsx';
 import { ToolsLine } from './tools-line.tsx';
 import type { TurnEntry } from './types.ts';
 
 export interface TurnLineProps {
   readonly entry: TurnEntry;
   readonly messages: readonly Message[];
-  readonly stoppedActionIDs: ReadonlySet<string>;
   readonly youID: string;
 }
 
@@ -24,15 +23,13 @@ const cut = css({ color: 'textMuted' });
 // One line of a turn in the conversation's list.
 export function TurnLine(props: TurnLineProps): ReactNode {
   return match(props.entry)
-    .with({ kind: 'summary' }, (entry) => (
-      <RuleLine label="summary">{formatSummary(entry.compaction)}</RuleLine>
-    ))
+    .with({ kind: 'summary' }, (entry) => <SummaryLine entry={entry} />)
     .with({ kind: 'renewal' }, (entry) => (
       <RuleLine label="context rebuilt">{formatRenewal(entry.reason)}</RuleLine>
     ))
     .with({ kind: 'tools' }, (entry) => (
       <li className={item}>
-        <ToolsLine entry={entry} stoppedActionIDs={props.stoppedActionIDs} />
+        <ToolsLine entry={entry} />
       </li>
     ))
     .with({ kind: 'cut' }, (entry) => (

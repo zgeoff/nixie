@@ -32,7 +32,13 @@ export type TurnEntry = { readonly key: string; readonly atMs: number } & (
     }
   | { readonly kind: 'end'; readonly text: string }
   | { readonly kind: 'cut'; readonly text: string }
-  | { readonly kind: 'summary'; readonly compaction: NonNullable<Turn['compaction']> }
+  | {
+      readonly kind: 'summary';
+      readonly compaction: NonNullable<Turn['compaction']>;
+
+      // null when its words are gone or have yet to load
+      readonly text: string | null;
+    }
   | { readonly kind: 'renewal'; readonly reason: string }
   | { readonly kind: 'forget'; readonly record: ActionRecord }
   | { readonly kind: 'record'; readonly record: TranscriptRecord }

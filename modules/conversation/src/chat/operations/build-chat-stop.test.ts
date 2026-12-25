@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
+import { CONVERSATION_THREAD_ID } from '../../constants.ts';
 import { LETTER_WAIT_MS } from '../../test-utils/build-yard.ts';
 import { startTalkHost } from '../../test-utils/start-talk-host.ts';
 
@@ -33,36 +34,32 @@ test('it calls off the letter that is queued, and lets the one that has begun fi
 
   const stopped = await ctx.pressStop();
 
-  await ctx.settle();
-
-  const requestsAfterStop = ctx.requests.length;
-
-  ctx.script({ text: 'Only the letter to Sam went.' });
   ctx.jobs.get('Sam').finish.resolve();
 
   await ctx.settle();
 
-  const words = JSON.stringify(ctx.requests.at(-1)?.messages);
+  const requestsWhileStopped = ctx.requests.length;
+
+  ctx.script({ text: 'Only the letter to Sam went.' });
+
+  await ctx.pressRestart();
+  await ctx.settle();
 
   const turns = await ctx.readTurns();
 
   expect({
     stopped: stopped.length,
     posted: ctx.jobs.posted,
-    requestsAfterStop,
+    requestsWhileStopped,
     outcomes: turns.map((turn) => turn.outcome),
     texts: await ctx.readTexts(),
-    late: ctx.late.length,
-    isTold: words.includes('Mail the seed list to Ana'),
     open: await ctx.readOpen(),
   }).toStrictEqual({
     stopped: 1,
     posted: ['Sam'],
-    requestsAfterStop: 2,
+    requestsWhileStopped: 2,
     outcomes: ['interrupted', 'finished'],
     texts: ['Mail the seed list to Sam and Ana.', 'Only the letter to Sam went.'],
-    late: 1,
-    isTold: true,
     open: [],
   });
 });
@@ -74,6 +71,7 @@ test('it calls off a letter whose call still waits for it', async () => {
   ctx.script(
     { toolUses: [{ name: 'yard_mail', input: { to: 'Sam' } }] },
     { toolUses: [{ name: 'yard_mail', input: { to: 'Ana' } }] },
+    { text: 'Only the letter to Sam went.' },
   );
 
   await ctx.post('Mail the seed list to Sam, then to Ana.');
@@ -87,6 +85,8 @@ test('it calls off a letter whose call still waits for it', async () => {
   ctx.jobs.get('Sam').finish.resolve();
 
   await ctx.settle();
+  await ctx.pressRestart();
+  await ctx.settle();
 
   expect({ posted: ctx.jobs.posted, open: await ctx.readOpen() }).toStrictEqual({
     posted: ['Sam'],
@@ -94,26 +94,243 @@ test('it calls off a letter whose call still waits for it', async () => {
   });
 });
 
-test('it calls off a letter that a pause holds, through a restart and the resume', async () => {
+test.each(['restart', 'crash'] as const)(
+  'it keeps a stopped letter from going through a %s and your Restart, and tells the assistant in neutral words',
+  async (end) => {
+    const ctx = await setupTest();
+
+    // The letter to Sam keeps the lane, so the one to Ana stays queued.
+    ctx.script({
+      toolUses: [
+        { name: 'yard_mail', input: { to: 'Sam' } },
+        { name: 'yard_mail', input: { to: 'Ana' } },
+      ],
+    });
+
+    await ctx.post('Mail the seed list to Sam and Ana.');
+    await ctx.jobs.get('Sam').begun.promise;
+
+    ctx.advanceClock(LETTER_WAIT_MS);
+
+    await ctx.settle();
+
+    const stopped = await ctx.pressStop();
+
+    await ctx[end]();
+
+    ctx.jobs.get('Sam').finish.resolve();
+
+    await ctx.settle();
+
+    ctx.script({ text: 'The letter to Ana did not go.' }, { text: 'That is all.' });
+
+    await ctx.pressRestart();
+    await ctx.settle();
+
+    // A letter that the crash cut off is tried again after a while.
+    ctx.advanceClock(60_000);
+
+    await ctx.settle();
+
+    expect({
+      stopped: stopped.length,
+      hasPostedAna: ctx.jobs.posted.includes('Ana'),
+      open: await ctx.readOpen(),
+    }).toStrictEqual({ stopped: 1, hasPostedAna: false, open: [] });
+
+    expect(JSON.stringify(ctx.requests.at(-1)?.messages)).toContain(
+      'nixie held this call back before it went. A rule refused it, or Robin stopped the conversation.',
+    );
+  },
+);
+
+test('it starts no turn for a message until you press Restart, then answers it', async () => {
   const ctx = await setupTest();
 
-  ctx.script({ toolUses: [{ name: 'yard_mail', input: { to: 'Ana' } }] }, { text: 'It waits.' });
+  await ctx.pressStop();
 
-  await ctx.you().act('kernel.pause', {});
-  await ctx.post('Mail the seed list to Ana.');
+  ctx.script({ text: 'Saturday it is.' });
+
+  await ctx.post('When do the beans go in?');
   await ctx.settle();
 
-  const stopped = await ctx.pressStop();
+  const requestsWhileStopped = ctx.requests.length;
 
-  await ctx.restart();
-  await ctx.you().act('kernel.resume', {});
+  await ctx.pressRestart();
+  await ctx.settle();
+
+  expect({ requestsWhileStopped, texts: await ctx.readTexts() }).toStrictEqual({
+    requestsWhileStopped: 0,
+    texts: ['When do the beans go in?', 'Saturday it is.'],
+  });
+});
+
+test('it ends a turn that waits to try the model again, and promises no other try', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ fail: { error: 'overloaded', detail: 'the queue is long' } });
+
+  await ctx.post('When do the beans go in?');
+  await ctx.settle();
+
+  const updatesBefore = [...ctx.updates];
+
+  await ctx.pressStop();
+  await ctx.settle();
+
+  // Long past the time of the next try.
+  ctx.advanceClock(600_000);
+
   await ctx.settle();
 
   expect({
-    stopped: stopped.length,
-    posted: ctx.jobs.posted,
-    open: await ctx.readOpen(),
-  }).toStrictEqual({ stopped: 1, posted: [], open: [] });
+    updatesBefore,
+    updatesAfter: ctx.updates.slice(updatesBefore.length),
+    turns: await ctx.readTurns(),
+    requests: ctx.requests.length,
+  }).toStrictEqual({
+    updatesBefore: ['turn-started', 'retry-wait'],
+    updatesAfter: ['retry-wait-ended', 'turn-ended'],
+    turns: [{ outcome: 'interrupted', tools: [] }],
+    requests: 1,
+  });
+});
+
+test('it answers a message sent after a Stop that ended a wait for the model once you press Restart', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ fail: { error: 'overloaded', detail: 'the queue is long' } });
+
+  await ctx.post('When do the beans go in?');
+  await ctx.settle();
+  await ctx.pressStop();
+  await ctx.settle();
+  await ctx.post('Make that the peas.');
+  await ctx.settle();
+
+  const requestsWhileStopped = ctx.requests.length;
+
+  ctx.script({ text: 'Saturday it is.' });
+
+  await ctx.pressRestart();
+  await ctx.settle();
+
+  expect({
+    requestsWhileStopped,
+    texts: await ctx.readTexts(),
+    turns: await ctx.readTurns(),
+  }).toStrictEqual({
+    requestsWhileStopped: 1,
+    texts: ['When do the beans go in?', 'Make that the peas.', 'Saturday it is.'],
+    turns: [
+      { outcome: 'interrupted', tools: [] },
+      { outcome: 'finished', tools: [] },
+    ],
+  });
+});
+
+test('it starts no turn on the Restart after such a Stop, and answers the message you send next', async () => {
+  const ctx = await setupTest();
+
+  ctx.script({ fail: { error: 'overloaded', detail: 'the queue is long' } });
+
+  await ctx.post('When do the beans go in?');
+  await ctx.settle();
+  await ctx.pressStop();
+  await ctx.settle();
+  await ctx.pressRestart();
+  await ctx.settle();
+
+  const requestsAfterRestart = ctx.requests.length;
+
+  ctx.script({ text: 'Saturday it is.' });
+
+  await ctx.post('Make that the peas.');
+  await ctx.settle();
+
+  expect({ requestsAfterRestart, texts: await ctx.readTexts() }).toStrictEqual({
+    requestsAfterRestart: 1,
+    texts: ['When do the beans go in?', 'Make that the peas.', 'Saturday it is.'],
+  });
+});
+
+test('it goes on with a turn that waits to try the model again after a pause that nobody interrupted', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    { fail: { error: 'overloaded', detail: 'the queue is long' } },
+    { text: 'Saturday it is.' },
+  );
+
+  await ctx.post('When do the beans go in?');
+  await ctx.settle();
+
+  await ctx
+    .you()
+    .act('kernel.pause', { only: { type: 'threads.thread', id: CONVERSATION_THREAD_ID } });
+
+  ctx.advanceClock(600_000);
+
+  await ctx.settle();
+
+  const whilePaused = await ctx.readTurns();
+
+  await ctx.pressRestart();
+  await ctx.settle();
+
+  expect({
+    whilePaused,
+    texts: await ctx.readTexts(),
+    turns: await ctx.readTurns(),
+  }).toStrictEqual({
+    whilePaused: [{ outcome: null, tools: [] }],
+    texts: ['When do the beans go in?', 'Saturday it is.'],
+    turns: [{ outcome: 'finished', tools: [] }],
+  });
+});
+
+test('it calls off a queued letter that comes after five hundred others in one press', async () => {
+  const ctx = await setupTest();
+
+  // The letter to Sam keeps the lane, so the one to Ana stays queued.
+  ctx.script({
+    toolUses: [
+      { name: 'yard_mail', input: { to: 'Sam' } },
+      { name: 'yard_mail', input: { to: 'Ana' } },
+    ],
+  });
+
+  await ctx.post('Mail the seed list to Sam and Ana.');
+  await ctx.jobs.get('Sam').begun.promise;
+
+  ctx.advanceClock(LETTER_WAIT_MS);
+
+  await ctx.settle();
+
+  const records = await ctx.readOpen();
+
+  const queued = records
+    .flatMap((record) => record.sends)
+    .find((send) => send.outcome === 'pending' && send.state === 'queued');
+
+  invariant(queued !== undefined, 'the letter to Ana is queued');
+
+  const sendIDs = [
+    ...Array.from({ length: 500 }, (_, index) => `other-${String(index)}`),
+    queued.sendID,
+  ];
+
+  const stopped = await ctx.you().act('conversation.stop', { sendIDs });
+
+  ctx.jobs.get('Sam').finish.resolve();
+
+  await ctx.settle();
+
+  expect({ stopped, posted: ctx.jobs.posted, open: await ctx.readOpen() }).toMatchObject({
+    stopped: { kind: 'done', value: { stopped: sendIDs } },
+    posted: ['Sam'],
+    open: [],
+  });
 });
 
 test('it leaves a letter that has begun alone when a press names it', async () => {
@@ -130,9 +347,7 @@ test('it leaves a letter that has begun alone when a press names it', async () =
 
   invariant(record !== undefined && send !== undefined, 'the letter is under way');
 
-  await ctx.you().act('conversation.stop', {
-    sends: [{ actionID: record.id, sendID: send.sendID, sentence: 'Mail the seed list to Sam' }],
-  });
+  await ctx.you().act('conversation.stop', { sendIDs: [send.sendID] });
 
   ctx.jobs.get('Sam').finish.resolve();
 
@@ -146,70 +361,7 @@ test('it leaves a letter that has begun alone when a press names it', async () =
   });
 });
 
-test('it lets the same letter go when you ask again', async () => {
-  const ctx = await setupTest();
-
-  ctx.script({ toolUses: [{ name: 'yard_mail', input: { to: 'Ana' } }] }, { text: 'It waits.' });
-
-  await ctx.you().act('kernel.pause', {});
-  await ctx.post('Mail the seed list to Ana.');
-  await ctx.settle();
-  await ctx.pressStop();
-  await ctx.you().act('kernel.resume', {});
-  await ctx.settle();
-
-  ctx.script({ toolUses: [{ name: 'yard_mail', input: { to: 'Ana' } }] }, { text: 'Sent.' });
-
-  await ctx.post('Send it after all.');
-  await ctx.jobs.get('Ana').begun.promise;
-
-  ctx.jobs.get('Ana').finish.resolve();
-
-  await ctx.settle();
-
-  expect(ctx.jobs.posted).toStrictEqual(['Ana']);
-});
-
-test('it tells the assistant what it called off at its next turn, and nothing twice', async () => {
-  const ctx = await setupTest();
-
-  ctx.script({ toolUses: [{ name: 'yard_mail', input: { to: 'Ana' } }] }, { text: 'It waits.' });
-
-  await ctx.you().act('kernel.pause', {});
-  await ctx.post('Mail the seed list to Ana.');
-  await ctx.settle();
-  await ctx.pressStop();
-  await ctx.you().act('kernel.resume', {});
-  await ctx.settle();
-
-  const before = ctx.requests.length;
-
-  ctx.script({ text: 'Understood.' });
-
-  await ctx.post('Thanks.');
-  await ctx.settle();
-
-  const words = JSON.stringify(ctx.requests.at(-1)?.messages);
-
-  expect({
-    before,
-    late: ctx.late.length,
-    stops: words.split('stopped the turn').length - 1,
-    names: words.includes('Mail the seed list to Ana'),
-  }).toStrictEqual({ before: 2, late: 0, stops: 1, names: true });
-});
-
-test('it says nothing when no turn ran and nothing was queued', async () => {
-  const ctx = await setupTest();
-
-  await ctx.pressStop();
-
-  const texts = await ctx.readTexts();
-
-  expect(texts).toStrictEqual([]);
-});
-
-test('it leaves a card that waits for you open', async () => {
+test('it leaves a card that waits for you open, and starts what you approve after Restart', async () => {
   const ctx = await setupTest();
 
   ctx.asking.add('yard.mail');
@@ -226,84 +378,72 @@ test('it leaves a card that waits for you open', async () => {
 
   const [question] = await ctx.readQuestions();
 
-  expect(question?.operation).toBe('yard.mail');
-});
+  invariant(question?.description.kind === 'drawn', 'the card is open');
 
-test('it keeps a stop that a crash follows at once', async () => {
-  const ctx = await setupTest();
+  await ctx.you().act('kernel.answer', {
+    questionID: question.id,
+    choice: 'approve',
+    seenDescriptionVersion: question.description.version,
+  });
 
-  ctx.script({ toolUses: [{ name: 'yard_mail', input: { to: 'Ana' } }] }, { text: 'It waits.' });
-
-  await ctx.you().act('kernel.pause', {});
-  await ctx.post('Mail the seed list to Ana.');
-  await ctx.settle();
-  await ctx.pressStop();
-  await ctx.crash();
-  await ctx.you().act('kernel.resume', {});
   await ctx.settle();
 
-  expect({ posted: ctx.jobs.posted, open: await ctx.readOpen() }).toStrictEqual({
-    posted: [],
-    open: [],
+  const postedWhileStopped = [...ctx.jobs.posted];
+
+  ctx.script({ text: 'Sent.' });
+
+  await ctx.pressRestart();
+  await ctx.jobs.get('Ana').begun.promise;
+
+  ctx.jobs.get('Ana').finish.resolve();
+
+  await ctx.settle();
+
+  expect({ postedWhileStopped, posted: ctx.jobs.posted }).toStrictEqual({
+    postedWhileStopped: [],
+    posted: ['Ana'],
   });
 });
 
-test('it calls off a letter that a press names with the longest sentence it takes', async () => {
+test('it ends the turn alone when you interrupt it, and the queued letter goes', async () => {
   const ctx = await setupTest();
 
-  ctx.script({ toolUses: [{ name: 'yard_mail', input: { to: 'Ana' } }] }, { text: 'It waits.' });
-
-  await ctx.you().act('kernel.pause', {});
-  await ctx.post('Mail the seed list to Ana.');
-  await ctx.settle();
-
-  const [record] = await ctx.readOpen();
-
-  const [send] = record?.sends ?? [];
-
-  invariant(record !== undefined && send !== undefined, 'the letter is queued');
-
-  const stopped = await ctx.you().act('conversation.stop', {
-    sends: [{ actionID: record.id, sendID: send.sendID, sentence: `${'🌱'.repeat(499)}a\u{FFFD}` }],
+  ctx.script({
+    toolUses: [
+      { name: 'yard_mail', input: { to: 'Sam' } },
+      { name: 'yard_mail', input: { to: 'Ana' } },
+    ],
   });
 
-  await ctx.you().act('kernel.resume', {});
+  const cut = ctx.scriptHeld({ text: 'Both are on their way.' });
+
+  await ctx.post('Mail the seed list to Sam and Ana.');
+  await ctx.jobs.get('Sam').begun.promise;
+
+  ctx.advanceClock(LETTER_WAIT_MS);
+
   await ctx.settle();
 
-  expect({ kind: stopped.kind, posted: ctx.jobs.posted }).toStrictEqual({
-    kind: 'done',
-    posted: [],
+  ctx.advanceClock(LETTER_WAIT_MS);
+
+  await cut.entered;
+
+  ctx.script({ text: 'Both went.' }, { text: 'Both went.' });
+
+  await ctx.pressInterrupt();
+
+  ctx.jobs.get('Sam').finish.resolve();
+
+  await ctx.jobs.get('Ana').begun.promise;
+
+  ctx.jobs.get('Ana').finish.resolve();
+
+  await ctx.settle();
+
+  const turns = await ctx.readTurns();
+
+  expect({ posted: ctx.jobs.posted, first: turns[0]?.outcome }).toStrictEqual({
+    posted: ['Sam', 'Ana'],
+    first: 'interrupted',
   });
-});
-
-test('it drops the line that named a called-off letter you forget, and the letter never goes', async () => {
-  const ctx = await setupTest();
-
-  ctx.script({ toolUses: [{ name: 'yard_mail', input: { to: 'Ana' } }] }, { text: 'It waits.' });
-
-  await ctx.you().act('kernel.pause', {});
-  await ctx.post('Write to Ana.');
-  await ctx.settle();
-  await ctx.pressStop();
-
-  const [actionID] = await ctx.readCalls();
-
-  invariant(actionID !== undefined, 'the letter began an action');
-
-  await ctx.you().act('kernel.forget', { subject: { type: 'kernel.action', id: actionID } });
-  await ctx.you().act('kernel.resume', {});
-  await ctx.settle();
-
-  ctx.script({ text: 'Fine.' });
-
-  await ctx.post('Thanks.');
-  await ctx.settle();
-
-  const words = JSON.stringify(ctx.requests.at(-1)?.messages);
-
-  expect({
-    isNamed: words.includes('Mail the seed list'),
-    posted: ctx.jobs.posted,
-    open: await ctx.readOpen(),
-  }).toStrictEqual({ isNamed: false, posted: [], open: [] });
 });

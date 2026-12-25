@@ -1,6 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { use, useEffect, useRef, useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { readAgain } from '../../system/act/read-again.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { ERASED_EVENT_KIND } from '../../system/live/constants.ts';
@@ -57,10 +58,16 @@ export function useConversation(
   linkedMessageID?: string,
 ): ConversationView {
   const nixie = useNixieClient();
+  const queryClient = useQueryClient();
   const feed = useLiveFeed();
   const isLiveUnavailable = useLiveUnavailable();
   const youID = useActors().youID;
   const openTurnID = use(OpenTurnContext);
+
+  const newestPage = buildOperationQuery(nixie, 'conversation.read', {
+    newest: true,
+    limit: pageSize,
+  });
 
   // The page may show after the stream told of the turn, and the stream tells of it once.
   const [live, setLive] = useState<LiveConversation>(() => ({
@@ -77,7 +84,7 @@ export function useConversation(
   });
 
   const page = useQuery({
-    ...buildOperationQuery(nixie, 'conversation.read', { newest: true, limit: pageSize }),
+    ...newestPage,
     staleTime: Number.POSITIVE_INFINITY,
     refetchOnWindowFocus: false,
 
@@ -96,15 +103,14 @@ export function useConversation(
     oldestAtMs: null,
   });
 
-  const refetchPage = useRef(page.refetch);
+  // A first read on its way may hold the state from before the change, so this one takes its place.
+  const readPageAgain = useRef(() => readAgain(queryClient, newestPage.queryKey));
   const readOnRef = useRef<() => Promise<void>>(() => Promise.resolve());
 
   shown.current = {
     newest: messages.at(-1)?.messageID ?? null,
     oldestAtMs: messages[0]?.atMs ?? null,
   };
-
-  refetchPage.current = page.refetch;
 
   // The view listens from its first render. An event that arrives while the first page reads, or in
   // an empty conversation, reads the newest page, so its message still shows.
@@ -130,11 +136,6 @@ export function useConversation(
 
     const readForgotten = async (isWanted: () => boolean): Promise<void> => {
       const oldestAtMs = shown.current.oldestAtMs;
-
-      if (oldestAtMs === null) {
-        return;
-      }
-
       let before: string | null | undefined;
 
       while (before !== null && isWanted()) {
@@ -147,7 +148,9 @@ export function useConversation(
 
         apply({ kind: 'forgotten', messageIDs: read.map((message) => message.messageID) });
 
-        before = pickNextForgottenPage(read, pageSize, oldestAtMs);
+        // With nothing shown yet, the first page may land with words from before the forget. It is as
+        // long as this one, so this one names each of its messages that is forgotten.
+        before = oldestAtMs === null ? null : pickNextForgottenPage(read, pageSize, oldestAtMs);
       }
     };
 
@@ -165,7 +168,7 @@ export function useConversation(
         return true;
       } catch {
         if (isWanted()) {
-          await refetchPage.current();
+          await readPageAgain.current();
         }
 
         return false;

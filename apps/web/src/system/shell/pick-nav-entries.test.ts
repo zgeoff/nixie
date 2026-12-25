@@ -12,7 +12,6 @@ test('it puts the home page first, then the system pages, then the other modules
     { label: 'Porch', to: '/', exact: true },
     { label: 'Approvals', to: '/approvals' },
     { label: 'Activity', to: '/activity' },
-    { label: 'Lock', to: '/lock' },
     { label: 'Garden', to: '/garden' },
     { label: 'Shed', to: '/shed' },
   ]);
@@ -22,6 +21,5 @@ test('it shows only the system pages when the build lists no module', () => {
   expect(pickNavEntries([])).toStrictEqual([
     { label: 'Approvals', to: '/approvals' },
     { label: 'Activity', to: '/activity' },
-    { label: 'Lock', to: '/lock' },
   ]);
 });

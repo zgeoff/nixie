@@ -6,6 +6,7 @@ import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
+import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixie } from './build-nixie.ts';
 import { LONG_QUESTION_OPERATIONS } from './constants.ts';
 import { systemIDs } from './system-ids.ts';
@@ -103,7 +104,7 @@ function setupTest() {
         services: [nixie.built.devices, nixie.built.search, nixie.built.assistant.threads],
 
         // The plan's policy also asks the conversation what you stopped, which this host leaves out.
-        policy: nixie.built.devices.guard(nixie.built.ruling.policy),
+        policy: nixie.built.ruling.policy,
         actors: Object.values(actors),
       });
 
@@ -116,6 +117,32 @@ function setupTest() {
     },
   };
 }
+
+test('it installs the feature of each name in the lists of what asks, so a misspelled feature is found here', () => {
+  const nixie = setupTest().build();
+  const actors = buildMockActors();
+  const consent = buildNixieConsent(actors, { canTap: true, isPresent: () => true });
+
+  const installed = new Set([
+    ...nixie.plan.features.map((feature) => feature.name),
+    ...nixie.plan.services.flatMap((service) => service.owner?.name ?? []),
+    'kernel',
+  ]);
+
+  const named = [
+    ...consent.alwaysAsk,
+    ...consent.neverStanding,
+    ...consent.neverAsk,
+    ...consent.leftOutOfOfferedRules,
+    ...Object.keys(consent.tapLevels),
+    ...Object.keys(consent.questionLimitByOperationMs ?? {}),
+    ...consent.widenByRule.flatMap((entry) => entry.operations),
+  ];
+
+  const unknown = named.filter((name) => !installed.has(name.slice(0, name.indexOf('.'))));
+
+  expect(unknown).toStrictEqual([]);
+});
 
 test('it builds the distribution with no file, process or network', () => {
   const ctx = setupTest();
@@ -150,7 +177,7 @@ test('it leaves out a part whose feature is off', () => {
       .map((service) => service.key)
       .filter((key) => !services.has(key)),
     reached: withCode.capabilities.forKind('conversation').filter((name) => !reached.has(name)),
-  }).toStrictEqual({ services: ['sandboxes'], reached: ['code.run', 'code.send-file'] });
+  }).toStrictEqual({ services: ['sandboxes'], reached: ['code.run'] });
 });
 
 test("it reads a card's file line through the files service, so the card names the file", () => {
@@ -249,7 +276,7 @@ test('it gives the conversation and a task the activity, and only you what a pas
   }).toStrictEqual({ conversation: [true, false], tasks: [true, false], result: ['you'] });
 });
 
-test('it installs every operation the consent config waits 14 days on', () => {
+test('it installs every operation the consent config sets a longer wait for', () => {
   const ctx = setupTest();
   const built = ctx.build();
 

@@ -1,23 +1,18 @@
-import type { AgentReads, IdleWake } from '@heynixie/agent';
-import type {
-  ActionID,
-  ActionWork,
-  FeatureKit,
-  Scope,
-  SubjectRef,
-  WiredRead,
-  WiredReadPort,
-} from '@heynixie/kernel';
+import type { AgentReads, IdleWake, SummaryTarget } from '@heynixie/agent';
+import type { FeatureKit, Scope, SubjectRef, WiredRead } from '@heynixie/kernel';
 import type { Message } from '@heynixie/threads';
 import type { ReadZone } from '@heynixie/timers';
-
-interface SummarySize {
-  readonly words: number;
-}
 
 export interface CreateConversationOptions {
   // The system prompt, read as each step begins.
   readonly renderSystem: (wired: WiredRead) => Promise<string>;
+
+  // The words that ask the model for a summary. Left out, the agent's own.
+  readonly renderCompaction?: (
+    wired: WiredRead,
+    threadID: string,
+    summary: SummaryTarget,
+  ) => Promise<string>;
 
   // The user's configured name, such as your human.
   readonly ownerName: string;
@@ -43,15 +38,6 @@ export interface CreateConversationOptions {
   // What the assistant did on a thread, past its summaries and fresh starts.
   readonly readToolUses: AgentReads['readToolUses'];
 
-  // What an action works for, and whether it ended.
-  readonly readActionWork: WiredReadPort<[actionID: ActionID], ActionWork | null>;
-
-  // Whether the assistant reads a line when the user forgets a message.
-  readonly tellsForgets: boolean;
-
-  // The words that ask for a summary of about so many words. Left out, the agent's own.
-  readonly renderCompaction?: (wired: WiredRead, summary: SummarySize) => Promise<string>;
-
   // Wakes a conversation that sat idle, whose turn may then end with nothing said.
   readonly idleWake?: IdleWake;
 }
@@ -62,7 +48,7 @@ export interface ChatTables {
   conversation_quiet: { wait_id: string; timer_key: string; after_ms: number };
 
   // Each send that the user stopped before it went.
-  conversation_stopped: { send_id: string; action_id: string };
+  conversation_stopped: { send_id: string };
 }
 
 export interface ChatScope extends Scope {

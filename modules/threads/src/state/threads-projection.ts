@@ -86,7 +86,6 @@ async function writeThreadEvent(
           is_stepping: 0,
           is_interrupted: 0,
           next_at_ms: null,
-          is_user_turn: 0,
           is_turn_open: 0,
           is_turn_full: 0,
           wakes_in_row: 0,
@@ -111,7 +110,6 @@ async function writeThreadEvent(
           is_stepping: 0,
           is_interrupted: 0,
           next_at_ms: null,
-          is_user_turn: 0,
           is_turn_open: 0,
           is_turn_full: 0,
           woken_by: null,
@@ -137,7 +135,6 @@ async function writeThreadEvent(
           is_stepping: 0,
           is_interrupted: 0,
           next_at_ms: null,
-          is_user_turn: 0,
           is_turn_open: 0,
           is_turn_full: 0,
           woken_by: null,
@@ -241,19 +238,6 @@ async function writeThreadEvent(
         .set({ is_stepping: 1, next_at_ms: null })
         .where('thread_id', '=', id)
         .execute();
-
-      // The user's message opened the turn or joined it.
-      await db
-        .updateTable('threads_threads')
-        .set({ is_user_turn: 1 })
-        .where('thread_id', 'in', (eb) =>
-          eb
-            .selectFrom('threads_messages')
-            .select('thread_id')
-            .where('message_id', 'in', clear.messageIDs)
-            .where('from_kind', '=', 'user'),
-        )
-        .execute();
     })
     .with({ kind: THREAD_KINDS.dropped }, async () => {
       await db
@@ -284,7 +268,6 @@ async function writeThreadEvent(
           woken_by: null,
           is_turn_open: isTurnOpen ? 1 : 0,
           is_turn_full: isTurnOpen && clear.isTurnFull === true ? 1 : 0,
-          ...(isTurnOpen ? {} : { is_user_turn: 0 }),
           ...(clear.heardInterrupt ? { is_interrupted: 0 } : {}),
         })
         .where('thread_id', '=', id)

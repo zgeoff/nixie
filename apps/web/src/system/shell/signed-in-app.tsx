@@ -16,9 +16,11 @@ import { WebModulesContext } from '../modules/web-modules-context.ts';
 import { browserPasskeyPrompts } from '../passkeys/browser-passkey-prompts.ts';
 import { createPasskeyDesk } from '../passkeys/create-passkey-desk.ts';
 import { PasskeyGate } from '../passkeys/passkey-gate.tsx';
+import type { LaterSettings } from '../questions/build-later-times.ts';
 import { pickRetryDelay } from '../session/pick-retry-delay.ts';
 import { pickSessionFailure } from '../session/pick-session-failure.ts';
 import { shouldRetryQuery } from '../session/should-retry-query.ts';
+import { SignOutContext } from '../session/sign-out-context.ts';
 import type { Actor } from '../session/use-session.ts';
 import type { NixieClient } from '../types.ts';
 import { browserTabStorage } from '../unsent/browser-tab-storage.ts';
@@ -31,6 +33,9 @@ import { buildRouter } from './build-router.tsx';
 export interface SignedInAppProps {
   readonly client: ContractNixieClient;
   readonly lock: BrowserLock;
+
+  // the times to put a card off to, when the app sets its own
+  readonly laterTimes?: LaterSettings;
 
   // the content modules this build includes, in the order the bar lists them
   readonly modules: readonly WebModule<string>[];
@@ -99,6 +104,7 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
       storage: browserTabStorage,
       page: browserPageView,
       openSocket: openBrowserSocket,
+      ...(props.laterTimes === undefined ? {} : { laterTimes: props.laterTimes }),
       passkeys: {
         prompts: browserPasskeyPrompts,
         request: desk.request,
@@ -155,6 +161,7 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
       nixie,
       desk,
       queryClient,
+      signOut,
       router: buildRouter({ signOut }, props.modules),
       endSession,
       page,
@@ -204,7 +211,7 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
             <BrowserLockContext value={props.lock}>
               <LiveProvider onLocked={props.lock.cover} onRefused={app.endSession}>
                 <UnsentProvider onSignedOut={app.endSession} sessionID={props.sessionID}>
-                  {pages}
+                  <SignOutContext value={app.signOut}>{pages}</SignOutContext>
                   <PasskeyGate desk={app.desk} isNewlySignedIn={props.isNewlySignedIn === true} />
                 </UnsentProvider>
               </LiveProvider>

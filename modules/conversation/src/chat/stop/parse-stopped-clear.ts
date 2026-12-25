@@ -2,8 +2,7 @@ import { parseStored } from '@heynixie/kernel';
 import { z } from 'zod';
 import { STOPPED_KIND } from '../constants.ts';
 
-const storedSend = z.object({ actionID: z.string(), sendID: z.string() });
-const storedStopped = z.object({ sends: z.array(storedSend) });
+const storedStopped = z.object({ sendIDs: z.array(z.string()) });
 
 export type StoppedClear = z.infer<typeof storedStopped>;
 

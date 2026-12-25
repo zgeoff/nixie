@@ -1,9 +1,10 @@
 import type { HostPlan } from '@heynixie/kernel';
 import { withSecrets } from '@heynixie/secrets';
+import { buildNixieStarterRules } from '../rules/build-nixie-starter-rules.ts';
 import { makeStarterRules } from '../rules/make-starter-rules.ts';
 import type { NixieFeatures } from './build-nixie-features.ts';
 import type { NixieTables } from './build-nixie-tables.ts';
-import { RESULTS_KEPT_MS } from './constants.ts';
+import { ALWAYS_ASK, RESULTS_KEPT_MS } from './constants.ts';
 import type { Actors, NixieParts } from './types.ts';
 
 export type Nixie = ReturnType<typeof assembleNixie>;
@@ -39,7 +40,7 @@ export function assembleNixie(
     // An event of the vault holds a part of a lock on purpose, which opens nothing once a piece is cut.
     scrubPayload: (event) =>
       built.vault.canHoldSecret(event) ? event.payload : built.secretsService.scrubPayload(event),
-    outbox: built.assistant.guardOutbox(built.assistant.threads.outbox),
+    outbox: built.assistant.threads.outbox,
     log: built.log,
     ports: built.ports,
     ...(parts.network === undefined
@@ -47,5 +48,7 @@ export function assembleNixie(
       : { network: withSecrets(parts.network, built.secretsService.unsealing) }),
   };
 
-  return { plan, capabilities, imports: [makeStarterRules(actors)], built };
+  const starterRules = makeStarterRules(buildNixieStarterRules(actors), ALWAYS_ASK);
+
+  return { plan, capabilities, imports: [starterRules], built };
 }

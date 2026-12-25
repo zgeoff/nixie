@@ -210,7 +210,7 @@ nixie won't try this again, and doesn't know whether an earlier try went through
 
 {"actionID":"action-1","isError":true,"isPrivate":false,"kind":"sent","sources":"untraced"}
 
-A rule refused this call, so nixie didn't send it.
+nixie held this call back before it went. A rule refused it, or your human stopped the conversation.
 
 ## a result that is dropped by a stop
 
@@ -1028,19 +1028,19 @@ Your call to garden.dig (`act_p2m4`) will not be tried again: your human dropped
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden_dig (`act_p2m4`) failed: a rule refused it. Your human approved it at Tue 1 Jun, 18:30, Sydney.
+Your call to garden_dig (`act_p2m4`) failed: nixie held this call back before it went. A rule refused it, or your human stopped the conversation. Your human approved it at Tue 1 Jun, 18:30, Sydney.
 
 ## a late result that is dropped by a rule
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden_dig (`act_p2m4`) failed: a rule refused it.
+Your call to garden_dig (`act_p2m4`) failed: nixie held this call back before it went. A rule refused it, or your human stopped the conversation.
 
 ## a late result of a removed operation that is dropped by a rule
 
 {"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
 
-Your call to garden.dig (`act_p2m4`) failed: a rule refused it.
+Your call to garden.dig (`act_p2m4`) failed: nixie held this call back before it went. A rule refused it, or your human stopped the conversation.
 
 ## a late result, approved, that is dropped by a stop
 

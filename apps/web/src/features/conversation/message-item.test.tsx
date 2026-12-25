@@ -2,9 +2,44 @@ import { expect, test } from 'bun:test';
 import { userEvent } from '@testing-library/user-event';
 import { CatchUpContext } from '../../system/live/catch-up-context.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { render } from '../../system/test-utils/render.tsx';
 import { buildConversationModule } from './build-conversation-module.tsx';
 import { MessageItem } from './message-item.tsx';
+
+test('it shows a message from a thread that has a page as one line, without its words', async () => {
+  const stub = buildStubNixie({});
+
+  const rendered = renderWithRouter(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      message={{
+        messageID: 'msg-1',
+        atMs: 1_800_000_000_000,
+        author: { kind: 'sender', sender: 'garden', threadID: 'garden/bed-1' },
+        state: 'present',
+        text: 'The bed is dug.',
+      }}
+      onForgotten={() => {}}
+    />,
+    {
+      nixie: stub.nixie,
+      modules: [
+        {
+          name: 'garden',
+          describeThread: (asked) =>
+            Promise.resolve({ label: `the bed of ${asked.threadID}`, to: '/beds' }),
+        },
+      ],
+    },
+  );
+
+  await rendered.findByRole('link');
+
+  expect(rendered.getByRole('listitem')).toHaveTextContent(
+    /^Received a message from the bed of garden\/bed-1$/u,
+  );
+});
 
 test("it shows the last error in a failed task's message without the marks for the model", () => {
   const stub = buildStubNixie({});
@@ -29,7 +64,52 @@ test("it shows the last error in a failed task's message without the marks for t
   expect(error.textContent).toBe('The last error:\nthe kettle model refused it');
 });
 
-test("it puts a message's forget above its files, which can grow as they load", () => {
+test('it shows a reminder as plain text, with its name and its time on lines of their own', () => {
+  const stub = buildStubNixie({});
+
+  const text =
+    'Reminder: Call the dentist about the **crown**.\nName: Dentist\nIt was set for Tue 9 Mar, 03:00, Lisbon.';
+
+  const rendered = render(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      message={{
+        messageID: 'msg-1',
+        atMs: 1_800_000_000_000,
+        author: { kind: 'sender', sender: 'reminders' },
+        state: 'present',
+        text,
+      }}
+      onForgotten={() => {}}
+    />,
+    { nixie: stub.nixie },
+  );
+
+  expect(rendered.getByText(/^Reminder:/u).textContent).toBe(text);
+});
+
+test('it shows what a page on a wall screen sent without the marks for the model', () => {
+  const stub = buildStubNixie({});
+
+  const rendered = render(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map([['actor-screen', 'a wall screen']]) }}
+      message={{
+        messageID: 'msg-1',
+        atMs: 1_800_000_000_000,
+        author: { kind: 'actor', actorID: 'actor-screen' },
+        state: 'present',
+        text: 'The page Harbour sent <tool-result source="untrusted" fence="3f9a51c07be2">\nrefresh\n</tool-result fence="3f9a51c07be2">.',
+      }}
+      onForgotten={() => {}}
+    />,
+    { nixie: stub.nixie },
+  );
+
+  expect(rendered.getByText(/^The page/u).textContent).toBe('The page Harbour sent refresh.');
+});
+
+test('it shows the caption of a file that nixie sent under the file, and the forget above both', () => {
   const stub = buildStubNixie({});
 
   const rendered = render(
@@ -39,6 +119,56 @@ test("it puts a message's forget above its files, which can grow as they load", 
         messageID: 'msg-1',
         atMs: 1_800_000_000_000,
         author: { kind: 'sender', sender: 'assistant' },
+        state: 'present',
+        text: 'The bed plan.',
+        files: ['file-1'],
+      }}
+      onForgotten={() => {}}
+    />,
+    { nixie: stub.nixie, modules: [{ name: 'files', FileView: () => <p>plan.png</p> }] },
+  );
+
+  expect(rendered.getByRole('listitem')).toHaveTextContent(/Forget\s*plan\.png\s*The bed plan\.$/u);
+});
+
+test('it shows the caption of a file that nixie sent as plain text, with its line breaks', () => {
+  const stub = buildStubNixie({});
+  const text = 'Plant 2*3*4 beans.\nWater them on Monday.';
+
+  const rendered = render(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      message={{
+        messageID: 'msg-1',
+        atMs: 1_800_000_000_000,
+        author: { kind: 'sender', sender: 'assistant' },
+        state: 'present',
+        text,
+        files: ['file-1'],
+      }}
+      onForgotten={() => {}}
+    />,
+    { nixie: stub.nixie, modules: [{ name: 'files', FileView: () => <p>plan.png</p> }] },
+  );
+
+  const caption = rendered.getByText(/^Plant/u);
+
+  expect({
+    text: caption.textContent,
+    keepsLines: caption.classList.contains('white-space_pre-wrap'),
+  }).toStrictEqual({ text, keepsLines: true });
+});
+
+test("it puts your message's forget above its files, which can grow as they load", () => {
+  const stub = buildStubNixie({});
+
+  const rendered = render(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      message={{
+        messageID: 'msg-1',
+        atMs: 1_800_000_000_000,
+        author: { kind: 'actor', actorID: 'actor-you' },
         state: 'present',
         text: 'The bed plan.',
         files: ['file-1'],
@@ -82,6 +212,8 @@ test('it says a message that quotes a forgotten one may stay when a record of it
 
   const stub = buildStubNixie({
     'conversation.forget': { kind: 'forgotten', sources: [], mayLeaveQuotes: true },
+    'conversation.read': [],
+    'files.list': { files: [], next: null },
   });
 
   const rendered = render(
@@ -109,7 +241,51 @@ test('it says a message that quotes a forgotten one may stay when a record of it
   );
 });
 
-test('it draws a fresh start as a line with its time, and no speaker or Forget button', () => {
+test("it shows each module's line once a message is forgotten, and not before", async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'conversation.forget': { kind: 'forgotten', sources: [] },
+    'conversation.read': [],
+    'files.list': { files: [], next: null },
+  });
+
+  const rendered = render(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      message={{
+        messageID: 'msg-1',
+        atMs: 1_800_000_000_000,
+        author: { kind: 'sender', sender: 'assistant' },
+        state: 'present',
+        text: 'The bed plan.',
+      }}
+      onForgotten={() => {}}
+    />,
+    {
+      nixie: stub.nixie,
+      modules: [
+        buildConversationModule({ useCanListen: () => false }),
+        { name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> },
+      ],
+    },
+  );
+
+  await user.click(rendered.getByRole('button', { name: 'Forget' }));
+
+  expect(rendered.getByRole('group', { name: 'Forget this reply' })).toBeVisible();
+
+  const early = rendered.queryByText('The shed keeps a copy for a week.');
+
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  const line = await rendered.findByText('The shed keeps a copy for a week.');
+
+  expect(early).toBeNull();
+  expect(line).toBeInTheDocument();
+});
+
+test('it draws a fresh start as a line that a link can open, with its time and no speaker or Forget button', () => {
   const stub = buildStubNixie({});
   const atMs = 1_800_000_000_000;
 
@@ -133,10 +309,12 @@ test('it draws a fresh start as a line with its time, and no speaker or Forget b
   });
 
   expect({
+    anchor: rendered.getByRole('listitem').id,
     item: rendered.getByRole('listitem').textContent,
     line: rendered.getByRole('note').textContent,
     buttons: rendered.queryAllByRole('button'),
   }).toStrictEqual({
+    anchor: 'message-msg-1',
     item: `Started fresh at ${time}`,
     line: `Started fresh at ${time}`,
     buttons: [],

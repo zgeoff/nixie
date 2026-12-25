@@ -4,8 +4,10 @@ import { z } from 'zod';
 import { READS_BACKUPS } from '../constants.ts';
 import { pickForgetInBackups } from '../reads/pick-forget-in-backups.ts';
 import type { ForgetInBackups } from '../reads/pick-forget-in-backups.ts';
+import { pickNotice } from '../reads/pick-notice.ts';
 import type { BackupsMemory } from '../round/types.ts';
 import { parseBackupEvent } from '../state/parse-backup-event.ts';
+import { readIsRestored } from '../state/read-is-restored.ts';
 import { readLastCheck } from '../state/read-last-check.ts';
 import { readSet } from '../state/read-set.ts';
 import type { BackupsScope, NumberedSet } from '../types.ts';
@@ -18,6 +20,8 @@ const checkOutput = z.object({
   atMs: field.time(),
 });
 
+const noticeOutput = z.object({ cause: z.enum(['failed', 'late']), sinceMs: field.time() });
+
 const onOutput = z.object({
   state: z.literal('on'),
 
@@ -29,18 +33,27 @@ const onOutput = z.object({
   failure: z.string().nullable(),
   lastCheck: checkOutput.nullable(),
   forget: z.enum(['pending', 'failed', 'complete', 'unknown']),
+
+  // The line above every page, or null.
+  notice: noticeOutput.nullable(),
 });
 
 const offOutput = z.object({ state: z.literal('off') });
 const readOutput = z.discriminatedUnion('state', [offOutput, onOutput]);
 
-// Reads the record and what the worker last saw, and never the folder, which can be slow or gone.
+interface ReadBackupsDeps {
+  readonly memory: Pick<BackupsMemory, 'isLookGood'>;
+  readonly everyMs: number;
+}
+
+// Reads the record and what the worker last saw, and never the folder, which can be slow or gone. Its
+// deps are null with backups off.
 export function buildReadBackups(
-  memory: Pick<BackupsMemory, 'isLookGood'> | null,
+  deps: ReadBackupsDeps | null,
 ): Operation<BackupsScope, z.infer<typeof readInput>, z.infer<typeof readOutput>> {
   return {
     description:
-      "Returns how the backups are: when one was last stored, whether one waits to be sent, why the newest failed, and how the last check of a stored backup went. Use it when {{ owner.name }} asks about the backups, or to see how one you asked for with backups_stage went. state is off when backups are turned off. forget says whether what was last forgotten is gone from every backup: complete when it is, pending until the next backup, failed when that backup failed, and unknown when the backup folder can't be read.",
+      "Returns how the backups are: when one was last stored, whether one waits to be sent, why the newest failed, and how the last check of a stored backup went. Use it when {{ owner.name }} asks about the backups, or to see how one you asked for with backups_stage went. state is off when backups are turned off. forget says whether a backup in storage still holds the key of what was last forgotten: complete when none does, pending until the next backup, failed when that backup failed, and unknown when the backup folder can't be read. A backup that {{ owner.name }} made by hand before the forget may still hold it. notice is what {{ owner.name }} sees above every page while a backup has failed or is late, and null when all is well.",
     toolName: 'backups_read',
     input: readInput,
     output: readOutput,
@@ -48,16 +61,25 @@ export function buildReadBackups(
     describe: () => ({ sentence: 'Read how the backups are', fields: [] }),
     sources: () => [],
     apply: async (tx) => {
-      if (memory === null) {
+      if (deps === null) {
         return done({ state: 'off' } as const);
       }
 
       const published = await readSet(tx, { states: ['published'], order: 'newest' });
       const waiting = await readSet(tx, { states: ['staged'], order: 'newest' });
       const answered = await readSet(tx, { states: ['published', 'failed'], order: 'newest' });
+
+      const firstWaiting = await readSet(tx, {
+        states: ['staged'],
+        order: 'oldest',
+        above: answered?.set ?? 0,
+      });
+
+      // A restored store stages nothing until the resume, so nothing of it can be late.
+      const isRestored = await readIsRestored(tx);
       const check = await readLastCheck(tx);
       const failure = await readFailure(tx, answered);
-      const forget = await readForgetInBackups(tx, memory);
+      const forget = await readForgetInBackups(tx, deps.memory);
 
       return done({
         state: 'on',
@@ -66,6 +88,12 @@ export function buildReadBackups(
         failure,
         lastCheck: check === null ? null : { outcome: check.outcome, atMs: check.atMs },
         forget,
+        notice: pickNotice({
+          nowMs: tx.nowMs,
+          everyMs: deps.everyMs,
+          answered,
+          firstWaiting: isRestored ? null : firstWaiting,
+        }),
       } as const);
     },
   };

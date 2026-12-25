@@ -1,5 +1,7 @@
+import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { buildOperationQuery } from '../act/build-operation-query.ts';
 import { useReadAct } from '../act/use-read-act.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
 import { pageStyles } from '../shell/page-styles.ts';
@@ -11,12 +13,14 @@ export interface LockNowProps {
   readonly className: string;
 }
 
-// Locks this browser, and asks first when the lock would end something, such as a call.
+// Locks this browser, and asks first when the lock would end something, such as a call. Only a passkey
+// opens the lock, so it shows only while the page knows of one.
 export function LockNow(props: LockNowProps): ReactNode {
   const nixie = useNixieClient();
   const lock = useBrowserLock();
   const modules = useWebModules();
   const read = useReadAct();
+  const passkeys = useQuery(buildOperationQuery(nixie, 'devices.list-passkeys', {}));
   const [isReading, setReading] = useState(false);
   const [warnings, setWarnings] = useState<readonly string[]>([]);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -40,6 +44,10 @@ export function LockNow(props: LockNowProps): ReactNode {
       setWarnings(found);
     }
   };
+
+  if (passkeys.data?.some((passkey) => passkey.endedAtMs === null) !== true) {
+    return null;
+  }
 
   return (
     <>

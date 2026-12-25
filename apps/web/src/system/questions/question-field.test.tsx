@@ -29,21 +29,20 @@ test.each<[string, Field, string | null, RegExp]>([
     {
       label: 'Photo',
       file: { type: 'files.file', id: 'file-1' },
-      facts: { name: 'ferns.jpg', type: 'image/jpeg' },
+      facts: { name: 'ferns.pdf', type: 'application/pdf' },
     },
     null,
-    /^ferns\.jpg \(image\/jpeg\)$/u,
+    /^ferns\.pdf \(application\/pdf\)$/u,
   ],
   [
-    'a point on a file',
+    'a long list',
     {
-      label: 'Click',
-      file: { type: 'files.file', id: 'file-1' },
-      point: { x: 120, y: 80 },
-      facts: { name: 'screen.png', type: 'image/png' },
+      label: 'Beds',
+      value: '- a\n- b\n- c\n- d\n- e\n- f',
+      edit: { kind: 'list' as const, path: ['beds'] },
     },
     null,
-    /^screen\.png \(image\/png\), at the point 120, 80$/u,
+    /^<details><summary>6 items<\/summary>- a\n- b\n- c\n- d\n- e\n- f<\/details>$/u,
   ],
   [
     'a file nixie can no longer read',
@@ -53,7 +52,19 @@ test.each<[string, Field, string | null, RegExp]>([
   ],
 ])('it shows %s in words', (_name, field, draft, expected) => {
   const markup = renderToStaticMarkup(
-    <QuestionField draft={draft} field={field} isReadOnly={false} onDraft={() => {}} />,
+    <QuestionField
+      actionID="action-1"
+      draft={draft}
+      field={field}
+      isEditing={false}
+      isReadOnly={false}
+      isRule={false}
+      onDraft={() => {}}
+      onSchemaDraft={() => {}}
+      onTick={() => {}}
+      schemaDraft={null}
+      ticks={null}
+    />,
   );
 
   expect(markup).toMatch(expected);

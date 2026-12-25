@@ -4,14 +4,15 @@ import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { NoteForgetConfirmation } from './note-forget-confirmation.tsx';
 
-test('it lets you keep the note but not forget it while the page catches up', () => {
+test('it lets you keep a note but not forget it while the page catches up', () => {
   const rendered = render(
     <CatchUpContext value={{ late: ['notebook.read'], addWait: () => () => {}, isWaiting: true }}>
       <NoteForgetConfirmation
+        asked={null}
+        newestVersion={null}
         noteID="note-1"
         onClosed={() => {}}
         onForgotten={() => {}}
-        version={1}
       />
     </CatchUpContext>,
     { nixie: buildStubNixie({}).nixie },

@@ -21,8 +21,6 @@ export function collectToldHolds(facts: HoldFacts): readonly PastHold[] {
       return false;
     }
 
-    const answersUser = hold.scope === 'all' && facts.runsWhileHeld === 'user';
-
     const isUnreadHeld = facts.messages.some(
       (message) =>
         message.wakesAtMs !== null &&
@@ -31,29 +29,14 @@ export function collectToldHolds(facts: HoldFacts): readonly PastHold[] {
         (message.dueAtMs ?? message.wakesAtMs) < hold.untilMs,
     );
 
-    return (
-      isUnreadHeld ||
-      facts.records.some((record) => isHeldInput(record, hold, answersUser, facts.turnID))
-    );
+    return isUnreadHeld || facts.records.some((record) => isHeldInput(record, hold, facts.turnID));
   });
 }
 
-function isHeldInput(
-  record: LoopRecord,
-  hold: PastHold,
-  answersUser: boolean,
-  turnID: string,
-): boolean {
+function isHeldInput(record: LoopRecord, hold: PastHold, turnID: string): boolean {
   // The user's own message keeps no time that it woke the thread at.
   if (record.kind !== 'input' || record.wake || record.wokeAtMs === undefined) {
     return false;
-  }
-
-  // The user talked in the pause, and the thread read this with their words.
-  if (answersUser) {
-    return (
-      record.wokeAtMs < hold.untilMs && record.atMs >= hold.sinceMs && record.atMs < hold.untilMs
-    );
   }
 
   return record.atMs < hold.untilMs && record.turnID === turnID;

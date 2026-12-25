@@ -4,8 +4,8 @@ import { z } from 'zod';
 import { HOUR_MS, STORY_START_MS } from './constants.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 
-// Messages that hold a file, a key and a time zone, one forgotten, a failed turn tried again and a
-// fresh start. Tasks wait for the conversation to go quiet.
+// Messages that hold a file, a key and a time zone, one forgotten, a failed turn tried again, a
+// fresh start and a stop. Tasks wait for the conversation to go quiet.
 export const CONVERSATION_STORY: StoryPart = {
   feature: 'conversation',
   write: async (nixie) => {
@@ -57,6 +57,7 @@ async function writeMessages(nixie: StoryNixie): Promise<void> {
 
   await nixie.runWorker(CONVERSATION);
   await nixie.act('conversation.start-fresh', {});
+  await nixie.act('conversation.stop', { sendIDs: [] });
   await nixie.act('conversation.post', { text: 'Good morning.' });
 
   nixie.queueAnswers({ text: 'Good morning.' });
