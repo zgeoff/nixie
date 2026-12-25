@@ -12,7 +12,6 @@ export type OwnedInputs =
       // each at its path in the guest
       readonly files: readonly CodeFile[];
       readonly subjects: readonly SubjectRef[];
-      readonly isPrivate: boolean;
     }
   | { readonly kind: 'refused'; readonly message: string };
 
@@ -28,7 +27,6 @@ export async function readOwnedInputs(
 
   const files: CodeFile[] = [];
   const subjects: SubjectRef[] = [];
-  let isPrivate = false;
 
   for (const entry of input.files ?? []) {
     const read = await readText(ports, wired, action, entry);
@@ -43,8 +41,6 @@ export async function readOwnedInputs(
 
     files.push({ path: `${WORK_DIRECTORY}/${entry.path}`, content: encoder.encode(read.text) });
     subjects.push(read.subject);
-
-    isPrivate ||= read.isPrivate;
   }
 
   for (const name of input.skills ?? []) {
@@ -70,7 +66,7 @@ export async function readOwnedInputs(
     }
   }
 
-  return { kind: 'read', files, subjects, isPrivate };
+  return { kind: 'read', files, subjects };
 }
 
 // The text of a note or a page, why there is none, or null for an entry that names a file.

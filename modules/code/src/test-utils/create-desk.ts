@@ -8,7 +8,6 @@ const wordsPayload = z.object({ text: z.string() });
 
 interface Kept {
   readonly eventID: EventID;
-  readonly isPrivate: boolean;
 
   // the one thread that may read it, or null for no such limit
   readonly threadID: string | null;
@@ -40,12 +39,7 @@ export function createDesk() {
 
       const event = await tx.append({ kind: 'desk.written', subject, payload: { text } });
 
-      kept.set(subject.id, {
-        eventID: event.eventID,
-        isPrivate: false,
-        threadID: null,
-        ...marks,
-      });
+      kept.set(subject.id, { eventID: event.eventID, threadID: null, ...marks });
 
       return subject.id;
     },
@@ -64,11 +58,7 @@ export function createDesk() {
 
       return note === undefined || opened?.kind !== 'present'
         ? null
-        : {
-            subject,
-            text: wordsPayload.parse(opened.payload).text,
-            isPrivate: note.isPrivate,
-          };
+        : { subject, text: wordsPayload.parse(opened.payload).text };
     },
   );
 
@@ -86,7 +76,6 @@ export function createDesk() {
         ? {
             subject: { type: 'desk.page', id },
             text: wordsPayload.parse(opened.payload).text,
-            isPrivate: false,
           }
         : null;
     },

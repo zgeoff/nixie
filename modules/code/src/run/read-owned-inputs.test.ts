@@ -12,10 +12,8 @@ import { code } from '../code.ts';
 import { createDesk } from '../test-utils/create-desk.ts';
 import { createFakeCodeRuntime } from '../test-utils/create-fake-code-runtime.ts';
 import { runFakeLines } from '../test-utils/run-fake-lines.ts';
-import type { CodeInputPorts } from '../types.ts';
 
 interface SetupOptions {
-  readonly pickPorts?: (ports: Required<CodeInputPorts>) => CodeInputPorts;
   readonly asksBeforeCode?: boolean;
 }
 
@@ -37,7 +35,7 @@ async function setupTest(options: SetupOptions = {}) {
     clock,
     threadID: 'conversation',
     onFailure: () => {},
-    ...(options.pickPorts?.(desk.ports) ?? desk.ports),
+    ...desk.ports,
   });
 
   const filing = files.create({
@@ -83,7 +81,6 @@ async function setupTest(options: SetupOptions = {}) {
     'kernel.questions',
     'kernel.result',
     'files.open',
-    'code.forget',
   ]);
 
   return {
@@ -109,10 +106,8 @@ async function setupTest(options: SetupOptions = {}) {
       return listed.value.map((question) => question.description);
     },
     readActionPayloads: (actionID: ActionID) => testHost.readActionPayloads(actionID),
-    readResult: (actionID: ActionID, view: { readonly showPrivate?: true } = {}) =>
-      you.act('kernel.result', { actionID, ...view }),
+    readResult: (actionID: ActionID) => you.act('kernel.result', { actionID }),
     openFile: (file: string) => you.actByName('files.open', { file }),
-    forgetRun: (run: string) => you.actByName('code.forget', { run }),
   };
 }
 
@@ -128,29 +123,8 @@ test('it copies the current body of a note into the work folder as markdown', as
 
   expect(result).toMatchObject({
     kind: 'done',
-    value: { stdout: { text: '# Beds\nfrost on Friday' }, isPrivate: false },
+    value: { stdout: { text: '# Beds\nfrost on Friday' } },
     sources: expect.arrayContaining([{ type: 'desk.note', id: noteID }]),
-  });
-});
-
-test('it keeps the result of a code run that read a private note closed', async () => {
-  const ctx = await setupTest();
-  const noteID = await ctx.write('desk.note', 'a kite for the fair', { isPrivate: true });
-  const openID = await ctx.write('desk.note', 'oats', {});
-
-  const result = await ctx.conversation.act('code.run', {
-    language: 'bash',
-    program: 'cat gift.md',
-    files: [
-      { path: 'shopping.md', noteID: openID },
-      { path: 'gift.md', noteID },
-    ],
-  });
-
-  expect(result).toMatchObject({
-    kind: 'done',
-    value: { stdout: { text: 'a kite for the fair' }, isPrivate: true },
-    isPrivate: true,
   });
 });
 
@@ -345,7 +319,6 @@ test('it keeps nothing from a code run whose note the user forgot while the prog
     kind: 'failed',
     actionID: expect.any(String),
     reason: 'A forget came during this action, so nixie kept nothing from it.',
-    isPrivate: true,
   });
 });
 
@@ -403,33 +376,7 @@ test('it loses a stream kept whole once the user forgets the note it repeats, an
   }).toStrictEqual({ stream: 'refused', file: 'done', program: 'present', result: 'erased' });
 });
 
-test('it shows you what a code run printed before it exited with 1, when it read no note', async () => {
-  const ctx = await setupTest();
-
-  const ran = await ctx.conversation.act('code.run', {
-    language: 'bash',
-    program: 'echo no rain gauge\nexit 1',
-  });
-
-  invariant(ran.kind === 'done', `the run ended ${ran.kind}`);
-
-  const read = await ctx.readResult(ran.actionID);
-
-  expect(read).toMatchObject({
-    kind: 'done',
-    value: {
-      input: { kind: 'present' },
-      result: {
-        kind: 'done',
-        value: { exitCode: 1, stdout: { text: 'no rain gauge\n' }, isPrivate: false },
-      },
-    },
-  });
-
-  expect(read).not.toHaveProperty('value.result.isPrivate');
-});
-
-test('it opens to you, when you ask, what it closes of a refused code run', async () => {
+test('it shows you why it refused a code run, with no press for private words', async () => {
   const ctx = await setupTest();
 
   const refused = await ctx.conversation.act('code.run', {
@@ -440,119 +387,13 @@ test('it opens to you, when you ask, what it closes of a refused code run', asyn
 
   invariant('actionID' in refused, 'the refusal is recorded');
 
-  const closed = await ctx.readResult(refused.actionID);
-  const opened = await ctx.readResult(refused.actionID, { showPrivate: true });
+  const read = await ctx.readResult(refused.actionID);
 
-  expect({ closed, opened }).toMatchObject({
-    closed: { value: { input: { kind: 'private' } } },
-    opened: {
-      value: {
-        input: { kind: 'present', value: { program: 'echo 1' } },
-        result: {
-          kind: 'refused',
-          refusal: { message: 'No skill pruning is on your skill list.' },
-        },
-      },
+  expect(read).toMatchObject({
+    value: {
+      input: { kind: 'present', value: { program: 'echo 1' } },
+      result: { kind: 'refused', refusal: { message: 'No skill pruning is on your skill list.' } },
     },
-  });
-});
-
-test('it opens to you, when you ask, what a code run printed of a private note', async () => {
-  const ctx = await setupTest();
-  const noteID = await ctx.write('desk.note', 'a kite for the fair', { isPrivate: true });
-
-  const ran = await ctx.conversation.act('code.run', {
-    language: 'bash',
-    program: 'cat gift.md',
-    files: [{ path: 'gift.md', noteID }],
-  });
-
-  invariant(ran.kind === 'done', `the run ended ${ran.kind}`);
-
-  const closed = await ctx.readResult(ran.actionID);
-  const opened = await ctx.readResult(ran.actionID, { showPrivate: true });
-
-  expect(JSON.stringify(closed)).not.toInclude('a kite for the fair');
-
-  expect(opened).toMatchObject({
-    value: { result: { kind: 'done', value: { stdout: { text: 'a kite for the fair' } } } },
-  });
-});
-
-test('it keeps the full copy of what a private code run printed once you forget its action alone, and names no code run until you open the result', async () => {
-  const ctx = await setupTest();
-  const noteID = await ctx.write('desk.note', 'a kite for the fair', { isPrivate: true });
-
-  const ran = await ctx.conversation.act('code.run', {
-    language: 'bash',
-    program: 'cat gift.md\nfill 40000',
-    files: [{ path: 'gift.md', noteID }],
-  });
-
-  invariant(ran.kind === 'done', `the run ended ${ran.kind}`);
-
-  const closed = await ctx.readResult(ran.actionID);
-
-  await ctx.forget({ type: 'kernel.action', id: ran.actionID });
-
-  const copy = await ctx.openFile(ran.value.stdout.fileID ?? '');
-
-  expect({
-    closed,
-    namesRun: JSON.stringify(closed).includes(ran.value.run),
-    copy: copy.kind,
-  }).toMatchObject({
-    closed: { value: { result: { isPrivate: true } } },
-    namesRun: false,
-    copy: 'done',
-  });
-});
-
-test('it takes the full copy of what a private code run printed once you open the result and forget the code run it names', async () => {
-  const ctx = await setupTest();
-  const noteID = await ctx.write('desk.note', 'a kite for the fair', { isPrivate: true });
-
-  const ran = await ctx.conversation.act('code.run', {
-    language: 'bash',
-    program: 'cat gift.md\nfill 40000',
-    files: [{ path: 'gift.md', noteID }],
-  });
-
-  invariant(ran.kind === 'done', `the run ended ${ran.kind}`);
-
-  const opened = await ctx.readResult(ran.actionID, { showPrivate: true });
-  const forgotten = await ctx.forgetRun(ran.value.run);
-  const copy = await ctx.openFile(ran.value.stdout.fileID ?? '');
-  const payloads = await ctx.readActionPayloads(ran.actionID);
-
-  expect({
-    opened,
-    forgotten: forgotten.kind,
-    copy: copy.kind,
-    program: payloads.started?.kind,
-    result: payloads.settled?.kind,
-  }).toMatchObject({
-    opened: { value: { result: { kind: 'done', value: { kind: 'ran', run: ran.value.run } } } },
-    forgotten: 'done',
-    copy: 'refused',
-    program: 'erased',
-    result: 'erased',
-  });
-});
-
-test('it leaves a refused code run open to you where nothing lends notes', async () => {
-  const ctx = await setupTest({ pickPorts: (ports) => ({ readSkill: ports.readSkill }) });
-
-  const result = await ctx.conversation.act('code.run', {
-    language: 'bash',
-    program: 'echo 1',
-    skills: ['pruning'],
-  });
-
-  expect(result).toStrictEqual({
-    kind: 'refused',
-    actionID: expect.any(String),
-    refusal: { kind: 'refused', message: 'No skill pruning is on your skill list.' },
   });
 });
 

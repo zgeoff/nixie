@@ -10,7 +10,7 @@ import { SentFile } from './sent-file.tsx';
 
 // Files that messages carry, and the page that lists every file. A forget can erase a file while a
 // message still holds it, so each erase reads the files again.
-export const filesModule: WebModule = {
+export const filesModule: WebModule<'files'> = {
   name: 'files',
   nav: [{ label: 'Files', to: '/files' }],
   needs: ['files.open', 'files.list'],
@@ -24,7 +24,5 @@ export const filesModule: WebModule = {
   subjects: { types: [FILE_SUBJECT_TYPE], name: nameFileSubject },
   describeForget: describeFileForget,
   describeFile: describeFileOrigin,
-  erasingOperations: ['code.forget'],
-  programOperations: ['code.run'],
   FileView: SentFile,
 };

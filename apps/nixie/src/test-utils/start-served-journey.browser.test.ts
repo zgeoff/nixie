@@ -700,7 +700,7 @@ test('it says that a code run goes with the file it sent, then forgets the run, 
   await page.waitForText('A code run wrote it');
   await page.clickButton('Forget');
 
-  const asked = await page.waitForText('every file it wrote:');
+  const asked = await page.waitForText('The program and the captions stay');
 
   await page.waitForSelector('[aria-label="Forget this file"] button:enabled');
   await page.clickButton('Forget for good');
@@ -712,11 +712,11 @@ test('it says that a code run goes with the file it sent, then forgets the run, 
   const conversation = await page.waitForText('I sent you the plan.');
 
   expect(asked).toInclude(
-    "Forget this file for good? nixie erases its name and its bytes. The program stays in nixie's own record, and the caption of each file it sent stays too. Other text that repeats it stays, such as replies, memories, notes and summaries. Backups you've already made keep it until you delete them.",
+    "Forget this file for good? nixie erases its name and its bytes. Other text that repeats it stays, such as replies, memories, notes and summaries. Backups you've already made keep it until you delete them.",
   );
 
   expect(asked).toInclude(
-    'A code run wrote this file, so nixie forgets the whole run: its output, each message that sent one of its files, and every file it wrote:',
+    'Forgetting a file forgets the whole code run: its output and all 1 of its files.',
   );
 
   expect(listed).not.toInclude('plan.csv');

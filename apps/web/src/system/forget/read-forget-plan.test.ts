@@ -10,7 +10,7 @@ function setupTest() {
   return {
     bed,
     plain: { operation: 'kernel.forget', input: { subject: bed } } as const,
-    buildModule: (name: string, sentence: string): WebModule => ({
+    buildModule: (name: string, sentence: string): WebModule<string> => ({
       name,
       describeForget: () => Promise.resolve({ lines: [{ sentence, items: [] }] }),
     }),
@@ -65,7 +65,7 @@ test('it names a module that failed and one that never answered, and keeps what 
   });
 });
 
-test('it takes the action from the module that owns the subject alone', async () => {
+test('it takes the action from no module but the owner of the subject, when the owner names no maker', async () => {
   const ctx = setupTest();
   const whole = { operation: 'code.forget', input: { run: 'run-1' } } as const;
   const other = { operation: 'code.forget', input: { run: 'run-2' } } as const;
@@ -77,6 +77,33 @@ test('it takes the action from the module that owns the subject alone', async ()
       {
         name: 'garden',
         subjects: { types: ['garden.bed'], name: () => Promise.resolve(null) },
+        describeForget: () => Promise.resolve({ lines: [], forget: whole }),
+      },
+    ],
+    ctx.bed,
+  );
+
+  expect(plan.call).toStrictEqual(whole);
+});
+
+test('it takes the action from the module that owns what the subject was made with', async () => {
+  const ctx = setupTest();
+  const whole = { operation: 'code.forget', input: { run: 'run-1' } } as const;
+  const other = { operation: 'code.forget', input: { run: 'run-2' } } as const;
+
+  const plan = await readForgetPlan(
+    buildStubNixie({}).nixie,
+    [
+      { name: 'tools', describeForget: () => Promise.resolve({ lines: [], forget: other }) },
+      {
+        name: 'garden',
+        subjects: { types: ['garden.bed'], name: () => Promise.resolve(null) },
+        describeForget: () =>
+          Promise.resolve({ lines: [], madeWith: { type: 'seeds.packet', id: 'packet-1' } }),
+      },
+      {
+        name: 'seeds',
+        subjects: { types: ['seeds.packet'], name: () => Promise.resolve(null) },
         describeForget: () => Promise.resolve({ lines: [], forget: whole }),
       },
     ],

@@ -1,4 +1,4 @@
-import { FILE_SUBJECT_TYPE, TEXT_MARKS } from '../constants.ts';
+import { TEXT_MARKS } from '../constants.ts';
 import { collectNameChanges } from '../names/collect-name-changes.ts';
 import { parseZonedTime } from '../time/parse-zoned-time.ts';
 import type { BoundShortIDs, TranslatedInput } from '../types.ts';
@@ -9,6 +9,9 @@ import { collectFileSlots } from './collect-file-slots.ts';
 
 export interface InputReads {
   readonly shortIDs: BoundShortIDs;
+
+  // The type of a file's subject, or null for a nixie that keeps no files.
+  readonly fileType: string | null;
   readonly readZone: () => Promise<string>;
 }
 
@@ -38,7 +41,7 @@ export async function resolveInput(
   for (const slot of collectFileSlots(schema, input, TEXT_MARKS)) {
     const subject = await shortIDs.resolve(slot.value);
 
-    if (subject?.type !== FILE_SUBJECT_TYPE && !slot.isSure) {
+    if (subject?.type !== reads.fileType && !slot.isSure) {
       continue;
     }
 
@@ -47,7 +50,7 @@ export async function resolveInput(
         path: slot.path,
         message: 'is no ID nixie knows. Copy it from the result or message that showed it',
       });
-    } else if (subject.type === FILE_SUBJECT_TYPE) {
+    } else if (subject.type === reads.fileType) {
       replacements.push({ path: slot.path, value: subject.id, isName: slot.isName });
     } else {
       issues.push({ path: slot.path, message: 'is the ID of something else' });

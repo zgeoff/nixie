@@ -274,7 +274,6 @@ test('it runs a new call once a call whose create never answered passes its limi
     seconds: 0,
     staged: [],
     inputs: [],
-    isPrivate: false,
   });
 });
 

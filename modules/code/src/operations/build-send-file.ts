@@ -11,7 +11,13 @@ import type { CodeScope } from '../types.ts';
 import { codeRefused } from './code-refused.ts';
 import type { fileSent } from './file-sent.ts';
 
-const sendFileOutput = z.object({ kind: z.literal('sent'), file: field.file() });
+const sendFileOutput = z.object({
+  kind: z.literal('sent'),
+  fileID: field.file(),
+  name: field.outsideText(),
+  bytes: z.int(),
+  mediaType: z.string(),
+});
 
 export interface SendFilePlan {
   readonly deliver: Threads<{ readonly sent: typeof fileSent }>['deliver'];
@@ -32,7 +38,12 @@ const NOT_TAKEN: Readonly<Record<Exclude<Delivered['kind'], 'accepted'>, string>
   'too-many-files': 'a message takes fewer files',
 };
 
-type ReadSent = { readonly kind: 'read' } | z.infer<typeof codeRefused>;
+type ReadSent =
+  | ({ readonly kind: 'read' } & Pick<
+      z.infer<typeof sendFileOutput>,
+      'name' | 'bytes' | 'mediaType'
+    >)
+  | z.infer<typeof codeRefused>;
 
 // Hands the user a message that holds a file the caller may open, once its bytes read whole. A
 // file a code run wrote is sent as a copy of that run, so forgetting the run erases the message; any
@@ -86,7 +97,12 @@ export function buildSendFile(
       const read = await plan.files.readBytes(context, input.fileID);
 
       return read.kind === 'read'
-        ? { kind: 'read' }
+        ? {
+            kind: 'read',
+            name: read.file.name,
+            bytes: read.file.bytes,
+            mediaType: read.file.mediaType,
+          }
         : { kind: 'refused', message: describeUnreadable(input.fileID, read.kind) };
     },
     apply: async (tx, input, prepared) => {
@@ -130,7 +146,13 @@ export function buildSendFile(
         payload: {},
       });
 
-      return done({ kind: 'sent', file: input.fileID } as const);
+      return done({
+        kind: 'sent',
+        fileID: input.fileID,
+        name: prepared.name,
+        bytes: prepared.bytes,
+        mediaType: prepared.mediaType,
+      } as const);
     },
   };
 }

@@ -371,9 +371,15 @@ test('it runs a program, returns what it printed, and keeps each file it wrote s
       limit: null,
       filesLeftOut: 0,
       seconds: 0,
-      files: [{ fileID: expect.any(String), path: 'out/harvest.csv' }],
+      files: [
+        {
+          fileID: expect.any(String),
+          path: 'out/harvest.csv',
+          bytes: 9,
+          mediaType: 'text/csv',
+        },
+      ],
       pictures: [],
-      isPrivate: false,
     },
     changed: expect.any(String),
   });
@@ -549,7 +555,16 @@ test("it opens a task's file to the conversation only once the task sends it", a
 
   expect({ before: before.kind, sent, after, shown }).toMatchObject({
     before: 'invalid',
-    sent: { kind: 'done', value: { kind: 'sent', file: written.file } },
+    sent: {
+      kind: 'done',
+      value: {
+        kind: 'sent',
+        fileID: written.file,
+        name: 'beet.txt',
+        bytes: 4,
+        mediaType: 'text/plain',
+      },
+    },
     after: { kind: 'done', value: { stdout: { text: 'beet' } } },
     shown: [
       {
@@ -635,7 +650,7 @@ test('it lets a task send you a file in a nixie with no code image', async () =>
   const shown = await ctx.readShown();
 
   expect({ sent, marked, shown }).toMatchObject({
-    sent: { kind: 'done', value: { kind: 'sent', file: photo } },
+    sent: { kind: 'done', value: { kind: 'sent', fileID: photo } },
     marked: { kind: 'done', value: { sent: [photo] } },
     shown: [{ value: { fileIDs: [photo] } }],
   });
@@ -654,7 +669,7 @@ test('it sends a shared picture from any thread', async () => {
   const picture = await ctx.writeSharedPicture();
   const sent = await ctx.task('seeds').act('code.send-file', { fileID: picture });
 
-  expect(sent).toMatchObject({ kind: 'done', value: { kind: 'sent', file: picture } });
+  expect(sent).toMatchObject({ kind: 'done', value: { kind: 'sent', fileID: picture } });
 });
 
 test('it leaves the kept streams of a run out of the list of files', async () => {
@@ -1363,7 +1378,7 @@ test('it marks each file a run reads, writes or sends as a file, and its output 
     [
       'code.send-file',
       { properties: { fileID: { field: 'file' } } },
-      { properties: { file: { field: 'file' } } },
+      { properties: { fileID: { field: 'file' }, name: { field: 'outside-text' } } },
     ],
   ]);
 });

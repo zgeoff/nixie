@@ -82,7 +82,6 @@ export async function prepareCodeRun(
       ...entries.map((entry) => ({ type: FILE_SUBJECT_TYPE, id: entry.fileID })),
       ...owned.subjects,
     ]),
-    isPrivate: owned.isPrivate,
   };
 }
 
@@ -311,6 +310,7 @@ async function stageWritten(
       staged: stage.staged,
       path: file.path,
       mediaType: file.mediaType,
+      bytes: file.content.byteLength,
       stream: file.stream,
     });
   }

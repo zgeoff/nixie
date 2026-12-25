@@ -1,0 +1,131 @@
+import type { OutputOf } from '@heynixie/contract';
+import { toSettledResult } from '@zgeoff/std';
+import { P, isMatching } from 'ts-pattern';
+import type { ForgetDescription, ReadAct, SubjectRef } from '../../system/modules/types.ts';
+import { MESSAGE_SUBJECT_TYPE } from '../../system/subjects/constants.ts';
+import { formatFileName } from '../../system/subjects/format-file-name.ts';
+import { ACTION_SUBJECT_TYPE, CODE_RUN_OPERATION, CODE_RUN_SUBJECT_TYPE } from './constants.ts';
+
+// What a forget means for the code runs. A file that a code run wrote goes with its whole run, and so
+// does the action that ran it. A run that read a forgotten file loses what it printed.
+export async function describeCodeForget(
+  subject: SubjectRef,
+  read: ReadAct,
+): Promise<ForgetDescription<'code'> | null> {
+  if (subject.type === ACTION_SUBJECT_TYPE) {
+    return describeAction(subject.id, read);
+  }
+
+  if (subject.type === 'files.file') {
+    const listed = await read('files.list', { file: subject.id, limit: 1 });
+
+    const madeWith = listed.files[0]?.madeWith ?? null;
+
+    return madeWith?.type === CODE_RUN_SUBJECT_TYPE
+      ? describeRun(madeWith, 'Forgetting a file forgets the whole code run', read)
+      : buildDescription(
+          'If a code run read it, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
+        );
+  }
+
+  if (subject.type !== MESSAGE_SUBJECT_TYPE) {
+    return null;
+  }
+
+  const brought = await read('files.list', { madeWith: subject, limit: 1 });
+
+  return brought.files.length === 0
+    ? null
+    : buildDescription(
+        'If a code run read one of the files it brought, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
+      );
+}
+
+// Only what came back from the action names the run. An action that is no code run, or that never
+// became one, takes nothing more with it.
+async function describeAction(
+  actionID: string,
+  read: ReadAct,
+): Promise<ForgetDescription<'code'> | null> {
+  const activity = await read('kernel.activity', { actionID });
+
+  const [record] = activity.records;
+
+  if (record?.operation !== CODE_RUN_OPERATION) {
+    return null;
+  }
+
+  if (record.result === 'preparing') {
+    return buildDescription(
+      'This code run is still going. If it finishes before you forget it, any file it wrote and any full copy of a long output stay. To take them too, choose Keep, and forget it once it has finished.',
+    );
+  }
+
+  if (record.result !== 'done') {
+    return null;
+  }
+
+  const contents = await toSettledResult(read('kernel.result', { actionID }));
+
+  const result = contents.status === 'fulfilled' ? contents.value.result : null;
+
+  if (isMatching({ kind: 'done', value: { kind: 'ran', run: P.string } }, result)) {
+    return describeRun(
+      { type: CODE_RUN_SUBJECT_TYPE, id: result.value.run },
+      'nixie forgets the whole code run',
+      read,
+    );
+  }
+
+  const sentence =
+    result?.kind === 'failed'
+      ? 'The result of this run is gone already, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. If the run wrote a file, forget that file on the Files page to take those too.'
+      : "nixie couldn't check what this run wrote, so its files may stay. You can forget them on the Files page.";
+
+  return buildDescription(sentence);
+}
+
+function buildDescription(sentence: string): ForgetDescription<'code'> {
+  return { lines: [{ sentence, items: [] }] };
+}
+
+async function describeRun(
+  run: SubjectRef,
+
+  // the start of the sentence that says what goes
+  opening: string,
+  read: ReadAct,
+): Promise<ForgetDescription<'code'>> {
+  // The run is known, so a list that fails still leaves the right forget, and says so.
+  const listed = await toSettledResult(read('files.list', { madeWith: run, limit: 100 }));
+
+  const made = listed.status === 'fulfilled' ? listed.value : null;
+
+  return {
+    lines: [
+      {
+        sentence: `${opening}: ${describeTaken(made)}.`,
+        items: made?.files.map((file) => formatFileName(file.name)) ?? [],
+      },
+      ...(made === null || made.next === null
+        ? []
+        : [{ sentence: 'It wrote more files than these.', items: [] }]),
+      ...(made === null
+        ? [{ sentence: 'nixie could not list the files it wrote.', items: [] }]
+        : []),
+      { sentence: "The program and the captions stay in nixie's own record.", items: [] },
+    ],
+    forget: { operation: 'code.forget', input: { run: run.id } },
+  };
+}
+
+// null when the list of its files did not load
+function describeTaken(made: OutputOf<'files.list'> | null): string {
+  if (made === null || made.next !== null) {
+    return 'its output and all of its files';
+  }
+
+  return made.files.length === 0
+    ? 'its output'
+    : `its output and all ${String(made.files.length)} of its files`;
+}
