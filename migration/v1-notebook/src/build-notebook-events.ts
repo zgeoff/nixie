@@ -8,7 +8,7 @@ import {
   NOTE_READ_KIND,
   NOTE_SUBJECT_TYPE,
   PRIVATE_OPENED_KIND,
-  getNoteText,
+  countNoteCharacters,
   linkClearSchema,
   linkPayloadSchema,
 } from '@heynixie/notebook/import';
@@ -69,7 +69,7 @@ function buildNoteRecords(note: ImportedNote, identity: EventIdentity): OrderedR
 
       // v1 names a thread by no ID that v2 knows.
       clear: {
-        characters: version.content === null ? null : getNoteText(version.content).length,
+        characters: version.content === null ? null : countNoteCharacters(version.content),
         model: version.model,
         threadID: null,
       },

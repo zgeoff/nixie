@@ -12,5 +12,5 @@ export {
 
 export { NOTEBOOK_NOTES } from '../notes/notebook-notes.ts';
 export { linkClearSchema, linkPayloadSchema } from '../state/parse-link-clear.ts';
-export { getNoteText } from '../notes/get-note-text.ts';
+export { countNoteCharacters } from '../notes/count-note-characters.ts';
 export type { NoteContent } from '../types.ts';

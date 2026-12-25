@@ -33,7 +33,7 @@ export function collectSkippedRecords(
     }
   }
 
-  // A retirement v1 later undid leaves no trace in v2, which has no unretire.
+  // A retirement that v1 later undid leaves no trace, because the note is current again.
   for (const record of source.records) {
     const noteID = parseNoteOnly(record);
 

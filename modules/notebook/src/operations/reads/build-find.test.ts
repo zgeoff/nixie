@@ -125,6 +125,30 @@ test('it gives 20 a page and the rest on the next', async () => {
   ]);
 });
 
+test('it shows each note once over the pages of a search by words and meaning', async () => {
+  const ctx = await startNotebookTestHost({ meanings: { beans: 1, lamp: 2 } });
+
+  // The words put the first kind of note on top, and the meaning puts the second kind there.
+  for (let count = 0; count < 45; count += 1) {
+    await ctx.asAssistant('notebook.write', {
+      title: `Bed ${String(count)}`,
+      body: count % 3 === 0 ? 'sow beans early under the lamp' : 'beans',
+    });
+  }
+
+  await ctx.indexAll();
+
+  const search = { query: 'sow beans early', by: 'both' } as const;
+
+  const first = await ctx.asAssistant('notebook.find', search);
+  const second = await ctx.asAssistant('notebook.find', { ...search, after: 20 });
+  const third = await ctx.asAssistant('notebook.find', { ...search, after: 40 });
+
+  const ids = [first, second, third].flatMap((page) => page.notes.map((note) => note.noteID));
+
+  expect({ shown: ids.length, unique: new Set(ids).size }).toStrictEqual({ shown: 45, unique: 45 });
+});
+
 test('it finds again after a restart', async () => {
   const ctx = await setupTest();
 

@@ -321,27 +321,44 @@ test('it hides the public versions of a note that is private now, and shows the 
   });
 });
 
-test('it keeps a private note closed once its text is damaged, its older public version too', async () => {
-  const ctx = await startNotebookTestHost({ hasDamage: true });
-  const note = await ctx.asAssistant('notebook.write', { title: 'Plan', body: 'First text.' });
+test.each([
+  ['notebook.read', { version: 1 }],
+  ['notebook.read', { version: 9 }],
+  ['notebook.read', { version: 1, showPrivate: true }],
+  ['notebook.versions', {}],
+  ['notebook.open-private', { version: 1 }],
+  ['notebook.open-private', { version: 9 }],
+] as const)(
+  'it reads a damaged private note as unknown in %s with %p',
+  async (operation, input) => {
+    const ctx = await startNotebookTestHost({ hasDamage: true });
+    const note = await ctx.asAssistant('notebook.write', { title: 'Plan', body: 'First text.' });
 
-  await ctx.asAssistant('notebook.edit', { noteID: note.noteID, version: 1, isPrivate: true });
+    await ctx.asAssistant('notebook.edit', { noteID: note.noteID, version: 1, isPrivate: true });
+    await ctx.damageNote(note.noteID);
+    await ctx.restart();
+
+    const refusal = await ctx.asOwnerRefused(operation, { noteID: note.noteID, ...input });
+
+    expect(refusal).toStrictEqual({ kind: 'not-found' });
+  },
+);
+
+test('it lists no private note that is damaged', async () => {
+  const ctx = await startNotebookTestHost({ hasDamage: true });
+
+  const note = await ctx.asAssistant('notebook.write', {
+    title: 'Plan',
+    body: 'First text.',
+    isPrivate: true,
+  });
+
   await ctx.damageNote(note.noteID);
   await ctx.restart();
 
-  const first = await ctx.asOwner('notebook.read', { noteID: note.noteID, version: 1 });
-  const listed = await ctx.asOwner('notebook.list', {});
-  const withPrivate = await ctx.asOwner('notebook.list', { showPrivate: true });
+  const listed = await ctx.asOwner('notebook.list', { showPrivate: true });
 
-  expect({
-    first,
-    listed: listed.notes,
-    withPrivate: withPrivate.notes,
-  }).toStrictEqual({
-    first: { kind: 'private', noteID: note.noteID },
-    listed: [],
-    withPrivate: [],
-  });
+  expect(listed.notes).toStrictEqual([]);
 });
 
 test('it opens a private note on purpose, and records when without a word of it', async () => {

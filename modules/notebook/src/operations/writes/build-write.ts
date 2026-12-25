@@ -12,6 +12,7 @@ import { findRetireIssue } from '../../inputs/find-retire-issue.ts';
 import { writeInput } from '../../inputs/write-input.ts';
 import type { WriteInput } from '../../inputs/write-input.ts';
 import { collectMergedTags } from '../../notes/collect-merged-tags.ts';
+import { countNoteCharacters } from '../../notes/count-note-characters.ts';
 import { getNoteText } from '../../notes/get-note-text.ts';
 import { NOTEBOOK_NOTES } from '../../notes/notebook-notes.ts';
 import { noteIDSchema, toNoteID } from '../../notes/to-note-id.ts';
@@ -94,7 +95,7 @@ async function readWriteRefusal(
   parts: NotebookParts,
   input: WriteInput,
 ): Promise<WriteRefusal | undefined> {
-  if (getNoteText(buildWrittenText(input)).length > parts.noteChars) {
+  if (countNoteCharacters(buildWrittenText(input)) > parts.noteChars) {
     return { kind: 'too-long', maxChars: parts.noteChars };
   }
 

@@ -7,6 +7,7 @@ import { openPrivateInput } from '../../inputs/open-private-input.ts';
 import type { OpenPrivateInput } from '../../inputs/open-private-input.ts';
 import { getNoteText } from '../../notes/get-note-text.ts';
 import { NOTEBOOK_NOTES } from '../../notes/notebook-notes.ts';
+import { readNoteContent } from '../../reads/read-note-contents.ts';
 import { readNoteRow } from '../../reads/read-note-row.ts';
 import { readPrivateOpened } from '../../reads/read-private-opened.ts';
 import { describeNoteRefusal } from '../../refusals/describe-note-refusal.ts';
@@ -52,7 +53,7 @@ export function buildOpenPrivate(): Operation<
     apply: async (tx, input) => {
       const row = await readNoteRow(tx, input.noteID);
 
-      if (row === null) {
+      if (row === null || (await readNoteContent(tx, row.noteID)) === null) {
         return refuse({ kind: 'not-found' });
       }
 

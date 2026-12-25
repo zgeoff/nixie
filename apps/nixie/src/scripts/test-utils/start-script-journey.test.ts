@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { waitFor } from '@zgeoff/testing';
+import { SCRIPT_EXAMPLE } from '../../loop/constants.ts';
 import { startScriptJourney } from './start-script-journey.ts';
 
 function setupTest(replies: readonly ScriptedReply[]) {
@@ -25,6 +26,20 @@ test.each([
   const read = await ctx.waitForRequest(2);
 
   expect(read).toContain('Marrows');
+});
+
+test('it runs the example that the description of execute shows', async () => {
+  const ctx = await setupTest([
+    { toolUses: [{ name: 'execute', input: { code: SCRIPT_EXAMPLE.code } }] },
+    { text: 'You have one.' },
+  ]);
+
+  await ctx.writeNote({ title: 'Marrow beds', body: 'Behind the garden shed.' });
+  await ctx.act('conversation.post', { text: 'What did I plan outside?' });
+
+  const read = await ctx.waitForRequest(2);
+
+  expect(read).toContain('Marrow beds');
 });
 
 test.each([

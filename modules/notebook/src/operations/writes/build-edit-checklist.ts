@@ -12,7 +12,7 @@ import { readVersionFacts } from '../../edits/read-version-facts.ts';
 import type { ChecklistChange } from '../../inputs/checklist-change.ts';
 import { editChecklistInput } from '../../inputs/edit-checklist-input.ts';
 import type { EditChecklistInput } from '../../inputs/edit-checklist-input.ts';
-import { getNoteText } from '../../notes/get-note-text.ts';
+import { countNoteCharacters } from '../../notes/count-note-characters.ts';
 import { NOTEBOOK_NOTES } from '../../notes/notebook-notes.ts';
 import { readNote } from '../../reads/read-note.ts';
 import { describeNoteRefusal } from '../../refusals/describe-note-refusal.ts';
@@ -80,7 +80,7 @@ export function buildEditChecklist(
         fields: buildNoteLines(
           [
             { label: 'Note', value: note?.title ?? 'gone' },
-            ...input.changes.map((change, index) => buildChangeLine(change, index, items)),
+            ...input.changes.flatMap((change, index) => collectChangeLines(change, index, items)),
           ],
           isPrivate,
         ),
@@ -162,46 +162,50 @@ async function readChanged(
     retire: row.retireAtMs === null ? null : content.retire,
   };
 
-  return getNoteText(next).length > parts.noteChars
+  return countNoteCharacters(next) > parts.noteChars
     ? refuse({ kind: 'too-long', maxChars: parts.noteChars })
     : { kind: 'changed', row, content: next, added: changed.added };
 }
 
-function buildChangeLine(
+// A line that the user can edit holds one field, because the edit replaces that field whole.
+function collectChangeLines(
   change: ChecklistChange,
   index: number,
   items: readonly ChecklistItem[],
-): NoteLine {
+): readonly NoteLine[] {
   const place = ` (${String(index + 1)})`;
   const getName = (number: number) => items[number - 1]?.text ?? `item ${String(number)}`;
 
   return match(change)
-    .returnType<NoteLine>()
-    .with({ add: P.string }, (add) => ({
-      label: `Add${place}`,
-      value: [
-        add.add,
-        ...(add.detail === undefined ? [] : [add.detail]),
-        ...(add.section === undefined ? [] : [`Section: ${add.section}`]),
-      ].join('\n'),
-      path: ['changes', index, 'add'],
-    }))
-    .with({ check: P.number }, (check) => ({ label: `Check${place}`, value: getName(check.check) }))
-    .with({ uncheck: P.number }, (uncheck) => ({
-      label: `Uncheck${place}`,
-      value: getName(uncheck.uncheck),
-    }))
-    .with({ move: P.number }, (move) => ({
-      label: `Move${place}`,
-      value: `${getName(move.move)}\nSection: ${move.section ?? 'none'}`,
-    }))
-    .with({ edit: P.number }, (edit) => ({
-      label: `Change${place}`,
-      value: [
-        getName(edit.edit),
-        ...(edit.text === undefined ? [] : [`New text: ${edit.text}`]),
-        ...(edit.detail === undefined ? [] : [`Detail: ${edit.detail ?? 'none'}`]),
-      ].join('\n'),
-    }))
+    .returnType<readonly NoteLine[]>()
+    .with({ add: P.string }, (add) => [
+      { label: `Add${place}`, value: add.add, path: ['changes', index, 'add'] },
+      ...(add.detail === undefined
+        ? []
+        : [{ label: `Detail${place}`, value: add.detail, path: ['changes', index, 'detail'] }]),
+      ...(add.section === undefined
+        ? []
+        : [{ label: `Section${place}`, value: add.section, path: ['changes', index, 'section'] }]),
+    ])
+    .with({ check: P.number }, (check) => [{ label: `Check${place}`, value: getName(check.check) }])
+    .with({ uncheck: P.number }, (uncheck) => [
+      { label: `Uncheck${place}`, value: getName(uncheck.uncheck) },
+    ])
+    .with({ move: P.number }, (move) => [
+      {
+        label: `Move${place}`,
+        value: `${getName(move.move)}\nSection: ${move.section ?? 'none'}`,
+      },
+    ])
+    .with({ edit: P.number }, (edit) => [
+      {
+        label: `Change${place}`,
+        value: [
+          getName(edit.edit),
+          ...(edit.text === undefined ? [] : [`New text: ${edit.text}`]),
+          ...(edit.detail === undefined ? [] : [`Detail: ${edit.detail ?? 'none'}`]),
+        ].join('\n'),
+      },
+    ])
     .exhaustive();
 }

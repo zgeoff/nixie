@@ -19,7 +19,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 
   const assistant = nixie.host.capability(
     nixie.actors.assistant,
-    ['notebook.write', 'notebook.edit', 'notebook.link'],
+    ['notebook.write', 'notebook.edit', 'notebook.link', 'notebook.walk'],
     { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
   );
 
@@ -211,6 +211,41 @@ test("it erases a note's words from the user's transcript once the user forgets 
     isTitleShown: false,
     isBodyShown: false,
   });
+});
+
+test("it erases a message's words from a walk that showed them, once the user forgets the message", async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }]);
+
+  await ctx.post('The quokka sleeps by the kiln.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const [cited] = await ctx.readSubjects(['threads.delivered'], 1);
+
+  invariant(cited !== undefined, 'the message was delivered');
+
+  const written = await ctx.writeAsAssistant({ title: 'Kiln log', body: 'Firing notes.' });
+
+  await ctx.assistant.actByName('notebook.link', {
+    fromNoteID: written.noteID,
+    to: cited,
+    type: 'cites',
+  });
+
+  const walked = await ctx.assistant.act('notebook.walk', { noteID: written.noteID });
+
+  invariant(
+    walked.kind === 'done' && JSON.stringify(walked.value).includes('quokka'),
+    'the walk shows the first words of the message',
+  );
+
+  await ctx.you.actByName('conversation.forget', { messageID: cited.id });
+
+  const kept = await ctx.you.act('kernel.result', { actionID: walked.actionID });
+
+  expect(JSON.stringify(kept)).not.toContain('quokka');
 });
 
 test('it refuses a link to a reminder, and to a message that never existed', async () => {

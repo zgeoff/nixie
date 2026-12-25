@@ -87,10 +87,12 @@ export function buildFind(
       // A search by meaning alone that isn't ready falls back to the words.
       const usesWords = input.by !== 'meaning' || vector.kind === 'none';
 
+      // Every page ranks all the notes, because a limit cuts the words and the meaning before they
+      // merge, and another limit gives another order.
       const found = parts.search.readHits({
         text: usesWords ? input.query : '',
         query: vector,
-        limit: start + NOTES_PER_PAGE + 1,
+        limit: Math.max(1, visible.size),
         minSimilarity: MIN_SIMILARITY,
         isVisible: (subject) => subject.type === NOTE_SUBJECT_TYPE && visible.has(subject.id),
       });

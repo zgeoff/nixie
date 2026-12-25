@@ -1,13 +1,13 @@
 import type { SubjectRef } from '@heynixie/kernel';
 import { NOTE_SUBJECT_TYPE } from '../constants.ts';
 
-// The notes a result shows, as its sources, kept to those the action opened, because the kernel
-// refuses any other. A note that was opened only to filter it leaves the result out of its forget.
+// The sources of a result: each record the action opened, such as a message whose first words it
+// shows, but not a note that it opened only to filter, whose forget leaves the result as it is.
 export function pickNoteSources(
   opened: readonly SubjectRef[],
   noteIDs: readonly string[],
 ): SubjectRef[] {
   const shown = new Set(noteIDs);
 
-  return opened.filter((subject) => subject.type === NOTE_SUBJECT_TYPE && shown.has(subject.id));
+  return opened.filter((subject) => subject.type !== NOTE_SUBJECT_TYPE || shown.has(subject.id));
 }

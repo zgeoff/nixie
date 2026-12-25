@@ -62,7 +62,7 @@ export function buildVersions(
     apply: async (tx, input) => {
       const note = await readNoteRow(tx, input.noteID);
 
-      if (note === null) {
+      if (note === null || (await readNoteContent(tx, note.noteID)) === null) {
         return refuse({ kind: 'not-found' });
       }
 
@@ -70,10 +70,6 @@ export function buildVersions(
 
       if (!isNoteShown(buildReader(parts, tx.action, input.showPrivate), note)) {
         return done({ kind: 'private', noteID });
-      }
-
-      if ((await readNoteContent(tx, note.noteID)) === null) {
-        return refuse({ kind: 'not-found' });
       }
 
       let select = tx.db

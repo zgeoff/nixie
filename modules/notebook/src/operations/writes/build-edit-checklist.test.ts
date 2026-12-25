@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { startNotebookTestHost } from '../../test-utils/start-notebook-test-host.ts';
 
 async function setupTest() {
@@ -42,6 +43,54 @@ test('it makes one version of a batch, gives the numbers it added, and hides che
     open: { body: '- [ ] 2. Weed\n- [ ] 3. Prune', checkedCount: 1, isChecklist: true },
     all: { body: '- [x] 1. Sow\n- [ ] 2. Weed\n- [ ] 3. Prune' },
   });
+});
+
+test('it gives each field of a new item a line of its own on the card, so an edit fits the field', async () => {
+  const ctx = await startNotebookTestHost();
+
+  const list = await ctx.asAssistant('notebook.write', {
+    title: 'Jobs',
+    checklist: [{ text: 'Sow' }],
+  });
+
+  ctx.hold('notebook.edit-checklist');
+
+  await ctx.assistant().act('notebook.edit-checklist', {
+    noteID: list.noteID,
+    version: 1,
+    changes: [{ add: 'Prune', detail: 'the plum', section: 'Trees' }],
+  });
+
+  const [question] = await ctx.readOpenQuestions();
+
+  invariant(question?.description.kind === 'drawn', 'the change waits on a card');
+
+  expect(question.description.value.fields).toStrictEqual([
+    { label: 'Note', value: 'Jobs' },
+    { label: 'Add (1)', value: 'Prune', edit: { path: ['changes', 0, 'add'], kind: 'text' } },
+    {
+      label: 'Detail (1)',
+      value: 'the plum',
+      edit: { path: ['changes', 0, 'detail'], kind: 'text' },
+    },
+    {
+      label: 'Section (1)',
+      value: 'Trees',
+      edit: { path: ['changes', 0, 'section'], kind: 'text' },
+    },
+  ]);
+});
+
+test('it counts an emoji as one character of the limit', async () => {
+  const ctx = await setupTest();
+
+  const changed = await ctx.asAssistant('notebook.edit-checklist', {
+    noteID: ctx.noteID,
+    version: 1,
+    changes: [{ add: '🌱'.repeat(10) }],
+  });
+
+  expect(changed.version).toBe(2);
 });
 
 test.each([

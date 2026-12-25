@@ -18,6 +18,7 @@ import { NOTEBOOK_NOTES } from '../../notes/notebook-notes.ts';
 import { noteIDSchema, toNoteID } from '../../notes/to-note-id.ts';
 import { buildReader } from '../../reads/build-reader.ts';
 import { isNoteShown } from '../../reads/is-note-shown.ts';
+import { readNoteContent } from '../../reads/read-note-contents.ts';
 import { readNoteLinks } from '../../reads/read-note-links.ts';
 import { readNoteRow } from '../../reads/read-note-row.ts';
 import { readPrivateOpened } from '../../reads/read-private-opened.ts';
@@ -119,6 +120,11 @@ export function buildRead(
       const row = await readNoteRow(tx, input.noteID);
 
       if (row === null) {
+        return refuse({ kind: 'not-found' });
+      }
+
+      // A note that can't be read is unknown, its older versions too.
+      if ((await readNoteContent(tx, row.noteID)) === null) {
         return refuse({ kind: 'not-found' });
       }
 
