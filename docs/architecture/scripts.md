@@ -35,12 +35,12 @@ The description of `execute` ends with a list of what a script can call. The dis
 which operations start loaded, and the regular tools and `execute` both follow that. The regular
 tools send a definition for each operation that starts loaded, and `tool_search` finds the rest.
 `execute` lists each one that starts loaded as a function, with a sketch of its input, a rougher one
-of its result and the first sentence of its description, and `nixie.scripts.help({ area })` gives
-the rest:
+of its result and the whole description that the regular tool has. `nixie.scripts.help({ area })`
+gives the rest:
 
 ```text
 reminders: set and change reminders for anything owed by a time.
-nixie.reminders.set({ text: string; dueAt: string }): { kind: "set"; reminderID: string; occurrenceID: string; dueAt: string } — Sets a one-time reminder, and returns its reminderID.
+nixie.reminders.set({ text: string; dueAt: string }): { kind: "set"; reminderID: string; occurrenceID: string; dueAt: string } — Sets a one-time reminder, and returns its reminderID. You receive its text in the conversation when it comes due. …
 Help has more: nixie.reminders.cancel, nixie.reminders.reschedule.
 
 These areas have functions too. Call nixie.scripts.help for an area before you call one of its functions:
@@ -50,12 +50,15 @@ backups: take a backup now, and read how the backups are.
 The list lets a model act in its first script, where it would otherwise spend one or more scripts on
 finding out what there is. When the list shows some functions of an area, it names the others too,
 because a model would otherwise take the ones it sees for all there are. nixie builds the list from
-what each operation already has, so a feature author writes nothing for it. The code that picks the
-functions for the list also picks them for the check of a script's calls, so the two agree on which
-operations are functions.
+what each operation already has, so a feature author writes nothing for it. When a description names
+another tool, the list shows the name of its function instead, because a script can't call the tool.
+The code that picks the functions for the list also picks them for the check of a script's calls, so
+the two agree on which operations are functions.
 
-Help gives every field of an area with its description, and what each function returns. For a word
-that names no area, help also gives the functions that match it, by the search behind `tool_search`.
+Help gives every field of an area with its description, and what each function returns. It shows
+each function's description in the feature's own words, without the distribution's changes. For a
+word that names no area, help also gives the functions that match it, by the search behind
+`tool_search`.
 
 The list shows each result because a model otherwise guesses its fields, and a script that reads
 `body` where the function returns `note.body` loses the text without an error. The sketch of a
@@ -65,8 +68,7 @@ texts shows as `string`. A result whose sketch still passes 500 characters shows
 limit is just above the longest result in the standard app's list.
 
 An input whose sketch passes 400 characters shows as `see help`. The limit is about twice the
-longest sketch of an ordinary operation, and it holds back the few that would take a page. A
-sentence is cut at the same length, because a connected server's description can be any length.
+longest sketch of an ordinary operation, and it holds back the few that would take a page.
 
 A transcript keeps the list it opened with. A change to the list opens no new transcript, because
 the model would lose what it read. When functions come or go, such as when a server connects, the
