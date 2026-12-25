@@ -1,14 +1,18 @@
-import type { ToolSurface } from '@heynixie/agent';
+import type { ToolOutcome, ToolSurface } from '@heynixie/agent';
 import type { SubjectRef } from '@heynixie/kernel';
 import { MOST_RESULT_CHARS } from '../constants.ts';
 import type { ToolRequest, ToolText } from '../types.ts';
 import { parseToolInput } from './parse-tool-input.ts';
 import type { Given } from './types.ts';
+import type { KeptUse, ToolUsed } from './write-tool-use.ts';
 
 interface RequestOptions {
   readonly tools: ToolSurface;
   readonly threadID: string;
   readonly given: Given;
+
+  // Keeps what a request came to, before the service reads it.
+  readonly keep: (request: ToolRequest, used: Omit<ToolUsed, 'named'>) => Promise<KeptUse>;
 
   // Calls an action off, once the call is over.
   readonly signal: AbortSignal;
@@ -23,7 +27,6 @@ export interface ToolResults {
   // What the results show the model, which counts only once the service has taken them.
   readonly sources: readonly SubjectRef[];
   readonly items: readonly string[];
-  readonly isUntraced: boolean;
 }
 
 // Runs the tools that one reply asks for, in order. Each acts under the service's own request ID, so a
@@ -35,63 +38,90 @@ export async function runToolRequests(
   const texts: ToolText[] = [];
   const sources: SubjectRef[] = [];
   const items: string[] = [];
-  let isUntraced = false;
 
   for (const request of requests) {
     if (options.sessionOver.aborted || options.signal.aborted) {
       return null;
     }
 
-    const input = parseToolInput(request.input);
+    const forgetSeq = options.given.forgetSeq;
 
-    if (input === null) {
-      texts.push({
-        id: request.id,
-        text: 'The arguments were no JSON object, so nothing ran. Check them and ask again.',
-      });
+    const came = await runToolRequest(request, options, {
+      sources: [...options.given.sources, ...sources],
+      items: [...options.given.items, ...items],
+    });
 
-      continue;
-    }
+    const kept = await options.keep(request, {
+      toolUseID: request.id,
+      text: came.text,
+      outcome: came.outcome,
+      forgetSeq,
+    });
 
-    try {
-      const outcome = await options.tools.use({
-        threadID: options.threadID,
-        toolUseID: request.id,
-        name: request.name,
-        input,
-        seen: [...options.given.sources, ...sources],
-        seenItems: [...options.given.items, ...items],
-        loaded: null,
-        signal: options.signal,
-      });
+    if (kept.kind === 'forgotten') {
+      texts.push({ id: request.id, text: 'What this tool gave was forgotten since.' });
+    } else {
+      const shown = came.outcome;
 
-      if (outcome.text.length > MOST_RESULT_CHARS) {
-        texts.push({
-          id: request.id,
-          text: 'The result is too long for a call. Ask for a smaller result.',
-        });
-      } else {
-        texts.push({ id: request.id, text: outcome.text });
+      texts.push({ id: request.id, text: came.text });
+      sources.push(...(shown === null || shown.sources === 'untraced' ? [] : shown.sources));
 
-        if (outcome.sources === 'untraced') {
-          isUntraced = true;
-        } else {
-          sources.push(...outcome.sources);
-        }
-
-        if (outcome.actionID !== undefined) {
-          sources.push({ type: 'kernel.action', id: outcome.actionID });
-        }
-
-        items.push(...(outcome.shownItems ?? []));
+      if (shown?.actionID !== undefined) {
+        sources.push({ type: 'kernel.action', id: shown.actionID });
       }
-    } catch {
-      texts.push({
-        id: request.id,
-        text: 'No confirmed outcome. Do not repeat an action to find out what happened.',
-      });
+
+      items.push(...(shown?.shownItems ?? []));
     }
   }
 
-  return { texts, sources, items, isUntraced };
+  return { texts, sources, items };
+}
+
+interface Seen {
+  readonly sources: readonly SubjectRef[];
+  readonly items: readonly string[];
+}
+
+interface Came {
+  readonly text: string;
+
+  // What the text shows the model, or null when it shows nothing of a tool.
+  readonly outcome: ToolOutcome | null;
+}
+
+async function runToolRequest(
+  request: ToolRequest,
+  options: RequestOptions,
+  seen: Seen,
+): Promise<Came> {
+  const input = parseToolInput(request.input);
+
+  if (input === null) {
+    return {
+      text: 'The arguments were no JSON object, so nothing ran. Check them and ask again.',
+      outcome: null,
+    };
+  }
+
+  try {
+    const outcome = await options.tools.use({
+      threadID: options.threadID,
+      toolUseID: request.id,
+      name: request.name,
+      input,
+      seen: seen.sources,
+      seenItems: seen.items,
+      loaded: null,
+      signal: options.signal,
+    });
+
+    return outcome.text.length > MOST_RESULT_CHARS
+      ? { text: 'The result is too long for a call. Ask for a smaller result.', outcome: null }
+      : { text: outcome.text, outcome };
+  } catch {
+    return {
+      text: 'No confirmed outcome. Do not repeat an action to find out what happened.',
+      outcome: null,
+    };
+  }
 }

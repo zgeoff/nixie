@@ -8,8 +8,11 @@ export interface TestCertificate {
 }
 
 // A self-signed certificate for the names, made fresh for each test, so no key is ever committed.
-// A test passes its cert as the certificate authority that trusts it.
-export async function createTestCertificate(names: readonly string[]): Promise<TestCertificate> {
+// A test passes its cert as the certificate authority that trusts it. It holds for days, or for one.
+export async function createTestCertificate(
+  names: readonly string[],
+  days = 1,
+): Promise<TestCertificate> {
   const directory = await mkdtemp(join(tmpdir(), 'network-cert-'));
 
   try {
@@ -23,7 +26,7 @@ export async function createTestCertificate(names: readonly string[]): Promise<T
       'ec_paramgen_curve:prime256v1',
       '-nodes',
       '-days',
-      '1',
+      String(days),
       '-subj',
       `/CN=${names[0] ?? 'test'}`,
       '-addext',

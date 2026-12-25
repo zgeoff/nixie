@@ -1,0 +1,24 @@
+import type { ReactNode } from 'react';
+import type { VaultGroup } from './types.ts';
+
+export interface GroupFieldProps {
+  readonly label: string;
+  readonly groups: readonly VaultGroup[];
+}
+
+// Picks the group of a new entry. Its value is empty for the default one.
+export function GroupField(props: GroupFieldProps): ReactNode {
+  return (
+    <label>
+      {props.label}{' '}
+      <select name="group">
+        <option value="">The default group</option>
+        {props.groups.map((group) => (
+          <option key={group.groupID} value={group.groupID}>
+            {group.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}

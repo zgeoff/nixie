@@ -25,6 +25,7 @@ import { buildRead } from './operations/build-read.ts';
 import { buildRing } from './operations/build-ring.ts';
 import { buildStart } from './operations/build-start.ts';
 import { createCallsTables } from './schema/create-calls-tables.ts';
+import { createToolUsesTable } from './schema/create-tool-uses-table.ts';
 import { buildCallsSettings } from './settings/build-calls-settings.ts';
 import { CALLS_PROJECTION } from './state/calls-projection.ts';
 import { isCallThreadID } from './state/is-call-thread-id.ts';
@@ -33,6 +34,7 @@ import { readKey } from './state/read-key.ts';
 import { readRunningCall } from './state/read-running-call.ts';
 import { SPEECH_PROJECTION } from './state/speech-projection.ts';
 import { toCallID } from './state/to-call-id.ts';
+import { TOOL_USES_PROJECTION } from './state/tool-uses-projection.ts';
 import { runCallStep } from './step/run-call-step.ts';
 import type { CallParts, CallsOptions, CallsScope, CallsTables } from './types.ts';
 
@@ -57,7 +59,11 @@ export function createCalls(options: CallsOptions) {
       settings: { shortIDPrefix: 'cst', forget: 'never' },
       speech: { shortIDPrefix: 'csp', forget: 'never' },
     },
-    migrations: [...settings.migrations, { name: 'create-calls', up: createCallsTables }],
+    migrations: [
+      ...settings.migrations,
+      { name: 'create-calls', up: createCallsTables },
+      { name: 'create-tool-uses', up: createToolUsesTable },
+    ],
     uses: {
       calls: threads.runners.use<CallsScope>({
         // The call, and the summary of the one before it.
@@ -124,6 +130,7 @@ export function createCalls(options: CallsOptions) {
       kit.projection(settings.projection),
       kit.projection(CALLS_PROJECTION),
       kit.projection(SPEECH_PROJECTION),
+      kit.projection(TOOL_USES_PROJECTION),
     ],
     workers: [
       kit.worker({

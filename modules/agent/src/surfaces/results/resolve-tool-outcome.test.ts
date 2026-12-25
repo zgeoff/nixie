@@ -135,7 +135,6 @@ test('it says what the action changed, also when its result cannot be shown', as
     kind: 'done',
     actionID: 'action-1',
     sources: 'untraced',
-    isPrivate: false,
     changed: { operation: 'garden.snap', text: 'Peas in the north bed' },
   };
 
@@ -187,7 +186,6 @@ test('it says at once that it could not show a result that no words can show, wi
     actionID: toTagged<ActionID>('action-1'),
     value: { atMs: 1e17 },
     sources,
-    isPrivate: true,
   });
 
   expect({ outcome, logged: ctx.logged }).toStrictEqual({
@@ -196,7 +194,6 @@ test('it says at once that it could not show a result that no words can show, wi
       text: 'This call ran, but nixie could not show its result. Do not make it again only to see it. Its action is `act_p2m4`.',
       isError: true,
       sources,
-      isPrivate: true,
       actionID: 'action-1',
     },
     logged: [{ event: 'tools.words_failed', source: 'garden.snap', error: 'UnwordableError' }],
@@ -237,14 +234,13 @@ test('it gives up on a result at the third read in a row that fails, naming the 
   ]);
 });
 
-test('it gives the caller why its own private call failed, and hides nothing else of the turn', async () => {
+test('it gives the caller why its call failed', async () => {
   const ctx = await setupTest();
 
   const outcome = await ctx.readOutcome(z.null(), {
     kind: 'failed',
     actionID: toTagged<ActionID>('action-1'),
     reason: 'the spade is bent',
-    isPrivate: true,
   });
 
   expect(outcome).toStrictEqual({
@@ -252,7 +248,6 @@ test('it gives the caller why its own private call failed, and hides nothing els
     text: 'The call failed: the spade is bent',
     isError: true,
     sources: [],
-    isPrivate: false,
     actionID: 'action-1',
   });
 });

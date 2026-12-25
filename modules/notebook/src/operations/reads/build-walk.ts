@@ -4,7 +4,6 @@ import { z } from 'zod';
 import { NOTE_SUBJECT_TYPE, READS_NOTES } from '../../constants.ts';
 import { walkInput } from '../../inputs/walk-input.ts';
 import type { WalkInput } from '../../inputs/walk-input.ts';
-import { hasPrivateWords } from '../../links/has-private-words.ts';
 import { linkFields } from '../../links/link-view.ts';
 import { readWalk } from '../../links/read-walk.ts';
 import type { WalkNode } from '../../links/read-walk.ts';
@@ -60,9 +59,6 @@ export function buildWalk(
     describeRefusal: describeNoteRefusal,
     impact: () => READS_NOTES,
     describe: () => ({ sentence: 'Follow the links of a note', fields: [] }),
-    isPrivate: (_input, output) =>
-      output.records.some((record) => record.isPrivate) ||
-      output.gone.some((gone) => hasPrivateWords({ isPrivate: false, gone })),
     sources: (output, opened) =>
       pickNoteSources(
         opened,

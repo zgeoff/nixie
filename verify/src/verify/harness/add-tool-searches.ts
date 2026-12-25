@@ -62,9 +62,9 @@ export function addToolSearches(
     }
 
     const name = reply.toolUse.name;
-    const isOfComputer = name.startsWith('computer_');
+    const isOnPage = name.startsWith('computer_') || name.startsWith('vault_');
 
-    if ((!waiting.has(name) && !isOfComputer) || searched.has(name)) {
+    if ((!waiting.has(name) && !isOnPage) || searched.has(name)) {
       return [reply];
     }
 

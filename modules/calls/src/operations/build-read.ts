@@ -1,8 +1,9 @@
 import { done } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
-import { CALL_SUBJECT_TYPE } from '../constants.ts';
+import { CALL_ENDS, CALL_SUBJECT_TYPE } from '../constants.ts';
 import { CALLS_VALUES } from '../settings/build-calls-settings.ts';
+import { readCall } from '../state/read-call.ts';
 import { readHasKey } from '../state/read-has-key.ts';
 import { readRunningCall } from '../state/read-running-call.ts';
 import { toSubjectID } from '../state/to-subject-id.ts';
@@ -10,7 +11,10 @@ import type { CallParts, CallRow, CallsScope } from '../types.ts';
 import { CALL_FIELDS } from './call-fields.ts';
 import { CALL_IMPACTS } from './call-impacts.ts';
 
-const input = z.strictObject({});
+const input = z.strictObject({
+  // The call to give as asked, such as one that rang.
+  callID: CALL_FIELDS.callID.exactOptional(),
+});
 
 const runningCall = z.object({
   callID: CALL_FIELDS.callID,
@@ -25,6 +29,15 @@ const runningCall = z.object({
   ringEndsAtMs: z.int().nullable(),
 });
 
+const askedCall = z.object({
+  state: z.enum(['ringing', 'connecting', 'live', 'ended']),
+  endedBy: z.enum(CALL_ENDS).nullable(),
+
+  // The browser that asks carries it, or carried it.
+  isHere: z.boolean(),
+  wasLive: z.boolean(),
+});
+
 const output = z.object({
   isConnected: z.boolean(),
   service: z.string(),
@@ -33,6 +46,9 @@ const output = z.object({
   defaultModel: z.string(),
   settings: CALLS_VALUES,
   call: runningCall.nullable(),
+
+  // How the call that was asked for stands, or null when there is none or none was asked for.
+  asked: askedCall.nullable(),
 });
 
 export function buildRead(
@@ -41,15 +57,19 @@ export function buildRead(
   const speech = parts.options.speech;
 
   return {
-    description: 'Gives the call that is going on, the settings of calls and the voices.',
+    description:
+      'Gives the call that is going on, the settings of calls and the voices, and how one call stands.',
     input,
     content: [],
     output,
     impact: () => CALL_IMPACTS.reads,
     describe: () => ({ sentence: 'Read the call and its settings', fields: [] }),
-    apply: async (tx) => {
+    apply: async (tx, given) => {
       const settings = await parts.settings.read(tx);
       const call = await readRunningCall(tx);
+
+      const asked = given.callID === undefined ? null : await readCall(tx, given.callID);
+      const sessionID = parts.options.pickSessionID(tx.action.cause);
 
       return done({
         isConnected: await readHasKey(tx),
@@ -58,8 +78,16 @@ export function buildRead(
         voices: [...speech.voices],
         defaultModel: speech.defaults.model,
         settings: settings.values,
-        call:
-          call === null ? null : toRunningCall(call, parts.options.pickSessionID(tx.action.cause)),
+        call: call === null ? null : toRunningCall(call, sessionID),
+        asked:
+          asked === null
+            ? null
+            : {
+                state: asked.state,
+                endedBy: asked.ended_by,
+                isHere: isCarriedBy(asked, sessionID),
+                wasLive: asked.live_at_ms !== null,
+              },
       });
     },
   };
@@ -70,8 +98,13 @@ function toRunningCall(call: CallRow, sessionID: string | null): z.infer<typeof 
     callID: toSubjectID(call.call_id, CALL_SUBJECT_TYPE),
     threadID: call.thread_id,
     state: call.state === 'ended' ? 'live' : call.state,
-    isHere: call.state !== 'ringing' && call.session_id === sessionID,
+    isHere: isCarriedBy(call, sessionID),
     startedAtMs: call.live_at_ms,
     ringEndsAtMs: call.state === 'ringing' ? call.ring_ends_at_ms : null,
   };
+}
+
+// A ring that nobody has answered has no session, and neither has a caller with no browser.
+function isCarriedBy(call: CallRow, sessionID: string | null): boolean {
+  return call.session_id !== null && call.session_id === sessionID;
 }

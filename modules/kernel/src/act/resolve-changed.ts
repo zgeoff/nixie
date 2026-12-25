@@ -18,10 +18,6 @@ export async function resolveChanged(
   ktx: KernelReadTx | KernelWriteTx,
   done: DoneResult,
 ): Promise<DoneResult> {
-  if (done.isPrivate === true) {
-    return done;
-  }
-
   try {
     const changed = await readChangedText(deps, ktx, done.actionID);
 
@@ -36,9 +32,8 @@ export async function resolveChanged(
   }
 }
 
-// The content of the input that the action ran with, or null when it changed no data, when any of its
-// words are private, and when its input is gone. An action that kept no description gives none,
-// because nothing says that its words are public.
+// The content of the input that the action ran with, or null when it changed no data, when its input
+// is gone, and when it kept no description, such as an action that took a secret.
 async function readChangedText(
   deps: ActDeps,
   ktx: KernelReadTx | KernelWriteTx,
@@ -46,26 +41,13 @@ async function readChangedText(
 ): Promise<string | null> {
   const row = await ktx.db
     .selectFrom('kernel_actions')
-    .select([
-      'operation',
-      'started_event_id',
-      'input_event_id',
-      'described_event_id',
-      'is_summary_private',
-      'has_private_line',
-    ])
+    .select(['operation', 'started_event_id', 'input_event_id', 'described_event_id'])
     .where('action_id', '=', actionID)
     .executeTakeFirst();
 
   const installed = row === undefined ? undefined : deps.context.operations.get(row.operation);
 
-  if (
-    row === undefined ||
-    installed === undefined ||
-    row.described_event_id === null ||
-    row.is_summary_private === 1 ||
-    row.has_private_line === 1
-  ) {
+  if (row === undefined || installed === undefined || row.described_event_id === null) {
     return null;
   }
 

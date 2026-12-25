@@ -7,9 +7,6 @@ import { outcomeSchema } from './outcome-schema.ts';
 const ended = z.object({
   ...outcomeSchema.shape,
   state: z.enum(['returned', 'threw', 'stopped']),
-
-  // An answer it heard was private, so the message gives none of its words.
-  isPrivate: z.boolean(),
 });
 
 // The end of a script whose caller had gone on.
@@ -35,7 +32,6 @@ function formatEnded(shown: Shown<Ended>): string {
 
   return [
     `A script that you started ${how}.`,
-    ...(shown.isPrivate ? ['It read something private, so its words are left out here.'] : []),
     ...(shown.why === undefined ? [] : [`Why: ${shown.why}`]),
     ...(shown.result === undefined ? [] : [`It returned: ${formatResult(shown.result)}`]),
     ...(actions.length === 0 ? [] : ['What it did:', ...actions]),

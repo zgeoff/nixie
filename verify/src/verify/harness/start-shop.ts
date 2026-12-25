@@ -1,14 +1,49 @@
+import { join } from 'node:path';
+import { $ } from 'bun';
+import { buildShopPage } from './build-shop-page.ts';
+import { createShopAccounts } from './create-shop-accounts.ts';
+
 export interface Shop {
   readonly port: number;
+
+  // where it answers over https, with a certificate of its own
+  readonly securePort: number;
   readonly stop: () => Promise<void>;
 }
 
-// The site that the computer opens in a check: an order whose second step wants a person, and a file
-// to download. It keeps nothing but the orders of this run, in the page's own fields.
-export function startShop(): Shop {
-  const server = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: answerShopper });
+// The site that the computer opens in a check: an order whose second step wants a person, a file to
+// download, and accounts. It keeps the accounts of this run, and an order only in the page's own
+// fields. Its certificate goes into folder.
+export async function startShop(folder: string): Promise<Shop> {
+  const key = join(folder, 'shop-key.pem');
+  const cert = join(folder, 'shop-cert.pem');
 
-  return { port: server.port ?? 0, stop: () => server.stop(true) };
+  await $`openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout ${key} -out ${cert} -days 30 -subj /CN=tide-shop.example`.quiet();
+
+  const accounts = createShopAccounts();
+
+  const answer = async (request: Request): Promise<Response> => {
+    const account = await accounts.answer(request);
+
+    return account ?? answerShopper(request);
+  };
+
+  const plain = Bun.serve({ hostname: '127.0.0.1', port: 0, fetch: answer });
+
+  const secure = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    tls: { key: Bun.file(key), cert: Bun.file(cert) },
+    fetch: answer,
+  });
+
+  return {
+    port: plain.port ?? 0,
+    securePort: secure.port ?? 0,
+    stop: async () => {
+      await Promise.all([plain.stop(true), secure.stop(true)]);
+    },
+  };
 }
 
 const HOME = `<title>Tide shop</title>
@@ -32,11 +67,11 @@ async function answerShopper(request: Request): Promise<Response> {
   const path = new URL(request.url).pathname;
 
   if (path === '/') {
-    return buildPage(HOME);
+    return buildShopPage(HOME);
   }
 
   if (path === '/about') {
-    return buildPage(ABOUT);
+    return buildShopPage(ABOUT);
   }
 
   if (path === '/tides.csv') {
@@ -50,16 +85,10 @@ async function answerShopper(request: Request): Promise<Response> {
 
     const page = path === '/confirm' ? renderConfirm(form, null) : renderOrder(form);
 
-    return buildPage(page);
+    return buildShopPage(page);
   }
 
   return new Response('no such page', { status: 404 });
-}
-
-function buildPage(body: string): Response {
-  return new Response(`<!doctype html><html lang="en"><body>${body}</body></html>`, {
-    headers: { 'Content-Type': 'text/html; charset=utf-8' },
-  });
 }
 
 function renderConfirm(form: URLSearchParams, problem: string | null): string {

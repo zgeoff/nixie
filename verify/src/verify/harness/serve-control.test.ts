@@ -26,6 +26,7 @@ function setupTest() {
     advanceClock: (advance) => note('advanceClock', { minutes: advance.minutes }),
     advanceToTask: () => note('advanceToTask', { dueAt: null }),
     updateSandboxHost: (host) => note('updateSandboxHost', host),
+    toolServer: () => note('toolServer', { url: '', state: 'on' }),
     deliverText: (text) => note('deliverText', text),
     textProvider: () =>
       note('textProvider', { number: '', accountID: '', keyID: '', keySecret: '', sent: [] }),
@@ -42,6 +43,7 @@ function setupTest() {
     mailService: () => note('mailService', { address: '', token: '', sent: [] }),
     speak: (spoken) => note('speak', { text: spoken.text }),
     updateSpeechService: (service) => note('updateSpeechService', service),
+    updateModelService: (service) => note('updateModelService', service),
     speechSessions: () => note('speechSessions', { sessions: [] }),
     modelReceived: () => note('modelReceived', { requests: 0 }),
     modelInput: () => note('modelInput', { text: '', system: '' }),

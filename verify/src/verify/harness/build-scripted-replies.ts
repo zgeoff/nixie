@@ -13,6 +13,7 @@ import { buildPlaceReplies } from './build-place-replies.ts';
 import { buildPromptReplies } from './build-prompt-replies.ts';
 import { buildReminderReplies } from './build-reminder-replies.ts';
 import { buildRingReplies } from './build-ring-replies.ts';
+import { buildServerToolReplies } from './build-server-tool-replies.ts';
 import { buildSkillReplies } from './build-skill-replies.ts';
 import { buildWebReplies } from './build-web-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
@@ -48,6 +49,8 @@ export function buildScriptedReplies(
       ? ['backups_stage', 'backups_read'].map((name) => ({ toolUse: { name, input: {} } }))
       : [];
 
+  const serverTool = reply.serverTool === undefined ? [] : buildServerToolReplies(reply.serverTool);
+
   const calls =
     reply.toolCalls === undefined ? [] : buildCallReplies(reply.toolCalls, forConversation);
 
@@ -70,6 +73,7 @@ export function buildScriptedReplies(
     ...codeRun,
     ...computer,
     ...draw,
+    ...serverTool,
     ...buildRingReplies(reply),
     ...buildWebReplies(reply),
     ...buildGoogleReplies(reply),

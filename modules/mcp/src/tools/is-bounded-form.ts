@@ -1,34 +1,43 @@
 import type { JsonObject } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
+import { FORMS, FORM_MAPS, MAX_DEPTH } from './constants.ts';
+import { findFormPart } from './find-form-part.ts';
+import { isShallow } from './is-shallow.ts';
 
-// Whether a check against the form ends soon. A form that refers to itself, or to other parts over and
-// over, could keep nixie busy for good on a small input.
+// Whether the form is small, both as the server gave it and with each reference filled in, as whoever
+// shows it does. A form whose parts name others over and over could keep nixie busy for good. A part
+// that leads back to itself is filled in once.
 export function isBoundedForm(form: JsonObject): boolean {
-  const { $defs, definitions, ...root } = form;
-  const parts = $defs ?? definitions;
+  const { $defs: _parts, definitions: _olderParts, ...root } = form;
 
-  return isWalkable(root, { parts: isRecord(parts) ? parts : {}, open: new Set(), count: 0 });
+  // No reference may lead to a part, and nixie still reads each one at every start.
+  return isShallow(form) && isSmall(form, null) && isSmall(root, form);
 }
 
-const MAX_PARTS = 5000;
+// Counts what each reference leads to as well, when it gets the form that holds the parts.
+function isSmall(value: JsonObject, form: JsonObject | null): boolean {
+  return isWalkable(value, 0, { form, open: new Set(['#']), size: 0 });
+}
 
 interface Walk {
-  readonly parts: Readonly<Record<string, unknown>>;
+  readonly form: JsonObject | null;
 
   // The references that lead to where the walk is.
   readonly open: Set<string>;
-  count: number;
+  size: number;
 }
 
-function isWalkable(value: unknown, walk: Walk): boolean {
-  walk.count += 1;
+const MAX_SIZE = 5000;
 
-  if (walk.count > MAX_PARTS) {
+function isWalkable(value: unknown, depth: number, walk: Walk): boolean {
+  walk.size += 1;
+
+  if (walk.size > MAX_SIZE || depth > MAX_DEPTH) {
     return false;
   }
 
   if (Array.isArray(value)) {
-    return value.every((item: unknown) => isWalkable(item, walk));
+    return value.every((item: unknown) => isWalkable(item, depth + 1, walk));
   }
 
   if (!isRecord(value)) {
@@ -37,26 +46,57 @@ function isWalkable(value: unknown, walk: Walk): boolean {
 
   const ref = value['$ref'];
 
-  if (typeof ref === 'string') {
-    return isRefWalkable(ref, walk);
-  }
-
-  return Object.values(value).every((item) => isWalkable(item, walk));
+  return (
+    Object.entries(value).every(([key, item]) => isKeywordWalkable(key, item, depth + 1, walk)) &&
+    (typeof ref !== 'string' || isRefWalkable(ref, depth + 1, walk))
+  );
 }
 
-function isRefWalkable(ref: string, walk: Walk): boolean {
-  const name = /^#\/(?:\$defs|definitions)\/(?<name>[^/~%]+)$/u.exec(ref)?.groups?.['name'];
+function isKeywordWalkable(key: string, value: unknown, depth: number, walk: Walk): boolean {
+  if (FORM_MAPS.has(key) && isRecord(value)) {
+    walk.size += getWeight(Object.keys(value));
 
-  // The whole form, a part inside a part and a name with escapes have no plain target here.
-  if (name === undefined || walk.open.has(name)) {
-    return false;
+    return Object.values(value).every((form) => isWalkable(form, depth + 1, walk));
   }
 
-  walk.open.add(name);
+  if (FORMS.has(key)) {
+    return isWalkable(value, depth, walk);
+  }
 
-  const isEnding = isWalkable(walk.parts[name], walk);
+  // Any other keyword holds plain values, and one that looks like a reference is none.
+  walk.size += getWeight(value);
 
-  walk.open.delete(name);
+  return walk.size <= MAX_SIZE;
+}
+
+// A text counts for one more with each hundred characters, because a reference can repeat a long one.
+const TEXT_STEP = 100;
+
+function getWeight(value: unknown): number {
+  if (typeof value === 'string') {
+    return 1 + Math.floor(value.length / TEXT_STEP);
+  }
+
+  return typeof value === 'object' && value !== null
+    ? Object.entries(value).reduce(
+        (sum, [key, item]) => sum + Math.floor(key.length / TEXT_STEP) + getWeight(item),
+        1,
+      )
+    : 1;
+}
+
+function isRefWalkable(ref: string, depth: number, walk: Walk): boolean {
+  const part = walk.form === null || walk.open.has(ref) ? undefined : findFormPart(walk.form, ref);
+
+  if (part === undefined) {
+    return true;
+  }
+
+  walk.open.add(ref);
+
+  const isEnding = isWalkable(part, depth, walk);
+
+  walk.open.delete(ref);
 
   return isEnding;
 }

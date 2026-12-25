@@ -33,10 +33,7 @@ export async function writeEditedInput(ktx: KernelWriteTx, edited: EditedAction)
     kind: ACTION_EDITED,
     subject: { type: 'kernel.action', id: edited.actionID },
     references: edited.reads.map((target) => ({ role: 'copies' as const, target })),
-    clear: {
-      inputDigest: edited.inputDigest,
-      ...(edited.edits.some((change) => change.isPrivate === true) ? { hasPrivateLine: true } : {}),
-    },
+    clear: { inputDigest: edited.inputDigest },
     payload: {
       input: buildStoredInput(edited.installed, edited.plain),
       edits: edited.edits.map((change) => ({ ...change, path: [...change.path] })),

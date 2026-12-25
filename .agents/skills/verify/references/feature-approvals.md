@@ -2,12 +2,14 @@
 
 nixie holds a call that no rule allows, or that a rule asks about, until the user answers it. Every
 card waits on the approvals page. A card that came from a conversation also pops up over that
-conversation.
+conversation. A card that a call raised pops up on every page but the approvals page, as the
+[calls map](feature-calls.md) says.
 
 ## Sub-features
 
-- parts: `/approvals` lists the cards as "Did it happen?", "Always asks", "Routine" by task, and
-  "Put off".
+- parts: `/approvals` lists the cards as "Did it happen?", "Waiting for a tap", "Always asks",
+  "Routine" by task, and "Put off". For when a card waits for a tap, read the
+  [locked-secrets map](feature-locked-secrets.md).
 - card: each card outside "Did it happen?" is one line that opens. It has "Approve", or the action's
   own name, "Reject" and "Ask me later".
 - reject: "Reject" opens a note, and a second press sends it. "Keep it" goes back.

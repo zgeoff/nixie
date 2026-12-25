@@ -5,12 +5,14 @@ export interface ListingRetry {
   readonly retryAtMs: number;
 }
 
+// The failure in a row that makes a server unhealthy.
+export const UNHEALTHY_AFTER = 3;
 const FIRST_WAIT_MS = 60_000;
 const LONGEST_WAIT_MS = 60 * 60_000;
 
 // The wait doubles with each failure in a row.
 export function buildListingRetry(
-  previous: ListingRetry | undefined,
+  previous: ListingRetry | null,
   error: unknown,
   nowMs: number,
 ): ListingRetry {

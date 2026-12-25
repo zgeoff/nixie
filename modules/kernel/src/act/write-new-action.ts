@@ -19,7 +19,6 @@ import type { Prepared } from './run-prepare.ts';
 import type { ActDeps, ActRequest, CardContacts, FirstRuling, WaitMarks } from './types.ts';
 import { withWriteSkippingWait } from './with-write-skipping-wait.ts';
 import { writeFailed } from './write-failed.ts';
-import type { FailedAction } from './write-failed.ts';
 import { writeRuled } from './write-ruled.ts';
 import { writeRulingOutcome } from './write-ruling-outcome.ts';
 import type { RulingOutcome } from './write-ruling-outcome.ts';
@@ -203,7 +202,7 @@ function writeAfterStart(
   const before = action.before;
 
   if (before.kind === 'failed') {
-    return writeFailed(deps, ktx, { ...before, ...pickRan(action), actionID, isShared: true });
+    return writeFailed(ktx, { ...before, actionID });
   }
 
   if (before.kind === 'revoked') {
@@ -211,7 +210,7 @@ function writeAfterStart(
   }
 
   if (before.kind === 'refused') {
-    return writeRefused(ktx, actionID, action, before);
+    return writeRefused(ktx, actionID, before);
   }
 
   if (before.ruling.kind !== 'allow') {
@@ -229,37 +228,26 @@ function writeAfterStart(
   }
 
   if (before.prepared.kind === 'failed') {
-    return writeFailed(deps, ktx, { ...before.prepared, ...pickRan(action), actionID });
+    return writeFailed(ktx, { ...before.prepared, actionID });
   }
 
   return writeAtCommit(deps, ktx, { started, action, prepared: before.prepared });
 }
 
-function pickRan(action: NewAction): Pick<FailedAction, 'installed' | 'value' | 'isShared'> {
-  return { installed: action.installed, value: action.value, isShared: false };
-}
-
 function writeRefused(
   ktx: KernelWriteTx,
   actionID: ActionID,
-  action: NewAction,
   refusal: Extract<Checked, { kind: 'refused' }>,
 ): Promise<ActionResult> {
   const { reads, ...refused } = refusal;
 
   return writeSettledAs(ktx, {
     actionID,
-    result: { ...refused, actionID, ...pickPrivacy(action.installed) },
+    result: { ...refused, actionID },
     reads,
     stored: { kind: 'whole' },
     sources: reads,
   });
-}
-
-// No output says whether a result that never came is private, so an operation that may keep one private
-// keeps why it has none private too.
-function pickPrivacy(installed: InstalledOperation): { readonly isPrivate?: true } {
-  return installed.operation.isPrivate === undefined ? {} : { isPrivate: true };
 }
 
 interface HeldAction extends Pick<
@@ -293,13 +281,7 @@ async function writeHeld(
     const read = await readUses(deps, ktx, held);
 
     if (read.kind === 'failed') {
-      return writeFailed(deps, ktx, {
-        ...pickRan(action),
-        actionID,
-        isShared: true,
-        reason: read.reason,
-        reads: read.reads,
-      });
+      return writeFailed(ktx, { actionID, reason: read.reason, reads: read.reads });
     }
 
     return writeRulingOutcome(deps, ktx, {
@@ -316,15 +298,11 @@ async function writeHeld(
   }
 
   return match(checked)
-    .with({ kind: 'refused' }, (refused) => writeRefused(ktx, actionID, action, refused))
-    .with({ kind: 'failed' }, (failed) =>
-      writeFailed(deps, ktx, { ...failed, ...pickRan(action), actionID, isShared: true }),
-    )
+    .with({ kind: 'refused' }, (refused) => writeRefused(ktx, actionID, refused))
+    .with({ kind: 'failed' }, (failed) => writeFailed(ktx, { ...failed, actionID }))
     .with({ kind: 'invalid' }, (invalid) =>
-      writeFailed(deps, ktx, {
-        ...pickRan(action),
+      writeFailed(ktx, {
         actionID,
-        isShared: true,
         reason: invalid.issues.map((issue) => issue.message).join('; '),
         reads: [],
       }),
@@ -405,10 +383,9 @@ async function writeAtCommit(
   }
 
   if (judged.kind === 'failed') {
-    return writeFailed(deps, ktx, {
-      ...judged,
-      ...pickRan(action),
+    return writeFailed(ktx, {
       actionID,
+      reason: judged.reason,
       reads: [...prepared.reads, ...judged.reads],
     });
   }
