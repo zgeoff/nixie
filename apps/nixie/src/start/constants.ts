@@ -157,13 +157,13 @@ export const NOTICE_WAITS = { presenceSeconds: 120, batchSeconds: 30 } as const;
 // Where the packages of widgets come from, unless a setting names another registry.
 export const PACKAGE_REGISTRY = 'https://registry.npmjs.org';
 
-// The tools that cost money for every use, each with the dollars it may cost until you change them.
-// A tool shows on the page with its allowance before its feature is in.
+// The tools that cost money for every use, each with its label. A tool shows on the page before its
+// feature is in.
 export const PAID_TOOLS = {
-  'web.search': { label: 'Web search', day: 5, month: 50 },
-  'images.draw': { label: 'Drawing', day: 2, month: 20 },
-  'recordings.ask': { label: 'Listening to recordings', day: 1, month: 10 },
-  'calls.minute': { label: 'Calls', day: 5, month: 50 },
+  'web.search': 'Web search',
+  'images.draw': 'Drawing',
+  'recordings.ask': 'Listening to recordings',
+  'calls.minute': 'Calls',
 } as const;
 
 // Where the rate of the second currency comes from until you name another site.

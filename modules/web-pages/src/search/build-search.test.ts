@@ -121,64 +121,18 @@ test('it offers search only while it has a key', async () => {
   ]);
 });
 
-test('it refuses once the day has used up its searches, and works again on the next day', async () => {
-  const ctx = await startWebHost({ settings: { searchesADay: 1 } });
-
-  await ctx.connect();
-  await ctx.askIndex({ query: 'tides' });
-
-  const refused = await ctx.askIndex({ query: 'moon' });
-
-  await ctx.advance(24 * 60 * 60_000);
-
-  const found = await ctx.askIndex({ query: 'moon' });
-
-  expect([refused, found]).toMatchObject([
-    {
-      refusal: { kind: 'day-used', today: '1970-01-01', startsAgain: '1970-01-02' },
-      sentence:
-        'Web search has made as many searches as it may today. It works again on 2 January.',
-    },
-    { kind: 'done' },
-  ]);
-});
-
-test('it refuses when its allowance has no room, and says when it works again', async () => {
+test('it charges nothing for a search of no thread', async () => {
   const ctx = await startWebHost();
 
   await ctx.connect();
 
-  ctx.state.room = { kind: 'no-room', period: 'day', resetsOn: '1970-01-02' };
+  ctx.state.transcriptID = null;
 
   const found = await ctx.askIndex({ query: 'tides' });
 
-  expect([found, ctx.requests]).toMatchObject([
-    {
-      refusal: { kind: 'no-room' },
-      sentence: 'budget reached: web.search-day. Resets at midnight.',
-    },
+  expect([found, ctx.charges, ctx.requests]).toMatchObject([
+    { refusal: { kind: 'started-afresh' } },
     [],
-  ]);
-});
-
-test('it sends no search when the last room of its allowance goes before the charge', async () => {
-  const ctx = await startWebHost({
-    paid: {
-      readRoom: () => Promise.resolve({ kind: 'room' }),
-      charge: () => Promise.resolve({ kind: 'no-room', period: 'day', resetsOn: '1970-01-02' }),
-      settle: () => Promise.resolve(),
-    },
-  });
-
-  await ctx.connect();
-
-  const found = await ctx.askIndex({ query: 'tides' });
-
-  expect([found, ctx.requests]).toMatchObject([
-    {
-      refusal: { kind: 'no-room' },
-      sentence: 'budget reached: web.search-day. Resets at midnight.',
-    },
     [],
   ]);
 });
