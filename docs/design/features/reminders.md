@@ -29,7 +29,7 @@ await you.act('reminders.forget', { reminderID });
 export function createReminders(options: ReminderOptions) {
   const kit = defineFeature<RemindersTables>()({
     name: 'reminders',
-    subjects: { reminder: { shortIDPrefix: 'rem' } },
+    subjects: { reminder: { shortIDPrefix: 'rem', forget: 'plain' } },
     migrations: REMINDER_MIGRATIONS,
     uses: {
       messages: threads.messages.use({ due: reminderDue }),
@@ -59,7 +59,8 @@ and a task does work on a thread of its own.
 So a note for the conversation at a time is always a reminder, whether it repeats or not. The texts
 of the two tools have to say so, because nothing refuses the other way: a trigger on a time can
 still wake the conversation. The assistant needs the same grant to start a task at a time. The words
-that `reminders_set` and `reminders_list` have today send every repeat to `triggers_set`.
+that `reminders_set` and `reminders_list` have today send every repeat to `triggers_set` and
+`triggers_list`.
 
 ## What changes from v1, and why
 
@@ -126,7 +127,12 @@ Everything else stays as in v1. These are easy to overlook:
 const reminder = tx.newSubject('reminders.reminder');
 const timer = { key: reminder.id, payload: {}, copies: [reminder] };
 
-await tx.append({ kind: 'reminders.set', subject: reminder, payload: { name, note, when } });
+await tx.append({
+  kind: 'reminders.set',
+  subject: reminder,
+  copies: [],
+  payload: { name, note, when },
+});
 
 await ('at' in when
   ? kit.uses.due.at(tx.wired, { ...timer, dueAtMs: when.at })
@@ -141,7 +147,7 @@ await kit.uses.messages.deliver(tx.wired, options.threadID, 'due', {
   dueAtMs: due.dueAtMs,
 });
 
-await tx.append({ kind: 'reminders.delivered', subject: reminder, payload: {} });
+await tx.append({ kind: 'reminders.delivered', subject: reminder }); // it has no words
 ```
 
 ### Wiring

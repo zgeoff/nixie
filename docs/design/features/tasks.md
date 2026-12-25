@@ -329,8 +329,8 @@ interface WorkRow { // NEW, in tasks
     text: string | null; atMs: number }[];
 }
 
-// PassedTime is what readPassed gives. The two new reasons are tasks' own.
-type Passed = Omit<PassedTime, 'reason'> & { reason: PassedTime['reason'] | 'held' | 'working' };
+// readPassed gives PassedTime, a type of timers, without its key. The two new reasons are tasks' own.
+type Passed = Omit<PassedTime, 'key' | 'reason'> & { reason: PassedTime['reason'] | 'held' | 'working' };
 
 // tasks.runs
 { taskID?; outcome?: 'done' | 'failed' | 'stopped'; since?: Time; cursor?: string }

@@ -75,7 +75,7 @@ export function createImages(options: ImagesOptions) {
   const kit = defineFeature<ImagesTables>()({
     name: 'images',
     subjects: {
-      image: { shortIDPrefix: 'img' },
+      image: { shortIDPrefix: 'img', forget: 'plain' },
       // A setting and a connection hold no words of yours, and a forget would leave a key behind.
       settings: { shortIDPrefix: 'ims', forget: 'never' },
       connection: { shortIDPrefix: 'imc', forget: 'never' },
@@ -170,7 +170,7 @@ const images = createImages({
   isOwner,
   isCodeFile: codeRuns.isCodeFile, // NEW in modules/code
   paid: spending.paidFor('images.draw'),
-  clock: options.clock,
+  clock: parts.clock,
 });
 
 // The screens feature gets images.library, so a saved preview goes into the library.
@@ -222,6 +222,7 @@ const draw = kit.operation({
       widensAccess: false,
       destinations: [{ kind: 'host', id: plan.host }],
       effects: plan.hasPhoto ? ['images.draw', 'images.send-photo'] : ['images.draw'],
+      uses: [],
       price: plan.dollars,
     };
   },
@@ -238,7 +239,8 @@ const draw = kit.operation({
     attempt: async (intent, context) => {
       const pictures = await readSources(kit.uses.files, intent, context); // readOwn, then pad
 
-      // Up to 3 tries. One that still fails with no charge throws SendRefusedError.
+      // Up to 3 tries. One that still fails with no charge throws SendRefusedError
+      // with changed: 'nothing'.
       const reply = await drawWithRetries(
         pickProvider(options.providers, intent),
         toDrawRequest(intent, pictures),

@@ -32,7 +32,7 @@ export function createMail(options: MailOptions) {
   const kit = defineFeature<MailTables>()({
     name: 'mail',
     subjects: {
-      mail: { shortIDPrefix: 'mai' },
+      mail: { shortIDPrefix: 'mai', forget: 'plain' },
       thread: { shortIDPrefix: 'mth', forget: 'never' }, // it holds no words
       mailbox: { shortIDPrefix: 'mbx', forget: 'never' }, // mail.disconnect ends it
     },
@@ -200,6 +200,7 @@ impact: async (input, tx) => ({
   destinations: input.to.map((id) => ({ kind: 'address', id: id.toLowerCase() })),
   contacts: await readOrigins(tx), // the service's own, and each it reported later
   uses: [await readMailbox(tx)], // so a disconnected mailbox holds the mail
+  price: 0,
   effects: ['mail.send'], // for a reply too, so one rule covers both
 }),
 apply: async (tx, input) => {
@@ -249,8 +250,8 @@ send: {
   only you can say that it went, the time counts from your answer, because `record` isn't told when
   that attempt began.
 - **Before it sends**, an attempt compares `intent.to` with `context.destinations`, reads each file,
-  and checks that the original of a reply still stands. If one fails, it throws `SendRefusedError`,
-  and nothing goes.
+  and checks that the original of a reply still stands. If one fails, it throws `SendRefusedError`
+  with `changed: 'nothing'`, and nothing goes.
 - **When nobody can tell whether it went**, the probe looks for the Message-ID in the sent mail,
   then in the drafts that were submitted. If it finds none, nixie asks you once. "Send it again"
   reuses the draft and never submits a mail twice.
@@ -331,9 +332,9 @@ a `PlaceRefusedError`, because no rule has judged it.
 
 1. The poll meets it first. When the host fits a suffix, the poll saves it as `mail.origin-found`
    and ends the round. The next round names it in `reaches`, and the rules judge it as a read.
-2. A send never saves one. It turns the refusal into a `SendRefusedError` that can clear, so the
-   mail tries again and names the saved host in its `contacts`. If you approved the mail on a card,
-   you are asked once more.
+2. A send never saves one. It turns the refusal into a `SendRefusedError` with `changed: 'nothing'`
+   and `canClear: true`, so the mail tries again and names the saved host in its `contacts`. If you
+   approved the mail on a card, you are asked once more.
 3. Any other host stays refused, and the token is never sent to it.
 
 ### Connecting
