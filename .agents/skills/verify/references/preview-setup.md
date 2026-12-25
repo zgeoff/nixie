@@ -43,9 +43,9 @@ Ask your caller for these two values, and pass both to every `bun verify` comman
 Each preview has $2 to spend on the real model, counted for the day and for the month in UTC.
 Deploying a pushed commit empties the preview's data and starts a new $2.
 
-Once the $2 is spent, each turn fails with no reply, and the conversation shows
-`the loop step failed: model_auth`, as it does for a refused credential. `action reset-data` keeps
-the spend. To go on, push a commit and run `bun verify attach --restart`.
+Once the $2 is spent, a turn fails with no reply, and the conversation says that the model
+provider's quota is reached. "Retry" meets the same limit, and `action reset-data` keeps the spend.
+To go on, push a commit and run `bun verify attach --restart`.
 
 ## Empty the data
 

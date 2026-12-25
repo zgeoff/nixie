@@ -220,6 +220,21 @@ test.each([
     error: 'auth',
   },
   {
+    name: 'a Claude plan behind a gateway at its spending limit',
+    profile: { credential: { kind: 'claude_plan' as const } },
+    status: 403,
+    body: {
+      type: 'error',
+      error: {
+        type: 'limit_reached',
+        counter: 'route_day',
+        route: 'allotment',
+        message: 'no more today',
+      },
+    },
+    error: 'quota',
+  },
+  {
     name: 'an OpenAI API key',
     profile: { api: 'openai-responses' as const, model: 'gpt-6.2-sol' },
     status: 400,
