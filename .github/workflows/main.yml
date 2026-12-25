@@ -67,6 +67,10 @@ jobs:
       - name: Pull the image the tests run their containers from
         run: bun run --silent ci:test-docker:pull-image
 
+      # the computer runs each command in a user namespace of its own, which Ubuntu's AppArmor refuses
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
       - name: Docker tests
         run: bun run test:docker
 
@@ -122,6 +126,10 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
 
+      # the computer's tests drive the Chromium that its image carries, not the runner's Chrome
+      - name: Install the computer's browser
+        run: bun run --silent ci:install-browser
+
       - name: Browser tests
         run: bun run test:browser
 
@@ -162,8 +170,9 @@ jobs:
         if: failure()
         run: sudo journalctl -u imp-host --no-pager -n 500
 
-  # The nixie image, built once and pushed by digest to the job's own registry, then sized, installed,
-  # restarted and refused a wrong key against throwaway data. Nothing leaves the runner.
+  # Each image that a release ships, built once and pushed by digest to the job's own registry, then
+  # sized and checked. The nixie image is installed, restarted and refused a wrong key against
+  # throwaway data, and the Compose recipe runs on the images. Nothing leaves the runner.
   images:
     needs: [pick-tests, checks]
     if: ${{ fromJSON(needs.pick-tests.outputs.runs)['images'] }}
@@ -198,34 +207,6 @@ jobs:
         with:
           driver-opts: network=host
 
-      - name: Build the nixie image
-        id: nixie
-        uses: ./.github/actions/build-image
-        with:
-          repository: localhost:5000/nixie
-          dockerfile: apps/nixie/Dockerfile
-          cache-scope: nixie
-
-      # within its budget in scripts/images/image-size-budgets.ts
-      - name: Check the nixie image size
-        env:
-          IMAGE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
-        run: bun run --silent ci:images:check-image-size nixie
-
-      - name: Check that the nixie image installs, restarts and delivers on throwaway data
-        env:
-          NIXIE_IMAGE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
-        run: bun run --silent ci:images:check-nixie-image
-
-      # the next step's tests skip themselves with no model, so this one fails when it copies none
-      - name: Copy the search model out of the nixie image
-        env:
-          NIXIE_IMAGE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
-        run: bun run --silent ci:images:copy-encoder
-
-      - name: Run the encoder's tests on the model that ships
-        run: bun run --silent ci:images:check-encoder
-
       - name: Build the code image
         id: code
         uses: ./.github/actions/build-image
@@ -239,20 +220,6 @@ jobs:
         env:
           IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
         run: bun run --silent ci:images:check-image-size code
-
-      # a sandbox starts its container from an image the Docker daemon holds, so pull the digest first
-      - name: Pull the code image
-        env:
-          NIXIE_CODE_IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
-        run: docker pull "$NIXIE_CODE_IMAGE"
-
-      - name: Pull the image the other Docker tests run their containers from
-        run: bun run --silent ci:test-docker:pull-image
-
-      - name: Run the code runs' Docker tests on the code image
-        env:
-          NIXIE_CODE_IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
-        run: bun run --silent ci:images:check-code-image
 
       - name: Build the computer image
         id: computer
@@ -268,16 +235,6 @@ jobs:
           IMAGE: localhost:5000/nixie-computer@${{ steps.computer.outputs.digest }}
         run: bun run --silent ci:images:check-image-size computer
 
-      - name: Pull the computer image
-        env:
-          NIXIE_COMPUTER_IMAGE: localhost:5000/nixie-computer@${{ steps.computer.outputs.digest }}
-        run: docker pull "$NIXIE_COMPUTER_IMAGE"
-
-      - name: Run the desktop's Docker tests on the computer image
-        env:
-          NIXIE_COMPUTER_IMAGE: localhost:5000/nixie-computer@${{ steps.computer.outputs.digest }}
-        run: bun run --silent ci:images:check-computer-image
-
       - name: Build the image that draws previews
         id: draw
         uses: ./.github/actions/build-image
@@ -292,6 +249,71 @@ jobs:
           IMAGE: localhost:5000/nixie-draw@${{ steps.draw.outputs.digest }}
         run: bun run --silent ci:images:check-image-size draw
 
+      # after the three sandbox images, whose digests it carries as the defaults of NIXIE_CODE_IMAGE,
+      # NIXIE_COMPUTER_IMAGE and NIXIE_RENDER_IMAGE
+      - name: Build the nixie image
+        id: nixie
+        uses: ./.github/actions/build-image
+        with:
+          repository: localhost:5000/nixie
+          dockerfile: apps/nixie/Dockerfile
+          cache-scope: nixie
+          build-args: |
+            CODE_IMAGE=localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
+            COMPUTER_IMAGE=localhost:5000/nixie-computer@${{ steps.computer.outputs.digest }}
+            RENDER_IMAGE=localhost:5000/nixie-draw@${{ steps.draw.outputs.digest }}
+
+      # within its budget in scripts/images/image-size-budgets.ts
+      - name: Check the nixie image size
+        env:
+          IMAGE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
+        run: bun run --silent ci:images:check-image-size nixie
+
+      - name: Check that the nixie image installs, restarts and delivers on throwaway data
+        env:
+          NIXIE_IMAGE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
+          CODE_IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
+          COMPUTER_IMAGE: localhost:5000/nixie-computer@${{ steps.computer.outputs.digest }}
+          RENDER_IMAGE: localhost:5000/nixie-draw@${{ steps.draw.outputs.digest }}
+        run: bun run --silent ci:images:check-nixie-image
+
+      # the next step's tests skip themselves with no model, so this one fails when it copies none
+      - name: Copy the search model out of the nixie image
+        env:
+          NIXIE_IMAGE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
+        run: bun run --silent ci:images:copy-encoder
+
+      - name: Run the encoder's tests on the model that ships
+        run: bun run --silent ci:images:check-encoder
+
+      # a sandbox starts its container from an image the Docker daemon holds, so pull the digest first
+      - name: Pull the code image
+        env:
+          NIXIE_CODE_IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
+        run: docker pull "$NIXIE_CODE_IMAGE"
+
+      - name: Pull the image the other Docker tests run their containers from
+        run: bun run --silent ci:test-docker:pull-image
+
+      - name: Run the code runs' Docker tests on the code image
+        env:
+          NIXIE_CODE_IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
+        run: bun run --silent ci:images:check-code-image
+
+      - name: Pull the computer image
+        env:
+          NIXIE_COMPUTER_IMAGE: localhost:5000/nixie-computer@${{ steps.computer.outputs.digest }}
+        run: docker pull "$NIXIE_COMPUTER_IMAGE"
+
+      # the computer runs each command in a user namespace of its own, which Ubuntu's AppArmor refuses
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Run the desktop's Docker tests on the computer image
+        env:
+          NIXIE_COMPUTER_IMAGE: localhost:5000/nixie-computer@${{ steps.computer.outputs.digest }}
+        run: bun run --silent ci:images:check-computer-image
+
       - name: Pull the image that draws previews
         env:
           NIXIE_RENDER_IMAGE: localhost:5000/nixie-draw@${{ steps.draw.outputs.digest }}
@@ -301,6 +323,48 @@ jobs:
         env:
           NIXIE_RENDER_IMAGE: localhost:5000/nixie-draw@${{ steps.draw.outputs.digest }}
         run: bun run --silent ci:images:check-draw-image
+
+      - name: Build the backup image
+        id: backup
+        uses: ./.github/actions/build-image
+        with:
+          repository: localhost:5000/nixie-backup
+          dockerfile: apps/backup-job/Dockerfile
+          cache-scope: backup
+
+      # within its budget in scripts/images/image-size-budgets.ts
+      - name: Check the backup image size
+        env:
+          IMAGE: localhost:5000/nixie-backup@${{ steps.backup.outputs.digest }}
+        run: bun run --silent ci:images:check-image-size backup
+
+      - name: Check that the backup image runs its pinned restic and the job
+        env:
+          BACKUP: localhost:5000/nixie-backup@${{ steps.backup.outputs.digest }}
+        run: bun run --silent ci:images:check-backup-image
+
+      # the Compose recipe, on the images that this job built
+      - name: Write the recipe with the built images
+        env:
+          RECIPE_DIR: ${{ runner.temp }}/recipe
+          NIXIE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
+          BACKUP: localhost:5000/nixie-backup@${{ steps.backup.outputs.digest }}
+        run: bun run --silent ci:compose:write-pinned-recipe
+
+      - name: Check that the backup credentials stay apart
+        env:
+          RECIPE_DIR: ${{ runner.temp }}/recipe
+        run: bun run --silent ci:compose:check-backup-credentials
+
+      - name: Check that the recipe installs, signs in, backs up and restarts
+        env:
+          RECIPE_DIR: ${{ runner.temp }}/recipe
+        run: bun run --silent ci:compose:check-recipe
+
+      - name: Show the recipe's logs
+        if: failure()
+        working-directory: ${{ runner.temp }}
+        run: docker compose --project-directory recipe logs --no-color
 
   # Starts the preview recipe as a preview's host starts it, waits until each service is healthy,
   # then checks nixie through the preview's one origin: its health, its client's page, a sign-in and

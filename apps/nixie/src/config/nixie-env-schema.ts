@@ -182,11 +182,13 @@ const clockTime = buildSetting('must be a time on a 24-hour clock, such as 18:00
 );
 
 export const nixieEnvSchema = z.object({
+  NIXIE_CONFIG_PATH: text,
   NIXIE_DATA_PATH: text,
   NIXIE_ROOT_KEY_PATH: text,
   NIXIE_OWNER_ZONE: zone.default('UTC'),
   NIXIE_OWNER_NAME: text,
   NIXIE_WAKE_AFTER: duration,
+  NIXIE_OUTAGE_NOTICE_MINUTES: minutes,
   NIXIE_PASSKEY_WINDOW_MINUTES: minutes,
   NIXIE_NOTEBOOK_MAX_NOTES: maxNotes,
   NIXIE_NOTEBOOK_NOTE_CHARS: noteChars,

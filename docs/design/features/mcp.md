@@ -2,9 +2,9 @@
 
 You connect an outside tool server that speaks the Model Context Protocol (MCP), such as one that
 runs a greenhouse, and the assistant and its tasks can use its tools beside nixie's own. Your rules,
-cards, task limits and activity treat `garden.dig` like any other action. Its reads never ask, and a
-change asks you until a rule allows it. Connecting a server means that you trust it, so nixie
-believes what the server says about each tool, and tells you when its tools change.
+cards and activity treat `garden.dig` like any other action. Its reads never ask, and a change asks
+you until a rule allows it. Connecting a server means that you trust it, so nixie believes what the
+server says about each tool, and tells you when its tools change.
 
 ## The whole feature in code
 

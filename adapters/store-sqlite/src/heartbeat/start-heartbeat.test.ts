@@ -66,14 +66,14 @@ test('it tells the next start of the time since its last write', async () => {
 
   ctx.clock.advance(20 * 60_000);
 
-  const outage = await readOutage(ctx.dataPath, ctx.clock.now());
+  const outage = await readOutage(ctx.dataPath, ctx.clock.now(), 10 * 60_000);
 
   expect(outage).toStrictEqual({ fromMs: Number(lastText), toMs: ctx.clock.now() });
 });
 
 test('it tells of no outage when no nixie ran before', async () => {
   const ctx = await setupTest();
-  const outage = await readOutage(ctx.dataPath, ctx.clock.now());
+  const outage = await readOutage(ctx.dataPath, ctx.clock.now(), 10 * 60_000);
 
   expect(outage).toBeNull();
 });

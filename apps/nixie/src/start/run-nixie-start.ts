@@ -165,6 +165,8 @@ interface OpenHost {
   readonly nixie: NixieHost;
 }
 
+const DEFAULT_OUTAGE_NOTICE_MINUTES = 10;
+
 // Opens the store and the host on it, or logs why not and returns null, with the store closed.
 async function openHost(
   io: CommandIO,
@@ -190,7 +192,11 @@ async function openHost(
     return null;
   }
 
-  const outage = await readOutage(settings.dataPath, deps.clock.now());
+  const outage = await readOutage(
+    settings.dataPath,
+    deps.clock.now(),
+    (settings.outageNoticeMinutes ?? DEFAULT_OUTAGE_NOTICE_MINUTES) * 60_000,
+  );
 
   // Hold the store before the model opens, so a refused store never reaches the sandbox runtime.
   const opened = await openInstalledStore(settings, deps);

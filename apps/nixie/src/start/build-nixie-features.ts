@@ -119,7 +119,10 @@ export function buildNixieFeatures(
   });
 
   const searching = buildNixieSearch(parts.encoder ?? null, parts.ownerName ?? null, log);
-  const places = buildNixiePlaces(actors);
+
+  // The browser that the assistant drives could be showing your places page.
+  const readIsActing = (): Promise<boolean> => Promise.resolve(computer.readIsActing());
+  const places = buildNixiePlaces(actors, readIsActing);
   const ruleSettings = parts.ruleSettings ?? RULE_SETTINGS;
 
   const ruling = createRules({

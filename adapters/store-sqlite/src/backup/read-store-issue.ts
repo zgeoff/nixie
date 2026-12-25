@@ -7,6 +7,7 @@ import { DatabaseError } from '../sqlite/database-error.ts';
 import { isDamageError } from '../sqlite/is-damage-error.ts';
 import { isSystemError } from './is-system-error.ts';
 import type { readEveryByte } from './read-every-byte.ts';
+import { readLengthIssue } from './read-length-issue.ts';
 
 // Why the file in place can never give its keys, or null when it may. It changes nothing in the file
 // or its log, because an open for writing turns an empty file into a new database. It leaves a
@@ -34,6 +35,16 @@ export async function readStoreIssue(
 
   if (statSync(storePath).size === 0) {
     return 'the file is empty';
+  }
+
+  // A log that holds writes may hold the pages that the file lacks, as a kill part way through
+  // moving them leaves it. A file that is too long still gives every key.
+  if (!hasLog || statSync(logPath).size === 0) {
+    const lengthIssue = readLengthIssue(storePath);
+
+    if (lengthIssue?.kind === 'short') {
+      return lengthIssue.reason;
+    }
   }
 
   return readTablesIssue(storePath, hasLog);

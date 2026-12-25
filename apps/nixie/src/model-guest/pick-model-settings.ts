@@ -62,14 +62,6 @@ export type PickedModelSettings =
   | { readonly kind: 'set'; readonly settings: NixieModelSettings };
 
 const SANDBOX_REQUIRED = ['NIXIE_IMPD_URL', 'NIXIE_IMPD_TOKEN_PATH', 'NIXIE_MODEL_IMAGE'] as const;
-
-// The images that need the sandboxes, and what each does.
-const IMAGES_IN_SANDBOXES = [
-  { name: 'NIXIE_CODE_IMAGE', does: "runs the model's code" },
-  { name: 'NIXIE_COMPUTER_IMAGE', does: "runs the assistant's computer" },
-  { name: 'NIXIE_RENDER_IMAGE', does: 'draws previews of your screens' },
-] as const;
-
 const REQUIRED = ['NIXIE_MODEL', 'NIXIE_MODEL_EFFORT', ...SANDBOX_REQUIRED] as const;
 
 // What nixie holds itself about each provider that it knows.
@@ -108,22 +100,24 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
   };
 
   if (api === undefined) {
-    const canRun = SANDBOX_REQUIRED.every((name) => settings[name] !== undefined);
+    const unset = SANDBOX_REQUIRED.filter((name) => settings[name] === undefined);
 
-    if (canRun) {
-      return {
-        kind: 'set',
-        settings: { choice: null, home: null, homeModels, keyPath: null, ...sandbox },
-      };
+    const hasHost =
+      settings.NIXIE_IMPD_URL !== undefined || settings.NIXIE_IMPD_TOKEN_PATH !== undefined;
+
+    // A release's image names every sandbox image itself, so an image alone asks for no model.
+    if (!hasHost) {
+      return { kind: 'none' };
     }
 
-    const unusable = IMAGES_IN_SANDBOXES.find((image) => settings[image.name] !== undefined);
-
-    return unusable === undefined
-      ? { kind: 'none' }
+    return unset.length === 0
+      ? {
+          kind: 'set',
+          settings: { choice: null, home: null, homeModels, keyPath: null, ...sandbox },
+        }
       : {
           kind: 'invalid',
-          issue: `${unusable.name} ${unusable.does}, so set ${SANDBOX_REQUIRED.join(', ')} too, or unset ${unusable.name}`,
+          issue: `a sandbox host needs all of ${SANDBOX_REQUIRED.join(', ')}, so set ${unset.join(', ')} too`,
         };
   }
 
