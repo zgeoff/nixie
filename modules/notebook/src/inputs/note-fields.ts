@@ -57,7 +57,7 @@ export const noteFields = {
   linkTarget: field
     .subject()
     .describe(
-      'What the link points at, by its ID: a note, a memory, a message or any other record that has one, such as mem_7k2p.',
+      'What the link points at, by its ID: a note, a memory, a moment, a message or a tool use, such as mem_7k2p. A retired note takes no new link.',
     ),
   reason: buildLineField(MAX_REASON_CHARS).describe(
     'Why the note relates, one line of up to 200 characters, such as "same landlord". A related link needs one. Leave it out for no reason.',

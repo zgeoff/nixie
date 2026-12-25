@@ -12,6 +12,7 @@ export { notebook, type NotebookFeature } from './notebook.ts';
 
 export type {
   DescribeRecord,
+  LinkTargets,
   LinkType,
   LinksTo,
   NoteText,

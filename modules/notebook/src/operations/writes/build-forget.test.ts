@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import { forgetAndReadTraces } from '@heynixie/kernel/test-utils';
 import { startNotebookTestHost } from '../../test-utils/start-notebook-test-host.ts';
 
-async function setupTest(options: Parameters<typeof startNotebookTestHost>[0] = {}) {
-  const ctx = await startNotebookTestHost(options);
+async function setupTest() {
+  const ctx = await startNotebookTestHost();
   const note = await ctx.asAssistant('notebook.write', { title: 'Beds', body: 'GARDENWORDS here' });
 
   await ctx.asAssistant('notebook.edit', { noteID: note.noteID, append: ' Weed.' });
@@ -114,14 +114,11 @@ test('it tells the assistant that the user forgot a note, by its short ID alone'
   }).toStrictEqual({ shortID: true, owner: true, title: false, noteID: false });
 });
 
-test.each([
-  ['the assistant forgets it', {}, 'asAssistant'],
-  ['telling is off', { tellsForgets: false }, 'asOwner'],
-] as const)('it tells the assistant nothing when %s', async (_what, options, as) => {
-  const ctx = await setupTest(options);
+test('it tells the assistant nothing when the assistant forgets a note', async () => {
+  const ctx = await setupTest();
   const before = await ctx.readThreadPayloads();
 
-  await ctx[as]('notebook.forget', { noteID: ctx.note.noteID });
+  await ctx.asAssistant('notebook.forget', { noteID: ctx.note.noteID });
 
   const after = await ctx.readThreadPayloads();
 

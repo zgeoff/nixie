@@ -5,7 +5,6 @@ const version = z.int();
 // Every refusal of the notebook. An operation takes the ones it needs.
 export const noteRefusals = {
   notFound: z.strictObject({ kind: z.literal('not-found') }),
-  damaged: z.strictObject({ kind: z.literal('damaged') }),
   unchanged: z.strictObject({ kind: z.literal('unchanged') }),
   bodyAndChanges: z.strictObject({ kind: z.literal('body-and-changes') }),
   versionRequired: z.strictObject({ kind: z.literal('version-required') }),
@@ -39,7 +38,6 @@ export const noteRefusals = {
 
 export const editRefusal = z.union([
   noteRefusals.notFound,
-  noteRefusals.damaged,
   noteRefusals.unchanged,
   noteRefusals.bodyAndChanges,
   noteRefusals.versionRequired,
@@ -55,7 +53,6 @@ export type EditRefusal = z.infer<typeof editRefusal>;
 
 export const linkRefusal = z.union([
   noteRefusals.notFound,
-  noteRefusals.damaged,
   noteRefusals.noItem,
   noteRefusals.noTarget,
   noteRefusals.selfLink,

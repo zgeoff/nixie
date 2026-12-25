@@ -10,12 +10,16 @@ import userEvent from '@testing-library/user-event';
 import { collectWatchedOperations } from '../../system/modules/collect-watched-operations.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
+import { buildNotebookModule } from './build-notebook-module.tsx';
 import { NOTEBOOK_READS } from './constants.ts';
-import { notebookModule } from './notebook-module.tsx';
 import { buildMockReadNote } from './test-utils/build-mock-read-note.ts';
 
 function setupTest(path: string) {
   const root = createRootRoute();
+
+  const notebook = buildNotebookModule({
+    linkedRecords: [{ type: 'memory.item', words: 'a memory', to: '/memory' }],
+  });
 
   const stub = buildStubNixie({
     'kernel.actors': [],
@@ -24,7 +28,7 @@ function setupTest(path: string) {
 
   const router = createRouter({
     history: createMemoryHistory({ initialEntries: [path] }),
-    routeTree: root.addChildren([...(notebookModule.routes?.(root) ?? [])]),
+    routeTree: root.addChildren([...(notebook.routes?.(root) ?? [])]),
   });
 
   return { ...stub, router };
@@ -70,15 +74,70 @@ test('it reads the broken links at an address of their own', async () => {
   expect(ctx.calls[0]?.input).toStrictEqual({ showPrivate: true });
 });
 
+test('it names a broken link by the words the distribution gives its record', async () => {
+  const ctx = setupTest('/notebook/check');
+
+  ctx.updateValue('notebook.list-broken-links', {
+    links: [
+      {
+        type: 'cites',
+        item: null,
+        reason: null,
+        fromNoteID: 'note-1',
+        title: 'Garden plan',
+        editedAtMs: 0,
+        isPrivate: false,
+        to: { type: 'memory.item', id: 'memory-1' },
+      },
+    ],
+    total: 1,
+  });
+
+  const rendered = render(<RouterProvider router={ctx.router} />, { nixie: ctx.nixie });
+
+  await expect(rendered.findByText('links to a memory that is gone')).resolves.toBeVisible();
+});
+
+test('it opens a linked record at the page the distribution gives it', async () => {
+  const ctx = setupTest('/notebook/note-1');
+
+  ctx.updateValue(
+    'notebook.read',
+    buildMockReadNote({
+      links: [
+        {
+          type: 'related',
+          item: null,
+          reason: null,
+          to: { type: 'memory.item', id: 'memory-1' },
+          title: 'The frost comes in October',
+          isGone: false,
+          isPrivate: false,
+        },
+      ],
+    }),
+  );
+
+  const rendered = render(<RouterProvider router={ctx.router} />, { nixie: ctx.nixie });
+
+  const memory = await rendered.findByRole('link', { name: 'The frost comes in October' });
+
+  expect(memory).toHaveAttribute('href', '/memory');
+});
+
 test('it forgets a note through the notebook, which tells the assistant', () => {
-  expect(notebookModule.forgets?.({ type: 'notebook.note', id: 'note-1' })).toStrictEqual({
+  const notebook = buildNotebookModule({ linkedRecords: [] });
+
+  expect(notebook.forgets?.({ type: 'notebook.note', id: 'note-1' })).toStrictEqual({
     operation: 'notebook.forget',
     input: { noteID: 'note-1' },
   });
 });
 
 test('it reads the notebook again after a forget anywhere', () => {
-  expect(collectWatchedOperations(notebookModule.watches ?? [], 'events.erased')).toStrictEqual([
+  const notebook = buildNotebookModule({ linkedRecords: [] });
+
+  expect(collectWatchedOperations(notebook.watches ?? [], 'events.erased')).toStrictEqual([
     ...NOTEBOOK_READS,
   ]);
 });

@@ -69,11 +69,10 @@ async function setupTest(data: V1NotebookSource, forgottenAtMs: number | null) {
     isOwner: (actor) => actor.id === owner.id,
     threadID: 'home',
     ownerName: 'robin',
-    tellsForgets: false,
     describeRecord: () => Promise.resolve(null),
     readThreadModel: () => Promise.resolve(null),
     readZone: () => Promise.resolve('UTC'),
-    mayBeDisputed: [MEMORY_ITEM_TYPE],
+    linksTo: { memory: [MEMORY_ITEM_TYPE], moment: [], event: [] },
     maxNotes: 250,
     noteChars: 50_000,
   });

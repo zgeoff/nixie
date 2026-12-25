@@ -5,10 +5,6 @@ import type { NoteRefusal } from './note-refusals.ts';
 export function describeNoteRefusal(refusal: NoteRefusal): string {
   return match(refusal)
     .with({ kind: 'not-found' }, () => 'There is no note with that ID.')
-    .with(
-      { kind: 'damaged' },
-      () => "The note can't be read, so nothing changed. It can still be forgotten.",
-    )
     .with({ kind: 'unchanged' }, () => 'The note says that already, so nothing changed.')
     .with(
       { kind: 'body-and-changes' },
@@ -71,13 +67,13 @@ export function describeNoteRefusal(refusal: NoteRefusal): string {
     .with({ kind: 'no-part' }, (missing) => `The note has only ${formatParts(missing.parts)}.`)
     .with(
       { kind: 'no-target' },
-      () => 'There is no record with that ID to link to, or it was forgotten.',
+      () => 'There is nothing with that ID to link to. It was forgotten, or it is a retired note.',
     )
     .with({ kind: 'self-link' }, () => "A note can't link to itself.")
     .with(
       { kind: 'wrong-target' },
       () =>
-        'That link type takes another target: part-of takes a note, and supersedes and disputes take a note or a memory.',
+        'That link type takes another target. part-of takes a note, supersedes and disputes take a note or a memory, and cites and related take a moment, a message or a tool use too.',
     )
     .with({ kind: 'reason-required' }, () => 'A related link needs a reason.')
     .with({ kind: 'loop' }, () => "A note can't be part of itself through other notes.")

@@ -6,7 +6,7 @@ import { CHANGES_NOTES, LINKS_TO_ROLE, NOTE_SUBJECT_TYPE, UNLINKED_KIND } from '
 import { unlinkInput } from '../../inputs/link-input.ts';
 import type { UnlinkInput } from '../../inputs/link-input.ts';
 import { readSameLink } from '../../links/read-same-link.ts';
-import { readNoteRow } from '../../reads/read-note-row.ts';
+import { readNote } from '../../reads/read-note.ts';
 import { describeNoteRefusal } from '../../refusals/describe-note-refusal.ts';
 import { noteRefusals } from '../../refusals/note-refusals.ts';
 import type { NotebookParts, NotebookScope } from '../../types.ts';
@@ -31,9 +31,7 @@ export function buildUnlink(
     refusal: noteRefusals.notFound,
     describeRefusal: describeNoteRefusal,
     check: async (input, tx) =>
-      (await readNoteRow(tx, input.fromNoteID)) === null
-        ? refuse({ kind: 'not-found' })
-        : undefined,
+      (await readNote(tx, input.fromNoteID)) === null ? refuse({ kind: 'not-found' }) : undefined,
     impact: (input) => ({
       ...CHANGES_NOTES,
       uses: [{ type: NOTE_SUBJECT_TYPE, id: input.fromNoteID }],
@@ -44,9 +42,9 @@ export function buildUnlink(
       approveLabel: 'Unlink',
     }),
     apply: async (tx, input) => {
-      const row = await readNoteRow(tx, input.fromNoteID);
+      const note = await readNote(tx, input.fromNoteID);
 
-      if (row === null) {
+      if (note === null) {
         return refuse({ kind: 'not-found' });
       }
 
@@ -56,7 +54,7 @@ export function buildUnlink(
 
       await tx.append({
         kind: UNLINKED_KIND,
-        subject: { type: NOTE_SUBJECT_TYPE, id: row.noteID },
+        subject: { type: NOTE_SUBJECT_TYPE, id: note.row.noteID },
         clear: {
           item: input.item ?? null,
           to: { type: input.to.type, id: input.to.id },

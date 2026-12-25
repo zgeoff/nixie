@@ -347,10 +347,7 @@ test('it shows you, in Chrome on the served web client, the reply the model give
 
   expect({
     isYoursShown: shown.includes('I grow sweet peas by the fence.'),
-    titles:
-      notes.kind === 'done'
-        ? notes.value.notes.map((note) => (note.kind === 'note' ? note.title : null))
-        : [],
+    titles: notes.kind === 'done' ? notes.value.notes.map((note) => note.title) : [],
     result: ctx.readTexts(model.requests[1] ?? '{"messages":[]}'),
   }).toStrictEqual({
     isYoursShown: true,

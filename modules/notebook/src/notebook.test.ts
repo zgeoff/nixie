@@ -203,15 +203,15 @@ test('it folds a read of a private note that is damaged', async () => {
 
   const given = await ctx.assistant().act('notebook.read', { noteID: note.noteID });
 
-  invariant(given.kind === 'done', 'the read ran');
+  invariant(given.kind === 'refused', 'the read is refused');
 
   const record = await ctx.owner().actByName('kernel.result', { actionID: given.actionID });
 
   expect({
-    given: given.value,
+    refusal: given.refusal,
     hasNoteID: JSON.stringify(record).includes(note.noteID),
   }).toStrictEqual({
-    given: { kind: 'damaged', noteID: note.noteID, isPrivate: true },
+    refusal: { kind: 'not-found' },
     hasNoteID: false,
   });
 });
@@ -336,11 +336,11 @@ test('it keeps a private note closed once its text is damaged, its older public 
   expect({
     first,
     listed: listed.notes,
-    withPrivate: withPrivate.notes.map((entry) => [entry.kind, entry.isPrivate]),
+    withPrivate: withPrivate.notes,
   }).toStrictEqual({
     first: { kind: 'private', noteID: note.noteID },
     listed: [],
-    withPrivate: [['damaged', true]],
+    withPrivate: [],
   });
 });
 
@@ -427,17 +427,17 @@ test('it refuses to open a note that is not private, is gone, has no such versio
 
   const damaged = await ctx.asOwnerRefused('notebook.open-private', { noteID });
 
-  await ctx.asOwner('notebook.forget', { noteID });
+  await ctx.asOwner('notebook.forget', { noteID: ctx.list.noteID });
 
   expect({
     missing,
     open,
     damaged,
-    gone: await ctx.asOwnerRefused('notebook.open-private', { noteID }),
+    gone: await ctx.asOwnerRefused('notebook.open-private', { noteID: ctx.list.noteID }),
   }).toStrictEqual({
     missing: { kind: 'no-version', version: 1 },
     open: { kind: 'not-private' },
-    damaged: { kind: 'damaged' },
+    damaged: { kind: 'not-found' },
     gone: { kind: 'not-found' },
   });
 });

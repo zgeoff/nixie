@@ -8,11 +8,6 @@ import { buildMockReadNote } from './test-utils/build-mock-read-note.ts';
 test.each<[string, OutputOf<'notebook.read'>, string]>([
   ['a note', buildMockReadNote(), 'the note “Spare key”'],
   ['a private note', { kind: 'private', noteID: 'note-1' }, 'a private note'],
-  [
-    'a damaged note',
-    { kind: 'damaged', noteID: 'note-1', isPrivate: false },
-    "a note that can't be read",
-  ],
 ])('it names %s', async (_case, answer, expected) => {
   const stub = buildStubNixie({ 'notebook.read': answer });
 

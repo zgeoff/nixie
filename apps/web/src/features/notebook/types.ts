@@ -15,4 +15,15 @@ export interface NoteSearch {
   readonly private?: true;
 }
 
+// A kind of record of another feature that a note can link to.
+export interface LinkedRecord {
+  readonly type: string;
+
+  // such as: a memory
+  readonly words: string;
+
+  // the page that shows it, or left out for a kind with no page
+  readonly to?: string;
+}
+
 export type ReadNote = Extract<OutputOf<'notebook.read'>, { kind: 'note' }>;

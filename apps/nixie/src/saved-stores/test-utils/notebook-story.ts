@@ -113,16 +113,11 @@ async function writeLinks(nixie: StoryNixie, notes: NoteIDs): Promise<void> {
   await link('beds', 'gift', { type: 'cites' });
   await link('jobs', 'beds', { type: 'part-of', item: 1 });
   await link('party', 'gift', { type: 'related', reason: 'The trowel is for the party.' });
-
-  await act(nixie, 'notebook.link', {
-    fromNoteID: notes.frost,
-    to: { type: 'threads.thread', id: 'conversation' },
-    type: 'cites',
-  });
+  await link('frost', 'jobs', { type: 'cites' });
 
   await act(nixie, 'notebook.unlink', {
     fromNoteID: notes.frost,
-    to: { type: 'threads.thread', id: 'conversation' },
+    to: { type: 'notebook.note', id: notes.jobs },
     type: 'cites',
   });
 }

@@ -29,7 +29,6 @@ const openRefusal = z.union([
   noteRefusals.notFound,
   noteRefusals.noVersion,
   noteRefusals.notPrivate,
-  noteRefusals.damaged,
 ]);
 
 // For the user alone. It records that they opened the note, and never a word of it.
@@ -71,7 +70,7 @@ export function buildOpenPrivate(): Operation<
       }
 
       if (read.kind === 'damaged') {
-        return refuse({ kind: 'damaged' });
+        return refuse({ kind: 'not-found' });
       }
 
       const before = version > 1 ? await NOTEBOOK_NOTES.read(tx, note, version - 1) : null;

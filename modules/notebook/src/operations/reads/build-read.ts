@@ -69,7 +69,6 @@ const readNote = z.strictObject({
 const readOutput = z.discriminatedUnion('kind', [
   readNote,
   z.strictObject({ kind: z.literal('private'), noteID: noteIDSchema }),
-  z.strictObject({ kind: z.literal('damaged'), noteID: noteIDSchema, isPrivate: z.boolean() }),
 ]);
 
 const readRefusal = z.union([
@@ -103,7 +102,7 @@ export function buildRead(
     describe: () => ({ sentence: 'Read a note', fields: [] }),
     isPrivate: (_input, output) => {
       if (output.kind !== 'note') {
-        return output.kind === 'damaged' && output.isPrivate;
+        return false;
       }
 
       const shown = [
@@ -135,7 +134,7 @@ export function buildRead(
       const read = await NOTEBOOK_NOTES.read(tx, note, input.version ?? row.version);
 
       if (read.kind === 'damaged') {
-        return done({ kind: 'damaged', noteID, isPrivate: row.isPrivate });
+        return refuse({ kind: 'not-found' });
       }
 
       if (read.kind !== 'found') {

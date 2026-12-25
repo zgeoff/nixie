@@ -3075,8 +3075,6 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         readonly notes: readonly {
-          readonly kind: 'note';
-
           // field: id of notebook.note
           readonly noteID: string;
           readonly shortID: string;
@@ -3123,7 +3121,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Lists the notes in your notebook by their last edit, 20 a page, and returns each with its ID, title, tags, version and how many notes link to it. Use it to see what the notebook holds, or to find old notes to tidy with order oldest. To look for something, use notebook_find. When next is not null, more notes are left. A note marked damaged can't be read, and can still be forgotten.
+    // Lists the notes in your notebook by their last edit, 20 a page, and returns each with its ID, title, tags, version and how many notes link to it. Use it to see what the notebook holds, or to find old notes to tidy with order oldest. To look for something, use notebook_find. When next is not null, more notes are left.
     // effects: notebook.list
     readonly 'notebook.list': {
       readonly input: {
@@ -3134,39 +3132,21 @@ declare module '@heynixie/contract' {
         readonly showPrivate?: boolean;
       };
       readonly output: {
-        readonly notes: readonly (
-          | {
-              readonly kind: 'note';
+        readonly notes: readonly {
+          // field: id of notebook.note
+          readonly noteID: string;
+          readonly shortID: string;
+          readonly version: number;
 
-              // field: id of notebook.note
-              readonly noteID: string;
-              readonly shortID: string;
-              readonly version: number;
-
-              // field: time
-              readonly editedAtMs: number;
-              readonly isPrivate: boolean;
-              readonly isRetired: boolean;
-              readonly linkedFromCount: number;
-              readonly title: string;
-              readonly tags: readonly string[];
-              readonly isChecklist: boolean;
-            }
-          | {
-              readonly kind: 'damaged';
-
-              // field: id of notebook.note
-              readonly noteID: string;
-              readonly shortID: string;
-              readonly version: number;
-
-              // field: time
-              readonly editedAtMs: number;
-              readonly isPrivate: boolean;
-              readonly isRetired: boolean;
-              readonly linkedFromCount: number;
-            }
-        )[];
+          // field: time
+          readonly editedAtMs: number;
+          readonly isPrivate: boolean;
+          readonly isRetired: boolean;
+          readonly linkedFromCount: number;
+          readonly title: string;
+          readonly tags: readonly string[];
+          readonly isChecklist: boolean;
+        }[];
         readonly next: string | null;
       };
       readonly refusal: never;
@@ -3188,7 +3168,7 @@ declare module '@heynixie/contract' {
 
           // field: id of notebook.note
           readonly fromNoteID: string;
-          readonly title: string | null;
+          readonly title: string;
 
           // field: time
           readonly editedAtMs: number;
@@ -3222,7 +3202,7 @@ declare module '@heynixie/contract' {
 
               // field: id of notebook.note
               readonly noteID: string;
-              readonly title: string | null;
+              readonly title: string;
               readonly types: readonly (
                 | 'supersedes'
                 | 'disputes'
@@ -3264,9 +3244,6 @@ declare module '@heynixie/contract' {
           }
         | {
             readonly kind: 'not-private';
-          }
-        | {
-            readonly kind: 'damaged';
           };
     };
 
@@ -3348,13 +3325,6 @@ declare module '@heynixie/contract' {
 
             // field: id of notebook.note
             readonly noteID: string;
-          }
-        | {
-            readonly kind: 'damaged';
-
-            // field: id of notebook.note
-            readonly noteID: string;
-            readonly isPrivate: boolean;
           };
       readonly refusal:
         | {

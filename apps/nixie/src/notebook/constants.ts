@@ -1,1 +1,2 @@
-export const NOTEBOOK_LIMITS = { maxNotes: 250, noteChars: 50_000 } as const;
+export const DEFAULT_MAX_NOTES = 250;
+export const DEFAULT_NOTE_CHARS = 50_000;

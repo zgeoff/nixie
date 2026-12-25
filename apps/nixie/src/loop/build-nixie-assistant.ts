@@ -5,7 +5,7 @@ import {
   makeFenceSource,
   renderOutsideText,
 } from '@heynixie/agent';
-import type { AgentService, AgentSurface } from '@heynixie/agent';
+import type { AgentService, AgentSurface, ThreadToolUses } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
@@ -160,11 +160,14 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       readRecord: threading.readRecord,
       readTaskName: (wired, threadID): Promise<string | null> =>
         tasked.readTaskName(wired, threadID),
+      readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),
       readZone,
     }),
     readThreadModel: (wired, threadID): Promise<{ readonly model: string } | null> =>
       running.readThreadModel(wired, threadID),
     readZone,
+    maxNotes: parts.maxNotes,
+    noteChars: parts.noteChars,
   });
 
   const remembering = memory({ isOwner, ownerName });

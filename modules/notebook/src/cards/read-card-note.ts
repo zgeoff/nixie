@@ -1,13 +1,9 @@
 import type { ReadTx } from '@heynixie/kernel';
-import { readNoteContent } from '../reads/read-note-contents.ts';
-import { readNoteRow } from '../reads/read-note-row.ts';
-import type { NoteContent, NoteRow, NotebookScope } from '../types.ts';
+import { readNote } from '../reads/read-note.ts';
+import type { CurrentNote } from '../reads/read-note.ts';
+import type { NotebookScope } from '../types.ts';
 
-export interface CardNote {
-  readonly row: NoteRow;
-
-  // null when the note can't be read
-  readonly content: NoteContent | null;
+export interface CardNote extends CurrentNote {
   readonly title: string;
 }
 
@@ -16,13 +12,7 @@ export async function readCardNote(
   tx: ReadTx<NotebookScope>,
   noteID: string,
 ): Promise<CardNote | null> {
-  const row = await readNoteRow(tx, noteID);
+  const note = await readNote(tx, noteID);
 
-  if (row === null) {
-    return null;
-  }
-
-  const content = await readNoteContent(tx, noteID);
-
-  return { row, content, title: content?.title ?? `${row.shortID}, which can't be read` };
+  return note === null ? null : { ...note, title: note.content.title };
 }

@@ -68,14 +68,23 @@ export type DescribeRecord = WiredReadPort<
   string | null
 >;
 
+// The subject types that a link may point at beside a note. Only a memory can be superseded or
+// disputed.
+export interface LinkTargets {
+  readonly memory: readonly string[];
+  readonly moment: readonly string[];
+
+  // records of the log, such as a message
+  readonly event: readonly string[];
+}
+
 export interface NotebookOptions {
   // Whether an actor is the user, who sees a private note only when they ask to.
   readonly isOwner: (actor: Pick<Actor, 'id'>) => boolean;
 
-  // The thread that hears when the user forgot a note, unless tellsForgets is false.
+  // The thread that hears when the user forgot a note.
   readonly threadID: string;
   readonly ownerName: string;
-  readonly tellsForgets: boolean;
   readonly describeRecord: DescribeRecord;
 
   // The model that a thread runs on, kept with each version the thread writes.
@@ -87,8 +96,7 @@ export interface NotebookOptions {
   // The user's time zone, for a note that retires on a date.
   readonly readZone: (wired: WiredRead) => Promise<string>;
 
-  // What supersedes and disputes may point at beside a note.
-  readonly mayBeDisputed: readonly string[];
+  readonly linksTo: LinkTargets;
 
   // Retired notes count too.
   readonly maxNotes: number;

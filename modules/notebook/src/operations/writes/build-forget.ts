@@ -6,11 +6,12 @@ import { readCardNote } from '../../cards/read-card-note.ts';
 import { NOTE_SUBJECT_TYPE } from '../../constants.ts';
 import { forgetInput } from '../../inputs/forget-input.ts';
 import type { ForgetInput } from '../../inputs/forget-input.ts';
-import { readNoteRow } from '../../reads/read-note-row.ts';
+import { readNote } from '../../reads/read-note.ts';
+import type { CurrentNote } from '../../reads/read-note.ts';
 import { readShownLinks } from '../../reads/read-shown-links.ts';
 import { describeNoteRefusal } from '../../refusals/describe-note-refusal.ts';
 import { noteRefusals } from '../../refusals/note-refusals.ts';
-import type { NoteRow, NotebookParts, NotebookScope } from '../../types.ts';
+import type { NotebookParts, NotebookScope } from '../../types.ts';
 
 const forgetOutput = z.strictObject({
   kind: z.literal('forgotten'),
@@ -30,7 +31,6 @@ const FORGETS_NOTES = {
   widensAccess: false,
 } as const;
 
-// It opens no version, so a note that can't be read goes too.
 export function buildForget(
   parts: NotebookParts,
 ): Operation<NotebookScope, ForgetInput, z.infer<typeof forgetOutput>, ForgetRefusal> {
@@ -43,9 +43,9 @@ export function buildForget(
     refusal: forgetRefusal,
     describeRefusal: describeNoteRefusal,
     check: async (input, tx) => {
-      const row = await readNoteRow(tx, input.noteID);
+      const note = await readNote(tx, input.noteID);
 
-      const refusal = pickForgetRefusal(row, input);
+      const refusal = pickForgetRefusal(note, input);
 
       return refusal === null ? undefined : refuse(refusal);
     },
@@ -90,18 +90,18 @@ export function buildForget(
     },
     sources: () => [],
     apply: async (tx, input) => {
-      const row = await readNoteRow(tx, input.noteID);
+      const note = await readNote(tx, input.noteID);
 
-      const refusal = pickForgetRefusal(row, input);
+      const refusal = pickForgetRefusal(note, input);
 
-      if (row === null || refusal !== null) {
+      if (note === null || refusal !== null) {
         return refuse(refusal ?? { kind: 'not-found' });
       }
 
-      const erased = await tx.forget({ type: NOTE_SUBJECT_TYPE, id: row.noteID });
+      const erased = await tx.forget({ type: NOTE_SUBJECT_TYPE, id: note.row.noteID });
 
-      if (parts.tellsForgets && parts.isOwner(tx.action.actor)) {
-        await parts.writeForgottenNews(tx, { noteID: row.noteID, shortID: row.shortID });
+      if (parts.isOwner(tx.action.actor)) {
+        await parts.writeForgottenNews(tx, { noteID: note.row.noteID, shortID: note.row.shortID });
       }
 
       return done({
@@ -112,12 +112,12 @@ export function buildForget(
   };
 }
 
-function pickForgetRefusal(row: NoteRow | null, input: ForgetInput): ForgetRefusal | null {
-  if (row === null) {
+function pickForgetRefusal(note: CurrentNote | null, input: ForgetInput): ForgetRefusal | null {
+  if (note === null) {
     return { kind: 'not-found' };
   }
 
-  return input.version !== undefined && input.version !== row.version
-    ? { kind: 'stale', version: row.version }
+  return input.version !== undefined && input.version !== note.row.version
+    ? { kind: 'stale', version: note.row.version }
     : null;
 }

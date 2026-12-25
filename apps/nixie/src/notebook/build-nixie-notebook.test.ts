@@ -213,7 +213,34 @@ test("it erases a note's words from the user's transcript once the user forgets 
   });
 });
 
-test('it leaves the messages and reminders a forgotten note cited, and their activity, as they were', async () => {
+test('it refuses a link to a reminder, and to a message that never existed', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.writeAsAssistant({ title: 'Kiln log', body: 'Firing notes.' });
+
+  await ctx.you.act('reminders.set', {
+    text: 'Glaze the bowls.',
+    dueAtMs: ctx.readNowMs() + 3_600_000,
+  });
+
+  const [reminder] = await ctx.readSubjects(['reminders.set'], 1);
+
+  invariant(reminder !== undefined, 'the reminder was set');
+
+  const link = { fromNoteID: written.noteID, type: 'cites' } as const;
+
+  expect([
+    await ctx.assistant.actByName('notebook.link', { ...link, to: reminder }),
+    await ctx.assistant.act('notebook.link', {
+      ...link,
+      to: { type: 'threads.message', id: 'none' },
+    }),
+  ]).toStrictEqual([
+    expect.objectContaining({ kind: 'refused', refusal: { kind: 'wrong-target' } }),
+    expect.objectContaining({ kind: 'refused', refusal: { kind: 'no-target' } }),
+  ]);
+});
+
+test('it leaves the messages a forgotten note cited, and their activity, as they were', async () => {
   const ctx = await setupTest([{ text: 'Noted.' }, { text: 'Noted.' }]);
 
   await ctx.post('The kiln cools by noon.');
@@ -229,7 +256,7 @@ test('it leaves the messages and reminders a forgotten note cited, and their act
 
   ctx.advanceClock(3_600_000);
 
-  const cited = await ctx.readSubjects(['reminders.set', 'threads.delivered'], 3);
+  const cited = await ctx.readSubjects(['threads.delivered'], 2);
   const written = await ctx.writeAsAssistant({ title: 'Kiln log', body: 'Firing notes.' });
 
   const links = await Promise.all(
@@ -281,7 +308,6 @@ test('it leaves the messages and reminders a forgotten note cited, and their act
       ['conversation.post', new Set(['you acted'])],
       ['reminders.set', new Set(['you acted'])],
       ['notebook.write', forgottenReason],
-      ['notebook.link', forgottenReason],
       ['notebook.link', forgottenReason],
       ['notebook.link', forgottenReason],
       ['notebook.forget', new Set(['you acted'])],

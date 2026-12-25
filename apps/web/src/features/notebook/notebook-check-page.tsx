@@ -8,8 +8,10 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatLinkReason } from './format-link-reason.ts';
 import { formatRecordKind } from './format-record-kind.ts';
+import type { LinkedRecord } from './types.ts';
 
 export interface NotebookCheckPageProps {
+  readonly linkedRecords: readonly LinkedRecord[];
   readonly isPrivateShown: boolean;
   readonly onShowPrivateChange: (isPrivateShown: boolean) => void;
 }
@@ -69,13 +71,13 @@ export function NotebookCheckPage(props: NotebookCheckPageProps): ReactNode {
               search={search}
               to="/notebook/$noteID"
             >
-              {link.title ?? "A note that can't be read"}
+              {link.title}
             </Link>
             <span className={pageStyles.muted}>
               {[
                 link.isPrivate ? 'Private' : null,
                 link.item === null ? null : `Item ${String(link.item)}`,
-                `links to ${formatRecordKind(link.to.type)} that is gone`,
+                `links to ${formatRecordKind(link.to.type, props.linkedRecords)} that is gone`,
                 formatLinkReason(link),
               ]
                 .filter((part) => part !== null)

@@ -8,14 +8,12 @@ import { CHANGES_NOTES, NOTE_SUBJECT_TYPE } from '../../constants.ts';
 import { noteInput } from '../../inputs/note-input.ts';
 import type { NoteInput } from '../../inputs/note-input.ts';
 import { NOTEBOOK_NOTES } from '../../notes/notebook-notes.ts';
-import { readNoteContent } from '../../reads/read-note-contents.ts';
-import { readNoteRow } from '../../reads/read-note-row.ts';
+import { readNote } from '../../reads/read-note.ts';
 import { describeNoteRefusal } from '../../refusals/describe-note-refusal.ts';
 import { noteRefusals } from '../../refusals/note-refusals.ts';
 import type { NotebookScope } from '../../types.ts';
 
 const stateOutput = z.strictObject({ kind: z.enum(['retired', 'restored', 'unchanged']) });
-const stateRefusal = z.union([noteRefusals.notFound, noteRefusals.damaged]);
 
 const words = {
   retire: {
@@ -34,7 +32,12 @@ const words = {
 
 export function buildChangeState(
   change: 'retire' | 'restore',
-): Operation<NotebookScope, NoteInput, z.infer<typeof stateOutput>, z.infer<typeof stateRefusal>> {
+): Operation<
+  NotebookScope,
+  NoteInput,
+  z.infer<typeof stateOutput>,
+  z.infer<typeof noteRefusals.notFound>
+> {
   const said = words[change];
 
   return {
@@ -42,19 +45,10 @@ export function buildChangeState(
     input: noteInput,
     content: [],
     output: stateOutput,
-    refusal: stateRefusal,
+    refusal: noteRefusals.notFound,
     describeRefusal: describeNoteRefusal,
-    check: async (input, tx) => {
-      const row = await readNoteRow(tx, input.noteID);
-
-      if (row === null) {
-        return refuse({ kind: 'not-found' });
-      }
-
-      return (await readNoteContent(tx, row.noteID)) === null
-        ? refuse({ kind: 'damaged' })
-        : undefined;
-    },
+    check: async (input, tx) =>
+      (await readNote(tx, input.noteID)) === null ? refuse({ kind: 'not-found' }) : undefined,
     impact: (input) => ({
       ...CHANGES_NOTES,
       uses: [{ type: NOTE_SUBJECT_TYPE, id: input.noteID }],
@@ -71,27 +65,23 @@ export function buildChangeState(
       };
     },
     apply: async (tx, input) => {
-      const row = await readNoteRow(tx, input.noteID);
+      const note = await readNote(tx, input.noteID);
 
-      if (row === null) {
+      if (note === null) {
         return refuse({ kind: 'not-found' });
       }
 
-      const note = { type: NOTE_SUBJECT_TYPE, id: row.noteID } as const;
-
-      const changed = await NOTEBOOK_NOTES[change](tx, note, row.version);
-
-      if (changed.kind === 'damaged') {
-        return refuse({ kind: 'damaged' });
-      }
+      const changed = await NOTEBOOK_NOTES[change](
+        tx,
+        { type: NOTE_SUBJECT_TYPE, id: note.row.noteID },
+        note.row.version,
+      );
 
       if (changed.kind === 'unchanged') {
         return done({ kind: 'unchanged' });
       }
 
       invariant(changed.kind === 'applied', () => `a ${change} lands, got ${changed.kind}`);
-
-      await tx.withdrawQuestions(note);
 
       return done({ kind: said.changed });
     },

@@ -19,7 +19,6 @@ test('it lists the notes that link to what you forget, and gives a private one n
   const ctx = setupTest([
     { kind: 'note', noteID: 'note-2', title: 'Shed keys', types: ['cites'] },
     { kind: 'private' },
-    { kind: 'note', noteID: 'note-3', title: null, types: ['related'] },
   ]);
 
   const described = await ctx.describe('memory.item');
@@ -27,8 +26,8 @@ test('it lists the notes that link to what you forget, and gives a private one n
   expect(described).toStrictEqual({
     lines: [
       {
-        sentence: '3 notes link to it. Their links stay, and read as gone:',
-        items: ['Shed keys', 'a private note', "a note that can't be read"],
+        sentence: '2 notes link to it. Their links stay, and read as gone:',
+        items: ['Shed keys', 'a private note'],
       },
     ],
   });

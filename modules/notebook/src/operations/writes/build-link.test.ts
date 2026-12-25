@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { startNotebookTestHost } from '../../test-utils/start-notebook-test-host.ts';
 
 async function setupTest() {
@@ -53,6 +54,16 @@ test.each([
     { to: { type: 'letters.letter', id: 'none' }, type: 'part-of' },
     { kind: 'no-target' },
   ],
+  [
+    'a message that never existed',
+    { to: { type: 'threads.message', id: 'none' } },
+    { kind: 'no-target' },
+  ],
+  [
+    'a record that no link may point at',
+    { to: { type: 'threads.thread', id: 'home' } },
+    { kind: 'wrong-target' },
+  ],
   ['a related link with no reason', { type: 'related' }, { kind: 'reason-required' }],
 ] as const)('it refuses %s', async (_what, input, refusal) => {
   const ctx = await setupTest();
@@ -93,18 +104,25 @@ test('it refuses a link to nothing, also when the target was forgotten while the
   }).toStrictEqual({ waiting: 1, left: 0, again: { kind: 'no-target' }, links: 0 });
 });
 
-test('it refuses a part-of link that closes a loop, and withdraws one that waits', async () => {
+test('it refuses a new link to a retired note, and keeps the ones it had', async () => {
   const ctx = await setupTest();
 
-  const back = {
-    fromNoteID: ctx.rows,
-    to: { type: 'notebook.note', id: ctx.beds },
-    type: 'part-of',
-  } as const;
+  const link = { fromNoteID: ctx.beds, to: { type: 'notebook.note', id: ctx.rows } } as const;
 
-  ctx.hold('notebook.forget');
+  await ctx.asAssistant('notebook.link', { ...link, type: 'cites' });
+  await ctx.asAssistant('notebook.retire', { noteID: ctx.rows });
 
-  await ctx.assistant().act('notebook.forget', { noteID: ctx.rows });
+  const refused = await ctx.asAssistantRefused('notebook.link', { ...link, type: 'part-of' });
+  const read = await ctx.asAssistant('notebook.read', { noteID: ctx.beds });
+
+  expect({
+    refused,
+    links: read.kind === 'note' ? read.links?.map((kept) => [kept.type, kept.title]) : null,
+  }).toStrictEqual({ refused: { kind: 'no-target' }, links: [['cites', 'Rows']] });
+});
+
+test('it refuses a part-of link that closes a loop', async () => {
+  const ctx = await setupTest();
 
   await ctx.asAssistant('notebook.link', {
     fromNoteID: ctx.beds,
@@ -112,16 +130,16 @@ test('it refuses a part-of link that closes a loop, and withdraws one that waits
     type: 'part-of',
   });
 
-  const refused = await ctx.asAssistantRefused('notebook.link', back);
-  const waiting = await ctx.readOpenQuestions();
+  const refused = await ctx.asAssistantRefused('notebook.link', {
+    fromNoteID: ctx.rows,
+    to: { type: 'notebook.note', id: ctx.beds },
+    type: 'part-of',
+  });
 
-  expect({
-    refused,
-    waiting: waiting.length,
-  }).toStrictEqual({ refused: { kind: 'loop' }, waiting: 0 });
+  expect(refused).toStrictEqual({ kind: 'loop' });
 });
 
-test('it closes a waiting part-of link once your yes to another would make it a loop', async () => {
+test('it refuses your yes to a waiting part-of link once your yes to another makes it a loop', async () => {
   const ctx = await setupTest();
 
   const beds = { type: 'notebook.note', id: ctx.beds } as const;
@@ -130,15 +148,27 @@ test('it closes a waiting part-of link once your yes to another would make it a 
   ctx.hold('notebook.link');
 
   await ctx.assistant().act('notebook.link', { fromNoteID: ctx.beds, to: rows, type: 'part-of' });
-  await ctx.assistant().act('notebook.link', { fromNoteID: ctx.rows, to: beds, type: 'part-of' });
 
-  const waiting = await ctx.readOpenQuestions();
+  const second = await ctx
+    .assistant()
+    .act('notebook.link', { fromNoteID: ctx.rows, to: beds, type: 'part-of' });
+
+  invariant(second.kind === 'asked', 'the second link waits for you');
 
   await ctx.approve();
 
   const left = await ctx.readOpenQuestions();
 
-  expect({ waiting: waiting.length, left: left.length }).toStrictEqual({ waiting: 2, left: 0 });
+  await ctx.approve();
+
+  const ended = await ctx.assistant().act('kernel.result', { actionID: second.actionID });
+
+  invariant(ended.kind === 'done', 'the result reads');
+
+  expect({ left: left.length, result: ended.value.result }).toStrictEqual({
+    left: 1,
+    result: expect.objectContaining({ kind: 'refused', refusal: { kind: 'loop' } }),
+  });
 });
 
 test('it leaves an edit that waits on you open, and your yes still works', async () => {

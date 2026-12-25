@@ -6,7 +6,7 @@ import { noteIDSchema, toNoteID } from '../notes/to-note-id.ts';
 import type { NoteContent, NoteRow, NotebookScope, Reader } from '../types.ts';
 import { isNoteShown } from './is-note-shown.ts';
 
-const rowFields = {
+export const noteSummary = z.strictObject({
   noteID: noteIDSchema,
   shortID: z.string(),
   version: z.int(),
@@ -16,44 +16,18 @@ const rowFields = {
 
   // how many notes link to it
   linkedFromCount: z.int(),
-} as const;
-
-export const noteSummary = z.strictObject({
-  kind: z.literal('note'),
-  ...rowFields,
   title: z.string(),
   tags: z.array(z.string()),
   isChecklist: z.boolean(),
 });
 
-export const damagedSummary = z.strictObject({ kind: z.literal('damaged'), ...rowFields });
-
 export type NoteSummary = z.infer<typeof noteSummary>;
-
-export type DamagedSummary = z.infer<typeof damagedSummary>;
 
 export function buildNoteSummary(
   row: NoteRow,
   content: NoteContent,
   counts: ReadonlyMap<string, number>,
 ): NoteSummary {
-  return {
-    kind: 'note',
-    ...buildRowFields(row, counts),
-    title: content.title,
-    tags: [...content.tags],
-    isChecklist: content.checklist !== null,
-  };
-}
-
-export function buildDamagedSummary(
-  row: NoteRow,
-  counts: ReadonlyMap<string, number>,
-): DamagedSummary {
-  return { kind: 'damaged', ...buildRowFields(row, counts) };
-}
-
-function buildRowFields(row: NoteRow, counts: ReadonlyMap<string, number>) {
   return {
     noteID: toNoteID(row.noteID),
     shortID: row.shortID,
@@ -62,6 +36,9 @@ function buildRowFields(row: NoteRow, counts: ReadonlyMap<string, number>) {
     isPrivate: row.isPrivate,
     isRetired: row.isRetired,
     linkedFromCount: counts.get(row.noteID) ?? 0,
+    title: content.title,
+    tags: [...content.tags],
+    isChecklist: content.checklist !== null,
   };
 }
 

@@ -14,8 +14,7 @@ import { editChecklistInput } from '../../inputs/edit-checklist-input.ts';
 import type { EditChecklistInput } from '../../inputs/edit-checklist-input.ts';
 import { getNoteText } from '../../notes/get-note-text.ts';
 import { NOTEBOOK_NOTES } from '../../notes/notebook-notes.ts';
-import { readNoteContent } from '../../reads/read-note-contents.ts';
-import { readNoteRow } from '../../reads/read-note-row.ts';
+import { readNote } from '../../reads/read-note.ts';
 import { describeNoteRefusal } from '../../refusals/describe-note-refusal.ts';
 import { noteRefusals } from '../../refusals/note-refusals.ts';
 import type {
@@ -36,7 +35,6 @@ const editChecklistOutput = z.strictObject({
 
 const editChecklistRefusal = z.union([
   noteRefusals.notFound,
-  noteRefusals.damaged,
   noteRefusals.stale,
   noteRefusals.notChecklist,
   noteRefusals.noItem,
@@ -87,7 +85,6 @@ export function buildEditChecklist(
           isPrivate,
         ),
         approveLabel: 'Change checklist',
-        basis: String(note?.row.version ?? 0),
       };
     },
     isPrivate: (_input, output) => output.isPrivate,
@@ -108,8 +105,6 @@ export function buildEditChecklist(
       );
 
       invariant(written.kind === 'applied', () => `a checked edit lands, got ${written.kind}`);
-
-      await tx.withdrawQuestions(note);
 
       return done({
         version: written.item.version,
@@ -134,17 +129,14 @@ async function readChanged(
   parts: Pick<NotebookParts, 'noteChars'>,
   input: EditChecklistInput,
 ): Promise<Changed> {
-  const row = await readNoteRow(tx, input.noteID);
+  const note = await readNote(tx, input.noteID);
 
-  if (row === null) {
+  if (note === null) {
     return refuse({ kind: 'not-found' });
   }
 
-  const content = await readNoteContent(tx, row.noteID);
-
-  if (content === null) {
-    return refuse({ kind: 'damaged' });
-  }
+  const row = note.row;
+  const content = note.content;
 
   if (input.version !== row.version) {
     return refuse({ kind: 'stale', version: row.version });

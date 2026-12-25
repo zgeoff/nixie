@@ -5,10 +5,11 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { NOTE_SUBJECT_TYPE } from './constants.ts';
 import { formatLinkReason } from './format-link-reason.ts';
 import { formatRecordKind } from './format-record-kind.ts';
-import type { NoteSearch, ReadNote } from './types.ts';
+import type { LinkedRecord, NoteSearch, ReadNote } from './types.ts';
 
 export interface NoteLinksProps {
   readonly note: ReadNote;
+  readonly linkedRecords: readonly LinkedRecord[];
 
   // the switch for private notes, which each linked note's page takes over
   readonly search: NoteSearch;
@@ -27,6 +28,7 @@ const labels = {
 } as const satisfies Record<LinkType, string>;
 
 const order = ['supersedes', 'disputes', 'part-of', 'cites', 'related'] as const;
+const UNTITLED_NOTE_NAME = 'A note';
 const list = css({ listStyleType: 'disc', paddingInlineStart: '5' });
 
 export function NoteLinks(props: NoteLinksProps): ReactNode {
@@ -50,7 +52,11 @@ export function NoteLinks(props: NoteLinksProps): ReactNode {
                 {ofType.map((link) => (
                   <li key={`${link.to.type}/${link.to.id}/${String(link.item)}`}>
                     {link.item === null ? null : `Item ${String(link.item)} · `}
-                    <LinkTarget link={link} search={props.search} />
+                    <LinkTarget
+                      link={link}
+                      linkedRecords={props.linkedRecords}
+                      search={props.search}
+                    />
                     <LinkReason link={link} />
                   </li>
                 ))}
@@ -73,7 +79,7 @@ export function NoteLinks(props: NoteLinksProps): ReactNode {
                   search={props.search}
                   to="/notebook/$noteID"
                 >
-                  {link.title ?? "A note that can't be read"}
+                  {link.title ?? UNTITLED_NOTE_NAME}
                 </Link>
                 <span className={pageStyles.muted}>
                   {` · ${labels[link.type]} this`}
@@ -91,12 +97,13 @@ export function NoteLinks(props: NoteLinksProps): ReactNode {
 
 interface LinkTargetProps {
   readonly link: NoteLink;
+  readonly linkedRecords: readonly LinkedRecord[];
   readonly search: NoteSearch;
 }
 
 function LinkTarget(props: LinkTargetProps): ReactNode {
   const link = props.link;
-  const kind = formatRecordKind(link.to.type);
+  const kind = formatRecordKind(link.to.type, props.linkedRecords);
 
   if (link.isGone) {
     return <span className={pageStyles.muted}>Gone ({kind})</span>;
@@ -110,20 +117,20 @@ function LinkTarget(props: LinkTargetProps): ReactNode {
         search={props.search}
         to="/notebook/$noteID"
       >
-        {link.title ?? "A note that can't be read"}
+        {link.title ?? UNTITLED_NOTE_NAME}
       </Link>
     );
   }
 
-  if (link.to.type === 'memory.item') {
-    return (
-      <Link className={pageStyles.link} to="/memory">
-        {link.title ?? kind}
-      </Link>
-    );
-  }
+  const page = props.linkedRecords.find((record) => record.type === link.to.type)?.to;
 
-  return link.title ?? kind;
+  return page === undefined ? (
+    (link.title ?? kind)
+  ) : (
+    <Link className={pageStyles.link} to={page}>
+      {link.title ?? kind}
+    </Link>
+  );
 }
 
 interface LinkReasonProps {

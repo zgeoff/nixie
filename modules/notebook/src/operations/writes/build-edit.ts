@@ -14,8 +14,7 @@ import { editInput } from '../../inputs/edit-input.ts';
 import type { EditInput } from '../../inputs/edit-input.ts';
 import { findRetireIssue } from '../../inputs/find-retire-issue.ts';
 import { NOTEBOOK_NOTES } from '../../notes/notebook-notes.ts';
-import { readNoteContent } from '../../reads/read-note-contents.ts';
-import { readNoteRow } from '../../reads/read-note-row.ts';
+import { readNote } from '../../reads/read-note.ts';
 import { describeNoteRefusal } from '../../refusals/describe-note-refusal.ts';
 import { editRefusal } from '../../refusals/note-refusals.ts';
 import type { EditRefusal } from '../../refusals/note-refusals.ts';
@@ -70,7 +69,6 @@ export function buildEdit(
         sentence: isPrivate ? 'Change a private note' : 'Change a note',
         fields: [...buildNoteLines(lines, isPrivate), ...collectPrivacyLines(input)],
         approveLabel: 'Change note',
-        basis: String(note?.row.version ?? 0),
       };
     },
     isPrivate: (_input, output) => output.isPrivate,
@@ -92,8 +90,6 @@ export function buildEdit(
 
       invariant(written.kind === 'applied', () => `a checked edit lands, got ${written.kind}`);
 
-      await tx.withdrawQuestions(note);
-
       return done({
         version: written.item.version,
         isPrivate: edited.row.isPrivate || edited.content.isPrivate,
@@ -111,21 +107,17 @@ async function readEdited(
   parts: NotebookParts,
   input: EditInput,
 ): Promise<Edited> {
-  const row = await readNoteRow(tx, input.noteID);
+  const note = await readNote(tx, input.noteID);
 
-  if (row === null) {
+  if (note === null) {
     return refuse({ kind: 'not-found' });
   }
 
-  const content = await readNoteContent(tx, row.noteID);
-
-  if (content === null) {
-    return refuse({ kind: 'damaged' });
-  }
+  const row = note.row;
 
   const edited = pickEditedContent({
     row,
-    content,
+    content: note.content,
     input,
     retireAtMs: await readRetireDate(tx.wired, parts, input),
     maxChars: parts.noteChars,

@@ -13,9 +13,7 @@ import type { NotebookScope } from '../../types.ts';
 const linkingNote = z.strictObject({
   kind: z.literal('note'),
   noteID: noteIDSchema,
-
-  // null when the note can't be read
-  title: z.string().nullable(),
+  title: z.string(),
   types: z.array(z.enum(LINK_TYPES)),
 });
 
@@ -62,21 +60,29 @@ export function buildListLinking(): Operation<
       );
 
       return done({
-        notes: notes.map((row) => {
+        notes: notes.flatMap((row): z.infer<typeof linking>[] => {
           if (row.isPrivate) {
-            return { kind: 'private' };
+            return [{ kind: 'private' }];
+          }
+
+          const content = contents.get(row.noteID) ?? null;
+
+          if (content === null) {
+            return [];
           }
 
           const own = links.filter((link) => link.from_id === row.noteID);
 
           const types = new Set(own.map((link) => link.type));
 
-          return {
-            kind: 'note',
-            noteID: toNoteID(row.noteID),
-            title: contents.get(row.noteID)?.title ?? null,
-            types: [...types],
-          };
+          return [
+            {
+              kind: 'note',
+              noteID: toNoteID(row.noteID),
+              title: content.title,
+              types: [...types],
+            },
+          ];
         }),
       });
     },

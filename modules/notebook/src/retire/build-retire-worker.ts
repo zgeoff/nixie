@@ -23,13 +23,11 @@ export function buildRetireWorker(): Worker<NotebookScope> {
           .execute();
 
         for (const row of due) {
-          const note = { type: NOTE_SUBJECT_TYPE, id: row.item_id } as const;
-
-          const retired = await NOTEBOOK_NOTES.retire(tx, note, row.version);
-
-          if (retired.kind === 'applied') {
-            await tx.withdrawQuestions(note);
-          }
+          await NOTEBOOK_NOTES.retire(
+            tx,
+            { type: NOTE_SUBJECT_TYPE, id: row.item_id },
+            row.version,
+          );
         }
       });
     },

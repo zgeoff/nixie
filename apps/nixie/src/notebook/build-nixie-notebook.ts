@@ -1,21 +1,28 @@
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { notebook } from '@heynixie/notebook';
 import type { NotebookOptions } from '@heynixie/notebook';
-import { NOTEBOOK_LIMITS } from './constants.ts';
+import { DEFAULT_MAX_NOTES, DEFAULT_NOTE_CHARS } from './constants.ts';
 
-export type NixieNotebookNeeds = Pick<
+export interface NixieNotebookNeeds extends Pick<
   NotebookOptions,
   'isOwner' | 'ownerName' | 'describeRecord' | 'readThreadModel' | 'readZone'
->;
+> {
+  readonly maxNotes: number | undefined;
+  readonly noteChars: number | undefined;
+}
 
 // The notebook as the standard distribution wires it. The conversation hears of a note that the user
-// forgot, and a note may supersede or dispute a memory.
+// forgot, and a note may link to a memory, a moment, a message or a tool use.
 export function buildNixieNotebook(needs: NixieNotebookNeeds) {
   return notebook({
     ...needs,
-    ...NOTEBOOK_LIMITS,
+    maxNotes: needs.maxNotes ?? DEFAULT_MAX_NOTES,
+    noteChars: needs.noteChars ?? DEFAULT_NOTE_CHARS,
     threadID: CONVERSATION_THREAD_ID,
-    tellsForgets: true,
-    mayBeDisputed: ['memory.item'],
+    linksTo: {
+      memory: ['memory.item'],
+      moment: ['moments.moment'],
+      event: ['threads.message', 'kernel.action'],
+    },
   });
 }

@@ -18,24 +18,45 @@ test.each([
     'wrong-target',
   ],
   [
+    'disputes to a moment',
+    { to: { type: 'moments.moment', id: 'd' }, type: 'disputes' },
+    'wrong-target',
+  ],
+  [
+    'cites to a record that is none of these',
+    { to: { type: 'reminders.reminder', id: 'r' }, type: 'cites' },
+    'wrong-target',
+  ],
+  [
     'related with no reason',
     { to: { type: 'threads.message', id: 't' }, type: 'related' },
     'reason-required',
   ],
 ] as const)('it refuses %s', (_what, link, kind) => {
-  expect(
-    pickLinkRefusal({ fromNoteID: 'a', mayBeDisputed: ['memory.item'], ...link }),
-  ).toStrictEqual({ kind });
+  const linksTo = {
+    memory: ['memory.item'],
+    moment: ['moments.moment'],
+    event: ['threads.message'],
+  };
+
+  expect(pickLinkRefusal({ fromNoteID: 'a', linksTo, ...link })).toStrictEqual({ kind });
 });
 
 test.each([
   ['part-of to a note', { to: { type: 'notebook.note', id: 'b' }, type: 'part-of' }],
   ['disputes to a memory', { to: { type: 'memory.item', id: 'm' }, type: 'disputes' }],
+  ['cites to a moment', { to: { type: 'moments.moment', id: 'd' }, type: 'cites' }],
   ['cites to a message', { to: { type: 'threads.message', id: 't' }, type: 'cites' }],
   [
     'related with a reason',
     { to: { type: 'threads.message', id: 't' }, type: 'related', reason: 'same bed' },
   ],
 ] as const)('it takes %s', (_what, link) => {
-  expect(pickLinkRefusal({ fromNoteID: 'a', mayBeDisputed: ['memory.item'], ...link })).toBeNull();
+  const linksTo = {
+    memory: ['memory.item'],
+    moment: ['moments.moment'],
+    event: ['threads.message'],
+  };
+
+  expect(pickLinkRefusal({ fromNoteID: 'a', linksTo, ...link })).toBeNull();
 });

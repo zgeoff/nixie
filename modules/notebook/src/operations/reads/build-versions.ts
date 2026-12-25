@@ -9,6 +9,7 @@ import { pickVersionFacts } from '../../notes/pick-version-facts.ts';
 import { noteIDSchema, toNoteID } from '../../notes/to-note-id.ts';
 import { buildReader } from '../../reads/build-reader.ts';
 import { isNoteShown } from '../../reads/is-note-shown.ts';
+import { readNoteContent } from '../../reads/read-note-contents.ts';
 import { readNoteRow } from '../../reads/read-note-row.ts';
 import { describeNoteRefusal } from '../../refusals/describe-note-refusal.ts';
 import { noteRefusals } from '../../refusals/note-refusals.ts';
@@ -42,7 +43,8 @@ type VersionsOutput = z.infer<typeof versionsOutput>;
 
 type VersionsRefusal = z.infer<typeof noteRefusals.notFound>;
 
-// It opens no version, so a long history costs no more than a short one.
+// It opens the current version alone, to know that the note can be read, so a long history costs no
+// more than a short one.
 export function buildVersions(
   parts: NotebookParts,
 ): Operation<NotebookScope, VersionsInput, VersionsOutput, VersionsRefusal> {
@@ -68,6 +70,10 @@ export function buildVersions(
 
       if (!isNoteShown(buildReader(parts, tx.action, input.showPrivate), note)) {
         return done({ kind: 'private', noteID });
+      }
+
+      if ((await readNoteContent(tx, note.noteID)) === null) {
+        return refuse({ kind: 'not-found' });
       }
 
       let select = tx.db

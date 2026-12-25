@@ -11,7 +11,7 @@ import { buildMockWireEvent } from '../system/test-utils/build-mock-wire-event.t
 import { buildStubNixie } from '../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../system/test-utils/render-with-router.tsx';
 import { render } from '../system/test-utils/render.tsx';
-import { codeModule, conversationModule, filesModule, notebookModule } from './index.ts';
+import { buildNotebookModule, codeModule, conversationModule, filesModule } from './index.ts';
 
 test('it says older backups keep a note on the card that forgets it', () => {
   const rendered = render(
@@ -21,7 +21,10 @@ test('it says older backups keep a note on the card that forgets it', () => {
       outcome={null}
       question={buildMockQuestion({ operation: 'notebook.forget' })}
     />,
-    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: [notebookModule] },
+    {
+      nixie: buildStubNixie({ 'kernel.actors': [] }).nixie,
+      modules: [buildNotebookModule({ linkedRecords: [] })],
+    },
   );
 
   expect(rendered.getByText(BACKUPS_KEEP_FORGOTTEN_TEXT)).toBeInTheDocument();
@@ -60,7 +63,10 @@ test.each<{ readonly title: string; readonly outcome: CardOutcome }>([
         },
       })}
     />,
-    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: [notebookModule] },
+    {
+      nixie: buildStubNixie({ 'kernel.actors': [] }).nixie,
+      modules: [buildNotebookModule({ linkedRecords: [] })],
+    },
   );
 
   await expect(rendered.findByText('Forget note')).resolves.toBeInTheDocument();
@@ -92,7 +98,10 @@ test('it says nothing of backups on the card that retires a note', () => {
       outcome={null}
       question={buildMockQuestion({ operation: 'notebook.retire' })}
     />,
-    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: [notebookModule] },
+    {
+      nixie: buildStubNixie({ 'kernel.actors': [] }).nixie,
+      modules: [buildNotebookModule({ linkedRecords: [] })],
+    },
   );
 
   expect(rendered.queryByText(BACKUPS_KEEP_FORGOTTEN_TEXT)).not.toBeInTheDocument();

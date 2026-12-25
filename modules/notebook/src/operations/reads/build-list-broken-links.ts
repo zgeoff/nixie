@@ -29,8 +29,8 @@ const brokenLink = z.strictObject({
   ...linkFields,
   fromNoteID: noteIDSchema,
 
-  // the title of the note, or null when it can't be read
-  title: z.string().nullable(),
+  // the title of the note
+  title: z.string(),
   editedAtMs: field.time(),
   isPrivate: z.boolean(),
   to: subjectSchema,
@@ -75,16 +75,23 @@ export function buildListBrokenLinks(
         shown.map((entry) => entry.link),
       );
 
-      // The sort keeps the order of links that start at the same note.
-      const broken = shown
-        .filter((entry) => gone.has(toTargetKey(entry.link)))
+      const atGone = shown.filter((entry) => gone.has(toTargetKey(entry.link)));
+
+      const contents = await readNoteContents(tx, [
+        ...new Set(atGone.map((entry) => entry.row.noteID)),
+      ]);
+
+      // A note that can't be read is unknown, so its links stay out. The sort keeps the order of links
+      // that start at the same note.
+      const broken = atGone
+        .flatMap((entry) => {
+          const content = contents.get(entry.row.noteID) ?? null;
+
+          return content === null ? [] : [{ ...entry, content }];
+        })
         .toSorted((left, right) => left.row.editedAtMs - right.row.editedAtMs);
 
       const page = broken.slice(0, BROKEN_LINKS_SHOWN);
-
-      const contents = await readNoteContents(tx, [
-        ...new Set(page.map((entry) => entry.row.noteID)),
-      ]);
 
       const reasons = await readLinkReasons(
         tx,
@@ -95,7 +102,6 @@ export function buildListBrokenLinks(
         links: page.map((entry) =>
           buildBrokenLink(
             entry,
-            contents.get(entry.row.noteID),
             hideGoneNoteReason(reader, rows, entry.link, reasons.get(entry.link.event_id)),
           ),
         ),
@@ -128,20 +134,17 @@ function toTargetKey(link: LinksTable): string {
 interface BrokenEntry {
   readonly link: LinksTable;
   readonly row: NoteRow;
+  readonly content: NoteContent;
 }
 
-function buildBrokenLink(
-  entry: BrokenEntry,
-  content: NoteContent | null | undefined,
-  reason: LinkReason,
-): z.infer<typeof brokenLink> {
+function buildBrokenLink(entry: BrokenEntry, reason: LinkReason): z.infer<typeof brokenLink> {
   const link = entry.link;
   const row = entry.row;
 
   return {
     ...reason,
     fromNoteID: toNoteID(row.noteID),
-    title: content?.title ?? null,
+    title: entry.content.title,
     editedAtMs: row.editedAtMs,
     isPrivate: row.isPrivate,
     to: toSubject({ type: link.to_type, id: link.to_id }),

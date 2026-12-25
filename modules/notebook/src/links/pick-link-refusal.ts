@@ -1,15 +1,13 @@
 import type { SubjectRef } from '@heynixie/kernel';
 import { NOTE_SUBJECT_TYPE } from '../constants.ts';
-import type { LinkType } from '../types.ts';
+import type { LinkTargets, LinkType } from '../types.ts';
 
 export interface LinkFacts {
   readonly fromNoteID: string;
   readonly to: SubjectRef;
   readonly type: LinkType;
   readonly reason?: string | undefined;
-
-  // what supersedes and disputes may point at beside a note
-  readonly mayBeDisputed: readonly string[];
+  readonly linksTo: LinkTargets;
 }
 
 export type LinkRefusalKind = 'self-link' | 'wrong-target' | 'reason-required';
@@ -28,9 +26,18 @@ export function pickLinkRefusal(link: LinkFacts): { readonly kind: LinkRefusalKi
 }
 
 function isTargetAllowed(link: LinkFacts): boolean {
-  if (link.type === 'cites' || link.type === 'related' || link.to.type === NOTE_SUBJECT_TYPE) {
+  if (link.to.type === NOTE_SUBJECT_TYPE) {
     return true;
   }
 
-  return link.type !== 'part-of' && link.mayBeDisputed.includes(link.to.type);
+  if (link.type === 'part-of') {
+    return false;
+  }
+
+  const targets =
+    link.type === 'supersedes' || link.type === 'disputes'
+      ? link.linksTo.memory
+      : [...link.linksTo.memory, ...link.linksTo.moment, ...link.linksTo.event];
+
+  return targets.includes(link.to.type);
 }

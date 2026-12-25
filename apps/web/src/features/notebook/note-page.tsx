@@ -17,10 +17,11 @@ import type { OpenedNote } from './note-private-text.tsx';
 import { NotePrivateText } from './note-private-text.tsx';
 import { NoteText } from './note-text.tsx';
 import { readNoteRefusal } from './read-note-refusal.ts';
-import type { NoteSearch, ReadNote } from './types.ts';
+import type { LinkedRecord, NoteSearch, ReadNote } from './types.ts';
 
 export interface NotePageProps {
   readonly noteID: string;
+  readonly linkedRecords: readonly LinkedRecord[];
   readonly search: NoteSearch;
   readonly onShowPrivate: () => void;
 }
@@ -108,15 +109,13 @@ export function NotePage(props: NotePageProps): ReactNode {
                 {forget}
               </>
             ))
-            .with({ kind: 'damaged' }, () => (
-              <>
-                <h1 className={pageStyles.heading}>This note can't be read</h1>
-                <p>Its record is damaged. You can still forget it.</p>
-                {forget}
-              </>
-            ))
             .with({ kind: 'note' }, (note) => (
-              <NoteView forget={forget} note={note} search={search} />
+              <NoteView
+                forget={forget}
+                linkedRecords={props.linkedRecords}
+                note={note}
+                search={search}
+              />
             ))
             .exhaustive()}
     </main>
@@ -125,6 +124,7 @@ export function NotePage(props: NotePageProps): ReactNode {
 
 interface NoteViewProps {
   readonly note: ReadNote;
+  readonly linkedRecords: readonly LinkedRecord[];
 
   // comes before the history, which loads later and grows
   readonly forget: ReactNode;
@@ -188,7 +188,7 @@ function NoteView(props: NoteViewProps): ReactNode {
       ) : (
         <NoteText key={note.version} note={note} text={note.body ?? ''} />
       )}
-      <NoteLinks note={note} search={search} />
+      <NoteLinks linkedRecords={props.linkedRecords} note={note} search={search} />
       {props.forget}
       {note.isPrivate && openedHere === null ? null : (
         <NoteHistory noteID={note.noteID} search={search} shownVersion={note.version} />

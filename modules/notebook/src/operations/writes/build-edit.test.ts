@@ -76,23 +76,41 @@ test('it refuses 51 changes before it looks at the note', async () => {
   });
 });
 
-test('it withdraws a waiting edit when the note changes, and the assistant can ask again', async () => {
-  const ctx = await setupTest();
+test.each([
+  ['adds the text of a waiting addition', { append: ' Water.' }, 'done', ' Done. Water.'],
+  ['refuses a waiting edit as stale', { version: 1, body: 'Rest.' }, 'refused', ' Done.'],
+] as const)(
+  'it %s when you say yes after the note changed',
+  async (_what, waiting, kind, ending) => {
+    const ctx = await setupTest();
 
-  const noteID = ctx.noteID;
+    const noteID = ctx.noteID;
 
-  ctx.hold('notebook.forget');
+    ctx.hold('notebook.edit');
 
-  await ctx.assistant().act('notebook.forget', { noteID });
+    await ctx.assistant().act('notebook.edit', { noteID, ...waiting });
+    await ctx.asAssistant('notebook.retire', { noteID });
+    await ctx.asAssistant('notebook.restore', { noteID });
 
-  const waiting = await ctx.readOpenQuestions();
+    ctx.release('notebook.edit');
 
-  await ctx.asAssistant('notebook.edit', { noteID, append: ' Water.' });
+    await ctx.asAssistant('notebook.edit', { noteID, append: ' Done.' });
 
-  const left = await ctx.readOpenQuestions();
+    const answered = await ctx.approve();
+    const read = await ctx.asAssistant('notebook.read', { noteID });
 
-  expect([waiting.length, left.length]).toStrictEqual([1, 0]);
-});
+    expect({
+      answered,
+      body: read.kind === 'note' ? read.body : null,
+    }).toStrictEqual({
+      answered: expect.objectContaining({
+        kind: 'done',
+        value: { kind: 'answered', result: expect.objectContaining({ kind }) },
+      }),
+      body: `Sow beans.${ending}`,
+    });
+  },
+);
 
 test('it shows each passage beside its replacement on the card', async () => {
   const ctx = await setupTest();

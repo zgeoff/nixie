@@ -39,9 +39,11 @@ test('it shows the text around the match and a score', async () => {
   const ctx = await setupTest();
   const found = await ctx.asAssistant('notebook.find', { query: 'glass' });
 
-  const notes = found.notes.map((note) =>
-    note.kind === 'note' ? { title: note.title, match: note.match, score: note.score } : null,
-  );
+  const notes = found.notes.map((note) => ({
+    title: note.title,
+    match: note.match,
+    score: note.score,
+  }));
 
   expect({ notes, next: found.next, searchedBy: found.searchedBy }).toStrictEqual({
     notes: [{ title: 'Beds', match: 'Sow beans under glass.', score: expect.any(Number) }],
@@ -130,7 +132,5 @@ test('it finds again after a restart', async () => {
 
   const found = await ctx.asAssistant('notebook.find', { query: 'glass' });
 
-  const titles = found.notes.map((note) => (note.kind === 'note' ? note.title : null));
-
-  expect(titles).toStrictEqual(['Beds']);
+  expect(found.notes.map((note) => note.title)).toStrictEqual(['Beds']);
 });

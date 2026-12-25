@@ -405,10 +405,7 @@ test("it keeps the model's held notebook_retire open across a restart, runs it o
   expect({
     states: [listedBefore, listedAfter].map((listed) =>
       listed.kind === 'done'
-        ? listed.value.notes.map((note) => [
-            note.kind === 'note' ? note.title : null,
-            note.isRetired,
-          ])
+        ? listed.value.notes.map((note) => [note.title, note.isRetired])
         : null,
     ),
     answered: answered.kind === 'done' ? answered.value.kind : answered.kind,

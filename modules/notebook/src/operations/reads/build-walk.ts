@@ -97,6 +97,10 @@ export function buildWalk(
         ),
       );
 
+      if ((contents.get(start.noteID) ?? null) === null) {
+        return refuse({ kind: 'not-found' });
+      }
+
       const records: WalkOutput['records'] = [];
 
       for (const node of walked.nodes) {

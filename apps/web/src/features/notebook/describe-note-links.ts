@@ -11,13 +11,9 @@ export async function describeNoteLinks(
     subject: { type: subject.type, id: subject.id },
   });
 
-  const items = linking.notes.map((note) => {
-    if (note.kind === 'private') {
-      return PRIVATE_NOTE_NAME;
-    }
-
-    return note.title ?? "a note that can't be read";
-  });
+  const items = linking.notes.map((note) =>
+    note.kind === 'private' ? PRIVATE_NOTE_NAME : note.title,
+  );
 
   if (items.length === 0) {
     return null;

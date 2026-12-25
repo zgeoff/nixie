@@ -264,7 +264,6 @@ interface NoteRowProps {
 function NoteRow(props: NoteRowProps): ReactNode {
   const note = props.note;
   const passage = 'match' in note ? note.match : null;
-  const tags = note.kind === 'note' ? note.tags : [];
 
   return (
     <li className={pageStyles.row}>
@@ -274,14 +273,14 @@ function NoteRow(props: NoteRowProps): ReactNode {
         search={props.isPrivateShown ? { private: true } : {}}
         to="/notebook/$noteID"
       >
-        {note.kind === 'note' ? note.title : "A note that can't be read"}
+        {note.title}
       </Link>
       {passage === null ? null : <span>{passage}</span>}
       <span className={pageStyles.muted}>
         {[
           note.isPrivate ? 'Private' : null,
           note.isRetired ? 'Retired' : null,
-          tags.length === 0 ? null : `Tags: ${tags.join(', ')}`,
+          note.tags.length === 0 ? null : `Tags: ${note.tags.join(', ')}`,
           note.linkedFromCount === 1
             ? '1 note links here'
             : `${String(note.linkedFromCount)} notes link here`,

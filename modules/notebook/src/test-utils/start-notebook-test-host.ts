@@ -24,7 +24,6 @@ type NotebookOperation = keyof Ops & `notebook.${string}`;
 
 export interface NotebookTestHostOptions {
   readonly startMs?: number;
-  readonly tellsForgets?: false;
   readonly maxNotes?: number;
   readonly noteChars?: number;
 
@@ -84,7 +83,6 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
       isOwner: (actor) => actor.id === OWNER.id,
       threadID: HOME.id,
       ownerName: 'robin',
-      tellsForgets: options.tellsForgets ?? true,
       describeRecord: (_wired, action, subject) => {
         const recordName =
           subject.type === 'letters.letter' && action?.mayUse('letters.forget') !== true
@@ -95,7 +93,7 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
       },
       readThreadModel: () => Promise.resolve({ model: 'garden-model' }),
       readZone: () => Promise.resolve('Australia/Sydney'),
-      mayBeDisputed: ['letters.letter'],
+      linksTo: { memory: ['letters.letter'], moment: [], event: ['threads.message'] },
       maxNotes: options.maxNotes ?? 250,
       noteChars: options.noteChars ?? 50_000,
     });
@@ -222,6 +220,9 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
 
     hold: (operation: NotebookOperation) => {
       held.add(operation);
+    },
+    release: (operation: NotebookOperation) => {
+      held.delete(operation);
     },
     readOpenQuestions: async () => {
       const questions = await owner().act('kernel.questions', { state: 'open' });

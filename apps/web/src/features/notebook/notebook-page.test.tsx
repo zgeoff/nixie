@@ -10,7 +10,6 @@ function setupTest() {
     'notebook.list': {
       notes: [
         {
-          kind: 'note',
           noteID: 'note-1',
           shortID: 'nte1',
           version: 2,
@@ -23,7 +22,6 @@ function setupTest() {
           isChecklist: false,
         },
         {
-          kind: 'damaged',
           noteID: 'note-2',
           shortID: 'nte2',
           version: 1,
@@ -31,6 +29,9 @@ function setupTest() {
           isPrivate: false,
           isRetired: false,
           linkedFromCount: 0,
+          title: 'Shed plan',
+          tags: [],
+          isChecklist: false,
         },
       ],
       next: null,
@@ -38,7 +39,7 @@ function setupTest() {
   });
 }
 
-test('it shows what each note is, and a damaged one beside the others', async () => {
+test('it shows what each note is', async () => {
   const rendered = renderWithRouter(
     <NotebookPage onSearch={() => {}} search={{ private: true, retired: true }} />,
     { nixie: setupTest().nixie },
@@ -52,7 +53,7 @@ test('it shows what each note is, and a damaged one beside the others', async ()
     expect.stringMatching(
       /^Garden planPrivate · Retired · Tags: garden, beds · 1 note links here · edited /u,
     ),
-    expect.stringMatching(/^A note that can't be read0 notes link here · edited /u),
+    expect.stringMatching(/^Shed plan0 notes link here · edited /u),
   ]);
 });
 
@@ -67,7 +68,6 @@ test.each([
     stub.updateValue('notebook.find', {
       notes: [
         {
-          kind: 'note',
           noteID: 'note-1',
           shortID: 'nte1',
           version: 1,

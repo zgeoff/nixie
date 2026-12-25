@@ -24,7 +24,11 @@ test('it lists each broken link with the note it starts from', async () => {
   });
 
   const rendered = renderWithRouter(
-    <NotebookCheckPage isPrivateShown={false} onShowPrivateChange={() => {}} />,
+    <NotebookCheckPage
+      isPrivateShown={false}
+      linkedRecords={[{ type: 'memory.item', words: 'a memory' }]}
+      onShowPrivateChange={() => {}}
+    />,
     { nixie: stub.nixie },
   );
 
@@ -51,6 +55,7 @@ test('it asks for the links of private notes with the switch on', async () => {
   const rendered = renderWithRouter(
     <NotebookCheckPage
       isPrivateShown
+      linkedRecords={[]}
       onShowPrivateChange={(isShown) => {
         switched.push(isShown);
       }}

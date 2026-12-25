@@ -7,11 +7,7 @@ export async function nameNoteSubject(subject: SubjectRef, read: ReadAct): Promi
   try {
     const note = await read('notebook.read', { noteID: subject.id });
 
-    if (note.kind === 'private') {
-      return PRIVATE_NOTE_NAME;
-    }
-
-    return note.kind === 'note' ? `the note “${note.title}”` : "a note that can't be read";
+    return note.kind === 'private' ? PRIVATE_NOTE_NAME : `the note “${note.title}”`;
   } catch (error) {
     if (readNoteRefusal(error) === 'not-found') {
       return null;

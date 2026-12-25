@@ -10,25 +10,36 @@ import { NotePage } from './note-page.tsx';
 import { NotebookCheckPage } from './notebook-check-page.tsx';
 import { NotebookPage } from './notebook-page.tsx';
 import { readNoteSearch, readNotebookSearch, readPrivateSearch } from './read-notebook-search.ts';
+import type { LinkedRecord } from './types.ts';
 
-export const notebookModule: WebModule<'notebook'> = {
-  name: 'notebook',
-  nav: [{ label: 'Notebook', to: '/notebook' }],
-  needs: ['notebook.list', 'notebook.find', 'notebook.read'],
-  routes: buildNotebookRoutes,
-  watches: [
-    { eventKindPrefix: 'notebook.', operations: NOTEBOOK_READS },
+export interface NotebookModuleOptions {
+  // the records of other features that a note can link to
+  readonly linkedRecords: readonly LinkedRecord[];
+}
 
-    // a forget writes no notebook event, and what links to a forgotten record reads as gone
-    { eventKindPrefix: 'events.erased', operations: NOTEBOOK_READS },
-  ],
-  subjects: { types: [NOTE_SUBJECT_TYPE], name: nameNoteSubject },
-  forgets: (subject) => ({ operation: 'notebook.forget', input: { noteID: subject.id } }),
-  describeForget: describeNoteLinks,
-  erasingOperations: ['notebook.forget'],
-};
+export function buildNotebookModule(options: NotebookModuleOptions): WebModule<'notebook'> {
+  return {
+    name: 'notebook',
+    nav: [{ label: 'Notebook', to: '/notebook' }],
+    needs: ['notebook.list', 'notebook.find', 'notebook.read'],
+    routes: (root) => buildNotebookRoutes(root, options.linkedRecords),
+    watches: [
+      { eventKindPrefix: 'notebook.', operations: NOTEBOOK_READS },
 
-function buildNotebookRoutes(root: AnyRoute): readonly AnyRoute[] {
+      // a forget writes no notebook event, and what links to a forgotten record reads as gone
+      { eventKindPrefix: 'events.erased', operations: NOTEBOOK_READS },
+    ],
+    subjects: { types: [NOTE_SUBJECT_TYPE], name: nameNoteSubject },
+    forgets: (subject) => ({ operation: 'notebook.forget', input: { noteID: subject.id } }),
+    describeForget: describeNoteLinks,
+    erasingOperations: ['notebook.forget'],
+  };
+}
+
+function buildNotebookRoutes(
+  root: AnyRoute,
+  linkedRecords: readonly LinkedRecord[],
+): readonly AnyRoute[] {
   return [
     createRoute({
       getParentRoute: () => root,
@@ -40,13 +51,13 @@ function buildNotebookRoutes(root: AnyRoute): readonly AnyRoute[] {
       getParentRoute: () => root,
       path: '/notebook/check',
       validateSearch: readPrivateSearch,
-      component: NotebookCheckRoute,
+      component: () => <NotebookCheckRoute linkedRecords={linkedRecords} />,
     }),
     createRoute({
       getParentRoute: () => root,
       path: '/notebook/$noteID',
       validateSearch: readNoteSearch,
-      component: NoteRoute,
+      component: () => <NoteRoute linkedRecords={linkedRecords} />,
     }),
   ];
 }
@@ -66,13 +77,18 @@ function NotebookRoute(): ReactNode {
   );
 }
 
-function NotebookCheckRoute(): ReactNode {
+interface LinkedRecordsProps {
+  readonly linkedRecords: readonly LinkedRecord[];
+}
+
+function NotebookCheckRoute(props: LinkedRecordsProps): ReactNode {
   const navigate = useNavigate();
   const search = readPrivateSearch(useSearch({ strict: false }));
 
   return (
     <NotebookCheckPage
       isPrivateShown={search.private === true}
+      linkedRecords={props.linkedRecords}
       onShowPrivateChange={(isPrivateShown) => {
         void navigate({ to: '/notebook/check', search: isPrivateShown ? { private: true } : {} });
       }}
@@ -80,7 +96,7 @@ function NotebookCheckRoute(): ReactNode {
   );
 }
 
-function NoteRoute(): ReactNode {
+function NoteRoute(props: LinkedRecordsProps): ReactNode {
   const navigate = useNavigate();
   const params: Record<string, string | undefined> = useParams({ strict: false });
   const noteID = params['noteID'];
@@ -91,6 +107,7 @@ function NoteRoute(): ReactNode {
   return (
     <NotePage
       key={noteID}
+      linkedRecords={props.linkedRecords}
       noteID={noteID}
       onShowPrivate={() => {
         void navigate({

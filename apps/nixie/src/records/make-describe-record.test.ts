@@ -42,6 +42,36 @@ async function setupTest() {
   invariant(linked.kind === 'done', `the link ended ${linked.kind}`);
 
   return {
+    // The model lists the notes in the conversation, and the note links to that tool use.
+    linkToolUse: async () => {
+      testHost.scripted.push(
+        { toolUses: [{ name: 'notebook_list', input: {} }], stop: 'tool_uses' },
+        { text: 'One note.' },
+      );
+
+      await nixie.you.act('conversation.post', { text: 'What notes are there?' });
+
+      await waitFor(() => {
+        expect(testHost.scripted.requests).toHaveLength(3);
+      });
+
+      const activity = await nixie.you.act('kernel.activity', { newestFirst: true });
+
+      invariant(activity.kind === 'done', `the activity read ended ${activity.kind}`);
+
+      const used = activity.value.records.find((record) => record.operation === 'notebook.list');
+
+      invariant(used !== undefined, 'the activity lists the tool use');
+
+      const cited = await assistant.act('notebook.link', {
+        fromNoteID: noteID,
+        to: { type: 'kernel.action', id: used.id },
+        type: 'cites',
+      });
+
+      invariant(cited.kind === 'done', `the link ended ${JSON.stringify(cited)}`);
+    },
+
     // The words your page, or the assistant on a thread, shows for the message.
     readTitles: async (threadID: string | null) => {
       const reader = threadID === null ? nixie.you : buildReader(threadID);
@@ -72,4 +102,18 @@ test('it gives a task no words of a message in the conversation', async () => {
   const titles = await ctx.readTitles('task-9');
 
   expect(titles).toStrictEqual([null]);
+});
+
+test.each([
+  ['names the tool of a tool use to you', null, 'a notebook_list result'],
+  ['names the tool to the conversation', CONVERSATION_THREAD_ID, 'a notebook_list result'],
+  ['gives a task no words of a tool use in the conversation', 'task-9', null],
+] as const)('it %s', async (_, threadID, title) => {
+  const ctx = await setupTest();
+
+  await ctx.linkToolUse();
+
+  const titles = await ctx.readTitles(threadID);
+
+  expect(titles).toContain(title);
 });

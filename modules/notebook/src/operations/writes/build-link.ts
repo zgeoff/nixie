@@ -9,6 +9,7 @@ import { readLinkRefusal } from '../../links/read-link-refusal.ts';
 import { readSameLink } from '../../links/read-same-link.ts';
 import { readLinkReasons } from '../../reads/read-link-reasons.ts';
 import { readNoteRow } from '../../reads/read-note-row.ts';
+import { readNote } from '../../reads/read-note.ts';
 import { describeNoteRefusal } from '../../refusals/describe-note-refusal.ts';
 import { linkRefusal } from '../../refusals/note-refusals.ts';
 import type { LinkRefusal } from '../../refusals/note-refusals.ts';
@@ -26,15 +27,15 @@ export function buildLink(
 ): Operation<NotebookScope, LinkInput, z.infer<typeof linkOutput>, LinkRefusal> {
   return {
     description:
-      'Links a note, or one item of a checklist, to another note, a memory, a message or any other record that has an ID. Use it to record what a note rests on, replaces, disputes or belongs to. A link shows on both notes and makes no version. Linking the same two again with the same type replaces the reason. An ID written in the text of a note makes no link. To take a link away, use notebook_unlink.',
+      'Links a note, or one item of a checklist, to another note, a memory, a moment, a message or a tool use. Use it to record what a note rests on, replaces, disputes or belongs to. A link shows on both notes and makes no version. Linking the same two again with the same type replaces the reason. An ID written in the text of a note makes no link. To take a link away, use notebook_unlink.',
     input: linkInput,
     content: ['reason'],
     output: linkOutput,
     refusal: linkRefusal,
     describeRefusal: describeNoteRefusal,
     check: async (input, tx) => {
-      const row = await readNoteRow(tx, input.fromNoteID);
-      const refusal = await readLinkRefusal(tx, parts, row, input);
+      const from = await readNote(tx, input.fromNoteID);
+      const refusal = await readLinkRefusal(tx, parts, from, input);
 
       return refusal === null ? undefined : refuse(refusal);
     },
@@ -49,16 +50,16 @@ export function buildLink(
     }),
     isPrivate: (_input, output) => output.isPrivate,
     apply: async (tx, input) => {
-      const row = await readNoteRow(tx, input.fromNoteID);
-      const refusal = await readLinkRefusal(tx, parts, row, input);
+      const from = await readNote(tx, input.fromNoteID);
+      const refusal = await readLinkRefusal(tx, parts, from, input);
 
-      if (row === null || refusal !== null) {
+      if (from === null || refusal !== null) {
         return refuse(refusal ?? { kind: 'not-found' });
       }
 
       const target = await readTargetNote(tx, input.to);
 
-      const isPrivate = row.isPrivate || target?.isPrivate === true;
+      const isPrivate = from.row.isPrivate || target?.isPrivate === true;
       const reason = input.reason ?? null;
 
       const same = await readSameLink(tx, input);
@@ -68,11 +69,9 @@ export function buildLink(
         return done({ kind: 'unchanged', isPrivate });
       }
 
-      const from = { type: NOTE_SUBJECT_TYPE, id: row.noteID } as const;
-
       await tx.append({
         kind: LINKED_KIND,
-        subject: from,
+        subject: { type: NOTE_SUBJECT_TYPE, id: from.row.noteID },
         clear: {
           item: input.item ?? null,
           to: { type: input.to.type, id: input.to.id },
@@ -84,12 +83,6 @@ export function buildLink(
         copies: [],
         references: [{ role: LINKS_TO_ROLE, target: input.to }],
       });
-
-      // A waiting part-of link was checked against the links before this one, which may close its loop.
-      if (same === undefined && input.type === 'part-of') {
-        await tx.withdrawQuestions(from);
-        await tx.withdrawQuestions({ type: NOTE_SUBJECT_TYPE, id: input.to.id });
-      }
 
       return done({ kind: same === undefined ? 'linked' : 'replaced', isPrivate });
     },

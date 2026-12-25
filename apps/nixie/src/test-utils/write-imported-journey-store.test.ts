@@ -161,7 +161,7 @@ test("it shows you v1's memory, public notes and conversation on the imported st
     notes:
       notes.kind === 'done'
         ? notes.value.notes
-            .map((note) => (note.kind === 'note' ? note.title : null))
+            .map((note) => note.title)
             .toSorted((left, right) => (String(left) < String(right) ? -1 : 1))
         : notes.kind,
     hasKeptMessage: reads.includes(reachable.messages.kept),
@@ -523,9 +523,7 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
 
   const plan =
     ownerNotes.kind === 'done'
-      ? ownerNotes.value.notes.find(
-          (note) => note.kind === 'note' && note.title === reachable.notes.active,
-        )
+      ? ownerNotes.value.notes.find((note) => note.title === reachable.notes.active)
       : undefined;
 
   invariant(plan !== undefined, 'you see no imported public note');
@@ -812,7 +810,7 @@ test("it keeps the memory the model cites your message and v1's imported note fo
 
   const plan =
     notes.kind === 'done'
-      ? notes.value.notes.find((note) => note.kind === 'note' && note.title === 'Garden plan 2027')
+      ? notes.value.notes.find((note) => note.title === 'Garden plan 2027')
       : undefined;
 
   invariant(
