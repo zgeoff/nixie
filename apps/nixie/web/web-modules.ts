@@ -40,7 +40,12 @@ export const webModules: readonly WebModule<string>[] = [
   codeModule,
   buildNotebookModule({
     linkedRecords: [
-      { type: 'memory.item', words: 'a memory', to: '/memory' },
+      {
+        type: 'memory.item',
+        words: 'a memory',
+        to: '/memory',
+        buildSearch: (id) => ({ item: id }),
+      },
       { type: 'moments.moment', words: 'a moment' },
     ],
   }),

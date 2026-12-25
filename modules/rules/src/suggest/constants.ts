@@ -43,7 +43,9 @@ export const keptAnswerSchema = z.object({
 
   // by short ID
   uses: z.array(usedSchema),
-  price: z.number().exactOptional(),
+
+  // null for an unknown price
+  price: z.number().nullable().exactOptional(),
 
   // each argument that isn't free text, a list or an object
   args: z.record(z.string(), scalarSchema),

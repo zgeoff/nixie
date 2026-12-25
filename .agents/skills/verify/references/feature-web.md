@@ -64,10 +64,6 @@ Then queue a fetch of `https://tides.example/away` and send a message. That page
 `https://harbour.example/hours`. With "Ask me first" in "What nixie does", a fetch of the harbour
 page waits on "Approvals".
 
-To check a used-up allowance, make one search, then save `0.01` in "Dollars a day" of "Web search, a
-day" on `/spending`. Queue another search and send a message. Expect
-`budget reached: web.search-day. Resets at midnight.` in the result that `model input` prints.
-
 ## Gotchas
 
 - `local` stands in for `https://tides.example`, `https://harbour.example` and the search service
