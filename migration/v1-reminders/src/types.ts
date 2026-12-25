@@ -1,3 +1,6 @@
+import type { JsonObject, Reference, SubjectRef } from '@heynixie/events';
+import type { ReminderContent } from '@heynixie/reminders';
+
 // The v1 rows the reminder importer reads, as v1 at 47e72bf47 stores them.
 
 export interface V1ReminderRow {
@@ -27,6 +30,11 @@ export interface V1DefinitionRow {
   // task or conversation: what a fire wakes.
   readonly target: string;
   readonly trigger: string;
+
+  // the newest slot v1 handled, a skipped one too
+  readonly after: number;
+
+  // the slot a snooze holds back, and until when
   readonly hold_slot: number | null;
   readonly hold_until: number | null;
 }
@@ -98,6 +106,10 @@ export interface ReminderRecords {
   // each reminder.set and reminder.updated of each reminder
   readonly changes: ReadonlyMap<string, readonly SetFact[]>;
 
+  // the sequences of the trigger.deferred records of each trigger definition, one for each skip or
+  // snooze
+  readonly deferrals: ReadonlyMap<string, readonly number[]>;
+
   // the newest reminder.set or reminder.updated of each reminder
   readonly latest: ReadonlyMap<string, SetFact>;
   readonly cancels: ReadonlyMap<string, readonly CancelFact[]>;
@@ -106,10 +118,11 @@ export interface ReminderRecords {
   readonly problems: readonly string[];
 }
 
-// What a v1 one-off reminder becomes. Every member keeps the v1 reminder ID and the original slot.
-// A pending one fires once after import, at its original due time however late. A delivered one
-// fired in v1 and never fires again. A skipped or cancelled one never fires.
+// What a v1 reminder becomes. Every member keeps the v1 reminder ID and the original time. A pending
+// one-off comes once after import, however late. A delivered, skipped or cancelled one never comes. A
+// repeating one goes on from the last time that v1 handled.
 export type ReminderOccurrence =
+  | RepeatingOccurrence
   | { readonly kind: 'pending'; readonly isOverdue: boolean }
   | { readonly kind: 'delivered'; readonly deliveredAtMs: number; readonly firedSequence: number }
   | { readonly kind: 'skipped'; readonly skippedAtMs: number; readonly skippedSequence: number }
@@ -119,14 +132,28 @@ export type ReminderOccurrence =
       readonly cancelSequence: number;
     };
 
+export interface RepeatingOccurrence {
+  readonly kind: 'repeating';
+
+  // the newest time v1 fired, passed over or skipped, which is still to come for a skipped one
+  readonly afterMs: number;
+
+  // the time a snooze moved and when it comes instead, or null
+  readonly hold: { readonly slotMs: number; readonly untilMs: number } | null;
+
+  // the last 3 times it came, oldest first
+  readonly fires: readonly { readonly atMs: number; readonly sequence: number }[];
+}
+
 export type ReminderSetter = 'assistant' | 'system';
 
 export interface ImportedReminder {
   readonly reminderID: string;
   readonly shortID: string;
 
-  // the v1 name, then a blank line and the note when the note adds anything
-  readonly text: string;
+  // the v1 name and note, where one that is blank takes the other's words, and the original time or
+  // schedule, never moved by the import
+  readonly content: ReminderContent;
   readonly setAtMs: number;
   readonly setSequence: number;
 
@@ -135,9 +162,6 @@ export interface ImportedReminder {
 
   // the newest reminder.updated record, when the reminder changed after it was set
   readonly updateSequence: number | null;
-
-  // the original slot, an absolute instant; never moved by the import
-  readonly dueAtMs: number;
 
   // the v1 reminder and trigger records about this reminder, oldest first
   readonly sourceSequences: readonly number[];
@@ -161,4 +185,17 @@ export interface ReminderPlan {
 
   // rows read and left out on purpose, each with its table and reason, so none is dropped silently
   readonly excluded: readonly Excluded[];
+}
+
+// One event of the staged store, with its payload opened.
+export interface StagedEvent {
+  readonly eventID: string;
+  readonly kind: string;
+  readonly atMs: number;
+  readonly actorID: string;
+  readonly subject: SubjectRef;
+  readonly shortID: string | null;
+  readonly references: readonly Reference[];
+  readonly origin: string;
+  readonly payload: JsonObject | null;
 }
