@@ -9,7 +9,7 @@ import type { RuleBody, RuleDraft } from './types.ts';
 
 // A rule as the form shows it. What an input can't say again exactly, such as a place with a network
 // range, stays in the JSON of everything else, so saving the rule never drops or changes it.
-export function buildRuleDraft(body: RuleBody, zone: string): RuleDraft {
+export function buildRuleDraft(body: RuleBody, zone: string, bareType: string | null): RuleDraft {
   const { name, ruling, effects, cause, subjects, expiresAtMs, checks, note, impact, ...others } =
     body;
 
@@ -19,10 +19,10 @@ export function buildRuleDraft(body: RuleBody, zone: string): RuleDraft {
 
   const partOf = [
     ...(cause ?? []),
-    ...(subjects ?? []).map((subject) => `${subject.type} ${subject.id}`),
+    ...(subjects ?? []).map((subject) => formatSubjectLine(subject, bareType)),
   ].join('\n');
 
-  const isPartOfShown = isSameValue(parsePartOfLines(partOf), {
+  const isPartOfShown = isSameValue(parsePartOfLines(partOf, bareType), {
     ...(cause === undefined ? {} : { cause }),
     ...(subjects === undefined ? {} : { subjects }),
   });
@@ -67,6 +67,16 @@ export function buildRuleDraft(body: RuleBody, zone: string): RuleDraft {
     note: note ?? '',
     rest: Object.keys(rest).length === 0 ? '' : JSON.stringify(rest, null, 2),
   };
+}
+
+// An ID with a space or a dot would read back as something else, so it keeps its type.
+function formatSubjectLine(
+  subject: NonNullable<RuleBody['subjects']>[number],
+  bareType: string | null,
+): string {
+  return subject.type === bareType && !/[\s.]/u.test(subject.id)
+    ? subject.id
+    : `${subject.type} ${subject.id}`;
 }
 
 function formatPlaces(destinations: NonNullable<RuleBody['impact']>['destinations']): string {

@@ -18,13 +18,48 @@ function setupTest() {
     user: userEvent.setup(),
     renderPage: () =>
       renderWithRouter(<RulesPage />, {
-        modules: [{ name: 'garden', readZone: () => Promise.resolve('Europe/London') }],
+        modules: [
+          {
+            name: 'garden',
+            readZone: () => Promise.resolve('Europe/London'),
+            subjects: {
+              types: ['garden.bed'],
+              name: () => Promise.resolve('the bed “Bed 1”'),
+            },
+          },
+        ],
         nixie: stub.nixie,
       }),
   };
 }
 
-test('it lists each rule in words, with its problems and what it did last', async () => {
+test('it names the thing that a rule is about, and keeps the ID of one that no feature names', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('rules.list', [
+    buildMockListedRule({
+      body: {
+        name: 'tools of the bed bed-1',
+        ruling: 'allow',
+        subjects: [
+          { type: 'garden.bed', id: 'bed-1' },
+          { type: 'desk.account', id: 'acc-1' },
+        ],
+      },
+      words: { words: '**Allow** when its cause is `garden.bed bed-1` or `desk.account acc-1`.' },
+    }),
+  ]);
+
+  const rendered = ctx.renderPage();
+
+  const row = await rendered.findByRole('listitem', { name: 'tools of the bed “Bed 1”' });
+
+  expect(row.textContent).toBe(
+    'tools of the bed “Bed 1”AllowsAllow when its cause is the bed “Bed 1” or desk.account acc-1.',
+  );
+});
+
+test('it lists each rule in words, with its problems', async () => {
   const ctx = setupTest();
 
   ctx.updateValue('rules.list', [
@@ -36,7 +71,7 @@ test('it lists each rule in words, with its problems and what it did last', asyn
   const row = await rendered.findByRole('listitem', { name: 'seed orders' });
 
   expect(row.textContent).toBe(
-    'seed ordersAsks you firstAsk before wallet.pay.No operation has the effect wallet.pya.Has not decided an action yet',
+    'seed ordersAsks you firstAsk before wallet.pay.No operation has the effect wallet.pya.',
   );
 });
 

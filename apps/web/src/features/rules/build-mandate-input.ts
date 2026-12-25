@@ -16,7 +16,11 @@ export type BuiltMandate =
   | { readonly kind: 'invalid'; readonly message: string };
 
 // The mandate that the form says. Its rules always allow, and take their name and end from nixie.
-export function buildMandateInput(draft: MandateDraft, zone: string): BuiltMandate {
+export function buildMandateInput(
+  draft: MandateDraft,
+  zone: string,
+  bareType: string | null,
+): BuiltMandate {
   if (draft.title.trim() === '') {
     return { kind: 'invalid', message: 'Give the mandate a title.' };
   }
@@ -30,7 +34,8 @@ export function buildMandateInput(draft: MandateDraft, zone: string): BuiltManda
   const rules: MandateInput['rules'][number][] = [];
 
   for (const [index, rule] of draft.rules.entries()) {
-    const built = buildRuleBody({ ...rule, name: 'mandate rule', ruling: 'allow' }, zone);
+    const whole = { ...rule, name: 'mandate rule', ruling: 'allow' as const };
+    const built = buildRuleBody(whole, zone, bareType);
 
     if (built.kind === 'invalid') {
       return { kind: 'invalid', message: `Rule ${String(index + 1)}: ${built.message}` };
