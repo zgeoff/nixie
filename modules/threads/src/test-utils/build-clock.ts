@@ -60,6 +60,7 @@ export function buildClock(options: ClockOptions = {}) {
           await tx.append({
             kind: 'clock.cancelled',
             subject: { type: 'clock.timer', id: wait.waitID },
+            copies: [],
             payload: { at: wait.match === undefined ? 'forgotten' : MATCH.parse(wait.match).at },
           });
         },

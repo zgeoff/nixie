@@ -2,6 +2,7 @@
 // Inside one, await only database work on that transaction.
 import type { z } from 'zod';
 import type { EndedAction, ReadOwnActions } from './act/types.ts';
+import type { AppendedEvent } from './authoring/appended-event.ts';
 import type { SubjectID } from './authoring/field.ts';
 import type { UseLimit } from './authoring/is-use-allowed.ts';
 import type { Description, Effect, InvalidInput } from './authoring/types.ts';
@@ -12,7 +13,6 @@ import type {
   EventID,
   JsonValue,
   MemoryProjection,
-  NewEvent,
   PayloadOpened,
   Projection,
   ReadDb,
@@ -257,7 +257,7 @@ export interface CauseState {
 
 export interface WriteTx<S extends Scope> extends ReadTx<S> {
   readonly append: (
-    event: NewEvent & {
+    event: AppendedEvent & {
       readonly kind: `${S['name']}.${string}`;
       readonly subject: { readonly type: S['subjects']; readonly id: string };
     },

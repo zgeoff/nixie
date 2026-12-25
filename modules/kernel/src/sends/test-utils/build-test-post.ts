@@ -102,6 +102,7 @@ export function buildTestPost(outside: Outside) {
             kind: 'post.fetched',
             subject: page,
             clear: { url: intent.url },
+            copies: [],
             payload: { text: sent.text },
           });
 
@@ -170,7 +171,13 @@ export function buildTestPost(outside: Outside) {
 
           const receipt = tx.newSubject('post.sent');
 
-          await tx.append({ kind: 'post.sent', subject: receipt, clear: {}, payload: {} });
+          await tx.append({
+            kind: 'post.sent',
+            subject: receipt,
+            clear: {},
+            copies: [],
+            payload: {},
+          });
 
           return done({ sent: receipt.id });
         }),

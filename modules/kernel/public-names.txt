@@ -1048,7 +1048,9 @@
 @heynixie/kernel WriteTx
 @heynixie/kernel WriteTx.afterCommit
 @heynixie/kernel WriteTx.append
+@heynixie/kernel WriteTx.append.copies
 @heynixie/kernel WriteTx.append.kind
+@heynixie/kernel WriteTx.append.payload
 @heynixie/kernel WriteTx.append.subject
 @heynixie/kernel WriteTx.append.subject.id
 @heynixie/kernel WriteTx.append.subject.type

@@ -21,7 +21,7 @@ export async function writeHeardWords(
     kind: THREAD_KINDS.heard,
     subject: message,
     clear: { threadID: hearing.threadID, sender: hearing.sender },
-    references: (hearing.heard.copies ?? []).map((target) => ({ role: 'copies', target })),
+    copies: hearing.heard.copies ?? [],
     payload: { value: { text: hearing.heard.text } },
   });
 

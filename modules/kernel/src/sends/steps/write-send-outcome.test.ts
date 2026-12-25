@@ -160,7 +160,12 @@ async function setupTest() {
       }),
     openBoard: () =>
       testHost.write(post, (tx) =>
-        tx.append({ kind: 'post.board-opened', subject: tx.newSubject('post.board'), payload: {} }),
+        tx.append({
+          kind: 'post.board-opened',
+          subject: tx.newSubject('post.board'),
+          copies: [],
+          payload: {},
+        }),
       ),
     post: (text: string, boardEventID: string, waitForOutcomeMs: number) =>
       testHost.capability().act('post.deliver', { text, boardEventID }, { waitForOutcomeMs }),

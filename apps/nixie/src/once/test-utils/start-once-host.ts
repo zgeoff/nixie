@@ -249,7 +249,12 @@ function buildPostFeature(plan: OnceHostPlan) {
     apply: async (tx, input) => {
       const note = tx.newSubject('post.note');
 
-      await tx.append({ kind: 'post.note-written', subject: note, payload: { text: input.text } });
+      await tx.append({
+        kind: 'post.note-written',
+        subject: note,
+        copies: [],
+        payload: { text: input.text },
+      });
 
       return done({ noteID: note.id });
     },
@@ -291,6 +296,7 @@ function buildPostFeature(plan: OnceHostPlan) {
       await tx.append({
         kind: 'post.note-written',
         subject: { type: 'post.note', id: input.noteID },
+        copies: [],
         payload: { text: input.text },
       });
 

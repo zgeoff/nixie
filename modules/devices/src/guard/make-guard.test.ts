@@ -160,6 +160,7 @@ async function setupTest() {
         await tx.append({
           kind: 'devices.revoked',
           subject: { type: SESSION_SUBJECT_TYPE, id: sessionID },
+          copies: [],
           payload: { revokedBy: 'owner', actionDigest: null, how: 'signed-out' },
         });
       });

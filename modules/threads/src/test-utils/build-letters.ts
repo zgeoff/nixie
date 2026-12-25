@@ -134,7 +134,12 @@ export function buildLetters(options: LettersOptions) {
             for (const letter of letters) {
               const subject = tx.newSubject('letters.letter');
 
-              await tx.append({ kind: 'letters.kept', subject, payload: { ...letter } });
+              await tx.append({
+                kind: 'letters.kept',
+                subject,
+                copies: [],
+                payload: { ...letter },
+              });
 
               await kit.uses.triggers.fire(tx.wired, 'arrived', {
                 atMs: tx.nowMs,

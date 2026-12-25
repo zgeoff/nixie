@@ -124,6 +124,7 @@ async function setupTest() {
             target: { type: 'kernel.action', id },
           })),
           clear: { shelf: 'north' },
+          copies: [],
           payload: { text: 'the count said 3' },
         }),
       ),
@@ -133,7 +134,7 @@ async function setupTest() {
         tx.append({
           kind: 'shed.log-written',
           subject: tx.newSubject('shed.log'),
-          references: [{ role: 'copies', target: { type: 'kernel.action', id: actionID } }],
+          copies: [{ type: 'kernel.action', id: actionID }],
           clear: { shelf: 'north' },
           payload: { text: 'the count said 3' },
         }),

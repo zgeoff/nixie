@@ -74,7 +74,12 @@ async function setupTest() {
     replies,
     openBoard: () =>
       testHost.write(post, (tx) =>
-        tx.append({ kind: 'post.board-opened', subject: tx.newSubject('post.board'), payload: {} }),
+        tx.append({
+          kind: 'post.board-opened',
+          subject: tx.newSubject('post.board'),
+          copies: [],
+          payload: {},
+        }),
       ),
     refuseLate: async (boardEventID: string) => {
       const sending = await testHost.capability().act('post.refuse', { boardEventID });

@@ -117,10 +117,10 @@ damaged record. It does the same for an event whose erase throws, such as one wh
 projection refuses. When the store fails, `log.eraseQuotes` throws.
 
 An erase that names a subject alone also erases every event with a reference
-`{ role: 'copies', target: <subject> }`. When an event copies content from another subject, give it
-that reference, so erasing the source also erases the copy. Name the subject that the words came
-from, and not only another copy of it. `erase` follows `copies` one level only, so a forget passes
-it every event that its trace found.
+`{ role: 'copies', target: <subject> }`. A feature names those subjects in the `copies` of
+`tx.append`, which every event with a payload must give, and the kernel writes the references. Name
+the subject that the words came from, and not only another copy of it. `erase` follows `copies` one
+level only, so a forget passes it every event that its trace found.
 
 After the erasing transaction commits, call the store's `scrub`. Deleted pages are overwritten as
 they are freed, and `scrub` clears the write-ahead log, so no erased key or ciphertext stays on

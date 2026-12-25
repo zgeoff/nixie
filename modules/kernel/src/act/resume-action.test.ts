@@ -202,7 +202,12 @@ async function setupTest() {
     stampAtOnce: () => capability.act('garden.stamp', { name: 'south' }),
     waterBed: () =>
       testHost.write(garden, (tx) =>
-        tx.append({ kind: 'garden.watered', subject: tx.newSubject('garden.bed'), payload: {} }),
+        tx.append({
+          kind: 'garden.watered',
+          subject: tx.newSubject('garden.bed'),
+          copies: [],
+          payload: {},
+        }),
       ),
     readOpenQuestion: async (actionID: string) => {
       const listed = await capability.act('kernel.questions', { state: 'open' });

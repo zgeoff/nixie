@@ -30,6 +30,7 @@ export function buildSearchNotebook(name: NotebookName) {
       await tx.append({
         kind: `${name}.note-written`,
         subject: note,
+        copies: [],
         payload: { text: input.text },
       });
 

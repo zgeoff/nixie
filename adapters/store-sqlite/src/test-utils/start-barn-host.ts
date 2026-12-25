@@ -244,7 +244,7 @@ function buildBarnFeature(plan: BarnPlan) {
     apply: async (tx, input) => {
       const subject = tx.newSubject('barn.note');
 
-      await tx.append({ kind: 'barn.noted', subject, payload: { note: input.note } });
+      await tx.append({ kind: 'barn.noted', subject, copies: [], payload: { note: input.note } });
 
       return done(subject.id);
     },

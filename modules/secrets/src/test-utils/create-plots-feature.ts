@@ -27,6 +27,7 @@ export function createPlotsFeature(options: PlotsOptions) {
       await tx.append({
         kind: 'garden.connected',
         subject: tx.newSubject('garden.plot'),
+        copies: [],
         payload: {},
       });
     },

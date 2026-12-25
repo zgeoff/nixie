@@ -50,6 +50,7 @@ export function buildTestOrchard(options: OrchardOptions) {
       await tx.append({
         kind: 'orchard.tree-planted',
         subject: tree,
+        copies: [],
         payload: { name: input.name },
       });
 

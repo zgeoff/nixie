@@ -48,7 +48,7 @@ The size limits of a reply and of a socket message are in [outside access](outsi
 ```ts
 uses: { passwords: secrets.use({ type: 'password', isRevealable: true }) },
 
-const added = await tx.append({ kind: 'vault.added', subject: entry, payload });
+const added = await tx.append({ kind: 'vault.added', subject: entry, copies: [], payload });
 
 const { ref, isTooShortToScrub } = await kit.uses.passwords.put(tx, {
   shortID: added.shortID, // the entry's, such as 'acc_7k2d', so the mark can name the entry

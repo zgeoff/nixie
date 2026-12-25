@@ -55,7 +55,12 @@ async function setupTest() {
     apply: async (tx, input) => {
       const subject = tx.newSubject('garden.plant');
 
-      await tx.append({ kind: 'garden.planted', subject, payload: { name: input.name } });
+      await tx.append({
+        kind: 'garden.planted',
+        subject,
+        copies: [],
+        payload: { name: input.name },
+      });
 
       return done({ plantID: subject.id, plantedAtMs: input.plantedAtMs });
     },
@@ -69,7 +74,7 @@ async function setupTest() {
     apply: async (tx) => {
       const subject = tx.newSubject('garden.bed');
 
-      await tx.append({ kind: 'garden.bed-made', subject, payload: {} });
+      await tx.append({ kind: 'garden.bed-made', subject, copies: [], payload: {} });
 
       return done({ bedID: subject.id });
     },
@@ -130,7 +135,7 @@ async function setupTest() {
 
       const subject = tx.newSubject('garden.bed');
 
-      await tx.append({ kind: 'garden.bed-made', subject, payload: {} });
+      await tx.append({ kind: 'garden.bed-made', subject, copies: [], payload: {} });
 
       return done({
         kind: 'ran' as const,
@@ -260,7 +265,7 @@ async function setupTest() {
         const subject = tx.newSubject('garden.plant');
 
         if (outcome.kind === 'done' && outcome.sent !== null) {
-          await tx.append({ kind: 'garden.planted', subject, payload: {} });
+          await tx.append({ kind: 'garden.planted', subject, copies: [], payload: {} });
         }
 
         return outcome.kind === 'done' && outcome.sent !== null

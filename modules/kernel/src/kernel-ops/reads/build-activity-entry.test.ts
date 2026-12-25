@@ -41,7 +41,12 @@ async function setupTest() {
     apply: async (tx, input) => {
       const book = tx.newSubject('shelf.book');
 
-      await tx.append({ kind: 'shelf.book-lent', subject: book, payload: { title: input.title } });
+      await tx.append({
+        kind: 'shelf.book-lent',
+        subject: book,
+        copies: [],
+        payload: { title: input.title },
+      });
 
       return done({ bookID: book.id });
     },
@@ -57,6 +62,7 @@ async function setupTest() {
       await tx.append({
         kind: 'shelf.book-returned',
         subject: { type: 'shelf.book', id: input.bookID },
+        copies: [],
         payload: {},
       });
 

@@ -127,18 +127,20 @@ interface MemoryProjection {
 await tx.append({
   kind: 'moments.recorded',
   subject: moment,
-  references: [{ role: 'copies', target: { type: 'kernel.action', id: actionID } }],
+  copies: [{ type: 'kernel.action', id: actionID }],
   payload: { words },
 });
 
-// A quote that lives only as long as the result: the same, with the role 'quotes'.
+// A quote that lives only as long as the result: copies: [], with the action in references, in the
+// role 'quotes'.
 // A forget of the action takes both. A forget of an item that the action opened takes the quote.
 ```
 
-Name the item itself in `copies` when an event copies its words, because a forget follows one link.
-Use `quotes` for a line that shows a result or a message to a model or a thread. To check what a
-forget takes, call `forgetAndReadTraces` from `@heynixie/kernel/test-utils` with words that only the
-item, its own copies and the results that opened it hold.
+An event with a payload doesn't compile without `copies`. Write `[]` only when every word is the
+subject's own or a quote. Name the item itself when an event copies its words, because a forget
+follows one link. Use `quotes` for a line that shows a result or a message to a model or a thread.
+To check what a forget takes, call `forgetAndReadTraces` from `@heynixie/kernel/test-utils` with
+words that only the item, its own copies and the results that opened it hold.
 
 ## Constraints
 

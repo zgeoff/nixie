@@ -148,6 +148,7 @@ async function setupTest() {
         await tx.append({
           kind: 'garden.kept',
           subject: tx.newSubject('garden.bed'),
+          copies: [],
           payload: {
             text: forgotten.status === 'rejected' ? String(forgotten.reason) : forgotten.status,
           },
@@ -203,7 +204,7 @@ async function setupTest() {
         tx.append({
           kind: 'garden.kept',
           subject: tx.newSubject('garden.bed'),
-          references: [{ role: 'copies', target: { type: 'kernel.action', id: actionID } }],
+          copies: [{ type: 'kernel.action', id: actionID }],
           payload: { text },
         }),
       ),

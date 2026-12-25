@@ -210,7 +210,12 @@ function buildShed() {
         apply: async (tx) => {
           const subject = tx.newSubject('shed.note');
 
-          await tx.append({ kind: 'shed.noted', subject, payload: { words: 'the spade is bent' } });
+          await tx.append({
+            kind: 'shed.noted',
+            subject,
+            copies: [],
+            payload: { words: 'the spade is bent' },
+          });
 
           return done(subject.id);
         },

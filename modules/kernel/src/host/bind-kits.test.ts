@@ -55,6 +55,7 @@ async function setupTest() {
     const planted = await tx.append({
       kind: 'garden.bed-planted',
       subject: tx.newSubject('garden.bed'),
+      copies: [],
       payload: { soil: 'loam' },
     });
 
@@ -67,6 +68,7 @@ async function setupTest() {
     const planted = await tx.append({
       kind: 'garden.bed-planted',
       subject: bed,
+      copies: [],
       payload: { soil: 'loam' },
     });
 
@@ -85,6 +87,7 @@ async function setupTest() {
     const planted = await tx.append({
       kind: 'garden.bed-planted',
       subject: tx.newSubject('garden.bed'),
+      copies: [],
       payload: { soil: 'clay' },
     });
 
@@ -167,6 +170,7 @@ async function setupTest() {
       await tx.append({
         kind: 'shed.logged',
         subject: tx.newSubject('shed.log'),
+        copies: [],
         payload: { outcome: 'tended' },
       });
 
@@ -285,6 +289,7 @@ async function setupTest() {
         await tx.append({
           kind: 'shed.logged',
           subject: tx.newSubject('shed.log'),
+          copies: [],
           payload: { outcome },
         });
 

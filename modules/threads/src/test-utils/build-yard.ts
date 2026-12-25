@@ -62,6 +62,7 @@ export function buildYard(outside: YardOutside) {
               await tx.append({
                 kind: 'yard.fetched',
                 subject: { type: 'yard.page', id: intent.page },
+                copies: [],
                 payload: { text },
               });
             }

@@ -138,6 +138,22 @@ async function setupTest() {
   };
 }
 
+test('#append takes an event with a payload only when it names what it copies', () => {
+  type Appended = Parameters<WriteTx<AnyScope>['append']>[0];
+
+  interface Planted {
+    readonly kind: 'garden.bed-planted';
+    readonly subject: { readonly type: 'garden.bed' & `${string}.${string}`; readonly id: string };
+  }
+
+  expectTypeOf<Planted>().toExtend<Appended>();
+  expectTypeOf<Planted & { readonly payload: { name: string } }>().not.toExtend<Appended>();
+
+  expectTypeOf<
+    Planted & { readonly payload: { name: string }; readonly copies: readonly SubjectRef[] }
+  >().toExtend<Appended>();
+});
+
 test('#fingerprint gives the same text the same fingerprint in a write, and in a read after a restart', async () => {
   const ctx = await setupTest();
   const before = await ctx.fingerprint('yarrow');

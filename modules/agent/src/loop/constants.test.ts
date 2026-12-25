@@ -68,6 +68,7 @@ async function setupTest() {
         tx.append({
           kind: 'shed.noted',
           subject: tx.newSubject('shed.note'),
+          copies: [],
           payload: { text: 'oil the hinges' },
         }),
       ),

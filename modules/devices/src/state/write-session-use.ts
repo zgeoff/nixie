@@ -20,6 +20,7 @@ export async function writeSessionUse(tx: WriteTx<DeviceScope>, sessionID: strin
   await tx.append({
     kind: 'devices.used',
     subject: { type: SESSION_SUBJECT_TYPE, id: session.session_id },
+    copies: [],
     payload: {},
   });
 }

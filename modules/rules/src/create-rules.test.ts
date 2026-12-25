@@ -355,6 +355,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
           kind: 'rules.rule-edited',
           subject: { type: 'rules.rule', id: item },
           clear: { versions: { change: 'edit', version: 2 } },
+          copies: [],
           payload: { body },
         }),
       ),

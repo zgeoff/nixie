@@ -48,6 +48,7 @@ async function setupTest() {
             isHeld: false,
             isForUser: false,
           },
+          copies: [],
           payload,
         });
 

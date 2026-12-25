@@ -47,7 +47,12 @@ async function setupTest(policy: Policy = allowAll, services: readonly Service[]
     apply: async (tx, input) => {
       const bed = tx.newSubject('garden.bed');
 
-      await tx.append({ kind: 'garden.bed-planted', subject: bed, payload: { name: input.name } });
+      await tx.append({
+        kind: 'garden.bed-planted',
+        subject: bed,
+        copies: [],
+        payload: { name: input.name },
+      });
 
       if (input.name === 'thrower') {
         throw new Error('the trowel broke');

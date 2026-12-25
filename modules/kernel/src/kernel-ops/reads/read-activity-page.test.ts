@@ -48,7 +48,7 @@ async function setupTest() {
       apply: async (tx, input) => {
         const book = tx.newSubject('shelf.book');
 
-        await tx.append({ kind: 'shelf.book-lent', subject: book, payload: {} });
+        await tx.append({ kind: 'shelf.book-lent', subject: book, copies: [], payload: {} });
 
         return done({ bookID: book.id, reader: input.reader });
       },
@@ -251,7 +251,12 @@ async function setupTest() {
     weigh: (shelfName: string) => host.capability().act('shelf.weigh', { shelf: shelfName }),
     shelveBook: () =>
       host.write(shelf, (tx) =>
-        tx.append({ kind: 'shelf.book-lent', subject: tx.newSubject('shelf.book'), payload: {} }),
+        tx.append({
+          kind: 'shelf.book-lent',
+          subject: tx.newSubject('shelf.book'),
+          copies: [],
+          payload: {},
+        }),
       ),
     inspect: (bookEventID: string) => host.capability().act('shelf.inspect', { bookEventID }),
 

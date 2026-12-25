@@ -91,6 +91,7 @@ async function setupTest() {
             tx.append({
               kind: 'post.token-set',
               subject: tx.newSubject('post.token'),
+              copies: [],
               payload: { value: 'about to post' },
             }),
           );
@@ -144,6 +145,7 @@ async function setupTest() {
         await tx.append({
           kind: 'post.token-set',
           subject: tx.newSubject('post.token'),
+          copies: [],
           payload: { value },
         });
       }),

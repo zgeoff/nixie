@@ -49,7 +49,12 @@ async function setupTest() {
     apply: async (tx, input) => {
       const bed = tx.newSubject('garden.bed');
 
-      await tx.append({ kind: 'garden.sown', subject: bed, payload: { crop: input.crop } });
+      await tx.append({
+        kind: 'garden.sown',
+        subject: bed,
+        copies: [],
+        payload: { crop: input.crop },
+      });
 
       return done(bed.id);
     },
@@ -138,6 +143,7 @@ async function setupTest() {
         const envelope = await tx.append({
           kind: 'garden.sown',
           subject,
+          copies: [],
           payload: { crop },
           attachments: [
             {
@@ -158,6 +164,7 @@ async function setupTest() {
         const envelope = await tx.append({
           kind: 'shed.stored',
           subject: tx.newSubject('shed.tool'),
+          copies: [],
           payload: { tool },
         });
 
@@ -173,7 +180,7 @@ async function setupTest() {
           kind: 'garden.sown',
           subject,
           payload: { crop },
-          references: [{ role: 'copies', target: source }],
+          copies: [source],
         });
 
         return { bedID: subject.id, eventID: envelope.eventID };
@@ -212,7 +219,7 @@ async function setupTest() {
       testHost.write(shed, async (tx) => {
         const subject = tx.newSubject('shed.tool');
 
-        await tx.append({ kind: 'shed.stored', subject, payload: { tool } });
+        await tx.append({ kind: 'shed.stored', subject, copies: [], payload: { tool } });
 
         return subject;
       }),

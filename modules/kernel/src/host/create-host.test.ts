@@ -160,7 +160,7 @@ function setupTest() {
   const weedBed = kit.port(async (tx) => {
     const bed = tx.newSubject('garden.bed');
 
-    await tx.append({ kind: 'garden.weeded', subject: bed, payload: {} });
+    await tx.append({ kind: 'garden.weeded', subject: bed, copies: [], payload: {} });
 
     return bed;
   });
@@ -372,7 +372,12 @@ test("#stop waits for a running worker's work and lets it write before it closes
     await finish.promise;
 
     await context.write((tx) =>
-      tx.append({ kind: 'garden.weeded', subject: tx.newSubject('garden.bed'), payload: {} }),
+      tx.append({
+        kind: 'garden.weeded',
+        subject: tx.newSubject('garden.bed'),
+        copies: [],
+        payload: {},
+      }),
     );
 
     ctx.steps.push('weeded');
@@ -404,7 +409,12 @@ test("#stop lets a worker's round under way commit within the grace, and starts 
     await finish.promise;
 
     await context.write((tx) =>
-      tx.append({ kind: 'garden.weeded', subject: tx.newSubject('garden.bed'), payload: {} }),
+      tx.append({
+        kind: 'garden.weeded',
+        subject: tx.newSubject('garden.bed'),
+        copies: [],
+        payload: {},
+      }),
     );
 
     ctx.steps.push(
@@ -726,7 +736,12 @@ test("#stop refuses a write from a worker's work that outlived the stop timeout,
       await gate.promise;
 
       const write = context.write((tx) =>
-        tx.append({ kind: 'garden.weeded', subject: tx.newSubject('garden.bed'), payload: {} }),
+        tx.append({
+          kind: 'garden.weeded',
+          subject: tx.newSubject('garden.bed'),
+          copies: [],
+          payload: {},
+        }),
       );
 
       wrote.resolve(write);
@@ -934,7 +949,12 @@ test('#stop closes the store once an abandoned worker lets go, and refuses the w
 
       queued.resolve(
         context.write((tx) =>
-          tx.append({ kind: 'garden.weeded', subject: tx.newSubject('garden.bed'), payload: {} }),
+          tx.append({
+            kind: 'garden.weeded',
+            subject: tx.newSubject('garden.bed'),
+            copies: [],
+            payload: {},
+          }),
         ),
       );
 

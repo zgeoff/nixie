@@ -176,6 +176,7 @@ export function water() {
       await tx.append({
         kind: 'water.drank',
         subject: tx.newSubject('water.drink'),
+        copies: [],
         payload: { glasses: input.glasses },
       });
 

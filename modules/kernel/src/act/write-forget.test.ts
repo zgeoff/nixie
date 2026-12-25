@@ -372,10 +372,7 @@ async function setupTest() {
         tx.append({
           kind: 'garden.named',
           subject: tx.newSubject('garden.bed'),
-          references: copiedBedIDs.map((id) => ({
-            role: 'copies',
-            target: { type: 'garden.bed', id },
-          })),
+          copies: copiedBedIDs.map((id) => ({ type: 'garden.bed', id })),
           payload: { name },
         }),
       ),
@@ -384,10 +381,7 @@ async function setupTest() {
         tx.append({
           kind: 'garden.named',
           subject: { type: 'garden.bed', id: bedID },
-          references: copiedBedIDs.map((id) => ({
-            role: 'copies',
-            target: { type: 'garden.bed', id },
-          })),
+          copies: copiedBedIDs.map((id) => ({ type: 'garden.bed', id })),
           payload: { name },
         }),
       ),
@@ -396,13 +390,11 @@ async function setupTest() {
         tx.append({
           kind: 'garden.cutting-taken',
           subject: tx.newSubject('garden.cutting'),
-          references: [
-            { role: 'copies', target: { type: 'garden.bed', id: bedID } },
-            ...copiedFrom.map((eventID) => ({
-              role: 'copied-from',
-              target: { type: 'event', id: eventID },
-            })),
-          ],
+          copies: [{ type: 'garden.bed', id: bedID }],
+          references: copiedFrom.map((eventID) => ({
+            role: 'copied-from',
+            target: { type: 'event', id: eventID },
+          })),
           payload: { name: 'cutting' },
         }),
       ),
@@ -411,7 +403,9 @@ async function setupTest() {
         tx.append({
           kind: 'garden.cutting-taken',
           subject: tx.newSubject('garden.cutting'),
-          references: [{ role, target: { type: 'garden.cutting', id: cuttingID } }],
+          copies: role === 'copies' ? [{ type: 'garden.cutting', id: cuttingID }] : [],
+          references:
+            role === 'copies' ? [] : [{ role, target: { type: 'garden.cutting', id: cuttingID } }],
           payload: { name: 'graft' },
         }),
       ),
@@ -430,7 +424,11 @@ async function setupTest() {
         tx.append({
           kind: 'garden.cutting-taken',
           subject: tx.newSubject('garden.cutting'),
-          references: [{ role, target: { type: 'kernel.action', id: result.actionID } }],
+          copies: role === 'copies' ? [{ type: 'kernel.action', id: result.actionID }] : [],
+          references:
+            role === 'copies'
+              ? []
+              : [{ role, target: { type: 'kernel.action', id: result.actionID } }],
           payload: { name: 'cutting' },
         }),
       );

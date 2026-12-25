@@ -385,6 +385,7 @@ test('it erases the place from the record of a ruling with what the round read i
       kind: 'mail.moved',
       subject,
       clear: {},
+      copies: [],
       payload: { origin: 'https://mail.example' },
     });
 

@@ -57,7 +57,12 @@ async function setupTest() {
       host.write(garden.feature, async (tx) => {
         const bed = tx.newSubject('garden.bed');
 
-        await tx.append({ kind: 'garden.planted', subject: bed, payload: { note, labels } });
+        await tx.append({
+          kind: 'garden.planted',
+          subject: bed,
+          copies: [],
+          payload: { note, labels },
+        });
 
         return bed;
       }),
@@ -128,7 +133,13 @@ test("it hands a declaration the event's clear fields beside its payload", async
     host.write(garden.feature, async (tx) => {
       const bed = tx.newSubject('garden.bed');
 
-      await tx.append({ kind: 'garden.planted', subject: bed, clear: { kind }, payload: { note } });
+      await tx.append({
+        kind: 'garden.planted',
+        subject: bed,
+        clear: { kind },
+        copies: [],
+        payload: { note },
+      });
 
       return bed;
     });
@@ -172,7 +183,12 @@ test('it keeps "before" apart from "after" in a use that keeps function words, w
     host.write(garden.feature, async (tx) => {
       const bed = tx.newSubject('garden.bed');
 
-      await tx.append({ kind: 'garden.planted', subject: bed, payload: { note, labels: [] } });
+      await tx.append({
+        kind: 'garden.planted',
+        subject: bed,
+        copies: [],
+        payload: { note, labels: [] },
+      });
 
       return bed;
     });
@@ -258,6 +274,7 @@ test('it refuses a feature whose code reads past what the service may use', asyn
     await tx.append({
       kind: 'garden.planted',
       subject: tx.newSubject('garden.bed'),
+      copies: [],
       payload: { note: 'Tomatoes by the fence', labels: [] },
     });
   });

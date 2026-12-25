@@ -116,7 +116,12 @@ export function buildTestPump(outside: PumpOutside) {
         apply: async (tx, input) => {
           const bed = tx.newSubject('pump.bed');
 
-          await tx.append({ kind: 'pump.bed-sown', subject: bed, payload: { bed: input.bed } });
+          await tx.append({
+            kind: 'pump.bed-sown',
+            subject: bed,
+            copies: [],
+            payload: { bed: input.bed },
+          });
 
           outside.sown.push(input.bed);
 

@@ -198,7 +198,12 @@ test('#start starts one round of each worker at start', async () => {
 
   await ctx.start(async (context) => {
     await context.write((tx) =>
-      tx.append({ kind: 'garden.weeded', subject: tx.newSubject('garden.bed'), payload: {} }),
+      tx.append({
+        kind: 'garden.weeded',
+        subject: tx.newSubject('garden.bed'),
+        copies: [],
+        payload: {},
+      }),
     );
 
     atMs.push(context.atMs);
@@ -392,7 +397,12 @@ test("#start writes a worker's events as the feature's system actor", async () =
 
   const started = await ctx.start(async (context) => {
     await context.write((tx) =>
-      tx.append({ kind: 'garden.weeded', subject: tx.newSubject('garden.bed'), payload: {} }),
+      tx.append({
+        kind: 'garden.weeded',
+        subject: tx.newSubject('garden.bed'),
+        copies: [],
+        payload: {},
+      }),
     );
 
     ran.resolve(undefined);

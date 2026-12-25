@@ -26,6 +26,7 @@ async function setupTest() {
       const built = await tx.append({
         kind: 'harbour.built',
         subject,
+        copies: [],
         payload: { site: input.site },
       });
 

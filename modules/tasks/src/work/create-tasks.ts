@@ -197,6 +197,7 @@ async function writeReplied(tx: WriteTx<TasksScope>, reply: ModelReply): Promise
     kind: TASK_KINDS.replied,
     subject: { type: TASK_SUBJECT_TYPE, id: toTaskID(reply.threadID) },
     clear: { runID: reply.run.id },
+    copies: [],
     payload: { text: reply.text },
   });
 }

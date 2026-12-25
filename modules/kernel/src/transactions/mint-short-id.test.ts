@@ -55,7 +55,12 @@ async function setupTest() {
     },
     hangRake: () =>
       testHost.write(shed, (tx) =>
-        tx.append({ kind: 'shed.rake-hung', subject: tx.newSubject('shed.rake'), payload: {} }),
+        tx.append({
+          kind: 'shed.rake-hung',
+          subject: tx.newSubject('shed.rake'),
+          copies: [],
+          payload: {},
+        }),
       ),
     forgetRake: (rakeID: string) =>
       testHost.write(shed, (tx) => tx.forget({ type: 'shed.rake', id: rakeID })),

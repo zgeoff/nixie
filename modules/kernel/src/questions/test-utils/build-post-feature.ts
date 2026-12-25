@@ -104,6 +104,7 @@ export function buildPostFeature(post: (letter: unknown) => void) {
       await tx.append({
         kind: 'post.picture-kept',
         subject: picture,
+        copies: [],
         payload: { shows: 'a fern' },
       });
 

@@ -31,7 +31,13 @@ async function setupTest() {
     ...testHost,
     writeNote: (id: string, parts: Pick<NewEvent, 'payload' | 'attachments'>) =>
       testHost.write(garden, (tx) =>
-        tx.append({ kind: 'garden.noted', subject: { type: 'garden.note', id }, ...parts }),
+        tx.append({
+          kind: 'garden.noted',
+          subject: { type: 'garden.note', id },
+          copies: [],
+          payload: {},
+          ...parts,
+        }),
       ),
     writeNotes: (count: number) =>
       testHost.write(garden, async (tx) => {
@@ -39,6 +45,7 @@ async function setupTest() {
           await tx.append({
             kind: 'garden.noted',
             subject: { type: 'garden.note', id: `note-${index}` },
+            copies: [],
             payload: { index },
           });
         }
