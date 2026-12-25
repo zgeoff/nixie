@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { waitFor } from '@testing-library/react';
+import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
@@ -178,4 +178,180 @@ test('it offers no editor for a retired rule', async () => {
   await rendered.findByRole('button', { name: 'Restore' });
 
   expect(rendered.queryByRole('button', { name: 'Save' })).toBeNull();
+});
+
+test('it says that the rule changed when a retire comes too late, and retires the newer version next', async () => {
+  const ctx = setupTest();
+
+  ctx.updateResult('rules.change', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { code: 'stale', current: 4 },
+  });
+
+  const rendered = ctx.renderPage();
+
+  const retire = await rendered.findByRole('button', { name: 'Retire' });
+
+  ctx.updateValue('rules.list', [buildMockListedRule({ version: 4 })]);
+
+  await ctx.user.click(retire);
+
+  const alert = await rendered.findByRole('alert');
+
+  await rendered.findByText(/version 4 · changed/u);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Retire' }));
+
+  await waitFor(() => {
+    expect(ctx.readChanges()).toHaveLength(2);
+  });
+
+  expect({ alert: alert.textContent, changes: ctx.readChanges() }).toStrictEqual({
+    alert:
+      'The rule was not retired. The rule changed since this page showed it. Read it, then press again.',
+    changes: [
+      { kind: 'retire', rule: 'rul_4k2p', base: 3 },
+      { kind: 'retire', rule: 'rul_4k2p', base: 4 },
+    ],
+  });
+});
+
+test('it lists every version of the rule, the newest first, with who made it', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('kernel.actors', [
+    { id: 'actor-assistant', role: 'assistant', label: 'the assistant' },
+  ]);
+
+  ctx.updateValue('rules.history', [
+    {
+      version: 1,
+      actorID: 'actor-assistant',
+      atMs: 1_800_000_000_000,
+      body: { name: 'seed orders', ruling: 'ask' },
+    },
+    { version: 2, actorID: 'actor-assistant', atMs: 1_800_000_060_000, body: null },
+  ]);
+
+  const rendered = ctx.renderPage();
+
+  const history = await rendered.findByRole('region', { name: 'History' });
+
+  await within(history).findByText('seed orders · ask');
+
+  expect(
+    within(history)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+  ).toStrictEqual([
+    expect.stringMatching(/^Version 2 by the assistant · .*Retired, or would not open\.$/u),
+    expect.stringMatching(/^Version 1 by the assistant · .*seed orders · ask/u),
+  ]);
+});
+
+test('it says that no rule has the ID of an old link', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('rules.list', []);
+
+  const rendered = ctx.renderPage();
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert.textContent).toBe('No rule has this ID. It may be forgotten.');
+});
+
+test('it tests an edit in the place of the rule, and hides the result once you edit again', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('rules.test', {
+    current: { kind: 'ask', text: '', credits: [{ rule: 'rul_4k2p', version: 3, isDraft: false }] },
+    draft: { kind: 'deny', text: '', credits: [{ rule: 'rul_4k2p', version: 4, isDraft: true }] },
+    issues: ['No operation has the effect wallet.pay.'],
+  });
+
+  const rendered = ctx.renderPage();
+
+  const ruling = await rendered.findByLabelText('What nixie does');
+
+  await ctx.user.selectOptions(ruling, 'Refuse it');
+  await ctx.user.type(rendered.getByLabelText('Operation'), 'wallet.pay');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Test' }));
+
+  const result = await rendered.findByLabelText('Test result');
+
+  const text = result.textContent;
+
+  await ctx.user.selectOptions(ruling, 'Allow it');
+
+  const status = rendered.getByText(/changed since the last test/u);
+
+  expect({
+    text,
+    role: status.role,
+    result: rendered.queryByLabelText('Test result'),
+    tested: ctx.calls.filter((call) => call.operation === 'rules.test').map((call) => call.input),
+    changes: ctx.readChanges(),
+  }).toStrictEqual({
+    text: 'With the rules in forceAsks you first. Decided by seed orders (version 3).With your draftRefused. Decided by your draft (version 4).ProblemsNo operation has the effect wallet.pay.',
+    role: 'status',
+    result: null,
+    tested: [
+      expect.objectContaining({
+        draft: { rule: 'rul_4k2p', body: expect.objectContaining({ ruling: 'deny' }) },
+      }),
+    ],
+    changes: [],
+  });
+});
+
+test('it says what the test needs, and then why a test did not run', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderPage();
+
+  const run = await rendered.findByRole('button', { name: 'Test' });
+
+  await ctx.user.click(run);
+
+  const missing = rendered.getByRole('alert').textContent;
+
+  await ctx.user.type(rendered.getByLabelText('Operation'), 'wallet.pay');
+  await ctx.user.click(run);
+
+  const failed = await rendered.findByText(/^The test did not run\./u);
+
+  expect({
+    missing,
+    role: failed.role,
+    alerts: rendered.getAllByRole('alert').length,
+  }).toStrictEqual({ missing: 'Name the operation the action runs.', role: 'alert', alerts: 1 });
+});
+
+test('it takes one check out of the rule and keeps the others', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('rules.list', [
+    buildMockListedRule({
+      body: {
+        name: 'seed orders',
+        ruling: 'ask',
+        checks: [
+          { arg: 'account', op: 'eq', value: 'garden' },
+          { arg: 'shop', op: 'eq', value: 'seeds' },
+        ],
+      },
+    }),
+  ]);
+
+  const rendered = ctx.renderPage();
+
+  const remove = await rendered.findByRole('button', { name: 'Remove check 1' });
+
+  await ctx.user.click(remove);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Save' }));
+  await rendered.findByText('Saved as version 4.');
+
+  expect(ctx.readChanges()).toMatchObject([
+    { body: { checks: [{ arg: 'shop', op: 'eq', value: 'seeds' }] } },
+  ]);
 });
