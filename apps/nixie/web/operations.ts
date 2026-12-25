@@ -3076,6 +3076,7 @@ declare module '@heynixie/contract' {
     readonly 'models.keep-copies': {
       readonly input: {
         readonly forHours: number | 'always' | null;
+        readonly drop?: boolean;
       };
       readonly output: {
         readonly isOn: boolean;
@@ -6589,7 +6590,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Retires a skill you wrote. Use it to take a procedure you no longer follow off your skill list without losing its files. To bring it back, use skills_restore. You can't retire a skill that {{ owner.name }} wrote, or changed the words of.
+    // Retires a skill you wrote. Use it to take a procedure you no longer follow off your skill list without losing its files. To bring it back, use skills_restore. You can't retire a skill that {{ owner.name }} wrote, your own version of such a skill, or one whose words {{ owner.name }} changed.
     // effects: skills.retire, skills.write
     readonly 'skills.retire': {
       readonly input: {

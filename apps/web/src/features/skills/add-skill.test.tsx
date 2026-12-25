@@ -53,6 +53,32 @@ test('it adds a skill from a folder, named after the folder', async () => {
   });
 });
 
+test('it adds a folder that holds a dot-file without that file, and says so', async () => {
+  const ctx = setupTest();
+  const rendered = render(<AddSkill skills={[]} />, { nixie: ctx.stub.nixie });
+
+  await ctx.user.upload(rendered.getByLabelText('Take it from a folder'), [
+    ctx.buildFile('tides/.gitignore', '*.log'),
+    ctx.buildFile('tides/SKILL.md', 'Read the table.'),
+  ]);
+
+  const said = await rendered.findByText(/\.gitignore/u);
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add the skill' }));
+  await rendered.findByText('Added tides.');
+
+  expect({ said: said.textContent, calls: ctx.stub.calls }).toStrictEqual({
+    said: 'A skill takes no file or folder whose name starts with a dot, so .gitignore is left out.',
+    calls: [
+      {
+        operation: 'skills.write',
+        clientActionID: expect.any(String),
+        input: { name: 'tides', files: [{ path: 'SKILL.md', text: 'Read the table.' }] },
+      },
+    ],
+  });
+});
+
 test('it shows every problem that nixie finds, and keeps your text', async () => {
   const ctx = setupTest();
 
