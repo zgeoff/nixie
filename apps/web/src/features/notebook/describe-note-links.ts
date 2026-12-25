@@ -6,7 +6,7 @@ import { PRIVATE_NOTE_NAME } from './constants.ts';
 export async function describeNoteLinks(
   subject: SubjectRef,
   read: ReadAct,
-): Promise<ForgetDescription | null> {
+): Promise<ForgetDescription<'notebook'> | null> {
   const linking = await read('notebook.list-linking', {
     subject: { type: subject.type, id: subject.id },
   });

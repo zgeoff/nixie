@@ -53,7 +53,7 @@ export function startTapKeysTransport(options: TapKeysTransportOptions) {
     openCapability: sessions.openOver(you),
     listOffered: () => Promise.resolve(you.listOffered()),
     live: createLiveFeeds({ clock, ids: { uuid: () => 'feed-1' }, log: () => {} }),
-    signedIn: sessions,
+    signIn: sessions,
     ...(options.hasTapKeys ? { tapKeys } : {}),
     readHeadSeq: you.readHeadSeq,
     readCurrentPreviews: () => Promise.resolve([]),

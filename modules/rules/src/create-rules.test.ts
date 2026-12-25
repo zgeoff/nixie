@@ -27,7 +27,7 @@ interface NotebookTables {
 async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
   const kit = defineFeature<NotebookTables>()({
     name: 'notebook',
-    subjects: { note: { shortIDPrefix: 'nte' } },
+    subjects: { note: { shortIDPrefix: 'nte', forget: 'plain' } },
     migrations: [
       {
         name: 'create-notes',
@@ -117,9 +117,10 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
       alwaysAsk: [],
       neverAsk: [],
       neverStanding: [],
-      neverNamed: [],
+      leftOutOfOfferedRules: [],
       tapLevels,
-      isPresent: (presence, level) => presence.evidence === 'fresh' || presence.evidence === level,
+      isPresent: (presence, level) =>
+        presence.evidence === 'every-time' || presence.evidence === level,
       latestWordWins: true,
       questionLimitMs: 60_000,
     },
@@ -296,7 +297,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
         seenDescriptionVersion: question.description.version,
       };
 
-      for (const level of ['none', 'recent', 'fresh'] as const) {
+      for (const level of ['none', 'recent', 'every-time'] as const) {
         const pressed = await page.act('kernel.answer', answer, {
           once: 'press-1',
           ...(level === 'none' ? {} : { presence: { transport: 'push', evidence: level } }),
@@ -355,6 +356,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
           kind: 'rules.rule-edited',
           subject: { type: 'rules.rule', id: item },
           clear: { versions: { change: 'edit', version: 2 } },
+          copies: [],
           payload: { body },
         }),
       ),
@@ -507,12 +509,12 @@ test('it stops asking about every action once you forget a rule it could not rea
   });
 });
 
-test.each(['deny', 'ask'] as const)(
-  'it takes the tap that a retire takes before you forget a rule with the ruling %s',
+test.each(['deny', 'ask', 'allow'] as const)(
+  'it takes a tap before you forget a rule with the ruling %s',
   async (ruling) => {
     const ctx = await setupTest({});
 
-    await ctx.owner.act('rules.change', {
+    await ctx.ownerWithTap.act('rules.change', {
       kind: 'write',
       body: { name: 'no notes', ruling, effects: ['notebook.write'] },
     });
@@ -567,42 +569,26 @@ test('it takes a tap before you forget a rule it could not read, which then goes
   });
 });
 
-test('it takes no tap to forget an allow rule, or a deny you retired', async () => {
+test('it takes a tap before you forget a rule you retired', async () => {
   const ctx = await setupTest({});
 
-  await ctx.ownerWithTap.act('rules.change', {
-    kind: 'write',
-    body: { name: 'notes', ruling: 'allow', effects: ['notebook.write'] },
-  });
-
-  const [allow = ''] = await ctx.readRuleItems();
-
-  const denied = await ctx.owner.act('rules.change', {
+  const written = await ctx.owner.act('rules.change', {
     kind: 'write',
     body: { name: 'no notes', ruling: 'deny', effects: ['notebook.write'] },
   });
 
-  invariant(denied.kind === 'done', `the deny was not written: ${denied.kind}`);
+  invariant(written.kind === 'done', `the deny was not written: ${written.kind}`);
 
-  const items = await ctx.readRuleItems();
+  const [item = ''] = await ctx.readRuleItems();
 
-  const deny = items.find((item) => item !== allow) ?? '';
+  await ctx.ownerWithTap.act('rules.change', { kind: 'retire', rule: written.value.rule, base: 1 });
 
-  await ctx.ownerWithTap.act('rules.change', {
-    kind: 'retire',
-    rule: denied.value.rule,
-    base: 1,
-  });
+  const forget = { subject: { type: 'rules.rule', id: item } };
 
-  const first = await ctx.owner.act('kernel.forget', {
-    subject: { type: 'rules.rule', id: allow },
-  });
+  const untapped = await ctx.owner.act('kernel.forget', forget);
+  const tapped = await ctx.ownerWithTap.act('kernel.forget', forget);
 
-  const second = await ctx.owner.act('kernel.forget', {
-    subject: { type: 'rules.rule', id: deny },
-  });
-
-  expect([first.kind, second.kind]).toStrictEqual(['done', 'done']);
+  expect([untapped.kind, tapped.kind]).toStrictEqual(['denied', 'done']);
 });
 
 test.each([['has(args.title)'], ['"title" in args'], ['size(args) > 0'], ['args.size() > 0']])(
@@ -885,9 +871,9 @@ test.each([
   { takes: 'none', tapLevels: {}, act: 'write' },
   { takes: 'recent', tapLevels: {}, act: 'widen' },
   { takes: 'none', tapLevels: { 'rules.change': 'none' }, act: 'widen' },
-  { takes: 'fresh', tapLevels: { 'rules.change': 'fresh' }, act: 'widen' },
+  { takes: 'every-time', tapLevels: { 'rules.change': 'every-time' }, act: 'widen' },
   { takes: 'recent', tapLevels: { 'notebook.write': 'recent' }, act: 'write' },
-  { takes: 'fresh', tapLevels: { 'notebook.write': 'fresh' }, act: 'write' },
+  { takes: 'every-time', tapLevels: { 'notebook.write': 'every-time' }, act: 'write' },
 ] as const)(
   'it names $takes on the card as the weakest tap that approves a $act under $tapLevels',
   async (row) => {
@@ -2464,7 +2450,7 @@ test('it offers no standing rule for an effect that never gets one', async () =>
 });
 
 test('it offers a rule that leaves out a thing that comes and goes', async () => {
-  const desk = await startDeskHost({ consent: { neverNamed: ['desk.line'] } });
+  const desk = await startDeskHost({ consent: { leftOutOfOfferedRules: ['desk.line'] } });
   const from = await desk.addAccount();
 
   const asked = await desk.assistant.act('desk.mail', {
@@ -2487,6 +2473,7 @@ test('it offers a rule that leaves out a thing that comes and goes', async () =>
         { kind: 'address', in: ['kim@mail.example'] },
         { kind: 'host', in: ['api.post.example'] },
       ],
+      price: { atMost: 0 },
     },
   });
 });

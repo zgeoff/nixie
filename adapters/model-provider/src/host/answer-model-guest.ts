@@ -101,7 +101,7 @@ export async function answerModelGuest(
       headers: pickRelayedHeaders(response.headers),
     });
   } catch (error) {
-    if (error instanceof SendRefusedError && !error.mayHaveChanged) {
+    if (error instanceof SendRefusedError && error.changed === 'nothing') {
       open.mayCost = false;
     }
 

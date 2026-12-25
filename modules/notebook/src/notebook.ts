@@ -34,7 +34,7 @@ import type { NotebookOptions, NotebookParts, NotebookTables } from './types.ts'
 export function notebook(options: NotebookOptions) {
   const kit = defineFeature<NotebookTables>()({
     name: 'notebook',
-    subjects: { note: { shortIDPrefix: 'nte' } },
+    subjects: { note: { shortIDPrefix: 'nte', forget: 'plain' } },
     migrations: [...NOTEBOOK_NOTES.migrations, ...NOTEBOOK_MIGRATIONS],
     uses: {
       search: search.use(NOTE_TEXTS),

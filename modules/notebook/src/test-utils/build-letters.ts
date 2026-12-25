@@ -9,7 +9,7 @@ const letterInput = z.object({
 export function buildLetters() {
   const kit = defineFeature<Record<string, never>>()({
     name: 'letters',
-    subjects: { letter: { shortIDPrefix: 'let' } },
+    subjects: { letter: { shortIDPrefix: 'let', forget: 'plain' } },
     migrations: [],
   });
 

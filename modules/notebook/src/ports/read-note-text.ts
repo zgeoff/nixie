@@ -16,7 +16,7 @@ export async function readNoteText(
 ): Promise<NoteText | 'not-allowed' | null> {
   const subject = { type: NOTE_SUBJECT_TYPE, id: noteID };
 
-  if (!action.holds('notebook.read', [subject])) {
+  if (!action.mayUse('notebook.read', [subject])) {
     return 'not-allowed';
   }
 

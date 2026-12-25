@@ -6,7 +6,7 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -50,7 +50,7 @@ export function NoteHistory(props: NoteHistoryProps): ReactNode {
     <section aria-label="History">
       <h2 className={pageStyles.subheading}>History</h2>
       {versions.isError ? (
-        <p role="alert">The history did not load. {describeCallError(versions.error)}</p>
+        <p role="alert">The history did not load. {describeRequestError(versions.error)}</p>
       ) : null}
       <ol className={pageStyles.list}>
         {listed.map((version) => (

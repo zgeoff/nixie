@@ -68,7 +68,7 @@ Everything else stays as in v1. These are easy to overlook:
 
 ```ts
 // The web module. It has the name, the watch on devices.list and the subject today.
-export const devicesModule: WebModule = {
+export const devicesModule: WebModule<'devices'> = {
   name: 'devices',
   nav: [
     { label: 'Devices', to: '/devices' }, // NEW
@@ -89,7 +89,7 @@ export const devicesModule: WebModule = {
 
 ```ts
 // The distribution
-const signedIn = createDevices({
+const devices = createDevices({
   sessionKinds: [
     { name: 'app', actor: actors.owner, hasFeed: true }, // the first is what a plain code signs in
     { name: 'reader', actor: actors.reader }, // only with fixed tokens

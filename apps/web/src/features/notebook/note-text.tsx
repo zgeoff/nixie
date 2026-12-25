@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { NoteBody } from './note-body.tsx';
 import type { ReadNote } from './types.ts';
@@ -37,7 +37,7 @@ export function NoteText(props: NoteTextProps): ReactNode {
         text={isShown ? (withChecked ?? props.text) : props.text}
       />
       {isShown && whole.isError ? (
-        <p role="alert">The checked items did not load. {describeCallError(whole.error)}</p>
+        <p role="alert">The checked items did not load. {describeRequestError(whole.error)}</p>
       ) : null}
     </>
   );

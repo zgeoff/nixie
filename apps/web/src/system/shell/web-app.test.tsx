@@ -1,4 +1,4 @@
-import { expect, mock, onTestFinished, spyOn, test } from 'bun:test';
+import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import type { AnyRoute } from '@tanstack/react-router';
 import { createRoute } from '@tanstack/react-router';
 import { act, render, waitFor } from '@testing-library/react';
@@ -239,23 +239,54 @@ test('it tells what a page left running behind a lock that the session ended, on
     reported.mockRestore();
   });
 
-  const onEnd = mock(() => {});
   const rendered = ctx.show();
 
   await rendered.findByRole('link', { name: 'Garden' });
 
-  ctx.nixies[0]?.subscribeToSessionEnd(onEnd);
+  const signal = ctx.nixies[0]?.sessionSignal;
+
   ctx.stub.updateLock({ isLocked: true, lockNumber: 1 });
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Lock now' }));
   await rendered.findByRole('button', { name: 'Open with your passkey' });
 
-  const endsAtLock = onEnd.mock.calls.length;
+  const isOverAtLock = signal?.aborted;
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Sign out' }));
   await rendered.findByRole('heading', { name: 'Enrol this browser' });
 
-  expect({ endsAtLock, ends: onEnd.mock.calls.length }).toStrictEqual({ endsAtLock: 0, ends: 1 });
+  expect({ isOverAtLock, isOver: signal?.aborted }).toStrictEqual({
+    isOverAtLock: false,
+    isOver: true,
+  });
+});
+
+test('it gives the pages of the next session a signal of their own', async () => {
+  const ctx = setupTest();
+
+  // the test's browser has no database of files to clear
+  const reported = spyOn(globalThis, 'reportError').mockImplementation(() => {});
+
+  onTestFinished(() => {
+    reported.mockRestore();
+  });
+
+  const rendered = ctx.show();
+
+  const signOut = await rendered.findByRole('button', { name: 'Sign out' });
+
+  await ctx.user.click(signOut);
+
+  const code = await rendered.findByLabelText('Enrolment code');
+
+  await ctx.user.type(code, 'garden-code');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Enrol' }));
+  await rendered.findByRole('link', { name: 'Garden' });
+
+  expect([
+    ctx.nixies.at(0)?.sessionSignal.aborted,
+    ctx.nixies.at(-1)?.sessionSignal.aborted,
+  ]).toStrictEqual([true, false]);
 });
 
 test('it finishes a sign-in that came back to a locked browser once you open it, and then opens its page', async () => {

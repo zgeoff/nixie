@@ -59,7 +59,7 @@ function setupTest() {
   ): Feature => {
     const kit = defineFeature<object>()({
       name: 'garden',
-      subjects: { bed: { shortIDPrefix: 'bed' } },
+      subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
       migrations: [],
       uses: { notes },
     });
@@ -282,7 +282,7 @@ test("it runs a service that another service's owner uses in that owner's transa
 
   const kit = defineFeature<object>()({
     name: 'post',
-    subjects: { letter: { shortIDPrefix: 'let' } },
+    subjects: { letter: { shortIDPrefix: 'let', forget: 'plain' } },
     migrations: [],
     uses: { stamps: stamps.buildUse<PostScope>() },
   });
@@ -633,7 +633,7 @@ test('it finds an installed operation for a service as a model has it', async ()
 
   await startTestHost({ features: [buildMarket()], services: [notes.service] });
 
-  expect(held.context?.findOperation('market.open')).toStrictEqual({
+  expect(held.context?.findListing('market.open')).toStrictEqual({
     operation: 'market.open',
     group: { name: 'market', about: null },
     toolName: 'market_open',
@@ -668,7 +668,7 @@ test('it finds nothing for a service once an operation has gone', async () => {
   await you.act('market.open', { name: 'kiosk', words: ['greet'] });
   await you.act('market.close', { name: 'kiosk', words: ['greet'] });
 
-  expect(held.context?.findOperation('kiosk.greet')).toBeNull();
+  expect(held.context?.findListing('kiosk.greet')).toBeNull();
 });
 
 test('it stops each service as the host stops', async () => {

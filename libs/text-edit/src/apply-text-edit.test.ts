@@ -11,6 +11,11 @@ test.each([
     'Sow in late April.',
   ],
   [
+    'replaces a passage that is the whole text',
+    { changes: [{ find: 'Sow in April.', replace: 'Sow in May.' }] },
+    'Sow in May.',
+  ],
+  [
     'removes a passage with an empty replacement',
     { changes: [{ find: ' in April', replace: '' }] },
     'Sow.',
@@ -78,6 +83,30 @@ test.each([
   ],
 ] as const)('it refuses %s', (_what, edit, refusal) => {
   expect(applyTextEdit('bed 1, bed 2', edit, 100)).toStrictEqual({ kind: 'refused', refusal });
+});
+
+test('it refuses a passage without all when its matches overlap', () => {
+  const edit = { changes: [{ find: '</div></div>', replace: '</div><hr></div>' }] };
+
+  expect(applyTextEdit('<p>Beds</p></div></div></div>', edit, 100)).toStrictEqual({
+    kind: 'refused',
+    refusal: { kind: 'many-matches', change: 0, count: 2 },
+  });
+});
+
+test('it counts the matches that overlap beside those that do not', () => {
+  const edit = { changes: [{ find: '--', replace: '+' }] };
+
+  expect(applyTextEdit('----', edit, 100)).toStrictEqual({
+    kind: 'refused',
+    refusal: { kind: 'many-matches', change: 0, count: 3 },
+  });
+});
+
+test('it replaces from left to right with all set, and passes over a match that overlaps the one before it', () => {
+  const edit = { changes: [{ find: '--', replace: '+', all: true }] };
+
+  expect(applyTextEdit('-----', edit, 100)).toStrictEqual({ kind: 'edited', text: '++-' });
 });
 
 test('it finds no match for half of an emoji', () => {

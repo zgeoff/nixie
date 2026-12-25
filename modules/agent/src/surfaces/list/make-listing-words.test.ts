@@ -25,7 +25,7 @@ function setupTest() {
   return {
     buildListing,
     word: makeListingWords(
-      { findOperation: buildListing },
+      { findListing: buildListing },
       {
         toolWording: {
           'garden.water': {

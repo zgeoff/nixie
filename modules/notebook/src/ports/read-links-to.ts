@@ -14,7 +14,7 @@ export async function readLinksTo(
   action: ActionOrigin,
   items: readonly SubjectRef[],
 ): Promise<ReadonlyMap<string, LinksTo>> {
-  if (items.length === 0 || !action.holds('notebook.read')) {
+  if (items.length === 0 || !action.mayUse('notebook.read')) {
     return new Map();
   }
 

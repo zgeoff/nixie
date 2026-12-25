@@ -93,11 +93,11 @@ export function createGoogle(options: GoogleOptions) {
     subjects: {
       client: { shortIDPrefix: 'gcl', forget: 'never' },
       account: { shortIDPrefix: 'gac', forget: 'never' }, // forget-account ends the grant too
-      message: { shortIDPrefix: 'gms' },
-      thread: { shortIDPrefix: 'gth' },
-      draft: { shortIDPrefix: 'gdr' },
-      event: { shortIDPrefix: 'gev' },
-      file: { shortIDPrefix: 'gfi' },
+      message: { shortIDPrefix: 'gms', forget: 'plain' },
+      thread: { shortIDPrefix: 'gth', forget: 'plain' },
+      draft: { shortIDPrefix: 'gdr', forget: 'plain' },
+      event: { shortIDPrefix: 'gev', forget: 'plain' },
+      file: { shortIDPrefix: 'gfi', forget: 'plain' },
     },
     migrations: GOOGLE_MIGRATIONS,
     uses: {
@@ -221,7 +221,9 @@ settles the account in this order, and `apply` does it again after a card:
 Each action names its account in `uses`, so an account outside a task's own is denied, and no
 refusal lists it. `isOffered` hides a tool until an account that is on has its permission. It never
 hides `google.list-accounts`, which the page needs before the first account. An attempt reads the
-account's state again before each request, and throws `SendRefusedError` when it is off or gone.
+account's state again before each request, and throws `SendRefusedError` when it is off or gone. The
+error says `changed: 'nothing'` before the attempt sends its first change, and `'unknown'` after
+that. Every send here gives `price: 0`.
 
 ### Gmail
 
@@ -254,11 +256,13 @@ const mailSend = {
       destinations: mail.recipients.map((id) => ({ kind: 'address', id })), // Cc and Bcc too
       contacts: [GMAIL],
       uses: [mail.account],
+      price: 0,
       effects: ['google.mail-send'],
     };
   },
   describe, // "Reply to sam@example.org about Saturday." The account and the reply wake are lines
-  apply, // appends google.mail-queued, sets any reply wake with setForAsker, and sends the intent
+  // Appends google.mail-queued, sets any reply wake with setWaitForAsker, and sends the intent
+  apply,
   send: {
     intent: mailIntent,
     retry: { kind: 'never' },
@@ -267,8 +271,9 @@ const mailSend = {
     attempt, // refuses when the live recipients or the draft differ from context.destinations
     probe, // landed when Gmail has the Message-ID that nixie made from the send's key, else unknown
     foundID: (sent) => sent.googleMessageID,
-    // Appends google.mail-sent, then endForAsker, or stopForAsker when nothing went. The 7 days count
-    // from the attempt that sent the mail, whose start the attempt and the probe return
+    // Appends google.mail-sent, then limitWaitForAsker, or stopWaitForAsker when nothing went. The
+    // 7 days count from the attempt that sent the mail, whose start the attempt and the probe
+    // return
     record,
   },
 };
@@ -299,9 +304,13 @@ const mailArrivedTrigger = {
     answersID: field.id('google.message').optional(), // a mail that nixie sent, for the reply wake
   }),
   whileRunning: 'count',
-  formatMatch, // threads' new option: "mail from library.example", for the lists and the cards
   message: mailArrived, // { messageID, from, subject }, both texts as outside text
 };
+
+threads.triggers.offer({
+  offers: { 'mail-arrived': mailArrivedTrigger },
+  readMatchWords, // "mail from library.example", for the lists and the cards
+});
 
 // In the poll, for each new mail and in one write with the account's place in Gmail's history
 let isHeard = false;
@@ -326,12 +335,12 @@ if (isHeard) await tx.append(toSeen(message, mail)); // mail that nobody waits f
 - `readCopies` returns the account and the thread of the match, so forgetting either ends the wait.
 - A wait returns no list of recent mail, as in v1, because nixie has none. The assistant searches.
 - A wait hears only the accounts that its thread was held to when it was set. A task needs no Gmail
-  tool to hear the sender and the subject, and needs one to read more. `setForAsker` ignores the
+  tool to hear the sender and the subject, and needs one to read more. `setWaitForAsker` ignores the
   task's list of tools, so it hears an answer to its own mail.
 - **The poll** has one place in Gmail's history for each account, reads all pages before it moves,
   and waits out a failing account alone, from 1 minute up to 1 hour or as long as Google asks. When
   Gmail has dropped that history, it takes a new place, then reads recent mail with a 10-minute
-  overlap. It uses `runsWhileHeld: 'paused'`, so it goes on in a pause and waits in a restored
+  overlap. It uses `runsWhileHeld: 'only-a-pause'`, so it goes on in a pause and waits in a restored
   store. Its `reaches` is Gmail, `coveredBy` the action that connected the account.
 - **An answer that beats nixie's own record of a sent mail** has no thread to match yet. So the
   first poll after `google.mail-sent` reads that thread once, and fires for what is in it. A wait
@@ -493,8 +502,8 @@ failing.
 
 ## How it's built
 
-Nothing is built yet. The core has what the feature needs, apart from a trigger's `formatMatch`. It
-waits for the known list of [places](places.md), and for the links and the HTML reader of
+Nothing is built yet. The core has what the feature needs. The feature waits for the known list of
+[places](places.md), and for the links and the HTML reader of
 [web search and fetch](web-search-and-fetch.md). Build it in this order, each step working alone:
 
 1. **Accounts:** the client, the sign-in, the page, the news, the status lines and the two checks.

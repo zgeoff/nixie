@@ -87,7 +87,7 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
       tellsForgets: options.tellsForgets ?? true,
       describeRecord: (_wired, action, subject) => {
         const recordName =
-          subject.type === 'letters.letter' && action?.holds('letters.forget') !== true
+          subject.type === 'letters.letter' && action?.mayUse('letters.forget') !== true
             ? null
             : `the ${subject.type}`;
 
@@ -328,5 +328,5 @@ async function readRefused(acted: Promise<{ readonly kind: string }>, name: stri
 }
 
 function buildOrigin(actor: Actor): ActionOrigin {
-  return { actor, cause: [], onlyUses: [], holds: (operation) => operation === 'notebook.read' };
+  return { actor, cause: [], onlyUses: [], mayUse: (operation) => operation === 'notebook.read' };
 }

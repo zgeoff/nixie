@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -94,7 +94,7 @@ export function NotePage(props: NotePageProps): ReactNode {
       ) : null}
       {refusal === 'no-version' ? <p role="alert">The note has no such version.</p> : null}
       {read.isError && refusal === null ? (
-        <p role="alert">The note did not load. {describeCallError(read.error)}</p>
+        <p role="alert">The note did not load. {describeRequestError(read.error)}</p>
       ) : null}
       {found === undefined
         ? null

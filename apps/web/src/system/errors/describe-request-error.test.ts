@@ -5,7 +5,7 @@ import { NoAnswerError } from '../act/no-answer-error.ts';
 import { SendEndingError } from '../act/send-ending-error.ts';
 import { TapEndError } from '../act/tap-end-error.ts';
 import type { UnfinishedResult } from '../types.ts';
-import { describeCallError } from './describe-call-error.ts';
+import { describeRequestError } from './describe-request-error.ts';
 
 test.each([
   ['STOPPED', undefined, 'nixie is stopping or has not started. Try again in a moment.'],
@@ -45,7 +45,7 @@ test.each([
   ],
   ['INTERNAL_SERVER_ERROR', undefined, 'nixie failed to answer. Try again.'],
 ])('it describes a %s answer in words the owner can act on', (code, data, expected) => {
-  expect(describeCallError(new ORPCError(code, { data }))).toBe(expected);
+  expect(describeRequestError(new ORPCError(code, { data }))).toBe(expected);
 });
 
 test.each<[UnfinishedResult, string]>([
@@ -140,25 +140,25 @@ test.each<[UnfinishedResult, string]>([
     'The time to send it had passed, so it did not go through.',
   ],
 ])('it describes an action that ended %o', (result, expected) => {
-  expect(describeCallError(new ActionFailureError('garden.water', result))).toBe(expected);
+  expect(describeRequestError(new ActionFailureError('garden.water', result))).toBe(expected);
 });
 
 test.each([
   ['sent', 'nixie sent it. It has nothing to show here.'],
   ['sending', 'nixie is still sending it. Activity shows the result when it comes.'],
 ] as const)('it describes a read that ended as a send %s', (ending, expected) => {
-  expect(describeCallError(new SendEndingError('garden.list', ending))).toBe(expected);
+  expect(describeRequestError(new SendEndingError('garden.list', ending))).toBe(expected);
 });
 
 test('it describes a failed connection as unreachable', () => {
-  expect(describeCallError(new TypeError('Failed to fetch'))).toBe(
+  expect(describeRequestError(new TypeError('Failed to fetch'))).toBe(
     'nixie could not be reached. Check the connection, then try again.',
   );
 });
 
 test('it says no reason was given when a denial carries none', () => {
   expect(
-    describeCallError(
+    describeRequestError(
       new ActionFailureError('garden.water', {
         kind: 'denied',
         actionID: 'a-1',
@@ -170,7 +170,7 @@ test('it says no reason was given when a denial carries none', () => {
 
 test('it says no reason was given when a refusal carries no sentence and no message', () => {
   expect(
-    describeCallError(
+    describeRequestError(
       new ActionFailureError('garden.water', {
         kind: 'refused',
         actionID: 'a-1',
@@ -181,7 +181,7 @@ test('it says no reason was given when a refusal carries no sentence and no mess
 });
 
 test('it says that nixie may have done what it never answered, and that a second press is safe', () => {
-  expect(describeCallError(new NoAnswerError('kernel.pause'))).toBe(
+  expect(describeRequestError(new NoAnswerError('kernel.pause'))).toBe(
     'nixie did not answer, and may have done it. Press again within 2 minutes, and it still happens only once.',
   );
 });
@@ -207,5 +207,5 @@ test.each([
     'This takes your passkey, so nothing changed. Press again to use it.',
   ],
 ] as const)('it says why no tap allowed a press that ended %j', (end, sentence) => {
-  expect(describeCallError(new TapEndError('rules.change', end))).toBe(sentence);
+  expect(describeRequestError(new TapEndError('rules.change', end))).toBe(sentence);
 });

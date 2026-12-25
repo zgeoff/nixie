@@ -76,6 +76,7 @@ export function buildCancelReminder(
       await tx.append({
         kind: 'reminders.cancelled',
         subject,
+        copies: [],
         payload: { occurrenceID: row.occurrence_id },
       });
 

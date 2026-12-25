@@ -13,7 +13,10 @@ import type { Grant } from './types.ts';
 async function setupTest() {
   const kit = defineFeature<object>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' }, visit: { shortIDPrefix: 'vis' } },
+    subjects: {
+      bed: { shortIDPrefix: 'bed', forget: 'plain' },
+      visit: { shortIDPrefix: 'vis', forget: 'plain' },
+    },
     migrations: [],
   });
 
@@ -68,7 +71,7 @@ async function setupTest() {
       alwaysAsk: [],
       neverAsk: [],
       neverStanding: [],
-      neverNamed: [],
+      leftOutOfOfferedRules: [],
       tapLevels: 'none',
       isPresent: () => false,
       latestWordWins: true,

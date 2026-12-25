@@ -20,11 +20,12 @@ export interface Impact {
   // declares.
   readonly effects?: readonly Effect[];
 
-  // The things this one call uses, such as one connected account, which a rule can name.
+  // The things this one call uses, such as one connected account, which a rule can name. An operation
+  // that sends always says, and [] is none.
   readonly uses?: readonly SubjectRef[];
 
   // What it costs, in the distribution's one currency, or null when no rate is known, so the rules
-  // ask. Left out, it costs nothing.
+  // ask. Left out, it costs nothing, and an operation that sends says 0 instead.
   readonly price?: number | null;
 
   // A newer proposal about the same thing: when this action raises a question, the open question of

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatLinkReason } from './format-link-reason.ts';
@@ -47,7 +47,7 @@ export function NotebookCheckPage(props: NotebookCheckPageProps): ReactNode {
       </label>
       {broken.isPending ? <p className={pageStyles.muted}>Loading the links…</p> : null}
       {broken.isError ? (
-        <p role="alert">The links did not load. {describeCallError(broken.error)}</p>
+        <p role="alert">The links did not load. {describeRequestError(broken.error)}</p>
       ) : null}
       {broken.isSuccess && total === 0 ? (
         <p className={pageStyles.muted}>No link is broken.</p>

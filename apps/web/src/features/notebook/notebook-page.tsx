@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import type { NixieClient } from '../../system/types.ts';
@@ -59,7 +59,7 @@ export function NotebookPage(props: NotebookPageProps): ReactNode {
       {notes.isPending ? <p className={pageStyles.muted}>Loading notes…</p> : null}
       {notes.isError ? (
         <p role="alert">
-          The notes did not load. {describeCallError(notes.error)}{' '}
+          The notes did not load. {describeRequestError(notes.error)}{' '}
           <button
             className={pageStyles.button}
             onClick={() => {

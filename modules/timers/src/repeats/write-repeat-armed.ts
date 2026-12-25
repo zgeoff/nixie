@@ -5,7 +5,6 @@ import { pickScheduleFire } from '../schedule/pick-next-fire.ts';
 import { pickUnhandledFire } from '../schedule/pick-unhandled-fire.ts';
 import { toNormalizedSchedule } from '../schedule/to-normalized-schedule.ts';
 import type { RepeatSchedule } from '../schedule/types.ts';
-import { buildTimerReferences } from '../timers/build-timer-references.ts';
 import { readTimer } from '../timers/read-timer.ts';
 import { writeTimerSet } from '../timers/write-timer-set.ts';
 import type { NextTime, TimersScope } from '../types.ts';
@@ -69,7 +68,7 @@ export async function writeRepeatArmed(
   await tx.append({
     kind: repeatEventKinds.armed,
     subject: { type: repeatSubjectType, id: repeat.key },
-    references: buildTimerReferences(arming.copies),
+    copies: arming.copies,
     clear: {
       afterMs: arming.afterMs,
       handledKey: arming.handledKey,
