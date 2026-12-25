@@ -12,7 +12,7 @@ import { usePress } from './use-press.ts';
 
 function setupTest(results: { readonly 'reminders.cancel'?: WireActionResult } = {}) {
   const timer = buildStubTimer();
-  const stub = buildStubNixie({ 'reminders.cancel': { kind: 'cancelled' } }, results);
+  const stub = buildStubNixie({ 'reminders.cancel': { reminderID: 'reminder-1' } }, results);
 
   // The browser's sheets, which a test replaces.
   const passkeys: { tap: () => Promise<PromptEnd> } = {
@@ -301,7 +301,7 @@ test('it takes a new ID once another screen had the answer to the same press', a
   });
 
   ctx.stub.release('reminders.cancel');
-  ctx.stub.updateValue('reminders.cancel', { kind: 'cancelled' });
+  ctx.stub.updateValue('reminders.cancel', { reminderID: 'reminder-1' });
 
   await act(() => other.result.current.run({ reminderID: 'reminder-1' }));
 

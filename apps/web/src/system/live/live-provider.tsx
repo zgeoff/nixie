@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react';
 import { buildOperationKey } from '../act/build-operation-query.ts';
 import { readAgain } from '../act/read-again.ts';
 import { useBrowserLock } from '../lock/use-browser-lock.ts';
+import { buildFileMarksKey } from '../modules/build-file-marks-key.ts';
+import { collectWatchedFileMarkers } from '../modules/collect-watched-file-markers.ts';
 import { collectWatchedOperations } from '../modules/collect-watched-operations.ts';
 import { collectWatchedSubjectTypes } from '../modules/collect-watched-subject-types.ts';
 import type { LiveWatch } from '../modules/types.ts';
@@ -112,6 +114,11 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
           // A subject's name reads its module's shared reads, so it reads again only after them.
           for (const type of collectWatchedSubjectTypes(modules, operation)) {
             void queryClient.invalidateQueries({ queryKey: buildSubjectNameKey(type) });
+          }
+
+          // So does a module's mark on a file.
+          for (const name of collectWatchedFileMarkers(modules, operation)) {
+            void queryClient.invalidateQueries({ queryKey: buildFileMarksKey(name) });
           }
 
           return isCurrent;
