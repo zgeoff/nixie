@@ -127,6 +127,7 @@ async function setupTest() {
     },
     watchedThreadID: 'bed',
     scrubber: { scrubText: (text) => text, scanText: () => null },
+    startsLoaded: 'all',
     surfaces: [],
     readContext: () => Promise.resolve([]),
     words: createModelWords({ readZone: () => Promise.resolve('UTC'), files: null }),

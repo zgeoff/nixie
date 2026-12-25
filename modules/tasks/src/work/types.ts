@@ -30,11 +30,11 @@ export interface RuleProposal {
   readonly refused: readonly string[];
 }
 
-// A task as the rules read it: its own subject, the type of its runs, and the operations it was given
-// by name, which are none for a task that was given everything.
+// What rules for a task would cover: the type of its runs, and the operations it was given by name,
+// which are none for a task that was given everything.
 export interface TaskGrant {
+  // the task in full words, as they stand inside a sentence, such as: the task "Sort mail"
   readonly name: string;
-  readonly task: SubjectRef;
   readonly runType: string;
   readonly operations: readonly string[];
 
@@ -44,7 +44,7 @@ export interface TaskGrant {
 
 // The rules feature, as far as tasks needs it. The distribution passes its ports.
 export interface TaskRules {
-  readonly readProposal: WiredReadPort<[grant: TaskGrant], RuleProposal>;
+  readonly readProposal: WiredReadPort<[task: SubjectRef, grant: TaskGrant], RuleProposal>;
 
   // Takes back what a yes to the task's rules added, once the task has ended.
   readonly takeBack: WiredPort<[task: SubjectRef], void>;
@@ -91,8 +91,8 @@ export interface CreateTasksOptions {
   // How many messages in a row threads may wake each other with, as the threads service counts them.
   readonly wakeLimit: number;
 
-  // Left out, a new task proposes no rules.
-  readonly rules?: TaskRules;
+  // The rules that let a task run without asking, or null in an app whose tasks propose none.
+  readonly rules: TaskRules | null;
 
   // The family each operation's question lists under, for each operation that isn't a plain action.
   readonly family?: Readonly<Record<string, QuestionFamily>>;

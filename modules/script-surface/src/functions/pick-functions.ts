@@ -13,6 +13,9 @@ export interface PickedFunctions {
   readonly clashes: readonly FunctionClash[];
 }
 
+// A connected server may give a tool a name that JavaScript can't write after a dot, such as 2fa.
+const CALLABLE_PATH = /^[a-z]\w*\.[a-z_]\w*$/iu;
+
 // What a script finds on nixie, of the operations that its thread may use.
 export function pickFunctions(
   listings: readonly Listing[],
@@ -21,7 +24,9 @@ export function pickFunctions(
   const byPath = Map.groupBy(
     listings.filter(
       (listing) =>
-        !hiddenOperations.includes(listing.operation) && !listing.operation.startsWith('scripts.'),
+        !hiddenOperations.includes(listing.operation) &&
+        !listing.operation.startsWith('scripts.') &&
+        CALLABLE_PATH.test(formatFunctionPath(listing.operation)),
     ),
     (listing) => formatFunctionPath(listing.operation),
   );

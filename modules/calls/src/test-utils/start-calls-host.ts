@@ -111,6 +111,7 @@ export async function startCallsHost() {
         },
         watchedThreadID: CONVERSATION,
         scrubber: { scrubText: (words) => words, scanText: () => null },
+        startsLoaded: 'all',
         surfaces: [],
         readContext: () => Promise.resolve([]),
         words: createModelWords({ readZone: () => Promise.resolve('UTC'), files: null }),

@@ -1,7 +1,7 @@
 import { agent } from '@heynixie/agent';
 import type { ModelReply } from '@heynixie/agent';
 import { defineFeature } from '@heynixie/kernel';
-import type { ActionOrigin, ReadTx, WriteTx } from '@heynixie/kernel';
+import type { ActionOrigin, ReadTx, SubjectRef, WriteTx } from '@heynixie/kernel';
 import { findAskingThread, threads } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { CONVERSATION_ID, DEFAULT_SLOTS, TASK_SUBJECT_TYPE } from '../constants.ts';
@@ -143,7 +143,7 @@ export function createTasks(options: CreateTasksOptions) {
     feature,
 
     // What rules for a task would cover, or null once it has ended.
-    readTaskGrant: kit.readPort((tx, taskID: string) => readTaskGrant(tx, parts, taskID)),
+    readTaskGrant: kit.readPort((tx, subject: SubjectRef) => readTaskGrant(tx, parts, subject)),
 
     // The name of the task that a thread works for, or null for any other thread.
     readTaskName: kit.readPort(async (tx, threadID: string): Promise<string | null> => {

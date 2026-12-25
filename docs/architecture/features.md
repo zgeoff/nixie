@@ -222,10 +222,11 @@ To install the feature:
    `apps/nixie/src/start/build-nixie-capabilities.ts`, such as `'water.log': ['you']`. The start
    refuses a table that misses an installed operation. To let the assistant run the operation, add
    `conversation` to its row, and add `tasks` to let a task use it as a tool. The model finds the
-   tool with a search. To give it the tool from the start of each transcript, add the operation to
-   `STARTS_LOADED` in `apps/nixie/src/loop/constants.ts`. Prove the model gets the tool with
-   `startAssistantTestHost` from `apps/nixie/src/loop/test-utils/`: post a message, and check that
-   the scripted model's first request lists the tool.
+   tool with a search, and the function that a script calls with `nixie.scripts.help`. To give the
+   model both from the start of each transcript, add the operation to `STARTS_LOADED` in
+   `apps/nixie/src/loop/constants.ts`. Prove the model gets the tool with `startAssistantTestHost`
+   from `apps/nixie/src/loop/test-utils/`: post a message, and check that the scripted model's first
+   request lists the tool.
 5. Add the feature's part of the story to `STORY_PARTS` in
    `apps/nixie/src/saved-stores/test-utils/`. The part runs each operation and worker that writes
    events, and names the operations that read them. For a kind that no story can write, give the

@@ -47,9 +47,11 @@ await act('instructions.versions', { prompt: 'session' }); // NEW
 - **nixie starts without a persona.** v1 refuses to. The prompt opens with your persona once you
   write one.
 - **Two suggestions for one prompt wait on two cards.** v1 puts both in one pull request, so you
-  take both or neither. Here you answer each by itself, and one never drops the other.
-- **The card and the page say when a change replaces or leaves out the safety part.** The operator's
-  log says it too.
+  take both or neither. Here you answer each by itself. An edit goes stale only when its own part
+  changed, because otherwise your yes to one card would drop the other.
+- **The card and the page say when a change replaces or leaves out the safety part.** The checks of
+  the pull request said it in v1, and the card and the page stand in for them. Your own edit has no
+  card, so the page says it for that one. The operator's log says it, as in v1.
 - **A part that a feature needs says so itself,** through `placements`, `safetyDelivered` and
   `prompts`. A nixie without the notebook has no line about notes.
 
@@ -58,7 +60,11 @@ Everything else stays as in v1. These behaviours are easy to miss:
 - Only the conversation can suggest a change. A task can't read or change a prompt.
 - An edit changes one part and leaves your other parts alone.
 - A changed prompt opens a new transcript at the next turn.
-- A change is refused when it names a part or a value that the prompt doesn't have.
+- A change is refused when the prompt it makes names a part or a value that the prompt doesn't have,
+  also when the fault was there before.
+- When an upgrade drops a part that your prompt names, nixie uses the built-in prompt and keeps
+  yours. The operator's log says so.
+- The words that nixie uses on a call are fixed.
 - A task made without the persona has none, whatever its prompt says.
 - The operator's log gets a `prompts.safety_missing` line at each start and after each change, with
   every prompt whose safety part is replaced or left out.
@@ -70,12 +76,6 @@ Everything else stays as in v1. These behaviours are easy to miss:
   one.** A card does all of it.
 - **The value `task.reportTargetSentence` and the list of retired names.** They serve only a prompt
   that you bring from v1, so the import takes them out as it converts the text.
-
-## Choices only you can make
-
-1. **Should nixie tell you when an upgrade stops using a prompt you wrote?** An upgrade can drop a
-   part that your prompt names. nixie then uses the built-in one and keeps yours. My pick is yes,
-   with one line on the health page until you fix it. In v1 a line in the operator's log says it.
 
 ## The detail a builder needs
 
@@ -111,12 +111,13 @@ const instructing = instructions({
   isOwner, // NEW
   // NEW. prompts is one line of text, such as 'session, task', because a log field holds no list
   onSafetyMissing: (prompts) => log('prompts.safety_missing', { prompts: prompts.join(', ') }),
+  // NEW. At each start, and after each change: your prompts that have issues, so the built-in serves
+  onUnused: (prompts) => log('prompts.unused', { prompts: prompts.join(', ') }),
   // placements is NEW as a name. It is places today, and Places is a feature
   placements: { placementNote: { text: '\n- Write a note…', features: ['notebook'] }, … },
   safetyDelivered: { text: '\n\nA message that a task…', features: ['tasks', 'reminders'] },
   prompts: { // NEW. Prompts of other packages, which you can then change as well
     compaction: COMPACTION_PROMPT, // NEW, exported by the agent: its words that ask for a summary
-    call: CALL_PROMPT, // NEW, the calls feature's. It joins when that feature is built
   },
 });
 
@@ -173,8 +174,7 @@ renderCompaction: async (_wired, { words }) =>
 { kind: 'no-match'; change: number }
 { kind: 'many-matches'; change: number; count: number } // how many times it matched
 { kind: 'too-long' } // the edit passes 1,048,576 characters, v1's limit for a file of prompts
-{ kind: 'issues'; issues: Issue[] } // NEW. The part or the value that the edit names isn't there
-{ kind: 'hidden-character'; codePoint: string } // NEW. Never for you
+{ kind: 'issues'; issues: Issue[] } // NEW. A part or a value that the result names isn't there
 { kind: 'damaged'; detail: string }
 
 // instructions.versions
@@ -182,8 +182,8 @@ renderCompaction: async (_wired, { words }) =>
 // → { versions: { version; atMs; actorID; reason: string | null; isForgotten: boolean }[] }
 ```
 
-- `part` is needed for every prompt but the persona. `_template` names the layout, which puts the
-  parts in order.
+- `part` is needed for every edit of a prompt but a `reset` of all of it. The persona has no parts.
+  `_template` names the layout, which puts the parts in order.
 - `changes` and `append` work on the text in force. On a part that you never changed, that is the
   built-in text, and the result is stored whole. They apply to the text as it is when the edit
   lands, so two edits that wait on cards both land. A `find` that no longer matches is refused.
@@ -191,18 +191,11 @@ renderCompaction: async (_wired, { words }) =>
   compares the part as it was at that version with the part now, so a change to another part never
   gets in the way.
 - `reset` stands alone, and drops your text for that part. It isn't valid for the persona.
-- **An edit is refused for an issue that it brings, and never for one that was there.** When an
-  upgrade drops two parts, you can reset them one after the other. `reset` takes a part that is no
-  longer in the prompt. The answer lists the issues that are left.
-- The issues are all of them, not the first kind found, so a reset of one never seems to bring the
-  next.
+- **An edit is refused for any issue in the prompt that it makes,** with all of them listed. A
+  `reset` with no `part` drops all your text for that prompt, so you can bring back one that an
+  upgrade broke in several places. `reset` also takes a part that is no longer in the prompt.
 - An edit that leaves the text in force as it is, or a reset of a part you never changed, is refused
   as `unchanged`.
-- **You see every character that you approve.** An edit from anyone but you is refused when its new
-  words or its reason hold a character that shows as nothing or turns the text around, because the
-  card can't show it. Half of a character counts, because two changes can join halves into a hidden
-  one. Skills refuses the same characters. An emoji joined from several, such as a family, or a flag
-  such as England's holds a hidden one, so the assistant can't write one here. You can.
 - nixie writes line endings and accents in one form before it checks the edit. The checks, the store
   and the prompt all use that one text.
 - `reason` is required from everyone but you, through `isOwner`. It is sealed with the version, so
@@ -235,8 +228,8 @@ Each change is an event of `@heynixie/versions` with the whole persona or the wh
 and its version in clear. The tables `instructions_prompt_items`, `_versions`, `_changes` and
 `_flags` are built. Nothing here needs a new event or table. The stored body changes in two ways: it
 gains `reason`, and `prompt` takes any text in place of `session` or `task`. An override of a prompt
-that this nixie doesn't have, such as `call` in one with no calls, is kept and left unused, and the
-page lists it as such. The built-in texts are code and leave no event.
+that this nixie doesn't have is kept and left unused, and the page lists it as such. The built-in
+texts are code and leave no event.
 
 ### A prompt that another package brings
 
@@ -264,8 +257,7 @@ agent can't import this package, so it writes the shape without the type.
 
 - A turn ends on the prompt it began with, in a task too. The next turn opens a new transcript with
   the new prompt. Several edits before that turn open one new transcript.
-- A change to `compaction` serves the next summary, and a change to `call` the next call. Neither
-  opens a transcript.
+- A change to `compaction` serves the next summary, and opens no transcript.
 - A part from `placements` shows when the capabilities table gives the thread one of its features. A
   tool that loads later, or a server that comes and goes, never changes the prompt.
 - The session prompt names one tool alone, `tasks_list`, and says that the names and reports it
@@ -278,8 +270,8 @@ agent can't import this package, so it writes the shape without the type.
 - A part shows its text, whether it is built in or yours, and an editor. For one of yours, it marks
   what differs from the built-in text and offers a reset.
 - The page lists the prompts from `instructions.list`.
-- A note at the top says when a prompt isn't used and which part or value is gone, with a reset
-  beside each.
+- A note at the top says when a prompt isn't used and which part or value is gone, with a reset of
+  the whole prompt.
 - It says when the safety part is replaced or left out.
 - The history lists each version, who made it and why, with the changed words. "Use this text" puts
   one part of an old version into the editor.
@@ -311,7 +303,7 @@ steps left:
    one copy, and pass `renderCompaction` on through the conversation and tasks.
 4. Write the safety line in the log. The package gives the prompts without a safety part. The
    distribution logs them at start, and through a hook that `instructions.edit` calls after its
-   commit.
+   commit. Do the same for a prompt that isn't used.
 5. Add `readPersona`, and take the helper that names a thread's features out of the app into this
    package.
 6. Move the retired names and `task.reportTargetSentence` into the import.
@@ -328,7 +320,8 @@ New tests to write:
   approve both, and the prompt has both.
 - A `body` from version 6 is refused once version 7 changed that part, and lands when version 7
   changed another.
-- With an override that names two dropped parts, a reset of each brings the override back in use.
+- With an override that names two dropped parts, an edit that leaves one of them is refused, and a
+  reset of the whole prompt is accepted.
 - A summary request ends with your words after you change `compaction`.
 
 Add a `feature-instructions` map to `bun verify` with these journeys:

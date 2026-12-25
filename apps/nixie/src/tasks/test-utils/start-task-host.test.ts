@@ -1370,7 +1370,7 @@ test('it offers one card for the rules of a task, and takes them back once the t
   const shortID = await ctx.readShortID({ type: 'tasks.task', id: task?.taskID ?? '' });
 
   ctx.script(
-    { toolUses: [{ name: 'rules_grant_task', input: { taskID: shortID } }] },
+    { toolUses: [{ name: 'rules_grant', input: { subject: shortID } }] },
     { text: 'I offered them.' },
     { text: 'Thanks.' },
   );
@@ -1391,13 +1391,18 @@ test('it offers one card for the rules of a task, and takes them back once the t
 
   const asked = await ctx.readQuestions();
   const granted = await ctx.act('rules.list', {});
-  const again = await ctx.attempt('rules.grant-task', { taskID: task?.taskID });
+
+  const again = await ctx.attempt('rules.grant', {
+    subject: { type: 'tasks.task', id: task?.taskID },
+  });
 
   await ctx.act('tasks.stop', { taskID: task?.taskID });
 
   const left = await ctx.act('rules.list', {});
 
   const added = expect.objectContaining({ effects: ['yard.plant', 'shed.paint'] });
+  const value = expect.objectContaining({ sentence: 'Let the task "Sow" run without asking' });
+  const drawn = expect.objectContaining({ value });
 
   expect({ created, cards, asked, granted, again, left }).toStrictEqual({
     created: expect.objectContaining({
@@ -1405,7 +1410,13 @@ test('it offers one card for the rules of a task, and takes them back once the t
         'Add the rule `tools of this task`: **Allow** `yard.plant` or `shed.paint` when it reaches no place outside nixie',
       ),
     }),
-    cards: [expect.objectContaining({ operation: 'rules.grant-task', actorID: 'assistant' })],
+    cards: [
+      expect.objectContaining({
+        operation: 'rules.grant',
+        actorID: 'assistant',
+        description: drawn,
+      }),
+    ],
     asked: [],
     granted: expect.toIncludeSameMembers([
       expect.objectContaining({ body: own }),
@@ -1431,7 +1442,7 @@ test('it closes the other card for the rules of a task once one of two is approv
 
   const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
 
-  const offer = { toolUses: [{ name: 'rules_grant_task', input: { taskID: shortID } }] };
+  const offer = { toolUses: [{ name: 'rules_grant', input: { subject: shortID } }] };
 
   ctx.script(offer, { text: 'I offered them.' }, offer, { text: 'I offered them again.' });
 
@@ -1447,9 +1458,26 @@ test('it closes the other card for the rules of a task once one of two is approv
   const after = await ctx.readQuestions();
 
   expect({ before: before.map((card) => card.operation), after }).toStrictEqual({
-    before: ['rules.grant-task', 'rules.grant-task'],
+    before: ['rules.grant', 'rules.grant'],
     after: [],
   });
+});
+
+test('it finds no rules to offer for a subject that is no task, whatever its ID', async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: ['yard_plant'],
+  });
+
+  const offered = await ctx.attempt('rules.grant', {
+    subject: { type: 'threads.thread', id: taskID },
+  });
+
+  expect(offered).toMatchObject({ kind: 'refused', refusal: { code: 'missing' } });
 });
 
 test('it gives the card for the rules of a task 14 days to wait for an answer', async () => {
@@ -1466,7 +1494,7 @@ test('it gives the card for the rules of a task 14 days to wait for an answer', 
   const shortID = await ctx.readShortID({ type: 'tasks.task', id: task?.taskID ?? '' });
 
   ctx.script(
-    { toolUses: [{ name: 'rules_grant_task', input: { taskID: shortID } }] },
+    { toolUses: [{ name: 'rules_grant', input: { subject: shortID } }] },
     { text: 'I offered them.' },
   );
 
@@ -1494,7 +1522,7 @@ test('it offers no rules for a task that was given everything a task may use', a
   const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
 
   ctx.script(
-    { toolUses: [{ name: 'rules_grant_task', input: { taskID: shortID } }] },
+    { toolUses: [{ name: 'rules_grant', input: { subject: shortID } }] },
     { text: 'There is none to offer.' },
   );
 
@@ -1509,7 +1537,7 @@ test('it offers no rules for a task that was given everything a task may use', a
     asked: [],
     told: expect.objectContaining({
       text: expect.stringContaining(
-        'No tool was named for that task that it can use now, so there is no rule to offer.',
+        'No tool was named for that work that it can use now, so there is no rule to offer.',
       ),
     }),
   });

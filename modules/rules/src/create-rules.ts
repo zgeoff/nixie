@@ -17,9 +17,9 @@ import { buildChangeRule } from './change/build-change-rule.ts';
 import { readForgetWidens } from './change/read-forget-widens.ts';
 import { READ_IMPACT } from './constants.ts';
 import { buildTestRules } from './draft/build-test-rules.ts';
-import { buildGrantTask } from './grant/build-grant-task.ts';
-import { createTaskGrants } from './grant/create-task-grants.ts';
-import type { RuledTask } from './grant/types.ts';
+import { buildGrantRules } from './grant/build-grant-rules.ts';
+import { createGrants } from './grant/create-grants.ts';
+import type { GrantWiring } from './grant/types.ts';
 import { buildLapseWorker } from './lapse/build-lapse-worker.ts';
 import { buildEndMandate } from './mandate/build-end-mandate.ts';
 import { buildListStanding } from './mandate/build-list-standing.ts';
@@ -82,9 +82,9 @@ export interface RulesOptions {
   // the longest a mandate may last
   readonly maxMandateHours: number;
 
-  // The task whose rules a card offers, by its ID, or null for no such task or one that has ended.
-  // Left out, no task has rules of its own.
-  readonly readTask?: WiredReadPort<[taskID: string], RuledTask | null>;
+  // What reads the grant a card offers rules for, or null in an app that offers none. An app says so
+  // itself, because every card would otherwise answer that nothing has that ID.
+  readonly grants: GrantWiring | null;
   readonly consent: ConsentOptions;
 
   // the keeper of each list of places a rule can name, such as @known for the places the user knows
@@ -225,7 +225,7 @@ export function createRules(options: RulesOptions) {
     return written.item;
   };
 
-  const grants = createTaskGrants({
+  const grants = createGrants({
     consent,
     items,
     readActiveRules: (tx) => readStoredRules(tx, 'active'),
@@ -354,9 +354,9 @@ export function createRules(options: RulesOptions) {
       buildChangeRule({ items, writeEmptyEnded: mandates.writeEmptyEnded }),
     ),
 
-    'rules.grant-task': kit.operation(
-      buildGrantTask({
-        readTask: options.readTask ?? (() => Promise.resolve(null)),
+    'rules.grant': kit.operation(
+      buildGrantRules({
+        readGrant: options.grants?.read ?? (() => Promise.resolve(null)),
         readChanges: grants.readChanges,
         writeChange: grants.writeChange,
         readZone,
@@ -492,10 +492,10 @@ export function createRules(options: RulesOptions) {
     // may suggest a rule.
     recordAnswer: kit.port((tx, answered: AnsweredAsk) => writeAnswer(suggesting, tx, answered)),
 
-    // The rules that would let the task run without asking now, in words. It writes none of them.
-    readTaskProposal: kit.readPort(grants.readProposal),
+    // The rules that would let the subject run without asking now, in words. It writes none of them.
+    readGrantProposal: kit.readPort(grants.readProposal),
 
-    // Takes back what a yes to the task's card added, once the task has ended.
-    takeBackTask: kit.port(grants.writeTakenBack),
+    // Takes back what a yes to the subject's card added, once the subject has ended.
+    takeBackGrant: kit.port(grants.writeTakenBack),
   };
 }

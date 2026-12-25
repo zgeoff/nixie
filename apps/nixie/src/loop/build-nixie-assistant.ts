@@ -49,7 +49,7 @@ import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
 import { pickTaskTools } from '../tasks/pick-task-tools.ts';
 import { buildNixieWorkingLine } from './build-nixie-working-line.ts';
-import { IDLE_WAKE_SENTENCE } from './constants.ts';
+import { IDLE_WAKE_SENTENCE, STARTS_LOADED } from './constants.ts';
 import type { NixieExecute } from './list-nixie-surfaces.ts';
 import { logPromptsWithoutSafety } from './log-prompts-without-safety.ts';
 import { makeContextReader } from './make-context-reader.ts';
@@ -75,7 +75,7 @@ export interface NixieReach {
 export interface NixieAssistantNeeds {
   readonly files: FilesService;
   readonly secretsService: Pick<SecretsService, 'scrubText' | 'scanText'>;
-  readonly ruling: Pick<ReturnType<typeof createRules>, 'readTaskProposal' | 'takeBackTask'>;
+  readonly ruling: Pick<ReturnType<typeof createRules>, 'readGrantProposal' | 'takeBackGrant'>;
   readonly modelChoice: ReturnType<typeof createModels<ProviderProfile>>;
 
   // Hears what each model request used as it ends.
@@ -253,9 +253,9 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     prices: needs.modelChoice,
     wakeLimit: WAKE_LIMIT,
     rules: {
-      readProposal: (wired, grant) =>
-        needs.ruling.readTaskProposal(wired, { ...grant, actorID: actors.assistant.id }),
-      takeBack: needs.ruling.takeBackTask,
+      readProposal: (wired, task, grant) =>
+        needs.ruling.readGrantProposal(wired, task, { ...grant, actorID: actors.assistant.id }),
+      takeBack: needs.ruling.takeBackGrant,
     },
     ...(readCarriedTask === undefined
       ? {}
@@ -295,6 +295,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     words,
     ownerName,
     onUpdate: workingLine.onUpdate,
+    startsLoaded: STARTS_LOADED,
     surfaces,
     toolWording: TOOL_WORDING,
     gate: skilling.gate,
