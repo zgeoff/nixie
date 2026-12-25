@@ -241,7 +241,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool backups_read",
-          "digest": "9f5c6c8b3688",
+          "digest": "b4410364b486",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -373,7 +373,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool skills_retire",
-          "digest": "23cf3b776ce3",
+          "digest": "3e3a1ce44147",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -824,7 +824,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_set",
-          "digest": "5c744e4ca75b",
+          "digest": "20f59640829a",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -838,7 +838,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_edit",
-          "digest": "3dd555233afa",
+          "digest": "4dbda681da2a",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -865,10 +865,10 @@
       ]
     },
     {
-      "what": "v1 offers the contact tool",
+      "what": "v2 blocks a place and takes one off with a tool each, where v1 has one tool for both, and gives the tools for places to a task too",
       "why": {
-        "kind": "feature",
-        "feature": "contacts"
+        "kind": "decision",
+        "decision": "A block is an entry in the list, so blocking a place and taking one off are two operations"
       },
       "parts": [
         {
@@ -877,16 +877,7 @@
           "part": "the tool contact_mark_known",
           "digest": "c671bec425cf",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        }
-      ]
-    },
-    {
-      "what": "v1 offers the place tools",
-      "why": {
-        "kind": "feature",
-        "feature": "places"
-      },
-      "parts": [
+        },
         {
           "side": "v1",
           "thread": "conversation",
@@ -907,6 +898,76 @@
           "part": "the tool place_list",
           "digest": "9cdfd3bb0388",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool places_block",
+          "digest": "37544ec5db11",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool places_list",
+          "digest": "b13bacde8235",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool places_propose",
+          "digest": "2c544d3f8679",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool places_propose_contact",
+          "digest": "f45b4492af88",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool places_remove",
+          "digest": "f9ce36af6992",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool places_block",
+          "digest": "37544ec5db11",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool places_list",
+          "digest": "b13bacde8235",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool places_propose",
+          "digest": "2c544d3f8679",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool places_propose_contact",
+          "digest": "f45b4492af88",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool places_remove",
+          "digest": "f9ce36af6992",
+          "steps": [6]
         }
       ]
     },
@@ -1310,7 +1371,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_set",
-          "digest": "c255340d6e3b",
+          "digest": "6b9506416f3e",
           "steps": [6]
         },
         {
@@ -1324,7 +1385,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_edit",
-          "digest": "3dd555233afa",
+          "digest": "4dbda681da2a",
           "steps": [6]
         },
         {
@@ -1564,7 +1625,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_create",
-          "digest": "d5bf32313c45",
+          "digest": "42730c9befa9",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1601,7 +1662,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool triggers_set",
-          "digest": "5ab8b2307a17",
+          "digest": "f0f39f2e86af",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1622,7 +1683,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool triggers_set",
-          "digest": "b27af45164f1",
+          "digest": "d7b3d14a1804",
           "steps": [6]
         },
         {
@@ -1796,7 +1857,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "55d0c9de9dd7",
+          "digest": "bed90d620e75",
           "steps": [6]
         },
         {

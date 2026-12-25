@@ -48,7 +48,7 @@ export function createCopyPorts(kit: FeatureKit<ModelsScope>, copies: RequestCop
 
         await copies.storage.write(requestID, sealBytes(key, body, ['request', requestID]));
 
-        await transactions.write((wired) =>
+        const isKept = await transactions.write((wired) =>
           keep(wired, {
             requestID,
             threadID: sent.threadID,
@@ -57,6 +57,10 @@ export function createCopyPorts(kit: FeatureKit<ModelsScope>, copies: RequestCop
             bytes: body.byteLength,
           }),
         );
+
+        if (!isKept) {
+          await copies.storage.remove(requestID);
+        }
       } finally {
         copies.writing.delete(requestID);
       }

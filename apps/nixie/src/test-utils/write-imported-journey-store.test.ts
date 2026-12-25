@@ -229,6 +229,7 @@ test('it starts an imported v1 install as imported, and signs you in as the owne
     'allow-host-approvals',
     'allow-host-codes',
     'allow-host-passkey-removal',
+    'allow-host-places',
     'allow-log-export',
     'allow-notifications',
     'allow-reads',
@@ -236,6 +237,7 @@ test('it starts an imported v1 install as imported, and signs you in as the owne
     'allow-sign-in',
     'allow-undoable-changes',
     'allow-wall-screens',
+    'deny-blocked',
   ]);
 });
 

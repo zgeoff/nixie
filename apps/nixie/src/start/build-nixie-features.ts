@@ -24,6 +24,7 @@ import invariant from 'tiny-invariant';
 import { buildNixieFiles } from '../files/build-nixie-files.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import type { NixieAssistantNeeds, NixieReach } from '../loop/build-nixie-assistant.ts';
+import { buildNixiePlaces } from '../places/build-nixie-places.ts';
 import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
 import { makeLastWriterRead } from '../screens/make-last-writer-read.ts';
 import type { NixieRuntime } from '../types.ts';
@@ -122,10 +123,13 @@ export function buildNixieFeatures(
   });
 
   const searching = buildNixieSearch(parts.encoder ?? null, parts.ownerName ?? null, log);
+  const places = buildNixiePlaces(actors);
   const ruleSettings = parts.ruleSettings ?? RULE_SETTINGS;
 
   const ruling = createRules({
     maxMandateHours: ruleSettings.maxMandateHours,
+    placeLists: places.lists,
+    cardOffers: places.readOffers,
     suggest: ruleSettings.suggest,
     laterTimes: ruleSettings.laterTimes,
     news: { threadID: CONVERSATION_THREAD_ID },
@@ -286,8 +290,10 @@ export function buildNixieFeatures(
     assistant,
     screens,
     health,
+    backups,
     features: [
       ruling.feature,
+      places.feature,
       modelChoice.feature,
       spending.feature,
       logExport,

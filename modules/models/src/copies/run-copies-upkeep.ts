@@ -1,13 +1,13 @@
 import type { WorkerContext } from '@heynixie/kernel';
 import type { ModelsScope } from '../types.ts';
 import { collectOldCopies } from './collect-old-copies.ts';
-import { COPY_KINDS } from './constants.ts';
+import { COPY_KINDS, COPY_SUBJECT_TYPE } from './constants.ts';
 import type { RequestCopies } from './create-request-copies.ts';
 import { writeCopyEvent } from './write-copy-event.ts';
 
-// Removes the copies that were forgotten, that a crash cut or that are too old. A restored store holds
-// nixie until the user lets it go on, and until then the bytes may be the original's, so only the
-// records of copies that aren't there go.
+// Removes the copies that were forgotten or deleted, that a crash cut or that are too old, with their
+// keys. Until the user lets a restored store go on, the bytes may be the original's, so it ages out
+// none, and only the records of copies that aren't there go.
 export async function runCopiesUpkeep(
   copies: RequestCopies,
   context: WorkerContext<ModelsScope>,
@@ -21,7 +21,11 @@ export async function runCopiesUpkeep(
   const rows = await context.read((tx) => tx.db.selectFrom('models_copies').selectAll().execute());
 
   const kept = rows.filter((row) => row.state === 'kept');
-  const dropped = rows.filter((row) => row.state === 'dropped').map((row) => row.request_id);
+
+  // Whoever still writes the bytes of a dropped copy removes them, and a later round takes the record.
+  const dropped = rows
+    .filter((row) => row.state === 'dropped' && !copies.writing.has(row.request_id))
+    .map((row) => row.request_id);
 
   const over = isRestored
     ? await readMissingCopies(
@@ -35,7 +39,12 @@ export async function runCopiesUpkeep(
   for (const requestID of [...dropped, ...over]) {
     try {
       await copies.storage.remove(requestID);
-      await context.write((tx) => writeCopyEvent(tx, { kind: COPY_KINDS.removed, requestID }));
+
+      await context.write(async (tx) => {
+        await tx.dropWords({ type: COPY_SUBJECT_TYPE, id: requestID });
+
+        await writeCopyEvent(tx, { kind: COPY_KINDS.removed, requestID });
+      });
     } catch (error) {
       failures.push(error);
     }

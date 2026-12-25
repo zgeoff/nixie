@@ -149,6 +149,52 @@ test('it lists an operation that a deny or a rule on impact may still stop, and 
   ).toStrictEqual({ changes: [], mayStillAsk: ['mail.send'], refused: [] });
 });
 
+test('it lists an operation that a deny on what stays inside nixie stops', () => {
+  const deny = buildMockStoredRule({
+    name: 'no-quiet-writes',
+    ruling: 'deny',
+    impact: { destinations: 'none' },
+  });
+
+  const allow = buildMockStoredRule({ name: 'allow-all', ruling: 'allow' });
+
+  expect(
+    collectGrantChanges({
+      consent: { alwaysAsk: [], neverStanding: [] },
+      rules: [deny, allow],
+      subject: { type: 'tasks.task', id: 'weekly-mail' },
+      runType: 'tasks.run',
+      actorID: 'assistant',
+      operations: [{ operation: 'notebook.write', effects: ['notebook.write'] }],
+      reaches: ['none'],
+      atMs: 0,
+    }),
+  ).toStrictEqual({ changes: [], mayStillAsk: ['notebook.write'], refused: [] });
+});
+
+test('it lists nothing for a deny that names places alone', () => {
+  const deny = buildMockStoredRule({
+    name: 'deny-blocked',
+    ruling: 'deny',
+    impact: { destinations: [{ kind: 'address', in: ['@blocked'] }] },
+  });
+
+  const allow = buildMockStoredRule({ name: 'allow-all', ruling: 'allow' });
+
+  expect(
+    collectGrantChanges({
+      consent: { alwaysAsk: [], neverStanding: [] },
+      rules: [deny, allow],
+      subject: { type: 'tasks.task', id: 'weekly-mail' },
+      runType: 'tasks.run',
+      actorID: 'assistant',
+      operations: [{ operation: 'mail.send', effects: ['mail.send'] }],
+      reaches: ['none'],
+      atMs: 0,
+    }),
+  ).toStrictEqual({ changes: [], mayStillAsk: [], refused: [] });
+});
+
 test('it leaves an ask rule on a thing the action uses as it is, and lists the operation it may still stop', () => {
   const ask = buildMockStoredRule({
     name: 'ask-shared-card',

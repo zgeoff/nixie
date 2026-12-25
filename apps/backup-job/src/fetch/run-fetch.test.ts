@@ -4,10 +4,12 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { toSettledResult } from '@zgeoff/std';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { runPublish } from '../run-publish.ts';
 import { createTestRepository } from '../test-utils/create-test-repository.ts';
@@ -176,10 +178,143 @@ test('it leaves no folder behind when storage holds no backup', async () => {
   });
 });
 
-test('it refuses a folder that is there already', async () => {
+test('it fetches into an empty folder that is there, and lets nobody else read the parts', async () => {
+  const ctx = setupTest();
+
+  await ctx.publish(1, 100);
+
+  mkdirSync(ctx.to);
+
+  const before = statSync(ctx.to).ino;
+
+  const ended = await ctx.fetch();
+
+  expect({
+    ended,
+    fetched: ctx.readFetched(),
+    modes: ['keys.db', 'nixie.db', 'files'].map((name) =>
+      (statSync(join(ctx.to, name)).mode & 0o777).toString(8),
+    ),
+    isSameFolder: statSync(ctx.to).ino === before,
+    hasPartial: ctx.readHasPartial(),
+  }).toStrictEqual({
+    ended: { kind: 'fetched', folder: ctx.to, dataSnapshotID: 'data-1-finished' },
+    fetched: {
+      names: ['files', 'keys.db', 'nixie.db'],
+      data: 'data at 100',
+      keys: 'keys at 100',
+      files: ['kettle'],
+    },
+    modes: ['600', '600', '700'],
+    isSameFolder: true,
+    hasPartial: false,
+  });
+});
+
+test('it leaves an empty folder empty when storage holds no backup', async () => {
+  const ctx = setupTest();
+
+  await ctx.data.create();
+  await ctx.keys.create();
+
+  mkdirSync(ctx.to);
+
+  const ended = await ctx.fetch();
+
+  expect({ ended, names: readdirSync(ctx.to) }).toMatchObject({
+    ended: { kind: 'refused', reason: 'no-key-snapshot' },
+    names: [],
+  });
+});
+
+test('it leaves no data in an empty folder that a failed fetch cut short, and refuses to go on in it', async () => {
+  const ctx = setupTest();
+
+  await ctx.publish(1, 100);
+
+  mkdirSync(ctx.to);
+
+  ctx.data.setHook((call) => {
+    if (call === 'restore') {
+      throw new RepositoryError('the line dropped');
+    }
+  });
+
+  await toSettledResult(ctx.fetch());
+
+  const again = await ctx.fetch();
+
+  expect({ again, names: readdirSync(ctx.to) }).toStrictEqual({
+    again: {
+      kind: 'refused',
+      reason: 'unfinished',
+      detail: `${ctx.to} holds fetch.partial, from a fetch that is running or was cut short; once none runs, delete what that fetch left there, then try again`,
+    },
+    names: ['fetch.partial'],
+  });
+});
+
+test('it keeps a file that came into the empty folder during the fetch, and refuses', async () => {
+  const ctx = setupTest();
+
+  await ctx.publish(1, 100);
+
+  mkdirSync(ctx.to);
+
+  ctx.data.setHook((call) => {
+    if (call === 'restore') {
+      writeFileSync(join(ctx.to, 'keys.db'), 'the shed key');
+    }
+  });
+
+  const ended = await ctx.fetch();
+
+  expect({
+    ended,
+    names: readdirSync(ctx.to),
+    keys: readFileSync(join(ctx.to, 'keys.db'), 'utf8'),
+  }).toStrictEqual({
+    ended: {
+      kind: 'refused',
+      reason: 'folder-exists',
+      detail: `${ctx.to} is a file or holds something already; name an empty folder, or one that doesn't exist yet`,
+    },
+    names: ['keys.db'],
+    keys: 'the shed key',
+  });
+});
+
+test('it lets one of two fetches into an empty folder at once', async () => {
+  const ctx = setupTest();
+
+  await ctx.publish(1, 100);
+
+  mkdirSync(ctx.to);
+
+  const ended = await Promise.all([ctx.fetch(), ctx.fetch()]);
+
+  expect(ended.map((end) => end.kind)).toIncludeSameMembers(['fetched', 'refused']);
+  expect(ctx.readFetched().names).toStrictEqual(['files', 'keys.db', 'nixie.db']);
+});
+
+test('it refuses a folder that holds something, and leaves it as it was', async () => {
   const ctx = setupTest();
 
   mkdirSync(ctx.to);
+  writeFileSync(join(ctx.to, 'notes.txt'), 'the shed key');
+
+  const ended = await ctx.fetch();
+
+  expect({ ended, names: readdirSync(ctx.to) }).toMatchObject({
+    ended: { kind: 'refused', reason: 'folder-exists' },
+    names: ['notes.txt'],
+  });
+});
+
+test('it refuses a file that is there', async () => {
+  const ctx = setupTest();
+
+  writeFileSync(ctx.to, 'the shed key');
 
   const ended = await ctx.fetch();
 
