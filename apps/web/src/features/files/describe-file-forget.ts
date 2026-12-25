@@ -22,7 +22,7 @@ export async function describeFileForget(
   subject: SubjectRef,
   read: ReadAct,
 
-  // what came back from the action, when you opened its private words on the page
+  // the private result of the action, when you opened it on the page
   openedPrivateResult: ActionResult = null,
 ): Promise<ForgetDescription | null> {
   if (subject.type === FILE_SUBJECT_TYPE) {
