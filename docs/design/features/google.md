@@ -261,7 +261,8 @@ const mailSend = {
     };
   },
   describe, // "Reply to sam@example.org about Saturday." The account and the reply wake are lines
-  apply, // appends google.mail-queued, sets any reply wake with setWaitForAsker, and sends the intent
+  // Appends google.mail-queued, sets any reply wake with setWaitForAsker, and sends the intent
+  apply,
   send: {
     intent: mailIntent,
     retry: { kind: 'never' },
@@ -270,8 +271,8 @@ const mailSend = {
     attempt, // refuses when the live recipients or the draft differ from context.destinations
     probe, // landed when Gmail has the Message-ID that nixie made from the send's key, else unknown
     foundID: (sent) => sent.googleMessageID,
-    // Appends google.mail-sent, then limitWaitForAsker, or stopWaitForAsker when nothing went. The 7 days count
-    // from the attempt that sent the mail, whose start the attempt and the probe return
+    // Appends google.mail-sent, then limitWaitForAsker, or stopWaitForAsker when nothing went. The 7
+    // days count from the attempt that sent the mail, whose start the attempt and the probe return
     record,
   },
 };

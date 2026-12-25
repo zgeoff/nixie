@@ -77,7 +77,7 @@ const devices = createDevices({
   onLockByHand: [calls.handleLock],
   passkeyHooks: vault.passkeyHooks,
 });
-const services = [devices /* …the rest */]; // the host puts devices's guard in front of the policy
+const services = [devices /* …the rest */]; // the host puts the devices guard in front of the policy
 const policy = rules.policy; // the rules hold tapLevels, and get isPresent from devices
 ```
 
