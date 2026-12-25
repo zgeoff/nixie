@@ -38,7 +38,7 @@ test.each<[string, WireActionResult]>([
   expect(sent).toStrictEqual([]);
 });
 
-test('it throws when the read fails', () => {
+test('it throws when the read fails', async () => {
   const ctx = setupTest();
 
   ctx.updateResult('code.read-sent', {
@@ -47,5 +47,5 @@ test('it throws when the read fails', () => {
     reason: 'the store is full',
   });
 
-  expect(readSentFiles(['plan'], ctx.read)).rejects.toThrow();
+  await expect(readSentFiles(['plan'], ctx.read)).rejects.toThrow();
 });
