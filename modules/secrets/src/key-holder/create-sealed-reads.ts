@@ -133,7 +133,9 @@ export function createSealedReads(plan: SealedReadsPlan) {
 
       // Another opening of the same action may have used the key up during the read.
       if (opened === null || holder?.takeKey(actionID, opened.keyID) !== true) {
-        throw new NeedsUserError(`This needs a secret that is sealed. ${holder?.howToOpen ?? ''}`);
+        throw new NeedsUserError(`This needs a secret that is sealed. ${holder?.howToOpen ?? ''}`, {
+          changed: 'nothing',
+        });
       }
 
       return opened.values;

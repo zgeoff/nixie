@@ -14,7 +14,7 @@ test('it marks the timer fired with this attempt when the handler is done', () =
     kind: 'timers.fired',
     clear: { passed: null },
     subject: { type: 'timers.timer', id: 'garden/1' },
-    references: [],
+    copies: [],
     payload: { key: 'garden/1', setEventID: 'set-a', attempt: 3 },
   });
 });
@@ -31,7 +31,7 @@ test('it defers the timer past the backoff when the handler asks to retry', () =
   expect(completion).toStrictEqual({
     kind: 'timers.deferred',
     subject: { type: 'timers.timer', id: 'garden/1' },
-    references: [],
+    copies: [],
     payload: {
       key: 'garden/1',
       setEventID: 'set-a',
@@ -54,7 +54,7 @@ test('it records a failure past the backoff when the handler throws', () => {
   expect(completion).toStrictEqual({
     kind: 'timers.failed',
     subject: { type: 'timers.timer', id: 'garden/1' },
-    references: [],
+    copies: [],
     payload: {
       key: 'garden/1',
       setEventID: 'set-a',
@@ -94,7 +94,5 @@ test('it names the subject the timer serves as a copy on the event that ends the
     nowMs: 1_800_000_000_000,
   });
 
-  expect(end?.references).toStrictEqual([
-    { role: 'copies', target: { type: 'garden.bed', id: 'b1' } },
-  ]);
+  expect(end?.copies).toStrictEqual([{ type: 'garden.bed', id: 'b1' }]);
 });

@@ -91,13 +91,13 @@ export function createGoogle(options: GoogleOptions) {
   const kit = defineFeature<GoogleTables>()({
     name: 'google',
     subjects: {
-      client: { shortIDPrefix: 'gcl', neverForgotten: true },
-      account: { shortIDPrefix: 'gac', neverForgotten: true }, // forget-account ends the grant too
-      message: { shortIDPrefix: 'gms' },
-      thread: { shortIDPrefix: 'gth' },
-      draft: { shortIDPrefix: 'gdr' },
-      event: { shortIDPrefix: 'gev' },
-      file: { shortIDPrefix: 'gfi' },
+      client: { shortIDPrefix: 'gcl', forget: 'never' },
+      account: { shortIDPrefix: 'gac', forget: 'never' }, // forget-account ends the grant too
+      message: { shortIDPrefix: 'gms', forget: 'plain' },
+      thread: { shortIDPrefix: 'gth', forget: 'plain' },
+      draft: { shortIDPrefix: 'gdr', forget: 'plain' },
+      event: { shortIDPrefix: 'gev', forget: 'plain' },
+      file: { shortIDPrefix: 'gfi', forget: 'plain' },
     },
     migrations: GOOGLE_MIGRATIONS,
     uses: {
@@ -113,7 +113,7 @@ export function createGoogle(options: GoogleOptions) {
       files: files.use(),
       html: sandboxes.disposable({
         name: 'html',
-        image: options.htmlImage,
+        image, // this and the limits come from options.reader. With no reader, html is left out
         limits,
         network: 'none',
       }),
@@ -136,7 +136,9 @@ interface GoogleOptions {
     [action: ActionOrigin, read: { text: string; links: readonly string[] }],
     string | null
   > | null;
-  htmlImage: string;
+  // The port of libs/page-text, which turns HTML into text and links. Mail and web take the same one.
+  // Null in a nixie without sandboxes: a mail that has only HTML then answers `unsupported`
+  reader: PageReader | null;
   // From the settings file
   gmailPollIntervalMs: number;
   breakNoticeMs: number;
@@ -179,7 +181,8 @@ const google = createGoogle({
   runType: tasked.runType,
   returnURL: origin === null ? null : buildSignInReturnURL(origin),
   tagLinks: web.tagLinks,
-  // …the image, and the four times from the settings file
+  reader, // adapters/page-reader, which web and mail get too
+  // …and the four times from the settings file
 });
 createPlaces({ own: [google.readOwnPlaces, …] }); // your Google addresses count as yours
 createHealth({ checks: [google.check, …] });
@@ -218,7 +221,9 @@ settles the account in this order, and `apply` does it again after a card:
 Each action names its account in `uses`, so an account outside a task's own is denied, and no
 refusal lists it. `isOffered` hides a tool until an account that is on has its permission. It never
 hides `google.list-accounts`, which the page needs before the first account. An attempt reads the
-account's state again before each request, and throws `SendRefusedError` when it is off or gone.
+account's state again before each request, and throws `SendRefusedError` when it is off or gone. The
+error says `changed: 'nothing'` before the attempt sends its first change, and `'unknown'` after
+that. Every send here gives `price: 0`.
 
 ### Gmail
 
@@ -228,7 +233,7 @@ account's state again before each request, and throws `SendRefusedError` when it
 | `mail-read` (`gmail_read`)                       | `messageID` or `draftID`, `part`                                                                 | Text in parts, with links as link IDs. HTML is turned into text in the sandbox when the mail has no plain text. Lists up to 50 attachments     |
 | `mail-read-attachment` (`gmail_read_attachment`) | `messageID`, `attachmentID`, `part`                                                              | Text in parts, or a picture in `field.file({ isShown: true })`. Up to 25 MiB. Another type returns its name, type and size, with `unsupported` |
 | `mail-label` (`gmail_label`)                     | `threadIDs` 1 to 50, `add` and `remove` up to 20 each                                            | Undoable                                                                                                                                       |
-| `mail-draft` (`gmail_draft`)                     | as `mail-send`, or `messageID` to answer                                                         | Returns `draftID`                                                                                                                              |
+| `mail-draft` (`gmail_draft`)                     | as `mail-send`                                                                                   | Returns `draftID`                                                                                                                              |
 | `mail-send` (`gmail_send`)                       | `to`, `cc`, `bcc` (20 in all), `subject` to 989, `text` to 100,000, `html`, `files`, `replyWake` | Up to 10 files and 25 MiB in all. `replyWake` is a time from `1m` to `3650d`, or `off`                                                         |
 | `mail-reply` (`gmail_reply`)                     | `messageID`, `replyAll`, `text`, `html`, `files`, `replyWake`                                    | Goes to Reply-To, or else From. An answer to your own mail goes to its To. Your own address is left out, and nobody left is refused            |
 | `mail-send-draft` (`gmail_send_draft`)           | `draftID`                                                                                        | Its card shows the whole draft as nixie last read it. The draft is removed once it went                                                        |
@@ -251,11 +256,13 @@ const mailSend = {
       destinations: mail.recipients.map((id) => ({ kind: 'address', id })), // Cc and Bcc too
       contacts: [GMAIL],
       uses: [mail.account],
+      price: 0,
       effects: ['google.mail-send'],
     };
   },
   describe, // "Reply to sam@example.org about Saturday." The account and the reply wake are lines
-  apply, // appends google.mail-queued, sets any reply wake with setForAsker, and sends the intent
+  // Appends google.mail-queued, sets any reply wake with setWaitForAsker, and sends the intent
+  apply,
   send: {
     intent: mailIntent,
     retry: { kind: 'never' },
@@ -264,8 +271,9 @@ const mailSend = {
     attempt, // refuses when the live recipients or the draft differ from context.destinations
     probe, // landed when Gmail has the Message-ID that nixie made from the send's key, else unknown
     foundID: (sent) => sent.googleMessageID,
-    // Appends google.mail-sent, then endForAsker, or stopForAsker when nothing went. The 7 days count
-    // from the attempt that sent the mail, whose start the attempt and the probe return
+    // Appends google.mail-sent, then limitWaitForAsker, or stopWaitForAsker when nothing went. The
+    // 7 days count from the attempt that sent the mail, whose start the attempt and the probe
+    // return
     record,
   },
 };
@@ -323,12 +331,12 @@ if (isHeard) await tx.append(toSeen(message, mail)); // mail that nobody waits f
 - `readCopies` returns the account and the thread of the match, so forgetting either ends the wait.
 - A wait returns no list of recent mail, as in v1, because nixie has none. The assistant searches.
 - A wait hears only the accounts that its thread was held to when it was set. A task needs no Gmail
-  tool to hear the sender and the subject, and needs one to read more. `setForAsker` ignores the
+  tool to hear the sender and the subject, and needs one to read more. `setWaitForAsker` ignores the
   task's list of tools, so it hears an answer to its own mail.
 - **The poll** has one place in Gmail's history for each account, reads all pages before it moves,
   and waits out a failing account alone, from 1 minute up to 1 hour or as long as Google asks. When
   Gmail has dropped that history, it takes a new place, then reads recent mail with a 10-minute
-  overlap. It uses `runsWhileHeld: 'paused'`, so it goes on in a pause and waits in a restored
+  overlap. It uses `runsWhileHeld: 'only-a-pause'`, so it goes on in a pause and waits in a restored
   store. Its `reaches` is Gmail, `coveredBy` the action that connected the account.
 - **An answer that beats nixie's own record of a sent mail** has no thread to match yet. So the
   first poll after `google.mail-sent` reads that thread once, and fires for what is in it. A wait

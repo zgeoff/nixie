@@ -95,7 +95,7 @@ export function buildCreateTask(
       ],
     }),
     expiresAtMs: (input) =>
-      input.when === undefined ? null : parts.waits.pickTooLateAtMs(input.when),
+      input.when === undefined ? null : parts.waits.pickExpiresAtMs(input.when),
     apply: async (tx, input) => {
       const plan = await readCreatePlan(tx, parts, input, tx.action.cause);
 
@@ -180,6 +180,7 @@ async function writeCreated(
       },
       limits: { turns: input.limits?.turns ?? null, dollars: input.limits?.dollars ?? null },
     },
+    copies: [],
     payload: { name: input.name, brief: input.brief },
   });
 

@@ -60,7 +60,7 @@ export type StoredNixie =
       readonly actOn: StoryNixie['actOn'];
       readonly checkToken: StoryNixie['checkToken'];
       readonly upload: StoryNixie['upload'];
-      readonly signedIn: StoryNixie['signedIn'];
+      readonly devices: StoryNixie['devices'];
       readonly runWorker: StoryNixie['runWorker'];
       readonly failWorker: StoryNixie['failWorker'];
       readonly queueAnswers: StoryNixie['queueAnswers'];
@@ -209,12 +209,12 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
         presence,
       ),
     checkToken: async (token) => {
-      const signedIn = nixie.built.signedIn;
+      const devices = nixie.built.devices;
 
-      const checked = await signedIn.sessions.check(token, { for: 'call' });
+      const checked = await devices.sessions.check(token, { for: 'call' });
 
       if (checked.kind === 'refused') {
-        await signedIn.recordRefusedToken(checked.sessionID);
+        await devices.recordRefusedToken(checked.sessionID);
 
         return;
       }
@@ -235,7 +235,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
 
       return fileID;
     },
-    signedIn: () => nixie.built.signedIn,
+    devices: () => nixie.built.devices,
     runWorker: async (name) => {
       const round = started.runWorker(name, stopping.signal);
 

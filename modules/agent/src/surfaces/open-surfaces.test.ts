@@ -64,7 +64,7 @@ async function setupTest() {
       listOptions?: ToolListOptions,
     ) =>
       openSurfaces(
-        createSurfaceHost({ host: testHost.host, findOperation: capability.findListing }),
+        createSurfaceHost({ host: testHost.host, findListing: capability.findListing }),
         { ownerName: 'Robin', startsLoaded: 'all', ...(gate === undefined ? {} : { gate }) },
         surfaces,
       ).forStep(step, listOptions),
@@ -122,7 +122,7 @@ test('it puts what a tool can call in its description for a runner whose tools s
         has: () => true,
         readTools: () => Promise.resolve({ loaded: [run], carried: [], groups: [] }),
         use: refuseUse,
-        findOperation: () => null,
+        findOperationName: () => null,
       }),
     }),
   };

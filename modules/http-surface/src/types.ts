@@ -477,7 +477,7 @@ export interface HTTPTransportOptions {
   // The operations to show the caller's client now.
   readonly listOffered: (caller: Caller) => Promise<readonly Listing[]>;
   readonly live: LiveFeeds;
-  readonly signedIn: SessionPort;
+  readonly signIn: SessionPort;
 
   // Left out by a distribution where no key goes with a tap.
   readonly tapKeys?: TapKeysPort;
@@ -543,7 +543,9 @@ export type SignIn =
 
 export interface RequestContext {
   readonly request: Request;
-  readonly signIn: SignIn;
+
+  // As the request came. A handler takes the session that the implementer checked in its place.
+  readonly uncheckedSignIn: SignIn;
 
   // Filled by oRPC's response headers plugin, so a procedure can set or drop the session cookie.
   readonly resHeaders?: Headers;

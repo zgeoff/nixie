@@ -24,7 +24,7 @@ export interface OrchardOptions {
 export function buildTestOrchard(options: OrchardOptions) {
   const kit = defineFeature<OrchardTables>()({
     name: 'orchard',
-    subjects: { tree: { shortIDPrefix: 'tre' } },
+    subjects: { tree: { shortIDPrefix: 'tre', forget: 'plain' } },
     migrations: [
       {
         name: 'create-trees',
@@ -50,6 +50,7 @@ export function buildTestOrchard(options: OrchardOptions) {
       await tx.append({
         kind: 'orchard.tree-planted',
         subject: tree,
+        copies: [],
         payload: { name: input.name },
       });
 
@@ -66,6 +67,8 @@ export function buildTestOrchard(options: OrchardOptions) {
       undoable: false,
       destinations: [{ kind: 'neighbour', id: 'next-door' }],
       widensAccess: false,
+      uses: [],
+      price: 0,
     }),
     describe: (input) => ({ sentence: `Post "${input.text}".`, fields: [] }),
     apply: (tx, input) => tx.send({ text: input.text }),

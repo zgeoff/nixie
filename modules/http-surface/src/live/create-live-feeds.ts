@@ -139,7 +139,7 @@ export function createLiveFeeds(options: LiveFeedsOptions): LiveFeeds {
 
     lastShown.set(sessionID, {
       atMs,
-      isClosed: () => ports.signedIn.findClose(sessionID) !== null,
+      isClosed: () => ports.signIn.findClose(sessionID) !== null,
       wait,
     });
 

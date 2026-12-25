@@ -12,10 +12,11 @@ write, and
 
 ## Two edits at once
 
-An edit names the version it was made from. When two edits start from one version, the first applies
-and the second is answered `stale` with the current version, so neither overwrites words its author
-never saw. An edit that changes nothing is answered `unchanged` and adds no version, so a repeat of
-the same request is harmless.
+An edit of a versioned item names the version it was made from. A change of a setting may name one,
+and applies to any version when it names none. When two edits name the same version, the first
+applies and the second is answered `stale` with the current version, so neither overwrites words its
+author never saw. An edit that changes nothing is answered `unchanged` and adds no version. A repeat
+of an edit that named its version and applied is answered `stale`, so it never applies twice.
 
 ## Settings
 

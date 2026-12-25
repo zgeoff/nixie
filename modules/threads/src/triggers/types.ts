@@ -129,7 +129,7 @@ export interface OfferOptions<S extends Scope, Offers extends TriggerMap> {
   // The first time at which nobody can wait for this any more, such as one time once it comes, or null
   // for none. A card that asks for the wait closes then.
   // oxlint-disable-next-line typescript/method-signature-style -- a method's parameter is bivariant, so the service holds every offer as one type and hands each only a match its own schema read
-  pickTooLateAtMs?(asked: AskedWait<Offers>): number | null;
+  pickExpiresAtMs?(asked: AskedWait<Offers>): number | null;
 
   // What a new wait has just missed, newest first. Runs in the commit that sets the wait, which
   // delivers none of it.
@@ -211,7 +211,7 @@ export interface AskerWait<Name extends string = string> {
 }
 
 // no-asker: no thread asked, or the one that did has ended for good.
-export type SetForAsker = SetWait | { readonly kind: 'no-asker' };
+export type SetWaitForAsker = SetWait | { readonly kind: 'no-asker' };
 
 export interface OfferedTriggers<Offers extends TriggerMap> {
   // Finds each wait that hears the firing, and delivers the message to the thread its waiter names,
@@ -224,17 +224,17 @@ export interface OfferedTriggers<Offers extends TriggerMap> {
   ) => Promise<FireResult>;
 
   // Sets a wait for one of the feature's triggers for the last thread in the action's cause, such as
-  // for the reply to a mail it sent. It has no end until endForAsker gives it one, and hears by the
+  // for a reply to its mail. It has no end until limitWaitForAsker gives it one, and hears by the
   // thread's column and the action's onlyUses. What its task run was narrowed to doesn't count.
-  readonly setForAsker: <Name extends keyof Offers & string>(
+  readonly setWaitForAsker: <Name extends keyof Offers & string>(
     wired: WiredTx,
     action: Pick<ActionOrigin, 'cause' | 'onlyUses'>,
     wait: AskerWait<Name>,
-  ) => Promise<SetForAsker>;
+  ) => Promise<SetWaitForAsker>;
 
   // Each does nothing when no such wait stands.
-  readonly endForAsker: (wired: WiredTx, key: string, untilMs: number) => Promise<void>;
-  readonly stopForAsker: (wired: WiredTx, key: string) => Promise<void>;
+  readonly limitWaitForAsker: (wired: WiredTx, key: string, untilMs: number) => Promise<void>;
+  readonly stopWaitForAsker: (wired: WiredTx, key: string) => Promise<void>;
 
   // Whether whoever acts may stop a wait for one of this feature's triggers, as its waiter says. An
   // operation that changes what a wait hears, such as one that skips a time, asks this first. false
@@ -242,7 +242,7 @@ export interface OfferedTriggers<Offers extends TriggerMap> {
   readonly mayStop: (
     wired: WiredRead,
     waitID: string,
-    by: Pick<ActionOrigin, 'actor' | 'cause' | 'holds'>,
+    by: Pick<ActionOrigin, 'actor' | 'cause' | 'mayUse'>,
   ) => Promise<boolean>;
 }
 
@@ -372,7 +372,7 @@ export interface Waits {
 
   // The first time at which nobody can wait for this any more, or null for none. An operation that sets
   // the wait expires then.
-  readonly pickTooLateAtMs: (when: When) => number | null;
+  readonly pickExpiresAtMs: (when: When) => number | null;
   readonly stop: (wired: WiredTx, key: string) => Promise<void>;
 
   // null for no wait under the key, one past its end, or one whose match was forgotten.

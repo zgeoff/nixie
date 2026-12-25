@@ -85,12 +85,12 @@ export const WEB_TRANSPORT = 'http';
 // browser locks itself, each take a tap of their own.
 export const TAP_LEVELS = {
   'devices.issue-code': 'none',
-  'devices.revoke-passkey': 'fresh',
-  'devices.set-auto-lock': 'fresh',
-  'vault.set-up-lock': 'fresh',
-  'vault.add-lock-copy': 'fresh',
-  'vault.replace-recovery-copy': 'fresh',
-  'secrets.reveal': 'fresh',
+  'devices.revoke-passkey': 'every-time',
+  'devices.set-auto-lock': 'every-time',
+  'vault.set-up-lock': 'every-time',
+  'vault.add-lock-copy': 'every-time',
+  'vault.replace-recovery-copy': 'every-time',
+  'secrets.reveal': 'every-time',
 } as const satisfies Partial<Record<keyof NixieOperations, Tap>>;
 
 // How long nixie keeps what each action returned before it erases it.

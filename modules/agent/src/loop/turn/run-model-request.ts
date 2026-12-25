@@ -168,6 +168,7 @@ async function runOpenedRequest(
         ...(start.cutBy === null ? {} : { cutBy: start.cutBy }),
         ...(run.isTurnFull ? { isFull: true } : {}),
       },
+      copies: [],
       payload: {},
     });
 
@@ -369,6 +370,7 @@ async function writeRequestEnd(run: StepRun, end: RequestEnd): Promise<void> {
         ...(end.retryAtMs === undefined ? {} : { retryAtMs: end.retryAtMs }),
         ...(end.usage === null ? {} : { usage: { ...end.usage } }),
       },
+      copies: [],
       payload: { detail: end.detail },
     });
 

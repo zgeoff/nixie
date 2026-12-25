@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -36,7 +36,7 @@ export function RulePage(props: RulePageProps): ReactNode {
       </Link>
       {listed.isPending ? <p className={pageStyles.muted}>Loading the rule…</p> : null}
       {listed.isError ? (
-        <p role="alert">The rule did not load. {describeCallError(listed.error)}</p>
+        <p role="alert">The rule did not load. {describeRequestError(listed.error)}</p>
       ) : null}
       {listed.isSuccess && rule === undefined ? <p role="alert">No rule has this ID.</p> : null}
       {rule === undefined ? null : (

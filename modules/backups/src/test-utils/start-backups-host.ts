@@ -181,7 +181,7 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
 function buildShed() {
   const kit = defineFeature<object>()({
     name: 'shed',
-    subjects: { note: { shortIDPrefix: 'nte' } },
+    subjects: { note: { shortIDPrefix: 'nte', forget: 'plain' } },
     migrations: [],
   });
 
@@ -211,7 +211,12 @@ function buildShed() {
         apply: async (tx) => {
           const subject = tx.newSubject('shed.note');
 
-          await tx.append({ kind: 'shed.noted', subject, payload: { words: 'the spade is bent' } });
+          await tx.append({
+            kind: 'shed.noted',
+            subject,
+            copies: [],
+            payload: { words: 'the spade is bent' },
+          });
 
           return done(subject.id);
         },

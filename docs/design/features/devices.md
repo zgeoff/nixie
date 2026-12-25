@@ -68,7 +68,7 @@ Everything else stays as in v1. These are easy to overlook:
 
 ```ts
 // The web module. It has the name, the watch on devices.list and the subject today.
-export const devicesModule: WebModule = {
+export const devicesModule: WebModule<'devices'> = {
   name: 'devices',
   nav: [
     { label: 'Devices', to: '/devices' }, // NEW
@@ -89,7 +89,7 @@ export const devicesModule: WebModule = {
 
 ```ts
 // The distribution
-const signedIn = createDevices({
+const devices = createDevices({
   sessionKinds: [
     { name: 'app', actor: actors.owner, hasFeed: true }, // the first is what a plain code signs in
     { name: 'reader', actor: actors.reader }, // only with fixed tokens
@@ -133,6 +133,7 @@ or `nixie passkeys revoke` would wait for a card that nobody can answer:
 ```sh
 # On the machine that runs nixie
 nixie enrol-code                        # a code that signs a browser in, or adds a passkey to one
+nixie enrol-code screen                 # NEW: a code for a wall screen. v1 calls it device
 nixie sessions                          # NEW: the list, as JSON
 nixie session-label <session_id> <name> # NEW
 nixie passkeys                          # NEW: the list, as JSON
@@ -244,8 +245,10 @@ steps are left:
 3. Move the automatic lock form to the Passkeys page, and add its lines and the cover's.
 4. Add the setting `passkey_window_minutes`, with an option of `createDevices` for it.
 5. Grant the host its operations, add the rule `allow-host-passkey-removal`, and add the commands.
-   They go to the running nixie over its local socket, as `nixie enrol-code` does. A removal that
-   something locked still needs is refused there too, and the command prints what needs it.
+   `nixie enrol-code screen` comes with [wall screens](wall-screens.md), which add its kind of
+   session. They go to the running nixie over its local socket, as `nixie enrol-code` does. A
+   removal that something locked still needs is refused there too, and the command prints what needs
+   it.
 
 Each `onSessionEnd`, `onLockByHand` and `whileLocked` entry comes with its own feature.
 

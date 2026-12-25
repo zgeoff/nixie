@@ -34,7 +34,7 @@ export function createTime(options: CreateTimeOptions) {
 
   const kit = defineFeature<TimeTables>()({
     name: 'time',
-    subjects: { timer: { shortIDPrefix: 'tim' } },
+    subjects: { timer: { shortIDPrefix: 'tim', forget: 'plain' } },
     migrations: TIME_MIGRATIONS,
     uses: {
       threads: threads.messages.use({ came }),
@@ -46,7 +46,7 @@ export function createTime(options: CreateTimeOptions) {
             nowMs: readFromMs(tx.nowMs),
             zone: await options.readZone(tx.wired),
           }),
-        pickTooLateAtMs: (asked) => (asked.name === 'at' ? asked.match.at : null),
+        pickExpiresAtMs: (asked) => (asked.name === 'at' ? asked.match.at : null),
         onWaitSet: (tx, wait) =>
           wait.on === 'time.at' ? writeAtArmed(tx, wait) : writeRepeatsArmed(tx, wait),
         readNextAtMs: (tx, wait) => readNextAtMs(tx, wait),

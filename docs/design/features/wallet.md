@@ -43,8 +43,9 @@ Everything else stays as in v1. A builder could overlook these:
   right. You forget it from the payment in the conversation, and the Wallet page has no button.
 - From the first key that nixie types, a payment that stops for any reason is unconfirmed. nixie
   never tries it again.
-- A payment that matches an unconfirmed one asks you, whatever your rules say. It matches when the
-  shop, the amount and the currency are the same, and any two dollars count as the same.
+- A payment that matches an unconfirmed one asks you, unless a rule that you wrote names
+  `wallet.repeat-unconfirmed`. It matches when the shop, the amount and the currency are the same,
+  and any two dollars count as the same.
 - A page that writes only `$` doesn't say which dollar. A payment that calls it anything but US
   dollars asks you, and so does one on a page with no total that nixie can read. The price is then
   the amount that the assistant declared.
@@ -69,8 +70,8 @@ Everything else stays as in v1. A builder could overlook these:
 const kit = defineFeature<WalletTables>()({
   name: 'wallet',
   subjects: {
-    purchase: { shortIDPrefix: 'pur', neverForgotten: true }, // the amounts
-    item: { shortIDPrefix: 'itm' }, // what you bought, which a forget erases
+    purchase: { shortIDPrefix: 'pur', forget: 'never' }, // the amounts
+    item: { shortIDPrefix: 'itm', forget: 'plain' }, // what you bought, which a forget erases
   },
   migrations: WALLET_MIGRATIONS,
   uses: {
@@ -98,6 +99,7 @@ export interface WalletOptions {
     readonly seal: (card: Card) => CardSecrets; // the number, the expiry and the code, still closed
   };
 
+  readonly isOwner: (actor: Actor) => boolean; // whether you act, as memory takes it. For `month`
   readonly rates: RateSource; // readRates({ network, signal }): every currency in dollars, and the date
   readonly conversionMargin: number; // for the fee of your bank
 }
@@ -116,6 +118,7 @@ const wallet = createWallet({
     readPageCopy: computer.readPageCopy,
   },
   cards: { readCard: vault.readCard, listCards: vault.listCards, seal: vault.sealCard },
+  isOwner,
   // adapters/rates-frankfurter, from v1, asking for every currency at once. The settings are v1's:
   // rates_url, and wallet_conversion_margin, 0.03 when left out
   rates: createFrankfurterRates({ url: settings.ratesURL }),
@@ -126,7 +129,7 @@ createVault({ opens: { 'wallet.pay': (wired, input) => wallet.readRefsToOpen(wir
 
 // Consent. A payment with no exchange rate asks by itself, in the core.
 alwaysAsk: ['wallet.repeat-unconfirmed', 'wallet.unclear-total', 'wallet.open-locked'],
-tapLevels: { 'wallet.open-locked': 'fresh' },
+tapLevels: { 'wallet.open-locked': 'every-time' },
 
 // Starter rules.
 { name: 'allow-spending', ruling: 'allow', effects: ['wallet.pay'] },
@@ -265,7 +268,8 @@ repeat it names the unconfirmed purchase and when it was made.
   tab gives no picture and takes no click.
 - When a payment that the assistant waited for ends unconfirmed, the result says to have you look at
   your bank. When nobody waits any more, `record` sends that as a message to the thread that paid.
-- A failed fill keeps a scrubbed copy of the page, in the vault's way. It copies the item.
+- A failed fill keeps a scrubbed copy of the page, in the vault's way, with `isListed: false`. It
+  copies the item.
 
 ### The other operations
 

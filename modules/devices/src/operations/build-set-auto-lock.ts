@@ -42,6 +42,7 @@ export function buildSetAutoLock(
       await tx.append({
         kind: 'devices.auto-lock-set',
         subject: { type: SESSION_SUBJECT_TYPE, id: session.session_id },
+        copies: [],
         payload: { afterMinutes: input.afterMinutes },
       });
 

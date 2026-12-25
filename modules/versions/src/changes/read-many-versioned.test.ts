@@ -30,6 +30,7 @@ test('it gives each item of a mixed batch what reading it alone gives, in the or
       kind: 'garden.bed-edited',
       subject: { type: 'garden.bed', id: misshapen.item.item.id },
       clear: { versions: { change: 'edit', version: 2 } },
+      copies: [],
       payload: { body: { name: 7 } },
     });
   });

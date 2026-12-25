@@ -1,4 +1,4 @@
-import { useKey } from '@heynixie/kernel';
+import { serviceUseMark } from '@heynixie/kernel';
 import type { Scope, ServiceUse, UseBinding } from '@heynixie/kernel';
 import { THREADS_SERVICE } from '../constants.ts';
 import { attachKey } from '../service/attach-key.ts';
@@ -19,17 +19,17 @@ export function createTriggerOffer<S extends Scope, const Offers extends Trigger
     service: THREADS_SERVICE,
     fire: (wired, name, firing) =>
       attachment.getPorts().fire(wired, { feature: attachment.getBinding().feature, name, firing }),
-    setForAsker: (wired, action, wait) =>
+    setWaitForAsker: (wired, action, wait) =>
       attachment.getPorts().setAskerWait(wired, attachment.getBinding().feature, action, wait),
-    endForAsker: (wired, key, untilMs) =>
+    limitWaitForAsker: (wired, key, untilMs) =>
       attachment.getPorts().endAskerWait(wired, attachment.getBinding().feature, key, untilMs),
-    stopForAsker: (wired, key) =>
+    stopWaitForAsker: (wired, key) =>
       attachment.getPorts().stopAskerWait(wired, attachment.getBinding().feature, key),
     mayStop: (wired, waitID, by) =>
       attachment
         .getPorts()
         .readMayStop(wired, { feature: attachment.getBinding().feature, waitID, by }),
-    [useKey]: { bind: attachment.bind },
+    [serviceUseMark]: { bind: attachment.bind },
     [attachKey]: { attach: attachment.attach, types: {} },
     [offerKey]: { options, getBinding: attachment.getBinding },
   };

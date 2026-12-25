@@ -300,8 +300,8 @@ export type DeviceOperations = {
   readonly 'devices.set-auto-lock': ReturnType<typeof buildSetAutoLock>;
 };
 
-// recent takes a tap or the window that one opened, and fresh a tap alone.
-export type TapLevel = 'recent' | 'fresh';
+// recent takes a tap or the window that one opened, and every-time a tap alone.
+export type TapLevel = 'recent' | 'every-time';
 
 // What one tap is for. A tap asked for one purpose serves no other.
 export type TapPurpose =

@@ -131,6 +131,7 @@ export function buildConnect(
       await tx.append({
         kind: MCP_KINDS.connected,
         subject: tx.newSubject(SERVER_SUBJECT_TYPE),
+        copies: [],
         payload: {
           name: input.server,
           connectedBy: tx.action.id,

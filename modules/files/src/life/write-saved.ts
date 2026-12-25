@@ -35,7 +35,7 @@ export async function writeSaved(
   await tx.append({
     kind: FILE_KINDS.saved,
     subject: { type: FILE_SUBJECT_TYPE, id: saving.fileID },
-    references: saving.copies.map((target) => ({ role: 'copies', target })),
+    copies: saving.copies,
     clear: {
       feature: saving.feature,
       mediaType: held.mediaType,

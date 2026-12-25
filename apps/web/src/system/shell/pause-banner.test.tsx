@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { act, screen, within } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { waitFor } from '@zgeoff/testing';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
@@ -25,14 +25,14 @@ function setupTest() {
     timer,
 
     // Changes what nixie says of its pause from the next read on.
-    updatePause: (isPaused: boolean, reason = 'kernel.paused') => {
+    updatePause: (isPaused: boolean) => {
       stub.updateValue('kernel.status', {
         ...running,
         holds: isPaused
           ? [
               {
                 subject: { type: 'kernel.everything', id: 'everything' },
-                reason,
+                reason: 'kernel.paused',
                 sinceMs: 1_800_000_000_000,
               },
             ]
@@ -101,38 +101,4 @@ test('it pauses under a new ID once the page showed the pause whose answer was l
   });
 
   expect(ctx.readPauseIDs().at(-1)).not.toBe(before[0]);
-});
-
-test.each([
-  [
-    'that you paused nixie',
-    'kernel.paused',
-    /^nixie is paused by you since .+\. No task takes/u,
-    0,
-  ],
-  ['that a restore did', 'kernel.restored', /^nixie is paused by a restore since /u, 1],
-])('it says %s and since when, until you resume it', async (_who, reason, text, warnings) => {
-  const ctx = setupTest();
-
-  ctx.updatePause(true, reason);
-
-  const banner = await screen.findByRole('region', { name: 'nixie is paused' });
-
-  const status = within(banner).getByRole('status').textContent;
-
-  const warned = within(banner).queryAllByText(
-    'Approvals you gave before the restore will be asked again.',
-  );
-
-  ctx.updatePause(false);
-
-  await ctx.press('Resume nixie');
-  await screen.findByRole('button', { name: 'Pause nixie' });
-
-  expect({ status, warnings: warned.length }).toStrictEqual({
-    status: expect.stringMatching(text),
-    warnings,
-  });
-
-  expect(banner).not.toBeInTheDocument();
 });

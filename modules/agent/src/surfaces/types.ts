@@ -26,7 +26,7 @@ export interface MessageReader {
 
   // The operation behind a late result, whether or not this thread may run it. null once no
   // installed feature has it.
-  readonly findOperation: (operation: string) => Listing | null;
+  readonly findListing: (operation: string) => Listing | null;
 
   // The zone the message's times are shown in. Left out, it is the user's now.
   readonly zone?: string;
@@ -73,7 +73,7 @@ export interface WordingOptions {
   readonly gate?: InstructionGate;
 
   // Left out, or null for a thread, its short ID names it.
-  readonly threadNames?: (wired: WiredRead, threadID: string) => Promise<ThreadNames | null>;
+  readonly readThreadNames?: (wired: WiredRead, threadID: string) => Promise<ThreadNames | null>;
 
   // Why an action waits or was refused, for whoever knows who ruled on it. null, or left out, gives
   // the reason's own text. ownerAtStart is the user's configured name as it opens a sentence.
@@ -101,7 +101,7 @@ export interface SurfaceOptions extends WordingOptions {
 }
 
 // What the words and the tools read of nixie once it starts.
-export interface WordsHost extends Pick<ServiceContext, 'shortIDs' | 'findOperation'> {
+export interface WordsHost extends Pick<ServiceContext, 'shortIDs' | 'findListing'> {
   readonly clock: Pick<ServiceContext['clock'], 'now'>;
   readonly words: ModelWords;
 
@@ -162,6 +162,10 @@ export interface ToolRunOptions {
   readonly wordDone?: (
     done: Extract<ActionResult, { readonly kind: 'done' }>,
   ) => Promise<ToolOutcome>;
+
+  // The listing as the surface shows it, for a tool whose words the surface makes for each thread. A
+  // refused input brings the form of now only when it differs from the one that the model holds.
+  readonly wordShown?: (listing: Listing) => Promise<Listing>;
 }
 
 // One step of a thread, as a surface has it: only the operations that no other surface keeps to

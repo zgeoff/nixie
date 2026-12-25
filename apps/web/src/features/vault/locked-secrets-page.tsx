@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { buildPasskeysQuery } from '../../system/passkeys/build-passkeys-query.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -95,7 +95,7 @@ export function LockedSecretsPage(): ReactNode {
         </button>
       )}
       {failure === null ? null : (
-        <p role="alert">Your locks did not load. {describeCallError(failure)}</p>
+        <p role="alert">Your locks did not load. {describeRequestError(failure)}</p>
       )}
       {lock.isPending || listed.isPending ? <p className={pageStyles.muted}>Loading…</p> : null}
       {lock.isSuccess && listed.isSuccess ? (

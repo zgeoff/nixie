@@ -15,6 +15,7 @@ export async function writeLockSetUp(tx: LocksWriteTx, setUp: LockSetUp): Promis
     kind: LOCK_KINDS.setUp,
     subject: tx.newSubject(LOCK_SUBJECT_TYPE),
     clear: { publicKeyDigest: setUp.publicKey.digest },
+    copies: [],
     payload: { publicKey: setUp.publicKey.text, salt: setUp.salt },
   });
 

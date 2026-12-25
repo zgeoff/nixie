@@ -305,10 +305,13 @@ async function runStart<
     keyRing: plan.keyRing,
     clock: plan.clock,
     ids: plan.ids,
-    policy: plan.policy,
+    policy: start.services.reduceRight(
+      (policy, service) => service.guard?.(policy) ?? policy,
+      plan.policy,
+    ),
     policyTimeoutMs: plan.policyTimeoutMs,
     network: plan.network ?? null,
-    you: plan.you,
+    yourActorID: plan.yourActorID,
     whenUnknown: plan.whenUnknown,
     resultsKeptMs: plan.resultsKeptMs ?? null,
     scrubText: plan.scrubText,
@@ -331,8 +334,7 @@ async function runStart<
     ]),
     owners: refusal.owners,
     shortIDPrefixes: refusal.shortIDPrefixes,
-    neverForgotten: refusal.neverForgotten,
-    forgetWidens: refusal.forgetWidens,
+    forgetKinds: refusal.forgetKinds,
     wired,
     signal: controller.signal,
   });
@@ -399,7 +401,7 @@ async function runStart<
           : readRuledContacts(ktx, opened.context.log, asked.actionID);
       }),
     shortIDs,
-    findOperation: (name) => {
+    findListing: (name) => {
       const entry = opened.context.operations.get(name);
 
       return entry === undefined ? null : buildListing(entry);
@@ -520,8 +522,7 @@ type CollectedOperations = Extract<
 interface OpenedStore extends LoggedStore {
   readonly operations: CollectedOperations;
   readonly shortIDPrefixes: ReadonlyMap<string, string>;
-  readonly neverForgotten: ReadonlySet<string>;
-  readonly forgetWidens: KernelContext['forgetWidens'];
+  readonly forgetKinds: KernelContext['forgetKinds'];
 }
 
 async function openStore(
@@ -563,7 +564,6 @@ async function openStore(
     ...logged,
     operations: collected.operations,
     shortIDPrefixes: collected.shortIDPrefixes,
-    neverForgotten: collected.neverForgotten,
-    forgetWidens: collected.forgetWidens,
+    forgetKinds: collected.forgetKinds,
   };
 }

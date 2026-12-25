@@ -39,7 +39,7 @@ export function createBackups(options: BackupsOptions) {
 
   const kit = defineFeature<BackupsTables>()({
     name: 'backups',
-    subjects: { set: { shortIDPrefix: 'bak' } },
+    subjects: { set: { shortIDPrefix: 'bak', forget: 'plain' } },
     migrations: BACKUP_MIGRATIONS,
   });
 

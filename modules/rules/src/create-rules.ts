@@ -13,7 +13,6 @@ import { versioned } from '@heynixie/versions';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildChangeRule } from './change/build-change-rule.ts';
-import { readForgetWidens } from './change/read-forget-widens.ts';
 import { READ_IMPACT } from './constants.ts';
 import { buildTestRules } from './draft/build-test-rules.ts';
 import { buildGrantRules } from './grant/build-grant-rules.ts';
@@ -119,10 +118,10 @@ export function createRules(options: RulesOptions) {
   const kit = defineFeature<RulesTables>()({
     name: 'rules',
     subjects: {
-      rule: { shortIDPrefix: 'rul' },
-      answer: { shortIDPrefix: 'ans' },
-      suggestion: { shortIDPrefix: 'sug' },
-      mandate: { shortIDPrefix: 'man' },
+      rule: { shortIDPrefix: 'rul', forget: 'widens' },
+      answer: { shortIDPrefix: 'ans', forget: 'plain' },
+      suggestion: { shortIDPrefix: 'sug', forget: 'plain' },
+      mandate: { shortIDPrefix: 'man', forget: 'plain' },
     },
     migrations: [
       ...items.migrations,
@@ -259,7 +258,7 @@ export function createRules(options: RulesOptions) {
     readShownUses: kit.policyPort(async (tx, shown: readonly SubjectRef[]) => {
       const uses = await readUses(shown, tx.readShortID);
 
-      return collectNamedUses(uses, consent.neverNamed);
+      return collectNamedUses(uses, consent.leftOutOfOfferedRules);
     }),
     readActiveRules: (tx) => readStoredRules(tx, 'active'),
     writeRule,
@@ -402,7 +401,6 @@ export function createRules(options: RulesOptions) {
       buildMandatesProjection(),
     ],
     workers,
-    forgetWidens: (tx, subject) => readForgetWidens(items, tx, subject),
   });
 
   const policy = kit.policy(async (input, tx) => {
@@ -426,7 +424,7 @@ export function createRules(options: RulesOptions) {
         pickRuling(collectRulesSince(stored, action, latestAfterSeq), action, () => ({
           condition,
         })),
-      uses: collectNamedUses(uses, consent.neverNamed),
+      uses: collectNamedUses(uses, consent.leftOutOfOfferedRules),
       pins: listed?.pins ?? {},
       argumentNames: listed === undefined ? [] : collectArgumentNames(listed.input),
       isBrought: listed?.broughtBy !== undefined,

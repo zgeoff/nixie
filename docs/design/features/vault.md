@@ -57,6 +57,9 @@ await you.act('vault.forget', { entryID }); // a tap, which a recent one covers
   [the task](tasks.md#your-one-yes) covers them. v1 read them from a list in the task's definition,
   named `@task`.
 
+- **You choose the default group in the app,** with `vault.set-default-group`. v1 reads its first
+  name from the config file. A new vault starts with one named `default`.
+
 Everything else stays as in v1. A builder could overlook these:
 
 - A sign-up saves its entry before it types. When nothing reached the page, the entry goes. When
@@ -83,9 +86,9 @@ Everything else stays as in v1. A builder could overlook these:
 const kit = defineFeature<VaultTables>()({
   name: 'vault',
   subjects: {
-    entry: { shortIDPrefix: 'acc' },
-    group: { shortIDPrefix: 'grp' },
-    lock: { shortIDPrefix: 'lck', neverForgotten: true }, // the key pair, its copies and the key of each lock
+    entry: { shortIDPrefix: 'acc', forget: 'never' }, // vault.forget takes the tap, the password and the sign-in
+    group: { shortIDPrefix: 'grp', forget: 'never' }, // vault.remove-group refuses one that holds entries
+    lock: { shortIDPrefix: 'lck', forget: 'never' }, // the key pair, its copies and the key of each lock
   },
   migrations: VAULT_MIGRATIONS, // the locks' first, which is built
   uses: {
@@ -117,9 +120,9 @@ export interface VaultOptions extends LockOptions {
   readonly isWider: WiredReadPort<[from: SubjectRef, to: SubjectRef], boolean>;
 
   readonly takesCards: boolean; // false while the wallet is off. Stored cards are then listed and nothing else
-  readonly defaultGroup?: string; // the group a new vault starts with, named 'default' when left out
-  readonly pendingNoticeAfterMs?: number; // 7 days
-  readonly failedPagesKept?: number; // 50
+  // From the settings file, with v1's defaults
+  readonly pendingNoticeAfterMs: number; // vault_pending_notice_after, 7 days
+  readonly failedPagesKept: number; // vault_dumps_kept, 50
 }
 ```
 
@@ -141,24 +144,26 @@ const vault = createVault({
   isWider: rules.isWider,
   opens: { 'wallet.pay': (wired, input) => wallet.readRefsToOpen(wired, input) },
   takesCards: true,
+  pendingNoticeAfterMs: settings.vaultPendingNoticeAfterMs,
+  failedPagesKept: settings.vaultDumpsKept,
 });
 ```
 
 The key holder that secrets asks, `passkeyHooks`, which devices takes as one option, and the web
-server's `locks` option are wired already. [The vault's locks](vault-locks.md) shows them. The
+server's `tapKeys` option are wired already. [The vault's locks](vault-locks.md) shows them. The
 [rules](rules.md) list everything that always asks, in every feature.
 
 ```ts
 // Consent.
 alwaysAsk: ['vault.add-site', 'vault.open-locked'],
 tapLevels: {
-  'vault.open-locked': 'fresh', // a sign-in or a password change with a locked entry
-  'vault.unlock': 'fresh',
-  'vault.end-locked': 'fresh', // you forget a locked entry, or replace its password
-  'vault.set-up-lock': 'fresh', // once, at the first lock
-  'vault.add-lock-copy': 'fresh',
-  'vault.replace-recovery-copy': 'fresh',
-  'secrets.reveal': 'fresh',
+  'vault.open-locked': 'every-time', // a sign-in or a password change with a locked entry
+  'vault.unlock': 'every-time',
+  'vault.end-locked': 'every-time', // you forget a locked entry, or replace its password
+  'vault.set-up-lock': 'every-time', // once, at the first lock
+  'vault.add-lock-copy': 'every-time',
+  'vault.replace-recovery-copy': 'every-time',
+  'secrets.reveal': 'every-time',
   'vault.forget': 'recent',
   'vault.widen-group': 'recent',
 },
@@ -194,7 +199,7 @@ nixie picks the fields, never the assistant. A role is `username`, `password`, `
 
 ### The operations of the assistant
 
-Every fill is a send, with one `host` destination, `contacts: []`, `undoable: false` and
+Every fill is a send, with one `host` destination, `contacts: []`, `undoable: false`, `price: 0` and
 `uses: [entry, group, desktop]`. So a rule can name one entry or a group, and a take-over of the
 computer makes the fill wait.
 
@@ -279,7 +284,8 @@ send: {
 - When you edited or forgot the entry while the fill was out, `record` leaves your edit and removes
   the made password. The assistant hears that the entry may no longer hold the right one.
 - A fill that stopped keeps a scrubbed copy of the page and the list of fields, as a file that
-  copies the entry. nixie keeps the newest 50.
+  copies the entry. It has `isListed: false`, so the Files page leaves it out. nixie keeps the
+  newest 50, or as many as `vault_dumps_kept` says.
 
 ### Your operations
 

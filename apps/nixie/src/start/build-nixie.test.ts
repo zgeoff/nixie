@@ -31,7 +31,7 @@ function setupTest() {
 
       const kit = defineFeature<object>()({
         name: 'shed',
-        subjects: { key: { shortIDPrefix: 'key' } },
+        subjects: { key: { shortIDPrefix: 'key', forget: 'plain' } },
         migrations: [],
       });
 
@@ -100,7 +100,7 @@ function setupTest() {
         features: [nixie.built.ruling.feature, shed],
 
         // The rules tell the conversation about its mandates, through the threads.
-        services: [nixie.built.signedIn, nixie.built.search, nixie.built.assistant.threads],
+        services: [nixie.built.devices, nixie.built.search, nixie.built.assistant.threads],
         policy: nixie.plan.policy,
         actors: Object.values(actors),
       });

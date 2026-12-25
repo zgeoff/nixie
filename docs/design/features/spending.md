@@ -58,8 +58,8 @@ const spending = createSpending({
   // The paid tools of this app, and the dollars each starts with. A week can be set too
   allowances: {
     'web.search': { label: 'Web search', day: 5, month: 50 },
-    'images.draw': { label: 'Drawing', day: 5, month: 50 },
-    'recordings.ask': { label: 'Listening to recordings', day: 5, month: 50 },
+    'images.draw': { label: 'Drawing', day: 2, month: 20 },
+    'recordings.ask': { label: 'Listening to recordings', day: 1, month: 10 },
     'calls.minute': { label: 'Calls', day: 5, month: 50 },
   },
   findPrice: modelChoice.findPrice, // built: what a model request cost, or null
@@ -233,6 +233,9 @@ model requests alone.
 | `spending.requested`        | date, provider, model, millionths of a dollar or null |            |
 | `spending.settings-changed` | which settings                                        | the values |
 | `spending.rate-read`        | the currency, its rate and the date                   |            |
+
+The subjects are `spending.charge`, `spending.request`, `spending.settings` and `spending.rate`.
+Each has `forget: 'never'`, because forgetting a charge or an allowance could give a tool more room.
 
 The allowances are kept with `settingsFor`. An allowance that you never set follows the app's list.
 

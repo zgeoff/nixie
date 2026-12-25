@@ -77,6 +77,7 @@ export async function writeSettingsChange<
         kind: context.kind,
         subject,
         clear: { settings: { version: apply.version, keys: [...apply.changed] } },
+        copies: [],
         payload: { values },
       });
 

@@ -42,7 +42,11 @@ export function createConversation(options: CreateConversationOptions) {
 
   const kit = defineFeature<ChatTables>()({
     name: 'conversation',
-    subjects: { window: { shortIDPrefix: 'win' } },
+    subjects: {
+      window: { shortIDPrefix: 'win', forget: 'plain' },
+      stop: { shortIDPrefix: 'cvs', forget: 'never' }, // NEW. A forget would let the stopped sends go
+    },
+    migrations: CHAT_MIGRATIONS,
     uses: {
       chat,
       messages: threads.messages.use(CHAT_MESSAGE_TYPES),
@@ -68,6 +72,8 @@ export function createConversation(options: CreateConversationOptions) {
 
 - **Start fresh replaces the reset.** This was asked for. The assistant starts again with no memory
   of the talk, and you can still scroll back and read it. v1's reset erased it.
+- **Only the conversation can ask to forget a message or a tool call.** In v1 a task can ask it of
+  its own thread too. You still forget anything from a task's page or the task as a whole.
 - **[A forget is narrow](../../decisions/0072-forget-is-narrow.md).** A memory that quotes a
   forgotten message keeps its own text and history, and the page says so before you press. In v1 the
   memory lost its history.
@@ -127,7 +133,8 @@ const chatting = createConversation({
   wordForUser,
   readDeviceName,
   idleWake,
-  readCalls: (wired, query) => agent.readCalls(wired, query), // NEW, an option of this feature
+  // NEW, an option of this feature
+  readToolUses: (wired, query) => agent.readToolUses(wired, query),
     renderCompaction, // NEW, an option of this feature, passed on to the agent
 });
 
@@ -161,7 +168,9 @@ assistant forgets anything, and one rule of yours can allow it with no card.
 - `text` takes 100,000 characters at most.
 - A post [cuts in](#a-message-that-cuts-in) on the answer that the assistant is writing.
 
-`conversation.forget` gains the second input:
+`conversation.forget` gains the second input. Both are `field.id`, `messageID` for `threads.message`
+and `actionID` for `kernel.action`, because the assistant sees short IDs and nixie turns them back
+only in such a field:
 
 ```ts
 check: async (input, tx) => {
@@ -170,7 +179,7 @@ check: async (input, tx) => {
     return refuse({ kind: 'not-found' });
   }
 
-  const { calls } = await options.readCalls(tx.wired, {
+  const { calls } = await options.readToolUses(tx.wired, {
     threadID: CONVERSATION_THREAD_ID,
     actionID: input.actionID,
     limit: 1,
@@ -218,7 +227,7 @@ apply: async (tx, input) => {
 
 ```ts
 // conversation.post, after it delivers the message and in the same commit
-const { turn, calls } = await options.readCalls(tx.wired, {
+const { turn, calls } = await options.readToolUses(tx.wired, {
   threadID: CONVERSATION_THREAD_ID,
   turn: 'open',
   limit: 200,
@@ -264,7 +273,11 @@ await nixie.act('kernel.resume', { only: thread }); // built
 
 // conversation.stop, in one commit
 await chat.interrupt(tx.wired, CONVERSATION_THREAD_ID);
-await tx.append({ kind: 'conversation.stopped', subject, clear: { sendIDs } }); // NEW
+await tx.append({
+  kind: 'conversation.stopped', // NEW
+  subject: tx.newSubject('conversation.stop'),
+  clear: { sendIDs },
+});
 
 // NEW. What the conversation returns beside its feature, in the same shape as makeGuard in
 // devices. The kernel asks the policy before each try of a send.
@@ -274,12 +287,12 @@ guardPolicy: (policy) =>
     input.check.kind === 'attempt' &&
     findAskingThread(input.cause) === CONVERSATION_THREAD_ID &&
     (await isStoppedSend(tx, input.check.sendID))
-      ? { kind: 'deny', reason: { text: 'You stopped the conversation before it went.', credits: [] } }
+      ? { kind: 'deny', reason: { text: 'The conversation was stopped.', credits: [] } } // for the record
       : policy(tx.wired, input),
   ),
 
 // The distribution
-policy: chatting.guardPolicy(signedIn.guard(ruling.policy)), // NEW
+policy: chatting.guardPolicy(ruling.policy), // NEW. nixie puts the check of the lock in front by itself
 ```
 
 **Interrupt** ends the turn that is under way. Queued sends, cards and timers stay, and your next
@@ -295,13 +308,16 @@ loaded, and "Keep it running" leaves everything as it was.
   starts a turn when something waits to be read. You can't close the conversation.
 - A send that has begun finishes, and the assistant hears how it went once you restart.
 - A cancelled send never goes. The hold keeps it waiting while the conversation is stopped. After
-  Restart its next try is denied, and the assistant reads the reason above as the result. A send of
-  a task goes on, because the guard looks at sends of the conversation alone.
+  Restart its next try is denied. The kernel ends the send with no reason, for a rule and a stop
+  alike, so the assistant reads one neutral text for both: "nixie held this call back before it
+  went. A rule refused it, or Robin stopped the conversation." A send of a task goes on, because the
+  guard looks at sends of the conversation alone.
 - **Waiting cards stay open.** v1 takes them back. The kernel withdraws the cards of a piece of work
   only when that work ends for good, and the conversation goes on after a restart. When you approve
   one while the conversation is stopped, the action waits for Restart.
 - The policy is wrapped because the kernel has no call that cancels one send, and it asks the policy
-  before each try. Devices wraps the policy in the same way.
+  before each try. The app wraps it by hand, because the conversation is a feature. nixie puts the
+  `guard` of each service, such as the one of devices, in front by itself.
 - When the turn waits for a script, either control stops that script within a second. When nixie
   restarts in that second, it stops the script after it starts again. The turn ends once the stop is
   stored, up to a second after your press. When nixie can't store it for 5 seconds, the turn ends
@@ -374,16 +390,17 @@ await nixie.act('kernel.activity', { about: thread, fromMs, toMs, limit: 200 });
   reload drops them, because nixie stores whole replies only.
 - When the assistant forgets something, a line under that turn says so, such as "Removed a message
   of yours at nixie's request". It comes from the `conversation.forget` action.
-- A message to or from a task is one line, such as "Received a message from Seed prices", which
-  links to it on the task's page. The author of such a message carries the ID of its thread, and any
-  web module can say what page a thread has. Tasks does that for its own threads:
+- A message to or from a task is one line, such as 'Received a message from the task "Seed prices"',
+  which links to it on the task's page. Such a message carries the ID of the task's thread, which
+  sent it or got it, and any web module can say what page a thread has. Tasks does that for its own
+  threads:
 
   ```ts
-  // conversation.read, on a message
-  { kind: 'sender', sender: 'tasks', threadID: 'tasks/…' } // NEW: threadID, the thread that sent it or that it tells of
+  // conversation.read, on a message from a task. One that went to a task gives threadID in the same way
+  { kind: 'sender', sender: 'tasks', threadID: 'tasks/…' } // NEW: threadID, the thread that sent it, got it or that it tells of
 
   // A web module, NEW. It gives what describeFile gives, or null for a thread that isn't its own
-  describeThread({ threadID, atMs }, read) // → { label: 'Seed prices', to: '/tasks/…' }
+  describeThread({ threadID, atMs }, read) // → { label: 'the task "Seed prices"', to: '/tasks/…' }
   ```
 
 - A line from any other feature, such as a saved memory, stands at the end of the turn it happened
@@ -433,11 +450,13 @@ interrupt "Stop" today. These steps are left:
 2. Finish the composer: the picker, the camera, paste, drop, recordings and the notices.
 3. Let a message from you cut in, through `conversation.post`.
 4. Add `untilMs` to `agent.turns`, then draw turns with tools that open in place.
-5. Add `actionID` and the assistant to `conversation.forget`. Hold back the line about you when the
-   assistant forgets.
+5. Add `actionID` and the assistant to `conversation.forget`, with both IDs as `field.id`. Hold back
+   the line about you when the assistant forgets.
 6. Pass `renderCompaction` on to the agent. Add the link to a message and the switch.
 7. Name the interrupt "Interrupt". Add Stop with its question, `conversation.stop` and the wrap of
-   the policy, then Restart, Pause and Resume. Take `runsWhileHeld: 'user'` off the thread.
+   the policy, then Restart, Pause and Resume. Take `runsWhileHeld: 'user'` off the thread, and the
+   mode out of threads, because nothing else uses it. Give the agent's text for a send that the
+   policy denied the neutral words above.
 8. Update the chat journey of `bun verify`, which today says that tools go after a reload and that
    only you can forget.
 
@@ -476,7 +495,7 @@ These cases prove Interrupt and Stop:
 3. Write a message while the conversation is stopped. No turn starts until you press Restart, and
    then the assistant answers it.
 4. Press Stop, restart nixie, and press Restart. The queued mail never goes, and the assistant reads
-   that you stopped it.
+   the neutral text, that a rule refused it or you stopped the conversation.
 5. Press Stop while a task has a mail queued. The task's mail goes.
 6. Press Stop with a timer set. The timer never wakes the conversation.
 7. Approve a card while the conversation is stopped. The action starts after Restart.
