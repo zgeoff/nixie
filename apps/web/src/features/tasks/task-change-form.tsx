@@ -16,7 +16,11 @@ import type { OfferedRules, WholeTask } from './types.ts';
 import { useTaskRefresh } from './use-task-refresh.ts';
 
 export interface TaskChangeFormProps {
-  readonly task: WholeTask;
+  // the task as it was when you opened the form
+  readonly base: WholeTask;
+
+  // the task as it is now, or null once nixie doesn't know it
+  readonly task: WholeTask | null;
   readonly onClosed: () => void;
 
   // told what the change asks you to allow, or null for nothing
@@ -77,9 +81,10 @@ export function TaskChangeForm(props: TaskChangeFormProps): ReactNode {
   const press = usePress('tasks.change', task);
   const isCatchingUp = useCatchingUp('tasks.read');
   const refresh = useTaskRefresh();
-  const [draft, setDraft] = useState(() => buildTaskDraft(task));
-  const [base] = useState(task);
-  const built = buildChangeInput(base, draft);
+  const [draft, setDraft] = useState(() => buildTaskDraft(props.base));
+  const built = buildChangeInput(props.base, draft);
+  const isForgotten = task === null || task.name === null;
+  const startsWhen = task?.startsWhen ?? null;
 
   const change = useMutation({
     mutationFn: () => {
@@ -94,8 +99,8 @@ export function TaskChangeForm(props: TaskChangeFormProps): ReactNode {
     onSettled: refresh,
   });
 
-  // A forgotten task has no name, and a form that you changed nothing in still holds its words.
-  if (task.name === null && built.kind === 'nothing') {
+  // A form that you changed nothing in still holds the words of the task.
+  if (isForgotten && built.kind === 'nothing') {
     return null;
   }
 
@@ -108,7 +113,13 @@ export function TaskChangeForm(props: TaskChangeFormProps): ReactNode {
         change.mutate();
       }}
     >
-      {task.startsWhen === null ? null : <p>It starts: {task.startsWhen}</p>}
+      {isForgotten ? (
+        <p role="alert">
+          This task was forgotten while you wrote, so your change can not be saved to it. What you
+          wrote stays here.
+        </p>
+      ) : null}
+      {startsWhen === null ? null : <p>It starts: {startsWhen}</p>}
       {TEXT_FIELDS.map((one) => (
         <label className={field} key={one.name}>
           {one.label}
@@ -156,7 +167,7 @@ export function TaskChangeForm(props: TaskChangeFormProps): ReactNode {
       <div className={pageStyles.actions}>
         <button
           className={pageStyles.button}
-          disabled={built.kind !== 'change' || isCatchingUp || change.isPending}
+          disabled={isForgotten || built.kind !== 'change' || isCatchingUp || change.isPending}
           type="submit"
         >
           Save the change

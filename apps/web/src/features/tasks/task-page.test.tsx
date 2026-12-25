@@ -190,6 +190,77 @@ test('it changes only what you edited, then leads to the card for the rules that
   });
 });
 
+test('it takes every word of a task forgotten elsewhere off the page, and keeps them away when a later read fails', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+
+  const rendered = renderLivePages({
+    stub: ctx.stub,
+    module: tasksModule,
+    path: '/tasks/task-1',
+  });
+
+  const change = await rendered.findByRole('button', { name: 'Change' });
+
+  await ctx.user.click(change);
+
+  ctx.stub.updateResult('tasks.read', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'not-found' },
+  });
+
+  await rendered.readAgainAfterErase('tasks.read');
+  await rendered.findByText('No task has this ID. It may be forgotten.');
+
+  ctx.stub.updateResult('tasks.read', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  // the page has drawn the end of the first read by the time the second one starts
+  await rendered.readAgainAfterErase('tasks.read');
+  await rendered.readAgainAfterErase('tasks.read');
+
+  expect(rendered.getByRole('main').textContent).toBe(
+    'TasksNo task has this ID. It may be forgotten.',
+  );
+});
+
+test('it keeps only what you typed, and saves nothing, when nixie no longer knows the task', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+
+  const rendered = renderLivePages({
+    stub: ctx.stub,
+    module: tasksModule,
+    path: '/tasks/task-1',
+  });
+
+  const change = await rendered.findByRole('button', { name: 'Change' });
+
+  await ctx.user.click(change);
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Brief' }), ' Twice.');
+
+  ctx.stub.updateResult('tasks.read', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'not-found' },
+  });
+
+  await rendered.readAgainAfterErase('tasks.read');
+  await rendered.findByText(/This task was forgotten while you wrote/u);
+
+  expect({
+    title: rendered.queryByRole('heading', { level: 1 }),
+    brief: rendered.getByRole('textbox', { name: 'Brief' }),
+    isSaveOff: rendered.getByRole('button', { name: 'Save the change' }).hasAttribute('disabled'),
+  }).toStrictEqual({
+    title: null,
+    brief: expect.objectContaining({ value: 'Water each fern. Twice.' }),
+    isSaveOff: true,
+  });
+});
+
 test('it takes the change form away with a task forgotten elsewhere when you changed nothing in it', async () => {
   const ctx = setupTest(buildMockWholeTask());
 
