@@ -14,7 +14,7 @@ export function parsePreviewLink(comments: readonly PullRequestComment[]): Previ
     (posted) => posted.author === previewBot && posted.body.includes(marker),
   );
 
-  if (comment?.body.includes(endedText)) {
+  if (comment?.body.includes(endedText) === true) {
     return { kind: 'ended' };
   }
 
