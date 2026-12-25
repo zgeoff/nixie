@@ -2212,7 +2212,7 @@ test('it offers a rule with no price for a payment with an unknown price', async
           uses: [{ type: 'wallet.card', in: [shortID] }],
           impact: { destinations: [{ kind: 'host', in: ['seeds.example'] }] },
         },
-        alwaysWords: expect.not.stringContaining('it costs'),
+        alwaysWords: expect.stringMatching(/^(?!.*it costs)/su),
       },
     },
   });
