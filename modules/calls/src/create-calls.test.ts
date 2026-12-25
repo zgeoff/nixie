@@ -131,7 +131,7 @@ test('it sums the call up for the conversation once you hang up', async () => {
       },
       {
         threadID: CONVERSATION,
-        words: `Summary of the call ${live.callID}, 1 min long:\nYou settled on tulips.\nEvery word is on the thread ${thread}, which threads_read opens.`,
+        words: `Summary of the call ${live.callID}, 1 min long:\nYou settled on tulips.\nEvery word is on the thread ${thread}, which log_read opens.`,
         isWaking: true,
       },
     ],
@@ -152,7 +152,7 @@ test('it reports the call with no summary when the model gives none', async () =
   await ctx.act('calls.hang-up', { callID: live.callID });
 
   expect(ctx.listTold().at(-1)?.words).toBe(
-    `The call ${live.callID} ended with no summary. What it did: 1 garden.dig ended as done. Every word is on the thread calls/${live.callID}, which threads_read opens.`,
+    `The call ${live.callID} ended with no summary. What it did: 1 garden.dig ended as done. Every word is on the thread calls/${live.callID}, which log_read opens.`,
   );
 });
 

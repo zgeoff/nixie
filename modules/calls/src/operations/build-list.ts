@@ -17,7 +17,7 @@ const input = z.strictObject({
 
 const listedCall = z.object({
   callID: CALL_FIELDS.callID,
-  threadID: field.id('threads.thread').describe('Where threads_read opens every word.'),
+  threadID: field.id('threads.thread').describe('Where log_read opens every word.'),
   startedBy: z.enum(['user', 'assistant']),
   openedAtMs: field.time(),
   minutes: z.int().describe('How many minutes were charged, or 0 for a ring nobody answered.'),

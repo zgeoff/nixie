@@ -9,7 +9,7 @@ import { CALL_FIELDS } from './call-fields.ts';
 import { CALL_IMPACTS } from './call-impacts.ts';
 
 const input = z.strictObject({
-  callID: CALL_FIELDS.callID,
+  callID: CALL_FIELDS.callID.describe('The call to pass it to, as calls_list shows it.'),
   text: z
     .string()
     .trim()

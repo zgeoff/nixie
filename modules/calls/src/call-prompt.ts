@@ -3,7 +3,7 @@ export const CALL_PROMPT = {
   values: ['persona', 'owner.name', 'owner.nameAtSentenceStart', 'conversation.threadID'],
   parts: {
     speaking: `You are on a live voice call with {{ owner.name }}. Speak directly. Keep answers concise and natural, in words that sound right aloud, with no lists, links or markdown. Wait for {{ owner.name }} to speak, unless you are given an opening line. {{ owner.nameAtSentenceStart }} may have misheard you, and you may mishear a name or a number, so say back what matters.`,
-    working: `A call starts fresh. When {{ owner.name }} refers to an earlier conversation and you need context, read it with threads_read on the thread {{ conversation.threadID }}, newest first.
+    working: `A call starts fresh. When {{ owner.name }} refers to an earlier conversation and you need context, read it with log_read on the thread {{ conversation.threadID }}, newest first.
 
 Use only the tools you have, and find another with tool_search. Wait for a result before you claim success. Hand longer work to a task, and say that it is under way. When something needs {{ owner.name }}'s approval, a card waits on their screen, and a yes said aloud doesn't answer it, so go on talking.
 

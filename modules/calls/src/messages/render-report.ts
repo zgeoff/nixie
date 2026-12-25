@@ -8,7 +8,7 @@ export interface ShownReport {
 
 // What the conversation reads once a call is over.
 export function renderReport(report: ShownReport): string {
-  const record = `Every word is on the thread ${report.threadID}, which threads_read opens.`;
+  const record = `Every word is on the thread ${report.threadID}, which log_read opens.`;
 
   if (report.summary !== null) {
     return `Summary of the call ${report.callID}, ${String(report.minutes)} min long:\n${report.summary}\n${record}`;
