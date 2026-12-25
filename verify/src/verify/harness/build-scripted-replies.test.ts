@@ -478,6 +478,28 @@ test('it runs a program, and sends the first file that the run wrote', () => {
   ]);
 });
 
+test('it searches the web, opens a hit, then reads on in the page that came', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'The neap comes on the ninth.',
+      webSearch: { query: 'neap tides' },
+      webFetches: [{ linkID: 'L1' }, { lastPage: true, find: 'neap' }],
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    { name: 'web_fetch', input: {}, result: '{"pageID":"pag_a1","parts":4}' },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'web_search', input: { query: 'neap tides' } },
+    { name: 'web_fetch', input: { linkID: 'L1' } },
+    { name: 'web_fetch', input: { find: 'neap', pageID: 'pag_a1' } },
+    'The neap comes on the ninth.',
+  ]);
+});
+
 test.each([
   { name: 'lists tasks', tools: ['log_read', 'tasks_list'], isTurn: true },
   { name: 'offers other tools', tools: ['log_read'], isTurn: false },

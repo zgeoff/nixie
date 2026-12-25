@@ -137,7 +137,10 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
     },
   ],
   ['schema_version', { kind: 'feature', feature: 'history' }],
-  ['search_calls', { kind: 'no-feature-yet', feature: 'web search' }],
+  [
+    'search_calls',
+    { kind: 'lapsed', reason: 'v1 counts of searches; in v2 each day starts from nothing' },
+  ],
   ['seeded_rules', { kind: 'feature', feature: 'rules' }],
   ['skill_export_attempts', { kind: 'feature', feature: 'skills' }],
   ['skill_exports', { kind: 'feature', feature: 'skills' }],
@@ -228,8 +231,17 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
   ['wake_rule_windows', { kind: 'no-feature-yet', feature: 'mail wake rules' }],
   ['wake_rules', { kind: 'no-feature-yet', feature: 'mail wake rules' }],
   ['wallet_purchases', { kind: 'no-feature-yet', feature: 'wallet' }],
-  ['web_fetch_links', { kind: 'no-feature-yet', feature: 'web fetch' }],
-  ['web_fetch_pages', { kind: 'no-feature-yet', feature: 'web fetch' }],
+  [
+    'web_fetch_links',
+    {
+      kind: 'lapsed',
+      reason: 'v1 link numbers; the model starts v2 without the results they name',
+    },
+  ],
+  [
+    'web_fetch_pages',
+    { kind: 'lapsed', reason: 'v1 stored pages; the words the model read stay in the history' },
+  ],
   ['widget_instances', { kind: 'feature', feature: 'wall screens' }],
   ['writer_epoch', { kind: 'derived', reason: 'v1 writer fencing; v2 takes its own writer lock' }],
   ['written_skills', { kind: 'feature', feature: 'skills' }],

@@ -2,7 +2,6 @@ import { existsSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { delimiter, dirname, isAbsolute, join } from 'node:path';
 import { systemClock } from '@zgeoff/std';
-import invariant from 'tiny-invariant';
 import { STOP_GRACE_MS } from '../constants.ts';
 import { startExecStream } from '../exec/start-exec-stream.ts';
 import type { ProcessIO } from '../exec/start-exec-stream.ts';
@@ -116,7 +115,7 @@ const ROUTE_FILE = import.meta.url.endsWith('.ts')
 const ROUTE_PRELOAD = new URL(ROUTE_FILE, import.meta.url).pathname;
 
 // Points the argument that names a copied file at the host's copy, and loads the route to the
-// answer into the Bun process that runs it.
+// answer, when there is one, into the Bun process that runs it.
 function resolveHostArgv(
   argv: readonly string[],
   folder: string,
@@ -129,7 +128,9 @@ function resolveHostArgv(
       return [argument];
     }
 
-    invariant(answerPort !== null, 'a process sandbox runs a script only beside an answer');
+    if (answerPort === null) {
+      return [hostPath];
+    }
 
     return [`--preload=${ROUTE_PRELOAD}`, hostPath, String(answerPort)];
   });

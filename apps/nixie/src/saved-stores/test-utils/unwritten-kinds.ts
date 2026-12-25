@@ -1,12 +1,9 @@
 import type { UnwrittenKinds } from './types.ts';
 
 const NO_SEND =
-  'neither the standard nor the small distribution has an operation that sends, so no store holds one until a feature that sends ships, and the part of that feature writes it';
+  'only a send that ends badly, or that a restart or a restored backup finds under way, writes it, and each send of the story ends well at once';
 
 const NO_BROWSER_SIGN_IN = 'no feature of the standard distribution signs in through your browser';
-
-const NO_PAID_TOOL =
-  'the standard distribution has no feature yet that costs money for every use, and the part of the first one writes it';
 
 // Remove a kind from here when a story part starts to write it.
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
@@ -24,11 +21,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'kernel.notice-waiting':
     'only a thread that could not take a notice makes it wait, and the standard distribution takes each one at once unless a write fails',
   'kernel.send-answered': NO_SEND,
-  'kernel.send-attempt-started': NO_SEND,
   'kernel.send-held': NO_SEND,
-  'kernel.send-outcome': NO_SEND,
   'kernel.send-probed': NO_SEND,
-  'kernel.send-queued': NO_SEND,
   'kernel.send-restored': NO_SEND,
   'kernel.send-retry-scheduled': NO_SEND,
   'kernel.send-unknown': NO_SEND,
@@ -52,8 +46,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'secrets.sign-in-sent': NO_BROWSER_SIGN_IN,
   'secrets.trouble-changed': NO_BROWSER_SIGN_IN,
   'skills.skill-flagged': 'no operation, worker or import of skills flags a skill',
-  'spending.charged': NO_PAID_TOOL,
-  'spending.credited': NO_PAID_TOOL,
   'spending.rate-read': 'the settings of the story name no second currency, so nixie reads no rate',
   'tasks.tool-gone':
     'a task has to lose a tool it was given. The standard distribution installs no feature whose tools come and go while it runs, so only a release that drops a tool does that, and the story runs one release',
