@@ -508,7 +508,7 @@ test('it saves nothing and says so when the export fails', async () => {
 
 test('it searches for the words you type, without the spaces around them', async () => {
   const user = userEvent.setup();
-  const onSearch = mock();
+  const onSearch = mock<(search: MemorySearch) => void>();
 
   const rendered = renderWithRouter(<MemoryPage onSearch={onSearch} search={{}} />, {
     nixie: buildStubNixie({}).nixie,
@@ -523,7 +523,7 @@ test('it searches for the words you type, without the spaces around them', async
 
 test('it goes back to the whole of memory when you empty the box and search', async () => {
   const user = userEvent.setup();
-  const onSearch = mock();
+  const onSearch = mock<(search: MemorySearch) => void>();
 
   const stub = buildStubNixie({
     'memory.recall': { kind: 'recalled', items: [], missing: [], after: null },
@@ -660,7 +660,7 @@ test('it shows a forgotten item as a gap with its date, with nothing to open or 
 
 test('it shows the item that a link opens above the lists, and closes it onto the same list', async () => {
   const user = userEvent.setup();
-  const onSearch = mock();
+  const onSearch = mock<(search: MemorySearch) => void>();
 
   const stub = buildStubNixie({
     'kernel.actors': [],
