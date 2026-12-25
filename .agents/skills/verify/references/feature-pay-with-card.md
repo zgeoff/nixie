@@ -86,7 +86,8 @@ with its amounts.
 For an error of the shop, use `https://tide-shop.example/checkout?way=declined`. The shop takes no
 money and asks for a card again, so the payment ends as unconfirmed.
 
-Drive the payment that nixie's end cuts off last. Queue the same reply with the address
+Drive the payment that nixie's end cuts off last. Unlock "Reef card" on the "Vault" page first,
+because nixie asks before each payment with a locked card. Queue the same reply with the address
 `https://tide-shop.example/checkout?way=silent`, where the shop takes the payment and never answers.
 Once the log holds `wallet.payment-started`, wait 5 seconds and end nixie with `kill -9`, as the
 [sign-in map](feature-sign-in.md) says. The harness starts it again, and the payment is unconfirmed.
