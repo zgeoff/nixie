@@ -336,16 +336,18 @@ test('it gives up 30 seconds after the first drop, however often the connection 
 
   ctx.timer.advance(1);
 
+  await waitFor(() => {
+    expect(ctx.readHangUps()).toBe(1);
+  });
+
   expect({
     justBefore,
     phase: ctx.readPhase(),
     endedBy: ctx.session.readSnapshot().endedBy,
-    hangUps: ctx.readHangUps(),
     isClosed: ctx.sound.audios[0]?.isClosed(),
     track: ctx.microphone.readTracks()[0]?.readyState,
   }).toStrictEqual({
     justBefore: 'reconnecting',
-    hangUps: 0,
     phase: 'ended',
     endedBy: 'dropped',
     isClosed: true,
@@ -361,7 +363,113 @@ test('it gives up a call that is not ready within 30 seconds', async () => {
   ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
   ctx.timer.advance(30_000);
 
-  expect(ctx.session.readSnapshot()).toMatchObject({ phase: 'ended', endedBy: 'dropped' });
+  await waitFor(() => {
+    expect(ctx.readHangUps()).toBe(1);
+  });
+
+  expect({
+    phase: ctx.readPhase(),
+    endedBy: ctx.session.readSnapshot().endedBy,
+  }).toStrictEqual({ phase: 'ended', endedBy: 'dropped' });
+});
+
+test('it refuses a call whose sound does not open within 12 seconds, and ends it', async () => {
+  const ctx = setupTest();
+
+  ctx.sound.holdAudio();
+
+  const starting = ctx.session.start();
+
+  await waitFor(() => {
+    expect(ctx.sound.audios).toHaveLength(1);
+  });
+
+  ctx.timer.advance(11_999);
+
+  const justBefore = ctx.readPhase();
+
+  ctx.timer.advance(1);
+
+  await starting;
+
+  expect({
+    justBefore,
+    phase: ctx.readPhase(),
+    refusal: ctx.session.readSnapshot().refusal,
+    hangUps: ctx.readHangUps(),
+    track: ctx.microphone.readTracks()[0]?.readyState,
+  }).toStrictEqual({
+    justBefore: 'connecting',
+    phase: 'refused',
+    refusal: 'The call did not start. Try again.',
+    hangUps: 1,
+    track: 'ended',
+  });
+});
+
+test('it opens sound and a connection anew when the browser stops the sound during the call', async () => {
+  const ctx = setupTest();
+
+  await ctx.session.start();
+
+  ctx.session.toggleMute();
+  ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
+  ctx.sockets.opened[0]?.push('ready');
+  ctx.sound.audios[0]?.onFailed();
+  const meanwhile = ctx.readPhase();
+
+  await waitFor(() => {
+    expect(ctx.sockets.opened).toHaveLength(2);
+  });
+
+  ctx.sockets.opened[1]?.accept({ callID: 'call-1' });
+  ctx.sockets.opened[1]?.push('ready');
+
+  expect({
+    meanwhile,
+    phase: ctx.readPhase(),
+    old: [ctx.sound.audios[0]?.isClosed(), ctx.sockets.opened[0]?.isClosed()],
+    isMuted: ctx.sound.audios[1]?.isMuted(),
+    track: ctx.microphone.readTracks()[0]?.readyState,
+    hangUps: ctx.readHangUps(),
+  }).toStrictEqual({
+    meanwhile: 'reconnecting',
+    phase: 'live',
+    old: [true, true],
+    isMuted: true,
+    track: 'live',
+    hangUps: 0,
+  });
+});
+
+test('it gives up a call whose sound does not come back within 30 seconds', async () => {
+  const ctx = setupTest();
+
+  await ctx.session.start();
+
+  ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
+  ctx.sockets.opened[0]?.push('ready');
+  ctx.sound.breakAudio();
+  ctx.sound.audios[0]?.onFailed();
+  ctx.timer.advance(29_999);
+
+  const justBefore = ctx.readPhase();
+
+  ctx.timer.advance(1);
+
+  await waitFor(() => {
+    expect(ctx.readHangUps()).toBe(1);
+  });
+
+  expect({
+    justBefore,
+    phase: ctx.readPhase(),
+    endedBy: ctx.session.readSnapshot().endedBy,
+  }).toStrictEqual({
+    justBefore: 'reconnecting',
+    phase: 'ended',
+    endedBy: 'dropped',
+  });
 });
 
 test('it says that the connection is unstable while the microphone waits to go out', async () => {
@@ -467,7 +575,15 @@ test('it ends the call as dropped when a locked browser may not open its sound a
   ctx.sockets.opened[0]?.drop(1006);
   ctx.timer.advance(1000);
   ctx.sockets.opened[1]?.drop(4423);
-  expect(ctx.session.readSnapshot()).toMatchObject({ phase: 'ended', endedBy: 'dropped' });
+
+  await waitFor(() => {
+    expect(ctx.readHangUps()).toBe(1);
+  });
+
+  expect({
+    phase: ctx.readPhase(),
+    endedBy: ctx.session.readSnapshot().endedBy,
+  }).toStrictEqual({ phase: 'ended', endedBy: 'dropped' });
 });
 
 test('#hangUp ends the call as you, and stops the microphone, the sound and the connection', async () => {

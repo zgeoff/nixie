@@ -19,7 +19,10 @@ export interface ScriptedSession {
   // Plays the service's side.
   readonly emit: (event: SpeechEvent) => void;
 
-  // Ends the session as a dropped socket does.
+  // Takes the results that wait, in a session that opened as takes-no-results.
+  readonly takeResults: () => void;
+
+  // Ends the session as a dropped socket does, so its events end with an error.
   readonly drop: () => void;
   readonly isClosed: () => boolean;
 }
@@ -28,6 +31,11 @@ type NextOpening = 'opens' | 'fails' | 'key-refused' | 'takes-no-results';
 
 interface Wake {
   up: () => void;
+}
+
+// Why the session ended, or null for an end that nixie asked for.
+interface Ending {
+  error: Error | null;
 }
 
 // A speech service that says only what the test has it say. It keeps each session it opened.
@@ -56,15 +64,25 @@ export function createScriptedSpeech() {
 
     const over = new AbortController();
 
+    const ending: Ending = { error: null };
+    const taken = Promise.withResolvers<void>();
     const wake: Wake = { up: () => {} };
 
-    const close = (): void => {
+    const close = (error: Error | null): void => {
+      ending.error ??= over.signal.aborted ? null : error;
+
       over.abort();
       wake.up();
       socket.close();
     };
 
-    opening.signal.addEventListener('abort', close, { once: true });
+    opening.signal.addEventListener(
+      'abort',
+      () => {
+        close(new Error('the session was ended'));
+      },
+      { once: true },
+    );
 
     const session: ScriptedSession = {
       opening,
@@ -76,7 +94,10 @@ export function createScriptedSpeech() {
         waiting.push(event);
         wake.up();
       },
-      drop: close,
+      takeResults: taken.resolve,
+      drop: () => {
+        close(new Error('the service closed the socket'));
+      },
       isClosed: () => over.signal.aborted,
     };
 
@@ -85,7 +106,7 @@ export function createScriptedSpeech() {
     return {
       kind: 'opened',
       session: {
-        events: readEvents(waiting, wake, over.signal),
+        events: readEvents(waiting, wake, { signal: over.signal, ending }),
         hear: (sound) => {
           session.heard.push(sound);
         },
@@ -98,10 +119,10 @@ export function createScriptedSpeech() {
         giveResults: (requestID, results) => {
           session.results.push({ requestID, results });
 
-          return takesResults ? Promise.resolve() : new Promise(() => {});
+          return takesResults ? Promise.resolve() : taken.promise;
         },
         [Symbol.asyncDispose]: () => {
-          close();
+          close(null);
 
           return Promise.resolve();
         },
@@ -131,12 +152,17 @@ export function createScriptedSpeech() {
   };
 }
 
+interface Over {
+  readonly signal: AbortSignal;
+  readonly ending: Ending;
+}
+
 async function* readEvents(
   waiting: SpeechEvent[],
   wake: Wake,
-  over: AbortSignal,
+  over: Over,
 ): AsyncIterable<SpeechEvent> {
-  while (!over.aborted) {
+  while (!over.signal.aborted) {
     const next = waiting.shift();
 
     if (next === undefined) {
@@ -146,5 +172,9 @@ async function* readEvents(
     } else {
       yield next;
     }
+  }
+
+  if (over.ending.error !== null) {
+    throw over.ending.error;
   }
 }

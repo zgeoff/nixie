@@ -39,7 +39,6 @@ const NO_TRANSCRIPT = '[Transcript unavailable]';
 
 const REPLY_PARTS: ReadonlySet<string> = new Set([
   'response.output_audio.delta',
-  'response.audio.delta',
   'response.output_audio_transcript.done',
   'response.function_call_arguments.done',
 ]);
@@ -439,7 +438,7 @@ export async function openGrokSession(options: SessionOptions): Promise<GrokSess
       .with('response.created', () => {
         startReply(event);
       })
-      .with('response.output_audio.delta', 'response.audio.delta', () => {
+      .with('response.output_audio.delta', () => {
         playSound(event);
       })
       .with('response.output_audio_transcript.done', () => {
@@ -531,20 +530,21 @@ export async function openGrokSession(options: SessionOptions): Promise<GrokSess
     },
     noteBrowser,
     say: (text, how) => {
-      if (how === 'background') {
-        send({
-          type: 'conversation.item.create',
-          item: { type: 'message', role: 'user', content: [{ type: 'input_text', text }] },
-        });
+      match(how)
+        .with('background', () => {
+          send({
+            type: 'conversation.item.create',
+            item: { type: 'message', role: 'user', content: [{ type: 'input_text', text }] },
+          });
+        })
+        .with('aloud', () => {
+          notices.push(text);
 
-        return;
-      }
-
-      notices.push(text);
-
-      if (turns.isIdle()) {
-        goOn();
-      }
+          if (turns.isIdle()) {
+            goOn();
+          }
+        })
+        .exhaustive();
     },
     giveResults: async (_requestID, results) => {
       if (over.signal.aborted) {

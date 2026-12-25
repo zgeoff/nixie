@@ -9,7 +9,7 @@ import type { CallStep } from './types.ts';
 
 // One step holds the whole call, and the next one reports it. A step that lets go because nixie stops
 // asks to run again at once, which the next start does.
-export async function runCallStep(parts: CallParts, step: CallStep): Promise<StepEnd | void> {
+export async function runCallStep(parts: CallParts, step: CallStep): Promise<StepEnd | undefined> {
   const unread = await step.unread();
 
   const call = await step.commit(async (tx) => {
@@ -25,15 +25,15 @@ export async function runCallStep(parts: CallParts, step: CallStep): Promise<Ste
   if (call === null || call.state === 'ended') {
     await runReport(parts, step, call);
 
-    return;
+    return undefined;
   }
 
   // Nothing of a ring wakes its thread before somebody answers.
-  if (call.state !== 'ringing') {
-    await runCarriedCall(parts, step, call);
-
-    if (parts.stopping.aborted) {
-      return { nextAtMs: parts.options.clock.now() };
-    }
+  if (call.state === 'ringing') {
+    return undefined;
   }
+
+  await runCarriedCall(parts, step, call);
+
+  return parts.stopping.aborted ? { nextAtMs: parts.options.clock.now() } : undefined;
 }

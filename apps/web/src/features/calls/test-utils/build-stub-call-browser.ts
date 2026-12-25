@@ -53,9 +53,9 @@ export function buildStubCallBrowser(): StubCallBrowser {
           tone.isOn = false;
         };
       },
-      openAudio: (_stream, handlers) => {
+      openAudio: async (_stream, handlers, limit) => {
         if (state.isBroken) {
-          return Promise.reject(new Error('this browser plays no 24 kHz sound'));
+          throw new Error('this browser plays no 24 kHz sound');
         }
 
         const played: ArrayBuffer[] = [];
@@ -88,7 +88,19 @@ export function buildStubCallBrowser(): StubCallBrowser {
           },
         };
 
-        return held.gate.then(() => opened);
+        const aborted = Promise.withResolvers<never>();
+
+        limit.addEventListener(
+          'abort',
+          () => {
+            aborted.reject(new Error('the sound did not open in time'));
+          },
+          { once: true },
+        );
+
+        await Promise.race([held.gate, aborted.promise]);
+
+        return opened;
       },
     },
   };

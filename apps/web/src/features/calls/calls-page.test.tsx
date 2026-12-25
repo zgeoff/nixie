@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { act, waitFor } from '@testing-library/react';
+import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { MicrophoneContext } from '../../system/microphone/microphone-context.ts';
 import { buildStubMicrophone } from '../../system/test-utils/build-stub-microphone.ts';
@@ -98,12 +98,20 @@ test('it starts a call, shows its state and time, and hangs up', async () => {
   });
 });
 
-test('it keeps the words of a call closed until you ask for them, and lists them as they were said', async () => {
+test('it keeps the words of a call closed until you ask for them, and lists what was said, oldest first', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue('threads.read', {
     entries: [
-      { messageID: 'line-2', who: 'assistant', atMs: 6000, text: 'Friday at nine.', isCut: false },
+      { messageID: 'line-3', who: 'user', atMs: 7000, text: null, isCut: false },
+      {
+        messageID: 'line-2',
+        who: 'assistant',
+        sentBy: { thread: 'calls/call-1' },
+        atMs: 6000,
+        text: 'Friday at nine.',
+        isCut: false,
+      },
       { messageID: 'line-1', who: 'user', atMs: 5000, text: 'When is the plumber?', isCut: false },
     ],
     next: null,
@@ -133,10 +141,12 @@ test('it keeps the words of a call closed until you ask for them, and lists them
 
   expect({
     readsBefore,
+    count: within(words).getAllByRole('listitem').length,
     lines: words.textContent?.match(/When is the plumber\?|Friday at nine\./gu),
     reads: ctx.readInputs('threads.read'),
   }).toStrictEqual({
     readsBefore: [],
+    count: 2,
     lines: ['When is the plumber?', 'Friday at nine.'],
     reads: [{ threadID: 'calls/call-1', limit: 50, newestFirst: true }],
   });
@@ -528,6 +538,30 @@ test('it turns do not disturb on', async () => {
   await rendered.findByRole('checkbox', { name: 'Do not disturb', checked: true });
 
   expect(ctx.readInputs('calls.change')).toStrictEqual([{ doNotDisturb: true }]);
+});
+
+test('it keeps a setting that you have not saved when you turn do not disturb on', async () => {
+  const ctx = setupTest();
+
+  const rendered = renderWithRouter(
+    <MicrophoneContext value={ctx.microphone.microphone}>
+      <CallBrowserContext value={ctx.sound.browser}>
+        <CallsPage ring={null} />
+      </CallBrowserContext>
+    </MicrophoneContext>,
+    { nixie: ctx.nixie },
+  );
+
+  const voice = await rendered.findByRole('combobox', { name: 'Voice' });
+
+  await ctx.user.selectOptions(voice, 'finch');
+
+  ctx.stub.updateValue('calls.read', buildMockCallsRead({ settings: { doNotDisturb: true } }));
+
+  await ctx.user.click(rendered.getByRole('checkbox', { name: 'Do not disturb' }));
+  await rendered.findByRole('checkbox', { name: 'Do not disturb', checked: true });
+
+  expect(rendered.getByRole('combobox', { name: 'Voice' })).toHaveValue('finch');
 });
 
 test('it saves only the setting that you changed', async () => {

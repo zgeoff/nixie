@@ -39,6 +39,10 @@ interface Opened {
 // How long a call may take to connect, or to come back.
 const CONNECT_LIMIT_MS = 30_000;
 
+// How long the browser's sound may take to open, and how soon the call tries again after it failed.
+const SOUND_LIMIT_MS = 12_000;
+const REOPEN_EVERY_MS = 2000;
+
 // With more of the microphone than this waiting, nixie hears you late, so the page says so. With the
 // most, the connection is as good as gone, and the call opens another.
 const UNSTABLE_BYTES = 12_000;
@@ -103,12 +107,20 @@ export function createCallSession(options: CallSessionOptions): CallSession {
     change({ phase: 'ended', endedBy, isUnstable: false, isMissed: false });
   };
 
-  // A call that this tab gives up is over here at once. nixie ends it as dropped by itself, since no
-  // browser carries it any more.
+  // A call that this tab gives up is over here at once, and nixie hears of it, so the call goes on
+  // nowhere.
+  const giveUp = (): void => {
+    const callID = state.snapshot.callID;
+
+    finish('dropped');
+
+    if (callID !== null) {
+      void hangUpQuietly(nixie, callID);
+    }
+  };
+
   const startDeadline = (): void => {
-    parts.stopDeadline ??= nixie.startLastingTimer(() => {
-      finish('dropped');
-    }, CONNECT_LIMIT_MS);
+    parts.stopDeadline ??= nixie.startLastingTimer(giveUp, CONNECT_LIMIT_MS);
   };
 
   const noteReady = (): void => {
@@ -160,18 +172,18 @@ export function createCallSession(options: CallSessionOptions): CallSession {
       .with({ kind: 'finished' }, { kind: 'refused' }, { kind: 'signed-out' }, () => {
         finish(null);
       })
-      .with({ kind: 'failed' }, { kind: 'locked' }, () => {
-        finish('dropped');
-      })
+      .with({ kind: 'failed' }, { kind: 'locked' }, giveUp)
       .exhaustive();
   };
 
   const takeChange = (news: ConnectionChange<'calls.listen'>): void => {
-    if (news.kind === 'ended') {
-      takeEnd(news.end);
-    } else if (news.kind === 'waiting') {
-      noteDrop();
-    }
+    match(news)
+      .with({ kind: 'open' }, () => {})
+      .with({ kind: 'waiting' }, noteDrop)
+      .with({ kind: 'ended' }, (ended) => {
+        takeEnd(ended.end);
+      })
+      .exhaustive();
   };
 
   const noteDrop = (): void => {
@@ -236,26 +248,39 @@ export function createCallSession(options: CallSessionOptions): CallSession {
   const openSound = async (callID: string, stream: MicrophoneStream): Promise<void> => {
     const mine = parts;
 
-    const audio = await options.browser.openAudio(stream, {
-      onFrame: (frame) => {
-        if (parts === mine) {
-          sendFrame(callID, frame);
-        }
+    const late = new AbortController();
+
+    const stopLimit = nixie.startLastingTimer(() => {
+      late.abort();
+    }, SOUND_LIMIT_MS);
+
+    const opening = options.browser.openAudio(
+      stream,
+      {
+        onFrame: (frame) => {
+          if (parts === mine) {
+            sendFrame(callID, frame);
+          }
+        },
+        onSignal: (signal) => {
+          if (parts === mine) {
+            mine.connection?.send(signal);
+          }
+        },
+        onEvent: (event, levels) => {
+          state.snapshot.log?.record(event, levels);
+        },
+        onFailed: () => {
+          // Sound that fails before it is open rejects instead.
+          if (parts === mine && mine.audio !== null) {
+            void reopenSound(callID, stream);
+          }
+        },
       },
-      onSignal: (signal) => {
-        if (parts === mine) {
-          mine.connection?.send(signal);
-        }
-      },
-      onEvent: (event, levels) => {
-        state.snapshot.log?.record(event, levels);
-      },
-      onFailed: () => {
-        if (parts === mine) {
-          finish('dropped');
-        }
-      },
-    });
+      late.signal,
+    );
+
+    const audio = await opening.finally(stopLimit);
 
     if (parts !== mine) {
       audio.close();
@@ -268,6 +293,35 @@ export function createCallSession(options: CallSessionOptions): CallSession {
     audio.setMuted(state.snapshot.isMuted);
 
     connect(callID);
+  };
+
+  // Replaces sound that failed during the call, and the connection with it, since nixie waits to hear
+  // that the old sound played. The deadline of a drop ends the tries.
+  const reopenSound = async (callID: string, stream: MicrophoneStream): Promise<void> => {
+    const mine = parts;
+
+    mine.audio?.close();
+    mine.audio = null;
+    mine.connection?.close();
+    mine.connection = null;
+
+    noteDrop();
+
+    await tryReopenSound(callID, stream);
+  };
+
+  const tryReopenSound = async (callID: string, stream: MicrophoneStream): Promise<void> => {
+    const mine = parts;
+
+    try {
+      await openSound(callID, stream);
+    } catch {
+      nixie.startLastingTimer(() => {
+        if (parts === mine) {
+          void tryReopenSound(callID, stream);
+        }
+      }, REOPEN_EVERY_MS);
+    }
   };
 
   const refuse = (refusal: string): void => {
@@ -470,16 +524,6 @@ function stopTracks(stream: MicrophoneStream | null): void {
   }
 }
 
-function openMicrophone(microphone: Microphone): Promise<MicrophoneStream> {
-  if (!microphone.hasMediaDevices()) {
-    return Promise.reject(new Error('this page came without HTTPS'));
-  }
-
-  return microphone.openMedia({
-    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false },
-  });
-}
-
 // Ends a call that never connected here or that this tab gave up, so none waits out its limit.
 async function hangUpQuietly(nixie: NixieClient, callID: string): Promise<void> {
   try {
@@ -492,4 +536,14 @@ async function hangUpQuietly(nixie: NixieClient, callID: string): Promise<void> 
   } catch {
     // nixie's own limit ends the call
   }
+}
+
+function openMicrophone(microphone: Microphone): Promise<MicrophoneStream> {
+  if (!microphone.hasMediaDevices()) {
+    return Promise.reject(new Error('this page came without HTTPS'));
+  }
+
+  return microphone.openMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false },
+  });
 }

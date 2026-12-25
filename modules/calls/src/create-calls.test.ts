@@ -300,6 +300,35 @@ test('it says the allowance line and ends once there is no room for the next min
   });
 });
 
+test('it says the allowance line once when the service takes a goodbye after it', async () => {
+  const ctx = await setupTest();
+
+  ctx.speech.setNext('takes-no-results');
+
+  const live = await ctx.startLive();
+
+  await ctx.pass(59_000);
+
+  ctx.paid.setRoom({ kind: 'no-room', period: 'day', resetsOn: '2031-03-06' });
+
+  live.session.emit({
+    kind: 'asks',
+    id: 'one',
+    requests: [{ id: 'bye', name: 'calls.goodbye', input: '{}' }],
+  });
+
+  await ctx.pass(2500);
+
+  live.session.takeResults();
+
+  await ctx.settle();
+  await ctx.pass(2000);
+
+  expect(live.session.said).toStrictEqual([
+    { text: 'The calls budget is used up for now, so I need to end this call.', how: 'aloud' },
+  ]);
+});
+
 test('it ends a call that has no room for its first minute, and says why', async () => {
   const ctx = await setupTest();
   const callID = await ctx.start();
@@ -404,6 +433,44 @@ test('it ends a call as dropped when no browser joins within 30 seconds', async 
   const seen = await ctx.listCalls();
 
   expect(seen).toStrictEqual([expect.objectContaining({ endedBy: 'dropped' })]);
+});
+
+test('it tells a new session the last 40 lines, past those that were cut short', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  live.session.emit({ kind: 'heard', text: 'Start with the beans.' });
+
+  for (let count = 1; count <= 45; count += 1) {
+    live.session.emit({ kind: 'spoke', text: `Beans ${String(count)}`, isCutShort: true });
+  }
+
+  await ctx.settle();
+
+  live.session.drop();
+
+  await ctx.pass(2500);
+
+  expect(ctx.readSession().said[0]).toStrictEqual({
+    text: 'Background information only. What was said on this call so far, oldest first:\n{"who":"caller","text":"Start with the beans."}',
+    how: 'background',
+  });
+});
+
+test.each([
+  ['nothing when the browser goes', 'browser', []],
+  ['that the speech service dropped', 'speech', ['calls.speech_dropped']],
+] as const)('it logs %s', async (_name, side, logged) => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  const leave = { browser: live.browser.closed, speech: live.session.drop };
+
+  leave[side]();
+
+  await ctx.settle();
+
+  expect(ctx.logged).toStrictEqual([...logged]);
 });
 
 test('it lets the tab come back to its call after a drop', async () => {
@@ -971,6 +1038,20 @@ test('it clears the price for another model, and starts no call until you set on
     refused: { refused: { kind: 'no-price' } },
     back: expect.objectContaining({ model: 'speaker-2', dollarsPerMinute: null }),
   });
+});
+
+test('it takes any price up to 1,000 dollars a minute', async () => {
+  const ctx = await setupTest();
+
+  const seen = [
+    await ctx.act('calls.change', { dollarsPerMinute: 1000 }),
+    await ctx.act('calls.change', { dollarsPerMinute: 1001 }),
+  ];
+
+  expect(seen).toStrictEqual([
+    expect.objectContaining({ dollarsPerMinute: 1000 }),
+    { kind: 'invalid' },
+  ]);
 });
 
 test('it refuses a voice that the service lacks', async () => {

@@ -40,6 +40,8 @@ export async function startCallsHost() {
   const rings: { readonly link: string; readonly endsAtMs: number; readonly cause: SubjectRef }[] =
     [];
 
+  const logged: string[] = [];
+
   const world: World = {
     ringable: 1,
     quietEndMs: null,
@@ -55,7 +57,9 @@ export async function startCallsHost() {
         now: () => running.host.clock.now(),
         sleep: (durationMs, signal) => running.host.clock.sleep(durationMs, signal),
       },
-      log: () => {},
+      log: (name) => {
+        logged.push(name);
+      },
       conversationThreadID: CONVERSATION,
       ownerName: 'robin',
       openTools: openTestTools,
@@ -213,6 +217,9 @@ export async function startCallsHost() {
     speech,
     paid,
     rings,
+
+    // The name of each line that calls wrote to the log.
+    logged,
     network,
     act,
     actAsThread,

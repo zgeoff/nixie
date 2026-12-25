@@ -13,7 +13,8 @@ export interface SettingsFormProps {
   readonly voices: readonly string[];
 }
 
-// Rendered under a key of what nixie holds, so a change from another device shows here.
+// Rendered under a key of the settings that it edits, so a change from another device shows here, and
+// do not disturb, which has its own switch, takes nothing back that you typed.
 export function SettingsForm(props: SettingsFormProps): ReactNode {
   const save = useCallsChange('calls.change', props.settings);
   const change = save.change;
@@ -60,7 +61,7 @@ export function SettingsForm(props: SettingsFormProps): ReactNode {
       <label className={pageStyles.form}>
         Dollars a minute{' '}
         <input
-          max="100"
+          max="1000"
           min="0"
           onChange={(event) => {
             edit({ dollarsPerMinute: event.target.value });

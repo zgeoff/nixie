@@ -1,3 +1,4 @@
+import { P, match } from 'ts-pattern';
 import { createInterruptDetector } from './create-interrupt-detector.ts';
 import type { InterruptDetector } from './create-interrupt-detector.ts';
 
@@ -210,40 +211,49 @@ export function createSoundMixer(sampleRate: number, post: (news: MixerNews) => 
 
   return {
     receive: (order) => {
-      if (order instanceof ArrayBuffer) {
-        takeSound(playback, new Int16Array(order));
-      } else if (order === 'ready') {
-        capture.isConnected = true;
-        capture.index = 0;
-      } else if (order === 'reset') {
-        capture.isConnected = false;
-        capture.isInterrupting = false;
-        capture.recent = [];
-        playback.replacement = null;
-        playback.isFinished = false;
+      match(order)
+        .with(P.instanceOf(ArrayBuffer), (sound) => {
+          takeSound(playback, new Int16Array(sound));
+        })
+        .with('ready', () => {
+          capture.isConnected = true;
+          capture.index = 0;
+        })
+        .with('reset', () => {
+          capture.isConnected = false;
+          capture.isInterrupting = false;
+          capture.recent = [];
+          playback.replacement = null;
+          playback.isFinished = false;
 
-        clearReply(playback);
+          clearReply(playback);
 
-        playback.isDropping = false;
-      } else if (order === 'heard') {
-        playback.isFinished = false;
-        playback.replacement = null;
-        playback.isDropping = true;
+          playback.isDropping = false;
+        })
+        .with('heard', () => {
+          playback.isFinished = false;
+          playback.replacement = null;
+          playback.isDropping = true;
 
-        fade(0);
-      } else if (order === 'mute' || order === 'unmute') {
-        capture.isMuted = order === 'mute';
+          fade(0);
+        })
+        .with('mute', () => {
+          capture.isMuted = true;
 
-        if (capture.isMuted) {
           capture.frame.fill(0);
 
           capture.recent = [];
-        }
-      } else if (order.kind === 'finished') {
-        playback.isFinished ||= order.reply === playback.reply;
-      } else {
-        startReply(playback, order.reply);
-      }
+        })
+        .with('unmute', () => {
+          capture.isMuted = false;
+        })
+        .with({ kind: 'finished' }, (finished) => {
+          playback.isFinished ||= finished.reply === playback.reply;
+        })
+        .with({ kind: 'response' }, (response) => {
+          startReply(playback, response.reply);
+        })
+        .exhaustive();
     },
     mix: (input, output) => {
       for (let index = 0; index < output.length; index += 1) {

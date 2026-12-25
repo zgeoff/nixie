@@ -118,7 +118,10 @@ export async function runSession(
         mail.put({ kind: 'speech', event });
       }
     } catch (error) {
-      parts.log('calls.speech_dropped', { callID, ...toErrorFields(error) });
+      // The session closes with the browser and with the call too, and neither is a drop of the service.
+      if (!over.aborted && !session.browser.over.aborted) {
+        parts.log('calls.speech_dropped', { callID, ...toErrorFields(error) });
+      }
     }
 
     end('speech-gone');
@@ -345,7 +348,7 @@ export async function runSession(
       .with({ kind: 'tick' }, runTick)
       .with({ kind: 'forgot' }, lookForForgotten)
       .with({ kind: 'took-results' }, () => {
-        if (parts.goodbyes.has(callID)) {
+        if (parts.goodbyes.has(callID) && goodbye.by !== 'allowance') {
           void startGoodbye('nixie', LONGEST_GOODBYE_MS);
         }
 

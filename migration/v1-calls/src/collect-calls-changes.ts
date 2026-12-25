@@ -1,4 +1,3 @@
-import type { ConversionItem } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
 import { z } from 'zod';
 import type { CallsChange, CallsPlan, V1CallsSource } from './types.ts';
@@ -10,8 +9,6 @@ const RING_FIELDS: Fields = {
   ring_in_quiet_hours: 'ringsInQuietHours',
   rings_per_hour: 'ringsPerHour',
 };
-
-const LINE_FIELDS: Fields = { reconnect: 'reconnectLine', budget: 'allowanceLine' };
 
 // The change that each v1 setting becomes. Each is a change of its own, so one that v2 refuses keeps
 // no other out.
@@ -29,7 +26,7 @@ export function collectCallsChanges(source: V1CallsSource): CallsPlan {
   const parts = [
     collectFields(source.voice, 'voice', RING_FIELDS),
     collectVoiceFile(source.voiceFile),
-    collectFileFields(source.linesFile, 'voice/lines.yaml', LINE_FIELDS),
+    collectLinesFile(source.linesFile),
   ];
 
   return {
@@ -55,31 +52,26 @@ function collectFields(section: unknown, place: string, fields: Fields): CallsPl
 
 const VOICE_PATH = 'voice/voice.yaml';
 
-const voiceFile = z.object({
-  provider: z.literal('grok-voice').optional(),
-  model: z.string().min(1).optional(),
-  voice: z.string().min(1).optional(),
-  price_per_minute: z.number().positive().optional(),
+// v1 left out a whole voice file that broke one of its rules, and used its own settings instead.
+const voiceFile = z.strictObject({
+  provider: z.literal('grok-voice').exactOptional(),
+  model: z.string().min(1).exactOptional(),
+  voice: z.string().min(1).exactOptional(),
+  price_per_minute: z.number().positive().max(1000).exactOptional(),
 });
 
 // v1 charged the price only when the provider, the model and the voice stood beside it.
 function collectVoiceFile(text: string | null): CallsPlan {
-  const read = parseYAML(text, VOICE_PATH);
+  const file = parseFile(text, voiceFile);
 
-  if (read.kind === 'unreadable') {
-    return { changes: [], unrepresentable: [read.item] };
+  if (file === null) {
+    return buildUnreadablePlan(VOICE_PATH);
   }
 
-  const parsed = voiceFile.safeParse(read.value ?? {});
-
-  if (!parsed.success) {
-    return { changes: [], unrepresentable: [buildUnreadableItem(VOICE_PATH)] };
-  }
-
-  const model = parsed.data.model;
-  const voice = parsed.data.voice;
-  const price = parsed.data.price_per_minute;
-  const hasPrice = parsed.data.provider !== undefined && voice !== undefined && price !== undefined;
+  const model = file.model;
+  const voice = file.voice;
+  const price = file.price_per_minute;
+  const hasPrice = file.provider !== undefined && voice !== undefined && price !== undefined;
 
   return {
     changes: [
@@ -97,26 +89,43 @@ function collectVoiceFile(text: string | null): CallsPlan {
   };
 }
 
-type ParsedYAML =
-  | { readonly kind: 'read'; readonly value: unknown }
-  | { readonly kind: 'unreadable'; readonly item: ConversionItem };
-
-function parseYAML(text: string | null, path: string): ParsedYAML {
+// An empty file sets nothing, as no file does. null means that v1 would not have used the file.
+function parseFile<Schema extends z.ZodType>(
+  text: string | null,
+  schema: Schema,
+): z.output<Schema> | null {
   try {
-    return { kind: 'read', value: text === null ? null : Bun.YAML.parse(text) };
+    const value: unknown = text === null ? null : Bun.YAML.parse(text);
+    const parsed = schema.safeParse(value ?? {});
+
+    return parsed.success ? parsed.data : null;
   } catch {
-    return { kind: 'unreadable', item: buildUnreadableItem(path) };
+    return null;
   }
 }
 
-function buildUnreadableItem(what: string): ConversionItem {
-  return { what, detail: "the import can't read it: set the voice and its lines in the app" };
+function buildUnreadablePlan(what: string): CallsPlan {
+  return {
+    changes: [],
+    unrepresentable: [
+      { what, detail: "the import can't read it: set the voice and its lines in the app" },
+    ],
+  };
 }
 
-function collectFileFields(text: string | null, path: string, fields: Fields): CallsPlan {
-  const read = parseYAML(text, path);
+const LINES_PATH = 'voice/lines.yaml';
 
-  return read.kind === 'unreadable'
-    ? { changes: [], unrepresentable: [read.item] }
-    : collectFields(read.value, path, fields);
+const linesFile = z.strictObject({
+  reconnect: z.string().min(1).exactOptional(),
+  budget: z.string().min(1).exactOptional(),
+});
+
+const LINE_FIELDS: Fields = { reconnect: 'reconnectLine', budget: 'allowanceLine' };
+
+function collectLinesFile(text: string | null): CallsPlan {
+  const file = parseFile(text, linesFile);
+
+  return file === null
+    ? buildUnreadablePlan(LINES_PATH)
+    : collectFields(file, LINES_PATH, LINE_FIELDS);
 }

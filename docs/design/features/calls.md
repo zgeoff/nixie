@@ -329,7 +329,7 @@ interface SpeechSession extends AsyncDisposable {
 }
 
 type SpeechEvent =
-  | { readonly kind: 'started' } // the reply that `say` or a result asked for has begun
+  | { readonly kind: 'started' } // you began to speak
   | { readonly kind: 'sound'; readonly bytes: Uint8Array }
   | { readonly kind: 'signal'; readonly text: string } // for the browser's playback
   | { readonly kind: 'heard'; readonly text: string }

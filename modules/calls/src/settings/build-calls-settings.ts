@@ -2,8 +2,7 @@ import { settingsFor } from '@heynixie/settings';
 import { z } from 'zod';
 import type { CallsSettings, CallsTables, SpeechService } from '../types.ts';
 
-// Far above what any call costs, so a slip such as 8 for 0.08 still fits and 800 is refused.
-const MOST_DOLLARS = 100;
+const MOST_DOLLARS = 1000;
 const line = z.string().trim().min(1).max(500);
 
 export const CALLS_VALUES = z.object({

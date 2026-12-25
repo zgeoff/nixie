@@ -17,7 +17,7 @@ export interface CallWordsProps {
 const firstPage: string | null = null;
 const PAGE_LINES = 50;
 
-// Every line of a call, as its thread keeps them.
+// What was said on a call, as its thread keeps it.
 export function CallWords(props: CallWordsProps): ReactNode {
   const nixie = useNixieClient();
   const threadID = props.threadID;
@@ -36,7 +36,11 @@ export function CallWords(props: CallWordsProps): ReactNode {
     getNextPageParam: (last) => last.next ?? undefined,
   });
 
-  const loaded = words.data?.pages.flatMap((page) => page.entries) ?? [];
+  // A forgotten line leaves nothing to read.
+  const loaded = (words.data?.pages.flatMap((page) => page.entries) ?? []).filter(
+    (entry) => entry.text !== null,
+  );
+
   const lines = isNewestFirst ? loaded.toReversed() : loaded;
 
   const more = words.hasNextPage ? (
@@ -58,7 +62,7 @@ export function CallWords(props: CallWordsProps): ReactNode {
       {words.isError ? (
         <p role="alert">The words did not load. {describeRequestError(words.error)}</p>
       ) : null}
-      {words.isSuccess && lines.length === 0 ? (
+      {words.isSuccess && lines.length === 0 && !words.hasNextPage ? (
         <p className={pageStyles.muted}>Nobody has said anything yet.</p>
       ) : null}
       {isNewestFirst ? more : null}
@@ -68,7 +72,7 @@ export function CallWords(props: CallWordsProps): ReactNode {
             <span className={pageStyles.muted}>
               {line.who === 'user' ? 'You' : 'nixie'} · <ShownTime atMs={line.atMs} />
             </span>
-            <span>{line.text ?? 'Forgotten'}</span>
+            <span>{line.text}</span>
           </li>
         ))}
       </ol>

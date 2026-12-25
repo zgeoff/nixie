@@ -62,7 +62,7 @@ export interface CallAudioHandlers {
   // For the call log.
   readonly onEvent: (event: string, levels?: unknown) => void;
 
-  // The browser stopped the sound.
+  // The browser stopped the sound after it had opened.
   readonly onFailed: () => void;
 }
 
@@ -79,4 +79,9 @@ export interface CallAudio {
   readonly close: () => void;
 }
 
-type OpenCallAudio = (stream: MicrophoneStream, handlers: CallAudioHandlers) => Promise<CallAudio>;
+// It rejects once the signal aborts before the sound is open, and the signal does nothing after.
+type OpenCallAudio = (
+  stream: MicrophoneStream,
+  handlers: CallAudioHandlers,
+  signal: AbortSignal,
+) => Promise<CallAudio>;

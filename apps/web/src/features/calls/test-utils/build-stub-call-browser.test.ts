@@ -9,6 +9,7 @@ test('it records what the call plays and what it tells the sound', async () => {
   const audio = await stub.browser.openAudio(
     { getTracks: () => [] },
     { onFrame: () => {}, onSignal: () => {}, onEvent: () => {}, onFailed: () => {} },
+    new AbortController().signal,
   );
 
   audio.play(bytes);
@@ -36,6 +37,7 @@ test('it opens no sound once it is broken', async () => {
     stub.browser.openAudio(
       { getTracks: () => [] },
       { onFrame: () => {}, onSignal: () => {}, onEvent: () => {}, onFailed: () => {} },
+      new AbortController().signal,
     ),
   ).rejects.toThrow();
 });
@@ -48,7 +50,7 @@ test('it holds the sound back until its gate opens', async () => {
   const handlers = { onFrame: () => {}, onSignal: () => {}, onEvent: () => {}, onFailed: () => {} };
 
   const open = async (from: typeof stub, name: string) => {
-    await from.browser.openAudio({ getTracks: () => [] }, handlers);
+    await from.browser.openAudio({ getTracks: () => [] }, handlers, new AbortController().signal);
 
     order.push(name);
   };
@@ -62,6 +64,24 @@ test('it holds the sound back until its gate opens', async () => {
   await held;
 
   expect(order).toStrictEqual(['not held', 'held']);
+});
+
+test('it gives up sound that is held once the signal aborts', async () => {
+  const stub = buildStubCallBrowser();
+
+  const late = new AbortController();
+
+  stub.holdAudio();
+
+  const opening = stub.browser.openAudio(
+    { getTracks: () => [] },
+    { onFrame: () => {}, onSignal: () => {}, onEvent: () => {}, onFailed: () => {} },
+    late.signal,
+  );
+
+  late.abort();
+
+  await expect(opening).rejects.toThrow();
 });
 
 test('it says whether a tone plays', () => {

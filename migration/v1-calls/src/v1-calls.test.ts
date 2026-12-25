@@ -138,6 +138,26 @@ test('it names each file that it cannot read, and each setting that calls refuse
   });
 });
 
+test.each([
+  ['a voice file with a setting v1 had no use for', { voice: 'voice: luna\nspeed: 2\n' }],
+  ['a voice file with a price v1 refused', { voice: 'voice: luna\nprice_per_minute: 1001\n' }],
+  ['a file of lines with one that is empty', { lines: 'reconnect: I am back.\nbudget: ""\n' }],
+])('it brings nothing of %s, as v1 used none of it', async (_name, files) => {
+  const ctx = setupTest({ config: 'voice:\n  provider: grok-voice\n', ...files });
+
+  const report = await ctx.convert();
+
+  expect({ acts: ctx.acts, left: report?.unrepresentable }).toStrictEqual({
+    acts: [],
+    left: [
+      {
+        what: expect.stringMatching(/^voice\/(?:voice|lines)\.yaml$/u),
+        detail: "the import can't read it: set the voice and its lines in the app",
+      },
+    ],
+  });
+});
+
 test('it refuses a switch that is neither on nor off', async () => {
   const ctx = setupTest({ isOn: 7 });
 

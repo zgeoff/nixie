@@ -12,21 +12,40 @@ export async function readContext(
   parts: Pick<CallParts, 'options' | 'threads'>,
   threadID: string,
 ): Promise<ReturnType<typeof pickContext>> {
-  const messages = await parts.threads.readRecord(tx.wired, threadID, {
-    isNewest: true,
-    limit: CONTEXT_LINES,
-  });
-
   const lines: ContextLine[] = [];
+  let before: string | null = null;
 
-  for (const message of messages) {
-    const line =
-      message.isCutShort === true ? null : await readLineWords(parts, tx.wired, message, threadID);
+  // Many messages hold no line, such as one that was cut short or forgotten, so it pages back for more.
+  while (lines.length < CONTEXT_LINES) {
+    const page: Awaited<ReturnType<typeof parts.threads.readRecord>> =
+      await parts.threads.readRecord(tx.wired, threadID, {
+        ...(before === null ? { isNewest: true } : { before }),
+        limit: CONTEXT_LINES,
+      });
 
-    if (line !== null) {
-      lines.push({ ...line, messageID: message.id });
+    const found: ContextLine[] = [];
+
+    for (const message of page) {
+      const line =
+        message.isCutShort === true
+          ? null
+          : await readLineWords(parts, tx.wired, message, threadID);
+
+      if (line !== null) {
+        found.push({ ...line, messageID: message.id });
+      }
     }
+
+    lines.unshift(...found);
+
+    const [oldest] = page;
+
+    if (oldest === undefined || page.length < CONTEXT_LINES) {
+      break;
+    }
+
+    before = oldest.id;
   }
 
-  return pickContext(lines);
+  return pickContext(lines.slice(-CONTEXT_LINES));
 }

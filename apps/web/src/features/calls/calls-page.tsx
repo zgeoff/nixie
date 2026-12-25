@@ -68,7 +68,7 @@ function LoadedCalls(props: LoadedCallsProps): ReactNode {
       <CallPanel read={read} ring={props.ring} session={session} />
       <DoNotDisturbSwitch settings={read.settings} />
       <SettingsForm
-        key={JSON.stringify(read.settings)}
+        key={JSON.stringify({ ...read.settings, doNotDisturb: null })}
         settings={read.settings}
         voices={read.voices}
       />
