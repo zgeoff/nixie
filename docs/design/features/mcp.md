@@ -108,7 +108,8 @@ const mcp = createMCP({
   limits: { listingMs: 10_000, textChars: 100_000 }, // optional, and these are the defaults
 });
 
-// For tasks: ['server'] for a server's tool that changes something, and null for the rest
+// ['server'] for a server's tool that changes something, and null for the rest. It is there for the
+// places of a task that starts later, and nothing calls it until the app wires those.
 mcp.readPlaceKinds(wired, 'garden.dig');
 
 // The capabilities table. A server's tools need no row, because usableBy covers them.
