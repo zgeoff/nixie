@@ -55,7 +55,6 @@ export function notebook(options: NotebookOptions) {
     workers: [retireDue], // NEW, notebook
   });
 
-  // The two ports are NEW. Today notebook() returns the feature alone.
   return { feature, readLinksTo, readText };
 }
 ```
@@ -119,7 +118,7 @@ const notes = notebook({
 });
 
 memory({ readLinksTo: notes.readLinksTo }); // NEW: a recalled fact shows the notes that link to it
-code({ notes: { subjectType: 'notebook.note', read: notes.readText } }); // NEW: a note as an input file
+code({ notes: { subjectType: 'notebook.note', read: notes.readText } }); // a note as an input file
 
 // The other notebook tools wait for a search.
 const startsLoaded = ['notebook.edit', 'notebook.find', 'notebook.read', 'notebook.write'];
@@ -398,7 +397,7 @@ interface LinksTo {
   supersedes: number;
 }
 
-// For a code run that takes a note as a file. CodeText, NEW, belongs to the code feature.
+// For a code run that takes a note as a file. CodeText belongs to the code feature.
 const readText = kit.readPort(
   async (tx, action: ActionOrigin, noteID: string): Promise<CodeText | 'not-allowed' | null> => {
     const note = { type: 'notebook.note', id: noteID };
@@ -512,7 +511,7 @@ retire, forget, and a page without private notes.
 3. Change the shape of links, and add unlink, walk and the broken links. The import from v1 and the
    scripted replies of `bun verify` write links too, so they change in the same step.
 4. Add search by meaning, reading in parts, restore and the worker.
-5. Add the two ports, the line about a forget, and the page.
+5. Add the line about a forget, and the page. The two ports are built, and code runs use `readText`.
 
 These v1 tests hold the behaviour to carry over:
 

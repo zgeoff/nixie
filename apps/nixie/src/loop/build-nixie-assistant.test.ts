@@ -194,13 +194,16 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     approveOpenQuestion: () => answerOpenQuestion('approve'),
     rejectOpenQuestion: () => answerOpenQuestion('reject'),
     writeNote: (title: string, body: string) => writeTestNote(testHost.nixie, { title, body }),
-    runCodeOnNote: async (note: TestNote) => {
+    runCodeOnNote: async (
+      note: TestNote,
+      reach: readonly ('notebook.read' | 'code.run')[] = ['notebook.read', 'code.run'],
+    ) => {
       const written = await writeTestNote(nixie, note);
 
       invariant(written.kind === 'done', `the note write ended ${written.kind}`);
 
       return nixie.host
-        .capability(nixie.actors.assistant, ['notebook.read', 'code.run'], {
+        .capability(nixie.actors.assistant, reach, {
           cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
         })
         .act('code.run', {
@@ -1604,6 +1607,19 @@ test("it hands a note's text to the assistant's code, for a note named as an inp
   expect(ran).toMatchObject({
     kind: 'done',
     value: { kind: 'ran', stdout: { text: 'Buy oats and honey.' } },
+  });
+});
+
+test('it refuses a note to code whose thread may not read notes', async () => {
+  const ctx = await setupTest([]);
+
+  const refused = await ctx.runCodeOnNote({ title: 'Shop', body: 'Buy oats and honey.' }, [
+    'code.run',
+  ]);
+
+  expect(refused).toMatchObject({
+    kind: 'refused',
+    refusal: { message: "You may not read notes, so note.md can't be one. Leave it out." },
   });
 });
 

@@ -7,8 +7,7 @@ watering only the dry beds. You see each code run and each action of a script on
 and your rules decide each one.
 
 This page is mostly about code runs, which are the feature `code`. They come from v1 and are built.
-Notes and fetched pages wait, as inputs, for the features that own them. What is marked `NEW` isn't
-built.
+Fetched pages wait, as an input, for the feature that owns them. What is marked `NEW` isn't built.
 
 Scripts are built, and nothing of them is left to port, because v1 has none.
 [Scripts](../../architecture/scripts.md) says how they work.
@@ -22,7 +21,7 @@ code.run({
   program: "import pandas as pd\n…\nplt.savefig('out/charts/harvest.png')",
   files: [
     { path: 'harvest.csv', fileID: 'fle_3k9a' },
-    { path: 'plan.md', noteID: 'nte_4f2k' }, // NEW
+    { path: 'plan.md', noteID: 'nte_4f2k' },
     { path: 'frost.txt', pageID: 'pag_8d1c' }, // NEW
   ],
   skills: ['garden-charts'], // read-only at /skills/garden-charts/
@@ -84,7 +83,7 @@ const codeRuns = code({
   clock,
   threadID: CONVERSATION_THREAD_ID, // shows you each file that is sent
   onFailure,
-  notes: { subjectType: 'notebook.note', read: notes.readText }, // NEW, from the notebook
+  notes: { subjectType: 'notebook.note', read: notes.readText }, // from the notebook
   readSkill: skilling.readFolder, // from skills
   pages: { subjectType: 'web.page', read: web.readPageText }, // NEW, from web search and fetch
 });
@@ -346,15 +345,12 @@ feature handles scripts by itself.
 
 ## How it's built
 
-Everything on this page is built, except the inputs that wait for another feature. These steps are
-left:
+Everything on this page is built, except the input that waits for another feature: pass `pages`,
+once web search and fetch has `readPageText`.
 
-1. **Notes.** Pass `notes`, once the notebook has `readText`.
-2. **Pages.** Pass `pages`, once web search and fetch has `readPageText`.
-
-The tests of the code feature cover notes and pages through ports of their own. With each step, add
-tests on the wired app: a note or a page that the asker may read reaches the program, and one that
-it may not read is refused.
+The tests of the code feature cover pages through a port of their own. With that step, add tests on
+the wired app: a page that the asker may read reaches the program, and one that it may not read is
+refused.
 
 Extend the `code` map of `bun verify` with these journeys:
 
