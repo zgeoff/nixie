@@ -105,6 +105,11 @@ export const TOOL_WORDING = {
       ].join(' '),
     },
   },
+  'places.propose': {
+    alongside: {
+      'rules.propose-mandate': 'To allow a kind of action for a while, use rules_propose_mandate.',
+    },
+  },
   'memory.recall': {
     alongside: {
       'notebook.find': 'For your own longer thinking, use notebook_find.',

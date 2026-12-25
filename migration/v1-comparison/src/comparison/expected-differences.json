@@ -1020,70 +1020,70 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool places_block",
-          "digest": "37544ec5db11",
+          "digest": "8200340d0e28",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool places_list",
-          "digest": "b13bacde8235",
+          "digest": "41704b1f4732",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool places_propose",
-          "digest": "2c544d3f8679",
+          "digest": "32eea10f6a4e",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool places_propose_contact",
-          "digest": "f45b4492af88",
+          "digest": "c5a998705d6d",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool places_remove",
-          "digest": "f9ce36af6992",
+          "digest": "ce615e312f32",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool places_block",
-          "digest": "37544ec5db11",
+          "digest": "8200340d0e28",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool places_list",
-          "digest": "b13bacde8235",
+          "digest": "41704b1f4732",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool places_propose",
-          "digest": "2c544d3f8679",
+          "digest": "6ef73f903f97",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool places_propose_contact",
-          "digest": "f45b4492af88",
+          "digest": "c5a998705d6d",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool places_remove",
-          "digest": "f9ce36af6992",
+          "digest": "ce615e312f32",
           "steps": [6]
         }
       ]

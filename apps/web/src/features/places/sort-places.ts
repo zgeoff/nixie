@@ -5,7 +5,13 @@ const RANKS = { yours: 0, known: 1, blocked: 2 } as const satisfies Record<
   number
 >;
 
-// Your own places first, then the known ones, then the blocked ones, each in the order nixie gave.
+// Your own places first, then the known ones, then the blocked ones, each part by the place. One that
+// nixie can't read comes last in its part.
 export function sortPlaces(places: readonly ListedPlace[]): readonly ListedPlace[] {
-  return places.toSorted((left, right) => RANKS[left.level] - RANKS[right.level]);
+  return places.toSorted(
+    (left, right) =>
+      RANKS[left.level] - RANKS[right.level] ||
+      Number(left.place === null) - Number(right.place === null) ||
+      (left.place ?? '').localeCompare(right.place ?? ''),
+  );
 }
