@@ -25,7 +25,12 @@ The working line is a small feature that a distribution can leave out. All of it
 ```ts
 export function createWorkingLine(options: WorkingLineOptions) {
   const asks = agent.asks.use();
-  const kit = defineFeature()({ name: 'workingline', uses: { asks } });
+  const kit = defineFeature()({
+    name: 'workingline',
+    subjects: {},
+    migrations: [],
+    uses: { asks },
+  });
   const turns = createOpenTurns(options); // in memory: the open turns, each with its line
 
   const write = {
