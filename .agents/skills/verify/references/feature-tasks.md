@@ -32,8 +32,7 @@ user can read, message, change, limit and stop it on its own page.
   no scripted reply opens one.
 - fresh-reader: a task starts with no persona. Can't be driven: a read of what it was sent, because
   `model input` reads only the newest request.
-- interrupt: "Interrupt" ends the turn that works. Can't be driven: the scripted model answers
-  before the button can be pressed.
+- interrupt: "Interrupt" ends the turn that works, and the task waits for the user's next message.
 - lapse: a card nobody answers lapses after 14 days, and the task goes on asking. Move the clock a
   day at a time.
 - restored: a list of the tasks that a restore cut off. Can't be driven: no command restores a
@@ -110,7 +109,11 @@ bun verify action script-reply --as 'Garden round' --text 'It counts.' --tool-ca
   its `triggers_set` call with `--as` and its name. Then move the clock past its next time, and read
   the skipped time on `/tasks/ended`.
 - To pause, change, message, stop or forget a task, use the buttons and the box of its page.
-- To undo a change of the assistant, press "Undo" on its line in the conversation.
+- To see a task at work, interrupt it, or read "pause requested" after "Pause", queue its reply with
+  `--hold-seconds 30`, which keeps the turn open.
+- To see what a stop cancels, press "Stop" while a card for one action of the task waits.
+- To undo a change of the assistant, press "Undo" on its line in the conversation. When a card
+  covers the line, press "Dismiss" first.
 - To have a task send a file, start the test build with `NIXIE_VERIFY_CODE=1`, which needs Docker.
   Create the hourly task of the [triggers map](feature-triggers.md), and let it run once, because
   its first task run takes the `reply` in the JSON. Then queue this, and move the clock again:
@@ -128,6 +131,9 @@ bun verify action advance-to-task --name 'Harbour log'
   three, because the model searches for the tool first.
 - Give each `script-reply` a `--text`, also beside `--tool-calls`, because the command refuses one
   without.
+- Your answer to an action's card starts another turn of the task, so queue one more reply with
+  `--as` before you answer.
+- Press "Reject" twice, because the first press opens a note.
 - Run `up --restart` after you stop a task that never ran, because its reply stays in the queue.
 - Give each task a new name, because when tasks share a name, `task --name` reads only the one that
   changed last.
