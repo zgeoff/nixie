@@ -211,10 +211,10 @@ test('it fails on a read of the mailbox that failed since the check mail went, a
 
   const mail = await ctx.run(['prod', 'mail', '--since', '2026-01-05T09:00:00.000Z']);
 
-  expect({ code: mail.error?.code, printed: JSON.stringify(mail) }).toStrictEqual({
-    code: 'check-failed',
-    printed: expect.not.stringContaining('sam@seeds.example'),
-  });
+  expect({
+    code: mail.error?.code,
+    printsReason: JSON.stringify(mail).includes('no room'),
+  }).toStrictEqual({ code: 'check-failed', printsReason: false });
 });
 
 test('it refuses to judge the mailbox within a minute of the check mail', async () => {
