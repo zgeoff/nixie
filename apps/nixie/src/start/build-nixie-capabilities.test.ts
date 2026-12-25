@@ -1085,6 +1085,27 @@ test('it lets the conversation and a task create and stop a task, and the conver
   });
 });
 
+test('it lets you and the host interrupt a turn, and nobody else', () => {
+  const ctx = setupTest();
+  const capabilities = ctx.build(true);
+
+  const callers = [
+    'you',
+    'conversation',
+    'tasks',
+    'calls',
+    'host',
+    'sign-in',
+    'screen',
+    'reader',
+    'context',
+  ] as const;
+
+  expect(
+    callers.filter((caller) => capabilities.forKind(caller).includes('agent.interrupt')),
+  ).toStrictEqual(['you', 'host']);
+});
+
 test('it keeps lifting a block, marking a place known and naming one from the assistant', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);

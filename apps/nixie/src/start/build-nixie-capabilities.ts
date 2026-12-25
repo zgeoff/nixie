@@ -277,7 +277,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     // Whether the key of its model ends soon, which no model sees as a tool either.
     'models.context': ['you', 'context'],
 
-    'agent.interrupt': ['you'],
+    'agent.interrupt': ['you', 'host'],
     'agent.transcript': ['you'],
     'agent.turns': ['you'],
     'agent.read-results': threads,

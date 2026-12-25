@@ -100,7 +100,7 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       ruling: 'allow',
       actors: [actors.host.id],
       effects: [...HOST_TASK_ACTIONS],
-      note: "Stopping a task from a command on nixie's own machine never asks, because it may run when no browser can sign in.",
+      note: "Interrupting or stopping a task from a command on nixie's own machine never asks, because it may run when no browser can sign in.",
     },
     {
       name: 'allow-log-export',
