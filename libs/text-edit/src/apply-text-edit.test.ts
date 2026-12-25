@@ -103,7 +103,7 @@ test('it counts the matches that overlap beside those that do not', () => {
   });
 });
 
-test('it replaces matches that overlap from left to right with all set', () => {
+test('it replaces from left to right with all set, and passes over a match that overlaps the one before it', () => {
   const edit = { changes: [{ find: '--', replace: '+', all: true }] };
 
   expect(applyTextEdit('-----', edit, 100)).toStrictEqual({ kind: 'edited', text: '++-' });

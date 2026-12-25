@@ -18,9 +18,9 @@ export function applyTextEdit(text: string, edit: TextEdit, maxLength: number): 
 
   for (const [change, wanted] of changes.entries()) {
     const parts = splitAtMatches(edited, wanted.find);
-    const replaced = parts.length - 1;
+    const replaceCount = parts.length - 1;
 
-    if (replaced === 0) {
+    if (replaceCount === 0) {
       return refuse({ kind: 'no-match', change });
     }
 
@@ -32,7 +32,7 @@ export function applyTextEdit(text: string, edit: TextEdit, maxLength: number): 
       }
     }
 
-    if (countCharacters(edited) + replaced * countAdded(wanted) > maxLength) {
+    if (countCharacters(edited) + replaceCount * countAdded(wanted) > maxLength) {
       return refuse({ kind: 'too-long' });
     }
 
@@ -58,9 +58,11 @@ function splitAtMatches(text: string, find: string): readonly string[] {
 // Counts matches that overlap too, which a split passes over.
 function countMatches(text: string, find: string): number {
   let count = 0;
+  let matchIndex = text.indexOf(find);
 
-  for (let at = text.indexOf(find); at !== -1; at = text.indexOf(find, at + 1)) {
+  while (matchIndex !== -1) {
     count += 1;
+    matchIndex = text.indexOf(find, matchIndex + 1);
   }
 
   return count;
