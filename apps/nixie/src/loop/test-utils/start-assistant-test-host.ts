@@ -18,8 +18,8 @@ import type {
   NixiePlanOptions,
   OpenedHost,
 } from '../../start/open-nixie-host.ts';
-import { startNixieHost } from '../../start/start-nixie-host.ts';
 import { systemIDs } from '../../start/system-ids.ts';
+import { startInlineNixie } from '../../start/test-utils/start-inline-nixie.ts';
 import type { NixieModelDeps, NixieScripts } from '../../start/types.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import { readInstalledStore } from '../../test-utils/read-installed-store.ts';
@@ -174,7 +174,7 @@ export async function startAssistantTestHost(
   const started =
     files === null
       ? await startInMemory(planOptions, hostDeps, options.storeBytes)
-      : await startNixieHost({ ...files, ...planOptions }, hostDeps);
+      : await startInlineNixie({ ...files, ...planOptions }, hostDeps);
 
   invariant(started.kind === 'started', `start refused: ${JSON.stringify(started)}`);
 
