@@ -30,10 +30,6 @@ const entryWords = z.object({
 const changedSites = z.object({ sites: entryWords.shape.sites.exactOptional() });
 const groupName = z.object({ name: z.string().min(1) });
 
-export type EntryAdded = z.infer<typeof entryAdded>;
-
-export type EntryChanged = z.infer<typeof entryChanged>;
-
 // The one reader of what the vault's entries, groups and pages keep. It throws for what doesn't fit.
 export const parseVaultEvent = {
   // what an event keeps in the clear
