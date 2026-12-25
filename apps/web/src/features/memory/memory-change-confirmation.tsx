@@ -1,7 +1,6 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
-import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
@@ -14,10 +13,11 @@ import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { MemoryForgetLines } from './memory-forget-lines.tsx';
 import type { MemoryChange, MemoryItem } from './types.ts';
+import { useRefreshMemory } from './use-refresh-memory.ts';
 
 const questions = {
-  pin: 'Pin this item? Every session opens with it.',
-  unpin: 'Unpin this item? Sessions stop opening with it.',
+  pin: 'Pin this item? It is in front of nixie on every turn.',
+  unpin: 'Unpin this item? It stays in memory, and recalls still find it.',
   retire: 'Retire this item? Recalls stop finding it, and you can restore it.',
   restore: 'Restore this item? Recalls find it again.',
   forget: `Forget this item for good? You cannot undo it. Its text goes from every version. ${REPEATS_KEEP_FORGOTTEN_TEXT} ${BACKUPS_KEEP_FORGOTTEN_TEXT}`,
@@ -50,7 +50,7 @@ export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): 
   const forget = usePress('memory.forget', props.item);
   const presses = [pin, retire, restore, forget];
   const isCatchingUp = useCatchingUp('memory.recall');
-  const queryClient = useQueryClient();
+  const refresh = useRefreshMemory();
   const reference = { itemID: props.item.itemID, version: props.version };
 
   const write = useMutation({
@@ -61,7 +61,9 @@ export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): 
         .with('unpin', () => runOperation(pin, { ...reference, isPinned: false }))
         .with('retire', () => runOperation(retire, reference))
         .with('restore', () => runOperation(restore, reference))
-        .with('forget', () => runOperation(forget, reference))
+        .with('forget', () =>
+          runOperation(forget, { items: [{ ...reference, state: props.item.state }] }),
+        )
         .exhaustive();
 
       return done.kind === 'ran' && 'mayLeaveQuotes' in done.value;
@@ -73,11 +75,7 @@ export function MemoryChangeConfirmation(props: MemoryChangeConfirmationProps): 
 
       props.onClosed();
     },
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: buildOperationKey('memory.recall') }),
-        queryClient.invalidateQueries({ queryKey: buildOperationKey('memory.notices') }),
-      ]),
+    onSettled: refresh,
   });
 
   return (

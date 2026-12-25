@@ -1,7 +1,6 @@
 import type { z } from 'zod';
-import { checkCondition } from '../condition/check-condition.ts';
-import { renderConditionWords } from '../condition/render-condition-words.ts';
 import type { ruleWordsSchema } from '../schema/constants.ts';
+import { renderCondition } from './render-condition.ts';
 import { renderRuleWords } from './render-rule-words.ts';
 import type { WordedRule } from './render-rule-words.ts';
 
@@ -27,18 +26,12 @@ export function toRuleWords(
     return { words };
   }
 
-  const checked = checkCondition({ cel: rule.condition, note: rule.note });
-
-  const conditionWords = checked.ok
-    ? renderConditionWords(checked.view)
-    : `it can't be checked (${checked.fault}: ${checked.detail})`;
-
   return {
     words,
     condition: {
       note: rule.note ?? '',
       noteBy: options.writerID === options.you ? 'you' : 'nixie',
-      words: conditionWords,
+      words: renderCondition({ condition: rule.condition, note: rule.note }),
       cel: rule.condition,
     },
   };

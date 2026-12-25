@@ -45,7 +45,7 @@ export async function writeNews(
   const start = step.start;
   const told = pickToldNews(run.allRecords);
   const retried = step.isLasting ? await readRetried(tx, run.records) : [];
-  const persona = tx.fingerprint(definitions.system);
+  const persona = definitions.persona === null ? null : tx.fingerprint(definitions.persona);
   const tools = collectOfferedNames(definitions);
 
   const toldTools = await readToldTools(tx, run.allRecords);
@@ -93,7 +93,7 @@ export async function writeNews(
         turnID: turn.turnID,
         zone: run.runtime.timeZone,
         version: start.version,
-        persona,
+        ...(persona === null ? {} : { personaFingerprint: persona }),
         ...(news.outageToMs === null ? {} : { outageToMs: news.outageToMs }),
         ...(news.restoredCopyID === null ? {} : { restoredCopyID: news.restoredCopyID }),
       },
@@ -133,7 +133,7 @@ function pickToldNews(records: readonly LoopRecord[]): ToldNews | null {
 
   return {
     version: last.version,
-    persona: last.persona,
+    persona: last.personaFingerprint,
     outageToMs: last.outageToMs,
     restoredCopyID: last.restoredCopyID,
   };

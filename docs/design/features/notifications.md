@@ -229,7 +229,8 @@ feature's own events. Each round does this, in order:
 
 - The first round that holds an alert appends `notifications.held`, so the alert outlasts a restart.
   The next notice, or a count of zero, ends it. No other held round appends anything.
-- A count was told once any browser got it. A push that failed told nothing.
+- A count was told once any browser got it. A push that failed told nothing, unless it may have
+  arrived.
 - For a count, the attempt asks the questions of step 6 again, because it can come long after the
   notice: a push can wait for a busy service, or for the next start after a crash. When one of them
   holds it, the push ends as `held`. A notice that reached no browser, and had a push held, no

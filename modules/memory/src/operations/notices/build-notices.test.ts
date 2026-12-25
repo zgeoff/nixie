@@ -12,13 +12,18 @@ test('it gives one notice, with the text and the cited source, for an item the a
 
   const written = await readDoneValue(
     ctx.assistant.act('memory.remember', {
+      ...ctx.labels,
       text: 'Cycles to work',
       subject: 'owner',
       sourceIDs: [letter],
     }),
   );
 
-  await ctx.owner.act('memory.remember', { text: 'Allergic to hazelnuts', subject: 'owner' });
+  await ctx.owner.act('memory.remember', {
+    ...ctx.labels,
+    text: 'Allergic to hazelnuts',
+    subject: 'owner',
+  });
 
   const listed = await ctx.owner.act('memory.notices', {});
 
@@ -30,12 +35,14 @@ test('it gives one notice, with the text and the cited source, for an item the a
         seq: expect.toBePositive(),
         atMs: 1_000_000,
         actorID: 'assistant',
+        threadID: null,
         itemID: written.itemID,
         shortID: written.shortID,
         change: 'remembered',
         version: 1,
         text: 'Cycles to work',
-        sources: [{ source: letter, isForgotten: false }],
+        untilMs: null,
+        sources: [{ source: letter, isForgotten: false, words: 'the letters.letter' }],
         state: 'active',
         undo: 'available',
       },
@@ -47,7 +54,7 @@ test('it gives a notice for each kind of change the assistant makes, newest firs
   const ctx = await setupTest();
 
   const written = await readDoneValue(
-    ctx.owner.act('memory.remember', { text: 'Likes rain', subject: 'owner' }),
+    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
   );
 
   await ctx.assistant.act('memory.edit', {
@@ -76,11 +83,11 @@ test('it gives each notice the short ID and the state of its own item', async ()
   const ctx = await setupTest();
 
   const rain = await readDoneValue(
-    ctx.assistant.act('memory.remember', { text: 'Likes rain', subject: 'owner' }),
+    ctx.assistant.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
   );
 
   const snow = await readDoneValue(
-    ctx.assistant.act('memory.remember', { text: 'Likes snow', subject: 'owner' }),
+    ctx.assistant.act('memory.remember', { ...ctx.labels, text: 'Likes snow', subject: 'owner' }),
   );
 
   await ctx.owner.act('memory.retire', { itemID: rain.itemID, version: 1 });
@@ -97,6 +104,7 @@ test('it gives no notice for the pin an assistant sets with its remember', async
   const ctx = await setupTest();
 
   await ctx.assistant.act('memory.remember', {
+    ...ctx.labels,
     text: 'Name is Robin',
     subject: 'owner',
     isPinned: true,
@@ -110,18 +118,106 @@ test('it gives no notice for the pin an assistant sets with its remember', async
 test('it lists at most the limit asked for', async () => {
   const ctx = await setupTest();
 
-  await ctx.assistant.act('memory.remember', { text: 'Likes rain', subject: 'owner' });
-  await ctx.assistant.act('memory.remember', { text: 'Likes snow', subject: 'owner' });
+  await ctx.assistant.act('memory.remember', {
+    ...ctx.labels,
+    text: 'Likes rain',
+    subject: 'owner',
+  });
+
+  await ctx.assistant.act('memory.remember', {
+    ...ctx.labels,
+    text: 'Likes snow',
+    subject: 'owner',
+  });
 
   const listed = await ctx.owner.act('memory.notices', { limit: 1 });
 
-  expect(readDone(listed).notices.map((notice) => notice.text)).toStrictEqual(['Likes snow']);
+  expect(readDone(listed).notices.map((notice) => 'text' in notice && notice.text)).toStrictEqual([
+    'Likes snow',
+  ]);
+});
+
+test('it says which thread each change came from', async () => {
+  const ctx = await setupTest();
+
+  await ctx.inThread('conversation').act('memory.remember', {
+    ...ctx.labels,
+    text: 'Likes rain',
+    subject: 'owner',
+  });
+
+  await ctx.inThread('task-beans').act('memory.move-topic', {
+    from: { topic: 'Misc', subject: 'owner' },
+    to: { topic: 'Weather', subject: 'owner' },
+  });
+
+  const listed = await readDoneValue(ctx.owner.act('memory.notices', {}));
+
+  expect(listed.notices).toMatchObject([
+    { change: 'moved', threadID: 'task-beans' },
+    { change: 'remembered', threadID: 'conversation' },
+  ]);
+});
+
+test('it lists the changes of one thread, however many another thread made since', async () => {
+  const ctx = await setupTest();
+
+  await ctx.inThread('task-beans').act('memory.remember', {
+    ...ctx.labels,
+    text: 'Grows beans',
+    subject: 'owner',
+  });
+
+  await ctx.inThread('conversation').act('memory.remember', {
+    ...ctx.labels,
+    text: 'Likes rain',
+    subject: 'owner',
+  });
+
+  const listed = await readDoneValue(
+    ctx.owner.act('memory.notices', { threadID: 'task-beans', limit: 1 }),
+  );
+
+  expect(listed.notices).toMatchObject([{ text: 'Grows beans', threadID: 'task-beans' }]);
+});
+
+test('it names the topics of a move in a one-off task, however many moves other threads made since', async () => {
+  const ctx = await setupTest();
+
+  const task = `tasks/${crypto.randomUUID()}/${crypto.randomUUID()}`;
+
+  await ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' });
+
+  await ctx.inThread(task).act('memory.move-topic', {
+    from: { topic: 'Misc', subject: 'owner' },
+    to: { topic: 'Weather', subject: 'owner' },
+  });
+
+  for (const [from, to] of [
+    ['Weather', 'Sky'],
+    ['Sky', 'Clouds'],
+    ['Clouds', 'Rain'],
+  ] as const) {
+    await readDoneValue(
+      ctx.inThread('conversation').act('memory.move-topic', {
+        from: { topic: from, subject: 'owner' },
+        to: { topic: to, subject: 'owner' },
+      }),
+    );
+  }
+
+  const listed = await readDoneValue(ctx.owner.act('memory.notices', { threadID: task, limit: 1 }));
+
+  expect(listed.notices).toMatchObject([
+    { change: 'moved', topics: { from: 'Misc', to: 'Weather' } },
+  ]);
 });
 
 test('it keeps each notice across a restart, and keeps the notice text out of the store', async () => {
   const ctx = await setupTest();
 
   await ctx.assistant.act('memory.remember', {
+    ...ctx.labels,
     text: 'Hides the spare key under the heron statue',
     subject: 'owner',
   });
@@ -138,6 +234,7 @@ test('it gives a notice the owner can undo for a remember the owner approved', a
   const ctx = await startMemoryHost({ startMs: 1_000_000, asksBeforeAssistantChanges: true });
 
   const asked = await ctx.assistant.act('memory.remember', {
+    ...ctx.labels,
     text: 'Cycles to work',
     subject: 'owner',
   });
@@ -148,5 +245,63 @@ test('it gives a notice the owner can undo for a remember the owner approved', a
 
   expect(readDone(listed).notices).toMatchObject([
     { actorID: 'assistant', change: 'remembered', text: 'Cycles to work', undo: 'available' },
+  ]);
+});
+
+test('it gives one notice when the assistant restores an item whose end time passed', async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      text: 'Is in Lisbon this week',
+      subject: 'owner',
+      until: 1_060_000,
+    }),
+  );
+
+  ctx.clock.advance(60_000);
+
+  await ctx.runWorker('memory.lapse');
+
+  await readDoneValue(ctx.assistant.act('memory.restore', { itemID: written.itemID, version: 1 }));
+
+  const listed = await readDoneValue(ctx.owner.act('memory.notices', {}));
+
+  expect(listed.notices.map((notice) => notice.change)).toStrictEqual(['restored']);
+});
+
+test('it names the topic of a move as memory spells it', async () => {
+  const ctx = await setupTest();
+
+  await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      topic: 'Town',
+      text: 'The market is on Fridays',
+      subject: 'owner',
+    }),
+  );
+
+  await readDoneValue(
+    ctx.owner.act('memory.remember', {
+      ...ctx.labels,
+      topic: 'Places',
+      text: 'The cafe opens at eight',
+      subject: 'owner',
+    }),
+  );
+
+  await readDoneValue(
+    ctx.assistant.act('memory.move-topic', {
+      from: { topic: 'places', subject: 'owner' },
+      to: { topic: 'town', subject: 'owner' },
+    }),
+  );
+
+  const listed = await readDoneValue(ctx.owner.act('memory.notices', {}));
+
+  expect(listed.notices).toMatchObject([
+    { change: 'moved', items: 1, topics: { from: 'places', to: 'Town' } },
   ]);
 });

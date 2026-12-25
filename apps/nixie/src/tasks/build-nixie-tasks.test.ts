@@ -424,6 +424,9 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       }),
     pin: async (text: string) => {
       const remembered = await readYou().act('memory.remember', {
+        gist: 'a note',
+        topic: 'Misc',
+        sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
         text,
         subject: 'owner',
         isPinned: true,
@@ -788,6 +791,8 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'files_send',
       'log_read',
       'memory_edit',
+      'memory_list_unused',
+      'memory_move_topic',
       'memory_pin',
       'memory_recall',
       'memory_remember',
@@ -855,6 +860,8 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'files_send',
       'log_read',
       'memory_edit',
+      'memory_list_unused',
+      'memory_move_topic',
       'memory_pin',
       'memory_recall',
       'memory_remember',
@@ -930,6 +937,8 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'instructions_read',
       'log_read',
       'memory_edit',
+      'memory_list_unused',
+      'memory_move_topic',
       'memory_pin',
       'memory_recall',
       'memory_remember',
@@ -2310,6 +2319,6 @@ test('it lists a mandate that waits when the assistant asks for rule changes, as
 
   expect({ waiting, listed: ctx.readConversationResults().at(-1) }).toStrictEqual({
     waiting: 1,
-    listed: expect.stringContaining('Water the beds'),
+    listed: expect.stringContaining('Allow notebook.*'),
   });
 });

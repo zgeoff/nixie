@@ -247,6 +247,7 @@
         "@heynixie/models": "workspace:*",
         "@heynixie/network": "workspace:*",
         "@heynixie/notebook": "workspace:*",
+        "@heynixie/notifications": "workspace:*",
         "@heynixie/page-reader": "workspace:*",
         "@heynixie/page-text": "workspace:*",
         "@heynixie/places": "workspace:*",
@@ -975,6 +976,7 @@
         "@heynixie/agent": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/search": "workspace:*",
+        "@heynixie/threads": "workspace:*",
         "@heynixie/versions": "workspace:*",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
@@ -1022,6 +1024,23 @@
       },
       "devDependencies": {
         "@heynixie/events": "workspace:*",
+      },
+    },
+    "modules/notifications": {
+      "name": "@heynixie/notifications",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/settings": "workspace:*",
+        "@heynixie/timers": "workspace:*",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
       },
     },
     "modules/places": {
@@ -1695,6 +1714,8 @@
     "@heynixie/nixie": ["@heynixie/nixie@workspace:apps/nixie"],
 
     "@heynixie/notebook": ["@heynixie/notebook@workspace:modules/notebook"],
+
+    "@heynixie/notifications": ["@heynixie/notifications@workspace:modules/notifications"],
 
     "@heynixie/page-reader": ["@heynixie/page-reader@workspace:adapters/page-reader"],
 
