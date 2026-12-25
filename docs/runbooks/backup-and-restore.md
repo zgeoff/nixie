@@ -182,9 +182,6 @@ Before you confirm, copy out any set in the warning that you want to keep.
 
    Expect: `restored <data_path> from <backup_folder>`.
 
-   When it prints `refused backup-damaged` instead, the restore left your store as it was. Restore
-   another backup.
-
 4. Start nixie. It starts held: the conversation answers you, but no task, timer, approval or send
    runs. For the reason, read [decision 0079](../decisions/0079-a-restored-store-starts-held.md).
 5. Sign each device in again with a code from `nixie enrol-code`. The first start signed every

@@ -88,7 +88,7 @@ signs every browser out. Read which messages came back.
 To go forward again, restore the later backup now, because the first backup after a resume replaces
 the keys that open it. Add `--set-store-aside` to the command, or nixie refuses the later backup.
 
-To end the pause, press "Resume nixie" in the banner.
+To end the pause, press "Resume nixie" in the banner. Sign in again first when you went forward.
 
 ## Gotchas
 
