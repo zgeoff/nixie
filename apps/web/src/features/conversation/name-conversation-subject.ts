@@ -1,5 +1,6 @@
 import type { SubjectRef } from '../../system/modules/types.ts';
-import { MESSAGE_SUBJECT_TYPE, conversationThreadID } from './constants.ts';
+import { MESSAGE_SUBJECT_TYPE } from '../../system/subjects/constants.ts';
+import { conversationThreadID } from './constants.ts';
 
 // The conversation's own thread, and a message of any thread. Another thread, such as a task's, has
 // no name here.

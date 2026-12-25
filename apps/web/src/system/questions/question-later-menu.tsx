@@ -28,6 +28,8 @@ const field = css({ display: 'flex', flexDirection: 'column', fontSize: 'sm', ga
 // time of their own, on the clock of the zone nixie is set to.
 export function QuestionLaterMenu(props: QuestionLaterMenuProps): ReactNode {
   const nixie = useNixieClient();
+
+  // oxlint-disable-next-line nixie/declared-names -- nothing in core tells a page the zone that nixie is set to
   const time = useQuery(buildOperationQuery(nixie, 'time.now', {}));
   const isCatchingUp = useCatchingUp('kernel.questions');
 

@@ -6,7 +6,8 @@ import type {
   ReadAct,
   SubjectRef,
 } from '../../system/modules/types.ts';
-import { CODE_RUN_SUBJECT_TYPE, FILE_SUBJECT_TYPE, MESSAGE_SUBJECT_TYPE } from './constants.ts';
+import { MESSAGE_SUBJECT_TYPE } from '../../system/subjects/constants.ts';
+import { CODE_RUN_SUBJECT_TYPE, FILE_SUBJECT_TYPE } from './constants.ts';
 
 // What a forget means for nixie's files. A file that a code run wrote goes with its whole run, and a
 // message takes only the files it brought.
@@ -70,6 +71,7 @@ async function describeOneFile(
         items: [],
       },
     ],
+    // oxlint-disable-next-line nixie/declared-names -- the page takes the action of a forget only from the module that owns the subject, which for a file is this one
     forget: { operation: 'code.forget', input: { run: madeWith.id } },
   };
 }
@@ -82,6 +84,7 @@ async function describeMessageFiles(
   messageID: string,
   read: ReadAct,
 ): Promise<ForgetDescription | null> {
+  // oxlint-disable-next-line nixie/declared-names -- no list of files says which ones a message holds, so the message itself has to
   const messages = await read('conversation.read', { messageID });
 
   const fileIDs = messages.flatMap((message) =>

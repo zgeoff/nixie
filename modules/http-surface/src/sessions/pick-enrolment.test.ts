@@ -32,7 +32,7 @@ test('it throws for a sign-in that a policy asks about', () => {
       questionID: 'question-1',
       shortID: 'q-1',
     }),
-  ).toThrow('devices.enrol ended asked');
+  ).toThrow('the sign-in ended asked');
 });
 
 test('it throws for an issue with anything but the code', () => {
@@ -41,5 +41,5 @@ test('it throws for an issue with anything but the code', () => {
       kind: 'invalid',
       issues: [{ path: ['deviceName'], message: 'set deviceName to a name' }],
     }),
-  ).toThrow('devices.enrol refused what the contract let through');
+  ).toThrow('the sign-in refused what the contract let through');
 });

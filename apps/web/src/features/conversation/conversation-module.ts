@@ -1,9 +1,9 @@
 import type { AnyRoute } from '@tanstack/react-router';
 import { createRoute } from '@tanstack/react-router';
 import type { WebModule } from '../../system/modules/types.ts';
+import { MESSAGE_SUBJECT_TYPE } from '../../system/subjects/constants.ts';
 import { buildMessageSend } from '../../system/unsent/build-message-send.ts';
 import { buildPostInput } from './build-post-input.ts';
-import { MESSAGE_SUBJECT_TYPE } from './constants.ts';
 import { ConversationProvider } from './conversation-provider.tsx';
 import { Conversation } from './conversation.tsx';
 import { describeConversationFile } from './describe-conversation-file.ts';

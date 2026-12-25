@@ -33,12 +33,17 @@ function setupTest() {
     describeFile: () => Promise.resolve({ label: 'From the garden', to: '/garden' }),
   };
 
+  const shedModule: WebModule = {
+    name: 'shed',
+    describeFile: () => Promise.resolve({ label: 'It hangs in the shed' }),
+  };
+
   return {
     updateValue: stub.updateValue,
     calls: stub.calls,
     rendered: renderWithRouter(<FilesPage />, {
       nixie: stub.nixie,
-      modules: [gardenModule, filesModule],
+      modules: [gardenModule, filesModule, shedModule],
     }),
   };
 }
@@ -49,9 +54,9 @@ test('it says where a file came from, with a line from each module that can say'
   const row = await ctx.rendered.findByRole('listitem', { name: 'plan.csv' });
 
   await ctx.rendered.findByRole('link', { name: 'From the garden' });
-  await ctx.rendered.findByText(/A code run wrote it/u);
+  await ctx.rendered.findByText(/It hangs in the shed/u);
 
-  expect(row).toHaveTextContent('From the garden · A code run wrote it');
+  expect(row).toHaveTextContent('From the garden · It hangs in the shed');
 });
 
 test('it says that the whole code run goes before you forget its file, then forgets the run', async () => {

@@ -260,6 +260,9 @@ export interface SessionPort {
   readonly passkeys: PasskeyPort;
   readonly recordRefusedToken: (sessionID: string | null) => Promise<void>;
 
+  // The operations that sign a browser in and out, by the names the devices service gives them.
+  readonly operations: { readonly enrol: string; readonly signOut: string };
+
   // Resolves once the session has ended or, when asked for, is locked, at once when it already is.
   readonly waitForClose: (request: WaitRequest) => Promise<'ended' | 'locked'>;
 
@@ -318,6 +321,8 @@ export interface DownloadPort {
 
 // The bytes of files, which go round the two operations that decide on them.
 export interface FilesPort {
+  readonly operations: { readonly upload: string; readonly open: string };
+
   // The name comes with the bytes, so no action holds it.
   readonly writeUpload: (
     fileID: string,

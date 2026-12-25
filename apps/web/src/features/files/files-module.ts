@@ -24,7 +24,5 @@ export const filesModule: WebModule = {
   subjects: { types: [FILE_SUBJECT_TYPE], name: nameFileSubject },
   describeForget: describeFileForget,
   describeFile: describeFileOrigin,
-  erasingOperations: ['code.forget'],
-  programOperations: ['code.run'],
   FileView: SentFile,
 };

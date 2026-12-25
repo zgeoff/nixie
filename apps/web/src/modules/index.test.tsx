@@ -10,7 +10,7 @@ import { buildMockWireEvent } from '../system/test-utils/build-mock-wire-event.t
 import { buildStubNixie } from '../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../system/test-utils/render-with-router.tsx';
 import { render } from '../system/test-utils/render.tsx';
-import { conversationModule, filesModule, notebookModule } from './index.ts';
+import { codeModule, conversationModule, notebookModule } from './index.ts';
 
 test('it says older backups keep a note on the card that forgets it', () => {
   const rendered = render(
@@ -122,7 +122,7 @@ test('it keeps the program off the card that asks to run code until you open it,
     </LiveProvider>,
     {
       nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
-      modules: [filesModule],
+      modules: [codeModule],
     },
   );
 
