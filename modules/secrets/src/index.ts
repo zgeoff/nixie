@@ -12,6 +12,7 @@ export type {
   PutResult,
   PutSecret,
   PutTx,
+  RemoveOptions,
   RemovedSecret,
   SealableHandle,
   SecretHandle,
