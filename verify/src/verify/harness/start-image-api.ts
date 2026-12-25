@@ -56,7 +56,8 @@ async function answerGoogle(request: Request): Promise<Response> {
 
   const asked = await request.text();
 
-  const pixel = asked.includes('"image"') ? EDITED_PIXEL : DRAWN_PIXEL;
+  // Only an edit or a reference sends a picture along.
+  const pixel = asked.includes('"mime_type":"image/png"') ? EDITED_PIXEL : DRAWN_PIXEL;
 
   const data = await encodePicture(pixel, 'jpeg');
 

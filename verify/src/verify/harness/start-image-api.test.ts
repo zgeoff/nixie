@@ -37,6 +37,20 @@ test("it answers in the form of Google's API at its path", async () => {
   });
 });
 
+test('it answers Google with another picture once the request brings one', async () => {
+  const ctx = setupTest();
+  const key = { 'x-goog-api-key': 'plum' };
+  const asked = '{"response_format":{"type":"image","mime_type":"image/jpeg"}}';
+  const sent = '{"input":[{"type":"image","mime_type":"image/png","data":"AA=="}]}';
+
+  const drawn = await ctx.ask('/v1beta/interactions', key, asked);
+  const edited = await ctx.ask('/v1beta/interactions', key, sent);
+  const drawnText = await drawn.text();
+  const editedText = await edited.text();
+
+  expect(editedText).not.toBe(drawnText);
+});
+
 test.each(['/v1/images/generations', '/v1/images/edits', '/v1beta/interactions'])(
   'it refuses a request to %s with no key',
   async (path) => {
