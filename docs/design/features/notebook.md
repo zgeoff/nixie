@@ -196,8 +196,9 @@ note as it was, which makes no version.
 - **`after`** is the `next` that the page before gave, or left out for the first page.
 - **`include`** is `current` or `all`. Retired notes come only with `all`.
 - **`notebook.walk`** follows links both ways and never gives the text of a note. It describes a
-  record only when the caller may read that record, and otherwise gives its type and ID. It lists
-  each forgotten record apart, and goes no further from it.
+  record, and says that a memory is retired, only when the caller may read that record. Otherwise it
+  gives the type and ID, with `isRetired: false`. It lists each forgotten record apart, and goes no
+  further from it.
 - **`notebook.forget`** checks `version` only when it is given. The page always sends the one you
   saw.
 
@@ -277,8 +278,7 @@ if ((await tx.readSubjectState(to)) !== 'present') return refuse({ kind: 'no-tar
   one made impossible while its card waited is refused then.
 - Unlinking works on a target that is forgotten, so the assistant can clear a broken link. A short
   ID finds nothing once its record is forgotten, so `notebook.unlink` takes `to` as the ID that the
-  assistant read, and compares it with the IDs of the note's own links. An ID that none of them has
-  answers `unchanged`, whether or not it names something else.
+  assistant read, and compares it with the ID of each target the note links to.
 
 ### Impact and cards
 

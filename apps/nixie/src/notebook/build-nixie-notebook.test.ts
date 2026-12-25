@@ -258,12 +258,12 @@ test.each([
   [
     'notebook_write',
     'how you see a note again',
-    /You see a note only when you open it with notebook_read or find it with notebook_find/u,
+    /You see a note only when you open it with notebook_read or find it with notebook_find, so give it a descriptive title and tags/u,
   ],
   [
     'notebook_edit',
     'what isPrivate says of an edit',
-    /isPrivate in the result is true when the note was private before the edit or is after it/u,
+    /isPrivate in the result is true when the note was private before the edit or is after it, so an edit that makes a note public still returns true/u,
   ],
 ])('it tells the model in %s %s', async (name, _what, words) => {
   const ctx = await setupTest([{ text: 'Hello.' }]);

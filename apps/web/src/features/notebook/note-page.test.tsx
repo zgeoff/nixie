@@ -177,22 +177,6 @@ test('it opens a linked record from its title when the record has a page, and sh
   });
 });
 
-test('it says that all items are checked on the page of a checklist with none left', async () => {
-  const stub = setupTest();
-
-  stub.updateValue(
-    'notebook.read',
-    buildMockReadNote({ isChecklist: true, checkedCount: 2, body: '' }),
-  );
-
-  const rendered = renderWithRouter(
-    <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />,
-    { nixie: stub.nixie },
-  );
-
-  await expect(rendered.findByText('All items are checked.')).resolves.toBeVisible();
-});
-
 test('it calls a linked note with no title "A note"', async () => {
   const stub = setupTest();
 

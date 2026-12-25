@@ -6,7 +6,7 @@ import type { NotebookOptions, NotebookScope } from '../types.ts';
 import { buildNoteLines } from './build-note-lines.ts';
 import { readCardNote } from './read-card-note.ts';
 
-export interface CardLink extends Omit<LinkInput, 'to'> {
+interface CardLink extends Omit<LinkInput, 'to'> {
   // null for an unlink that names no link of the note
   readonly to: SubjectRef | null;
 }
