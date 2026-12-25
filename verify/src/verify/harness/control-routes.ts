@@ -46,6 +46,14 @@ const modelSchema = z.enum(['real', 'scripted']);
 // CLI sends each one a POST. Each side parses the other's JSON against the one schema here.
 const codeFileSchema = z.strictObject({ path: z.string(), file: z.string() });
 
+const reminderTimeSchema = z.strictObject({
+  // one time, that many minutes after the call on nixie's clock
+  inMinutes: z.number().positive().max(maxReminderMinutes).optional(),
+
+  // a repeat, as the reminder tool takes it
+  schedule: toolInputSchema.optional(),
+});
+
 export const controlRoutes = {
   health: {
     path: '/control/health',
@@ -91,11 +99,36 @@ export const controlRoutes = {
       // a memory the model saves with the memory tool before its reply
       memory: z.string().min(1).optional(),
 
-      // a reminder the model sets with the reminder tool before its reply, due that many minutes
-      // after the call on nixie's clock
-      reminder: z
+      // a reminder the model sets before its reply, at one time or on a schedule
+      reminder: reminderTimeSchema
+        .extend({ name: z.string().min(1), note: z.string().min(1) })
+        .refine(
+          (reminder) => (reminder.inMinutes === undefined) !== (reminder.schedule === undefined),
+          'give inMinutes or schedule, and not both',
+        )
+        .optional(),
+
+      // a reminder the model changes before its reply; what is left out stays
+      editReminder: reminderTimeSchema
+        .extend({
+          reminderID: z.string().min(1),
+          name: z.string().min(1).optional(),
+          note: z.string().min(1).optional(),
+        })
+        .refine(
+          (edit) => edit.inMinutes === undefined || edit.schedule === undefined,
+          'give inMinutes or schedule, and not both',
+        )
+        .optional(),
+
+      // the ID of a repeat whose next time the model skips before its reply
+      skipReminder: z.string().min(1).optional(),
+
+      // a repeat whose next time the model moves before its reply, to that many minutes after the
+      // call on nixie's clock
+      snoozeReminder: z
         .strictObject({
-          text: z.string().min(1),
+          reminderID: z.string().min(1),
           inMinutes: z.number().positive().max(maxReminderMinutes),
         })
         .optional(),
@@ -134,21 +167,11 @@ export const controlRoutes = {
     }),
     output: z.strictObject({ replies: z.int().positive() }),
   },
-  sendUpload: {
-    path: '/control/send-upload',
-
-    // a file the user sends with a message, as its bytes in base64
-    input: z.strictObject({
-      name: z.string().min(1),
-      mediaType: z.string().min(1),
-      bytes: z.base64(),
-      text: z.string().min(1),
-    }),
-    output: z.strictObject({ file: z.string() }),
-  },
   advanceClock: {
     path: '/control/advance-clock',
-    input: z.strictObject({ minutes: z.int().min(1).max(1440) }),
+
+    // with `off`, nixie is off while the clock moves, and serves again when the answer comes
+    input: z.strictObject({ minutes: z.int().min(1).max(1440), off: z.boolean().optional() }),
     output: z.strictObject({ minutes: z.int().positive() }),
   },
   advanceToTask: {

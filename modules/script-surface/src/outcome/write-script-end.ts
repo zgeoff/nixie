@@ -44,26 +44,28 @@ export async function writeScriptEnd(
   const isPrivate = script.heard.some((call) => call.isPrivate);
   const outcome = tx.newSubject(OUTCOME_SUBJECT_TYPE);
 
-  const references = [
-    { role: 'copies', target: { type: SCRIPT_SUBJECT_TYPE, id: scriptID } },
-    { role: 'copies', target: { type: 'kernel.action', id: row.action_id } },
-    ...collectOutcomeReferences(did),
-  ];
-
   const words = {
     ...ended,
     actions: [...collectActions(did)],
     pictures: script.heard.flatMap((call) => (call.picture === undefined ? [] : [call.picture])),
   };
 
+  const copies = [
+    { type: SCRIPT_SUBJECT_TYPE, id: scriptID },
+    { type: 'kernel.action', id: row.action_id },
+  ];
+
+  const references = collectOutcomeReferences(did);
+
   await tx.append({
     kind: SCRIPT_KINDS.reported,
     subject: outcome,
+    copies,
     references,
     clear: { scriptID, state: end.state, isTold },
 
     // A forgotten script leaves nothing of what it did.
-    ...(script.code === null ? {} : { payload: jsonObject.parse(words) }),
+    payload: script.code === null ? {} : jsonObject.parse(words),
   });
 
   if (!isTold && script.code !== null) {
@@ -90,7 +92,7 @@ export async function writeScriptEnd(
               value: { ...value, pictures },
 
               // It repeats the outcome, so a forget of what the outcome came from takes it too.
-              copies: [outcome, ...references.map((reference) => reference.target)],
+              copies: [outcome, ...copies, ...references.map((reference) => reference.target)],
               wake: true,
               givenBy: starterID,
             });
@@ -136,7 +138,24 @@ async function readEndWords(
   const count = counts.get(scriptID) ?? 0;
   const open = `. ${String(count)} of its calls had not ended: an open question closes, and what was going out may still arrive`;
 
-  return { why: `${end.why}${count === 0 ? '' : open}` };
+  const hasActed = await readHasActed(tx, scriptID);
+
+  const mayHaveActed = end.isUnsure === true && (count > 0 || hasActed);
+
+  const check = mayHaveActed
+    ? '. Part of this may have happened. Check before you do it again'
+    : '';
+
+  return { why: `${end.why}${count === 0 ? '' : open}${check}` };
+}
+
+const MAY_HAVE_ACTED: ReadonlySet<string> = new Set(['done', 'sent', 'failed']);
+
+// An action that a rule or the user refused never happened.
+async function readHasActed(tx: WriteTx<ScriptsScope>, scriptID: string): Promise<boolean> {
+  const ended = await tx.readEndedActions({ type: SCRIPT_SUBJECT_TYPE, id: scriptID });
+
+  return ended.some((action) => MAY_HAVE_ACTED.has(action.state));
 }
 
 // A script that ends by itself has heard from every call. One that is stopped may have missed an action

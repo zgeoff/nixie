@@ -12,8 +12,8 @@ export interface ModelWordsOptions {
   // The user's IANA zone, such as Australia/Sydney.
   readonly readZone: (wired: WiredRead) => Promise<string>;
 
-  // null shows each file by its ID alone.
-  readonly files: Pick<ThreadFiles, 'readInfo'> | null;
+  // null for a nixie that keeps no files, so no short ID names one.
+  readonly files: Pick<ThreadFiles, 'readInfo' | 'subjectType'> | null;
 }
 
 // The one translation between what nixie stores and what a model reads and writes. Every surface
@@ -42,16 +42,20 @@ export function createModelWords(options: ModelWordsOptions): ModelWords {
     return options.readZone(at.wired);
   };
 
+  const fileType = options.files?.subjectType ?? null;
+
   return {
     readZone: options.readZone,
     resolveInput: (schema, input, at = {}) =>
       resolveInput(schema, input, {
         shortIDs: bindTo(at.wired),
+        fileType,
         readZone: () => readZoneAt(at),
       }),
     resolveOutput: (schema, value, reader) =>
       resolveOutput(schema, value, {
         shortIDs: bindTo(reader.wired),
+        fileType,
         readZone: () => readZoneAt(reader),
         times: reader.times ?? 'shown',
         names: reader.names ?? 'shown',

@@ -501,7 +501,11 @@ test('it runs a read that a rule asks about once you approve its card', async ()
           type: 'tool_use',
           id: 'toolu_set',
           name: 'reminders_set',
-          input: { text: 'Water the ferns', dueAt: '2026-12-17T12:00:00.000Z' },
+          input: {
+            name: 'Ferns',
+            note: 'Water the ferns',
+            when: { at: '2026-12-17T12:00:00.000Z' },
+          },
         },
       ],
       stopReason: 'tool_use',
@@ -528,7 +532,7 @@ test('it runs a read that a rule asks about once you approve its card', async ()
   await laptop.act('conversation.post', { text: 'Remind me to water the ferns, then list it.' });
   await page.signIn();
   await page.view.navigate(`${served.url}/approvals`);
-  await page.waitForText('List upcoming reminders');
+  await page.waitForText('List reminders');
   await page.waitForSelector('button[name=approve]:enabled');
   await page.view.click('button[name=approve]');
   await page.waitForText('Approved. nixie ran it.');
@@ -700,23 +704,23 @@ test('it says that a code run goes with the file it sent, then forgets the run, 
   await page.waitForText('A code run wrote it');
   await page.clickButton('Forget');
 
-  const asked = await page.waitForText('every file it wrote:');
+  const asked = await page.waitForText('The program and the captions stay');
 
   await page.waitForSelector('[aria-label="Forget this file"] button:enabled');
   await page.clickButton('Forget for good');
 
-  const listed = await page.waitForText('nixie keeps no files.');
+  const listed = await page.waitForText('No files yet.');
 
   await page.view.click('a[href="/"]');
 
   const conversation = await page.waitForText('I sent you the plan.');
 
   expect(asked).toInclude(
-    "Forget this file for good? nixie erases its name and its bytes. The program stays in nixie's own record, and the caption of each file it sent stays too. Other text that repeats it stays, such as replies, memories, notes and summaries. Backups you've already made keep it until you delete them.",
+    "Forget this file for good? nixie erases its name and its bytes. Other text that repeats it stays, such as replies, memories, notes and summaries. Backups you've already made keep it until you delete them.",
   );
 
   expect(asked).toInclude(
-    'A code run wrote this file, so nixie forgets the whole run: its output, each message that sent one of its files, and every file it wrote:',
+    'Forgetting a file forgets the whole code run: its output and all 1 of its files.',
   );
 
   expect(listed).not.toInclude('plan.csv');
@@ -791,6 +795,7 @@ test('it loads the older files as you scroll, marks the one it sent you, and dow
     };
   })()`);
 
+  await page.view.scrollTo('button[aria-label="Download row-32.csv"]');
   await page.view.click('button[aria-label="Download row-32.csv"]');
   await page.waitForPaint();
 

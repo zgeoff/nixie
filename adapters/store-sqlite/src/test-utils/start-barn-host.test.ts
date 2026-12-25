@@ -233,7 +233,9 @@ test('it fails a letter the service refused on every try, asks nothing, and a co
   ctx.plan.post = (key) => {
     ctx.posted.push(key);
 
-    return Promise.reject(new SendRefusedError('the post office is shut', { canClear: true }));
+    return Promise.reject(
+      new SendRefusedError('the post office is shut', { changed: 'nothing', canClear: true }),
+    );
   };
 
   const first = await ctx.start('nixie.db', 1000);

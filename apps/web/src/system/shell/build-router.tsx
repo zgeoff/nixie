@@ -62,7 +62,7 @@ const homeRoute = createRoute({
 });
 
 // The system's own pages, then each module's, in the order the build lists the modules.
-export function buildRouter(context: RouterContext, modules: readonly WebModule[]) {
+export function buildRouter(context: RouterContext, modules: readonly WebModule<string>[]) {
   const moduleRoutes: AnyRoute[] = modules.flatMap((module) => [
     ...(module.routes?.(rootRoute) ?? []),
   ]);

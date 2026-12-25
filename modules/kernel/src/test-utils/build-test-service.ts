@@ -1,4 +1,4 @@
-import { useKey } from '../feature-kit/use-key.ts';
+import { serviceUseMark } from '../feature-kit/service-use-mark.ts';
 import type {
   Feature,
   InstalledUse,
@@ -85,7 +85,7 @@ function buildTestUse<S extends Scope>(
   return {
     service,
     ...(runsOn === undefined ? {} : { runsOn }),
-    [useKey]: {
+    [serviceUseMark]: {
       bind: (binding) => {
         held.binding = binding;
 

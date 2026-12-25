@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { YouContext } from '../actors/you-context.ts';
 import { openBrowserSocket } from '../connections/open-browser-socket.ts';
-import { describeCallError } from '../errors/describe-call-error.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
 import { browserPageView } from '../live/browser-page-view.ts';
 import { LiveProvider } from '../live/live-provider.tsx';
 import { BrowserLockContext } from '../lock/browser-lock-context.ts';
@@ -33,7 +33,7 @@ export interface SignedInAppProps {
   readonly lock: BrowserLock;
 
   // the content modules this build includes, in the order the bar lists them
-  readonly modules: readonly WebModule[];
+  readonly modules: readonly WebModule<string>[];
 
   // the time in epoch milliseconds, from the clock the entry point passes in
   readonly now: () => number;
@@ -41,6 +41,7 @@ export interface SignedInAppProps {
   // the actor this session acts as
   readonly you: Actor;
   readonly sessionID: string;
+  readonly sessionSignal: AbortSignal;
 
   // whether you signed in on this page just now, so nixie offers to add a passkey
   readonly isNewlySignedIn?: boolean;
@@ -75,7 +76,7 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
       page.hasEnded = true;
 
       if (!page.isSigningOut) {
-        clearPage(describeCallError(new ORPCError('UNAUTHORIZED')));
+        clearPage(describeRequestError(new ORPCError('UNAUTHORIZED')));
       }
     };
 
@@ -111,6 +112,8 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
             onTimeout();
           }
         }, delayMs),
+      startLastingTimer: startPlatformTimer,
+      sessionSignal: props.sessionSignal,
     };
 
     const queryClient = new QueryClient({

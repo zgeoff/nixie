@@ -4,15 +4,16 @@ import { useCallback, useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { runRead } from '../../system/act/run-read.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { FileFilter } from './file-filter.tsx';
 import { FileTile } from './file-tile.tsx';
 import { OlderFiles } from './older-files.tsx';
-import { readFilesPage } from './read-files-page.ts';
 import type { FileKind } from './types.ts';
+import { useFileMarks } from './use-file-marks.ts';
 
 export interface FilesPageProps {
   readonly kind: FileKind | undefined;
@@ -49,7 +50,7 @@ export function FilesPage(props: FilesPageProps): ReactNode {
   const listed = useInfiniteQuery({
     queryKey: [...buildOperationKey('files.list'), 'pages', kind ?? 'all'],
     queryFn: (context) =>
-      readFilesPage(nixie, {
+      runRead(nixie, 'files.list', {
         limit: pageSize,
         ...(kind === undefined ? {} : { kind }),
         ...(context.pageParam === null ? {} : { after: context.pageParam }),
@@ -64,7 +65,9 @@ export function FilesPage(props: FilesPageProps): ReactNode {
     void fetchNextPage();
   }, [fetchNextPage]);
 
-  const parts = listed.data?.pages ?? [];
+  const pages = listed.data?.pages.map((part) => part.files) ?? [];
+  const files = pages.flat();
+  const marks = useFileMarks(pages);
   const isListFailed = listed.isError && !listed.isFetchNextPageError;
 
   return (
@@ -75,7 +78,7 @@ export function FilesPage(props: FilesPageProps): ReactNode {
       {listed.isPending ? <p className={pageStyles.muted}>Loading the files…</p> : null}
       {isListFailed ? (
         <p role="alert">
-          The files did not load. {describeCallError(listed.error)}{' '}
+          The files did not load. {describeRequestError(listed.error)}{' '}
           <button
             className={pageStyles.button}
             onClick={() => {
@@ -87,26 +90,24 @@ export function FilesPage(props: FilesPageProps): ReactNode {
           </button>
         </p>
       ) : null}
-      {listed.isSuccess && !listed.hasNextPage && parts.every((part) => part.files.length === 0) ? (
+      {listed.isSuccess && !listed.hasNextPage && files.length === 0 ? (
         <p className={pageStyles.muted}>{describeEmpty(kind)}</p>
       ) : null}
       <ul aria-label="Files" className={grid}>
-        {parts.flatMap((part) =>
-          part.files.map((file) => (
-            <FileTile
-              file={file}
-              isSent={part.sent.has(file.file)}
-              key={file.file}
-              onForgotten={setMayLeaveQuotes}
-            />
-          )),
-        )}
+        {files.map((file) => (
+          <FileTile
+            file={file}
+            key={file.file}
+            mark={marks.get(file.file) ?? null}
+            onForgotten={setMayLeaveQuotes}
+          />
+        ))}
       </ul>
       {listed.hasNextPage ? (
         <OlderFiles
           error={listed.isFetchNextPageError ? listed.error : null}
           isReading={listed.isFetching}
-          key={`${kind ?? 'all'}-${String(parts.length)}`}
+          key={`${kind ?? 'all'}-${String(pages.length)}`}
           onLoad={loadOlder}
         />
       ) : null}
@@ -116,8 +117,12 @@ export function FilesPage(props: FilesPageProps): ReactNode {
 
 function describeEmpty(kind: FileKind | undefined): string {
   return match(kind)
-    .with(undefined, () => 'nixie keeps no files.')
-    .with('image', () => 'No images here.')
-    .with('other', () => 'No other files here.')
+    .with(
+      undefined,
+      () =>
+        'No files yet. Files appear here when nixie runs code that writes them, copies one off the computer or saves an attachment.',
+    )
+    .with('image', () => 'No images match.')
+    .with('other', () => 'No other files match.')
     .exhaustive();
 }

@@ -7,8 +7,8 @@ export const tapAnswer = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('needs-tap'),
 
-    // recent takes a tap or the ten minutes after one, and fresh a tap of its own.
-    level: z.enum(['recent', 'fresh']),
+    // recent takes a tap or the ten minutes after one, and every-time a tap of its own.
+    level: z.enum(['recent', 'every-time']),
 
     // False sends the page to add a passkey first.
     hasPasskey: z.boolean(),

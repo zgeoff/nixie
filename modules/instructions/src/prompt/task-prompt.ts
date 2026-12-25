@@ -44,14 +44,15 @@ A message from another task, in a \`<system-message type="task-messages">\` elem
 
 const ONE_RUN = {
   'task.asks': 'your brief',
-  'task.endSentences': 'A turn that ends with no text ends the task with no report.',
+  'task.endSentences':
+    "When all that's left is an approval you wait for, end your turn: the task stays open, and a message brings you the answer. Otherwise, a turn that ends with no text ends the task with no report.",
 };
 
 // A task that rests between runs reads each new message in its next run.
 const RESTING_RUN = {
   'task.asks': 'your brief or the latest message',
   'task.endSentences':
-    'Your final answer ends this run of your task. A message that comes for you after that waits for your next run, where you report again when its work is done. A turn that ends with no text ends this run with no report.',
+    "When all that's left is an approval you wait for, end your turn: this run of your task stays open, and a message brings you the answer. Otherwise, your final answer ends this run of your task. A message that comes for you after that waits for your next run, where you report again when its work is done. A turn that ends with no text ends this run with no report.",
 };
 
 // A task's report always goes back to the conversation that started it, so the sentence that would

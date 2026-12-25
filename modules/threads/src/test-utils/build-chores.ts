@@ -76,9 +76,9 @@ export function buildChores(options: ChoresOptions) {
   const kit = defineFeature<ChoresTables>()({
     name: 'chores',
     subjects: {
-      chore: { shortIDPrefix: 'cho' },
-      run: { shortIDPrefix: 'crn' },
-      heard: { shortIDPrefix: 'chd' },
+      chore: { shortIDPrefix: 'cho', forget: 'plain' },
+      run: { shortIDPrefix: 'crn', forget: 'plain' },
+      heard: { shortIDPrefix: 'chd', forget: 'plain' },
     },
     migrations: [
       {
@@ -257,6 +257,7 @@ export function buildChores(options: ChoresOptions) {
             kind: 'chores.created',
             subject: chore,
             clear: { isOngoing },
+            copies: [],
             payload: { brief: input.brief },
           });
 

@@ -39,7 +39,7 @@ const OFFERS = {
 export function buildClock(options: ClockOptions = {}) {
   const kit = defineFeature<object>()({
     name: 'clock',
-    subjects: { timer: { shortIDPrefix: 'clk' } },
+    subjects: { timer: { shortIDPrefix: 'clk', forget: 'plain' } },
     migrations: [],
     uses: {
       threads: threads.messages.use({ rang }),
@@ -60,6 +60,7 @@ export function buildClock(options: ClockOptions = {}) {
           await tx.append({
             kind: 'clock.cancelled',
             subject: { type: 'clock.timer', id: wait.waitID },
+            copies: [],
             payload: { at: wait.match === undefined ? 'forgotten' : MATCH.parse(wait.match).at },
           });
         },

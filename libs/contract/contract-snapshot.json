@@ -1109,7 +1109,7 @@
               },
               "level": {
                 "type": "string",
-                "enum": ["recent", "fresh"]
+                "enum": ["recent", "every-time"]
               },
               "hasPasskey": {
                 "type": "boolean"

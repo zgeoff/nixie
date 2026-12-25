@@ -1,4 +1,4 @@
-import { useKey } from '@heynixie/kernel';
+import { serviceUseMark } from '@heynixie/kernel';
 import { attachKey } from './attach-key.ts';
 import type { Attachable, FilesPorts } from './attach-key.ts';
 import { FILES_SERVICE } from './constants.ts';
@@ -11,7 +11,7 @@ interface FilesBinding {
 
 export interface FilesUse extends Attachable {
   readonly service: typeof FILES_SERVICE;
-  readonly [useKey]: { readonly bind: (binding: FilesBinding) => () => void };
+  readonly [serviceUseMark]: { readonly bind: (binding: FilesBinding) => () => void };
 }
 
 // The files a feature stages, saves and opens. List the result in the feature's uses.
@@ -48,7 +48,7 @@ export function createFilesUse(): Files & FilesUse {
 
       return use.ports.readOwn(context, use.feature, fileID);
     },
-    [useKey]: {
+    [serviceUseMark]: {
       bind: (binding) => {
         installed.feature = binding.feature;
 

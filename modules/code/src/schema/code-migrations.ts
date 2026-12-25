@@ -60,4 +60,12 @@ export const CODE_MIGRATIONS: readonly Migration[] = [
       await sql`CREATE INDEX code_sends_file ON code_sends (file_id)`.execute(db);
     },
   },
+  {
+    name: 'mark-kept-streams',
+    up: async (db) => {
+      await sql`ALTER TABLE code_outputs ADD COLUMN is_stream INTEGER NOT NULL DEFAULT 0`.execute(
+        db,
+      );
+    },
+  },
 ];

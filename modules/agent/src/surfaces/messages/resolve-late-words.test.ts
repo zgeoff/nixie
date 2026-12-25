@@ -53,9 +53,9 @@ async function setupTest() {
               nowMs: Date.parse('2027-06-01T09:00Z'),
             }),
             faults: createWordingFaults(() => {}),
-            tools: createToolWords({ findOperation: () => null, log: () => {} }, {}),
+            tools: createToolWords({ findListing: () => null, log: () => {} }, {}),
             options: {
-              threadNames: () => Promise.reject(new Error('a late result names no thread')),
+              readThreadNames: () => Promise.reject(new Error('a late result names no thread')),
               ownerName: 'Robin',
             },
           },

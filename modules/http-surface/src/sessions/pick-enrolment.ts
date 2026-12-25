@@ -23,7 +23,7 @@ export function pickEnrolment(result: WireActionResult | Diverged): Enrolment {
         return { kind: 'invalid-code' };
       }
 
-      throw new Error('devices.enrol refused what the contract let through');
+      throw new Error('the sign-in refused what the contract let through');
     })
     .with(
       { kind: 'asked' },
@@ -39,7 +39,7 @@ export function pickEnrolment(result: WireActionResult | Diverged): Enrolment {
       { kind: 'unreachable' },
       { kind: 'withdrawn' },
       (other) => {
-        throw new Error(`devices.enrol ended ${other.kind}`);
+        throw new Error(`the sign-in ended ${other.kind}`);
       },
     )
     .exhaustive();

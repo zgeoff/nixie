@@ -18,9 +18,6 @@ export interface AppClient {
   // each event after seq, in the order nixie wrote them, until the signal aborts
   readonly followEvents: (seq: number, signal: AbortSignal) => AsyncGenerator<FollowedEvent>;
 
-  // sends the file to the conversation with a message, and answers the file's ID
-  readonly sendUpload: (file: File, text: string) => Promise<string>;
-
   readonly readMessageText: (messageID: string) => Promise<string | null>;
 }
 
@@ -67,23 +64,6 @@ export async function createAppClient(url: string, code: string): Promise<AppCli
           yield toFollowedEvent(live.event);
         }
       }
-    },
-    sendUpload: async (file, text) => {
-      const uploaded = await client.uploadFile(file);
-
-      if (uploaded.kind !== 'uploaded') {
-        throw new Error(`nixie answered ${JSON.stringify(uploaded)}`);
-      }
-
-      const posted = await client.act(
-        'conversation.post',
-        { text, files: [uploaded.fileID] },
-        { clientActionID: crypto.randomUUID() },
-      );
-
-      requireDone(posted);
-
-      return uploaded.fileID;
     },
     readMessageText: async (messageID) => {
       const read = await client.act('conversation.read', { messageID });

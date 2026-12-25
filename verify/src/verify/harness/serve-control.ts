@@ -38,7 +38,6 @@ export function serveControl(
       [routes.logs.path]: makeRouteHandler(routes.logs, handlers.logs),
       [routes.query.path]: makeRouteHandler(routes.query, handlers.query),
       [routes.addReply.path]: makeRouteHandler(routes.addReply, handlers.addReply),
-      [routes.sendUpload.path]: makeRouteHandler(routes.sendUpload, handlers.sendUpload),
       [routes.advanceClock.path]: makeRouteHandler(routes.advanceClock, handlers.advanceClock),
       [routes.advanceToTask.path]: makeRouteHandler(routes.advanceToTask, handlers.advanceToTask),
       [routes.updateSandboxHost.path]: makeRouteHandler(

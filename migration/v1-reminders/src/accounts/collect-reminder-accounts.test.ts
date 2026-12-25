@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { collectReminderPlan } from '../collect-reminder-plan.ts';
+import { collectReminderPlan } from '../plan/collect-reminder-plan.ts';
 import { buildV1ReminderSource } from '../test-utils/build-v1-reminder-source.ts';
 import { collectReminderAccounts } from './collect-reminder-accounts.ts';
 
@@ -59,6 +59,7 @@ test('it accounts for every reminder row of each claimed table, and leaves task 
         definition_hash: 'h2',
         target: 'task',
         trigger: '{}',
+        after: 0,
         hold_slot: null,
         hold_until: null,
       },
@@ -68,6 +69,7 @@ test('it accounts for every reminder row of each claimed table, and leaves task 
         definition_hash: null,
         target: 'task',
         trigger: '{}',
+        after: 0,
         hold_slot: null,
         hold_until: null,
       },
@@ -80,7 +82,9 @@ test('it accounts for every reminder row of each claimed table, and leaves task 
     sourcesCount: 2,
   };
 
-  expect(collectReminderAccounts(source, collectReminderPlan(source))).toStrictEqual({
+  expect(
+    collectReminderAccounts(source, collectReminderPlan(source, { ownerZone: 'UTC' })),
+  ).toStrictEqual({
     reminders: { kind: 'rows', imported: 4, skipped: 0, pending: 0, unrepresentable: 0 },
     reminder_versions: { kind: 'rows', imported: 4, skipped: 1, pending: 0, unrepresentable: 0 },
     reminder_moves: { kind: 'rows', imported: 0, skipped: 0, pending: 0, unrepresentable: 0 },
@@ -103,7 +107,9 @@ test('it counts a left-out reminder and its version as skipped, never as importe
     },
   ]);
 
-  expect(collectReminderAccounts(source, collectReminderPlan(source))).toStrictEqual({
+  expect(
+    collectReminderAccounts(source, collectReminderPlan(source, { ownerZone: 'UTC' })),
+  ).toStrictEqual({
     reminders: { kind: 'rows', imported: 0, skipped: 1, pending: 0, unrepresentable: 0 },
     reminder_versions: { kind: 'rows', imported: 0, skipped: 1, pending: 0, unrepresentable: 0 },
     reminder_moves: { kind: 'rows', imported: 0, skipped: 0, pending: 0, unrepresentable: 0 },

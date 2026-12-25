@@ -53,7 +53,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'conversation.quiet': threads,
     'reminders.set': ['you', ...threads],
     'reminders.list': ['you', ...threads],
-    'reminders.reschedule': ['you', ...threads],
+    'reminders.edit': ['you', ...threads],
+    'reminders.skip': ['you', ...threads],
+    'reminders.snooze': ['you', ...threads],
     'reminders.cancel': ['you', ...threads],
     'memory.remember': ['you', ...threads],
     'memory.edit': ['you', ...threads],
@@ -62,7 +64,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'memory.restore': ['you', ...threads],
     'memory.pin': ['you', ...threads],
     'code.run': ['you', ...coders],
-    'code.send-file': ['you', ...coders],
+    'code.send-file': ['you', ...threads],
 
     // A script reaches what the thread that started it reaches, so it has no column. You start none,
     // because a script works for a thread.
@@ -114,7 +116,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'rules.suggest': [],
 
     // The conversation offers the rules of a task it created. The offer always asks you.
-    'rules.grant-task': ['you', 'conversation'],
+    'rules.grant': ['you', 'conversation'],
 
     // The memory each turn starts with, which no model sees as a tool.
     'memory.context': ['you', 'context'],

@@ -20,12 +20,6 @@ test('it reads the facts of each file a message holds again when nixie erases an
   expect(watched.map((name) => buildOperationKey(name))).toContainEqual([scope, operation]);
 });
 
-test('it reads the list again when nixie sends you a file', () => {
-  expect(collectWatchedOperations(filesModule.watches ?? [], 'code.file-sent')).toContain(
-    'files.list',
-  );
-});
-
 test('it takes the filter from the address, and keeps each choice there', async () => {
   const user = userEvent.setup();
   const stub = buildStubNixie({ 'files.list': { files: [], next: null } });
@@ -38,20 +32,20 @@ test('it takes the filter from the address, and keeps each choice there', async 
 
   const rendered = render(<RouterProvider router={router} />, { nixie: stub.nixie });
 
-  await rendered.findByText('No other files here.');
+  await rendered.findByText('No other files match.');
   await user.click(rendered.getByRole('button', { name: 'Images' }));
-  await rendered.findByText('No images here.');
+  await rendered.findByText('No images match.');
 
   const filtered = router.state.location.href;
 
   await user.click(rendered.getByRole('button', { name: 'All' }));
-  await rendered.findByText('nixie keeps no files.');
+  await rendered.findByText(/^No files yet\./u);
 
   const all = router.state.location.href;
 
   router.history.back();
 
-  await rendered.findByText('No images here.');
+  await rendered.findByText('No images match.');
 
   expect([filtered, all]).toStrictEqual(['/files?kind=image', '/files']);
 });

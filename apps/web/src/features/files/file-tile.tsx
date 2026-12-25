@@ -5,12 +5,12 @@ import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { Thumbnail } from '../../system/files/thumbnail.tsx';
-import { PROGRAM_STAYS_TEXT } from '../../system/forget/constants.ts';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
-import { CODE_RUN_SUBJECT_TYPE, FILE_SUBJECT_TYPE } from './constants.ts';
+import { formatFileName } from '../../system/subjects/format-file-name.ts';
+import { FILE_SUBJECT_TYPE } from './constants.ts';
 import { describeMediaType } from './describe-media-type.ts';
 import { FileFailure } from './file-failure.tsx';
 import { FileOrigins } from './file-origins.tsx';
@@ -19,10 +19,13 @@ import { FullImage } from './full-image.tsx';
 import { isInlineImage } from './is-inline-image.ts';
 import type { NamedFile } from './types.ts';
 import { useFileDownload } from './use-file-download.ts';
+import { useFileOrigins } from './use-file-origins.ts';
 
 export interface FileTileProps {
   readonly file: OutputOf<'files.list'>['files'][number];
-  readonly isSent: boolean;
+
+  // what a module says of the file, such as "Sent to you"
+  readonly mark: string | null;
   readonly onForgotten: (mayLeaveQuotes: boolean) => void;
 }
 
@@ -41,31 +44,29 @@ const nameLine = css({ fontWeight: 'semibold' });
 // One file of the list. Its bytes load only once you open or download it.
 export function FileTile(props: FileTileProps): ReactNode {
   const file = props.file;
-  const label = file.name ?? 'A file whose record is damaged';
-  const isFromRun = file.madeWith?.type === CODE_RUN_SUBJECT_TYPE;
+  const name = formatFileName(file.name);
+  const named = { id: file.file, name };
+  const origins = useFileOrigins(file);
+  const forgetNote = origins.find((origin) => origin.forgetNote !== undefined)?.forgetNote;
   const queryClient = useQueryClient();
   const isCatchingUp = useCatchingUp('files.list');
   const [isForgetting, setForgetting] = useState(false);
 
   return (
-    <li aria-label={label} className={tile}>
-      {file.name !== null && isInlineImage(file.mediaType) ? (
-        <ImagePreview file={{ id: file.file, name: file.name }} />
-      ) : null}
-      <span className={nameLine}>{label}</span>
+    <li aria-label={name} className={tile}>
+      {isInlineImage(file.mediaType) ? <ImagePreview file={named} /> : null}
+      <span className={nameLine}>{name}</span>
       <span className={pageStyles.muted}>
         {describeMediaType(file.mediaType)} · {formatFileSize(file.bytes)}
       </span>
       <span className={pageStyles.muted}>
         Saved <ShownTime atMs={file.savedAtMs} />
       </span>
-      <FileOrigins file={file} />
-      {props.isSent ? <span className={pageStyles.muted}>Sent to you</span> : null}
-      {isFromRun ? (
-        <p className={pageStyles.muted}>
-          Forgetting it forgets the whole code run: its output and every file it wrote.
-        </p>
-      ) : null}
+      <FileOrigins origins={origins} />
+      {props.mark === null ? null : <span className={pageStyles.muted}>{props.mark}</span>}
+      {isForgetting || forgetNote === undefined ? null : (
+        <p className={pageStyles.muted}>{forgetNote}</p>
+      )}
       {isForgetting ? (
         <ForgetConfirmation
           label="Forget this file"
@@ -78,12 +79,11 @@ export function FileTile(props: FileTileProps): ReactNode {
           }}
           question="Forget this file for good? nixie erases its name and its bytes."
           shownBy="files.list"
-          stays={isFromRun ? PROGRAM_STAYS_TEXT : null}
           subject={{ type: FILE_SUBJECT_TYPE, id: file.file }}
         />
       ) : (
         <div className={pageStyles.actions}>
-          {file.name === null ? null : <Download file={{ id: file.file, name: file.name }} />}
+          <Download file={named} />
           <button
             className={pageStyles.button}
             disabled={isCatchingUp}
@@ -122,7 +122,7 @@ function ImagePreview(props: NamedFileProps): ReactNode {
         }}
         type="button"
       >
-        <Thumbnail alt={props.file.name} file={props.file.id} />
+        <Thumbnail alt={props.file.name} fileID={props.file.id} />
       </button>
       {opening > 0 ? (
         <FullImage

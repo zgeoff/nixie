@@ -1,10 +1,7 @@
-import { buildInvalidOutcome } from '@heynixie/agent';
-import type { SurfaceStep, ToolOutcome } from '@heynixie/agent';
+import { buildInvalidOutcome, collectFoundListings } from '@heynixie/agent';
+import type { SurfaceHost, SurfaceStep, ToolOutcome } from '@heynixie/agent';
 import type { Listing } from '@heynixie/kernel';
-import { readTools } from '../list/read-tools.ts';
-import { collectFoundTools } from '../search/collect-found-tools.ts';
 import { FIXED_SEARCH_INPUT, INVALID_SEARCH_TEXT, NO_MATCH_TEXT } from '../search/constants.ts';
-import type { ToolParts } from '../types.ts';
 import { TOOL_CALL_NAME } from './constants.ts';
 
 export interface ToolSearch {
@@ -16,7 +13,7 @@ export interface ToolSearch {
 
 // Finds tools among those the thread is offered now, and answers with how to use each one.
 export async function runToolSearch(
-  parts: ToolParts,
+  host: SurfaceHost,
   step: SurfaceStep,
   asking: ToolSearch,
 ): Promise<ToolOutcome> {
@@ -26,13 +23,16 @@ export async function runToolSearch(
     return buildInvalidOutcome(INVALID_SEARCH_TEXT);
   }
 
-  const offered = await parts.host.read((wired) => readTools(parts.startsLoaded, step, wired));
+  const offered = await host.read((wired) => step.readOffered(wired));
 
-  const found = collectFoundTools(offered, asked.data);
+  const found = collectFoundListings(
+    offered.map((one) => one.listing),
+    asked.data,
+  );
 
   return {
     kind: 'done',
-    text: renderFound(parts, found, asking.held),
+    text: renderFound(host, found, asking.held),
     isError: false,
     sources: [],
     isPrivate: false,
@@ -41,7 +41,7 @@ export async function runToolSearch(
 
 // A tool whose form the model holds comes back as its name alone.
 function renderFound(
-  parts: ToolParts,
+  host: SurfaceHost,
   found: readonly Listing[],
   held: ReadonlySet<string>,
 ): string {
@@ -53,7 +53,7 @@ function renderFound(
 
   const forms = found.map((listing) =>
     isWaiting(listing)
-      ? parts.host.renderForm(listing)
+      ? host.renderForm(listing)
       : `${listing.toolName}: you already have this tool. Call it by its own name.`,
   );
 
