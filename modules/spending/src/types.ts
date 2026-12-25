@@ -125,5 +125,5 @@ export type SpendingTables = SettingsTables<'spending', 'settings'> & {
 export interface SpendingScope {
   readonly name: 'spending';
   readonly tables: SpendingTables;
-  readonly subjects: 'spending.settings' | 'spending.charge' | 'spending.model' | 'spending.rate';
+  readonly subjects: 'spending.settings' | 'spending.charge' | 'spending.request' | 'spending.rate';
 }

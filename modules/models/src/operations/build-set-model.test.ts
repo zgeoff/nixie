@@ -4,11 +4,12 @@ import { secrets } from '@heynixie/secrets';
 import { z } from 'zod';
 import { createModels } from '../create-models.ts';
 import { buildTestProvider } from '../test-utils/build-test-provider.ts';
+import type { OfferedModel } from '../types.ts';
 
 async function setupTest() {
-  const models = createModels({ providers: [buildTestProvider({ id: 'orchard' })] });
+  let models = createModels({ providers: [buildTestProvider({ id: 'orchard' })] });
 
-  const testHost = await startTestHost({
+  let testHost = await startTestHost({
     features: [models.feature],
     services: [secrets.create({ alsoKnown: new Set() })],
     startMs: 1_000_000,
@@ -26,6 +27,18 @@ async function setupTest() {
 
   return {
     act,
+
+    // Starts a release whose list for the provider is another.
+    restartWith: async (listed: readonly OfferedModel[]) => {
+      models = createModels({ providers: [buildTestProvider({ id: 'orchard', models: listed })] });
+
+      testHost = await testHost.restart(
+        [models.feature],
+        [secrets.create({ alsoKnown: new Set() })],
+      );
+
+      await waitForQuiet();
+    },
     readRefusal: async (operation: string, input: object) => {
       const result = await act(operation, input);
 
@@ -90,55 +103,65 @@ test('it takes the space off an ID that you pasted, and keeps one entry for it',
   const offered = await ctx.readOffered();
 
   expect(offered).toMatchObject([
-    { id: 'pear-1', isYours: false, isListed: true },
-    { id: 'thistle-2', contextWindow: 128_000, isYours: true, isListed: false },
+    { id: 'pear-1', isYours: false },
+    { id: 'thistle-2', contextWindow: 128_000, isYours: true },
   ]);
 });
 
-test('it puts your entry in the place of a listed model, price included, until you take it away', async () => {
+test('it refuses a model that the list has, to add it or to take it away', async () => {
   const ctx = await setupTest();
 
-  await ctx.act('models.set-model', {
+  const added = await ctx.readRefusal('models.set-model', {
     provider: 'orchard',
     id: 'pear-1',
     model: { contextWindow: 50_000, efforts: ['low'] },
   });
 
-  const changed = { offered: await ctx.readOffered(), price: await ctx.readPrice('pear-1') };
-
-  await ctx.act('models.choose', { conversation: { provider: 'orchard', model: 'pear-1' } });
-  await ctx.act('models.set-model', { provider: 'orchard', id: 'pear-1', model: null });
-
-  const back = await ctx.readOffered();
-
-  expect({ changed, back }).toMatchObject({
-    changed: {
-      offered: [{ name: 'Pear 1', contextWindow: 50_000, prices: null, isYours: true }],
-      price: null,
-    },
-    back: [{ name: 'Pear 1', contextWindow: 100_000, isYours: false }],
+  const removed = await ctx.readRefusal('models.set-model', {
+    provider: 'orchard',
+    id: 'pear-1',
+    model: null,
   });
+
+  const refusal = { kind: 'is-listed', name: 'The orchard', model: 'pear-1' };
+
+  expect([added, removed]).toStrictEqual([refusal, refusal]);
 });
 
-test('it sends the usual effort, and shows it, once your entry no longer has the one that was chosen', async () => {
+test('it goes by the list, and sends the usual effort, once a release lists a model that you typed in', async () => {
   const ctx = await setupTest();
-
-  await ctx.act('models.choose', {
-    conversation: { provider: 'orchard', model: 'pear-1', effort: 'high' },
-  });
 
   await ctx.act('models.set-model', {
     provider: 'orchard',
-    id: 'pear-1',
-    model: { contextWindow: 50_000, efforts: ['low'] },
+    id: 'thistle-2',
+    model: { contextWindow: 256_000, efforts: ['xhigh'], prices: { input: 9, output: 9 } },
   });
 
-  const model = await ctx.readModel();
-  const shown = await ctx.act('models.read', {});
+  await ctx.act('models.choose', { conversation: { provider: 'orchard', model: 'thistle-2' } });
 
-  expect({ model, shown }).toMatchObject({
-    model: { kind: 'ready', profile: { effort: 'low' } },
-    shown: { value: { conversation: { choice: { effort: 'low' } } } },
+  await ctx.restartWith([
+    {
+      id: 'thistle-2',
+      name: 'Thistle 2',
+      contextWindow: 400_000,
+      efforts: ['medium'],
+      prices: { input: 1, output: 2, cachedInput: 1, cacheWrite: 1, cacheWrite1h: 1 },
+    },
+  ]);
+
+  const model = await ctx.readModel();
+
+  expect({
+    model,
+    price: await ctx.readPrice('thistle-2'),
+    offered: await ctx.readOffered(),
+  }).toMatchObject({
+    model: {
+      contextWindow: 400_000,
+      profile: { provider: 'orchard', model: 'thistle-2', effort: 'medium' },
+    },
+    price: 1,
+    offered: [{ id: 'thistle-2', name: 'Thistle 2', isYours: false }],
   });
 });
 
@@ -161,17 +184,15 @@ test('it refuses to remove a model that a choice names, and removes it once none
 
   const removed = await ctx.readRefusal('models.set-model', removal);
 
-  expect({ used, removed, gone: await ctx.readRefusal('models.set-model', removal) }).toStrictEqual(
-    {
-      used: { kind: 'in-use', model: 'thistle-2' },
-      removed: 'done',
-      gone: { kind: 'no-model', name: 'The orchard', model: 'thistle-2' },
-    },
-  );
+  expect({ used, removed, offered: await ctx.readOffered() }).toMatchObject({
+    used: { kind: 'in-use', model: 'thistle-2' },
+    removed: 'done',
+    offered: [{ id: 'pear-1' }],
+  });
 });
 
 test.each([
-  ['a window that is a slip', { contextWindow: 256, efforts: ['high'] }],
+  ['a window of nothing', { contextWindow: 0, efforts: ['high'] }],
   ['a word that nixie doesn’t know', { contextWindow: 256_000, efforts: ['high'], tokens: 1 }],
   ['no effort', { contextWindow: 256_000, efforts: [] }],
   ['an effort twice', { contextWindow: 256_000, efforts: ['high', 'high'] }],

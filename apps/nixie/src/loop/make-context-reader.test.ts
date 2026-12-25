@@ -423,7 +423,7 @@ test('it shows the model no zone to fill in for a message to a task, and keeps y
 test('it tells the conversation, and no task, that the key it runs on ends soon', async () => {
   const ctx = await setupTest('2027-06-01T00:00:00Z');
 
-  await ctx.useKeyUntil('2027-06-10');
+  await ctx.useKeyUntil('2027-06-04');
   await ctx.post('Good morning.', 'Europe/Lisbon');
 
   await ctx.createTask('Look at the beds', {
@@ -437,7 +437,7 @@ test('it tells the conversation, and no task, that the key it runs on ends soon'
     expect(ctx.countRequestsFor('Look at the beds')).toBe(1);
   });
 
-  const warning = 'The key of OpenRouter works until 2027-06-10.';
+  const warning = 'The key of OpenRouter works until 2027-06-04.';
 
   expect({
     conversation: ctx.readRequests()[0]?.join('\n').split(warning).length,

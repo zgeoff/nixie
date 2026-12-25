@@ -89,13 +89,7 @@ test('it takes the lowest of two budgets of one tool and period, and names each 
   const report = await ctx.convert();
 
   expect(report).toStrictEqual({
-    applied: [
-      { what: 'budgets.low', detail: 'the allowance of web.search for a day' },
-      {
-        what: 'budgets.high',
-        detail: 'left out, because the budget low of the same tool is lower',
-      },
-    ],
+    applied: [{ what: 'budgets.low', detail: 'the allowance of web.search for a day' }],
     pending: [],
     unrepresentable: [
       {
@@ -103,14 +97,18 @@ test('it takes the lowest of two budgets of one tool and period, and names each 
         detail: 'v2 sets no cap on model spending: set one at the provider',
       },
       { what: 'budgets.kettle', detail: 'v2 has no paid tool for tool:kettle.boil' },
+      {
+        what: 'budgets.high',
+        detail: 'left out, because the budget low of the same tool is lower',
+      },
     ],
     accounted: {
       budgets_in_force: {
         kind: 'rows',
         imported: 1,
-        skipped: 1,
+        skipped: 0,
         pending: 0,
-        unrepresentable: 2,
+        unrepresentable: 3,
       },
     },
   });

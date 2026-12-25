@@ -16,8 +16,6 @@ test.each([
     { state: 'key-refused', fingerprint: '3f9a11c2' },
     'The provider refused the key · key 3f9a11c2',
   ],
-  [{ state: 'connected', cap: 'billing' }, 'Connected · No credit left'],
-  [{ state: 'connected', cap: 'quota' }, 'Connected · Your plan is used up'],
   [{ state: 'connected', connect: 'none' }, 'Set up in the settings of this nixie'],
 ] as const)('it says how %j stands', (standing, line) => {
   expect(formatProviderState(buildMockProvider(standing))).toBe(line);

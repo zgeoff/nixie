@@ -70,7 +70,7 @@ const LIMITS_ISSUE =
   "nixie can't read the allowances you set, so every paid tool has stopped. To start them again, save one allowance. All the others then go back to the amounts this app came with, which you see here.";
 
 const CHARGES_ISSUE =
-  "nixie can't read every charge, so the paid tools may have used more than this. It reads them all again when it next starts.";
+  "nixie can't read every charge, so what the paid tools used may be wrong here. It reads them all again when it next starts.";
 
 const REQUESTS_ISSUE =
   "nixie can't read every model request, so the models may have cost more than this. It reads them all again when it next starts.";

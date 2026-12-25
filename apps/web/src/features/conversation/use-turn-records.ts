@@ -37,11 +37,13 @@ export function useTurnRecords(showsRecords: boolean, pages: number): TurnRecord
   const queryClient = useQueryClient();
   const feed = useLiveFeed();
 
+  const query = buildOperationQuery(nixie, 'agent.transcript', {
+    threadID: CONVERSATION_THREAD_ID,
+    ...(showsRecords ? { limit: recordsPerPage * Math.max(pages, 1) } : {}),
+  });
+
   const transcript = useQuery({
-    ...buildOperationQuery(nixie, 'agent.transcript', {
-      threadID: CONVERSATION_THREAD_ID,
-      ...(showsRecords ? { limit: recordsPerPage * Math.max(pages, 1) } : {}),
-    }),
+    ...query,
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
   });
@@ -49,19 +51,30 @@ export function useTurnRecords(showsRecords: boolean, pages: number): TurnRecord
   const records = transcript.data ?? [];
   const trouble = findTurnTrouble(records);
   const refusedActionID = findRefusedAction(records);
-  const latest = useRef({ trouble, refusedActionID });
+  const latest = useRef({ trouble, queryKey: query.queryKey });
 
-  latest.current = { trouble, refusedActionID };
+  latest.current = { trouble, queryKey: query.queryKey };
 
   useEffect(
     () =>
       feed.addReader({
         operation: 'agent.transcript',
-        shouldRead: (event) =>
-          shouldReadTrouble(event, latest.current.trouble) ||
-          shouldReadRefusal(event, latest.current.refusedActionID) ||
-          isRenewal(event) ||
-          (showsRecords && isTurnEvent(event)),
+        shouldRead: (event) => {
+          const queryKey = latest.current.queryKey;
+
+          // A read on its way may bring a refusal that the event ends, and one that landed may not
+          // show on the page yet.
+          const mayShowRefusal =
+            queryClient.isFetching({ queryKey }) > 0 ||
+            findRefusedAction(queryClient.getQueryData(queryKey) ?? []) !== null;
+
+          return (
+            shouldReadTrouble(event, latest.current.trouble) ||
+            shouldReadRefusal(event, mayShowRefusal) ||
+            isRenewal(event) ||
+            (showsRecords && isTurnEvent(event))
+          );
+        },
         read: () => readAgain(queryClient, buildOperationKey('agent.transcript')),
       }),
     [feed, queryClient, showsRecords],
