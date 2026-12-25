@@ -62,28 +62,22 @@ export function notebook(options: NotebookOptions) {
 
 ## What changes from v1, and why
 
-- **The assistant asks you before it forgets a note.** A forget is the one everyday change to the
-  notebook that nothing can bring back. Retiring still never asks.
-- **A link points at something nixie still has.** nixie refuses an ID that it never gave out, and a
-  record you have forgotten.
-- **An addition: a link can point at any record** that the assistant can name, such as a reminder or
-  a task, beside a note, a memory, a moment and a message.
-- **A card that can no longer succeed closes.** When a new link makes another waiting link
-  impossible, nixie withdraws the second card. The other waiting cards about the two notes close
-  with it, and the assistant can ask again.
-- **A card for adding text to the end of a note closes when the note changes.** In v1 it stayed
-  open. The assistant asks again, and an addition without a card still goes through.
+- **The assistant asks you before it forgets a note.** This was asked for. A forget is the one
+  everyday change to the notebook that nothing can bring back. Retiring still never asks.
 - **The history of a note lists its versions without opening them.** Reading one version opens that
   version alone.
-- **One damaged note never hides the others.** It shows in the list as damaged, and you can still
-  forget it.
 
 Everything else stays as in v1. These are easy to miss, and most differ from what v2 does today:
 
 - You can reach a private note. v2 answers `not-found` to you everywhere.
 - A note is private as a whole, with every version it has. v2 keeps the mark on each version.
 - The assistant can edit a retired note, and the note stays retired. v2 refuses the edit.
-- An edit that only adds to the end needs no version, so it never fails because the note changed.
+- An edit that only adds to the end needs no version, so it never fails because the note changed. A
+  card for one stays open when the note changes.
+- A link points at something nixie still has. nixie refuses an ID that it never gave out, a record
+  you have forgotten, and a note that is retired. A retired memory or moment is allowed.
+- A link points at a note, a memory, a moment, or a record of the log such as a message or a tool
+  use.
 - Linking the same two ends again with the same type replaces the reason. v2 refuses the second
   link.
 - A link can start from one item of a checklist.
@@ -101,7 +95,7 @@ Everything else stays as in v1. These are easy to miss, and most differ from wha
 
 - **The lists of orphan notes and of repeated reasons.** Neither names something to fix. A note
   without links is fine, and so are two links with one reason. The setting for how often a reason
-  must repeat goes with them. The "Check" page keeps its list of broken links.
+  must repeat goes with them. This was asked for. The "Check" page keeps its list of broken links.
 
 ## How the app wires it
 
@@ -110,13 +104,18 @@ const notes = notebook({
   isOwner, // in place of assistantActorID. Private means private from you
   threadID: CONVERSATION_THREAD_ID, // NEW: who hears that you forgot a note
   ownerName, // NEW: your name, for that line
-  tellsForgets: true, // NEW: false says nothing
   describeRecord, // NEW: the app's words for another feature's record. Memory takes the same port
   readThreadModel: running.readThreadModel, // the model that wrote a version, for the history
   readZone, // NEW: your time zone, for a note that retires on a date
-  mayBeDisputed: ['memory.item'], // NEW: what 'supersedes' and 'disputes' take beside a note
-  maxNotes: 250, // NEW
-  noteChars: 50_000, // NEW as an option
+  // NEW: what a link may point at beside a note, by the type of its subject. Only a memory can be
+  // superseded or disputed
+  linksTo: {
+    memory: ['memory.item'],
+    moment: ['moments.moment'],
+    event: ['threads.message', 'kernel.action'],
+  },
+  maxNotes: env.NIXIE_NOTEBOOK_MAX_NOTES, // NEW, from the settings file
+  noteChars: env.NIXIE_NOTEBOOK_NOTE_CHARS, // NEW, the same
 });
 
 memory({ readLinksTo: notes.readLinksTo }); // NEW: a recalled fact shows the notes that link to it
@@ -136,6 +135,14 @@ const threads = ['conversation', 'tasks'];
 });
 ```
 
+Two limits stay in the settings file that [deployment](./deployment.md#images-and-settings)
+describes, with v1's meaning and v1's defaults:
+
+```yaml
+notebook_max_notes: 250 # the retired ones count too
+notebook_note_chars: 50000 # the most characters of one text
+```
+
 No starter rule names the notebook. `allow-reads` covers its reads, and `allow-undoable-changes`
 covers every change but a forget. So the assistant's own forget asks you.
 
@@ -147,23 +154,23 @@ every list and count, so an ordinary note never shows that a private one links t
 before a forget is the exception. Any other caller always sees everything, and nixie ignores the
 field.
 
-| Operation                     | Input                                                                         | Gives back                                                                                         | Refuses, in this order                                                                                                                     |
-| ----------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `notebook.write`              | `title`, `body` or `checklist`, `tags`, `isPrivate`, `retireAt` or `retireOn` | `noteID`, `shortID`, `version`                                                                     | `too-long`, `full`                                                                                                                         |
-| `notebook.edit`               | `noteID`, `version`, a text edit, any of the fields above                     | `version`, `isPrivate`                                                                             | `damaged`, `unchanged`, `body-and-changes`, `version-required`, `stale`, `is-checklist`, `no-match`, `many-matches`, `too-long`, `retired` |
-| `notebook.edit-checklist`     | `noteID`, `version`, `changes`                                                | `version`, `isPrivate`, and `added`, the numbers of the new items                                  | `damaged`, `stale`, `not-checklist`, `no-item`, `unchanged`, `too-long`                                                                    |
-| `notebook.read`               | `noteID`, `version`, `part` or `find`, `includeChecked`                       | the note, one part of its text, and its links                                                      | `no-version`, `no-match`, `no-part`                                                                                                        |
-| `notebook.versions`           | `noteID`, `after`                                                             | 50 a page, newest first: number, time, writer, model and length, and `isPrivate`                   |                                                                                                                                            |
-| `notebook.list`               | `tags`, `order`, `include`, `after`                                           | 20 a page, by last edit. `order` is `newest` or `oldest`                                           |                                                                                                                                            |
-| `notebook.find`               | `query`, `by`, `tags`, `include`, `after`                                     | 20 a page, best first, each with its score and the passage that matched, and how it was searched   |                                                                                                                                            |
-| `notebook.link`               | `fromNoteID`, `item`, `to`, `type`, `reason`                                  | `linked`, `replaced` or `unchanged`, and `isPrivate`                                               | `damaged`, `no-item`, `no-target`, `self-link`, `wrong-target`, `reason-required`, `loop`                                                  |
-| `notebook.unlink`             | `fromNoteID`, `item`, `to`, `type`                                            | `unlinked` or `unchanged`                                                                          |                                                                                                                                            |
-| `notebook.walk`               | `noteID`, `hops` from 1 to 3, `types`                                         | up to 200 records and the links between them, and whether it stopped short                         |                                                                                                                                            |
-| `notebook.list-broken-links`  | nothing                                                                       | the first 50 links whose target is forgotten, the oldest edited note first, and how many there are |                                                                                                                                            |
-| `notebook.retire`, `.restore` | `noteID`                                                                      | `retired` or `restored`, or `unchanged`                                                            | `damaged`                                                                                                                                  |
-| `notebook.forget`             | `noteID`, `version`                                                           | `forgotten`                                                                                        | `stale`                                                                                                                                    |
-| `notebook.open-private`       | `noteID`, `version`                                                           | the text, the text before it, and when you last opened the note                                    | `no-version`, `not-private`, `damaged`                                                                                                     |
-| `notebook.list-linking`       | `subject`                                                                     | the notes that link to it. A private one has no title                                              |                                                                                                                                            |
+| Operation                     | Input                                                                         | Gives back                                                                                         | Refuses, in this order                                                                                                          |
+| ----------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `notebook.write`              | `title`, `body` or `checklist`, `tags`, `isPrivate`, `retireAt` or `retireOn` | `noteID`, `shortID`, `version`                                                                     | `too-long`, `full`                                                                                                              |
+| `notebook.edit`               | `noteID`, `version`, a text edit, any of the fields above                     | `version`, `isPrivate`                                                                             | `unchanged`, `body-and-changes`, `version-required`, `stale`, `is-checklist`, `no-match`, `many-matches`, `too-long`, `retired` |
+| `notebook.edit-checklist`     | `noteID`, `version`, `changes`                                                | `version`, `isPrivate`, and `added`, the numbers of the new items                                  | `stale`, `not-checklist`, `no-item`, `unchanged`, `too-long`                                                                    |
+| `notebook.read`               | `noteID`, `version`, `part` or `find`, `includeChecked`                       | the note, one part of its text, and its links                                                      | `no-version`, `no-match`, `no-part`                                                                                             |
+| `notebook.versions`           | `noteID`, `after`                                                             | 50 a page, newest first: number, time, writer, model and length, and `isPrivate`                   |                                                                                                                                 |
+| `notebook.list`               | `tags`, `order`, `include`, `after`                                           | 20 a page, by last edit. `order` is `newest` or `oldest`                                           |                                                                                                                                 |
+| `notebook.find`               | `query`, `by`, `tags`, `include`, `after`                                     | 20 a page, best first, each with its score and the passage that matched, and how it was searched   |                                                                                                                                 |
+| `notebook.link`               | `fromNoteID`, `item`, `to`, `type`, `reason`                                  | `linked`, `replaced` or `unchanged`, and `isPrivate`                                               | `no-item`, `no-target`, `self-link`, `wrong-target`, `reason-required`, `loop`                                                  |
+| `notebook.unlink`             | `fromNoteID`, `item`, `to`, `type`                                            | `unlinked` or `unchanged`                                                                          |                                                                                                                                 |
+| `notebook.walk`               | `noteID`, `hops` from 1 to 3, `types`                                         | up to 200 records and the links between them, and whether it stopped short                         |                                                                                                                                 |
+| `notebook.list-broken-links`  | nothing                                                                       | the first 50 links whose target is forgotten, the oldest edited note first, and how many there are |                                                                                                                                 |
+| `notebook.retire`, `.restore` | `noteID`                                                                      | `retired` or `restored`, or `unchanged`                                                            |                                                                                                                                 |
+| `notebook.forget`             | `noteID`, `version`                                                           | `forgotten`                                                                                        | `stale`                                                                                                                         |
+| `notebook.open-private`       | `noteID`, `version`                                                           | the text, the text before it, and when you last opened the note                                    | `no-version`, `not-private`                                                                                                     |
+| `notebook.list-linking`       | `subject`                                                                     | the notes that link to it. A private one has no title                                              |                                                                                                                                 |
 
 A refusal is an object such as `{ kind: 'stale', version: 4 }`, and its words say what to do next.
 Each operation that takes a `noteID` first refuses `not-found`. `stale` gives the current version,
@@ -218,7 +225,7 @@ Each change applies to the result of the one before it. When one fails, nothing 
 is the place of the one that failed, from 0. An edit that passes `maxLength` at any point is refused
 as `too-long`, also when a later change would shorten the text again. nixie checks that before it
 builds the longer text, because 50 changes that each double a text would fill its memory. A note
-passes 50,000. `body-and-changes` covers a `body` beside `changes` or `append`.
+passes `noteChars`. `body-and-changes` covers a `body` beside `changes` or `append`.
 
 ### Checklists
 
@@ -251,21 +258,22 @@ An item is never removed, only checked. The assistant reads a list as Markdown, 
 {
   fromNoteID: noteID,
   item: 4, // optional: one item of a checklist
-  to: field.subject(), // any type. The model writes a short ID
+  to: field.subject(), // a type in linksTo, or a note. The model writes a short ID
   type: 'supersedes' | 'disputes' | 'part-of' | 'cites' | 'related',
   reason: 'both plan the same bed', // one line, and 'related' needs it
 }
 
 // In check, and again in apply, because the target can be forgotten while a card waits
+// A retired note is no target either
 if ((await tx.readSubjectState(to)) !== 'present') return refuse({ kind: 'no-target' });
 ```
 
 - Two links are the same link when `fromNoteID`, `item`, `to` and `type` match.
 - A link changes no version, so it never makes a waiting edit stale.
 - `part-of` points at a note, and nixie refuses one that would close a loop. `supersedes` and
-  `disputes` point at a note or a type in `mayBeDisputed`. `cites` and `related` take any type.
-- `uses` names both ends. After a new `part-of` link, `apply` calls `tx.withdrawQuestions` for both.
-  A loop through a longer chain is refused when you say yes.
+  `disputes` point at a note or a memory. `cites` and `related` take each type in `linksTo` too.
+- nixie checks for a loop when the assistant asks, and again when you say yes. A link that another
+  one made impossible while its card waited is refused then.
 - Unlinking works on a target that is forgotten, so the assistant can clear a broken link.
 
 ### Impact and cards
@@ -311,10 +319,9 @@ await you.act('notebook.open-private', { noteID });
 - When the assistant reads any note, `notebook.read` records `notebook.note-read` in the same way.
   The answer's `readAtMs` is the time before this one, or null the first time.
 - A repeat of the same "Open" request, after a lost connection, moves the mark once.
-- An edit, a link, a list of versions and a read of a damaged note say in `isPrivate` whether they
-  touched a private note, because the activity page folds the words of an action by its output. A
-  walk that met a forgotten note is folded too, because the reason of a link to it may be about a
-  private note.
+- An edit, a link and a list of versions say in `isPrivate` whether they touched a private note,
+  because the activity page folds the words of an action by its output. A walk that met a forgotten
+  note is folded too, because the reason of a link to it may be about a private note.
 - An output that holds a private note is private, through `isPrivate(input, output)`, so the
   activity page folds it too.
 
@@ -366,8 +373,7 @@ interface LinkRow { // notebook_links
   the table. A note is found by its title, its tags, its text and its checklist.
 - The projection copies `isPrivate` and the date to retire from the sealed fields to the row. It
   clears the date when it applies a retired event, so a rebuild gives the same rows.
-- `retireDue` looks each minute, with `runsWhileHeld: true`. It retires each due note and withdraws
-  the note's cards.
+- `retireDue` looks each minute, with `runsWhileHeld: true`. It retires each due note.
 - An edit that leaves out `retireAt` takes the date from the row, never from the version before it.
   A restored note would otherwise retire again. `setAtMs` is when the assistant gave the date, so
   giving a restored note its old date again still counts as a change.
@@ -399,7 +405,7 @@ const readText = kit.readPort(
     if (!action.holds('notebook.read', [note])) return 'not-allowed';
 
     // The whole current version as Markdown, checked items too: { subject, text, isPrivate }.
-    // null when it is unknown, forgotten or damaged, and when you ask for a private one
+    // null when it is unknown or forgotten, and when you ask for a private one
     return readWholeNote(tx, note, action);
   },
 );
@@ -413,6 +419,7 @@ type DescribeRecord = WiredReadPort<
 
 // a memory:  'greenhouse vent hours', its gist
 // a message: 'you, 3 May 14:02: "Can you order the seed…"'
+// an action:  'a web_fetch result', with the name of the tool
 // a thread:  'the conversation', or the task's name, for the writer of a version
 ```
 
@@ -480,19 +487,16 @@ The assistant hears nothing about a note that it forgot itself.
 
 ## When something interrupts
 
-| What happens                               | What the notebook does                                                                                                                            |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| You forget a note                          | Its versions, its own links and its row go, its cards are withdrawn, and results that showed it are erased                                        |
-| You forget what a note links to            | The link stays and reads as gone, until the assistant unlinks it                                                                                  |
-| All of nixie is paused, or was off         | A due note still retires during a pause, and at the next start after nixie was off                                                                |
-| A note changes while its edit waits on you | Every card about the note is withdrawn, and the assistant can ask again                                                                           |
-| Search by meaning isn't ready              | Search uses words alone, and the result says so                                                                                                   |
-| A note can't be read                       | `list` and `read` give `{ kind: 'damaged', noteID }`, with `isPrivate` from `read`, and `find` leaves it out. Only a forget works on it, as below |
-| A link's reason can't be read              | The link shows and its reason is marked as damaged                                                                                                |
-| The same request comes twice               | It writes once, under the action's key                                                                                                            |
-
-A damaged note refuses each change to its text or its state, a link from one of its items, and
-"Open". Each answers `damaged`, and `retireDue` skips the note. You can still forget it.
+| What happens                               | What the notebook does                                                                                                 |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| You forget a note                          | Its versions, its own links and its row go, its cards are withdrawn, and results that showed it are erased             |
+| You forget what a note links to            | The link stays and reads as gone, until the assistant unlinks it                                                       |
+| All of nixie is paused, or was off         | A due note still retires during a pause, and at the next start after nixie was off                                     |
+| A note changes while its edit waits on you | The card stays. When you say yes, an edit that names a version is refused as `stale`, and an addition to the end lands |
+| Search by meaning isn't ready              | Search uses words alone, and the result says so                                                                        |
+| A note can't be read                       | It reads as unknown, so each operation answers `not-found`, and `retireDue` skips it                                   |
+| A link's reason can't be read              | The link shows and its reason is marked as damaged                                                                     |     | The same |
+| request comes twice                        | It writes once, under the action's key                                                                                 |
 
 ## How it's built
 
@@ -521,9 +525,11 @@ These v1 tests hold the behaviour to carry over:
 Add these tests:
 
 - A link to a message that never existed is refused.
-- Two cards wait for `part-of` links in opposite directions. Saying yes to one closes the other.
+- Two cards wait for `part-of` links in opposite directions. After you say yes to one, a yes to the
+  other is refused as `loop`.
 - A history of three versions takes as many reads of the store as a history of one.
-- A list with one damaged note shows the others.
+- A note changes while the card for an addition to its end waits. Your yes adds the text.
+- A link to a retired note or to a reminder is refused.
 
 Check these in a running nixie with `bun verify`, and add each to the notebook map of the `verify`
 skill:

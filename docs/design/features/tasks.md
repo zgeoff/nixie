@@ -175,7 +175,7 @@ await act('agent.interrupt', { threadID }); // ends the turn that works now
   readTaskName, // the agent: the name of a task's thread
   readTaskContext, // the agent: whether the task has the persona and memory
   readTaskModel, // NEW. models, through buildAgentModel: the model the task asked for, or null
-  readTaskSkills, // NEW. skills: the names a task was given, or 'all' that are switched on
+  readTaskSkills, // NEW. skills: the names a task was given
   runType, // NEW. google: the type of a task run, so it can count those that missed an account
   readOwnNotesGrant, // NEW. memory: whether the task may write facts about the assistant itself
 }
@@ -241,7 +241,7 @@ What isn't listed here is built, and stays as it is.
 {
   report?: 'wake' | 'next-turn' | 'none'; // left out: 'next-turn' with a when, else 'wake'
   model?: string; // a name from the task models you chose
-  skills?: string[]; // left out: every skill. [] is none
+  skills?: string[]; // left out: none
   accounts?: string[]; // left out: each one that the starter may use now. [] is none
   places?: string[]; // where your yes lets its tools send or change something, as in a rule's form
   ownNotes?: true; // it may write facts about the assistant itself in Memory. Only with a when
@@ -258,7 +258,7 @@ What isn't listed here is built, and stays as it is.
 
 // tasks.change
 { taskID; brief?: string; when?: When | null; report?; model?: string | null;
-  actions?: string[] | null; places?: string[]; skills?: string[] | null; accounts?: string[]; context?;
+  actions?: string[] | null; places?: string[]; skills?: string[]; accounts?: string[]; context?;
   ownNotes?: boolean;
   limits?: { turns?: number | null; dollars?: number | null } }
 // → { kind: 'changed', firstAtMs: number | null, rules } // rules as tasks.create gives them
@@ -291,7 +291,7 @@ What isn't listed here is built, and stays as it is.
   limits: { turns: number | null; dollars: number | null };
   reports: 'wake' | 'next-turn' | 'none'; // report is its last report, as in the list
   model: string | null;
-  skills: string[] | null; // null: every skill
+  skills: string[];
   accounts: string[];
   places: string[];
   ownNotes: boolean;
@@ -584,8 +584,7 @@ await parts.work.begin(tx.wired, threadID, {
 
 - The skills and the model stay as the task has them. A skill or a tool that is gone by the next
   start is left out, and the task is told which.
-- What the starter gains later doesn't reach the task, with one exception: a task with no list of
-  skills follows your switches, so a skill that you turn on later reaches it.
+- What the starter gains later doesn't reach the task.
 - Skills keeps a task to its list, through `readTaskSkills`. The list holds names, so the task can
   still read a skill that the assistant writes again under the same name.
 
