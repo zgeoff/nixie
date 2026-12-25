@@ -268,6 +268,22 @@
       "description": "The https address of the search service. https://kagi.com/api/v1 by default.",
       "type": ["string", "null"]
     },
+    "mail_host_poll_interval": {
+      "description": "How often nixie asks the mail service for new mail, such as 1m. 30s by default.",
+      "type": ["string", "null"]
+    },
+    "mail_session_url": {
+      "description": "The https address where the mail service starts. Fastmail's by default.",
+      "type": ["string", "null"]
+    },
+    "wake_rules_window": {
+      "description": "The shortest time between two wakes of one wait for mail, such as 1h. 15m by default.",
+      "type": ["string", "null"]
+    },
+    "wake_rules_reply_expiry": {
+      "description": "How long the reply to a mail wakes the assistant, such as 3d. 7d by default.",
+      "type": ["string", "null"]
+    },
     "proposed_rules_approvals": {
       "description": "How many alike approvals make nixie propose a rule. 3 by default.",
       "type": ["integer", "null"]

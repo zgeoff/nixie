@@ -228,6 +228,22 @@ export const CONFIG_SETTINGS = {
     shape: 'text',
     about: 'The https address of the search service. https://kagi.com/api/v1 by default.',
   },
+  NIXIE_MAIL_HOST_POLL_INTERVAL: {
+    shape: 'text',
+    about: 'How often nixie asks the mail service for new mail, such as 1m. 30s by default.',
+  },
+  NIXIE_MAIL_SESSION_URL: {
+    shape: 'text',
+    about: "The https address where the mail service starts. Fastmail's by default.",
+  },
+  NIXIE_WAKE_RULES_WINDOW: {
+    shape: 'text',
+    about: 'The shortest time between two wakes of one wait for mail, such as 1h. 15m by default.',
+  },
+  NIXIE_WAKE_RULES_REPLY_EXPIRY: {
+    shape: 'text',
+    about: 'How long the reply to a mail wakes the assistant, such as 3d. 7d by default.',
+  },
   NIXIE_PROPOSED_RULES_APPROVALS: {
     shape: 'integer',
     about: 'How many alike approvals make nixie propose a rule. 3 by default.',
