@@ -27,7 +27,7 @@ test.each([
       { kind: 'address', in: ['*.shop.example'] },
     ],
   ],
-])('it picks %s', (_, destinations, places) => {
+] as const)('it picks %s', (_, destinations, places) => {
   expect(pickHeldPlaces(destinations)).toStrictEqual(places);
 });
 
