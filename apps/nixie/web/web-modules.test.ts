@@ -38,13 +38,14 @@ test.each(['time.', 'timers.fired', 'conversation.quiet-', 'screens.removed'])(
 
 test('it reads again each list and record that a forget can take words from, once nixie erases them', () => {
   // The page of the conversation hears of each erase itself. None of the others shows words that a
-  // forget can take: they hold browsers, amounts, settings and marks.
+  // forget can take: they hold browsers, amounts, settings, marks and how nixie's parts are.
   const exempt = new Set<string>([
     'conversation.read',
     'code.read-sent',
     'devices.list',
     'devices.list-passkeys',
     'devices.read-lock',
+    'health.read',
     'images.read-settings',
     'models.read',
     'models.read-sign-in',
