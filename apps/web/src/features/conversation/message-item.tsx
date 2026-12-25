@@ -4,6 +4,7 @@ import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import type { Actors } from '../../system/actors/use-actors.ts';
+import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
@@ -28,8 +29,8 @@ export function MessageItem(props: MessageItemProps): ReactNode {
   const isYours = message.author.kind === 'actor' && message.author.actorID === props.actors.youID;
   const fileView = modules.find((module) => module.FileView !== undefined)?.FileView;
 
-  // kept past the forget that drops its words
-  const [mayLeaveQuotes, setMayLeaveQuotes] = useState(false);
+  // set by a forget on this page, and kept past it, when the message has lost its words
+  const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
 
   if (message.state === 'fresh-start') {
     return <FreshStartLine atMs={message.atMs} />;
@@ -61,8 +62,8 @@ export function MessageItem(props: MessageItemProps): ReactNode {
               )}
               <MessageForgetControl
                 messageID={present.messageID}
-                onForgotten={(mayQuotesStay) => {
-                  setMayLeaveQuotes(mayQuotesStay);
+                onForgotten={(mayLeaveQuotes) => {
+                  setForgotten({ mayLeaveQuotes });
 
                   props.onForgotten(present.messageID);
                 }}
@@ -80,11 +81,12 @@ export function MessageItem(props: MessageItemProps): ReactNode {
           );
         })
         .exhaustive()}
-      {mayLeaveQuotes ? (
+      {forgotten?.mayLeaveQuotes === true ? (
         <p className={muted} role="status">
           {DAMAGED_MAY_LEAVE_QUOTES_TEXT}
         </p>
       ) : null}
+      {forgotten === null ? null : <AfterForgetLines />}
     </li>
   );
 }

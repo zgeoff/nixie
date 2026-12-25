@@ -354,3 +354,18 @@ test.each([
 ])('#isConversationTurn answers $isTurn for a request that $name', (row) => {
   expect(isConversationTurn({ tools: row.tools.map((name) => ({ name })) })).toBe(row.isTurn);
 });
+
+test('it asks for a backup, then reads how the backups are, once a search loaded each tool', () => {
+  const replies = buildScriptedReplies(
+    { text: 'A copy is on its way.', backup: true },
+    { nowMs: () => 0 },
+  );
+
+  expect(replies.map((reply) => getReplyContent(reply, {}))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'backups_stage', limit: 1 } },
+    { name: 'backups_stage', input: {} },
+    { name: 'tool_search', input: { query: 'backups_read', limit: 1 } },
+    { name: 'backups_read', input: {} },
+    'A copy is on its way.',
+  ]);
+});

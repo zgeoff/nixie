@@ -7,6 +7,7 @@ import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -30,7 +31,12 @@ export function ForgetEverything(): ReactNode {
 
   return (
     <>
-      {forgotten === null ? null : <p role="status">nixie forgot {formatCount(forgotten)}.</p>}
+      {forgotten === null ? null : (
+        <>
+          <p role="status">nixie forgot {formatCount(forgotten)}.</p>
+          <AfterForgetLines />
+        </>
+      )}
       <button
         className={pageStyles.button}
         onClick={() => {

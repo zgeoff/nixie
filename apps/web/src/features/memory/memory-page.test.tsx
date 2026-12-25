@@ -160,6 +160,91 @@ test('it forgets everything only on a second press, which says how many items go
   }).toStrictEqual({ before: 0, status: 'nixie forgot 2 items.', after: [{ all: true }] });
 });
 
+test("it shows each module's line after you forget everything", async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'memory.list': {
+      items: [],
+      total: 1,
+      after: null,
+      core: { items: 0, tokens: 0, budgetTokens: 2000 },
+    },
+    'memory.recall': { kind: 'topics', topics: [], total: 0, after: null },
+    'memory.forget': { kind: 'forgotten', itemIDs: ['item-1'] },
+  });
+
+  const rendered = renderWithRouter(<MemoryPage onSearch={() => {}} search={{}} />, {
+    nixie: stub.nixie,
+    modules: [{ name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> }],
+  });
+
+  const ask = await rendered.findByRole('button', { name: 'Forget everything' });
+
+  await user.click(ask);
+  await rendered.findByText(/^Forget everything in memory\?/u);
+
+  const early = rendered.queryByText('The shed keeps a copy for a week.');
+
+  await user.click(rendered.getByRole('button', { name: 'Forget everything for good' }));
+
+  const shown = await rendered.findByText('The shed keeps a copy for a week.');
+
+  expect(early).toBeNull();
+  expect(shown).toBeInTheDocument();
+});
+
+test("it shows each module's line after you forget the items you ticked", async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'memory.recall': {
+      kind: 'topic',
+      lines: [
+        {
+          itemID: 'item-1',
+          shortID: 'm-1',
+          gist: 'bean row',
+          topic: 'Garden',
+          subject: 'owner',
+          isPinned: false,
+          version: 1,
+        },
+      ],
+      total: 1,
+      after: null,
+    },
+    'memory.forget': { kind: 'forgotten', itemIDs: ['item-1'] },
+  });
+
+  const rendered = renderWithRouter(
+    <MemoryPage onSearch={() => {}} search={{ topic: 'Garden' }} />,
+    {
+      nixie: stub.nixie,
+      modules: [{ name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> }],
+    },
+  );
+
+  const box = await rendered.findByRole('checkbox', { name: 'Pick m-1' });
+
+  await user.click(box);
+
+  await user.click(
+    within(rendered.getByRole('group', { name: 'Change the picked items' })).getByRole('button', {
+      name: 'Forget',
+    }),
+  );
+
+  const early = rendered.queryByText('The shed keeps a copy for a week.');
+
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  const shown = await rendered.findByText('The shed keeps a copy for a week.');
+
+  expect(early).toBeNull();
+  expect(shown).toBeInTheDocument();
+});
+
 test('it asks whose the items are before it moves items of more than one kind', async () => {
   const user = userEvent.setup();
 

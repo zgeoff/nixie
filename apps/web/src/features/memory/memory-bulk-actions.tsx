@@ -19,13 +19,13 @@ import type { FailedRow } from './run-each.ts';
 import type { MemoryRow, MemorySubject } from './types.ts';
 import { useRefreshMemory } from './use-refresh-memory.ts';
 
+export type BulkChange = 'move' | 'retire' | 'restore' | 'forget';
+
 export interface MemoryBulkActionsProps {
   // the ticked rows
   readonly rows: readonly MemoryRow[];
-  readonly onDone: () => void;
+  readonly onDone: (change: BulkChange) => void;
 }
-
-type BulkChange = 'move' | 'retire' | 'restore' | 'forget';
 
 interface PickedRows {
   readonly rows: readonly MemoryRow[];
@@ -88,12 +88,12 @@ export function MemoryBulkActions(props: MemoryBulkActionsProps): ReactNode {
           return [];
         })
         .exhaustive(),
-    onSuccess: (left) => {
+    onSuccess: (left, done) => {
       setFailed(left);
       setOpened(null);
 
       if (left.length === 0) {
-        props.onDone();
+        props.onDone(done);
       }
     },
     onSettled: refresh,

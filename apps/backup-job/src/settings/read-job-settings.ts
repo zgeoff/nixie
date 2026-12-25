@@ -19,6 +19,9 @@ export interface JobSettings {
   readonly keys: RepositorySettings;
   readonly retention: Retention;
 
+  // How long the loop waits between two passes.
+  readonly pollMs: number;
+
   // The environment that the storage's own client reads, such as its credentials.
   readonly storageEnv: Readonly<Record<string, string>>;
 }
@@ -81,6 +84,7 @@ export function readJobSettings(
         weekly: given.NIXIE_BACKUP_KEEP_WEEKLY,
         monthly: given.NIXIE_BACKUP_KEEP_MONTHLY,
       },
+      pollMs: given.NIXIE_BACKUP_POLL_SECONDS,
       storageEnv: pickStorageEnv(env),
     },
   };
