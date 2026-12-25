@@ -357,9 +357,10 @@ line in the conversation. The import from v1 works like this:
 - It gives the tools that a skill covers their v2 names, and reports each one that v2 doesn't have.
 - A skill of the assistant's that you undid in v1 comes in as retired by you, so the assistant can't
   restore it.
-- It adds `skills.write` to a rule that allows an edit or a retirement, so that rule allows a plain
-  write too. A v1 rule on a retirement covers bringing a skill back too, so the import adds
-  `skills.restore` to it.
+- It converts none of your rules. When you [translate them](import-from-v1.md#your-rules), name
+  `skills.write` beside an edit or a retirement that a rule allows. The rule then allows a plain
+  write too. Name `skills.restore` beside a retirement, because v1's rule on one covers bringing a
+  skill back.
 
 The steps left:
 
