@@ -6175,12 +6175,15 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Offers {{ owner.name }} one card with the rules that let a task run without asking at each run, and returns the IDs of the rules once they are approved. Use it when tasks_create returns rule changes. It works only for a task that runs more than once and was given its tools by name. A yes writes every rule and a no writes none. The rules cover only that task and end with it, and a rule of {{ owner.name }}'s that denies an action still denies it.
-    // effects: rules.grant-task
-    readonly 'rules.grant-task': {
+    // Offers {{ owner.name }} one card with the rules that let work you set up run without asking at each run, and returns the IDs of the rules once they are approved. Use it when you set up work and the result lists rule changes. It works only for work that runs more than once and was given its tools by name. A yes writes every rule and a no writes none. The rules cover only that work and end with it, and a rule of {{ owner.name }}'s that denies an action still denies it.
+    // effects: rules.grant
+    readonly 'rules.grant': {
       readonly input: {
-        // field: id of tasks.task
-        readonly taskID: string;
+        // field: subject
+        readonly subject: {
+          readonly type: string;
+          readonly id: string;
+        };
       };
       readonly output: {
         readonly rules: readonly string[];
@@ -7119,7 +7122,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Creates a task that works on its own from your brief, and returns its taskID. Its report reaches you as a message after this turn. Use it for work that needs its own context or can run in the background, such as research, and for work that repeats, such as a weekly summary. When an open task may already cover the work, check tasks_list and send the work to it with tasks_message. When the result lists rule changes, the task would ask {{ owner.name }} at each run, so call rules_grant_task to offer the rules on one card. To change when an open task starts, create it again with the same name and brief and a new when; nothing else about it changes.
+    // Creates a task that works on its own from your brief, and returns its taskID. Its report reaches you as a message after this turn. Use it for work that needs its own context or can run in the background, such as research, and for work that repeats, such as a weekly summary. When an open task may already cover the work, check tasks_list and send the work to it with tasks_message. When the result lists rule changes, the task would ask {{ owner.name }} at each run, so call rules_grant with the taskID to offer the rules on one card. To change when an open task starts, create it again with the same name and brief and a new when; nothing else about it changes.
     // effects: tasks.create
     readonly 'tasks.create': {
       readonly input: {

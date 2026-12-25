@@ -10,8 +10,10 @@ export interface MemoryWriterProps {
 // Who wrote the words: you, or nixie, with where and with which model.
 export function MemoryWriter(props: MemoryWriterProps): ReactNode {
   const written = props.written;
-  const subjects = written.threadID === null ? [] : [toWriterSubject(written.threadID)];
-  const [place] = useSubjectNames(subjects);
+  const subject = written.threadID === null ? null : toWriterSubject(written.threadID);
+  const subjects = subject === null ? [] : [subject];
+  const [name] = useSubjectNames(subjects);
+  const place = written.threadID !== null && subject === null ? 'a task' : name;
 
   if (written.writtenBy === null) {
     return null;

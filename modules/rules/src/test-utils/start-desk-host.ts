@@ -35,6 +35,7 @@ export async function startDeskHost(options: DeskOptions = {}) {
   const createParts = () => {
     const rules = createRules({
       maxMandateHours: 24,
+      grants: null,
       readZone: () => Promise.resolve('UTC'),
       ...options,
       consent: {

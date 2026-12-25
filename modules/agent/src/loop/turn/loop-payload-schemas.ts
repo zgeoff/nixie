@@ -25,11 +25,13 @@ const input = z.object({
 });
 
 const jsonObject = z.custom<JsonObject>((value) => isRecord(value) && !Array.isArray(value));
+const catalog = z.object({ text: z.string(), names: z.array(z.string()) });
 
 const toolSpec = z.object({
   name: z.string(),
   description: z.string(),
   inputSchema: jsonObject,
+  catalog: catalog.exactOptional(),
 });
 
 const statusLines = z.array(z.string());

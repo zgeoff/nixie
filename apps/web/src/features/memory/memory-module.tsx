@@ -8,7 +8,7 @@ import { MemoryPage } from './memory-page.tsx';
 import { readMemorySearch } from './read-memory-search.ts';
 import { useMemoryNotes } from './use-memory-notes.tsx';
 
-export const memoryModule: WebModule = {
+export const memoryModule: WebModule<'memory'> = {
   name: 'memory',
   nav: [{ label: 'Memory', to: '/memory' }],
   needs: ['memory.recall'],

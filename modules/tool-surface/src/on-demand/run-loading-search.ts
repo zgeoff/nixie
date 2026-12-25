@@ -1,14 +1,12 @@
-import { buildInvalidOutcome } from '@heynixie/agent';
-import type { SurfaceStep, ToolOutcome, ToolUse } from '@heynixie/agent';
-import { collectFoundTools } from '../search/collect-found-tools.ts';
+import { buildInvalidOutcome, collectFoundListings } from '@heynixie/agent';
+import type { SurfaceHost, SurfaceStep, ToolOutcome, ToolUse } from '@heynixie/agent';
 import { INVALID_SEARCH_TEXT, LOADING_SEARCH_INPUT, NO_MATCH_TEXT } from '../search/constants.ts';
-import type { ToolParts } from '../types.ts';
 import { readRegular } from './read-regular.ts';
 
 // Finds tools among those the thread is offered now, and loads each one that the model doesn't hold.
 // The text names them alone, because the model reads each form with its tools.
 export async function runLoadingSearch(
-  parts: ToolParts,
+  host: SurfaceHost,
   step: SurfaceStep,
   use: Pick<ToolUse, 'input' | 'loaded'>,
 ): Promise<ToolOutcome> {
@@ -18,9 +16,12 @@ export async function runLoadingSearch(
     return buildInvalidOutcome(INVALID_SEARCH_TEXT);
   }
 
-  const offered = await parts.host.read((wired) => readRegular(parts, step, wired));
+  const offered = await host.read((wired) => readRegular(step, wired));
 
-  const found = collectFoundTools(offered, asked.data);
+  const found = collectFoundListings(
+    offered.map((one) => one.listing),
+    asked.data,
+  );
 
   const held = new Set((use.loaded ?? []).map((tool) => tool.name));
 
@@ -42,6 +43,6 @@ export async function runLoadingSearch(
     isError: false,
     sources: [],
     isPrivate: false,
-    ...(fresh.length === 0 ? {} : { loads: parts.host.buildSpecs(fresh) }),
+    ...(fresh.length === 0 ? {} : { loads: host.buildSpecs(fresh) }),
   };
 }

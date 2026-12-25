@@ -4,7 +4,7 @@ import type { ForgetDescription, ReadAct, SubjectRef } from '../../system/module
 export async function describeMemoryCitations(
   subject: SubjectRef,
   read: ReadAct,
-): Promise<ForgetDescription | null> {
+): Promise<ForgetDescription<'memory'> | null> {
   const citing = await read('memory.list-citing', { subject });
 
   if (citing.count === 0) {

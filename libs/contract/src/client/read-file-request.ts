@@ -5,8 +5,8 @@ export interface FileCall {
   readonly fileID: string;
   readonly query: Readonly<Record<string, string>>;
 
-  // the operation that decides the request, and its input, for a headers callback
-  readonly operation: string;
+  // the path of the call, as an oRPC call has one, and its input, for a headers callback
+  readonly path: readonly string[];
   readonly input: unknown;
 }
 
@@ -36,11 +36,11 @@ export async function readFileRequest(
 }
 
 // The link's headers in every form it takes: an object, a Headers, or a callback that works them out
-// per call, which a file request calls with its operation and input.
+// per call, which a file request calls with its path and input.
 async function readHeaders(headers: NixieLinkOptions['headers'], call: FileCall): Promise<Headers> {
   const given =
     typeof headers === 'function'
-      ? await headers({ context: {} }, call.operation.split('.'), call.input)
+      ? await headers({ context: {} }, [...call.path], call.input)
       : headers;
 
   if (given === undefined || given instanceof Headers) {

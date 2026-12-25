@@ -11,7 +11,7 @@ export function toFunctionPath(operation: string): FunctionPath {
 }
 
 function toCamel(name: string): string {
-  return name.replaceAll(/[-.](?<letter>[a-z0-9])/gu, (_match, letter: string) =>
+  return name.replaceAll(/[-.](?<letter>[a-z0-9])/giu, (_match, letter: string) =>
     letter.toUpperCase(),
   );
 }
