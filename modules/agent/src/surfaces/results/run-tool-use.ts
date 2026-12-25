@@ -136,6 +136,10 @@ async function runFound(
     read: host.read,
   });
 
+  if (!('edits' in result) || result.edits === undefined) {
+    return outcome;
+  }
+
   // A step that runs again can read the result of a call that the user changed since.
   const changed = await host.read((wired) =>
     resolveUserEdits(host.words, read.listing.input, result, {
