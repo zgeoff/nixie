@@ -258,7 +258,8 @@ When you ask yourself, there is no thread, and you have every skill in force.
 ### The card for an edit
 
 The sentence and the labels say what happens to the text. You can change each box marked with
-`edit`.
+`edit`. With more than one passage, each label also names its passage, as in "Replace it with
+(passage 2)", so the assistant can tell which box you changed.
 
 ```text
 Replace 1 passage in the instructions of the skill invoice-format

@@ -5,6 +5,8 @@ import { READ_IMPACT } from '../constants.ts';
 import { isCallerMatch } from '../match/is-caller-match.ts';
 import { readWordsZone } from '../policy/read-words-zone.ts';
 import type { RulesScope, RulesTables } from '../schema/rules-tables.ts';
+import { readNoteWriters } from '../tables/read-note-writers.ts';
+import type { NoteWriterDeps } from '../tables/read-note-writers.ts';
 import type { StoredRule } from '../types.ts';
 import {
   MANDATE_LIST_LIMIT,
@@ -17,9 +19,7 @@ import { parseRuleIDs } from './parse-rule-ids.ts';
 import { pickMandateState } from './pick-mandate-state.ts';
 import { toRuleWords } from './to-rule-words.ts';
 
-export interface ListStandingDeps {
-  // your actor's ID, which tells your notes from nixie's
-  readonly you: string;
+export interface ListStandingDeps extends NoteWriterDeps {
   readonly readZone: WiredReadPort<[], string>;
   readonly readActiveRules: (tx: ReadTx<RulesScope>) => Promise<readonly StoredRule[]>;
 }
@@ -58,6 +58,7 @@ export function buildListStanding(
         .execute();
 
       const active = await deps.readActiveRules(tx);
+      const noteWriters = await readNoteWriters(tx, active, deps);
 
       const versions = new Map(written.map((row) => [row.item_id, row.version]));
 
@@ -110,7 +111,7 @@ export function buildListStanding(
             ruling: body.ruling,
             version: rule.version,
             body,
-            ...toRuleWords(body, { zone, writerID: rule.writerID, you: deps.you }),
+            ...toRuleWords(body, { zone, noteBy: noteWriters.get(rule.item.id) }),
           },
         ];
       });
@@ -174,7 +175,10 @@ function collectMandate(
       state,
       expiresAtMs,
       rules: rules.map((rule) =>
-        toRuleWords(rule, { zone: context.zone, writerID: action.actorID, you: context.you }),
+        toRuleWords(rule, {
+          zone: context.zone,
+          noteBy: action.actorID === context.you ? 'you' : 'nixie',
+        }),
       ),
     },
   ];

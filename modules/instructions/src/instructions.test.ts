@@ -796,6 +796,46 @@ test('it stores the words the owner put on the card, with the reason, under the 
   });
 });
 
+test('it names the passage of each box on a card of several, so an edit says which one you changed', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('instructions.edit', {
+    prompt: 'session',
+    part: 'conversation',
+    version: null,
+    body: 'Greet Robin. Wave to Sam.',
+  });
+
+  await ctx.assistant.act('instructions.edit', {
+    prompt: 'session',
+    part: 'conversation',
+    version: 1,
+    changes: [
+      { find: 'Robin', replace: 'Kim' },
+      { find: 'Sam', replace: 'Alex', all: true },
+    ],
+    reason: 'The names changed.',
+  });
+
+  const [card] = await ctx.readCards();
+  const answered = await ctx.approveFirst([{ path: ['changes', 1, 'replace'], value: 'Jo' }]);
+
+  expect({ fields: card?.fields, answered }).toMatchObject({
+    fields: [
+      ['Why', 'The names changed.'],
+      ['Find (passage 1)', 'Robin'],
+      ['Replace it with (passage 1)', 'Kim'],
+      ['Find, everywhere (passage 2)', 'Sam'],
+      ['Replace it with (passage 2)', 'Alex'],
+      ['The text now', 'Greet Robin. Wave to Sam.'],
+    ],
+    answered: {
+      kind: 'done',
+      value: { result: { edits: [{ label: 'Replace it with (passage 2)', value: 'Jo' }] } },
+    },
+  });
+});
+
 test('it lands both of two edits that wait on cards, an addition to the part that the other changes', async () => {
   const ctx = await setupTest();
 

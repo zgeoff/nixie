@@ -2,6 +2,8 @@ import type { InvalidInput, Operation, ReadTx, WiredRead, WiredReadPort } from '
 import { done, invalid, parseImpactPlaces, refuse } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import type { z } from 'zod';
+import type { RuleItems } from '../change/create-rule-items.ts';
+import { pickNoteWriter } from '../change/pick-note-writer.ts';
 import { READ_IMPACT } from '../constants.ts';
 import { toRuleWords } from '../mandate/to-rule-words.ts';
 import { collectRuleIssues } from '../match/collect-rule-issues.ts';
@@ -19,11 +21,13 @@ import { missingSchema, testInputSchema, testOutputSchema } from '../schema/cons
 import type { RulesScope } from '../schema/rules-tables.ts';
 import { readEffects } from '../tables/read-effects.ts';
 import { readListed } from '../tables/read-listed.ts';
+import { readNoteVersions } from '../tables/read-note-versions.ts';
 import type { InstalledNames, RuledAction, StoredRule } from '../types.ts';
 import { collectDraftRules } from './collect-draft-rules.ts';
 
 export interface TestRulesDeps {
   readonly consent: ConsentOptions;
+  readonly items: Pick<RuleItems, 'history' | 'read'>;
   readonly placeLists: Readonly<Record<string, ListKeeper>>;
   readonly readZone: WiredReadPort<[], string>;
   readonly readNames: (wired: WiredRead) => InstalledNames;
@@ -135,11 +139,19 @@ export function buildTestRules(
         })),
       });
 
+      // a new rule has no versions yet
+      const versions = await readNoteVersions(tx, deps.items, drafted.draft.item);
+
+      const noteBy = pickNoteWriter(
+        [...versions, { actorID: draft.writerID, body: draft.body }],
+        consent.you,
+      );
+
       return done({
         current: toTested(decide(stored)),
         draft: {
           ...toTested(decide(drafted.rules)),
-          words: toRuleWords(draft.body, { zone, writerID: draft.writerID, you: consent.you }),
+          words: toRuleWords(draft.body, { zone, noteBy }),
         },
         issues: [
           ...issues,

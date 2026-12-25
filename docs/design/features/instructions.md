@@ -226,10 +226,11 @@ Add to the end of "conversation" in the prompt of the conversation
   Safety                  This change leaves out the safety part.    only when it does
 ```
 
-An edit with changes shows "Find" and "Replace it with" for each. A whole new text shows "New text".
-You can change each box that holds new words. A reset shows the text that goes and the built-in text
-that comes back. The card's `basis` is the prompt's version now, so the card is drawn again after
-any change to it.
+An edit with changes shows "Find" and "Replace it with" for each. With more than one change, each
+label also names its passage, as in "Replace it with (passage 2)", so the assistant can tell which
+box you changed. A whole new text shows "New text". You can change each box that holds new words. A
+reset shows the text that goes and the built-in text that comes back. The card's `basis` is the
+prompt's version now, so the card is drawn again after any change to it.
 
 ### What is stored
 

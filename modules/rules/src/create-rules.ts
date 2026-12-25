@@ -84,19 +84,13 @@ import { writeAnswer } from './suggest/write-answer.ts';
 import { writeOldAnswersDropped } from './suggest/write-old-answers-dropped.ts';
 import { readEffects } from './tables/read-effects.ts';
 import { readListed } from './tables/read-listed.ts';
+import { readNoteWriters } from './tables/read-note-writers.ts';
 import { readRuleRef } from './tables/read-rule-ref.ts';
 import { readWriters } from './tables/read-writers.ts';
-import type { InstalledNames, RuleBody, StoredRule } from './types.ts';
+import type { InstalledNames, ListedRule, RuleBody } from './types.ts';
 import { buildReadLaterTimes } from './waiting/build-read-later-times.ts';
 import { pickWaiting } from './waiting/pick-waiting.ts';
 import type { WaitingRead } from './waiting/pick-waiting.ts';
-
-type ListedRule = StoredRule & {
-  readonly state: 'active' | 'retired';
-
-  // why the rule can't be read, or null
-  readonly damage: string | null;
-};
 
 export interface RulesOptions {
   // the longest a mandate may last
@@ -328,6 +322,7 @@ export function createRules(options: RulesOptions) {
     'rules.list-standing': kit.operation(
       buildListStanding({
         you: consent.you,
+        items,
         readZone,
         readActiveRules: (tx) => readStoredRules(tx, 'active'),
       }),
@@ -349,6 +344,7 @@ export function createRules(options: RulesOptions) {
         const names = readNames(tx.wired);
 
         const mandateIDs = await readRuleMandates(tx, stored);
+        const noteWriters = await readNoteWriters(tx, stored, { you: consent.you, items });
 
         return done(
           stored.map((rule) => ({
@@ -365,7 +361,7 @@ export function createRules(options: RulesOptions) {
             words:
               rule.body === null
                 ? null
-                : toRuleWords(rule.body, { zone, writerID: rule.writerID, you: consent.you }),
+                : toRuleWords(rule.body, { zone, noteBy: noteWriters.get(rule.item.id) }),
             mandateID: mandateIDs.get(rule.item.id) ?? null,
           })),
         );
@@ -424,6 +420,7 @@ export function createRules(options: RulesOptions) {
         placeLists,
         readZone,
         readNames,
+        items,
         readActiveRules: (tx) => readStoredRules(tx, 'active'),
       }),
     ),

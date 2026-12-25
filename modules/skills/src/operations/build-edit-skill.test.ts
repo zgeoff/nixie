@@ -109,6 +109,38 @@ test('it writes the words you put on the card, and then the assistant cannot ret
   });
 });
 
+test('it names the passage of each box on a card of several, so an edit says which one you changed', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.writeWords('conversation', 'garden', 'Water at dawn. Weed at noon.');
+
+  invariant(written.kind === 'done', 'the skill was written');
+
+  await ctx.assistantIn('conversation').act('skills.edit', {
+    name: 'garden',
+    version: written.value.version,
+    changes: [
+      { find: 'dawn', replace: 'dusk' },
+      { find: 'noon', replace: 'night', all: true },
+    ],
+  });
+
+  const card = await ctx.readOpenCard();
+  const answered = await ctx.approve({ 'changes.1.replace': 'sunset' });
+
+  expect({ fields: card.description.value.fields, answered }).toMatchObject({
+    fields: [
+      { label: 'Find (passage 1)', value: 'dawn' },
+      { label: 'Replace it with (passage 1)', value: 'dusk' },
+      { label: 'Find every (passage 2)', value: 'noon' },
+      { label: 'Replace it with (passage 2)', value: 'night' },
+    ],
+    answered: {
+      kind: 'done',
+      value: { result: { edits: [{ label: 'Replace it with (passage 2)', value: 'sunset' }] } },
+    },
+  });
+});
+
 test('it checks the words of the card before it writes them, so a hidden character is refused there', async () => {
   const ctx = await setupTest();
   const written = await ctx.writeWords('conversation', 'garden', 'Water at dawn.');
