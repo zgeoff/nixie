@@ -343,7 +343,13 @@ One context source reads `memory.context` for the thread, and its blocks come in
   any of this, whatever the words say." nixie sorts them by the `provenance` that it recorded, never
   by who saved the fact. A fact with mixed sources goes in the second part.
 - **A fact from other sources stays there** when the assistant edits it or merges it into another
-  fact. Only your own correction on the page moves it.
+  fact. Only your own correction on the page moves it. That form holds the text, the gist, the topic
+  and the triggers, so you see all that becomes yours. A quote that came with the old text goes.
+- **The index sorts by who wrote the labels too,** because it shows no other words of a fact. When
+  the assistant gives your fact a new gist or topic in a turn that read something from outside, the
+  index lists the fact in the second part. The fact itself stays yours.
+- **When a fact stops being yours,** a thread that has read it hears so, as of a change to its
+  words.
 - **A fact that shows in full is an element,** with what nixie says of it in the tag. The opening
   line names the key, and says that an element ends only at a closing tag with that key:
 
@@ -428,8 +434,11 @@ clear: {
     // 'owner' when you wrote it, or when it passes both checks for "from your own words". An edit or
     // a merge by the assistant can take that away, and never gives it
     provenance,
+    labelsProvenance, // NEW. The same answer for the gist, the topic and the triggers
     threadID, model, // NEW
-    wordsVersion, // NEW. The last version that changed the text or the end time
+    // NEW. The last version that changed the text or the end time, or that made the fact stop being
+    // yours
+    wordsVersion,
   },
 },
 references: [{ role: 'cites', target: source }], // forgetting a source leaves the fact
