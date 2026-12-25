@@ -9,12 +9,15 @@ import { openNetwork } from '@heynixie/network';
 import { createPageReader } from '@heynixie/page-reader';
 import { readPageGuest } from '@heynixie/page-reader/test-utils';
 import type { SandboxRuntime } from '@heynixie/sandbox';
-import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import { startStandInGrok } from '@heynixie/speech-xai/test-utils';
+import { readTableRows, throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { pickWebSettings } from '../../start/pick-web-settings.ts';
 import type { NixieWebSettings } from '../../start/pick-web-settings.ts';
 import { systemIDs } from '../../start/system-ids.ts';
+import { signInDevice } from '../../start/test-utils/sign-in-device.ts';
+import { startTestCall } from '../../start/test-utils/start-test-call.ts';
 import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
@@ -50,13 +53,19 @@ export async function startWebJourney(
 
   const requests: string[] = [];
 
-  // What the search provider answers: the hits, or that it wants no search for a while.
-  const found: { hits: readonly object[]; limit: { retryAfterSeconds: number } | null } = {
+  // What the search provider answers once the gate resolves: the hits, or that it wants no search for
+  // a while.
+  const found: {
+    hits: readonly object[];
+    limit: { retryAfterSeconds: number } | null;
+    gate: Promise<void>;
+  } = {
     hits: [],
     limit: null,
+    gate: Promise.resolve(),
   };
 
-  const answerRequest = (request: Request): Response | Promise<Response> => {
+  const answerRequest = async (request: Request): Promise<Response> => {
     const url = new URL(request.url);
 
     const address = `${request.headers.get('host')?.replace(/:\d+$/u, '') ?? ''}${url.pathname}`;
@@ -64,6 +73,8 @@ export async function startWebJourney(
     requests.push(address);
 
     if (url.pathname.endsWith('/search')) {
+      await found.gate;
+
       if (found.limit !== null) {
         return Response.json(
           { error: [{ code: '3', message: 'Slow down' }] },
@@ -84,6 +95,9 @@ export async function startWebJourney(
   stack.defer(() => server.stop(true));
 
   const origins = SITES.map((site) => `http://${site}:${String(server.port)}`);
+  const speech = startStandInGrok({ key: 'plum-plum-plum-plum' });
+
+  stack.defer(() => speech.stop());
 
   // The addresses of each name that the test gives some.
   const names = new Map<string, readonly string[]>();
@@ -95,7 +109,10 @@ export async function startWebJourney(
       localOrigins: origins,
       resolveHost: (host) => Promise.resolve(names.get(host) ?? ['127.0.0.1']),
     }),
-    { 'https://kagi.com': `http://127.0.0.1:${String(server.port)}` },
+    {
+      'https://kagi.com': `http://127.0.0.1:${String(server.port)}`,
+      'https://api.grok.com': speech.url,
+    },
   );
 
   const store = await writeInstalledStore(folder);
@@ -110,14 +127,27 @@ export async function startWebJourney(
 
   const scripted = buildScriptedProvider(replies);
 
+  // The summary of a call asks the same model with no tools, at no fixed time beside the turns.
+  const summaries = buildScriptedProvider([]);
+  const clock = buildJourneyClock(Date.parse('2027-01-04T00:00:00Z'));
+
   const started = await startTestNixie({
     config: { ...store, homeZone: 'UTC', web },
     network,
     deps: {
-      clock: buildJourneyClock(Date.parse('2027-01-04T00:00:00Z')),
+      clock,
       ids: systemIDs,
       log: throwHookFailure,
-      model: { ...buildScriptedModels(), harness: () => scripted.provider },
+      model: {
+        ...buildScriptedModels(),
+        harness: () => ({
+          stream: (request, signal) => {
+            const asked = request.tools.length === 0 ? summaries : scripted;
+
+            return asked.provider.stream(request, signal);
+          },
+        }),
+      },
       pages: { runtime, reader: createPageReader({ image: 'guest:1', guestScript }) },
       code: { runtime, image: CODE_IMAGE },
     },
@@ -162,6 +192,128 @@ export async function startWebJourney(
       pages.set(address, answer);
     },
     script: scripted.push,
+
+    // The speech service, whose sessions hold what a call's tools gave it.
+    speech,
+    scriptSummary: (text: string) => {
+      summaries.push({ text });
+    },
+
+    // Signs a browser in that can call, and gives what starts each of its calls.
+    openPhone: async () => {
+      const signedIn = await signInDevice(nixie, 'Desk');
+
+      await nixie.youOn(signedIn.sessionID).act('calls.connect', { key: 'plum-plum-plum-plum' });
+
+      return { startCall: () => startTestCall(nixie, signedIn.sessionID) };
+    },
+
+    // Waits until the speech service has this many results in all its sessions, and gives the last.
+    waitForCallResult: (count: number) =>
+      waitFor(() => {
+        const result = speech.sessions.flatMap((session) => session.results)[count - 1];
+
+        invariant(result !== undefined, 'the speech service has no such result yet');
+
+        return result;
+      }),
+
+    // Waits until the speech service has said its whole script. A line that is left when a call ends
+    // would answer the next call.
+    waitForScriptEnd: () =>
+      waitFor(() => {
+        invariant(speech.countLeft() === 0, 'the speech service has lines left to say');
+      }),
+
+    // Waits until nixie has told the speech service these words as background, and gives the whole text.
+    waitForTold: (words: string) =>
+      waitFor(() => {
+        const told = speech.sessions
+          .flatMap((session) => session.told)
+          .find((text) => text.includes(words));
+
+        invariant(told !== undefined, `the speech service was not told ${words}`);
+
+        return told;
+      }),
+
+    // Waits until the server has had this many requests.
+    waitForRequests: (count: number) =>
+      waitFor(() => {
+        invariant(requests.length >= count, 'the request has not come yet');
+      }),
+
+    // Approves the one card that waits.
+    approve: async () => {
+      const question = await waitFor(async () => {
+        const open = await nixie.you.act('kernel.questions', { state: 'open' });
+
+        invariant(open.kind === 'done', 'the questions were read');
+
+        const [first] = open.value;
+
+        invariant(first?.description.kind === 'drawn', 'no card waits yet');
+
+        return { id: first.id, version: first.description.version };
+      });
+
+      await act('kernel.answer', {
+        questionID: question.id,
+        choice: 'approve',
+        seenDescriptionVersion: question.version,
+      });
+    },
+
+    // Moves the time forward until no call goes on, as when a browser never comes back to its call.
+    passUntilNoCall: () =>
+      waitFor(async () => {
+        clock.advance(10_000);
+
+        const read = await nixie.you.act('calls.read', {});
+
+        invariant(read.kind === 'done' && read.value.call === null, 'the call still goes on');
+      }),
+
+    // Waits until an action of the operation has ended as refused.
+    waitForRefused: (operation: string) =>
+      waitFor(() => {
+        const isRefused = readTableRows(store.dataPath, 'kernel_actions').some(
+          (row) => row['operation'] === operation && row['state'] === 'refused',
+        );
+
+        invariant(isRefused, `no ${operation} was refused yet`);
+      }),
+
+    // What the client shows of the result of the operation's first action, as JSON.
+    readFirstResult: async (operation: string) => {
+      const action = readTableRows(store.dataPath, 'kernel_actions').find(
+        (row) => row['operation'] === operation,
+      );
+
+      const result = await act('kernel.result', { actionID: action?.['action_id'] });
+
+      return JSON.stringify(result);
+    },
+
+    // The transcript of each page that nixie still holds, and of each link.
+    readKept: () => ({
+      pages: readTableRows(store.dataPath, 'web_pages')
+        .filter((page) => page['is_dropped'] === 0)
+        .map((page) => page['transcript_id']),
+      links: readTableRows(store.dataPath, 'web_links').map((link) => link['transcript_id']),
+    }),
+
+    // Waits until the conversation's model has read these words, in any message.
+    waitForWords: (words: string) =>
+      waitFor(() => {
+        const asked = scripted.requests.find((request) =>
+          JSON.stringify(request.messages).includes(words),
+        );
+
+        invariant(asked !== undefined, `the model has not read ${words}`);
+
+        return JSON.stringify(asked.messages);
+      }),
 
     // Forgets the item that a short ID names, such as pag_4k2p.
     forget: async (shortID: string) => {

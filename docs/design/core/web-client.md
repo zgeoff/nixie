@@ -459,7 +459,6 @@ The vault's module does all of this. The system half of the client knows nothing
   the notebook, such as memory and tasks.
 - **The spans of an unsent message.** The composer can't tell a paste from typing, so a message that
   waits keeps no spans.
-- No feature makes phone calls, so nothing gives `describeLock` or `OnCover`.
 - **A box to write to a task on its page.** The page shows the task and takes no message.
 - No test answers a card on one device while another shows it on screen. One test covers a page that
   was hidden meanwhile.

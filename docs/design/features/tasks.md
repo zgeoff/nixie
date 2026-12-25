@@ -214,14 +214,14 @@ const tasked = createTasks({
 threads.create({ /* … */ wakeLimit: { times: tasked.readWakeLimit, tells: CONVERSATION_THREAD_ID } });
 
 // Who may call what
-'tasks.create': ['you', 'conversation', 'tasks', 'calls'], // 'tasks', for one that was given it by name. NEW: 'calls', once calls are there
+'tasks.create': ['you', 'conversation', 'tasks', 'calls'], // 'tasks', for one that was given it by name
 'tasks.change': ['you', 'conversation'],
 'tasks.stop': ['you', 'conversation', 'tasks', 'host'], // 'tasks', in the same way
-'tasks.list': ['you', 'conversation', 'reader', 'tasks'],
+'tasks.list': ['you', 'conversation', 'tasks', 'calls', 'reader'],
 'tasks.read': ['you', 'conversation', 'host'], // 'host', here and below, for its commands
 'tasks.runs': ['you', 'conversation'],
 'tasks.questions': ['you', 'conversation'],
-'tasks.message': ['conversation'], // these three share the tool name tasks_message
+'tasks.message': ['conversation', 'calls'], // these three share the tool name tasks_message
 'tasks.send': ['tasks'],
 'tasks.post': ['you'],
 'tasks.end': ['tasks'],
@@ -761,7 +761,6 @@ The tasks package and its pages are built. What is left waits for another featur
 1. Pass `accounts` with the first feature that has some, and let the
    [import from v1](import-from-v1.md) carry a task's accounts.
 2. Pass `otherWork` with [coding](coding.md).
-3. Let [calls](calls.md) create a task.
 
 These v1 tests on `main` hold behaviour to carry over:
 

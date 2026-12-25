@@ -121,7 +121,7 @@ One rule holds for every feature:
 | ---------------- | ----------------------------------------------- | ----------- |
 | `nixie`          | the server, the web client and the search model | yes         |
 | `nixie-code`     | the sandbox that the model's code runs in       | yes         |
-| `nixie-computer` | the one lasting desktop, with its browser       | no          |
+| `nixie-computer` | the one lasting desktop, with its browser       | yes         |
 | `nixie-backup`   | the backup job and restic, at a pinned checksum | no          |
 
 - `NIXIE_MODEL_IMAGE` defaults to the Bun image that nixie's own image is built on, by digest,

@@ -1,7 +1,9 @@
 import { AGENT_STORY } from './agent-story.ts';
 import { AGENT_TRANSCRIPT_STORY } from './agent-transcript-story.ts';
 import { BACKUPS_STORY } from './backups-story.ts';
+import { CALLS_STORY } from './calls-story.ts';
 import { CODE_STORY } from './code-story.ts';
+import { COMPUTER_STORY } from './computer-story.ts';
 import { CONVERSATION_STORY } from './conversation-story.ts';
 import { DEVICES_STORY } from './devices-story.ts';
 import { FILES_STORY } from './files-story.ts';
@@ -43,6 +45,7 @@ export const STORY_PARTS: readonly StoryPart[] = [
   IMAGES_STORY,
   IMAGES_LIBRARY_STORY,
   NOTIFICATIONS_STORY,
+  CALLS_STORY,
   THREADS_STORY,
   THREAD_TASKS_STORY,
   AGENT_STORY,
@@ -65,6 +68,7 @@ export const STORY_PARTS: readonly StoryPart[] = [
   TASK_TIMES_STORY,
   TASK_WORK_STORY,
   CODE_STORY,
+  COMPUTER_STORY,
   SCREENS_STORY,
   SCRIPTS_STORY,
   SANDBOXES_STORY,
