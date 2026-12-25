@@ -32,6 +32,12 @@ export interface StubNixie {
   // Answers the operation with this value from the next call on, as nixie does after a change.
   readonly updateValue: <Name extends OperationName>(name: Name, value: OutputOf<Name>) => void;
 
+  // Answers each call of the operation from now on with the value built from its input.
+  readonly updateValueByInput: <Name extends OperationName>(
+    name: Name,
+    buildValue: (input: unknown) => OutputOf<Name>,
+  ) => void;
+
   // The name of each file the page uploaded, in order. Each gets the ID file-1, file-2 and so on.
   readonly uploads: readonly string[];
 
@@ -124,6 +130,8 @@ export function buildStubNixie(
     ),
     ...Object.entries(results),
   ]);
+
+  const valueBuilders = new Map<unknown, (input: unknown) => unknown>();
 
   const uploads: string[] = [];
   const askedTaps: unknown[] = [];
@@ -299,9 +307,14 @@ export function buildStubNixie(
 
       await gates.get(operation);
 
-      const result = became.get(clientActionID) ??
-        answers.get(operation) ?? { kind: 'unreachable', operation };
+      const buildValue = valueBuilders.get(operation);
 
+      const answer =
+        buildValue === undefined
+          ? answers.get(operation)
+          : { kind: 'done', actionID: 'action-stub', value: buildValue(pickField(body, 'input')) };
+
+      const result = became.get(clientActionID) ?? answer ?? { kind: 'unreachable', operation };
       const kind = pickField(result, 'kind');
 
       if (clientActionID !== undefined && kind !== 'needs-tap' && kind !== 'tap-refused') {
@@ -370,6 +383,7 @@ export function buildStubNixie(
       tapAnswer.current = answer;
     },
     updateResult: (name, result) => {
+      valueBuilders.delete(name);
       answers.set(name, result);
     },
     hold: (name) => {
@@ -383,7 +397,11 @@ export function buildStubNixie(
       gates.delete(name);
     },
     updateValue: (name, value) => {
+      valueBuilders.delete(name);
       answers.set(name, { kind: 'done', actionID: 'action-stub', value });
+    },
+    updateValueByInput: (name, buildValue) => {
+      valueBuilders.set(name, buildValue);
     },
   };
 }
