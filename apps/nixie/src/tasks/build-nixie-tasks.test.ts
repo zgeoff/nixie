@@ -152,6 +152,11 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       invariant(chosen.kind === 'done', `the choice ended ${chosen.kind}`);
     },
+    editInstructions: async (input: InputOf<NixieOperations['instructions.edit']>) => {
+      const edited = await readYou().act('instructions.edit', input);
+
+      invariant(edited.kind === 'done', `the edit ended ${edited.kind}`);
+    },
     post: (text: string) => readYou().act('conversation.post', { text }),
     postToTask: (taskID: InputOf<NixieOperations['tasks.post']>['to'], text: string) =>
       readYou().act('tasks.post', { to: taskID, text }),
@@ -1165,6 +1170,52 @@ test("it shows a task the user's own message in an owner element", async () => {
   expect(ctx.readTaskRequests()[0]?.messages.at(-1)).toStrictEqual({
     role: 'user',
     text: expect.stringMatching(/^<owner-message [^>]*>\nLeave out the red one\.\n/u),
+  });
+});
+
+test('it asks a task for a summary in your words once you change that prompt', async () => {
+  const ctx = await setupTest([]);
+
+  const isReader = ctx.isFor('Compare kettles');
+
+  await ctx.editInstructions({
+    prompt: 'compaction',
+    part: 'instruction',
+    version: null,
+    body: 'Sum up for {{ owner.name }} in {{ summary.words }} words.',
+  });
+
+  const readerID = await ctx.createOngoing('Compare kettles', 'Compare three kettles.');
+
+  ctx.script(
+    {
+      text: 'The green one is quietest.',
+      usage: { inputTokens: 190_000, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 10 },
+      when: isReader,
+    },
+    { text: 'The green one won.', when: isReader },
+    { text: 'The blue one is second.', when: isReader },
+    { text: 'Noted.', when: (request) => !isReader(request) },
+    { text: 'Noted again.', when: (request) => !isReader(request) },
+  );
+
+  await ctx.postToTask(readerID, 'Which is quietest?');
+
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(1);
+  });
+
+  await ctx.postToTask(readerID, 'Which is second?');
+
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(3);
+  });
+
+  expect(ctx.readTaskRequests()[1]?.messages.at(-1)).toStrictEqual({
+    role: 'user',
+    text: expect.stringMatching(
+      /^<system-message type="compaction"[^>]*>\nSum up for your human in \d+ words\.\n/u,
+    ),
   });
 });
 
