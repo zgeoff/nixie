@@ -14,7 +14,7 @@ know. On `local`, a stand-in answers in place of the mail service, so no real ma
   can edit the subject and the text, or mark the address known. A mail to a known address goes at
   once, and one to a blocked address never goes.
 - reply: an answer to a mail that the assistant sent starts a turn of the conversation.
-- wait: any other mail does so only when the assistant waits for it.
+- wait: any other mail starts a turn only when the assistant waits for it.
 - attachment: the assistant saves a file from a mail, and can send it on.
 - unsure: when the service never answers a send, nixie looks for the mail there. When it finds none,
   "Did it happen?" in Approvals asks the user.
@@ -28,8 +28,11 @@ know. On `local`, a stand-in answers in place of the mail service, so no real ma
 
 ## How to drive it
 
-Read the stand-in's address and token with `bun verify mail service`, and connect the mailbox. On a
-browser with no passkey, a dialog then opens, so press its button too:
+Drive this map on `local` alone, because on `preview` nixie would ask the real mail service.
+
+Read the stand-in's address and token with `bun verify mail service`, and connect the mailbox with
+them. The values below are the ones that it prints. On a browser with no passkey, a dialog then
+opens, so press its button too:
 
 ```wringer
 bun verify browser goto /mailbox
@@ -41,7 +44,8 @@ bun verify browser click --role button --name 'Add a passkey'
 
 Queue a reply that sends a mail, and send a message as the [chat map](feature-chat.md) says. Then
 queue the reply for the turn that your answer starts, and answer the card as the
-[approvals map](feature-approvals.md) says. `mail service` lists each mail that went, and how often:
+[approvals map](feature-approvals.md) says. Read each mail that went, and how often, with
+`mail service`:
 
 ```wringer
 bun verify action script-reply --tool-calls '{"calls":[{"name":"mail_send","input":{"to":["sam@example.org"],"subject":"Saturday","text":"Does 10 suit you?"}}]}' --text 'The card waits for you.'
@@ -56,7 +60,7 @@ bun verify action deliver-mail --from sam@example.org --subject 'Re: Saturday' -
 bun verify browser snapshot --until-text 'Sam says yes.' --wait-ms 40000
 ```
 
-To wait for a mail that answers none, queue a reply that sets the wait, and send a message. Queue
+To wait for a mail that isn't an answer, queue a reply that sets the wait, and send a message. Queue
 the next reply, then deliver a mail that matches:
 
 ```wringer
@@ -68,11 +72,18 @@ To read a mail or save its file, queue calls to `mail_read` and `mail_save_attac
 mail's ID as `mailID`. Read that ID in the message that woke the turn, with
 `bun verify model input`.
 
-To have a send that nobody answers, make the stand-in lose it, and have the assistant write to a
-known address. Then move the clock three minutes, one at a time, and open `/approvals`:
+To drive a send that the service never answers, make the stand-in lose it, and have the assistant
+write to a known address:
 
 ```wringer
 bun verify action answer-sends --as lost-in-silence
+```
+
+Then move the clock on by one minute, three times. nixie gives up on the send, looks for the mail
+and asks the user one after the other, and each step needs a minute of its own. Open `/approvals`
+for the question. At the end, have the stand-in take mail again:
+
+```wringer
 bun verify action advance-clock --minutes 1
 bun verify action answer-sends --as taken
 ```
@@ -81,6 +92,6 @@ bun verify action answer-sends --as taken
 
 - nixie asks the service for new mail every 30 seconds, so wait that long before you say that a mail
   did not arrive.
-- nixie takes a wrong token without a word, because it sends no request while it connects.
+- nixie accepts a wrong token and shows no error, because it sends no request while it connects.
 - `answer-sends` holds until you set it again, or until `action reset-data`, which empties the
   stand-in's mailbox too.
