@@ -252,6 +252,9 @@ export interface CallParts {
   readonly keys: SecretHandle;
   readonly browsers: Browsers;
 
+  // Aborts as nixie begins to stop, long before a step hears of it.
+  readonly stopping: AbortSignal;
+
   // The calls that the speech model said goodbye on, which end once it has played.
   readonly goodbyes: Set<string>;
   readonly log: Log;

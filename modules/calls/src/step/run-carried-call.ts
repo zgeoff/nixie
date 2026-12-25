@@ -20,7 +20,7 @@ export async function runCarriedCall(
   call: CallRow,
 ): Promise<void> {
   const clock = parts.options.clock;
-  const over = AbortSignal.any([step.interrupted, step.stopped]);
+  const over = AbortSignal.any([step.interrupted, step.stopped, parts.stopping]);
   const tools = openCallTools(parts, step);
 
   const work = new Set<Promise<void>>();

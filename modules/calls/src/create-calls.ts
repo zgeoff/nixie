@@ -7,7 +7,7 @@ import { toTagged } from '@zgeoff/std';
 import { createBrowsers } from './browser/create-browsers.ts';
 import type { BrowserHandlers, BrowserSocket } from './browser/create-browsers.ts';
 import { parseListened } from './browser/parse-listened.ts';
-import { MOST_WAITING_BYTES } from './constants.ts';
+import { HOUR_MS, MOST_WAITING_BYTES } from './constants.ts';
 import { writeCallEnd } from './end/write-call-end.ts';
 import { writeOldRingsEnded } from './end/write-old-rings-ended.ts';
 import { CALL_MESSAGE_TYPES } from './messages/call-message-types.ts';
@@ -80,6 +80,13 @@ export function createCalls(options: CallsOptions) {
 
   const browsers = createBrowsers(options.clock);
 
+  const stopping = new AbortController();
+
+  // One function, so each round of the worker adds the same listener again and the signal keeps one.
+  const abortStopping = (): void => {
+    stopping.abort();
+  };
+
   const parts: CallParts = {
     options,
     settings,
@@ -88,6 +95,7 @@ export function createCalls(options: CallsOptions) {
     asks: kit.uses.asks,
     keys: kit.uses.keys,
     browsers,
+    stopping: stopping.signal,
     goodbyes: new Set(),
     log: options.log,
   };
@@ -121,6 +129,19 @@ export function createCalls(options: CallsOptions) {
         everyMs: 5000,
         runsWhileHeld: true,
         work: (context) => context.write((tx) => writeOldRingsEnded(tx, parts)),
+      }),
+
+      // A step hears of a stop only after the time to finish in, which is as long as a browser waits for
+      // its call. A worker hears of it at once, so the call lets go and comes back with the next start.
+      kit.worker({
+        name: 'hear-stop',
+        everyMs: HOUR_MS,
+        runsWhileHeld: true,
+        work: (context) => {
+          context.closing.addEventListener('abort', abortStopping, { once: true });
+
+          return Promise.resolve();
+        },
       }),
     ],
   });

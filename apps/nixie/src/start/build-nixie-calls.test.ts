@@ -289,6 +289,16 @@ test('it tells the conversation once what you answered to a card, after the call
   });
 });
 
+test('it lets go of a call as nixie begins to stop, and holds the stop up for nothing', async () => {
+  const ctx = await setupTest();
+
+  await ctx.startCall();
+
+  const report = await ctx.nixie.stop({ graceMs: 3000 });
+
+  expect(report).toStrictEqual({ abandoned: [], errors: [] });
+});
+
 test('it ends the call as the browser that carries it signs out', async () => {
   const ctx = await setupTest();
 
