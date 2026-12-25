@@ -1,0 +1,384 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "nixie's settings file",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "data_path": {
+      "description": "The file that holds the store.",
+      "type": ["string", "null"]
+    },
+    "root_key_path": {
+      "description": "The file that holds the root key.",
+      "type": ["string", "null"]
+    },
+    "owner_zone": {
+      "description": "The time zone nixie reads times in until a message of yours brings another, such as Europe/Lisbon. UTC by default.",
+      "type": ["string", "null"]
+    },
+    "owner_name": {
+      "description": "The name the model calls you.",
+      "type": ["string", "null"]
+    },
+    "wake_after": {
+      "description": "How long the conversation is idle before nixie wakes it, such as 15m.",
+      "type": ["string", "null"]
+    },
+    "log_level": {
+      "description": "debug, info, warn or error. info by default.",
+      "type": ["string", "null"]
+    },
+    "port": {
+      "description": "The port that serves the API and the web client.",
+      "type": ["integer", "null"]
+    },
+    "listen": {
+      "description": "The IP address to listen on. This machine alone by default.",
+      "type": ["string", "null"]
+    },
+    "origin": {
+      "description": "The address your browser opens: https, or http on localhost, with no path.",
+      "type": ["string", "null"]
+    },
+    "reader_tokens": {
+      "description": "The file that holds the tokens whose sessions can only read.",
+      "type": ["string", "null"]
+    },
+    "web_dir": {
+      "description": "The folder that holds the web client.",
+      "type": ["string", "null"]
+    },
+    "encoder_dir": {
+      "description": "The folder that holds the search model.",
+      "type": ["string", "null"]
+    },
+    "files_dir": {
+      "description": "The folder that nixie keeps files in.",
+      "type": ["string", "null"]
+    },
+    "backup_dir": {
+      "description": "The folder that nixie shares with the backup job.",
+      "type": ["string", "null"]
+    },
+    "backup_every": {
+      "description": "How often nixie backs itself up, such as 30m, or off. 1h by default.",
+      "type": ["string", "null"]
+    },
+    "request_copies": {
+      "description": "always to keep a copy of each request to the model, or off. off by default.",
+      "type": ["string", "null"]
+    },
+    "request_copies_days": {
+      "description": "How many days nixie keeps each copy: 3, 7 or 30. 7 by default.",
+      "type": ["integer", "null"]
+    },
+    "request_copies_bytes": {
+      "description": "How many bytes the copies may take. 2147483648 by default.",
+      "type": ["integer", "null"]
+    },
+    "request_copies_dir": {
+      "description": "The folder that keeps a copy of each request to the model.",
+      "type": ["string", "null"]
+    },
+    "model_api": {
+      "description": "The API that the first model speaks.",
+      "type": ["string", "null"]
+    },
+    "model": {
+      "description": "The name of the first model.",
+      "type": ["string", "null"]
+    },
+    "model_base_url": {
+      "description": "The address of the model's API.",
+      "type": ["string", "null"]
+    },
+    "model_effort": {
+      "description": "How hard the model thinks.",
+      "type": ["string", "null"]
+    },
+    "model_credential": {
+      "description": "The kind of credential the key file holds.",
+      "type": ["string", "null"]
+    },
+    "model_key_path": {
+      "description": "The file that holds the model's key.",
+      "type": ["string", "null"]
+    },
+    "model_context_window": {
+      "description": "The model's context window in tokens, for a model server of your own.",
+      "type": ["integer", "null"]
+    },
+    "model_within": {
+      "description": "The one private network that the model may answer from, such as 192.168.1.20/32.",
+      "type": ["string", "null"]
+    },
+    "model_sees_pictures": {
+      "description": "yes when the model reads images, or no.",
+      "type": ["string", "null"]
+    },
+    "home_models": {
+      "description": "The model servers of your own, each with an id, a base_url and a model.",
+      "type": ["array", "null"],
+      "items": {
+        "type": "object"
+      }
+    },
+    "key_warn_days": {
+      "description": "How many days before a model's credential ends nixie warns you. 3 by default.",
+      "type": ["number", "null"]
+    },
+    "compaction_threshold": {
+      "description": "The share of the context window at which nixie compacts a thread. 0.8 by default.",
+      "type": ["number", "null"]
+    },
+    "compaction_heads_up": {
+      "description": "The share at which nixie tells the model that a compaction is near. 0.7 by default.",
+      "type": ["number", "null"]
+    },
+    "compaction_summary_tokens": {
+      "description": "How many tokens the summary of a compaction may take. 2000 by default.",
+      "type": ["integer", "null"]
+    },
+    "compaction_recent_tokens": {
+      "description": "How many tokens of the newest messages a compaction keeps whole. 20000 by default.",
+      "type": ["integer", "null"]
+    },
+    "model_calls_per_turn": {
+      "description": "How many requests one turn may send to the model. 100 by default.",
+      "type": ["integer", "null"]
+    },
+    "unanswered_requests": {
+      "description": "How many requests in a row may go unanswered before a turn waits. 3 by default.",
+      "type": ["integer", "null"]
+    },
+    "impd_url": {
+      "description": "The address of the sandbox host. With none, nixie runs with no model.",
+      "type": ["string", "null"]
+    },
+    "impd_token_path": {
+      "description": "The file that holds the sandbox host's token.",
+      "type": ["string", "null"]
+    },
+    "model_image": {
+      "description": "The image that the model's guest runs in. The release sets it.",
+      "type": ["string", "null"]
+    },
+    "code_image": {
+      "description": "The image that the model's code runs in. The release sets it.",
+      "type": ["string", "null"]
+    },
+    "render_image": {
+      "description": "The image that draws previews of your screens. The release sets it.",
+      "type": ["string", "null"]
+    },
+    "screens_package_registry": {
+      "description": "The npm registry that the packages of widgets come from. https://registry.npmjs.org by default.",
+      "type": ["string", "null"]
+    },
+    "projects_project_bytes": {
+      "description": "The most bytes that the files of one widget may take over all its versions. 268435456 by default.",
+      "type": ["integer", "null"]
+    },
+    "projects_total_bytes": {
+      "description": "The most bytes that the files of every widget may take. 4294967296 by default.",
+      "type": ["integer", "null"]
+    },
+    "host_addresses": {
+      "description": "The host's own addresses, which nixie calls only for an origin in local_origins.",
+      "type": ["array", "null"],
+      "items": {
+        "type": "string"
+      }
+    },
+    "egress_deny": {
+      "description": "More addresses or networks that nixie never calls.",
+      "type": ["array", "null"],
+      "items": {
+        "type": "string"
+      }
+    },
+    "local_origins": {
+      "description": "The origins of servers on the host that nixie may call, such as http://localhost:11434.",
+      "type": ["array", "null"],
+      "items": {
+        "type": "string"
+      }
+    },
+    "memory_pinned_core_tokens": {
+      "description": "The most tokens that the pinned facts take. 2000 by default.",
+      "type": ["integer", "null"]
+    },
+    "memory_index_tokens": {
+      "description": "The most tokens that the memory index takes: 3000 or more, or 0 to leave it out. 3000 by default.",
+      "type": ["integer", "null"]
+    },
+    "memory_index_open_topic_items": {
+      "description": "How many facts a topic may hold before it opens folded. 25 by default.",
+      "type": ["integer", "null"]
+    },
+    "memory_index_topic_page": {
+      "description": "How many gists one page of a topic holds. 200 by default.",
+      "type": ["integer", "null"]
+    },
+    "memory_trigger_items": {
+      "description": "The most facts that a turn's text brings up, 20 at most. 3 by default.",
+      "type": ["integer", "null"]
+    },
+    "memory_trigger_min_score": {
+      "description": "The least score by words of a fact that a turn's text brings up. 6.4 by default.",
+      "type": ["number", "null"]
+    },
+    "memory_trigger_min_similarity": {
+      "description": "The least likeness by meaning of a fact that a turn's text brings up, from -1 to 1. 0.57 by default.",
+      "type": ["number", "null"]
+    },
+    "web_fetch_body_bytes": {
+      "description": "The most bytes that nixie reads of a page. 2097152 by default.",
+      "type": ["integer", "null"]
+    },
+    "web_fetch_image_bytes": {
+      "description": "The most bytes of a picture that nixie fetches. 5242880 by default.",
+      "type": ["integer", "null"]
+    },
+    "web_fetch_image_long_edge": {
+      "description": "The most pixels on the long edge of a fetched picture. nixie makes a larger one smaller. 1568 by default.",
+      "type": ["integer", "null"]
+    },
+    "web_fetch_timeout_ms": {
+      "description": "How many milliseconds nixie waits for a page. 15000 by default.",
+      "type": ["integer", "null"]
+    },
+    "web_fetch_redirects": {
+      "description": "How many redirects one fetch follows. 5 by default.",
+      "type": ["integer", "null"]
+    },
+    "web_fetch_text_bytes": {
+      "description": "How many bytes of text one part of a page holds. 20000 by default.",
+      "type": ["integer", "null"]
+    },
+    "web_fetch_link_path_chars": {
+      "description": "How many characters of a link's path its tag shows. 24 by default.",
+      "type": ["integer", "null"]
+    },
+    "web_fetch_page_store_bytes": {
+      "description": "How many bytes of pages nixie keeps for one transcript. 20971520 by default.",
+      "type": ["integer", "null"]
+    },
+    "web_fetch_cache_ms": {
+      "description": "How many milliseconds a stored page answers a new fetch, or 0 for never. 300000 by default.",
+      "type": ["integer", "null"]
+    },
+    "web_fetch_backoff_ms": {
+      "description": "How many milliseconds nixie pauses for a site that asks for a pause and names no time. 30000 by default.",
+      "type": ["integer", "null"]
+    },
+    "web_fetch_backoff_cap_ms": {
+      "description": "The most milliseconds that nixie pauses for a site. 300000 by default.",
+      "type": ["integer", "null"]
+    },
+    "web_fetch_backoff_wait_ms": {
+      "description": "How many milliseconds a fetch waits for a pause to end. 5000 by default.",
+      "type": ["integer", "null"]
+    },
+    "web_fetch_secret_typed_url_covers": {
+      "description": "What an address that you typed with a secret in it allows: redirects for its redirects too, or named_url for that address alone. redirects by default.",
+      "type": ["string", "null"]
+    },
+    "search_daily_call_cap": {
+      "description": "How many web searches nixie makes in one day. 200 by default.",
+      "type": ["integer", "null"]
+    },
+    "search_price_micros": {
+      "description": "What one web search costs, in millionths of a dollar. 12000 by default.",
+      "type": ["integer", "null"]
+    },
+    "search_api_url": {
+      "description": "The https address of the search service. https://kagi.com/api/v1 by default.",
+      "type": ["string", "null"]
+    },
+    "proposed_rules_approvals": {
+      "description": "How many alike approvals make nixie propose a rule. 3 by default.",
+      "type": ["integer", "null"]
+    },
+    "proposed_rules_window_days": {
+      "description": "How many days those approvals may span. 30 by default.",
+      "type": ["integer", "null"]
+    },
+    "proposed_rules_quiet_days": {
+      "description": "How many days nixie waits before it proposes a refused rule again. 30 by default.",
+      "type": ["integer", "null"]
+    },
+    "mandates_max_hours": {
+      "description": "How many hours a mandate may last at most.",
+      "type": ["integer", "null"]
+    },
+    "approvals_defer_default_minutes": {
+      "description": "How many minutes a card waits when you put it off.",
+      "type": ["integer", "null"]
+    },
+    "approvals_defer_evening_at": {
+      "description": "When a card that you put off to the evening comes back, such as 18:00.",
+      "type": ["string", "null"]
+    },
+    "approvals_defer_morning_at": {
+      "description": "When a card that you put off to the morning comes back, such as 08:00.",
+      "type": ["string", "null"]
+    },
+    "approvals_lapse_days_action": {
+      "description": "How many days a card for an action waits for you before it lapses.",
+      "type": ["integer", "null"]
+    },
+    "approvals_lapse_days_skill": {
+      "description": "How many days a card for a skill waits for you before it lapses.",
+      "type": ["integer", "null"]
+    },
+    "approvals_lapse_days_rule_change": {
+      "description": "How many days a card for a change of a rule waits for you before it lapses.",
+      "type": ["integer", "null"]
+    },
+    "approvals_lapse_days_prompt": {
+      "description": "How many days a card for a change of the prompt waits for you before it lapses.",
+      "type": ["integer", "null"]
+    },
+    "outage_notice_minutes": {
+      "description": "How many minutes nixie must have been off before it tells the assistant, when something came due meanwhile. 10 by default.",
+      "type": ["integer", "null"]
+    },
+    "passkey_window_minutes": {
+      "description": "How many minutes one passkey tap counts for. 10 by default.",
+      "type": ["integer", "null"]
+    },
+    "notebook_max_notes": {
+      "description": "How many notes the notebook holds. 250 by default.",
+      "type": ["integer", "null"]
+    },
+    "notebook_note_chars": {
+      "description": "The most characters that one note holds. 50000 by default.",
+      "type": ["integer", "null"]
+    },
+    "display_currency": {
+      "description": "The code of a second currency that nixie shows amounts in, such as EUR.",
+      "type": ["string", "null"]
+    },
+    "rates_url": {
+      "description": "The address that the exchange rates come from. https://api.frankfurter.dev/v1 by default.",
+      "type": ["string", "null"]
+    },
+    "reminders_min_gap_minutes": {
+      "description": "The fewest minutes between two reminders of one series. 15 by default.",
+      "type": ["integer", "null"]
+    },
+    "mcp_listing_timeout_seconds": {
+      "description": "How many seconds a tool server may take to list its tools. 10 by default.",
+      "type": ["integer", "null"]
+    },
+    "mcp_result_text_chars": {
+      "description": "The most characters nixie keeps of the text a server's tool answers. 100000 by default.",
+      "type": ["integer", "null"]
+    },
+    "mcp_tool_overrides": {
+      "description": "What you correct of the tools of your servers, by the name of each, such as garden.water.",
+      "type": ["object", "null"]
+    }
+  }
+}

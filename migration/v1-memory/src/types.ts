@@ -21,6 +21,7 @@ export interface V1VersionRow {
   readonly intent_evidence: string | null;
   readonly origin: string;
   readonly source: string;
+  readonly model: string | null;
   readonly sequence: number;
   readonly recorded_at: number;
   readonly until: number | null;
@@ -92,6 +93,9 @@ export interface V1MemoryRows {
   // the items with an evidence purge v1 has not finished
   readonly purgingItemIDs: ReadonlySet<string>;
 
+  // the versions a finished purge wrote to keep an item's words, by '<itemID>/<version>'
+  readonly bridges: ReadonlySet<string>;
+
   // the key ID of each quoted record, by sequence; null when the record has none
   readonly quotedKeyIDs: ReadonlyMap<number, string | null>;
 
@@ -112,6 +116,10 @@ export interface V1MemorySource {
   readonly openProposals: number;
   readonly openPurges: number;
 
+  // the versions a purge wrote to keep an item's words, which v1 calls the user's, by
+  // '<itemID>/<version>'
+  readonly bridges: ReadonlySet<string>;
+
   // each version's opened text, by '<itemID>/<version>'
   readonly texts: ReadonlyMap<string, Opened<VersionText>>;
 
@@ -125,11 +133,21 @@ interface QuoteCopy {
   readonly quote: string;
 }
 
+// Who first wrote the words of a version, and whether they are the user's own.
+interface ImportedWords {
+  readonly isByOwner: boolean;
+  readonly isOwn: boolean;
+  readonly model: string | null;
+}
+
 export interface ImportedVersion {
   readonly version: number;
   readonly sequence: number;
   readonly atMs: number;
-  readonly isByOwner: boolean;
+
+  // who made the change, which is nixie's clock for a lapse
+  readonly madeBy: 'owner' | 'assistant' | 'system';
+  readonly words: ImportedWords;
   readonly subject: MemorySubject;
   readonly untilMs: number | null;
   readonly citedSequences: readonly number[];

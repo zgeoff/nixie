@@ -14,9 +14,11 @@ import type {
 } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
 import type { MCPSettings } from '@heynixie/mcp';
+import type { MemoryOptions } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelsOptions, RequestCopiesOptions } from '@heynixie/models';
 import type { Network } from '@heynixie/network';
+import type { PageReader } from '@heynixie/page-text';
 import type { LaterTimes, SuggestOptions } from '@heynixie/rules';
 import type { GuestProxies, PersistentKind } from '@heynixie/sandboxes';
 import type { DrawingPage } from '@heynixie/screens';
@@ -27,6 +29,7 @@ import type { NixieCodeRunner } from '../code/build-code-feature.ts';
 import type { NixieRuntime } from '../types.ts';
 import type { NIXIE_ROLES } from './constants.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
+import type { NixieWebSettings } from './pick-web-settings.ts';
 
 export type NixieRole = keyof typeof NIXIE_ROLES;
 
@@ -83,6 +86,12 @@ export interface NixieScripts {
   readonly process: ScriptProcess;
 }
 
+// What reads the text of a page, and the runtime of its sandbox.
+export interface NixiePages {
+  readonly runtime: NixieRuntime;
+  readonly reader: PageReader;
+}
+
 // The runtime of the sandbox that draws, which holds the image under its name.
 interface NixieRenderer {
   readonly runtime: NixieRuntime;
@@ -124,6 +133,9 @@ export interface NixieHostDeps {
 
   // Where the model's scripts replay. Left out, the model gets no execute.
   readonly scripts?: NixieScripts;
+
+  // Where the pages of the web are read. Left out, every fetch refuses and says so.
+  readonly pages?: NixiePages;
 
   // The model folder that search encodes meaning with. Left out, search runs on keywords alone, as
   // install and import need.
@@ -191,6 +203,9 @@ export interface NixiePlanOptions {
   // How long the conversation idles before the clock wakes it. Left out, the clock stays off.
   readonly wakeAfterMs?: number;
 
+  // What web search and fetch run with. Left out, each limit keeps its usual value.
+  readonly web?: NixieWebSettings;
+
   // How long one passkey tap covers what widens access in the same browser. Left out, 10 minutes.
   readonly passkeyWindowMinutes?: number;
 
@@ -206,6 +221,9 @@ export interface NixiePlanOptions {
 
   // How many days before a key's last one the assistant hears of it. 3 when left out.
   readonly keyWarnDays?: number;
+
+  // How much of memory each turn gets. Each one left out takes memory's own default.
+  readonly memory?: NixieMemorySettings;
 
   // How many notes the notebook holds, the retired ones too. Left out, it is 250.
   readonly maxNotes?: number;
@@ -228,6 +246,8 @@ export interface NixiePlanOptions {
   // The same of all widgets together. Left out, it is 4 GiB.
   readonly projectsTotalBytes?: number;
 }
+
+export type NixieMemorySettings = Pick<MemoryOptions, 'pinnedCoreTokens' | 'index' | 'triggers'>;
 
 export interface NixieParts extends NixiePlanOptions, NixieHostDeps {
   // The one way out of nixie. Left out, no work reaches anything, as install and a plan built only to

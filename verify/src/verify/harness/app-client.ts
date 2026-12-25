@@ -83,6 +83,34 @@ export async function createAppClient(url: string, code: string): Promise<AppCli
   };
 }
 
+export interface ReaderClient {
+  readonly readMessageCount: () => Promise<number>;
+  readonly readTaskCount: () => Promise<number>;
+}
+
+// The two reads of a nixie that somebody uses, on a token whose sessions can only read. The client
+// offers no other call, so no command can send one.
+export function createReaderClient(url: string, token: string): ReaderClient {
+  const client = buildNixieClient({
+    baseURL: url,
+    fetch: (input, init) => fetch(input, init),
+    headers: { [clientHeaderName]: 'verify', authorization: `Bearer ${token}` },
+  });
+
+  return {
+    readMessageCount: async () => {
+      const read = await client.act('conversation.read', { newest: true, limit: 5 });
+
+      return requireDone(read).length;
+    },
+    readTaskCount: async () => {
+      const listed = await client.act('tasks.list', {});
+
+      return requireDone(listed).tasks.length;
+    },
+  };
+}
+
 function requireDone<Name extends OperationName>(result: ActAnswerOf<Name>): OutputOf<Name> {
   if (result.kind !== 'done') {
     throw new Error(`nixie answered ${JSON.stringify(result)}`);

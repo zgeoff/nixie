@@ -10,7 +10,7 @@
 ## Conversation
 
 - [chat](feature-chat.md): Send a message, and read the reply
-- [memory](feature-memory.md): Read what memory cites, and browse memory
+- [memory](feature-memory.md): Save, find, correct and forget what nixie remembers
 - [instructions](feature-instructions.md): Write the persona, and change a prompt part by part
 - [skills](feature-skills.md): Read, change, switch off and undo a skill
 - [notebook](feature-notebook.md): Read notes, open a private one, and forget one
@@ -22,6 +22,7 @@
 
 - [approvals](feature-approvals.md): Approve a call that no rule allows, or see that nothing waits
 - [rules](feature-rules.md): Read and change a rule, and approve a mandate with a condition
+- [places](feature-places.md): Mark a place known, block one, and answer a proposal
 
 ## Work
 
@@ -32,6 +33,7 @@
 - [models](feature-models.md): Connect a model provider, and choose a model
 - [servers](feature-servers.md): Connect an outside tool server, and use its tools
 - [spending](feature-spending.md): Read what tools and models cost, and set an allowance
+- [web](feature-web.md): Set the search key, search the web and read a page
 - [pause](feature-pause.md): Pause nixie from any page, and resume it
 - [backups](feature-backups.md): Hear when a backup fails or is late, and go back to an earlier hour
 - [failures](feature-failures.md): See what keeps failing, and that it recovered

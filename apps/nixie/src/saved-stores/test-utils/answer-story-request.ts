@@ -1,7 +1,9 @@
 import { STORY_CODES, STORY_TOOL_TOKENS, answerStoryTools } from './answer-story-tools.ts';
 import { STORY_MARK } from './constants.ts';
 
-const ANSWERS: ReadonlyMap<string, (request: Request) => Promise<Response>> = new Map([
+type StoryAnswer = (request: Request) => Promise<Response>;
+
+const ANSWERS: ReadonlyMap<string, StoryAnswer> = new Map<string, StoryAnswer>([
   [
     '/replaces',
     () =>
@@ -19,6 +21,9 @@ const ANSWERS: ReadonlyMap<string, (request: Request) => Promise<Response>> = ne
   ['/ends', () => Promise.resolve(Response.json({ error: 'invalid_grant' }, { status: 400 }))],
   ['/refuses', () => Promise.resolve(new Response('', { status: 400 }))],
   ['/agrees', () => Promise.resolve(new Response(''))],
+  ['/api/v1/search', answerSearch],
+  ['/marrows', () => Promise.resolve(buildTextPage(`${STORY_MARK} Sow each marrow in May.`, 200))],
+  ['/peas', () => Promise.resolve(buildTextPage(`${STORY_MARK} Gone.`, 404))],
   ['/silent', () => Promise.reject(new Error('the line is down'))],
   ['/mcp', answerStoryTools],
   [
@@ -47,14 +52,36 @@ const ANSWERS: ReadonlyMap<string, (request: Request) => Promise<Response>> = ne
   ['/tokens', answerTokens],
 ]);
 
-// The network of the story, such as the sign-in service of its secrets and its tool servers. Each path
-// says how the other end answers there.
+// The network of the story: the sign-in service of its secrets, its tool servers, the search provider
+// and the pages it finds. Each path says how the other end answers there.
 export function answerStoryRequest(request: Request): Promise<Response> {
   const answer = ANSWERS.get(new URL(request.url).pathname);
 
   return answer === undefined
     ? Promise.reject(new Error(`the story's network has no answer for ${request.url}`))
     : answer(request);
+}
+
+// Only a search for leeks finds its key refused.
+async function answerSearch(request: Request): Promise<Response> {
+  const text = await request.text();
+
+  if (text.includes('leeks')) {
+    return Response.json({ error: [] }, { status: 401 });
+  }
+
+  const found = {
+    title: `${STORY_MARK} Marrows`,
+    url: 'https://pages.orchard.test/marrows',
+    snippet: `${STORY_MARK} They come up in June.`,
+    time: '2026-02-01T00:00:00Z',
+  };
+
+  return Response.json({ data: { search: [found] } });
+}
+
+function buildTextPage(text: string, status: number): Response {
+  return new Response(text, { status, headers: { 'content-type': 'text/plain' } });
 }
 
 const NAMES = ['spring', 'autumn', 'meadow', 'wilted'] as const;

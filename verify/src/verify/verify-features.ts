@@ -14,7 +14,11 @@ export const verifyFeatures = [
     area: 'Access',
   },
   { name: 'chat', summary: 'Send a message, and read the reply', area: 'Conversation' },
-  { name: 'memory', summary: 'Read what memory cites, and browse memory', area: 'Conversation' },
+  {
+    name: 'memory',
+    summary: 'Save, find, correct and forget what nixie remembers',
+    area: 'Conversation',
+  },
   {
     name: 'instructions',
     summary: 'Write the persona, and change a prompt part by part',
@@ -55,6 +59,11 @@ export const verifyFeatures = [
     summary: 'Read and change a rule, and approve a mandate with a condition',
     area: 'Approvals',
   },
+  {
+    name: 'places',
+    summary: 'Mark a place known, block one, and answer a proposal',
+    area: 'Approvals',
+  },
   { name: 'tasks', summary: 'Create a task, read its report, and stop it', area: 'Work' },
   {
     name: 'triggers',
@@ -71,6 +80,11 @@ export const verifyFeatures = [
   {
     name: 'spending',
     summary: 'Read what tools and models cost, and set an allowance',
+    area: 'Work',
+  },
+  {
+    name: 'web',
+    summary: 'Set the search key, search the web and read a page',
     area: 'Work',
   },
   { name: 'pause', summary: 'Pause nixie from any page, and resume it', area: 'Work' },

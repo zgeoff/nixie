@@ -1,0 +1,120 @@
+import { useMutation, useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { useState } from 'react';
+import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { PressWait } from '../../system/act/press-wait.tsx';
+import { runOperation } from '../../system/act/run-operation.ts';
+import { usePress } from '../../system/act/use-press.ts';
+import { describePressError } from '../../system/errors/describe-press-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
+import { useCatchingUp } from '../../system/live/use-catching-up.ts';
+import { pageStyles } from '../../system/shell/page-styles.ts';
+import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { useRefreshMemory } from './use-refresh-memory.ts';
+
+// Forgets all of memory, on a second press that says how many items go.
+export function ForgetEverything(): ReactNode {
+  const [isOpen, setOpen] = useState(false);
+  const [forgotten, setForgotten] = useState<number | null>(null);
+
+  if (isOpen) {
+    return (
+      <ForgetEverythingConfirmation
+        onClosed={() => {
+          setOpen(false);
+        }}
+        onForgotten={setForgotten}
+      />
+    );
+  }
+
+  return (
+    <>
+      {forgotten === null ? null : (
+        <>
+          <p role="status">nixie forgot {formatCount(forgotten)}.</p>
+          <AfterForgetLines />
+        </>
+      )}
+      <button
+        className={pageStyles.button}
+        onClick={() => {
+          setForgotten(null);
+          setOpen(true);
+        }}
+        type="button"
+      >
+        Forget everything
+      </button>
+    </>
+  );
+}
+
+interface ForgetEverythingConfirmationProps {
+  readonly onClosed: () => void;
+  readonly onForgotten: (count: number) => void;
+}
+
+function ForgetEverythingConfirmation(props: ForgetEverythingConfirmationProps): ReactNode {
+  const nixie = useNixieClient();
+  const active = useQuery(buildOperationQuery(nixie, 'memory.list', { state: 'active' }));
+  const retired = useQuery(buildOperationQuery(nixie, 'memory.list', { state: 'retired' }));
+  const isCatchingUp = useCatchingUp('memory.list');
+  const refresh = useRefreshMemory();
+  const press = usePress('memory.forget', active.data);
+
+  const count =
+    active.data === undefined || retired.data === undefined
+      ? null
+      : active.data.total + retired.data.total;
+
+  const forget = useMutation({
+    mutationFn: () => runOperation(press, { all: true }),
+    onSuccess: (done) => {
+      const gone = done.kind === 'ran' ? done.value.itemIDs.length : (count ?? 0);
+
+      props.onForgotten(gone);
+      props.onClosed();
+    },
+    onSettled: refresh,
+  });
+
+  const readError = active.error ?? retired.error;
+
+  return (
+    <div aria-label="Forget everything" className={pageStyles.confirmation} role="group">
+      {count === null ? (
+        <span role="status">Counting what nixie remembers…</span>
+      ) : (
+        <span>
+          Forget everything in memory? {formatCount(count)} will go, with every version. Only a
+          backup can bring them back.
+        </span>
+      )}
+      {readError === null ? null : (
+        <p role="alert">The count did not load. {describeRequestError(readError)}</p>
+      )}
+      <button
+        disabled={count === null || count === 0 || isCatchingUp || forget.isPending}
+        onClick={() => {
+          forget.mutate();
+        }}
+        type="button"
+      >
+        Forget everything for good
+      </button>
+      <button disabled={forget.isPending} onClick={props.onClosed} type="button">
+        Keep it
+      </button>
+      <PressWait press={press} />
+      {forget.isError ? (
+        <p role="alert">{describePressError('Nothing was forgotten.', forget.error)}</p>
+      ) : null}
+    </div>
+  );
+}
+
+function formatCount(count: number): string {
+  return `${String(count)} ${count === 1 ? 'item' : 'items'}`;
+}

@@ -2,6 +2,7 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { readRecalled } from '@heynixie/memory/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -145,6 +146,9 @@ test("it shows you v1's memory, public notes and conversation on the imported st
   const you = served.client(laptop.token);
 
   const recalled = await you.act('memory.recall', { includeRetired: true });
+
+  invariant(recalled.kind === 'done', `the recall ended ${recalled.kind}`);
+
   const notes = await you.act('notebook.list', { include: 'all' });
   const conversation = await you.act('conversation.read', {});
 
@@ -152,12 +156,9 @@ test("it shows you v1's memory, public notes and conversation on the imported st
 
   expect({
     origin: origin.kind,
-    memory:
-      recalled.kind === 'done'
-        ? recalled.value.items
-            .map((item) => [item.text, item.state, item.isPinned])
-            .toSorted((left, right) => (String(left) < String(right) ? -1 : 1))
-        : recalled.kind,
+    memory: readRecalled(recalled)
+      .items.map((item) => [item.text, item.state, item.isPinned])
+      .toSorted((left, right) => (String(left) < String(right) ? -1 : 1)),
     notes:
       notes.kind === 'done'
         ? notes.value.notes
@@ -228,13 +229,17 @@ test('it starts an imported v1 install as imported, and signs you in as the owne
   expect(names.toSorted((left, right) => (String(left) < String(right) ? -1 : 1))).toStrictEqual([
     'allow-host-approvals',
     'allow-host-codes',
+    'allow-host-memory',
     'allow-host-passkey-removal',
+    'allow-host-places',
+    'allow-host-tasks',
     'allow-log-export',
     'allow-reads',
     'allow-reminder-cancel',
     'allow-sign-in',
     'allow-undoable-changes',
     'allow-wall-screens',
+    'deny-blocked',
   ]);
 });
 
@@ -350,29 +355,35 @@ test("it gives the model v1's pinned memory and every v1 item through recall on 
   });
 
   const everySchema = z.object({ items: z.array(recalledItem) });
-  const everyJSON: unknown = JSON.parse(every ?? '{}');
+  const everyJSON: unknown = JSON.parse(/\{.*\}/su.exec(every ?? '')?.[0] ?? '{}');
   const everyParsed = everySchema.parse(everyJSON);
 
-  const everyItems = everyParsed.items.map((item) => {
-    const versions = item.history.map((version) => version.text);
+  // recall marks its words as text from outside, so each stands in a fenced block after the answer
+  const readBlock = (pointer: string) => {
+    const fence = /block fenced (?<fence>[\w-]+)/u.exec(pointer)?.groups?.['fence'];
 
-    return [item.text, item.state, versions];
+    return (every ?? '').split(`fence="${fence}">\n`)[1]?.split('\n</')[0];
+  };
+
+  const everyItems = everyParsed.items.map((item) => {
+    const versions = item.history.map((version) => readBlock(version.text));
+
+    return [readBlock(item.text), item.state, versions];
   });
 
   expect({
-    pinnedInFirstRequest: (model.requests[0] ?? '').includes(`] ${reachable.memory.pinned}`),
+    pinnedInFirstRequest: (model.requests[0] ?? '').includes(
+      String.raw`>\n${reachable.memory.pinned}\n</memory-text`,
+    ),
     isOnPinnedClock: /Wed 16 Dec, 12:\d\d, UTC/u.test(model.requests[0] ?? ''),
     summaryInFirstRequest: (model.requests[0] ?? '').includes(
       'Summary two (latest): tomatoes at seven; the owner asked nixie not to keep one detail.',
     ),
     every: everyItems,
     sentinels,
-    memory:
-      recalled.kind === 'done'
-        ? recalled.value.items
-            .map((item) => [item.text, item.state])
-            .toSorted((left, right) => (String(left) < String(right) ? -1 : 1))
-        : recalled.kind,
+    memory: readRecalled(recalled)
+      .items.map((item) => [item.text, item.state])
+      .toSorted((left, right) => (String(left) < String(right) ? -1 : 1)),
     beforeRestart,
     afterRestart,
     requestsAfterRestart: model.requests.length - requestsBeforeRestart,
@@ -767,6 +778,8 @@ test("it keeps the memory the model cites your message and v1's imported note fo
             name: 'memory_remember',
             input: {
               text: 'You wrote the garden plan for 2027.',
+              gist: 'who wrote the garden plan',
+              topic: 'Garden',
               subject: 'owner',
               sourceIDs: [asked['message'], listed['note']],
             },
@@ -818,12 +831,9 @@ test("it keeps the memory the model cites your message and v1's imported note fo
     'your message or the imported note is missing',
   );
 
-  const cited =
-    recalled.kind === 'done'
-      ? recalled.value.items
-          .filter((item) => item.text === 'You wrote the garden plan for 2027.')
-          .map((item) => [item.text, item.sources])
-      : recalled.kind;
+  const cited = readRecalled(recalled)
+    .items.filter((item) => item.text === 'You wrote the garden plan for 2027.')
+    .map((item) => [item.text, item.sources]);
 
   const sentinels = reachable.sentinels.filter((sentinel) =>
     model.requests.some((body) => body.includes(sentinel)),
@@ -834,8 +844,12 @@ test("it keeps the memory the model cites your message and v1's imported note fo
       [
         'You wrote the garden plan for 2027.',
         [
-          { source: { type: 'threads.message', id: posted.messageID }, isForgotten: false },
-          { source: { type: 'notebook.note', id: plan.noteID }, isForgotten: false },
+          {
+            source: { type: 'threads.message', id: posted.messageID },
+            isForgotten: false,
+            words: expect.any(String),
+          },
+          { source: { type: 'notebook.note', id: plan.noteID }, isForgotten: false, words: null },
         ],
       ],
     ],

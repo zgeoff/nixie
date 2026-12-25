@@ -14,8 +14,8 @@ before it sends one to the server.
 
 ## Why
 
-- Your [rules](0004-rule-engine.md), a task's limits and the activity name a server's tool as they
-  name any other action, so MCP needs no rules or records of its own.
+- Your [rules](0004-rule-engine.md), the cards and the activity name a server's tool as they name
+  any other action, so MCP needs no rules or records of its own.
 - Connecting a server means you trust it. nixie believes what the server says about each tool, and
   counts what it leaves out as the protocol's defaults. Each tool's effect is its own name, so a
   rule written against the tool's name covers it.

@@ -48,7 +48,7 @@ Everything else stays as in v1. A builder could overlook these:
   and any two dollars count as the same.
 - A page that writes only `$` doesn't say which dollar. A payment that calls it anything but US
   dollars asks you, and so does one on a page with no total that nixie can read. The price is then
-  the amount that the assistant declared.
+  the amount that the assistant declared. One in a currency with no exchange rate asks too.
 - The rules, the card and the page count in US dollars. A price in another currency is converted
   with the margin added.
 - A payment is `paid` only when the page ends on the site the card was typed on, with no card field
@@ -127,7 +127,7 @@ const wallet = createWallet({
 
 createVault({ opens: { 'wallet.pay': (wired, input) => wallet.readRefsToOpen(wired, input) } /* … */ });
 
-// Consent. A payment with no exchange rate asks by itself, in the core.
+// Consent. A payment with no exchange rate counts as an unclear total.
 alwaysAsk: ['wallet.repeat-unconfirmed', 'wallet.unclear-total', 'wallet.open-locked'],
 tapLevels: { 'wallet.open-locked': 'every-time' },
 
@@ -176,11 +176,11 @@ const pay = kit.operation({
       ],
       contacts: [], // the page sends the payment. nixie sends nothing of its own
       uses: [facts.card.entry, facts.card.group, facts.view.desktop],
-      price: facts.price, // in dollars, from the declared amount. null, with no rate, asks
+      price: facts.price, // in dollars, from the declared amount. null with no rate
       effects: [
         'wallet.pay',
         ...(facts.repeatsUnconfirmed ? ['wallet.repeat-unconfirmed'] : []),
-        ...(facts.isTotalUnclear ? ['wallet.unclear-total'] : []),
+        ...(facts.isTotalUnclear || facts.price === null ? ['wallet.unclear-total'] : []),
         ...(facts.card.isLocked ? ['wallet.open-locked'] : []),
       ],
     };
@@ -290,8 +290,9 @@ gone.
 - The worker `rates` looks every hour, and asks the site when it has no rate from today. Its
   `reaches` names the rates site. It asks for every currency at once, so the site doesn't learn what
   you buy.
-- When the worker has read no rate for 24 hours, a payment in another currency has no price, so it
-  asks. v1 asks too when the site is silent. A purchase keeps the rate and its date.
+- When the worker has read no rate for 24 hours, the price of a payment in another currency is
+  unknown, so it has the effect `wallet.unclear-total` and asks. v1 asks too when the site is
+  silent. A purchase keeps the rate and its date.
 
 ### What other features get
 

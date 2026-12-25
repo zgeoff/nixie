@@ -129,6 +129,7 @@ async function setupTest(data: V1NotebookSource, forgottenAtMs: number | null) {
     write: (work) => store.withWriteTransaction((tx) => work(tx, log)),
     read: (work) => store.withReadTransaction((tx) => work(tx, log)),
     eventIDOf,
+    fingerprint: () => '',
     actors: {
       ownerID: owner.id,
       assistantID: assistant.id,

@@ -125,6 +125,10 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       nixie.host
         .capability(nixie.actors.owner, ['models.choose'])
         .act('models.choose', { task: { provider: 'shed', model: 'orchard-small' } }),
+    listPlaces: () =>
+      nixie.host.capability(nixie.actors.owner, ['places.list']).act('places.list', {}),
+    markPlace: (place: string) =>
+      nixie.host.capability(nixie.actors.owner, ['places.mark']).act('places.mark', { place }),
     readSearchAllowances: async () => {
       const read = await nixie.you.act('spending.read', {});
 
@@ -286,7 +290,13 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
     rememberAsOwner: async (text: string) => {
       const written = await nixie.host
         .capability(nixie.actors.owner, ['memory.remember'])
-        .act('memory.remember', { text, subject: 'owner' });
+        .act('memory.remember', {
+          gist: 'a note',
+          topic: 'Misc',
+          sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+          text,
+          subject: 'owner',
+        });
 
       invariant(written.kind === 'done', () => `the memory write ended ${written.kind}`);
 
@@ -309,13 +319,25 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
         .capability(nixie.actors.assistant, ['memory.remember'], {
           cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
-        .act('memory.remember', { text, subject: 'owner' }),
+        .act('memory.remember', {
+          gist: 'a note',
+          topic: 'Misc',
+          sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+          text,
+          subject: 'owner',
+        }),
     rememberTopicAsAssistant: (text: string, topic: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['memory.remember'], {
           cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
-        .act('memory.remember', { text, subject: 'owner', topic }),
+        .act('memory.remember', {
+          gist: 'a note',
+          sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+          text,
+          subject: 'owner',
+          topic,
+        }),
     setReminderAsAssistant: (text: string, dueAtMs: number) =>
       nixie.host
         .capability(nixie.actors.assistant, ['reminders.set'], {
@@ -1405,12 +1427,24 @@ test.each([
     'schedule',
     ['reminders.cancel', 'reminders.set', 'reminders.skip', 'reminders.snooze', 'reminders.edit'],
   ],
-  ['a deny on policy_widen holds tasks.create', 'deny' as const, 'policy_widen', ['tasks.create']],
+  [
+    'a deny on policy_widen holds a proposal of places and tasks.create',
+    'deny' as const,
+    'policy_widen',
+    ['places.propose-contact', 'places.propose', 'tasks.create'],
+  ],
   [
     'a deny on memory writes holds every memory change, the gone ones through their successors',
     'deny' as const,
     'memory_write',
-    ['memory.edit', 'memory.pin', 'memory.remember', 'memory.retire', 'memory.restore'],
+    [
+      'memory.edit',
+      'memory.pin',
+      'memory.remember',
+      'memory.retire',
+      'memory.move-topic',
+      'memory.restore',
+    ],
   ],
   [
     'a deny on writes holds a task message from a task too',
@@ -1463,12 +1497,14 @@ test.each([
       'screens.read',
       'threads.read',
       'files.look',
+      'memory.list-unused',
       'memory.recall',
       'notebook.list-broken-links',
       'notebook.find',
       'notebook.read',
       'notebook.versions',
       'notebook.walk',
+      'places.list',
       'tasks.questions',
       'reminders.list',
       'rules.list-standing',
@@ -1492,12 +1528,14 @@ test.each([
       'screens.read',
       'threads.read',
       'files.look',
+      'memory.list-unused',
       'memory.recall',
       'notebook.list-broken-links',
       'notebook.find',
       'notebook.read',
       'notebook.versions',
       'notebook.walk',
+      'places.list',
       'tasks.questions',
       'reminders.list',
       'rules.list-standing',
@@ -1853,7 +1891,10 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'mcp.sign-in',
     'memory.context',
     'memory.forget',
+    'memory.list',
+    'memory.list-citing',
     'memory.notices',
+    'memory.read-versions',
     'memory.undo',
     'models.choose',
     'models.connect',
@@ -1868,6 +1909,9 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'models.set-model',
     'notebook.list-linking',
     'notebook.open-private',
+    'places.lift-block',
+    'places.mark',
+    'places.rename',
     'reminders.forget',
     'rules.change',
     'rules.end-mandate',
@@ -1908,6 +1952,11 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'vault.read-lock',
     'vault.replace-recovery-copy',
     'vault.set-up-lock',
+    'web.connect',
+    'web.connection',
+    'web.disconnect',
+    'web.fetch',
+    'web.search',
   ]);
 });
 
@@ -2105,6 +2154,41 @@ test("it refuses the assistant a memory on the topic a v1 deny naming no tool ch
   expect(remembered).toMatchObject({
     kind: 'denied',
     reason: { text: expect.stringContaining('the rule no-health refuses memory.remember') },
+  });
+});
+
+test('it brings in each place that a v1 rule blocked, and writes no rule that denies everything', async () => {
+  const ctx = await setupTest({
+    rules: [
+      { id: 'place-blocked', outcome: 'deny', destinations: ['shop.example', '*@ads.example'] },
+    ],
+    toolEffects: null,
+  });
+
+  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
+
+  const listed = await ctx.listPlaces();
+  const marked = await ctx.markPlace('www.shop.example');
+  const readTime = await ctx.readTimeAsAssistant();
+
+  expect({
+    conversion: ctx.outcome.manifest.conversions['rules'],
+    listed,
+    marked,
+    readTime: readTime.kind,
+  }).toMatchObject({
+    conversion: { applied: [], pending: [], unrepresentable: [] },
+    listed: {
+      kind: 'done',
+      value: {
+        places: expect.toIncludeSameMembers([
+          expect.objectContaining({ place: 'shop.example', level: 'blocked' }),
+          expect.objectContaining({ place: '@ads.example', level: 'blocked' }),
+        ]),
+      },
+    },
+    marked: { kind: 'refused', refusal: { kind: 'blocked' } },
+    readTime: 'done',
   });
 });
 

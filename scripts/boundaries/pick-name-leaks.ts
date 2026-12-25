@@ -2,9 +2,9 @@ import type { NameLeaksConfig } from '@zgeoff/chex/config';
 import type { WorkspacePackage } from './types.ts';
 
 // The core packages use some feature names as plain words: a refusal's code, a projection fed in
-// memory, a field that holds a time, the type of a health check, which any package can give. A
-// feature's name in any other identifier is still a leak.
-const plainWords = ['code', 'health', 'memory', 'time'];
+// memory, a field that holds a time, the type of a health check, which any package can give, the places
+// an action reaches. A feature's name in any other identifier is still a leak.
+const plainWords = ['code', 'health', 'memory', 'places', 'time'];
 
 const ignoredIdentifiers = [
   'codePointAt',
@@ -15,6 +15,7 @@ const ignoredIdentifiers = [
   'MemoryProjection',
   'MemoryReplay',
   'memoryMiB',
+  'placesBefore',
   'searchParams',
   'timeLimitMs',
   'timeMs',

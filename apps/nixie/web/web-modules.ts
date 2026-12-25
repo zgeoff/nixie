@@ -10,6 +10,7 @@ import {
   mcpModule,
   memoryModule,
   modelsModule,
+  placesModule,
   remindersModule,
   rulesModule,
   screensModule,
@@ -18,6 +19,7 @@ import {
   tasksModule,
   timeModule,
   vaultModule,
+  webPagesModule,
 } from '@heynixie/web/modules';
 
 // The list of tasks shows when each wait comes next, and only the feature that keeps that time says
@@ -51,9 +53,11 @@ export const webModules: readonly WebModule<string>[] = [
   instructionsModule,
   skillsModule,
   rulesModule,
+  placesModule,
   modelsModule,
   mcpModule,
   spendingModule,
+  webPagesModule,
   vaultModule,
   backupsModule,
 ];
