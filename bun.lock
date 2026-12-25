@@ -229,6 +229,8 @@
         "@heynixie/models": "workspace:*",
         "@heynixie/network": "workspace:*",
         "@heynixie/notebook": "workspace:*",
+        "@heynixie/page-reader": "workspace:*",
+        "@heynixie/page-text": "workspace:*",
         "@heynixie/places": "workspace:*",
         "@heynixie/reminders": "workspace:*",
         "@heynixie/rules": "workspace:*",
