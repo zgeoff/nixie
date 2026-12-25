@@ -13,7 +13,7 @@ interface RestoredContent {
   readonly endsAtMs: number | null;
 }
 
-export interface RestoredRegion extends RestoredContent {
+interface RestoredRegion extends RestoredContent {
   // what shows again once that has ended, the next one first
   readonly covered: readonly RestoredContent[];
 }

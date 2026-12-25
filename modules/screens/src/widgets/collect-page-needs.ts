@@ -3,7 +3,7 @@ import type { PageNeeds } from './constants.ts';
 import { PACKAGES } from './constants.ts';
 import { formatMissing } from './format-missing.ts';
 
-export interface PageFile {
+interface PageFile {
   readonly path: string;
 
   // null for a file that holds no script and no style
