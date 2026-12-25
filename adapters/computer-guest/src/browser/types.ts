@@ -47,6 +47,9 @@ export interface BrowserState {
   readonly gate: RequestGate;
   readonly tabs: Map<string, Tab>;
 
+  // the tab of each page, from the moment that one is being made
+  readonly tabOf: WeakMap<Page, Promise<Tab>>;
+
   // The number of the last tab. It goes on over a restart of the browser, so no tab takes the name
   // of an earlier one.
   lastTab: number;

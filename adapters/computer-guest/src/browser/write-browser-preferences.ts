@@ -1,10 +1,10 @@
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { TerminalAccount } from '../shell/terminal-account.ts';
+import { writeProfileFile } from './write-profile-file.ts';
 
-// Turns the password manager, autofill, translation and tab restore off in the profile's
-// preferences file, and keeps every other preference the file holds. The browser's own account
-// reads and writes it, because a file of root's would stop the browser from keeping a cookie.
+// Turns the password manager, autofill, translation, tab restore and pages loaded ahead off in the
+// profile's preferences file, and keeps every other preference the file holds.
 export async function writeBrowserPreferences(
   profile: string,
   account: TerminalAccount,
@@ -12,18 +12,8 @@ export async function writeBrowserPreferences(
   const path = join(profile, 'Default', 'Preferences');
   const read = Bun.spawnSync(account.wrap(['cat', '--', path]));
   const held = parsePreferences(read.stdout.toString());
-  const text = JSON.stringify(buildOffPreferences(held));
 
-  const write = Bun.spawn(
-    account.wrap(['sh', '-c', 'mkdir -p "$(dirname "$1")" && cat > "$1"', 'sh', path]),
-    { stdin: Buffer.from(text), stdout: 'ignore', stderr: 'ignore' },
-  );
-
-  const exitCode = await write.exited;
-
-  if (exitCode !== 0) {
-    throw new Error('the preferences of the browser could not be written');
-  }
+  await writeProfileFile(path, JSON.stringify(buildOffPreferences(held)), account);
 }
 
 const preferencesSchema = z.record(z.string(), z.unknown());
@@ -51,6 +41,10 @@ const OFF_PREFERENCES = {
 
   // 5 opens a new tab: a restored tab would load before the route handler scans its requests
   session: { restore_on_startup: 5 },
+
+  // 2 loads no page ahead: a page can name one in its speculation rules, and Chromium loads it
+  // without a request hold
+  net: { network_prediction_options: 2 },
 };
 
 function buildOffPreferences(held: Record<string, unknown>): Record<string, unknown> {

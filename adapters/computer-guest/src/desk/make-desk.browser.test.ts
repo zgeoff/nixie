@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { ignoreRejection } from '@zgeoff/std';
 import { startTestDesk } from '../test-utils/start-test-desk.ts';
 
 function setupTest(firstTab = 1) {
@@ -299,7 +300,52 @@ test('it says where a tab landed, and which fields the page there shows', async 
   });
 });
 
-test('it takes a popup with the title of a tab for no tab', async () => {
+test.each([
+  ['the title of another tab', 'Seeds'],
+  ['a title that ends in a no-break space', 'Tools\u{A0}'],
+  ['no title', ''],
+])('it names the tab in front when its page takes %s', async (_name, title) => {
+  const ctx = await setupTest();
+
+  await ctx.open('/');
+
+  const page = await ctx.open('/tools');
+
+  await ctx.listPages()[1]?.evaluate(`document.title = ${JSON.stringify(title)}`);
+
+  const reply = await ctx.ask({ kind: 'screen' });
+
+  expect(reply).toMatchObject({
+    kind: 'screen',
+    picture: { base64: expect.any(String) },
+    front: { kind: 'browser', tab: 't2', page: 1, address: page.address },
+  });
+});
+
+test('it acts on nothing while the page in front is too busy to say where it is', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/');
+
+  ignoreRejection(
+    ctx.listPages()[0]?.evaluate('for (;;) {}') ?? Promise.resolve(),
+    'the page never answers, and closes with the browser',
+  );
+
+  const reply = await ctx.ask({
+    kind: 'screen-type',
+    typed: { kind: 'text', text: 'north bed' },
+    expect: { kind: 'browser', tab: 't1', page: 1, address: page.address },
+  });
+
+  expect(reply).toStrictEqual({
+    kind: 'stopped',
+    reason: 'moved',
+    mayHaveActed: false,
+    front: { kind: 'other', window: 'stub-browser', title: '' },
+  });
+});
+
+test('it names a popup with its address, and with no tab', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/');
 
@@ -312,5 +358,9 @@ test('it takes a popup with the title of a tab for no tab', async () => {
     expect: { kind: 'browser', tab: 't1', page: 1, address: page.address },
   });
 
-  expect(reply).toMatchObject({ kind: 'stopped', reason: 'moved', front: { kind: 'other' } });
+  expect(reply).toMatchObject({
+    kind: 'stopped',
+    reason: 'moved',
+    front: { kind: 'other', title: 'Seeds', address: `${ctx.shop}/` },
+  });
 });

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import { makeOriginLog } from '../takeover/make-origin-log.ts';
 import { startTestBrowser } from '../test-utils/start-test-browser.ts';
+import { adoptOpenPages } from './adopt-open-pages.ts';
 import { trackHoldPages } from './track-hold-pages.ts';
 
 async function setupTest() {
@@ -78,6 +79,27 @@ test('it adds a tab that a person opens during a hold, and drops it when it clos
   await waitFor(() => {
     expect(ctx.state.tabs.size).toBe(0);
   });
+});
+
+test('it names a page once when the hold ends while its tab is being made', async () => {
+  const ctx = await setupTest();
+
+  const adopted = Promise.withResolvers<void>();
+
+  ctx.log.begin(null);
+
+  // told of the page right after the hold's own listener
+  ctx.state.context.once('page', () => {
+    adopted.resolve(adoptOpenPages(ctx.state));
+  });
+
+  const page = await ctx.openPage('one');
+
+  await adopted.promise;
+
+  const named = [...ctx.state.tabs.values()].filter((tab) => tab.page === page);
+
+  expect(named).toBeArrayOfSize(1);
 });
 
 test('it adds no tab when no hold is open', async () => {

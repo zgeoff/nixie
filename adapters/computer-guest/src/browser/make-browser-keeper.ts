@@ -40,6 +40,7 @@ export function makeBrowserKeeper(options: BrowserKeeperOptions): BrowserKeeper 
     const state: BrowserState = {
       ...launched,
       tabs: new Map(),
+      tabOf: new WeakMap(),
       lastTab: progress.lastTab,
       leavingPages: 0,
       isOpening: false,

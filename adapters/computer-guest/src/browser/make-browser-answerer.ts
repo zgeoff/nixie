@@ -17,6 +17,7 @@ import { parseWebAddress } from './parse-web-address.ts';
 import { pictureControl } from './picture-control.ts';
 import { probeCardHeld } from './probe-card-held.ts';
 import { scrollTab } from './scroll-tab.ts';
+import { settleByAbort } from './settle-by-abort.ts';
 import type { BrowserState, Tab } from './types.ts';
 
 export type BrowserAsk = Extract<
@@ -44,6 +45,40 @@ export interface BrowserAnswererOptions {
   readonly writeDownload: WriteDownload;
 }
 
+// what does something on the page before it reads it
+const ACTS: ReadonlySet<BrowserAsk['kind']> = new Set([
+  'scroll',
+  'click',
+  'fill',
+  'download',
+  'solve',
+]);
+
+// Answers each ask about the browser's tabs.
+export function makeBrowserAnswerer(options: BrowserAnswererOptions): AnswerBrowserAsk {
+  return (ask, signal) => {
+    if (ask.kind === 'open') {
+      return openTab(options.state, ask, signal);
+    }
+
+    const tab = options.state.tabs.get(ask.tab);
+
+    if (tab === undefined) {
+      return Promise.resolve(buildStop('gone'));
+    }
+
+    return settleByAbort(
+      answerTab(tab, ask, { ...options, signal }),
+      signal,
+      buildStop('failed', { mayHaveActed: ACTS.has(ask.kind) }),
+    );
+  };
+}
+
+interface TabContext extends BrowserAnswererOptions {
+  readonly signal: AbortSignal;
+}
+
 // What a tab doesn't do while a card field holds what nixie typed: a press could pay outside the
 // total that was approved, and a picture would show the card.
 const CARD_STOPS: ReadonlySet<BrowserAsk['kind']> = new Set([
@@ -55,32 +90,19 @@ const CARD_STOPS: ReadonlySet<BrowserAsk['kind']> = new Set([
   'solve',
 ]);
 
-// Answers each ask about the browser's tabs.
-export function makeBrowserAnswerer(options: BrowserAnswererOptions): AnswerBrowserAsk {
-  return async (ask, signal) => {
-    if (ask.kind === 'open') {
-      return openTab(options.state, ask);
-    }
+async function answerTab(
+  tab: Tab,
+  ask: Exclude<BrowserAsk, { kind: 'open' }>,
+  context: TabContext,
+): Promise<TabReply> {
+  const isCardHeld = await probeCardHeld(tab);
 
-    const tab = options.state.tabs.get(ask.tab);
-
-    if (tab === undefined) {
-      return buildStop('gone');
-    }
-
-    const isCardHeld = await probeCardHeld(tab);
-
-    return isCardHeld && CARD_STOPS.has(ask.kind)
-      ? buildStop('card-held')
-      : answerTab(tab, ask, { ...options, signal });
-  };
+  return isCardHeld && CARD_STOPS.has(ask.kind)
+    ? buildStop('card-held')
+    : runTabAsk(tab, ask, context);
 }
 
-interface TabContext extends BrowserAnswererOptions {
-  readonly signal: AbortSignal;
-}
-
-function answerTab(
+function runTabAsk(
   tab: Tab,
   ask: Exclude<BrowserAsk, { kind: 'open' }>,
   context: TabContext,

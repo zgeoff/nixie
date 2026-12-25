@@ -58,9 +58,12 @@ async function readDocument(tab: Tab, withPicture: boolean): Promise<GuestPage |
 
   const joined = joinFrames(snapshot.snapshots);
 
-  const fields = await readFrameFields(snapshot.frames);
+  // a frame that gave no words is not asked again, because each wait for a busy one takes seconds
+  const busy = new Set(snapshot.frames.filter((_, index) => snapshot.snapshots[index] === null));
+
+  const fields = await readFrameFields(snapshot.frames.filter((frame) => !busy.has(frame)));
   const total = await readTotal(tab.page.mainFrame(), `E${String(snapshot.nextControl)}`);
-  const challenge = await readChallenge(tab.page);
+  const challenge = await readChallenge(tab.page, busy);
   const answer = await readPageAnswer(tab.page, tab.response);
 
   const isPictured = withPicture && !(await probeCardHeld(tab));

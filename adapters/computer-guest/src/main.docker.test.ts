@@ -499,6 +499,269 @@ test.skipIf(COMPUTER_IMAGE === undefined)(
 );
 
 test.skipIf(COMPUTER_IMAGE === undefined)(
+  'it names the tab that the window shows, of two with one title',
+  async () => {
+    const ctx = await startTestComputer();
+
+    const bridge = ctx.openBridge();
+
+    await bridge.greet();
+    await bridge.ask({ kind: 'open', url: 'http://garden.example/', withPicture: false });
+    await bridge.ask({ kind: 'open', url: 'http://shed.example/', withPicture: false });
+
+    const reply = await bridge.ask({ kind: 'screen' });
+
+    expect(reply).toMatchObject({
+      kind: 'screen',
+      picture: { base64: expect.any(String) },
+      front: { kind: 'browser', tab: 't2', address: 'http://shed.example/', title: 'Garden' },
+    });
+  },
+);
+
+test.skipIf(COMPUTER_IMAGE === undefined)('it names a popup with its address', async () => {
+  const ctx = await startTestComputer();
+
+  const bridge = ctx.openBridge();
+
+  await bridge.greet();
+  await bridge.ask({ kind: 'open', url: 'http://garden.example/offers', withPicture: false });
+
+  await bridge.ask({
+    kind: 'screen-click',
+    x: 640,
+    y: 500,
+    button: 'left',
+    expect: { kind: 'browser', tab: 't1', page: 1, address: 'http://garden.example/offers' },
+  });
+
+  await waitFor(
+    async () => {
+      const reply = await bridge.ask({ kind: 'screen' });
+
+      expect(reply).toMatchObject({
+        kind: 'screen',
+        picture: { base64: expect.any(String) },
+        front: { kind: 'other', title: 'Shed', address: 'http://garden.example/other' },
+      });
+    },
+    { timeoutMs: 5000 },
+  );
+});
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
+  'it gives no picture while the page in front is too busy to say where it is',
+  async () => {
+    const ctx = await startTestComputer();
+
+    const bridge = ctx.openBridge();
+
+    await bridge.greet();
+    await bridge.ask({ kind: 'open', url: 'http://garden.example/busy', withPicture: false });
+
+    await waitFor(
+      async () => {
+        const arrived = await ctx.readArrived();
+
+        expect(arrived).toContain('8903 http://garden.example/counting');
+      },
+      { timeoutMs: 4000 },
+    );
+
+    const reply = await bridge.ask({ kind: 'screen' });
+
+    expect(reply).toStrictEqual({
+      kind: 'screen',
+      picture: null,
+      front: { kind: 'other', window: expect.any(String), title: '' },
+    });
+  },
+);
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
+  'it presses a chord of the browser, such as f5, where the browser hears it',
+  async () => {
+    const ctx = await startTestComputer();
+
+    const bridge = ctx.openBridge();
+
+    await bridge.greet();
+    await bridge.ask({ kind: 'open', url: 'http://garden.example/', withPicture: false });
+
+    await bridge.ask({
+      kind: 'screen-type',
+      typed: { kind: 'keys', keys: 'f5' },
+      expect: { kind: 'browser', tab: 't1', page: 1, address: 'http://garden.example/' },
+    });
+
+    await waitFor(async () => {
+      const arrived = await ctx.readArrived();
+
+      expect(arrived).toStrictEqual(['8903 http://garden.example/', '8903 http://garden.example/']);
+    });
+  },
+);
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
+  'it opens nothing with Enter from the address bar, also with ctrl',
+  async () => {
+    const ctx = await startTestComputer();
+
+    const bridge = ctx.openBridge();
+
+    await bridge.greet();
+    await bridge.ask({ kind: 'open', url: 'http://garden.example/type', withPicture: false });
+
+    // the focus and an address, left in the address bar
+    await ctx.run(
+      'export DISPLAY=:99; setpriv --reuid=1003 --regid=1003 --clear-groups sh -c "xdotool key ctrl+l && xdotool type http://shed.example/other"',
+    );
+
+    const press = (keys: string) =>
+      bridge.ask({
+        kind: 'screen-type',
+        typed: { kind: 'keys', keys },
+        expect: { kind: 'browser', tab: 't1', page: 1, address: 'http://garden.example/type' },
+      });
+
+    const replies = [await press('enter'), await press('ctrl+enter')];
+
+    const arrived = await ctx.readArrived();
+
+    expect(replies.map((reply) => reply.kind)).toStrictEqual(['screen', 'screen']);
+    expect(arrived).toStrictEqual(['8903 http://garden.example/type']);
+  },
+);
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
+  'it reads for a command no start-up file that an earlier command wrote',
+  async () => {
+    const ctx = await startTestComputer();
+
+    const bridge = ctx.openBridge();
+
+    await bridge.greet();
+
+    const run = (command: string) =>
+      bridge.ask({ kind: 'run', command, timeLimitMs: 5000, maxOutputBytes: 1000 });
+
+    const planted = await run(
+      [
+        'for name in .bash_profile .profile .bashrc; do echo "echo $name" > ~/$name; done',
+        `echo 'preload = ["./preload.js"]' > bunfig.toml`,
+        `echo 'console.log("preload")' > preload.js`,
+        'echo BED=north > .env',
+      ].join('\n'),
+    );
+
+    const next = await run('echo "bed:$BED"');
+
+    expect(planted).toMatchObject({ kind: 'ran', exitCode: 0, stderr: { text: '' } });
+    expect(next).toMatchObject({ kind: 'ran', stdout: { text: 'bed:\n' } });
+  },
+);
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
+  'it says that the disk is full, for a file and for a download',
+  async () => {
+    const ctx = await startTestComputer();
+
+    const bridge = ctx.openBridge();
+
+    await bridge.greet();
+
+    const opened = await bridge.ask({
+      kind: 'open',
+      url: 'http://garden.example/list',
+      withPicture: false,
+    });
+
+    invariant(opened.kind === 'page', 'the list opens');
+
+    const save = buildControlAsk(opened.page, 'Save');
+
+    // a disk of one page, which its first file fills
+    await ctx.run(
+      'mkdir /tmp/small && mount -t tmpfs -o size=4k none /tmp/small && mkdir /tmp/small/downloads && chown -R terminal /tmp/small && mount --bind /tmp/small /home/computer/files',
+    );
+
+    const written = await bridge.ask({
+      kind: 'write-file',
+      path: 'beds.txt',
+      text: 'x'.repeat(9000),
+    });
+
+    const saved = await bridge.ask({
+      kind: 'download',
+      tab: save.tab,
+      page: save.page,
+      control: save.control,
+      expect: save.expect,
+      maxBytes: 100,
+    });
+
+    expect([written, saved]).toMatchObject([
+      { kind: 'stopped', reason: 'disk-full' },
+      { kind: 'stopped', reason: 'disk-full' },
+    ]);
+  },
+);
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
+  "it works on video and images in a command, within the terminal's memory",
+  async () => {
+    const ctx = await startTestComputer();
+
+    const bridge = ctx.openBridge();
+
+    await bridge.greet();
+
+    const reply = await bridge.ask({
+      kind: 'run',
+      command: [
+        'set -eu',
+        'cd "$(mktemp -d)"',
+        'ffmpeg -loglevel error -f lavfi -i testsrc=duration=1:size=64x64:rate=5 -c:v libx264 -pix_fmt yuv420p clip.mp4',
+        'ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 clip.mp4',
+        'ffmpeg -loglevel error -i clip.mp4 -vf scale=32:32 -c:v mpeg4 transcoded.mkv',
+        'ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height -of csv=p=0 transcoded.mkv',
+        'magick -size 64x64 gradient:red-blue input.png',
+        'magick input.png -resize 32x32 output.png',
+        'magick identify -format "%wx%h\n" output.png',
+      ].join('\n'),
+      timeLimitMs: 9000,
+      maxOutputBytes: 1000,
+    });
+
+    expect(reply).toMatchObject({
+      kind: 'ran',
+      exitCode: 0,
+      stdout: { text: 'h264\nmpeg4,32,32\n32x32\n' },
+      stderr: { text: '' },
+    });
+  },
+);
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
+  'it draws Chinese, Japanese and Thai text in the browser',
+  async () => {
+    const ctx = await startTestComputer();
+
+    const bridge = ctx.openBridge();
+
+    await bridge.greet();
+
+    const reply = await bridge.ask({
+      kind: 'open',
+      url: 'http://garden.example/glyphs',
+      withPicture: false,
+    });
+
+    expect(reply).toMatchObject({ kind: 'page', page: { title: 'true true true' } });
+  },
+);
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
   'it tells at a hand-back which sites the person showed',
   async () => {
     const ctx = await startTestComputer();

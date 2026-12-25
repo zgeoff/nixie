@@ -7,6 +7,7 @@ import { parseWindowClass } from './parse-window-class.ts';
 import { parseWindowGeometry } from './parse-window-geometry.ts';
 import { parseWindowIDs } from './parse-window-ids.ts';
 import { pickWindowKind } from './pick-window-kind.ts';
+import { probeTabShown } from './probe-tab-shown.ts';
 import type { DesktopDriver, DesktopWindow, DesktopWindows } from './types.ts';
 
 export interface XDriverOptions {
@@ -34,6 +35,7 @@ export function makeXDriver(options: XDriverOptions): DesktopDriver {
         return '';
       }
     },
+    probeShown: probeTabShown,
     capture: async () => {
       await options.runTool(['scrot', '-o', '-z', '-q', String(PICTURE_QUALITY), options.shotPath]);
 
@@ -95,6 +97,7 @@ async function readWindow(options: XDriverOptions, id: string): Promise<DesktopW
       y: geometry.y - frame.top,
       width: geometry.width + frame.left + frame.right,
       height: geometry.height + frame.top + frame.bottom,
+      frame,
     };
   } catch {
     return null;

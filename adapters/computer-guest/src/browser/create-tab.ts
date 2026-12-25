@@ -2,9 +2,19 @@ import { ignoreRejection } from '@zgeoff/std';
 import type { Page, Request } from 'playwright-core';
 import type { BrowserState, Tab } from './types.ts';
 
+// Makes a page a tab, and gives the same tab each time it is asked for that page, even while the
+// first one is still being made.
+export function createTab(state: BrowserState, page: Page): Promise<Tab> {
+  const made = state.tabOf.get(page) ?? startTab(state, page);
+
+  state.tabOf.set(page, made);
+
+  return made;
+}
+
 // Gives a page the next tab name, and drops the tab when the page closes. A page that already shows
 // a document counts it as the tab's first.
-export async function createTab(state: BrowserState, page: Page): Promise<Tab> {
+async function startTab(state: BrowserState, page: Page): Promise<Tab> {
   state.lastTab += 1;
 
   const id = `t${String(state.lastTab)}`;

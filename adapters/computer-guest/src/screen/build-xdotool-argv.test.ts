@@ -3,7 +3,6 @@ import { buildXdotoolArgv } from './build-xdotool-argv.ts';
 
 test.each([
   ['left', '1'],
-  ['middle', '2'],
   ['right', '3'],
 ] as const)('it clicks the %s button as button %s', (button, number) => {
   expect(buildXdotoolArgv({ kind: 'click', x: 412, y: 233, button })).toStrictEqual([

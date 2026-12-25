@@ -36,7 +36,7 @@ export function pickScreenRefusal(aim: ScreenAim, check: ScreenCheck): StopReaso
 
 // A browser window that shows no known tab has no known page top, so a click or a key could land on
 // its address bar.
-function isBrowserWithoutTab(target: ScreenTarget): boolean {
+export function isBrowserWithoutTab(target: ScreenTarget): boolean {
   return target.binding.kind === 'browser' && target.binding.tab === undefined;
 }
 

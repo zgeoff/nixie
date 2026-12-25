@@ -1,10 +1,11 @@
-import { stat } from 'node:fs/promises';
+import { lstat } from 'node:fs/promises';
 import { extname } from 'node:path';
 import type { GuestAsk } from '@heynixie/computer-wire';
 import type { Clock } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { TabReply } from '../browser/build-stop.ts';
 import { buildStop } from '../browser/build-stop.ts';
+import type { WriteDownload, WrittenDownload } from '../browser/download-from-control.ts';
 import { buildProxyEnv } from './build-proxy-env.ts';
 import type { NamespaceBridge } from './build-unshare-argv.ts';
 import { BRIDGE_PORT, buildNamespacedArgv } from './build-unshare-argv.ts';
@@ -31,7 +32,7 @@ export interface ShellAnswerer {
   readonly answer: (ask: ShellAsk, signal: AbortSignal) => Promise<TabReply>;
 
   // Saves a file under a name that no file has yet, and gives its path in the folder.
-  readonly writeDownload: (name: string, bytes: Uint8Array) => Promise<string>;
+  readonly writeDownload: WriteDownload;
 }
 
 // Answers each ask about a command or a file. A command reaches the network through the proxy alone.
@@ -43,7 +44,11 @@ export function makeShellAnswerer(options: ShellAnswererOptions): ShellAnswerer 
           runShellCommand({
             argv: buildNamespacedArgv(options.account, options.bridge, [
               'bash',
-              '-lc',
+
+              // an earlier command could write a start-up file, and no card would show what it adds
+              '--noprofile',
+              '--norc',
+              '-c',
               run.command,
             ]),
             cwd: options.root,
@@ -93,25 +98,31 @@ async function writeFilesFile(
     return buildStop('outside');
   }
 
-  const exitCode = await writeAsAccount(options, WRITE_SCRIPT, resolved, Buffer.from(text));
+  const outcome = await writeAsAccount(options, WRITE_SCRIPT, resolved, Buffer.from(text));
 
-  return exitCode === 0 ? { kind: 'done' } : buildStop('failed', { mayHaveActed: true });
+  return outcome === 'written' ? { kind: 'done' } : buildStop(outcome, { mayHaveActed: true });
 }
 
-function writeAsAccount(
+async function writeAsAccount(
   options: ShellAnswererOptions,
   script: string,
   path: string,
   bytes: Uint8Array,
-): Promise<number> {
+): Promise<'disk-full' | 'failed' | 'written'> {
   const write = Bun.spawn(options.account.wrap(['sh', '-c', script, 'sh', path]), {
     env: options.baseEnv,
     stdin: bytes,
     stdout: 'ignore',
-    stderr: 'ignore',
+    stderr: 'pipe',
   });
 
-  return write.exited;
+  const [stderr, exitCode] = await Promise.all([new Response(write.stderr).text(), write.exited]);
+
+  if (exitCode === 0) {
+    return 'written';
+  }
+
+  return stderr.includes('No space left') ? 'disk-full' : 'failed';
 }
 
 // With -C the shell writes no file that is there already, not even through a link.
@@ -122,7 +133,7 @@ async function writeDownload(
   options: ShellAnswererOptions,
   name: string,
   bytes: Uint8Array,
-): Promise<string> {
+): Promise<WrittenDownload> {
   const ending = extname(name);
   const stem = name.slice(0, name.length - ending.length);
 
@@ -135,7 +146,8 @@ async function writeDownload(
       break;
     }
 
-    const isTaken = await stat(resolved)
+    // a link takes its name too, wherever it points
+    const isTaken = await lstat(resolved)
       .then(() => true)
       .catch(() => false);
 
@@ -143,12 +155,10 @@ async function writeDownload(
       continue;
     }
 
-    const exitCode = await writeAsAccount(options, NEW_FILE_SCRIPT, resolved, bytes);
+    const outcome = await writeAsAccount(options, NEW_FILE_SCRIPT, resolved, bytes);
 
-    if (exitCode === 0) {
-      return path;
-    }
+    return outcome === 'written' ? { kind: 'written', path } : { kind: 'failed', reason: outcome };
   }
 
-  throw new Error('the download could not be saved');
+  return { kind: 'failed', reason: 'failed' };
 }

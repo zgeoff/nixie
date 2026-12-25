@@ -18,7 +18,7 @@ function setupTest() {
   const leftTab: ReadTab = {
     id: 't1',
     url: 'https://left.test/',
-    title: 'Left',
+    title: 'Seeds',
     isVisible: true,
     pageTop: 85,
     left: 0,
@@ -27,34 +27,25 @@ function setupTest() {
     height: 800,
   };
 
-  return { left, right, leftTab, rightTab: { ...leftTab, id: 't2', title: 'Right', left: 640 } };
+  return { left, right, leftTab, rightTab: { ...leftTab, id: 't2', left: 640 } };
 }
 
-test('it picks the tab whose title the window carries, whichever opened last', () => {
+test('it picks the one visible tab of a window, whichever opened last', () => {
   const ctx = setupTest();
-  const tabs = [ctx.leftTab, ctx.rightTab];
+  const hidden = { ...ctx.leftTab, id: 't2', isVisible: false };
 
   expect([
-    pickShownTab(ctx.left, [ctx.left], tabs, 'Left - Chromium'),
-    pickShownTab(ctx.left, [ctx.left], tabs, 'Right - Chromium'),
-  ]).toStrictEqual([ctx.leftTab, ctx.rightTab]);
+    pickShownTab(ctx.left, [ctx.left], [ctx.leftTab, hidden]),
+    pickShownTab(ctx.left, [ctx.left], [hidden, ctx.leftTab]),
+  ]).toStrictEqual([ctx.leftTab, ctx.leftTab]);
 });
 
-test.each(['Left - Chromium', 'Someone else - Chromium', 'Left - more - Chromium', ''])(
-  'it picks none for a window titled "%s" that 2 tabs or no tab could be',
-  (title) => {
-    const ctx = setupTest();
-    const twin = { ...ctx.rightTab, title: 'Left' };
-
-    expect(pickShownTab(ctx.left, [ctx.left], [ctx.leftTab, twin], title)).toBeNull();
-  },
-);
-
-test('it matches a tab with no title by the address that the window shows for it', () => {
+test('it gives none when 2 tabs of one window read as visible', () => {
   const ctx = setupTest();
-  const untitled = { ...ctx.leftTab, title: '' };
 
-  expect(pickShownTab(ctx.left, [ctx.left], [untitled], 'left.test - Chromium')).toBe(untitled);
+  expect(
+    pickShownTab(ctx.left, [ctx.left], [ctx.leftTab, { ...ctx.leftTab, id: 't2' }]),
+  ).toBeNull();
 });
 
 test('it gives each of 2 browser windows the tab that sits on it', () => {
@@ -63,30 +54,40 @@ test('it gives each of 2 browser windows the tab that sits on it', () => {
   const tabs = [ctx.leftTab, ctx.rightTab];
 
   expect([
-    pickShownTab(ctx.left, windows, tabs, 'Left - Chromium'),
-    pickShownTab(ctx.right, windows, tabs, 'Right - Chromium'),
+    pickShownTab(ctx.left, windows, tabs),
+    pickShownTab(ctx.right, windows, tabs),
   ]).toStrictEqual([ctx.leftTab, ctx.rightTab]);
 });
 
 test('it gives a browser window with no tab on it none, though another window has a tab', () => {
   const ctx = setupTest();
 
-  expect(
-    pickShownTab(ctx.right, [ctx.left, ctx.right], [ctx.leftTab], 'Left - Chromium'),
-  ).toBeNull();
+  expect(pickShownTab(ctx.right, [ctx.left, ctx.right], [ctx.leftTab])).toBeNull();
 });
 
 test('it gives none when 2 browser windows are equally near the tab', () => {
   const ctx = setupTest();
   const twin = { ...ctx.left, id: '0x3' };
 
-  expect(pickShownTab(ctx.left, [ctx.left, twin], [ctx.leftTab], 'Left - Chromium')).toBeNull();
+  expect(pickShownTab(ctx.left, [ctx.left, twin], [ctx.leftTab, ctx.leftTab])).toBeNull();
+});
+
+test('it tells a window with a frame from one without, though both cover the display', () => {
+  const ctx = setupTest();
+  const framed = { ...ctx.left, id: '0x3', frame: { left: 1, right: 1, top: 18, bottom: 5 } };
+  const popup = { ...ctx.leftTab, id: 't2', left: 1, top: 18, width: 598, height: 777 };
+  const tabs = [ctx.leftTab, popup];
+
+  expect([
+    pickShownTab(ctx.left, [ctx.left, framed], tabs),
+    pickShownTab(framed, [ctx.left, framed], tabs),
+  ]).toStrictEqual([ctx.leftTab, popup]);
 });
 
 test('it gives none when the browser window shows no tracked tab', () => {
   const ctx = setupTest();
 
-  expect(pickShownTab(ctx.left, [ctx.left], [], 'Left - Chromium')).toBeNull();
+  expect(pickShownTab(ctx.left, [ctx.left], [])).toBeNull();
 });
 
 test('it gives none to a browser window that sits far from where the tab reports its window', () => {
@@ -95,8 +96,8 @@ test('it gives none to a browser window that sits far from where the tab reports
   const untracked = { ...ctx.right, x: 340 };
 
   expect([
-    pickShownTab(ctx.left, [ctx.left, untracked], [moved], 'Left - Chromium'),
-    pickShownTab(untracked, [ctx.left, untracked], [moved], 'Left - Chromium'),
+    pickShownTab(ctx.left, [ctx.left, untracked], [moved]),
+    pickShownTab(untracked, [ctx.left, untracked], [moved]),
   ]).toStrictEqual([null, null]);
 });
 
@@ -106,8 +107,8 @@ test('it gives none to any window when a browser window shows no tracked tab', (
   const scannedMidMove = { ...ctx.leftTab, left: 199 };
 
   expect([
-    pickShownTab(ctx.left, [ctx.left, untracked], [scannedMidMove], 'Left - Chromium'),
-    pickShownTab(untracked, [ctx.left, untracked], [scannedMidMove], 'Left - Chromium'),
+    pickShownTab(ctx.left, [ctx.left, untracked], [scannedMidMove]),
+    pickShownTab(untracked, [ctx.left, untracked], [scannedMidMove]),
   ]).toStrictEqual([null, null]);
 });
 
@@ -118,7 +119,7 @@ test('it gives none when an untracked browser window sits close to the tab besid
   const tab = { ...ctx.leftTab, left: 19 };
 
   expect([
-    pickShownTab(tracked, [tracked, untracked], [tab], 'Left - Chromium'),
-    pickShownTab(untracked, [tracked, untracked], [tab], 'Left - Chromium'),
+    pickShownTab(tracked, [tracked, untracked], [tab]),
+    pickShownTab(untracked, [tracked, untracked], [tab]),
   ]).toStrictEqual([null, null]);
 });

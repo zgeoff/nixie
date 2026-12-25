@@ -1,5 +1,4 @@
 import type { Cookie } from 'playwright-core';
-import invariant from 'tiny-invariant';
 import { createPage } from './create-page.ts';
 import type { BrowserState } from './types.ts';
 
@@ -20,10 +19,6 @@ export async function removeSiteData(
       state.context.clearCookies({ name: cookie.name, domain: cookie.domain, path: cookie.path }),
     ),
   );
-
-  const browser = state.context.browser();
-
-  invariant(browser, 'a launched Chromium has a browser');
 
   // the storage of an origin clears through a page's own session, so it takes a page
   const page = await createPage(state);

@@ -14,6 +14,28 @@ const PAGES: Readonly<Record<string, string>> = {
     '<title>Keep</title><script>document.cookie = "bed=north; max-age=9999; path=/"</script><p>Kept</p>',
   '/type':
     '<title>Type</title><textarea aria-label="Note" style="position: fixed; inset: 0; width: 100%"></textarea>',
+  '/offers':
+    '<title>Offers</title><button style="position: fixed; inset: 0; width: 100%" onclick="open(`/other`, ``, `popup,width=500,height=400`)">Show</button>',
+
+  // answers nothing any more, 2 seconds after it showed
+  '/busy':
+    '<title>Busy</title><p>Counting</p><script>setTimeout(() => { const said = new XMLHttpRequest(); said.open("GET", "/counting", false); said.send(); for (;;); }, 2000)</script>',
+
+  // Titled with whether two characters of each script draw apart. A character that no font holds
+  // draws the same empty box as every other one.
+  '/glyphs': `<title>Glyphs</title><canvas width="80" height="80"></canvas><script>
+    const canvas = document.querySelector('canvas');
+    const pen = canvas.getContext('2d');
+    const draw = (text) => {
+      pen.clearRect(0, 0, 80, 80);
+      pen.font = '64px sans-serif';
+      pen.fillText(text, 4, 68);
+      return canvas.toDataURL();
+    };
+    document.title = [['漢', '字'], ['あ', 'ア'], ['ก', 'ข']]
+      .map(([first, second]) => draw(first) !== draw(second))
+      .join(' ');
+  </script>`,
 };
 
 for (const port of [8902, 8903]) {

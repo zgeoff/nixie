@@ -34,10 +34,10 @@ test.each<[ScreenAsk, string]>([
       kind: 'screen-click',
       x: 20,
       y: 30,
-      button: 'middle',
+      button: 'right',
       expect: { kind: 'other', window: '0x1' },
     },
-    'click middle 20 30',
+    'click right 20 30',
   ],
   [
     { kind: 'screen-scroll', x: 20, y: 30, by: -3, expect: { kind: 'other', window: '0x1' } },

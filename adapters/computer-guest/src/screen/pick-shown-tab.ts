@@ -14,19 +14,18 @@ export interface ReadTab {
   readonly height: number;
 }
 
-// A driven browser reports every tab as visible, so a window shows the tab whose title it carries. Two tabs of one title can't be told apart, and give none. With
-// several windows, a tab goes to the one window close to its rectangle, and to none when 2 are close,
+// Two visible tabs for one window mean that a tab switched during the scan, and give none. With several
+// windows, a tab goes to the one at its rectangle or close to it, and to none when 2 are equally so,
 // because a window that moved between the two scans could take another's tab.
 export function pickShownTab(
   window: DesktopWindow,
   browserWindows: readonly DesktopWindow[],
   tabs: readonly ReadTab[],
-  windowTitle: string,
 ): ReadTab | null {
   const visible = tabs.filter((tab) => tab.isVisible);
 
   if (browserWindows.length === 1) {
-    return pickTitledTab(visible, windowTitle);
+    return pickOnly(visible);
   }
 
   // Each browser window shows one tab, so fewer visible tracked tabs than windows means a window is
@@ -35,23 +34,13 @@ export function pickShownTab(
     return null;
   }
 
-  const near = visible.filter((tab) => pickNearestWindow(tab, browserWindows)?.id === window.id);
-
-  return pickTitledTab(near, windowTitle);
+  return pickOnly(
+    visible.filter((tab) => pickNearestWindow(tab, browserWindows)?.id === window.id),
+  );
 }
 
-function pickTitledTab(tabs: readonly ReadTab[], windowTitle: string): ReadTab | null {
-  // the window adds the browser's own name after the last dash
-  const end = windowTitle.lastIndexOf(' - ');
-  const shown = end === -1 ? windowTitle : windowTitle.slice(0, end);
-  const matching = tabs.filter((tab) => isTitleOf(tab, shown));
-
-  return matching.length === 1 ? (matching[0] ?? null) : null;
-}
-
-// A page with no title of its own shows its address, with the parts that everybody knows left out.
-function isTitleOf(tab: ReadTab, shown: string): boolean {
-  return tab.title === '' ? shown !== '' && tab.url.includes(shown) : tab.title === shown;
+function pickOnly(tabs: readonly ReadTab[]): ReadTab | null {
+  return tabs.length === 1 ? (tabs[0] ?? null) : null;
 }
 
 // How far a tab's rectangle may sit from its window's, in pixels summed over the 4 edges. The window
@@ -59,17 +48,27 @@ function isTitleOf(tab: ReadTab, shown: string): boolean {
 // is in no window that the display lists.
 const MAX_RECTANGLE_GAP = 64;
 
+// A popup covers the whole display as the browser's first window does, and only the frame of the
+// window manager tells their rectangles apart. So the one window that fits exactly wins.
 function pickNearestWindow(tab: ReadTab, windows: readonly DesktopWindow[]): DesktopWindow | null {
-  const close = windows.filter((window) => measureGap(tab, window) <= MAX_RECTANGLE_GAP);
+  const exact = windows.filter((window) => measureGap(tab, window) === 0);
+
+  const close =
+    exact.length > 0
+      ? exact
+      : windows.filter((window) => measureGap(tab, window) <= MAX_RECTANGLE_GAP);
 
   return close.length === 1 ? (close[0] ?? null) : null;
 }
 
+// A page reports its window without the window manager's frame.
 function measureGap(tab: ReadTab, window: DesktopWindow): number {
+  const frame = window.frame ?? { left: 0, right: 0, top: 0, bottom: 0 };
+
   return (
-    Math.abs(tab.left - window.x) +
-    Math.abs(tab.top - window.y) +
-    Math.abs(tab.width - window.width) +
-    Math.abs(tab.height - window.height)
+    Math.abs(tab.left - window.x - frame.left) +
+    Math.abs(tab.top - window.y - frame.top) +
+    Math.abs(tab.width - window.width + frame.left + frame.right) +
+    Math.abs(tab.height - window.height + frame.top + frame.bottom)
   );
 }

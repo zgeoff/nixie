@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { CONTROL_CLOSE, CONTROL_OPEN } from '@heynixie/computer-wire';
+import { waitFor } from '@zgeoff/testing';
 import { buildControlAsk, findTestControl } from '../test-utils/find-test-control.ts';
 import { readShownPage, startTestBrowser } from '../test-utils/start-test-browser.ts';
 import type { TestPages } from '../test-utils/start-test-site.ts';
@@ -605,6 +606,53 @@ test('it refuses a submit whose form posts to another origin', async () => {
   });
 });
 
+test('it fills nothing when Enter would post the form of the field to another origin', async () => {
+  const ctx = await setupTest({
+    '/pay':
+      '<form action="https://other.example/post" method="post"><input name="n" placeholder="Name"></form>',
+  });
+
+  const page = await ctx.open('/pay');
+
+  const reply = await ctx.answer({
+    kind: 'fill',
+    ...buildControlAsk(page, 'Name'),
+    value: 'marlow',
+    isSubmitted: true,
+  });
+
+  const typed = await ctx.state.tabs.get('t1')?.page.inputValue('input');
+
+  expect({ reply, typed }).toStrictEqual({
+    reply: { kind: 'stopped', reason: 'posts-elsewhere', mayHaveActed: false },
+    typed: '',
+  });
+});
+
+test.each([
+  {
+    title: 'refuses a submit button that sends its form to another origin',
+    form: '/done',
+    button: 'https://other.example/post',
+    reply: { kind: 'stopped', reason: 'posts-elsewhere', mayHaveActed: false },
+  },
+  {
+    title: 'presses a submit button that sends the form of another origin to its own',
+    form: 'https://other.example/post',
+    button: '/done',
+    reply: { kind: 'page', page: { title: 'Done' } },
+  },
+])('it $title', async (row) => {
+  const ctx = await setupTest({
+    '/pay': `<form action="${row.form}" method="post"><button formaction="${row.button}">Send</button></form>`,
+  });
+
+  const page = await ctx.open('/pay');
+  const reply = await ctx.answer({ kind: 'click', ...buildControlAsk(page, 'Send') });
+
+  expect(reply).toMatchObject(row.reply);
+});
+
 test('it says of a link with a handler, of one in a form and of one to a script, that it is no plain link', async () => {
   const ctx = await setupTest({
     '/links':
@@ -1040,6 +1088,59 @@ test('it reads what a page fetches right after it loads', async () => {
   const page = await ctx.open('/late');
 
   expect(page.text).toBe('late result for the search');
+});
+
+test('it reads a page without the frame that never yields', async () => {
+  const ctx = await setupTest({
+    '/framed': (_request, port) =>
+      new Response(
+        `<p>the shop</p><button>Buy</button><iframe src="https://busy.example:${String(port)}/busy"></iframe>`,
+        { headers: { 'Content-Type': 'text/html' } },
+      ),
+    '/busy': '<p>the frame</p><script>setTimeout(() => { for (;;) {} }, 50)</script>',
+  });
+
+  const page = await ctx.open('/framed');
+
+  expect({
+    text: page.text,
+    controls: page.controls.map((control) => control.name),
+  }).toStrictEqual({
+    text: `the shop\nBuy${CONTROL_OPEN}E1${CONTROL_CLOSE}`,
+    controls: ['Buy'],
+  });
+});
+
+test('it opens no page that never yields, and closes its tab once the ask is given up', async () => {
+  const ctx = await setupTest({
+    '/busy': '<p>busy</p><script>setTimeout(() => { for (;;) {} }, 50)</script>',
+  });
+
+  const reply = await ctx.answer(
+    { kind: 'open', url: `${ctx.shop}/busy`, withPicture: false },
+    AbortSignal.timeout(1000),
+  );
+
+  await waitFor(() => {
+    expect(ctx.state.tabs.size).toBe(0);
+  });
+
+  expect(reply).toStrictEqual({ kind: 'stopped', reason: 'failed', mayHaveActed: false });
+});
+
+test('it ends a click on a page that never yields once the ask is given up', async () => {
+  const ctx = await setupTest({
+    '/loop': '<button onclick="for (;;) {}">Loop</button>',
+  });
+
+  const page = await ctx.open('/loop');
+
+  const reply = await ctx.answer(
+    { kind: 'click', ...buildControlAsk(page, 'Loop') },
+    AbortSignal.timeout(500),
+  );
+
+  expect(reply).toStrictEqual({ kind: 'stopped', reason: 'failed', mayHaveActed: true });
 });
 
 test('it presses nothing for an ask that was given up', async () => {

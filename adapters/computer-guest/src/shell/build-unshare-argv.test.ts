@@ -23,6 +23,8 @@ test('it puts a command in new user, network, process and mount namespaces, with
     'ip link set lo up && exec unshare --user --map-root-user --mount "$@"',
     'sh',
     process.execPath,
+    '--no-env-file',
+    '--config=/dev/null',
     '/opt/nixie/bridge.js',
     '/run/nixie-computer/proxy.sock',
     '3128',

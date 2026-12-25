@@ -1,6 +1,7 @@
 import type { ElementHandle, Frame } from 'playwright-core';
 import { z } from 'zod';
 import { ELEMENT_SCRIPT } from '../page/element-script.ts';
+import { readWithin } from '../screen/read-within.ts';
 import { CONTROL_ATTRIBUTE } from './constants.ts';
 import type { Tab } from './types.ts';
 
@@ -38,13 +39,15 @@ export async function readControl(tab: Tab, control: string): Promise<FoundContr
 
   const perFrame = await Promise.all(
     tab.page.frames().map(async (frame) => {
-      try {
-        const elements = await frame.$$(selector);
+      const search = frame.$$(selector);
 
-        return elements.map((element) => ({ frame, element }));
-      } catch {
-        return [];
-      }
+      // A frame that is too busy to answer drops out. A page that is keeps the ask waiting until
+      // nixie gives it up, because nobody can say yet whether the control is there.
+      const elements = await (frame === tab.page.mainFrame()
+        ? search.catch(() => null)
+        : readWithin(search));
+
+      return (elements ?? []).map((element) => ({ frame, element }));
     }),
   );
 

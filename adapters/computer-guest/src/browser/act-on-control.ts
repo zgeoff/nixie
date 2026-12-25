@@ -1,7 +1,7 @@
 import type { GuestAsk } from '@heynixie/computer-wire';
 import { toSettledResult } from '@zgeoff/std';
 import type { ElementHandle } from 'playwright-core';
-import { toFrameAddress } from '../page/to-frame-address.ts';
+import { readFrameAddress } from '../page/read-frame-address.ts';
 import { awaitSettledPage } from './await-settled-page.ts';
 import type { TabReply } from './build-stop.ts';
 import { buildStop } from './build-stop.ts';
@@ -71,11 +71,16 @@ export async function readExpectedControl(
 
   const found = await readControl(tab, ask.control);
 
+  if (found === null) {
+    return null;
+  }
+
+  const frame = await readFrameAddress(found.frame);
+
   const isSame =
-    found !== null &&
     tab.documents === ask.page &&
     tab.page.url() === ask.expect.pageAddress &&
-    toFrameAddress(found.frame) === ask.expect.frame &&
+    frame === ask.expect.frame &&
     found.facts.isPlainLink === ask.expect.isPlainLink &&
     found.facts.role === ask.expect.role &&
     found.facts.name === ask.expect.name &&

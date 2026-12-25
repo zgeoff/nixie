@@ -4,9 +4,6 @@ export interface PausedRequest {
   readonly url: string;
   readonly method: string;
   readonly headers: Readonly<Record<string, string>>;
-
-  // whether it loads a page into a tab or a frame
-  readonly isPageLoad: boolean;
   readonly hasBody: boolean;
 
   // Each part of the body in base64, and undefined for one that Chromium gives no bytes of, such as a
@@ -17,7 +14,7 @@ export interface PausedRequest {
 // A local request never leaves this machine.
 export type PausedVerdict =
   | { readonly kind: 'local' }
-  | { readonly kind: 'refused'; readonly refusal: 'unreadable' | 'posts-elsewhere' }
+  | { readonly kind: 'unreadable' }
   | { readonly kind: 'leaving'; readonly isEncrypted: boolean; readonly request: LeavingRequest };
 
 const LOCAL_SCHEMES: ReadonlySet<string> = new Set([
@@ -38,7 +35,7 @@ export function pickPausedVerdict(paused: PausedRequest): PausedVerdict {
   const url = URL.parse(paused.url);
 
   if (url === null) {
-    return { kind: 'refused', refusal: 'unreadable' };
+    return { kind: 'unreadable' };
   }
 
   if (LOCAL_SCHEMES.has(url.protocol)) {
@@ -46,21 +43,14 @@ export function pickPausedVerdict(paused: PausedRequest): PausedVerdict {
   }
 
   if (!isWebAddress(url) || url.username !== '' || url.password !== '') {
-    return { kind: 'refused', refusal: 'unreadable' };
+    return { kind: 'unreadable' };
   }
 
-  const headers = new Map(
-    Object.entries(paused.headers).map(([name, value]) => [name.toLowerCase(), value]),
-  );
-
+  const headerNames = Object.keys(paused.headers).map((name) => name.toLowerCase());
   const body = buildBodyText(paused);
 
-  if (body === null || headers.has('service-worker')) {
-    return { kind: 'refused', refusal: 'unreadable' };
-  }
-
-  if (isForeignPost(paused, url, headers.get('origin'))) {
-    return { kind: 'refused', refusal: 'posts-elsewhere' };
+  if (body === null || headerNames.includes('service-worker')) {
+    return { kind: 'unreadable' };
   }
 
   const lines = Object.entries(paused.headers).map(([name, value]) => `${name}: ${value}`);
@@ -94,10 +84,4 @@ function buildBodyText(paused: PausedRequest): string | null {
   const text = bytes.toString('utf8');
 
   return Buffer.from(text, 'utf8').equals(bytes) ? text : `${text}\0${bytes.toString('latin1')}`;
-}
-
-function isForeignPost(paused: PausedRequest, url: URL, origin: string | undefined): boolean {
-  return (
-    paused.isPageLoad && paused.method !== 'GET' && origin !== undefined && origin !== url.origin
-  );
 }

@@ -9,9 +9,9 @@ interface HeldForms {
   hasKept: boolean;
 }
 
-// Holds every request that Chromium makes until it was scanned, for every tab, frame and worker, and
-// again for each redirect. The session is the whole browser's: its hold sits closest to the network,
-// so a new tab's first request passes it, and the cookies are already on what it sees.
+// Holds each request until it was scanned, and again for each redirect. The hold of the whole
+// browser's session sees a new tab's first request, and the cookies. A WebSocket, a WebRTC call and
+// a page that Chromium loads ahead pass no hold, so the launch turns each of them off.
 export async function startRequestGate(
   context: BrowserContext,
   options: GateOptions,
@@ -107,7 +107,7 @@ async function settleRequest(gate: OpenGate, paused: PausedPayload): Promise<voi
     return;
   }
 
-  const checked = await toSettledResult(checkRequest(paused, isPageLoad, gate.options));
+  const checked = await toSettledResult(checkRequest(paused, gate.options));
 
   const refusal = checked.status === 'fulfilled' ? checked.value : 'scan';
 
@@ -141,7 +141,6 @@ async function failRequest(session: CDPSession, requestID: string): Promise<void
 
 async function checkRequest(
   paused: PausedPayload,
-  isPageLoad: boolean,
   options: GateOptions,
 ): Promise<GateRefusal | null> {
   const request = paused.request;
@@ -150,17 +149,16 @@ async function checkRequest(
     url: request.url,
     method: request.method,
     headers: request.headers,
-    isPageLoad,
     hasBody: request.hasPostData === true,
     bodyParts: (request.postDataEntries ?? []).map((entry) => entry.bytes),
   });
 
   const refusal = await match(verdict)
     .with({ kind: 'local' }, () => null)
-    .with({ kind: 'refused' }, (refused) => {
-      options.log(`a request was kept in: ${refused.refusal}`);
+    .with({ kind: 'unreadable' }, () => {
+      options.log('a request was kept in: unreadable');
 
-      return refused.refusal === 'posts-elsewhere' ? 'posts-elsewhere' : 'scan';
+      return 'scan' as const;
     })
     .with({ kind: 'leaving' }, (leaving) =>
       checkLeaving(leaving.request, leaving.isEncrypted, options),

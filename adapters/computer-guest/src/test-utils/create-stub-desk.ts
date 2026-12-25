@@ -14,8 +14,9 @@ export interface StubDesk extends Desk {
   readonly typed: Uint8Array[];
 }
 
-// A desk with no display. A run waits for its release or its abort, a read asks nixie to open a fill
-// and gives back what it heard, and every other ask is done at once.
+// A desk with no display. A run waits for its release or its abort, a saved page for its release
+// alone, a read asks nixie to open a fill and gives back what it heard, and every other ask is done
+// at once.
 export function createStubDesk(): StubDesk {
   const calls: string[] = [];
   const screens: VNCLinkEvents[] = [];
@@ -62,14 +63,16 @@ async function answer(
   context: AskContext,
   waiting: (() => void)[],
 ): Promise<GuestReply> {
-  if (ask.kind === 'run') {
+  if (ask.kind === 'run' || ask.kind === 'save-page') {
     const released = Promise.withResolvers<void>();
 
     waiting.push(released.resolve);
 
-    context.signal.addEventListener('abort', () => {
-      released.resolve();
-    });
+    if (ask.kind === 'run') {
+      context.signal.addEventListener('abort', () => {
+        released.resolve();
+      });
+    }
 
     await released.promise;
   }

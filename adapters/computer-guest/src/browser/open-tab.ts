@@ -6,6 +6,7 @@ import { createPage } from './create-page.ts';
 import { createTab } from './create-tab.ts';
 import { goTab } from './go-tab.ts';
 import { parseWebAddress } from './parse-web-address.ts';
+import { settleByAbort } from './settle-by-abort.ts';
 import type { BrowserState } from './types.ts';
 
 const TAB_LIMIT = 5;
@@ -16,7 +17,11 @@ export interface OpenRequest {
 }
 
 // Opens an address in a new tab and reads the page it brings. A tab whose page never came closes.
-export async function openTab(state: BrowserState, request: OpenRequest): Promise<TabReply> {
+export async function openTab(
+  state: BrowserState,
+  request: OpenRequest,
+  signal: AbortSignal,
+): Promise<TabReply> {
   const address = parseWebAddress(request.url);
 
   if (address === null) {
@@ -29,7 +34,12 @@ export async function openTab(state: BrowserState, request: OpenRequest): Promis
 
   const page = await openPage(state);
   const tab = await createTab(state, page);
-  const reply = await goTab(tab, { address, withPicture: request.withPicture });
+
+  const reply = await settleByAbort(
+    goTab(tab, { address, withPicture: request.withPicture }),
+    signal,
+    buildStop('failed'),
+  );
 
   if (reply.kind !== 'page') {
     await closePage(state, page);

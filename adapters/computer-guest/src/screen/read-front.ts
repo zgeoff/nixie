@@ -13,21 +13,39 @@ export interface Screen {
   readonly findBrowser: () => BrowserState | null;
 }
 
+export interface ShownFront {
+  readonly front: Front;
+
+  // False when the front can hold a page whose address nobody knows, so that no picture of it may go
+  // out.
+  readonly isKnown: boolean;
+}
+
 const NO_FRONT: Front = { kind: 'other', window: '', title: '' };
 
 // The window in front, as every reply names it. A desktop that can't be read has none.
 export async function readFront(screen: Screen): Promise<Front> {
+  const shown = await readShownFront(screen);
+
+  return shown.front;
+}
+
+export async function readShownFront(screen: Screen): Promise<ShownFront> {
   try {
     const target = await readTarget(screen, { kind: 'focus' });
+    const front = await describeFront(screen, target);
 
-    return await describeFront(screen, target);
+    return {
+      front,
+      isKnown: target.binding.kind !== 'browser' || target.binding.url !== undefined,
+    };
   } catch {
-    return NO_FRONT;
+    return { front: NO_FRONT, isKnown: false };
   }
 }
 
 // The window that an act lands on. A page that is no tab, such as a popup, is read beside the tabs,
-// so that one with a tab's title is never taken for that tab.
+// so that its window names its address.
 export async function readTarget(
   screen: Screen,
   selection: ScreenSelection,
@@ -40,25 +58,24 @@ export async function readTarget(
   const others = (browser?.context.pages() ?? []).filter((page) => !named.has(page));
 
   const pages = new Map([
-    ...tabs.map((tab) => [tab.id, { page: toScreenPage(tab.page) }] as const),
+    ...tabs.map((tab) => [tab.id, { page: toScreenPage(screen, tab.page) }] as const),
     ...others.map(
-      (page, index) => [`other-${String(index)}`, { page: toScreenPage(page) }] as const,
+      (page, index) => [`other-${String(index)}`, { page: toScreenPage(screen, page) }] as const,
     ),
   ]);
 
   const target = await resolveScreenTarget(screen.driver, pages, selection);
 
-  const id = target.binding.tab;
+  const { tab, ...binding } = target.binding;
 
-  return id === undefined || browser?.tabs.has(id) === true
-    ? target
-    : { binding: { windowID: target.binding.windowID, kind: 'browser' }, pageTop: null };
+  return tab === undefined || browser?.tabs.has(tab) === true ? target : { binding, pageTop: null };
 }
 
-function toScreenPage(page: Page): ScreenPage {
+function toScreenPage(screen: Screen, page: Page): ScreenPage {
   return {
     url: () => page.url(),
     evaluate: (script) => evaluateIsolated(page, script),
+    probeShown: () => screen.driver.probeShown(page),
   };
 }
 
@@ -72,7 +89,7 @@ export async function describeFront(screen: Screen, target: ScreenTarget): Promi
       tab: tab.id,
       page: tab.documents,
       address: tab.page.url(),
-      title: await tab.page.title(),
+      title: binding.title ?? '',
     };
   }
 
@@ -80,11 +97,23 @@ export async function describeFront(screen: Screen, target: ScreenTarget): Promi
     return { kind: 'terminal' };
   }
 
+  if (binding.windowID === 'none') {
+    return NO_FRONT;
+  }
+
+  // the title of a browser window is the page's own words, so one of no known page has none
+  if (binding.kind === 'browser') {
+    return {
+      kind: 'other',
+      window: binding.windowID,
+      title: binding.title ?? '',
+      ...(binding.url === undefined ? {} : { address: binding.url }),
+    };
+  }
+
   const title = await readFocusedTitle(screen.driver);
 
-  return binding.windowID === 'none'
-    ? NO_FRONT
-    : { kind: 'other', window: binding.windowID, title };
+  return { kind: 'other', window: binding.windowID, title };
 }
 
 // The tab that a browser window shows, or null for any other window.

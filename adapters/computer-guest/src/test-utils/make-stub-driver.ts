@@ -46,6 +46,7 @@ export function makeStubDriver(listPages: () => readonly Page[]): DesktopDriver 
 
       return `${shown} - Chromium`;
     },
+    probeShown: (page) => Promise.resolve(page === readPage()),
     capture: () => readPage().screenshot({ type: 'jpeg', quality: PICTURE_QUALITY }),
     click: (x, y, button) => readPage().mouse.click(x, y, { button }),
     scroll: async (x, y, steps) => {

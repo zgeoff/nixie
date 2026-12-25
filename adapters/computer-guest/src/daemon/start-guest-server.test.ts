@@ -3,17 +3,25 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { GuestAsk } from '@heynixie/computer-wire';
+import type { Clock } from '@zgeoff/std';
 import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
+import { createFakeClock } from '@zgeoff/testing/clock';
 import { connectTestClient } from '../test-utils/connect-test-client.ts';
 import { createStubDesk } from '../test-utils/create-stub-desk.ts';
 import type { AnswerQuestion } from '../test-utils/create-wire-client.ts';
 import { startGuestServer } from './start-guest-server.ts';
 import type { DeskStart } from './types.ts';
 
-async function setupTest(
-  options: { readonly idleMs?: number; readonly stopDesktop?: () => Promise<void> } = {},
-) {
+interface SetupOptions {
+  readonly idleMs?: number;
+  readonly clock?: Clock;
+  readonly closeBrowser?: () => Promise<void>;
+  readonly stopDesktop?: () => Promise<void>;
+  readonly takeIsNewDisk?: () => Promise<boolean>;
+}
+
+async function setupTest(options: SetupOptions = {}) {
   const folder = await mkdtemp(join(tmpdir(), 'guest-server-'));
 
   onTestFinished(() => rm(folder, { recursive: true, force: true }));
@@ -29,20 +37,26 @@ async function setupTest(
     socketPath,
     guestID: 'guest-one',
     idleMs: options.idleMs ?? 60_000,
-    clock: systemClock,
+    clock: options.clock ?? systemClock,
     log: () => {},
     takeIsNewDisk: () => {
       const wasNew = disk.isNew;
 
       disk.isNew = false;
 
-      return Promise.resolve(wasNew);
+      return options.takeIsNewDisk?.() ?? Promise.resolve(wasNew);
     },
     readMemoryKills: () => Promise.resolve(memory.kills),
     openDesk: (start) => {
       starts.push(start);
 
-      return desk;
+      return {
+        ...desk,
+        stop: async () => {
+          await desk.stop();
+          await options.closeBrowser?.();
+        },
+      };
     },
     stopDesktop: () => {
       desk.calls.push('desktop stopping');
@@ -171,6 +185,118 @@ test('it stops an ask that is given up, and never runs one that was still waitin
     calls: ['run', 'screen'],
     messages: 2,
   });
+});
+
+test('it ends 10 seconds after an ask was given up that does not stop', async () => {
+  const clock = createFakeClock();
+
+  const ctx = await setupTest({ clock });
+
+  const client = ctx.connect();
+
+  await client.greet();
+
+  const stuck = client.startAsk({ kind: 'save-page', tab: 't1', page: 1 });
+
+  await waitFor(() => {
+    expect(ctx.desk.calls).toStrictEqual(['save-page']);
+  });
+
+  client.send({ kind: 'give-up', id: stuck });
+
+  await waitFor(() => {
+    expect(clock.countPending()).toBe(1);
+  });
+
+  clock.advance(9999);
+
+  // the server answers this hello, so it still serves
+  await ctx.connect().greet();
+
+  const before = [...ctx.ended];
+
+  clock.advance(1);
+
+  await waitFor(() => {
+    expect(client.isClosed()).toBeTrue();
+  });
+
+  expect({ before, calls: ctx.desk.calls, ended: ctx.ended }).toStrictEqual({
+    before: [],
+    calls: ['save-page', 'stopped', 'desktop stopping'],
+    ended: ['ended'],
+  });
+});
+
+test('it goes on when an ask stops within 10 seconds of being given up', async () => {
+  const clock = createFakeClock();
+
+  const ctx = await setupTest({ clock });
+
+  const client = ctx.connect();
+
+  await client.greet();
+
+  const slow = client.startAsk({ kind: 'save-page', tab: 't1', page: 1 });
+
+  await waitFor(() => {
+    expect(ctx.desk.calls).toStrictEqual(['save-page']);
+  });
+
+  client.send({ kind: 'give-up', id: slow });
+
+  await waitFor(() => {
+    expect(clock.countPending()).toBe(1);
+  });
+
+  ctx.desk.release();
+
+  await waitFor(() => {
+    expect(clock.countPending()).toBe(0);
+  });
+
+  const reply = await client.ask({ kind: 'screen' });
+
+  expect(reply).toStrictEqual({ kind: 'done' });
+});
+
+test('it stops the desktop when the browser does not close within 5 seconds', async () => {
+  const clock = createFakeClock();
+
+  const ctx = await setupTest({ clock, closeBrowser: () => new Promise(() => {}) });
+
+  const client = ctx.connect();
+
+  await client.greet();
+
+  const ending = client.startAsk({ kind: 'end' });
+
+  await waitFor(() => {
+    expect(clock.countPending()).toBe(1);
+  });
+
+  clock.advance(5000);
+
+  const reply = await client.readReply(ending);
+
+  expect(ctx.desk.calls).toStrictEqual(['end', 'stopped', 'desktop stopping']);
+  expect(reply).toMatchObject({ kind: 'stopped', reason: 'failed' });
+});
+
+test('it closes a connection whose hello it cannot answer', async () => {
+  const ctx = await setupTest({
+    takeIsNewDisk: () => Promise.reject(new Error('no space is left')),
+  });
+
+  const client = ctx.connect();
+
+  client.send({ kind: 'hello', nixie: 'nixie-one', timeZone: 'UTC', locale: null, firstTab: 1 });
+
+  await waitFor(() => {
+    expect(client.isClosed()).toBeTrue();
+  });
+
+  expect(client.messages).toStrictEqual([]);
 });
 
 test('it gives up the asks of a connection that closes, and goes on for the others', async () => {
