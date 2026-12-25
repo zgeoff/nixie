@@ -182,10 +182,12 @@ export async function startWalletHost(options: WalletHostOptions = {}) {
       }
     }
 
+    // The answer to a card holds the card's price too, and never asks.
+    const isUnpriced = input.operation === 'wallet.pay' && input.impact.price === null;
+
     const mustAsk =
       asks.has(input.operation) ||
-      // the answer to a card holds the card's price too, and never asks
-      (input.operation === 'wallet.pay' && input.impact.price === null) ||
+      isUnpriced ||
       input.effects.some((effect) => ALWAYS_ASK.has(effect));
 
     return Promise.resolve({
