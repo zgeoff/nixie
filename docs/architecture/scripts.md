@@ -64,11 +64,7 @@ The list shows each result because a model otherwise guesses its fields, and a s
 `body` where the function returns `note.body` loses the text without an error. The sketch of a
 result goes two objects deep, which reaches the fields of a record in a wrapper and those of each
 item in a page. An object further down shows as `object`, and a field that takes one of a few fixed
-texts shows as `string`. A result whose sketch still passes 500 characters shows as `see help`. The
-limit is just above the longest result in the standard app's list.
-
-An input whose sketch passes 400 characters shows as `see help`. The limit is about twice the
-longest sketch of an ordinary operation, and it holds back the few that would take a page.
+texts shows as `string`.
 
 A transcript keeps the list it opened with. A change to the list opens no new transcript, because
 the model would lose what it read. When functions come or go, such as when a server connects, the

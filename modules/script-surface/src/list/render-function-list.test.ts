@@ -171,11 +171,12 @@ test('it names the user, and each tool by the function it stands for', () => {
   );
 });
 
-test('it points to help for a very long input', () => {
+test('it shows a very long input and a very long result whole', () => {
   const ctx = setupTest();
+  const word = 'x'.repeat(2000);
 
   const picked = pickFunctions(
-    [{ ...ctx.listing('garden.water'), input: { enum: ['x'.repeat(400)] } }],
+    [{ ...ctx.listing('garden.water'), input: { enum: [word] }, output: { const: word } }],
     [],
   );
 
@@ -183,24 +184,7 @@ test('it points to help for a very long input', () => {
     [
       ...ctx.lead,
       'garden: look after the beds.',
-      'nixie.garden.water(see help): null — Does garden.water. Use it often.',
-    ].join('\n'),
-  );
-});
-
-test('it points to help for a very long result', () => {
-  const ctx = setupTest();
-
-  const picked = pickFunctions(
-    [{ ...ctx.listing('garden.water'), output: { const: 'x'.repeat(500) } }],
-    [],
-  );
-
-  expect(renderFunctionList(picked, new Set(['garden.water']), ctx.view)).toBe(
-    [
-      ...ctx.lead,
-      'garden: look after the beds.',
-      'nixie.garden.water({ bed: string }): see help — Does garden.water. Use it often.',
+      `nixie.garden.water("${word}"): "${word}" — Does garden.water. Use it often.`,
     ].join('\n'),
   );
 });
