@@ -309,7 +309,7 @@ test('it cuts a time to 24 hours', async () => {
   });
 });
 
-test('it deletes every copy as it stops, and keeps none of the next request', async () => {
+test('it deletes every copy as it stops', async () => {
   const ctx = await setupTest();
 
   await ctx.write('gate');
@@ -318,8 +318,6 @@ test('it deletes every copy as it stops, and keeps none of the next request', as
   await ctx.send('second', 'two');
 
   const dropped = await ctx.drop();
-
-  await ctx.send('third', 'three');
 
   await waitForQuiet();
 

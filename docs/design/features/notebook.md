@@ -511,7 +511,9 @@ retire, forget, and a page without private notes.
 3. Change the shape of links, and add unlink, walk and the broken links. The import from v1 and the
    scripted replies of `bun verify` write links too, so they change in the same step.
 4. Add search by meaning, reading in parts, restore and the worker.
-5. Add the line about a forget, and the page. These v1 tests hold the behaviour to carry over:
+5. Add the line about a forget, and the page.
+
+These v1 tests hold the behaviour to carry over:
 
 - `modules/notebook/src/`: the tests in `tool/`, `note/`, `write/`, `link/`, `walk/`, `erasure/`,
   `event/` and `count/`, and those for broken links in `check/`

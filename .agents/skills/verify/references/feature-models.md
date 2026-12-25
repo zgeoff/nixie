@@ -77,15 +77,15 @@ message, and read that nixie kept a copy of its request. Then press "Stop":
 bun verify db query "select kind, clear from events_log where kind like 'models.copy-%' order by seq desc limit 2"
 ```
 
-The copy stays after "Stop". Press "Delete the copies", then "Delete them". Each copy gets a dropped
-event at once and a removed event a moment later, when its row in `models_copies` goes too:
+The copy stays after "Stop". Press "Delete the copies", then "Delete them". Wait for the rows in
+`models_copies` to go, then read that each copy has a dropped event and a removed one:
 
 ```wringer
 bun verify db query "select request_id, state from models_copies"
 bun verify browser click --role button --name 'Delete the copies'
 bun verify browser click --role button --name 'Delete them'
-bun verify db query "select kind, subject_id from events_log where kind in ('models.copy-dropped', 'models.copy-removed') order by seq desc limit 20"
-bun verify db query "select request_id, state from models_copies"
+bun verify db query "select request_id, state from models_copies" --expect-data '{"rows":[]}' --wait-ms 10000
+bun verify db query "select kind, subject_id from events_log where kind in ('models.copy-dropped', 'models.copy-removed') order by seq"
 ```
 
 To have a key end soon, connect OpenRouter with a made-up key and a last day within three days of
