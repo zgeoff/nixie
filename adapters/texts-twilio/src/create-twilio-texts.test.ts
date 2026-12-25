@@ -51,10 +51,17 @@ test('it sends a text from its own number, and answers with the ID that Twilio g
     body: 'Running 10 minutes late & a bit',
   });
 
-  expect({ sent, held: ctx.twilio.messages }).toMatchObject({
-    sent: { providerID: ctx.twilio.messages[0]?.sid },
-    held: [{ from: '+15550100002', to: '+15550100001', body: 'Running 10 minutes late & a bit' }],
-  });
+  expect(ctx.twilio.messages).toStrictEqual([
+    {
+      sid: sent.providerID,
+      from: '+15550100002',
+      to: '+15550100001',
+      body: 'Running 10 minutes late & a bit',
+      direction: 'outbound-api',
+      createdAtMs: ctx.clock.nowMs,
+      sentAtMs: null,
+    },
+  ]);
 });
 
 test.each([
@@ -194,11 +201,10 @@ test('it finds a text stamped with the whole second that the time lies in', asyn
   const ctx = setupTest();
   const text = { from: '+15550100002', to: '+15550100001', body: 'Hi' };
 
-  await ctx.texts.sendText(ctx.out, text);
-
+  const sent = await ctx.texts.sendText(ctx.out, text);
   const read = await ctx.texts.readSentTexts(ctx.out, text, ctx.clock.nowMs + 500);
 
-  expect(read).toHaveLength(1);
+  expect(read).toStrictEqual([{ providerID: sent.providerID, createdAtMs: ctx.clock.nowMs }]);
 });
 
 test('it fails to list texts with a wrong key', async () => {
@@ -234,7 +240,7 @@ test.each([
 
   await expect(listing).rejects.toThrow('not of the same list');
 
-  expect(asked).toHaveLength(1);
+  expect(asked).toStrictEqual([expect.stringContaining('/Messages.json?')]);
 });
 
 test('it reads a text whose words Twilio leaves out as an empty one', async () => {

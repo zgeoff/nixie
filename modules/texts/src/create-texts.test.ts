@@ -8,10 +8,17 @@ test('it sends a text from the connected number, and returns its ID', async () =
 
   const sent = await ctx.act('texts.send', { to: '+15550100001', body: 'Running late' });
 
-  expect({ sent, taken: ctx.provider.sent }).toMatchObject({
-    sent: { kind: 'done', value: { textID: expect.any(String) } },
-    taken: [{ from: '+15550100002', to: '+15550100001', body: 'Running late' }],
-  });
+  expect(sent).toMatchObject({ kind: 'done', value: { textID: expect.any(String) } });
+
+  expect(ctx.provider.sent).toStrictEqual([
+    {
+      providerID: 'SM1',
+      from: '+15550100002',
+      to: '+15550100001',
+      body: 'Running late',
+      createdAtMs: ctx.clock.now(),
+    },
+  ]);
 });
 
 test.each([
@@ -256,7 +263,7 @@ test('it sends a text that waited for less than 24 hours', async () => {
   await ctx.act('kernel.resume', {});
   await ctx.advance(1000);
 
-  expect(ctx.provider.sent).toHaveLength(1);
+  expect(ctx.provider.sent.map((text) => text.body)).toStrictEqual(['Running late']);
 });
 
 test('it ends a waiting text unsent once you disconnect the number, also when you connect another', async () => {
@@ -534,7 +541,7 @@ test('it keeps each text once when nixie dies after the provider answered a poll
 
   const listed = await ctx.listTexts();
 
-  expect(listed.texts).toHaveLength(1);
+  expect(listed.texts.map((text) => text.body)).toStrictEqual(['The gate code is 5521']);
 });
 
 test('it keeps the texts that arrive in a pause, and wakes for them once you resume nixie', async () => {
