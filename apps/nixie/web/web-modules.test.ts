@@ -36,6 +36,39 @@ test.each(['time.', 'timers.fired', 'conversation.quiet-', 'screens.removed'])(
   },
 );
 
+test('it reads again each list and record that a forget can take words from, once nixie erases them', () => {
+  // None of these shows words that a forget can take: they hold browsers, amounts, settings and marks.
+  const wordless = new Set<string>([
+    'code.read-sent',
+    'devices.list',
+    'devices.list-passkeys',
+    'devices.read-lock',
+    'images.read-settings',
+    'models.read',
+    'models.read-sign-in',
+    'notifications.read',
+    'spending.list-charges',
+    'spending.read',
+    'tasks.read-wake-limit',
+    'web.connection',
+  ]);
+
+  const watches = webModules.flatMap((module) => module.watches ?? []);
+
+  const erased = new Set<string>(
+    watches.flatMap((watch) => (watch.eventKindPrefix === 'events.erased' ? watch.operations : [])),
+  );
+
+  const missing = new Set(
+    watches
+      .flatMap((watch) => watch.operations)
+      .filter((operation) => !erased.has(operation) && !wordless.has(operation))
+      .map((operation) => `add a watch of events.erased that reads ${operation} again`),
+  );
+
+  expect([...missing]).toStrictEqual([]);
+});
+
 test('it reads the zone nixie is set to from one module', () => {
   const readers = webModules.filter((module) => module.readZone !== undefined);
 
