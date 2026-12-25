@@ -43,6 +43,9 @@ test('it opens a locked password with the recovery code after every passkey was 
 
   await lost.signInWithPasskey();
   await lost.view.navigate(`${ctx.url}/vault`);
+
+  // The entries load above the button, and push it off the screen.
+  await lost.waitForText('The vault holds no entry yet.');
   await lost.clickButton('Set up locks');
   await lost.waitForSelector('[aria-label="Recovery code"]');
 
@@ -71,6 +74,7 @@ test('it opens a locked password with the recovery code after every passkey was 
   expect(left).toStrictEqual({ live: 1, copies: 0 });
 
   await found.view.navigate(`${ctx.url}/vault`);
+  await found.waitForText('The vault holds no entry yet.');
   await found.waitForSelector('input[name=recovery-code]');
   await found.writeField('input[name=recovery-code]', String(code));
   await found.clickButton('Use the recovery code');
