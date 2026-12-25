@@ -17,8 +17,8 @@ import type {
   FireResult,
   MessageTypes,
   NewWait,
-  SetForAsker,
   SetWait,
+  SetWaitForAsker,
   ThreadView,
   WaitView,
   When,
@@ -81,7 +81,7 @@ export interface ThreadsPorts {
     feature: string,
     action: Pick<ActionOrigin, 'cause' | 'onlyUses'>,
     wait: AskerWait,
-  ) => Promise<SetForAsker>;
+  ) => Promise<SetWaitForAsker>;
   readonly endAskerWait: (
     wired: WiredTx,
     feature: string,

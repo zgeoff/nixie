@@ -209,7 +209,7 @@ apply: async (tx, input) => {
 
   const replyWakeMs = readReplyWakeMs(input, settings); // null for 'off'
 
-  const wait = replyWakeMs === null ? null : await triggers.setForAsker(tx.wired, tx.action, {
+  const wait = replyWakeMs === null ? null : await triggers.setWaitForAsker(tx.wired, tx.action, {
     key: mail.id, name: 'arrived', match: { threadID }, copies: [mail],
     windowMs: Math.min(settings.wakeWindowMs, replyWakeMs), // a window can't outlast its wait
   });
@@ -230,8 +230,8 @@ send: {
     const fromMs = outcome.kind === 'done' ? (outcome.sent?.startedAtMs ?? tx.nowMs) : tx.nowMs;
 
     await (outcome.kind === 'done' || outcome.mayHaveGone
-      ? triggers.endForAsker(tx.wired, intent.mailID, fromMs + intent.replyWakeMs)
-      : triggers.stopForAsker(tx.wired, intent.mailID)); // nothing went, so nobody answers
+      ? triggers.limitWaitForAsker(tx.wired, intent.mailID, fromMs + intent.replyWakeMs)
+      : triggers.stopWaitForAsker(tx.wired, intent.mailID)); // nothing went, so nobody answers
 
     return writeOutcome(tx, intent, outcome);
   },

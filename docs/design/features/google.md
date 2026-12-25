@@ -261,7 +261,7 @@ const mailSend = {
     };
   },
   describe, // "Reply to sam@example.org about Saturday." The account and the reply wake are lines
-  apply, // appends google.mail-queued, sets any reply wake with setForAsker, and sends the intent
+  apply, // appends google.mail-queued, sets any reply wake with setWaitForAsker, and sends the intent
   send: {
     intent: mailIntent,
     retry: { kind: 'never' },
@@ -270,7 +270,7 @@ const mailSend = {
     attempt, // refuses when the live recipients or the draft differ from context.destinations
     probe, // landed when Gmail has the Message-ID that nixie made from the send's key, else unknown
     foundID: (sent) => sent.googleMessageID,
-    // Appends google.mail-sent, then endForAsker, or stopForAsker when nothing went. The 7 days count
+    // Appends google.mail-sent, then limitWaitForAsker, or stopWaitForAsker when nothing went. The 7 days count
     // from the attempt that sent the mail, whose start the attempt and the probe return
     record,
   },
@@ -329,7 +329,7 @@ if (isHeard) await tx.append(toSeen(message, mail)); // mail that nobody waits f
 - `readCopies` returns the account and the thread of the match, so forgetting either ends the wait.
 - A wait returns no list of recent mail, as in v1, because nixie has none. The assistant searches.
 - A wait hears only the accounts that its thread was held to when it was set. A task needs no Gmail
-  tool to hear the sender and the subject, and needs one to read more. `setForAsker` ignores the
+  tool to hear the sender and the subject, and needs one to read more. `setWaitForAsker` ignores the
   task's list of tools, so it hears an answer to its own mail.
 - **The poll** has one place in Gmail's history for each account, reads all pages before it moves,
   and waits out a failing account alone, from 1 minute up to 1 hour or as long as Google asks. When

@@ -211,7 +211,7 @@ export interface AskerWait<Name extends string = string> {
 }
 
 // no-asker: no thread asked, or the one that did has ended for good.
-export type SetForAsker = SetWait | { readonly kind: 'no-asker' };
+export type SetWaitForAsker = SetWait | { readonly kind: 'no-asker' };
 
 export interface OfferedTriggers<Offers extends TriggerMap> {
   // Finds each wait that hears the firing, and delivers the message to the thread its waiter names,
@@ -224,17 +224,17 @@ export interface OfferedTriggers<Offers extends TriggerMap> {
   ) => Promise<FireResult>;
 
   // Sets a wait for one of the feature's triggers for the last thread in the action's cause, such as
-  // for the reply to a mail it sent. It has no end until endForAsker gives it one, and hears by the
+  // for the reply to a mail it sent. It has no end until limitWaitForAsker gives it one, and hears by the
   // thread's column and the action's onlyUses. What its task run was narrowed to doesn't count.
-  readonly setForAsker: <Name extends keyof Offers & string>(
+  readonly setWaitForAsker: <Name extends keyof Offers & string>(
     wired: WiredTx,
     action: Pick<ActionOrigin, 'cause' | 'onlyUses'>,
     wait: AskerWait<Name>,
-  ) => Promise<SetForAsker>;
+  ) => Promise<SetWaitForAsker>;
 
   // Each does nothing when no such wait stands.
-  readonly endForAsker: (wired: WiredTx, key: string, untilMs: number) => Promise<void>;
-  readonly stopForAsker: (wired: WiredTx, key: string) => Promise<void>;
+  readonly limitWaitForAsker: (wired: WiredTx, key: string, untilMs: number) => Promise<void>;
+  readonly stopWaitForAsker: (wired: WiredTx, key: string) => Promise<void>;
 
   // Whether whoever acts may stop a wait for one of this feature's triggers, as its waiter says. An
   // operation that changes what a wait hears, such as one that skips a time, asks this first. false
