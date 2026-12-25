@@ -53,5 +53,5 @@ async function readText(tab: Tab): Promise<string> {
     tab.page.evaluate("document.body ? document.body.innerText : ''"),
   );
 
-  return text === null ? '' : `:${String(text)}`;
+  return typeof text === 'string' ? `:${text}` : '';
 }
