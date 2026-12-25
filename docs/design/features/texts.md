@@ -172,12 +172,13 @@ createPlaces({ own: [texts.readOwnPlaces, …] }); // so @owner covers the assis
   its contact. The card shows the number and the words, and you can edit the words. `content` is
   `['body']`.
 - **Connecting** widens access, takes `keySecret` as a secret input and names the provider in
-  `contacts`. It asks for an API key, which you can revoke alone, where the account's main token
-  opens everything.
+  `contacts`. It asks for an API key because you can revoke that key alone, while the account's main
+  token opens everything.
 - **Forgetting** says `undoable: false` and erases the text's words, the messages that woke for it
   and the results that opened it. The provider's ID stays, so the poll knows the text.
 - `isOffered` hides the assistant's four tools until a number is connected. After a disconnect,
-  `texts.list` and `texts.read` stay for the texts that are kept.
+  `texts.list` and `texts.read` stay for the texts that are kept. It hides them from your browser
+  too, so the page is there for whoever may use `texts.connect`, and never waits for a read.
 
 ### Sending once
 
@@ -199,14 +200,17 @@ send: {
 - A send holds the ID of the number that was connected when you or the assistant asked. When that
   number is gone, the text ends unsent, also when you connected another.
 - The provider can't mark a text with nixie's own key. So the probe looks for a text to the same
-  number with the same words, sent since the attempt began. It answers `unknown` for none or
-  several, while another open send has the same number and words, and always in a restored store. It
-  never answers `missing`, because nixie would then send the text again.
+  number with the same words, stamped with the second that the attempt began in or a later one,
+  because the provider counts whole seconds. An earlier text of that second has a send of its own,
+  and `foundID` lets no other send claim it. The probe answers `unknown` for none or several, while
+  another open send has the same number and words, and always in a restored store. It never answers
+  `missing`, because nixie would then send the text again.
 - The provider's own refusal ends the send with its words. A rate limit is one too, because Twilio
   [sends no text that it answers with 429](https://www.twilio.com/docs/api/errors/20429). A server
   error or silence is an unknown outcome.
-- When the provider says nothing, the caller hears that no answer came. The wait covers the attempt
-  and the probe, so nobody hears "still going" of a text that nixie has given up on.
+- With the 60-second wait, the caller hears that no answer came. A 5-second wait would end while the
+  text is still going, because an attempt alone may take 15 seconds before nixie asks the provider
+  about it.
 
 ### Hearing a text
 
@@ -222,8 +226,8 @@ const arrivedTrigger = {
 };
 
 await kit.uses.triggers.fire(tx.wired, 'arrived', {
-  fromMs: text.receivedAtMs, // the provider's clock counts whole seconds
-  atMs: text.receivedAtMs + 999, // so a wait set in the same second still hears it
+  fromMs: text.receivedAtMs, // a wait that ended before the text came doesn't hear it
+  atMs: tx.nowMs, // one set after the text came, and before this read, does
   uses: [number],
   isMatch: (match) => isTextMatch(match, text),
   message: {
@@ -238,14 +242,21 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
   so.
 - `checkWait` refuses a wait while no number is connected. A wait names a sender and words, never a
   text, so forgetting a text ends none.
+- The poll reads a text up to 20 seconds after it came. A wait set in between finds the text missing
+  from `recent`, so it hears the text at that read. Otherwise the text would reach nobody.
+- `recent` holds the texts of the connected number alone, and none from a number that you
+  disconnected.
+- nixie compares a sender that is a number by its plus and digits, so `+1 555-010-0001` finds
+  `+15550100001`. It compares a name whole, in any case.
 - A task needs no tool to read the text that woke it, because the message holds the words.
 - **The poll** is a worker that asks every `options.pollEveryMs`. After a failure it waits a minute,
-  then twice as long each time, up to an hour. It keeps that wait itself and hands the kernel its
-  `failures`, because a worker's `backOffMs` holds it asleep also when you connect a new key. So the
-  new key is tried at once. It uses `runsWhileHeld: 'paused'`, so it goes on in a pause and waits in
-  a restored store. Its `reaches` is the provider, `coveredBy` the action that connected the number.
-  New texts, their firings and the poll's place are one commit. The health page shows a poll that
-  keeps failing, as it shows each worker that does, so texts has no check of its own.
+  then twice as long each time, up to an hour. The poll keeps that wait itself and hands the kernel
+  its `failures`, so nixie tries a new key as soon as you connect it. A worker's `backOffMs` would
+  hold the poll asleep even then. The poll uses `runsWhileHeld: 'paused'`, so it goes on in a pause
+  and waits in a restored store. Its `reaches` is the provider, `coveredBy` the action that
+  connected the number. New texts, their firings and the poll's place are one commit. The health
+  page shows a poll that keeps failing, as it shows each worker that does, so texts has no check of
+  its own.
 - **For a sign-up code**, the tools' own words tell the assistant to set the wait first with a short
   window, type the code, then forget the text. When a site refuses the number, it asks you to take
   over.
@@ -262,9 +273,9 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
 The tables are `texts_number` (one row, with the poll's place) and `texts_texts` (provider's ID,
 direction, time). A sender is sealed, so a list from one sender opens the texts to filter them.
 
-The page is `/texts`, a `WebModule` that needs `texts.list`. It has the form to connect a number, or
-the connected number with the button to disconnect it, and the texts that came in, each with a
-button to forget it.
+The page is `/texts`, a `WebModule` that needs `texts.connect`. It has the form to connect a number,
+or the connected number with buttons to replace its key and to disconnect it, and the texts that
+came in, each with a button to forget it.
 
 ### The import from v1
 

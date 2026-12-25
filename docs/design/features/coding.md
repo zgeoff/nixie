@@ -171,7 +171,9 @@ createPlaces({
 // site the action contacts, and here that is the coding service. The rule deny-blocked names this
 // kind too, so a session never starts from a host you blocked.
 
-// Who may call what. isOffered hides all but coding.connect until a service is connected.
+// Who may call what. Until a service is connected, isOffered hides what only threads may call. It
+// hides nothing that you may call, so you can connect the first service, and still read and forget
+// a session after you disconnect.
 const capabilities = {
   'coding.connect': ['you'],
   'coding.disconnect': ['you'],

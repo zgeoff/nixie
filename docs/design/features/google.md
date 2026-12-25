@@ -214,9 +214,9 @@ settles the account in this order, and `apply` does it again after a card:
 | `mixed-accounts` | the items belong to two accounts                                                          |
 
 Each action names its account in `uses`, so an account outside a task's own is denied, and no
-refusal lists it. `isOffered` hides a tool until an account that is on has its permission. An
-attempt reads the account's state again before each request, and throws `SendRefusedError` when it
-is off or gone.
+refusal lists it. `isOffered` hides a tool until an account that is on has its permission. It never
+hides `google.list-accounts`, which the page needs before the first account. An attempt reads the
+account's state again before each request, and throws `SendRefusedError` when it is off or gone.
 
 ### Gmail
 

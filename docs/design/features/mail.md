@@ -173,7 +173,9 @@ has no mail page.
 | `mail.connect`            | widens access, so it takes a tap          | a bad address, or another address while one is connected                          |
 | `mail.disconnect`         | a change inside nixie                     | nothing is connected                                                              |
 
-- With no mailbox connected, `isOffered` hides every tool, and a wait for `mail.arrived` is refused.
+- With no mailbox connected, `isOffered` hides the tools, and a wait for `mail.arrived` is refused.
+  `mail.list`, `mail.read` and `mail.forget` stay while nixie keeps any mail. `isOffered` hides a
+  tool from your browser too, so it never hides `mail.connect`, and the page needs that one alone.
 - Everything that came from a mail is `field.outsideText()`: names, addresses, the subject, the text
   and attachment names. A saved attachment is an untrusted file that the calling thread may open.
 - `mail.list` opens stored mail 50 at a time, newest first, until its page is full. No index holds
