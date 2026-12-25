@@ -10,6 +10,7 @@ import { buildPromptReplies } from './build-prompt-replies.ts';
 import { buildReminderReplies } from './build-reminder-replies.ts';
 import { buildSkillReplies } from './build-skill-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
+import { isWorkingLineRequest } from './is-working-line-request.ts';
 import type { ScriptedBody, ScriptedReply } from './types.ts';
 
 // The replies one `script-reply` queues. A started task's first turn asks the same model while the
@@ -40,22 +41,32 @@ export function buildScriptedReplies(
       ? ['backups_stage', 'backups_read'].map((name) => ({ toolUse: { name, input: {} } }))
       : [];
 
-  const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
-  const calls = reply.calls === undefined ? [] : buildCallReplies(reply.calls);
+  const calls =
+    reply.toolCalls === undefined ? [] : buildCallReplies(reply.toolCalls, forConversation);
 
-  return addToolSearches([
-    ...calls,
+  const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
+  const named = (reply.toolCalls?.calls ?? []).map((call) => call.name);
+
+  return addToolSearches(named, [
     ...memory,
     ...buildReminderReplies(reply, clock),
     ...ruleCondition,
     ...ruleWrite,
     ...notebook,
+    ...calls,
     ...promptAppend,
     ...buildSkillReplies(reply),
     ...backup,
     ...codeRun,
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
-    { text: reply.text, ...forConversation },
+    {
+      text: reply.text,
+      ...forConversation,
+      ...(reply.holdSeconds === undefined ? {} : { holdMs: reply.holdSeconds * 1000 }),
+    },
+    ...(reply.workingLine === undefined
+      ? []
+      : [{ text: reply.workingLine, when: isWorkingLineRequest }]),
     ...(reply.task === undefined ? [] : buildTaskTurn(reply.task)),
   ]);
 }
@@ -82,7 +93,7 @@ function buildTaskTurn(task: TaskScript): ScriptedReply[] {
 }
 
 function isTaskTurn(body: ScriptedBody): boolean {
-  return !isConversationTurn(body);
+  return !isConversationTurn(body) && !isWorkingLineRequest(body);
 }
 
 // The conversation's turn alone lists tasks.

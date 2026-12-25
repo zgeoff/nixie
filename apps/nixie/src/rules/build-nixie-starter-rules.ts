@@ -1,6 +1,6 @@
 import type { RuleBody } from '@heynixie/rules';
 import {
-  HOST_ACTIONS,
+  HOST_APPROVAL_ACTIONS,
   HOST_CODE_OPERATIONS,
   SCREEN_CHANGES,
   SIGN_IN_OPERATIONS,
@@ -54,10 +54,17 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       note: 'A host command issues a code when nobody is signed in to answer, such as for the first device or after every device is lost.',
     },
     {
+      name: 'allow-host-passkey-removal',
+      ruling: 'allow',
+      actors: [actors.host.id],
+      effects: ['devices.revoke-passkey'],
+      note: "Removing a passkey from a command typed on nixie's own machine never asks, because you may have lost every passkey that could answer.",
+    },
+    {
       name: 'allow-host-approvals',
       ruling: 'allow',
       actors: [actors.host.id],
-      effects: [...HOST_ACTIONS],
+      effects: [...HOST_APPROVAL_ACTIONS],
       note: "Reading the rules, answering a card and ending a mandate never ask on nixie's own machine, because you typed the command.",
     },
     {
@@ -103,13 +110,6 @@ export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
       effects: [...SCREEN_CHANGES],
       impact: { destinations: 'none' },
       note: 'Changing what your screens show never asks.',
-    },
-    {
-      name: 'allow-notebook',
-      ruling: 'allow',
-      effects: ['notebook.link', 'notebook.retire'],
-      impact: { destinations: 'none' },
-      note: 'Linking and retiring a note never asks.',
     },
   ];
 }

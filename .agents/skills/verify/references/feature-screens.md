@@ -42,7 +42,7 @@ shows a text on it, and start the turn with a message that needs no page:
 
 ```wringer
 bun verify browser click --role button --name 'Switch on screen'
-bun verify action script-reply --text 'Shown.' --calls '{"steps":[{"tool":"screens_list","input":{}},{"tool":"screens_show","input":{"screenID":{"from":"screens_list","where":{"name":"Kitchen wall"},"field":"screenID"},"markdown":"# Tea is ready","minutes":5}}]}'
+bun verify action script-reply --text 'Shown.' --tool-calls '{"calls":[{"name":"screens_list","input":{}},{"name":"screens_show","input":{"screenID":{"from":"screens_list","where":{"name":"Kitchen wall"},"field":"screenID"},"markdown":"# Tea is ready","minutes":5}}]}'
 bun verify action post-message --text 'Tell the kitchen that tea is ready.'
 bun verify browser snapshot --until-text 'Tea is ready'
 bun verify action advance-clock --minutes 6

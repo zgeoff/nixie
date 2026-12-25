@@ -9,11 +9,13 @@ import type { OperationsOf, WiredRead } from '@heynixie/kernel';
 import { createLogExport } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
 import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
+import { createFrankfurterRates } from '@heynixie/rates-frankfurter';
 import { createRules } from '@heynixie/rules';
 import type { Grant } from '@heynixie/rules';
 import { createScreens } from '@heynixie/screens';
 import { secrets } from '@heynixie/secrets';
 import type { SecretsService } from '@heynixie/secrets';
+import { createSpending } from '@heynixie/spending';
 import { createVault } from '@heynixie/vault';
 import type { Vault } from '@heynixie/vault';
 import invariant from 'tiny-invariant';
@@ -28,7 +30,9 @@ import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import {
+  DEFAULT_RATES_URL,
   PACKAGE_REGISTRY,
+  PAID_TOOLS,
   READER_KIND,
   RULE_SETTINGS,
   WEB_TRANSPORT,
@@ -62,6 +66,9 @@ export function buildNixieFeatures(
     origin,
     transport: WEB_TRANSPORT,
     onSessionEnd: [(wired, sessionID, how) => screens.handleSessionEnd(wired, sessionID, how)],
+    ...(parts.passkeyWindowMinutes === undefined
+      ? {}
+      : { passkeyWindowMinutes: parts.passkeyWindowMinutes }),
 
     // The vault reads a passkey through devices, so each takes the other's ports as it calls them.
     passkeyHooks: {
@@ -136,12 +143,27 @@ export function buildNixieFeatures(
 
   const modelChoice = buildNixieModels(parts.model ?? null, requestCopies, parts.keyWarnDays);
 
+  const spending = createSpending({
+    allowances: PAID_TOOLS,
+    findPrice: modelChoice.findPrice,
+    readZone,
+    show:
+      parts.displayCurrency === undefined
+        ? null
+        : {
+            currency: parts.displayCurrency,
+            rates: createFrankfurterRates({ url: parts.ratesURL ?? DEFAULT_RATES_URL }),
+          },
+  });
+
   const assistant = buildNixieAssistant(actors, parts, {
     files,
     secretsService,
     ruling,
     modelChoice,
+    onRequestPriced: spending.recordRequest,
     readDeviceName: devices.readDeviceName,
+    readWaitingQuestions: ports.readWaitingQuestions,
     readSandboxHost: own.readHost,
     log,
     onCodeFailure: sandboxLog.logCodeFailure,
@@ -217,12 +239,14 @@ export function buildNixieFeatures(
     search: searching,
     ruling,
     modelChoice,
+    spending,
     assistant,
     screens,
     health,
     features: [
       ruling.feature,
       modelChoice.feature,
+      spending.feature,
       logExport,
       health.feature,
       backups.feature,

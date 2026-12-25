@@ -14,8 +14,8 @@ and nixie keeps the browser signed in on later visits.
   the user typed.
 - kept-session: when the user reloads the page or returns later, nixie opens the conversation, also
   after nixie itself stopped and started again.
-- passkey: the user adds a passkey right after Enrol, or at the first press that needs one, and
-  nixie asks for it again before later ones.
+- passkey: the user adds a passkey right after Enrol, on the Passkeys page, or at the first press
+  that needs one, and nixie asks for it again before later ones.
 - sign-out: "Sign out" in the header ends the session, and the form comes back.
 
 ## How a user reaches it
@@ -42,8 +42,8 @@ bun verify browser snapshot --until-text 'textbox "Message"'
 bun verify http request --method POST --path /control/devices
 ```
 
-- `bun verify sign-in` does the same in one command for every other feature, and does nothing when
-  the browser has a session.
+- For every other feature, run `bun verify sign-in`. It does the same in one command, and does
+  nothing when the browser has a session.
 - For the wrong-code path, run `browser reset`, open `/`, type a made-up code into "Enrolment code"
   with `browser type`, press "Enrol" with `browser click`, and read the alert with
   `browser snapshot`.
@@ -53,12 +53,12 @@ end nixie, and open the page once more. nixie is the `run-fault-nixie.js start` 
 working directory holds the file in `data.endpoints.db` of `bun verify status`. End it with
 `kill -9`, and the harness starts it again on the same data.
 
-To add a passkey, press "Lock now", then "Add a passkey" in the dialog, which locks the browser.
-Open it again. Read the passkey and each tap in the log:
+To add a passkey, open `/passkeys` and add one with a code from the host, as the
+[devices map](feature-devices.md) says. Lock the browser and open it again. Read the passkey and
+each tap in the log:
 
 ```wringer
 bun verify browser click --role button --name 'Lock now'
-bun verify browser click --role button --name 'Add a passkey'
 bun verify browser click --role button --name 'Open with your passkey'
 bun verify db query "select seq, kind from events_log where kind like 'devices.passkey-%' order by seq"
 ```
@@ -74,8 +74,8 @@ bun verify http request --method POST --path /control/devices
 ## Gotchas
 
 - `sign-in` and `enrol-code` press "Not now" on the offer of a passkey.
-- You never answer a passkey sheet, because the browser holds passkeys in software and accepts each
-  sheet by itself. The dialog "Add a passkey" opens only while nixie holds none.
+- Leave each passkey sheet alone, because the browser holds passkeys in software and accepts each
+  sheet by itself.
 - One tap covers most presses of the next 10 minutes. Run `action advance-clock --minutes 11` to
   make the next press take a tap.
 - Each tab holds its own passkeys, and loses them on `browser reset`, on `sign-in --reset` and when

@@ -11,9 +11,6 @@ export const earlierResultSchema = z.strictObject({
   field: z.string().min(1),
 });
 
-const callSchema = z.strictObject({ tool: z.string().min(1), input: toolInputSchema });
-const callStepsSchema = z.array(callSchema).min(1);
-
 const listedTaskSchema = z.strictObject({
   taskID: z.string(),
   name: z.string(),
@@ -49,6 +46,9 @@ const writtenRuleSchema = z.strictObject({
   ruling: z.enum(['allow', 'ask', 'deny']),
   effects: effectsSchema,
 });
+
+const toolCallSchema = z.strictObject({ name: z.string().min(1), input: toolInputSchema });
+const toolCallsSchema = z.strictObject({ calls: z.array(toolCallSchema).min(1) });
 
 const writtenNotesSchema = z.strictObject({
   title: z.string().min(1),
@@ -139,6 +139,12 @@ export const controlRoutes = {
     input: z.strictObject({
       text: z.string().min(1),
 
+      // how long the reply waits in real time, which keeps its turn open
+      holdSeconds: z.int().min(1).max(300).optional(),
+
+      // what the small model answers when nixie asks what the turn is doing
+      workingLine: z.string().min(1).optional(),
+
       // a memory the model saves with the memory tool before its reply
       memory: z.string().min(1).optional(),
 
@@ -217,15 +223,21 @@ export const controlRoutes = {
 
           // files that nixie holds, which the program reads at each path
           files: z.array(codeFileSchema).optional(),
+
+          // names of skills, whose files the program reads under /skills/
+          skills: skillNamesSchema.optional(),
           send: z.boolean().optional(),
+
+          // the words under the file it sends
+          caption: z.string().min(1).optional(),
         })
         .optional(),
 
       // 2 notes the model writes with the notebook tool before its reply, and the link between them
       notebook: writtenNotesSchema.optional(),
 
-      // calls the model makes to any tools, in order, before its reply
-      calls: z.strictObject({ steps: callStepsSchema }).optional(),
+      // the tools the model calls in order, each with its whole input, before its reply
+      toolCalls: toolCallsSchema.optional(),
 
       // the ID of a note that the model retires, or asks to forget, before its reply
       retireNote: z.string().min(1).optional(),

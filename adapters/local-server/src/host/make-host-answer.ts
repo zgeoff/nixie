@@ -64,14 +64,14 @@ export function makeHostAnswer(
 
         return exportLog(call.input.path);
       }),
-      act: implementer.act.handler((call) => {
-        const act = requireCommands(call.errors).act;
+      act: implementer.act.handler(async (call) => {
+        const answer = await requireCommands(call.errors).act?.(call.input);
 
-        if (act === undefined) {
+        if (answer === undefined || answer === null) {
           throw call.errors.UNSUPPORTED();
         }
 
-        return act(call.input);
+        return answer;
       }),
     }),
     {

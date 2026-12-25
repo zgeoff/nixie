@@ -1,25 +1,17 @@
 import type { V1NotebookRecord, V1NotebookSource } from '../types';
 import { parseRecordPayload } from './parse-record-payload';
 
-export interface SkippedRecords {
-  // records this release keeps nothing of, each still accounted for
-  readonly explained: readonly number[];
-
-  // notebook.note_read and notebook.private_opened records, which only marked a read
-  readonly readMarks: number;
-}
-
-// v1 notebook records with no v2 event, each checked against the payload v1 writes for its kind; a
+// v1 notebook records that no v2 event copies, such as each read of a note, whose last time the note's
+// row keeps. Each is checked against the payload v1 writes for its kind; a
 // record of another shape stays unexplained and refuses the import.
 export function collectSkippedRecords(
   source: V1NotebookSource,
   forgottenIDs: ReadonlySet<string>,
-): SkippedRecords {
+): readonly number[] {
   const noteIDs = new Set(source.notes.map((note) => note.note_id));
   const unretiredIDs = new Set<string>();
 
   const explained: number[] = [];
-  let readMarks = 0;
 
   for (const record of source.records) {
     const noteID = parseNoteOnly(record);
@@ -30,8 +22,6 @@ export function collectSkippedRecords(
 
     if (record.kind === 'notebook.note_read' || record.kind === 'notebook.private_opened') {
       explained.push(record.sequence);
-
-      readMarks += 1;
     } else if (record.kind === 'notebook.note_unretired') {
       explained.push(record.sequence);
       unretiredIDs.add(noteID);
@@ -43,7 +33,7 @@ export function collectSkippedRecords(
     }
   }
 
-  // A retirement v1 later undid leaves no trace in v2, which has no unretire.
+  // A retirement that v1 later undid leaves no trace, because the note is current again.
   for (const record of source.records) {
     const noteID = parseNoteOnly(record);
 
@@ -56,7 +46,7 @@ export function collectSkippedRecords(
     }
   }
 
-  return { explained, readMarks };
+  return explained;
 }
 
 // v1's payload for each kind it writes about one note, with the fields beside the note ID. by is

@@ -9,6 +9,28 @@ test('it queues a plain reply alone', () => {
   ).toStrictEqual([{ text: 'The heron left at dawn.' }]);
 });
 
+test('it holds the reply, and answers a request for the working line with the line', () => {
+  const replies = buildScriptedReplies(
+    { text: 'The heron left at dawn.', holdSeconds: 40, workingLine: 'Watching the pond…' },
+    { nowMs: () => 0 },
+  );
+
+  const isLine = replies[1]?.when;
+
+  expect({
+    replies,
+    line: isLine?.({ system: 'Write one short status phrase for a spinner.' }),
+    turn: isLine?.({ system: 'You are nixie.' }),
+  }).toStrictEqual({
+    replies: [
+      { text: 'The heron left at dawn.', holdMs: 40_000 },
+      { text: 'Watching the pond…', when: expect.any(Function) },
+    ],
+    line: true,
+    turn: false,
+  });
+});
+
 test("it reads the user's newest message, then saves the memory and cites that message", () => {
   const replies = buildScriptedReplies(
     { text: 'I will keep that.', memory: 'The user keeps bees.' },
@@ -161,6 +183,20 @@ test("it queues the task start and the reply for the conversation, and the task'
   ]);
 });
 
+test("it keeps the task's reply from a request for the working line", () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'I started the tide tables.',
+      task: { name: 'Tide tables', brief: 'Write down the tides.', reply: 'Tides noted.' },
+    },
+    { nowMs: () => 0 },
+  );
+
+  const line = { system: 'Write one short status phrase for a spinner.' };
+
+  expect(replies.filter((reply) => reply.when?.(line) !== false)).toStrictEqual([]);
+});
+
 test.each([
   { name: 'different titles', privateTitle: 'Winter diary' },
   { name: 'the same title', privateTitle: 'Boiler notes' },
@@ -191,7 +227,7 @@ test.each([
     name: 'notebook_link',
     input: {
       fromNoteID: 'nte_b2',
-      to: { kind: 'note', noteID: 'nte_a1' },
+      to: 'nte_a1',
       type: 'cites',
       reason: 'the private note rests on it',
     },
@@ -226,7 +262,7 @@ test('it retires the one note, and forgets the other at the version it read', ()
   );
 
   const body = buildScriptedBody([
-    { name: 'notebook_read', input: { noteID: 'nte_b2' }, result: '{"note":{"version":3}}' },
+    { name: 'notebook_read', input: { noteID: 'nte_b2' }, result: '{"version":3}' },
   ]);
 
   expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
@@ -236,6 +272,30 @@ test('it retires the one note, and forgets the other at the version it read', ()
     { name: 'tool_search', input: { query: 'notebook_forget', limit: 1 } },
     { name: 'notebook_forget', input: { noteID: 'nte_b2', version: 3 } },
     'The forget waits for you.',
+  ]);
+});
+
+test('it calls each named tool before the reply, and searches for each first', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'The note is a checklist now.',
+      toolCalls: {
+        calls: [
+          { name: 'notebook_edit', input: { noteID: 'nte_a1', version: 1, title: 'Boiler' } },
+          { name: 'notebook_edit', input: { noteID: 'nte_a1', append: 'More.' } },
+        ],
+      },
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'notebook_edit', limit: 1 } },
+    { name: 'notebook_edit', input: { noteID: 'nte_a1', version: 1, title: 'Boiler' } },
+    { name: 'notebook_edit', input: { noteID: 'nte_a1', append: 'More.' } },
+    'The note is a checklist now.',
   ]);
 });
 
@@ -370,7 +430,9 @@ test('it runs a program, and sends the first file that the run wrote', () => {
         language: 'bash',
         program: 'echo 1 > out/a.txt',
         files: [{ path: 'b.txt', file: 'fle_b2' }],
+        skills: ['charts'],
         send: true,
+        caption: 'The rows',
       },
     },
     { nowMs: () => 0 },
@@ -392,10 +454,11 @@ test('it runs a program, and sends the first file that the run wrote', () => {
         language: 'bash',
         program: 'echo 1 > out/a.txt',
         files: [{ path: 'b.txt', fileID: 'fle_b2' }],
+        skills: ['charts'],
       },
     },
     { name: 'tool_search', input: { query: 'files_send', limit: 1 } },
-    { name: 'files_send', input: { fileID: 'fle_a1' } },
+    { name: 'files_send', input: { fileID: 'fle_a1', caption: 'The rows' } },
     'Here is the chart.',
   ]);
 });

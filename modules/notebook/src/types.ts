@@ -1,68 +1,56 @@
-import type { FeatureKit } from '@heynixie/kernel';
+import type {
+  ActionOrigin,
+  Actor,
+  SubjectRef,
+  WiredRead,
+  WiredReadPort,
+  WriteTx,
+} from '@heynixie/kernel';
+import type { SearchQueries } from '@heynixie/search';
 import type { VersionsTables } from '@heynixie/versions';
 import type { z } from 'zod';
-import type { noteContentSchema } from './notes/notebook-notes.ts';
+import type { checklistItemSchema, noteContentSchema } from './notes/notebook-notes.ts';
 
-// active: readable and editable. retired: readable, kept out of the default list and find, and no
-// longer edited. forgotten: every event about the note is erased; only its ID, times and version
-// numbers remain.
-export type NoteState = 'active' | 'retired' | 'forgotten';
-
-export type LinkType = 'related' | 'cites' | 'part-of' | 'supersedes' | 'disputes';
-
-export type LinkTarget =
-  | { readonly kind: 'note'; readonly noteID: string }
-  | { readonly kind: 'event'; readonly eventID: string };
+export type LinkType = 'supersedes' | 'disputes' | 'part-of' | 'cites' | 'related';
 
 // The whole content of one version, sealed in its event.
 export type NoteContent = z.infer<typeof noteContentSchema>;
 
-// The kinds of the events that hold a version's content.
-export type VersionKind = 'notebook.note-written' | 'notebook.note-edited';
+export type ChecklistItem = z.infer<typeof checklistItemSchema>;
 
-// The event that holds one version's content.
-export interface VersionEvent {
-  readonly eventID: string;
-  readonly kind: VersionKind;
+interface NotesTable {
+  readonly note_id: string;
+
+  // set by a write or an edit alone
+  readonly edited_at_ms: number;
+  readonly is_private: number;
+  readonly retire_at_ms: number | null;
+
+  // by the user, through open-private
+  readonly opened_at_ms: number | null;
+
+  // by the assistant
+  readonly read_at_ms: number | null;
 }
 
-// The tables hold structure only: IDs, versions, privacy, times and links. Every title, body, tag
-// and reason stays sealed in the events, which a read opens by event ID.
+export interface LinksTable {
+  // the event that holds the reason
+  readonly event_id: string;
+  readonly from_id: string;
+
+  // the number of a checklist item, or null for a link from the whole note
+  readonly item: number | null;
+  readonly to_type: string;
+  readonly to_id: string;
+  readonly type: LinkType;
+  readonly at_ms: number;
+}
+
+// The tables hold structure only: IDs, versions, privacy, times and links. Every title, text, tag
+// and reason stays sealed in the events.
 export interface NotebookOwnTables {
-  notebook_notes: {
-    note_id: string;
-    state: NoteState;
-    is_private: number;
-    created_at_ms: number;
-    edited_at_ms: number;
-    retired_at_ms: number | null;
-    forgotten_at_ms: number | null;
-  };
-
-  // One row per written or edited event: whether the note was private when it was written.
-  notebook_version_privacy: {
-    event_id: string;
-    note_id: string;
-    is_private: number;
-    copied_from: string | null;
-  };
-  notebook_links: {
-    link_id: string;
-    from_note_id: string;
-    target_kind: 'note' | 'event';
-    target_id: string;
-    type: LinkType;
-    at_ms: number;
-    copied_from: string | null;
-
-    // the note the link points at, or the note that owns the event it cites
-    target_note_id: string | null;
-  };
-
-  // Which note each notebook event, and each history record an imported one was copied from,
-  // belongs to, so a link to one of them resolves to its note.
-  notebook_note_events: { event_id: string; note_id: string };
-  notebook_copies: { event_id: string; note_id: string; copied_from: string };
+  readonly notebook_notes: NotesTable;
+  readonly notebook_links: LinksTable;
 }
 
 export type NotebookTables = VersionsTables<'notebook', 'note'> & NotebookOwnTables;
@@ -73,26 +61,100 @@ export interface NotebookScope {
   readonly subjects: 'notebook.note';
 }
 
-export type NotebookKit = FeatureKit<NotebookScope>;
+// The app's words for another feature's record, such as a memory's gist. The action is null for a
+// card, which only the user reads. The answer is null when the action may not read the record.
+export type DescribeRecord = WiredReadPort<
+  [action: ActionOrigin | null, subject: SubjectRef],
+  string | null
+>;
 
-// What every operation needs: the kit, and who the notebook belongs to.
-export interface NotebookContext {
-  readonly kit: NotebookKit;
-  readonly isAssistant: (actorID: string) => boolean;
+// The subject types that a link may point at beside a note. Only a memory can be superseded or
+// disputed.
+export interface LinkTargets {
+  readonly memory: readonly string[];
+  readonly moment: readonly string[];
+
+  // records of the log, such as a message
+  readonly event: readonly string[];
 }
 
-// A note's row, read from the notebook's table joined with its versions item.
+export interface NotebookOptions {
+  // Whether an actor is the user, who sees a private note only when they ask to.
+  readonly isOwner: (actor: Pick<Actor, 'id'>) => boolean;
+
+  // The thread that hears when the user forgot a note.
+  readonly threadID: string;
+  readonly ownerName: string;
+  readonly describeRecord: DescribeRecord;
+
+  // The model that a thread runs on, kept with each version the thread writes.
+  readonly readThreadModel: (
+    wired: WiredRead,
+    threadID: string,
+  ) => Promise<{ readonly model: string } | null>;
+
+  // The user's time zone, for a note that retires on a date.
+  readonly readZone: (wired: WiredRead) => Promise<string>;
+
+  readonly linksTo: LinkTargets;
+
+  // Retired notes count too.
+  readonly maxNotes: number;
+  readonly noteChars: number;
+}
+
+// What the operations share.
+export interface NotebookParts extends NotebookOptions {
+  readonly search: SearchQueries;
+  readonly writeForgottenNews: (tx: WriteTx<NotebookScope>, note: ForgottenNote) => Promise<void>;
+}
+
+interface ForgottenNote {
+  readonly noteID: string;
+  readonly shortID: string;
+}
+
+// A note that isn't forgotten, from the notebook's tables. Nothing here opens a sealed event.
 export interface NoteRow {
   readonly noteID: string;
   readonly shortID: string;
-  readonly state: NoteState;
   readonly version: number;
-
-  // the event that holds the current content; null once forgotten
-  readonly contentEvent: VersionEvent | null;
+  readonly firstVersion: number;
+  readonly isRetired: boolean;
   readonly isPrivate: boolean;
-  readonly createdAtMs: number;
   readonly editedAtMs: number;
-  readonly retiredAtMs: number | null;
-  readonly forgottenAtMs: number | null;
+  readonly retireAtMs: number | null;
+  readonly openedAtMs: number | null;
+  readonly readAtMs: number | null;
+}
+
+// Who reads, and whether a private note shows to them.
+export interface Reader {
+  readonly isOwner: boolean;
+  readonly showsPrivate: boolean;
+}
+
+// The notes that link to one record, for another feature to show beside it.
+export interface LinksTo {
+  // up to 25, with no title
+  readonly notes: readonly {
+    readonly noteID: string;
+    readonly item: number | null;
+    readonly type: LinkType;
+  }[];
+  readonly total: number;
+  readonly disputes: number;
+  readonly supersedes: number;
+}
+
+export type ReadLinksTo = WiredReadPort<
+  [action: ActionOrigin, items: readonly SubjectRef[]],
+  ReadonlyMap<string, LinksTo>
+>;
+
+// The whole current version of a note, for a feature that takes a note as its input.
+export interface NoteText {
+  readonly subject: SubjectRef;
+  readonly text: string;
+  readonly isPrivate: boolean;
 }

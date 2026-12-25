@@ -3,16 +3,15 @@ import { buildCallReplies } from './build-call-replies.ts';
 import { buildScriptedBody } from './test-utils/build-scripted-body.ts';
 import { getReplyContent } from './test-utils/get-reply-content.ts';
 
-test('it searches for each tool once, before the first call to it', () => {
+test('it makes each call in order', () => {
   const replies = buildCallReplies({
-    steps: [
-      { tool: 'kites_add', input: { name: 'Red' } },
-      { tool: 'kites_add', input: { name: 'Blue' } },
+    calls: [
+      { name: 'kites_add', input: { name: 'Red' } },
+      { name: 'kites_add', input: { name: 'Blue' } },
     ],
   });
 
   expect(replies.map((reply) => getReplyContent(reply, {}))).toStrictEqual([
-    { name: 'tool_search', input: { query: 'kites_add' } },
     { name: 'kites_add', input: { name: 'Red' } },
     { name: 'kites_add', input: { name: 'Blue' } },
   ]);
@@ -30,9 +29,9 @@ test('it takes an ID from the matching item of a list, and from the matching ear
   ]);
 
   const replies = buildCallReplies({
-    steps: [
+    calls: [
       {
-        tool: 'kites_fly',
+        name: 'kites_fly',
         input: {
           fieldID: { from: 'fields_list', where: { name: 'North' }, field: 'fieldID' },
           kites: [{ id: { from: 'kites_add', where: { name: 'Red' }, field: 'kiteID' } }],
@@ -41,7 +40,7 @@ test('it takes an ID from the matching item of a list, and from the matching ear
     ],
   });
 
-  expect(getReplyContent(replies[1], body)).toStrictEqual({
+  expect(getReplyContent(replies[0], body)).toStrictEqual({
     name: 'kites_fly',
     input: { fieldID: 'fld_1', kites: [{ id: 'kte_1' }] },
   });
@@ -58,15 +57,15 @@ test('it finds an item by a name that came from outside nixie', () => {
   ]);
 
   const replies = buildCallReplies({
-    steps: [
+    calls: [
       {
-        tool: 'kites_fly',
+        name: 'kites_fly',
         input: { fieldID: { from: 'fields_list', where: { name: 'North' }, field: 'fieldID' } },
       },
     ],
   });
 
-  expect(getReplyContent(replies[1], body)).toStrictEqual({
+  expect(getReplyContent(replies[0], body)).toStrictEqual({
     name: 'kites_fly',
     input: { fieldID: 'fld_1' },
   });
@@ -74,8 +73,8 @@ test('it finds an item by a name that came from outside nixie', () => {
 
 test('it fails a call whose earlier result is missing', () => {
   const replies = buildCallReplies({
-    steps: [{ tool: 'kites_fly', input: { kiteID: { from: 'kites_add', field: 'kiteID' } } }],
+    calls: [{ name: 'kites_fly', input: { kiteID: { from: 'kites_add', field: 'kiteID' } } }],
   });
 
-  expect(() => getReplyContent(replies[1], {})).toThrow();
+  expect(() => getReplyContent(replies[0], {})).toThrow();
 });

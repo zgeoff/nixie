@@ -241,10 +241,11 @@ the morning you press "Connect", open the address and type the code. The turn go
 transcript, and no try was counted.
 
 **The same model name at two providers.** You run `fern-4` on a plan, and switch the conversation to
-`fern-4` with a key. The provider differs, so the next turn opens a new transcript with a summary,
-and the old one isn't sent to a company that never saw it. A turn under way keeps the plan. When
-that turn has to wait and goes on with the key, the new provider gets the calls and results of that
-turn, so the model knows what it already did.
+`fern-4` with a key. The provider differs, so the next turn opens a new transcript. The new provider
+gets the last summary, when there is one, and as many of the recent messages as fit, word for word,
+as in v1. It gets none of the calls and results of earlier turns. A turn under way keeps the plan.
+When that turn has to wait and goes on with the key, the new provider gets the calls and results of
+that turn, so the model knows what it already did.
 
 ## Constraints
 

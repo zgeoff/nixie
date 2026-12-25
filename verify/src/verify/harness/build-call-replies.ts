@@ -6,25 +6,20 @@ import { earlierResultSchema } from './control-routes.ts';
 import type { controlRoutes } from './control-routes.ts';
 import type { ScriptedBody, ScriptedReply } from './types.ts';
 
-type CallScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['calls']>;
+type CallScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['toolCalls']>;
 
-// Each call in order, with a search before the first use of each tool, as a real model has to make
-// for a tool that no transcript holds.
-export function buildCallReplies(calls: CallScript): ScriptedReply[] {
-  return calls.steps.flatMap((step, index): ScriptedReply[] => {
-    const isFirst = calls.steps.findIndex((other) => other.tool === step.tool) === index;
-
-    const call = {
-      toolUse: {
-        name: step.tool,
-        input: (body: ScriptedBody) => buildInput(body, step.input),
-      },
-    };
-
-    return isFirst
-      ? [{ toolUse: { name: 'tool_search', input: { query: step.tool } } }, call]
-      : [call];
-  });
+// Each call in order, with the values that an earlier result holds filled in when the model asks.
+export function buildCallReplies(
+  script: CallScript,
+  match: Pick<ScriptedReply, 'when'> = {},
+): ScriptedReply[] {
+  return script.calls.map((call) => ({
+    toolUse: {
+      name: call.name,
+      input: (body: ScriptedBody) => buildInput(body, call.input),
+    },
+    ...match,
+  }));
 }
 
 function buildInput(body: ScriptedBody, input: Readonly<Record<string, unknown>>) {
