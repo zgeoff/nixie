@@ -74,7 +74,14 @@ const projectFile = z.object({
 export type ProjectFile = z.infer<typeof projectFile>;
 
 // A declared picture: the copy that the widget holds, by the file it was made from.
-const widgetImage = z.object({ originalID: z.string(), fileID: z.string(), bytes: z.int() });
+const widgetImage = z.object({
+  originalID: z.string(),
+  fileID: z.string(),
+  bytes: z.int(),
+
+  // What an earlier system called the picture, which the page's own script still asks for.
+  earlierID: z.string().optional(),
+});
 
 export type WidgetImage = z.infer<typeof widgetImage>;
 

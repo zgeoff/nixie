@@ -117,7 +117,7 @@ test('it queues the mandate call with its condition and note before the reply', 
   );
 
   expect(replies).toStrictEqual([
-    { toolUse: { name: 'tool_search', input: { query: 'rules_propose_mandate', limit: 1 } } },
+    { toolUse: { name: 'tool_search', input: { query: 'rules_propose_mandate' } } },
     {
       toolUse: {
         name: 'rules_propose_mandate',
@@ -147,7 +147,7 @@ test('it queues the call that proposes a lasting rule before the reply', () => {
   );
 
   expect(replies).toStrictEqual([
-    { toolUse: { name: 'tool_search', input: { query: 'rules_change', limit: 1 } } },
+    { toolUse: { name: 'tool_search', input: { query: 'rules_change' } } },
     { toolUse: { name: 'rules_change', input: { kind: 'write', body: rule } } },
     { text: 'The rule waits for you.' },
   ]);
@@ -162,7 +162,7 @@ test('it proposes places before the reply', () => {
   );
 
   expect(replies).toStrictEqual([
-    { toolUse: { name: 'tool_search', input: { query: 'places_propose', limit: 1 } } },
+    { toolUse: { name: 'tool_search', input: { query: 'places_propose' } } },
     { toolUse: { name: 'places_propose', input: { places } } },
     { text: 'The card waits for you.' },
   ]);
@@ -193,7 +193,7 @@ test("it queues the task start and the reply for the conversation, and the task'
     })),
   ).toStrictEqual([
     {
-      reply: { name: 'tool_search', input: { query: 'tasks_create', limit: 1 } },
+      reply: { name: 'tool_search', input: { query: 'tasks_create' } },
       forConversation: true,
       forTask: false,
     },
@@ -297,10 +297,10 @@ test('it retires the one note, and forgets the other at the version it read', ()
   ]);
 
   expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
-    { name: 'tool_search', input: { query: 'notebook_retire', limit: 1 } },
+    { name: 'tool_search', input: { query: 'notebook_retire' } },
     { name: 'notebook_retire', input: { noteID: 'nte_a1' } },
     { name: 'notebook_read', input: { noteID: 'nte_b2' } },
-    { name: 'tool_search', input: { query: 'notebook_forget', limit: 1 } },
+    { name: 'tool_search', input: { query: 'notebook_forget' } },
     { name: 'notebook_forget', input: { noteID: 'nte_b2', version: 3 } },
     'The forget waits for you.',
   ]);
@@ -323,7 +323,7 @@ test('it calls each named tool before the reply, and searches for each first', (
   const body = buildScriptedBody([]);
 
   expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
-    { name: 'tool_search', input: { query: 'notebook_edit', limit: 1 } },
+    { name: 'tool_search', input: { query: 'notebook_edit' } },
     { name: 'notebook_edit', input: { noteID: 'nte_a1', version: 1, title: 'Boiler' } },
     { name: 'notebook_edit', input: { noteID: 'nte_a1', append: 'More.' } },
     'The note is a checklist now.',
@@ -349,9 +349,9 @@ test('it proposes the words for the end of a part, against the version it read',
   ]);
 
   expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
-    { name: 'tool_search', input: { query: 'instructions_read', limit: 1 } },
+    { name: 'tool_search', input: { query: 'instructions_read' } },
     { name: 'instructions_read', input: { prompt: 'session' } },
-    { name: 'tool_search', input: { query: 'instructions_edit', limit: 1 } },
+    { name: 'tool_search', input: { query: 'instructions_edit' } },
     {
       name: 'instructions_edit',
       input: {
@@ -384,7 +384,7 @@ test('it gives the task it creates the only tools it may use, and keeps it open'
   const body = buildScriptedBody([]);
 
   expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
-    { name: 'tool_search', input: { query: 'tasks_create', limit: 1 } },
+    { name: 'tool_search', input: { query: 'tasks_create' } },
     {
       name: 'tasks_create',
       input: {
@@ -439,9 +439,9 @@ test("it makes any tool calls in order, and puts the ID of the user's newest mes
       name: 'log_read',
       input: { threadID: 'conversation', include: ['user'], newestFirst: true, limit: 1 },
     },
-    { name: 'tool_search', input: { query: 'memory_remember', limit: 1 } },
+    { name: 'tool_search', input: { query: 'memory_remember' } },
     { name: 'memory_remember', input: { text: 'Keeps bees', sourceIDs: ['msg_b2'] } },
-    { name: 'tool_search', input: { query: 'memory_recall', limit: 1 } },
+    { name: 'tool_search', input: { query: 'memory_recall' } },
     { name: 'memory_recall', input: { topics: true } },
     'I filed both.',
   ]);
@@ -463,7 +463,7 @@ test('it writes a skill, edits another at the version it read, and retires a thi
   ]);
 
   expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
-    { name: 'tool_search', input: { query: 'skills_write', limit: 1 } },
+    { name: 'tool_search', input: { query: 'skills_write' } },
     {
       name: 'skills_write',
       input: {
@@ -477,12 +477,12 @@ test('it writes a skill, edits another at the version it read, and retires a thi
       },
     },
     { name: 'skills_read', input: { name: 'birds' } },
-    { name: 'tool_search', input: { query: 'skills_edit', limit: 1 } },
+    { name: 'tool_search', input: { query: 'skills_edit' } },
     {
       name: 'skills_edit',
       input: { name: 'birds', version: 'v-7', changes: [{ find: 'gulls', replace: 'terns' }] },
     },
-    { name: 'tool_search', input: { query: 'skills_retire', limit: 1 } },
+    { name: 'tool_search', input: { query: 'skills_retire' } },
     { name: 'skills_retire', input: { name: 'boats' } },
     'All three are changed.',
   ]);
@@ -513,7 +513,7 @@ test('it runs a program, and sends the first file that the run wrote', () => {
   ]);
 
   expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
-    { name: 'tool_search', input: { query: 'code_run', limit: 1 } },
+    { name: 'tool_search', input: { query: 'code_run' } },
     {
       name: 'code_run',
       input: {
@@ -523,7 +523,7 @@ test('it runs a program, and sends the first file that the run wrote', () => {
         skills: ['charts'],
       },
     },
-    { name: 'tool_search', input: { query: 'files_send', limit: 1 } },
+    { name: 'tool_search', input: { query: 'files_send' } },
     { name: 'files_send', input: { fileID: 'fle_a1', caption: 'The rows' } },
     'Here is the chart.',
   ]);
@@ -577,7 +577,7 @@ test('it makes the calls as one task before its reply, and answers no other thre
     })),
   ).toStrictEqual([
     {
-      reply: { name: 'tool_search', input: { query: 'tasks_message', limit: 1 } },
+      reply: { name: 'tool_search', input: { query: 'tasks_message' } },
       own: true,
       other: false,
     },
@@ -612,9 +612,9 @@ test('it asks for a backup, then reads how the backups are, once a search loaded
   );
 
   expect(replies.map((reply) => getReplyContent(reply, {}))).toStrictEqual([
-    { name: 'tool_search', input: { query: 'backups_stage', limit: 1 } },
+    { name: 'tool_search', input: { query: 'backups_stage' } },
     { name: 'backups_stage', input: {} },
-    { name: 'tool_search', input: { query: 'backups_read', limit: 1 } },
+    { name: 'tool_search', input: { query: 'backups_read' } },
     { name: 'backups_read', input: {} },
     'A copy is on its way.',
   ]);

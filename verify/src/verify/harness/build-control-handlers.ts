@@ -75,6 +75,13 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return { replies: replies.length };
     },
+    sendUpload: async (upload) => {
+      const file = new File([Uint8Array.fromBase64(upload.bytes)], upload.name, {
+        type: upload.mediaType,
+      });
+
+      return { file: await parts.readSession().app.sendUpload(file, upload.text) };
+    },
     postMessage: async (message) => ({
       messageID: await parts.readSession().app.writeMessage(message.text),
     }),

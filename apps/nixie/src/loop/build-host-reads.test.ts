@@ -19,7 +19,7 @@ test('it holds a read asked before the host started, and answers it from the hos
     startMs: 5000,
   });
 
-  reads.bind(testHost.host.readPorts);
+  reads.bind(testHost.host);
 
   const nowMs = await early;
 

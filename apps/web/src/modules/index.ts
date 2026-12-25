@@ -3,6 +3,7 @@ export { codeModule } from '../features/code/code-module.ts';
 export { conversationModule } from '../features/conversation/conversation-module.ts';
 export { devicesModule } from '../features/devices/devices-module.ts';
 export { filesModule } from '../features/files/files-module.tsx';
+export { imagesModule } from '../features/images/images-module.tsx';
 export { instructionsModule } from '../features/instructions/instructions-module.tsx';
 export { mcpModule } from '../features/mcp/mcp-module.ts';
 export { memoryModule } from '../features/memory/memory-module.tsx';

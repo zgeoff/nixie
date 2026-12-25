@@ -6,6 +6,7 @@ import {
   conversationModule,
   devicesModule,
   filesModule,
+  imagesModule,
   instructionsModule,
   mcpModule,
   memoryModule,
@@ -47,6 +48,7 @@ export const webModules: readonly WebModule<string>[] = [
   devicesModule,
   filesModule,
   codeModule,
+  imagesModule,
   buildNotebookModule({
     linkedRecords: [
       {

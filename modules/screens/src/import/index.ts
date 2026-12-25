@@ -9,6 +9,7 @@ export type {
   ImportedPackage,
   ImportedRevision,
   ImportedWidget,
+  ImportedWidgetImage,
   ScreensImport,
   ScreensImportEvents,
 } from './types.ts';

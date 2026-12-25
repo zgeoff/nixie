@@ -88,6 +88,15 @@ const toolServerStateSchema = z.enum(['on', 'off', 'changed']);
 // CLI sends each one a POST. Each side parses the other's JSON against the one schema here.
 const codeFileSchema = z.strictObject({ path: z.string(), file: z.string() });
 
+const drawSteps = {
+  edit: z.string().min(1).optional(),
+  pinAs: z.string().min(1).optional(),
+  profile: z.string().min(1).optional(),
+};
+
+const drawnSchema = z.strictObject({ prompt: z.string().min(1), ...drawSteps });
+const importedSchema = z.strictObject({ file: z.string().min(1), ...drawSteps });
+
 const webFetchSchema = z.strictObject({
   url: z.string().min(1).optional(),
   linkID: z.string().min(1).optional(),
@@ -264,6 +273,10 @@ export const controlRoutes = {
         })
         .optional(),
 
+      // a picture the model draws, or brings in from a file, before its reply; it then edits, names and
+      // pins it as asked, with the default profile unless the script names one
+      draw: z.union([drawnSchema, importedSchema]).optional(),
+
       // a tool of a connected server that the model finds and calls before its reply
       serverTool: z
         .strictObject({
@@ -294,6 +307,18 @@ export const controlRoutes = {
       promptAppend: promptAppendSchema.optional(),
     }),
     output: z.strictObject({ replies: z.int().positive() }),
+  },
+  sendUpload: {
+    path: '/control/send-upload',
+
+    // a file the user sends with a message, as its bytes in base64
+    input: z.strictObject({
+      name: z.string().min(1),
+      mediaType: z.string().min(1),
+      bytes: z.base64(),
+      text: z.string().min(1),
+    }),
+    output: z.strictObject({ file: z.string() }),
   },
   postMessage: {
     path: '/control/post-message',

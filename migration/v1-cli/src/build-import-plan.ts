@@ -8,6 +8,7 @@ import { v1Code } from '@heynixie/v1-code';
 import { v1Conversation } from '@heynixie/v1-conversation';
 import { v1Definitions } from '@heynixie/v1-definitions';
 import { v1Devices } from '@heynixie/v1-devices';
+import { v1Images } from '@heynixie/v1-images';
 import { createKernelTarget } from '@heynixie/v1-import';
 import type { ImportPlan, ImportTarget } from '@heynixie/v1-import';
 import { v1Loop } from '@heynixie/v1-loop';
@@ -164,6 +165,9 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
           isUsedName: (name) => RESERVED_NAMES.has(name) || usedNames.has(name),
         }),
         v1Code(),
+
+        // after the code runs, whose files some images came from
+        v1Images(),
         v1Screens({ sourceDir: settings.sourceDir }),
       ];
     },

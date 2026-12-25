@@ -69,6 +69,7 @@ export type StoredNixie =
       readonly runWorker: StoryNixie['runWorker'];
       readonly failWorker: StoryNixie['failWorker'];
       readonly queueAnswers: StoryNixie['queueAnswers'];
+      readonly readLastSeen: StoryNixie['readLastSeen'];
 
       // What is wrong with the answers queued so far, or null once each request took one.
       readonly findAnswersIssue: () => string | null;
@@ -272,6 +273,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
 
       scripted.push(...answers);
     },
+    readLastSeen: () => JSON.stringify(scripted.requests.at(-1)?.messages.at(-1) ?? null),
     findAnswersIssue: () =>
       scripted.requests.length === queued.count && scripted.countLeft() === 0
         ? null

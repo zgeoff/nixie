@@ -31,6 +31,7 @@ import { makeLastWriterRead } from '../screens/make-last-writer-read.ts';
 import type { NixieRuntime } from '../types.ts';
 import { buildNixieWeb } from '../web-pages/build-nixie-web.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
+import { buildNixieImages } from './build-nixie-images.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
@@ -208,6 +209,13 @@ export function buildNixieFeatures(
     listSurfaces,
   });
 
+  const imaging = buildNixieImages({
+    isOwner: assistant.isOwner,
+    isCodeFile: assistant.isCodeFile,
+    paid: spending.paidFor('images.draw'),
+    clock: parts.clock,
+  });
+
   const web = buildNixieWeb(parts, {
     search: createKagiSearch(parts.web?.search),
     secretsService,
@@ -228,7 +236,8 @@ export function buildNixieFeatures(
       readRecord: assistant.threads.readRecord,
       readActionWork: ports.readActionWork,
     }),
-    library: null,
+    library: imaging.library,
+    readShortID: assistant.readShortID,
     drawing:
       parts.render === undefined
         ? null
@@ -310,6 +319,7 @@ export function buildNixieFeatures(
       modelChoice.feature,
       mcp.feature,
       spending.feature,
+      imaging.feature,
       web.feature,
       logExport,
       health.feature,
