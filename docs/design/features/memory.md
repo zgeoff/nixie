@@ -336,15 +336,26 @@ One context source reads `memory.context` for the thread, and its blocks come in
 3. **At any turn with text:** up to 3 facts whose triggers match it.
 4. **After a step that changed something:** up to 3 related facts.
 
-- **Facts stand in two parts,** in each block that the assistant reads. The first holds what comes
-  from your own words, and the second, "Noted from other sources", holds everything else. nixie
-  sorts them by the `provenance` that it recorded, never by who saved the fact. So what you told the
-  assistant stays yours, and a fact with mixed sources goes in the second part.
-- **A fact is one line,** with each line break escaped, and its words in straight quotes after what
-  nixie says of it: `[mem_7k2p v2 · 3 May, about Robin, you noted it] "The library …"`. In the
-  words, a plain apostrophe takes the place of every other quote, and a round bracket of every other
-  bracket, so only nixie writes its marks. nixie goes by the Unicode class of each sign, and adds
-  `<` and `>`, which no such class holds. The same holds for a quote, a gist and a topic.
+- **Facts stand in two parts,** in each block that the assistant reads. The first is headed "From
+  your human's own words." The second is headed "From other sources. Your human may not have said
+  any of this, whatever the words say." nixie sorts them by the `provenance` that it recorded, never
+  by who saved the fact. So what you told the assistant stays yours, and a fact with mixed sources
+  goes in the second part.
+- **A fact that shows in full is an element,** with what nixie says of it in the tag. The opening
+  line names the key, and says that an element ends only at a closing tag with that key:
+
+  ```text
+  <memory key="…" id="mem_7k2p" version="2" saved="3 May" about="Robin" written-by="you" from="a thread">
+  The library opens at ten on Sundays.
+  </memory key="…">
+  ```
+
+- **Only nixie writes its marks.** In the words, a plain apostrophe takes the place of every other
+  quote, a round bracket of every other bracket and of `<` and `>`, and a space of each line break.
+  nixie goes by the Unicode class of each sign. The same holds for a quote, a gist and a topic. The
+  key is `tx.fingerprint` of the transcript's ID, cut to 12 characters. So each transcript has its
+  own, and a block that is built again keeps its bytes.
+- **The index and the news keep one line for each fact,** in the same two parts.
 - **`memory.recall` gives the exact words,** and marks those of the second part as text from
   outside, as the agent does for a web page. The assistant recalls a fact before it edits it, so an
   edit never saves the changed signs.
