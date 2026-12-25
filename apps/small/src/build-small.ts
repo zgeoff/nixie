@@ -145,6 +145,7 @@ export function buildSmall(
     readZone,
     clock: options.clock,
     listHiddenOperations: () => [],
+    abilities: { 'reminders.set': 'schedule reminders' },
     triggers: readTriggers,
     log,
   });

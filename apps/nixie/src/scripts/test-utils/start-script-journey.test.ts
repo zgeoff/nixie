@@ -427,7 +427,7 @@ test('it tells the model how a script ended whose picture you forgot by then', a
 
 test('it refuses a script that reads back tool results, which a script has none of', async () => {
   const ctx = await setupTest([
-    { toolUses: [{ name: 'execute', input: { code: 'return nixie.agent.readResults({})' } }] },
+    { toolUses: [{ name: 'execute', input: { code: 'return nixie.results.read({})' } }] },
     { text: 'I will use the tool.' },
   ]);
 
@@ -435,7 +435,7 @@ test('it refuses a script that reads back tool results, which a script has none 
 
   const read = await ctx.waitForRequest(2);
 
-  expect(read).toContain('nixie.agent.readResults');
+  expect(read).toContain('nixie.results.read');
   expect(read).toContain('"isError":true');
 });
 
@@ -494,7 +494,7 @@ test('it shows the model no word of a note that a script read once you forget th
 test.each([
   [
     'a wait',
-    `await nixie.threads.wait({
+    `await nixie.triggers.set({
       when: { on: 'time.at', match: { at: '2027-01-04T14:00' } },
     });`,
     'time.at',
@@ -541,7 +541,7 @@ test.each([
 
 test('it reads the conversation when a script that the conversation started leaves out the thread', async () => {
   const ctx = await setupTest([
-    { toolUses: [{ name: 'execute', input: { code: 'return nixie.threads.read({})' } }] },
+    { toolUses: [{ name: 'execute', input: { code: 'return nixie.log.read({})' } }] },
     { text: 'You asked about marrows.' },
   ]);
 
@@ -553,7 +553,7 @@ test('it reads the conversation when a script that the conversation started leav
 });
 
 test("it reads the task's own thread when a script that a task started leaves out the thread", async () => {
-  const code = "return nixie.threads.read({ include: ['user', 'assistant', 'others'] })";
+  const code = "return nixie.log.read({ include: ['user', 'assistant', 'others'] })";
 
   const ctx = await setupTest([
     { text: 'In May.' },
@@ -578,7 +578,7 @@ test('it lists what waits for you on the conversation and on its tasks, for a sc
     { toolUses: [{ name: 'notebook_write', input: { title: 'Peas', body: 'In May.' } }] },
     { text: 'The task waits.' },
     { toolUses: [{ name: 'notebook_write', input: { title: 'Marrows', body: 'In May.' } }] },
-    { toolUses: [{ name: 'execute', input: { code: 'return nixie.tasks.questions({})' } }] },
+    { toolUses: [{ name: 'execute', input: { code: 'return nixie.proposals.list({})' } }] },
     { text: 'Two wait.' },
   ]);
 
