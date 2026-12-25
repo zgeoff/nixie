@@ -38,7 +38,7 @@ its own titles, except the two named under [Not built yet](#not-built-yet).
 | A deny or an ask on a site also catches its subdomains, and never a lookalike                                               | kept      | `it names a typed domain with its subdomains`, `#isPlaceCovered covers every subdomain with subdomains and never a lookalike`                                                                                                                                                                       |
 | `@known`, `@owner` and `@assistant` stand for places nixie looks up                                                         | kept      | `it lets @known in an ask rule ask for a call to a place you know, past an allow rule`. Built in part: `placeLists` is ready, and nothing fills it                                                                                                                                                  |
 | `@task` stands for the places that a job's definition lists                                                                 | changed   | A rule names the task and the place, so one page shows every grant                                                                                                                                                                                                                                  |
-| Widening a rule, raising a budget and adding a site to a saved password always ask                                          | kept      | `it asks at stage 4 for a spend call with another always-ask effect`. Built in part: widening asks. `alwaysAsk` is empty until a feature has such an effect, such as adding a site to a saved password. A raise is an operation that only you have                                                  |
+| Widening a rule, raising a budget and adding a site to a saved password always ask                                          | changed   | `it asks at stage 4 for a spend call with another always-ask effect`. Built in part: widening asks. `alwaysAsk` is empty until a feature has such an effect, such as adding a site to a saved password. nixie has no budget to raise                                                                |
 | Approving one of those takes a tap, and a tap in the last 10 minutes will do                                                | kept      | `tapLevels` can ask for a new one                                                                                                                                                                                                                                                                   |
 | (new)                                                                                                                       | new       | A batch takes only routine cards, so you look at each of the others                                                                                                                                                                                                                                 |
 | Asks again when an approved routine action has since come to always ask                                                     | changed   | Your answer stands against all but a deny                                                                                                                                                                                                                                                           |
@@ -477,8 +477,8 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 - **The effects that need `alwaysAsk`, `neverStanding` or a tap for a locked secret.** No feature
   has one yet.
 - **The rest of a task's card.** [Tasks](../features/tasks.md) passes only the task's tools, so its
-  card shows no places, limits, skills or accounts. It passes no earlier grant either, so a change
-  that gives a task more opens no card.
+  card shows no places, skills or accounts. It passes no earlier grant either, so a change that
+  gives a task more opens no card.
 - Two of v1's tests have no v2 test: a screen click on another host is left to ask, and a card
   offers to mark one place known and offers none for two places.
 
@@ -486,4 +486,4 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 
 - The pages for rules, how a card looks, and who keeps the lists of places.
 - A price limit over a day, a week or a month, which v1 has for no payment.
-- A charge for a paid tool. The spending feature refuses an action with no room left.
+- A charge for a paid tool. [Spending](../features/spending.md) records it and refuses nothing.

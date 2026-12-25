@@ -69,8 +69,8 @@ await act('models.keep-copies', { forHours: null, drop: true }); // stops, and d
   Here you pick the model itself, and only a task model has a name of yours.
 - **A refused key is tried again after an hour.** v1 waits for you. A provider's own fault can look
   like a bad key, and the core already works that way.
-- **A model with no price may do a task that has no dollar limit.** v1 refuses it. The core already
-  works that way.
+- **A model with no price may do any task.** v1 refuses it. nixie shows what the task cost as
+  unknown.
 - **You turn copies of requests on and off on the page.** v1 has commands on the host for it, and v2
   has none of those.
 - **The distribution can allow fewer pictures for tasks alone.** You asked for that. In v1 the limit
@@ -99,7 +99,8 @@ Everything else stays as in v1. These are easy to overlook:
 - **The model gateway.** nixie holds the plan sign-ins and renews them itself, so there is no second
   program to install, back up and sign in to.
 
-The caps on all spending and all turns belong to [spending](./spending.md).
+- **The caps on all spending and all turns.** nixie shows what [models cost](./spending.md), and
+  your provider's cap limits it.
 
 ## The detail a builder needs
 
@@ -148,7 +149,6 @@ agent.create({ startsLoaded: [], surfaces: [createToolSurface()] });
 models.buildAgentModel({
   tasks: {
     feature: TASKS_FEATURE,
-    needsPrice: tasked.needsPrice,
     readTaskModel: tasked.readTaskModel,
   },
   readSandboxHost,
@@ -264,11 +264,11 @@ listOffered(provider, added); // → OfferedModel[]. An entry of yours takes can
 - `null` removes a model that you typed in, and is refused as `in-use` while a choice names it. An
   ID that the list has is refused as `is-listed`. The distribution's `adjust` corrects a listed
   model.
-- With no price, it can answer, and can do a task that has no dollar limit. Past `overTokens`, the
-  whole request takes the rate for long prompts.
+- With no price, it can answer and do any task, and its cost shows as unknown. Past `overTokens`,
+  the whole request takes the rate for long prompts.
 - `isYours` says that you typed the entry. The page then offers "Remove it".
-- The entries are in the settings of `models`. `models.read`, `models.choose`, `readModel`,
-  `hasPrices` and `listTaskModels` read `listOffered` in place of `provider.models`.
+- The entries are in the settings of `models`. `models.read`, `models.choose`, `readModel`, and
+  `listTaskModels` read `listOffered` in place of `provider.models`.
 - `buildProfile` sets `unlisted` with your window for a model that the shipped list lacks, which
   today it does for the model at home. A listed model keeps what the adapter knows of it.
 - `findPrice` counts from the entry's prices when it has any. The one in `models` reads the entry
@@ -349,7 +349,7 @@ The importer reads v1's config file, and makes each choice as you would. It brin
   window, prices, pictures and effort. A listed one takes the list's facts. When v1's profiles for
   one model don't share one price, no price comes across, and the report says so. A profile with no
   price counts too, such as one pinned to a provider behind OpenRouter. Give the price when you type
-  the model in, because a dollar limit can't hold a model without one.
+  the model in, or its cost shows as unknown.
 - A role whose window in v1 is smaller than the model's sets `contextWindows`.
 
 ## How it's built

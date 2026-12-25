@@ -110,7 +110,7 @@ One rule holds for every feature:
 
 | What it is                                  | Where it lives                                  | Example                               |
 | ------------------------------------------- | ----------------------------------------------- | ------------------------------------- |
-| something you would change while nixie runs | on a page in the app                            | a task's budget                       |
+| something you would change while nixie runs | on a page in the app                            | how often threads wake each other     |
 | something that describes the machine        | in the deployment's settings                    | the address of the sandbox host       |
 | a number that v1's `config.yaml` sets       | in the deployment's settings, with v1's default | the shortest gap between reminders    |
 | any other number that tunes a feature       | in the feature's code                           | how often nixie tries a request again |
@@ -154,7 +154,7 @@ These settings belong to the features, with v1's defaults. The page of each one 
 
 | Page                                            | Settings, with their defaults                                                                                                                                       |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Tasks](tasks.md)                               | `tasks_messaging_hop_limit` (20), `tasks_runners` (3)                                                                                                               |
+| [Tasks](tasks.md)                               | `tasks_runners` (3)                                                                                                                                                 |
 | [Reminders](reminders.md)                       | `reminders_min_gap_minutes` (15)                                                                                                                                    |
 | [Spending](spending.md)                         | `display_currency` (none), `rates_url`                                                                                                                              |
 | [Wallet](wallet.md)                             | `wallet_conversion_margin` (0.03)                                                                                                                                   |
@@ -242,30 +242,29 @@ services:
 
 ### The host commands
 
-| Command                                                                     | What it does                                                 |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `nixie pause`, `nixie resume`                                               | Holds everything nixie would start, and lets it go on        |
-| `nixie recovery`                                                            | Prints what the last restore cut                             |
-| `nixie task-pause <id>`, `nixie task-resume <id>`                           | Holds one task, and lets it go on                            |
-| `nixie task-interrupt <id>`                                                 | Ends the turn that the task works on now                     |
-| `nixie task-stop <id>`                                                      | Ends one task for good                                       |
-| `nixie task-raise <id> [--turns <n>] [--dollars <n>]`                       | Lets a task that is held at a limit go on, up to the new one |
-| `nixie rules list`, `nixie mandates list`, `nixie mandates end`             | Lists the rules, lists the mandates, and ends one            |
-| `nixie proposals list`, `nixie proposals approve`, `nixie proposals reject` | Lists the waiting cards, and answers one                     |
+| Command                                                                     | What it does                                          |
+| --------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `nixie pause`, `nixie resume`                                               | Holds everything nixie would start, and lets it go on |
+| `nixie recovery`                                                            | Prints what the last restore cut                      |
+| `nixie task-pause <id>`, `nixie task-resume <id>`                           | Holds one task, and lets it go on                     |
+| `nixie task-interrupt <id>`                                                 | Ends the turn that the task works on now              |
+| `nixie task-stop <id>`                                                      | Ends one task for good                                |
+| `nixie rules list`, `nixie mandates list`, `nixie mandates end`             | Lists the rules, lists the mandates, and ends one     |
+| `nixie proposals list`, `nixie proposals approve`, `nixie proposals reject` | Lists the waiting cards, and answers one              |
 
 These pages hold the rest: [rules](rules.md#the-hosts-commands), [devices](devices.md),
 [memory](memory.md#the-commands-on-the-host) and [spending](spending.md).
 
 - Each runs the operation that the app's button runs, as the host's own actor, so the rules judge it
-  and the activity shows it. One starter rule, `allow-host-tasks`, allows an interrupt, a stop and a
-  raise from the host.
+  and the activity shows it. One starter rule, `allow-host-tasks`, allows an interrupt and a stop
+  from the host.
 - `nixie task-interrupt` reads the task with `tasks.read` for the thread that works now, and ends
   the turn there. Each task run of a one-off has a thread of its own, so the task's ID alone doesn't
   name it.
 - The capabilities table and `HOST_ACTIONS` (NEW) name what the host may call for these commands:
-  `kernel.pause`, `kernel.resume`, `threads.read-restored`, `agent.interrupt`, `tasks.read`,
-  `tasks.stop` and `tasks.raise-limits`. All seven are NEW for the host.
-  [Rules](rules.md#the-hosts-commands) lists the operations of its own commands.
+  `kernel.pause`, `kernel.resume`, `threads.read-restored`, `agent.interrupt`, `tasks.read` and
+  `tasks.stop`. All six are NEW for the host. [Rules](rules.md#the-hosts-commands) lists the
+  operations of its own commands.
 - The host socket takes the operation's name, and refuses any that `HOST_ACTIONS` doesn't hold. A
   command of another feature, such as [spending](spending.md), uses the same call, so the socket
   needs no new one.

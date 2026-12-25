@@ -50,7 +50,7 @@ nixie follows, never ask you. Joining a session, and a start from any other host
 ## What changes from v1, and why
 
 - **A session is no longer a task underneath, but you and the assistant still find it among them.**
-  It stands on the tasks page and in `tasks.list`, as in v1. In v2 a task is a thread with a budget,
+  It stands on the tasks page and in `tasks.list`, as in v1. In v2 a task is a thread with a brief,
   tools and a model of nixie's own, and a session has none of them, so the feature keeps its own
   records and hands tasks the rows to show.
 - **A start is one action with one card.** v1 judges the start and the spawn of the session one by
@@ -192,7 +192,8 @@ A task that starts later names `repository-host code.example` among its `places`
 them by the name `@task`.
 
 The settings of v1 stay yours, in the settings file that [deployment](deployment.md) describes. The
-20 rounds are `tasks_messaging_hop_limit`, the setting that two tasks share.
+20 rounds are the limit for threads that wake each other, which you change on the [tasks](tasks.md)
+page.
 
 ```yaml
 coding_tool_wait_ms: 5000 # how long a steer or a message waits for its outcome
@@ -333,9 +334,9 @@ follow: {
 - Before a wake, `tellThreads` reads the newest message that woke the thread and that no session
   sent: yours, a timer's or another event's. When its ID isn't the one the session's row holds, or
   you wrote to the session since, the count starts at 0. A wake raises the count only when the
-  assistant has steered or messaged the session since the wake before it. Past
-  `tasks_messaging_hop_limit` a message arrives with `wake: false`, and the thread reads it at its
-  next turn.
+  assistant has steered or messaged the session since the wake before it. Past the 20 rounds, or the
+  number that you set, a message arrives with `wake: false`, and the thread reads it at its next
+  turn.
 
 | What happened                                   | Who hears it                                             | Wakes             |
 | ----------------------------------------------- | -------------------------------------------------------- | ----------------- |
