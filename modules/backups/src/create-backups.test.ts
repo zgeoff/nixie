@@ -278,6 +278,47 @@ test('it refuses with the sequence while a set is staged', async () => {
   });
 });
 
+test('#recordReceipts lets an ask through right after the job sent the set that waited', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+
+  ctx.publish(1);
+
+  await ctx.recordReceipts();
+
+  const answer = await ctx.stage();
+
+  await ctx.round();
+
+  const received = await ctx.readKind('backups.received');
+
+  expect(answer).toMatchObject({ kind: 'done', value: { kind: 'asked' } });
+
+  expect({
+    received,
+    logged: ctx.logged.filter((line) => Array.isArray(line) && line[0] === 'backups.received'),
+    sets: ctx.staging.readShared().sets,
+    why: ctx.readWhy(),
+  }).toStrictEqual({
+    received: [{ kind: 'present', payload: { set: 1, outcome: 'published', failure: null } }],
+    logged: [['backups.received', { set: 1, outcome: 'published' }]],
+    sets: [2],
+    why: ['asked'],
+  });
+});
+
+test('#recordReceipts records nothing for a set that the job has not answered for', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+  await ctx.recordReceipts();
+
+  const answer = await ctx.stage();
+
+  expect(answer).toMatchObject({ kind: 'refused', refusal: { code: 'set-waits', set: 1 } });
+});
+
 test('it shows no card for a backup that a waiting set would refuse', async () => {
   const ctx = await setupTest({ asksForBackup: true });
 

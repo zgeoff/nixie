@@ -1,17 +1,20 @@
 import { defineFeature } from '@heynixie/kernel';
-import type { HealthCheck, PartReport } from '@heynixie/kernel';
+import type { HealthCheck, Log, PartReport } from '@heynixie/kernel';
 import { BACKUP_SET_SUBJECT_TYPE, LOOK_EVERY_MS } from './constants.ts';
 import { buildReadBackups } from './operations/build-read-backups.ts';
 import { buildStageBackup } from './operations/build-stage-backup.ts';
 import { pickHealth } from './reads/pick-health.ts';
 import { pickWaiting } from './reads/pick-waiting.ts';
+import { logReceived } from './round/log-received.ts';
 import { runRound } from './round/run-round.ts';
 import type { BackupsMemory } from './round/types.ts';
+import { writeReceived } from './round/write-received.ts';
 import { BACKUP_MIGRATIONS } from './schema/backup-migrations.ts';
 import { backupProjection } from './state/backup-projection.ts';
 import { readFirstFailedCheck } from './state/read-first-failed-check.ts';
+import { readRecordedSets } from './state/read-recorded-sets.ts';
 import { readSet } from './state/read-set.ts';
-import type { BackupsOptions, BackupsTables, WaitingRead } from './types.ts';
+import type { BackupsHost, BackupsOptions, BackupsTables, WaitingRead } from './types.ts';
 
 // Copies the store on a schedule and after each forget, into a folder that a separate job ships from.
 // Off, it still answers that it is off, and does nothing after a forget either.
@@ -117,5 +120,34 @@ export function createBackups(options: BackupsOptions) {
     }),
   };
 
-  return { feature, check, waiting };
+  const readWaitingSets = kit.readPort((tx) => readRecordedSets(tx, []));
+  const receive = kit.port(writeReceived);
+
+  // Records what the job answered for each set that waits. The host calls it before it asks for a
+  // backup, because a set that the job sent a moment ago still counts as waiting until then.
+  const recordReceipts = async (host: BackupsHost, log: Log): Promise<void> => {
+    const waitingSets = source === null ? [] : await host.readPorts(readWaitingSets);
+
+    if (source === null || waitingSets.length === 0) {
+      return;
+    }
+
+    const found = await source.staging.listSets();
+
+    for (const staged of found) {
+      const receipt = staged.receipt;
+
+      if (receipt !== null) {
+        const answered = { set: staged.set, receipt };
+
+        const received = await host.writePorts((wired) => receive(wired, answered));
+
+        if (received !== null) {
+          logReceived(log, staged.set, received);
+        }
+      }
+    }
+  };
+
+  return { feature, check, waiting, recordReceipts };
 }
