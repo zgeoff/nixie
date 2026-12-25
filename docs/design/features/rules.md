@@ -109,7 +109,7 @@ A rule for `wallet.*`, or one that names no action, still asks. The rest follows
   `widensAccess: true`, or names an effect that always asks. A test of the app refuses a shipped
   rule that names an action which lets nixie do more. The consent option `widenByRule` holds that
   test's exceptions: what the host's commands may do by rule alone.
-- A deny, an ask rule and an unknown price still win over such a rule.
+- A deny and an ask rule still win over such a rule.
 - A rule with `widensAccess: true` also covers `rules.propose-mandate`, `rules.suggest` and
   `rules.grant`. A mandate, a suggested rule and a new task's rules then count at once, with no
   card.
@@ -336,8 +336,8 @@ tells the assistant to call `rules_grant`. When the card lapses, the task goes o
 each action.
 
 The merged `Grant` holds `name`, `runType`, `actorID`, `runsAgain` and `operations`. These parts of
-it are NEW: the places, and a line for each limit, skill and account. `runsAgain` also becomes true
-for a task with a single `when`, which rules refuses today.
+it are NEW: the places, and a line for each skill and account. `runsAgain` also becomes true for a
+task with a single `when`, which rules refuses today.
 
 The card lists the task's places. It adds one rule for what has no destination and no contact, as
 today, one for the sites among the places, and one for the rest. A list with a site in it holds each
@@ -348,9 +348,9 @@ task's places, the rule covers an effect in `neverStanding` too, such as a click
 holds for a place given as a pattern or a list, such as `*.shop.example` or `@known`. The rule never
 holds an effect in `alwaysAsk`, so such an action still asks.
 
-A change that gives a task more opens a card of its own, which shows each limit, skill and account
-before and after. The change itself applies at once. When the task changes while a card waits, nixie
-closes the card and opens a new one. [Tasks](tasks.md#your-one-yes) says when. Only the worker calls
+A change that gives a task more opens a card of its own, which shows each skill and account before
+and after. The change itself applies at once. When the task changes while a card waits, nixie closes
+the card and opens a new one. [Tasks](tasks.md#your-one-yes) says when. Only the worker calls
 `rules.grant`. When a rule of yours lifts the question for it, the task gets its rules at once, and
 no card opens.
 

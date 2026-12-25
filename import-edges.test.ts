@@ -52,6 +52,7 @@ test.each(
     { group: 'apps', parts: 4 },
     { group: 'migration', parts: 2 },
     { group: 'verify', parts: 1 },
+    { group: 'deploy', parts: 1 },
   ].flatMap((folder) =>
     Array.from({ length: folder.parts }, (_part, index) => ({ ...folder, part: index + 1 })),
   ),
@@ -157,6 +158,13 @@ test.each<{ from: string; specifier: string; names: string[] }>([
     names: [],
   },
   { from: 'verify/src/verify/a.ts', specifier: './verify.ts', names: [] },
+  { from: 'deploy/pulumi-k8s/src/a.ts', specifier: '@heynixie/kernel', names: ['deployment'] },
+  { from: 'deploy/pulumi-k8s/src/a.ts', specifier: '@heynixie/contract', names: ['deployment'] },
+  { from: 'deploy/pulumi-k8s/src/a.ts', specifier: './create-nixie.ts', names: [] },
+  { from: 'deploy/pulumi-k8s/src/a.ts', specifier: '@pulumi/kubernetes', names: [] },
+  { from: 'apps/nixie/src/a.ts', specifier: '@pulumi/pulumi', names: ['pulumi'] },
+  { from: 'verify/src/verify/a.ts', specifier: '@pulumi/kubernetes', names: ['pulumi'] },
+  { from: 'scripts/release/a.ts', specifier: '@pulumi/pulumi/automation', names: ['pulumi'] },
   {
     from: 'verify/src/verify/a.ts',
     specifier: '../../../libs/contract/src/index.ts',
