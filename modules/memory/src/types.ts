@@ -160,8 +160,8 @@ export interface MemoryOptions {
     messageID: string,
   ) => Promise<boolean>;
 
-  // Whether a thread may write the assistant's notes about itself.
-  readonly readOwnNotesGrant: (wired: WiredRead, threadID: string) => Promise<boolean>;
+  // Whether a thread may write the assistant's notes about itself. Left out: no thread may.
+  readonly readOwnNotesGrant?: (wired: WiredRead, threadID: string) => Promise<boolean>;
 }
 
 export type RefusalKind =

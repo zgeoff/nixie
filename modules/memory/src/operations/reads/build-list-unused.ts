@@ -10,20 +10,24 @@ import type { MemoryScope } from '../../types.ts';
 import { collectUnused } from '../../usage/collect-unused.ts';
 import { formatUsage } from '../../usage/format-usage.ts';
 import { readUsage } from '../../usage/read-usage.ts';
+import { OUTSIDE_LABELS, OWN_LABELS } from '../constants.ts';
 import type { MemoryParts } from '../types.ts';
 
 const unusedItem = z.object({
   itemID: field.id('memory.item'),
   shortID: z.string(),
-  gist: z.string(),
-  topic: z.string(),
   subject: z.enum(['owner', 'shared', 'self']),
   version: z.int(),
   usage: z.string(),
 });
 
+const shownUnusedItem = z.discriminatedUnion('provenance', [
+  unusedItem.extend(OWN_LABELS),
+  unusedItem.extend(OUTSIDE_LABELS),
+]);
+
 const listUnusedOutput = z.object({
-  items: z.array(unusedItem),
+  items: z.array(shownUnusedItem),
   total: z.int(),
 
   // when the first item was counted, or null while nothing was
@@ -74,6 +78,7 @@ export function buildListUnused(
         items: page.map((item) => ({
           itemID: toItemID(item.row.itemID),
           shortID: item.row.shortID,
+          provenance: item.row.provenance,
           gist: item.row.gist,
           topic: item.row.topic,
           subject: item.row.subject,

@@ -587,6 +587,7 @@ test('it names a forgotten item in the news by its short ID alone, and not when 
         change: 'forgotten',
         wordsVersion: null,
         text: null,
+        provenance: null,
         by: 'owner',
         threadID: null,
       },

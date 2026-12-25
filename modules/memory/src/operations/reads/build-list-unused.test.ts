@@ -43,6 +43,7 @@ test('it lists what no search brought up in the days asked, and leaves out pinne
         {
           itemID: kettle.itemID,
           shortID: kettle.shortID,
+          provenance: 'owner',
           gist: 'kettle',
           topic: 'Misc',
           subject: 'owner',

@@ -205,6 +205,9 @@ async function readHistory(
       isRemoved: false,
       atMs: head.atMs,
       actorID: head.actorID,
+
+      // a version whose record can't be read never passes for the owner's words
+      provenance: facts?.provenance ?? 'untrusted',
       text: body?.text ?? null,
       gist: body?.gist ?? null,
       topic: body?.topic ?? null,

@@ -22,6 +22,7 @@ import { collectTopicCounts } from '../../topics/collect-topic-counts.ts';
 import { isUnderTopic } from '../../topics/is-under-topic.ts';
 import type { MemoryScope, MemorySubject, RecalledItem } from '../../types.ts';
 import { findReadingThread, writeSurfaced } from '../../usage/write-surfaced.ts';
+import { OUTSIDE_LABELS, OWN_LABELS } from '../constants.ts';
 import {
   recalledItemOutput,
   searchFallbackOutput,
@@ -54,25 +55,34 @@ const subjectOutput = z.enum(['owner', 'shared', 'self']);
 const topicLine = z.object({
   itemID: field.id('memory.item'),
   shortID: z.string(),
-  gist: z.string(),
-  topic: z.string(),
   subject: subjectOutput,
   isPinned: z.boolean(),
   version: z.int(),
 });
 
+const shownTopicLine = z.discriminatedUnion('provenance', [
+  topicLine.extend(OWN_LABELS),
+  topicLine.extend(OUTSIDE_LABELS),
+]);
+
 const topicOutput = z.object({
   kind: z.literal('topic'),
-  lines: z.array(topicLine),
+  lines: z.array(shownTopicLine),
   total: z.int(),
   after: z.string().nullable(),
 });
 
-const topicCount = z.object({ topic: z.string(), subject: subjectOutput, count: z.int() });
+// A topic's name is from elsewhere when any item under it is.
+const topicCount = z.object({ subject: subjectOutput, count: z.int() });
+
+const shownTopicCount = z.discriminatedUnion('provenance', [
+  topicCount.extend({ provenance: OWN_LABELS.provenance, topic: OWN_LABELS.topic }),
+  topicCount.extend({ provenance: OUTSIDE_LABELS.provenance, topic: OUTSIDE_LABELS.topic }),
+]);
 
 const topicsOutput = z.object({
   kind: z.literal('topics'),
-  topics: z.array(topicCount),
+  topics: z.array(shownTopicCount),
   total: z.int(),
   after: z.string().nullable(),
 });
@@ -171,6 +181,7 @@ async function readTopicPage(
     lines: page.entries.map((row) => ({
       itemID: toItemID(row.itemID),
       shortID: row.shortID,
+      provenance: row.provenance,
       gist: row.gist,
       topic: row.topic,
       subject: row.subject,

@@ -1,12 +1,13 @@
-import { MEMORY_SUBJECTS } from '../constants.ts';
+import { MEMORY_SUBJECTS, PROVENANCES } from '../constants.ts';
 import { MEMORIES_LINE } from '../context/constants.ts';
+import { formatPartHeading } from '../context/format-part-heading.ts';
 import { toQuoted } from '../context/to-quoted.ts';
 import type { MemorySubject } from '../types.ts';
 import type { MemoryIndex } from './build-index.ts';
 import type { IndexTopic } from './index-topic-output.ts';
 import { wrapEntries } from './wrap-entries.ts';
 
-const OPENING_LINE = `Your memory index: every item that is not pinned, one row per topic with its count and each item's ID and gist. ${MEMORIES_LINE} Read an item in full with memory_recall and itemIDs. Open a folded topic, such as people/friends, with memory_recall and topic.`;
+const OPENING_LINE = `Your memory index: every item that is not pinned, with one row per topic in each part, its count and each item's ID and gist. ${MEMORIES_LINE} Read an item in full with memory_recall and itemIDs. Open a folded topic, such as people/friends, with memory_recall and topic.`;
 const ROW_INDENT = '  ';
 const WIDEST_LABEL = 24;
 
@@ -15,17 +16,25 @@ export function renderIndex(index: MemoryIndex, ownerName: string): string {
   const width = Math.min(WIDEST_LABEL, Math.max(0, ...labels.map((label) => label.length)));
   const lines = [OPENING_LINE];
 
-  for (const subject of MEMORY_SUBJECTS) {
-    const topics = index.topics.filter((topic) => topic.subject === subject);
+  for (const provenance of PROVENANCES) {
+    const part = index.topics.filter((topic) => topic.provenance === provenance);
 
-    if (topics.length > 0) {
-      lines.push(formatHeading(subject, ownerName));
+    if (part.length > 0) {
+      lines.push(formatPartHeading(provenance, ownerName));
     }
 
-    for (const topic of topics) {
-      const first = `${ROW_INDENT}${formatLabel(topic).padEnd(width)}  `;
+    for (const subject of MEMORY_SUBJECTS) {
+      const topics = part.filter((topic) => topic.subject === subject);
 
-      lines.push(...wrapEntries(listContent(topic), first));
+      if (topics.length > 0) {
+        lines.push(formatHeading(subject, ownerName));
+      }
+
+      for (const topic of topics) {
+        const first = `${ROW_INDENT}${formatLabel(topic).padEnd(width)}  `;
+
+        lines.push(...wrapEntries(listContent(topic), first));
+      }
     }
   }
 

@@ -69,6 +69,7 @@ export async function readNews(
       change: change.change,
       wordsVersion: found?.facts.words_version ?? null,
       text: found?.item.body.text ?? null,
+      provenance: found?.facts.provenance ?? null,
       by: change.by,
       threadID: change.threadID === null ? null : threadIDField.parse(change.threadID),
     };
@@ -111,6 +112,7 @@ async function readForgotten(
         change: 'forgotten',
         wordsVersion: null,
         text: null,
+        provenance: null,
         by: 'owner',
         threadID: null,
       });

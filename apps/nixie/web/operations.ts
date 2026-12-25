@@ -2618,79 +2618,222 @@ declare module '@heynixie/contract' {
         readonly relatedTo?: string;
       };
       readonly output: {
-        readonly pinned: readonly {
-          // field: id of memory.item
-          readonly itemID: string;
-          readonly shortID: string;
-          readonly version: number;
-          readonly wordsVersion: number;
-          readonly state: 'active' | 'retired';
-          readonly subject: 'owner' | 'shared' | 'self';
-          readonly provenance: 'owner' | 'untrusted';
-          readonly text: string;
-          readonly gist: string;
-          readonly topic: string;
-          readonly triggers: readonly string[];
-          readonly isPinned: boolean;
-          readonly untilMs: number | null;
+        readonly pinned: readonly (
+          | {
+              // field: id of memory.item
+              readonly itemID: string;
+              readonly shortID: string;
+              readonly version: number;
+              readonly wordsVersion: number;
+              readonly state: 'active' | 'retired';
+              readonly subject: 'owner' | 'shared' | 'self';
+              readonly isPinned: boolean;
+              readonly untilMs: number | null;
 
-          // field: time
-          readonly createdAtMs: number;
+              // field: time
+              readonly createdAtMs: number;
 
-          // field: time
-          readonly editedAtMs: number;
-          readonly writtenBy: 'owner' | 'assistant';
-          readonly threadID: string | null;
-          readonly model: string | null;
-          readonly usage: string;
-          readonly sources: readonly {
-            // field: subject
-            readonly source: {
-              readonly type: string;
-              readonly id: string;
-            };
-            readonly isForgotten: boolean;
-            readonly words: string | null;
-          }[];
-          readonly quote?: string;
-          readonly search?: {
-            readonly score?: number;
-            readonly similarity?: number;
-          };
-          readonly history?: readonly (
-            | {
-                readonly version: number;
-                readonly isRemoved: false;
+              // field: time
+              readonly editedAtMs: number;
+              readonly writtenBy: 'owner' | 'assistant';
+              readonly threadID: string | null;
+              readonly model: string | null;
+              readonly usage: string;
+              readonly search?: {
+                readonly score?: number;
+                readonly similarity?: number;
+              };
+              readonly history?: readonly (
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
 
-                // field: time
-                readonly atMs: number;
-                readonly actorID: string;
-                readonly text: string | null;
-                readonly gist: string | null;
-                readonly topic: string | null;
-                readonly untilMs: number | null;
-                readonly writtenBy: 'owner' | 'assistant' | null;
-                readonly threadID: string | null;
-                readonly model: string | null;
-                readonly sources: readonly {
-                  // field: subject
-                  readonly source: {
-                    readonly type: string;
-                    readonly id: string;
-                  };
-                  readonly isForgotten: boolean;
-                  readonly words: string | null;
-                }[];
-                readonly quote?: string;
-                readonly replacedBy: number | null;
-              }
-            | {
-                readonly version: number;
-                readonly isRemoved: true;
-              }
-          )[];
-          readonly historyLeftOut?: number;
-        }[];
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'owner';
+                    readonly text: string | null;
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
+
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'untrusted';
+                    readonly text: string | null;
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+
+                    // field: outside-text
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: true;
+                  }
+              )[];
+              readonly historyLeftOut?: number;
+              readonly provenance: 'owner';
+              readonly gist: string;
+              readonly topic: string;
+              readonly text: string;
+              readonly triggers: readonly string[];
+              readonly sources: readonly {
+                // field: subject
+                readonly source: {
+                  readonly type: string;
+                  readonly id: string;
+                };
+                readonly isForgotten: boolean;
+                readonly words: string | null;
+              }[];
+              readonly quote?: string;
+            }
+          | {
+              // field: id of memory.item
+              readonly itemID: string;
+              readonly shortID: string;
+              readonly version: number;
+              readonly wordsVersion: number;
+              readonly state: 'active' | 'retired';
+              readonly subject: 'owner' | 'shared' | 'self';
+              readonly isPinned: boolean;
+              readonly untilMs: number | null;
+
+              // field: time
+              readonly createdAtMs: number;
+
+              // field: time
+              readonly editedAtMs: number;
+              readonly writtenBy: 'owner' | 'assistant';
+              readonly threadID: string | null;
+              readonly model: string | null;
+              readonly usage: string;
+              readonly search?: {
+                readonly score?: number;
+                readonly similarity?: number;
+              };
+              readonly history?: readonly (
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
+
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'owner';
+                    readonly text: string | null;
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
+
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'untrusted';
+                    readonly text: string | null;
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+
+                    // field: outside-text
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: true;
+                  }
+              )[];
+              readonly historyLeftOut?: number;
+              readonly provenance: 'untrusted';
+
+              // field: outside-text
+              readonly gist: string;
+
+              // field: outside-text
+              readonly topic: string;
+
+              // field: outside-text
+              readonly text: string;
+              readonly triggers: readonly string[];
+              readonly sources: readonly {
+                // field: subject
+                readonly source: {
+                  readonly type: string;
+                  readonly id: string;
+                };
+                readonly isForgotten: boolean;
+                readonly words: string | null;
+              }[];
+
+              // field: outside-text
+              readonly quote?: string;
+            }
+        )[];
         readonly unpinned: readonly {
           // field: id of memory.item
           readonly itemID: string;
@@ -2709,6 +2852,7 @@ declare module '@heynixie/contract' {
           readonly budgetTokens: number;
         };
         readonly index: readonly {
+          readonly provenance: 'owner' | 'untrusted';
           readonly subject: 'owner' | 'shared' | 'self';
           readonly topic: string;
           readonly count: number;
@@ -2735,157 +2879,444 @@ declare module '@heynixie/contract' {
           readonly change: 'remembered' | 'edited' | 'retired' | 'restored' | 'ended' | 'forgotten';
           readonly wordsVersion: number | null;
           readonly text: string | null;
+          readonly provenance: 'owner' | 'untrusted' | null;
           readonly by: 'owner' | 'assistant' | 'end-time';
           readonly threadID: string | null;
         }[];
         readonly newsLeftOut: number;
         readonly seq: number;
-        readonly triggered: readonly {
-          // field: id of memory.item
-          readonly itemID: string;
-          readonly shortID: string;
-          readonly version: number;
-          readonly wordsVersion: number;
-          readonly state: 'active' | 'retired';
-          readonly subject: 'owner' | 'shared' | 'self';
-          readonly provenance: 'owner' | 'untrusted';
-          readonly text: string;
-          readonly gist: string;
-          readonly topic: string;
-          readonly triggers: readonly string[];
-          readonly isPinned: boolean;
-          readonly untilMs: number | null;
+        readonly triggered: readonly (
+          | {
+              // field: id of memory.item
+              readonly itemID: string;
+              readonly shortID: string;
+              readonly version: number;
+              readonly wordsVersion: number;
+              readonly state: 'active' | 'retired';
+              readonly subject: 'owner' | 'shared' | 'self';
+              readonly isPinned: boolean;
+              readonly untilMs: number | null;
 
-          // field: time
-          readonly createdAtMs: number;
+              // field: time
+              readonly createdAtMs: number;
 
-          // field: time
-          readonly editedAtMs: number;
-          readonly writtenBy: 'owner' | 'assistant';
-          readonly threadID: string | null;
-          readonly model: string | null;
-          readonly usage: string;
-          readonly sources: readonly {
-            // field: subject
-            readonly source: {
-              readonly type: string;
-              readonly id: string;
-            };
-            readonly isForgotten: boolean;
-            readonly words: string | null;
-          }[];
-          readonly quote?: string;
-          readonly search?: {
-            readonly score?: number;
-            readonly similarity?: number;
-          };
-          readonly history?: readonly (
-            | {
-                readonly version: number;
-                readonly isRemoved: false;
+              // field: time
+              readonly editedAtMs: number;
+              readonly writtenBy: 'owner' | 'assistant';
+              readonly threadID: string | null;
+              readonly model: string | null;
+              readonly usage: string;
+              readonly search?: {
+                readonly score?: number;
+                readonly similarity?: number;
+              };
+              readonly history?: readonly (
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
 
-                // field: time
-                readonly atMs: number;
-                readonly actorID: string;
-                readonly text: string | null;
-                readonly gist: string | null;
-                readonly topic: string | null;
-                readonly untilMs: number | null;
-                readonly writtenBy: 'owner' | 'assistant' | null;
-                readonly threadID: string | null;
-                readonly model: string | null;
-                readonly sources: readonly {
-                  // field: subject
-                  readonly source: {
-                    readonly type: string;
-                    readonly id: string;
-                  };
-                  readonly isForgotten: boolean;
-                  readonly words: string | null;
-                }[];
-                readonly quote?: string;
-                readonly replacedBy: number | null;
-              }
-            | {
-                readonly version: number;
-                readonly isRemoved: true;
-              }
-          )[];
-          readonly historyLeftOut?: number;
-        }[];
-        readonly related: readonly {
-          // field: id of memory.item
-          readonly itemID: string;
-          readonly shortID: string;
-          readonly version: number;
-          readonly wordsVersion: number;
-          readonly state: 'active' | 'retired';
-          readonly subject: 'owner' | 'shared' | 'self';
-          readonly provenance: 'owner' | 'untrusted';
-          readonly text: string;
-          readonly gist: string;
-          readonly topic: string;
-          readonly triggers: readonly string[];
-          readonly isPinned: boolean;
-          readonly untilMs: number | null;
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'owner';
+                    readonly text: string | null;
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
 
-          // field: time
-          readonly createdAtMs: number;
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'untrusted';
+                    readonly text: string | null;
+                    readonly gist: string | null;
+                    readonly topic: string | null;
 
-          // field: time
-          readonly editedAtMs: number;
-          readonly writtenBy: 'owner' | 'assistant';
-          readonly threadID: string | null;
-          readonly model: string | null;
-          readonly usage: string;
-          readonly sources: readonly {
-            // field: subject
-            readonly source: {
-              readonly type: string;
-              readonly id: string;
-            };
-            readonly isForgotten: boolean;
-            readonly words: string | null;
-          }[];
-          readonly quote?: string;
-          readonly search?: {
-            readonly score?: number;
-            readonly similarity?: number;
-          };
-          readonly history?: readonly (
-            | {
-                readonly version: number;
-                readonly isRemoved: false;
+                    // field: outside-text
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: true;
+                  }
+              )[];
+              readonly historyLeftOut?: number;
+              readonly provenance: 'owner';
+              readonly gist: string;
+              readonly topic: string;
+              readonly text: string;
+              readonly triggers: readonly string[];
+              readonly sources: readonly {
+                // field: subject
+                readonly source: {
+                  readonly type: string;
+                  readonly id: string;
+                };
+                readonly isForgotten: boolean;
+                readonly words: string | null;
+              }[];
+              readonly quote?: string;
+            }
+          | {
+              // field: id of memory.item
+              readonly itemID: string;
+              readonly shortID: string;
+              readonly version: number;
+              readonly wordsVersion: number;
+              readonly state: 'active' | 'retired';
+              readonly subject: 'owner' | 'shared' | 'self';
+              readonly isPinned: boolean;
+              readonly untilMs: number | null;
 
-                // field: time
-                readonly atMs: number;
-                readonly actorID: string;
-                readonly text: string | null;
-                readonly gist: string | null;
-                readonly topic: string | null;
-                readonly untilMs: number | null;
-                readonly writtenBy: 'owner' | 'assistant' | null;
-                readonly threadID: string | null;
-                readonly model: string | null;
-                readonly sources: readonly {
-                  // field: subject
-                  readonly source: {
-                    readonly type: string;
-                    readonly id: string;
-                  };
-                  readonly isForgotten: boolean;
-                  readonly words: string | null;
-                }[];
-                readonly quote?: string;
-                readonly replacedBy: number | null;
-              }
-            | {
-                readonly version: number;
-                readonly isRemoved: true;
-              }
-          )[];
-          readonly historyLeftOut?: number;
-        }[];
+              // field: time
+              readonly createdAtMs: number;
+
+              // field: time
+              readonly editedAtMs: number;
+              readonly writtenBy: 'owner' | 'assistant';
+              readonly threadID: string | null;
+              readonly model: string | null;
+              readonly usage: string;
+              readonly search?: {
+                readonly score?: number;
+                readonly similarity?: number;
+              };
+              readonly history?: readonly (
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
+
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'owner';
+                    readonly text: string | null;
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
+
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'untrusted';
+                    readonly text: string | null;
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+
+                    // field: outside-text
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: true;
+                  }
+              )[];
+              readonly historyLeftOut?: number;
+              readonly provenance: 'untrusted';
+
+              // field: outside-text
+              readonly gist: string;
+
+              // field: outside-text
+              readonly topic: string;
+
+              // field: outside-text
+              readonly text: string;
+              readonly triggers: readonly string[];
+              readonly sources: readonly {
+                // field: subject
+                readonly source: {
+                  readonly type: string;
+                  readonly id: string;
+                };
+                readonly isForgotten: boolean;
+                readonly words: string | null;
+              }[];
+
+              // field: outside-text
+              readonly quote?: string;
+            }
+        )[];
+        readonly related: readonly (
+          | {
+              // field: id of memory.item
+              readonly itemID: string;
+              readonly shortID: string;
+              readonly version: number;
+              readonly wordsVersion: number;
+              readonly state: 'active' | 'retired';
+              readonly subject: 'owner' | 'shared' | 'self';
+              readonly isPinned: boolean;
+              readonly untilMs: number | null;
+
+              // field: time
+              readonly createdAtMs: number;
+
+              // field: time
+              readonly editedAtMs: number;
+              readonly writtenBy: 'owner' | 'assistant';
+              readonly threadID: string | null;
+              readonly model: string | null;
+              readonly usage: string;
+              readonly search?: {
+                readonly score?: number;
+                readonly similarity?: number;
+              };
+              readonly history?: readonly (
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
+
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'owner';
+                    readonly text: string | null;
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
+
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'untrusted';
+                    readonly text: string | null;
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+
+                    // field: outside-text
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: true;
+                  }
+              )[];
+              readonly historyLeftOut?: number;
+              readonly provenance: 'owner';
+              readonly gist: string;
+              readonly topic: string;
+              readonly text: string;
+              readonly triggers: readonly string[];
+              readonly sources: readonly {
+                // field: subject
+                readonly source: {
+                  readonly type: string;
+                  readonly id: string;
+                };
+                readonly isForgotten: boolean;
+                readonly words: string | null;
+              }[];
+              readonly quote?: string;
+            }
+          | {
+              // field: id of memory.item
+              readonly itemID: string;
+              readonly shortID: string;
+              readonly version: number;
+              readonly wordsVersion: number;
+              readonly state: 'active' | 'retired';
+              readonly subject: 'owner' | 'shared' | 'self';
+              readonly isPinned: boolean;
+              readonly untilMs: number | null;
+
+              // field: time
+              readonly createdAtMs: number;
+
+              // field: time
+              readonly editedAtMs: number;
+              readonly writtenBy: 'owner' | 'assistant';
+              readonly threadID: string | null;
+              readonly model: string | null;
+              readonly usage: string;
+              readonly search?: {
+                readonly score?: number;
+                readonly similarity?: number;
+              };
+              readonly history?: readonly (
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
+
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'owner';
+                    readonly text: string | null;
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: false;
+
+                    // field: time
+                    readonly atMs: number;
+                    readonly actorID: string;
+                    readonly untilMs: number | null;
+                    readonly writtenBy: 'owner' | 'assistant' | null;
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly replacedBy: number | null;
+                    readonly provenance: 'untrusted';
+                    readonly text: string | null;
+                    readonly gist: string | null;
+                    readonly topic: string | null;
+
+                    // field: outside-text
+                    readonly quote?: string;
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                  }
+                | {
+                    readonly version: number;
+                    readonly isRemoved: true;
+                  }
+              )[];
+              readonly historyLeftOut?: number;
+              readonly provenance: 'untrusted';
+
+              // field: outside-text
+              readonly gist: string;
+
+              // field: outside-text
+              readonly topic: string;
+
+              // field: outside-text
+              readonly text: string;
+              readonly triggers: readonly string[];
+              readonly sources: readonly {
+                // field: subject
+                readonly source: {
+                  readonly type: string;
+                  readonly id: string;
+                };
+                readonly isForgotten: boolean;
+                readonly words: string | null;
+              }[];
+
+              // field: outside-text
+              readonly quote?: string;
+            }
+        )[];
         readonly searchMode: 'keyword' | 'hybrid';
         readonly fallback?: 'rebuilding' | 'encoder-failed';
       };
@@ -3000,79 +3431,221 @@ declare module '@heynixie/contract' {
         readonly items: readonly (
           | {
               readonly kind: 'item';
-              readonly item: {
-                // field: id of memory.item
-                readonly itemID: string;
-                readonly shortID: string;
-                readonly version: number;
-                readonly wordsVersion: number;
-                readonly state: 'active' | 'retired';
-                readonly subject: 'owner' | 'shared' | 'self';
-                readonly provenance: 'owner' | 'untrusted';
-                readonly text: string;
-                readonly gist: string;
-                readonly topic: string;
-                readonly triggers: readonly string[];
-                readonly isPinned: boolean;
-                readonly untilMs: number | null;
+              readonly item:
+                | {
+                    // field: id of memory.item
+                    readonly itemID: string;
+                    readonly shortID: string;
+                    readonly version: number;
+                    readonly wordsVersion: number;
+                    readonly state: 'active' | 'retired';
+                    readonly subject: 'owner' | 'shared' | 'self';
+                    readonly isPinned: boolean;
+                    readonly untilMs: number | null;
 
-                // field: time
-                readonly createdAtMs: number;
+                    // field: time
+                    readonly createdAtMs: number;
 
-                // field: time
-                readonly editedAtMs: number;
-                readonly writtenBy: 'owner' | 'assistant';
-                readonly threadID: string | null;
-                readonly model: string | null;
-                readonly usage: string;
-                readonly sources: readonly {
-                  // field: subject
-                  readonly source: {
-                    readonly type: string;
-                    readonly id: string;
+                    // field: time
+                    readonly editedAtMs: number;
+                    readonly writtenBy: 'owner' | 'assistant';
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly usage: string;
+                    readonly search?: {
+                      readonly score?: number;
+                      readonly similarity?: number;
+                    };
+                    readonly history?: readonly (
+                      | {
+                          readonly version: number;
+                          readonly isRemoved: false;
+
+                          // field: time
+                          readonly atMs: number;
+                          readonly actorID: string;
+                          readonly untilMs: number | null;
+                          readonly writtenBy: 'owner' | 'assistant' | null;
+                          readonly threadID: string | null;
+                          readonly model: string | null;
+                          readonly replacedBy: number | null;
+                          readonly provenance: 'owner';
+                          readonly text: string | null;
+                          readonly gist: string | null;
+                          readonly topic: string | null;
+                          readonly quote?: string;
+                          readonly sources: readonly {
+                            // field: subject
+                            readonly source: {
+                              readonly type: string;
+                              readonly id: string;
+                            };
+                            readonly isForgotten: boolean;
+                            readonly words: string | null;
+                          }[];
+                        }
+                      | {
+                          readonly version: number;
+                          readonly isRemoved: false;
+
+                          // field: time
+                          readonly atMs: number;
+                          readonly actorID: string;
+                          readonly untilMs: number | null;
+                          readonly writtenBy: 'owner' | 'assistant' | null;
+                          readonly threadID: string | null;
+                          readonly model: string | null;
+                          readonly replacedBy: number | null;
+                          readonly provenance: 'untrusted';
+                          readonly text: string | null;
+                          readonly gist: string | null;
+                          readonly topic: string | null;
+
+                          // field: outside-text
+                          readonly quote?: string;
+                          readonly sources: readonly {
+                            // field: subject
+                            readonly source: {
+                              readonly type: string;
+                              readonly id: string;
+                            };
+                            readonly isForgotten: boolean;
+                            readonly words: string | null;
+                          }[];
+                        }
+                      | {
+                          readonly version: number;
+                          readonly isRemoved: true;
+                        }
+                    )[];
+                    readonly historyLeftOut?: number;
+                    readonly provenance: 'owner';
+                    readonly gist: string;
+                    readonly topic: string;
+                    readonly text: string;
+                    readonly triggers: readonly string[];
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+                    readonly quote?: string;
+                  }
+                | {
+                    // field: id of memory.item
+                    readonly itemID: string;
+                    readonly shortID: string;
+                    readonly version: number;
+                    readonly wordsVersion: number;
+                    readonly state: 'active' | 'retired';
+                    readonly subject: 'owner' | 'shared' | 'self';
+                    readonly isPinned: boolean;
+                    readonly untilMs: number | null;
+
+                    // field: time
+                    readonly createdAtMs: number;
+
+                    // field: time
+                    readonly editedAtMs: number;
+                    readonly writtenBy: 'owner' | 'assistant';
+                    readonly threadID: string | null;
+                    readonly model: string | null;
+                    readonly usage: string;
+                    readonly search?: {
+                      readonly score?: number;
+                      readonly similarity?: number;
+                    };
+                    readonly history?: readonly (
+                      | {
+                          readonly version: number;
+                          readonly isRemoved: false;
+
+                          // field: time
+                          readonly atMs: number;
+                          readonly actorID: string;
+                          readonly untilMs: number | null;
+                          readonly writtenBy: 'owner' | 'assistant' | null;
+                          readonly threadID: string | null;
+                          readonly model: string | null;
+                          readonly replacedBy: number | null;
+                          readonly provenance: 'owner';
+                          readonly text: string | null;
+                          readonly gist: string | null;
+                          readonly topic: string | null;
+                          readonly quote?: string;
+                          readonly sources: readonly {
+                            // field: subject
+                            readonly source: {
+                              readonly type: string;
+                              readonly id: string;
+                            };
+                            readonly isForgotten: boolean;
+                            readonly words: string | null;
+                          }[];
+                        }
+                      | {
+                          readonly version: number;
+                          readonly isRemoved: false;
+
+                          // field: time
+                          readonly atMs: number;
+                          readonly actorID: string;
+                          readonly untilMs: number | null;
+                          readonly writtenBy: 'owner' | 'assistant' | null;
+                          readonly threadID: string | null;
+                          readonly model: string | null;
+                          readonly replacedBy: number | null;
+                          readonly provenance: 'untrusted';
+                          readonly text: string | null;
+                          readonly gist: string | null;
+                          readonly topic: string | null;
+
+                          // field: outside-text
+                          readonly quote?: string;
+                          readonly sources: readonly {
+                            // field: subject
+                            readonly source: {
+                              readonly type: string;
+                              readonly id: string;
+                            };
+                            readonly isForgotten: boolean;
+                            readonly words: string | null;
+                          }[];
+                        }
+                      | {
+                          readonly version: number;
+                          readonly isRemoved: true;
+                        }
+                    )[];
+                    readonly historyLeftOut?: number;
+                    readonly provenance: 'untrusted';
+
+                    // field: outside-text
+                    readonly gist: string;
+
+                    // field: outside-text
+                    readonly topic: string;
+
+                    // field: outside-text
+                    readonly text: string;
+                    readonly triggers: readonly string[];
+                    readonly sources: readonly {
+                      // field: subject
+                      readonly source: {
+                        readonly type: string;
+                        readonly id: string;
+                      };
+                      readonly isForgotten: boolean;
+                      readonly words: string | null;
+                    }[];
+
+                    // field: outside-text
+                    readonly quote?: string;
                   };
-                  readonly isForgotten: boolean;
-                  readonly words: string | null;
-                }[];
-                readonly quote?: string;
-                readonly search?: {
-                  readonly score?: number;
-                  readonly similarity?: number;
-                };
-                readonly history?: readonly (
-                  | {
-                      readonly version: number;
-                      readonly isRemoved: false;
-
-                      // field: time
-                      readonly atMs: number;
-                      readonly actorID: string;
-                      readonly text: string | null;
-                      readonly gist: string | null;
-                      readonly topic: string | null;
-                      readonly untilMs: number | null;
-                      readonly writtenBy: 'owner' | 'assistant' | null;
-                      readonly threadID: string | null;
-                      readonly model: string | null;
-                      readonly sources: readonly {
-                        // field: subject
-                        readonly source: {
-                          readonly type: string;
-                          readonly id: string;
-                        };
-                        readonly isForgotten: boolean;
-                        readonly words: string | null;
-                      }[];
-                      readonly quote?: string;
-                      readonly replacedBy: number | null;
-                    }
-                  | {
-                      readonly version: number;
-                      readonly isRemoved: true;
-                    }
-                )[];
-                readonly historyLeftOut?: number;
-              };
             }
           | {
               readonly kind: 'damaged';
@@ -3144,16 +3717,34 @@ declare module '@heynixie/contract' {
         readonly after?: string;
       };
       readonly output: {
-        readonly items: readonly {
-          // field: id of memory.item
-          readonly itemID: string;
-          readonly shortID: string;
-          readonly gist: string;
-          readonly topic: string;
-          readonly subject: 'owner' | 'shared' | 'self';
-          readonly version: number;
-          readonly usage: string;
-        }[];
+        readonly items: readonly (
+          | {
+              // field: id of memory.item
+              readonly itemID: string;
+              readonly shortID: string;
+              readonly subject: 'owner' | 'shared' | 'self';
+              readonly version: number;
+              readonly usage: string;
+              readonly provenance: 'owner';
+              readonly gist: string;
+              readonly topic: string;
+            }
+          | {
+              // field: id of memory.item
+              readonly itemID: string;
+              readonly shortID: string;
+              readonly subject: 'owner' | 'shared' | 'self';
+              readonly version: number;
+              readonly usage: string;
+              readonly provenance: 'untrusted';
+
+              // field: outside-text
+              readonly gist: string;
+
+              // field: outside-text
+              readonly topic: string;
+            }
+        )[];
         readonly total: number;
         readonly sinceMs: number | null;
         readonly after: string | null;
@@ -3346,79 +3937,222 @@ declare module '@heynixie/contract' {
       readonly output:
         | {
             readonly kind: 'recalled';
-            readonly items: readonly {
-              // field: id of memory.item
-              readonly itemID: string;
-              readonly shortID: string;
-              readonly version: number;
-              readonly wordsVersion: number;
-              readonly state: 'active' | 'retired';
-              readonly subject: 'owner' | 'shared' | 'self';
-              readonly provenance: 'owner' | 'untrusted';
-              readonly text: string;
-              readonly gist: string;
-              readonly topic: string;
-              readonly triggers: readonly string[];
-              readonly isPinned: boolean;
-              readonly untilMs: number | null;
+            readonly items: readonly (
+              | {
+                  // field: id of memory.item
+                  readonly itemID: string;
+                  readonly shortID: string;
+                  readonly version: number;
+                  readonly wordsVersion: number;
+                  readonly state: 'active' | 'retired';
+                  readonly subject: 'owner' | 'shared' | 'self';
+                  readonly isPinned: boolean;
+                  readonly untilMs: number | null;
 
-              // field: time
-              readonly createdAtMs: number;
+                  // field: time
+                  readonly createdAtMs: number;
 
-              // field: time
-              readonly editedAtMs: number;
-              readonly writtenBy: 'owner' | 'assistant';
-              readonly threadID: string | null;
-              readonly model: string | null;
-              readonly usage: string;
-              readonly sources: readonly {
-                // field: subject
-                readonly source: {
-                  readonly type: string;
-                  readonly id: string;
-                };
-                readonly isForgotten: boolean;
-                readonly words: string | null;
-              }[];
-              readonly quote?: string;
-              readonly search?: {
-                readonly score?: number;
-                readonly similarity?: number;
-              };
-              readonly history?: readonly (
-                | {
-                    readonly version: number;
-                    readonly isRemoved: false;
+                  // field: time
+                  readonly editedAtMs: number;
+                  readonly writtenBy: 'owner' | 'assistant';
+                  readonly threadID: string | null;
+                  readonly model: string | null;
+                  readonly usage: string;
+                  readonly search?: {
+                    readonly score?: number;
+                    readonly similarity?: number;
+                  };
+                  readonly history?: readonly (
+                    | {
+                        readonly version: number;
+                        readonly isRemoved: false;
 
-                    // field: time
-                    readonly atMs: number;
-                    readonly actorID: string;
-                    readonly text: string | null;
-                    readonly gist: string | null;
-                    readonly topic: string | null;
-                    readonly untilMs: number | null;
-                    readonly writtenBy: 'owner' | 'assistant' | null;
-                    readonly threadID: string | null;
-                    readonly model: string | null;
-                    readonly sources: readonly {
-                      // field: subject
-                      readonly source: {
-                        readonly type: string;
-                        readonly id: string;
-                      };
-                      readonly isForgotten: boolean;
-                      readonly words: string | null;
-                    }[];
-                    readonly quote?: string;
-                    readonly replacedBy: number | null;
-                  }
-                | {
-                    readonly version: number;
-                    readonly isRemoved: true;
-                  }
-              )[];
-              readonly historyLeftOut?: number;
-            }[];
+                        // field: time
+                        readonly atMs: number;
+                        readonly actorID: string;
+                        readonly untilMs: number | null;
+                        readonly writtenBy: 'owner' | 'assistant' | null;
+                        readonly threadID: string | null;
+                        readonly model: string | null;
+                        readonly replacedBy: number | null;
+                        readonly provenance: 'owner';
+                        readonly text: string | null;
+                        readonly gist: string | null;
+                        readonly topic: string | null;
+                        readonly quote?: string;
+                        readonly sources: readonly {
+                          // field: subject
+                          readonly source: {
+                            readonly type: string;
+                            readonly id: string;
+                          };
+                          readonly isForgotten: boolean;
+                          readonly words: string | null;
+                        }[];
+                      }
+                    | {
+                        readonly version: number;
+                        readonly isRemoved: false;
+
+                        // field: time
+                        readonly atMs: number;
+                        readonly actorID: string;
+                        readonly untilMs: number | null;
+                        readonly writtenBy: 'owner' | 'assistant' | null;
+                        readonly threadID: string | null;
+                        readonly model: string | null;
+                        readonly replacedBy: number | null;
+                        readonly provenance: 'untrusted';
+                        readonly text: string | null;
+                        readonly gist: string | null;
+                        readonly topic: string | null;
+
+                        // field: outside-text
+                        readonly quote?: string;
+                        readonly sources: readonly {
+                          // field: subject
+                          readonly source: {
+                            readonly type: string;
+                            readonly id: string;
+                          };
+                          readonly isForgotten: boolean;
+                          readonly words: string | null;
+                        }[];
+                      }
+                    | {
+                        readonly version: number;
+                        readonly isRemoved: true;
+                      }
+                  )[];
+                  readonly historyLeftOut?: number;
+                  readonly provenance: 'owner';
+                  readonly gist: string;
+                  readonly topic: string;
+                  readonly text: string;
+                  readonly triggers: readonly string[];
+                  readonly sources: readonly {
+                    // field: subject
+                    readonly source: {
+                      readonly type: string;
+                      readonly id: string;
+                    };
+                    readonly isForgotten: boolean;
+                    readonly words: string | null;
+                  }[];
+                  readonly quote?: string;
+                }
+              | {
+                  // field: id of memory.item
+                  readonly itemID: string;
+                  readonly shortID: string;
+                  readonly version: number;
+                  readonly wordsVersion: number;
+                  readonly state: 'active' | 'retired';
+                  readonly subject: 'owner' | 'shared' | 'self';
+                  readonly isPinned: boolean;
+                  readonly untilMs: number | null;
+
+                  // field: time
+                  readonly createdAtMs: number;
+
+                  // field: time
+                  readonly editedAtMs: number;
+                  readonly writtenBy: 'owner' | 'assistant';
+                  readonly threadID: string | null;
+                  readonly model: string | null;
+                  readonly usage: string;
+                  readonly search?: {
+                    readonly score?: number;
+                    readonly similarity?: number;
+                  };
+                  readonly history?: readonly (
+                    | {
+                        readonly version: number;
+                        readonly isRemoved: false;
+
+                        // field: time
+                        readonly atMs: number;
+                        readonly actorID: string;
+                        readonly untilMs: number | null;
+                        readonly writtenBy: 'owner' | 'assistant' | null;
+                        readonly threadID: string | null;
+                        readonly model: string | null;
+                        readonly replacedBy: number | null;
+                        readonly provenance: 'owner';
+                        readonly text: string | null;
+                        readonly gist: string | null;
+                        readonly topic: string | null;
+                        readonly quote?: string;
+                        readonly sources: readonly {
+                          // field: subject
+                          readonly source: {
+                            readonly type: string;
+                            readonly id: string;
+                          };
+                          readonly isForgotten: boolean;
+                          readonly words: string | null;
+                        }[];
+                      }
+                    | {
+                        readonly version: number;
+                        readonly isRemoved: false;
+
+                        // field: time
+                        readonly atMs: number;
+                        readonly actorID: string;
+                        readonly untilMs: number | null;
+                        readonly writtenBy: 'owner' | 'assistant' | null;
+                        readonly threadID: string | null;
+                        readonly model: string | null;
+                        readonly replacedBy: number | null;
+                        readonly provenance: 'untrusted';
+                        readonly text: string | null;
+                        readonly gist: string | null;
+                        readonly topic: string | null;
+
+                        // field: outside-text
+                        readonly quote?: string;
+                        readonly sources: readonly {
+                          // field: subject
+                          readonly source: {
+                            readonly type: string;
+                            readonly id: string;
+                          };
+                          readonly isForgotten: boolean;
+                          readonly words: string | null;
+                        }[];
+                      }
+                    | {
+                        readonly version: number;
+                        readonly isRemoved: true;
+                      }
+                  )[];
+                  readonly historyLeftOut?: number;
+                  readonly provenance: 'untrusted';
+
+                  // field: outside-text
+                  readonly gist: string;
+
+                  // field: outside-text
+                  readonly topic: string;
+
+                  // field: outside-text
+                  readonly text: string;
+                  readonly triggers: readonly string[];
+                  readonly sources: readonly {
+                    // field: subject
+                    readonly source: {
+                      readonly type: string;
+                      readonly id: string;
+                    };
+                    readonly isForgotten: boolean;
+                    readonly words: string | null;
+                  }[];
+
+                  // field: outside-text
+                  readonly quote?: string;
+                }
+            )[];
             readonly missing: readonly string[];
             readonly leftOut?: readonly string[];
             readonly searchMode?: 'keyword' | 'hybrid';
@@ -3427,26 +4161,55 @@ declare module '@heynixie/contract' {
           }
         | {
             readonly kind: 'topic';
-            readonly lines: readonly {
-              // field: id of memory.item
-              readonly itemID: string;
-              readonly shortID: string;
-              readonly gist: string;
-              readonly topic: string;
-              readonly subject: 'owner' | 'shared' | 'self';
-              readonly isPinned: boolean;
-              readonly version: number;
-            }[];
+            readonly lines: readonly (
+              | {
+                  // field: id of memory.item
+                  readonly itemID: string;
+                  readonly shortID: string;
+                  readonly subject: 'owner' | 'shared' | 'self';
+                  readonly isPinned: boolean;
+                  readonly version: number;
+                  readonly provenance: 'owner';
+                  readonly gist: string;
+                  readonly topic: string;
+                }
+              | {
+                  // field: id of memory.item
+                  readonly itemID: string;
+                  readonly shortID: string;
+                  readonly subject: 'owner' | 'shared' | 'self';
+                  readonly isPinned: boolean;
+                  readonly version: number;
+                  readonly provenance: 'untrusted';
+
+                  // field: outside-text
+                  readonly gist: string;
+
+                  // field: outside-text
+                  readonly topic: string;
+                }
+            )[];
             readonly total: number;
             readonly after: string | null;
           }
         | {
             readonly kind: 'topics';
-            readonly topics: readonly {
-              readonly topic: string;
-              readonly subject: 'owner' | 'shared' | 'self';
-              readonly count: number;
-            }[];
+            readonly topics: readonly (
+              | {
+                  readonly subject: 'owner' | 'shared' | 'self';
+                  readonly count: number;
+                  readonly provenance: 'owner';
+                  readonly topic: string;
+                }
+              | {
+                  readonly subject: 'owner' | 'shared' | 'self';
+                  readonly count: number;
+                  readonly provenance: 'untrusted';
+
+                  // field: outside-text
+                  readonly topic: string;
+                }
+            )[];
             readonly total: number;
             readonly after: string | null;
           };

@@ -6,6 +6,7 @@ const subTopic = z.object({ name: z.string(), count: z.int() });
 
 // One topic of the index, by its whole path. A folded one gives the gists of its newest items alone.
 export const indexTopicOutput = z.object({
+  provenance: z.enum(['owner', 'untrusted']),
   subject: z.enum(['owner', 'shared', 'self']),
   topic: z.string(),
   count: z.int(),

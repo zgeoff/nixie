@@ -11,6 +11,9 @@ export const newsOutput = z.object({
 
   // the item as it reads now, or null for one that is forgotten or can't be read
   text: z.string().nullable(),
+
+  // where the words came from, or null when there are none to read
+  provenance: z.enum(['owner', 'untrusted']).nullable(),
   by: z.enum(['owner', 'assistant', 'end-time']),
   threadID: field.id('threads.thread').nullable(),
 });

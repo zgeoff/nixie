@@ -1,4 +1,4 @@
-import type { MemorySubject } from './types.ts';
+import type { MemorySubject, Provenance } from './types.ts';
 
 export const MEMORY_ITEM_TYPE = 'memory.item';
 export const WRITTEN_KIND = 'memory.item-written';
@@ -32,6 +32,9 @@ export const SHOWN_NEWS_PREFIX = 'memory-news:all@';
 
 // The clear field that holds memory's own envelope fields beside the versions helpers' own.
 export const MEMORY_CLEAR_KEY = 'memory';
+
+// The order in which the assistant reads them.
+export const PROVENANCES = ['owner', 'untrusted'] as const satisfies readonly Provenance[];
 
 export const MEMORY_SUBJECTS = [
   'owner',

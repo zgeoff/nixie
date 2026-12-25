@@ -1,6 +1,7 @@
 import { match } from 'ts-pattern';
 import type { NewsItem } from '../news/news-output.ts';
 import { MEMORIES_LINE } from './constants.ts';
+import { renderParts } from './render-parts.ts';
 import { toQuoted } from './to-quoted.ts';
 
 export interface NewsView {
@@ -14,10 +15,16 @@ const OPENING_LINE = `Memory changed outside this conversation. Where a line dif
 
 export function renderNews(items: readonly NewsItem[], view: NewsView): string {
   const rest = view.leftOut;
+  const formatItem = (item: NewsItem) => `- ${formatNewsLine(item, view.ownerName)}`;
+
+  const withWords = items.flatMap((item) =>
+    item.provenance === null ? [] : [{ ...item, provenance: item.provenance }],
+  );
 
   return [
     OPENING_LINE,
-    ...items.map((item) => `- ${formatNewsLine(item, view.ownerName)}`),
+    ...items.filter((item) => item.provenance === null).map((item) => formatItem(item)),
+    ...renderParts(withWords, view.ownerName, formatItem),
     ...(rest === 0
       ? []
       : [
