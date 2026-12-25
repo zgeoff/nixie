@@ -9,8 +9,9 @@ export function pickLinkRefusal(status: number): { reason: string; hint: string 
 
   if (status === 502) {
     return {
-      reason: 'failed to deploy',
-      hint: "Opening the link again does not retry the build. Read the reason on the link's page, then push a fix or press the page's retry button.",
+      // the service answers 502 for a failed deploy and for a host with no room to wake it
+      reason: 'did not start',
+      hint: "Read the reason on the link's page. When the host had no room to wake it, run `bun verify attach` again in a few minutes. When the deploy failed, opening the link again does not retry it, so push a fix or press the page's retry button.",
     };
   }
 

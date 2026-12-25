@@ -15,9 +15,11 @@ browser that opens it. You share its data with whoever else opens this pull requ
    - While the preview is building, or the pull request has no preview link yet, run `attach` again
      each minute. After 15 minutes from the first `attach`, tell your caller the preview never
      built.
-   - When the preview failed to deploy, open the preview link and read the reason on its page. Push
-     a fix, or press the page's retry button, because opening the link again does not retry the
-     build.
+   - When the preview did not start, open the preview link and read the reason on its page.
+     - When the host had no room to wake the preview, run `attach` again each minute, for up to 15
+       minutes, then tell your caller.
+     - When the deploy failed, push a fix, or press the page's retry button, because opening the
+       link again does not retry the build.
    - When the preview has ended, tell your caller.
 4. Run `bun verify doctor`. Expect: `data.passed: true`.
 5. When `doctor` says the preview serves another commit than `HEAD`, push `HEAD` if you have not,
