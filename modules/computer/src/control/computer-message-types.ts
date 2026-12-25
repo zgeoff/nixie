@@ -47,7 +47,7 @@ const handedBack = threads.messages.type({
     const first = {
       'handed-back': `${shown.ownerName} handed the computer back after ${minutes}.`,
       'taken-back': `You took the computer back after ${minutes}.`,
-      closed: `The computer came back to you after ${minutes}, because ${shown.ownerName} closed the page that held it.`,
+      closed: `${shown.ownerName} closed the page that held the computer, so it came back to you after ${minutes}.`,
       idle: `The computer came back to you after ${minutes}, because nobody used it.`,
       lost: 'The computer came back to you when nixie restarted, and its tabs are closed.',
     }[shown.how];
