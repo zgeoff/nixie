@@ -80,7 +80,7 @@ takes 8 seconds to answer. Read the card's ID with the query below, press "Appro
 the send ended.
 
 ```wringer
-bun verify db query "select question_id from kernel_questions where state = 'open'"
+bun verify db query "select question_id from kernel_questions join kernel_actions using (action_id) where kernel_questions.state = 'open' and operation = 'web.fetch' order by raised_at_ms desc limit 1"
 ```
 
 ## Gotchas
