@@ -1,4 +1,6 @@
 import type { V1Source } from '@heynixie/v1-import/extension';
+import { isRecord } from '@zgeoff/std';
+import { parseJson } from './definition/parse-json';
 import type { V1TaskSource } from './types';
 
 // Reads every v1 row the tasks importer accounts for, and the task rows of the trigger and fire-key
@@ -77,6 +79,8 @@ export function readV1TaskSource(source: V1Source): V1TaskSource {
       .all('SELECT source_key FROM trigger_keys')
       .map((row) => readText(row, 'source_key'))
       .map((key) => key.slice(key.indexOf('\n') + 1, key.lastIndexOf('|'))),
+    headAtMs: source.head.recordedAtMs,
+    folderTasks: readFolderTasks(source),
   };
 }
 
@@ -117,4 +121,22 @@ function readOptionalText(row: unknown, column: string): string | null {
 
 function readOptionalInteger(row: unknown, column: string): number | null {
   return readValue(row, column) === null ? null : readInteger(row, column);
+}
+
+// What v1 recorded as it last read its definitions folder. A record from before it listed the tasks says
+// nothing of them.
+function readFolderTasks(source: V1Source): V1TaskSource['folderTasks'] {
+  const [row] = source.all(
+    "SELECT payload FROM records WHERE kind = 'definitions_seeded' ORDER BY sequence DESC LIMIT 1",
+  );
+
+  const payload = row === undefined ? null : parseJson(readText(row, 'payload'));
+  const listed: unknown = isRecord(payload) ? payload['repoTasks'] : undefined;
+
+  return Array.isArray(listed)
+    ? listed.map((task: unknown) => ({
+        definition_id: readText(task, 'id'),
+        definition_hash: readText(task, 'hash'),
+      }))
+    : null;
 }

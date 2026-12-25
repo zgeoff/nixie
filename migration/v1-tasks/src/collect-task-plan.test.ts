@@ -99,7 +99,9 @@ test('it plans an armed schedule as a task with the ID of the newest one it ran 
         isOngoing: false,
         context: { persona: true, memory: false },
         limits: {},
-        caps: [],
+        model: null,
+        skills: [],
+        isOff: false,
         report: 'next-turn',
         hasOwnNotes: false,
         dropped: [],
@@ -454,7 +456,9 @@ test('it starts a schedule that never ran on no task, and reads an owner-zone sc
         isOngoing: false,
         context: { persona: true, memory: false },
         limits: {},
-        caps: [],
+        model: null,
+        skills: [],
+        isOff: false,
         report: 'wake',
         hasOwnNotes: false,
         dropped: [],
@@ -578,37 +582,35 @@ test('it carries the turn and dollar limits a v1 definition set', () => {
   expect(plan.tasks.map((task) => task.limits)).toStrictEqual([{ turns: 5, dollars: 1.5 }]);
 });
 
-test('it carries the cap on each tool that the task gets, and refuses caps it cannot read', () => {
-  const plans = ['{"web.fetch":3,"mail.send":1}', '{"web.fetch":0}'].map((maxCalls) =>
-    collectTaskPlan(
-      buildMockV1TaskSource({
-        versions: [
-          buildMockV1VersionRow({
-            form: `{"name":"Digest","brief":"b","tools":["web.fetch"],"maxCalls":${maxCalls}}`,
-          }),
-        ],
-        triggers: [buildMockV1TaskTriggerRow()],
-      }),
-      {
-        taskTools: [
-          { name: 'web_fetch', operation: 'web.fetch' },
-          { name: 'mail_send', operation: 'mail.send' },
-        ],
-        ownerZone: null,
-        toolRenames: {},
-      },
-    ),
+test('it carries the model and the skills a v1 definition named, and no tool that reads skills', () => {
+  const form =
+    '{"name":"Digest","brief":"b","model":"heron","skills":["knots","tides"],"tools":["skill.read"]}';
+
+  const plan = collectTaskPlan(
+    buildMockV1TaskSource({
+      versions: [buildMockV1VersionRow({ form })],
+      triggers: [buildMockV1TaskTriggerRow()],
+    }),
+    {
+      taskTools: [{ name: 'skills_read', operation: 'skills.read' }],
+      ownerZone: null,
+      toolRenames: { 'skill.read': 'skills_read' },
+    },
   );
 
-  expect(
-    plans.map((plan) => ({
-      caps: plan.tasks.map((task) => task.caps),
-      codes: plan.refusals.map((refusal) => refusal.code),
+  expect({
+    refusals: plan.refusals,
+    tasks: plan.tasks.map((task) => ({
+      model: task.model,
+      skills: task.skills,
+      tools: task.tools,
+      dropped: task.dropped,
+      lostHolds: task.lostHolds,
     })),
-  ).toStrictEqual([
-    { caps: [[{ tool: 'web_fetch', operation: 'web.fetch', most: 3 }]], codes: [] },
-    { caps: [], codes: ['task-definition-missing'] },
-  ]);
+  }).toStrictEqual({
+    refusals: [],
+    tasks: [{ model: 'heron', skills: ['knots', 'tides'], tools: [], dropped: [], lostHolds: [] }],
+  });
 });
 
 test.each<[string, object, PlannedTask['report']]>([
@@ -630,9 +632,9 @@ test.each<[string, object, PlannedTask['report']]>([
   expect(plan.tasks.map((task) => task.report)).toStrictEqual([report]);
 });
 
-test('it names a cap that v2 has no place for, and own notes that a task with no trigger loses', () => {
+test('it names the own notes that a task with no trigger loses', () => {
   const version = buildMockV1VersionRow({
-    form: '{"name":"Tides","brief":"b","memory":"self_notes","tools":["memory.remember"],"maxCalls":{"task.message":2}}',
+    form: '{"name":"Tides","brief":"b","memory":"self_notes","tools":["memory.remember"]}',
   });
 
   const plan = collectTaskPlan(
@@ -653,14 +655,11 @@ test('it names a cap that v2 has no place for, and own notes that a task with no
     },
   );
 
-  const [task] = plan.tasks;
-
-  expect({ dropped: task?.dropped, lostHolds: task?.lostHolds }).toStrictEqual({
-    dropped: expect.arrayContaining([
+  expect(plan.tasks.map((task) => task.dropped)).toStrictEqual([
+    expect.arrayContaining([
       "writing the assistant's own notes, which v2 gives only to a task with a trigger",
     ]),
-    lostHolds: ['its caps on task.message'],
-  });
+  ]);
 });
 
 test('it plans an open task that only a message starts as an ongoing one with no trigger', () => {
@@ -689,21 +688,102 @@ test('it plans an open task that only a message starts as an ongoing one with no
   });
 });
 
-test('it names a disabled v1 definition among the rows it leaves out', () => {
-  const form = '{"name":"Tides","brief":"b","enabled":false}';
+test.each([
+  {
+    title: 'a schedule, from the time v1 last handled',
+    trigger: { schedule: { every: 'day', at: '07:30', zone: 'UTC' } },
+    rows: [buildMockV1TaskTriggerRow({ definition_hash: null, after: 3000 })],
+    expected: { afterMs: 3000, isOngoing: false },
+    excluded: ['the schedule of a turned-off task, which its paused task takes over'],
+  },
+  {
+    title: "a schedule that v1 never armed, from v1's end",
+    trigger: { schedule: { every: 'day', at: '07:30', zone: 'UTC' } },
+    rows: [],
+    expected: { afterMs: 9000, isOngoing: false },
+    excluded: [],
+  },
+  {
+    title: 'one time that passed while it was off, from just before that time',
+    trigger: { at: '1970-01-01T00:00:05Z' },
+    rows: [],
+    expected: { afterMs: 4999, isOngoing: false },
+    excluded: [],
+  },
+  {
+    title: 'no schedule, as one that keeps its context',
+    trigger: null,
+    rows: [],
+    expected: { afterMs: 0, isOngoing: true },
+    excluded: [],
+  },
+])('it plans a turned-off v1 definition with $title', (row) => {
+  const form = JSON.stringify({ name: 'Tides', brief: 'b', enabled: false, trigger: row.trigger });
 
   const plan = collectTaskPlan(
-    buildMockV1TaskSource({ versions: [buildMockV1VersionRow({ form })] }),
+    buildMockV1TaskSource({
+      versions: [buildMockV1VersionRow({ form })],
+      triggers: row.rows,
+      headAtMs: 9000,
+    }),
     { taskTools: [], ownerZone: null, toolRenames: {} },
   );
 
-  expect(plan.excluded).toStrictEqual([
-    {
-      table: 'task_definition_versions',
-      reason:
-        'the disabled definition "Tides"; v2 keeps no disabled task, so create it in v2 to use it again',
-      rows: 1,
-    },
+  expect({
+    refusals: plan.refusals,
+    tasks: plan.tasks.map((task) => ({
+      isOff: task.isOff,
+      trigger: task.trigger,
+      afterMs: task.afterMs,
+      isOngoing: task.isOngoing,
+    })),
+    excluded: plan.excluded.map((entry) => entry.reason),
+  }).toStrictEqual({
+    refusals: [],
+    tasks: [{ isOff: true, trigger: row.trigger, ...row.expected }],
+    excluded: ['the definition version that a task converts from', ...row.excluded],
+  });
+});
+
+test('it names the messages a turned-off task never read, and refuses nothing for them', () => {
+  const plan = collectTaskPlan(
+    buildMockV1TaskSource({
+      versions: [buildMockV1VersionRow({ form: '{"name":"Tides","brief":"b","enabled":false}' })],
+      tasks: [
+        buildMockV1TaskRow({
+          task_id: 'tides-1',
+          definition_id: 'digest',
+          state: 'waiting',
+          read_cursor: 3,
+        }),
+      ],
+      messages: [
+        { to_task: 'tides-1', sent_sequence: 2 },
+        { to_task: 'tides-1', sent_sequence: 4 },
+      ],
+    }),
+    { taskTools: [], ownerZone: null, toolRenames: {} },
+  );
+
+  expect({
+    refusals: plan.refusals,
+    dropped: plan.tasks.map((task) => task.dropped),
+  }).toStrictEqual({
+    refusals: [],
+    dropped: [['1 message it had not read, which only imported history keeps']],
+  });
+});
+
+test('it refuses a turned-off definition it cannot read', () => {
+  const plan = collectTaskPlan(
+    buildMockV1TaskSource({
+      versions: [buildMockV1VersionRow({ form: '{"name":"Tides","enabled":false}' })],
+    }),
+    { taskTools: [], ownerZone: null, toolRenames: {} },
+  );
+
+  expect(plan.refusals).toStrictEqual([
+    { code: 'task-definition-missing', detail: expect.stringContaining('turned-off') },
   ]);
 });
 
@@ -830,9 +910,11 @@ test.each([
 test.each([
   ['persona', { persona: 'none' }, []],
   [
-    'model',
-    { model: 'heron' },
-    ['the model heron, so it runs on the usual one until you pick another on its page'],
+    'caps on its calls',
+    { maxCalls: { 'mail.send': 1, 'task.report': 1 } },
+    [
+      'its caps on the calls of mail.send, task.report in a run, since v2 limits a run by turns and dollars',
+    ],
   ],
   [
     'wakeable',
@@ -849,7 +931,9 @@ test.each([
   [
     'destinations',
     { destinations: ['quay.test', 'pier.test'] },
-    ['the destinations quay.test, pier.test, since v2 keeps no list of them for a task'],
+    [
+      'the destinations quay.test, pier.test, so what sends there follows your rules in v2, because the task comes over with no yes',
+    ],
   ],
   [
     'reportShape',
@@ -890,23 +974,12 @@ test.each([
 );
 
 test.each([
-  ['skills', { skills: ['tides', 'knots'] }, ['its list of skills (tides, knots)']],
-  [
-    'no skills and the tool that reads them',
-    { tools: ['skills.read'] },
-    ['reading no skill, since its definition lists none'],
-  ],
   [
     'connections',
     { connections: { 'mail.send': ['k7'], 'mail.find': [] } },
     ['the connections of each tool (mail.send: k7; mail.find: none)'],
   ],
-  [
-    'a cap on a tool that v2 caps for no task',
-    { maxCalls: { 'task.message': 2 } },
-    ['its caps on task.message'],
-  ],
-  ['a cap on reports', { maxCalls: { 'task.report': 1 } }, []],
+  ['skills, and caps on its calls', { skills: ['tides'], maxCalls: { 'mail.send': 1 } }, []],
   ['no hold of its own', { skills: [], connections: {} }, []],
 ])('it names what v2 could not hold a task to for a definition with %s', (_case, setting, lost) => {
   const form = JSON.stringify({ name: 'Tides', brief: 'b', ...setting });

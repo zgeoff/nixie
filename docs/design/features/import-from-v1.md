@@ -177,8 +177,8 @@ doesn't know stays in the history, and the report lists it too.
 | Code files                                                    | the same, with their bytes in the files folder. Long output that v1 kept as a file stays off the Files page, as [code runs](scripts.md) says                        | bytes go in the store                              |
 | Persona, prompts and your skills                              | `instructions.edit` and the skills operations, as you                                                                                                               | built, but for the gaps below                      |
 | Tasks with a schedule                                         | `tasks.create`, as whoever made it. It counts on from the last time v1 handled, and keeps the ID of its last v1 task                                                | built, but for the gaps below                      |
-| Tasks that are turned off                                     | the same, then `kernel.pause` with `only` set to the task                                                                                                           | to build                                           |
-| Tasks that you keep open, and those that only a message wakes | `tasks.create` with `ongoing: true` and no `when`. It arrives resting, and its transcript opens with its brief, its messages and its last report                    | to build                                           |
+| Tasks that are turned off                                     | the same, then `kernel.pause` with `only` set to the task                                                                                                           | built                                              |
+| Tasks that you keep open, and those that only a message wakes | `tasks.create` with `ongoing: true` and no `when`. It arrives resting, and its transcript opens with its brief, its messages and its last report                    | built, but for the transcript                      |
 | Tasks that have ended                                         | history alone                                                                                                                                                       | built                                              |
 | Model profiles and roles                                      | `models.set-model` for a model that v2's list lacks, then `models.choose`, as you. [Models](models.md#what-comes-across-from-v1) has the rest                       | built, but for the parts that the models page adds |
 | Rules                                                         | history alone, as v1 kept it. The report lists the ID and last change of each rule in force, and says that old records of the two block rules still name the places | the report's line is to build                      |
@@ -198,20 +198,18 @@ The gaps in the importers that exist:
 
 - The conversation importer leaves pictures and recordings in the history, where nothing shows them.
   Save each as a file, opened to the conversation, and name it on its message.
-- The tasks importer drops a task's model, its skills, how it reports, its accounts and its own
-  notes. Each has a field in [tasks](tasks.md). It also refuses a task that caps how often it uses a
-  tool. v2 has no field for that, so drop the cap and name it in the report. Bring Google and the
-  other accounts over first, then pass `accounts` as every account that the task's tools were held
-  to, by its new ID.
+- The tasks importer brings over no accounts. Bring Google and the other accounts over first, then
+  pass `accounts` as every account that the task's tools were held to, by its new ID.
+- The transcript of a task that you keep open starts empty. Its brief, its messages and its last
+  report stay in the history.
+- v2 has no field for how often a task may use a tool, so the report names each such cap that a task
+  of v1 loses.
 - v1 holds each tool to its own accounts, and v2 holds the whole task. Where passing them all would
   let a tool use an account that it couldn't, or an account is gone, the task arrives paused and the
   report says why. When such a task has one time alone, the report gives it, because a one-off that
   is still paused then ends without running. When that time has passed, the report says to create
   the task again.
-- The tasks importer refuses a task that you keep open, and leaves out one that only a message
-  wakes. Create both with `ongoing: true` and no `when`, because such a task rests until its first
-  message, and one without `ongoing` starts at once.
-- The tasks importer makes one task of two that share a name. Give the second one a number.
+- When two tasks of v1 share a name, the second one gets a number.
 - Pass every tool that v1's task had as `actions`, and `[]` for one that named none. It then has the
   clock alone, as in v1.
 - A task that `readCarriedTask` gives opens no card. What its rules from v1 don't cover asks you, as
@@ -233,8 +231,8 @@ The gaps in the importers that exist:
   one.
 - It leaves out each skill that v1 kept from the conversation, and a task that names one loses it.
   Write the skill as well, then call `skills.switch` with `isOn: false`, as in [skills](skills.md).
-- It runs after the tasks importer. Run it before, because `tasks.create` refuses a skill that it
-  doesn't know. In a task's list, `devices:widgets` becomes `screens:widgets`, which comes with
+- It runs before the tasks importer, because `tasks.create` refuses a skill that it doesn't know. In
+  a task's list, `devices:widgets` becomes `screens:widgets`, which comes with
   [wall screens](wall-screens.md).
 
 Bring the vault over in one write, in this order. `importLocks` takes the locks and returns the IDs

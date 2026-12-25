@@ -33,9 +33,9 @@ interface PlanState {
   taskIDs: ReadonlyMap<string, string>;
 }
 
-// The standard distribution's import: its kernel target, the starter rules first in the conversion
-// window, then the importer of each v1 area whose feature the distribution wires. The tasks
-// conversion runs before the rules conversion, so a v1 rule on a task schedule names its task.
+// The standard distribution's import. In the conversion window the starter rules come first. The models and
+// the definitions come before the tasks, so a task gets its v1 model and skills, and the tasks before the
+// rules, so a v1 rule on a task schedule names its task.
 export type ImportPlanDeps = Pick<NixieHostDeps, 'clock' | 'ids'>;
 
 export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
@@ -90,6 +90,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         v1Notebook(),
         v1Reminders(),
         v1Models({ v1ConfigFile: settings.v1ConfigFile }),
+        v1Definitions({ definitionsDir: settings.definitionsDir }),
         v1Tasks({
           taskTools,
           ownerZone: settings.ownerZone,
@@ -116,7 +117,6 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
             return actors.host.id;
           },
         }),
-        v1Definitions({ definitionsDir: settings.definitionsDir }),
         v1Code(),
       ];
     },

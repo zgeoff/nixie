@@ -1,7 +1,7 @@
 import type { Mismatch } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
 import type { TaskWait } from '../schedule/pick-wait-input';
-import type { PlannedCap, PlannedTask } from '../types';
+import type { PlannedTask } from '../types';
 
 // One v1 schedule the conversion carried over, with what its task must hold.
 export interface ConvertedTask {
@@ -11,7 +11,8 @@ export interface ConvertedTask {
   readonly actions: readonly string[];
   readonly isOngoing: boolean;
   readonly context: { readonly persona: boolean; readonly memory: boolean };
-  readonly caps: readonly Pick<PlannedCap, 'operation' | 'most'>[];
+  readonly model: string | null;
+  readonly skills: readonly string[];
   readonly report: PlannedTask['report'];
   readonly hasOwnNotes: boolean;
 
@@ -102,14 +103,16 @@ function pickContentMismatch(expected: ConvertedTask, task: StagedTask): string 
     return 'its task reads another persona or memory than v1 gave it';
   }
 
-  const limits = isRecord(definition['limits']) ? definition['limits'] : {};
-  const uses = isRecord(limits['uses']) ? limits['uses'] : {};
+  if (definition['model'] !== expected.model) {
+    return 'its task runs on another model than the conversion gave it';
+  }
 
-  if (
-    Object.keys(uses).length !== expected.caps.length ||
-    !expected.caps.every((cap) => uses[cap.operation] === cap.most)
-  ) {
-    return 'its task may use a tool more or less often than v1 let it';
+  const skills: readonly unknown[] = Array.isArray(definition['skills'])
+    ? definition['skills']
+    : [];
+
+  if (!isSameList(skills, expected.skills)) {
+    return 'its task holds other skills than the conversion gave it';
   }
 
   if (definition['report'] !== expected.report) {

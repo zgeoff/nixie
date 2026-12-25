@@ -108,6 +108,14 @@ export function buildV1TaskContents(data: V1TaskSource): V1TaskContents {
           [`schedule\n${definitionID}|2026-01-01T00:00:00.000Z`, index + 1],
         ] as const,
     ),
+    ...(data.folderTasks === null
+      ? []
+      : [
+          [
+            'records (recorded_at, kind, snapshot_hash, payload)',
+            [0, 'definitions_seeded', 'snapshot', toSeedPayload(data.folderTasks)],
+          ] as const,
+        ]),
   ];
 
   const inserts = rows.map(
@@ -116,6 +124,12 @@ export function buildV1TaskContents(data: V1TaskSource): V1TaskContents {
   );
 
   return { extraSQL: [...v1Tables, ...inserts] };
+}
+
+function toSeedPayload(tasks: NonNullable<V1TaskSource['folderTasks']>): string {
+  return JSON.stringify({
+    repoTasks: tasks.map((task) => ({ id: task.definition_id, hash: task.definition_hash })),
+  });
 }
 
 function toSQLLiteral(value: SQLValue): string {

@@ -26,7 +26,8 @@ test.each<MismatchCase>([
         definition: {
           actions: [{ name: 'notes.write', source: 'nixie' }],
           context: { persona: true, memory: false },
-          limits: { turns: null, dollars: null, uses: { 'notes.list': 2 } },
+          model: 'heron',
+          skills: ['tides'],
           report: 'next-turn',
           ownNotes: false,
         },
@@ -42,7 +43,8 @@ test.each<MismatchCase>([
         definition: {
           actions: [{ name: 'notes.list', source: 'nixie' }],
           context: { persona: true, memory: false },
-          limits: { turns: null, dollars: null, uses: { 'notes.list': 2 } },
+          model: 'heron',
+          skills: ['tides'],
           report: 'next-turn',
           ownNotes: false,
         },
@@ -60,7 +62,8 @@ test.each<MismatchCase>([
         definition: {
           actions: [{ name: 'notes.list', source: 'nixie' }],
           context: { persona: true, memory: true },
-          limits: { turns: null, dollars: null, uses: { 'notes.list': 2 } },
+          model: 'heron',
+          skills: ['tides'],
           report: 'next-turn',
           ownNotes: false,
         },
@@ -71,9 +74,14 @@ test.each<MismatchCase>([
   ...(
     [
       [
-        'a task with another cap on a tool',
-        { limits: { uses: { 'notes.list': 3 } } },
-        'its task may use a tool more or less often than v1 let it',
+        'a task on another model',
+        { model: null },
+        'its task runs on another model than the conversion gave it',
+      ],
+      [
+        'a task with other skills',
+        { skills: [] },
+        'its task holds other skills than the conversion gave it',
       ],
       [
         'a task that wakes the conversation',
@@ -94,7 +102,8 @@ test.each<MismatchCase>([
         definition: {
           actions: [{ name: 'notes.list', source: 'nixie' }],
           context: { persona: true, memory: false },
-          limits: { turns: null, dollars: null, uses: { 'notes.list': 2 } },
+          model: 'heron',
+          skills: ['tides'],
           report: 'next-turn',
           ownNotes: false,
           ...changed,
@@ -158,7 +167,8 @@ test.each<MismatchCase>([
           actions: ['notes.list'],
           isOngoing: false,
           context: { persona: true, memory: false },
-          caps: [{ operation: 'notes.list', most: 2 }],
+          model: 'heron',
+          skills: ['tides'],
           report: 'next-turn',
           hasOwnNotes: false,
           wait,
@@ -175,7 +185,8 @@ test.each<MismatchCase>([
           definition: {
             actions: [{ name: 'notes.list', source: 'nixie' }],
             context: { persona: true, memory: false },
-            limits: { turns: null, dollars: null, uses: { 'notes.list': 2 } },
+            model: 'heron',
+            skills: ['tides'],
             report: 'next-turn',
             ownNotes: false,
           },
@@ -190,7 +201,7 @@ test.each<MismatchCase>([
   expect(mismatches.map((one) => `${one.what}: ${one.detail}`)).toStrictEqual([...row.expected]);
 });
 
-test("it reports a task that doesn't keep the v1 task's ID", () => {
+test("it refuses when the distribution gives a task another ID than v1's", () => {
   const wait = { on: 'time.at', match: { at: 5000 } } as const;
 
   const mismatches = collectTaskMismatches(
@@ -202,7 +213,8 @@ test("it reports a task that doesn't keep the v1 task's ID", () => {
           actions: [],
           isOngoing: false,
           context: { persona: true, memory: false },
-          caps: [],
+          model: null,
+          skills: [],
           report: 'next-turn',
           hasOwnNotes: false,
           wait,
@@ -219,7 +231,8 @@ test("it reports a task that doesn't keep the v1 task's ID", () => {
           definition: {
             actions: [],
             context: { persona: true, memory: false },
-            limits: { turns: null, dollars: null, uses: {} },
+            model: null,
+            skills: [],
             report: 'next-turn',
             ownNotes: false,
           },
@@ -248,7 +261,8 @@ test('it reports a converted task the staged log creates twice', () => {
       definition: {
         actions: [],
         context: { persona: true, memory: false },
-        limits: { turns: null, dollars: null, uses: {} },
+        model: null,
+        skills: [],
         report: 'next-turn',
         ownNotes: false,
       },
@@ -266,7 +280,8 @@ test('it reports a converted task the staged log creates twice', () => {
           actions: [],
           isOngoing: false,
           context: { persona: true, memory: false },
-          caps: [],
+          model: null,
+          skills: [],
           report: 'next-turn',
           hasOwnNotes: false,
           wait,

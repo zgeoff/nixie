@@ -6,6 +6,7 @@ import { createTestConversation } from '@heynixie/conversation/test-utils';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { capabilityAllExcept, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { createTasks } from '@heynixie/tasks';
+import type { PickedSkills } from '@heynixie/tasks';
 import { TIME_OPERATIONS, createTime } from '@heynixie/time';
 import type {
   ConversionReport,
@@ -67,8 +68,22 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
   const working = createTasks({
     threadID: 'conversation',
     toToolName: (operation) => operation,
-    listTriggers: () => ['time.at', 'time.repeats', 'conversation.quiet'],
-    listModels: () => Promise.resolve([]),
+    listTriggers: () => [
+      { name: 'time.at', description: 'One time.' },
+      { name: 'time.repeats', description: 'Times that repeat.' },
+      { name: 'conversation.quiet', description: 'A quiet conversation.' },
+    ],
+    settingTools: { memoryReads: [], memoryWrites: [], skillReads: [] },
+    listModels: () => Promise.resolve([{ name: 'heron', about: 'A quick one.' }]),
+    pickSkills: (_wired, _action, names) => {
+      const skills = ['tides', 'screens:widgets'];
+      const unknown = names.filter((name) => !skills.includes(name));
+
+      const picked: PickedSkills =
+        unknown.length === 0 ? { kind: 'found' } : { kind: 'unknown', unknown, skills };
+
+      return Promise.resolve(picked);
+    },
     listTools: () => [
       { name: 'notes_list', operation: 'notes.list', broughtBy: null, canRun: true },
     ],
@@ -110,9 +125,19 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
 
   const acts: Act[] = [];
 
+  // What the models and skills features answer, which this host doesn't hold.
+  const reads = new Map<string, unknown>([
+    ['models.read', { taskModels: { heron: { about: 'A quick one.' } } }],
+    ['skills.list', { skills: [{ name: 'tides' }, { name: 'screens:widgets' }] }],
+  ]);
+
   // The importer's own tests answer each act as told, so each outcome is reached directly.
   const session: ConversionSession = {
     act: (role, operation, input) => {
+      if (reads.has(operation)) {
+        return Promise.resolve({ kind: 'done', value: reads.get(operation) });
+      }
+
       acts.push({ role, operation, input });
 
       return Promise.resolve(answer);
@@ -122,6 +147,10 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
   // The conversion window on the staged tasks feature, as the conversion build runs it.
   const hostSession: ConversionSession = {
     act: async (_role, operation, input) => {
+      if (reads.has(operation)) {
+        return { kind: 'done', value: reads.get(operation) };
+      }
+
       const result = await (
         operation.startsWith('kernel.')
           ? testHost.host.capability(owner, ['kernel.pause'])
@@ -197,6 +226,16 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
 
       return working.feature.operations['tasks.read'].output.parse(result.value);
     },
+
+    countRuns: async (taskID: string) => {
+      const result = await ownerCapability.actByName('tasks.runs', { taskID });
+
+      invariant(result.kind === 'done', 'the owner reads the runs of a task');
+
+      return working.feature.operations['tasks.runs'].output.parse(result.value).runs.length;
+    },
+    postToTask: (taskID: string, text: string) =>
+      ownerCapability.actByName('tasks.post', { to: taskID, text }),
 
     // The threads that tasks opened, by their IDs.
     listTaskThreads: async () => {
@@ -274,14 +313,174 @@ test('it carries an armed v1 schedule over through tasks.create as its definer, 
   });
 });
 
-test('it carries caps, a report that stays and an open task that only a message starts, as they were in v1', async () => {
+test('it brings a task over with its model, skills, accounts and report', async () => {
+  const form = JSON.stringify({
+    name: 'Digest',
+    brief: 'Sum up the mail.',
+    tools: ['notes.list'],
+    model: 'heron',
+    skills: ['devices:widgets', 'knots', 'tides'],
+    connections: { 'notes.list': ['k7'] },
+    maxCalls: { 'notes.list': 2 },
+    report: 'none',
+  });
+
+  const after = Date.parse('2026-03-01T12:00:00Z');
+
+  const ctx = await setupTest(
+    buildMockV1TaskSource({
+      versions: [buildMockV1VersionRow({ form })],
+      triggers: [buildMockV1TaskTriggerRow({ after })],
+    }),
+    { kind: 'done', value: null },
+  );
+
+  const report = await ctx.convertOnHost();
+  const listed = await ctx.readTasks();
+  const tasks = await Promise.all(listed.map((task) => ctx.readTask(task.taskID)));
+
+  expect({
+    applied: report.applied,
+    tasks: tasks.map((task) => ({
+      state: task.state,
+      model: task.model,
+      skills: task.skills,
+      reports: task.reports,
+    })),
+  }).toStrictEqual({
+    applied: [
+      {
+        what: 'v1 task schedule digest',
+        detail:
+          "created as a task and paused, because v2 can't hold it yet to the connections of each tool (notes.list: k7). Check on its page what it may do, then resume it there. Its v1 definition set what v2 leaves out: the skill knots, which v2 doesn't have; its caps on the calls of notes.list in a run, since v2 limits a run by turns and dollars",
+      },
+    ],
+    tasks: [
+      {
+        state: 'paused',
+        model: 'heron',
+        skills: ['screens:widgets', 'tides'],
+        reports: 'none',
+      },
+    ],
+  });
+});
+
+test('it brings over a task that was turned off as paused', async () => {
+  const schedule = { every: 'day', at: '20:00', zone: 'UTC', catchUp: 'once' };
+
+  const form = JSON.stringify({
+    name: 'Digest',
+    brief: 'Sum up the mail.',
+    enabled: false,
+    trigger: { schedule },
+  });
+
+  const after = Date.parse('2026-03-01T20:30:00Z');
+
+  const ctx = await setupTest(
+    buildMockV1TaskSource({
+      versions: [buildMockV1VersionRow({ form })],
+      triggers: [buildMockV1TaskTriggerRow({ definition_hash: null, after })],
+    }),
+    { kind: 'done', value: null },
+  );
+
+  const run = await ctx.run();
+  const report = await ctx.convertOnHost();
+
+  ctx.clock.advance(2 * 86_400_000);
+
+  await waitForQuiet();
+
+  const tasks = await ctx.readTasks();
+
+  expect({
+    report,
+    withdrawn: run.accounted['trigger_definitions'],
+    tasks: tasks.map((task) => ({ state: task.state, startsOn: task.startsOn })),
+    threads: await ctx.listTaskThreads(),
+  }).toStrictEqual({
+    report: {
+      applied: [
+        {
+          what: 'v1 task schedule digest',
+          detail:
+            'created as a task and paused, because it was turned off in v1. To turn it on, resume it on its page',
+        },
+      ],
+      pending: [],
+      unrepresentable: [],
+      accounted: {
+        trigger_definitions: {
+          kind: 'rows',
+          imported: 0,
+          skipped: 0,
+          pending: 0,
+          unrepresentable: 0,
+        },
+      },
+    },
+    withdrawn: { kind: 'rows', imported: 0, skipped: 1, pending: 0, unrepresentable: 0 },
+    tasks: [{ state: 'paused', startsOn: 'time.repeats' }],
+    threads: [],
+  });
+});
+
+test('it brings over a task that was kept open, and starts nothing until a message comes', async () => {
+  const ctx = await setupTest(
+    buildMockV1TaskSource({
+      versions: [
+        buildMockV1VersionRow({
+          definition_hash: 'h2',
+          definition_id: 'tides',
+          form: '{"name":"Tides","brief":"Know the tides.","wakeable":true,"report":"none"}',
+        }),
+      ],
+      tasks: [
+        buildMockV1TaskRow({
+          task_id: 'tides-1',
+          definition_id: 'tides',
+          definition_hash: 'h2',
+          state: 'waiting',
+        }),
+      ],
+    }),
+    { kind: 'done', value: null },
+  );
+
+  await ctx.convertOnHost();
+
+  ctx.clock.advance(2 * 86_400_000);
+
+  await waitForQuiet();
+
+  const before = await ctx.countRuns('tides-1');
+
+  await ctx.postToTask('tides-1', 'When is high water?');
+
+  await waitFor(async () => {
+    const count = await ctx.countRuns('tides-1');
+
+    expect(count).toBe(1);
+  });
+
+  const tasks = await ctx.readTasks();
+
+  expect({
+    before,
+    tasks: tasks.map((task) => ({ taskID: String(task.taskID), isOngoing: task.isOngoing })),
+  }).toStrictEqual({ before: 0, tasks: [{ taskID: 'tides-1', isOngoing: true }] });
+});
+
+test('it carries a report that stays and an open task that only a message starts, as they were in v1', async () => {
   const after = Date.parse('2026-03-01T12:00:00Z');
 
   const ctx = await setupTest(
     buildMockV1TaskSource({
       versions: [
         buildMockV1VersionRow({
-          form: '{"name":"Digest","brief":"Sum up the mail.","tools":["notes.list"],"maxCalls":{"notes.list":2},"report":"none"}',
+          form: '{"name":"Digest","brief":"Sum up the mail.","tools":["notes.list"],"report":"none"}',
         }),
         buildMockV1VersionRow({
           definition_hash: 'h2',
@@ -315,7 +514,6 @@ test('it carries caps, a report that stays and an open task that only a message 
       startsOn: task.startsOn,
       run: task.run,
       reports: task.reports,
-      uses: task.limits.uses,
     })),
   }).toStrictEqual({
     applied: [
@@ -341,7 +539,6 @@ test('it carries caps, a report that stays and an open task that only a message 
         startsOn: 'time.repeats',
         run: null,
         reports: 'none',
-        uses: { notes_list: 2 },
       },
       {
         taskID: 'tides-1',
@@ -349,7 +546,6 @@ test('it carries caps, a report that stays and an open task that only a message 
         startsOn: null,
         run: null,
         reports: 'next-turn',
-        uses: {},
       },
     ],
   });
@@ -750,7 +946,7 @@ test('it gives a v1 schedule with no tools a task with none, never every task to
   ]);
 });
 
-test('it lists a schedule whose name an earlier one took as unrepresentable, and leaves the earlier task its times', async () => {
+test('it gives a task whose name an earlier one took a number after it, and both keep their times', async () => {
   // v1 handled each the day before, so no long run of past times is walked.
   const after = Date.parse('2026-03-01T12:00:00Z');
 
@@ -770,25 +966,28 @@ test('it lists a schedule whose name an earlier one took as unrepresentable, and
         }),
       ],
     }),
-    { kind: 'done', value: { taskID: 'task-1' } },
+    { kind: 'done', value: null },
   );
 
-  const report = await ctx.convert();
+  const report = await ctx.convertOnHost();
+  const tasks = await ctx.readTasks();
 
   expect({
+    applied: report.applied.map((item) => item.detail),
     unrepresentable: report.unrepresentable,
-    acts: ctx.acts.length,
-    handedTasks: ctx.handedTasks,
+    tasks: tasks
+      .map((task) => ({ name: task.name, nextAtMs: task.nextAtMs }))
+      .toSorted((first, second) => String(first.name).localeCompare(String(second.name))),
   }).toStrictEqual({
-    unrepresentable: [
-      {
-        what: 'v1 task schedule evening-digest',
-        detail:
-          'another v1 schedule with the same name already became a task; create this one again under another name',
-      },
+    applied: [
+      expect.toEndWith('no run fell due since'),
+      expect.toEndWith('. Another v1 task has its name, so its own ends with a number in v2'),
     ],
-    acts: 1,
-    handedTasks: [new Map([['digest', 'task-1']])],
+    unrepresentable: [],
+    tasks: [
+      { name: 'Digest', nextAtMs: Date.parse('2026-03-02T07:30:00Z') },
+      { name: 'Digest 2', nextAtMs: Date.parse('2026-03-02T19:00:00Z') },
+    ],
   });
 });
 
@@ -1102,7 +1301,7 @@ test('it leaves out the persona and memory a v1 task ran without, and lists the 
     buildMockV1TaskSource({
       versions: [
         buildMockV1VersionRow({
-          form: '{"name":"Tides","brief":"Read the gauge.","persona":"none","model":"heron","report":"none"}',
+          form: '{"name":"Tides","brief":"Read the gauge.","persona":"none","model":"egret","report":"none"}',
         }),
       ],
       triggers: [buildMockV1TaskTriggerRow({ after: afterMs })],
@@ -1114,7 +1313,7 @@ test('it leaves out the persona and memory a v1 task ran without, and lists the 
   const created = await ctx.convertOnHost();
 
   const dropped =
-    '. Its v1 definition set what v2 leaves out: the model heron, so it runs on the usual one until you pick another on its page';
+    '. Its v1 definition set what v2 leaves out: the model egret, so it runs on the usual one until you pick another on its page';
 
   expect({
     inputs: ctx.acts.map((act) => act.input),
@@ -1137,60 +1336,59 @@ test('it leaves out the persona and memory a v1 task ran without, and lists the 
   });
 });
 
-test.each([
-  ['a list of skills', { skills: ['tides'] }, 'its list of skills (tides)'],
-  [
-    'accounts for a tool',
-    { connections: { 'notes.list': ['k7'] } },
-    'the connections of each tool (notes.list: k7)',
-  ],
-])(
-  'it brings a task that v1 held to %s over paused, so it starts nothing at its next time',
-  async (_case, setting, lost) => {
-    const form = JSON.stringify({ name: 'Digest', brief: 'Sum up the mail.', ...setting });
+test('it brings a task that v1 held to accounts for a tool over paused, so it starts nothing at its next time', async () => {
+  const form = JSON.stringify({
+    name: 'Digest',
+    brief: 'Sum up the mail.',
+    connections: { 'notes.list': ['k7'] },
+  });
 
-    const trigger = buildMockV1TaskTriggerRow({
-      trigger: '{"schedule":{"every":"day","at":"20:00","zone":"UTC","catchUp":"once"}}',
-      after: Date.parse('2026-03-01T20:30:00Z'),
-    });
+  const trigger = buildMockV1TaskTriggerRow({
+    trigger: '{"schedule":{"every":"day","at":"20:00","zone":"UTC","catchUp":"once"}}',
+    after: Date.parse('2026-03-01T20:30:00Z'),
+  });
 
-    const source = buildMockV1TaskSource({
-      versions: [buildMockV1VersionRow({ form })],
-      triggers: [trigger],
-    });
+  const source = buildMockV1TaskSource({
+    versions: [buildMockV1VersionRow({ form })],
+    triggers: [trigger],
+  });
 
-    const ctx = await setupTest(source, { kind: 'done', value: {} });
-    const report = await ctx.convertOnHost();
+  const ctx = await setupTest(source, { kind: 'done', value: {} });
+  const report = await ctx.convertOnHost();
 
-    ctx.clock.advance(2 * 86_400_000);
+  ctx.clock.advance(2 * 86_400_000);
 
-    await waitFor(async () => {
-      const [task] = await ctx.readTasks();
-
-      return Number(task?.nextAtMs) > ctx.clock.now();
-    });
-
+  await waitFor(async () => {
     const [task] = await ctx.readTasks();
 
-    expect({
-      applied: report.applied,
-      state: task?.state,
-      threads: await ctx.listTaskThreads(),
-    }).toStrictEqual({
-      applied: [
-        {
-          what: 'v1 task schedule digest',
-          detail: `created as a task and paused, because v2 can't hold it yet to ${lost}. Check on its page what it may do, then resume it there`,
-        },
-      ],
-      state: 'paused',
-      threads: [],
-    });
-  },
-);
+    return Number(task?.nextAtMs) > ctx.clock.now();
+  });
+
+  const [task] = await ctx.readTasks();
+
+  expect({
+    applied: report.applied,
+    state: task?.state,
+    threads: await ctx.listTaskThreads(),
+  }).toStrictEqual({
+    applied: [
+      {
+        what: 'v1 task schedule digest',
+        detail:
+          "created as a task and paused, because v2 can't hold it yet to the connections of each tool (notes.list: k7). Check on its page what it may do, then resume it there",
+      },
+    ],
+    state: 'paused',
+    threads: [],
+  });
+});
 
 test('it refuses the import when a task that has to arrive paused could still start', async () => {
-  const form = JSON.stringify({ name: 'Digest', brief: 'Sum up the mail.', skills: ['tides'] });
+  const form = JSON.stringify({
+    name: 'Digest',
+    brief: 'Sum up the mail.',
+    connections: { 'notes.list': ['k7'] },
+  });
 
   const ctx = await setupTest(
     buildMockV1TaskSource({

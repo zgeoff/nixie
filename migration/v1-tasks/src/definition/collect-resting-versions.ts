@@ -7,7 +7,7 @@ import { parseJson } from './parse-json';
 // a change in force lets a message wake. A definition from the folder that has no open task may be deleted
 // there, which v1 doesn't say, so it stays out.
 export function collectRestingVersions(
-  source: Pick<V1TaskSource, 'versions' | 'triggers' | 'changes' | 'tasks'>,
+  source: Pick<V1TaskSource, 'versions' | 'triggers' | 'changes' | 'tasks' | 'folderTasks'>,
 ): readonly V1VersionRow[] {
   // v1 keeps the row of a schedule that a definition lost, with no version.
   const armed = source.triggers.filter((trigger) => trigger.definition_hash !== null);

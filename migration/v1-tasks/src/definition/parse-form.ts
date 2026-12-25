@@ -2,6 +2,7 @@ import { isRecord } from '@zgeoff/std';
 import type { PlannedTask, V1VersionRow } from '../types';
 import { collectDroppedSettings } from './collect-dropped-settings';
 import { parseJson } from './parse-json';
+import { toTexts } from './to-texts';
 
 type V1Memory = 'none' | 'read' | 'self_notes';
 
@@ -19,9 +20,8 @@ export interface Form {
   readonly stored: Readonly<Record<string, unknown>>;
   readonly report: PlannedTask['report'];
   readonly limits: PlannedTask['limits'];
-
-  // The most calls of each tool in a run, by its v1 name.
-  readonly calls: Readonly<Record<string, number>>;
+  readonly model: PlannedTask['model'];
+  readonly skills: PlannedTask['skills'];
 }
 
 // The brief a v1 run read: the form's brief, then the folder's instructions when it holds any.
@@ -55,9 +55,9 @@ export function parseForm(version: V1VersionRow, startsOn: 'time' | 'message'): 
   }
 
   const limits = parseLimits(form['limits']);
-  const calls = parseCalls(form['maxCalls']);
+  const model = form['model'];
 
-  if (limits === null || calls === null) {
+  if (limits === null) {
     return null;
   }
 
@@ -76,7 +76,8 @@ export function parseForm(version: V1VersionRow, startsOn: 'time' | 'message'): 
     stored: form,
     report: parseReport(form['report']),
     limits,
-    calls,
+    model: typeof model === 'string' ? model : null,
+    skills: toTexts(form['skills']),
   };
 }
 
@@ -103,28 +104,6 @@ function parseLimits(value: unknown): PlannedTask['limits'] | null {
     ...(typeof turns === 'number' ? { turns } : {}),
     ...(typeof dollars === 'number' ? { dollars } : {}),
   };
-}
-
-function parseCalls(value: unknown): Form['calls'] | null {
-  if (value === undefined) {
-    return {};
-  }
-
-  if (!isRecord(value)) {
-    return null;
-  }
-
-  const calls: Record<string, number> = {};
-
-  for (const [name, most] of Object.entries(value)) {
-    if (typeof most !== 'number' || !Number.isInteger(most) || most < 1) {
-      return null;
-    }
-
-    calls[name] = most;
-  }
-
-  return calls;
 }
 
 // v1's own clean-up of a definition's instructions file.

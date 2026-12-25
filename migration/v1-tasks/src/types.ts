@@ -86,6 +86,12 @@ export interface V1TaskSource {
 
   // The definition each fire key names, one per key, so a one-shot that fired is known as spent.
   readonly keyDefinitionIDs: readonly string[];
+
+  // When v1 last wrote a record.
+  readonly headAtMs: number;
+
+  // The definitions that v1's folder last held, each at its version, or null when no record says.
+  readonly folderTasks: readonly Pick<V1VersionRow, 'definition_id' | 'definition_hash'>[] | null;
 }
 
 export interface TaskTool {
@@ -102,14 +108,8 @@ export interface ToolOptions {
   readonly toolRenames: Readonly<Record<string, string>>;
 }
 
-// The most that a run may use one tool.
-export interface PlannedCap {
-  readonly tool: string;
-  readonly operation: string;
-  readonly most: number;
-}
-
-// One armed task schedule, or one definition that only a message starts, as the task it becomes.
+// One armed task schedule, or one definition that is turned off or that only a message starts, as the task
+// it becomes.
 export interface PlannedTask {
   readonly definitionID: string;
 
@@ -123,6 +123,15 @@ export interface PlannedTask {
   // memory setting brought.
   readonly tools: readonly string[];
 
+  // The model its definition named, or null for the usual one.
+  readonly model: string | null;
+
+  // The skills its definition listed, by their v1 names.
+  readonly skills: readonly string[];
+
+  // Whether its definition was turned off, so the task arrives paused.
+  readonly isOff: boolean;
+
   // true when v1 kept the task's context from one run to the next.
   readonly isOngoing: boolean;
 
@@ -133,7 +142,6 @@ export interface PlannedTask {
   // which the import sets from v1's task run limits.
   readonly limits: { readonly turns?: number; readonly dollars?: number };
 
-  readonly caps: readonly PlannedCap[];
   readonly report: 'wake' | 'next-turn' | 'none';
 
   // Whether it may write the assistant's own notes about itself.

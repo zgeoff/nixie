@@ -103,6 +103,10 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       nixie.host
         .capability(nixie.actors.owner, ['tasks.list'])
         .act('tasks.list', { include: 'all' }),
+    listOpenQuestions: () =>
+      nixie.host
+        .capability(nixie.actors.owner, ['kernel.questions'])
+        .act('kernel.questions', { state: 'open' }),
     issueOperatorCode: () => nixie.hostCommands.act('devices.issue-operator-code', {}),
     exportLog: () =>
       nixie.hostCommands.act('log.export', { path: join(realpathSync(folder), 'log.db') }),
@@ -306,7 +310,7 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
   };
 }
 
-test('it writes the starter rules first, then converts the models, the task schedules, the v1 rules and the definitions', async () => {
+test('it writes the starter rules first, then converts the models and the definitions, the tasks that name them, and the v1 rules that name the tasks', async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture).toMatchObject({
@@ -320,9 +324,9 @@ test('it writes the starter rules first, then converts the models, the task sche
   expect(Object.keys(ctx.outcome.manifest.conversions)).toStrictEqual([
     'starter rules',
     'models',
+    'definitions',
     'tasks',
     'rules',
-    'definitions',
   ]);
 });
 
@@ -358,6 +362,23 @@ test("it carries a v1 quiet-time task schedule over as a task that keeps the new
       startsOn: 'conversation.quiet',
     }),
   ]);
+});
+
+test('it opens no card for a task it brings over', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.fixture.tasks).toStrictEqual([expect.objectContaining({ taskID: 'meterrun01' })]);
+
+  const listed = await ctx.listTasks();
+  const questions = await ctx.listOpenQuestions();
+
+  invariant(listed.kind === 'done', () => `no tasks: ${JSON.stringify(listed)}`);
+  invariant(questions.kind === 'done', () => `the questions read ended ${questions.kind}`);
+
+  expect({ tasks: listed.value.tasks, questions: questions.value }).toStrictEqual({
+    tasks: [expect.objectContaining({ taskID: 'meterrun01', state: 'waiting' })],
+    questions: [],
+  });
 });
 
 test("it keeps a v1 task's file with its converted task, and out of the conversation", async () => {

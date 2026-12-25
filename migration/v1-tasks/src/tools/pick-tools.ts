@@ -6,9 +6,10 @@ type PickedTools =
   | { readonly kind: 'operations'; readonly operations: readonly string[] }
   | { readonly kind: 'unknown'; readonly unknown: readonly string[] };
 
-// v1 gave every task these, as task.list, task.message and task.report. A v2 task gets its own
-// message tool and can't hold the tasks tools, so they carry over to nothing.
-const V1_BASE_TOOLS = new Set(['task_list', 'task_message', 'task_report']);
+// v1 gave every task the first 3, as task.list, task.message and task.report. A v2 task gets its own
+// message tool and can't hold the tasks tools, and its list of skills brings the tool that reads them, so
+// all of these carry over to nothing.
+const V1_BASE_TOOLS = new Set(['task_list', 'task_message', 'task_report', 'skill_read']);
 
 // v1's tools for a definition that lists none, past the base tools.
 const V1_DEFAULT_TOOLS = new Set(['time_now']);
