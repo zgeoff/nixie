@@ -7,7 +7,7 @@
 
 A rule can come from you, from a card, or from nixie. After you approve the same thing three times,
 nixie suggests a rule for it. A mandate is a set of rules that the assistant proposes for one piece
-of work, and that ends by itself. Suggestions and mandates are built.
+of work, and that ends by itself.
 
 ## Shape
 
@@ -23,17 +23,20 @@ flowchart LR
 
 ## Behaviours
 
-| What v1 does                                                                                    | v2          | v1 test to carry across, or the reason for a change                                                                                                                                                               |
-| ----------------------------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Suggests a rule after 3 alike approvals in 30 days                                              | kept        | `it proposes once the approvals are in, with no decline, no open proposal and no quiet time`, `it builds a rule that every counted call matches`                                                                  |
-| Stays quiet for 30 days after a suggestion is declined or lapses                                | kept        | `it proposes once the quiet time is past`                                                                                                                                                                         |
-| Withdraws a suggestion when you decline an action it covers, and leaves forgotten approvals out | kept        | The builder writes both                                                                                                                                                                                           |
-| You can edit a suggested rule before you approve it                                             | kept        | The builder writes one                                                                                                                                                                                            |
-| A mandate ends at the next midnight unless it names an end, at most 24 hours on                 | kept, built | `it ends the mandate at the next midnight of the zone by default`                                                                                                                                                 |
-| Ends a whole mandate at once                                                                    | kept        | `it lists a mandate in force with its rule and ends it with End now`                                                                                                                                              |
-| Tells the assistant when a mandate starts, ends early or runs out                               | kept        | `it tells the conversation that a mandate started, with its end in the zone of the owner`, `it tells the next turn that the timer ended the mandate`, `it writes one ended record when the timer follows End now` |
-| You propose a mandate from a page, and approve it on a card                                     | changed     | Your own action needs no card, so it starts at once                                                                                                                                                               |
-| Refuses an edit of a mandate's rule                                                             | changed     | You can edit it. The rule then leaves the mandate. Replaces `it refuses an edit of a mandate rule`                                                                                                                |
+v2 does every row, except where a row says otherwise. The tests named are v1's, and v2 covers them
+under its own titles.
+
+| What v1 does                                                                                    | v2      | v1 test, or the reason for a change                                                                                                                                                                               |
+| ----------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Suggests a rule after 3 alike approvals in 30 days                                              | kept    | `it proposes once the approvals are in, with no decline, no open proposal and no quiet time`, `it builds a rule that every counted call matches`                                                                  |
+| Stays quiet for 30 days after a suggestion is declined or lapses                                | kept    | `it proposes once the quiet time is past`                                                                                                                                                                         |
+| Withdraws a suggestion when you decline an action it covers, and leaves forgotten approvals out | kept    | v2 has its own tests                                                                                                                                                                                              |
+| You can edit a suggested rule before you approve it                                             | kept    | v2 has its own test                                                                                                                                                                                               |
+| A mandate ends at the next midnight unless it names an end, at most 24 hours on                 | kept    | `it ends the mandate at the next midnight of the zone by default`                                                                                                                                                 |
+| Ends a whole mandate at once                                                                    | kept    | `it lists a mandate in force with its rule and ends it with End now`. Built in part: `rules.end-mandate` does it, and no page calls it                                                                            |
+| Tells the assistant when a mandate starts, ends early or runs out                               | kept    | `it tells the conversation that a mandate started, with its end in the zone of the owner`, `it tells the next turn that the timer ended the mandate`, `it writes one ended record when the timer follows End now` |
+| You propose a mandate from a page, and approve it on a card                                     | changed | Your own action needs no card, so it starts at once after a tap. Built in part: no page proposes one                                                                                                              |
+| Refuses an edit of a mandate's rule                                                             | changed | You can edit it. The rule then leaves the mandate. Replaces `it refuses an edit of a mandate rule`                                                                                                                |
 
 ## Contracts
 
@@ -240,28 +243,13 @@ await capability.act('rules.end-mandate', { mandate: 'man_4k2' });
 - How the round finds alike answers, as long as it reads only the window.
 - The wording of a mandate's news, internal names, files and test layout.
 
+## Not built yet
+
+- No page proposes, lists or ends a mandate. The [rules sketch](../features/rules.md) owns those
+  pages.
+- No operation pins an argument by its first words, because no feature runs a command. So no
+  suggestion covers `git status` yet.
+
 ## Out of scope
 
 - The pages for mandates and suggestions: the [rules sketch](../features/rules.md).
-
-## Build order
-
-1. Kept answers and the worker that drops old ones.
-2. The round, `rules.suggest` and the quiet time.
-3. `rules.end-mandate`, the change to `rules.list-standing`, and the news.
-
-## Done when
-
-The first two are the first tests to write.
-
-- Three approvals of `git status`, with other words after it, suggest a rule for `git status` and
-  not for every command.
-- Three approvals from one account suggest a rule that covers all three and no other account.
-- A crash between `rules.suggestion-made` and its card gives one card, and none when an approval it
-  counts was forgotten.
-- A rejection withdraws the open suggestion in its own commit, and nixie stays quiet for the time
-  set after you reject one or let it lapse.
-- A kept answer older than the window has no words, also in a long pause.
-- A mandate with one edited rule stays active for the others, and ending it leaves the edited one.
-- Each start and each end is told once, over a restart too.
-- The v1 tests named above pass in their v2 form.
