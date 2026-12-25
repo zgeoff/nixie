@@ -13,7 +13,7 @@ export const mailArrived = threads.messages.type({
   }),
   pickShownAs: () => 'mail',
   formatWords: (mail) =>
-    `A mail arrived in Gmail (${String(mail.messageID)}) from:\n${mail.from}\n\nIts subject:\n${mail.subject}`,
+    `A mail arrived in Gmail (${mail.messageID}) from:\n${mail.from}\n\nIts subject:\n${mail.subject}`,
 });
 
 export const MAIL_OFFERS = {
