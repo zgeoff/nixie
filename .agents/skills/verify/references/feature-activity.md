@@ -8,10 +8,11 @@ you can open each tool it used, and forget what the tool was given and what came
 
 - list: each action has a row, newest first, with who asked for it, how it ended and why it was
   allowed or refused. A forgotten action shows the name of its operation in place of its words.
-- contents: press a row to open what the action was given and what came back. The opened row of a
-  written note shows the note's words, even when the note is private. An opened row also says when a
-  program waits for the user's approval, and when an approved program has not finished. An opened
-  row has no "Forget".
+- contents: press a row to open what the action was given and what came back. The opened row also
+  shows the site that a send contacts, such as the push service of a notification. It leaves out
+  what the row shows already. The opened row of a written note shows the note's words, even when the
+  note is private. An opened row also says when a program waits for the user's approval, and when an
+  approved program has not finished. An opened row has no "Forget".
 - forget: in the conversation, press "Used 1 tool" under a turn that ended, open a tool, and press
   "Forget". Then choose "Forget for good" or "Keep". The tool stays in the list, and its words go.
 - working-line: beside the spinner, a line appears in a turn that has used a tool and is 6 seconds
