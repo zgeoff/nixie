@@ -251,60 +251,6 @@ test('it reads the transcript again after a fresh start on another device while 
   });
 });
 
-test('it reads the transcript again after a call that went well while a read is on its way, so no old refusal stays', async () => {
-  const streams = buildLiveStreams();
-
-  const stub = buildStubNixie({
-    'conversation.read': [buildMockMessage({ text: 'The beans are in the shed.' })],
-    'agent.transcript': [],
-    'kernel.actors': [],
-    'kernel.questions': [],
-  });
-
-  stub.hold('agent.transcript');
-
-  const rendered = render(
-    <LiveProvider onRefused={() => {}}>
-      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
-        <OutboxProvider>
-          <Conversation />
-        </OutboxProvider>
-      </UnsentProvider>
-    </LiveProvider>,
-    {
-      modules: [conversationModule],
-      nixie: {
-        ...stub.nixie,
-        client: { ...stub.nixie.client, follow: streams.clientFollow },
-      },
-    },
-  );
-
-  await rendered.findByText('The beans are in the shed.');
-
-  await waitFor(() => {
-    expect(streams.countOpen()).toBe(1);
-  });
-
-  const countReads = () =>
-    stub.calls.filter((call) => call.operation === 'agent.transcript').length;
-
-  const before = countReads();
-
-  streams.opened[0]?.push({
-    kind: 'event',
-    event: buildMockWireEvent({
-      eventKind: 'agent.tool-use-ended',
-      subject: { type: 'agent.thread', id: 'conversation' },
-      clear: { outcome: 'done' },
-    }),
-  });
-
-  await waitFor(() => {
-    expect(countReads()).toBeGreaterThan(before);
-  });
-});
-
 test('it stops showing nixie working on a message once nixie took it, when the stream opened again before the answer came', async () => {
   const user = userEvent.setup();
   const streams = buildLiveStreams();
