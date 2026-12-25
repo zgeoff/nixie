@@ -337,3 +337,23 @@ test('it asks again however much the questions of the day cost, and shows the wh
     used: 120.002,
   });
 });
+
+test('it asks past a limit that you set for the tool on the Spending page', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  await ctx.you.act('spending.set-allowance', {
+    tool: 'recordings.ask',
+    period: 'day',
+    dollars: 0.001,
+  });
+
+  const sent = await ctx.sendRecording('Keep this.');
+  const asked = await ctx.askIn(CONVERSATION_THREAD_ID, sent);
+
+  expect({ asked: asked.kind, heard: ctx.gemini.questions.length }).toStrictEqual({
+    asked: 'done',
+    heard: 1,
+  });
+});

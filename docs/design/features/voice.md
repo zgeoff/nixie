@@ -40,7 +40,7 @@ await act('recordings.disconnect', {});
 - **A task can listen only to a recording that it made or was given.** The conversation can open
   every recording you uploaded. That is the rule for all files.
 - **What a question costs never stops it.** nixie records the cost and shows it on the
-  [spending](spending.md) page. You can save any price above 0, and v1 refused one below its own.
+  [spending](spending.md) page. You can save a price below the listener's own, which v1 refuses.
 - **A question that a pause holds comes back later.** The assistant hears at once that it waits, and
   gets the answer as a message once you resume.
 
@@ -176,10 +176,10 @@ connecting is your own act.
   question is always known.
 - `connect` takes the key as secret input, widens access, and names the listener's origin in
   `contacts`. The key may go to that origin alone, in its own header.
-- `change` takes `model`, `dollarsPerSecond` and `dollarsPerQuestion`, each price above 0. It
-  changes data and can be undone. A question that waits to be sent keeps the model and the price it
-  was asked with. One that still waits on a card uses the new ones, so an approval never holds to an
-  old price.
+- `change` takes `model`, `dollarsPerSecond` and `dollarsPerQuestion`. Each price is above 0 and at
+  most 100 dollars, so a slip of the keyboard is caught. It changes data and can be undone. A
+  question that waits to be sent keeps the model and the price it was asked with. One that still
+  waits on a card uses the new ones, so an approval never holds to an old price.
 - `disconnect` removes the key. Sound files are refused from then on, and the ones you sent stay.
 
 ### The listener
