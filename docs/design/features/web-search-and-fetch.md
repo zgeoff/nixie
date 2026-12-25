@@ -277,8 +277,10 @@ type FetchRefusal =
 - **Stored copy:** `apply` answers from a page fetched in the last 5 minutes, by its first or final
   URL, without a send, even while its host is paused. Only a 2xx page counts.
 - **Secrets:** `check` scans with `scanText(url, { shapes: true, isAddress: true })`, unless
-  `wasTyped` says that you typed the URL. The refusal names the rule and never the URL. `scrubText`
-  cuts known secrets from the text, the URL and the links before nixie splits the page into parts.
+  `wasTyped` says that you typed the URL. The scan reads a user name and a password too, also those
+  of a link, though nixie never sends them. `apply` scans again, because you can save a key while a
+  card waits. The refusal names the rule and never the URL. `scrubText` cuts known secrets from the
+  text, the URL and the links before nixie splits the page into parts.
 - **https first:** the network throws `PlaceRefusedError` when no connection opened, and only then
   does the attempt try http.
 - **Size:** the attempt reads a body as a stream, stops at the limit and sets `isTruncated`. It
