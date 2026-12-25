@@ -206,6 +206,8 @@ test.each<{ from: string; specifier: string; names: string[] }>([
   { from: 'modules/secrets/src/key-holder/a.ts', specifier: 'node:crypto', names: ['cipher'] },
   { from: 'modules/secrets/src/made/a.ts', specifier: 'node:crypto', names: [] },
   { from: 'modules/secrets/src/service/a.ts', specifier: 'node:crypto', names: ['cipher'] },
+  { from: 'modules/notifications/src/push/cipher/a.ts', specifier: 'node:crypto', names: [] },
+  { from: 'modules/notifications/src/push/a.ts', specifier: 'node:crypto', names: ['cipher'] },
   { from: 'modules/devices/src/webauthn/a.ts', specifier: '@simplewebauthn/server', names: [] },
   {
     from: 'modules/http-surface/src/a.ts',

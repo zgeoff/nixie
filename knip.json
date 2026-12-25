@@ -19,7 +19,8 @@
     // the interruption tests start the import child by its path
     "migration/v1-import": { "entry": ["src/test-utils/run-import-child.ts"] },
     // Vite loads the PostCSS config, which runs the style codegen, by its path
-    "apps/web": { "entry": ["postcss.config.js"] },
+    // the browser loads the service worker by its path
+    "apps/web": { "entry": ["postcss.config.js", "public/service-worker.js"] },
     // the kill tests of the restore and the upgrade copy start each child by its path
     "adapters/store-sqlite": {
       "entry": ["src/test-utils/run-restore-child.ts", "src/test-utils/run-upgrade-child.ts"]

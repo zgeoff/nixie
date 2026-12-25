@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
-import { formatCall, formatTurnEnd } from './format-turn-activity.ts';
+import { formatCall } from './format-call.ts';
+import { formatTurnEnd } from './format-turn-end.ts';
 import type { EndedTurn } from './types.ts';
 
 export interface TurnSummaryProps {

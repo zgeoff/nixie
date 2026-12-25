@@ -51,7 +51,8 @@ export interface ForgetDescription {
   readonly lines: readonly ForgetLine[];
 
   // The action to run in place of a plain forget, when what you forget was made together with more,
-  // such as the code run that made a file. Only the module that owns the subject gives it.
+  // such as the code run that made a file. Only the module that owns the subject gives it, or any
+  // module when none does, as for an action.
   readonly forget?: ForgetCall;
 }
 

@@ -18,10 +18,14 @@ const ANSWERS: ReadonlyMap<string, () => Promise<Response>> = new Map([
   ['/ends', () => Promise.resolve(Response.json({ error: 'invalid_grant' }, { status: 400 }))],
   ['/refuses', () => Promise.resolve(new Response('', { status: 400 }))],
   ['/agrees', () => Promise.resolve(new Response(''))],
+
+  // the push services of the story's browsers
+  ['/takes', () => Promise.resolve(new Response(null, { status: 201 }))],
+  ['/ended', () => Promise.resolve(new Response(null, { status: 410 }))],
   ['/silent', () => Promise.reject(new Error('the line is down'))],
 ]);
 
-// The sign-in service of the story's secrets, which stands in for the network. Each path says how the
+// The sign-in service of the story's secrets and its push services, which stand in for the network. Each path says how the
 // service answers there, whatever it is sent.
 export function answerStoryRequest(url: string): Promise<Response> {
   const answer = ANSWERS.get(new URL(url).pathname);

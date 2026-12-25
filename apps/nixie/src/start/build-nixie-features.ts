@@ -9,6 +9,7 @@ import type { OperationsOf, WiredRead } from '@heynixie/kernel';
 import { createLogExport } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
 import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
+import { canHoldRegistration, createNotifications } from '@heynixie/notifications';
 import { createRules } from '@heynixie/rules';
 import type { RuledTask } from '@heynixie/rules';
 import { secrets } from '@heynixie/secrets';
@@ -63,6 +64,8 @@ export function buildNixieFeatures(
     origin,
     transport: WEB_TRANSPORT,
 
+    onSessionEnd: [(wired, sessionID) => notifications.handleSessionEnd(wired, sessionID)],
+
     // The vault reads a passkey through devices, so each takes the other's ports as it calls them.
     passkeyHooks: {
       onAdded: (wired, added) => vault.passkeyHooks.onAdded(wired, added),
@@ -109,6 +112,9 @@ export function buildNixieFeatures(
     maxMandateHours: MAX_MANDATE_HOURS,
     suggest: SUGGEST_RULES,
     news: { threadID: CONVERSATION_THREAD_ID },
+
+    // A card about a push would otherwise send the next push.
+    waiting: { readQuestions: ports.readWaitingQuestions, leavesOut: ['notifications.push'] },
     consent: buildNixieConsent(actors, {
       canTap: origin !== null,
       isPresent: signedIn.isPresent,
@@ -146,6 +152,7 @@ export function buildNixieFeatures(
     modelChoice,
     onRequestPriced: spending.recordRequest,
     readDeviceName: signedIn.readDeviceName,
+    readWaitingQuestions: ports.readWaitingQuestions,
     readSandboxHost: own.readHost,
     log,
     onCodeFailure: sandboxLog.logCodeFailure,
@@ -159,6 +166,20 @@ export function buildNixieFeatures(
 
     // Files in the store are in every copy of it.
     listKeptFiles: parts.fileStorage?.isInStore === false ? files.listKept : null,
+  });
+
+  // Each source adds itself here, with the page where the user deals with it.
+  const notifications = createNotifications({
+    sources: [
+      { label: 'Approvals', page: '/approvals', ...ruling.waiting },
+      { label: 'Models', page: '/models', ...modelChoice.readWaiting },
+    ],
+    origin,
+    readZone,
+    pickSessionID: (cause) => cause.find((one) => one.type === SESSION_SUBJECT_TYPE)?.id ?? null,
+    isSessionLive: signedIn.isSessionLive,
+    hasLock: signedIn.hasLock,
+    readLastShownAtMs: () => parts.live?.readLastShownAtMs() ?? null,
   });
 
   const health = createHealth({
@@ -176,7 +197,10 @@ export function buildNixieFeatures(
 
   const logExport = createLogExport({
     ports: parts.logExport ?? null,
-    canHoldSecret: (event) => secretsService.canHoldSecret(event) || vault.canHoldSecret(event),
+    canHoldSecret: (event) =>
+      secretsService.canHoldSecret(event) ||
+      vault.canHoldSecret(event) ||
+      canHoldRegistration(event),
     toKeylessPayload: (event, payload) =>
       toKeylessCopyPayload(event, toKeylessPayload(event, payload)),
     scrubText: secretsService.scrubText,
@@ -203,6 +227,7 @@ export function buildNixieFeatures(
       health.feature,
       backups.feature,
       vault.feature,
+      notifications.feature,
       ...assistant.features,
     ] as const,
     services: [

@@ -206,6 +206,7 @@
         "@heynixie/models": "workspace:*",
         "@heynixie/network": "workspace:*",
         "@heynixie/notebook": "workspace:*",
+        "@heynixie/notifications": "workspace:*",
         "@heynixie/reminders": "workspace:*",
         "@heynixie/rules": "workspace:*",
         "@heynixie/sandbox": "workspace:*",
@@ -226,6 +227,7 @@
         "@heynixie/timers": "workspace:*",
         "@heynixie/tool-surface": "workspace:*",
         "@heynixie/vault": "workspace:*",
+        "@heynixie/working-line": "workspace:*",
         "@orpc/client": "catalog:",
         "@orpc/server": "catalog:",
         "@zgeoff/std": "catalog:",
@@ -871,6 +873,23 @@
         "@heynixie/events": "workspace:*",
       },
     },
+    "modules/notifications": {
+      "name": "@heynixie/notifications",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/settings": "workspace:*",
+        "@heynixie/timers": "workspace:*",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
+      },
+    },
     "modules/reminders": {
       "name": "@heynixie/reminders",
       "version": "0.0.0",
@@ -1148,6 +1167,22 @@
       },
       "devDependencies": {
         "@heynixie/storage": "workspace:*",
+      },
+    },
+    "modules/working-line": {
+      "name": "@heynixie/working-line",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/agent": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/logger": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "ts-pattern": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
+        "zod": "catalog:",
       },
     },
     "verify": {
@@ -1457,6 +1492,8 @@
 
     "@heynixie/notebook": ["@heynixie/notebook@workspace:modules/notebook"],
 
+    "@heynixie/notifications": ["@heynixie/notifications@workspace:modules/notifications"],
+
     "@heynixie/reminders": ["@heynixie/reminders@workspace:modules/reminders"],
 
     "@heynixie/rules": ["@heynixie/rules@workspace:modules/rules"],
@@ -1540,6 +1577,8 @@
     "@heynixie/web": ["@heynixie/web@workspace:apps/web"],
 
     "@heynixie/wire": ["@heynixie/wire@workspace:libs/wire"],
+
+    "@heynixie/working-line": ["@heynixie/working-line@workspace:modules/working-line"],
 
     "@huggingface/tokenizers": ["@huggingface/tokenizers@0.2.0", "", {}, "sha512-LidMHe1FpcSYH4vcSjXooda34pC0M8m1gmDOv7SQi6Iv+ib1zX7J3sHBCC9/3FPCkn2k1b55FneVqMRxrr99pg=="],
 

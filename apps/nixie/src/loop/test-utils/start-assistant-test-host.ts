@@ -69,6 +69,9 @@ export interface AssistantTestHostOptions {
   // that needs no file. Left out, the host opens the store as a real start does.
   readonly isStoreInMemory?: true;
 
+  // The open pages that follow the host. Left out, nobody watches.
+  readonly live?: NixieHostDeps['live'];
+
   // The IANA zone the host reads local times in, until a message carries one. Left out, it is UTC.
   readonly homeZone?: string;
 }
@@ -149,6 +152,7 @@ export async function startAssistantTestHost(
     model,
     ...(options.codeRunner === undefined ? {} : { code: options.codeRunner }),
     ...(options.scripts === undefined ? {} : { scripts: options.scripts }),
+    ...(options.live === undefined ? {} : { live: options.live }),
   };
 
   const started =

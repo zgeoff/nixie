@@ -1,6 +1,7 @@
-import type { Harness, Outage, WriteUpdate } from '@heynixie/agent';
+import type { Harness, Outage } from '@heynixie/agent';
 import type { BackupSource } from '@heynixie/backups';
 import type { FileStorage } from '@heynixie/files';
+import type { LiveFeeds } from '@heynixie/http-surface';
 import type {
   Actor,
   AnyScope,
@@ -112,9 +113,12 @@ export interface NixieHostDeps {
   // install and import need.
   readonly encoder?: Encoder;
 
-  // Gets each step of every thread's running turn, such as the previews the served live stream
-  // carries. Left out, nobody watches.
-  readonly onUpdate?: WriteUpdate;
+  // The open pages of the web client, which get each step of the conversation's running turn and the
+  // working line, and say when one was last on screen. Left out, nobody watches.
+  readonly live?: Pick<
+    LiveFeeds,
+    'watchers' | 'previewsFor' | 'readLastShownAtMs' | 'writeTurnPreview'
+  >;
 
   // Where the files' sealed bytes go. Left out, the plan keeps no file, as a plan built only to be
   // listed needs.

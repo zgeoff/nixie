@@ -1213,3 +1213,71 @@ test('it tells nixie that you look at the conversation', async () => {
 
   expect(stub.shows).toStrictEqual([{ feedID: 'feed-1', threadID: 'conversation' }]);
 });
+
+test('it shows the working line beside the spinner, and the spinner alone once nixie clears it', async () => {
+  const streams = buildLiveStreams();
+
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
+    </LiveProvider>,
+    {
+      modules: [conversationModule],
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+      },
+    },
+  );
+
+  await waitFor(() => {
+    expect(streams.opened).toHaveLength(1);
+  });
+
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
+
+  streams.opened[0]?.push({
+    kind: 'preview',
+    preview: { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' },
+  });
+
+  const spinner = await rendered.findByRole('progressbar', { name: 'nixie is working' });
+
+  const wordsBefore = spinner.parentElement?.textContent;
+
+  streams.opened[0]?.push({
+    kind: 'preview',
+    preview: {
+      kind: 'feature',
+      name: 'workingline',
+      threadID: 'conversation',
+      value: 'Counting the pots…',
+    },
+  });
+
+  await rendered.findByText('Counting the pots…');
+
+  streams.opened[0]?.push({
+    kind: 'preview',
+    preview: { kind: 'feature', name: 'workingline', threadID: 'conversation', value: null },
+  });
+
+  await waitFor(() => {
+    expect(rendered.queryByText('Counting the pots…')).toBeNull();
+  });
+
+  expect({ wordsBefore, spinner: spinner.isConnected }).toStrictEqual({
+    wordsBefore: '',
+    spinner: true,
+  });
+});

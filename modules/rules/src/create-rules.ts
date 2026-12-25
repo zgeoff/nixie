@@ -1,5 +1,6 @@
 import type {
   AnsweredAsk,
+  KernelPorts,
   PolicyInput,
   ReadTx,
   SubjectRef,
@@ -72,6 +73,8 @@ import { readEffects } from './tables/read-effects.ts';
 import { readListed } from './tables/read-listed.ts';
 import { readRuleRef } from './tables/read-rule-ref.ts';
 import type { InstalledNames, RuleBody, StoredRule } from './types.ts';
+import { pickWaiting } from './waiting/pick-waiting.ts';
+import type { WaitingRead } from './waiting/pick-waiting.ts';
 
 type ListedRule = StoredRule & { readonly state: 'active' | 'retired' };
 
@@ -95,6 +98,13 @@ export interface RulesOptions {
 
   // when several alike approvals suggest a rule; left out, nixie suggests none
   readonly suggest?: SuggestOptions;
+
+  // how the feature reads the cards that wait, and the operations whose cards never count, such as the
+  // one that would tell you of them; left out, nothing waits
+  readonly waiting?: {
+    readonly readQuestions: KernelPorts['readWaitingQuestions'];
+    readonly leavesOut: readonly string[];
+  };
 
   // the thread that hears when a mandate starts and ends; left out, nobody does
   readonly news?: { readonly threadID: string };
@@ -445,6 +455,22 @@ export function createRules(options: RulesOptions) {
   return {
     feature,
     policy,
+
+    // Each card that waits for you, in the shape that notifications read.
+    waiting: {
+      wakesOn: ['kernel.question'],
+      read: kit.readPort(async (tx): Promise<WaitingRead> => {
+        const waiting = options.waiting;
+
+        return waiting === undefined
+          ? { items: [], nextAtMs: null }
+          : pickWaiting({
+              nowMs: tx.nowMs,
+              questions: await waiting.readQuestions(tx.wired),
+              leavesOut: waiting.leavesOut,
+            });
+      }),
+    },
 
     // Whether nixie would let more through for some action that uses the second thing in place of the
     // first, so moving something from one group to the other widens access.

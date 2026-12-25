@@ -11,6 +11,9 @@ import type { ActionRecord } from './types.ts';
 export interface ActionRowProps {
   readonly record: ActionRecord;
   readonly actors: Actors;
+
+  // The page came for this one action, so it shows what the action held at once.
+  readonly isOpenAtFirst?: boolean;
 }
 
 const row = css({
@@ -39,7 +42,7 @@ const opened = css({ gridColumn: '1 / -1', minWidth: '0' });
 export function ActionRow(props: ActionRowProps): ReactNode {
   const line = formatActionRecord(props.record, props.actors.youID, props.actors.labels);
   const causeNames = useSubjectNames(props.record.cause);
-  const [isOpen, setOpen] = useState(false);
+  const [isOpen, setOpen] = useState(props.isOpenAtFirst ?? false);
 
   return (
     <li className={row}>

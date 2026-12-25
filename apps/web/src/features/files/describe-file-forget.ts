@@ -1,15 +1,22 @@
 import type { OutputOf } from '@heynixie/contract';
 import { toSettledResult } from '@zgeoff/std';
+import { P, isMatching } from 'ts-pattern';
 import type {
   ForgetDescription,
   ForgetLine,
   ReadAct,
   SubjectRef,
 } from '../../system/modules/types.ts';
-import { CODE_RUN_SUBJECT_TYPE, FILE_SUBJECT_TYPE, MESSAGE_SUBJECT_TYPE } from './constants.ts';
+import {
+  ACTION_SUBJECT_TYPE,
+  CODE_RUN_OPERATION,
+  CODE_RUN_SUBJECT_TYPE,
+  FILE_SUBJECT_TYPE,
+  MESSAGE_SUBJECT_TYPE,
+} from './constants.ts';
 
-// What a forget means for nixie's files. A file that a code run wrote goes with its whole run, and a
-// message takes only the files it brought.
+// What a forget means for nixie's files. A file that a code run wrote goes with its whole run, and so
+// does the action that ran it. A message takes only the files it brought.
 export async function describeFileForget(
   subject: SubjectRef,
   read: ReadAct,
@@ -18,6 +25,10 @@ export async function describeFileForget(
     const file = await readFile(subject.id, read);
 
     return describeOneFile(file?.madeWith ?? null, read);
+  }
+
+  if (subject.type === ACTION_SUBJECT_TYPE) {
+    return describeCodeRunAction(subject.id, read);
   }
 
   return subject.type === MESSAGE_SUBJECT_TYPE ? describeMessageFiles(subject.id, read) : null;
@@ -31,7 +42,7 @@ async function readFile(fileID: string, read: ReadAct): Promise<FileFacts | null
   return listed.files[0] ?? null;
 }
 
-async function describeOneFile(
+function describeOneFile(
   madeWith: SubjectRef | null,
   read: ReadAct,
 ): Promise<ForgetDescription | null> {
@@ -45,19 +56,53 @@ async function describeOneFile(
       ...(madeWith === null ? [] : [`${source} stays.`]),
     ];
 
-    return { lines: sentences.map((sentence) => ({ sentence, items: [] })) };
+    return Promise.resolve({
+      lines: sentences.map((sentence) => ({ sentence, items: [] })),
+    });
   }
 
+  return describeWholeRun(
+    madeWith,
+    'A code run wrote this file, so nixie forgets the whole run: its output, each message that sent one of its files, and every file it wrote:',
+    read,
+  );
+}
+
+// The lines and the forget of a code run, under the sentence that its files are listed after.
+async function describeWholeRun(
+  madeWith: SubjectRef,
+  sentence: string,
+  read: ReadAct,
+): Promise<ForgetDescription> {
   // The run is known, so a list that fails still leaves the right forget, and says so.
   const listed = await toSettledResult(read('files.list', { madeWith, limit: 100 }));
 
   const made = listed.status === 'fulfilled' ? listed.value : { files: [], next: null };
+  const forget = { operation: 'code.forget', input: { run: madeWith.id } } as const;
+
+  if (listed.status === 'fulfilled' && made.files.length === 0) {
+    return {
+      // The list leaves out the full copy of a long output, which a message may have sent.
+      lines: [
+        {
+          sentence:
+            'nixie forgets the whole code run: what it printed, any full copy of a long output, and each message that sent one.',
+          items: [],
+        },
+        {
+          sentence:
+            'If another code run read a full copy, that run loses what it printed. The files that it wrote stay, and may still hold the words.',
+          items: [],
+        },
+      ],
+      forget,
+    };
+  }
 
   return {
     lines: [
       {
-        sentence:
-          'A code run wrote this file, so nixie forgets the whole run: its output, each message that sent one of its files, and every file it wrote:',
+        sentence,
         items: made.files.map((file) => formatName(file)),
       },
       ...(made.next === null ? [] : [{ sentence: 'It wrote more files than these.', items: [] }]),
@@ -70,12 +115,66 @@ async function describeOneFile(
         items: [],
       },
     ],
-    forget: { operation: 'code.forget', input: { run: madeWith.id } },
+    forget,
   };
 }
 
 function formatName(file: Pick<FileFacts, 'name'>): string {
   return file.name ?? 'a file with a damaged record';
+}
+
+// Only what came back from the action names the run. An action that is no code run, or never became
+// one, takes nothing more with it.
+async function describeCodeRunAction(
+  actionID: string,
+  read: ReadAct,
+): Promise<ForgetDescription | null> {
+  const [activity, contents] = await Promise.all([
+    read('kernel.activity', { actionID }),
+    toSettledResult(read('kernel.result', { actionID })),
+  ]);
+
+  const [record] = activity.records;
+
+  if (record?.operation !== CODE_RUN_OPERATION) {
+    return null;
+  }
+
+  if (record.result === 'preparing') {
+    return describeActionAlone(
+      'This code run is still going. If it finishes before you forget it, any file it wrote and any full copy of a long output stay. To take them too, choose Keep, and forget it once it has finished.',
+    );
+  }
+
+  if (record.result !== 'done') {
+    return null;
+  }
+
+  if (contents.status === 'rejected') {
+    return describeActionAlone(
+      "nixie couldn't check what this run wrote, so its files may stay. You can forget them on the Files page.",
+    );
+  }
+
+  const ran = contents.value.result;
+
+  if (!isMatching({ kind: 'done', value: { kind: 'ran', run: P.string } }, ran)) {
+    const state = isMatching({ isPrivate: true }, ran) ? 'private' : 'gone already';
+
+    return describeActionAlone(
+      `The result of this run is ${state}, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. If the run wrote a file, forget that file on the Files page to take those too.`,
+    );
+  }
+
+  return describeWholeRun(
+    { type: CODE_RUN_SUBJECT_TYPE, id: ran.value.run },
+    'nixie forgets the whole code run: its output, each message that sent one of its files, and every file it wrote:',
+    read,
+  );
+}
+
+function describeActionAlone(sentence: string): ForgetDescription {
+  return { lines: [{ sentence, items: [] }] };
 }
 
 async function describeMessageFiles(

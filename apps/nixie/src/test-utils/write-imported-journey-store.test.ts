@@ -228,6 +228,7 @@ test('it starts an imported v1 install as imported, and signs you in as the owne
   expect(names.toSorted((left, right) => (String(left) < String(right) ? -1 : 1))).toStrictEqual([
     'allow-host-codes',
     'allow-log-export',
+    'allow-notifications',
     'allow-reads',
     'allow-reminder-cancel',
     'allow-sign-in',

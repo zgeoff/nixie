@@ -57,6 +57,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `modules/memory`            | feature      | what the assistant remembers, and the context it reads from it                                                                                                         |                                         |
 | `modules/models`            | feature      | the providers the user connects, and the model that the conversation, tasks and small requests run on                                                                  |                                         |
 | `modules/notebook`          | feature      | the assistant's notebook: notes, versions, links, privacy and forgetting                                                                                               | `./import`                              |
+| `modules/notifications`     | feature      | notifications, which tell each browser that you turned on how many things wait, and never what they are                                                                | `./test-utils`                          |
 | `modules/reminders`         | feature      | reminders, which use a timer and deliver to a conversation                                                                                                             |                                         |
 | `modules/rules`             | feature      | the user's rules as versioned items, and the policy built from them, with CEL conditions                                                                               |                                         |
 | `modules/script-surface`    | feature      | scripts that a model writes against nixie's operations, and the tool set that starts, reads and stops one                                                              |                                         |
@@ -65,6 +66,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `modules/tasks`             | feature      | tasks: an ongoing one works on one thread, a one-off on a thread for each run, with its limits, its waits and what it may do                                           |                                         |
 | `modules/time`              | feature      | the time now, and the triggers that fire at one time or on a schedule                                                                                                  |                                         |
 | `modules/vault`             | feature      | the passkey locks: the copies and the recovery code that open them, and the keys that seal the vault's secrets                                                         |                                         |
+| `modules/working-line`      | feature      | the working line: one short phrase about what the assistant is doing now, which a small model writes while a long turn goes on and somebody watches                    |                                         |
 | `libs/backup-set`           | lib          | the backup sets that nixie and the backup job share: their file names, what each file holds, and which keys fit which data                                             | `./test-utils`                          |
 | `libs/contract`             | lib          | the oRPC contract of nixie's API, and the link every client calls it with                                                                                              | `./host`, `./test-utils`                |
 | `libs/environment`          | lib          | a distribution's settings from the environment, with a refusal for each name or value it can't read                                                                    |                                         |
@@ -188,7 +190,8 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 - `bun:sqlite` outside the SQLite store, storage's test helper and the v1 reader, and the Kysely
   SQLite dialect outside the first two;
 - `node:crypto` and `crypto.subtle` outside the event log, the v1 cipher files, the vault's lock
-  cipher, and the files of the secrets service that seal a value or make one;
+  cipher, the web push cipher in `modules/notifications`, and the files of the secrets service that
+  seal a value or make one;
 - `@heynixie/store-sqlite` outside apps and migration;
 - the ONNX runtime and its tokenizer outside `adapters/encoder-onnx`, imp's client outside
   `adapters/sandbox-imp`, the provider package outside `adapters/model-provider/src/guest/`, the CEL

@@ -1,4 +1,4 @@
-import type { ActionResult, SubjectID } from '@heynixie/kernel';
+import type { ActionResult, KernelPorts, SubjectID } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import type { RulesOptions } from '../create-rules.ts';
@@ -13,6 +13,10 @@ const ASSISTANT = { id: 'assistant', label: 'the assistant' };
 
 type DeskOptions = Partial<Omit<RulesOptions, 'consent'>> & {
   readonly consent?: Partial<ConsentOptions>;
+
+  // for a test that reads the cards that wait. A host with ports can't crash, because the crashed one
+  // keeps them.
+  readonly ports?: KernelPorts;
 };
 
 interface CardAnswer {
@@ -22,7 +26,8 @@ interface CardAnswer {
 
 // A host whose assistant runs commands, clicks, opens pages and sends mail under your rules, with
 // one mail account.
-export async function startDeskHost(options: DeskOptions = {}) {
+export async function startDeskHost(settings: DeskOptions = {}) {
+  const { ports, ...options } = settings;
   const tried: string[] = [];
   const ran: string[] = [];
   const outage = { failures: 0 };
@@ -36,6 +41,10 @@ export async function startDeskHost(options: DeskOptions = {}) {
     const rules = createRules({
       maxMandateHours: 24,
       readZone: () => Promise.resolve('UTC'),
+      waiting: {
+        readQuestions: ports?.readWaitingQuestions ?? (() => Promise.resolve([])),
+        leavesOut: ['web.open'],
+      },
       ...options,
       consent: {
         you: YOU.id,
@@ -76,6 +85,7 @@ export async function startDeskHost(options: DeskOptions = {}) {
   const testHost = await startTestHost({
     features: running.parts.features,
     actors: [YOU, ASSISTANT],
+    ...(ports === undefined ? {} : { ports }),
     policy: (wired, input) => {
       running.onJudged(input.operation);
 

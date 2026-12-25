@@ -57,6 +57,11 @@
             "modules/vault/src/lock/cipher/**",
             "modules/secrets/src/key-holder/{seal,open-sealed}-value.ts"
           ],
+          // web push has its own cipher, which the browser opens and nixie never does
+          "push-cipher": [
+            "modules/notifications/src/push/cipher/**",
+            "modules/notifications/src/test-utils/create-test-browser.ts"
+          ],
           // the passwords and the key pairs that nixie makes, and what the key pairs sign
           "made-secrets": ["modules/secrets/src/made/**"],
           "script-engine": ["{libs/script-replay,adapters/script-process}/**"],
@@ -327,7 +332,7 @@
           {
             "name": "cipher",
             "modules": ["node:crypto"],
-            "allow": ["event-log", "v1-cipher", "lock-cipher", "made-secrets"],
+            "allow": ["event-log", "v1-cipher", "lock-cipher", "made-secrets", "push-cipher"],
             "reason": "only modules/events seals data; take an ID from the ID source the distribution passes in, and seal through the event log"
           }
         ],
