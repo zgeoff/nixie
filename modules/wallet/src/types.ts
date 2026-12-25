@@ -15,9 +15,9 @@ import type { FillReport, FillRequest } from '@heynixie/secrets';
 
 // State. No row and no event holds a part of a card.
 
-export type PurchaseStatus = 'not-charged' | 'paid' | 'unconfirmed';
+type PurchaseStatus = 'not-charged' | 'paid' | 'unconfirmed';
 
-export type Repeats = 'monthly' | 'yearly';
+type Repeats = 'monthly' | 'yearly';
 
 // What let a payment through: a rule, or your answer on its card.
 export type AllowedBy = 'approval' | 'rule';

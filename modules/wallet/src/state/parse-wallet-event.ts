@@ -22,8 +22,6 @@ const purchased = z.object({
   repeats: z.enum(['monthly', 'yearly']).nullable(),
 });
 
-export type PurchasedClear = z.infer<typeof purchased>;
-
 const started = z.object({ actionID: id, allowedBy: purchased.shape.allowedBy });
 const rates = z.object({ dollars: z.record(z.string(), z.string()), date: z.string() });
 
