@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import { buildOperationKey } from '../act/build-operation-query.ts';
+import { buildOperationKey, buildOperationQuery } from '../act/build-operation-query.ts';
 import { runRead } from '../act/run-read.ts';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../forget/constants.ts';
@@ -55,6 +55,17 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
     gcTime: 0,
   });
 
+  // An action that you approved keeps its asked result until it ends. Only its record says that no
+  // card waits any more.
+  const isAsked = props.shows === 'input-and-result' && read.data?.result?.kind === 'asked';
+
+  const record = useQuery({
+    ...buildOperationQuery(nixie, 'kernel.activity', input),
+    enabled: isAsked,
+  });
+
+  const isWaiting = isAsked && record.data?.records[0]?.result === 'asked';
+
   if (read.isError) {
     return (
       <p role="alert">
@@ -71,13 +82,15 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
     );
   }
 
-  if (read.data === undefined) {
+  if (read.data === undefined || (isAsked && record.isPending)) {
     return <p className={muted}>Loading…</p>;
   }
 
   const isPrivate = hasPrivateContents(read.data);
   const opened = isPrivate ? pickCurrentOpening(words.opened, read.data) : null;
-  const shown = formatActionContents(opened ?? read.data, opened !== null);
+  const held = opened ?? read.data;
+  const standing = isAsked && !isWaiting ? { ...held, result: null } : held;
+  const shown = formatActionContents(standing, opened !== null);
 
   return (
     <div className={contents}>

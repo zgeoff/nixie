@@ -39,6 +39,21 @@ function setupTest() {
   return {
     stub,
     timer,
+
+    // The page of one program, which stands as its record says.
+    buildPage: (result: 'asked' | 'preparing') => ({
+      records: [
+        buildMockActionRecord({
+          id: 'action-1',
+          summary: { sentence: 'Run a program', fields: [] },
+          result,
+        }),
+      ],
+      nextAfterSeq: 1,
+      nextBeforeSeq: null,
+      hasMore: false,
+      isStoppedEarly: false,
+    }),
     nixie: {
       ...stub.nixie,
       client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -350,6 +365,47 @@ test('it reads an open row again when an action ends, and never after its own re
   });
 
   expect(ctx.countReads()).toBe(opened + 1);
+});
+
+test('it says that an open row has not finished once you approve it', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.activity', ctx.buildPage('asked'));
+
+  ctx.stub.updateValue('kernel.result', {
+    result: {
+      kind: 'asked',
+      actionID: 'action-1',
+      questionID: 'question-1',
+      shortID: 'q1',
+      reason: { text: 'the rule ask-first asks', credits: [] },
+    },
+    input: { kind: 'present', value: { program: 'a = 9' } },
+    card: null,
+  });
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <ActivityPage />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  const row = await rendered.findByRole('button', { name: /^Run a program/u });
+
+  await ctx.user.click(row);
+  await rendered.findByText('It waits for your approval. Answer it in Approvals.');
+
+  ctx.stub.updateValue('kernel.activity', ctx.buildPage('preparing'));
+  ctx.pushEvent('kernel.question-answered');
+
+  await waitFor(() => {
+    ctx.timer.advance(1000);
+
+    expect(rendered.getByRole('region', { name: 'Result' })).toHaveTextContent(
+      'ResultThis has not finished.',
+    );
+  });
 });
 
 test('it hides an open row at each erase of a burst, and reads it once after the last', async () => {
