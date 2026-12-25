@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
+import { collectAddresses } from '../read/collect-addresses.ts';
+import { parseMailHeaders } from '../read/parse-mail-headers.ts';
 import { parseMail } from '../read/parse-mail.ts';
 import type { OutgoingDraft } from './build-outgoing-mail.ts';
 import { buildOutgoingMail } from './build-outgoing-mail.ts';
@@ -47,6 +49,48 @@ test('#buildOutgoingMail builds a message that reads back as it was written', ()
   });
 });
 
+test('#buildOutgoingMail names those who get a copy, and the hidden ones in a header of their own', () => {
+  const ctx = setupTest();
+
+  const raw = buildOutgoingMail({
+    ...ctx.draft,
+    cc: ['desk@library.example.org', 'shelf@library.example.org'],
+    bcc: ['archive@library.example.org'],
+  });
+
+  invariant(raw !== null, 'the draft is valid');
+
+  const headers = parseMailHeaders(raw);
+
+  expect({
+    to: collectAddresses(headers.get('to') ?? []),
+    cc: collectAddresses(headers.get('cc') ?? []),
+    bcc: collectAddresses(headers.get('bcc') ?? []),
+  }).toStrictEqual({
+    to: ['hello@library.example.org'],
+    cc: ['desk@library.example.org', 'shelf@library.example.org'],
+    bcc: ['archive@library.example.org'],
+  });
+});
+
+test.each([
+  ['with no file', []],
+  ['beside a file', [{ name: 'a.txt', mediaType: 'text/plain', bytes: new Uint8Array([1]) }]],
+])('#buildOutgoingMail carries the words as HTML too, %s', (_title, files) => {
+  const ctx = setupTest();
+  const parsed = ctx.build({ html: '<p>Could you <b>extend</b> it?</p>', files });
+
+  expect({
+    text: parsed.text,
+    html: parsed.html,
+    files: parsed.attachments.map((one) => one.name),
+  }).toStrictEqual({
+    text: 'Could you extend my loan by a week?',
+    html: '<p>Could you <b>extend</b> it?</p>',
+    files: files.map((one) => one.name),
+  });
+});
+
 test('#buildOutgoingMail chains a reply to the mails it answers', () => {
   const ctx = setupTest();
   const parsed = ctx.build({ references: ['b@x.example.org', 'a@x.example.org'] });
@@ -71,6 +115,8 @@ test.each([
   ],
   ['a recipient that is a display name and an address', { to: ['Sam <sam@x.example.org>'] }],
   ['a recipient with a non-ASCII domain', { to: ['sam@bibliothèque.example.org'] }],
+  ['a copy to a line break and a header', { cc: ['a@x.example.org\r\nTo: b@x.example.org'] }],
+  ['a hidden copy to two addresses in one', { bcc: ['a@x.example.org,b@x.example.org'] }],
   ['no recipient', { to: [] }],
   ['a reference with a line break', { references: ['a@x.example.org\r\nBcc: b@x.example.org'] }],
   ['a reference with a letter past Latin-1', { references: ['aĊ@x.example.org'] }],

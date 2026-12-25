@@ -12,8 +12,15 @@ export interface OutgoingDraft {
   readonly messageID: string;
   readonly from: string;
   readonly to: readonly string[];
+  readonly cc?: readonly string[];
+
+  // Whoever sends the mail on reads them from the Bcc header, and takes it out.
+  readonly bcc?: readonly string[];
   readonly subject: string;
   readonly text: string;
+
+  // the same words as HTML, which a reader shows in place of the text
+  readonly html?: string;
 
   // the IDs that the mail answers, nearest first, without angle brackets
   readonly references: readonly string[];
@@ -37,7 +44,9 @@ export function buildOutgoingMail(draft: OutgoingDraft): Uint8Array | null {
   const isSafe =
     isAddress(draft.from) &&
     draft.to.length > 0 &&
-    draft.to.every((address) => isAddress(address)) &&
+    [...draft.to, ...(draft.cc ?? []), ...(draft.bcc ?? [])].every((address) =>
+      isAddress(address),
+    ) &&
     [draft.messageID, ...draft.references].every((id) => isMessageIDText(id));
 
   if (!isSafe) {
@@ -52,6 +61,8 @@ export function buildOutgoingMail(draft: OutgoingDraft): Uint8Array | null {
     `Date: ${new Date(draft.sentAtMs).toUTCString()}`,
     `From: ${draft.from}`,
     `To: ${draft.to.join(`,${FOLD}`)}`,
+    ...buildAddressHeader('Cc', draft.cc ?? []),
+    ...buildAddressHeader('Bcc', draft.bcc ?? []),
     `Subject: ${buildSubjectHeader(draft.subject)}`,
     ...(nearest === undefined
       ? []
@@ -59,12 +70,7 @@ export function buildOutgoingMail(draft: OutgoingDraft): Uint8Array | null {
     'MIME-Version: 1.0',
   ];
 
-  const text = [
-    'Content-Type: text/plain; charset=utf-8',
-    'Content-Transfer-Encoding: base64',
-    '',
-    encodeBase64Lines(Buffer.from(draft.text, 'utf8')),
-  ];
+  const text = buildWords(draft);
 
   if (draft.files.length === 0) {
     return buildRaw([...headers, ...text]);
@@ -88,6 +94,10 @@ function isAddress(value: string): boolean {
   return ADDRESS.test(value);
 }
 
+function buildAddressHeader(name: string, addresses: readonly string[]): string[] {
+  return addresses.length === 0 ? [] : [`${name}: ${addresses.join(`,${FOLD}`)}`];
+}
+
 function buildSubjectHeader(subject: string): string {
   const clean = subject.replaceAll(/[\r\n]+/gu, ' ');
 
@@ -99,6 +109,34 @@ function buildSubjectHeader(subject: string): string {
   return (clean.match(/.{1,10}/gsu) ?? [])
     .map((words) => `=?utf-8?B?${Buffer.from(words, 'utf8').toString('base64')}?=`)
     .join(FOLD);
+}
+
+const WORDS_BOUNDARY = 'nixie-words-part';
+
+// The text alone, or the text and its HTML, of which a reader shows the last that it can.
+function buildWords(draft: Pick<OutgoingDraft, 'text' | 'html'>): string[] {
+  const text = buildWordsPart('text/plain', draft.text);
+
+  return draft.html === undefined
+    ? text
+    : [
+        `Content-Type: multipart/alternative; boundary="${WORDS_BOUNDARY}"`,
+        '',
+        `--${WORDS_BOUNDARY}`,
+        ...text,
+        `--${WORDS_BOUNDARY}`,
+        ...buildWordsPart('text/html', draft.html),
+        `--${WORDS_BOUNDARY}--`,
+      ];
+}
+
+function buildWordsPart(type: string, words: string): string[] {
+  return [
+    `Content-Type: ${type}; charset=utf-8`,
+    'Content-Transfer-Encoding: base64',
+    '',
+    encodeBase64Lines(Buffer.from(words, 'utf8')),
+  ];
 }
 
 function encodeBase64Lines(bytes: Uint8Array): string {

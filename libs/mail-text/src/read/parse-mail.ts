@@ -2,8 +2,7 @@ import { decodeHeaderWords } from '../decode/decode-header-words.ts';
 import type { ParsedMail } from '../types.ts';
 import { collectAddresses } from './collect-addresses.ts';
 import { collectParts } from './collect-parts.ts';
-import { parseHeaders } from './parse-headers.ts';
-import { splitMessage } from './split-message.ts';
+import { parseMailHeaders } from './parse-mail-headers.ts';
 
 // The most of each that a mail keeps, so one mail can't fill the log. The subject fits in a header.
 const MOST_WORDS_CHARS = 1_000_000;
@@ -13,10 +12,7 @@ const MOST_SUBJECT_CHARS = 1000;
 // and its HTML as they came, and a sandbox reads the HTML once the assistant opens the mail.
 export function parseMail(raw: Uint8Array): ParsedMail {
   const latin1 = Buffer.from(raw).toString('latin1');
-  const split = splitMessage(latin1);
-
-  // an 8-bit header holds UTF-8 bytes, which the latin1 reading splits
-  const headers = parseHeaders(Buffer.from(split.head, 'latin1').toString('utf8'));
+  const headers = parseMailHeaders(raw);
   const parts = collectParts(latin1);
 
   const text = parts.texts
