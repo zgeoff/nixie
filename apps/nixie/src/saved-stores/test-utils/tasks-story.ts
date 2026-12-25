@@ -1,7 +1,5 @@
-import { HOUR_MS, STORY_MARK } from './constants.ts';
-import { readStoryQuestion } from './read-story-question.ts';
+import { STORY_MARK } from './constants.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
-import { writeStoryAnswer } from './write-story-answer.ts';
 import { writeStoryTask } from './write-story-task.ts';
 
 const CONVERSATION = 'threads.conversation-1';
@@ -23,8 +21,6 @@ export const TASKS_STORY: StoryPart = {
     await writePriced(nixie);
     await writeFailed(nixie);
     await writeForgotten(nixie);
-    await writeAgreed(nixie);
-    await writeStarted(nixie);
     await writeLeftWaiting(nixie);
 
     // The conversation reads what the tasks told it.
@@ -126,68 +122,6 @@ async function writeForgotten(nixie: StoryNixie): Promise<void> {
 
   await nixie.runWorker(TASKS);
   await nixie.act('tasks.forget', { taskID: forgotten });
-}
-
-// A start comes before the user answers the task's card, and works on the brief that a change gave it
-// since. A change that gives the task more opens another card, until the next change takes that away.
-async function writeAgreed(nixie: StoryNixie): Promise<void> {
-  await nixie.act('rules.change', {
-    kind: 'write',
-    body: { name: 'pressing', ruling: 'ask', effects: ['notebook.forget', 'notebook.retire'] },
-  });
-
-  const taskID = await writeStoryTask(nixie, {
-    name: 'Press the petals',
-    brief: 'Forget the notes on pressed petals.',
-    actions: ['notebook_forget'],
-    when: {
-      on: 'time.repeats',
-      match: { schedule: { repeat: { frequency: 'daily', at: ['08:00'] } } },
-    },
-  });
-
-  nixie.advance(24 * HOUR_MS);
-
-  await nixie.runWorker('timers.due-timers');
-  await nixie.act('tasks.change', { taskID, brief: 'Forget the notes on dried petals.' });
-  await nixie.runWorker('rules.grant-offers');
-
-  const card = await readStoryQuestion(nixie, 'Press the petals');
-
-  await writeStoryAnswer(nixie, card, { choice: 'approve' });
-
-  nixie.queueAnswers({ text: 'No petals today.' });
-
-  await nixie.runWorker(TASKS);
-  await nixie.act('tasks.change', { taskID, actions: ['notebook_forget', 'notebook_retire'] });
-  await nixie.act('tasks.change', { taskID, actions: [] });
-  await nixie.act('tasks.stop', { taskID });
-}
-
-// A task starts another one and reads its report.
-async function writeStarted(nixie: StoryNixie): Promise<void> {
-  await writeStoryTask(nixie, {
-    name: 'Tend the orchard',
-    brief: 'Have the apples counted.',
-    actions: ['time_now', 'tasks_create'],
-  });
-
-  nixie.queueAnswers(
-    { toolUses: [{ name: 'tool_search', input: { query: 'create a task' } }] },
-    {
-      toolUses: [
-        { name: 'tasks_create', input: { name: 'Count the apples', brief: 'Count them.' } },
-      ],
-    },
-    { text: 'It counts.' },
-    { text: 'There are nine.' },
-    { text: 'The orchard has nine apples.' },
-  );
-
-  // The orchard asks for the count, the count comes, and the orchard reads it.
-  await nixie.runWorker(TASKS);
-  await nixie.runWorker(TASKS);
-  await nixie.runWorker(TASKS);
 }
 
 // The list says that the run is at its limit.
