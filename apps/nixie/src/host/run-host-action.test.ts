@@ -2,24 +2,99 @@ import { expect, test } from 'bun:test';
 import type { HostAction, HostActionAnswer } from '@heynixie/contract/host';
 import type { ActionResult } from '@heynixie/kernel';
 import { toTagged } from '@zgeoff/std';
+import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import { runHostAction } from './run-host-action.ts';
 
 async function setupTest() {
   const testHost = await startAssistantTestHost([]);
 
+  const you = testHost.nixie.you;
+
   return {
     stop: () => testHost.nixie.stop({ graceMs: 0 }),
     act: (operation: string, input: HostAction['input'] = {}) =>
       runHostAction(testHost.nixie.hostCommands, { operation, input }),
+    createTask: async () => {
+      const created = await you.act('tasks.create', {
+        name: 'Water the beans',
+        brief: 'Water the beans.',
+      });
+
+      invariant(created.kind === 'done', `the task ended ${created.kind}`);
+
+      return created.value.taskID;
+    },
+    readHolds: async () => {
+      const status = await you.act('kernel.status', {});
+
+      invariant(status.kind === 'done', `the status ended ${status.kind}`);
+
+      return status.value.holds.map((hold) => hold.subject);
+    },
   };
 }
+
+test('it pauses nixie unasked, and resumes it', async () => {
+  const ctx = await setupTest();
+  const paused = await ctx.act('kernel.pause');
+  const held = await ctx.readHolds();
+  const resumed = await ctx.act('kernel.resume');
+  const free = await ctx.readHolds();
+
+  expect({ paused, held: held.length, resumed, free }).toStrictEqual({
+    paused: { kind: 'done', value: null },
+    held: 1,
+    resumed: { kind: 'done', value: null },
+    free: [],
+  });
+});
+
+test('it holds one task alone', async () => {
+  const ctx = await setupTest();
+  const taskID = await ctx.createTask();
+
+  const only = { type: 'tasks.task', id: taskID };
+
+  await ctx.act('kernel.pause', { only });
+
+  const holds = await ctx.readHolds();
+
+  expect(holds).toStrictEqual([only]);
+});
+
+test('it stops one task unasked', async () => {
+  const ctx = await setupTest();
+  const taskID = await ctx.createTask();
+  const stopped = await ctx.act('tasks.stop', { taskID });
+
+  expect(stopped).toStrictEqual({ kind: 'done', value: { kind: 'stopped' } });
+});
+
+test('it reads what the last restore cut, which is nothing for a store never restored', async () => {
+  const ctx = await setupTest();
+  const read = await ctx.act('threads.read-restored');
+
+  expect(read).toStrictEqual({ kind: 'done', value: null });
+});
+
+test('it refuses a stop of no task in the words of the operation', async () => {
+  const ctx = await setupTest();
+  const refused = await ctx.act('tasks.stop', { taskID: 'pea-task' });
+
+  expect(refused).toStrictEqual({
+    kind: 'refused',
+    reason: 'refused',
+    detail: 'There is no task with that ID.',
+  });
+});
 
 test.each([
   'devices.sign-out-all',
   'log.export',
   'conversation.post',
   'spending.set-allowance',
+  'tasks.raise-limits',
   '',
 ])('it runs nothing for %p, which no host command names', async (operation) => {
   const ctx = await setupTest();

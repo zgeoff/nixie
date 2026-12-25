@@ -143,11 +143,11 @@ await nixie.operations.find({ operation: 'conversation.post', clientActionID });
 ### A press that takes a tap
 
 ```ts
-await nixie.operations.act({ operation: 'tasks.raise-limits', input, clientActionID });
+await nixie.operations.act({ operation: 'rules.change', input, clientActionID });
 // → { kind: 'needs-tap', level: 'recent', hasPasskey: true }
 
 const asked = await nixie.session.askTap({
-  purpose: { kind: 'act', operation: 'tasks.raise-limits', input },
+  purpose: { kind: 'act', operation: 'rules.change', input },
 });
 // → { kind: 'asked', options, passkeys, tapKey? } or { kind: 'no-passkey' }
 // passkeys: [{ passkeyID, credentialID }], so the page can tell whose copy a passkey opens
@@ -155,7 +155,7 @@ const asked = await nixie.session.askTap({
 // For add-passkey there is no opens, and the page makes the new passkey's copy from the others
 
 await nixie.operations.act({
-  operation: 'tasks.raise-limits',
+  operation: 'rules.change',
   input,
   clientActionID, // the same one
   tap: { evidence, key: { keyID, key } }, // key only when tapKey.opens was given

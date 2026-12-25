@@ -265,7 +265,7 @@ nothing left to say is not a condition.
 | Work and limits          | [Tasks](features/tasks.md)                               | work on a thread of its own                          |
 |                          | [Rules](features/rules.md)                               | writing, testing and changing your rules             |
 |                          | [Places](features/places.md)                             | who and where you know, and what you block           |
-|                          | [Spending](features/spending.md)                         | allowances for paid tools, and what models cost      |
+|                          | [Spending](features/spending.md)                         | what models and paid tools cost                      |
 | The outside world        | [Web search and fetch](features/web-search-and-fetch.md) | finding and reading public pages                     |
 |                          | [Images](features/images.md)                             | drawing, editing and looking closely                 |
 |                          | [Mail](features/mail.md)                                 | the assistant's own mailbox                          |

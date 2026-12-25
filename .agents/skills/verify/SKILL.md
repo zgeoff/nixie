@@ -3,7 +3,8 @@ name: verify
 description:
   "Uses nixie the way its user would with `bun verify`, on a pull request's preview or a local test
   build with a scripted model, and records a verdict of what you checked. Load it before you check a
-  change in the running app, drive a feature or put the verdicts in a PR."
+  change in the running app, drive a feature, put the verdicts in a PR, or check the user's nixie
+  after a release."
 metadata:
   wringer-template: 'sha256:e167803bf7f2'
   wringer-command: bun verify
@@ -88,6 +89,8 @@ These hold for every feature, so keep them here and out of each map. The help ma
 - On `preview`, run `action reset-data --model scripted`, then `sign-in`, wherever this skill or a
   map has `up --restart` for a fresh start. Do it before you queue the first reply too, because a
   preview starts with the real model.
+- `prod` is the nixie somebody uses, and it is read-only. Run `bun verify use --target prod`, then
+  `bun verify attach`, as [the prod check](references/prod-check.md) says.
 - Run `NIXIE_VERIFY_CODE=1 bun verify up --restart` for a map that names that start variable, such
   as the [code map](references/feature-code.md). nixie then runs the model's code in Docker
   containers. You need Docker only for these maps.

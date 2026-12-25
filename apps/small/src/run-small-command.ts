@@ -108,6 +108,12 @@ export async function runSmallCommand(io: SmallCommandIO): Promise<number> {
     }),
   };
 
+  if (command === 'start') {
+    for (const unknown of read.unknownKeys) {
+      parts.log('config.unknown_key', { ...unknown }, 'warn');
+    }
+  }
+
   const code = await match(command)
     .with('install', () => runInstall(parts, io.print))
     .with('start', () => runStart(parts, io, read.settings.SMALL_PORT ?? null))
