@@ -117,7 +117,7 @@ async function writeLinks(nixie: StoryNixie, notes: NoteIDs): Promise<void> {
 
   await act(nixie, 'notebook.unlink', {
     fromNoteID: notes.frost,
-    to: { type: 'notebook.note', id: notes.jobs },
+    to: notes.jobs,
     type: 'cites',
   });
 }

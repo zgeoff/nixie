@@ -1,7 +1,0 @@
-// The dollars a user typed, such as 12.50 or $12.50, or null for a text that is no amount above 0.
-export function parseDollars(text: string): number | null {
-  const typed = /^\$?(?<amount>\d+(?:\.\d+)?)$/u.exec(text.trim())?.groups?.['amount'];
-  const dollars = Number(typed);
-
-  return dollars > 0 ? dollars : null;
-}

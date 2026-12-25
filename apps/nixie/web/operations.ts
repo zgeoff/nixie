@@ -7745,7 +7745,7 @@ declare module '@heynixie/contract' {
       readonly output: {
         readonly charges: readonly {
           readonly key: string;
-          readonly dollars: number;
+          readonly dollars: number | null;
 
           // field: time
           readonly atMs: number;
@@ -7760,7 +7760,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Reads what each paid tool used of its allowances, and what each model cost today and this month, in dollars.
+    // Reads what each paid tool cost today, this week and this month, and what each model cost today and this month, in dollars.
     // effects: spending.read
     readonly 'spending.read': {
       readonly input: Readonly<Record<string, never>>;
@@ -7769,20 +7769,16 @@ declare module '@heynixie/contract' {
         readonly tools: readonly {
           readonly tool: string;
           readonly label: string;
-          readonly allowances: {
-            readonly day: number | null;
-            readonly week: number | null;
-            readonly month: number | null;
-          };
           readonly used: {
             readonly day: number;
             readonly week: number;
             readonly month: number;
           };
-          readonly full: {
-            readonly period: 'day' | 'week' | 'month';
-            readonly resetsOn: string;
-          } | null;
+          readonly unpriced: {
+            readonly day: number;
+            readonly week: number;
+            readonly month: number;
+          };
         }[];
         readonly models: readonly {
           readonly provider: string;
@@ -7802,22 +7798,6 @@ declare module '@heynixie/contract' {
         readonly issues: readonly string[];
       };
       readonly refusal: never;
-    };
-
-    // Sets what a paid tool may cost in a day, a week or a month.
-    // effects: spending.set-allowance
-    readonly 'spending.set-allowance': {
-      readonly input: {
-        readonly tool: string;
-        readonly period: 'day' | 'week' | 'month';
-        readonly dollars: number | null;
-      };
-      readonly output: null;
-      readonly refusal: {
-        readonly kind: 'no-tool';
-        readonly tool: string;
-        readonly tools: readonly string[];
-      };
     };
 
     // Changes a task that has not ended, and keeps its ID, its thread and all that you leave out. Use it to give a task a new brief, another time or trigger, other tools, or another way to report. An ongoing task gets a new brief as a message and works by it from then on. A task that starts fresh each time works by it from its next start. When the result lists rule changes, nixie shows {{ owner.name }} one card for all of them, so don't ask for them yourself. The task goes on meanwhile. To give a task one more piece of work, use tasks_message.
