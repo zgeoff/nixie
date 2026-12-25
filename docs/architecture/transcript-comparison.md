@@ -46,7 +46,9 @@ Give each entry one of these reasons:
 ## Run it
 
 Run `bun run comparison` from the repo root. The comparison is a unit test, so CI runs it on every
-pull request.
+pull request. Steps 1 to 4 run while the test file loads, so that the test stays under its time
+limit on a busy machine. The test carries on from a copy of the store after step 4, so v2 restarts
+between steps 4 and 5, where v1 didn't. If v2 starts to tell the model of a restart, step 5 differs.
 
 The comparison fails in three cases:
 
