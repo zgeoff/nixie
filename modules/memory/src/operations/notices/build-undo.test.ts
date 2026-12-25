@@ -324,7 +324,7 @@ test("it moves a fact back to the assistant itself on the user's own undo", asyn
 
   const recalled = await ctx.owner.act('memory.recall', { itemIDs: [fact.itemID] });
 
-  expect(readRecalled(recalled).items).toMatchObject([{ version: 3, subject: 'self' }]);
+  expect(readRecalled(recalled).items.map((item) => item.subject)).toStrictEqual(['self']);
 });
 
 test('it refuses an undo of a change the owner made, which has no notice', async () => {

@@ -436,7 +436,8 @@ would never report and would miss each start.
 
 The last wait of a one-off can lapse, or be stopped, after its turn has ended. No turn follows to
 end the task run, so a worker ends it, and reports what the task last said. While the task is
-paused, or an action of the task run still works, the task run stays open.
+paused, an action of the task run still works, or an answer past the limit on wakes is unread, the
+task run stays open.
 
 A wait of a one-off can have no end too. A time of its schedule that comes meanwhile is skipped, as
 in v1, and the task's page says so. You end such a wait with a message or a stop.
