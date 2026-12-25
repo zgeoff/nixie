@@ -76,10 +76,11 @@ bun verify model received '--text=Changed in memory by'
   [reminders map](feature-reminders.md) shows. Word the reminder to match a fact that the transcript
   doesn't hold yet, such as one saved before a forget, which opens a new transcript. The request
   after the reminder's result holds the fact.
-- To see the notes that link to a fact, save a fact and a note, and read their short IDs from
-  `events_short_ids`. Script `notebook_link` with
-  `{"fromNoteID":"<note ID>","to":"<fact ID>","type":"cites"}`, then `memory_recall`. Count the
-  requests that hold `"linkedNotes":{"notes":[{"note":"<note ID>"`.
+- To see the notes that link to a fact, script `memory_remember`, `notebook_write`, `notebook_link`
+  and `memory_recall` in one reply. Give `notebook_link` the IDs of the first two results, with
+  `"fromNoteID":{"from":"notebook_write","field":"noteID"}` and
+  `"to":{"from":"memory_remember","field":"itemID"}`. Then count the requests that hold
+  `"linkedNotes":{"notes":[{"note":`.
 - To have the model move a whole topic, script `memory_move_topic` with
   `{"from":{"topic":"Garden","subject":"owner"},"to":{"topic":"Yard","subject":"owner"}}`.
 - To move facts of different kinds, tick them, press "Move" and type the new topic. Then choose

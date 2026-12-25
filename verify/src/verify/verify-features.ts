@@ -40,6 +40,16 @@ export const verifyFeatures = [
     area: 'Conversation',
   },
   {
+    name: 'screens',
+    summary: 'Sign a screen in with a code, and show something on it',
+    area: 'Conversation',
+  },
+  {
+    name: 'widgets',
+    summary: 'Put widgets on a screen, tap one, and forget one',
+    area: 'Conversation',
+  },
+  {
     name: 'approvals',
     summary: 'Approve a call that no rule allows, or see that nothing waits',
     area: 'Approvals',

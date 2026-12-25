@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import type { WaitClock } from '../types.ts';
 import { addToolSearches } from './add-tool-searches.ts';
+import { buildCallReplies } from './build-call-replies.ts';
 import { buildCodeReplies } from './build-code-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
@@ -8,7 +9,6 @@ import { buildNotebookReplies } from './build-notebook-replies.ts';
 import { buildPromptReplies } from './build-prompt-replies.ts';
 import { buildReminderReplies } from './build-reminder-replies.ts';
 import { buildSkillReplies } from './build-skill-replies.ts';
-import { buildToolReplies } from './build-tool-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
 import { isWorkingLineRequest } from './is-working-line-request.ts';
 import type { ScriptedBody, ScriptedReply } from './types.ts';
@@ -41,9 +41,11 @@ export function buildScriptedReplies(
       ? ['backups_stage', 'backups_read'].map((name) => ({ toolUse: { name, input: {} } }))
       : [];
 
-  const toolCalls = reply.toolCalls?.calls ?? [];
+  const calls =
+    reply.toolCalls === undefined ? [] : buildCallReplies(reply.toolCalls, forConversation);
+
   const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
-  const named = toolCalls.map((call) => call.name);
+  const named = (reply.toolCalls?.calls ?? []).map((call) => call.name);
 
   return addToolSearches(named, [
     ...memory,
@@ -51,7 +53,7 @@ export function buildScriptedReplies(
     ...ruleCondition,
     ...ruleWrite,
     ...notebook,
-    ...buildToolReplies(toolCalls, forConversation),
+    ...calls,
     ...promptAppend,
     ...buildSkillReplies(reply),
     ...backup,
