@@ -133,7 +133,7 @@ const chatting = createConversation({
   wordForUser,
   readDeviceName,
   idleWake,
-  readCalls: (wired, query) => agent.readCalls(wired, query), // NEW, an option of this feature
+  readToolUses: (wired, query) => agent.readToolUses(wired, query), // NEW, an option of this feature
     renderCompaction, // NEW, an option of this feature, passed on to the agent
 });
 
@@ -178,7 +178,7 @@ check: async (input, tx) => {
     return refuse({ kind: 'not-found' });
   }
 
-  const { calls } = await options.readCalls(tx.wired, {
+  const { calls } = await options.readToolUses(tx.wired, {
     threadID: CONVERSATION_THREAD_ID,
     actionID: input.actionID,
     limit: 1,
@@ -226,7 +226,7 @@ apply: async (tx, input) => {
 
 ```ts
 // conversation.post, after it delivers the message and in the same commit
-const { turn, calls } = await options.readCalls(tx.wired, {
+const { turn, calls } = await options.readToolUses(tx.wired, {
   threadID: CONVERSATION_THREAD_ID,
   turn: 'open',
   limit: 200,

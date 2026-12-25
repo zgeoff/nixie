@@ -7,17 +7,17 @@ import { collectOpenTurn } from '../turn/pick-step.ts';
 import type { LoopScope } from '../types.ts';
 import { collectCalls } from './collect-calls.ts';
 import { readCallWords } from './read-call-words.ts';
-import type { CallQuery, ThreadCalls } from './types.ts';
+import type { ThreadToolUses, ToolUseQuery } from './types.ts';
 
 const MOST_CALLS = 200;
 
 // What a model did on a thread, for a feature that the distribution hands this read. It reads past a
 // summary and a fresh start, and opens the words of only the calls it returns.
-export async function readThreadCalls(
+export async function readThreadToolUses(
   tx: ReadTx<LoopScope>,
-  query: CallQuery,
+  query: ToolUseQuery,
   scrubText: (text: string) => string,
-): Promise<ThreadCalls> {
+): Promise<ThreadToolUses> {
   const stored = await readThreadRecords(tx, query.threadID);
 
   const records = dropErasedTranscript(stored);
