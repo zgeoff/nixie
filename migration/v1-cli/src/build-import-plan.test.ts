@@ -295,6 +295,12 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
           cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('tasks.create', { name, brief: `${name}.` }),
+    readRecordAsAssistant: () =>
+      nixie.host
+        .capability(nixie.actors.assistant, ['threads.read'], {
+          cause: [{ type: 'threads.thread', id: 'conversation' }],
+        })
+        .act('threads.read', {}),
     revokeAsAssistant: (sessionID: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['devices.revoke'])
@@ -797,6 +803,22 @@ test.each([
     });
   },
 );
+
+test('it refuses the assistant the read of earlier messages that an imported v1 deny names', async () => {
+  const ctx = await setupTest({
+    rules: [{ id: 'no-log', outcome: 'deny', tools: ['log.read'] }],
+    toolEffects: null,
+  });
+
+  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
+
+  const read = await ctx.readRecordAsAssistant();
+
+  expect({ report: ctx.outcome.manifest.conversions['rules'], read }).toMatchObject({
+    report: { applied: [{ what: 'v1 rule no-log' }] },
+    read: { kind: 'denied' },
+  });
+});
 
 test('it refuses the assistant the forget of a note that an imported v1 deny names', async () => {
   const ctx = await setupTest({
