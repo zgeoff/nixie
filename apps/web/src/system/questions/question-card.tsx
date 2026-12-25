@@ -35,6 +35,7 @@ import { isSettledAnswer } from './is-settled-answer.ts';
 import { OfferButton } from './offer-button.tsx';
 import { PermissionOffer } from './permission-offer.tsx';
 import { pickAnsweredField } from './pick-answered-field.ts';
+import { pickChoiceLabel } from './pick-choice-label.ts';
 import { pickDrawingVersion } from './pick-drawing-version.ts';
 import { pickFieldDraft } from './pick-field-draft.ts';
 import type { CardOutcome, PageAnswer } from './pick-question-cards.ts';
@@ -536,16 +537,4 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       <PressWait press={rulePress} />
     </section>
   );
-}
-
-type Choice = Question['choices'][number];
-
-type Drawing = Extract<Question['description'], { kind: 'drawn' }>['value'];
-
-function pickChoiceLabel(choice: Choice, drawing: Drawing | null, isSuggestion: boolean): string {
-  if (choice.choice === 'approve') {
-    return drawing?.approveLabel ?? choice.label;
-  }
-
-  return choice.choice === 'reject' && isSuggestion ? 'Not now' : choice.label;
 }
