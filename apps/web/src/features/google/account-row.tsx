@@ -55,7 +55,6 @@ export function AccountRow(props: AccountRowProps): ReactNode {
           input={{ accountID: account.accountID }}
           isDisabled={false}
           label="Sign in again"
-          shown={account}
         />
         <TurnControl account={account} key={account.isOn ? 'on' : 'off'} />
         {isForgetting ? null : (

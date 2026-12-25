@@ -320,7 +320,12 @@ test('it signs in again to the account that you pick', async () => {
     expect(ctx.leave).toHaveBeenCalled();
   });
 
-  expect(ctx.readChanges()).toStrictEqual([['google.connect', { accountID: 'account-2' }]]);
+  const signIns = ctx.calls.filter((call) => call.operation === 'google.connect');
+
+  // nixie refuses a sign-in that comes with a clientActionID.
+  expect(signIns).toStrictEqual([
+    { operation: 'google.connect', input: { accountID: 'account-2' } },
+  ]);
 });
 
 test('it says why nixie removes no client while an account uses it', async () => {

@@ -20,7 +20,6 @@ export function ConnectAccount(props: ConnectAccountProps): ReactNode {
         input={{}}
         isDisabled={setup.clientID === null || setup.returnURL === null}
         label="Connect a Google account"
-        shown={setup}
       />
     </>
   );
