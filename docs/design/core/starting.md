@@ -102,7 +102,8 @@ refused bad-setting: NIXIE_PORT must be a port from 1 to 65535, or 0 for any fre
 ```
 
 A deployment changes these from outside, beside the settings of the data folder, the files, your
-name and time zone, the network, the model and the sandbox host:
+name and time zone, the network, the model, the sandbox host, the web client's folder, the search
+encoder and the quiet time after which the conversation wakes:
 
 | Setting                      | Holds                                                                                   | Left out                                                                                  |
 | ---------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |

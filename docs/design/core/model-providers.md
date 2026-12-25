@@ -397,7 +397,8 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
   known provider. With a context window, nixie takes the model there as a model at home.
 - nixie refuses a context window, `NIXIE_MODEL_WITHIN` or `NIXIE_MODEL_SEES_PICTURES` for a known
   provider, because you may have meant your own server and left out its address.
-- An imported profile that no role names becomes a task model of the same name that asks first.
+- Each entry of v1's list of selectable models becomes a task model under its name, and so does a
+  profile that nothing in v1 names. Both are marked `asksFirst`.
 - A stored choice of a model that the provider doesn't list stays, and waits with `model-gone`. The
   import can't choose such a model, so it reports the choice, and you choose again.
 - The import brings no key. It names each provider to connect, and reports what has no place here,
@@ -465,11 +466,11 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 ## Not built yet
 
 - **A task on a model you name.** The page shows the task models that exist and can't add one, and
-  no task can choose one. [Tasks](../features/tasks.md) is to let it.
+  no task can choose one. [Tasks](../features/tasks.md) is to let a task choose one.
 - **The end of `asksFirst`.** The mark is stored and shown, and never asks you anything. It is to
-  go, and the import is then to leave behind a profile that no role names, and name it in its
-  report.
+  go. The import is then to leave behind an entry that v1 marked to ask and a profile that nothing
+  in v1 named, and name each in its report.
 - **The small role in use.** No feature asks the small model.
-- **The end of `readWaiting`.** Nothing reads it, and no design needs it, so it is to go. A key near
-  its last day or a sign-in that ended shows on the page and in the thread that waits.
+- **The end of `readWaiting`.** Nothing reads it, and no design needs it, so it is to go. A key's
+  last day shows on the page. A sign-in that ended shows there and in the thread that waits.
 - **The check of OpenRouter's models.** Nobody has recorded a tool use and its result on each one.

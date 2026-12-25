@@ -253,9 +253,6 @@ after the results, and the model replies.
 | A tool use             | Its result is kept without words                                                                                      | The kernel holds the action's send                        | The call asks again under its key, and the action runs once                   | The send's own limit                                                                                                                                 | One key acts once                                             |
 | Context after a change | A block that quotes what was forgotten is dropped                                                                     | The turn's next step asks                                 | No context record yet, so the sources are asked again                         | After 3 seconds, nothing is added                                                                                                                    | A context record already there stops a second ask             |
 
-**An older store.** The digest of an older opening covers every tool, so each open transcript is
-followed by a new one, once.
-
 **An imported summary.** It has a null zone, and shows its time in the zone of the opening it is
 sent with.
 

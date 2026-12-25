@@ -386,8 +386,7 @@ stolen session can read, but it can't widen a rule, add a passkey or open a lock
   code from the host removes it.
 - **An act that needs no tap, sent before a lock, can commit after you unlock.** The session could
   have sent it again by then. You see it in activity.
-- **A session whose maker is unknown stays when you sign out the browser whose code made it.** The
-  list says that its maker is unknown, and you sign it out there.
+
 - **Passkeys you removed after a copy was made come back with a restore.** `devices.list-passkeys`
   lists them, and using one still needs a session signed in from the host.
 
@@ -396,8 +395,9 @@ stolen session can read, but it can't widen a rule, add a passkey or open a lock
 - **A page for your browsers and passkeys.** No page signs another browser out, renames one, lists
   what is signed in, makes a sign-in code, or names the browsers whose sessions end when you sign
   another one out. None shows every passkey with its details or removes a single one. Adding a
-  passkey can remove all the others, and the page of locked secrets names the passkeys that open it.
-  The operations do the rest. [Devices](../features/devices.md) is to add the page.
+  passkey can remove all the others, and the page of locked secrets names passkeys only to set up
+  locks or to give one its copy of the key. The operations do the rest.
+  [Devices](../features/devices.md) is to add the page.
 - **A kind of session for a screen.** The standard distribution has two kinds: the app, and the
   reader when reader tokens are set. `nixie enrol-code` can't choose a kind.
   [Wall screens](../features/wall-screens.md) are to add one.

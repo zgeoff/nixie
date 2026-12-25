@@ -362,9 +362,9 @@ The vault's module does all of this. The system half of the client knows nothing
 
 ## Not built yet
 
-- **`Notice` and `AfterForget`,** two optional parts of a module. `Notice` is one line above every
-  page, such as a backup that is late. `AfterForget` is one line under a forget that is done.
-  [Backups](../features/backups.md) needs both.
+- **`Notice` and `AfterForget`.** Both are to be optional parts of a module. `Notice` is one line
+  above every page, such as one that says a backup is late. `AfterForget` is one line under a forget
+  that is done. [Backups](../features/backups.md) needs both.
 - **A message that waits in a pause.** The conversation answers you while nixie is paused, and is to
   wait until you resume.
 - **`useTimelineNotes` for one thread.** The hook takes no argument, so a module can't tell which

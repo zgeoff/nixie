@@ -454,8 +454,8 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 
 - **The notice.** Nothing reads `backups.waiting`, so no notice tells you when a backup fails or is
   late. A failed backup shows only in `backups.read`. A late one also shows in health after two
-  intervals. [Backups](../features/backups.md) is to show a line above every page from
-  `backups.read`, and `backups.waiting` stays unused.
+  intervals. [Backups](../features/backups.md) is to read `backups.read` and show a line above every
+  page. `backups.waiting` stays unused.
 - **The banner of a restored nixie.** No page reads `threads.read-restored`, so you see the list of
   work to check only through the operation.
 - **One whole test.** No test restores a copy older than the floor and then has the real job publish
