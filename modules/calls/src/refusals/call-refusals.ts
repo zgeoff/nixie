@@ -35,7 +35,7 @@ export function describeCallRefusal(refusal: CallRefusal): string {
     .with({ kind: 'quiet-hours' }, () => 'It is within the quiet hours. Send a message instead.')
     .with(
       { kind: 'no-browser' },
-      () => 'No browser has notifications on, so nothing can ring. Send a message instead.',
+      () => 'No browser has notices on, so nothing can ring. Send a message instead.',
     )
     .with({ kind: 'too-many' }, (many) => {
       const count = many.most === 1 ? 'once' : `${String(many.most)} times`;

@@ -14,7 +14,7 @@ afterwards.
 - bar: every other page shows the call's state, "Mute", "Hang up" and "Back to the call".
 - ring: the assistant rings, a notification comes, and its link opens a page with "Answer" and
   "Decline".
-- refused ring: no browser has notifications on, "Do not disturb" is on, or it is a quiet hour.
+- refused ring: no browser has notices on, "Do not disturb" is on, or it is a quiet hour.
 - brief: the conversation passes words to the call that goes on.
 - tools: the call uses the assistant's tools, and a card it raises waits on `/approvals`.
 - comes back: the call says "Reconnecting" while nixie or the speech service is away, then goes on.
@@ -85,8 +85,8 @@ bun verify action advance-clock --minutes 1 --off
 Before you press "Hang up", queue 3 replies with `action script-reply --text`. The end of the call,
 the summary and the report each take one, and the end and the summary can come in either order.
 
-To be rung, turn notifications on as the [notifications map](feature-notifications.md) says. Queue
-the ring, and send a message. Then open `/calls?ring=<call_id>` with the ID of the newest call:
+To be rung, turn notices on as the [notifications map](feature-notifications.md) says. Queue the
+ring, and send a message. Then open `/calls?ring=<call_id>` with the ID of the newest call:
 
 ```wringer
 bun verify action script-reply --call-ring 'The frost comes tonight.' --text 'I rang you.'
