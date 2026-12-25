@@ -126,7 +126,7 @@ test('it opens a mail that it sent by the ID that the send returned', async () =
 test('it refuses an address that it can not write to, with no card and no request', async () => {
   const ctx = await setupTest();
 
-  ctx.rules.rule = () => 'ask';
+  ctx.rules.rule = (input) => (input.operation === 'google.mail-send' ? 'ask' : 'allow');
 
   const before = ctx.google.requests.length;
 
@@ -192,10 +192,8 @@ test('it answers a mail in its thread, to the place that the mail asks for', asy
   const messageID = await ctx.takeIn({
     from: 'Sam Plum <sam@example.org>',
     subject: 'The ladder',
-    headers: [
-      ['Reply-To', 'Orders@Example.org'],
-      ['Message-ID', '<one@example.org>'],
-    ],
+    replyTo: 'Orders@Example.org',
+    messageID: 'one@example.org',
     threadID: 't-ladder',
   });
 
@@ -319,14 +317,10 @@ test('it asks you about a mail that Google never heard, and sends nothing again'
 test('it finds a mail in the sent ones when the search lags and Gmail changed its Message-ID', async () => {
   const ctx = await setupTest();
 
-  ctx.google.hooks.onRequest = (request) => {
-    const isSend = request.address.endsWith('/messages/send');
-
-    if (!isSend) {
-      return Promise.resolve();
-    }
-
-    const raw = z.object({ raw: z.string() }).parse(JSON.parse(request.body)).raw;
+  // Gmail takes the mail under a Message-ID of its own, and no answer comes.
+  ctx.google.answers.set(ctx.sendAddress.replace('POST ', ''), () => {
+    const body = ctx.google.requests.at(-1)?.body ?? '';
+    const raw = z.object({ raw: z.string() }).parse(JSON.parse(body)).raw;
     const headers = parseMailHeaders(Buffer.from(raw, 'base64url'));
 
     ctx.mailbox.deliver({
@@ -335,10 +329,10 @@ test('it finds a mail in the sent ones when the search lags and Gmail changed it
       headers: [['X-Google-Original-Message-ID', headers.get('message-id')?.[0] ?? '']],
     });
 
-    return Promise.resolve();
-  };
+    return Response.json({});
+  });
 
-  ctx.google.silences.set(ctx.sendAddress, 'unheard');
+  ctx.google.silences.set(ctx.sendAddress, 'heard');
 
   const sent = await ctx.actOverTime('google.mail-send', ctx.mail);
 

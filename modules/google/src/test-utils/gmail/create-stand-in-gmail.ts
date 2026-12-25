@@ -7,7 +7,7 @@ import type { MailSeed } from './build-seeded-raw.ts';
 import { parseStoredMail } from './parse-stored-mail.ts';
 import type { StoredPart } from './parse-stored-mail.ts';
 
-export interface StoredMail {
+interface StoredMail {
   readonly id: string;
   readonly threadID: string;
   labels: readonly string[];
@@ -21,7 +21,7 @@ interface DeliveredSeed extends MailSeed {
   readonly atMs?: number;
 }
 
-export interface StandInMailbox {
+interface StandInMailbox {
   // Both by Gmail's own ID.
   readonly messages: Map<string, StoredMail>;
   readonly drafts: Map<string, StoredMail>;

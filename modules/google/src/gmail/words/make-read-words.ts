@@ -16,7 +16,7 @@ export interface HTMLReader {
 }
 
 // The words of a mail, each null when the mail has none of its kind.
-export interface MailWords {
+interface MailWords {
   readonly text: string | null;
   readonly html: string | null;
 }

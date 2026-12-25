@@ -6,7 +6,7 @@ import { getOkReply } from '../google-answer-error.ts';
 import { parseGmailMessage } from './parse-gmail-message.ts';
 import type { GmailMessage } from './parse-gmail-message.ts';
 
-export interface ListedPage {
+interface ListedPage {
   readonly ids: readonly string[];
 
   // The token of the page after it, or null for the last.
@@ -23,7 +23,7 @@ interface ListAsk {
   readonly isWhole?: true;
 }
 
-export interface OutgoingRaw {
+interface OutgoingRaw {
   readonly raw: Uint8Array;
 
   // The thread that it joins, by Gmail's ID, or null for one of its own.
