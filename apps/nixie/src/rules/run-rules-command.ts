@@ -2,6 +2,7 @@ import type { HostAction, HostActionAnswer } from '@heynixie/contract/host';
 import type { LongHostAnswer } from '@heynixie/local-server';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
+import { escapeControls } from '../host/escape-controls.ts';
 import type { HOST_ACTIONS } from '../start/constants.ts';
 import type { RulesArgs, RulesCommandName } from './parse-rules-args.ts';
 import { toRulesListing } from './to-rules-listing.ts';
@@ -37,13 +38,14 @@ export async function runRulesCommand(command: RulesCommand): Promise<number> {
     )
     .exhaustive();
 
+  // a card, a rule or a reason may hold text from outside
   if (outcome.kind === 'refused') {
-    command.print(outcome.line);
+    command.print(escapeControls(outcome.line));
 
     return 1;
   }
 
-  command.print(JSON.stringify(outcome.value));
+  command.print(escapeControls(JSON.stringify(outcome.value)));
 
   return 0;
 }
@@ -158,13 +160,20 @@ async function resolveAnswer(
 const tapSchema = z.object({ level: z.string().optional() });
 const ruledSchema = z.object({ text: z.string(), detail: tapSchema.optional() });
 const reasonSchema = z.union([z.string(), ruledSchema]);
-const resultSchema = z.object({ kind: z.string(), reason: reasonSchema.optional() });
+
+const resultSchema = z.object({
+  kind: z.string(),
+  reason: reasonSchema.optional(),
+  hasBegun: z.boolean().optional(),
+});
+
+const closedStateSchema = z.object({ kind: z.enum(['answered', 'withdrawn', 'expired']) });
 const issueSchema = z.object({ message: z.string() });
 
 const answerSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.enum(['answered', 'held', 'later', 'stale', 'unknown']) }),
   z.object({ kind: z.literal('not-run'), result: resultSchema }),
-  z.object({ kind: z.literal('closed'), state: z.string() }),
+  z.object({ kind: z.literal('closed'), state: closedStateSchema }),
   z.object({ kind: z.literal('invalid-edit'), issues: z.array(issueSchema) }),
 ]);
 
@@ -172,6 +181,12 @@ function pickAnswerOutcome(value: unknown): Outcome {
   return match(answerSchema.parse(value))
     .returnType<Outcome>()
     .with({ kind: 'answered' }, () => ({ kind: 'done', value }))
+    .with({ kind: 'not-run', result: { hasBegun: true } }, () =>
+      refuse(
+        'unfinished',
+        'nixie stopped partway through the action, so part of it may have run. Check what it did; nixie will not run it again on its own.',
+      ),
+    )
     .with({ kind: 'not-run' }, (notRun) => refuse('not-run', toNotRunWords(notRun.result)))
     .with({ kind: 'held' }, () =>
       refuse('held', 'nixie is paused, so the action waits until you resume it'),
@@ -179,7 +194,9 @@ function pickAnswerOutcome(value: unknown): Outcome {
     .with({ kind: 'stale' }, () =>
       refuse('stale', 'the card changed as you answered it; list the cards and answer it again'),
     )
-    .with({ kind: 'closed' }, (closed) => refuse('closed', `the card is ${closed.state} already`))
+    .with({ kind: 'closed' }, (closed) =>
+      refuse('closed', `the card is ${closed.state.kind} already`),
+    )
     .with({ kind: 'invalid-edit' }, (invalid) =>
       refuse('invalid', invalid.issues.map((issue) => issue.message).join('; ')),
     )
