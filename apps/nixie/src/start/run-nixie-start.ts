@@ -263,7 +263,7 @@ async function openHost(
     live,
     readLastShownAtMs: live.readLastShownAtMs,
     checks: [
-      createStoreCheck(opened.store),
+      createStoreCheck(opened.store, settings.dataPath),
       createDiskCheck(
         {
           paths: [

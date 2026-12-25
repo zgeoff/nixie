@@ -1,39 +1,142 @@
+import { Database } from 'bun:sqlite';
 import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { demoOwner, readRejection } from '@heynixie/storage/test-utils';
+import { waitFor } from '@zgeoff/testing';
+import type { SqliteStore } from '../open-reported-store.ts';
 import { openTestStore } from '../test-utils/open-test-store.ts';
+import { writeDamagedPage } from '../test-utils/write-damaged-page.ts';
 import { createStoreCheck } from './create-store-check.ts';
 
-async function setupTest() {
+function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'store-check-'));
 
   onTestFinished(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
-  const store = await openTestStore(join(folder, 'store.db'), {
-    owners: [demoOwner],
-    onCommitHookError: () => {},
-  });
+  const dataPath = join(folder, 'store.db');
 
-  return { store, signal: new AbortController().signal };
+  const signal = new AbortController().signal;
+
+  return {
+    dataPath,
+    openStore: () => openTestStore(dataPath, { owners: [demoOwner], onCommitHookError: () => {} }),
+    createCheck: (store: SqliteStore, path: string) => {
+      const created = createStoreCheck(store, path);
+      const check = () => created.check(signal);
+
+      return {
+        check,
+        hasLooked: created.hasLooked,
+
+        // Checks once, then waits until the read that it started has ended.
+        checkWhole: async () => {
+          await check();
+
+          await waitFor(() => {
+            expect(created.hasLooked()).toBeTrue();
+          });
+        },
+      };
+    },
+  };
 }
 
-test('it is ready when the store reads', async () => {
-  const ctx = await setupTest();
-  const report = await createStoreCheck(ctx.store).check(ctx.signal);
+test('it is ready once it has read the whole store', async () => {
+  const ctx = setupTest();
+
+  const store = await ctx.openStore();
+
+  const part = ctx.createCheck(store, ctx.dataPath);
+
+  await part.checkWhole();
+
+  const report = await part.check();
 
   expect(report).toStrictEqual({ isReady: true });
 });
 
+test('it answers while it still reads the whole store, and says that it has not looked', async () => {
+  const ctx = setupTest();
+
+  const store = await ctx.openStore();
+
+  const part = ctx.createCheck(store, ctx.dataPath);
+
+  const report = await part.check();
+
+  expect({ report, hasLooked: part.hasLooked() }).toStrictEqual({
+    report: { isReady: true },
+    hasLooked: false,
+  });
+});
+
+test.each([
+  {
+    title: 'an index',
+    damaged: 'sqlite_autoindex_demo_items_1',
+    reason: /^the integrity check found \d+ problems?$/u,
+  },
+  {
+    title: 'a table',
+    damaged: 'demo_items',
+    reason: /^the integrity check found damage that it could not read past$/u,
+  },
+])('it tells of a damaged page of $title that the store opens with', async (row) => {
+  const ctx = setupTest();
+
+  const whole = await ctx.openStore();
+
+  await whole.close();
+
+  writeDamagedPage(ctx.dataPath, row.damaged);
+
+  const store = await ctx.openStore();
+
+  const part = ctx.createCheck(store, ctx.dataPath);
+
+  await part.checkWhole();
+
+  const report = await part.check();
+
+  expect(report).toStrictEqual({ isReady: false, reason: expect.stringMatching(row.reason) });
+});
+
+test('it throws after it could not read the whole store, until a later read can', async () => {
+  const ctx = setupTest();
+
+  const store = await ctx.openStore();
+
+  const awayPath = `${ctx.dataPath}-away`;
+  const part = ctx.createCheck(store, awayPath);
+
+  await part.checkWhole();
+
+  const back = new Database(awayPath);
+
+  back.run('create table seeds (name text)');
+  back.close();
+
+  const rejection = await readRejection(part.check());
+  const report = await waitFor(() => part.check());
+
+  expect({ rejection, report }).toStrictEqual({
+    rejection: expect.any(Error),
+    report: { isReady: true },
+  });
+});
+
 test('it throws when the store is closed', async () => {
-  const ctx = await setupTest();
+  const ctx = setupTest();
 
-  await ctx.store.close();
+  const store = await ctx.openStore();
 
-  const rejection = await readRejection(createStoreCheck(ctx.store).check(ctx.signal));
+  await store.close();
+
+  const rejection = await readRejection(ctx.createCheck(store, ctx.dataPath).check());
 
   expect(rejection).toBeInstanceOf(Error);
 });

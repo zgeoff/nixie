@@ -142,7 +142,7 @@ export async function startOnStore<
             parts,
           ),
     checks: [
-      createStoreCheck(opened.store),
+      createStoreCheck(opened.store, files.dataPath),
       createDiskCheck({
         paths: [files.dataPath, ...(backupDir === null ? [] : [backupDir])],
         fullPercent: DISK_FULL_PERCENT,

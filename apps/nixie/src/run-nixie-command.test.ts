@@ -35,6 +35,7 @@ import {
   readTableRows,
   recordWorkers,
   throwHookFailure,
+  writeDamagedPage,
 } from '@heynixie/store-sqlite/test-utils';
 import { systemClock, toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
@@ -3073,6 +3074,42 @@ test('it answers health with each part and its line within seconds of a start', 
         { part: 'work', isReady: true },
       ],
     },
+  });
+});
+
+test('it starts on a store with a damaged page, and health says so and is unready', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  // A start reads nothing through this index.
+  writeDamagedPage(ctx.dataPath, 'notebook_links_to');
+
+  await ctx.startRunning();
+
+  await waitFor(async () => {
+    const printed: string[] = [];
+
+    await ctx.run(
+      ['health'],
+      {},
+      {
+        print: (line) => {
+          printed.push(line);
+        },
+      },
+    );
+
+    expect(JSON.parse(printed.at(-1) ?? '')).toStrictEqual({
+      status: 'unready',
+      parts: expect.arrayContaining([
+        {
+          part: 'store',
+          isReady: false,
+          reason: expect.stringMatching(/^the integrity check found \d+ problems?$/u),
+        },
+      ]),
+    });
   });
 });
 
