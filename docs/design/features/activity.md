@@ -201,7 +201,7 @@ await nixie.live.show({ feedID, threadID: null }); // on a page with no thread
   that opens later or comes back, because the live feed replays nothing.
 - The conversation draws it beside its spinner, in place of words such as "Thinking…", and draws the
   spinner alone when no line comes. A task's page draws it with the same hook,
-  `useWorkingLine(threadID)`, once the [tasks](./tasks.md) feature builds that page.
+  `useWorkingLine(threadID)`, in place of "At work…".
 
 The instructions to the model:
 
@@ -225,8 +225,8 @@ The instructions to the model:
 
 ## How it's built
 
-Everything is built except the working line on a task's page. The [tasks](./tasks.md) feature draws
-that line, and tells nixie when a task's page is on screen.
+Everything is built. The [tasks](./tasks.md) feature draws the working line on a task's page, and
+tells nixie when that page is on screen.
 
 These v1 tests say what must still hold:
 

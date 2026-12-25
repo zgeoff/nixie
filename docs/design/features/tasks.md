@@ -699,7 +699,9 @@ await parts.work.begin(tx.wired, threadID, {
   above the message box, under "Waiting for its next start".
 - Its buttons pause, resume, interrupt and stop. After a pause, the page says "Pause requested"
   while a request to the model is out, which `readTurnState` tells it, or while an action that has
-  begun still runs. After that it says "Paused". Change opens a form for every field of
+  begun still runs. After that it says "Paused". In a pause of all of nixie it says "Paused by
+  nixie", and Resume lets this task work through that pause. After a restore the page offers no
+  Resume, because nixie waits for you to resume all of it. Change opens a form for every field of
   `tasks.change`.
 - The page splits its open actions into queued and begun with
   `kernel.activity({ about, state: 'open' })`. Before a stop, it lists what the stop cancels and

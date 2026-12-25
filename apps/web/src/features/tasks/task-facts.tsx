@@ -29,7 +29,8 @@ export function TaskFacts(props: TaskFactsProps): ReactNode {
   // actions have begun, one may have.
   const mayStillAct = task.openActions > 0 && (actions === null || actions.begun.length > 0);
   const isPauseRequested = isPaused && (task.isAsking || mayStillAct);
-  const state = isPauseRequested ? 'pause requested' : formatTaskState(task.state);
+  const ownState = isPauseRequested ? 'pause requested' : formatTaskState(task.state);
+  const state = task.isPausedByNixie ? 'paused by nixie' : ownState;
 
   return (
     <>

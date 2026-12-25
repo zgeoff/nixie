@@ -1,7 +1,9 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { isRecord } from '@zgeoff/std';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
+import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { UnsentProvider } from '../../system/unsent/unsent-provider.tsx';
@@ -70,8 +72,11 @@ function setupTest(task: WholeTask) {
     },
   });
 
+  const streams = buildLiveStreams();
+
   return {
     stub,
+    streams,
     user: userEvent.setup(),
     render: (threadID: string | null = null) =>
       renderWithRouter(
@@ -81,7 +86,10 @@ function setupTest(task: WholeTask) {
           </UnsentProvider>
         </LiveProvider>,
         {
-          nixie: stub.nixie,
+          nixie: {
+            ...stub.nixie,
+            client: { ...stub.nixie.client, follow: streams.clientFollow },
+          },
           modules: [
             tasksModule,
             { name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> },
@@ -285,13 +293,236 @@ test('it posts what you write to the task, and says when the task reads it later
   );
 });
 
-test('it says that a task that ended takes no more messages', async () => {
+test('it offers only a forget of a task that ended, and says that it takes no more messages', async () => {
   const ctx = setupTest(buildMockWholeTask({ state: 'stopped', endedAtMs: 1_800_000_000_000 }));
+
+  ctx.stub.updateValue('agent.turns', []);
+
   const rendered = ctx.render();
 
   await rendered.findByText('This task has ended, so it takes no more messages.');
 
-  expect(rendered.queryByRole('textbox', { name: 'Message to the task' })).toBeNull();
+  expect({
+    box: rendered.queryByRole('textbox', { name: 'Message to the task' }),
+    buttons: rendered.getAllByRole('button').map((button) => button.textContent),
+  }).toStrictEqual({ box: null, buttons: ['Forget'] });
+});
+
+test.each([
+  {
+    label: 'Pause',
+    state: 'running',
+    operation: 'kernel.pause',
+    input: { only: { type: 'tasks.task', id: 'task-1' } },
+    failure: 'The task did not pause.',
+  },
+  {
+    label: 'Resume',
+    state: 'paused',
+    operation: 'kernel.resume',
+    input: { only: { type: 'tasks.task', id: 'task-1' } },
+    failure: 'The task did not resume.',
+  },
+  {
+    label: 'Interrupt',
+    state: 'running',
+    operation: 'agent.interrupt',
+    input: { threadID: 'tasks/task-1' },
+    failure: 'The turn was not interrupted.',
+  },
+] as const)(
+  'it says so when $label fails for this task, and sends it again on the next press',
+  async (row) => {
+    const ctx = setupTest(buildMockWholeTask({ state: row.state }));
+
+    ctx.stub.updateResult(row.operation, { kind: 'stopped', hasBegun: true });
+
+    const rendered = ctx.render();
+
+    const button = await rendered.findByRole('button', { name: row.label });
+
+    await ctx.user.click(button);
+
+    const alert = await rendered.findByRole('alert');
+
+    const text = alert.textContent;
+
+    ctx.stub.updateResult(row.operation, { kind: 'done', actionID: 'action-1', value: null });
+
+    const again = rendered.getByRole('button', { name: row.label });
+
+    await waitFor(() => {
+      expect(again).toBeEnabled();
+    });
+
+    await ctx.user.click(again);
+
+    await waitFor(() => {
+      expect(rendered.queryByRole('alert')).toBeNull();
+    });
+
+    expect({
+      text,
+      sent: ctx.stub.calls
+        .filter((call) => call.operation === row.operation)
+        .map((call) => call.input),
+    }).toStrictEqual({
+      text: expect.stringMatching(new RegExp(`^${row.failure} nixie `, 'u')),
+      sent: [row.input, row.input],
+    });
+  },
+);
+
+test('it shows what a tool was given and what came back once you open it', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+
+  ctx.stub.updateValue('kernel.result', {
+    result: { kind: 'done', actionID: 'a-1', value: { litres: 4 } },
+    input: { kind: 'present', value: { bed: 'fern corner' } },
+    card: null,
+  });
+
+  const rendered = ctx.render();
+
+  const used = await rendered.findByText('Used 1 tool');
+
+  await ctx.user.click(used);
+
+  const tool = rendered.getByRole('button', { name: 'shed_mist — done' });
+
+  const before = {
+    expanded: tool.getAttribute('aria-expanded'),
+    reads: ctx.stub.calls.filter((call) => call.operation === 'kernel.result').length,
+  };
+
+  await ctx.user.click(tool);
+
+  const input = await rendered.findByRole('region', { name: 'Input' });
+
+  expect({
+    before,
+    expanded: tool.getAttribute('aria-expanded'),
+    input: input.textContent,
+    result: rendered.getByRole('region', { name: 'Result' }).textContent,
+  }).toStrictEqual({
+    before: { expanded: 'false', reads: 0 },
+    expanded: 'true',
+    input: expect.stringContaining('fern corner'),
+    result: expect.stringContaining('litres'),
+  });
+});
+
+test('it shows what the task is doing now in place of At work, until the line goes', async () => {
+  const ctx = setupTest(buildMockWholeTask({ state: 'running' }));
+
+  ctx.stub.updateValue('agent.turns', [buildMockTurn({ endedAtMs: null, outcome: null })]);
+
+  const rendered = ctx.render();
+
+  await rendered.findByText('At work…');
+
+  ctx.streams.opened[0]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
+
+  ctx.streams.opened[0]?.push({
+    kind: 'preview',
+    preview: {
+      kind: 'feature',
+      name: 'workingline',
+      threadID: 'tasks/task-1',
+      value: 'Counting the ferns…',
+    },
+  });
+
+  await rendered.findByText('Counting the ferns…');
+
+  const during = rendered.queryByText('At work…');
+
+  ctx.streams.opened[0]?.push({
+    kind: 'preview',
+    preview: { kind: 'feature', name: 'workingline', threadID: 'tasks/task-1', value: null },
+  });
+
+  await rendered.findByText('At work…');
+
+  expect({ during, after: rendered.queryByText('Counting the ferns…') }).toStrictEqual({
+    during: null,
+    after: null,
+  });
+});
+
+test.each([
+  ['failed', 'This turn failed.'],
+  ['interrupted', 'This turn was interrupted.'],
+  ['limit', 'This turn stopped at its limit of steps.'],
+] as const)('it says that a turn with no tools ended as %s', async (outcome, text) => {
+  const ctx = setupTest(buildMockWholeTask());
+
+  ctx.stub.updateValue('agent.turns', [buildMockTurn({ outcome })]);
+
+  const rendered = ctx.render();
+
+  await expect(rendered.findByText(text)).resolves.toBeInTheDocument();
+});
+
+test('it adds the earlier messages above when you ask for them', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+
+  ctx.stub.updateValue('agent.turns', []);
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [{ messageID: 'm-9', who: 'assistant', atMs: 900, text: 'Newest.', isCut: false }],
+    next: 'older',
+  });
+
+  const rendered = ctx.render();
+
+  const earlier = await rendered.findByRole('button', { name: 'Show earlier messages' });
+
+  ctx.stub.updateValue('threads.read', {
+    entries: [{ messageID: 'm-1', who: 'user', atMs: 100, text: 'Mist them.', isCut: false }],
+    next: null,
+  });
+
+  await ctx.user.click(earlier);
+  await rendered.findByText('Mist them.');
+
+  expect({
+    messages: rendered.getByRole('list', { name: 'Messages' }).textContent,
+    more: rendered.queryByRole('button', { name: 'Show earlier messages' }),
+  }).toStrictEqual({ messages: 'YouMist them.The taskNewest.', more: null });
+});
+
+test('it shows the whole of a long message, and says when a message was forgotten', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+
+  ctx.stub.updateValue('agent.turns', []);
+
+  ctx.stub.updateValueByInput('threads.read', (input) => ({
+    entries:
+      isRecord(input) && 'messageID' in input
+        ? [
+            {
+              messageID: 'm-1',
+              who: 'user',
+              atMs: 100,
+              text: 'Mist them, then count them.',
+              isCut: false,
+            },
+          ]
+        : [
+            { messageID: 'm-2', who: 'assistant', atMs: 200, text: null, isCut: false },
+            { messageID: 'm-1', who: 'user', atMs: 100, text: 'Mist them,', isCut: true },
+          ],
+    next: null,
+  }));
+
+  const rendered = ctx.render();
+
+  await rendered.findByText('Mist them, then count them.');
+
+  expect(rendered.getByRole('list', { name: 'Messages' })).toHaveTextContent(
+    /^YouMist them, then count them\.The task— forgotten$/u,
+  );
 });
 
 test('it lists what a resting task was sent, with who sent each', async () => {

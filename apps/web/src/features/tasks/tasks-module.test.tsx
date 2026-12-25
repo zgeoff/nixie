@@ -75,6 +75,61 @@ test('it opens the start and the message that a link in an address names', async
   expect(router.state.location.href).toBe('/tasks/task-1?thread=tasks%2Ftask-1%2Fstart-1#at-100');
 });
 
+test('it takes the state of tasks from the address, and keeps each choice there', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'tasks.list': { otherWork: [], tasks: [] },
+    'tasks.read-wake-limit': { times: 20, isDamaged: false },
+  });
+
+  const root = createRootRoute();
+
+  const router = createRouter({
+    history: createMemoryHistory({ initialEntries: ['/tasks?state=paused'] }),
+    routeTree: root.addChildren([...(tasksModule.routes?.(root) ?? [])]),
+  });
+
+  const rendered = render(<RouterProvider router={router} />, { nixie: stub.nixie });
+
+  await rendered.findByRole('button', { name: 'Paused', pressed: true });
+  await user.click(rendered.getByRole('button', { name: 'At work' }));
+  await rendered.findByRole('button', { name: 'At work', pressed: true });
+
+  const filtered = router.state.location.href;
+
+  await user.click(rendered.getByRole('button', { name: 'All' }));
+  await rendered.findByRole('button', { name: 'All', pressed: true });
+
+  const all = router.state.location.href;
+
+  router.history.back();
+
+  await rendered.findByRole('button', { name: 'At work', pressed: true });
+
+  expect([filtered, all]).toStrictEqual(['/tasks?state=running', '/tasks']);
+});
+
+test('it takes a state that the page does not know out of the address', async () => {
+  const stub = buildStubNixie({
+    'tasks.list': { otherWork: [], tasks: [] },
+    'tasks.read-wake-limit': { times: 20, isDamaged: false },
+  });
+
+  const root = createRootRoute();
+
+  const router = createRouter({
+    history: createMemoryHistory({ initialEntries: ['/tasks?state=ended'] }),
+    routeTree: root.addChildren([...(tasksModule.routes?.(root) ?? [])]),
+  });
+
+  const rendered = render(<RouterProvider router={router} />, { nixie: stub.nixie });
+
+  await rendered.findByRole('button', { name: 'All', pressed: true });
+
+  expect(router.state.location.href).toBe('/tasks');
+});
+
 test('it posts a message written on the page of a task to that task', async () => {
   const stub = buildStubNixie({
     'tasks.post': { kind: 'sent', messageID: 'message-1', woke: false, note: null },

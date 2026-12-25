@@ -6,6 +6,7 @@ import { css } from '../../styled-system/css';
 import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { useShownThread } from '../../system/live/use-shown-thread.ts';
+import { useWorkingLine } from '../../system/live/use-working-line.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
@@ -17,6 +18,7 @@ import { LoadFailure } from './load-failure.tsx';
 import { OtherTaskLink } from './other-task-link.tsx';
 import { parsePlaceHash } from './parse-place-hash.ts';
 import { pickPlaceMessage } from './pick-place-message.ts';
+import { TurnTool } from './turn-tool.tsx';
 import type { TaskTurn, ThreadEntry } from './types.ts';
 
 export interface TaskThreadProps {
@@ -35,6 +37,7 @@ const timeline = css({ display: 'flex', flexDirection: 'column', gap: '3' });
 export function TaskThread(props: TaskThreadProps): ReactNode {
   const threadID = props.threadID;
   const nixie = useNixieClient();
+  const line = useWorkingLine(threadID);
 
   useShownThread(threadID);
 
@@ -144,7 +147,12 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
       <ol aria-label="Messages" className={timeline}>
         {collectTimeline(entries, turns.data ?? []).map((item) =>
           item.kind === 'turn' ? (
-            <TurnLine isAtWork={props.isAtWork} key={`turn/${item.turn.turnID}`} turn={item.turn} />
+            <TurnLine
+              isAtWork={props.isAtWork}
+              key={`turn/${item.turn.turnID}`}
+              line={line}
+              turn={item.turn}
+            />
           ) : (
             <Fragment key={item.entry.messageID}>
               <EntryItem
@@ -164,6 +172,9 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
 interface TurnLineProps {
   readonly turn: TaskTurn;
   readonly isAtWork: boolean;
+
+  // what the task is doing now in a long turn, or null for none
+  readonly line: string | null;
 }
 
 function TurnLine(props: TurnLineProps): ReactNode {
@@ -183,14 +194,12 @@ function TurnLine(props: TurnLineProps): ReactNode {
           <summary>{tools.length === 1 ? 'Used 1 tool' : `Used ${tools.length} tools`}</summary>
           <ul>
             {tools.map((tool, index) => (
-              <li key={index}>
-                {tool.name} — {tool.outcome ?? 'at work'}
-              </li>
+              <TurnTool key={index} tool={tool} />
             ))}
           </ul>
         </details>
       )}
-      {isAtWork ? <span role="status">At work…</span> : null}
+      {isAtWork ? <span role="status">{props.line ?? 'At work…'}</span> : null}
       {turn.outcome === 'failed' ? <span>This turn failed.</span> : null}
       {turn.outcome === 'interrupted' ? <span>This turn was interrupted.</span> : null}
       {turn.outcome === 'limit' ? <span>This turn stopped at its limit of steps.</span> : null}
