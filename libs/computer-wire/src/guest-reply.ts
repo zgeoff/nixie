@@ -19,6 +19,9 @@ const controlSchema = z.strictObject({
 
   // Whether a press only follows the link: its address is in the page and no script handles it.
   isPlainLink: z.boolean(),
+
+  // the address of the page or the frame that holds it
+  frame: z.string(),
   takesPassword: z.boolean(),
 
   // Its middle in the window, from 0 to 1 across and down, or null when it is out of view.
@@ -192,7 +195,7 @@ export const guestReply = z.discriminatedUnion('kind', [
     hasRestarted: z.boolean(),
     front,
 
-    // the text of the page in front, or the terminal's lines
+    // The text of the page in front. Empty for the terminal, whose lines hold what was typed.
     text: z.string(),
   }),
   z.strictObject({

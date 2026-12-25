@@ -23,7 +23,14 @@ test('it reads a request with its page and its control', () => {
       tab: 't2',
       page: 7,
       control: 'E4',
-      expect: { role: 'button', name: 'Water', address: null },
+      expect: {
+        role: 'button',
+        name: 'Water',
+        address: null,
+        isPlainLink: false,
+        frame: 'https://garden.example/',
+        pageAddress: 'https://garden.example/',
+      },
       withPicture: true,
     },
   } as const;
