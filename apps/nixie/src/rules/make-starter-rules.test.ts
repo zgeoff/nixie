@@ -9,7 +9,6 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock, toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { buildListedNixie } from '../start/build-listed-nixie.ts';
 import { buildNixieConsent } from '../start/build-nixie-consent.ts';
 import { ALWAYS_ASK } from '../start/constants.ts';
 import { installNixieHost } from '../start/install-nixie-host.ts';
@@ -80,59 +79,63 @@ function setupTest() {
     // What each named operation says it would do, asked of the installed operation itself in a
     // transaction of a nixie that runs. The kernel's own operations are in no feature.
     readImpacts: async (inputs: Readonly<Record<string, unknown>>) => {
-      const plan = buildListedNixie().plan;
-
-      const owners: readonly Feature[] = [
-        ...plan.features,
-        ...plan.services.flatMap((service: Service) => service.owner ?? []),
-      ];
-
-      const declared = new Map(owners.flatMap((owner) => Object.entries(owner.operations)));
-
       const impactSchema = z.object({ widensAccess: z.boolean() });
       const impacts: Record<string, boolean> = {};
       const kit = defineFeature<object>()({ name: 'probe', subjects: {}, migrations: [] });
 
-      const probe = kit.feature({
-        operations: {
-          'probe.read': kit.operation({
-            description: 'Reads the impact of other operations.',
-            input: z.object({}),
-            output: z.null(),
-            impact: () => ({
-              changesData: false,
-              undoable: true,
-              destinations: [],
-              widensAccess: false,
+      // Built on the running nixie's own operations, because an impact may read through their ports.
+      const buildProbe = (owners: readonly Feature[]) => {
+        const declared = new Map(owners.flatMap((owner) => Object.entries(owner.operations)));
+
+        return kit.feature({
+          operations: {
+            'probe.read': kit.operation({
+              description: 'Reads the impact of other operations.',
+              input: z.object({}),
+              output: z.null(),
+              impact: () => ({
+                changesData: false,
+                undoable: true,
+                destinations: [],
+                widensAccess: false,
+              }),
+              describe: () => ({ sentence: 'Read the impacts.', fields: [] }),
+              apply: async (tx) => {
+                for (const [name, input] of Object.entries(inputs)) {
+                  const operation = declared.get(name);
+
+                  invariant(operation !== undefined, `no feature installs ${name}`);
+
+                  // Each operation reads its own tables, which the type of the probe's tx doesn't name.
+                  const impact: unknown = await Reflect.apply(operation.impact, operation, [
+                    input,
+                    tx,
+                  ]);
+
+                  impacts[name] = impactSchema.parse(impact).widensAccess;
+                }
+
+                return done(null);
+              },
             }),
-            describe: () => ({ sentence: 'Read the impacts.', fields: [] }),
-            apply: async (tx) => {
-              for (const [name, input] of Object.entries(inputs)) {
-                const operation = declared.get(name);
-
-                invariant(operation !== undefined, `no feature installs ${name}`);
-
-                // Each operation reads its own tables, which the type of the probe's tx doesn't name.
-                const impact: unknown = await Reflect.apply(operation.impact, operation, [
-                  input,
-                  tx,
-                ]);
-
-                impacts[name] = impactSchema.parse(impact).widensAccess;
-              }
-
-              return done(null);
-            },
-          }),
-        },
-      });
+          },
+        });
+      };
 
       const store = await writeInstalledStore(folder);
 
       const started = await startTestNixie({
         config: { ...store, homeZone: 'UTC' },
         deps,
-        add: () => ({ features: [probe], rows: { 'probe.read': ['you'] } }),
+        add: (_vault, _spending, built) => ({
+          features: [
+            buildProbe([
+              ...built.features,
+              ...built.services.flatMap((service: Service) => service.owner ?? []),
+            ]),
+          ],
+          rows: { 'probe.read': ['you'] },
+        }),
       });
 
       invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
@@ -230,6 +233,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'rules.end-mandate': { mandate: 'man_4k2' },
     'log.export': { path: '/orchard.db' },
     'tasks.create': { name: 'Tidy the notes', brief: 'Tidy the garden notes.' },
+    'tasks.change': { taskID: 'task-1', name: 'Tidy the beds' },
     'tasks.message': { to: 'task-1', text: 'Start with the beans.' },
     'tasks.send': { to: 'task-1', text: 'Start with the beans.' },
     'tasks.stop': { taskID: 'task-1' },
