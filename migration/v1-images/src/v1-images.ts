@@ -16,6 +16,7 @@ import { FILE_SHORT_ID_PREFIX } from './constants.ts';
 import { readImageMismatches } from './read-image-mismatches.ts';
 import { readStagedImages } from './read-staged-images.ts';
 import { readStagedNames } from './read-staged-names.ts';
+import { readStagedQuotes } from './read-staged-quotes.ts';
 import { readV1ImagesSource } from './read-v1-images-source.ts';
 import type { ImagesPlan } from './types.ts';
 
@@ -119,6 +120,7 @@ async function readPlan(tx: ReadTransaction, log: EventLog, reads: PlanReads): P
     source,
     staged: await readStagedImages(tx, log, source, eventIDOf),
     names: await readStagedNames(tx, log, source.names, eventIDOf),
+    quotes: await readStagedQuotes(tx, log, source, eventIDOf),
     assistantID: reads.target.actors.assistantID,
     eventIDOf,
     newID: () => crypto.randomUUID(),

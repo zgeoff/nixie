@@ -28,6 +28,17 @@ export interface V1Mark {
   readonly imageID: string;
 }
 
+// A v1 call of a tool whose result gives back the name or the prompt of an image.
+export interface V1QuotingCall {
+  readonly sequence: number;
+
+  // the record of its result, or null when v1 kept none
+  readonly result: number | null;
+
+  // whether the call itself holds a name
+  readonly isNaming: boolean;
+}
+
 export interface V1ImagesSource {
   // in the order that v1 kept them
   readonly images: readonly V1Image[];
@@ -38,6 +49,7 @@ export interface V1ImagesSource {
   // each oldest first
   readonly names: readonly V1Mark[];
   readonly pins: readonly V1Mark[];
+  readonly quotingCalls: readonly V1QuotingCall[];
 }
 
 // What the staged history holds of one image. Its content is gone once v1 forgot it, or lost its key.

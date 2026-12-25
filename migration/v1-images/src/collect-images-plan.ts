@@ -10,6 +10,9 @@ export interface ImagesPlanInputs {
   // what the staged history holds of each image, and its newest name, by its v1 ID
   readonly staged: ReadonlyMap<string, StagedImage>;
   readonly names: ReadonlyMap<string, ImageImportName>;
+
+  // the v1 records that repeat the name or the prompt of each image, by its v1 ID
+  readonly quotes: ReadonlyMap<string, readonly number[]>;
   readonly assistantID: string;
 
   // the staged history event of each v1 record
@@ -64,6 +67,7 @@ export function collectImagesPlan(inputs: ImagesPlanInputs): ImagesPlan {
       quotingEventIDs: [
         ...(call === null ? [] : [call]),
         ...names.map((mark) => mark.sequence),
+        ...(inputs.quotes.get(image.imageID) ?? []),
       ].map((sequence) => inputs.eventIDOf(sequence)),
       name: inputs.names.get(image.imageID) ?? null,
       pinnedAtMs: image.isPinned ? (pin?.atMs ?? image.createdAtMs) : null,

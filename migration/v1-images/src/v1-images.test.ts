@@ -49,9 +49,18 @@ interface V1Named {
   readonly fate?: 'forgotten';
 }
 
+// A call of a tool that gives images back, with its result in the record after it.
+interface V1Asked {
+  readonly sequence: number;
+  readonly tool: string;
+  readonly input: Record<string, string>;
+  readonly result: Record<string, string | Record<string, string>[]>;
+}
+
 interface V1Contents {
   readonly images: readonly V1TestImage[];
   readonly names?: readonly V1Named[];
+  readonly asked?: readonly V1Asked[];
 
   // the v1 IDs of the code files that the import of code runs brought
   readonly codeFiles?: readonly string[];
@@ -65,9 +74,18 @@ interface V1Contents {
 // import activates.
 async function setupTest(contents: V1Contents) {
   const names = contents.names ?? [];
+  const asked = contents.asked ?? [];
 
   const v1 = createV1TestSource({
     records: [
+      ...asked.flatMap((call) => [
+        buildV1Record({
+          sequence: call.sequence,
+          kind: 'tool_called',
+          payload: JSON.stringify({ tool: call.tool }),
+        }),
+        buildV1Record({ sequence: call.sequence + 1, kind: 'tool_result', parent: call.sequence }),
+      ]),
       ...contents.images.flatMap((image) => [
         buildV1Record({ sequence: image.row.sequence - 1, kind: 'tool_called' }),
         buildV1Record({
@@ -216,6 +234,16 @@ async function setupTest(contents: V1Contents) {
         buildHistory(image.row.sequence, 'tool_result', buildResult(image)),
       ];
     }),
+    ...asked.flatMap((call) => [
+      buildHistory(call.sequence, 'tool_called', {
+        kind: 'present',
+        payload: { fields: { input: call.input }, payload: { tool: call.tool } },
+      }),
+      buildHistory(call.sequence + 1, 'tool_result', {
+        kind: 'present',
+        payload: { fields: { result: call.result }, payload: {} },
+      }),
+    ]),
     ...names.map((named) => {
       const content: ImportRecord['content'] =
         named.fate === 'forgotten'
@@ -609,6 +637,85 @@ test('it erases the v1 records of an image that you forget', async () => {
 
   expect(forgotten.kind).toBe('done');
   expect(left.map((payload) => payload.kind)).toStrictEqual(['erased', 'erased', 'erased']);
+});
+
+test('it erases each v1 call and result that repeats the name or prompt of an image you forget, and no other', async () => {
+  const content = await encodeTestPicture({ width: 8, height: 6 }, 'png');
+
+  const ctx = await setupTest({
+    images: [
+      {
+        row: {
+          imageID: 'heron00001',
+          uuid: 'uuid-heron',
+          sequence: 2,
+          source: 'draw',
+          size: '8x6',
+        },
+        content,
+        prompt: 'a heron',
+      },
+    ],
+    asked: [
+      {
+        sequence: 3,
+        tool: 'image.name',
+        input: { image: 'heron00001', name: 'Heron' },
+        result: { image: 'heron00001', name: 'Heron' },
+      },
+      {
+        sequence: 5,
+        tool: 'image.name',
+        input: { image: 'uuid-heron', name: 'Grey heron' },
+        result: { error: 'refused' },
+      },
+      {
+        sequence: 7,
+        tool: 'image.list',
+        input: {},
+        result: { images: [{ image: 'gate000001' }, { image: 'heron00001', prompt: 'a heron' }] },
+      },
+      {
+        sequence: 9,
+        tool: 'image.read',
+        input: { image: 'heron00001' },
+        result: { image: 'heron00001', prompt: 'a heron' },
+      },
+      {
+        sequence: 11,
+        tool: 'image.name',
+        input: { image: 'gate000001', name: 'Gate' },
+        result: { image: 'gate000001', name: 'Gate' },
+      },
+    ],
+  });
+
+  await ctx.runImport();
+
+  const nixie = await ctx.startNixie();
+
+  await nixie.forget('uuid-heron');
+
+  const left = await Promise.all(
+    [3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(async (sequence) => {
+      const read = await ctx.readHistory(sequence);
+
+      return [sequence, read.kind];
+    }),
+  );
+
+  expect(left).toStrictEqual([
+    [3, 'erased'],
+    [4, 'erased'],
+    [5, 'erased'],
+    [6, 'erased'],
+    [7, 'present'],
+    [8, 'erased'],
+    [9, 'present'],
+    [10, 'erased'],
+    [11, 'present'],
+    [12, 'present'],
+  ]);
 });
 
 test('it brings the picture of a code run, which goes when you forget its file', async () => {
