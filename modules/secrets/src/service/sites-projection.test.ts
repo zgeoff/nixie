@@ -53,7 +53,7 @@ async function setupTest() {
 
   const older = defineFeature<ServiceTables>()({
     name: 'secrets',
-    subjects: { secret: { shortIDPrefix: 'sec' } },
+    subjects: { secret: { shortIDPrefix: 'sec', forget: 'plain' } },
     migrations: [...stored.migrations, SITES_MIGRATION],
   });
 

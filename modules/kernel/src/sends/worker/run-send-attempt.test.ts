@@ -63,7 +63,11 @@ test('it maps a refusal error to refused, with when to try again', async () => {
     intent: z.object({ to: z.string() }),
     attempt: () =>
       Promise.reject(
-        new SendRefusedError('rate limited', { canClear: true, retryAfterMs: 90_000 }),
+        new SendRefusedError('rate limited', {
+          changed: 'nothing',
+          canClear: true,
+          retryAfterMs: 90_000,
+        }),
       ),
     retry: { kind: 'never' },
     record: () => Promise.resolve(),
@@ -111,6 +115,7 @@ test('it maps a needs-user error to held, with the sentence and the fields to as
     attempt: () =>
       Promise.reject(
         new NeedsUserError('garden asks: How deep?', {
+          changed: 'nothing',
           fields: [{ label: 'depth', edit: { path: ['depth'], kind: 'text' } }],
         }),
       ),

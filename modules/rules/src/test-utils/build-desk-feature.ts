@@ -19,7 +19,10 @@ const CHANGES = { changesData: true, undoable: false, widensAccess: false } as c
 export function buildDeskFeature(ports: DeskPorts) {
   const kit = defineFeature<object>()({
     name: 'desk',
-    subjects: { account: { shortIDPrefix: 'acc' }, line: { shortIDPrefix: 'lin' } },
+    subjects: {
+      account: { shortIDPrefix: 'acc', forget: 'plain' },
+      line: { shortIDPrefix: 'lin', forget: 'plain' },
+    },
     migrations: [],
   });
 
@@ -73,7 +76,12 @@ export function buildDeskFeature(ports: DeskPorts) {
     content: ['host'],
     pins: { x: 'any', y: 'any' },
     output: z.null(),
-    impact: (input) => ({ ...CHANGES, destinations: [{ kind: 'host', id: input.host }] }),
+    impact: (input) => ({
+      ...CHANGES,
+      destinations: [{ kind: 'host', id: input.host }],
+      uses: [],
+      price: 0,
+    }),
     describe: (input) => ({ sentence: `Click on ${input.host}`, fields: [] }),
     apply: (tx, input) => tx.send({ name: input.host }),
     send: {
@@ -109,6 +117,7 @@ export function buildDeskFeature(ports: DeskPorts) {
         { type: 'desk.account', id: input.from },
         ...(input.line === undefined ? [] : [{ type: 'desk.line', id: input.line } as const]),
       ],
+      price: 0,
     }),
     describe: (input) => ({
       sentence: `Send a mail to ${input.to}`,

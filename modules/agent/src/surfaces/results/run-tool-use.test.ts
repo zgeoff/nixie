@@ -20,7 +20,7 @@ function setupTest() {
     ) => {
       const kit = defineFeature<object>()({
         name: 'garden',
-        subjects: { plant: { shortIDPrefix: 'plt' } },
+        subjects: { plant: { shortIDPrefix: 'plt', forget: 'plain' } },
         migrations: [],
       });
 

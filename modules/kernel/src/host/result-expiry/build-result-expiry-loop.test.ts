@@ -20,7 +20,7 @@ import type { ActionID } from '../../types.ts';
 async function setupTest() {
   const kit = defineFeature<object>()({
     name: 'shed',
-    subjects: { log: { shortIDPrefix: 'shl' } },
+    subjects: { log: { shortIDPrefix: 'shl', forget: 'plain' } },
     migrations: [],
   });
 
@@ -44,13 +44,16 @@ async function setupTest() {
       undoable: false,
       destinations: [{ kind: 'service', id: 'test-shop' }],
       widensAccess: false,
+      uses: [],
+      price: 0,
     }),
     describe: () => ({ sentence: 'Order a rake.', fields: [] }),
     apply: (tx, input) => tx.send({ refusal: input.refusal }),
     send: {
       intent: z.object({ refusal: z.string() }),
       retry: { kind: 'with-key', windowMs: 60_000 },
-      attempt: (intent) => Promise.reject(new SendRefusedError(intent.refusal)),
+      attempt: (intent) =>
+        Promise.reject(new SendRefusedError(intent.refusal, { changed: 'nothing' })),
       record: () => Promise.resolve(),
     },
   });
@@ -121,6 +124,7 @@ async function setupTest() {
             target: { type: 'kernel.action', id },
           })),
           clear: { shelf: 'north' },
+          copies: [],
           payload: { text: 'the count said 3' },
         }),
       ),
@@ -130,7 +134,7 @@ async function setupTest() {
         tx.append({
           kind: 'shed.log-written',
           subject: tx.newSubject('shed.log'),
-          references: [{ role: 'copies', target: { type: 'kernel.action', id: actionID } }],
+          copies: [{ type: 'kernel.action', id: actionID }],
           clear: { shelf: 'north' },
           payload: { text: 'the count said 3' },
         }),

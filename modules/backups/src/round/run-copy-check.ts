@@ -46,7 +46,7 @@ export async function runCopyCheck(
       const subject = { type: BACKUP_SET_SUBJECT_TYPE, id: facts.lastPublished.setID } as const;
 
       await context.write((tx) =>
-        tx.append({ kind: 'backups.checked', subject, payload: { outcome, reason } }),
+        tx.append({ kind: 'backups.checked', subject, copies: [], payload: { outcome, reason } }),
       );
     }
 

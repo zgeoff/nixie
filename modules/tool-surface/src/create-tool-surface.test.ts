@@ -23,7 +23,10 @@ interface GardenTables {
 async function setupTest() {
   const kit = defineFeature<GardenTables>()({
     name: 'garden',
-    subjects: { plant: { shortIDPrefix: 'plt' }, bed: { shortIDPrefix: 'bed' } },
+    subjects: {
+      plant: { shortIDPrefix: 'plt', forget: 'plain' },
+      bed: { shortIDPrefix: 'bed', forget: 'plain' },
+    },
     migrations: [
       {
         name: 'create-notes',
@@ -55,7 +58,12 @@ async function setupTest() {
     apply: async (tx, input) => {
       const subject = tx.newSubject('garden.plant');
 
-      await tx.append({ kind: 'garden.planted', subject, payload: { name: input.name } });
+      await tx.append({
+        kind: 'garden.planted',
+        subject,
+        copies: [],
+        payload: { name: input.name },
+      });
 
       return done({ plantID: subject.id, plantedAtMs: input.plantedAtMs });
     },
@@ -69,7 +77,7 @@ async function setupTest() {
     apply: async (tx) => {
       const subject = tx.newSubject('garden.bed');
 
-      await tx.append({ kind: 'garden.bed-made', subject, payload: {} });
+      await tx.append({ kind: 'garden.bed-made', subject, copies: [], payload: {} });
 
       return done({ bedID: subject.id });
     },
@@ -130,7 +138,7 @@ async function setupTest() {
 
       const subject = tx.newSubject('garden.bed');
 
-      await tx.append({ kind: 'garden.bed-made', subject, payload: {} });
+      await tx.append({ kind: 'garden.bed-made', subject, copies: [], payload: {} });
 
       return done({
         kind: 'ran' as const,
@@ -220,6 +228,8 @@ async function setupTest() {
     impact: () => ({
       ...plain.impact(),
       destinations: [{ kind: 'service', id: 'test-service' }],
+      uses: [],
+      price: 0,
     }),
     input: z.strictObject({ text: z.string() }),
     output: z.strictObject({ queued: z.boolean() }),
@@ -229,7 +239,7 @@ async function setupTest() {
       intent: z.strictObject({ text: z.string() }),
       attempt: (intent) =>
         intent.text === 'Too long'
-          ? Promise.reject(new SendRefusedError('the club board is full'))
+          ? Promise.reject(new SendRefusedError('the club board is full', { changed: 'nothing' }))
           : Promise.resolve({ receipt: 'r-1' }),
       retry: { kind: 'never' },
       record: () => Promise.resolve(),
@@ -243,6 +253,8 @@ async function setupTest() {
     impact: () => ({
       ...plain.impact(),
       destinations: [{ kind: 'service', id: 'test-service' }],
+      uses: [],
+      price: 0,
     }),
     input: z.strictObject({ name: z.string() }),
     output: z.strictObject({ plantID: field.id('garden.plant'), entry: field.outsideText() }),
@@ -256,7 +268,7 @@ async function setupTest() {
         const subject = tx.newSubject('garden.plant');
 
         if (outcome.kind === 'done' && outcome.sent !== null) {
-          await tx.append({ kind: 'garden.planted', subject, payload: {} });
+          await tx.append({ kind: 'garden.planted', subject, copies: [], payload: {} });
         }
 
         return outcome.kind === 'done' && outcome.sent !== null
