@@ -21,6 +21,10 @@ moves, pins, retires, restores, forgets and exports facts there.
 - forget-everything: asks once more before it forgets all the facts.
 - export: "Export" saves a file from the browser. Can't be driven: the page says that it saved the
   file, and no command reads the download.
+- host: `nixie memory-show`, `memory-edit`, `memory-retire`, `memory-restore`, `memory-forget`,
+  `memory-pin` and `memory-unpin` do what an opened fact's buttons do, and
+  `nixie reset --only memories` forgets every fact. Can't be driven with `bun verify`, which has no
+  command that runs the nixie CLI.
 
 ## How a user reaches it
 
