@@ -56,23 +56,22 @@ revision 3 brings it back as the newest one.
 ## What changes from v1, and why
 
 - **It is no longer a module of its own.** v1 built one for any feature to use, and widgets are its
-  only user. The scopes that kept one user of the module from another's projects go with it.
+  only user. Give it a package once a second feature needs a folder of files with a history. The
+  scopes that kept one user of the module from another's projects go with it.
 - **Named pins are gone.** The only names in use were the newest revision and the published one.
   Wall screens keeps the number of the published revision.
 - **The manifest is part of the body.** v1 keeps it as a file, `widget.json`, whose path no edit may
-  touch.
+  touch. A revision in v2 is one body, so what belongs to it sits there.
 - **A file has no ID that survives a move.** v1 gives each file one, and widgets use it only within
   a single read.
+- **An edit that changes nothing adds no revision,** and returns the current one. v1 saves another.
+  In v2, [versions](../../architecture/settings-and-versions.md) keep only a real change.
+- **Forgetting an original takes its copy in a widget too.** v1 keeps the copy. In v2 a forget takes
+  what copies the thing it erases.
 
 Everything else stays. Three parts are easy to miss: an unchanged file is stored once across all
 revisions, both limits count every revision that is kept, and at a limit the edit is refused while
 the history stays.
-
-## Choices only you can make
-
-- **Should projects get a package of their own?** My pick is no: they stay inside wall screens until
-  a second feature needs a folder of files with a history. This page could then become a part of the
-  wall screens page. In v1 they are a module of their own.
 
 ## The detail a builder needs
 
@@ -96,7 +95,6 @@ type ProjectChange =
 type EditRefusal =
   | { kind: 'stale'; revision: number } // the current revision
   | { kind: 'missing' } // no such widget, or it was forgotten
-  | { kind: 'unchanged' }
   | { kind: 'no-original'; fileID: string } // a file to copy in that the asker can't open
   | { kind: 'invalid-path'; path: string }
   | { kind: 'no-file'; path: string } // a change to a path that isn't there

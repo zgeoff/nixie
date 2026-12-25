@@ -1649,7 +1649,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'reminders.forget',
     'rules.change',
     'rules.end-mandate',
-    'rules.grant-task',
+    'rules.grant',
     'rules.history',
     'rules.list',
     'rules.suggest',

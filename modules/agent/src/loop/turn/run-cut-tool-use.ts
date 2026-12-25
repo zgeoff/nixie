@@ -1,4 +1,5 @@
 import { CUT_ACTION_TEXT } from '../constants.ts';
+import { readIsInterrupted } from '../state/read-is-interrupted.ts';
 import { buildToolUse } from './build-tool-use.ts';
 import type { Step } from './pick-step.ts';
 import { readSentTools } from './read-sent-tools.ts';
@@ -33,10 +34,17 @@ export async function runCutToolUse(run: StepRun, cut: CutToolUse): Promise<Move
     return runKeyedToolUse(run, { turnID, ref, use });
   }
 
-  const startSeq = await run.ctx.read((tx) => tx.readHeadSeq());
-  const found = await run.thread.step.readKeyed(use);
+  const before = await run.ctx.read(async (tx) => ({
+    startSeq: await tx.readHeadSeq(),
+    isInterrupted: await readIsInterrupted(tx, run.thread.threadID, turnID),
+  }));
+
+  // A turn also stops at its limit or at another run, and only the user's interrupt aborts its uses.
+  const signal = before.isInterrupted ? AbortSignal.abort() : use.signal;
+
+  const found = await run.thread.step.readKeyed({ ...use, signal });
 
   return found === null
     ? runSkippedToolUse(run, turnID, ref, cut.stop)
-    : writeKeyedEnd(run, { turnID, ref, used: found, startSeq });
+    : writeKeyedEnd(run, { turnID, ref, used: found, startSeq: before.startSeq });
 }

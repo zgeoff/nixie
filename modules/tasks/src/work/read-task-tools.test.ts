@@ -17,6 +17,7 @@ test('it refuses a list that holds a tool of tasks, so no task creates a task', 
     findPrice: () => Promise.resolve(0),
     hasPrices: () => Promise.resolve(true),
     wakeLimit: 20,
+    rules: null,
   };
 
   expect(() => readTaskTools({ options })).toThrow('tasks_create');

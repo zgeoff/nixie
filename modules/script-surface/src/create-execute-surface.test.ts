@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { agent, createModelWords } from '@heynixie/agent';
-import type { GateDecision, ToolOutcome, ToolStep, ToolUse } from '@heynixie/agent';
+import type { GateDecision, ToolOutcome, ToolSpec, ToolStep, ToolUse } from '@heynixie/agent';
 import { createSurfaceHost, openSurfaces } from '@heynixie/agent/test-utils';
 import type { Actor } from '@heynixie/kernel';
 import {
@@ -29,7 +29,9 @@ async function setupTest() {
   const engine = await openTestProcess();
 
   const runtime = createFakeRuntime();
-  const place = { zone: 'Australia/Sydney' };
+
+  // isSleepOver: each sleep of the surface ends at once, while no worker's does.
+  const place = { zone: 'Australia/Sydney', isSleepOver: false };
   const planted: string[] = [];
   const fetched: string[] = [];
 
@@ -63,7 +65,11 @@ async function setupTest() {
 
     // Another tool that the turn uses, and what it then saw.
     other: string | null;
-    seen: { readonly tools: readonly string[]; readonly other: ToolOutcome } | null;
+    seen: {
+      readonly tools: readonly string[];
+      readonly catalog: ToolSpec['catalog'];
+      readonly other: ToolOutcome;
+    } | null;
   } = {
     uses: [],
     signal: new AbortController().signal,
@@ -121,7 +127,8 @@ async function setupTest() {
       },
       clock: {
         now: () => running.host.clock.now(),
-        sleep: (...args) => running.host.clock.sleep(...args),
+        sleep: (...args) =>
+          place.isSleepOver ? Promise.resolve() : running.host.clock.sleep(...args),
       },
       listHiddenOperations: () => ['yard.dig'],
       log: () => {},
@@ -138,6 +145,13 @@ async function setupTest() {
         { ...host, clock: running.host.clock },
         {
           ownerName: 'your human',
+          startsLoaded: ['shed.look'],
+          toolWording: {
+            'shed.look': {
+              description: 'Says when the shed was open. To plant a seed, use seeds_sow.',
+            },
+            'yard.plant': { name: 'seeds_sow' },
+          },
           gate: (query) => Promise.resolve(gate.decide(query.operation)),
         },
         [execute.surface],
@@ -174,6 +188,7 @@ async function setupTest() {
 
           turns.seen = {
             tools: list.loaded.map((tool) => tool.name),
+            catalog: list.loaded.find((tool) => tool.name === 'execute')?.catalog,
             other: await surface.use(buildUse(turns.other, 'other', {})),
           };
         }
@@ -228,6 +243,7 @@ async function setupTest() {
       model: { readModel: () => Promise.reject(new Error('no thread here has a model')) },
       scrubber: { scrubText: (text) => text, scanText: () => null },
       watchedThreadID: 'home',
+      startsLoaded: ['shed.look'],
       surfaces: [execute.surface],
       readContext: () => Promise.resolve([]),
       words,
@@ -416,6 +432,13 @@ async function setupTest() {
       current.parts = createParts();
 
       running.host = await running.host.restart(current.parts.features, current.parts.services);
+
+      bindWords();
+    },
+    crash: async () => {
+      current.parts = createParts();
+
+      running.host = await running.host.crash(current.parts.features, current.parts.services);
 
       bindWords();
     },
@@ -750,6 +773,91 @@ test('it stops the script and closes its card when the user interrupts the turn'
   });
 });
 
+test('it stops the script of an interrupted turn when nixie restarts before the stop is stored', async () => {
+  const ctx = await setupTest();
+
+  const turn = new AbortController();
+
+  ctx.turns.signal = turn.signal;
+  ctx.outside.fetch = () => new Promise(() => {});
+
+  const replaying = ctx.pauseAt('replay');
+
+  await ctx.run(["await nixie.yard.fetch({ page: 'slow' })"]);
+
+  await replaying;
+
+  turn.abort();
+
+  await ctx.settle();
+  await ctx.crash();
+  await ctx.settle();
+
+  ctx.advance(1000);
+
+  await ctx.settle();
+
+  const [script] = await ctx.readScripts();
+
+  expect(script?.state).toBe('stopped');
+});
+
+test('it goes on with the script when nixie restarts while a turn waits for it', async () => {
+  const ctx = await setupTest();
+
+  const replaying = ctx.pauseAt('replay');
+
+  await ctx.run(["return nixie.yard.fetch({ page: 'news' })"]);
+
+  await replaying;
+
+  await ctx.crash();
+
+  const outcome = await ctx.waitForOutcome();
+
+  expect(outcome).toMatchObject({ kind: 'done', text: expect.stringContaining('the page news') });
+});
+
+test('it ends the call of an interrupted turn while nixie can store no stop', async () => {
+  const ctx = await setupTest();
+
+  const turn = new AbortController();
+
+  ctx.turns.signal = turn.signal;
+
+  const replaying = Promise.withResolvers<void>();
+  const goOn = Promise.withResolvers<void>();
+
+  ctx.moments.at = async (moment) => {
+    if (moment === 'replay') {
+      replaying.resolve();
+
+      await goOn.promise;
+    }
+  };
+
+  await ctx.run(['return 1']);
+
+  await replaying.promise;
+
+  ctx.turns.uses = [];
+  ctx.place.isSleepOver = true;
+
+  turn.abort();
+
+  const outcome = await ctx.waitForOutcome();
+  const [script] = await ctx.readScripts();
+
+  goOn.resolve();
+
+  await ctx.settle();
+
+  expect({ kind: outcome.kind, state: script?.state }).toStrictEqual({
+    kind: 'interrupted',
+    state: 'open',
+  });
+});
+
 test('it starts nothing more once the user has interrupted the turn', async () => {
   const ctx = await setupTest();
 
@@ -776,13 +884,15 @@ test('it starts nothing more once the user has interrupted the turn', async () =
 
   await replaying.promise;
 
-  turn.abort();
-
-  const outcome = await ctx.waitForOutcome();
-
   ctx.turns.uses = [];
 
+  turn.abort();
+
+  await ctx.settle();
+
   goOn.resolve();
+
+  const outcome = await ctx.waitForOutcome();
 
   await ctx.settle();
 
@@ -821,9 +931,11 @@ test('it calls off an action that the rules still judge when the user interrupts
 
   turn.abort();
 
-  const outcome = await ctx.waitForOutcome();
+  await ctx.settle();
 
   goOn.resolve();
+
+  const outcome = await ctx.waitForOutcome();
 
   await ctx.settle();
 
@@ -1669,10 +1781,42 @@ test('it gives the model execute and the two tools for what it starts, and point
 
   expect(seen).toStrictEqual({
     tools: ['execute', 'execute_result', 'execute_stop'],
+    catalog: expect.any(Object),
     other: expect.objectContaining({
       kind: 'invalid',
       text: 'You have no tool named shed_look. Call it from a script, with execute.',
     }),
+  });
+});
+
+test('it shows what starts loaded with the names a script passes and the words of its regular tool, names the rest, and leaves out what the thread may not use', async () => {
+  const ctx = await setupTest();
+
+  ctx.table.bench = ['yard.plant', 'yard.dig', 'shed.look', 'shed.open-door', 'scripts.run'];
+  ctx.turns.other = 'shed_look';
+
+  await ctx.run([]);
+
+  const seen = await waitFor(() => {
+    invariant(ctx.turns.seen !== null, 'the turn has not run yet');
+
+    return ctx.turns.seen;
+  });
+
+  expect(seen.catalog).toStrictEqual({
+    names: ['nixie.shed.look', 'nixie.shed.openDoor', 'nixie.yard.plant'],
+    text: [
+      'You may call these functions, by area, each with its input and what it returns.',
+      '',
+      'await nixie.scripts.help({ area }) gives every function of an area, with each field and what it returns.',
+      '',
+      'shed:',
+      'nixie.shed.look({ at?: string }): { openedAt: string } — Says when the shed was open. To plant a seed, use nixie.yard.plant.',
+      'Help has more: nixie.shed.openDoor.',
+      '',
+      'These areas have functions too. Call nixie.scripts.help for an area before you call one of its functions:',
+      'yard:',
+    ].join('\n'),
   });
 });
 
