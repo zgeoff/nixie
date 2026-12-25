@@ -99,6 +99,7 @@ export const WORK_MIGRATIONS: readonly Migration[] = [
           limit_meter IN ('turns', 'dollars', 'unpriced', 'no-price', 'limits-damaged')
         ),
         reply_event_id TEXT,
+        report_event_id TEXT,
         failure_event_id TEXT,
         opened_seq INTEGER NOT NULL,
         opened_at_ms INTEGER NOT NULL,

@@ -1848,7 +1848,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "ad6feb169cf0",
+          "digest": "41737525dd90",
           "steps": [6]
         },
         {
@@ -2591,6 +2591,71 @@
           "thread": "task",
           "part": "the tool screens_read",
           "digest": "52cfefffa9fc",
+          "steps": [6]
+        }
+      ]
+    },
+    {
+      "what": "v2 always offers the tools that list, read, message and stop a coding session, where v1 offers its coding tools only with a coding service set up. The tools that start, steer, watch and find sessions wait for a service in v2 too",
+      "why": {
+        "kind": "choice",
+        "choice": "The design of the coding sessions hides, until a service is connected, only the tools that nobody but a thread may call"
+      },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool coding_list",
+          "digest": "35651fbbb5c7",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool coding_list",
+          "digest": "35651fbbb5c7",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool coding_message",
+          "digest": "f6c40e931f8e",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool coding_message",
+          "digest": "f6c40e931f8e",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool coding_read",
+          "digest": "0230a8c7e057",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool coding_read",
+          "digest": "0230a8c7e057",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool coding_stop",
+          "digest": "837d18098ae1",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool coding_stop",
+          "digest": "837d18098ae1",
           "steps": [6]
         }
       ]

@@ -11,13 +11,10 @@ export const storedActions = z.array(z.object({ name: text, source }));
 export const storedMeters = z.object({ turns: count.nullable(), dollars: count.nullable() });
 const storedUseLimit = z.object({ type: text, in: z.array(text) });
 
-// All that a task was given and told beside its words, as its events and its row keep it.
+// All that a task was given and told beside its words and its places, as its events and its row keep it.
 export const storedDefinition = z.object({
   // null for all that a task may hold.
   actions: storedActions.nullable(),
-
-  // Where its tools may send, each in the one form that rules compare.
-  places: z.array(text),
   context: z.object({ persona: flag, memory: flag }),
 
   // Each null meter takes the user's default as a run opens.
@@ -40,5 +37,11 @@ export const storedDefinition = z.object({
 });
 
 export type TaskDefinition = z.infer<typeof storedDefinition>;
+
+export interface WholeDefinition extends TaskDefinition {
+  // Where its tools may send, each in the one form that rules compare. Only the sealed part of an event
+  // keeps them.
+  places: string[];
+}
 
 export type ReportMode = z.infer<typeof reportMode>;

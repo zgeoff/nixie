@@ -1,7 +1,7 @@
 import { expect, expectTypeOf, test } from 'bun:test';
 import { seedStaleProjections } from '@heynixie/events/test-utils';
 import { defineFeature } from '@heynixie/kernel';
-import type { Actor, Ruling, SubjectRef, WriteTx } from '@heynixie/kernel';
+import type { Actor, Ruling, SubjectID, SubjectRef, WriteTx } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { match } from 'ts-pattern';
@@ -685,10 +685,14 @@ test('it words a message with the formatWords of its type, from the value as a m
   expect(words).toBe('water the peas, due Tuesday at 9:00');
 });
 
-test('it hands formatWords the value as a model reads it, with a number as text too', () => {
-  expectTypeOf<Shown<{ dueAtMs: number; tags: string[] }>>().toEqualTypeOf<{
+test('it hands formatWords the value as a model reads it, with a number and an ID as text too', () => {
+  expectTypeOf<
+    Shown<{ dueAtMs: number; tags: string[]; bedID: SubjectID<'yard.bed'>; state: 'dug' | 'sown' }>
+  >().toEqualTypeOf<{
     readonly dueAtMs: number | string;
     readonly tags: readonly string[];
+    readonly bedID: string;
+    readonly state: 'dug' | 'sown';
   }>();
 });
 

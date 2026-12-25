@@ -1,5 +1,5 @@
 import { pickTaskAccounts } from '../choice/pick-task-accounts.ts';
-import type { TaskDefinition } from '../state/stored-definition.ts';
+import type { WholeDefinition } from '../state/stored-definition.ts';
 import { buildNewDefinition } from './build-new-definition.ts';
 import type { AskedSettings, SettingFacts } from './types.ts';
 
@@ -10,7 +10,7 @@ export function buildCreatedDefinition(
   asked: Pick<AskedSettings, 'startsOn'>,
   facts: Pick<SettingFacts, 'accounts' | 'onlyUses'>,
   askedAtMs: number,
-): TaskDefinition {
+): WholeDefinition {
   const known = facts.accounts.filter((account) => account.connectedAtMs <= askedAtMs);
   const accounts = pickTaskAccounts(null, known, facts.onlyUses);
 

@@ -11,6 +11,7 @@ import { passedView } from '../passed/passed-view.ts';
 import { readPassed } from '../passed/read-passed.ts';
 import { parseDefinitionWords } from '../state/parse-definition-words.ts';
 import { readTask } from '../state/read-task.ts';
+import { readWholeTask } from '../state/read-whole-task.ts';
 import { reportMode, storedMeters } from '../state/stored-definition.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
 import { readTaskView } from '../view/read-task-view.ts';
@@ -24,8 +25,8 @@ const PASSED_MOST = 20;
 const names = z.array(z.string());
 
 const readTaskOutput = taskView.extend({
-  // null once forgotten.
-  brief: z.string().nullable(),
+  // null once forgotten. Another task can have written it, so a surface marks it.
+  brief: field.outsideText().nullable(),
   when: field.trigger().nullable(),
 
   // What it was given by name, or null for everything a task may use.
@@ -93,8 +94,9 @@ export function buildReadTask(
       });
 
       const unread = await readUnread(tx, task.task_id);
+      const whole = await readWholeTask(tx, task);
 
-      const definition = task.definition;
+      const definition = whole.definition;
 
       return done({
         ...view,

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import type { TaskDefinition } from '../state/stored-definition.ts';
-import { buildMockDefinition } from '../test-utils/build-mock-definition.ts';
+import type { WholeDefinition } from '../state/stored-definition.ts';
+import { buildMockWholeDefinition } from '../test-utils/build-mock-whole-definition.ts';
 import { isGivenMore } from './is-given-more.ts';
 
 function setupTest() {
@@ -23,7 +23,7 @@ function setupTest() {
 
   const isListMore = (...lists: readonly [readonly string[] | null, readonly string[] | null]) => {
     const [had, has] = lists.map((names) =>
-      buildMockDefinition({
+      buildMockWholeDefinition({
         actions: names?.map((name) => ({ name, source: 'nixie' as const })) ?? null,
       }),
     );
@@ -46,7 +46,7 @@ test.each<[string, readonly string[] | null, readonly string[] | null, boolean]>
   expect(ctx.isListMore(before, after)).toBe(isMore);
 });
 
-test.each<[string, Partial<TaskDefinition>, Partial<TaskDefinition>, boolean]>([
+test.each<[string, Partial<WholeDefinition>, Partial<WholeDefinition>, boolean]>([
   ['a tool that is away', {}, { actions: [{ name: 'pond.fill', source: 'server' }] }, true],
   ['another trigger', {}, { actions: [{ name: 'mail.arrived', source: 'trigger' }] }, false],
   ['the memory', {}, { context: { persona: true, memory: true } }, true],
@@ -57,9 +57,9 @@ test.each<[string, Partial<TaskDefinition>, Partial<TaskDefinition>, boolean]>([
 ])('it reads whether %s gives a task with a list more', (_title, before, after, isMore) => {
   const ctx = setupTest();
   const listed = { actions: [{ name: 'shed.dig', source: 'nixie' as const }] };
-  const had = buildMockDefinition({ ...listed, ...before });
+  const had = buildMockWholeDefinition({ ...listed, ...before });
 
-  const has = buildMockDefinition({
+  const has = buildMockWholeDefinition({
     ...listed,
     ...after,
     actions: [...listed.actions, ...(after.actions ?? [])],

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -50,6 +51,7 @@ export function TaskPage(props: TaskPageProps): ReactNode {
           The task is forgotten.
           {forgotten.mayLeaveQuotes ? ` ${DAMAGED_MAY_LEAVE_QUOTES_TEXT}` : null}
         </p>
+        <AfterForgetLines />
         <Link className={pageStyles.link} to="/tasks">
           Back to the tasks
         </Link>

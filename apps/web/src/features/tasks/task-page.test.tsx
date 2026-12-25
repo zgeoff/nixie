@@ -80,7 +80,13 @@ function setupTest(task: WholeTask) {
             <TaskPage taskID="task-1" threadID={threadID} />
           </UnsentProvider>
         </LiveProvider>,
-        { nixie: stub.nixie, modules: [tasksModule] },
+        {
+          nixie: stub.nixie,
+          modules: [
+            tasksModule,
+            { name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> },
+          ],
+        },
       ),
   };
 }
@@ -226,6 +232,34 @@ test('it says what a forget takes with it before you confirm', async () => {
   expect(asked).toHaveTextContent(
     /It stops first, and nothing starts it again\..*Its brief, everything it read and said, and its reports go/u,
   );
+});
+
+test('it shows what each module says under a forget once the task is forgotten', async () => {
+  const ctx = setupTest(buildMockWholeTask());
+
+  ctx.stub.updateValue('tasks.forget', { kind: 'forgotten' });
+
+  const rendered = ctx.render();
+
+  const ask = await rendered.findByRole('button', { name: 'Forget' });
+
+  await ctx.user.click(ask);
+
+  const forget = rendered.getByRole('button', { name: 'Forget for good' });
+
+  await waitFor(() => {
+    expect(forget).toBeEnabled();
+  });
+
+  const early = rendered.queryByText('The shed keeps a copy for a week.');
+
+  await ctx.user.click(forget);
+
+  const line = await rendered.findByText('The shed keeps a copy for a week.');
+
+  expect(early).toBeNull();
+  expect(line).toBeInTheDocument();
+  expect(rendered.getByRole('status')).toHaveTextContent('The task is forgotten.');
 });
 
 test('it posts what you write to the task, and says when the task reads it later', async () => {

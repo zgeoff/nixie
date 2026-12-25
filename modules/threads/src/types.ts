@@ -51,11 +51,13 @@ export interface MessageWords<V = unknown> {
 // A value as a model reads it: an ID and a time are text by then.
 export type Shown<V> = V extends number
   ? number | string
-  : V extends readonly (infer Entry)[]
-    ? readonly Shown<Entry>[]
-    : V extends object
-      ? { readonly [Key in keyof V]: Shown<V[Key]> }
-      : V;
+  : V extends string & z.$brand
+    ? string
+    : V extends readonly (infer Entry)[]
+      ? readonly Shown<Entry>[]
+      : V extends object
+        ? { readonly [Key in keyof V]: Shown<V[Key]> }
+        : V;
 
 // What a kind of message says, as a value with a schema, like an operation's output.
 export interface MessageType<V = unknown> extends Omit<MessageWords<V>, 'pickShownAs'> {

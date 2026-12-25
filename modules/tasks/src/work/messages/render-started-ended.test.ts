@@ -7,6 +7,10 @@ test.each([
     'The task "Prune roses", which you started, finished and said nothing.',
   ],
   [
+    { name: 'Prune roses', state: 'reported' as const, reason: null },
+    'The task "Prune roses", which you started, finished, and its report stays on its own page.',
+  ],
+  [
     { name: 'Prune roses', state: 'ended' as const, reason: 'Winter came.' },
     'The task "Prune roses", which you started, ended itself: Winter came.',
   ],

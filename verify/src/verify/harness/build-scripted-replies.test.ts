@@ -483,7 +483,9 @@ test('it makes the calls as one task before its reply, and answers no other thre
     {
       text: 'I wait.',
       as: 'Tide tables',
-      calls: [{ name: 'tasks_message', input: { to: 'conversation', text: 'Which harbour?' } }],
+      toolCalls: {
+        calls: [{ name: 'tasks_message', input: { to: 'conversation', text: 'Which harbour?' } }],
+      },
     },
     { nowMs: () => 0 },
   );
@@ -501,6 +503,11 @@ test('it makes the calls as one task before its reply, and answers no other thre
       other: reply.when?.(other),
     })),
   ).toStrictEqual([
+    {
+      reply: { name: 'tool_search', input: { query: 'tasks_message', limit: 1 } },
+      own: true,
+      other: false,
+    },
     {
       reply: {
         name: 'tasks_message',

@@ -1849,6 +1849,43 @@ test("it starts no turn on a file the conversation's model sends, and shows you 
   });
 });
 
+test('it gives a task a skill that comes with nixie, and lets it wait for a screen', async () => {
+  const ctx = await setupTest([
+    {
+      toolUses: [{ name: 'skills_read', input: { name: 'screens:widgets' } }],
+      when: (request) => request.system.includes('Compare kettles'),
+    },
+    { text: 'Compared.', when: (request) => request.system.includes('Compare kettles') },
+  ]);
+
+  await ctx.createTask({
+    name: 'Compare kettles',
+    brief: 'Show three kettles in a widget.',
+    skills: ['screens:widgets'],
+    report: 'none',
+  });
+
+  await ctx.createTask({
+    name: 'Watch the hall',
+    brief: 'Say that the hall went dark.',
+    when: { on: 'screens.changed', match: { to: 'offline' } },
+  });
+
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(2);
+  });
+
+  const watching = await ctx.readTask('Watch the hall');
+
+  expect({
+    results: ctx.readResultTexts(ctx.readTaskRequests()[1]),
+    startsWhen: watching?.startsWhen,
+  }).toStrictEqual({
+    results: [expect.stringContaining('Use `window.nixie` inside the page of a widget.')],
+    startsWhen: 'any screen goes offline',
+  });
+});
+
 test('it shows a task the skills it names alone, and lets it read those and no other', async () => {
   const ctx = await setupTest([
     {

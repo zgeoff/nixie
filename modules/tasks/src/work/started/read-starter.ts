@@ -6,6 +6,7 @@ import { findTaskID } from '../state/find-task-id.ts';
 import { parseDefinition } from '../state/parse-definition.ts';
 import { readRun } from '../state/read-run.ts';
 import { readTask } from '../state/read-task.ts';
+import { readWholeTask } from '../state/read-whole-task.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
 import { collectUncoveredPlaces } from './collect-uncovered-places.ts';
 import { pickHeldByBoth } from './pick-held-by-both.ts';
@@ -19,7 +20,7 @@ export interface Starter {
 // The task that an action works for, which its cause names first, with what it may give another. null
 // for you and for the conversation, which start tasks with no task between.
 export async function readStarter(
-  tx: Pick<ReadTx<TasksScope>, 'db'>,
+  tx: ReadTx<TasksScope>,
   parts: Pick<TaskParts, 'options'>,
   cause: ActionOrigin['cause'],
 ): Promise<Starter | null> {
@@ -36,11 +37,21 @@ export async function readStarter(
 
   invariant(task !== null, 'a task that acts has not been forgotten');
 
-  const now = task.definition;
-  const began = run === null ? now : parseDefinition(run.definition);
+  const now = await readWholeTask(tx, task);
+
+  const began =
+    run === null
+      ? now
+      : await readWholeTask(tx, {
+          ...task,
+          definition_event_id: run.definition_event_id,
+          definition: parseDefinition(run.definition),
+        });
 
   return {
     task,
-    holds: pickHeldByBoth(began, now, (asked, had) => collectUncoveredPlaces(parts, asked, had)),
+    holds: pickHeldByBoth(began.definition, now.definition, (asked, had) =>
+      collectUncoveredPlaces(parts, asked, had),
+    ),
   };
 }

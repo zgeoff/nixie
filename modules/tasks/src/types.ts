@@ -104,6 +104,9 @@ export interface TaskRunRow {
   limit_meter: RunMeter | null;
   reply_event_id: string | null;
 
+  // The reply that it last reported, or null before it reports. A reply after that is no report yet.
+  report_event_id: string | null;
+
   // The event that says why it failed, or null.
   failure_event_id: string | null;
   opened_seq: number;
@@ -129,7 +132,7 @@ export interface TaskRunRow {
 // How a task ended. ended: it ended itself. skipped: its only time came while it was held.
 export type TaskEndState = 'done' | 'failed' | 'stopped' | 'ended' | 'skipped';
 
-type RunOutcome = 'done' | 'failed' | 'stopped';
+export type RunOutcome = 'done' | 'failed' | 'stopped';
 
 // no-price: the run has a dollar limit, and its model has no price to count with. limits-damaged: the
 // user's stored limits can't be read.

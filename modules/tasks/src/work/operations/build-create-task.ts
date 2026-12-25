@@ -27,6 +27,7 @@ import { readTaskTools } from '../read-task-tools.ts';
 import { writeFirstThread } from '../runs/write-first-thread.ts';
 import { readNamedTask } from '../state/read-named-task.ts';
 import { readTask } from '../state/read-task.ts';
+import { storedDefinition } from '../state/stored-definition.ts';
 import { readWhenText } from '../triggers/read-when-text.ts';
 import { writeTaskWait } from '../triggers/write-task-wait.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
@@ -213,7 +214,8 @@ async function writePlanned(
 
   await writeFirstThread(tx, parts, task);
 
-  // An import brings the rules of a task over with it, so nixie asks for none.
+  // What the user's rules don't cover of an imported task asks, as it did before. The first change that
+  // gives it more asks for all of it.
   const rules = carriedID === null ? await writeOffer(tx, parts, task, cause) : null;
 
   return { kind: 'written', task, rules };
@@ -235,12 +237,16 @@ async function writeCreated(
     subject,
     clear: {
       isOngoing: input.ongoing === true,
-      definition: { ...plan.definition },
-      covered: carriedID === null ? null : { ...plan.definition },
+      definition: storedDefinition.parse(plan.definition),
       startedBy: plan.starter?.task_id ?? null,
     },
     copies: [],
-    payload: { name: input.name, brief: input.brief, when: toStoredWhen(input.when) },
+    payload: {
+      name: input.name,
+      brief: input.brief,
+      when: toStoredWhen(input.when),
+      places: [...plan.definition.places],
+    },
   });
 
   const task = await readTask(tx, subject.id);

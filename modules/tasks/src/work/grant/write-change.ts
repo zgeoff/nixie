@@ -9,6 +9,7 @@ import { readTaskTools } from '../read-task-tools.ts';
 import { collectUncoveredPlaces } from '../started/collect-uncovered-places.ts';
 import type { TaskParts } from '../types.ts';
 import { isRunAgain } from './is-run-again.ts';
+import { pickStillCovered } from './pick-still-covered.ts';
 import type { OfferedRules } from './to-offered-rules.ts';
 import { writeOffer } from './write-offer.ts';
 import { writeRulesSettled } from './write-rules-settled.ts';
@@ -46,11 +47,14 @@ export async function writeChange(
   const before = change.task;
   const wasRunAgain = isRunAgain(before);
 
+  const collectWider = (asked: readonly string[], had: readonly string[]) =>
+    collectUncoveredPlaces(parts, asked, had);
+
   const isMore =
     isGivenMore(before.definition, change.definition, {
       tools: readTaskTools(parts),
       settingTools: parts.options.settingTools,
-      collectWiderPlaces: (asked, had) => collectUncoveredPlaces(parts, asked, had),
+      collectWiderPlaces: collectWider,
     }) ||
     (!wasRunAgain && change.definition.startsOn !== null);
 
@@ -61,7 +65,11 @@ export async function writeChange(
   const uncovered =
     isMore && wasRunAgain ? await writeOffer(tx, parts, before, change.cause) : null;
 
-  const covered = isMore && wasRunAgain && uncovered === null ? before.definition : before.covered;
+  const wasCovered =
+    isMore && wasRunAgain && uncovered === null ? before.definition : before.covered;
+
+  const covered =
+    wasCovered === null ? null : pickStillCovered(wasCovered, change.definition, collectWider);
 
   const changed = await writeTaskChanged(tx, parts, { ...change, covered });
 

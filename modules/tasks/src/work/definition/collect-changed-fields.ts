@@ -1,4 +1,4 @@
-import type { TaskDefinition } from '../state/stored-definition.ts';
+import type { WholeDefinition } from '../state/stored-definition.ts';
 import type { ChangedField } from './types.ts';
 
 const FIELDS = [
@@ -17,8 +17,8 @@ const FIELDS = [
 
 // Which parts of what a task was given differ, its trigger apart, whatever order each list is in.
 export function collectChangedFields(
-  before: TaskDefinition,
-  after: TaskDefinition,
+  before: WholeDefinition,
+  after: WholeDefinition,
 ): ChangedField[] {
   const earlier = toFieldTexts(before);
   const later = toFieldTexts(after);
@@ -27,7 +27,7 @@ export function collectChangedFields(
 }
 
 function toFieldTexts(
-  definition: TaskDefinition,
+  definition: WholeDefinition,
 ): Readonly<Record<(typeof FIELDS)[number], string>> {
   return {
     actions: toSortedText(definition.actions?.map((action) => action.name)),

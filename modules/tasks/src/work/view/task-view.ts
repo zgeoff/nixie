@@ -32,8 +32,8 @@ export const taskView = z.object({
   taskID: field.id('tasks.task'),
   name: z.string().nullable(),
 
-  // The start of the brief, on one line.
-  about: z.string().nullable(),
+  // The start of the brief, on one line. Another task can have written it, so a surface marks it.
+  about: field.outsideText().nullable(),
   isOngoing: z.boolean(),
   state: taskStatus,
 

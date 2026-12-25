@@ -107,6 +107,9 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
   // What each request of a task costs, or null while its model has no price.
   const prices: { dollarsEach: number | null } = { dollarsEach: 0 };
+
+  // The ID that the task created next brings over from an earlier system, or null outside an import.
+  const carried: { taskID: string | null } = { taskID: null };
   let facts: Facts = { outage: null };
   const readZone = () => Promise.resolve(zone.name);
 
@@ -176,6 +179,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       listModels: () => Promise.resolve(taskModels),
       accounts: { types: ['mail.account'], list: () => Promise.resolve(accounts) },
       readPassed: time.readPassed,
+      readCarriedTaskID: () => carried.taskID,
       listTools: () => listTestTaskTools(columns.get('tasks') ?? [], market),
       renderSystem: (_wired, task) => Promise.resolve(`You are the task "${task.name}".`),
       time: TIME_OPERATIONS,
@@ -383,6 +387,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     requests: scripted.requests,
     model,
     prices,
+    carried,
     taskModels,
     accounts,
     parcels: post,

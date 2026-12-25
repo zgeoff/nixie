@@ -6,6 +6,7 @@ import { readAnsweredAsks } from '../asks/read-answered-asks.ts';
 import { writeAsksClosed } from '../asks/write-asks-closed.ts';
 import { TASK_KINDS } from '../constants.ts';
 import type { EndedAs } from '../messages/ended-as.ts';
+import { renderEndedLine } from '../messages/render-ended-line.ts';
 import { renderStartedEnded } from '../messages/render-started-ended.ts';
 import { renderStartedFailed } from '../messages/render-started-failed.ts';
 import { writeTaskWoken } from '../messages/write-task-woken.ts';
@@ -62,9 +63,11 @@ export async function writeStarterTold(
     return;
   }
 
-  // An ongoing task that ends a run with nothing to say can still answer in the next one.
+  // An ongoing task that ends a run without its words can still answer in the next one.
   const isAnswerDue =
-    told.news.kind === 'ended' && told.news.state === 'finished' && task.is_ongoing === 1;
+    told.news.kind === 'ended' &&
+    (told.news.state === 'finished' || told.news.state === 'reported') &&
+    task.is_ongoing === 1;
 
   const asks = isAnswerDue
     ? []
@@ -102,7 +105,12 @@ export async function writeStarterTold(
     .with({ kind: 'ended' }, (news) =>
       parts.messages.deliver(tx.wired, threadID, 'startedEnded', {
         ...delivery,
-        value: { name: news.name, state: news.state, reason: news.reason },
+        value: {
+          name: news.name,
+          state: news.state,
+          reason: news.reason,
+          text: renderEndedLine(news),
+        },
       }),
     )
     .exhaustive();

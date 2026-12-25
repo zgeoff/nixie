@@ -11,8 +11,8 @@ user can read, message, change, limit and stop it on its own page.
   its next start" lists what a one-off was sent between its starts. "Change" opens a form.
 - past-start: `/tasks/<ID>?thread=<thread ID>` shows one past start of a one-off, with a link to the
   newest.
-- past-runs: `/tasks/ended` lists the runs that ended, and the start times that came late or were
-  skipped, each with why.
+- past-runs: `/tasks/ended` lists the task runs that ended, and the start times that came late or
+  were skipped, each with why.
 - report: a task's report comes into the conversation. The report of a task that a time started
   waits there for the user's next message.
 - card: one card asks for all that a task on a trigger, or an ongoing one, may do without asking
@@ -32,8 +32,7 @@ user can read, message, change, limit and stop it on its own page.
   no scripted reply opens one.
 - fresh-reader: a task starts with no persona. Can't be driven: a read of what it was sent, because
   `model input` reads only the newest request.
-- interrupt: "Interrupt" ends the turn that works. Can't be driven: the scripted model answers
-  before the button can be pressed.
+- interrupt: "Interrupt" ends the turn that works, and the task waits for the user's next message.
 - lapse: a card nobody answers lapses after 14 days, and the task goes on asking. Move the clock a
   day at a time.
 - restored: a list of the tasks that a restore cut off. Can't be driven: no command restores a
@@ -45,15 +44,15 @@ user can read, message, change, limit and stop it on its own page.
 - Open "Tasks" in the main navigation, then press a task's name for its page, or "Past runs".
 - Press the name of a task in a line of the conversation. The name beside a message from a task
   opens the task's page at that message, on the start that sent it.
-- Press a run on `/tasks/ended` for the page of the task at that start.
+- Press a task run on `/tasks/ended` for the page of the task at that start.
 
 ## How to drive it
 
-Queue a reply that creates two tasks, an ongoing one and an hourly one with a limit of 2 turns. Then
+Queue a reply that creates two tasks, an ongoing one and an hourly one with a limit of 3 turns. Then
 send a message as the [chat map](feature-chat.md) says:
 
 ```wringer
-bun verify action script-reply --text 'Both are set.' --calls '[{"name":"tasks_create","input":{"name":"Moon tables","brief":"Know the phases of the moon.","ongoing":true,"actions":[]}},{"name":"tasks_create","input":{"name":"Quay log","brief":"Ask for the phase of the moon, and write it down.","actions":[],"limits":{"turns":2},"when":{"on":"time.repeats","match":{"schedule":{"repeat":{"frequency":"hourly"}}}}}}]'
+bun verify action script-reply --text 'Both are set.' --tool-calls '{"calls":[{"name":"tasks_create","input":{"name":"Moon tables","brief":"Know the phases of the moon.","ongoing":true,"actions":[]}},{"name":"tasks_create","input":{"name":"Quay log","brief":"Ask for the phase of the moon, and write it down.","actions":[],"limits":{"turns":3},"when":{"on":"time.repeats","match":{"schedule":{"repeat":{"frequency":"hourly"}}}}}}]}'
 ```
 
 A task writes to another by its ID, so read both IDs from `data.task.taskID`:
@@ -65,7 +64,7 @@ bun verify task --name 'Quay log'
 
 Queue what each task does with `--as` and the task's name. For the question, use `--as 'Quay log'`
 with
-`--calls '[{"name":"tasks_message","input":{"to":"<Moon tables ID>","text":"Which phase?","asks":true}}]'`.
+`--tool-calls '{"calls":[{"name":"tasks_message","input":{"to":"<Moon tables ID>","text":"Which phase?","asks":true}}]}'`.
 For the answer, use `--as 'Moon tables'` with a `tasks_message` to the ID of "Quay log". Give each a
 `--text` too. Then queue the last reply, and move the clock to the hour:
 
@@ -91,16 +90,16 @@ bun verify browser snapshot --until-text 'Tidy notes'
 Add a passkey as the [sign-in map](feature-sign-in.md) says, right after `sign-in`, because the yes
 takes a tap. To see the task work before the yes, queue a `notebook_forget` of a note for it with
 `--as`, and move the clock to the hour. The task asks about that one action. Press "Approve" on the
-card of the task, and the same action in its next run asks nothing.
+card of the task, and the same action in its next task run asks nothing.
 
 For a change, open "Change" on the task's page and add a tool. A card comes for that tool alone. Say
-no, and the next run asks about that tool and nothing else. A new brief brings no card.
+no, and the next task run asks about that tool and nothing else. A new brief brings no card.
 
 For a task that starts another, give the first `"actions":["tasks_create"]`, and queue its
 `tasks_create` call with `--as` and its name:
 
 ```wringer
-bun verify action script-reply --as 'Garden round' --text 'It counts.' --calls '[{"name":"tasks_create","input":{"name":"Count the pears","brief":"Count them."}}]'
+bun verify action script-reply --as 'Garden round' --text 'It counts.' --tool-calls '{"calls":[{"name":"tasks_create","input":{"name":"Count the pears","brief":"Count them."}}]}'
 ```
 
 - For a one-off that starts now, leave `when` out, or use `--task` as the
@@ -110,7 +109,11 @@ bun verify action script-reply --as 'Garden round' --text 'It counts.' --calls '
   its `triggers_set` call with `--as` and its name. Then move the clock past its next time, and read
   the skipped time on `/tasks/ended`.
 - To pause, change, message, stop or forget a task, use the buttons and the box of its page.
-- To undo a change of the assistant, press "Undo" on its line in the conversation.
+- To see a task at work, interrupt it, or read "pause requested" after "Pause", queue its reply with
+  `--hold-seconds 30`, which keeps the turn open.
+- To see what a stop cancels, press "Stop" while a card for one action of the task waits.
+- To undo a change of the assistant, press "Undo" on its line in the conversation. When a card
+  covers the line, press "Dismiss" first.
 - To have a task send a file, start the test build with `NIXIE_VERIFY_CODE=1`, which needs Docker.
   Create the hourly task of the [triggers map](feature-triggers.md), and let it run once, because
   its first task run takes the `reply` in the JSON. Then queue this, and move the clock again:
@@ -124,9 +127,13 @@ bun verify action advance-to-task --name 'Harbour log'
 
 - A task that leaves `actions` out gets every tool a task may use, and with a trigger one card asks
   for them all. `[]` names none, and needs no card.
-- The limit on turns counts each request to the model, so a reply with `--calls` uses two.
-- Give each `script-reply` a `--text`, also beside `--calls`, because the command refuses one
+- The limit on turns counts each request to the model. A reply with one call in `--tool-calls` uses
+  three, because the model searches for the tool first.
+- Give each `script-reply` a `--text`, also beside `--tool-calls`, because the command refuses one
   without.
+- Your answer to an action's card starts another turn of the task, so queue one more reply with
+  `--as` before you answer.
+- Press "Reject" twice, because the first press opens a note.
 - Run `up --restart` after you stop a task that never ran, because its reply stays in the queue.
 - Give each task a new name, because when tasks share a name, `task --name` reads only the one that
   changed last.

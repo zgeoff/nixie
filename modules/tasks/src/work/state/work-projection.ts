@@ -60,9 +60,18 @@ async function applyWorkEvent(db: TasksDb, event: EventEnvelope): Promise<void> 
         last_active_at_ms: event.atMs,
       }),
     )
-    .with({ kind: TASK_KINDS.reported }, (reported) =>
-      setTask(db, id, { reply_event_id: reported.clear.replyID }),
-    )
+    .with({ kind: TASK_KINDS.reported }, async (reported) => {
+      const replyID = reported.clear.replyID;
+
+      await setTask(db, id, { reply_event_id: replyID });
+
+      await db
+        .updateTable('tasks_runs')
+        .set({ report_event_id: replyID })
+        .where('task_id', '=', id)
+        .where('reply_event_id', '=', replyID)
+        .execute();
+    })
     .with({ kind: TASK_KINDS.runEnded }, async (ended) => {
       await setRun(db, id, {
         state: ended.clear.outcome,
@@ -204,7 +213,7 @@ async function insertTask(
       ended_at_ms: null,
       wait_break: null,
       reply_event_id: null,
-      covered: toCoveredText(created.covered),
+      covered: null,
       started_by: created.startedBy,
     })
     .execute();
@@ -215,10 +224,6 @@ async function insertTask(
     definitionEventID: event.eventID,
     before: null,
   });
-}
-
-function toCoveredText(covered: ClearOf<typeof TASK_KINDS.changed>['covered']): string | null {
-  return covered === null ? null : JSON.stringify(covered);
 }
 
 interface Change {
@@ -263,7 +268,7 @@ async function applyChanged(
   await setTask(db, event.subject.id, {
     definition_event_id: event.eventID,
     definition: JSON.stringify(definition),
-    covered: toCoveredText(changed.covered),
+    covered: changed.covered === null ? null : JSON.stringify(changed.covered),
   });
 
   await insertChange(db, event, {
@@ -338,6 +343,7 @@ async function insertRun(
       used_dollars: 0,
       limit_meter: null,
       reply_event_id: null,
+      report_event_id: null,
       failure_event_id: null,
       opened_seq: event.seq,
       opened_at_ms: event.atMs,

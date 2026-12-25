@@ -362,6 +362,7 @@ like this:
   `skills.write` beside an edit or a retirement that a rule allows, and the rule then allows a plain
   write too. It names `skills.restore` beside a retirement, because v1's rule on one covers bringing
   a skill back.
+- It brings a task's own list, and turns `devices:widgets` in it into `screens:widgets`.
 
 These v1 tests on `main` hold the behaviour that v2 carries over:
 

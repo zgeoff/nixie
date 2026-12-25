@@ -11,19 +11,22 @@ const runOutcome = z.enum(['done', 'failed', 'stopped']);
 const endState = z.enum(['done', 'failed', 'stopped', 'ended', 'skipped']);
 const startedBy = z.object({ on: text, dueAtMs: count.nullable(), isLate: flag });
 
-// What the task had when the user's rules last covered all of it, or null before that.
-const covered = storedDefinition.nullable();
-
 // What each event of a task and its runs holds in the clear: IDs, counts and states.
 export const WORK_SCHEMAS = {
   // startedBy is the task that started it, or null for the user and the conversation.
   created: z.object({
     isOngoing: flag,
     definition: storedDefinition,
-    covered,
     startedBy: text.nullable(),
   }),
-  changed: z.object({ fields: z.array(text), definition: storedDefinition, covered }),
+
+  // covered is what the task still has of what the user's rules last covered, or null before they
+  // covered all of it.
+  changed: z.object({
+    fields: z.array(text),
+    definition: storedDefinition,
+    covered: storedDefinition.nullable(),
+  }),
 
   // threadID is the new thread of an ongoing task that came back, and null for any other undo.
   undone: z.object({ changeID: text, isReopened: flag, threadID: text.nullable() }),

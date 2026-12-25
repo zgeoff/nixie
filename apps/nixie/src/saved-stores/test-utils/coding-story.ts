@@ -178,6 +178,9 @@ async function writeAttempt(nixie: StoryNixie, begin: () => void): Promise<void>
   });
 
   await nixie.finishWrites();
+
+  // The attempt ends in the writes above, and only then does nixie begin to write what came of it.
+  await nixie.finishWrites();
 }
 
 // Nothing answers the start, so nixie asks you, and you drop it.

@@ -1,7 +1,7 @@
 import type { TaskTool } from '../../types.ts';
 import { isGiven } from '../choice/is-given.ts';
 import { pickGivenChoice } from '../choice/pick-given-choice.ts';
-import type { TaskDefinition } from '../state/stored-definition.ts';
+import type { WholeDefinition } from '../state/stored-definition.ts';
 import type { SettingTools, TaskRules } from '../types.ts';
 
 export interface GivenFacts {
@@ -13,8 +13,8 @@ export interface GivenFacts {
 // Whether a change gives a task a tool or a place that it did not have, which the user's rules may ask
 // about.
 export function isGivenMore(
-  before: TaskDefinition,
-  after: TaskDefinition,
+  before: WholeDefinition,
+  after: WholeDefinition,
   facts: GivenFacts,
 ): boolean {
   const had = pickGivenChoice(before, facts.settingTools);

@@ -1,9 +1,9 @@
-import type { TaskDefinition } from '../state/stored-definition.ts';
+import type { WholeDefinition } from '../state/stored-definition.ts';
 import type { TaskRules } from '../types.ts';
 
 // What a task may use, as far as what it gives another goes.
 export type Holdings = Pick<
-  TaskDefinition,
+  WholeDefinition,
   'actions' | 'places' | 'skills' | 'accounts' | 'context'
 >;
 

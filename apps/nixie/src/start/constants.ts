@@ -64,7 +64,7 @@ export const TRIGGER_DESCRIPTIONS = {
   'time.at': 'One time comes.',
   'time.repeats': 'A time comes again and again.',
   'conversation.quiet': 'The conversation has been quiet for a while.',
-  'screens.changed': 'A wall screen goes offline or comes back online.',
+  'screens.changed': 'A wall screen goes online or offline.',
 } as const satisfies Record<(typeof NIXIE_TRIGGERS)[number], string>;
 
 // How many messages in a row threads may wake each other with before one waits for you, when the

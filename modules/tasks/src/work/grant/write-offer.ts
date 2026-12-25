@@ -1,6 +1,7 @@
 import type { SubjectRef, WriteTx } from '@heynixie/kernel';
-import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
+import { TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TasksScope } from '../../types.ts';
+import { findTaskID } from '../state/find-task-id.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
 import { readOpenGrant } from './read-task-grant.ts';
 import { toOfferedRules } from './to-offered-rules.ts';
@@ -25,14 +26,13 @@ export async function writeOffer(
 
   const grant = await readOpenGrant(tx, parts, task);
 
-  const proposal = await rules.offer(
-    tx.wired,
-    { type: TASK_SUBJECT_TYPE, id: task.task_id },
-    grant,
+  const subject = { type: TASK_SUBJECT_TYPE, id: task.task_id };
 
-    // The task outlives the task run that asked, so stopping that run must not close the card.
-    cause.filter((one) => one.type !== RUN_SUBJECT_TYPE),
-  );
+  // A task outlives the one that started or changed it, so a pause or a forget of that one must not
+  // reach the card. The card of the conversation's own task pops up there.
+  const cardCause = findTaskID(cause) === undefined ? cause : [subject];
+
+  const proposal = await rules.offer(tx.wired, subject, grant, cardCause);
 
   return toOfferedRules(proposal);
 }

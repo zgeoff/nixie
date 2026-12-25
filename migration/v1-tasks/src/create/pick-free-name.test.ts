@@ -10,6 +10,13 @@ test.each([
     expected: 'Slate prices',
   },
   {
+    title: 'a name on two lines',
+    name: 'Slate\r\nprices',
+    taken: [],
+    planned: [],
+    expected: 'Slate prices',
+  },
+  {
     title: 'a taken name',
     name: 'Slate prices',
     taken: ['Slate prices'],

@@ -164,9 +164,6 @@ export const controlRoutes = {
       // the open task whose turn this answers; absent, any turn takes it
       as: z.string().min(1).optional(),
 
-      // the calls the model makes before its reply, in order, with no search for a tool first
-      calls: z.array(toolCallSchema).optional(),
-
       // how long the reply waits in real time, which keeps its turn open
       holdSeconds: z.int().min(1).max(300).optional(),
 
