@@ -1,6 +1,6 @@
-import { existsSync } from 'node:fs';
-import { mkdir, rename, rm } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
+import { chmod, mkdir, readdir, rename, rm, rmdir } from 'node:fs/promises';
+import { basename, dirname, join, resolve } from 'node:path';
+import { SET_FILES } from '@heynixie/backup-set';
 import { toSettledResult } from '@zgeoff/std';
 import type { Repositories } from '../types.ts';
 import { isInside } from '../utils/is-inside.ts';
@@ -22,28 +22,50 @@ export type FetchEnd =
   | { readonly kind: 'fetched'; readonly folder: string; readonly dataSnapshotID: string }
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
 
-// Fetches a backup into a folder that nixie restore takes. The folder has its name only once it is
-// whole.
+// Where a fetch into an empty folder gathers the backup, inside that folder.
+const INNER_PARTIAL = 'fetch.partial';
+
+// Fetches a backup into a folder that nixie restore takes. The folder is new or empty, and nixie
+// restore takes it only once it is whole.
 export async function runFetch(
   repositories: Repositories,
   command: FetchCommand,
 ): Promise<FetchEnd> {
   const folder = resolve(command.to);
-  const partial = `${folder}.partial`;
+
+  const names = await readFolderNames(folder);
+
+  // An empty folder can be a mounted disk, which nothing can rename or replace, so the fetch works
+  // inside it. A new folder comes whole, from a folder beside it.
+  const isNew = names === null;
+  const toPartial = (path: string) => (isNew ? `${path}.partial` : join(path, INNER_PARTIAL));
+  const partial = toPartial(folder);
 
   const refusal: FetchEnd = {
     kind: 'refused',
     reason: 'folder-exists',
-    detail: `${folder} is there already; name a folder that doesn't exist yet`,
+    detail: `${folder} is a file or holds something already; name an empty folder, or one that doesn't exist yet`,
   };
 
-  if (existsSync(folder)) {
+  const unfinished: FetchEnd = {
+    kind: 'refused',
+    reason: 'unfinished',
+    detail: isNew
+      ? `${partial} is there already, from a fetch that is running or was cut short; delete it once none runs, then try again`
+      : `${folder} holds a fetch that is running or was cut short; empty it once none runs, then try again`,
+  };
+
+  if (names?.includes(INNER_PARTIAL) === true) {
+    return unfinished;
+  }
+
+  if (names !== null && names.length > 0) {
     return refusal;
   }
 
   // The fetch writes to the path that the checks looked at.
   const realFolder = resolveRealPath(folder);
-  const realPartial = `${realFolder}.partial`;
+  const realPartial = toPartial(realFolder);
 
   if (command.backupDir !== null && isInside(realFolder, resolveRealPath(command.backupDir))) {
     return {
@@ -73,15 +95,13 @@ export async function runFetch(
       throw reason;
     }
 
-    return {
-      kind: 'refused',
-      reason: 'unfinished',
-      detail: `${partial} is there already, from a fetch that is running or was cut short; delete it once none runs, then try again`,
-    };
+    return unfinished;
   }
 
   // Another fetch may have ended between the first look and the claim.
-  if (existsSync(realFolder)) {
+  const namesNow = await readFolderNames(realFolder);
+
+  if (isNew ? namesNow !== null : namesNow?.some((name) => name !== INNER_PARTIAL) === true) {
     await rm(realPartial, { recursive: true });
 
     return refusal;
@@ -99,7 +119,51 @@ export async function runFetch(
     return fetched;
   }
 
-  await rename(realPartial, realFolder);
+  await (isNew ? rename(realPartial, realFolder) : moveOut(realPartial, realFolder));
 
   return { kind: 'fetched', folder, dataSnapshotID: fetched.dataSnapshotID };
+}
+
+// The names in the folder, or null when nothing is there. A file counts as a folder that holds itself.
+async function readFolderNames(folder: string): Promise<readonly string[] | null> {
+  const read = await toSettledResult(readdir(folder));
+
+  if (read.status === 'fulfilled') {
+    return read.value;
+  }
+
+  const reason: unknown = read.reason;
+  const code = reason instanceof Error && 'code' in reason ? reason.code : null;
+
+  if (code === 'ENOENT') {
+    return null;
+  }
+
+  if (code === 'ENOTDIR') {
+    return [basename(folder)];
+  }
+
+  throw reason;
+}
+
+// The data goes last, because nixie restore takes no folder without it. So a move that was cut short
+// leaves no backup that looks whole. Others may open the folder, and what is in it holds the keys, so
+// only this user may read each part.
+async function moveOut(partial: string, folder: string): Promise<void> {
+  const entries = await readdir(partial, { withFileTypes: true });
+
+  const dataLast = [
+    ...entries.filter((entry) => entry.name !== SET_FILES.data),
+    ...entries.filter((entry) => entry.name === SET_FILES.data),
+  ];
+
+  for (const entry of dataLast) {
+    const path = join(partial, entry.name);
+    const mode = entry.isDirectory() ? 0o700 : 0o600;
+
+    await chmod(path, mode);
+    await rename(path, join(folder, entry.name));
+  }
+
+  await rmdir(partial);
 }
