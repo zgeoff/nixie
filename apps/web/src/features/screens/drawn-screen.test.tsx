@@ -413,6 +413,38 @@ test('it closes a page that opened another address, and keeps one that loaded it
   });
 });
 
+test('it closes a page that opened another address before it was ready', () => {
+  jest.useFakeTimers();
+
+  onTestFinished(() => {
+    jest.useRealTimers();
+  });
+
+  const ctx = setupTest();
+  const shown = ctx.show(ctx.layout({ page: buildMockScenePage() }));
+
+  act(() => {
+    shown.getFrame().dispatchEvent(new Event('load'));
+  });
+
+  act(() => {
+    jest.advanceTimersByTime(2100);
+  });
+
+  expect({
+    frames: shown.rendered.container.querySelectorAll('iframe').length,
+    errors: ctx.errors,
+  }).toStrictEqual({
+    frames: 0,
+    errors: [
+      {
+        shownID: 'shown-tides',
+        message: 'The page tried to open another address, so it was closed.',
+      },
+    ],
+  });
+});
+
 test('it keeps a page that was ready before its frame had loaded', () => {
   jest.useFakeTimers();
 

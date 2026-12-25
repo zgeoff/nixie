@@ -315,6 +315,25 @@ test('it forgets the drawing of a screen with the original of a picture on it', 
   expect(opened).toMatchObject({ kind: 'refused', refusal: { kind: 'no-file' } });
 });
 
+test('it forgets the drawing of a screen with the original of a picture that covers it', async () => {
+  const ctx = await setupTest();
+  const tab = await ctx.openTab('ses-desk');
+
+  ctx.reportSize(tab);
+
+  const pondID = await ctx.paint();
+
+  await ctx.conversation.run('screens.show', { screenID: tab.screenID, fileID: pondID });
+
+  const fileID = await ctx.previewScreen(tab.screenID);
+
+  await ctx.forgetFile(pondID);
+
+  const opened = await ctx.desk.act('files.open', { file: fileID });
+
+  expect(opened).toMatchObject({ kind: 'refused', refusal: { kind: 'no-file' } });
+});
+
 test('it gives up on a renderer that never answers', async () => {
   const ctx = await setupTest();
   const tab = await ctx.openTab('ses-desk');
