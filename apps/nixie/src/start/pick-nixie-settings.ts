@@ -53,6 +53,8 @@ type PlanSettings = Pick<
   | 'maxNotes'
   | 'noteChars'
   | 'remindersMinGapMinutes'
+  | 'noticePresenceSeconds'
+  | 'noticeBatchSeconds'
   | 'displayCurrency'
   | 'ratesURL'
   | 'screensPackageRegistry'
@@ -215,6 +217,8 @@ export function pickNixieSettings(
       ...(displayCurrency === undefined ? {} : { displayCurrency }),
       ...(ratesURL === undefined ? {} : { ratesURL }),
       ...toExactOptional({
+        noticePresenceSeconds: settings.NIXIE_NOTICE_PRESENCE_SECONDS,
+        noticeBatchSeconds: settings.NIXIE_NOTICE_BATCH_SECONDS,
         screensPackageRegistry: settings.NIXIE_SCREENS_PACKAGE_REGISTRY,
         projectsProjectBytes: settings.NIXIE_PROJECTS_PROJECT_BYTES,
         projectsTotalBytes: settings.NIXIE_PROJECTS_TOTAL_BYTES,

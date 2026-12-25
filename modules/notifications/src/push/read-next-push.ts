@@ -1,0 +1,211 @@
+import type { ReadTx } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
+import { hasUrgentBrought } from '../decide/has-urgent-brought.ts';
+import { pickHoldUntilMs } from '../decide/pick-hold-until-ms.ts';
+import { readHoldFacts } from '../decide/read-hold-facts.ts';
+import { readSources } from '../decide/read-sources.ts';
+import { parseCovers } from '../state/parse-notification-event.ts';
+import { readBrowser } from '../state/read-browser.ts';
+import { readKeys } from '../state/read-keys.ts';
+import { readNotice } from '../state/read-notice.ts';
+import { readRegistration } from '../state/read-registration.ts';
+import { readToldCount } from '../state/read-told-count.ts';
+import type {
+  BrowserRow,
+  NoticeRow,
+  NotificationsOptions,
+  NotificationsScope,
+  PushPayload,
+  WaitingItem,
+} from '../types.ts';
+import { buildCountPayload } from './build-count-payload.ts';
+import { buildRingPayload } from './build-ring-payload.ts';
+import type { WebPush } from './post-web-push.ts';
+
+export type NextPush =
+  | {
+      readonly kind: 'push';
+      readonly push: WebPush;
+      readonly keyRef: string;
+
+      // The count that it tells, or null for a ring.
+      readonly toldCount: number | null;
+
+      // How often the browser had registered, to tell a late answer.
+      readonly registrations: number;
+    }
+  | { readonly kind: 'off' | 'nothing' | 'held' };
+
+interface AskedPush {
+  readonly noticeID: string;
+  readonly browserID: string;
+}
+
+// What to push now. It counts again and asks again whether to hold it, because a push can wait a long
+// time for a busy push service or for nixie to start.
+export async function readNextPush(
+  tx: ReadTx<NotificationsScope>,
+  options: NotificationsOptions,
+  asked: AskedPush,
+): Promise<NextPush> {
+  const browser = await readBrowser(tx, 'browser_id', asked.browserID);
+  const notice = await readNotice(tx, asked.noticeID);
+  const keys = await readKeys(tx);
+
+  if (browser === null || notice === null || keys === null || options.origin === null) {
+    return { kind: 'off' };
+  }
+
+  const registration = await readRegistration(tx, browser);
+  const isLive = await options.isSessionLive(tx.wired, browser.session_id);
+
+  if (registration === null || !isLive) {
+    return { kind: 'off' };
+  }
+
+  const said =
+    notice.kind === 'ring'
+      ? await readRing(tx, options, notice, options.origin)
+      : await readCount(tx, { options, notice, browser, origin: options.origin });
+
+  return said.kind === 'said'
+    ? {
+        kind: 'push',
+        push: {
+          payload: said.payload,
+          registration,
+          timeToLiveSeconds: said.timeToLiveSeconds,
+          publicKey: keys.public_key,
+          origin: options.origin,
+          nowMs: tx.nowMs,
+        },
+        keyRef: keys.key_ref,
+        toldCount: said.toldCount,
+        registrations: browser.registrations,
+      }
+    : said;
+}
+
+type Said =
+  | {
+      readonly kind: 'said';
+      readonly payload: PushPayload;
+      readonly toldCount: number | null;
+      readonly timeToLiveSeconds: number;
+    }
+  | { readonly kind: 'nothing' | 'held' };
+
+async function readRing(
+  tx: ReadTx<NotificationsScope>,
+  options: NotificationsOptions,
+  notice: NoticeRow,
+  origin: string,
+): Promise<Said> {
+  invariant(
+    notice.link !== null &&
+      notice.ends_at_ms !== null &&
+      notice.cause_type !== null &&
+      notice.cause_id !== null,
+    'a ring has a link, an end and a cause',
+  );
+
+  if (options.calls === undefined) {
+    return { kind: 'nothing' };
+  }
+
+  const isRinging = await options.calls.isRinging(tx.wired, {
+    type: notice.cause_type,
+    id: notice.cause_id,
+  });
+
+  return isRinging
+    ? {
+        kind: 'said',
+        payload: buildRingPayload(notice.link, origin),
+        toldCount: null,
+        timeToLiveSeconds: Math.max(0, Math.ceil((notice.ends_at_ms - tx.nowMs) / 1000)),
+      }
+    : { kind: 'nothing' };
+}
+
+interface CountParts {
+  readonly options: NotificationsOptions;
+  readonly notice: NoticeRow;
+  readonly browser: BrowserRow;
+  readonly origin: string;
+}
+
+const KEPT_FOR_SECONDS = 3600;
+
+async function readCount(tx: ReadTx<NotificationsScope>, parts: CountParts): Promise<Said> {
+  const later = await tx.db
+    .selectFrom('notifications_pushes as push')
+    .innerJoin('notifications_notices as notice', 'notice.notice_id', 'push.notice_id')
+    .select('push.notice_id')
+    .where('push.browser_id', '=', parts.browser.browser_id)
+    .where('push.notice_seq', '>', parts.notice.seq)
+    .where('notice.kind', '=', 'count')
+    .limit(1)
+    .executeTakeFirst();
+
+  // A later notice says all that this one would, so the browser never buzzes for both.
+  if (later !== undefined) {
+    return { kind: 'nothing' };
+  }
+
+  const items = await readItems(tx, parts.options);
+
+  // The worker reads the same sources, says that one throws, and tells you once it answers.
+  if (items === null) {
+    return { kind: 'held' };
+  }
+
+  const count = items.length;
+  const isLoud = parts.notice.level === 'alert';
+
+  // Counted without this notice, which another browser may have got already.
+  const toldBefore = await readToldCount(tx, parts.notice.seq);
+
+  const isCountTold = toldBefore > 0;
+
+  if (count === 0 && (isLoud || (!isCountTold && (parts.notice.told_count ?? 0) === 0))) {
+    return { kind: 'nothing' };
+  }
+
+  const hold = await readHoldFacts(tx, parts.options);
+
+  const holdUntilMs = pickHoldUntilMs(hold, {
+    level: parts.notice.level,
+    isUrgent: hasUrgentBrought(items, parseCovers(parts.notice.covers)),
+    isCountTold,
+  });
+
+  if (holdUntilMs !== null) {
+    return { kind: 'held' };
+  }
+
+  return {
+    kind: 'said',
+    payload: buildCountPayload({
+      count,
+      isLoud,
+      hidesCount: await parts.options.hasLock(tx.wired, parts.browser.session_id),
+      origin: parts.origin,
+    }),
+    toldCount: count,
+    timeToLiveSeconds: KEPT_FOR_SECONDS,
+  };
+}
+
+async function readItems(
+  tx: ReadTx<NotificationsScope>,
+  options: NotificationsOptions,
+): Promise<readonly WaitingItem[] | null> {
+  try {
+    const read = await readSources(tx.wired, options.sources);
+
+    return read.items;
+  } catch {
+    return null;
+  }
+}

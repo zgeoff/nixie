@@ -7,6 +7,7 @@ import { createDevices } from '@heynixie/devices';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import type { VaultOptions } from '@heynixie/vault';
 import { systemClock } from '@zgeoff/std';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { readNixieSettings } from '../config/read-nixie-settings.ts';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
@@ -16,6 +17,7 @@ import { pickNixieSettings } from './pick-nixie-settings.ts';
 import { startNixieHost } from './start-nixie-host.ts';
 import { systemIDs } from './system-ids.ts';
 import { buildMockActors } from './test-utils/build-mock-actors.ts';
+import { startNotifiedNixie } from './test-utils/start-notified-nixie.ts';
 
 async function setupTest() {
   const testHost = await startAssistantTestHost();
@@ -138,4 +140,77 @@ test('it gives the vault no passkey reads of devices until devices is given the 
 
   expectTypeOf(alone).not.toExtend<PasskeyReads>();
   expectTypeOf(connected).toExtend<PasskeyReads>();
+});
+
+test('it tells a browser of a waiting card, unasked, once no page was on screen for 2 minutes', async () => {
+  const notified = await startNotifiedNixie();
+  const phone = await notified.addBrowser('Potting shed phone');
+
+  const shownAtMs = notified.clock.now();
+
+  notified.page.shownAtMs = shownAtMs;
+
+  await notified.raiseCard();
+
+  notified.clock.advance(90_000);
+
+  await notified.passUntil(() => phone.listReceived().length > 0);
+
+  const waitedMs = (notified.posted[0]?.atMs ?? 0) - shownAtMs;
+
+  expect([phone.listReceived(), waitedMs >= 120_000]).toStrictEqual([
+    [
+      {
+        text: 'nixie has 1 thing for you.',
+        link: 'https://nixie.example/approvals',
+        isLoud: true,
+      },
+    ],
+    true,
+  ]);
+});
+
+test('it sends nothing to a browser that signed out', async () => {
+  const notified = await startNotifiedNixie();
+  const laptop = await notified.addBrowser('Seed ledger laptop');
+  const phone = await notified.addBrowser('Potting shed phone');
+  const signedOut = await laptop.you.act('devices.sign-out', {});
+
+  await notified.raiseCard();
+  await notified.passUntil(() => phone.listReceived().length > 0);
+
+  expect([signedOut.kind, laptop.listReceived()]).toStrictEqual(['done', []]);
+});
+
+test('it asks the rules before the network it was given sees a push', async () => {
+  const notified = await startNotifiedNixie();
+
+  await notified.addBrowser('Potting shed phone');
+
+  const written = await notified.nixie.you.act('rules.change', {
+    kind: 'write',
+    body: { name: 'no pushes', ruling: 'deny', effects: ['notifications.push'] },
+  });
+
+  await notified.raiseCard();
+
+  await waitFor(
+    async () => {
+      notified.clock.advance(5000);
+
+      const activity = await notified.nixie.you.act('kernel.activity', { newestFirst: true });
+
+      expect(activity).toMatchObject({
+        kind: 'done',
+        value: {
+          records: expect.arrayContaining([
+            expect.objectContaining({ operation: 'notifications.push', result: 'denied' }),
+          ]),
+        },
+      });
+    },
+    { intervalMs: 100 },
+  );
+
+  expect([written.kind, notified.posted]).toStrictEqual(['done', []]);
 });
