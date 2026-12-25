@@ -59,9 +59,13 @@ async function writeUnanswered(nixie: StoryNixie, text: string): Promise<void> {
     invariant(isHeld, 'the service holds the mail');
   });
 
-  const first = await readUnknown(nixie, text);
+  // The assistant goes on after 10 seconds without an answer, which ends the turn.
+  nixie.advance(10_000);
 
   await turn;
+
+  const first = await readUnknown(nixie, text);
+
   await writeStoryAnswer(nixie, first, { choice: 'retry' });
 
   const second = await readUnknown(nixie, text);
