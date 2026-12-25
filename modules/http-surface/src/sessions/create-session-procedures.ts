@@ -4,7 +4,7 @@ import { ORPCError } from '@orpc/server';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import type { TransportImplementer } from '../create-transport-implementer.ts';
-import type { HTTPTransportOptions, SessionPort, SignIn } from '../types.ts';
+import type { HTTPTransportOptions, SignIn } from '../types.ts';
 import { pickEnrolment } from './pick-enrolment.ts';
 import { readClose } from './read-close.ts';
 import { requireFirstKind } from './require-first-kind.ts';
@@ -24,9 +24,9 @@ export function createSessionProcedures(
       const errors = options.errors;
       const input = options.input;
 
-      refuseOtherKind(options.context.uncheckedSignIn, ports.signedIn, errors);
+      refuseOtherKind(options.context.uncheckedSignIn, ports, errors);
 
-      const code = await ports.signedIn.sessions.checkCode(input.code);
+      const code = await ports.signIn.sessions.checkCode(input.code);
 
       if (code === 'stopped') {
         throw errors.STOPPED();
@@ -39,7 +39,7 @@ export function createSessionProcedures(
 
       const stranger = ports.openCapability({ kind: 'signed-out' });
 
-      const result = await stranger.actByName(ports.signedIn.operations.enrol, {
+      const result = await stranger.actByName(ports.signIn.operations.enrol, {
         clientActionID: input.clientActionID,
         code: input.code,
         deviceName: input.deviceName,
@@ -69,16 +69,16 @@ export function createSessionProcedures(
 
     current: implementer.current.handler(async (options) => {
       const session = options.context.lockableSession;
-      const kind = ports.signedIn.sessionKinds.find((item) => item.name === session.sessionKind);
+      const kind = ports.signIn.sessionKinds.find((item) => item.name === session.sessionKind);
 
       if (kind === undefined) {
         throw new Error(`no kind of session is named ${session.sessionKind}`);
       }
 
-      const deviceName = await ports.signedIn.sessions.readDeviceName(session.sessionID);
+      const deviceName = await ports.signIn.sessions.readDeviceName(session.sessionID);
 
       // after the name, which a browser that locked meanwhile doesn't get
-      const lock = await ports.signedIn.sessions.readLock(session.sessionID);
+      const lock = await ports.signIn.sessions.readLock(session.sessionID);
 
       if (lock === null) {
         throw options.errors.UNAUTHORIZED();
@@ -95,18 +95,18 @@ export function createSessionProcedures(
 
     unlock: implementer.unlock.handler((options) => {
       const session = requireFirstKind(
-        ports.signedIn,
+        ports.signIn,
         options.context.lockableSession,
         options.errors,
       );
 
-      return ports.signedIn.unlock({ ...options.input, sessionID: session.sessionID });
+      return ports.signIn.unlock({ ...options.input, sessionID: session.sessionID });
     }),
 
     recordInput: implementer.forSession.session.recordInput.handler((options) => {
-      const session = requireFirstKind(ports.signedIn, options.context.session, options.errors);
+      const session = requireFirstKind(ports.signIn, options.context.session, options.errors);
 
-      return ports.signedIn.recordInput(session.sessionID, options.input.lockNumber);
+      return ports.signIn.recordInput(session.sessionID, options.input.lockNumber);
     }),
 
     // Any kind of session may have started one.
@@ -123,14 +123,14 @@ export function createSessionProcedures(
       const session = options.context.lockableSession;
       const capability = ports.openCapability(toSessionCaller(session));
 
-      const result = await capability.actByName(ports.signedIn.operations.signOut, {});
+      const result = await capability.actByName(ports.signIn.operations.signOut, {});
 
       if (result.kind === 'stopped') {
         throw errors.STOPPED();
       }
 
       if (result.kind !== 'done') {
-        const close = await readClose(ports.signedIn, session, () => true);
+        const close = await readClose(ports.signIn, session, () => true);
 
         // Another device signed this one out first.
         throw close === 'signed-out'
@@ -155,11 +155,15 @@ interface EnrolErrors {
 
 // A code typed on a wall screen, or on anything signed in as another kind, never makes it one of the
 // user's own browsers. A session that has ended is no longer signed in, so it stops nobody.
-function refuseOtherKind(signIn: SignIn, signedIn: SessionPort, errors: EnrolErrors): void {
+function refuseOtherKind(
+  signIn: SignIn,
+  ports: Pick<HTTPTransportOptions, 'signIn'>,
+  errors: EnrolErrors,
+): void {
   match(signIn)
     .with({ kind: 'signed-out' }, () => {})
     .with({ kind: 'signed-in' }, (current) => {
-      if (current.session.sessionKind !== signedIn.sessionKinds[0].name) {
+      if (current.session.sessionKind !== ports.signIn.sessionKinds[0].name) {
         throw errors.FORBIDDEN();
       }
 

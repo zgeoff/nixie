@@ -124,7 +124,7 @@ async function answerNotDone(
 // The answer to a session that has ended or was locked since its request came in, or that nobody can
 // check, or null for one that is still open.
 async function readRefusal(scope: FileScope): Promise<Response | null> {
-  const checked = await scope.ports.signedIn.sessions.check(scope.session.token, { for: 'open' });
+  const checked = await scope.ports.signIn.sessions.check(scope.session.token, { for: 'open' });
 
   if (checked.kind === 'live') {
     return checked.lock === 'open'
@@ -237,7 +237,7 @@ async function readDownload(
 
   // The lock itself too, because the wait tells of it a moment later.
   const hasClosed = (): boolean =>
-    closing.signal.aborted || scope.ports.signedIn.findClose(scope.session.sessionID) !== null;
+    closing.signal.aborted || scope.ports.signIn.findClose(scope.session.sessionID) !== null;
 
   return new Response(buildClosingBody(read.bytes, hasClosed, closing.endWait), {
     headers: {

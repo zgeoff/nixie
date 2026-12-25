@@ -193,7 +193,7 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
         listOffered: (caller) =>
           host.readPorts((wired) => pickCapability(caller).listOffered(wired)),
         live: createLiveFeeds({ clock: parts.clock, ids: parts.ids, log: parts.log }),
-        signedIn: built.devices,
+        signIn: built.devices,
         readHeadSeq: () => host.readHeadSeq(),
         readCurrentPreviews: () => Promise.resolve([]),
         clock: parts.clock,

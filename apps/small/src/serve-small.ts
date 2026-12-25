@@ -41,7 +41,7 @@ export function serveSmall(small: StartedSmall, io: ServeIO): HTTPTransport {
     openCapability: pickCapability,
     listOffered: (caller) => host.readPorts((wired) => pickCapability(caller).listOffered(wired)),
     live: createLiveFeeds({ clock: io.clock, ids: io.ids, log: small.log }),
-    signedIn: small.devices,
+    signIn: small.devices,
     readHeadSeq: () => host.readHeadSeq(),
 
     // It shows an answer once it is whole.
