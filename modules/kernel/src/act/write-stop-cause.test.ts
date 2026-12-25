@@ -15,7 +15,7 @@ async function setupTest() {
 
   const kit = defineFeature<object>()({
     name: 'chores',
-    subjects: { task: { shortIDPrefix: 'tsk' } },
+    subjects: { task: { shortIDPrefix: 'tsk', forget: 'plain' } },
     migrations: [],
   });
 
@@ -76,13 +76,18 @@ async function setupTest() {
       undoable: false,
       destinations: [{ kind: 'service', id: 'mulch-shop' }],
       widensAccess: false,
+      uses: [],
+      price: 0,
     }),
     describe: () => ({ sentence: 'Order mulch.', fields: [] }),
     apply: (tx) => tx.send({}),
     send: {
       intent: z.object({}),
       retry: { kind: 'with-key', windowMs: 60_000 },
-      attempt: () => Promise.reject(new SendRefusedError('the shop is busy', { canClear: true })),
+      attempt: () =>
+        Promise.reject(
+          new SendRefusedError('the shop is busy', { changed: 'nothing', canClear: true }),
+        ),
       record: () => Promise.resolve(),
     },
   });

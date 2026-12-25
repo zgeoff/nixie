@@ -32,7 +32,7 @@ interface StartOptions {
 function setupTest() {
   const kit = defineFeature<GardenTables>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' } },
+    subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
     migrations: [
       {
         name: 'create-weedings',
@@ -217,7 +217,7 @@ test('#forget scrubs the store once its erasure commits', async () => {
     const bed = await context.write(async (tx) => {
       const subject = tx.newSubject('garden.bed');
 
-      await tx.append({ kind: 'garden.weeded', subject, payload: {} });
+      await tx.append({ kind: 'garden.weeded', subject, copies: [], payload: {} });
 
       return subject;
     });
@@ -243,7 +243,7 @@ test('#forget leaves a scrub a reader blocks pending, and the next retry scrubs 
       const bed = await context.write(async (tx) => {
         const subject = tx.newSubject('garden.bed');
 
-        await tx.append({ kind: 'garden.weeded', subject, payload: {} });
+        await tx.append({ kind: 'garden.weeded', subject, copies: [], payload: {} });
 
         return subject;
       });
@@ -292,7 +292,7 @@ test('#forget logs a scrub that a reader keeps blocking once, and again after a 
       const bed = await context.write(async (tx) => {
         const subject = tx.newSubject('garden.bed');
 
-        await tx.append({ kind: 'garden.weeded', subject, payload: {} });
+        await tx.append({ kind: 'garden.weeded', subject, copies: [], payload: {} });
 
         return subject;
       });

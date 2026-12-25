@@ -58,7 +58,7 @@ test.each([
     await expect(ctx.call()).rejects.toMatchObject({
       name: 'SendRefusedError',
       message: 'The server answered: Too wet.',
-      mayHaveChanged: true,
+      changed: 'unknown',
     });
   },
 );
@@ -68,7 +68,7 @@ test('it refuses a call that the server asks a question about', async () => {
 
   await expect(ctx.call()).rejects.toMatchObject({
     name: 'SendRefusedError',
-    mayHaveChanged: true,
+    changed: 'unknown',
   });
 });
 
@@ -84,7 +84,7 @@ test.each([
 
   await expect(ctx.call()).rejects.toMatchObject({
     name: 'SendRefusedError',
-    mayHaveChanged: true,
+    changed: 'unknown',
   });
 });
 
