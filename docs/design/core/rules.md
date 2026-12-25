@@ -112,9 +112,9 @@ const rules = createRules({
   // …and suggest, news and maxMandateHours, for suggested rules and mandates
 });
 
-// The standard distribution has alwaysAsk: ['vault.add-site', 'vault.open-locked'],
-// neverStanding: ['computer.send'] and leftOutOfOfferedRules: ['tasks.run']. It passes no placeLists
-// and no cardOffers until the features that they name exist.
+// The standard distribution has alwaysAsk: ['places.propose', 'places.propose-contact',
+// 'vault.add-site', 'vault.open-locked'], neverStanding: ['computer.send'] and
+// leftOutOfOfferedRules: ['tasks.run'].
 
 const plan = {
   features: [rules.feature],

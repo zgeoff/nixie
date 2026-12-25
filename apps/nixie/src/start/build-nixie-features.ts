@@ -14,6 +14,7 @@ import { createFrankfurterRates } from '@heynixie/rates-frankfurter';
 import { createRules } from '@heynixie/rules';
 import type { Grant } from '@heynixie/rules';
 import { createScreens } from '@heynixie/screens';
+import { createKagiSearch } from '@heynixie/search-kagi';
 import { secrets } from '@heynixie/secrets';
 import type { SecretsService } from '@heynixie/secrets';
 import { createSpending } from '@heynixie/spending';
@@ -25,9 +26,11 @@ import { buildComputerFeature } from '../computer/build-computer-feature.ts';
 import { buildNixieFiles } from '../files/build-nixie-files.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import type { NixieAssistantNeeds, NixieReach } from '../loop/build-nixie-assistant.ts';
+import { buildNixiePlaces } from '../places/build-nixie-places.ts';
 import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
 import { makeLastWriterRead } from '../screens/make-last-writer-read.ts';
 import type { NixieRuntime } from '../types.ts';
+import { buildNixieWeb } from '../web-pages/build-nixie-web.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
@@ -137,10 +140,13 @@ export function buildNixieFeatures(
   });
 
   const searching = buildNixieSearch(parts.encoder ?? null, parts.ownerName ?? null, log);
+  const places = buildNixiePlaces(actors);
   const ruleSettings = parts.ruleSettings ?? RULE_SETTINGS;
 
   const ruling = createRules({
     maxMandateHours: ruleSettings.maxMandateHours,
+    placeLists: places.lists,
+    cardOffers: places.readOffers,
     suggest: ruleSettings.suggest,
     laterTimes: ruleSettings.laterTimes,
     news: { threadID: CONVERSATION_THREAD_ID },
@@ -189,6 +195,17 @@ export function buildNixieFeatures(
     ruling,
     modelChoice,
     onRequestPriced: spending.recordRequest,
+
+    // A thread's first transcript ends none.
+    onTranscriptOpened: async (wired, opened) => {
+      if (opened.endedID !== null) {
+        await web.endTranscript(wired, opened.endedID);
+      }
+    },
+    pages: {
+      subjectType: 'web.page',
+      read: (wired, action, pageID) => web.readPageText(wired, action, pageID),
+    },
     readDeviceName: devices.readDeviceName,
     readWaitingQuestions: ports.readWaitingQuestions,
     readSandboxHost: own.readHost,
@@ -230,6 +247,14 @@ export function buildNixieFeatures(
     ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
     rates,
     conversionMargin: parts.walletConversionMargin ?? WALLET_CONVERSION_MARGIN,
+  });
+
+  const web = buildNixieWeb(parts, {
+    search: createKagiSearch(parts.web?.search),
+    secretsService,
+    paid: spending.paidFor('web.search'),
+    threads: assistant.threads,
+    agent: assistant.agent,
   });
 
   const screens: ReturnType<typeof createScreens> = createScreens({
@@ -309,8 +334,10 @@ export function buildNixieFeatures(
     backups,
     features: [
       ruling.feature,
+      places.feature,
       modelChoice.feature,
       spending.feature,
+      web.feature,
       logExport,
       health.feature,
       backups.feature,
@@ -332,19 +359,27 @@ export function buildNixieFeatures(
   };
 }
 
-// The one service runs the sandboxes of the model, of its code, of the computer, of its scripts and of
-// the previews, so all name one runtime.
+// The one service runs the sandboxes of the model, of its code, of the computer, of its scripts, of
+// the previews and of the pages it reads, so all name one runtime.
 function pickSandboxRuntime(
-  parts: Pick<NixieParts, 'model' | 'code' | 'computer' | 'render' | 'scripts'>,
+  parts: Pick<NixieParts, 'model' | 'code' | 'computer' | 'render' | 'scripts' | 'pages'>,
 ): NixieRuntime | null {
-  const users = [parts.model?.sandboxes, parts.code, parts.computer, parts.render, parts.scripts];
+  const users = [
+    parts.model?.sandboxes,
+    parts.code,
+    parts.computer,
+    parts.render,
+    parts.scripts,
+    parts.pages,
+  ];
+
   const named = users.flatMap((user) => (user === undefined ? [] : [user.runtime]));
 
   const runtimes = new Set(named);
 
   invariant(
     runtimes.size <= 1,
-    'the model, its code, the computer, its scripts and the previews run on one sandbox runtime',
+    'the model, its code, the computer, its scripts, the previews and its pages run on one sandbox runtime',
   );
 
   return named[0] ?? null;

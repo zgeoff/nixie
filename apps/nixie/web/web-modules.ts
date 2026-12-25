@@ -11,6 +11,7 @@ import {
   instructionsModule,
   memoryModule,
   modelsModule,
+  placesModule,
   remindersModule,
   rulesModule,
   screensModule,
@@ -19,6 +20,7 @@ import {
   tasksModule,
   timeModule,
   vaultModule,
+  webPagesModule,
 } from '@heynixie/web/modules';
 import { linkPayerThread } from './link-payer-thread.ts';
 
@@ -60,8 +62,10 @@ export const webModules: readonly WebModule<string>[] = [
   instructionsModule,
   skillsModule,
   rulesModule,
+  placesModule,
   modelsModule,
   spendingModule,
+  webPagesModule,
   vaultModule,
   buildWalletModule({ cardsPage: '/vault', linkPayer: linkPayerThread }),
   walletCards,

@@ -7,6 +7,8 @@ import type { WalletKit } from '../types.ts';
 import { purchaseInput } from './purchase-input.ts';
 import { readPurchaseFields } from './read-purchase-fields.ts';
 
+const cancelOutput = z.object({ cancelledAtMs: field.time() });
+
 export function buildCancel(kit: WalletKit) {
   return kit.operation({
     description: [
@@ -16,7 +18,7 @@ export function buildCancel(kit: WalletKit) {
     ].join(' '),
     input: purchaseInput,
     content: [],
-    output: z.object({ cancelledAtMs: field.time() }),
+    output: cancelOutput,
     refusal: walletRefusal,
     describeRefusal: (refusal) => refusal.message,
     impact: (input) => ({

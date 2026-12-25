@@ -65,6 +65,9 @@ export const WAKE_LIMIT = 20;
 // nobody can.
 export const HOST_CODE_OPERATIONS = ['devices.issue-operator-code'] as const;
 
+// What a host command does to the places you know, as a rule's effects.
+export const HOST_PLACE_OPERATIONS = ['places.mark', 'places.remove'] as const;
+
 // What the host's commands do with rules, cards and mandates, which a starter rule allows.
 export const HOST_APPROVAL_ACTIONS = [
   'rules.list',
@@ -78,6 +81,8 @@ export const HOST_APPROVAL_ACTIONS = [
 // runs no other by name.
 export const HOST_ACTIONS = [
   ...HOST_APPROVAL_ACTIONS,
+  'places.list',
+  ...HOST_PLACE_OPERATIONS,
   'spending.read',
   'spending.list-charges',
   'devices.list',
@@ -168,10 +173,12 @@ type VaultEffect = 'vault.end-locked' | 'vault.open-locked' | 'vault.widen-group
 // The same for a payment.
 type WalletEffect = 'wallet.open-locked' | 'wallet.repeat-unconfirmed' | 'wallet.unclear-total';
 
-// What asks whatever a rule says, beside what widens access: a new site for an entry, an act that
-// opens a locked entry, and a payment that may be the second one or whose total nobody can read. A
-// feature that has such an effect adds it.
+// What asks whatever a rule says, beside what widens access: a new site, an act that opens a locked
+// entry, and a payment that may be the second one or has no clear total. Those of places widen access,
+// so they ask anyway. Here a task's card can name each among what may still ask.
 export const ALWAYS_ASK = [
+  'places.propose',
+  'places.propose-contact',
   'vault.add-site',
   'vault.open-locked',
   'wallet.repeat-unconfirmed',
@@ -203,6 +210,9 @@ export const TAP_LEVELS = {
   'secrets.reveal': 'every-time',
   'vault.forget': 'recent',
   'vault.widen-group': 'recent',
+
+  // You can take a mark back at once.
+  'places.mark': 'none',
 } as const satisfies Partial<Record<VaultEffect | WalletEffect | keyof NixieOperations, Tap>>;
 
 // How long a sign-up stays unfinished before you are told.

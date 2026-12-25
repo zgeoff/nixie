@@ -193,6 +193,9 @@ declare module '@heynixie/contract' {
 
           // field: id of notebook.note
           readonly noteID?: string;
+
+          // field: id of web.page
+          readonly pageID?: string;
         }[];
         readonly skills?: readonly string[];
       };
@@ -3690,6 +3693,310 @@ declare module '@heynixie/contract' {
       readonly refusal: {
         readonly kind: 'not-found';
       };
+    };
+
+    // Blocks a place that is on the list, at once, so nixie never reaches it, and returns its ID. Use it when {{ owner.name }} wants nothing more to do with a place. To block a place that is not on the list, use places_propose.
+    // effects: places.block
+    readonly 'places.block': {
+      readonly input: {
+        readonly place: string;
+        readonly name?: string;
+      };
+      readonly output: {
+        // field: id of places.place
+        readonly placeID: string;
+        readonly isNew: boolean;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'unreadable';
+            readonly place: string;
+          }
+        | {
+            readonly kind: 'public-suffix';
+            readonly place: string;
+          }
+        | {
+            readonly kind: 'yours';
+            readonly place: string;
+          }
+        | {
+            readonly kind: 'blocked';
+
+            // field: id of places.place
+            readonly placeID: string;
+          }
+        | {
+            readonly kind: 'not-blocked';
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'twice';
+            readonly place: string;
+          }
+        | {
+            readonly kind: 'not-listed';
+            readonly place: string;
+          }
+        | {
+            readonly kind: 'already';
+
+            // field: id of places.place
+            readonly placeID: string;
+          }
+        | {
+            readonly kind: 'assistant-acting';
+          };
+    };
+
+    // Lifts a block, and then marks the place known or takes it off the list.
+    // effects: places.lift-block
+    readonly 'places.lift-block': {
+      readonly input: {
+        // field: id of places.place
+        readonly placeID: string;
+        readonly becomes: 'known' | 'removed';
+      };
+      readonly output: null;
+      readonly refusal:
+        | {
+            readonly kind: 'unreadable';
+            readonly place: string;
+          }
+        | {
+            readonly kind: 'public-suffix';
+            readonly place: string;
+          }
+        | {
+            readonly kind: 'yours';
+            readonly place: string;
+          }
+        | {
+            readonly kind: 'blocked';
+
+            // field: id of places.place
+            readonly placeID: string;
+          }
+        | {
+            readonly kind: 'not-blocked';
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'twice';
+            readonly place: string;
+          }
+        | {
+            readonly kind: 'not-listed';
+            readonly place: string;
+          }
+        | {
+            readonly kind: 'already';
+
+            // field: id of places.place
+            readonly placeID: string;
+          }
+        | {
+            readonly kind: 'assistant-acting';
+          };
+    };
+
+    // Lists the sites, addresses, mail domains and phone numbers that {{ owner.name }} knows or has blocked, and {{ owner.name }}'s own ones, oldest first, each with its ID, its level and its name. Use it to see whether nixie may reach a place before you use it, or to find the ID of one to take off. The result gives the next page's after in nextAfter.
+    // effects: places.list
+    readonly 'places.list': {
+      readonly input: {
+        readonly level?: 'known' | 'blocked' | 'yours';
+        readonly kind?: 'site' | 'address' | 'mail-domain' | 'number';
+        readonly query?: string;
+        readonly covers?: string;
+        readonly detail?: true;
+        readonly limit?: number;
+
+        // field: id of places.place
+        readonly after?: string;
+      };
+      readonly output: {
+        readonly places: readonly {
+          readonly placeID: string | null;
+          readonly place: string | null;
+          readonly kind: 'site' | 'address' | 'mail-domain' | 'number';
+          readonly level: 'known' | 'blocked' | 'yours';
+          readonly name: string | null;
+          readonly addedBy?: 'you' | 'card' | 'proposal';
+          readonly addedAtMs: number | null;
+        }[];
+        readonly total: number;
+        readonly nextAfter: string | null;
+        readonly isPageClosed?: true;
+      };
+      readonly refusal: {
+        readonly kind: 'unknown-after';
+      };
+    };
+
+    // Marks a place known, so a rule that names @known covers it, and returns its ID. A place on the list already keeps its entry and its name, and a blocked place is refused.
+    // effects: places.mark
+    readonly 'places.mark': {
+      readonly input: {
+        readonly place: string;
+        readonly name?: string;
+        readonly onCard?: true;
+      };
+      readonly output: {
+        // field: id of places.place
+        readonly placeID: string;
+        readonly isNew: boolean;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'unreadable';
+            readonly place: string;
+          }
+        | {
+            readonly kind: 'public-suffix';
+            readonly place: string;
+          }
+        | {
+            readonly kind: 'yours';
+            readonly place: string;
+          }
+        | {
+            readonly kind: 'blocked';
+
+            // field: id of places.place
+            readonly placeID: string;
+          }
+        | {
+            readonly kind: 'not-blocked';
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'twice';
+            readonly place: string;
+          }
+        | {
+            readonly kind: 'not-listed';
+            readonly place: string;
+          }
+        | {
+            readonly kind: 'already';
+
+            // field: id of places.place
+            readonly placeID: string;
+          }
+        | {
+            readonly kind: 'assistant-acting';
+          };
+    };
+
+    // Takes a place you know off the list of places, at once. A blocked place is refused, because only {{ owner.name }} lifts a block.
+    // effects: places.remove
+    readonly 'places.remove': {
+      readonly input: {
+        // field: id of places.place
+        readonly placeID: string;
+      };
+      readonly output: null;
+      readonly refusal:
+        | {
+            readonly kind: 'unreadable';
+            readonly place: string;
+          }
+        | {
+            readonly kind: 'public-suffix';
+            readonly place: string;
+          }
+        | {
+            readonly kind: 'yours';
+            readonly place: string;
+          }
+        | {
+            readonly kind: 'blocked';
+
+            // field: id of places.place
+            readonly placeID: string;
+          }
+        | {
+            readonly kind: 'not-blocked';
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'twice';
+            readonly place: string;
+          }
+        | {
+            readonly kind: 'not-listed';
+            readonly place: string;
+          }
+        | {
+            readonly kind: 'already';
+
+            // field: id of places.place
+            readonly placeID: string;
+          }
+        | {
+            readonly kind: 'assistant-acting';
+          };
+    };
+
+    // Gives a place on the list a name, or takes its name away.
+    // effects: places.rename
+    readonly 'places.rename': {
+      readonly input: {
+        // field: id of places.place
+        readonly placeID: string;
+        readonly name: string | null;
+      };
+      readonly output: null;
+      readonly refusal:
+        | {
+            readonly kind: 'unreadable';
+            readonly place: string;
+          }
+        | {
+            readonly kind: 'public-suffix';
+            readonly place: string;
+          }
+        | {
+            readonly kind: 'yours';
+            readonly place: string;
+          }
+        | {
+            readonly kind: 'blocked';
+
+            // field: id of places.place
+            readonly placeID: string;
+          }
+        | {
+            readonly kind: 'not-blocked';
+          }
+        | {
+            readonly kind: 'missing';
+          }
+        | {
+            readonly kind: 'twice';
+            readonly place: string;
+          }
+        | {
+            readonly kind: 'not-listed';
+            readonly place: string;
+          }
+        | {
+            readonly kind: 'already';
+
+            // field: id of places.place
+            readonly placeID: string;
+          }
+        | {
+            readonly kind: 'assistant-acting';
+          };
     };
 
     // Cancels a reminder that is still to come, so it never comes again. Use it when {{ owner.name }} no longer wants it. To drop only the next time of one that repeats, use reminders_skip. A reminder that already came or was cancelled stays as it is.
@@ -7654,16 +7961,6 @@ declare module '@heynixie/contract' {
       };
       readonly output: {
         readonly month: string;
-        readonly cards: readonly {
-          // field: id of vault.entry
-          readonly entryID: string;
-          readonly label: string;
-
-          // field: id of vault.group
-          readonly groupID: string;
-          readonly isLocked: boolean;
-          readonly spent: string;
-        }[];
         readonly purchases: readonly {
           // field: id of wallet.purchase
           readonly purchaseID: string;
@@ -7703,7 +8000,50 @@ declare module '@heynixie/contract' {
             readonly threadID: string | null;
           }[];
         };
+        readonly cards: readonly {
+          readonly label: string;
+          readonly isLocked: boolean;
+          readonly spent: string;
+
+          // field: id of vault.entry
+          readonly entryID: string;
+
+          // field: id of vault.group
+          readonly groupID: string;
+        }[];
       };
+      readonly refusal: never;
+    };
+
+    // Sets the key that web search uses, or replaces it.
+    // effects: web.connect
+    readonly 'web.connect': {
+      readonly input: {
+        readonly key: string;
+      };
+      readonly output: {
+        readonly isReplaced: boolean;
+      };
+      readonly refusal: never;
+    };
+
+    // Says whether web search has a key, and which.
+    // effects: web.connection
+    readonly 'web.connection': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly isConnected: boolean;
+        readonly provider: string;
+        readonly fingerprint: string | null;
+      };
+      readonly refusal: never;
+    };
+
+    // Stops web search, and erases its key.
+    // effects: web.disconnect
+    readonly 'web.disconnect': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: boolean;
       readonly refusal: never;
     };
   }

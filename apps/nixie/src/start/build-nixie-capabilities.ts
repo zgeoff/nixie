@@ -201,6 +201,16 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'rules.propose-mandate': ['you', 'conversation'],
     'rules.end-mandate': ['you', 'host'],
 
+    // The assistant blocks and takes off only what is on the list. It proposes the rest, on a card.
+    'places.list': ['you', ...threads, 'host'],
+    'places.block': ['you', ...threads],
+    'places.remove': ['you', ...threads, 'host'],
+    'places.propose': threads,
+    'places.propose-contact': threads,
+    'places.mark': ['you', 'host'],
+    'places.rename': ['you'],
+    'places.lift-block': ['you'],
+
     // Only nixie's own round suggests a rule.
     'rules.suggest': [],
 
@@ -264,6 +274,11 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'spending.read': ['you', 'host'],
     'spending.list-charges': ['you', 'host'],
     'spending.set-allowance': ['you'],
+    'web.fetch': threads,
+    'web.search': threads,
+    'web.connection': ['you'],
+    'web.connect': ['you'],
+    'web.disconnect': ['you'],
     'conversation.post': ['you'],
     'conversation.read': ['you', 'reader'],
     'conversation.forget': ['you'],

@@ -7,13 +7,15 @@ import type { WalletKit } from '../types.ts';
 import { purchaseInput } from './purchase-input.ts';
 import { readPurchaseFields } from './read-purchase-fields.ts';
 
+const markOutput = z.object({});
+
 export function buildMarkNotCharged(kit: WalletKit) {
   return kit.operation({
     description:
       'Marks an unconfirmed purchase as one that the bank never charged. No total counts it any more, and an equal payment no longer asks because of it.',
     input: purchaseInput,
     content: [],
-    output: z.object({}),
+    output: markOutput,
     refusal: walletRefusal,
     describeRefusal: (refusal) => refusal.message,
     impact: (input) => ({

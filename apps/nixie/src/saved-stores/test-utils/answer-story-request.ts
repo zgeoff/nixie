@@ -1,6 +1,8 @@
 import { STORY_MARK } from './constants.ts';
 
-const ANSWERS: ReadonlyMap<string, () => Promise<Response>> = new Map([
+type StoryAnswer = (sent: unknown) => Promise<Response>;
+
+const ANSWERS: ReadonlyMap<string, StoryAnswer> = new Map<string, StoryAnswer>([
   [
     '/replaces',
     () =>
@@ -22,15 +24,39 @@ const ANSWERS: ReadonlyMap<string, () => Promise<Response>> = new Map([
     '/v1/latest',
     () => Promise.resolve(Response.json({ base: 'USD', date: '2026-03-02', rates: { EUR: 0.8 } })),
   ],
+  [
+    '/api/v1/search',
+    (sent) => {
+      if (sent instanceof ArrayBuffer && new TextDecoder().decode(sent).includes('leeks')) {
+        return Promise.resolve(Response.json({ error: [] }, { status: 401 }));
+      }
+
+      const found = {
+        title: `${STORY_MARK} Marrows`,
+        url: 'https://pages.orchard.test/marrows',
+        snippet: `${STORY_MARK} They come up in June.`,
+        time: '2026-02-01T00:00:00Z',
+      };
+
+      return Promise.resolve(Response.json({ data: { search: [found] } }));
+    },
+  ],
+  ['/marrows', () => Promise.resolve(buildTextPage(`${STORY_MARK} Sow each marrow in May.`, 200))],
+  ['/peas', () => Promise.resolve(buildTextPage(`${STORY_MARK} Gone.`, 404))],
   ['/silent', () => Promise.reject(new Error('the line is down'))],
 ]);
 
-// The sign-in service of the story's secrets and the site of the exchange rates, which stand in for the
-// network. Each path says how its service answers there, whatever it is sent.
-export function answerStoryRequest(url: string): Promise<Response> {
+// The sign-in service of the story's secrets, the search provider and the pages it finds, and the site
+// of the exchange rates, which stand in for the network. Each path says how it answers there, whatever it is sent, and only a search for
+// leeks finds its key refused.
+export function answerStoryRequest(url: string, sent?: unknown): Promise<Response> {
   const answer = ANSWERS.get(new URL(url).pathname);
 
   return answer === undefined
     ? Promise.reject(new Error(`the story's network has no answer for ${url}`))
-    : answer();
+    : answer(sent);
+}
+
+function buildTextPage(text: string, status: number): Response {
+  return new Response(text, { status, headers: { 'content-type': 'text/plain' } });
 }

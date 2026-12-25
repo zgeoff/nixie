@@ -19,9 +19,9 @@ interface TapSource {
   readonly isPresent: ConsentOptions['isPresent'];
 }
 
-// What you do that widens access takes a passkey tap, and one tap covers the next ten minutes. Any
-// other actor's widening asks. The host issues sign-in codes and answers a card by rule alone, and its
-// answer counts as a recent tap, so only a card that takes a fresh one waits for your browser.
+// One tap covers the next ten minutes. The host issues sign-in codes, marks places known and answers
+// cards by rule alone, because nobody is there to ask. Its answer counts as a recent tap, so only a
+// card that takes a fresh one waits for your browser.
 export function buildNixieConsent(
   actors: Actors,
   taps: TapSource,
@@ -31,7 +31,10 @@ export function buildNixieConsent(
     you: actors.owner.id,
     widensAccess: 'ask',
     widenByRule: [
-      { actorID: actors.host.id, operations: [...HOST_CODE_OPERATIONS, 'kernel.answer'] },
+      {
+        actorID: actors.host.id,
+        operations: [...HOST_CODE_OPERATIONS, 'places.mark', 'kernel.answer'],
+      },
     ],
     alwaysAsk: ALWAYS_ASK,
     neverAsk: CONTEXT_OPERATIONS,

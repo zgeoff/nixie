@@ -50,22 +50,23 @@ const repeatingPurchase = z.object({
   charged: z.string().nullable(),
 });
 
-// What reading the wallet gives. The page part is for you alone.
+// The page part is for you alone.
+const fixedOutput = z.object({
+  month: z.string(),
+  purchases: z.array(purchase).readonly(),
+  repeating: z.array(repeatingPurchase).readonly(),
+  next: purchaseID.nullable(),
+  page: page.exactOptional(),
+});
+
+const fixedCard = z.object({ label: z.string(), isLocked: z.boolean(), spent: z.string() });
+
+// What reading the wallet gives.
 export function buildWalletOutput(types: Pick<Cards, 'entryType' | 'groupType'>) {
-  const card = z.object({
+  const card = fixedCard.extend({
     entryID: z.string().meta({ field: 'id', subjectType: types.entryType }),
-    label: z.string(),
     groupID: z.string().meta({ field: 'id', subjectType: types.groupType }),
-    isLocked: z.boolean(),
-    spent: z.string(),
   });
 
-  return z.object({
-    month: z.string(),
-    cards: z.array(card).readonly(),
-    purchases: z.array(purchase).readonly(),
-    repeating: z.array(repeatingPurchase).readonly(),
-    next: purchaseID.nullable(),
-    page: page.exactOptional(),
-  });
+  return fixedOutput.extend({ cards: z.array(card).readonly() });
 }

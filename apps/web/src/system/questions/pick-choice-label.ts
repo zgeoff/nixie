@@ -2,11 +2,11 @@ import type { Question } from './types.ts';
 
 type Choice = Question['choices'][number];
 
-type Drawing = Extract<Question['description'], { kind: 'drawn' }>['value'];
-
+// The words on a choice's button. An approval says what it does when nixie drew words for it, and a rule
+// that nixie suggests asks for nothing, so leaving it is no rejection.
 export function pickChoiceLabel(
   choice: Choice,
-  drawing: Drawing | null,
+  drawing: { readonly approveLabel?: string } | null,
   isSuggestion: boolean,
 ): string {
   if (choice.choice === 'approve') {

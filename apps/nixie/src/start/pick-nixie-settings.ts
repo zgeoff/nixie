@@ -7,6 +7,8 @@ import { pickLoopSettings } from './pick-loop-settings.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
 import { pickRuleSettings } from './pick-rule-settings.ts';
+import { pickWebSettings } from './pick-web-settings.ts';
+import type { NixieWebSettings } from './pick-web-settings.ts';
 import type { NixiePlanOptions, RuleSettings } from './types.ts';
 
 interface BackupSettings {
@@ -108,6 +110,9 @@ export interface NixieSettings extends PlanSettings {
 
   // What nixie's network may reach. Install reaches nothing, so it reads none of it.
   readonly network: NetworkSettings;
+
+  // What web search and fetch run with. Install reads none of it.
+  readonly web: NixieWebSettings;
 }
 
 export type PickedSettings =
@@ -147,6 +152,7 @@ export function pickNixieSettings(
         filesDir: null,
         backup: null,
         network: pickNetworkSettings({}),
+        web: pickWebSettings({}),
         ruleSettings: pickRuleSettings(settings),
       },
     };
@@ -228,6 +234,7 @@ export function pickNixieSettings(
       backup: pickBackupSettings(settings),
       ...pickRequestCopies(settings),
       network: pickNetworkSettings(settings),
+      web: pickWebSettings(settings),
       ...(passkeyWindowMinutes === undefined ? {} : { passkeyWindowMinutes }),
       ruleSettings: pickRuleSettings(settings),
       ...(solverKeyPath === undefined ? {} : { solverKeyPath }),
