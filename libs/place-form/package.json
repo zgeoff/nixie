@@ -1,0 +1,13 @@
+{
+  "name": "@heynixie/place-form",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the one form of a host, an address and a phone number that nixie compares",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "tldts": "catalog:"
+  }
+}
