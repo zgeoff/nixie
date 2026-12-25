@@ -157,7 +157,7 @@ test('it lets a rule for the server alone cover each of its tools', async () => 
 test('it lets a task use a tool that changes things with no question, once you said yes to the task with the server among its places', async () => {
   const ctx = await setupTest();
 
-  const taskID = await ctx.createTask({
+  const task = await ctx.createTask({
     name: 'Prune the pears',
     actions: ['orchard.prune_tree'],
     places: ['server orchard'],
@@ -174,7 +174,7 @@ test('it lets a task use a tool that changes things with no question, once you s
   const approve = await ctx.readApproval();
   const approved = await approve();
 
-  await ctx.messageTask(taskID, { name: 'orchard_prune_tree', input: { tree: 'pear' } });
+  await task.useTool({ name: 'orchard_prune_tree', input: { tree: 'pear' } });
 
   await waitFor(() => {
     expect(ctx.requests).toHaveLength(2);
@@ -207,7 +207,7 @@ test('it lets a task use a tool that changes things with no question, once you s
 test('it asks before a task uses a tool that changes things, when the task you said yes to names no server', async () => {
   const ctx = await setupTest();
 
-  const taskID = await ctx.createTask({
+  const task = await ctx.createTask({
     name: 'Prune the plums',
     actions: ['orchard.prune_tree'],
     places: [],
@@ -223,7 +223,7 @@ test('it asks before a task uses a tool that changes things, when the task you s
 
   await approve();
 
-  await ctx.messageTask(taskID, { name: 'orchard_prune_tree', input: { tree: 'plum' } });
+  await task.useTool({ name: 'orchard_prune_tree', input: { tree: 'plum' } });
 
   const questions = await waitFor(async () => {
     const asked = await ctx.readQuestions();
