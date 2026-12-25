@@ -365,6 +365,50 @@ test('it tells of a touch inside a frame, and of the errors of its page', () => 
   });
 });
 
+test('it closes a page that opened another address, and keeps one that loaded itself again', () => {
+  jest.useFakeTimers();
+
+  onTestFinished(() => {
+    jest.useRealTimers();
+  });
+
+  const ctx = setupTest();
+
+  const shown = ctx.show(
+    ctx.layout(
+      { page: buildMockScenePage() },
+      { region: 'side', page: buildMockScenePage({ shownID: 'shown-moon' }) },
+    ),
+  );
+
+  shown.post({ type: 'ready' });
+  shown.post({ type: 'ready' }, 'side');
+
+  act(() => {
+    shown.getFrame().dispatchEvent(new Event('load'));
+    shown.getFrame('side').dispatchEvent(new Event('load'));
+  });
+
+  shown.post({ type: 'ready' }, 'side');
+
+  act(() => {
+    jest.advanceTimersByTime(2100);
+  });
+
+  expect({
+    frames: shown.rendered.container.querySelectorAll('iframe').length,
+    errors: ctx.errors,
+  }).toStrictEqual({
+    frames: 1,
+    errors: [
+      {
+        shownID: 'shown-tides',
+        message: 'The page tried to open another address, so it was closed.',
+      },
+    ],
+  });
+});
+
 test('it asks a page for a fresh report every 40 seconds, and tells nixie what it listens to', async () => {
   jest.useFakeTimers();
 

@@ -17,6 +17,8 @@ export interface PageRegionProps {
   readonly onTouch: () => void;
 }
 
+// How long after a load the script of a page has to say that it is ready.
+const LEFT_AFTER_MS = 2000;
 const frameStyle = css({ border: '0', display: 'block', height: '100%', width: '100%' });
 
 // A widget's page in its frame. The frame has no session and an origin of its own, so it can only post
@@ -25,6 +27,10 @@ export function PageRegion(props: PageRegionProps): ReactNode {
   const frame = useRef<HTMLIFrameElement>(null);
   const [readyCount, setReadyCount] = useState(0);
   const [viewID] = useState(() => crypto.randomUUID());
+
+  // set once the page sent its frame to another address
+  const [hasLeft, setHasLeft] = useState(false);
+  const leaving = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // what came for the page before its script was ready
   const waiting = useRef<PageNotice[]>([]);
@@ -36,6 +42,7 @@ export function PageRegion(props: PageRegionProps): ReactNode {
   const handleMessage = (message: FrameMessage): void => {
     match(message)
       .with({ type: 'ready' }, () => {
+        clearTimeout(leaving.current);
         setReadyCount((count) => count + 1);
       })
       .with({ type: 'touch' }, props.onTouch)
@@ -135,14 +142,35 @@ export function PageRegion(props: PageRegionProps): ReactNode {
 
     return () => {
       clearInterval(timer);
+      clearTimeout(leaving.current);
 
       feed.setView(viewID, null);
     };
   }, [feed, viewID]);
 
+  // The policy of this page refuses each other address, so the frame then holds an error of the
+  // browser. A page that only loaded itself again says that it is ready.
+  const handleLoad = (): void => {
+    clearTimeout(leaving.current);
+
+    if (readyCount > 0) {
+      leaving.current = setTimeout(() => {
+        setHasLeft(true);
+
+        feed.setView(viewID, null);
+        feed.reportError(shownID, 'The page tried to open another address, so it was closed.');
+      }, LEFT_AFTER_MS);
+    }
+  };
+
+  if (hasLeft) {
+    return null;
+  }
+
   return (
     <iframe
       className={frameStyle}
+      onLoad={handleLoad}
       ref={frame}
       referrerPolicy="no-referrer"
       sandbox="allow-scripts"
