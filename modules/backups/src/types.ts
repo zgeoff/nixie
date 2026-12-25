@@ -41,6 +41,9 @@ export interface BackupsOptions {
     [asked: { readonly savedBeforeMs: number }],
     readonly string[]
   > | null;
+
+  // The user's time zone, for the line about the last backup in the health report.
+  readonly readZone: WiredReadPort<[], string>;
 }
 
 // What a client shows as waiting for the user, in the shape that notifications read.

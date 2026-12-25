@@ -24,6 +24,7 @@ export function createBackups(options: BackupsOptions) {
     isLookGood: false,
     lastReceivedAtMs: null,
     lastCheck: null,
+    zone: null,
   };
 
   // The first use, which is as nixie starts: the worker, the health and the waiting items all ask then.
@@ -34,7 +35,7 @@ export function createBackups(options: BackupsOptions) {
   };
 
   // Null with backups off, when nothing is ever seen.
-  const seen = source === null ? null : memory;
+  const seen = source === null ? null : { memory, everyMs: source.everyMs };
 
   const kit = defineFeature<BackupsTables>()({
     name: 'backups',
@@ -64,6 +65,7 @@ export function createBackups(options: BackupsOptions) {
                 runRound(context, {
                   ...source,
                   listKeptFiles: options.listKeptFiles,
+                  readZone: options.readZone,
                   startedAtMs: readStartedAtMs(),
                   memory,
                 }),
@@ -73,7 +75,7 @@ export function createBackups(options: BackupsOptions) {
 
   const readHealth = (): PartReport =>
     source === null
-      ? { isReady: true, note: 'backups are off' }
+      ? { isReady: true, note: 'Off: this nixie keeps no backups.' }
       : pickHealth({
           ...memory,
           nowMs: clock.now(),

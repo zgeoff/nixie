@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { SET_FILES } from '@heynixie/backup-set';
 import type { Repositories } from '../types.ts';
+import { buildMockSnapshotMark } from './build-mock-snapshot-mark.ts';
 import { writeStagedSet } from './write-staged-set.ts';
 
 export interface PublishedSetFacts {
@@ -16,12 +17,12 @@ export async function seedPublishedSet(
 ): Promise<void> {
   const set = writeStagedSet(facts.folder, { set: facts.publish, logSeq: facts.logSeq });
 
-  const mark = {
+  const mark = buildMockSnapshotMark({
     publish: facts.publish,
     logSeq: facts.logSeq,
     copyID: `copy-${String(facts.publish)}`,
-    lines: [{ lineID: 'first', fromSeq: 0 }],
-  };
+    set: facts.publish,
+  });
 
   await Promise.all([
     repositories.data

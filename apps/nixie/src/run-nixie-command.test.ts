@@ -598,6 +598,26 @@ test('it copies a store it upgrades beside the data file, and takes the keys out
   });
 });
 
+test('it holds a store put back from its upgrade copy once nixie has written since the copy', async () => {
+  const ctx = setupTest();
+
+  await ctx.installOneMigrationBehind();
+  await ctx.run(['start']);
+
+  const [copy] = ctx.readUpgradeCopies();
+
+  invariant(copy !== undefined, 'the upgrade left no copy');
+
+  const code = await ctx.run(['restore', '--from', join(ctx.folder, copy.name), '--yes']);
+
+  expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
+    code: 0,
+    line: expect.stringMatching(
+      /; nixie starts held, and runs its work again once you resume it$/u,
+    ),
+  });
+});
+
 test('it refuses a store that a newer release wrote, changes nothing, and says which release to start', async () => {
   const ctx = setupTest();
 
@@ -658,6 +678,17 @@ test('it reports cleanup pending and exits 1 when a reader blocks the scrub unti
       { event: 'nixie.running', dataPath: ctx.dataPath },
       { event: 'nixie.stopped' },
     ],
+  });
+});
+
+test('it takes no flag at a start, such as one that names a network', async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['start', '--open-network', 'http://127.0.0.1:9']);
+
+  expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
+    code: 2,
+    line: expect.stringMatching(/^usage: /u),
   });
 });
 
@@ -2745,7 +2776,7 @@ test('it answers health with each part once a start has checked it', async () =>
         { part: 'store', isReady: true },
         { part: 'disk', isReady: true },
         { part: 'files', isReady: true },
-        { part: 'backups', isReady: true, note: 'backups are off' },
+        { part: 'backups', isReady: true, note: 'Off: this nixie keeps no backups.' },
         { part: 'turns', isReady: true },
         { part: 'models', isReady: true },
         { part: 'work', isReady: true },
@@ -2792,9 +2823,9 @@ test('it names the sandboxes in its health when their host is away as nixie star
       { part: 'disk', isReady: true },
       { part: 'files', isReady: true },
       { part: 'sandboxes', isReady: false, reason: 'The sandbox host does not answer.' },
-      { part: 'backups', isReady: true, note: 'backups are off' },
+      { part: 'backups', isReady: true, note: 'Off: this nixie keeps no backups.' },
       { part: 'turns', isReady: true },
-      { part: 'models', isReady: true },
+      expect.objectContaining({ part: 'models', isReady: true }),
       { part: 'work', isReady: true },
     ],
   });

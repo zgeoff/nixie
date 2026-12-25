@@ -9,6 +9,7 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { setupProcessSandboxes } from '../test-utils/setup-process-sandboxes.ts';
 import type { InstalledStore } from '../test-utils/write-installed-store.ts';
+import { openPublicNetwork } from './open-nixie-host.ts';
 import { startModelHost } from './test-utils/start-model-host.ts';
 
 // Each text is the next answer of the model at home, null is one that never comes, and a scripted one
@@ -62,11 +63,26 @@ async function setupTest(
 
   onTestFinished(() => shed.stop());
 
+  // The origin of each request that reached the network which the start was given.
+  const networkOrigins: string[] = [];
+
   const host = await startModelHost({
     runtime,
     baseURL: api.baseURL,
     shedURL: `${shed.baseURL}/shed`,
     requestCopyStorage: copies.storage,
+    openNetwork: (settings) => {
+      const network = openPublicNetwork(settings);
+
+      return {
+        ...network,
+        fetch: (pass, url, init) => {
+          networkOrigins.push(new URL(url).origin);
+
+          return network.fetch(pass, url, init);
+        },
+      };
+    },
   });
 
   const encoder = new TextEncoder();
@@ -74,6 +90,7 @@ async function setupTest(
   return {
     ...host,
     requests: api.requests,
+    networkOrigins,
 
     // The sealed copies of the requests, by request ID.
     copies: copies.held,
@@ -387,7 +404,7 @@ test('it makes a turn wait and say so when the provider refuses the key, and goe
   });
 });
 
-test('it says that a rule keeps the turn from its model, and goes on once the rule is gone', async () => {
+test('it says that a rule keeps the turn from its model before the network that the start was given hears of it, and goes on once the rule is gone', async () => {
   const ctx = await setupTest(
     [],
     [
@@ -425,7 +442,7 @@ test('it says that a rule keeps the turn from its model, and goes on once the ru
     return found.waitsFor;
   });
 
-  const before = ctx.shedRequests.length;
+  const before = [...ctx.networkOrigins];
 
   await ctx.you.act('rules.change', {
     kind: 'retire',
@@ -435,13 +452,14 @@ test('it says that a rule keeps the turn from its model, and goes on once the ru
 
   const texts = await ctx.waitForTexts(2);
 
-  expect({ wait, before, answer: texts[1] }).toStrictEqual({
+  expect({ wait, before, after: ctx.networkOrigins, answer: texts[1] }).toStrictEqual({
     wait: {
       kind: 'place',
       origin: ctx.shedOrigin,
       text: `nixie may not send to ${ctx.shedOrigin}: the rule no shed refuses models.step.`,
     },
-    before: 0,
+    before: [],
+    after: [ctx.shedOrigin],
     answer: 'Sow the peas in March.',
   });
 });

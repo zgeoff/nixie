@@ -13,9 +13,9 @@ export interface V1ModelsOptions {
   readonly v1ConfigFile: string | null;
 }
 
-// Converts v1's model profiles and roles through models.choose, as the owner. Its prices don't come
-// over, because nixie's own list prices each model. v1
-// kept them in its config file, not its store, so the importer claims no table.
+// Converts v1's model profiles and roles as the owner. A model of nixie's own list keeps the list's
+// prices, and any other brings v1's. v1 kept them in its config file, not its store, so the importer
+// claims no table.
 export function v1Models(options: V1ModelsOptions): FeatureImporter {
   return {
     name: 'models',
@@ -61,23 +61,31 @@ async function runModelsConversion(
     unrepresentable.push({
       what: 'spendStop',
       detail:
-        "v2 has no model gateway to price replies, so each reply is priced from nixie's own list",
+        "v2 has no model gateway to price replies, so each reply is priced from nixie's own list, or from the price that you set for a model",
     });
   }
 
   const toConnect = new Set<string>();
 
   for (const change of conversion.changes) {
-    const result = await session.act('owner', 'models.choose', change.input);
+    const result = await session.act('owner', change.operation, change.input);
 
     match(result)
       .with({ kind: 'done' }, () => {
         toConnect.add(change.provider);
         applied.push({ what: change.what, detail: `on the provider ${change.provider}` });
+
+        if (change.note !== undefined) {
+          unrepresentable.push(change.note);
+        }
       })
       .with({ kind: 'asked' }, () => {
         toConnect.add(change.provider);
         pending.push({ what: change.what, detail: 'waits for the owner to approve it' });
+
+        if (change.note !== undefined) {
+          pending.push({ ...change.note, detail: `once you approve it: ${change.note.detail}` });
+        }
       })
       .with({ kind: 'refused' }, { kind: 'denied' }, { kind: 'invalid' }, (failed) => {
         unrepresentable.push({ what: change.what, detail: failed.detail });

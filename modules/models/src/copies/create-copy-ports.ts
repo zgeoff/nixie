@@ -35,7 +35,9 @@ export function createCopyPorts(kit: FeatureKit<ModelsScope>, copies: RequestCop
       copies.writing.add(requestID);
 
       try {
-        const isStaged = await transactions.write((wired) => stage(wired, requestID));
+        const isStaged = await transactions.write((wired) =>
+          stage(wired, requestID, copies.startsOn),
+        );
 
         if (!isStaged) {
           return;

@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { DEFAULT_LOOP_SETTINGS } from '../constants.ts';
 import type { LoopRecord } from '../state/types.ts';
 import type { ModelRetry } from '../types.ts';
 import { pickRetry } from './pick-retry.ts';
@@ -78,5 +79,5 @@ test.each<{
 ])('it $title', (row) => {
   const ctx = setupTest();
 
-  expect(pickRetry(ctx.records, 50, row.known)).toStrictEqual(row.expected);
+  expect(pickRetry(ctx.records, DEFAULT_LOOP_SETTINGS, 50, row.known)).toStrictEqual(row.expected);
 });

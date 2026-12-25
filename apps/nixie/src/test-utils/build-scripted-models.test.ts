@@ -20,7 +20,7 @@ test('it builds a model at home with no price, and a priced one in the shed', ()
         id: 'shed',
         connect: { kind: 'none' },
         model: 'orchard-small',
-        prices: { input: 1, output: 10 },
+        prices: { input: 1, cachedInput: 1, cacheWrite: 1, cacheWrite1h: 1, output: 10 },
       },
     ],
   });
