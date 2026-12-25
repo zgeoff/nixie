@@ -314,6 +314,43 @@ test('it takes the reason of a failed send off the card once you forget the acti
   });
 });
 
+test('it leaves the reason of a followed send off a card whose words were forgotten', async () => {
+  const ctx = setupTest();
+
+  ctx.updateAction(
+    {
+      kind: 'sent',
+      actionID: 'action-1',
+      outcome: { kind: 'failed', reason: 'the seed shop has no beans' },
+    },
+    'sent',
+    [{ sendID: 'send-1', outcome: 'failed', sources: [] }],
+  );
+
+  const rendered = renderWithRouter(
+    <CardOutcomeText
+      actionID="action-1"
+      isForgotten={true}
+      outcome={{
+        kind: 'answered',
+        choice: 'approve',
+        answer: {
+          kind: 'answered',
+          result: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
+        },
+      }}
+      questionID="question-1"
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  await waitFor(() => {
+    expect(rendered.getByRole('status')).toHaveTextContent(
+      'Approved, but sending it failed: no reason given.',
+    );
+  });
+});
+
 test('it says how a send ended that you approved in another browser', async () => {
   const ctx = setupTest();
 

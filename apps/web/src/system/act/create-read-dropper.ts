@@ -17,8 +17,7 @@ export function createReadDropper(queryClient: QueryClient): ReadDropper {
   // how many answers each shown read had when it was last dropped
   const answerCounts = new WeakMap<Query, number>();
 
-  const isLeftOld = (query: Query): boolean =>
-    query.getObserversCount() === 0 && answerCounts.get(query) === query.state.dataUpdateCount;
+  const isOld = (query: Query): boolean => answerCounts.get(query) === query.state.dataUpdateCount;
 
   return {
     dropOldReads: (queryKey) => {
@@ -38,14 +37,23 @@ export function createReadDropper(queryClient: QueryClient): ReadDropper {
         const query =
           event.type === 'observerRemoved' ? cache.get(event.query.queryHash) : undefined;
 
-        if (query === undefined || !isLeftOld(query)) {
+        if (query === undefined || query.getObserversCount() > 0 || !isOld(query)) {
           return;
         }
 
-        // The next page may show the same read, and takes it over within this turn.
+        // The next page may show the same read, and takes it over within this turn. That page then
+        // starts empty and reads for itself.
         queueMicrotask(() => {
-          if (isLeftOld(query)) {
+          if (!isOld(query)) {
+            return;
+          }
+
+          answerCounts.delete(query);
+
+          if (query.getObserversCount() === 0) {
             cache.remove(query);
+          } else {
+            void queryClient.resetQueries({ queryKey: query.queryKey, exact: true });
           }
         });
       }),

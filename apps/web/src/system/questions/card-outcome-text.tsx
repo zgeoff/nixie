@@ -52,8 +52,7 @@ interface AnsweredOutcomeProps {
 function AnsweredOutcome(props: AnsweredOutcomeProps): ReactNode {
   const answer = props.outcome.answer;
   const choice = props.outcome.choice;
-  const given = answer.kind === 'answered' || answer.kind === 'closed' ? answer.result : null;
-  const first = given !== null && props.isForgotten ? dropResultWords(given) : given;
+  const first = answer.kind === 'answered' || answer.kind === 'closed' ? answer.result : null;
 
   const isApproved =
     answer.kind === 'closed'
@@ -68,7 +67,7 @@ function AnsweredOutcome(props: AnsweredOutcomeProps): ReactNode {
 
   const shown =
     followed !== null && (answer.kind === 'answered' || answer.kind === 'closed')
-      ? { ...answer, result: followed }
+      ? { ...answer, result: props.isForgotten ? dropResultWords(followed) : followed }
       : answer;
 
   return (

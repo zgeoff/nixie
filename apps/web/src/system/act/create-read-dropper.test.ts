@@ -56,11 +56,34 @@ test('it removes a shown read once the page leaves it without a new answer', asy
 
   const leave = ctx.show(['beds'], () => Promise.reject(new Error('the shed is locked')));
 
+  onTestFinished(leave);
+
   ctx.dropper.dropOldReads(['beds']);
 
   await ctx.queryClient.invalidateQueries({ queryKey: ['beds'] });
 
   leave();
+
+  await Promise.resolve();
+
+  expect(ctx.queryClient.getQueryData(['beds'])).toBeUndefined();
+});
+
+test('it empties a shown read without a new answer when the next page takes it over at once', async () => {
+  const ctx = setupTest();
+
+  ctx.queryClient.setQueryData(['beds'], 'old words');
+
+  const leave = ctx.show(['beds'], () => Promise.reject(new Error('the shed is locked')));
+
+  onTestFinished(leave);
+
+  ctx.dropper.dropOldReads(['beds']);
+
+  await ctx.queryClient.invalidateQueries({ queryKey: ['beds'] });
+
+  leave();
+  onTestFinished(ctx.show(['beds'], () => Promise.reject(new Error('the shed is locked'))));
 
   await Promise.resolve();
 
@@ -73,6 +96,8 @@ test('it keeps a shown read that the page leaves after a new answer', async () =
   ctx.queryClient.setQueryData(['beds'], 'old words');
 
   const leave = ctx.show(['beds'], () => Promise.resolve('new words'));
+
+  onTestFinished(leave);
 
   ctx.dropper.dropOldReads(['beds']);
 

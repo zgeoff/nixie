@@ -1,19 +1,19 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
-import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { readRefusalCode } from '../../system/act/read-refusal-code.ts';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { useVisitRead } from '../../system/act/use-visit-read.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import type { RuleAddedProps } from '../../system/modules/types.ts';
 import type { SavedRule } from '../../system/questions/find-rule-offer.ts';
 import { RuleSentence } from '../../system/questions/rule-sentence.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { buildNarrowedRule } from './build-narrowed-rule.ts';
 import { collectRulePlaces } from './collect-rule-places.ts';
 import type { RuleBody } from './rule-form/types.ts';
@@ -31,14 +31,19 @@ const box = css({
 
 // The rule that Always allow added, with a way to take it back or to make it cover fewer places.
 export function RuleAdded(props: RuleAddedProps): ReactNode {
-  const nixie = useNixieClient();
   const queryClient = useQueryClient();
   const [held, setHeld] = useState<SavedRule>(props.saved);
   const [isUndone, setUndone] = useState(false);
-  const [wasListed, setWasListed] = useState(false);
   const [unticked, setUnticked] = useState<ReadonlySet<string> | null>(null);
   const press = usePress('rules.change', held.version);
-  const listed = useQuery(buildOperationQuery(nixie, 'rules.list', { state: 'any' }));
+
+  // A list that another page read can be from before the rule was added, so this one reads its own.
+  const listed = useVisitRead({
+    operation: 'rules.list',
+    input: { state: 'any' },
+    isEnabled: true,
+  });
+
   const places = collectRulePlaces(held.body);
   const narrowed = unticked === null ? null : buildNarrowedRule(held.body, unticked);
 
@@ -46,15 +51,7 @@ export function RuleAdded(props: RuleAddedProps): ReactNode {
     (rule) => rule.rule === held.rule && rule.version === held.version,
   );
 
-  const isListed = listed.data?.some((rule) => rule.rule === held.rule) === true;
-
-  // A list from before the rule was added lacks it too, so only a rule that was listed can be gone.
-  const isForgotten = wasListed && !isListed;
-
-  if (isListed && !wasListed) {
-    setWasListed(true);
-  }
-
+  const isForgotten = listed.data?.some((rule) => rule.rule === held.rule) === false;
   const words = current?.words?.words ?? held.words;
   const names = useRuleNames(words);
 

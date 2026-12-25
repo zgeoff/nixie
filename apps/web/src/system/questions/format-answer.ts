@@ -48,11 +48,15 @@ function formatChoiceResult(result: AnsweredResult, choice: string): string {
       match(result)
         .with(
           { kind: 'sent', outcome: { kind: 'failed' } },
-          (sent) => `Dropped. Sending it failed: ${sent.outcome.reason.replace(/\.$/u, '')}.`,
+          (sent) => `Dropped. Sending it failed: ${formatReason(sent.outcome.reason)}.`,
         )
         .otherwise(() => 'Dropped. nixie will not try to send it again.'),
     )
     .otherwise(() => formatResult(result));
+}
+
+function formatReason(reason: string): string {
+  return reason === '' ? 'no reason given' : reason.replace(/\.$/u, '');
 }
 
 function formatResult(result: AnsweredResult): string {
@@ -116,10 +120,6 @@ function formatResult(result: AnsweredResult): string {
       () => 'nixie did not run it, because the script that asked for it asked for something else.',
     )
     .otherwise((unfinished) => describeUnfinished(unfinished));
-}
-
-function formatReason(reason: string): string {
-  return reason === '' ? 'no reason given' : reason.replace(/\.$/u, '');
 }
 
 function formatHeld(choice: string): string {

@@ -41,3 +41,15 @@ test.each<[AnsweredResult, string]>([
 ])('it keeps how %j ended, and none of its words', (result, text) => {
   expect(formatAnswer({ kind: 'answered', result: dropResultWords(result) }, 'approve')).toBe(text);
 });
+
+test('it leaves a dropped send with a whole sentence', () => {
+  const result = dropResultWords({
+    kind: 'sent',
+    actionID: 'action-1',
+    outcome: { kind: 'failed', reason: 'the tomato bed did not answer' },
+  });
+
+  expect(formatAnswer({ kind: 'answered', result }, 'drop')).toBe(
+    'Dropped. Sending it failed: no reason given.',
+  );
+});

@@ -56,3 +56,15 @@ test('it drops the words of the rule it added, and the button to undo it, once y
     undo: rendered.queryByRole('button', { name: 'Undo' }),
   }).toStrictEqual({ words: null, undo: null });
 });
+
+test('it drops the words of a rule that you forgot before the page read the rules', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('rules.list', []);
+
+  const rendered = renderLivePages({ stub: ctx.stub, module: ctx.module, path: '/added' });
+
+  await rendered.findByText('The rule is gone. nixie asks you again.');
+
+  expect(rendered.queryByText(/tomato bed/u)).toBeNull();
+});

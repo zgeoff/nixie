@@ -33,9 +33,15 @@ test.each([
     false,
   ],
   [
-    'the text has a newer version',
+    'new words took their place and changed again since',
+    { text: 'Hum.', base: 1 },
+    { version: 2, words: 'Sing.' },
+    true,
+  ],
+  [
+    'another part of the prompt has a newer version',
     { text: 'Hum.', base: 3 },
-    { version: 4, words: 'Sing.' },
+    { version: 4, words: 'Hum, softly.' },
     false,
   ],
   [
@@ -45,7 +51,7 @@ test.each([
     false,
   ],
 ])('it tells a forgotten draft when %s', (_case, draft, now, isForgotten) => {
-  expect(isForgottenDraft({ ...draft, start: 'Hum.', yours: 'Hum, softly.' }, now)).toBe(
+  expect(isForgottenDraft({ ...draft, start: 'Hum.', yours: 'Hum, softly.' }, now)).toStrictEqual(
     isForgotten,
   );
 });
