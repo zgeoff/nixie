@@ -121,6 +121,24 @@ test.each([
     safety: 'replaced',
   },
   {
+    title: 'writes a layout that drops the rule for delivered messages beside your safety words',
+    request: { prompt: 'session', part: '_template', change: { body: '{{ parts.safety }}' } },
+    override: {
+      parts: { safety: 'Take care.' },
+      template: '{{ parts.safety }}{{ parts.safetyDelivered }}',
+    },
+    safety: 'left-out',
+  },
+  {
+    title: 'resets a layout that took in the rule for delivered messages beside your safety words',
+    request: { prompt: 'session', part: '_template', change: 'reset' },
+    override: {
+      parts: { safety: 'Take care.' },
+      template: '{{ parts.safety }}{{ parts.safetyDelivered }}',
+    },
+    safety: 'left-out',
+  },
+  {
     title: 'resets safety words that took in a changed rule for delivered messages',
     request: { prompt: 'session', part: 'safety', change: 'reset' },
     override: {

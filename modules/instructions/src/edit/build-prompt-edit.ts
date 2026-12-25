@@ -242,12 +242,17 @@ function pickSafetyChange(
   }
 
   const wordsBefore = collectSafetyWords(shape, before);
+  const wordsAfter = collectSafetyWords(shape, after);
 
-  const hasNewWords = [...collectSafetyWords(shape, after)].some(
-    ([part, words]) => wordsBefore.get(part) !== words,
+  const hasNewWords = [...wordsAfter].some(
+    ([part, words]) => words !== null && wordsBefore.get(part) !== words,
   );
 
-  return hasNewWords ? 'replaced' : null;
+  if (hasNewWords) {
+    return 'replaced';
+  }
+
+  return [...wordsBefore.keys()].some((part) => !wordsAfter.has(part)) ? 'left-out' : null;
 }
 
 function buildWithout(override: PromptOverride, part: string): PromptOverride {
