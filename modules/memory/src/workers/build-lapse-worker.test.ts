@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { readDone, readDoneValue } from '../test-utils/read-done.ts';
+import { readDoneValue } from '../test-utils/read-done.ts';
+import { readRecalled } from '../test-utils/read-recalled.ts';
 import { startMemoryHost } from '../test-utils/start-memory-host.ts';
 
 function setupTest() {
@@ -10,6 +11,7 @@ test('it leaves an item out of search once its end time passes, before the lapse
   const ctx = await setupTest();
 
   await ctx.owner.act('memory.remember', {
+    ...ctx.labels,
     text: 'The plumber comes on Friday',
     subject: 'owner',
     until: 1_030_000,
@@ -19,14 +21,15 @@ test('it leaves an item out of search once its end time passes, before the lapse
 
   const searched = await ctx.assistant.act('memory.recall', { query: 'plumber' });
 
-  expect(readDone(searched).items).toStrictEqual([]);
+  expect(readRecalled(searched).items).toStrictEqual([]);
 });
 
-test('it retires an item once its end time passes, and a restore then refuses until the end time moves', async () => {
+test('it retires an item once its end time passes, and a restore then drops the end time', async () => {
   const ctx = await setupTest();
 
   const written = await readDoneValue(
     ctx.owner.act('memory.remember', {
+      ...ctx.labels,
       text: 'The plumber comes on Friday',
       subject: 'owner',
       until: 1_030_000,
@@ -39,9 +42,11 @@ test('it retires an item once its end time passes, and a restore then refuses un
 
   const named = await ctx.owner.act('memory.recall', { itemIDs: [written.itemID] });
   const restored = await ctx.owner.act('memory.restore', { itemID: written.itemID, version: 1 });
+  const after = await ctx.owner.act('memory.recall', { itemIDs: [written.itemID] });
 
-  expect(readDone(named).items.map((item) => item.state)).toStrictEqual(['retired']);
-  expect(restored).toMatchObject({ kind: 'refused', refusal: { code: 'UNTIL_PASSED' } });
+  expect(readRecalled(named).items.map((item) => item.state)).toStrictEqual(['retired']);
+  expect(restored).toMatchObject({ kind: 'done', value: { version: 2, wordsVersion: 2 } });
+  expect(readRecalled(after).items).toMatchObject([{ state: 'active', untilMs: null }]);
 });
 
 test('it leaves an item whose end time has not passed', async () => {
@@ -49,6 +54,7 @@ test('it leaves an item whose end time has not passed', async () => {
 
   const written = await readDoneValue(
     ctx.owner.act('memory.remember', {
+      ...ctx.labels,
       text: 'The plumber comes on Friday',
       subject: 'owner',
       until: 1_030_000,
@@ -61,5 +67,5 @@ test('it leaves an item whose end time has not passed', async () => {
 
   const named = await ctx.owner.act('memory.recall', { itemIDs: [written.itemID] });
 
-  expect(readDone(named).items.map((item) => item.state)).toStrictEqual(['active']);
+  expect(readRecalled(named).items.map((item) => item.state)).toStrictEqual(['active']);
 });

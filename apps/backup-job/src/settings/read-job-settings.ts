@@ -1,4 +1,5 @@
 import { readSettings } from '@heynixie/environment';
+import type { UnknownKey } from '@heynixie/environment';
 import type { Retention } from '../types.ts';
 import { jobEnvSchema } from './job-env-schema.ts';
 
@@ -27,7 +28,11 @@ export interface JobSettings {
 }
 
 export type JobSettingsRead =
-  | { readonly kind: 'read'; readonly settings: JobSettings }
+  | {
+      readonly kind: 'read';
+      readonly settings: JobSettings;
+      readonly unknownKeys: readonly UnknownKey[];
+    }
 
   // One line for each setting refused, ready to print. No line holds a value.
   | { readonly kind: 'refused'; readonly lines: readonly string[] };
@@ -87,6 +92,7 @@ export function readJobSettings(
       pollMs: given.NIXIE_BACKUP_POLL_SECONDS,
       storageEnv: pickStorageEnv(env),
     },
+    unknownKeys: read.unknownKeys,
   };
 }
 

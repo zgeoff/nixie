@@ -1,0 +1,84 @@
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import type { ActionOrigin, WiredRead } from '@heynixie/kernel';
+import { memory } from '@heynixie/memory';
+import type { MemoryOptions } from '@heynixie/memory';
+import type { ReadLinksTo } from '@heynixie/notebook';
+import { findAskingThread } from '@heynixie/threads';
+import type { RecordedMessage, ThreadsService } from '@heynixie/threads';
+import type { NixieMemorySettings } from '../start/types.ts';
+import { isFromUser } from './is-from-user.ts';
+import { probeOwnTurn } from './probe-own-turn.ts';
+import type { OwnTurnReads } from './probe-own-turn.ts';
+
+export interface NixieMemoryNeeds
+  extends
+    Pick<
+      MemoryOptions,
+      'isOwner' | 'ownerName' | 'describeRecord' | 'readThreadModel' | 'readTranscript'
+    >,
+    OwnTurnReads {
+  readonly readRecord: ThreadsService['readRecord'];
+  readonly readLinksTo: ReadLinksTo;
+  readonly settings: NixieMemorySettings;
+}
+
+// Memory as the standard distribution wires it. A message has no thread in its ID, so nixie looks for
+// a cited one in the conversation and in the thread that asks.
+export function buildNixieMemory(needs: NixieMemoryNeeds) {
+  return memory({
+    ...needs.settings,
+    isOwner: needs.isOwner,
+    ownerName: needs.ownerName,
+    describeRecord: needs.describeRecord,
+    readThreadModel: needs.readThreadModel,
+    readTranscript: needs.readTranscript,
+    readLinksTo: async (wired, action, items) => {
+      const linking = await needs.readLinksTo(wired, action, items);
+
+      return new Map(
+        [...linking].map(([itemID, linked]) => [
+          itemID,
+          {
+            ...linked,
+            notes: linked.notes.map((link) => ({
+              note: { type: 'notebook.note', id: link.noteID },
+              item: link.item,
+              type: link.type,
+            })),
+          },
+        ]),
+      );
+    },
+    probeOwnMessage: async (wired, action, messageID) => {
+      const message = await readNearMessage(needs, wired, messageID, action);
+
+      return message !== null && isFromUser(message);
+    },
+    probeOwnTurn: (wired, action) => probeOwnTurn(needs, wired, action),
+
+    // No task has a grant for the assistant's own notes yet.
+    readOwnNotesGrant: (_wired, threadID) => Promise.resolve(threadID === CONVERSATION_THREAD_ID),
+  });
+}
+
+// Looks in the conversation, then in the thread that asks when it is another one.
+async function readNearMessage(
+  needs: Pick<NixieMemoryNeeds, 'readRecord'>,
+  wired: WiredRead,
+  messageID: string,
+  action: Pick<ActionOrigin, 'cause'>,
+): Promise<RecordedMessage | null> {
+  const asking = findAskingThread(action.cause);
+
+  const near = new Set([CONVERSATION_THREAD_ID, ...(asking === null ? [] : [asking])]);
+
+  for (const threadID of near) {
+    const [message] = await needs.readRecord(wired, threadID, { messageID, limit: 1 });
+
+    if (message !== undefined) {
+      return message;
+    }
+  }
+
+  return null;
+}

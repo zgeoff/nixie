@@ -14,6 +14,7 @@ import {
   stageImport,
 } from '@heynixie/kernel/test-utils';
 import { memory } from '@heynixie/memory';
+import { buildTestPorts, readRecalled } from '@heynixie/memory/test-utils';
 import { search } from '@heynixie/search';
 import { createTestStore } from '@heynixie/storage/test-utils';
 import { openKeywordIndex } from '@heynixie/store-sqlite';
@@ -153,6 +154,7 @@ export async function startV1MemoryImport() {
     write: (work) => store.withWriteTransaction((tx) => work(tx, log)),
     read: (work) => store.withReadTransaction((tx) => work(tx, log)),
     eventIDOf,
+    fingerprint: () => '',
     actors: { ownerID: OWNER.id, assistantID: ASSISTANT.id, systemID: SYSTEM_ID },
   };
 
@@ -309,7 +311,7 @@ export async function startV1MemoryImport() {
 
             invariant(read.kind === 'done', `the recall answers: ${JSON.stringify(read)}`);
 
-            return read.value.items;
+            return readRecalled(read).items;
           },
         },
       };
@@ -319,7 +321,12 @@ export async function startV1MemoryImport() {
 
 function buildParts() {
   const conversing = createTestConversation({ ownerID: OWNER.id, assistantID: ASSISTANT.id });
-  const memoryFeature = memory({ isOwner: (actor) => actor.id === OWNER.id, ownerName: 'Robin' });
+
+  const memoryFeature = memory({
+    ...buildTestPorts(),
+    isOwner: (actor) => actor.id === OWNER.id,
+    ownerName: 'Robin',
+  }).feature;
 
   return {
     features: [...conversing.features, memoryFeature] as const,

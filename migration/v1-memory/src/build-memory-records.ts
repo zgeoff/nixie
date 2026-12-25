@@ -109,11 +109,16 @@ function collectImportItem(item: ImportedItem, identity: RecordIdentity): Collec
     return {
       eventID,
       atMs: version.atMs,
-      actorID: pickActorID(version.isByOwner),
+      actorID: identity.actors[`${version.madeBy}ID`],
       subject: version.subject,
-      provenance: version.isByOwner ? 'owner' : 'untrusted',
+      provenance: version.words.isOwn ? 'owner' : 'untrusted',
       untilMs: version.untilMs,
       sources,
+      writer: {
+        byOwner: version.words.isByOwner,
+        threadID: null,
+        model: version.words.model,
+      },
       content: pickContent(version, identity),
     };
   };
@@ -162,12 +167,16 @@ function pickContent(
     };
   }
 
+  // v1 can hold the words that the fact came from and those that asked for it.
+  const quote = [...new Set(version.quotes.map((copy) => copy.quote))].join('\n');
+
   return {
     kind: 'present',
     text: content.text,
     gist: content.gist,
     topic: content.topic,
     triggers: content.triggers,
+    ...(quote === '' ? {} : { quote }),
   };
 }
 

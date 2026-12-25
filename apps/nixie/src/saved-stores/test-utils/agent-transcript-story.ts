@@ -24,6 +24,9 @@ async function writeIdle(nixie: StoryNixie): Promise<void> {
   await nixie.act('memory.remember', {
     text: 'The beans like the south bed.',
     subject: 'shared',
+    gist: 'where the beans go',
+    topic: 'Garden/Beans',
+    sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
     isPinned: true,
   });
 

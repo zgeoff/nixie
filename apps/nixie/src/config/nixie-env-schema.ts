@@ -121,6 +121,44 @@ const localOrigins = buildSetting(
   parseLocalOrigins,
 );
 
+const wholeAboveZero = buildSetting('must be a whole number above 0, such as 200', (value) =>
+  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
+// A smaller index has no room for its own headings.
+const LEAST_INDEX_TOKENS = 3000;
+
+const indexTokens = buildSetting(
+  `must be ${LEAST_INDEX_TOKENS} or more, or 0 to leave the memory index out`,
+  (value) =>
+    value === '0' ? 0 : parseWholeNumber(value, LEAST_INDEX_TOKENS, Number.MAX_SAFE_INTEGER),
+);
+
+const triggerItems = buildSetting('must be a whole number from 0 to 20', (value) =>
+  parseWholeNumber(value, 0, 20),
+);
+
+const minScore = buildSetting('must be a number that is 0 or more, such as 6.4', (value) =>
+  parseDecimal(value, (parsed) => parsed >= 0 && parsed <= Number.MAX_SAFE_INTEGER),
+);
+
+const minSimilarity = buildSetting('must be a number from -1 to 1, such as 0.57', (value) =>
+  parseDecimal(value, (parsed) => parsed >= -1 && parsed <= 1),
+);
+
+const countOrZero = buildSetting('must be a whole number, 0 or more', (value) =>
+  parseWholeNumber(value, 0, Number.MAX_SAFE_INTEGER),
+);
+
+const typedURLCovers = buildSetting('must be redirects or named_url', (value) =>
+  value === 'redirects' || value === 'named_url' ? value : null,
+);
+
+const searchURL = buildSetting(
+  'must be the https address of the search service, such as https://kagi.com/api/v1',
+  (value) => (URL.parse(value)?.protocol === 'https:' ? value : null),
+);
+
 const registry = buildSetting(
   'must be the https address of an npm registry, such as https://registry.npmjs.org',
   parseRegistry,
@@ -158,11 +196,13 @@ const clockTime = buildSetting('must be a time on a 24-hour clock, such as 18:00
 );
 
 export const nixieEnvSchema = z.object({
+  NIXIE_CONFIG_PATH: text,
   NIXIE_DATA_PATH: text,
   NIXIE_ROOT_KEY_PATH: text,
   NIXIE_OWNER_ZONE: zone.default('UTC'),
   NIXIE_OWNER_NAME: text,
   NIXIE_WAKE_AFTER: duration,
+  NIXIE_OUTAGE_NOTICE_MINUTES: minutes,
   NIXIE_PASSKEY_WINDOW_MINUTES: minutes,
   NIXIE_NOTEBOOK_MAX_NOTES: maxNotes,
   NIXIE_NOTEBOOK_NOTE_CHARS: noteChars,
@@ -205,6 +245,29 @@ export const nixieEnvSchema = z.object({
   NIXIE_HOST_ADDRESSES: ranges,
   NIXIE_EGRESS_DENY: ranges,
   NIXIE_LOCAL_ORIGINS: localOrigins,
+  NIXIE_MEMORY_PINNED_CORE_TOKENS: wholeAboveZero,
+  NIXIE_MEMORY_INDEX_TOKENS: indexTokens,
+  NIXIE_MEMORY_INDEX_OPEN_TOPIC_ITEMS: wholeAboveZero,
+  NIXIE_MEMORY_INDEX_TOPIC_PAGE: wholeAboveZero,
+  NIXIE_MEMORY_TRIGGER_ITEMS: triggerItems,
+  NIXIE_MEMORY_TRIGGER_MIN_SCORE: minScore,
+  NIXIE_MEMORY_TRIGGER_MIN_SIMILARITY: minSimilarity,
+  NIXIE_WEB_FETCH_BODY_BYTES: count,
+  NIXIE_WEB_FETCH_IMAGE_BYTES: count,
+  NIXIE_WEB_FETCH_IMAGE_LONG_EDGE: count,
+  NIXIE_WEB_FETCH_TIMEOUT_MS: count,
+  NIXIE_WEB_FETCH_REDIRECTS: countOrZero,
+  NIXIE_WEB_FETCH_TEXT_BYTES: count,
+  NIXIE_WEB_FETCH_LINK_PATH_CHARS: count,
+  NIXIE_WEB_FETCH_PAGE_STORE_BYTES: count,
+  NIXIE_WEB_FETCH_CACHE_MS: countOrZero,
+  NIXIE_WEB_FETCH_BACKOFF_MS: countOrZero,
+  NIXIE_WEB_FETCH_BACKOFF_CAP_MS: countOrZero,
+  NIXIE_WEB_FETCH_BACKOFF_WAIT_MS: countOrZero,
+  NIXIE_WEB_FETCH_SECRET_TYPED_URL_COVERS: typedURLCovers,
+  NIXIE_SEARCH_DAILY_CALL_CAP: count,
+  NIXIE_SEARCH_PRICE_MICROS: count,
+  NIXIE_SEARCH_API_URL: searchURL,
   NIXIE_PROPOSED_RULES_APPROVALS: approvalCount,
   NIXIE_PROPOSED_RULES_WINDOW_DAYS: wholeDays,
   NIXIE_PROPOSED_RULES_QUIET_DAYS: wholeDays,
@@ -252,7 +315,7 @@ function parseWholeNumber(value: string, min: number, max: number): number | nul
 
 // Digits with at most one point, because Number() reads hex and exponents too.
 function parseDecimal(value: string, isInRange: (parsed: number) => boolean): number | null {
-  const parsed = /^\d+(?:\.\d+)?$/u.test(value) ? Number(value) : Number.NaN;
+  const parsed = /^-?\d+(?:\.\d+)?$/u.test(value) ? Number(value) : Number.NaN;
 
   return isInRange(parsed) ? parsed : null;
 }

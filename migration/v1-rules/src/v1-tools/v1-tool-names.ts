@@ -42,6 +42,10 @@ export const V1_TOOL_NAMES: V1ToolNames = {
   'log.read_image': { kind: 'renamed', operation: 'files.look' },
   'rule.list': { kind: 'renamed', operation: 'rules.list-standing' },
   'rule.propose_mandate': { kind: 'renamed', operation: 'rules.propose-mandate' },
+  'place.list': { kind: 'renamed', operation: 'places.list' },
+  'place.propose': { kind: 'renamed', operation: 'places.propose' },
+  'contact.mark_known': { kind: 'renamed', operation: 'places.propose-contact' },
+  'place.narrow': { kind: 'renamed', operation: 'places.block' },
   'device.list': { kind: 'renamed', operation: 'screens.list' },
   'device.read': { kind: 'renamed', operation: 'screens.read' },
   'device.list_layouts': { kind: 'renamed', operation: 'screens.list-layouts' },
@@ -86,14 +90,7 @@ export const V1_TOOL_NAMES: V1ToolNames = {
     fix: 'this release unpins with memory.pin, so name memory.pin with the check { arg: isPinned, op: eq, value: false }',
     successor: 'memory.pin',
   },
-  'memory.retopic': {
-    kind: 'gone',
-    fix: 'this release moves an item to another topic with memory.edit, so name that',
-    successor: 'memory.edit',
-  },
+  'memory.retopic': { kind: 'renamed', operation: 'memory.move-topic' },
   'memory.set_fold': { kind: 'gone', fix: 'this release has no topic folds, so remove the name' },
-  'memory.list_unused': {
-    kind: 'gone',
-    fix: 'this release has no list of unused items, so remove the name',
-  },
+  'memory.list_unused': { kind: 'renamed', operation: 'memory.list-unused' },
 };

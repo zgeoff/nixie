@@ -12,6 +12,7 @@ function setupTest() {
       'main.js',
       'model-guest.js',
       'node_modules',
+      'page-guest.js',
       'script-check.js',
       'script-guest.js',
       'sqlite-worker.js',
@@ -41,6 +42,11 @@ function setupTest() {
       output:
         '{"time":"0","event":"nixie.start_refused","level":"error","reason":"missing-root"}\n',
     },
+    sandboxManifest: {
+      exitCode: 0,
+      output: `{"model":"oven/bun:1.5.0-slim@sha256:${'a'.repeat(64)}","code":"garden/code@sha256:b2","draw":"garden/draw@sha256:c3"}\n`,
+    },
+    sandboxImages: { code: 'garden/code@sha256:b2', draw: 'garden/draw@sha256:c3' },
     encoderCheck: {
       exitCode: 0,
       output:
@@ -77,6 +83,7 @@ test.each<[string, Partial<ImageObservations>, string]>([
         'main.js',
         'model-guest.js',
         'node_modules',
+        'page-guest.js',
         'script-check.js',
         'script-guest.js',
         'sqlite-worker.js',
@@ -84,7 +91,7 @@ test.each<[string, Partial<ImageObservations>, string]>([
         'web',
       ],
     },
-    "/app holds encoder, main.js, model-guest.js, node_modules, script-check.js, script-guest.js, sqlite-worker.js, tests, web, not the encoder, the bundle main.js, the model guest, its node_modules, the script check, the script guest, the store's SQLite worker and the web client",
+    "/app holds encoder, main.js, model-guest.js, node_modules, page-guest.js, script-check.js, script-guest.js, sqlite-worker.js, tests, web, not the encoder, the bundle main.js, the model guest, its node_modules, the page guest, the script check, the script guest, the store's SQLite worker and the web client",
   ],
   [
     'carries no SQLite worker for the store',
@@ -94,12 +101,13 @@ test.each<[string, Partial<ImageObservations>, string]>([
         'main.js',
         'model-guest.js',
         'node_modules',
+        'page-guest.js',
         'script-check.js',
         'script-guest.js',
         'web',
       ],
     },
-    "/app holds encoder, main.js, model-guest.js, node_modules, script-check.js, script-guest.js, web, not the encoder, the bundle main.js, the model guest, its node_modules, the script check, the script guest, the store's SQLite worker and the web client",
+    "/app holds encoder, main.js, model-guest.js, node_modules, page-guest.js, script-check.js, script-guest.js, web, not the encoder, the bundle main.js, the model guest, its node_modules, the page guest, the script check, the script guest, the store's SQLite worker and the web client",
   ],
   [
     'fails its install',
@@ -143,6 +151,11 @@ test.each<[string, Partial<ImageObservations>, string]>([
       },
     },
     'restart exited 0, not 0 after running and stopping: {"time":"0","event":"nixie.running","dataPath":"/tmp/nixie.db"}\n{"time":"1","event":"nixie.stopped"}\n',
+  ],
+  [
+    'names no sandbox image that it was built with',
+    { sandboxManifest: { exitCode: 0, output: '{"model":"oven/bun:1.5.0-slim"}' } },
+    'sandbox-manifest exited 0, not 0 naming the Bun image and {"code":"garden/code@sha256:b2","draw":"garden/draw@sha256:c3"}: {"model":"oven/bun:1.5.0-slim"}',
   ],
   [
     'fails its encoder check',

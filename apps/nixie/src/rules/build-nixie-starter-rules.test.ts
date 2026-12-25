@@ -87,7 +87,13 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
     remember: (text: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['memory.remember'], { cause })
-        .act('memory.remember', { text, subject: 'owner' }),
+        .act('memory.remember', {
+          gist: 'a note',
+          topic: 'Misc',
+          sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+          text,
+          subject: 'owner',
+        }),
     actAsAssistant: (
       operation:
         | 'tasks.create'
@@ -647,6 +653,22 @@ test('it asks you once by itself for the rules that a task needs', async () => {
       elsewhere: expect.stringContaining('a place outside nixie'),
     },
     questions: [expect.objectContaining({ operation: 'rules.grant', actorID: 'system/rules' })],
+  });
+});
+
+test('it says that a task may still ask before it proposes places', async () => {
+  const ctx = await setupTest();
+
+  const created = await ctx.createTask({
+    name: 'Tidy the garden notes',
+    brief: 'Forget old notes, and propose the garden shops that the others name.',
+    ongoing: true,
+    actions: ['notebook_forget', 'places_propose'],
+  });
+
+  expect(created.rules).toMatchObject({
+    changes: [expect.not.stringContaining('places.propose')],
+    mayStillAsk: ['places.propose'],
   });
 });
 
@@ -1225,8 +1247,9 @@ test('it asks before the assistant forgets a memory, because no starter rule all
   invariant(remembered.kind === 'done', `the memory write ended ${remembered.kind}`);
 
   const forgotten = await ctx.actAsAssistant('memory.forget', {
-    itemID: remembered.value.itemID,
-    version: remembered.value.version,
+    items: [
+      { itemID: remembered.value.itemID, version: remembered.value.version, state: 'active' },
+    ],
   });
 
   expect(forgotten).toStrictEqual({

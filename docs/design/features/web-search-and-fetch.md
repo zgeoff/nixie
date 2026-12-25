@@ -39,7 +39,6 @@ await act('web.disconnect', {});
   nixie rewrites it to, and the one where a stored copy came from. When a rule would ask you about
   the site of a redirect, the fetch stops and names that site, so the assistant can fetch it
   directly, and then you get the question.
-
 - **You connect web search in the client,** with every other key, because in v2 the secrets service
   holds each one. v1 reads the key from the config file.
 - **A fetched picture is a file,** because v2 hands every picture over as one. The assistant can
@@ -68,8 +67,6 @@ Everything else stays as in v1. A builder could overlook these behaviours:
 - A page that bot protection answered says so, and is never served from the stored copies. When it
   answered with a 503, the fetch fails as for any 5xx, and the reason names the protection.
 - The assistant never sees what a search costs.
-- Searches stop at 200 a day, from local midnight, and a failed one counts. The refusal says when
-  they start again. This holds beside the [spending](spending.md) allowance.
 - A URL that you typed may hold a secret, and so may its redirects. A setting makes that cover only
   the URL itself.
 - nixie fetches one page at a time.
@@ -78,10 +75,12 @@ Everything else stays as in v1. A builder could overlook these behaviours:
 
 ### What shouldn't come along
 
+- **The limit on searches in a day.** nixie
+  [stops nothing because of a price](../../decisions/0012-spending-stop.md), and
+  [Spending](spending.md) shows what searches cost.
 - **The settings `secret_own_values` and `secret_own_value_min_chars`.** v2 scans for the secrets
   that it keeps itself, with a fixed least length of 8 characters. The setting `package_registry`
   moves to [wall screens](wall-screens.md).
-
 - **An import of v1's stored pages and links.** A link ID lasts for one transcript, and v2's tools
   open a new one at the first turn after the move. The words that the assistant read stay in the
   history.
@@ -91,14 +90,13 @@ Everything else stays as in v1. A builder could overlook these behaviours:
 ### The definition and the wiring
 
 ```ts
-// modules/web-pages. NEW, because @heynixie/web is the client
-export function createWeb(options: WebOptions) {
+// modules/web-pages, because @heynixie/web is the client
+export function createWebPages(options: WebOptions) {
   const kit = defineFeature<WebTables>()({
     name: 'web',
     subjects: {
       page: { shortIDPrefix: 'pag', forget: 'plain' }, // one fetched page, which you can forget
       links: { shortIDPrefix: 'lnk', forget: 'plain' }, // the numbered links of one transcript
-      search: { shortIDPrefix: 'sch', forget: 'never' }, // one search, for the day's count
     },
     migrations,
     uses: {
@@ -117,7 +115,7 @@ export function createWeb(options: WebOptions) {
       'web.connect': connect, // sets the search key, or replaces it
       'web.disconnect': disconnect,
     },
-    projections: [pagesProjection, linksProjection, searchDaysProjection],
+    projections: [pagesProjection, linksProjection],
   });
 
   return { feature, tagLinks, endTranscript, readPageText };
@@ -146,17 +144,16 @@ The app wires it and says who may call what:
 
 ```ts
 // apps/nixie
-const web = createWeb({
+const web = createWebPages({
   clock, // for the pauses, the waits between tries and the 15 seconds
-  reader, // adapters/page-reader (NEW), or null without sandboxes: each fetch then refuses and says why
-  search: createKagiSearch(settings.search), // adapters/search-kagi (NEW)
+  reader, // adapters/page-reader, or null without sandboxes: each fetch then refuses and says why
+  search: createKagiSearch(settings.search), // adapters/search-kagi
   wasTyped, // threads
   readTranscript, // agent
-  readZone, // threads, for the day that searches count in
   scanText: secretsService.scanText,
   scrubText: secretsService.scrubText,
-  paid, // NEW, from spending
-    settings, // from the settings file, as below
+  paid, // from spending
+  settings, // from the settings file, as below
 });
 
 // capabilities
@@ -188,7 +185,6 @@ web_fetch_backoff_ms: 30000 # the pause of a site that names no time
 web_fetch_backoff_cap_ms: 300000 # the longest pause
 web_fetch_backoff_wait_ms: 5000 # how long a call waits for a pause to end
 web_fetch_secret_typed_url_covers: redirects # or named_url, for the URL you typed alone
-search_daily_call_cap: 200
 search_price_micros: 12000 # what one search costs, in millionths of a dollar
 search_api_url: https://kagi.com/api/v1
 ```
@@ -320,15 +316,13 @@ interface SearchProvider {
 ```
 
 - **Impact:** a search changes nothing, names the provider's host, has `uses: []`, and carries the
-  price. `content` is `[]`, so a rule can read the query. It lists `web.searched` in `recordsUse`,
-  because the count is written by a call that changes nothing.
-- **Refusals:** `check` refuses with no key, the day's searches used up or no room in the allowance.
-  `record` refuses with `started-afresh` when the thread opened a new transcript during the search.
-  The others are the provider's `rate-limited`, `refused`, `failed` and `no-answer`. The provider's
-  own words are marked as outside text.
-- **Charge:** `check` looks at the day's count and calls `paid.readRoom`. `apply` counts the search
-  and charges it once under the action's ID, and `record` settles. The charge stays when nixie can't
-  tell whether the provider billed.
+  price. `content` is `[]`, so a rule can read the query. The charge names its own event in
+  `recordsUse`, so a call that changes nothing may write it.
+- **Refusals:** `check` refuses with no key. `record` refuses with `started-afresh` when the thread
+  opened a new transcript during the search. The others are the provider's `rate-limited`,
+  `refused`, `failed` and `no-answer`. The provider's own words are marked as outside text.
+- **Charge:** `apply` charges the search once under the action's ID, and `record` settles. The
+  charge stays when nixie can't tell whether the provider billed.
 - **Send:** the search ends after 15 seconds, and `waitMs` is 20, so the end reaches the assistant.
   It gets up to 3 tries under the one charge, for a rate limit, a server error or no answer. An
   answer that nixie can't read gets no other try, because the provider may bill it. When the kernel
@@ -358,18 +352,15 @@ its input holds a secret. Its line names the operation alone.
 
 ### What nixie keeps
 
-| Event          | Subject      | Clear                                                                             | Sealed                           |
-| -------------- | ------------ | --------------------------------------------------------------------------------- | -------------------------------- |
-| `web.fetched`  | `web.page`   | transcript, status, content type, bytes, `isTruncated`, fingerprints of both URLs | final URL, parts, bot protection |
-| `web.linked`   | `web.links`  | transcript, first number, a fingerprint for each URL                              | the URLs, in order               |
-| `web.searched` | `web.search` | local date                                                                        | none                             |
+| Event         | Subject     | Clear                                                                             | Sealed                           |
+| ------------- | ----------- | --------------------------------------------------------------------------------- | -------------------------------- |
+| `web.fetched` | `web.page`  | transcript, status, content type, bytes, `isTruncated`, fingerprints of both URLs | final URL, parts, bot protection |
+| `web.linked`  | `web.links` | transcript, first number, a fingerprint for each URL                              | the URLs, in order               |
 
-You can't forget a `web.search` record. It holds only a date, and forgetting it would give you
-another search that day. You can forget the search's action, which holds the query.
+You can forget a search's action, which holds the query.
 
-Two tables, `web_pages` and `web_links`, hold the clear fields and the event that has the words. A
-third, `web_search_days`, counts the searches of each day. Links have a subject of their own, so
-dropping a page's words for room leaves its links working.
+Two tables, `web_pages` and `web_links`, hold the clear fields and the event that has the words.
+Links have a subject of their own, so dropping a page's words for room leaves its links working.
 
 A fetched picture is a file whose `copies` names the fetching action, so forgetting that action
 takes it. It stays when the transcript ends. `isListed: false` keeps it off your Files page.
@@ -396,23 +387,17 @@ gets it. The [code feature](scripts.md) passes the text to a program.
 
 ## How it's built
 
-Nothing is built.
+Everything on this page is built.
 
-1. **Read a page:** port v1's `guests/fetch` as a program that takes a body, its type and its URL,
-   and returns text and links. nixie copies it into each fresh sandbox, as it does the program that
-   runs the model's code, in the image that `NIXIE_MODEL_IMAGE` names, so it needs no image or
-   setting of its own. The port and the link marks go in a shared lib, `libs/page-text`, and the
-   program and its host half in `adapters/page-reader`. [Mail](mail.md) and [Google](google.md) take
-   the same port for HTML. The program strips any link mark that was already in the page. The host
-   then takes only text within the limit, and only `http` and `https` links within a length and a
-   count.
-2. **Fetch:** the loop, the rules on redirects, secrets, pauses, rewrites, pictures, and stored
-   pages with `part` and `find`. Add `readPageText`.
-3. **Link IDs:** the numbering, the tags, and `tagLinks`.
-4. **Search:** the adapter, the key and its page. The charge needs the port from
-   [spending](spending.md).
+**The page reader** is v1's `guests/fetch` as a program that takes a body, its type and its URL, and
+returns text and links. nixie copies it into each fresh sandbox, as it does the program that runs
+the model's code, in the image that `NIXIE_MODEL_IMAGE` names, so it needs no image or setting of
+its own. The port and the link marks are in a shared lib, `libs/page-text`, and the program and its
+host half in `adapters/page-reader`. [Mail](mail.md) and [Google](google.md) take the same port for
+HTML. The program strips any link mark that was already in the page. The host then takes only text
+within the limit, and only `http` and `https` links within a length and a count.
 
-Port the cases of these v1 tests:
+The tests hold the cases of these v1 tests:
 
 - `modules/connectors/src/web/`: `build-web-fetch-tool`, `read-cached-web-fetch-page`,
   `read-link-target`, `write-web-fetch-page`, `write-link-numbers`, `write-link-tags`,
@@ -426,9 +411,9 @@ Port the cases of these v1 tests:
 
 `bun verify` gets a `web` feature, with a scripted site and a scripted search provider:
 
-- [ ] Connect with a key, search, and open a hit by its link ID.
-- [ ] Fetch a long page, find a word in it, and open the part that holds it.
-- [ ] Deny a site, then fetch a page that redirects there. The result names the site, and nothing
+- [x] Connect with a key, search, and open a hit by its link ID.
+- [x] Fetch a long page, find a word in it, and open the part that holds it.
+- [x] Deny a site, then fetch a page that redirects there. The result names the site, and nothing
       reaches it.
-- [ ] Press **Start fresh** after a search, then open its first link. The link ID no longer opens.
+- [x] Press **Start fresh** after a search, then open its first link. The link ID no longer opens.
       The button is off while a turn runs, so a test covers a fresh start during a fetch.
