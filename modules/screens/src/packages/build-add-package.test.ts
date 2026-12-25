@@ -245,6 +245,23 @@ test.each([
   });
 });
 
+test('it says that the registry has no such package when it answers 404', async () => {
+  const ctx = await setupTest();
+
+  ctx.outside.answers.set('https://registry.npmjs.org', () => new Response(null, { status: 404 }));
+
+  const added = await ctx.conversation.act('screens.add-package', {
+    name: 'ink',
+    version: '1.0.0',
+  });
+
+  expect(added).toMatchObject({
+    kind: 'refused',
+    sentence:
+      'The registry has no such package, or no such version of it. Check the name and the version.',
+  });
+});
+
 test('it refuses a tarball of more than 5 MiB as too big', async () => {
   const ctx = await setupTest();
 
