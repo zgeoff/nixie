@@ -19,6 +19,7 @@ import type { SecretsService } from '@heynixie/secrets';
 import { createSpending } from '@heynixie/spending';
 import { createVault } from '@heynixie/vault';
 import type { Vault } from '@heynixie/vault';
+import { createWallet } from '@heynixie/wallet';
 import invariant from 'tiny-invariant';
 import { buildComputerFeature } from '../computer/build-computer-feature.ts';
 import { buildNixieFiles } from '../files/build-nixie-files.ts';
@@ -39,6 +40,7 @@ import {
   PENDING_NOTICE_AFTER_MS,
   READER_KIND,
   RULE_SETTINGS,
+  WALLET_CONVERSION_MARGIN,
   WEB_TRANSPORT,
   WIDGET_FILE_LIMITS,
 } from './constants.ts';
@@ -101,6 +103,7 @@ export function buildNixieFeatures(
     },
     isWider: (wired, from, to) => ruling.isWider(wired, from, to),
     takesCards: true,
+    opens: { 'wallet.pay': (wired, input) => wallet.readRefsToOpen(wired, input) },
     ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
     pendingNoticeAfterMs: parts.vaultSettings?.pendingNoticeAfterMs ?? PENDING_NOTICE_AFTER_MS,
     failedPagesKept: parts.vaultSettings?.failedPagesKept ?? FAILED_PAGES_KEPT,
@@ -165,6 +168,7 @@ export function buildNixieFeatures(
       : createRequestCopies({ ...parts.requestCopies, scrubText: secretsService.scrubText });
 
   const modelChoice = buildNixieModels(parts.model ?? null, requestCopies, parts.keyWarnDays);
+  const rates = createFrankfurterRates({ url: parts.ratesURL ?? DEFAULT_RATES_URL });
 
   const spending = createSpending({
     allowances: PAID_TOOLS,
@@ -175,7 +179,7 @@ export function buildNixieFeatures(
         ? null
         : {
             currency: parts.displayCurrency,
-            rates: createFrankfurterRates({ url: parts.ratesURL ?? DEFAULT_RATES_URL }),
+            rates,
           },
   });
 
@@ -204,6 +208,28 @@ export function buildNixieFeatures(
     pageChecks: secretsService.unsealing.pageChecks,
     wasTyped: assistant.threads.wasTyped,
     timeZone: () => parts.homeZone,
+  });
+
+  const wallet = createWallet({
+    checkout: {
+      viewType: 'computer.view',
+      readView: computer.readView,
+      fill: (request, view) =>
+        secretsService.unsealing.fillPage(request, (fill) => computer.fillPage(fill, view)),
+      readLanding: computer.readLanding,
+      readPageCopy: computer.readPageCopy,
+    },
+    cards: {
+      entryType: 'vault.entry',
+      groupType: 'vault.group',
+      readCard: vault.readCard,
+      listCards: vault.listCards,
+      seal: vault.sealCard,
+    },
+    isOwner: (actor) => actor.id === actors.owner.id,
+    ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
+    rates,
+    conversionMargin: parts.walletConversionMargin ?? WALLET_CONVERSION_MARGIN,
   });
 
   const screens: ReturnType<typeof createScreens> = createScreens({
@@ -277,6 +303,7 @@ export function buildNixieFeatures(
     spending,
     assistant,
     computer,
+    wallet,
     screens,
     health,
     backups,
@@ -289,6 +316,7 @@ export function buildNixieFeatures(
       backups.feature,
       vault.feature,
       computer.feature,
+      wallet.feature,
       ...assistant.features,
       screens.feature,
     ] as const,

@@ -270,6 +270,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'computer.hand-over': { reason: 'The seed shop wants a code.' },
     'computer.cancel-hand-over': {},
     'computer.take-back': {},
+    'wallet.cancel': { purchaseID: 'pur_2k7m' },
   };
 
   const impacts = await ctx.readImpacts(inputs);
@@ -286,7 +287,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
   expect({
     // The kernel answers for its own two: reading the cards changes nothing, and an answer widens
     // what its card's action does. The computer's are effects that several operations share, and a click
-    // reads its impact from an open page, as each of the vault's does.
+    // reads its impact from an open page, as each of the vault's and a payment do.
     unread: [...named].filter((name) => !(name in inputs)).toSorted(),
     refused: widening.filter((name) => !excepted.includes(name)),
     excepted,
@@ -300,6 +301,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
       'vault.change-password',
       'vault.sign-in',
       'vault.sign-up',
+      'wallet.pay',
     ],
     refused: [],
     excepted: ['devices.issue-operator-code', 'kernel.answer'],

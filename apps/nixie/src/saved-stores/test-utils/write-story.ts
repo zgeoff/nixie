@@ -9,10 +9,18 @@ import { manualClock } from '@heynixie/kernel/test-utils';
 import { createLog } from '@heynixie/logger';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
+import { buildCheckoutPage } from '../../computer/test-utils/build-checkout-page.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { answerStoryFill } from './answer-story-fill.ts';
 import { buildSignUpPage } from './build-sign-up-page.ts';
-import { STORY_ROOT_KEY, STORY_SIGN_UP, STORY_SITE, STORY_START_MS } from './constants.ts';
+import {
+  STORY_CHECKOUT,
+  STORY_ROOT_KEY,
+  STORY_SIGN_UP,
+  STORY_SITE,
+  STORY_START_MS,
+  STORY_STUCK_CHECKOUT,
+} from './constants.ts';
 import { markTexts } from './mark-texts.ts';
 import { readEventShapes } from './read-event-shapes.ts';
 import { startStoredNixie } from './start-stored-nixie.ts';
@@ -70,6 +78,8 @@ export async function writeStory(
 
   desktop.web.set(STORY_SITE, {});
   desktop.web.set(STORY_SIGN_UP, buildSignUpPage());
+  desktop.web.set(STORY_CHECKOUT, buildCheckoutPage(STORY_CHECKOUT));
+  desktop.web.set(STORY_STUCK_CHECKOUT, buildCheckoutPage(STORY_STUCK_CHECKOUT));
 
   desktop.reply = (ask) => answerStoryFill(desktop, ask);
 

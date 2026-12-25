@@ -6,6 +6,7 @@ import type { ScriptedToolUse } from '@heynixie/agent/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { createAccountSite } from '../computer/test-utils/create-account-site.ts';
+import { createCheckoutSite } from '../computer/test-utils/create-checkout-site.ts';
 import { startComputerJourney } from '../computer/test-utils/start-computer-journey.ts';
 import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { openBrowserPage } from '../test-utils/open-browser-page.ts';
@@ -84,10 +85,25 @@ async function setupTest() {
       return added.value.entryID;
     },
 
-    // The assistant opens a page of the site, and gives the ID of the view.
-    openForm: async (path: string): Promise<string> => {
-      const url = `https://library.example${path}`;
+    // Keeps a card in the vault, and locks it on the Vault page.
+    addLockedCard: async (): Promise<void> => {
+      const added = await started.nixie.you.act('vault.add', {
+        kind: 'card',
+        label: 'Garden card',
+        number: '4000 0000 0000 0002',
+        expiry: '09/31',
+        code: '123',
+      });
 
+      invariant(added.kind === 'done', `the card ended ${added.kind}`);
+
+      await browser.view.navigate(`${started.url}/vault`);
+      await browser.clickButton('Lock');
+      await browser.waitForSelector('[aria-label="Recovery code"]');
+    },
+
+    // The assistant opens a page, and gives the ID of the view.
+    openPage: async (url: string): Promise<string> => {
       const heard = await askFor({ name: 'computer_browser_open', input: { url } }, [
         'It is open.',
       ]);
@@ -147,7 +163,7 @@ test('it signs in with a locked account once you tap for it, and no event, log l
   ctx.site.passwords.set('marlow', 'orchard-gate-plum-41');
 
   const entryID = await ctx.addLocked('marlow', 'orchard-gate-plum-41');
-  const viewID = await ctx.openForm('/sign-in');
+  const viewID = await ctx.openPage('https://library.example/sign-in');
 
   await ctx.askFor({ name: 'vault_sign_in', input: { viewID, entryID, submit: 'E3' } }, [
     'I wait for your yes.',
@@ -170,7 +186,7 @@ test('it changes the password of a locked account once you tap for it, and no ev
   ctx.site.passwords.set('marlow', 'orchard-gate-plum-41');
 
   const entryID = await ctx.addLocked('marlow', 'orchard-gate-plum-41');
-  const viewID = await ctx.openForm('/change');
+  const viewID = await ctx.openPage('https://library.example/change');
 
   await ctx.askFor({ name: 'vault_change_password', input: { viewID, entryID, submit: 'E4' } }, [
     'I wait for your yes.',
@@ -194,7 +210,7 @@ test('it changes the password of a locked account once you tap for it, and no ev
 
 test('it signs up with a password that nixie makes once you approve it, and no event, log line, file or model request holds it', async () => {
   const ctx = await setupTest();
-  const viewID = await ctx.openForm('/join');
+  const viewID = await ctx.openPage('https://library.example/join');
 
   await ctx.askFor(
     {
@@ -222,5 +238,37 @@ test('it signs up with a password that nixie makes once you approve it, and no e
     value: { entries: [{ label: 'Library card', username: 'marlow', isPending: false }] },
   });
 
+  expect(holders).toStrictEqual([]);
+});
+
+test('it pays with a locked card once you tap for it, and no event, log line, file or model request holds its number', async () => {
+  const ctx = await setupTest();
+
+  await ctx.addLockedCard();
+
+  const shop = createCheckoutSite(ctx.desktop);
+
+  const viewID = await ctx.openPage(shop.address);
+
+  await ctx.askFor(
+    {
+      name: 'wallet_pay',
+      input: {
+        viewID,
+        submit: 'E7',
+        amount: { value: '12.50', currency: 'EUR' },
+        item: 'two trays of seedlings',
+      },
+    },
+    ['I wait for your yes.', 'The seedlings are paid.'],
+  );
+
+  await ctx.approve();
+
+  const heard = await ctx.readHeard();
+  const holders = await ctx.readHolders(['4000 0000 0000 0002']);
+
+  expect(heard).toInclude('Thank you. You paid with');
+  expect(shop.charges).toStrictEqual([['4000 0000 0000 0002', '09/31', '123']]);
   expect(holders).toStrictEqual([]);
 });

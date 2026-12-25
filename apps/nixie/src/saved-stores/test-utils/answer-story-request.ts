@@ -18,11 +18,15 @@ const ANSWERS: ReadonlyMap<string, () => Promise<Response>> = new Map([
   ['/ends', () => Promise.resolve(Response.json({ error: 'invalid_grant' }, { status: 400 }))],
   ['/refuses', () => Promise.resolve(new Response('', { status: 400 }))],
   ['/agrees', () => Promise.resolve(new Response(''))],
+  [
+    '/v1/latest',
+    () => Promise.resolve(Response.json({ base: 'USD', date: '2026-03-02', rates: { EUR: 0.8 } })),
+  ],
   ['/silent', () => Promise.reject(new Error('the line is down'))],
 ]);
 
-// The sign-in service of the story's secrets, which stands in for the network. Each path says how the
-// service answers there, whatever it is sent.
+// The sign-in service of the story's secrets and the site of the exchange rates, which stand in for the
+// network. Each path says how its service answers there, whatever it is sent.
 export function answerStoryRequest(url: string): Promise<Response> {
   const answer = ANSWERS.get(new URL(url).pathname);
 

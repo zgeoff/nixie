@@ -51,6 +51,7 @@ type PlanSettings = Pick<
   | 'remindersMinGapMinutes'
   | 'displayCurrency'
   | 'ratesURL'
+  | 'walletConversionMargin'
   | 'screensPackageRegistry'
   | 'projectsProjectBytes'
   | 'projectsTotalBytes'
@@ -247,6 +248,7 @@ export function pickNixieSettings(
       ...(displayCurrency === undefined ? {} : { displayCurrency }),
       ...(ratesURL === undefined ? {} : { ratesURL }),
       ...toExactOptional({
+        walletConversionMargin: settings.NIXIE_WALLET_CONVERSION_MARGIN,
         screensPackageRegistry: settings.NIXIE_SCREENS_PACKAGE_REGISTRY,
         projectsProjectBytes: settings.NIXIE_PROJECTS_PROJECT_BYTES,
         projectsTotalBytes: settings.NIXIE_PROJECTS_TOTAL_BYTES,

@@ -151,6 +151,10 @@ const ratesURL = buildSetting(
   (value) => (z.url({ protocol: /^https?$/u }).safeParse(value).success ? value : null),
 );
 
+const conversionMargin = buildSetting('must be a share from 0 to 1, such as 0.03', (value) =>
+  parseDecimal(value, (parsed) => parsed >= 0 && parsed <= 1),
+);
+
 const approvalCount = buildSetting('must be a whole number from 1 to 1000', (value) =>
   parseWholeNumber(value, 1, 1000),
 );
@@ -245,6 +249,7 @@ export const nixieEnvSchema = z.object({
   NIXIE_PROJECTS_TOTAL_BYTES: bytes,
   NIXIE_DISPLAY_CURRENCY: displayCurrency,
   NIXIE_RATES_URL: ratesURL,
+  NIXIE_WALLET_CONVERSION_MARGIN: conversionMargin,
 });
 
 // A setting that parse turns into its value, or into null when it can't. The message follows the
