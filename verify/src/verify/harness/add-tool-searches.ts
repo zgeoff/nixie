@@ -28,7 +28,7 @@ const WAITING_TOOLS: ReadonlySet<string> = new Set([
 
 // The replies with a search before the first use of each tool that waits for one, or that the script
 // named itself, as a real model has to make. A search of its name finds the tool first, apart from one
-// of the computer's or the vault's: another of them with a longer name can come before it.
+// of the computer, the vault or the wallet: another of them with a longer name can come before it.
 export function addToolSearches(
   named: readonly string[],
   replies: readonly ScriptedReply[],
@@ -42,7 +42,7 @@ export function addToolSearches(
     }
 
     const name = reply.toolUse.name;
-    const isOnPage = name.startsWith('computer_') || name.startsWith('vault_');
+    const isOnPage = /^(?:computer|vault|wallet)_/u.test(name);
 
     if ((!waiting.has(name) && !isOnPage) || searched.has(name)) {
       return [reply];

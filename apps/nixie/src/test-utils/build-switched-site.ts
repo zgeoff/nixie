@@ -2,19 +2,19 @@ import { createConnection, createServer } from 'node:net';
 import type { Server, Socket } from 'node:net';
 import type { HostForward, SandboxRuntime } from '@heynixie/sandbox';
 
-// A made-up site, which a server on this host stands in for.
+// Made-up sites, which one server on this host stands in for.
 export interface StandInSite {
   // such as tide-shop.example
-  readonly host: string;
+  readonly hosts: readonly string[];
   readonly port: number;
 
   // where the server answers over https
   readonly securePort: number;
 }
 
-// The runtime, whose sandboxes on the public web reach the made-up site on this host. nixie's own way
-// out refuses every address of the host, so each request to that one name leaves before it, and each
-// other request goes on to it.
+// The runtime, whose sandboxes on the public web reach the made-up sites on this host. nixie's own way
+// out refuses every address of the host, so each request to one of their names leaves before it, and
+// each other request goes on to it.
 export function buildSwitchedSite(runtime: SandboxRuntime, site: StandInSite): SandboxRuntime {
   // by the port of nixie's own proxy
   const switches = new Map<number, Promise<number>>();
@@ -48,8 +48,9 @@ export function buildSwitchedSite(runtime: SandboxRuntime, site: StandInSite): S
 function startSwitch(site: StandInSite, proxyPort: number): Promise<number> {
   const server = createServer((socket) => {
     socket.once('data', (head) => {
-      const isTunnel = head.toString('latin1').startsWith(`CONNECT ${site.host}:443 `);
-      const isPlain = pickTargetHost(head.toString('latin1')) === site.host;
+      const asked = head.toString('latin1');
+      const isTunnel = site.hosts.some((host) => asked.startsWith(`CONNECT ${host}:443 `));
+      const isPlain = site.hosts.includes(pickTargetHost(asked) ?? '');
 
       const target = createConnection({
         host: '127.0.0.1',

@@ -1,0 +1,70 @@
+import { expect, test } from 'bun:test';
+import { waitFor } from '@zgeoff/testing';
+import { createShopTill } from './create-shop-till.ts';
+
+function setupTest() {
+  const till = createShopTill();
+
+  const readText = async (address: string): Promise<string> => {
+    const answered = await till.answer(new Request(address));
+
+    return answered?.text() ?? '';
+  };
+
+  return {
+    till,
+    readText,
+    pay: (way: string) =>
+      till.answer(
+        new Request('https://tide-shop.example/pay', {
+          method: 'POST',
+          body: new URLSearchParams({ way, number: '4000 0000 0000 0002' }),
+        }),
+      ),
+  };
+}
+
+test('it leads to a receipt that repeats the card', async () => {
+  const ctx = setupTest();
+
+  const answered = await ctx.pay('plain');
+  const receipt = await ctx.readText('https://tide-shop.example/receipt');
+
+  expect([answered?.headers.get('location'), receipt]).toStrictEqual([
+    '/receipt',
+    expect.stringContaining('You paid with 4000 0000 0000 0002'),
+  ]);
+});
+
+test("it shows the bank's check in a frame of the bank's own site", async () => {
+  const ctx = setupTest();
+
+  const answered = await ctx.pay('bank');
+  const page = await answered?.text();
+  const check = await ctx.readText('https://tide-bank.example/check');
+
+  expect([page, check]).toStrictEqual([
+    expect.stringContaining('src="https://tide-bank.example/check"'),
+    expect.stringContaining('Your bank checks this payment'),
+  ]);
+});
+
+test('it counts a payment that it never answers', async () => {
+  const ctx = setupTest();
+
+  void ctx.pay('silent');
+
+  await waitFor(async () => {
+    const till = await ctx.readText('https://tide-shop.example/charges');
+
+    expect(till).toInclude('The shop was paid this many times: 1');
+  });
+});
+
+test('it leaves every other page to the shop', async () => {
+  const ctx = setupTest();
+
+  const answered = await ctx.till.answer(new Request('https://tide-shop.example/about'));
+
+  expect(answered).toBeNull();
+});

@@ -14,6 +14,8 @@
   assistant sign in with it
 - [sign-up-for-account](feature-sign-up-for-account.md): Have the assistant open an account, with a
   password that nixie makes
+- [pay-with-card](feature-pay-with-card.md): Have the assistant pay at a checkout, and read what it
+  spent
 
 ## Conversation
 

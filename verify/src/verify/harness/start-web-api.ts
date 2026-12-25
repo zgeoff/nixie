@@ -6,7 +6,7 @@ export interface WebAPI {
   readonly stop: () => Promise<void>;
 }
 
-// Two invented sites and the service that searches them. It says each request that reached it, so a
+// Two invented sites, the service that searches them and the site of the exchange rates. It says each request that reached it, so a
 // check can see that a site was never asked. The service takes any key but refused-key.
 export function startWebAPI(onAsked: (address: string) => void): WebAPI {
   const startSite = (
@@ -34,6 +34,9 @@ export function startWebAPI(onAsked: (address: string) => void): WebAPI {
       buildPage('Harbour office', '<p>The harbour office opens at 9.</p>'),
     ),
     startSite('https://kagi.com', answerSearch),
+    startSite('https://api.frankfurter.dev', () =>
+      Response.json({ base: 'USD', date: '2026-03-02', rates: { EUR: 0.8 } }),
+    ),
   ];
 
   return {

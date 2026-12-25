@@ -23,6 +23,11 @@ export const verifyFeatures = [
     summary: 'Have the assistant open an account, with a password that nixie makes',
     area: 'Vault',
   },
+  {
+    name: 'pay-with-card',
+    summary: 'Have the assistant pay at a checkout, and read what it spent',
+    area: 'Vault',
+  },
   { name: 'chat', summary: 'Send a message, and read the reply', area: 'Conversation' },
   { name: 'memory', summary: 'Read what memory cites, and browse memory', area: 'Conversation' },
   {
