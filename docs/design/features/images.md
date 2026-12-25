@@ -6,8 +6,6 @@ picture. The Images page shows the pictures that the assistant pinned, or all of
 
 ## The whole feature in code
 
-`modules/images` doesn't exist yet, so every name on this page that starts with `images` is new.
-
 ```ts
 // What the assistant calls.
 await act('images.draw', { prompt: 'A heron in a pond at dawn, watercolour' });
@@ -106,7 +104,13 @@ export function createImages(options: ImagesOptions) {
   });
 
   // For another feature that keeps a picture in the library, such as a wall screen's preview.
-  const library = { stage: makeStage(kit), save: kit.port(writeKept), isPhoto: makeIsPhoto(kit) };
+  const library = {
+    subjectType: 'images.image',
+    stage: makeStage(kit),
+    save: kit.port(writeKept),
+    isPhoto: makeIsPhoto(kit),
+    readLineage: kit.readPort(readLineage), // the picture that holds a file, and its sources
+  };
 
   return { feature, library };
 }
@@ -132,7 +136,7 @@ interface ImagesSettings {
 interface ImageProfile {
   readonly provider: string; // a provider's ID
   readonly model: string;
-  readonly dollars: Readonly<Record<ImageSize, number>>;
+  readonly dollars: Readonly<Record<ImageSize, number | null>>; // null is an unknown price
 }
 
 // One adapter package fills this for each provider. An adapter imports no feature, so it writes the
@@ -168,7 +172,7 @@ const images = createImages({
     },
   },
   isOwner,
-  isCodeFile: codeRuns.isCodeFile, // NEW in modules/code
+  isCodeFile: codeRuns.isCodeFile,
   paid: spending.paidFor('images.draw'),
   clock: parts.clock,
 });
@@ -281,7 +285,8 @@ const draw = kit.operation({
   server error counts as unbilled, as in v1. A draw leaves nothing at the provider but its charge,
   so a failure that cost nothing counts as one that changed nothing.
 - **The card** shows the provider, the prompt, the size and each picture that would go. "Always
-  allow" on it lets later draws from any photo go to that provider, at up to the same price.
+  allow" on it lets later draws from any photo go to that provider, at up to the same price. When
+  the price is unknown, it lets them go at any price.
 - **A picture counts as your photo** when it was imported from a file that no code run wrote, and
   when another feature kept it and said that it shows one. An import of a file that the library
   itself holds keeps the mark of that picture. A picture from a mail or from the computer counts
@@ -294,7 +299,8 @@ const draw = kit.operation({
   passes 8 MiB, fails, and its charge stands.
 - **The price is the profile's, and is fixed before the draw.** As in v1, the adapter sends OpenAI
   no quality, and asks Gemini for the 1K size. The defaults round the provider's price up, because a
-  prompt and a picture that goes with it cost a little too.
+  prompt and a picture that goes with it cost a little too. You can leave a price empty. The draw
+  then goes as any other, and [spending](spending.md) shows its price as unknown.
 - **No result shows a price.**
 
 ### The charge
@@ -335,6 +341,11 @@ one that the thread asking can't open. An import takes its mark from the same fu
 transaction of the caller's own check or `apply`, which says who asks. A feature that copies a file
 asks as it copies, and keeps the answer with the copy, so the answer still stands once the original
 is forgotten.
+
+`library.readLineage(tx, fileID)` gives the picture that holds a file and what that picture was
+imported from, or an empty list when no picture holds it. A feature that copies a file names them
+all in the copy's `copies` beside the file, so forgetting the picture, or the photo it came from,
+takes the copy too.
 
 `isCodeFile` is a read port that `modules/code` returns beside its feature, over its built table
 `code_outputs`. The table has a row for each file that a code run wrote, the imported ones included.
@@ -394,7 +405,7 @@ forgotten picture always stays.
 - nixie asks before a picture that counts as your photo leaves. A picture from v1 counts as one when
   v1 imported it from a photo.
 - Every thread can show an imported picture, and the Files page leaves it out, as for a new one. So
-  the files service lets an import set `isShared: true` and `isListed: false` too (NEW, in files).
+  the files service lets an import set `isShared: true` and `isListed: false` too.
 - Forgetting an imported picture erases the v1 records of its call, its result and its names.
 - No key, profile or setting comes over. You connect each provider again.
 
@@ -443,9 +454,8 @@ nixie adds nothing to a turn for images. With no provider connected, the assista
 
 ## How it's built
 
-Nothing of the feature is built. The files service, sends, secrets and the thumbnail route are. It
-waits for the web client's [thumbnails](../core/web-client.md#thumbnails), for `paid` from
-[spending](spending.md), and for `isCodeFile` from [code runs](scripts.md).
+The feature is built. It uses the web client's [thumbnails](../core/web-client.md#thumbnails),
+`paid` from [spending](spending.md), and `isCodeFile` from [code runs](scripts.md). Its parts are:
 
 1. The library, with v1's `convert-to-png.ts` and its few lines for padding: `pad-png.ts`,
    `encode-png.ts` and `read-png-pixels.ts`. Import, list, read, name, pin, unpin and forget, with

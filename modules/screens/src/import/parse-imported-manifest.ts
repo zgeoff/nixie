@@ -9,8 +9,8 @@ export interface ImportedManifest {
   readonly lost: readonly string[];
 }
 
-// The manifest of an earlier system as nixie keeps one, with each setting that nixie takes. It drops
-// the pictures, whose files nixie doesn't have.
+// The manifest of an earlier system as nixie keeps one, with each setting that nixie takes. It leaves
+// out the pictures, whose files have other IDs in nixie.
 export function parseImportedManifest(value: Readonly<Record<string, unknown>>): ImportedManifest {
   const settings = Object.entries(value).filter(([name]) => name !== 'images');
   const taken = settings.filter((setting) => parseSettings([setting]) !== null);

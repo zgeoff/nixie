@@ -1,9 +1,9 @@
-import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import type { Files } from '@heynixie/files';
 import type { SubjectRef } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import type { AddedFile } from '../events/constants.ts';
-import type { PictureLibrary, ScreensLimits, ScreensWrite } from '../types.ts';
+import { readOriginals } from '../pictures/read-originals.ts';
+import type { PictureLibrary, ScreensApply, ScreensLimits, ScreensWrite } from '../types.ts';
 import type { WidgetVersions } from '../widgets/create-widget-versions.ts';
 import { readWidgetNames } from '../widgets/read-widget-names.ts';
 import type { EditRefusal, StagedCopy, StagedEdit } from './types.ts';
@@ -22,7 +22,7 @@ export type WrittenEdit =
 // Writes one new revision with its files, or a refusal and nothing. An edit that changes nothing gives
 // the revision that is there.
 export async function writeEdit(
-  tx: ScreensWrite,
+  tx: ScreensApply,
   parts: EditWriteParts,
   staged: StagedEdit,
 ): Promise<WrittenEdit> {
@@ -58,7 +58,7 @@ export async function writeEdit(
     return { kind: 'refused', refusal: toEditRefusal(result) };
   }
 
-  await writeFiles(tx, parts.files, result.item.item, staged.added);
+  await writeFiles(tx, parts, result.item.item, staged.added);
 
   return { kind: 'written', widget: result.item.item, revision: result.item.version };
 }
@@ -107,22 +107,42 @@ async function readSizeRefusal(
 type AddedClear = { -readonly [K in keyof AddedFile]: AddedFile[K] };
 
 async function readAdded(
-  tx: ScreensWrite,
+  tx: ScreensApply,
   library: PictureLibrary | null,
   copies: readonly StagedCopy[],
 ): Promise<AddedClear[]> {
   const added: AddedClear[] = [];
 
   for (const copy of copies) {
-    const original = library === null ? null : copy.originalID;
-
-    const isPhoto =
-      original === null || library === null ? false : await library.isPhoto(tx.wired, original);
+    const isPhoto = await readIsPhoto(tx, library, copy);
 
     added.push({ fileID: copy.fileID, digest: copy.digest, bytes: copy.bytes, isPhoto });
   }
 
   return added;
+}
+
+// A file that was changed in place keeps its mark, because whoever changes it may not be able to open
+// the original.
+async function readIsPhoto(
+  tx: ScreensApply,
+  library: PictureLibrary | null,
+  copy: StagedCopy,
+): Promise<boolean> {
+  if (library === null || copy.originalID === null) {
+    return false;
+  }
+
+  const changed =
+    copy.changedID === null
+      ? undefined
+      : await tx.db
+          .selectFrom('screens_widget_files')
+          .select('is_photo')
+          .where('file_id', '=', copy.changedID)
+          .executeTakeFirst();
+
+  return changed === undefined ? library.isPhoto(tx, copy.originalID) : changed.is_photo === 1;
 }
 
 type NotApplied = Exclude<
@@ -141,18 +161,18 @@ function toEditRefusal(result: NotApplied): EditRefusal {
 
 async function writeFiles(
   tx: ScreensWrite,
-  files: Pick<Files, 'save'>,
+  parts: Pick<EditWriteParts, 'files' | 'library'>,
   widget: SubjectRef,
   added: readonly StagedCopy[],
 ): Promise<void> {
   for (const copy of added) {
-    const original =
-      copy.originalID === null ? [] : [{ type: FILE_SUBJECT_TYPE, id: copy.originalID }];
+    const originals =
+      copy.originalID === null ? [] : await readOriginals(tx, parts.library, copy.originalID);
 
-    await files.save(
+    await parts.files.save(
       tx.wired,
       { staged: copy.fileID },
-      { copies: [widget, ...original], isListed: false },
+      { copies: [widget, ...originals], isListed: false },
     );
   }
 }
