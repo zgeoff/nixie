@@ -70,6 +70,7 @@ test('it reads the view of a page for a fill, with the fields that the guest pic
     host: 'tide.example',
     desktop: { type: 'computer.desktop', id: expect.any(String) },
     picture: { type: 'files.file', id: expect.any(String) },
+    controls: [],
     fields: [
       {
         control: 'E5',

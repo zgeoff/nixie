@@ -489,6 +489,9 @@ interface BrowserView {
   readonly desktop: SubjectRef; // for uses and the lane
   readonly picture: FileRef | null;
 
+  // Each control, so a card can mark the one that an act presses. A point is null out of view.
+  readonly controls: readonly { control: string; point: { x: number; y: number } | null }[];
+
   // Each field a password or a card could go in, picked by the guest. The assistant picks none.
   readonly fields: readonly {
     readonly control: string;
