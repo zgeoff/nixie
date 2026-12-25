@@ -27,6 +27,16 @@ test.each([
     words: null,
   },
   {
+    case: 'nothing for a weekday and a day of the month that both have to fit',
+    schedule: { repeat: { frequency: 'monthly', byDay: ['mon'], byMonthDay: [1], at: ['09:00'] } },
+    words: null,
+  },
+  {
+    case: 'nothing for a day of every month beside one that only longer months have',
+    schedule: { repeat: { frequency: 'monthly', byMonthDay: [1, 31], at: ['09:00'] } },
+    words: null,
+  },
+  {
     case: 'nothing for a repeat that passes over a missed time',
     schedule: { repeat: { frequency: 'daily', at: ['09:00'] }, catchUp: 'skip' },
     words: null,
