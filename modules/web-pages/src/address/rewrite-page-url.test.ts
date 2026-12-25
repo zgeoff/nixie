@@ -69,6 +69,11 @@ test.each([
     'https://en.wikipedia.org/w/rest.php/v1/page/Tide%2FTables/html',
   ],
   [
+    'a host with a dot at its end',
+    'https://pypi.org./project/reefkit/',
+    'https://pypi.org/pypi/reefkit/json',
+  ],
+  [
     'a URL with a user name and password, dropping them',
     'https://user:secret@pypi.org/project/reefkit/',
     'https://pypi.org/pypi/reefkit/json',
