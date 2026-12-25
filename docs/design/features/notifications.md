@@ -74,7 +74,7 @@ const notifications = createNotifications({
   sources: [
     rules.waiting, // NEW, from rules
     computer.waiting, // the open ask to take over
-    // The vault's port adds its own.
+    vault.waiting, // the sign-ups that stayed unfinished
   ],
   origin, // what each notification links to, and what signs in to the push service
   readZone, // for quiet hours
@@ -393,10 +393,9 @@ These are built: `ports.readWaitingQuestions`, the key pair and `sign` in secret
    screen. Until then `readLastShownAtMs` is always null, and your phone would buzz while you read.
    A wall screen's page never tells it, because a screen on a wall doesn't mean that you look.
 2. **The feature**, with its worker, its operations and `postWebPush`.
-3. **The wiring**, with `rules.waiting` and `computer.waiting`.
+3. **The wiring**, with `rules.waiting`, `computer.waiting` and `vault.waiting`.
 4. **The page and the service worker**, and the path in the local server.
 5. **The ring**, with the calls feature.
-6. **What joins later:** the vault with its port.
 
 Bring these v1 tests across:
 

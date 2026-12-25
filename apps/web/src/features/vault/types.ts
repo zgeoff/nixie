@@ -1,6 +1,12 @@
 import type { OutputOf } from '@heynixie/contract';
 import type { AskedTap } from '../../system/passkeys/types.ts';
 
+type Vault = OutputOf<'vault.read-entries'>;
+
+export type VaultEntry = Vault['entries'][number];
+
+export type VaultGroup = Vault['groups'][number];
+
 export type LockView = NonNullable<OutputOf<'vault.read-lock'>['lock']>;
 
 export type LockNeeds = NonNullable<AskedTap['tapKey']>;

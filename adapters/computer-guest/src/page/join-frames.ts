@@ -13,7 +13,9 @@ export interface FrameSnapshot {
 
   // the frame's words, with the place of each frame inside it as its index between two marks
   readonly text: string;
-  readonly controls: readonly (Omit<PageControl, 'frame' | 'point'> & { readonly box: Box })[];
+  readonly controls: readonly (Omit<PageControl, 'depth' | 'frame' | 'point'> & {
+    readonly box: Box;
+  })[];
 
   // the number of the next new control name
   readonly next: number;
@@ -39,11 +41,13 @@ export function joinFrames(frames: readonly (FrameSnapshot | null)[]): JoinedPag
 
   const window: Box = { x: 0, y: 0, ...top.view };
 
-  return joinFrame(frames, top, { offset: window, shown: window, window });
+  return joinFrame(frames, top, { depth: 0, offset: window, shown: window, window });
 }
 
 // Where a frame's own corner is in the window, and the part of the window that shows it.
 interface Place {
+  // 0 for the page itself
+  readonly depth: number;
   readonly offset: Pick<Box, 'x' | 'y'>;
   readonly shown: Box;
   readonly window: Box;
@@ -59,7 +63,12 @@ function joinFrame(
   const controls = frame.controls.map((held) => {
     const { box, ...control } = held;
 
-    return { ...control, frame: frame.address, point: pickPoint(box, place) };
+    return {
+      ...control,
+      frame: frame.address,
+      depth: place.depth,
+      point: pickPoint(box, place),
+    };
   });
 
   const inner = new Map(
@@ -71,7 +80,12 @@ function joinFrame(
       const joined: JoinedPage =
         found === null
           ? { text: '', controls: [] }
-          : joinFrame(frames, found, { offset: corner, shown, window: place.window });
+          : joinFrame(frames, found, {
+              depth: place.depth + 1,
+              offset: corner,
+              shown,
+              window: place.window,
+            });
 
       return [held.index, joined] as const;
     }),

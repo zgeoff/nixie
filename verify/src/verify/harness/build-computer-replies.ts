@@ -7,11 +7,12 @@ import type { ScriptedBody, ScriptedReply } from './types.ts';
 type ComputerScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['computer']>;
 
 // A use of the computer for each step, in order. A step that names a control, a view or a tab gets it
-// from what the computer last showed, because the script can't know an ID before then.
+// from what the computer last showed, because the script can't know an ID before then. A use of the
+// vault's on a page is named whole, such as vault_sign_in.
 export function buildComputerReplies(steps: ComputerScript): ScriptedReply[] {
   return steps.map((step) => ({
     toolUse: {
-      name: `computer_${step.use}`,
+      name: step.use.startsWith('vault_') ? step.use : `computer_${step.use}`,
       input: (body) => ({ ...step.input, ...pickShown(step, body) }),
     },
   }));
@@ -24,6 +25,11 @@ const VIEW_USES = new Set([
   'screen_click',
   'screen_scroll',
   'screen_type',
+  'vault_add_site',
+  'vault_change_password',
+  'vault_inspect',
+  'vault_sign_in',
+  'vault_sign_up',
 ]);
 
 const TAB_USES = new Set([
@@ -59,9 +65,14 @@ function pickShown(step: ComputerScript[number], body: ScriptedBody) {
 
   const last = getLast(shown, 'the computer showed no view');
 
-  return step.control === undefined
-    ? { viewID: last.viewID }
-    : { viewID: last.viewID, control: getControl(last.text, step.control) };
+  if (step.control === undefined) {
+    return { viewID: last.viewID };
+  }
+
+  // a fill of the vault names the control that submits the form
+  const field = step.use.startsWith('vault_') ? 'submit' : 'control';
+
+  return { viewID: last.viewID, [field]: getControl(last.text, step.control) };
 }
 
 function getLast<Item>(items: readonly Item[], problem: string): Item {

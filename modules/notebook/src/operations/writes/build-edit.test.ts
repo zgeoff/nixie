@@ -31,11 +31,11 @@ test('it makes a version for each edit and keeps the old ones readable', async (
   const readNow = now.kind === 'note' ? { version: now.version, body: now.body } : null;
 
   expect({
-    edited: { version: edited.version, isPrivate: edited.isPrivate },
+    edited,
     old: readOld,
     now: readNow,
   }).toStrictEqual({
-    edited: { version: 2, isPrivate: false },
+    edited: { version: 2 },
     old: { version: 1, versionCount: 2, body: 'Sow beans.' },
     now: { version: 2, body: 'Sow peas.' },
   });

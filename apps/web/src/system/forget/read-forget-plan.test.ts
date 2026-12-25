@@ -102,8 +102,13 @@ test('it takes the action that a module gives for a subject no module owns', asy
   expect(plan.call).toStrictEqual(whole);
 });
 
-test('it answers the read of an action from the private words you opened, and opens nothing again', async () => {
-  const stub = buildStubNixie({});
+test("it asks nixie for each module's read of the action", async () => {
+  const stub = buildStubNixie({
+    'kernel.result': {
+      result: { kind: 'done', actionID: 'action-1', value: 'rake' },
+      input: { kind: 'forgotten' },
+    },
+  });
 
   const plan = await readForgetPlan(
     stub.nixie,
@@ -118,16 +123,11 @@ test('it answers the read of an action from the private words you opened, and op
       },
     ],
     { type: 'kernel.action', id: 'action-1' },
-    {
-      result: { kind: 'done', actionID: 'action-1', value: 'rake', isPrivate: true },
-      input: { kind: 'private' },
-      card: null,
-    },
   );
 
   expect({ lines: plan.lines, calls: stub.calls }).toStrictEqual({
     lines: [{ sentence: 'It ended done.', items: [] }],
-    calls: [],
+    calls: [{ operation: 'kernel.result', input: { actionID: 'action-1' } }],
   });
 });
 

@@ -53,6 +53,19 @@ export async function readAllOwnSites(
   );
 }
 
+// Erases where a dropped secret might go, and counts as no forget.
+export async function writeSitesDrop(tx: WriteTx<ServiceScope>, ref: SecretRef): Promise<void> {
+  const row = await tx.db
+    .selectFrom('secrets_sites')
+    .select('subject_id')
+    .where('ref', '=', ref)
+    .executeTakeFirst();
+
+  if (row !== undefined) {
+    await tx.dropWords({ type: 'secrets.secret', id: row.subject_id });
+  }
+}
+
 // Seals them beside the secret, in place of what was kept. A client secret among those is forgotten.
 // Any other only lose their words, because a forget would take the record of each action that read
 // them, and with it the action that lets a sign-in renew.

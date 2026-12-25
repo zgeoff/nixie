@@ -113,16 +113,12 @@ async function writeQuestion(
 
   const drawn = await drawDescription(deps, ktx.tx, outcome);
 
-  // Nothing has run, so no output says whether the result is private; an operation that may keep
-  // it private keeps these words private too.
   await writeDescribed(ktx, {
     actionID: outcome.actionID,
     installed: outcome.installed,
     description: drawn.description,
     reads: drawn.reads,
-    isPrivate: outcome.installed.operation.isPrivate !== undefined,
     changesData: false,
-    touched: uses,
   });
 
   const question = await deps.parts().questions.raise(ktx, {

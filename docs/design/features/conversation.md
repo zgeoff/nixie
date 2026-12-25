@@ -370,7 +370,7 @@ await nixie.act('kernel.activity', { about: thread, fromMs, toMs, limit: 200 });
   of messages. When a page holds more than 200 actions, it reads on with `afterSeq`.
 - The line names each tool with what it worked on, and ends with the turn's totals, such as "Read
   the page example.com/seeds; Search the notebook for tomatoes · 2 memories · 41k / 200k · 12.3s".
-  `kernel.activity` gives the words for each tool. A tool with no words there, such as a private
+  `kernel.activity` gives the words for each tool. A tool with no words there, such as a forgotten
   one, shows its name.
 - The message under a failed turn says why it failed. A turn that ended in silence says "ended with
   no reply", one that you interrupted says "You interrupted this turn", and one that your message

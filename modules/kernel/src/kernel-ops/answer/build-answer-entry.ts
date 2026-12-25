@@ -1,5 +1,4 @@
 import { toTagged } from '@zgeoff/std';
-import { isMatching } from 'ts-pattern';
 import type { SubjectRef } from '../../core-tier/types.ts';
 import type {
   KernelOperationEntry,
@@ -16,7 +15,6 @@ import type {
   Operation,
   ReadTx,
 } from '../../types.ts';
-import { buildSharedAnswerResult } from '../decisions/build-shared-answer-result.ts';
 import { ANSWER_ONLY_IMPACT } from '../decisions/pick-answer-impact.ts';
 import { KERNEL_OP_SCHEMAS } from '../kernel-op-schemas.ts';
 import { readAnswerImpact } from './read-answer-impact.ts';
@@ -38,7 +36,7 @@ export function buildAnswerEntry(kit: KernelOpsKit): KernelOperationEntry {
     content: ['edits'],
     output: KERNEL_OP_SCHEMAS.answerResult,
     impact: () => ANSWER_ONLY_IMPACT,
-    describe: (answer, tx) => describeAnswer(kit, answer, tx),
+    describe: describeAnswer,
     apply: () => {
       throw new Error('kernel.answer runs as outside work, never in apply');
     },
@@ -52,27 +50,16 @@ export function buildAnswerEntry(kit: KernelOpsKit): KernelOperationEntry {
   };
 }
 
-// The words of an edit on a private line, or on a line the card doesn't show, stay private in the
-// answer's own record too.
-async function describeAnswer(kit: KernelOpsKit, answer: Answer, tx: ReadTx<KernelScope>) {
+async function describeAnswer(answer: Answer, tx: ReadTx<KernelScope>) {
   const row = await tx.db
     .selectFrom('kernel_questions')
     .select(['short_id'])
     .where('question_id', '=', answer.questionID)
     .executeTakeFirst();
 
-  const edits = answer.edits ?? [];
-
-  const isPrivate = await kit
-    .parts()
-    .questions.readHasPrivateEdit(kit.enterRead(tx), answer.questionID, edits);
-
   return {
     sentence: `Answer the question ${row?.short_id ?? answer.questionID} with ${answer.choice}.`,
-    fields: [
-      { label: 'Choice', value: answer.choice },
-      ...(isPrivate ? [{ label: 'Changes', isPrivate: true as const }] : []),
-    ],
+    fields: [{ label: 'Choice', value: answer.choice }],
   };
 }
 
@@ -102,15 +89,8 @@ async function runAnswer(
   const canRetry =
     result.kind === 'not-run' && result.result.kind === 'denied' && result.result.canRetry === true;
 
-  const shared = buildSharedAnswerResult(result);
-
-  // Nothing else keeps why an answer that ran nothing failed.
-  const isReasonLeftOut =
-    result.kind === 'not-run' && isMatching({ isPrivate: true }, result.result);
-
   return {
-    applied: { kind: 'done', value: shared },
-    ...(isReasonLeftOut ? { opened: { kind: 'done', value: result } } : {}),
+    applied: { kind: 'done', value: result },
     sources: [...sources, ...drawnOn],
     ...(canRetry ? { canRetry } : {}),
   };

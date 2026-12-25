@@ -282,8 +282,8 @@ edges, when it was kept and the number of reflections), `moments_tool_uses` and 
 - `recordCount` is counted when a moment is kept and when an edge moves.
 - Moving an edge copies the tool uses that the stretch gained and has no copy of. A copy that falls
   outside stays stored and is not shown.
-- A tool use that is private, forgotten or expired is copied with no words. So is one that hasn't
-  ended: nixie learns only at its end which action it was and whether it is private.
+- A tool use that is forgotten or expired is copied with no words. So is one that hasn't ended,
+  because nixie learns only at its end which action it was.
 
 ### On the page
 

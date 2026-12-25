@@ -59,13 +59,7 @@ test.each([
   ],
 ])('#collectActionText collects %s', (_name, payload, expected) => {
   expect(
-    collectActionText({
-      settled: { kind: 'present', payload },
-      described: null,
-      isSummaryPrivate: false,
-      mayBePrivate: false,
-      isAsker: false,
-    }),
+    collectActionText({ settled: { kind: 'present', payload }, described: null }),
   ).toStrictEqual(expected);
 });
 
@@ -80,9 +74,6 @@ test('#collectActionText collects the sentence and field values of the summary, 
         kind: 'present',
         payload: { sentence: 'Lend Dune.', fields: [{ label: 'Reader', value: 'Sam' }] },
       },
-      isSummaryPrivate: false,
-      mayBePrivate: false,
-      isAsker: false,
     }),
   ).toStrictEqual(['Lend Dune.', 'Sam', 'lent']);
 });
@@ -91,52 +82,5 @@ test.each([
   ['an erased result', { kind: 'erased', erasedAtMs: 4, why: 'forget' }],
   ['a result the log no longer holds', null],
 ] as const)('#collectActionText collects nothing from %s', (_name, settled) => {
-  expect(
-    collectActionText({
-      settled,
-      described: null,
-      isSummaryPrivate: false,
-      mayBePrivate: false,
-      isAsker: false,
-    }),
-  ).toStrictEqual([]);
+  expect(collectActionText({ settled, described: null })).toStrictEqual([]);
 });
-
-test.each([
-  ['the actor who asked', true, ['Lend diary.', 'diary']],
-  ['another actor', false, []],
-])('#collectActionText collects a private action for %s', (_name, isAsker, expected) => {
-  expect(
-    collectActionText({
-      settled: {
-        kind: 'present',
-        payload: { result: { kind: 'done', actionID: 'a-1', value: 'diary', isPrivate: true } },
-      },
-      described: { kind: 'present', payload: { sentence: 'Lend diary.', fields: [] } },
-      isSummaryPrivate: true,
-      mayBePrivate: true,
-      isAsker,
-    }),
-  ).toStrictEqual(expected);
-});
-
-test.each([
-  ['the actor who asked', true, ['the ledger is locked']],
-  ['another actor', false, []],
-])(
-  '#collectActionText collects the failure of an operation that may be private, with no summary, for %s',
-  (_name, isAsker, expected) => {
-    expect(
-      collectActionText({
-        settled: {
-          kind: 'present',
-          payload: { result: { kind: 'failed', actionID: 'a-1', reason: 'the ledger is locked' } },
-        },
-        described: null,
-        isSummaryPrivate: false,
-        mayBePrivate: true,
-        isAsker,
-      }),
-    ).toStrictEqual(expected);
-  },
-);

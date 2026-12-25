@@ -27,6 +27,7 @@ test('it tells the distribution once of an approval, with what the rules judged'
           destinations: [],
           contacts: [],
           widensAccess: false,
+          uses: [{ type: 'board.place', id: 'left' }],
         },
         effects: ['board.pin'],
         cause: [{ type: 'board.card', id: 'page-1' }],

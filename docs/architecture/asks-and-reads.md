@@ -63,9 +63,8 @@ These rules hold for each read that returns words:
 
 - A read scrubs known secrets while a text is whole, before anything pages or shortens it. A cut
   could otherwise split a secret into two halves that nothing recognises.
-- The words of a private call stay with the assistant, and so do the words after it in the same
-  turn, because later words can repeat the private ones. The call itself still shows.
-- A forgotten call keeps its name and outcome, loses its words, and is found by no search.
+- A forgotten call keeps its name and outcome, loses its input and its result, and is found by no
+  search.
 - A thread whose transcript was erased has no calls and no turns.
 
 An open turn comes with its place in the log. A reader compares that place with the log's last
