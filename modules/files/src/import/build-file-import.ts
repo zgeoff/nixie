@@ -14,6 +14,9 @@ export interface FileImport {
   readonly mediaType: string;
   readonly content: Uint8Array;
 
+  // how long a recording plays, or null or left out for a file with no known length
+  readonly durationMs?: number | null;
+
   // the feature that saved the file, which may hand it on
   readonly feature: string;
   readonly threadIDs: readonly string[];
@@ -69,7 +72,7 @@ export function buildFileImport(file: FileImport, newID: () => string): Imported
     },
     content: {
       kind: 'present',
-      payload: { name: file.name, key: key.toBase64(), durationMs: null },
+      payload: { name: file.name, key: key.toBase64(), durationMs: file.durationMs ?? null },
     },
   };
 

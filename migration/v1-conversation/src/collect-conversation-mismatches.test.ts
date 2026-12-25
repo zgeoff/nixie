@@ -16,7 +16,7 @@ test('it finds nothing when each message and the thread read back as planned', (
             atMs: 100,
             actorID: 'owner-1',
             from: 'user',
-            content: { kind: 'present', text: 'Water the ferns.' },
+            content: { kind: 'present', text: 'Water the ferns.', pasted: [], files: [] },
             copiedFrom: ['e-1'],
           },
         ],
@@ -28,6 +28,8 @@ test('it finds nothing when each message and the thread read back as planned', (
             {
               forgotten: false,
               text: 'Water the ferns.',
+              pasted: [],
+              files: [],
               from: 'user',
               hasShortID: true,
               copiedFrom: ['e-1'],
@@ -76,7 +78,7 @@ test('it names a missing message, a changed text and a thread that lost a link',
             atMs: 100,
             actorID: 'owner-1',
             from: 'user',
-            content: { kind: 'present', text: 'Water the ferns.' },
+            content: { kind: 'present', text: 'Water the ferns.', pasted: [], files: [] },
             copiedFrom: ['e-1'],
           },
           {
@@ -96,6 +98,8 @@ test('it names a missing message, a changed text and a thread that lost a link',
             {
               forgotten: false,
               text: 'Water the cacti.',
+              pasted: [],
+              files: [],
               from: 'user',
               hasShortID: true,
               copiedFrom: ['e-1'],
@@ -121,6 +125,95 @@ test('it names a missing message, a changed text and a thread that lost a link',
   ]);
 });
 
+test.each([
+  { title: 'was never saved', file: null },
+  {
+    title: 'holds other bytes than the history',
+    file: {
+      name: 'image.png',
+      mediaType: 'image/png',
+      threadIDs: ['conversation'],
+      messageIDs: ['e-1'],
+      copiedFrom: ['e-1'],
+      holdsHistoryBytes: false,
+    },
+  },
+  {
+    title: 'opens to another thread',
+    file: {
+      name: 'image.png',
+      mediaType: 'image/png',
+      threadIDs: ['tasks/peas'],
+      messageIDs: ['e-1'],
+      copiedFrom: ['e-1'],
+      holdsHistoryBytes: true,
+    },
+  },
+  {
+    title: 'came with another message',
+    file: {
+      name: 'image.png',
+      mediaType: 'image/png',
+      threadIDs: ['conversation'],
+      messageIDs: ['e-2'],
+      copiedFrom: ['e-1'],
+      holdsHistoryBytes: true,
+    },
+  },
+])('it names a message with a file that $title', (row) => {
+  expect(
+    collectConversationMismatches(
+      {
+        threadID: 'conversation',
+        sessionEventIDs: [],
+        damaged: [],
+        unseen: [],
+        unseenAttachments: 0,
+        messages: [
+          {
+            messageID: 'e-1',
+            atMs: 100,
+            actorID: 'owner-1',
+            from: 'user',
+            content: {
+              kind: 'present',
+              text: 'The fern.',
+              pasted: [],
+              files: [{ position: 0, name: 'image.png', mediaType: 'image/png', durationMs: null }],
+            },
+            copiedFrom: ['e-1'],
+          },
+        ],
+      },
+      {
+        messages: new Map([
+          [
+            'e-1',
+            {
+              forgotten: false,
+              text: 'The fern.',
+              pasted: [],
+              files: [row.file],
+              from: 'user',
+              hasShortID: true,
+              copiedFrom: ['e-1'],
+              threadID: 'conversation',
+              isTaken: true,
+            },
+          ],
+        ]),
+        sessionCopies: [],
+        unreadable: [],
+      },
+    ),
+  ).toStrictEqual([
+    {
+      what: 'conversation message e-1',
+      detail: 'its files read back other than the attachments of its v1 record',
+    },
+  ]);
+});
+
 test('it names a message the first start would answer again, and a thread that was never opened', () => {
   expect(
     collectConversationMismatches(
@@ -136,7 +229,7 @@ test('it names a message the first start would answer again, and a thread that w
             atMs: 100,
             actorID: 'owner-1',
             from: 'user',
-            content: { kind: 'present', text: 'Water the ferns.' },
+            content: { kind: 'present', text: 'Water the ferns.', pasted: [], files: [] },
             copiedFrom: ['e-1'],
           },
         ],
@@ -148,6 +241,8 @@ test('it names a message the first start would answer again, and a thread that w
             {
               forgotten: false,
               text: 'Water the ferns.',
+              pasted: [],
+              files: [],
               from: 'user',
               hasShortID: true,
               copiedFrom: ['e-1'],

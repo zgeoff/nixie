@@ -452,6 +452,7 @@
       "dependencies": {
         "@heynixie/conversation": "workspace:*",
         "@heynixie/events": "workspace:*",
+        "@heynixie/files": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "@heynixie/threads": "workspace:*",
