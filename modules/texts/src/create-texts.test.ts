@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { waitForQuiet } from '@heynixie/kernel/test-utils';
 import { startTextsHost } from './test-utils/start-texts-host.ts';
 
 test('it sends a text from the connected number, and returns its ID', async () => {
@@ -205,6 +206,36 @@ test('it asks you about both when a second text with the same words goes out whi
   expect(cards).toHaveLength(2);
 });
 
+test('it asks you about both when the second goes out while nixie looks for the first', async () => {
+  const ctx = await startTextsHost();
+
+  await ctx.connect();
+
+  ctx.provider.answers.sends = 'lost-in-silence';
+
+  const first = ctx.act('texts.send', { to: '+15550100001', body: 'Running late' });
+  const seconds: Promise<unknown>[] = [];
+
+  ctx.provider.answers.onLook = async () => {
+    delete ctx.provider.answers.onLook;
+    ctx.provider.answers.sends = 'taken-in-silence';
+
+    seconds.push(ctx.act('texts.send', { to: '+15550100001', body: 'Running late' }));
+
+    await waitForQuiet();
+  };
+
+  await ctx.advance(65_000);
+  await Promise.all([first, ...seconds]);
+
+  const cards = await ctx.readCards();
+
+  expect({ cards: cards.length, sent: ctx.provider.sent.length }).toStrictEqual({
+    cards: 2,
+    sent: 1,
+  });
+});
+
 test('it asks you about a text that a restored store cannot tell about, though the provider holds one like it', async () => {
   const ctx = await startTextsHost();
 
@@ -372,6 +403,29 @@ test('it ends a waiting text unsent once you disconnect the number, also when yo
         },
       },
     ],
+    sent: [],
+  });
+});
+
+test('it withdraws the card of a text once you disconnect the number that it was to go from', async () => {
+  const ctx = await startTextsHost();
+
+  await ctx.connect();
+
+  ctx.rules.asksFirst = true;
+
+  await ctx.act('texts.send', { to: '+15550100001', body: 'Running late' });
+
+  const asked = await ctx.readCards();
+
+  await ctx.act('texts.disconnect', {});
+  await ctx.connect('+15550100003');
+
+  const left = await ctx.readCards();
+
+  expect({ asked: asked.length, left, sent: ctx.provider.sent }).toStrictEqual({
+    asked: 1,
+    left: [],
     sent: [],
   });
 });
@@ -827,6 +881,20 @@ test.each(['texts.read', 'texts.forget'])(
     expect(refused).toMatchObject({ kind: 'refused', refusal: { kind: 'unknown-text' } });
   },
 );
+
+test('it refuses to forget a text that it sent', async () => {
+  const ctx = await startTextsHost();
+
+  await ctx.connect();
+
+  const sent = await ctx.you.act('texts.send', { to: '+15550100001', body: 'Hi' });
+
+  const forgotten = await ctx.act('texts.forget', {
+    textID: sent.kind === 'done' ? sent.value.textID : null,
+  });
+
+  expect(forgotten).toMatchObject({ kind: 'refused', refusal: { kind: 'unknown-text' } });
+});
 
 test('it reads no text that it sent as one that arrived', async () => {
   const ctx = await startTextsHost();

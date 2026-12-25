@@ -277,6 +277,32 @@ test('it reads a text whose words Twilio leaves out as an empty one', async () =
   ]);
 });
 
+test('it takes a text that Twilio gives no time for as none that it sent since a time', async () => {
+  const ctx = setupTest();
+
+  const message = {
+    sid: 'SM1',
+    from: '+15550100002',
+    body: 'Hi',
+    direction: 'outbound-api',
+    date_sent: null,
+    date_created: null,
+  };
+
+  const out = {
+    ...ctx.out,
+    network: {
+      fetch: () => Promise.resolve(Response.json({ messages: [message], next_page_uri: null })),
+    },
+  };
+
+  const text = { from: '+15550100002', to: '+15550100001', body: 'Hi' };
+
+  const found = await ctx.texts.readSentTexts(out, text, ctx.clock.nowMs);
+
+  expect(found).toStrictEqual([]);
+});
+
 test('it binds the key to the account at Twilio', () => {
   const ctx = setupTest();
   const accountID = ctx.twilio.account.accountID;

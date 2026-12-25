@@ -47,12 +47,13 @@ export function buildDisconnectNumber(
         return refuse({ kind: 'no-number' as const });
       }
 
-      await keys.remove(tx, number.secretRef);
+      const subject = { type: NUMBER_SUBJECT_TYPE, id: number.numberID } as const;
 
-      await tx.append({
-        kind: NUMBER_KINDS.disconnected,
-        subject: { type: NUMBER_SUBJECT_TYPE, id: number.numberID },
-      });
+      await keys.remove(tx, number.secretRef);
+      await tx.append({ kind: NUMBER_KINDS.disconnected, subject });
+
+      // A yes to an old card would send the text from the number that you connect next.
+      await tx.withdrawQuestions(subject);
 
       return done(null);
     },

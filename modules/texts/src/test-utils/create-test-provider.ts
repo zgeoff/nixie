@@ -17,6 +17,9 @@ export interface TestProvider extends TextProvider {
 
     // Whether it answers when nixie looks for a text that it sent.
     findsSent: boolean;
+
+    // What happens while nixie looks, before the answer.
+    onLook?: () => Promise<void>;
   };
 
   // Why the next listings fail, or null while they work, and what happens once one was read.
@@ -71,15 +74,16 @@ export function createTestProvider(nowMs: () => number): TestProvider {
 
       return { providerID: taken.providerID };
     },
-    readSentTexts: (out, text, sinceMs) =>
-      answers.findsSent
-        ? Promise.resolve(
-            sent.filter(
-              (held) =>
-                held.to === text.to && held.body === text.body && held.createdAtMs + 1000 > sinceMs,
-            ),
+    readSentTexts: async (out, text, sinceMs) => {
+      await answers.onLook?.();
+
+      return answers.findsSent
+        ? sent.filter(
+            (held) =>
+              held.to === text.to && held.body === text.body && held.createdAtMs + 1000 > sinceMs,
           )
-        : waitForAbort(out.signal),
+        : waitForAbort(out.signal);
+    },
     listArrived: (_out, query) => {
       asked.push(query.sinceMs);
 

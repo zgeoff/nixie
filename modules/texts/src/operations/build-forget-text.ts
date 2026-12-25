@@ -44,7 +44,7 @@ export function buildForgetText(): Operation<
     apply: async (tx, input) => {
       const row = await readTextRow(tx, input.textID);
 
-      if (row === undefined || row.event_id === null) {
+      if (row?.direction !== 'in' || row.event_id === null) {
         return refuse({ kind: 'unknown-text' as const });
       }
 

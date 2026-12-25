@@ -37,6 +37,9 @@ const CLOCK_STEP_MS = 1000;
 // for a sent text goes on until a whole page is this much older.
 const ORDER_SLACK_MS = 60_000;
 
+// A message with no time reads as the newest, so a look never stops at it.
+const NO_TIME = Number.POSITIVE_INFINITY;
+
 // The texts of a phone number at Twilio, over its Messages API. nixie asks for what arrived, so it needs
 // no address that the internet can reach.
 export function createTwilioTexts(options: TwilioOptions) {
@@ -107,6 +110,7 @@ export function createTwilioTexts(options: TwilioOptions) {
         const isWanted =
           message.direction.startsWith('outbound') &&
           message.body === text.body &&
+          createdAtMs !== NO_TIME &&
           createdAtMs + CLOCK_STEP_MS > sinceMs;
 
         return isWanted && message.sid !== null ? [{ providerID: message.sid, createdAtMs }] : [];
@@ -153,9 +157,6 @@ async function readRefusal(reply: Response): Promise<string> {
     ? refusal.data.message.slice(0, REFUSAL_CHARS)
     : `Twilio answered ${String(reply.status)}`;
 }
-
-// A message with no time reads as the newest, so a look never stops at it.
-const NO_TIME = Number.POSITIVE_INFINITY;
 
 // The sent time comes second, because a message that Twilio still queues has none.
 function toCreatedAtMs(message: Message): number {

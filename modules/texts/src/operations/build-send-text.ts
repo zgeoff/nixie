@@ -157,9 +157,8 @@ export function buildSendText(
         }
 
         const number = await context.read((tx) => readSendingNumber(tx, intent));
-        const hasTwin = await context.read((tx) => readHasTwin(tx, intent));
 
-        if (number === null || hasTwin) {
+        if (number === null) {
           return { kind: 'unknown' };
         }
 
@@ -169,9 +168,12 @@ export function buildSendText(
           startedAtMs,
         );
 
+        // After the look, because the text that it found can belong to a send that began meanwhile.
+        const hasTwin = await context.read((tx) => readHasTwin(tx, intent));
+
         const sent = pickSentText(found, startedAtMs);
 
-        return sent === null
+        return hasTwin || sent === null
           ? { kind: 'unknown' }
           : { kind: 'landed', sent: { providerID: sent.providerID } };
       },
