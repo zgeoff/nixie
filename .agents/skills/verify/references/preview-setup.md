@@ -29,8 +29,8 @@ Ask your caller for these two values, and pass both to every `bun verify` comman
      preview retries the deploy.
    - When the preview did not wake, or the machine host has no room to wake it, run `attach` again
      each minute, for up to 15 minutes, then tell your caller.
-   - When a variable is missing or the service did not answer, check [Set it up](#set-it-up), then
-     tell your caller.
+   - When a variable is missing, the service refuses your token or the service did not answer, check
+     [Set it up](#set-it-up), then tell your caller.
    - When the preview has ended, tell your caller.
 4. Run `bun verify doctor`. Expect: `data.passed: true`.
 5. When `doctor` says the preview serves another commit than `HEAD`, push `HEAD` if you have not,

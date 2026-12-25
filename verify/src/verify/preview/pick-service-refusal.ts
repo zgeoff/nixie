@@ -29,6 +29,20 @@ export function pickServiceRefusal(
     };
   }
 
+  if (failure.code === 'UNAUTHORIZED') {
+    return {
+      message: `the preview service refused: ${reason}`,
+      hint: 'Set STICKYBEAK_TOKEN to a token the preview service accepts, then run the command again.',
+    };
+  }
+
+  if (failure.code === 'preview-ended') {
+    return {
+      message: `the preview service refused: ${reason}`,
+      hint: 'Nothing serves it any more; run `bun verify use --target local` to check the change there.',
+    };
+  }
+
   if (failure.kind === 'refused') {
     return {
       message: `the preview service refused: ${reason}`,

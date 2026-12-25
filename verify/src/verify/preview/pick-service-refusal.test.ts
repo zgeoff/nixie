@@ -15,9 +15,21 @@ test.each([
     hint: 'Check that STICKYBEAK_URL names the preview service',
   },
   {
-    name: 'another refusal',
+    name: 'a token the service does not accept',
+    failure: { kind: 'refused', code: 'UNAUTHORIZED', message: 'The token is not valid.' },
+    message: 'the preview service refused: The token is not valid.',
+    hint: 'Set STICKYBEAK_TOKEN to a token the preview service accepts',
+  },
+  {
+    name: 'a preview that has ended',
     failure: { kind: 'refused', code: 'preview-ended', message: 'The preview has ended.' },
     message: 'the preview service refused: The preview has ended.',
+    hint: 'bun verify use --target local',
+  },
+  {
+    name: 'another refusal',
+    failure: { kind: 'refused', code: 'not-running', message: 'The service is not running.' },
+    message: 'the preview service refused: The service is not running.',
     hint: 'attach --restart',
   },
   {

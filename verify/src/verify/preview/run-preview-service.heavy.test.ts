@@ -33,6 +33,23 @@ test("it refuses with the service's own refusal, such as a host with no room", a
   });
 });
 
+test('it says to set the token when the service refuses it', async () => {
+  const stub = startStubPreviewService({
+    list: {
+      status: 401,
+      output: { defined: false, code: 'UNAUTHORIZED', message: 'Unauthorized' },
+    },
+  });
+
+  const listed = runPreviewService(stub.env, ['list']);
+
+  await expect(listed).rejects.toMatchObject({
+    code: 'environment',
+    message: 'the preview service refused: Unauthorized',
+    hint: expect.stringContaining('Set STICKYBEAK_TOKEN'),
+  });
+});
+
 test('it says that the service did not answer, and names no address, when nothing listens', async () => {
   const listener = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response() });
   const url = `http://127.0.0.1:${String(listener.port)}`;
