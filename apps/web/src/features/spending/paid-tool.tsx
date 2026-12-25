@@ -9,6 +9,7 @@ import type { Shown, ShownTool } from './types.ts';
 
 export interface PaidToolProps {
   readonly tool: ShownTool;
+  readonly day: string;
   readonly shown: Shown;
 }
 
@@ -39,7 +40,9 @@ export function PaidTool(props: PaidToolProps): ReactNode {
           {isOpen ? 'Hide the charges' : 'Show the charges'}
         </button>
       </div>
-      {isOpen ? <ToolCharges label={tool.label} shown={props.shown} tool={tool.tool} /> : null}
+      {isOpen ? (
+        <ToolCharges day={props.day} label={tool.label} shown={props.shown} tool={tool.tool} />
+      ) : null}
     </li>
   );
 }

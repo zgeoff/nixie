@@ -137,6 +137,19 @@ test('it charges the day, the week and the month at once', async () => {
   ]);
 });
 
+test('it says how long the day still lasts where you are', async () => {
+  const ctx = await setupTest();
+
+  ctx.user.zone = 'Asia/Kathmandu';
+
+  const read = await ctx.read();
+
+  expect({ day: read.day, dayEndsInMs: read.dayEndsInMs }).toStrictEqual({
+    day: '2026-11-04',
+    dayEndsInMs: 29_700_000,
+  });
+});
+
 test('it lets a paid read through, whatever the tool has cost so far', async () => {
   const ctx = await setupTest();
 

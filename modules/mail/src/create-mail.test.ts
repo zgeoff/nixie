@@ -1129,6 +1129,23 @@ test('it logs each read of the mailbox that fails, and how the mailbox does', as
   ]);
 });
 
+test('it logs once that the poll stopped after you disconnect the mailbox, and that it runs again', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+  await ctx.act('mail.disconnect', {});
+
+  // More than one round finds no mailbox.
+  await ctx.advance(2 * 60_000, 20_000);
+  await ctx.connect();
+
+  expect(ctx.state.logged.filter((line) => !line.event.startsWith('kernel.'))).toMatchObject([
+    { event: 'trigger_source.health', source: 'mail', health: 'running' },
+    { event: 'trigger_source.health', source: 'mail', health: 'stopped' },
+    { event: 'trigger_source.health', source: 'mail', health: 'running' },
+  ]);
+});
+
 test('it says that it read only the start of a mail that is too long', async () => {
   const ctx = await startMailHost();
 

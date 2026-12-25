@@ -331,7 +331,7 @@ action names the rule.
 
 ### How the app wires it
 
-Rules already has `placeLists`, `cardOffers` and `tapLevels`, and nothing fills the first two yet.
+Rules already has `placeLists`, `cardOffers` and `tapLevels`, and places fills the first two.
 
 ```ts
 const places = createPlaces({

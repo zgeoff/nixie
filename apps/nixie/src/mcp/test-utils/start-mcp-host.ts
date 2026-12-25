@@ -1,4 +1,3 @@
-import { onTestFinished } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,6 +15,7 @@ import { runLogExport } from '../../host/run-log-export.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
+import { createTestStack } from '../../test-utils/create-test-stack.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 
 const offeredSchema = z.object({
@@ -25,9 +25,10 @@ const offeredSchema = z.object({
 // The standard distribution as nixie start starts it, on the real network, with the MCP feature
 // added. origins are the servers on this machine that it may reach. The host stops when the test ends.
 export async function startMCPHost(origins: readonly string[]) {
+  const stack = createTestStack();
   const folder = mkdtempSync(join(tmpdir(), 'nixie-mcp-'));
 
-  onTestFinished(() => {
+  stack.defer(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -55,7 +56,10 @@ export async function startMCPHost(origins: readonly string[]) {
     });
 
     invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
-    onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
+
+    stack.defer(async () => {
+      await started.nixie.stop({ graceMs: 0 });
+    });
 
     return started.nixie;
   };

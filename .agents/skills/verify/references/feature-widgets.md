@@ -16,8 +16,10 @@ and the assistant hears it.
 - forget: a retired widget has "Forget", then "Forget it for good".
 - site: publishing a widget that fetches from a site asks first, with the address and how often on
   the card.
-- package: the assistant adds an npm package for its widgets. Can't be driven: the test build has no
-  image that unpacks one.
+- draft: the assistant gets a picture of a widget that isn't published, with the errors that its
+  page threw.
+- package: the assistant adds an npm package for its widgets, which asks first. nixie refuses one
+  that is too big or that the registry doesn't have.
 
 ## How a user reaches it
 
@@ -47,6 +49,37 @@ To bring a layout back, queue `screens_save_layout` with a `name`, then clear th
 To be asked about a site, publish a widget whose manifest holds
 `"sources":[{"url":"https://tides.example/buoy.json"}]`, and open `/approvals`. Its card names the
 address and has "Publish".
+
+To preview a draft or add a package, start the test build with `NIXIE_VERIFY_DRAW=1`, which needs
+Docker. Write a widget that throws, preview it, and read the error beside the picture in the input
+of the turn's next model request:
+
+```wringer
+bun verify action script-reply --text 'The buoy page is broken.' --tool-calls '{"calls":[{"name":"screens_write_widget","input":{"name":"Buoy","manifest":{},"put":[{"path":"index.html","text":"<h1>Buoy</h1><script>throw new Error(`the buoy is missing`)</script>"}]}},{"name":"screens_preview_widget","input":{"widgetID":{"from":"screens_write_widget","field":"widgetID"}}}]}'
+bun verify action post-message --text 'Try the buoy page.'
+bun verify browser goto /
+bun verify browser snapshot --until-text 'The buoy page is broken.'
+bun verify model input
+```
+
+A stand-in for the npm registry holds one invented package, `tide-ink`. Version 1.0.0 writes a text
+in blue, and version 2.0.0 is too big. Queue the call, then the reply for the turn that your answer
+starts, and answer the card:
+
+```wringer
+bun verify action script-reply --text 'I asked for the ink.' --tool-calls '{"calls":[{"name":"screens_add_package","input":{"name":"tide-ink","version":"1.0.0"}}]}'
+bun verify action post-message --text 'Add the ink.'
+bun verify action script-reply --text 'The ink is here.'
+bun verify browser goto /approvals
+bun verify browser click --role button --name 'Add the package tide-ink'
+bun verify browser click --role button --name Add
+bun verify browser goto /
+bun verify browser snapshot --until-text 'The ink is here.'
+```
+
+Read what came of it with `bun verify model input`. Then preview a widget whose manifest holds
+`"packages":["tide-ink@1.0.0"]`. Its page loads `packages/tide-ink@1.0.0/dist/tide-ink.js`, and
+calls `tideInk(element, text)`.
 
 To forget the widget, queue calls that clear the layout with `screens_set_layout` and
 `"clear":true`, then retire the instance and the widget with `screens_retire`. Open `/screens`,

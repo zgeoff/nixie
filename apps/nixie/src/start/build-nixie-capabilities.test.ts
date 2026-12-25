@@ -946,7 +946,7 @@ test('it gives the conversation and a task their operations in order, the code o
   });
 });
 
-test('it gives a call what the conversation starts with, the record of a thread and the calls, what starts a task, and the goodbye', () => {
+test('it gives a call what the conversation starts with, the record of a thread and the calls, what reads a calendar, what starts a task, and the goodbye', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -966,6 +966,9 @@ test('it gives a call what the conversation starts with, the record of a thread 
     'tasks.list',
     'tasks.message',
     'threads.read',
+    'google.calendar-list',
+    'google.calendar-list-events',
+    'google.calendar-read-event',
     'calls.list',
     'calls.goodbye',
     'web.fetch',
@@ -1105,6 +1108,27 @@ test('it lets the conversation and a task create and stop a task, and the conver
     conversation: ['tasks.create', 'tasks.stop', 'tasks.change'],
     tasks: ['tasks.create', 'tasks.stop'],
   });
+});
+
+test('it lets you and the host interrupt a turn, and nobody else', () => {
+  const ctx = setupTest();
+  const capabilities = ctx.build(true);
+
+  const callers = [
+    'you',
+    'conversation',
+    'tasks',
+    'calls',
+    'host',
+    'sign-in',
+    'screen',
+    'reader',
+    'context',
+  ] as const;
+
+  expect(
+    callers.filter((caller) => capabilities.forKind(caller).includes('agent.interrupt')),
+  ).toStrictEqual(['you', 'host']);
 });
 
 test('it keeps lifting a block, marking a place known and naming one from the assistant', () => {

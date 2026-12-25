@@ -20,6 +20,7 @@ know. On `local`, a stand-in answers in place of the mail service, so no real ma
   "Did it happen?" in Approvals asks the user.
 - disconnect: the assistant loses its mail tools, and the page keeps its list of mail.
 - real-service: a mail through the real service. Can't be driven: it needs a mailbox of the user's.
+  On `prod`, you can only check the log for reads of the assistant's mailbox.
 
 ## How a user reaches it
 
@@ -28,7 +29,8 @@ know. On `local`, a stand-in answers in place of the mail service, so no real ma
 
 ## How to drive it
 
-Drive this map on `local` alone, because on `preview` nixie would ask the real mail service.
+Drive this map on `local` alone, because on `preview` nixie would ask the real mail service. Only
+[the last section](#the-mailbox-of-a-deployed-nixie) runs on `prod`.
 
 Read the stand-in's address and token with `bun verify mail service`, and connect the mailbox with
 them. The values below are the ones that it prints. On a browser with no passkey, a dialog then
@@ -87,6 +89,26 @@ for the question. At the end, have the stand-in take mail again:
 bun verify action advance-clock --minutes 1
 bun verify action answer-sends --as taken
 ```
+
+### The mailbox of a deployed nixie
+
+After a release that touches mail, check that the user's nixie reads its mailbox. Set up the `prod`
+target as [the prod check](prod-check.md) says. Ask the user to send a mail to the assistant's
+address and to tell you when it went. Wait until 60 seconds have passed since then, and set
+`--since` to the time the mail went:
+
+```wringer
+bun verify prod mail --since 2027-03-09T04:30:00Z
+```
+
+The command passes when the log shows that nixie reads the mailbox, and that no read failed since
+the time in `--since`. nixie writes one line when the reads start to work, and none for each later
+read that works. The command refuses a wait under 60 seconds, because nixie may not have read the
+mailbox again by then. The command needs a log at the level `info` or `debug` that goes back to the
+container's start, and reports `no health` without one.
+
+When it fails, report its message. When `mail.host_read_failed` is in the message, ask the user to
+look up the `reason` of that line. Don't read it yourself, because a reason can quote a mail.
 
 ## Gotchas
 

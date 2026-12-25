@@ -93,6 +93,8 @@ export async function startImagesHost(
       isOwner: (actor) => actor.id === USER.id,
       isCodeFile: (_wired, fileID) => Promise.resolve(codeFiles.has(fileID)),
       paid: spending.paid,
+      readShortID: (wired, subject) => running.host.host.shortIDs.readShortID(subject, wired),
+      resolveShortID: (wired, shortID) => running.host.host.shortIDs.resolve(shortID, wired),
       clock,
     });
 
@@ -227,6 +229,18 @@ export async function startImagesHost(
       return writeFile(source, bytes);
     },
     forget: (subject: Subject) => you('kernel.forget', { subject }),
+
+    // The ID that the assistant reads for a picture. Fails the test when it has none.
+    readShortID: async (imageID: string) => {
+      const shortID = await running.host.host.shortIDs.readShortID({
+        type: 'images.image',
+        id: imageID,
+      });
+
+      invariant(shortID !== null, `${imageID} has no short ID`);
+
+      return shortID;
+    },
 
     // What an action gave back. Fails the test when it isn't done.
     readValue: (result: ActionResult) => {

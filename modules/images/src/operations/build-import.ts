@@ -4,6 +4,7 @@ import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CHANGES_IMAGES } from '../constants.ts';
 import { makeStage } from '../library/make-stage.ts';
+import { readLineage } from '../library/read-lineage.ts';
 import { writeKept } from '../library/write-kept.ts';
 import { formatImageSize } from '../pictures/format-image-size.ts';
 import type { ImagesParts, ImagesScope, StagedPicture } from '../types.ts';
@@ -35,7 +36,7 @@ export function buildImport(
 
   return {
     description:
-      "Imports a photo {{ owner.name }} sent, or a picture a code run made, into the image library, and returns its new ID. Use it before you draw a changed picture from it, or draw with it as a reference. To only look at a picture, use files_look, which keeps nothing. The library's copy is a PNG of at most 2048 pixels on its long side.",
+      "Imports a photo {{ owner.name }} sent, or a picture a code run made, into the image library, and returns its new ID. Use it before you draw a changed picture from it, or draw with it as a reference. To only look at a picture, use files_look, which keeps nothing. The library's copy is a PNG of at most 2048 pixels on its long side. A later draw from a photo of {{ owner.name }}'s sends it to the provider.",
     input: importInput,
     output: importedImage,
     refusal: importRefusal,
@@ -67,7 +68,13 @@ export function buildImport(
 
       const kept = await writeKept(parts.files, tx, prepared, {
         hasPhoto: await parts.isPhoto(tx, input.fileID),
-        copies: [{ type: FILE_SUBJECT_TYPE, id: input.fileID }],
+
+        // A forget takes one step along the copies, so a picture of the library that comes in again
+        // names all that the first one came from.
+        copies: [
+          { type: FILE_SUBJECT_TYPE, id: input.fileID },
+          ...(await readLineage(tx, input.fileID)),
+        ],
       });
 
       return done({ ...kept, size: formatImageSize(prepared.size) });

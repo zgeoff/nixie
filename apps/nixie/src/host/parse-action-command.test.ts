@@ -15,6 +15,7 @@ test.each([
     ['bean-task'],
     { operation: 'kernel.resume', input: { only: { type: 'tasks.task', id: 'bean-task' } } },
   ],
+  ['task-interrupt', ['bean-task'], { operation: 'tasks.read', input: { taskID: 'bean-task' } }],
   ['task-stop', ['bean-task'], { operation: 'tasks.stop', input: { taskID: 'bean-task' } }],
 ] as const)('it reads %s %j', (command, args, action) => {
   expect(parseActionCommand(command, args)).toStrictEqual(action);
@@ -25,6 +26,8 @@ test.each([
   ['resume', ['--all']],
   ['task-pause', []],
   ['task-resume', ['']],
+  ['task-interrupt', []],
+  ['task-interrupt', ['bean-task', 'pea-task']],
   ['task-stop', []],
   ['task-stop', ['--help']],
   ['task-stop', ['bean-task', 'pea-task']],
