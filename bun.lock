@@ -58,6 +58,18 @@
         "tiny-invariant": "catalog:",
       },
     },
+    "adapters/mailhost-fastmail": {
+      "name": "@heynixie/mailhost-fastmail",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "adapters/model-provider": {
       "name": "@heynixie/model-provider",
       "version": "0.0.0",
@@ -859,6 +871,25 @@
         "tiny-invariant": "catalog:",
       },
     },
+    "modules/mail": {
+      "name": "@heynixie/mail",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/files": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/mail-text": "workspace:*",
+        "@heynixie/page-text": "workspace:*",
+        "@heynixie/sandboxes": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "tiny-invariant": "catalog:",
+      },
+    },
     "modules/mcp": {
       "name": "@heynixie/mcp",
       "version": "0.0.0",
@@ -1526,7 +1557,11 @@
 
     "@heynixie/logger": ["@heynixie/logger@workspace:libs/logger"],
 
+    "@heynixie/mail": ["@heynixie/mail@workspace:modules/mail"],
+
     "@heynixie/mail-text": ["@heynixie/mail-text@workspace:libs/mail-text"],
+
+    "@heynixie/mailhost-fastmail": ["@heynixie/mailhost-fastmail@workspace:adapters/mailhost-fastmail"],
 
     "@heynixie/mcp": ["@heynixie/mcp@workspace:modules/mcp"],
 

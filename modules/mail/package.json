@@ -1,0 +1,26 @@
+{
+  "name": "@heynixie/mail",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the assistant's own mailbox: the mail that arrives, the mail it sends once, and waits for mail",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/files": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/mail-text": "workspace:*",
+    "@heynixie/page-text": "workspace:*",
+    "@heynixie/sandboxes": "workspace:*",
+    "@heynixie/secrets": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "kysely": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "tiny-invariant": "catalog:"
+  }
+}
