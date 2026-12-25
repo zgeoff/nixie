@@ -370,6 +370,33 @@ test('it hides the screen buttons a few seconds after a touch, and shows them af
   });
 });
 
+test('it enters and leaves full screen from one button', async () => {
+  const ctx = await setupTest();
+
+  // the buttons of a screen that is off stay
+  await ctx.clickButton('Switch off screen');
+  await ctx.clickButton('Full screen');
+
+  const readFullscreen = (): Promise<unknown> =>
+    ctx.view.evaluate(
+      "[document.fullscreenElement?.tagName ?? null, [...document.querySelectorAll('button')].some((button) => button.textContent === 'Leave full screen')]",
+    );
+
+  await waitFor(async () => {
+    const entered = await readFullscreen();
+
+    expect(entered).toStrictEqual(['HTML', true]);
+  });
+
+  await ctx.clickButton('Leave full screen');
+
+  await waitFor(async () => {
+    const left = await readFullscreen();
+
+    expect(left).toStrictEqual([null, false]);
+  });
+});
+
 test('it counts two tabs of one browser as one screen', async () => {
   const ctx = await setupTest();
   const instanceID = await ctx.fill("<script>nixie.send('loaded')</script>");

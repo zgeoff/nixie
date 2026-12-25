@@ -104,7 +104,7 @@ Everything else stays as in v1. A builder could overlook these behaviours:
 The feature:
 
 ```ts
-// modules/screens. NEW
+// modules/screens
 const kit = defineFeature<ScreensTables>()({
   name: 'screens',
   subjects: {
@@ -147,7 +147,7 @@ The app wires it:
 ```ts
 const screens = createScreens({
   threadID: CONVERSATION_THREAD_ID, // hears each tap
-  // NEW. null: no previews and no packages. The image comes from NIXIE_RENDER_IMAGE, a deployment
+  // null: no previews and no packages. The image comes from NIXIE_RENDER_IMAGE, a deployment
   // setting, and readPage reads the bundle that the web build makes of the live screen's components
   drawing: { image, clock, readPage },
   pickSessionID, // the session in an action's cause
@@ -167,7 +167,7 @@ const screens = createScreens({
 createDevices({
   sessionKinds: [
     { name: 'app', actor: actors.owner, hasFeed: true },
-    { name: 'screen', actor: actors.screen, staysWhileOpen: true }, // NEW kind and role, no feed
+    { name: 'screen', actor: actors.screen, staysWhileOpen: true }, // no feed
   ],
   onSessionEnd: [screens.handleSessionEnd],
   // …
@@ -175,8 +175,8 @@ createDevices({
 
 const { view, page } = screens.serve({ read: host.readPorts, clock });
 
-createHTTPTransport({ connections: [view], framePages: [page], origin /* null today */ });
-skills({ included: [screens.widgetSkill] }); // NEW option, from the skills design
+createHTTPTransport({ connections: [view], framePages: [page], origin });
+skills({ included: [screens.widgetSkill] }); // from the skills design
 ```
 
 Who may call what:
@@ -329,7 +329,7 @@ interface Manifest {
   sends each string of markup through the script's own policy. The rule stands in a meta tag because
   the web server takes only whole origins in the frame's policy.
 - A text change in an edit is `{ replace: { path, find, replace } }`, and goes through
-  `libs/text-edit` (NEW, shared with the notebook). `find` has to be in the file exactly once.
+  `libs/text-edit`, which the notebook shares. `find` has to be in the file exactly once.
 - A manifest without `events` allows any event. One with `events` allows those it declares, when
   their data fits.
 - The assistant reads the included skill `screens:widgets` before its first `write-widget` or
@@ -367,7 +367,7 @@ const view: LiveConnection = {
 // /rpc/pages/screens/<ticket>/index.html, with the widget's other files beside it
 // /rpc/pages/screens/<ticket>/packages/chart.js@4.4.6/dist/chart.js
 const page: FramePage = { name: 'screens', answer: (path, asked) => answerPage(path, asked) };
-// Its policy, with no connects. 'data:' is NEW, an option of the web server for these two:
+// Its policy, with no connects:
 // { scripts: [origin], styles: [origin], images: [origin, 'data:'], fonts: [origin, 'data:'] }
 // /rpc/pages/screens/<ticket> alone is a picture of a show or an idle scene
 
@@ -383,8 +383,7 @@ await act('screens.switch', { isOn: true });
 ```
 
 - The messages of both sides, the script around a page and the checks of an event's data are in
-  `libs/screen-page` (NEW), because the server, the web client and the drawing program all read
-  them.
+  `libs/screen-page`, because the server, the web client and the drawing program all read them.
 - nixie strips the tags named under Widgets from a page's HTML before it serves the page.
 - Each web page of nixie frames its own origin alone. When a page sends its frame to another
   address, the screen closes the page and reports the error.
@@ -526,24 +525,16 @@ everything that stays out.
 
 ## How it's built
 
-Sessions, live connections, frame pages, triggers, disposable sandboxes and files are built. The web
-client's shared helper for a live connection, which calls use too, comes before this feature. These
-steps are left:
+The feature is built, except for the parts that wait for another feature. The program that draws a
+preview and unpacks a package is a package of its own, `adapters/draw-chromium`. These steps are
+left:
 
-1. Add the `screen` kind, role, column and rules, `view`, `switch`, `show` and `set-idle`, `/screen`
-   and the Screen page. This is the web client's first connection of a feature, so give the web
-   server nixie's real address in the same change.
-2. Add the files of a widget, as the [projects design](projects.md) says, then widgets, layouts, the
-   frame and its wrapper, taps and `screens.changed`. `data:` in the web server's frame policy and
-   `libs/text-edit` come with it, unless they are built.
-3. Add the `page-data` worker.
-4. Add the render image, the preview bundle in the web build, both previews and packages. A
-   preview's `save` needs the images feature, so it waits when images isn't built yet. Unpack a
-   package in a `draw` sandbox. The program in the image is a package of its own,
-   `adapters/draw-chromium`.
-5. Add the Screens page and the included skill, which brings step 4 of [skills](skills.md).
+1. With [images](images.md): a preview's `save`, the photo mark of a picture that nixie copies to a
+   screen or into a widget, and v1's declared pictures in the import. Until then the import lists
+   those pictures in its report.
+2. With [calls](calls.md): `isOnCall` in `screens.list`.
 
-Port what these v1 tests prove:
+The tests hold what these v1 tests prove:
 
 - In `modules/devices/src`, each with `.test.ts`: `page/record-page-event`, `page/read-page-frame`,
   `fetch/run-fetch-pass`, `fetch/start-page-fetches`, `stream/follow-device`,
@@ -556,10 +547,10 @@ Port what these v1 tests prove:
 - In `apps/web/src/device`, each with `.test.tsx`: `layout-view`, `page-region` and
   `widget-inspector`.
 
-Add tests for two tabs of one browser that count as one screen, a tap in your own browser that
-doesn't read as your message, and a layout that another screen refuses.
+Other tests hold that two tabs of one browser count as one screen, that a tap in your own browser
+doesn't read as your message, and that a screen refuses another screen's layout.
 
-Add two journeys to `bun verify`, from v1's `feature-devices` and `feature-device-layout` maps:
+Two journeys of `bun verify` come from v1's `feature-devices` and `feature-device-layout` maps:
 
 - **`feature-screens`**: sign a screen in with a code, switch it on, show a picture, then remove it.
 - **`feature-widgets`**: write and publish a widget, place three instances, change one, save the

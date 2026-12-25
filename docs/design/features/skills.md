@@ -117,7 +117,7 @@ const skilling = skills({
   isOwner, // what anyone else writes is the assistant's
   renderOutsideText,
   readListed,
-  included: [screens.widgetSkill], // NEW. Skills that a feature brings, as { name, files }
+  included: [screens.widgetSkill], // skills that a feature brings, as { name, files }
 });
 
 agent.create({
@@ -169,7 +169,7 @@ There are three layers: yours, the assistant's, and the ones that features bring
 // in SkillsOptions
 readonly isOwner: (actor: Pick<Actor, 'id'>) => boolean; // an event names its actor by ID alone
 readonly readListed: WiredReadPort<[threadID: string], 'all' | readonly string[] | null>;
-readonly included: readonly { name: string; files: Readonly<Record<string, string>> }[]; // NEW
+readonly included: readonly { name: string; files: Readonly<Record<string, string>> }[];
 ```
 
 `'all'` is every skill in force that is on. A list is those names alone. A task that names no skills
@@ -367,8 +367,6 @@ The steps left:
    then a task has none. The import then brings a task's own list, and turns `devices:widgets` in it
    into `screens:widgets`.
 2. Give a code run the files of a skill, once code calls `readFolder`.
-3. Add `included`, and opening an included skill by its `name` with `skills.open`, with the first
-   feature that brings a skill, which is [wall screens](wall-screens.md).
 
 These v1 tests on `main` hold the behaviour that v2 carries over:
 
