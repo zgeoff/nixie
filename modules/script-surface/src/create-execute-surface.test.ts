@@ -1953,10 +1953,8 @@ test('it refuses a use with no code, and says nothing of a change to a tool that
     return ctx.turns.seen;
   });
 
-  expect(seen.refused).toMatchObject({
-    kind: 'invalid',
-    text: expect.not.stringContaining('has changed since it was loaded'),
-  });
+  expect(seen.refused.kind).toBe('invalid');
+  expect(seen.refused.text).not.toContain('has changed since it was loaded');
 });
 
 test('it says what an area can do, with the form of each function and the words of its regular tool', async () => {
