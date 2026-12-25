@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { DRAWN_FILE_POLICY, DRAWN_PAGE_POLICY } from '@heynixie/screen-page';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { startScreensHost } from '../test-utils/start-screens-host.ts';
 import type { TestTab } from '../test-utils/start-screens-host.ts';
 
@@ -249,6 +250,44 @@ test('it gives each error the time when its page reported it', async () => {
       ],
     },
   });
+});
+
+test('it keeps the newest 20 errors of a region when the drawing of a closed page adds one', async () => {
+  const ctx = await setupTest();
+  const tab = await ctx.openTab('ses-desk');
+
+  ctx.reportSize(tab);
+
+  const widget = await ctx.addWidget();
+
+  await ctx.fillScreen(tab.screenID, widget.instanceID);
+
+  const scene = await tab.waitForScene((one) => (one.layout?.regions[0]?.page ?? null) !== null);
+
+  const shownID = scene.layout?.regions[0]?.page?.shownID;
+
+  invariant(shownID !== undefined, 'the region shows a page');
+
+  for (let count = 1; count <= 20; count += 1) {
+    tab.report({ kind: 'error', shownID, message: `broken ${String(count)}` });
+  }
+
+  ctx.advance(60_000);
+
+  ctx.renderer.draw = () =>
+    Promise.resolve({ kind: 'drawn', errors: [{ shownID, message: 'broken in the drawing' }] });
+
+  const drawn = await ctx.conversation.run('screens.preview', { screenID: tab.screenID });
+
+  const message = z.object({ message: z.string() });
+  const preview = z.object({ errors: z.array(message) }).parse(drawn);
+  const messages = preview.errors.map((one) => one.message);
+
+  expect([messages.length, messages.at(0), messages.at(-1)]).toStrictEqual([
+    20,
+    'broken 2',
+    'broken in the drawing',
+  ]);
 });
 
 test('it draws a covering text alone, without the pages under it', async () => {

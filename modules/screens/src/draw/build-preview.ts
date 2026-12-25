@@ -41,7 +41,7 @@ export function buildPreview(kit: ScreensKit, parts: ScreensParts) {
   });
 
   return kit.operation({
-    description: `Draws a picture of a screen at its size, from what it shows now, and returns the picture as a file with the last ${String(PAGE_MEMORY.errors)} errors that the page of each region reported, and the time of each. Use it after screens_place or screens_set_layout to check how the whole screen looks. To see one widget that is on no screen, use screens_preview_widget. The picture is drawn fresh, so it leaves out what somebody did on the page, such as an open menu. An offline screen gives its errors and no picture. It refuses a screen that is off.`,
+    description: `Draws a picture of a screen at its size, from what it shows now, and returns the picture as a file with the last ${String(PAGE_MEMORY.errors)} errors of the page in each region, and the time of each. Use it after screens_place or screens_set_layout to check how the whole screen looks. To see one widget that is on no screen, use screens_preview_widget. The picture is drawn fresh, so it leaves out what somebody did on the page, such as an open menu. An offline screen gives its errors and no picture. It refuses a screen that is off.`,
     input,
     output,
     refusal: z.discriminatedUnion('kind', [
@@ -216,7 +216,7 @@ async function stageScreen(
     library: given.save === true ? parts.options.library : null,
   });
 
-  return { ...staged, hasPhoto };
+  return { ...staged, errors: collectNewestErrors(staged.errors), hasPhoto };
 }
 
 interface ReadTarget {
@@ -267,4 +267,13 @@ async function readTarget(
     ),
     ...shown,
   };
+}
+
+// The newest errors of each region, oldest first.
+function collectNewestErrors(errors: readonly DrawnError[]): DrawnError[] {
+  const regions = Map.groupBy(errors, (one) => one.region);
+
+  return [...regions.values()].flatMap((own) =>
+    own.toSorted((one, other) => one.atMs - other.atMs).slice(-PAGE_MEMORY.errors),
+  );
 }
