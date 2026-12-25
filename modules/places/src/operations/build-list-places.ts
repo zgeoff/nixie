@@ -86,7 +86,7 @@ export function buildListPlaces(
 ): Operation<PlacesScope, ListInput, z.output<typeof listOutput>, z.output<typeof listRefusal>> {
   return {
     description:
-      "Lists the sites, addresses, mail domains and phone numbers that {{ owner.name }} knows or has blocked, and {{ owner.name }}'s own ones, oldest first, each with its ID, its level and its name. Use it to see whether nixie may reach a place before you use it, or to find the ID of one to take off. The result gives the next page's after in nextAfter.",
+      "Lists the sites, addresses, mail domains and phone numbers that {{ owner.name }} knows or has blocked, and {{ owner.name }}'s own ones, oldest first, each with its ID, its level and its name, and total, the count of every match. Use it to see whether nixie may reach a place before you use it, or to find the ID of one to take off. The result gives the next page's after in nextAfter.",
     toolName: 'places_list',
     input: listInput,
     output: listOutput,
@@ -107,7 +107,7 @@ export function buildListPlaces(
       const found =
         input.covers === undefined
           ? { own, rows: await readEveryRow(tx) }
-          : await readCoveringEntry(tx, own, input.covers);
+          : await readCoveringEntry(tx, own, { text: input.covers, level: input.level });
 
       const kept = await readKeptEntries(tx, found.rows, input);
 
@@ -156,14 +156,19 @@ interface FoundEntries {
   readonly rows: readonly PlaceRow[];
 }
 
-// The one entry that covers the place, the most specific when several do. One of your own places comes
-// before an entry with the same text. Text that names no place is covered by nothing.
+interface CoveredText {
+  readonly text: string;
+  readonly level: ListInput['level'];
+}
+
+// The one entry that covers the place, at the asked level if any, and the most specific when several
+// do. One of your own places comes before an entry with the same text. Text that names no place is covered by nothing.
 async function readCoveringEntry(
   tx: ListTx,
   own: readonly OwnEntry[],
-  text: string,
+  asked: CoveredText,
 ): Promise<FoundEntries> {
-  const place = parseReachedPlace(text);
+  const place = parseReachedPlace(asked.text);
 
   if (place === null) {
     return { own: [], rows: [] };
@@ -172,15 +177,21 @@ async function readCoveringEntry(
   const known = await readCoveringRows(tx, place, 'known');
   const blocked = await readCoveringRows(tx, place, 'blocked');
 
+  const rows = [...known, ...blocked].filter(
+    (row) => asked.level === undefined || row.level === asked.level,
+  );
+
+  const ownAsked = asked.level === undefined || asked.level === 'yours' ? own : [];
+
   for (const covering of collectCoveringTexts(place, 'blocked')) {
-    const ownEntry = own.find((entry) => entry.text === covering);
+    const ownEntry = ownAsked.find((entry) => entry.text === covering);
 
     if (ownEntry !== undefined) {
       return { own: [ownEntry], rows: [] };
     }
 
     const key = tx.fingerprint(covering);
-    const row = [...known, ...blocked].find((one) => one.key === key);
+    const row = rows.find((one) => one.key === key);
 
     if (row !== undefined) {
       return { own: [], rows: [row] };
