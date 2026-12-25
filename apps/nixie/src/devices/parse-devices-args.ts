@@ -7,7 +7,8 @@ export type DevicesArgs =
   | { readonly kind: 'revoke-passkey'; readonly passkeyID: string }
   | { readonly kind: 'usage'; readonly line: string };
 
-// What the words after one of the devices commands ask for. A name may be several words.
+// What the words after one of the devices commands ask for. A name may be several words, and any
+// space between two of them counts as one.
 export function parseDevicesArgs(
   command: DevicesCommandName,
   args: readonly string[],
@@ -21,7 +22,7 @@ export function parseDevicesArgs(
   }
 
   if (command === 'session-label') {
-    const deviceName = rest.join(' ').trim();
+    const deviceName = rest.join(' ').replaceAll(/\s+/gu, ' ').trim();
 
     return first === '' || deviceName === ''
       ? { kind: 'usage', line: 'nixie session-label takes a session ID and a label' }

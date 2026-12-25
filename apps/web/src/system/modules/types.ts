@@ -185,6 +185,21 @@ interface FollowedLine<Feature extends string> {
   readonly readLine: (input: unknown, read: ReadAct) => Promise<string | null>;
 }
 
+// How an offer on a card stands now, which can change while the card waits.
+export interface OfferStanding {
+  // whether the card still offers it
+  readonly isOffered: boolean;
+
+  // what the card says above its buttons, such as that the place is blocked now. null for nothing
+  readonly warning: string | null;
+}
+
+interface CardOfferCheck<Feature extends string> {
+  // the operation that a card offers to run before it approves
+  readonly operation: OperationOf<Feature>;
+  readonly readStanding: (input: unknown, read: ReadAct) => Promise<OfferStanding>;
+}
+
 // One opt-in content module. The shell reads each module the build lists and imports none. A module
 // writes its feature's name, as in WebModule<'files'>, and can then list only that feature's
 // operations as its own. A list of modules is of WebModule<string>.
@@ -246,6 +261,10 @@ export interface WebModule<Feature extends string> {
 
   // The line of a card that says what the words of its action do, which the user can change there.
   readonly followedLine?: FollowedLine<Feature>;
+
+  // How an offer of this module's operation on a card stands now. The card reads it again when the
+  // module's watch fires.
+  readonly cardOfferCheck?: CardOfferCheck<Feature>;
 
   // One module at most. With none, a card edits a rule as JSON and shows no way to take one back.
   readonly ruleCardParts?: RuleCardParts<Feature>;

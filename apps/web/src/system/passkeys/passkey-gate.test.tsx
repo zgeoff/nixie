@@ -243,7 +243,12 @@ test('it removes your other passkeys when you tick that, as after you lost them'
   const remove = await rendered.findByLabelText('Remove my other passkeys');
 
   await userEvent.click(remove);
-  await userEvent.click(rendered.getByRole('button', { name: 'Add a passkey' }));
+
+  expect(rendered.getByRole('dialog')).toHaveTextContent(
+    'Adding one here removes every passkey that nixie holds now.',
+  );
+
+  await userEvent.click(rendered.getByRole('button', { name: 'Remove them and add this one' }));
 
   await waitFor(() => {
     expect(ctx.finishes).toHaveLength(1);
@@ -384,4 +389,236 @@ test('it closes with no note when no module has one to show', async () => {
   await waitFor(() => {
     expect(rendered.queryByRole('dialog')).toBeNull();
   });
+});
+
+test('it still says that adding one removes the others when nixie then wants a code', async () => {
+  const ctx = setupTest();
+
+  ctx.answers.begin.push(
+    { kind: 'refused', why: 'too-many' },
+    { kind: 'refused', why: 'bad-code' },
+  );
+
+  ctx.sheets.push({
+    kind: 'answered',
+    response: { id: 'fern' },
+    credentialID: 'fern',
+    derived: null,
+  });
+
+  const rendered = ctx.show(false);
+
+  await act(() => Promise.resolve({ waiting: ctx.desk.request() }));
+
+  const replace = await rendered.findByRole('button', { name: 'Remove them and add this one' });
+
+  await userEvent.click(replace);
+
+  const code = await rendered.findByLabelText(/Code from nixie enrol-code/u);
+
+  const box = rendered.getByLabelText('Remove my other passkeys');
+
+  expect(box).toBeChecked();
+  expect(box).toBeDisabled();
+  expect(rendered.queryByRole('alert')).toBeNull();
+
+  expect(rendered.getByRole('dialog')).toHaveTextContent(
+    'Adding one here removes every passkey that nixie holds now.',
+  );
+
+  await userEvent.type(code, 'ABCD-EFGH');
+  await userEvent.click(rendered.getByRole('button', { name: 'Remove them and add this one' }));
+
+  await waitFor(() => {
+    expect(ctx.finishes).toHaveLength(1);
+  });
+
+  expect(ctx.begins).toStrictEqual([
+    { by: { kind: 'sign-in-code' }, endsOthers: false },
+    { by: { kind: 'sign-in-code' }, endsOthers: true },
+    { by: { kind: 'host-code', code: 'ABCD-EFGH' }, endsOthers: true },
+  ]);
+});
+
+test('it goes on with the code and the name that you typed before it opened, and asks for no code', async () => {
+  const ctx = setupTest();
+
+  ctx.answers.begin.push({ kind: 'refused', why: 'too-many' });
+
+  ctx.sheets.push({
+    kind: 'answered',
+    response: { id: 'fern' },
+    credentialID: 'fern',
+    derived: null,
+  });
+
+  const rendered = ctx.show(false);
+
+  const answer = await act(() =>
+    Promise.resolve({ waiting: ctx.desk.request({ code: 'ABCD-EFGH', label: 'Potting shed' }) }),
+  );
+
+  const replace = await rendered.findByRole('button', { name: 'Remove them and add this one' });
+
+  expect(rendered.queryByLabelText(/Code from nixie enrol-code/u)).toBeNull();
+  expect(rendered.getByLabelText('Name (optional)')).toHaveValue('Potting shed');
+
+  await userEvent.click(replace);
+
+  await expect(answer.waiting).resolves.toBe('added');
+
+  expect(ctx.finishes.map((finish) => finish.label)).toStrictEqual(['Potting shed']);
+
+  expect(ctx.begins).toStrictEqual([
+    { by: { kind: 'host-code', code: 'ABCD-EFGH' }, endsOthers: false },
+    { by: { kind: 'host-code', code: 'ABCD-EFGH' }, endsOthers: true },
+  ]);
+});
+
+test('it says that the code you typed before it opened is wrong, and lets you change it', async () => {
+  const ctx = setupTest();
+
+  ctx.answers.begin.push(
+    { kind: 'refused', why: 'too-many' },
+    { kind: 'refused', why: 'bad-code' },
+  );
+
+  const rendered = ctx.show(false);
+
+  await act(() =>
+    Promise.resolve({ waiting: ctx.desk.request({ code: 'WRONG-CODE', label: null }) }),
+  );
+
+  const replace = await rendered.findByRole('button', { name: 'Remove them and add this one' });
+
+  await userEvent.click(replace);
+
+  const alert = await rendered.findByText(/That code is unknown or lapsed/u);
+
+  expect(alert).toBeInTheDocument();
+  expect(rendered.getByLabelText(/Code from nixie enrol-code/u)).toHaveValue('WRONG-CODE');
+  expect(rendered.getByLabelText('Remove my other passkeys')).toBeChecked();
+});
+
+test('it ends no passkey while the box is empty, and ticks it when nixie takes no other way', async () => {
+  const ctx = setupTest();
+
+  ctx.answers.begin.push(
+    { kind: 'refused', why: 'code-used' },
+    { kind: 'refused', why: 'too-many' },
+  );
+
+  const rendered = ctx.show(false);
+
+  await act(() => Promise.resolve({ waiting: ctx.desk.request() }));
+
+  const code = await rendered.findByLabelText(/Code from nixie enrol-code/u);
+
+  const box = rendered.getByLabelText('Remove my other passkeys');
+
+  expect(box).not.toBeChecked();
+
+  await userEvent.type(code, 'ABCD-EFGH');
+  await userEvent.click(rendered.getByRole('button', { name: 'Add a passkey' }));
+
+  await waitFor(() => {
+    expect(box).toBeChecked();
+  });
+
+  expect({
+    ends: ctx.begins.map((begin) => begin.endsOthers),
+    opened: ctx.opened,
+    finishes: ctx.finishes,
+  }).toStrictEqual({ ends: [false, false], opened: [], finishes: [] });
+});
+
+test('it keeps the box as it was for a passkey whose answer was lost', async () => {
+  const ctx = setupTest();
+  const lost = Promise.withResolvers<Finished>();
+
+  ctx.answers.begin.push({
+    ...ctx.begun,
+    options: {
+      ...ctx.begun.options,
+      excludeCredentials: [{ id: 'lost', type: 'public-key' }],
+    },
+  });
+
+  ctx.answers.finish.push(lost.promise);
+
+  ctx.sheets.push({
+    kind: 'answered',
+    response: { id: 'fern' },
+    credentialID: 'fern',
+    derived: null,
+  });
+
+  const rendered = ctx.show(true);
+
+  const box = await rendered.findByLabelText('Remove my other passkeys');
+
+  await userEvent.click(box);
+  await userEvent.click(rendered.getByRole('button', { name: 'Remove them and add this one' }));
+
+  await waitFor(() => {
+    expect(ctx.finishes).toHaveLength(1);
+  });
+
+  await act(() => {
+    lost.reject(new TypeError('the shed lost its line'));
+
+    return Promise.resolve();
+  });
+
+  await rendered.findByRole('alert');
+
+  expect(rendered.getByRole('button', { name: 'Remove them and add this one' })).toBeEnabled();
+  expect(box).toBeChecked();
+  expect(box).toBeDisabled();
+});
+
+test('it keeps the offer open when the code of the sign-in no longer holds as you press', async () => {
+  const ctx = setupTest();
+  const failed = Promise.reject<Begun>(new TypeError('the shed lost its line'));
+
+  ctx.answers.begin.push(failed, { kind: 'refused', why: 'bad-code' });
+
+  const rendered = ctx.show(true);
+
+  const add = await rendered.findByRole('button', { name: 'Add a passkey' });
+
+  await userEvent.click(add);
+
+  await expect(
+    rendered.findByLabelText(/Code from nixie enrol-code/u),
+  ).resolves.toBeInTheDocument();
+
+  expect(rendered.queryByRole('alert')).toBeNull();
+});
+
+test('it says that nothing was added when the code of the sign-in is spent as nixie stores the passkey', async () => {
+  const ctx = setupTest();
+
+  ctx.answers.finish.push({ kind: 'refused', why: 'code-used' });
+
+  ctx.sheets.push({
+    kind: 'answered',
+    response: { id: 'fern' },
+    credentialID: 'fern',
+    derived: null,
+  });
+
+  const rendered = ctx.show(true);
+
+  const add = await rendered.findByRole('button', { name: 'Add a passkey' });
+
+  await userEvent.click(add);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent(
+    'The code that signed this browser in was used already or lapsed, so nothing was added.',
+  );
+
+  expect(rendered.getByLabelText(/Code from nixie enrol-code/u)).toBeInTheDocument();
 });
