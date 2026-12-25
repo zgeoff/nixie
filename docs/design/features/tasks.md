@@ -375,6 +375,8 @@ type Passed = Omit<PassedTime, 'key' | 'reason'> & { reason: PassedTime['reason'
 - An ongoing task that comes back opens a new thread under its own ID, with its brief. The old
   transcript goes as after any stop. The Undo of a stop says first that the task starts without what
   it remembered.
+- An undo that takes the only `when` from a one-off whose work is done ends it, as its last task run
+  ended.
 - An undo that brings back a stopped task opens its card again. Any other undo opens one when a
   change to the same settings would.
 - **`accounts`** become the `onlyUses` of each task run. For a type that the task got no account of,
@@ -452,7 +454,7 @@ limit in a message of its own, because the report doesn't mention it.
 // tasks.create, in its own commit. Rules keeps that a card is due, and says what it asks
 // grant has the tools, the places and a line for each limit, skill and account
 const subject = { type: 'tasks.task', id: taskID };
-// cause is what led to the task, without the task run that made it, so the card outlives that run
+// cause is what led to the task. When another task made it, cause is the new task alone
 const rules = await options.rules.offer(tx.wired, subject, grant, cause);
 // → { changes, mayStillAsk, refused }, or null when your rules already allow all of it
 
@@ -512,8 +514,11 @@ place. The card shows only what is added.
 - A change that comes while a card is open closes that card. nixie opens one that covers both.
 - Work that is under way keeps the tools and the places that it started with, and the rules for
   them. When a change takes one of these away, its rules go once that task run has ended.
+- A tool or a place that the task lost and got back shows as added again, because its rules went
+  with it.
 - The worker reads your rules again as it opens a card. A task that came over from v1 gets no card
-  for what it had there. What its rules don't cover asks, as in v1.
+  as it comes over. What its rules don't cover asks, as in v1. The first change that gives it more
+  opens a card that shows all that the task may then do.
 
 ### A task that starts a task
 
@@ -538,8 +543,9 @@ await act('tasks.create', { name: 'Blue slate', brief: '…', actions: ['web.sea
   that your rules ask about, and an ongoing one gets a card of its own. Its cause names its own task
   and never the starter, so a rule for the starter or a pause of it leaves the new task alone.
 - Its report goes to its starter. However it ends, the starter hears it: with a report, with no
-  words, failed or stopped. When the starter has ended, the report stays on the new task's page. A
-  stop of the starter leaves the new task working.
+  words, failed or stopped. When the starter has ended, the report stays on the new task's page, and
+  the conversation hears when a start on a trigger fails, when an ongoing task ends itself, and when
+  nothing can start the task any more. A stop of the starter leaves the new task working.
 - A one-off that needs what the new task finds asks it with `asks`, which keeps the starter's own
   task run open until the answer.
 - Nothing limits how deep this goes or how many a task may start. The limit on how many tasks work
@@ -551,6 +557,9 @@ Each start on a trigger gives the task, after the brief, the time that the start
 and its own, to read from the first up to the second. The first start gets the time that the task
 was made. The times come from `tasks_runs.opened_at_ms`. A start that tasks let go doesn't count, so
 what happened meanwhile isn't missed.
+
+A brief that another task wrote reads as a message from that task, named by its ID, and never as
+yours.
 
 ### Asking
 
@@ -607,18 +616,21 @@ await parts.work.begin(tx.wired, threadID, {
 
 ### Stored data
 
-| Event                       | Clear                                            | Sealed                        |
-| --------------------------- | ------------------------------------------------ | ----------------------------- |
-| `tasks.created`             | all that the task was given                      | the name, the brief, `when`   |
-| `tasks.changed`             | which fields, and all that the task has now      | the same, as they are now     |
-| `tasks.asked`               | the task run, and the ID of whoever was asked    |                               |
-| `tasks.ask-closed`          | the same, and why: answered, you wrote, or ended |                               |
-| `tasks.run-ended`, extended | outcome, turns, dollars                          | the last error, for a failure |
+| Event                       | Clear                                                                                  | Sealed                                                    |
+| --------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `tasks.created`             | all that the task was given but its places                                             | the name, the brief, `when`, the places                   |
+| `tasks.changed`             | which fields, all that the task has now but its places, and what of it your yes covers | the same, as they are now, and the places your yes covers |
+| `tasks.asked`               | the task run, and the ID of whoever was asked                                          |                                                           |
+| `tasks.ask-closed`          | the same, and why: answered, you wrote, or ended                                       |                                                           |
+| `tasks.run-ended`, extended | outcome, turns, dollars                                                                | the last error, for a failure                             |
 
 - `tasks.created` and `tasks.changed` each hold the whole of what the task has from then on, so an
-  undo reads the one event before the change. `tasks_tasks` keeps it as one JSON column, with the ID
-  of the event that holds the words. `tasks_runs` keeps what the task had as each run opened,
-  because a one-off works by that to its end.
+  undo reads the one event before the change. `tasks_tasks` keeps the clear part as one JSON column,
+  with the ID of the event that holds the rest. `tasks_runs` keeps the same of what the task had as
+  each task run opened, because a one-off works by that to its end.
+- A place can be someone's address, so no table holds one. nixie reads a task's places from the
+  sealed part of its event, and a forget of the task erases them there. The history of a rule that
+  your yes wrote keeps its places, sealed, until you forget the rule.
 - `tasks_runs` gains `opened_at_ms`, `ended_at_ms`, `last_active_at_ms`, what started the run and
   `failure_event_id`.
 - The new migration builds both tables again, and reads no older shape of an event.
