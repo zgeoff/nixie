@@ -152,6 +152,9 @@ export interface NixieHostDeps {
   // working line. Left out, nobody watches.
   readonly live?: Pick<LiveFeeds, 'watchers' | 'previewsFor' | 'writeTurnPreview'>;
 
+  // When a page of the web client was last on screen, or null. Left out, none ever is.
+  readonly readLastShownAtMs?: LiveFeeds['readLastShownAtMs'];
+
   // Where the files' sealed bytes go. Left out, the plan keeps no file, as a plan built only to be
   // listed needs.
   readonly fileStorage?: FileStorage;
@@ -236,6 +239,12 @@ export interface NixiePlanOptions {
 
   // The least time between two times of a repeating reminder. Left out, it is 15 minutes.
   readonly remindersMinGapMinutes?: number;
+
+  // How long after a page was last on screen an alert waits. Left out, it is 120 seconds.
+  readonly noticePresenceSeconds?: number;
+
+  // How long nixie waits for more before it tells your browsers. Left out, it is 30 seconds.
+  readonly noticeBatchSeconds?: number;
 
   // The npm registry that the packages of widgets come from. Left out, it is the public one.
   readonly screensPackageRegistry?: string;

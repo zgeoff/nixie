@@ -391,6 +391,14 @@
     "reminders_min_gap_minutes": {
       "description": "The fewest minutes between two reminders of one series. 15 by default.",
       "type": ["integer", "null"]
+    },
+    "notice_presence_seconds": {
+      "description": "How many seconds after a page was last on screen an alert waits. 120 by default.",
+      "type": ["integer", "null"]
+    },
+    "notice_batch_seconds": {
+      "description": "How many seconds nixie waits for more before it tells your browsers. 30 by default.",
+      "type": ["integer", "null"]
     }
   }
 }

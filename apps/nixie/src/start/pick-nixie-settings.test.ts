@@ -358,6 +358,23 @@ test.each([
   },
 );
 
+test('it picks both waits of notices for a start', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_NOTICE_PRESENCE_SECONDS: '45',
+      NIXIE_NOTICE_BATCH_SECONDS: '1',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({
+    kind: 'picked',
+    settings: { noticePresenceSeconds: 45, noticeBatchSeconds: 1 },
+  });
+});
+
 test('it picks the package registry and the limits of projects for a start', () => {
   const picked = pickNixieSettings(
     readNixieSettings({

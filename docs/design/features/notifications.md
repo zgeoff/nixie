@@ -10,7 +10,7 @@ hours. Once nothing waits, it says so without a sound. The assistant can't send 
 ```ts
 // NEW: modules/notifications. It knows no other feature. The app passes it what can wait for you.
 const notifications = createNotifications({
-  sources: [rules.waiting], // NEW, from rules
+  sources: [rules.waiting, computer.waiting],
   // …what it needs to know of your browsers, under "The wiring" below
 });
 
@@ -73,7 +73,8 @@ Everything else stays as in v1. These are easy to overlook:
 const notifications = createNotifications({
   sources: [
     rules.waiting, // NEW, from rules
-    // The ports of the computer and the vault add theirs.
+    computer.waiting, // the open ask to take over
+    // The vault's port adds its own.
   ],
   origin, // what each notification links to, and what signs in to the push service
   readZone, // for quiet hours
@@ -229,7 +230,8 @@ feature's own events. Each round does this, in order:
 
 - The first round that holds an alert appends `notifications.held`, so the alert outlasts a restart.
   The next notice, or a count of zero, ends it. No other held round appends anything.
-- A count was told once any browser got it. A push that failed told nothing.
+- A count was told once any browser got it. A push that failed told nothing, unless it may have
+  arrived.
 - For a count, the attempt asks the questions of step 6 again, because it can come long after the
   notice: a push can wait for a busy service, or for the next start after a crash. When one of them
   holds it, the push ends as `held`. A notice that reached no browser, and had a push held, no
@@ -392,10 +394,9 @@ These are built: `ports.readWaitingQuestions`, the key pair and `sign` in secret
    screen. Until then `readLastShownAtMs` is always null, and your phone would buzz while you read.
    A wall screen's page never tells it, because a screen on a wall doesn't mean that you look.
 2. **The feature**, with its worker, its operations and `postWebPush`.
-3. **The wiring**, with `rules.waiting`.
+3. **The wiring**, with `rules.waiting` and `computer.waiting`.
 4. **The page and the service worker**, and the path in the local server.
-5. **What joins later:** the computer and the vault with their ports, and the ring with the calls
-   port.
+5. **What joins later:** the vault with its port, and the ring with the calls port.
 
 Bring these v1 tests across:
 

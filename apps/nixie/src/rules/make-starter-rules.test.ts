@@ -271,6 +271,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'computer.hand-over': { reason: 'The seed shop wants a code.' },
     'computer.cancel-hand-over': {},
     'computer.take-back': {},
+    'notifications.push': { noticeID: 'notice-1', browserID: 'browser-1' },
     'places.mark': { place: 'shop.example' },
     'places.remove': { placeID: 'place-1' },
   };
