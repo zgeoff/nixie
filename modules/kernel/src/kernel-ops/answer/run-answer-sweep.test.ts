@@ -19,7 +19,7 @@ async function setupTest() {
   const buildOrchard = () => {
     const kit = defineFeature<Record<string, never>>()({
       name: 'orchard',
-      subjects: { tree: { shortIDPrefix: 'tre' } },
+      subjects: { tree: { shortIDPrefix: 'tre', forget: 'plain' } },
       migrations: [],
     });
 

@@ -7,7 +7,7 @@ export function buildSubjectsService(name: string, subjects: readonly string[]):
   const kit = defineFeature<Record<string, never>>()({
     name,
     subjects: Object.fromEntries(
-      subjects.map((subject) => [subject, { shortIDPrefix: subject.slice(0, 3) }]),
+      subjects.map((subject) => [subject, { shortIDPrefix: subject.slice(0, 3), forget: 'plain' }]),
     ),
     migrations: [],
   });

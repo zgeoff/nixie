@@ -13,7 +13,7 @@ export interface ScriptsScope extends Scope {
 export function buildScripts(runStep: (step: Step<ScriptsScope>) => Promise<StepEnd | void>) {
   const kit = defineFeature<object>()({
     name: 'scripts',
-    subjects: { script: { shortIDPrefix: 'spt' } },
+    subjects: { script: { shortIDPrefix: 'spt', forget: 'plain' } },
     migrations: [],
     uses: { work: threads.runners.use<ScriptsScope>({ slots: 1, followsStarter: true, runStep }) },
   });

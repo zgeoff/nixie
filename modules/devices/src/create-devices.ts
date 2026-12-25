@@ -79,10 +79,10 @@ export function createDevices(options: DevicesOptions): DevicesService & Passkey
   const kit = defineFeature<DeviceTables>()({
     name: DEVICES_SERVICE,
     subjects: {
-      session: { shortIDPrefix: 'ses', neverForgotten: true },
-      code: { shortIDPrefix: 'sgn', neverForgotten: true },
-      passkey: { shortIDPrefix: 'psk', neverForgotten: true },
-      'unknown-token': { shortIDPrefix: 'unt', neverForgotten: true },
+      session: { shortIDPrefix: 'ses', forget: 'never' },
+      code: { shortIDPrefix: 'sgn', forget: 'never' },
+      passkey: { shortIDPrefix: 'psk', forget: 'never' },
+      'unknown-token': { shortIDPrefix: 'unt', forget: 'never' },
     },
     migrations: DEVICE_MIGRATIONS,
   });

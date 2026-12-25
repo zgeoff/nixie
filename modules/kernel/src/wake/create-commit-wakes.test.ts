@@ -10,9 +10,9 @@ function setupTest() {
   const kit = defineFeature<object>()({
     name: 'garden',
     subjects: {
-      bed: { shortIDPrefix: 'bed' },
-      cutting: { shortIDPrefix: 'cut' },
-      graft: { shortIDPrefix: 'grf' },
+      bed: { shortIDPrefix: 'bed', forget: 'plain' },
+      cutting: { shortIDPrefix: 'cut', forget: 'plain' },
+      graft: { shortIDPrefix: 'grf', forget: 'plain' },
     },
     migrations: [],
   });

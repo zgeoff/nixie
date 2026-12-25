@@ -1688,16 +1688,16 @@ test('#session.askTap refuses a session that is no browser of yours with FORBIDD
   expect(failure).toMatchObject({ code: 'FORBIDDEN' });
 });
 
-test('#live.follow gives a reader no feed and no event, with FORBIDDEN', async () => {
+test('#live.follow opens no feed for a reader, with FORBIDDEN and 403', async () => {
   const ctx = setupTest();
+  const reader = ctx.buildClient('reader-token');
 
-  const live = await ctx.follow(ctx.buildClient('reader-token'), {});
+  const failure = await reader.live.follow({}).catch((error: unknown) => error);
 
-  await waitFor(() => {
-    expect(live.state.error).toMatchObject({ code: 'FORBIDDEN' });
+  expect({ failure, status: readErrorStatus(failure) }).toStrictEqual({
+    failure: expect.objectContaining({ code: 'FORBIDDEN' }),
+    status: 403,
   });
-
-  expect(live.events).toStrictEqual([]);
 });
 
 test('it notes each token it refuses under the session it was of, and none for a live one', async () => {
@@ -1788,6 +1788,39 @@ test.each(
     });
   },
 );
+
+test.each(Object.keys(procedureCalls).filter((name) => name !== 'session.enrol'))(
+  'it answers %s of somebody signed out with UNAUTHORIZED and 401, and runs nothing',
+  async (name) => {
+    const ctx = setupTest();
+    const client = ctx.buildClient(null);
+
+    const failure = await procedureCalls[name]?.(client).catch((error: unknown) => error);
+
+    expect({
+      failure,
+      status: readErrorStatus(failure),
+      actedOn: ctx.actedOn,
+      opened: ctx.opened,
+    }).toStrictEqual({
+      failure: expect.objectContaining({ code: 'UNAUTHORIZED' }),
+      status: 401,
+      actedOn: [],
+      opened: [],
+    });
+  },
+);
+
+test('it tells somebody signed out nothing about the input they sent', async () => {
+  const ctx = setupTest();
+
+  const failure = await ctx
+    .buildClient(null)
+    .session.unlock({ lockNumber: 1.5, evidence: null })
+    .catch((error: unknown) => error);
+
+  expect(failure).toMatchObject({ code: 'UNAUTHORIZED' });
+});
 
 test('it refuses private reads on the locked session and leaves another session open', async () => {
   const ctx = setupTest();

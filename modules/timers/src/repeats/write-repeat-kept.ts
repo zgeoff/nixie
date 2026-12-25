@@ -29,8 +29,8 @@ export async function writeRepeatKept(
     existing.timer_key === null ? undefined : await readTimer(tx.db, existing.timer_key);
 
   const next = { nextAtMs: timer?.state === 'pending' ? timer.dueAtMs : null };
-  const references = buildTimerReferences(draft.copies);
-  const isSameCopies = formatCopies(references) === existing.copies;
+  const copies = draft.copies ?? [];
+  const isSameCopies = formatCopies(buildTimerReferences(copies)) === existing.copies;
 
   if (isSameCopies && JSON.stringify(kept.payload) === JSON.stringify(draft.payload)) {
     return next;
@@ -41,7 +41,7 @@ export async function writeRepeatKept(
   await tx.append({
     kind: repeatEventKinds.set,
     subject,
-    references,
+    copies,
     clear: { topic: draft.topic, afterMs: existing.after_ms },
     payload: { schedule: z.json().parse(kept.schedule), payload: draft.payload },
   });
@@ -59,7 +59,7 @@ export async function writeRepeatKept(
   await tx.append({
     kind: repeatEventKinds.armed,
     subject,
-    references,
+    copies,
     clear: {
       afterMs: existing.after_ms,
       handledKey: existing.handled_key,

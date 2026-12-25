@@ -12,14 +12,14 @@ export interface SecretRefusedOptions {
   readonly why?: SecretRefusal;
 }
 
-// A use of a secret refused before anything left, or after a 401 that did nothing, or a reply refused
-// on its way back. Its message never holds a secret value. In a send's attempt it ends the send as
-// refused, never as unknown.
+// A use of a secret refused before anything left, or after a 401 that did nothing. A use that ends
+// once its request may have left throws a plain SendRefusedError. Its message never holds a secret
+// value.
 export class SecretRefusedError extends SendRefusedError {
   readonly why: SecretRefusal;
 
   constructor(reason: string, options: SecretRefusedOptions = {}) {
-    super(reason, options);
+    super(reason, { changed: 'nothing', canClear: options.canClear ?? false });
 
     this.name = 'SecretRefusedError';
     this.why = options.why ?? 'not-allowed';

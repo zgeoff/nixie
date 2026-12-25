@@ -16,7 +16,7 @@ export interface SearchGardenOptions {
 export function buildSearchGarden(options: SearchGardenOptions = {}) {
   const kit = defineFeature<object>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' } },
+    subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
     migrations: [],
     uses: {
       notes: search.use({
