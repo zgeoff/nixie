@@ -120,7 +120,16 @@ async function setupTest() {
           ],
         };
       },
-      describe: () => ({ sentence: 'Survey the harbour.', fields: [] }),
+      describe: (input) => ({
+        sentence: 'Survey the harbour.',
+        fields: [
+          {
+            label: 'Pier',
+            value: input.eventID,
+            edit: { path: ['eventID'], kind: 'text' as const },
+          },
+        ],
+      }),
       apply: () => Promise.resolve(done(null)),
     });
 
@@ -723,9 +732,10 @@ test('it writes no place back that a forget erased between a deny of an edited c
   });
 });
 
-test('it writes no place back that a forget erased between a deny at the commit of an approval and its record', async () => {
+test('it writes no place back that a forget erased between a deny at the commit of an edited card and its record', async () => {
   const ctx = await setupTest();
   const pier = await ctx.writePier('https://tide.example');
+  const second = await ctx.writePier('https://quay.example');
 
   ctx.rule.says = 'ask';
   ctx.rule.answers = ['allow', 'deny'];
@@ -737,30 +747,26 @@ test('it writes no place back that a forget erased between a deny at the commit 
 
   // The second check of the answer is the one in its commit.
   ctx.rule.onAsked = () => {
-    forgotten.resolve(ctx.forgetOnceAsked(pier.subject.id));
+    forgotten.resolve(ctx.forgetOnceAsked(second.subject.id));
   };
 
-  await ctx.approve();
+  await ctx.approve([{ path: ['eventID'], value: second.eventID }]);
 
   await forgotten.promise;
 
   const texts = await ctx.readRulingTexts();
   const record = await ctx.readRecord('harbour.survey');
 
-  expect({ hasSite: texts.includes('tide.example'), record }).toStrictEqual({
+  expect({ hasSite: texts.includes('quay.example'), record }).toStrictEqual({
     hasSite: false,
     record: {
       log: [
         'started',
         'ruled 0 new before-prepare ask',
         'settled asked',
-        'settled withdrawn',
         'ruled 1 answer commit deny',
       ],
-      row: [
-        'new ask: The reason for this ruling was forgotten.',
-        'answer deny: The reason for this ruling was forgotten.',
-      ],
+      row: ['new ask: the tide rule', 'answer deny: The reason for this ruling was forgotten.'],
     },
   });
 });
