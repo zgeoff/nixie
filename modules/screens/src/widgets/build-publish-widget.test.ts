@@ -79,6 +79,82 @@ test('it publishes nothing whose page names a file that the widget lacks', async
   });
 });
 
+test('it refuses a page that names a missing file or package before the rules see the call', async () => {
+  const ctx = await setupTest();
+
+  const sources = [{ url: 'https://tides.example/a' }];
+
+  const file = await ctx.addDraft({
+    name: 'Tides',
+    manifest: { sources },
+    html: '<script src="absent.js"></script>',
+  });
+
+  const pack = await ctx.addDraft({
+    name: 'Moon',
+    manifest: { sources, packages: ['ink@1.2.3'] },
+    html: '<script src="packages/ink@1.2.3/brush.js"></script>',
+  });
+
+  const results = [await ctx.publish(file, 1), await ctx.publish(pack, 1)];
+
+  expect({
+    results,
+    judged: ctx.judged.filter((call) => call.operation === 'screens.publish-widget'),
+  }).toMatchObject({
+    results: [
+      {
+        kind: 'refused',
+        refusal: {
+          kind: 'bad-widget',
+          problems: ['index.html: the widget has no file absent.js'],
+        },
+      },
+      {
+        kind: 'refused',
+        refusal: {
+          kind: 'bad-widget',
+          problems: [
+            "nixie doesn't have the package ink@1.2.3. Add it first.",
+            'index.html: the widget has no file packages/ink@1.2.3/brush.js',
+          ],
+        },
+      },
+    ],
+    judged: [],
+  });
+});
+
+test('it refuses a page whose file or picture was forgotten before the rules see the call', async () => {
+  const ctx = await setupTest();
+  const file = await ctx.paint();
+  const picture = await ctx.paint();
+  const tides = await ctx.addWidget();
+
+  await ctx.edit(tides.widgetID, 1, { put: { path: 'pond.png', fileID: file } });
+  await ctx.edit(tides.widgetID, 2, { manifest: { images: [picture] } });
+  await ctx.forgetFile(file);
+  await ctx.forgetFile(picture);
+
+  const before = ctx.judged.length;
+
+  const result = await ctx.publish(tides.widgetID, 3);
+
+  expect([result, ctx.judged.length - before]).toMatchObject([
+    {
+      kind: 'refused',
+      refusal: {
+        kind: 'bad-widget',
+        problems: [
+          'The file pond.png is gone. Write it again, or remove it.',
+          'A picture of the widget is gone. Take it out of images.',
+        ],
+      },
+    },
+    0,
+  ]);
+});
+
 test.each([
   'https://tides.example/sk-secret-1',
   'https://tides.example/s%6b-secret-1',

@@ -8,6 +8,7 @@ import { buildEditRefusal } from './build-edit-refusal.ts';
 import { buildEditedFiles } from './build-edited-files.ts';
 import type { FileStep } from './build-edited-files.ts';
 import { pickMediaType } from './pick-media-type.ts';
+import { readHeld } from './read-held.ts';
 import type { EditFile, NewFile, ProjectChange, ProjectParts, RefusedEdit } from './types.ts';
 
 export type ReadFiles =
@@ -141,16 +142,6 @@ async function readReplace(
   };
 
   return { kind: 'step', step: { put: next } };
-}
-
-async function readHeld(
-  context: PrepareContext<ScreensScope>,
-  parts: ProjectParts,
-  fileID: string,
-): Promise<Uint8Array | null> {
-  const read = await parts.files.readOwn(context, fileID);
-
-  return read.kind === 'read' ? read.bytes : null;
 }
 
 function parseText(data: Uint8Array): string | null {

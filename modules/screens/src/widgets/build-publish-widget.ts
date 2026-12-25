@@ -17,6 +17,7 @@ import type { ScreensParts, ScreensRead } from '../types.ts';
 import { describeSources } from './describe-sources.ts';
 import { findSecretSource } from './find-secret-source.ts';
 import { listContacts } from './list-contacts.ts';
+import { readKnownProblems } from './read-known-problems.ts';
 import { readPlaces } from './read-places.ts';
 import type { Place } from './read-places.ts';
 import { readRevision } from './read-revision.ts';
@@ -52,6 +53,12 @@ export function buildPublishWidget(kit: ScreensKit, parts: ScreensParts) {
     const instances = await readInstanceRows(tx, { widgetID: given.widgetID });
 
     const active = instances.filter((instance) => !instance.isRetired);
+
+    const problems = await readKnownProblems(tx, found.body);
+
+    if (problems.length > 0) {
+      return refuse({ kind: 'bad-widget', problems });
+    }
 
     const misfits = active
       .map((instance) => ({
