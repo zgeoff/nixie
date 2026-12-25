@@ -6,7 +6,7 @@ export function describeLockClosed(why: LockClosed['why']): string {
     .with(
       'no-copy',
       () =>
-        'This passkey opens no locked secret yet. Open Locked secrets to give it a copy of the key.',
+        'This passkey opens no locked secret yet. Open the Vault page to give it a copy of the key.',
     )
     .with(
       'no-key',

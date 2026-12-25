@@ -224,7 +224,7 @@ test('it opens no sheet when no passkey here holds a copy of the key', async () 
     ended: {
       kind: 'lock-closed',
       sentence:
-        'This passkey opens no locked secret yet. Open Locked secrets to give it a copy of the key.',
+        'This passkey opens no locked secret yet. Open the Vault page to give it a copy of the key.',
     },
     offered: [],
     calls: 1,

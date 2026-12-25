@@ -1,0 +1,99 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
+import { useRef, useState } from 'react';
+import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { runForValue } from '../../system/act/run-for-value.ts';
+import { describePressError } from '../../system/errors/describe-press-error.ts';
+import { useUnkeptPress } from '../../system/secrets/use-unkept-press.ts';
+import { pageStyles } from '../../system/shell/page-styles.ts';
+import { PasskeyWait } from './passkey-wait.tsx';
+import type { VaultEntry, VaultGroup } from './types.ts';
+
+export interface EntryChangeFormProps {
+  readonly entry: VaultEntry;
+  readonly groups: readonly VaultGroup[];
+  readonly onChanged: () => void;
+}
+
+// Moves an entry to another group, and replaces its password. The label, the username and the sites
+// never change after the add.
+export function EntryChangeForm(props: EntryChangeFormProps): ReactNode {
+  const queryClient = useQueryClient();
+  const entry = props.entry;
+  const press = useUnkeptPress('vault.edit', () => crypto.randomUUID());
+  const passwordInput = useRef<HTMLInputElement>(null);
+
+  // null while you chose none, so a move made elsewhere shows
+  const [chosen, setChosen] = useState<string | null>(null);
+  const groupID = chosen ?? entry.groupID;
+
+  // It reads the password as it sends, so none sits in the page's state or in a cache.
+  const save = useMutation({
+    mutationFn: async () => {
+      const password = passwordInput.current?.value ?? '';
+
+      const changes = {
+        ...(groupID === entry.groupID ? {} : { groupID }),
+        ...(password === '' ? {} : { password }),
+      };
+
+      if (Object.keys(changes).length > 0) {
+        await runForValue(press, { entryID: entry.entryID, ...changes });
+      }
+    },
+    onSuccess: () => {
+      if (passwordInput.current !== null) {
+        passwordInput.current.value = '';
+      }
+
+      setChosen(null);
+
+      props.onChanged();
+    },
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: buildOperationKey('vault.read-entries') }),
+  });
+
+  return (
+    <form
+      aria-label={`Change ${entry.label ?? entry.entryID}`}
+      className={pageStyles.form}
+      onSubmit={(event) => {
+        event.preventDefault();
+        save.mutate();
+      }}
+    >
+      <label>
+        Group{' '}
+        <select
+          onChange={(event) => {
+            setChosen(event.target.value);
+          }}
+          value={groupID}
+        >
+          {props.groups.map((group) => (
+            <option key={group.groupID} value={group.groupID}>
+              {group.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {entry.kind === 'card' ? null : (
+        <input
+          aria-label="New password"
+          autoComplete="new-password"
+          placeholder="New password"
+          ref={passwordInput}
+          type="password"
+        />
+      )}
+      <button className={pageStyles.button} disabled={save.isPending} type="submit">
+        Save changes
+      </button>
+      <PasskeyWait press={press} />
+      {save.isError ? (
+        <p role="alert">{describePressError('Nothing changed.', save.error)}</p>
+      ) : null}
+    </form>
+  );
+}
