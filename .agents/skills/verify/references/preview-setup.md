@@ -36,9 +36,9 @@ The commands of the maps work on a preview as they do on `local`, with these dif
 - Run `action reset-data` only when nobody else is using the preview, because it deletes everything
   they made there. Run it again with no `--model` when you finish, so the next person finds the real
   model.
-- Each preview may spend $2 on the real model. A push replaces the preview's data and starts a new
-  $2, once someone opens the link. Once the $2 is spent, a turn on the real model fails, and nixie
-  says the model provider refused the request for the account. To go on, run
+- Each preview has $2 to spend on the real model. When you push a commit, the next person to open
+  the link replaces the preview's data and starts a new $2. Once the $2 is spent, a turn on the real
+  model fails, and nixie says the model provider refused the request for the account. To go on, run
   `action reset-data --model scripted`, or push a commit and open the link.
 - On the real model, wait for a turn to end with
   `browser snapshot --wait-ms 60000 --until-no-text 'button "Stop"'`. When no reply stands under
