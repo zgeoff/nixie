@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { parseMail } from '../parse/parse-mail.ts';
+import { parseMail } from '../read/parse-mail.ts';
 import { buildRawMail } from './build-raw-mail.ts';
 
 test('it writes a mail that nixie reads back', () => {

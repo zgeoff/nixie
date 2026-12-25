@@ -374,6 +374,13 @@
       "name": "@heynixie/logger",
       "version": "0.0.0",
     },
+    "libs/mail-text": {
+      "name": "@heynixie/mail-text",
+      "version": "0.0.0",
+      "devDependencies": {
+        "tiny-invariant": "catalog:",
+      },
+    },
     "libs/page-text": {
       "name": "@heynixie/page-text",
       "version": "0.0.0",
@@ -846,6 +853,7 @@
       "dependencies": {
         "@heynixie/files": "workspace:*",
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/mail-text": "workspace:*",
         "@heynixie/page-text": "workspace:*",
         "@heynixie/sandboxes": "workspace:*",
         "@heynixie/secrets": "workspace:*",
@@ -1492,6 +1500,8 @@
     "@heynixie/logger": ["@heynixie/logger@workspace:libs/logger"],
 
     "@heynixie/mail": ["@heynixie/mail@workspace:modules/mail"],
+
+    "@heynixie/mail-text": ["@heynixie/mail-text@workspace:libs/mail-text"],
 
     "@heynixie/mailhost-fastmail": ["@heynixie/mailhost-fastmail@workspace:adapters/mailhost-fastmail"],
 

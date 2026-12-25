@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
+import { parseMail } from '../read/parse-mail.ts';
 import type { OutgoingDraft } from './build-outgoing-mail.ts';
 import { buildOutgoingMail } from './build-outgoing-mail.ts';
-import { parseMail } from './parse-mail.ts';
 
 function setupTest() {
   const references: string[] = [];
@@ -74,7 +74,7 @@ test.each([
   ['no recipient', { to: [] }],
   ['a reference with a line break', { references: ['a@x.example.org\r\nBcc: b@x.example.org'] }],
   ['a reference with a letter past Latin-1', { references: ['aĊ@x.example.org'] }],
-  ['an address that is not in its one form', { to: ['Sam@x.example.org'] }],
+  ['two addresses in one', { to: ['sam@x.example.org,eve@x.example.org'] }],
   ['a Message-ID with a space', { messageID: 'act 1@nixie.example.org' }],
 ])('#buildOutgoingMail refuses %s', (_title, overrides) => {
   const ctx = setupTest();

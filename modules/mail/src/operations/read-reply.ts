@@ -1,6 +1,6 @@
 import type { ReadTx } from '@heynixie/kernel';
+import { isMessageIDText } from '@heynixie/mail-text';
 import { toMailAddress } from '../addresses/to-mail-address.ts';
-import { isMessageIDText } from '../parse/is-message-id-text.ts';
 import { readMail } from '../state/read-mails.ts';
 import type { MailScope } from '../types.ts';
 

@@ -13,6 +13,7 @@ import { readIsYours } from './arrivals/read-is-yours.ts';
 import { MAILBOX_SUBJECT_TYPE, MAIL_SUBJECT_TYPE } from './constants.ts';
 import { buildConnectMailbox } from './operations/build-connect-mailbox.ts';
 import { buildDisconnectMailbox } from './operations/build-disconnect-mailbox.ts';
+import { buildForgetMail } from './operations/build-forget-mail.ts';
 import { buildListMail } from './operations/build-list-mail.ts';
 import { buildReadMail } from './operations/build-read-mail.ts';
 import { buildReadMailbox } from './operations/build-read-mailbox.ts';
@@ -101,6 +102,7 @@ export function createMail(options: MailOptions) {
       'mail.save-attachment': kit.operation(buildSaveAttachment(kit.uses.files)),
       'mail.send': kit.operation(buildSendMail(sending)),
       'mail.reply': kit.operation(buildReplyToMail(sending)),
+      'mail.forget': kit.operation(buildForgetMail()),
       'mail.connect': kit.operation(buildConnectMailbox(options.host, tokens)),
       'mail.disconnect': kit.operation(buildDisconnectMailbox(tokens)),
       'mail.read-mailbox': kit.operation(buildReadMailbox(tokens)),

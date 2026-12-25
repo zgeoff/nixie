@@ -7,6 +7,8 @@ import {
   startTestHost,
   waitForQuiet,
 } from '@heynixie/kernel/test-utils';
+import { buildRawMail } from '@heynixie/mail-text/test-utils';
+import type { RawMail } from '@heynixie/mail-text/test-utils';
 import { sandboxes } from '@heynixie/sandboxes';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
@@ -17,8 +19,6 @@ import invariant from 'tiny-invariant';
 import { createMail } from '../create-mail.ts';
 import type { MailOptions } from '../types.ts';
 import { buildMarkedPage } from './build-marked-page.ts';
-import { buildRawMail } from './build-raw-mail.ts';
-import type { RawMail } from './build-raw-mail.ts';
 import { createTestMailHost } from './create-test-mail-host.ts';
 
 interface MailHostState {

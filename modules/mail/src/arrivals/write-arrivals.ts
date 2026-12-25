@@ -1,5 +1,7 @@
 import type { Files, StagedFile } from '@heynixie/files';
 import type { ReadTx, WorkerContext, WriteTx } from '@heynixie/kernel';
+import { parseMail } from '@heynixie/mail-text';
+import type { ParsedMail } from '@heynixie/mail-text';
 import type { OfferedTriggers } from '@heynixie/threads';
 import {
   MAILBOX_KINDS,
@@ -7,21 +9,13 @@ import {
   MAIL_KINDS,
   MAIL_SUBJECT_TYPE,
 } from '../constants.ts';
-import { parseMail } from '../parse/parse-mail.ts';
 import type { ReceivedPayload } from '../state/parse-mail-event.ts';
 import { readAnsweredThread } from '../state/read-answered-thread.ts';
 import { readMailbox } from '../state/read-mailbox.ts';
 import { toMessageDigest } from '../state/to-message-digest.ts';
 import { toThreadID } from '../state/to-thread-id.ts';
 import { writeMailThread } from '../state/write-mail-thread.ts';
-import type {
-  ConnectedMailbox,
-  HostChanges,
-  HostMail,
-  MailOptions,
-  MailScope,
-  ParsedMail,
-} from '../types.ts';
+import type { ConnectedMailbox, HostChanges, HostMail, MailOptions, MailScope } from '../types.ts';
 import { isMailMatch } from './is-mail-match.ts';
 import type { MAIL_OFFERS } from './mail-offers.ts';
 import { readIsYours } from './read-is-yours.ts';

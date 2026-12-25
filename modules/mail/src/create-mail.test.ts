@@ -684,7 +684,7 @@ test('it refuses a wait for a thread whose every mail was forgotten', async () =
   const arrived = await ctx.takeIn();
   const before = await ctx.waitForMail({ threadID: arrived.threadID });
 
-  await ctx.act('kernel.forget', { subject: { type: 'mail.mail', id: arrived.mailID } });
+  await ctx.act('mail.forget', { mailID: arrived.mailID });
 
   const after = await ctx.waitForMail({ threadID: arrived.threadID });
 
@@ -711,7 +711,7 @@ test('it erases a forgotten mail with its attachment, what woke for it and what 
   await ctx.act('mail.read', { mailID: arrived.mailID });
 
   const traces = await ctx.readTraces('quartz-5521', () =>
-    ctx.act('kernel.forget', { subject: { type: 'mail.mail', id: arrived.mailID } }),
+    ctx.act('mail.forget', { mailID: arrived.mailID }),
   );
 
   ctx.service.loseCursors();
@@ -980,6 +980,7 @@ test('it keeps the mail once you disconnect the mailbox, and offers only what re
       'mail.save-attachment',
       'mail.send',
       'mail.reply',
+      'mail.forget',
       'mail.connect',
       'mail.disconnect',
       'mail.read-mailbox',
@@ -988,6 +989,7 @@ test('it keeps the mail once you disconnect the mailbox, and offers only what re
       'mail.list',
       'mail.read',
       'mail.save-attachment',
+      'mail.forget',
       'mail.connect',
       'mail.disconnect',
       'mail.read-mailbox',
@@ -1013,3 +1015,37 @@ test('it gives the connected address as a place of your own, in any case', async
     other: null,
   });
 });
+
+test('it shows the assistant the real address of a link whose words name another', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const arrived = await ctx.takeIn({
+    html: 'Go to [https://bank.example/login](https://evil.example/login)',
+  });
+
+  const read = await ctx.act('mail.read', { mailID: arrived.mailID });
+
+  expect(read).toMatchObject({
+    kind: 'done',
+    value: { text: 'Go to https://bank.example/login <https://evil.example/login>' },
+  });
+});
+
+test.each(['mail.read', 'mail.forget', 'mail.reply'])(
+  'it refuses %s for an ID that names no mail',
+  async (operation) => {
+    const ctx = await startMailHost();
+
+    await ctx.connect();
+    await ctx.takeIn();
+
+    const refused = await ctx.act(operation, {
+      mailID: 'nobody',
+      ...(operation === 'mail.reply' ? { text: 'Hi' } : {}),
+    });
+
+    expect(refused).toMatchObject({ kind: 'refused', refusal: { kind: 'unknown-mail' } });
+  },
+);

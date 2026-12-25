@@ -1,7 +1,8 @@
 import { SendRefusedError } from '@heynixie/kernel';
+import { parseMail } from '@heynixie/mail-text';
+import type { ParsedMail } from '@heynixie/mail-text';
 import { z } from 'zod';
-import { parseMail } from '../parse/parse-mail.ts';
-import type { HostMail, MailHost, OutgoingMail, Outside, ParsedMail, SentMail } from '../types.ts';
+import type { HostMail, MailHost, OutgoingMail, Outside, SentMail } from '../types.ts';
 
 interface TakenMail extends SentMail, OutgoingMail {
   readonly mail: ParsedMail;

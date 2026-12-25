@@ -1,7 +1,7 @@
+import { decodeHeaderWords } from '../decode/decode-header-words.ts';
 import type { ParsedMail } from '../types.ts';
 import { collectAddresses } from './collect-addresses.ts';
 import { collectParts } from './collect-parts.ts';
-import { decodeHeaderWords } from './decode-header-words.ts';
 import { parseHeaders } from './parse-headers.ts';
 import { splitMessage } from './split-message.ts';
 

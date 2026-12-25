@@ -2,6 +2,7 @@ import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import type { Files } from '@heynixie/files';
 import { PlaceRefusedError, SendRefusedError, done, field } from '@heynixie/kernel';
 import type { AttemptContext, Description, Operation, ProbeResult, ReadTx } from '@heynixie/kernel';
+import { buildOutgoingMail } from '@heynixie/mail-text';
 import type { OfferedTriggers } from '@heynixie/threads';
 import { z } from 'zod';
 import type { MAIL_OFFERS } from '../arrivals/mail-offers.ts';
@@ -14,7 +15,6 @@ import {
   THREAD_SUBJECT_TYPE,
   WAIT_SUBJECT_TYPE,
 } from '../constants.ts';
-import { buildOutgoingMail } from '../parse/build-outgoing-mail.ts';
 import type { QueuedPayload } from '../state/parse-mail-event.ts';
 import { readHasMailbox, readMailbox } from '../state/read-mailbox.ts';
 import { readMail } from '../state/read-mails.ts';

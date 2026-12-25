@@ -1,4 +1,4 @@
-import { decodeCharset } from './decode-charset.ts';
+import { decodeCharset } from '../decode/decode-charset.ts';
 
 export interface ContentType {
   readonly type: string;

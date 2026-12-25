@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { sealedSecretMark } from '@heynixie/kernel';
+import { buildRawMail } from '@heynixie/mail-text/test-utils';
 import type { Outside } from '../types.ts';
-import { buildRawMail } from './build-raw-mail.ts';
 import { createTestMailHost } from './create-test-mail-host.ts';
 
 test('it lists each mail that came after a place once, and all of them again once it lost the place', async () => {

@@ -1,12 +1,12 @@
+import { decodeBodyBytes } from '../decode/decode-body-bytes.ts';
+import { decodeBodyText } from '../decode/decode-body-text.ts';
+import { decodeHeaderWords } from '../decode/decode-header-words.ts';
 import type { ParsedAttachment } from '../types.ts';
+import { toMediaType } from '../write/to-media-type.ts';
 import { cleanAttachmentName } from './clean-attachment-name.ts';
-import { decodeBodyBytes } from './decode-body-bytes.ts';
-import { decodeBodyText } from './decode-body-text.ts';
-import { decodeHeaderWords } from './decode-header-words.ts';
 import { parseContentType } from './parse-content-type.ts';
 import { parseHeaders } from './parse-headers.ts';
 import { splitMessage } from './split-message.ts';
-import { toMediaType } from './to-media-type.ts';
 
 export interface MailParts {
   readonly texts: readonly string[];
