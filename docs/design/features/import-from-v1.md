@@ -73,8 +73,8 @@ These are easy to overlook, and today's importers leave most of them out:
   every screen signs in again after the move. [Widgets](wall-screens.md) come along.
 - **The holds, raises and stops of v1's model gateway.** Each belongs to one day or month, and v2
   has no gateway to apply it to.
-- **The limits on a task's turns and dollars, their defaults and the most a task may have, and the
-  budgets of paid tools.** nixie
+- **The limits on a task's turns and dollars, their defaults and the most a task may have, the
+  budgets of paid tools, and the limit on searches in a day.** nixie
   [stops nothing because of a price](../../decisions/0012-spending-stop.md), so set a cap at the
   provider. The report names each limit and budget that it drops.
 - **v1's suggested rules, and the counts of how often a rule fired.** The rules in v2 are new ones,
