@@ -8,6 +8,9 @@ export interface ToldNotice {
   // A browser got its count, or may have.
   readonly isTold: boolean;
 
+  // Whether every browser that got it shows the same count.
+  readonly isToldSure: boolean;
+
   // Whether a round said since that an alert is held, or that none is any more. null: neither.
   readonly isAlertHeld: boolean | null;
 }
@@ -28,6 +31,9 @@ export interface NoticeState {
 
   // The notice reached no browser, because something held it back.
   readonly isMissed: boolean;
+
+  // The notice left browsers at different counts.
+  readonly isToldApart: boolean;
 }
 
 // What the last notice leaves to do. One that was held back and reached nobody told nothing, so the
@@ -40,6 +46,7 @@ export function pickNoticeState(notice: ToldNotice | null): NoticeState {
       isAlertHeld: false,
       isAlertPending: false,
       isMissed: false,
+      isToldApart: false,
     };
   }
 
@@ -53,5 +60,6 @@ export function pickNoticeState(notice: ToldNotice | null): NoticeState {
     isAlertHeld: notice.isAlertHeld ?? (isAlert && isMissed),
     isAlertPending: isAlert && isPending,
     isMissed,
+    isToldApart: notice.isTold && !notice.isToldSure,
   };
 }

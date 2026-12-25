@@ -104,13 +104,16 @@ function pickNew(
 // were told, and only once something went since the last notice, so a push that a push service refuses
 // is never repeated.
 function isSilentDue(facts: PlanFacts): boolean {
-  if (facts.isToldSure && facts.items.length === facts.toldCount) {
+  const isOther = facts.items.length !== facts.toldCount;
+
+  if (facts.isToldSure && !isOther) {
     return false;
   }
 
   return (
     pickNew(facts.items, facts.covered).length > 0 ||
-    (facts.toldCount > 0 && (facts.isMissed || hasItemGone(facts)))
+    (facts.toldCount > 0 &&
+      (facts.isMissed || (facts.isToldApart && isOther) || hasItemGone(facts)))
   );
 }
 

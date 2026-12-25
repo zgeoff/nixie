@@ -22,7 +22,7 @@ export async function readTellState(tx: ReadTx<NotificationsScope>): Promise<Tel
 
   const notice = await tx.db
     .selectFrom('notifications_notices')
-    .select(['notice_id', 'level', 'covers', 'told_count', 'is_alert_held'])
+    .select(['notice_id', 'level', 'covers', 'told_count', 'is_told_sure', 'is_alert_held'])
     .where('kind', '=', 'count')
     .orderBy('seq', 'desc')
     .limit(1)
@@ -36,6 +36,7 @@ export async function readTellState(tx: ReadTx<NotificationsScope>): Promise<Tel
           covers: parseCovers(notice.covers),
           pushes: await readPushStates(tx, notice.notice_id),
           isTold: notice.told_count !== null,
+          isToldSure: notice.is_told_sure === 1,
           isAlertHeld: notice.is_alert_held === null ? null : notice.is_alert_held === 1,
         };
 

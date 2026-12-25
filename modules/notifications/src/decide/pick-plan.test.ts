@@ -40,6 +40,11 @@ test.each([
     level: 'silent',
   },
   {
+    title: 'silently replaces counts that a notice left different, with no item gone since',
+    facts: { covered: [COVERED_BED], toldCount: 2, isToldSure: false, isToldApart: true },
+    level: 'silent',
+  },
+  {
     title: 'silently replaces the count while a page is on screen',
     facts: { covered: [COVERED_BED, COVERED_PATH], toldCount: 2, shownAtMs: 99_000 },
     level: 'silent',
@@ -101,6 +106,10 @@ test.each([
   {
     title: 'a silent push of this count failed',
     facts: { covered: [COVERED_BED], toldCount: 2 },
+  },
+  {
+    title: 'a push of this count may have arrived',
+    facts: { covered: [COVERED_BED], toldCount: 1, isToldSure: false, isToldApart: true },
   },
   {
     title: 'an alert is still on its way and nothing else changed',

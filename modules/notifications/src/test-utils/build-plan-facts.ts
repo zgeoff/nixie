@@ -16,6 +16,7 @@ export function buildPlanFacts(change: Partial<PlanFacts>): PlanFacts {
     isAlertHeld: false,
     isAlertPending: false,
     isMissed: false,
+    isToldApart: false,
     toldCount: 0,
     isToldSure: true,
     firstDueAtMs: 70_000,
