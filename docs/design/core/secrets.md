@@ -358,7 +358,6 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 ## Not built yet
 
 - No page shows what a restore brought back, such as a key that you had disconnected.
-- Nothing calls `importKept` yet. The [import from v1](../features/import-from-v1.md) needs it.
 - No feature opens web pages or drives a browser, so what the assistant opens or types there isn't
   scanned yet.
 
