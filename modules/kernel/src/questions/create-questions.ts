@@ -16,7 +16,6 @@ import type {
 } from '../kernel-parts.ts';
 import { readSendRow } from '../sends/steps/read-send-row.ts';
 import type {
-  ActionID,
   Description,
   Issue,
   Question,
@@ -29,8 +28,6 @@ import { answerQuestion } from './answer-question.ts';
 import { claimQuestion, readCurrentCard, readQuestionRow } from './claim-question.ts';
 import { closeQuestion } from './close-question.ts';
 import { buildQuestion, buildStoredDescription } from './decisions/build-question.ts';
-import { buildShownDescription } from './decisions/build-shown-description.ts';
-import { hasPrivateEdit } from './decisions/has-private-edit.ts';
 import { isCausedBy } from './decisions/is-caused-by.ts';
 import { isWithdrawnBy } from './decisions/is-withdrawn-by.ts';
 import { pickExpiry } from './decisions/pick-expiry.ts';
@@ -85,23 +82,6 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
     readLater: (ktx, actionID) => readLater(ktx, context, actionID),
     readClosed: (ktx, actionID) => readClosed(ktx, context, actionID),
     read: (ktx, filter) => readQuestions(ktx, context, parts, filter),
-    readPrivateCard: (ktx, actionID) => readPrivateCard(ktx, context, parts, actionID),
-    readHasPrivateEdit: async (ktx, questionID, edits) => {
-      const row = await readQuestionRow(ktx, questionID);
-
-      if (row === undefined || edits.length === 0) {
-        return edits.length > 0;
-      }
-
-      // An open card is judged as it stands now, because a line can turn private while it waits.
-      const open = row.state === 'open' ? await readOpenCard(ktx, parts, row) : null;
-
-      const raised = await readRaisedText(ktx, context, row);
-
-      const card = open?.description ?? buildStoredDescription(row, raised);
-
-      return card.kind !== 'drawn' || hasPrivateEdit(card.value, edits);
-    },
     readOpen: (ktx, about) => readOpenQuestions(ktx, parts, about),
     expireDue: (write, closing) => expireDueQuestions({ ...context, write }, parts, closing),
     readNextExpiryAtMs: async (ktx) => {
@@ -301,7 +281,7 @@ async function readQuestions(
       const opened = row.state === 'open' ? await readOpenCard(ktx, parts, row) : null;
       const description = opened?.description ?? buildStoredDescription(row, raised);
 
-      const shown = await readFileFacts(ktx, context, toShown(description));
+      const shown = await readFileFacts(ktx, context, description);
 
       const question = buildQuestion(row, action, shown, raised);
 
@@ -374,36 +354,6 @@ async function readInputOrDamage(
 
     throw error;
   }
-}
-
-// Every reader of a card gets a private line's label alone, open or closed.
-function toShown(description: Question['description']): Question['description'] {
-  return description.kind === 'drawn'
-    ? { ...description, value: buildShownDescription(description.value) }
-    : description;
-}
-
-async function readPrivateCard(
-  ktx: KernelReadTx,
-  context: KernelContext,
-  parts: KernelParts,
-  actionID: ActionID,
-): Promise<Description | null> {
-  const row = await ktx.db
-    .selectFrom('kernel_questions')
-    .selectAll()
-    .where('action_id', '=', actionID)
-    .where('state', '=', 'open')
-    .executeTakeFirst();
-
-  if (row === undefined) {
-    return null;
-  }
-
-  const card = await readOpenCard(ktx, parts, row);
-  const shown = await readFileFacts(ktx, context, card.description);
-
-  return shown.kind === 'drawn' ? shown.value : null;
 }
 
 // Each expiry commits on its own, so one that fails leaves the others expired, and the round throws

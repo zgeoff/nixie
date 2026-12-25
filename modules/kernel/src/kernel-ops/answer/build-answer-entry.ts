@@ -36,7 +36,7 @@ export function buildAnswerEntry(kit: KernelOpsKit): KernelOperationEntry {
     content: ['edits'],
     output: KERNEL_OP_SCHEMAS.answerResult,
     impact: () => ANSWER_ONLY_IMPACT,
-    describe: (answer, tx) => describeAnswer(kit, answer, tx),
+    describe: describeAnswer,
     apply: () => {
       throw new Error('kernel.answer runs as outside work, never in apply');
     },
@@ -50,27 +50,16 @@ export function buildAnswerEntry(kit: KernelOpsKit): KernelOperationEntry {
   };
 }
 
-// The words of an edit on a private line, or on a line the card doesn't show, stay private in the
-// answer's own record too.
-async function describeAnswer(kit: KernelOpsKit, answer: Answer, tx: ReadTx<KernelScope>) {
+async function describeAnswer(answer: Answer, tx: ReadTx<KernelScope>) {
   const row = await tx.db
     .selectFrom('kernel_questions')
     .select(['short_id'])
     .where('question_id', '=', answer.questionID)
     .executeTakeFirst();
 
-  const edits = answer.edits ?? [];
-
-  const isPrivate = await kit
-    .parts()
-    .questions.readHasPrivateEdit(kit.enterRead(tx), answer.questionID, edits);
-
   return {
     sentence: `Answer the question ${row?.short_id ?? answer.questionID} with ${answer.choice}.`,
-    fields: [
-      { label: 'Choice', value: answer.choice },
-      ...(isPrivate ? [{ label: 'Changes', isPrivate: true as const }] : []),
-    ],
+    fields: [{ label: 'Choice', value: answer.choice }],
   };
 }
 

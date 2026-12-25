@@ -13,7 +13,6 @@ import { collectWatchedOperations } from '../modules/collect-watched-operations.
 import { collectWatchedSubjectTypes } from '../modules/collect-watched-subject-types.ts';
 import type { LiveWatch } from '../modules/types.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
-import { PRIVATE_WORDS_KEY } from '../private-words/constants.ts';
 import { buildSubjectNameKey } from '../subjects/build-subject-name-key.ts';
 import type { OperationName, WireEvent } from '../types.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
@@ -104,7 +103,6 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
         dropErased: () => {
           if (erasableOperations.has(operation)) {
             dropWords(queryClient, buildOperationKey(operation));
-            dropWords(queryClient, PRIVATE_WORDS_KEY);
           }
         },
         read: async (event) => {

@@ -5,7 +5,6 @@ import type { QuestionField as Field } from './types.ts';
 
 test.each<[string, Field, string | null, RegExp]>([
   ['words', { label: 'Bed', value: 'Tomatoes' }, null, /^Tomatoes$/u],
-  ['a private line', { label: 'Text', isPrivate: true }, null, /^<span [^>]*>Private<\/span>$/u],
   [
     'words being edited',
     { label: 'Text', value: 'They came.', edit: { path: ['text'], kind: 'text' } },

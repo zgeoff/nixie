@@ -61,7 +61,6 @@ import type {
   Clock,
   Description,
   Destination,
-  Edit,
   Effect,
   Feature,
   FileFacts,
@@ -532,17 +531,6 @@ export interface Questions {
     ktx: KernelReadTx,
     filter: QuestionsFilter & { readonly uses?: SubjectRef },
   ) => Promise<readonly Question[]>;
-
-  // The action's open card as it would be drawn now, private lines and all, or null when none waits
-  // or it can't be drawn. Only the user, who asked to see the words, may read it.
-  readonly readPrivateCard: (ktx: KernelReadTx, actionID: ActionID) => Promise<Description | null>;
-
-  // Whether an edit names a private line of the question's card, or none that it can find there.
-  readonly readHasPrivateEdit: (
-    ktx: KernelReadTx,
-    questionID: QuestionID,
-    edits: readonly Edit[],
-  ) => Promise<boolean>;
   readonly readOpen: (ktx: KernelReadTx, about: QuestionsAbout) => Promise<OpenQuestions>;
 
   // Gives each approval held while its work was held again, once nothing holds it. It gives no other

@@ -212,7 +212,6 @@ async function setupTest() {
 
           return done({ labelID: subject.id });
         },
-        isPrivate: (input) => input.text.startsWith('secret'),
       }),
       'garden.unsourced': kit.operation({
         ...shape,

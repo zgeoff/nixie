@@ -2,7 +2,6 @@ import { parseStored } from '@heynixie/events';
 import { z } from 'zod';
 import {
   ACTION_DESCRIBED,
-  ACTION_EDITED,
   ACTION_RULED,
   ACTION_SETTLED,
   ACTION_STARTED,
@@ -74,19 +73,10 @@ const settledClear = z.object({
   reach: z.array(z.string()).optional(),
 });
 
-// isPrivate keeps the action's summary from everyone but the actor who asked.
 const describedClear = z.object({
-  isPrivate: z.boolean().optional(),
-  hasPrivateLine: z.literal(true).optional(),
-
   // The action ran, and its impact said that it changes data.
   changesData: z.literal(true).optional(),
-
-  // What the action used or wrote, for one with private words.
-  touched: z.array(subjectRef).optional(),
 });
-
-const editedClear = z.object({ hasPrivateLine: z.literal(true).optional() });
 
 const stoppedClear = z.object({
   cause: subjectRef,
@@ -98,7 +88,6 @@ const clears = {
   [ACTION_RULED]: ruledClear,
   [ACTION_SETTLED]: settledClear,
   [ACTION_DESCRIBED]: describedClear,
-  [ACTION_EDITED]: editedClear,
   [CAUSE_STOPPED]: stoppedClear,
 };
 

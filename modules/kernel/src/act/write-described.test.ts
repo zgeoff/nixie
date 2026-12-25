@@ -55,61 +55,48 @@ async function setupTest() {
   };
 }
 
-test.each([true, false])(
-  'it keeps the words of a note with a private mark of %p, as the operation judges its input',
-  async (isPrivate) => {
-    const ctx = await setupTest();
-
-    await ctx.you.act('shed.note', { text: 'the key is under the pot', isPrivate });
-
-    const read = await ctx.readDescribed();
-
-    expect(read).toStrictEqual({
-      described: [{ clear: { isPrivate, changesData: true } }],
-      payloads: [
-        {
-          kind: 'present',
-          payload: {
-            sentence: 'Pin a note.',
-            fields: [{ label: 'Note', value: 'the key is under the pot' }],
-          },
-        },
-      ],
-    });
-  },
-);
-
-test('it marks the words of an operation that judges nothing private as not private', async () => {
+test('it keeps the words of a note with a mark that the note changed data', async () => {
   const ctx = await setupTest();
 
-  await ctx.you.act('shed.dig', { bed: 'north' });
-
-  const read = await ctx.readDescribed();
-
-  expect(read.described).toStrictEqual([{ clear: { isPrivate: false, changesData: true } }]);
-});
-
-test('it marks the words of a note private when the note is asked about, though its input is not private', async () => {
-  const ctx = await setupTest();
-
-  ctx.rulings.note = 'ask';
-
-  await ctx.you.act('shed.note', { text: 'the key is under the pot', isPrivate: false });
-
-  const read = await ctx.readDescribed();
-
-  expect(read.described).toStrictEqual([{ clear: { isPrivate: true } }]);
-});
-
-test('it marks the words of a note private when the note is posted, though its input is not private', async () => {
-  const ctx = await setupTest();
-
-  await ctx.you.act('shed.post', { text: 'the key is under the pot', isPrivate: false });
+  await ctx.you.act('shed.note', { text: 'the key is under the pot' });
 
   const read = await ctx.readDescribed();
 
   expect(read).toStrictEqual({
-    described: [{ clear: { isPrivate: true, changesData: true } }],
+    described: [{ clear: { changesData: true } }],
+    payloads: [
+      {
+        kind: 'present',
+        payload: {
+          sentence: 'Pin a note.',
+          fields: [{ label: 'Note', value: 'the key is under the pot' }],
+        },
+      },
+    ],
+  });
+});
+
+test('it keeps the words of a note that waits for an answer with no mark, because it changed nothing yet', async () => {
+  const ctx = await setupTest();
+
+  ctx.rulings.note = 'ask';
+
+  await ctx.you.act('shed.note', { text: 'the key is under the pot' });
+
+  const read = await ctx.readDescribed();
+
+  expect(read.described).toStrictEqual([{ clear: {} }]);
+});
+
+test('it keeps the words of a note that is posted', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('shed.post', { text: 'the key is under the pot' });
+
+  const read = await ctx.readDescribed();
+
+  expect(read).toStrictEqual({
+    described: [{ clear: { changesData: true } }],
     payloads: [
       {
         kind: 'present',
@@ -122,18 +109,14 @@ test('it marks the words of a note private when the note is posted, though its i
   });
 });
 
-test('it marks the words of a note private when its apply throws, though its input is not private', async () => {
+test('it keeps the words of a note whose apply throws', async () => {
   const ctx = await setupTest();
 
   ctx.outside.pinning = () => {
     throw new Error('the door is jammed');
   };
 
-  const result = await ctx.you.act('shed.note', {
-    text: 'the key is under the pot',
-    isPrivate: false,
-  });
-
+  const result = await ctx.you.act('shed.note', { text: 'the key is under the pot' });
   const read = await ctx.readDescribed();
 
   expect({ result, described: read.described }).toStrictEqual({
@@ -142,6 +125,16 @@ test('it marks the words of a note private when its apply throws, though its inp
       actionID: expect.any(String),
       reason: 'the door is jammed',
     },
-    described: [{ clear: { isPrivate: true, changesData: true } }],
+    described: [{ clear: { changesData: true } }],
   });
+});
+
+test('it keeps no words of an action that takes a secret', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('shed.relock', { door: 'north', code: '4821' });
+
+  const read = await ctx.readDescribed();
+
+  expect(read).toStrictEqual({ described: [], payloads: [] });
 });

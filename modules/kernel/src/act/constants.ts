@@ -7,9 +7,6 @@ export const ACTION_EDITED = 'kernel.action-edited';
 export const ACTION_DESCRIBED = 'kernel.action-described';
 export const CAUSE_STOPPED = 'kernel.cause-stopped';
 
-// The user opened the private words of an action.
-export const PRIVATE_OPENED = 'kernel.private-opened';
-
 // The loop that erases old results, and the actor it erases them as, so a read can tell a result
 // that expired from one a forget erased.
 export const RESULT_EXPIRY_LOOP = 'kernel.result-expiry';

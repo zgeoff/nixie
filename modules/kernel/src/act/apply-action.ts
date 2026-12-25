@@ -65,15 +65,12 @@ interface Done {
   readonly kind: 'done';
   readonly value: unknown;
   readonly sources: readonly SubjectRef[];
-  readonly isSummaryPrivate: boolean;
 }
 
-// An apply that returned its send. Its value comes with the answer. Until the output can say whether
-// the summary is private, that of an operation that may keep it private counts as private.
+// An apply that returned its send. Its value comes with the answer.
 interface Waiting {
   readonly kind: 'waiting';
   readonly sources: readonly SubjectRef[];
-  readonly isSummaryPrivate: boolean;
 }
 
 // A refusal, or a result read from a subject a forget erased while the action ran.
@@ -141,9 +138,7 @@ export async function applyAction(
       ? await drawDescription(deps, ktx.tx, request)
       : null;
 
-  const uses = request.impact.uses ?? [];
-
-  const keepWords = (isPrivate: boolean, wrote: readonly SubjectRef[]): Promise<void> =>
+  const keepWords = (): Promise<void> =>
     drawn === null
       ? Promise.resolve()
       : writeDescribed(ktx, {
@@ -151,14 +146,9 @@ export async function applyAction(
           installed: request.installed,
           description: drawn.description,
           reads: drawn.reads,
-          isPrivate,
           changesData: request.impact.changesData,
-          touched: collectTouched({ reads: uses, writes: wrote }),
         });
 
-  // An action that returned no output can't say whether its summary is private, so an operation that
-  // may keep it private does.
-  const mayBePrivate = request.installed.operation.isPrivate !== undefined;
   const reads: SubjectRef[] = [...request.reads];
   const writes: SubjectRef[] = [];
 
@@ -230,7 +220,7 @@ export async function applyAction(
   } catch (error) {
     sends.discard(ktx, request.actionID);
 
-    await keepWords(mayBePrivate, []);
+    await keepWords();
 
     const unkept = error instanceof UnkeptApplyError ? error.unkept : null;
 
@@ -261,7 +251,7 @@ export async function applyAction(
     drawn = await drawDescription(deps, ktx.tx, request);
   }
 
-  await keepWords(applied.isSummaryPrivate, writes);
+  await keepWords();
 
   const [sendID] = await sends.flush(ktx, request.actionID, request.impact);
 
@@ -302,11 +292,7 @@ async function runApply(
   const returned = await operation.apply(tx, request.value, request.prepared);
 
   if (returned.kind === 'sending') {
-    return {
-      kind: 'waiting',
-      sources: collectTouched(touched),
-      isSummaryPrivate: operation.isPrivate !== undefined,
-    };
+    return { kind: 'waiting', sources: collectTouched(touched) };
   }
 
   const applied = checkApplied(installed, returned);
@@ -317,12 +303,7 @@ async function runApply(
 
   const sources = collectSources(installed, applied.value, touched);
 
-  return {
-    kind: 'done',
-    value: applied.value,
-    sources,
-    isSummaryPrivate: operation.isPrivate?.(request.value, applied.value) === true,
-  };
+  return { kind: 'done', value: applied.value, sources };
 }
 
 // Holds a result to the operation's own schemas, so nothing outside them is ever recorded.

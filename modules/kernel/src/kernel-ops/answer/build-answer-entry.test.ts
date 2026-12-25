@@ -78,8 +78,8 @@ async function setupTest() {
 
       return questions.value.map((question) => [question.actionID, question.state.kind]);
     },
-    askToPlant: async (name: string, secret = false) => {
-      const asked = await capability.act('garden.plant', { name, secret });
+    askToPlant: async (name: string) => {
+      const asked = await capability.act('garden.plant', { name });
 
       invariant(asked.kind === 'asked', `the policy asks before planting, got ${asked.kind}`);
 
@@ -294,9 +294,9 @@ test('#kernel.answer rejects without asking the policy about the held action', a
   });
 });
 
-test('#kernel.answer returns what a private action it ran gave back', async () => {
+test('#kernel.answer returns what the action it ran gave back', async () => {
   const ctx = await setupTest();
-  const held = await ctx.askToPlant('herbs', true);
+  const held = await ctx.askToPlant('herbs');
 
   const answered = await ctx.capability.act('kernel.answer', {
     questionID: held.question.id,
@@ -326,9 +326,9 @@ test.each([
     name: 'what the action wrote',
     pick: (_actionID: string, bedID: string) => ({ type: 'garden.bed', id: bedID }),
   },
-])('#kernel.answer keeps no copy of a private result once $name is forgotten', async (row) => {
+])('#kernel.answer keeps no copy of the result once $name is forgotten', async (row) => {
   const ctx = await setupTest();
-  const held = await ctx.askToPlant('herbs', true);
+  const held = await ctx.askToPlant('herbs');
 
   const answered = await ctx.capability.act('kernel.answer', {
     questionID: held.question.id,

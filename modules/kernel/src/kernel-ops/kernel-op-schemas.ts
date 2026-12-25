@@ -36,7 +36,6 @@ const issues = z.array(issue);
 const subjectRefs = z.array(subjectRef);
 const sources = subjectRefs.exactOptional();
 const atMs = field.time();
-const isPrivate = z.literal(true).exactOptional();
 
 const withdrawnBy = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('stop'), cause: subjectRef }),
@@ -59,14 +58,7 @@ const outcome = z.discriminatedUnion('kind', [
 
 const hold = z.object({ subject: subjectRef, reason: z.string(), sinceMs: field.time() });
 const optionalReason = rulingReason.exactOptional();
-
-const userEdit = z.object({
-  path,
-  label: z.string(),
-  value: z.json().exactOptional(),
-  isPrivate,
-});
-
+const userEdit = z.object({ path, label: z.string(), value: z.json() });
 const edits = z.array(userEdit).exactOptional();
 
 const actionResult = z.discriminatedUnion('kind', [
@@ -138,17 +130,15 @@ const point = z.object({ x: z.number(), y: z.number() });
 const fileFacts = z.object({ name: z.string(), type: z.string() });
 
 const descriptionField = z.union([
-  z.object({ label, value: z.string(), edit: fieldEdit.exactOptional(), isPrivate }),
-  z.object({ label, edit: fieldEdit, isPrivate }),
-  z.object({ label, html: z.string(), isPrivate }),
+  z.object({ label, value: z.string(), edit: fieldEdit.exactOptional() }),
+  z.object({ label, edit: fieldEdit }),
+  z.object({ label, html: z.string() }),
   z.object({
     label,
     file: subjectRef,
     point: point.exactOptional(),
     facts: fileFacts.exactOptional(),
-    isPrivate,
   }),
-  z.object({ label, isPrivate: z.literal(true) }),
 ]);
 
 const description = z.object({
@@ -269,11 +259,7 @@ const recordRuling = z.object({
   atMs,
 });
 
-const summaryField = z.union([
-  z.object({ label: field.outsideText(), value: field.outsideText() }),
-  z.object({ label: field.outsideText(), isPrivate: z.literal(true) }),
-]);
-
+const summaryField = z.object({ label: field.outsideText(), value: field.outsideText() });
 const summary = z.object({ sentence: field.outsideText(), fields: z.array(summaryField) });
 
 const resultKind = z.enum([
@@ -336,7 +322,7 @@ const ANSWER_NOTE_MOST = 500;
 
 const shownInput = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('present'), value: z.unknown() }),
-  z.object({ kind: z.enum(['forgotten', 'private', 'damaged']) }),
+  z.object({ kind: z.enum(['forgotten', 'damaged']) }),
 ]);
 
 const refusedPlace = z.object({
@@ -450,12 +436,8 @@ export const KERNEL_OP_SCHEMAS = {
     .refine((request) => request.actionID === undefined || Object.keys(request).length === 1, {
       error: 'actionID names one record, so pass no other field with it',
     }) satisfies z.ZodType<ActivityRequest>,
-  resultRequest: z.strictObject({ actionID, showPrivate: z.literal(true).exactOptional() }),
-  resultOutput: z.object({
-    result: actionResult.nullable(),
-    input: shownInput,
-    card: description.nullable(),
-  }),
+  resultRequest: z.strictObject({ actionID }),
+  resultOutput: z.object({ result: actionResult.nullable(), input: shownInput }),
   resultRefusal: z.object({ code: z.literal('unknown-action') }),
   activityPage: z.object({
     records: z.array(actionRecord),

@@ -2617,7 +2617,6 @@ test('it keeps the result of creating a task after you forget another that was o
   expect(read).toStrictEqual({
     result: expect.objectContaining({ kind: 'done', value: watering.value }),
     input: expect.objectContaining({ kind: 'present' }),
-    card: null,
   });
 });
 
@@ -2646,8 +2645,8 @@ test('it erases the result of creating a task and of setting its time again once
   };
 
   expect(results).toStrictEqual([
-    { result, input: { kind: 'forgotten' }, card: null },
-    { result, input: { kind: 'forgotten' }, card: null },
+    { result, input: { kind: 'forgotten' } },
+    { result, input: { kind: 'forgotten' } },
   ]);
 });
 
@@ -2713,7 +2712,6 @@ test('it keeps the card, the words and the result of a task that waits for nothi
         kind: 'present',
         value: { name: 'Water', brief: 'Water the beds.', ongoing: true, actions: [] },
       },
-      card: null,
     },
     listed: expect.objectContaining({ records: [expect.objectContaining({ summary })] }),
   });

@@ -19,7 +19,7 @@ async function setupTest() {
   });
 
   const deliver = kit.operation({
-    description: 'Posts a private note to the test service.',
+    description: 'Posts a note to the test service.',
     input: z.object({ text: z.string(), boardEventID: z.string() }),
     output: z.null(),
     impact: () => ({
@@ -32,7 +32,6 @@ async function setupTest() {
     }),
     describe: (input) => ({ sentence: `Post ${input.text}.`, fields: [] }),
     sources: (_output, reads) => reads,
-    isPrivate: () => true,
     apply: async (tx, input) => {
       await tx.readPayload(input.boardEventID);
 

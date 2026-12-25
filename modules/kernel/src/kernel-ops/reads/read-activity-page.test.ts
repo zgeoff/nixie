@@ -45,7 +45,6 @@ async function setupTest() {
       description: 'Marks a book as lent to a reader.',
       input: z.object({ title: z.string(), reader: z.string(), note: z.string().optional() }),
       output: z.object({ bookID: z.string(), reader: z.string() }),
-      isPrivate: (input) => input.title.startsWith('diary'),
       impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
       describe: (input) => ({ sentence: `Lend ${input.title}.`, fields: [] }),
       apply: async (tx, input) => {
@@ -78,7 +77,6 @@ async function setupTest() {
       description: 'Reads the ledger of a locked shelf.',
       input: z.object({ shelf: z.string() }),
       output: z.null(),
-      isPrivate: () => true,
       impact: () => ({ changesData: false, undoable: true, destinations: [], widensAccess: false }),
       describe: () => ({ sentence: 'Peek at a ledger.', fields: [] }),
       apply: () => {
@@ -304,7 +302,6 @@ async function setupTest() {
       readTestKernel(host, async (context, ktx) => {
         const page = await readActivityPage(context, ktx, {
           request,
-          readerID: 'owner',
           readingID: toTagged<ActionID>('none'),
           scanMost,
           scanBatch,
@@ -430,29 +427,29 @@ test('it never finds a word of a result a forget erased', async () => {
   expect(page.records).toStrictEqual([]);
 });
 
-test("it matches a private action's result for everybody, and its summary only for the actor who asked", async () => {
+test("it matches an action's result and its summary for every actor, whoever asked for the action", async () => {
   const ctx = await setupTest();
 
-  await ctx.as('owner').act('shelf.lend', { title: 'diary of a year', reader: 'Okafor' });
+  await ctx.as('owner').act('shelf.lend', { title: 'Dracula', reader: 'Okafor' });
 
   const found = {
     owner: [
       await ctx.readOperationsAs('owner', 'okafor'),
-      await ctx.readOperationsAs('owner', 'diary'),
+      await ctx.readOperationsAs('owner', 'dracula'),
     ],
     helper: [
       await ctx.readOperationsAs('helper', 'okafor'),
-      await ctx.readOperationsAs('helper', 'diary'),
+      await ctx.readOperationsAs('helper', 'dracula'),
     ],
   };
 
   expect(found).toStrictEqual({
     owner: [['shelf.lend'], ['shelf.lend']],
-    helper: [['shelf.lend'], []],
+    helper: [['shelf.lend'], ['shelf.lend']],
   });
 });
 
-test('it matches why an action failed for everybody, though its operation keeps its summary private', async () => {
+test('it matches why an action failed for every actor, whoever asked for the action', async () => {
   const ctx = await setupTest();
 
   await ctx.as('owner').act('shelf.peek', { shelf: 'locked' });

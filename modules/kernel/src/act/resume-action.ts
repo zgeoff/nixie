@@ -68,10 +68,7 @@ export async function resumeAction(deps: ActDeps, request: ResumeRequest): Promi
     // Read back, because a forget may have erased them while the action ran.
     const edits = await deps.context.read((ktx) => readKeptEdits(deps, ktx, request.actionID));
 
-    return addEdits(result, edits, {
-      mayBePrivate: installed.operation.isPrivate !== undefined,
-      scrubText: deps.context.scrubText,
-    });
+    return addEdits(result, edits, deps.context.scrubText);
   } finally {
     deps.context.grants.endRun(run);
   }

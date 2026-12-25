@@ -11,10 +11,8 @@ export interface ActionTextFacts {
   // The settled payload, or null when the log no longer holds the result.
   readonly settled: PayloadRead | null;
 
-  // The described payload, or null when the action kept no words or this reader may not see them.
+  // The described payload, or null when the action kept no words.
   readonly described: PayloadRead | null;
-  readonly isSummaryPrivate: boolean;
-  readonly isAsker: boolean;
 }
 
 // The string values of the scrubbed result and the summary's sentence and field values. The input
@@ -24,18 +22,9 @@ export function collectActionText(facts: ActionTextFacts): string[] {
 }
 
 function collectSummaryText(facts: ActionTextFacts): string[] {
-  if (facts.isSummaryPrivate && !facts.isAsker) {
-    return [];
-  }
-
   const summary = parseSummary(facts.described);
 
-  return summary === null
-    ? []
-    : [
-        summary.sentence,
-        ...summary.fields.flatMap((line) => ('value' in line ? [line.value] : [])),
-      ];
+  return summary === null ? [] : [summary.sentence, ...summary.fields.map((line) => line.value)];
 }
 
 // A routine read or a kind-only result keeps no result, so its payload parses as none.

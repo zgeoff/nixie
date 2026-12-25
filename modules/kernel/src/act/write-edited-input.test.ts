@@ -58,28 +58,6 @@ test('it queues the card as shown when the edit equals it', async () => {
   });
 });
 
-test('it names a private line that changed, and gives its words to the apply alone', async () => {
-  const ctx = await startTestBoard();
-  const actionID = await ctx.pin('beans', { isPrivate: true });
-
-  await ctx.approve([{ path: ['text'], value: 'peas' }]);
-
-  const result = await ctx.readResult(actionID);
-
-  expect({ applied: ctx.outside.applied, result }).toStrictEqual({
-    applied: [
-      { text: 'peas', edits: [{ path: ['text'], label: 'Text', value: 'peas', isPrivate: true }] },
-    ],
-    result: {
-      kind: 'done',
-      actionID,
-      value: { card: expect.any(String) },
-      sources: [{ type: 'board.card', id: expect.any(String) }],
-      edits: [{ path: ['text'], label: 'Text', isPrivate: true }],
-    },
-  });
-});
-
 test('it cuts a secret nixie knows out of an edit', async () => {
   const ctx = await startTestBoard();
   const actionID = await ctx.pin('beans');
@@ -144,7 +122,6 @@ test('it still gives the edits after a crash in the prepare of the approved acti
       edits: [{ path: ['text'], label: 'Text', value: 'peas' }],
     },
     input: { kind: 'present', value: { text: 'peas' } },
-    card: null,
   });
 });
 
@@ -242,7 +219,7 @@ test('it cuts off the prepare of an approved action that is forgotten, and keeps
 
 test('it says why an edited action failed in the reply, the result and the search', async () => {
   const ctx = await startTestBoard();
-  const actionID = await ctx.pin('beans', { isPrivate: true });
+  const actionID = await ctx.pin('beans');
 
   ctx.outside.prepare = () => Promise.reject(new Error('no room for peas'));
 
@@ -265,56 +242,21 @@ test('it says why an edited action failed in the reply, the result and the searc
       kind: 'failed',
       actionID,
       reason: 'prepare failed: no room for peas',
-      edits: [{ path: ['text'], label: 'Text', isPrivate: true }],
+      edits: [{ path: ['text'], label: 'Text', value: 'peas' }],
     },
     answered: {
       kind: 'failed',
       actionID,
       reason: 'prepare failed: no room for peas',
-      edits: [{ path: ['text'], label: 'Text', isPrivate: true }],
+      edits: [{ path: ['text'], label: 'Text', value: 'peas' }],
     },
   });
-});
-
-test('it treats a line that turned private while its card waited as private', async () => {
-  const ctx = await startTestBoard();
-  const actionID = await ctx.pin('beans');
-
-  ctx.outside.hidesText = true;
-
-  const waiting = await ctx.you.act('kernel.result', { actionID });
-
-  await ctx.approve([{ path: ['text'], value: 'peas' }]);
-
-  const ended = await ctx.you.act('kernel.result', { actionID });
-  const activity = await ctx.you.act('kernel.activity', { query: 'peas' });
-
-  expect(JSON.stringify({ waiting, ended })).not.toMatch(/beans|peas/u);
-
-  invariant(activity.kind === 'done', activity.kind);
-
-  expect(activity.value.records).toStrictEqual([]);
-});
-
-test('it keeps a line that turned private closed once its action was rejected', async () => {
-  const ctx = await startTestBoard();
-  const actionID = await ctx.pin('beans');
-
-  ctx.outside.hidesText = true;
-
-  await ctx.reject('not today');
-
-  const ended = await ctx.you.act('kernel.result', { actionID });
-
-  invariant(ended.kind === 'done', ended.kind);
-
-  expect(ended.value.input).toStrictEqual({ kind: 'private' });
 });
 
 test('it says why the check of an edit failed in the reply and the search', async () => {
   const ctx = await startTestBoard();
 
-  await ctx.pin('beans', { isPrivate: true });
+  await ctx.pin('beans');
 
   ctx.outside.check = (text) => {
     throw new Error(`no room for ${text}`);

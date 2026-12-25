@@ -59,10 +59,7 @@ test('it fails a note when the pinning the test gives throws', async () => {
   };
 
   const host = await startTestHost({ features: [buildTestShed(outside)] });
-
-  const result = await host
-    .capability()
-    .act('shed.note', { text: 'the key is under the pot', isPrivate: false });
+  const result = await host.capability().act('shed.note', { text: 'the key is under the pot' });
 
   expect(result).toStrictEqual({
     kind: 'failed',
