@@ -90,10 +90,6 @@ export const RULE_SETTINGS = {
 // Where the rate of the second currency comes from until you name another site.
 export const DEFAULT_RATES_URL = 'https://api.frankfurter.dev/v1';
 
-// How long a copy of a model request stays, and the room all of them may take.
-export const REQUEST_COPY_DAYS = 7;
-export const REQUEST_COPY_BYTES = 2 * 1024 ** 3;
-
 // The changes to what the assistant knows or may do, by the setting that says how long each waits for
 // your answer.
 export const LONG_QUESTIONS = {

@@ -10,8 +10,7 @@ interface AllowanceChange {
 export interface AllowancePlan {
   readonly changes: readonly AllowanceChange[];
 
-  // A budget whose tool has a lower one in the same period.
-  readonly unused: readonly ConversionItem[];
+  // A budget that counts no paid tool of v2, or whose tool has a lower one in the same period.
   readonly unrepresentable: readonly ConversionItem[];
 }
 
@@ -29,7 +28,6 @@ const MICROS_IN_DOLLAR = 1_000_000;
 export function collectAllowances(budgets: readonly V1Budget[]): AllowancePlan {
   const changes = new Map<string, AllowanceChange>();
 
-  const unused: ConversionItem[] = [];
   const unrepresentable: ConversionItem[] = [];
 
   for (const budget of budgets.toSorted((left, right) => left.limitMicros - right.limitMicros)) {
@@ -57,12 +55,12 @@ export function collectAllowances(budgets: readonly V1Budget[]): AllowancePlan {
         input: { tool, period: budget.period, dollars },
       });
     } else {
-      unused.push({
+      unrepresentable.push({
         what,
         detail: `left out, because the budget ${lowest.budgetID} of the same tool is lower`,
       });
     }
   }
 
-  return { changes: [...changes.values()], unused, unrepresentable };
+  return { changes: [...changes.values()], unrepresentable };
 }

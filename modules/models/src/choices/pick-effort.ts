@@ -1,8 +1,8 @@
 import type { ModelChoice } from '@heynixie/agent';
 import type { OfferedModel } from '../types.ts';
 
-// The effort that a choice runs at. The user can take the one it names out of their own entry for the
-// model, and the usual one then stands in.
+// The effort that a choice runs at. When the model takes the one it names no more, the usual one
+// stands in.
 export function pickEffort(
   choice: ModelChoice,
   model: Pick<OfferedModel, 'efforts'> | undefined,

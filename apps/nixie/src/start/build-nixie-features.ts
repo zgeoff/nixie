@@ -34,8 +34,6 @@ import {
   DEFAULT_RATES_URL,
   PAID_TOOLS,
   READER_KIND,
-  REQUEST_COPY_BYTES,
-  REQUEST_COPY_DAYS,
   RULE_SETTINGS,
   WEB_TRANSPORT,
 } from './constants.ts';
@@ -137,16 +135,11 @@ export function buildNixieFeatures(
   });
 
   const requestCopies =
-    parts.requestCopyStorage === undefined
+    parts.requestCopies === undefined
       ? null
-      : createRequestCopies({
-          storage: parts.requestCopyStorage,
-          days: REQUEST_COPY_DAYS,
-          bytes: REQUEST_COPY_BYTES,
-          scrubText: secretsService.scrubText,
-        });
+      : createRequestCopies({ ...parts.requestCopies, scrubText: secretsService.scrubText });
 
-  const modelChoice = buildNixieModels(parts.model ?? null, requestCopies);
+  const modelChoice = buildNixieModels(parts.model ?? null, requestCopies, parts.keyWarnDays);
 
   const spending = createSpending({
     allowances: PAID_TOOLS,

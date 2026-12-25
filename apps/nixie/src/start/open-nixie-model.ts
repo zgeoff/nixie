@@ -60,12 +60,21 @@ export async function openNixieModel(
     clock: systemClock,
   });
 
-  const key = buildDeploymentKey(settings.keyPath, ports.mounted);
+  const key = buildDeploymentKey(settings.keyPath, 'NIXIE_MODEL_KEY_PATH', ports.mounted);
 
   return {
     model: {
-      providers:
-        settings.home === null ? [] : [createDeploymentProvider({ ...settings.home, ...key })],
+      providers: [
+        ...settings.homeModels.map((listed) => {
+          const { keyPath, ...home } = listed;
+
+          return createDeploymentProvider({
+            ...home,
+            ...buildDeploymentKey(keyPath, 'NIXIE_HOME_MODELS', ports.mounted),
+          });
+        }),
+        ...(settings.home === null ? [] : [createDeploymentProvider({ ...settings.home, ...key })]),
+      ],
       ...(settings.choice === null
         ? {}
         : { first: { choice: settings.choice, ...(settings.home === null ? key : {}) } }),
@@ -91,11 +100,11 @@ export async function openNixieModel(
 }
 
 // The key in the deployment's file, which nixie keeps sealed and takes again when the file changes.
-function buildDeploymentKey(keyPath: string | null, mounted: MountedFiles) {
+function buildDeploymentKey(keyPath: string | null, keySetting: string, mounted: MountedFiles) {
   return keyPath === null
     ? {}
     : {
         readKey: () => readMountedSecret(keyPath, mounted),
-        keySetting: 'NIXIE_MODEL_KEY_PATH',
+        keySetting,
       };
 }

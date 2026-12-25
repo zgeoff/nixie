@@ -15,6 +15,7 @@ interface TestProviderOptions {
   readonly models?: readonly OfferedModel[];
   readonly origin?: string;
   readonly canPinUpstream?: true;
+  readonly isPlan?: true;
 }
 
 // A provider with one model, pear-1. It takes a pasted key, unless the test says how it connects.
@@ -46,6 +47,7 @@ export function buildTestProvider(options: TestProviderOptions): Provider<TestPr
     reaches: { origin },
     models,
     ...(options.canPinUpstream === undefined ? {} : { canPinUpstream: true }),
+    ...(options.isPlan === undefined ? {} : { isPlan: true }),
     buildProfile: (choice, added) => ({
       provider: options.id,
       model: choice.model,

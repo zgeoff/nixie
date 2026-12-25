@@ -5,7 +5,7 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { listOffered } from '../choices/list-offered.ts';
 import { readChoices } from '../choices/read-choices.ts';
-import { CHANGES_MODELS, LEAST_CONTEXT_WINDOW, TASK_MODEL_NAME_PATTERN } from '../constants.ts';
+import { CHANGES_MODELS, TASK_MODEL_NAME_PATTERN } from '../constants.ts';
 import { modelsSettings } from '../settings/models-settings.ts';
 import type {
   AddedEntry,
@@ -35,7 +35,6 @@ const choiceInput = z.strictObject({
 const taskModelInput = z.strictObject({
   choice: choiceInput,
   about: z.string().trim().min(1).describe('When to pick it for a task.'),
-  asksFirst: z.boolean().optional().describe('Whether starting a task on it asks you.'),
 });
 
 const taskModelName = z
@@ -44,7 +43,7 @@ const taskModelName = z
 
 const mostTokens = z
   .int()
-  .min(LEAST_CONTEXT_WINDOW)
+  .positive()
   .nullable()
   .optional()
   .describe(
@@ -243,7 +242,7 @@ function mergeChoices<Profile>(
       return choice;
     }
 
-    taskModels.set(name, { choice, about: asked.about, asksFirst: asked.asksFirst ?? false });
+    taskModels.set(name, { choice, about: asked.about });
   }
 
   return { kind: 'merged', choices: { ...roles, taskModels: Object.fromEntries(taskModels) } };

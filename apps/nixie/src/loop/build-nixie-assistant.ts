@@ -250,6 +250,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       log: needs.log,
     }),
     scrubber: needs.secretsService,
+    ...(parts.loop === undefined ? {} : { loop: parts.loop }),
     watchedThreadID: CONVERSATION_THREAD_ID,
     readContext: makeContextReader({
       nowMs: () => parts.clock.now(),
