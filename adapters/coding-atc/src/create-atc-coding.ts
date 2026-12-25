@@ -288,11 +288,12 @@ async function listSessions(
       state: toListedState(entry),
     }));
 
-  if (sessions.length === 0 && targets.some((target) => parseTarget(target) === null)) {
+  const machines = targets.map((target) => parseTarget(target)).filter((target) => target !== null);
+
+  if (machines.length === 0) {
     return UNREADABLE_TARGET;
   }
 
-  const machines = targets.map((target) => parseTarget(target)).filter((target) => target !== null);
   const notUp = pickDaemonNotUp(listed.value.daemons, machines);
 
   // A list that is empty because a machine doesn't answer is a refusal, and never an empty list.

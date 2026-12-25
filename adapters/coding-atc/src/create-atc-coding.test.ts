@@ -183,7 +183,23 @@ test.each([
   });
 });
 
-test('it refuses a list that is empty because a machine names no target', async () => {
+test.each([
+  { state: 'up', reply: { kind: 'ok', value: [] } },
+  { state: 'down', reply: { kind: 'refused', canClear: true, reason: 'daemon_down' } },
+] as const)(
+  'it lists by the machine that names a target when another names none, while its daemon is $state',
+  async (row) => {
+    const ctx = setupTest();
+
+    ctx.gateway.setDaemonState(row.state);
+
+    const reply = await ctx.service.list(ctx.line, ['cloud/cloud', 'studio']);
+
+    expect(reply).toStrictEqual(row.reply);
+  },
+);
+
+test('it refuses a list when no machine names a target', async () => {
   const ctx = setupTest();
 
   const reply = await ctx.service.list(ctx.line, ['cloud']);
