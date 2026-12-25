@@ -19,9 +19,9 @@ const KEPT_KEYS: ReadonlySet<string> = new Set([
 // reach its words. Null for a record that holds none, which stays as it is.
 export function buildLeftOutPayload(record: V1PlaceRecord): JsonObject | null {
   const entries = Object.entries(record.payload);
-  const hasWords = entries.some(([key, value]) => !KEPT_KEYS.has(key) && value !== null);
+  const sealed = Object.entries(record.fields ?? {});
 
-  if (record.fields === null && !hasWords) {
+  if (![...entries, ...sealed].some(([key, value]) => !KEPT_KEYS.has(key) && value !== null)) {
     return null;
   }
 

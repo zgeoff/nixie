@@ -377,10 +377,10 @@ test('it keeps the words of a record only when its place comes in', () => {
     ],
   });
 
-  expect({ kept: plan.historyPayloads, excluded: plan.excluded }).toMatchObject({
+  expect({ kept: plan.historyPayloads, excluded: plan.excluded }).toStrictEqual({
     kept: new Map([[6, { placeID: 'p-1', isTextLeftOut: true }]]),
     excluded: [
-      { table: 'places', rows: 1 },
+      { table: 'places', rows: 1, reason: expect.stringContaining('removed') },
       { table: 'records', rows: 1, reason: expect.stringContaining('words') },
     ],
   });

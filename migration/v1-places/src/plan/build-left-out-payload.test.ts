@@ -53,3 +53,15 @@ test('it leaves a record that holds no words as it is', () => {
 
   expect(kept).toBeNull();
 });
+
+test('it leaves a record that seals only IDs as it is', () => {
+  const kept = buildLeftOutPayload({
+    sequence: 6,
+    atMs: 6000,
+    placeID: 'p-1',
+    payload: {},
+    fields: { placeID: 'p-1', shortID: 'aa1' },
+  });
+
+  expect(kept).toBeNull();
+});

@@ -507,12 +507,12 @@ test('it leaves no words of a removed place or a chat handle in the history, and
     { seq: 8, payload: { payload: { payload: { placeID: 'p-old', isTextLeftOut: true } } } },
     { seq: 9, payload: { payload: { payload: { placeID: 'p-old' } } } },
     { seq: 20, payload: { payload: { payload: { shortID: 'dd4', isTextLeftOut: true } } } },
-    { seq: 21, payload: { payload: { payload: { isTextLeftOut: true } } } },
+    { seq: 21, payload: { payload: { fields: { placeID: 'p-kim' }, payload: {} } } },
     { seq: 22, payload: { payload: { payload: { shortID: 'gg7', isTextLeftOut: true } } } },
   ]);
 
   expect(JSON.stringify([events, outcome.manifest])).not.toMatch(/old\.example|barn|robin/iu);
-  expect(outcome.manifest.excluded).toIncludeAllPartialMembers([{ table: 'records', rows: 5 }]);
+  expect(outcome.manifest.excluded).toIncludeAllPartialMembers([{ table: 'records', rows: 4 }]);
 });
 
 test('it brings in every change to the block rules without the lists, in force or not, and says how many lost theirs', async () => {
