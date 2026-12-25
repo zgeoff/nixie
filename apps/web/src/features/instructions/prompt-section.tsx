@@ -39,7 +39,9 @@ export function PromptSection(props: PromptSectionProps): ReactNode {
     const open = Object.entries(drafts);
 
     const left = open.filter(
-      ([, draft]) => draft === null || !isForgottenDraft(draft, shown.version),
+      ([part, draft]) =>
+        draft === null ||
+        !isForgottenDraft(draft, { version: shown.version, words: findYours(shown, part) }),
     );
 
     if (left.length < open.length) {
@@ -83,6 +85,7 @@ export function PromptSection(props: PromptSectionProps): ReactNode {
                 text: change.after,
                 start: change.after,
                 base: shown.version,
+                yours: findYours(shown, change.part ?? ''),
               });
             }}
             prompt={props.prompt}
@@ -91,6 +94,11 @@ export function PromptSection(props: PromptSectionProps): ReactNode {
       )}
     </article>
   );
+}
+
+// Your words for one part of the prompt, or null for none.
+function findYours(read: PromptRead, part: string): string | null {
+  return listShownTexts(read).find((text) => (text.part ?? '') === part)?.yours ?? null;
 }
 
 interface UnusedNoteProps {

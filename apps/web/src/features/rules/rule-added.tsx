@@ -35,6 +35,7 @@ export function RuleAdded(props: RuleAddedProps): ReactNode {
   const queryClient = useQueryClient();
   const [held, setHeld] = useState<SavedRule>(props.saved);
   const [isUndone, setUndone] = useState(false);
+  const [wasListed, setWasListed] = useState(false);
   const [unticked, setUnticked] = useState<ReadonlySet<string> | null>(null);
   const press = usePress('rules.change', held.version);
   const listed = useQuery(buildOperationQuery(nixie, 'rules.list', { state: 'any' }));
@@ -44,6 +45,15 @@ export function RuleAdded(props: RuleAddedProps): ReactNode {
   const current = listed.data?.find(
     (rule) => rule.rule === held.rule && rule.version === held.version,
   );
+
+  const isListed = listed.data?.some((rule) => rule.rule === held.rule) === true;
+
+  // A list from before the rule was added lacks it too, so only a rule that was listed can be gone.
+  const isForgotten = wasListed && !isListed;
+
+  if (isListed && !wasListed) {
+    setWasListed(true);
+  }
 
   const words = current?.words?.words ?? held.words;
   const names = useRuleNames(words);
@@ -77,7 +87,7 @@ export function RuleAdded(props: RuleAddedProps): ReactNode {
     onSettled: readAgain,
   });
 
-  if (isUndone) {
+  if (isUndone || isForgotten) {
     return (
       <p className={box} role="status">
         The rule is gone. nixie asks you again.

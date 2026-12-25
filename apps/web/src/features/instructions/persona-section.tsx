@@ -19,7 +19,11 @@ export function PersonaSection(): ReactNode {
   const read = useQuery(buildOperationQuery(nixie, 'instructions.read', { prompt: 'persona' }));
   const persona = read.data === undefined || 'parts' in read.data ? null : read.data;
 
-  if (persona !== null && draft !== null && isForgottenDraft(draft, persona.version)) {
+  if (
+    persona !== null &&
+    draft !== null &&
+    isForgottenDraft(draft, { version: persona.version, words: persona.text })
+  ) {
     setDraft(null);
   }
 
@@ -49,7 +53,12 @@ export function PersonaSection(): ReactNode {
           <PromptHistory
             isEditing={() => draft !== null}
             onUse={(change) => {
-              setDraft({ text: change.after, start: change.after, base: persona.version });
+              setDraft({
+                text: change.after,
+                start: change.after,
+                base: persona.version,
+                yours: persona.text,
+              });
             }}
             prompt="persona"
           />

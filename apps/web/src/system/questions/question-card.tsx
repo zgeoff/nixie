@@ -21,6 +21,7 @@ import { CardIntro } from './card-intro.tsx';
 import { CardLine } from './card-line.tsx';
 import type { CardFold } from './card-line.tsx';
 import { CardOutcomeText } from './card-outcome-text.tsx';
+import { collectAnsweredDrafts } from './collect-answered-drafts.ts';
 import { collectDescriptionChanges } from './collect-description-changes.ts';
 import { collectEdits } from './collect-edits.ts';
 import type { SchemaDraft } from './collect-edits.ts';
@@ -326,16 +327,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
     question.choices.find((choice) => choice.choice === 'reject')?.label ?? 'Reject';
 
   const isPutOffOffered = question.description.kind === 'drawn';
-
-  const answeredDrafts = new Map([
-    ...lists.answered,
-    ...drafts,
-    ...[...schemaDrafts].map(
-      ([key, draft]) =>
-        [key, (draft.kind === 'built' ? draft.words : undefined) ?? 'As you changed it'] as const,
-    ),
-  ]);
-
+  const answeredDrafts = collectAnsweredDrafts(lists.answered, drafts, schemaDrafts);
   const noteField = <NoteField note={note} onNote={setNote} />;
 
   return (
@@ -413,7 +405,12 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
         </>
       ) : null}
       {outcome === null ? null : (
-        <CardOutcomeText actionID={question.actionID} outcome={outcome} questionID={question.id} />
+        <CardOutcomeText
+          actionID={question.actionID}
+          isForgotten={forgotten.isForgotten}
+          outcome={outcome}
+          questionID={question.id}
+        />
       )}
       {ruleError === null ? null : <p role="alert">{ruleError}</p>}
       {ruleParts === null || savedRule === null ? null : <ruleParts.RuleAdded saved={savedRule} />}

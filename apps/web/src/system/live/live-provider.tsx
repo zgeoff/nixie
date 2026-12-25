@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { buildOperationKey } from '../act/build-operation-query.ts';
-import { dropLeftReads } from '../act/drop-left-reads.ts';
+import { createReadDropper } from '../act/create-read-dropper.ts';
 import { readAgain } from '../act/read-again.ts';
 import { useBrowserLock } from '../lock/use-browser-lock.ts';
 import { buildFileMarksKey } from '../modules/build-file-marks-key.ts';
@@ -77,6 +77,8 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
     }),
   );
 
+  const [dropper] = useState(() => createReadDropper(queryClient));
+
   const [feed] = useState(() => {
     const watches = [...systemWatches, ...modules.flatMap((module) => module.watches ?? [])];
 
@@ -91,20 +93,20 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
       return readAgain(queryClient, buildOperationKey(operation));
     };
 
-    // Drops what the pages you left still hold of the operation, and of the names that come from it.
-    const dropLeft = (operation: OperationName): void => {
-      dropLeftReads(queryClient, buildOperationKey(operation));
+    // Drops the old reads of the operation, and of the names that come from it.
+    const dropOld = (operation: OperationName): void => {
+      dropper.dropOldReads(buildOperationKey(operation));
 
       for (const type of collectWatchedSubjectTypes(modules, operation)) {
-        dropLeftReads(queryClient, buildSubjectNameKey(type));
+        dropper.dropOldReads(buildSubjectNameKey(type));
       }
 
       for (const name of collectWatchedFileMarkers(modules, operation)) {
-        dropLeftReads(queryClient, buildFileMarksKey(name));
+        dropper.dropOldReads(buildFileMarksKey(name));
       }
 
       for (const name of collectWatchedCardOffers(modules, operation)) {
-        dropLeftReads(queryClient, buildOfferStandingKey(name));
+        dropper.dropOldReads(buildOfferStandingKey(name));
       }
     };
 
@@ -122,7 +124,7 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
         shouldRead: (event) =>
           collectWatchedOperations(watches, event.eventKind).includes(operation),
         dropErased: () => {
-          dropLeft(operation);
+          dropOld(operation);
 
           if (erasableOperations.has(operation)) {
             dropWords(queryClient, buildOperationKey(operation));
@@ -132,7 +134,7 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
         read: async (event) => {
           // The page may have missed an erase.
           if (event === null) {
-            dropLeft(operation);
+            dropOld(operation);
           }
 
           const isCurrent = await readOperation(operation, event);
@@ -162,6 +164,7 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
 
   const catchUp = useCatchUp(feed);
 
+  useEffect(() => dropper.start(), [dropper]);
   useEffect(() => feed.retain(), [feed]);
   useEffect(() => batcher.stop, [batcher]);
 

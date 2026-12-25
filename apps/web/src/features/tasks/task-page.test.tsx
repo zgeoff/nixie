@@ -273,8 +273,7 @@ test('it takes the change form away with a task forgotten elsewhere when you cha
   const change = await rendered.findByRole('button', { name: 'Change' });
 
   await ctx.user.click(change);
-
-  expect(rendered.getByRole('textbox', { name: 'Brief' })).toHaveValue('Water each fern.');
+  await rendered.findByRole('form', { name: 'Change this task' });
 
   ctx.stub.updateValue(
     'tasks.read',

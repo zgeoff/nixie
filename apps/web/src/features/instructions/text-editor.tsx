@@ -91,7 +91,7 @@ export function TextEditor(props: TextEditorProps): ReactNode {
           </span>
           <button
             onClick={() => {
-              props.onChange({ ...props.draft, base: stale.current });
+              props.onChange({ ...props.draft, start: null, base: stale.current });
 
               writeDraft(stale.current);
             }}

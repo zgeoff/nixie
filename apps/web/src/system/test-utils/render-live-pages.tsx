@@ -35,8 +35,11 @@ export interface LivePagesResult extends RenderResult {
   // the tab, which the test takes off the screen and back
   readonly page: StubPage;
 
-  // Tells the pages of an erase, as a forget in another tab does, and waits until they have asked for
-  // the operation again.
+  // Tells the pages of an erase, as a forget in another tab does. They read nothing again yet, because
+  // more of the same forget may follow.
+  readonly pushErase: () => Promise<void>;
+
+  // Tells the pages of an erase, and waits until they have asked for the operation again.
   readonly readAgainAfterErase: (operation: OperationName) => Promise<void>;
 
   // Opens the live updates' stream of this number, counted from 1, as nixie does.
@@ -77,17 +80,26 @@ export function renderLivePages(options: LivePagesOptions): LivePagesResult {
     },
   );
 
-  return {
-    ...rendered,
-    router,
-    page,
-    readAgainAfterErase: async (operation) => {
-      const before = countReads(operation);
+  const pushErase = (): Promise<void> =>
+    act(async () => {
       const stream = streams.opened.at(-1);
 
       invariant(stream, 'the live updates have opened a stream');
 
       stream.push({ kind: 'event', event: buildMockWireEvent({ eventKind: 'events.erased' }) });
+
+      await Promise.resolve();
+    });
+
+  return {
+    ...rendered,
+    router,
+    page,
+    pushErase,
+    readAgainAfterErase: async (operation) => {
+      const before = countReads(operation);
+
+      await pushErase();
 
       await waitFor(() => {
         act(() => {

@@ -300,8 +300,9 @@ type UnsentState =
   `code.forget` as the action.
 - A message that sent a file of a code run is forgotten alone. The conversation's module says that
   the file stays, and that you can forget it on the Files page.
-- When you forget a thing in another tab while a form for it is open, the form closes if you changed
-  nothing in it. If you changed something, the form keeps what you wrote until you leave.
+- When you forget a rule, a task or a part of the instructions in another tab while its form is
+  open, the form closes if you changed nothing in it. If you changed something, the form keeps what
+  you wrote until you leave.
 - When another feature's events change what a feature shows, the distribution's web entry adds a
   module that holds only that watch. The list of tasks is read again on the events of `time` this
   way.

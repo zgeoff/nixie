@@ -16,6 +16,38 @@ import { render } from '../test-utils/render.tsx';
 import type { CardOutcome } from './pick-question-cards.ts';
 import { QuestionCard } from './question-card.tsx';
 
+test('it keeps that an approved action failed, and not why, once what the card quoted is forgotten', async () => {
+  const ctx = setupTest();
+
+  // nixie keeps the ended question without the words that a forget erased
+  ctx.updateValue('kernel.questions', [buildMockQuestion({ description: { kind: 'failed' } })]);
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={{
+        kind: 'answered',
+        choice: 'approve',
+        answer: {
+          kind: 'answered',
+          result: { kind: 'failed', actionID: 'action-1', reason: 'the tomato bed is dry' },
+        },
+      }}
+      question={buildMockQuestion()}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  await waitFor(() => {
+    expect(rendered.container).not.toHaveTextContent(/tomato/iu);
+  });
+
+  expect(rendered.getByRole('status')).toHaveTextContent(
+    'Approved, but it failed when it ran: no reason given.',
+  );
+});
+
 function setupTest() {
   const stub = buildStubNixie({
     'kernel.actors': [{ id: 'actor-assistant', role: 'assistant', label: 'the assistant' }],

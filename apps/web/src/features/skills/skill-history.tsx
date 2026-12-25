@@ -89,7 +89,6 @@ function VersionView(props: VersionViewProps): ReactNode {
   const opened = useVisitRead({
     operation: 'skills.open',
     input: { skillID: props.skillID, version: props.version },
-    goneKind: 'not-found',
     isEnabled: true,
   });
 
@@ -98,7 +97,6 @@ function VersionView(props: VersionViewProps): ReactNode {
   const previous = useVisitRead({
     operation: 'skills.open',
     input: { skillID: props.skillID, version: props.version - 1 },
-    goneKind: 'not-found',
     isEnabled: !isFirst,
   });
 

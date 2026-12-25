@@ -42,7 +42,6 @@ export function NotePage(props: NotePageProps): ReactNode {
   const read = useVisitRead({
     operation: 'notebook.read',
     input,
-    goneKind: 'not-found',
     isEnabled: forgotten === null,
   });
 

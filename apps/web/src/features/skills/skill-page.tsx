@@ -27,7 +27,6 @@ export function SkillPage(props: SkillPageProps): ReactNode {
   const opened = useVisitRead({
     operation: 'skills.open',
     input: pickInput(props.skillID),
-    goneKind: 'not-found',
     isEnabled: forgotten === null,
   });
 

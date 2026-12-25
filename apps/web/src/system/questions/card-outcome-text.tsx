@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
 import { pageStyles } from '../shell/page-styles.ts';
 import { AnsweredFrom } from './answered-from.tsx';
+import { dropResultWords } from './drop-result-words.ts';
 import { formatAnswer } from './format-answer.ts';
 import { formatReleased } from './format-released.ts';
 import { GoneOutcome } from './gone-outcome.tsx';
@@ -15,13 +16,20 @@ export interface CardOutcomeTextProps {
   readonly outcome: CardOutcome;
   readonly actionID: string;
   readonly questionID: string;
+
+  // whether a forget erased what the card said, which the reason of a failure can quote
+  readonly isForgotten: boolean;
 }
 
 // How a card's question ended, in place of its buttons, and then how the send it approved ends.
 export function CardOutcomeText(props: CardOutcomeTextProps): ReactNode {
   return match(props.outcome)
     .with({ kind: 'answered' }, (outcome) => (
-      <AnsweredOutcome actionID={props.actionID} outcome={outcome} />
+      <AnsweredOutcome
+        actionID={props.actionID}
+        isForgotten={props.isForgotten}
+        outcome={outcome}
+      />
     ))
     .with({ kind: 'unknown' }, () => (
       <UnconfirmedOutcome actionID={props.actionID} questionID={props.questionID} />
@@ -38,12 +46,14 @@ export function CardOutcomeText(props: CardOutcomeTextProps): ReactNode {
 interface AnsweredOutcomeProps {
   readonly outcome: Extract<CardOutcome, { kind: 'answered' }>;
   readonly actionID: string;
+  readonly isForgotten: boolean;
 }
 
 function AnsweredOutcome(props: AnsweredOutcomeProps): ReactNode {
   const answer = props.outcome.answer;
   const choice = props.outcome.choice;
-  const first = answer.kind === 'answered' || answer.kind === 'closed' ? answer.result : null;
+  const given = answer.kind === 'answered' || answer.kind === 'closed' ? answer.result : null;
+  const first = given !== null && props.isForgotten ? dropResultWords(given) : given;
 
   const isApproved =
     answer.kind === 'closed'

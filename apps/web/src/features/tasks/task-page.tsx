@@ -42,7 +42,6 @@ export function TaskPage(props: TaskPageProps): ReactNode {
   const task = useVisitRead({
     operation: 'tasks.read',
     input: { taskID: props.taskID },
-    goneKind: 'not-found',
     isEnabled: forgotten === null,
   });
 

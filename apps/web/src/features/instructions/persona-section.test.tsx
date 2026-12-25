@@ -154,6 +154,29 @@ test('it closes the editor when the persona is forgotten elsewhere and you chang
   expect(rendered.queryByRole('textbox')).toBeNull();
 });
 
+test('it closes an unchanged editor when the persona is forgotten and written again elsewhere', async () => {
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'instructions.list': { prompts: [] },
+    'instructions.read': { prompt: 'persona', version: 1, text: 'You are Wren.' },
+    'instructions.versions': { versions: [] },
+  });
+
+  const user = userEvent.setup();
+  const rendered = renderLivePages({ stub, module: instructionsModule, path: '/instructions' });
+
+  const edit = await rendered.findByRole('button', { name: 'Edit Persona' });
+
+  await user.click(edit);
+
+  stub.updateValue('instructions.read', { prompt: 'persona', version: 1, text: 'You are Robin.' });
+
+  await rendered.readAgainAfterErase('instructions.read');
+  await rendered.findByText('You are Robin.');
+
+  expect(rendered.queryByRole('textbox')).toBeNull();
+});
+
 test('it keeps what you typed when the persona is forgotten elsewhere', async () => {
   const stub = buildStubNixie({
     'kernel.actors': [],

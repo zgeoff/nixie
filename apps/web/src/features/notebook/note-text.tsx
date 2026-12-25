@@ -18,7 +18,6 @@ export function NoteText(props: NoteTextProps): ReactNode {
   const whole = useVisitRead({
     operation: 'notebook.read',
     input: { noteID: note.noteID, version: note.version, part: 'all', includeChecked: true },
-    goneKind: 'not-found',
     isEnabled: isShown,
   });
 

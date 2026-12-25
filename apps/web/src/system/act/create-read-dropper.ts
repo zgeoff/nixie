@@ -1,0 +1,50 @@
+import type { Query, QueryClient, QueryKey } from '@tanstack/react-query';
+
+export interface ReadDropper {
+  // Drops what the reads under the key held or asked for before a forget. A read that the page shows
+  // keeps its words until its next answer, or until the page leaves it without one.
+  readonly dropOldReads: (queryKey: QueryKey) => void;
+
+  // watches for the page leaving a read, until the returned function runs
+  readonly start: () => () => void;
+}
+
+// A page you left keeps its reads for some minutes, and a change reads only what is on the page again,
+// so a later visit would show what they still hold.
+export function createReadDropper(queryClient: QueryClient): ReadDropper {
+  const cache = queryClient.getQueryCache();
+
+  // how many answers each shown read had when it was last dropped
+  const answerCounts = new WeakMap<Query, number>();
+
+  const isLeftOld = (query: Query): boolean =>
+    query.getObserversCount() === 0 && answerCounts.get(query) === query.state.dataUpdateCount;
+
+  return {
+    dropOldReads: (queryKey) => {
+      // an answer still on its way may hold the state from before the forget
+      void queryClient.cancelQueries({ queryKey });
+
+      for (const query of cache.findAll({ queryKey })) {
+        if (query.getObserversCount() === 0) {
+          cache.remove(query);
+        } else {
+          answerCounts.set(query, query.state.dataUpdateCount);
+        }
+      }
+    },
+    start: () =>
+      cache.subscribe((event) => {
+        if (event.type !== 'observerRemoved' || !isLeftOld(event.query)) {
+          return;
+        }
+
+        // The next page may show the same read, and takes it over within this turn.
+        queueMicrotask(() => {
+          if (isLeftOld(event.query)) {
+            cache.remove(event.query);
+          }
+        });
+      }),
+  };
+}

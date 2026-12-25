@@ -20,7 +20,10 @@ export interface ShownText {
 export interface TextDraft {
   readonly text: string;
 
-  // the words that the editor opened with
-  readonly start: string;
+  // The words that the editor opened with, or null once you chose to save yours over newer ones.
+  readonly start: string | null;
   readonly base: number | null;
+
+  // your words at that version, as the page showed them, or null for none
+  readonly yours: string | null;
 }

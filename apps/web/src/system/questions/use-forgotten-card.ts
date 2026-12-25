@@ -8,7 +8,7 @@ export interface ForgottenCard {
   // whether the page has read that the words this card drew are gone
   readonly isForgotten: boolean;
 
-  // the question as nixie still keeps it: as the card drew it, until a forget erased its words
+  // the question as nixie still keeps it, which a forget can take words from
   readonly kept: Question;
 }
 
@@ -23,11 +23,11 @@ export function useForgottenCard(question: Question, isEnded: boolean): Forgotte
     enabled: isEnded,
   });
 
-  const erased = read.data?.find(
-    (candidate) => candidate.id === question.id && candidate.description.kind === 'failed',
-  );
+  const current = isEnded
+    ? read.data?.find((candidate) => candidate.id === question.id)
+    : undefined;
 
-  return isEnded && question.description.kind === 'drawn' && erased !== undefined
-    ? { isForgotten: true, kept: erased }
-    : { isForgotten: isActionForgotten, kept: question };
+  const isErased = question.description.kind === 'drawn' && current?.description.kind === 'failed';
+
+  return { isForgotten: isActionForgotten || isErased, kept: current ?? question };
 }

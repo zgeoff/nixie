@@ -63,7 +63,12 @@ export function TextSection(props: TextSectionProps): ReactNode {
               aria-label={`Edit ${props.name}`}
               className={pageStyles.button}
               onClick={() => {
-                props.onDraft({ text: shown, start: shown, base: props.version });
+                props.onDraft({
+                  text: shown,
+                  start: shown,
+                  base: props.version,
+                  yours: text.yours,
+                });
               }}
               type="button"
             >

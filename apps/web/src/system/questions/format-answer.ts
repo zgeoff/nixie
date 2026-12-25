@@ -79,7 +79,7 @@ function formatResult(result: AnsweredResult): string {
         )
         .with(
           { kind: 'failed' },
-          (failed) => `Approved, but sending it failed: ${failed.reason.replace(/\.$/u, '')}.`,
+          (failed) => `Approved, but sending it failed: ${formatReason(failed.reason)}.`,
         )
         .with(
           { kind: 'unknown' },
@@ -90,12 +90,12 @@ function formatResult(result: AnsweredResult): string {
     )
     .with(
       { kind: 'failed' },
-      (failed) => `Approved, but it failed when it ran: ${failed.reason.replace(/\.$/u, '')}.`,
+      (failed) => `Approved, but it failed when it ran: ${formatReason(failed.reason)}.`,
     )
     .with(
       { kind: 'invalid' },
       (invalid) =>
-        `Approved, but its input was refused when it ran: ${invalid.issues.map((issue) => issue.message).join('; ')}.`,
+        `Approved, but its input was refused when it ran: ${formatReason(invalid.issues.map((issue) => issue.message).join('; '))}.`,
     )
     .with(
       { kind: 'refused' },
@@ -116,6 +116,10 @@ function formatResult(result: AnsweredResult): string {
       () => 'nixie did not run it, because the script that asked for it asked for something else.',
     )
     .otherwise((unfinished) => describeUnfinished(unfinished));
+}
+
+function formatReason(reason: string): string {
+  return reason === '' ? 'no reason given' : reason.replace(/\.$/u, '');
 }
 
 function formatHeld(choice: string): string {

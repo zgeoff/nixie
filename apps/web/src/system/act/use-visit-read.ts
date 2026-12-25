@@ -11,9 +11,6 @@ import { runRead } from './run-read.ts';
 export interface VisitRead<Name extends OperationName> {
   readonly operation: Name;
   readonly input: InputOf<Name>;
-
-  // the kind that nixie refuses with once the thing is gone, such as not-found
-  readonly goneKind: string;
   readonly isEnabled: boolean;
 }
 
@@ -43,7 +40,7 @@ async function readUnlessGone<Name extends OperationName>(
   try {
     return await runRead(nixie, read.operation, read.input);
   } catch (error) {
-    if (readRefusalKind(error) === read.goneKind) {
+    if (readRefusalKind(error) === 'not-found') {
       return null;
     }
 
