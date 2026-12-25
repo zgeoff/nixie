@@ -32,15 +32,3 @@
 		reverse_proxy 127.0.0.1:8081
 	}
 }
-
-# The way to the model API, for nixie alone. nixie connects to the address it checked and to no
-# proxy, so this server takes the host's proxy from its environment instead.
-http://127.0.0.1:8082 {
-	bind 127.0.0.1
-	reverse_proxy https://api.anthropic.com {
-		header_up Host {http.reverse_proxy.upstream.host}
-		header_up -X-Forwarded-For
-		header_up -X-Forwarded-Host
-		header_up -X-Forwarded-Proto
-	}
-}
