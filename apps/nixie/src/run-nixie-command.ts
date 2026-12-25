@@ -17,6 +17,7 @@ import {
   restoreBackup,
   writeBackup,
 } from '@heynixie/store-sqlite';
+import type { ReadVolume } from '@heynixie/store-sqlite';
 import { isOneOf, systemClock } from '@zgeoff/std';
 import type { Clock } from '@zgeoff/std';
 import { match } from 'ts-pattern';
@@ -79,6 +80,9 @@ export interface CommandIO extends Pick<NixieModelPorts, 'openRuntime' | 'readGu
 
   // The clock the host and the served API read. Left out, the system clock.
   readonly clock?: Clock;
+
+  // Reads how full a disk is, for the test build alone. Left out, the system says.
+  readonly readVolume?: ReadVolume;
 }
 
 const usage =

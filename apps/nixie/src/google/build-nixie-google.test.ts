@@ -236,6 +236,24 @@ async function setupTest() {
 
       return created.value.taskID;
     },
+    createOneOff: async (name: string, actions?: readonly string[]) => {
+      const created = await nixie.you.act('tasks.create', {
+        name,
+        brief: 'Ask by mail when the seeds come, and say what the answer is.',
+        ...(actions === undefined ? {} : { actions: [...actions] }),
+      });
+
+      invariant(created.kind === 'done', `the create ended ${JSON.stringify(created)}`);
+
+      return created.value.taskID;
+    },
+    readTask: async (taskID: InputOf<NixieOperations['tasks.read']>['taskID']) => {
+      const read = await nixie.you.act('tasks.read', { taskID });
+
+      invariant(read.kind === 'done', `the read ended ${JSON.stringify(read)}`);
+
+      return read.value;
+    },
     messageTask: (taskID: InputOf<NixieOperations['tasks.post']>['to']) =>
       nixie.you.act('tasks.post', { to: taskID, text: 'Look once more.' }),
   };
@@ -486,4 +504,61 @@ test('it tells the conversation of an account whose sign-in ended, and each run 
     conversation: countLines(ctx.requests.find((request) => !ctx.isTask(request))),
     task: readTaskRequests().map((request) => countLines(request)),
   }).toStrictEqual({ conversation: 1, task: [1, 1, 2] });
+});
+
+test.each([
+  ['with every tool', undefined],
+  ['given only the tool that sends', ['gmail_send']],
+  ['given the tool that sends and the trigger', ['gmail_send', 'google.mail-arrived']],
+])('it keeps a one-off task open for the answer to a mail it sent, %s', async (_case, actions) => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'gmail_send',
+          input: { to: ['wren@example.org'], subject: 'Seeds', text: 'When do they come?' },
+        },
+      ],
+      when: ctx.isTask,
+    },
+    { text: 'I asked, and wait for the answer.', when: ctx.isTask },
+    { text: 'They come on Tuesday.', when: ctx.isTask },
+    { text: 'Noted.', when: (request: ModelRequest) => !ctx.isTask(request) },
+  );
+
+  const taskID = await ctx.createOneOff('Look at the beds', actions);
+
+  const mailbox = ctx.google.gmail.open('wren@example.org');
+  const readTaskRequests = () => ctx.requests.filter((request) => ctx.isTask(request));
+
+  // The first look takes its place in the mailbox, and a later one finds what came since.
+  await waitFor(() => {
+    expect(readTaskRequests()).toHaveLength(2);
+    expect(mailbox.listSent()).toHaveLength(1);
+    expect(ctx.google.requests.some((request) => request.address.endsWith('/profile'))).toBeTrue();
+  });
+
+  const waiting = await ctx.readTask(taskID);
+
+  mailbox.deliver({
+    from: 'seeds@orchard.example',
+    subject: 'Re: Seeds',
+    threadID: mailbox.listSent()[0]?.threadID ?? '',
+  });
+
+  ctx.advance(3 * 60_000);
+
+  await waitFor(() => {
+    expect(readTaskRequests()).toHaveLength(3);
+  });
+
+  const woken = JSON.stringify(readTaskRequests()[2]?.messages);
+
+  expect(waiting).toMatchObject({ state: 'waiting', waitsFor: [{ kind: 'trigger' }] });
+  expect(woken).toInclude('When do they come?');
+  expect(woken).toInclude('Re: Seeds');
 });
