@@ -219,7 +219,7 @@ test('it chooses the model you pick for the conversation, at its usual effort', 
   ]);
 });
 
-test('it says that a new transcript opens before you move the conversation to another provider', async () => {
+test('it promises no summary when you pick a model at another provider', async () => {
   const ctx = setupTest({
     providers: [
       buildMockProvider({ state: 'connected' }),
@@ -244,9 +244,10 @@ test('it says that a new transcript opens before you move the conversation to an
 
   await ctx.user.selectOptions(form.getByLabelText('Model'), 'Plum 2');
 
-  expect(form.getByRole('note').textContent).toBe(
-    'The conversation goes on in a new transcript that opens with a summary of this one.',
-  );
+  expect({
+    canSave: !form.getByRole('button', { name: 'Use it' }).hasAttribute('disabled'),
+    note: form.queryByRole('note'),
+  }).toStrictEqual({ canSave: true, note: null });
 });
 
 test('it gives tasks back the model of the conversation', async () => {
