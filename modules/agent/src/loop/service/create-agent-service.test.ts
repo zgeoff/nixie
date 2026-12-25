@@ -6,6 +6,8 @@ import type { ModelRequest } from '../../types.ts';
 import { startGarden } from '../test-utils/start-garden.ts';
 import type { GardenOptions } from '../test-utils/types.ts';
 
+type Garden = Awaited<ReturnType<typeof startGarden>>;
+
 async function setupTest(options: GardenOptions = {}) {
   const garden = await startGarden(options);
 
@@ -102,7 +104,7 @@ test('it never runs a use again that a crash cut inside its action, and the mode
       toolUseID: 'call-1',
       name: 'garden_dig',
       isError: true,
-      text: 'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
+      text: "This call was interrupted, and nixie doesn't know whether it ran. Check before you do it again.",
     },
     log: ['said: I will look.', 'turn finished'],
   });
@@ -128,7 +130,7 @@ test('it gives the model the real result of an action that a crash cut off befor
     words: [
       'The north bed is dug.',
       expect.stringMatching(
-        /^<system-message type="task-state" [^>]+>\nThis is where the task stands in nixie’s records, which a summary may have lost\.\nActions:\n- action act_\w+ \(garden\.dig\): done\n<\/system-message [^>]+>$/u,
+        /^<system-message type="task-state" [^>]+>\nThis is where the task stands in nixie’s records, which a summary may have lost\.\nActions:\n- action act_\w+ \(garden_dig\): done\n<\/system-message [^>]+>$/u,
       ),
     ],
   });
@@ -242,7 +244,7 @@ test('it tells a cut turn of a proposal that the user approved, beside the actio
     'Proposals:',
     expect.stringMatching(/^- proposal \w+ \(action\): approved by Robin$/u),
     'Actions:',
-    expect.stringMatching(/^- action act_\w+ \(garden\.dig\): done$/u),
+    expect.stringMatching(/^- action act_\w+ \(garden_dig\): done$/u),
   ]);
 });
 
@@ -323,6 +325,63 @@ test('it only looks up a cut use once the user has ended the turn, and says so w
     dug: ['north'],
     results: ['The north bed is dug.', 'This call did not run: Robin interrupted the turn.'],
   });
+});
+
+test.each<{
+  title: string;
+  end: (garden: Garden) => Promise<unknown>;
+  isAborted: boolean;
+}>([
+  {
+    title: 'as interrupted once the user has ended the turn',
+    end: (garden) => garden.interrupt(),
+    isAborted: true,
+  },
+  {
+    title: 'as one that goes on while the turn is open',
+    end: () => Promise.resolve(),
+    isAborted: false,
+  },
+])('it hands on a use that a crash cut $title', async (row) => {
+  const heard: boolean[] = [];
+
+  const ctx = await setupTest({
+    tools: [
+      {
+        name: 'watch_gate',
+        description: 'Watches the gate until somebody opens it.',
+        inputSchema: {},
+        answer: async (use) => {
+          heard.push(use.signal.aborted);
+
+          await ctx.hooks.acted?.('none');
+
+          return {
+            kind: 'done',
+            text: 'It opened.',
+            isError: false,
+            sources: [],
+            isPrivate: false,
+          };
+        },
+      },
+    ],
+  });
+
+  ctx.script({ toolUses: [{ name: 'watch_gate', input: {} }] }, { text: 'It is open.' });
+
+  ctx.hooks.acted = async () => {
+    delete ctx.hooks.acted;
+
+    await row.end(ctx);
+    await ctx.crash();
+  };
+
+  await ctx.say('Watch the gate.');
+  await ctx.settle();
+  await ctx.waitForStart();
+
+  expect(heard).toStrictEqual([false, row.isAborted]);
 });
 
 test('it keeps nothing of a final answer that a crash cut inside its commit, and all of it once after', async () => {
@@ -804,7 +863,7 @@ test('it orders nothing again for an answer whose actions a restored copy lacks,
     ordered: [],
     results: [
       'The north bed is planted.',
-      'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
+      "This call was interrupted, and nixie doesn't know whether it ran. Check before you do it again.",
     ],
   });
 });
@@ -969,7 +1028,7 @@ test('it ends an interrupted turn at once while an action is stuck, and the mode
     interrupted: ['turn interrupted'],
     words: [
       '(garden_dig)',
-      'This call was interrupted, and nixie does not know whether it ran. Check before you call.',
+      "This call was interrupted, and nixie doesn't know whether it ran. Check before you do it again.",
       expect.stringContaining('Well?'),
     ],
   });

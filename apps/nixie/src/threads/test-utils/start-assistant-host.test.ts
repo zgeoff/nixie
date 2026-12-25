@@ -647,7 +647,7 @@ test('it brings the conversation a result that waited for the user, with a file 
   await ctx.answer('approve');
 
   expect(ctx.readLastInput()).toMatch(
-    /^<system-message type="outcome"[^>]*>\nAn action settled: \{"actionID":"act_\w+","tool":"shed_order","status":"done"\}\nApproved by your human, Tue 2 Mar, 18:00, London\.\n\{"picture":\{"file":"fle_/u,
+    /^<system-message type="outcome"[^>]*>\nYour call to shed_order \(`act_\w+`\) is done\. Your human approved it at Tue 2 Mar, 18:00, London\.\n\{"picture":\{"file":"fle_/u,
   );
 });
 
@@ -1359,7 +1359,7 @@ test('it gives no new form with a refusal of a tool that is as it was loaded', a
 
   expect(ctx.requests[2]?.messages.at(-1)).toMatchObject({
     name: 'shed_paint',
-    text: "data must have required property 'subject'",
+    text: "This call did not run, because its input doesn't fit:\n- subject is missing.",
   });
 });
 

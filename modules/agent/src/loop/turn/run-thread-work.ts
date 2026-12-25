@@ -499,7 +499,7 @@ function runStep(run: StepRun, step: Step): Promise<Moved> {
           zone: run.runtime.timeZone,
         },
         payload: {
-          text: renderHeadsUp(headsUp.tokensLeft, run.runtime.settings.compactionThreshold),
+          text: renderHeadsUp(headsUp.tokensLeft),
         },
       });
 

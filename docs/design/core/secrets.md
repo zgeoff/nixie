@@ -169,7 +169,7 @@ when an action opens the value. In the standard app that feature is
 // The secrets module. The distribution gives it to secrets.create, and no feature gets it.
 interface KeyHolder {
   feature: string; // the one feature whose secrets may be sealed
-  howToOpen: string; // 'Open it with your passkey.', for a refusal and a card
+  howToOpen: string; // 'It opens with a passkey.', for a refusal and a card
   readKey: WiredReadPort<
     [{ actionID: ActionID; keyID: string; refs: readonly string[]; reader: 'apply' | 'attempt' }],
     Uint8Array | null // the 32 bytes, or null when the action brought none

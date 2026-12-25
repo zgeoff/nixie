@@ -1279,7 +1279,7 @@ test("it judges a task run's call by your rule for task runs, and the conversati
     task: {
       name: 'notebook_write',
       isError: true,
-      text: "Your human's rules refuse this call: the rule no task notes refuses notebook.write",
+      text: "Your human's rule `no task notes` refuses this call, so it did not run.",
     },
     conversation: {
       name: 'notebook_write',
@@ -1334,7 +1334,7 @@ test("it judges each task's run by your rule for that one task, so the same call
   }).toMatchObject({
     ferns: {
       isError: true,
-      text: "Your human's rules refuse this call: the rule no fern notes refuses notebook.write",
+      text: "Your human's rule `no fern notes` refuses this call, so it did not run.",
     },
     roses: { isError: false, text: expect.stringContaining('"kind":"written"') },
   });
@@ -1675,10 +1675,10 @@ test("it keeps memory out of a task's turn under your rule for task runs, while 
 test.each([
   {
     choice: 'approve',
-    heard: /An action settled: [^\n]*tasks_message[^\n]*\\nApproved by your human/gu,
+    heard: /Your call to tasks_message [^\n]*?Your human approved it at/gu,
     isAsked: true,
   },
-  { choice: 'reject', heard: /Declined `qst_\w+`\./gu, isAsked: false },
+  { choice: 'reject', heard: /Your human declined your proposal `qst_\w+`/gu, isAsked: false },
 ] as const)(
   'it keeps a task whose call waits for you, and tells only that task, once, after you $choice it',
   async (row) => {
@@ -1740,7 +1740,7 @@ test('it keeps a task whose call waits for you across a restart, and tells it on
     expect(ended?.state).toBe('done');
   });
 
-  const notice = 'Approved by your human';
+  const notice = 'Your human approved it at';
   const task = ctx.readTaskRequests().map((request) => JSON.stringify(request.messages));
 
   expect({
@@ -1784,7 +1784,7 @@ test('it asks you nothing more in a task run for the call you declined in it, an
       role: 'result',
       isError: true,
       text: expect.stringMatching(
-        /^Your human declined this same action earlier in this run \(`qst_\w+`\), so it asks nothing more\. Do not propose it again\.$/u,
+        /^Your human declined this same call earlier in this run \(`qst_\w+`\), so nixie won't ask again\. Do not propose it again\.$/u,
       ),
     }),
     openQuestions: 0,
@@ -1824,7 +1824,7 @@ test('it tells a task once that its waiting call expired, and ends its run, when
     expect(ended?.state).toBe('done');
   });
 
-  const notice = '(tasks_message) lapsed.';
+  const notice = '(tasks_message) in time, so it did not run.';
   const task = ctx.readTaskRequests().map((request) => JSON.stringify(request.messages));
 
   const openQuestions = await ctx.readOpenQuestionCount();
@@ -1899,12 +1899,14 @@ test.each([
     ctx.advanceClock(600_000);
 
     await waitFor(() => {
-      expect(ctx.readHeardTexts()).toSatisfyAny((heard: string) => heard.includes('lapsed'));
+      expect(ctx.readHeardTexts()).toSatisfyAny((heard: string) =>
+        heard.includes('was for passed'),
+      );
     });
 
     await waitForQuiet();
 
-    const told = ctx.readHeardTexts().filter((heard) => heard.includes('lapsed'));
+    const told = ctx.readHeardTexts().filter((heard) => heard.includes('was for passed'));
 
     const openQuestions = await ctx.readOpenQuestionCount();
 
@@ -1912,7 +1914,7 @@ test.each([
       openBefore: 1,
       told: [
         expect.stringContaining(
-          `(${tool}) lapsed. The time it was for passed before your human answered, so it did not run.`,
+          `(${tool}) was for passed before your human answered, so it did not run.`,
         ),
       ],
       openQuestions: 0,
@@ -2052,7 +2054,7 @@ test.each([
     const openQuestions = await ctx.readOpenQuestionCount();
 
     expect({ result, openQuestions }).toStrictEqual({
-      result: expect.stringContaining('the tool fig_prune is unknown'),
+      result: expect.stringContaining("A task can't use fig_prune."),
       openQuestions: 0,
     });
   },

@@ -57,7 +57,7 @@ test('it gives a fault when the policy throws', async () => {
 
   const ruling = await ctx.run(() => Promise.reject(new Error('rules unreadable')));
 
-  expect(ruling).toStrictEqual({ kind: 'fault', reason: 'the policy failed: rules unreadable' });
+  expect(ruling).toStrictEqual({ kind: 'fault', reason: 'the rules failed: rules unreadable' });
 });
 
 test('it gives a fault when the policy has not answered by the timeout', async () => {
@@ -71,7 +71,7 @@ test('it gives a fault when the policy has not answered by the timeout', async (
 
   expect(ruling).toStrictEqual({
     kind: 'fault',
-    reason: 'the policy took longer than 1000 ms',
+    reason: 'the rules took longer than 1000 ms',
   });
 });
 
@@ -86,7 +86,7 @@ test('it gives a fault for an allow that came back after the timeout', async () 
 
   expect(ruling).toStrictEqual({
     kind: 'fault',
-    reason: 'the policy took longer than 1000 ms',
+    reason: 'the rules took longer than 1000 ms',
   });
 });
 

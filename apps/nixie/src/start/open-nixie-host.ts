@@ -10,8 +10,8 @@ import type {
   DownloadPort,
   FinishSignIn,
   HTTPTransportOptions,
-  LocksPort,
   OpenCapability,
+  TapKeysPort,
 } from '@heynixie/http-surface';
 import type {
   Capability,
@@ -85,8 +85,8 @@ export interface NixieHost {
   readonly listOffered: HTTPTransportOptions['listOffered'];
   readonly signedIn: DevicesService;
 
-  // Whatever is locked with a passkey, for the page.
-  readonly locks: LocksPort;
+  // What takes the key that goes with a tap.
+  readonly tapKeys: TapKeysPort;
 
   // Finishes a sign-in to an outside service, for the session that started it.
   readonly finishSignIn: FinishSignIn;
@@ -344,11 +344,11 @@ async function startNixie(
       openCapability: pickCapability,
       listOffered: (caller) => host.readPorts((wired) => pickCapability(caller).listOffered(wired)),
       signedIn: nixie.built.signedIn,
-      locks: {
+      tapKeys: {
         readNeeds: (act) => host.readPorts((wired) => nixie.built.vault.readLockNeeds(wired, act)),
         run: (given, keyFor, work) =>
           nixie.built.vault.runWithTapKey(host.readPorts, given, keyFor, work),
-        read: () => host.readPorts(nixie.built.vault.readLock),
+        readCopies: () => host.readPorts(nixie.built.vault.readLockCopies),
       },
       finishSignIn: nixie.built.secretsService.finishSignIn,
       files: nixie.built.files.web,

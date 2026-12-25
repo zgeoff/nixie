@@ -1,6 +1,6 @@
 // The line before compaction, so the model can save what it wants to keep.
-export function renderHeadsUp(tokensLeft: number, threshold: number): string {
-  return `Compaction in about ${formatTokens(tokensLeft)} tokens (at ${String(Math.round(threshold * 100))}% of the window). Save anything worth keeping now.`;
+export function renderHeadsUp(tokensLeft: number): string {
+  return `nixie will replace this conversation with a summary in about ${formatTokens(tokensLeft)} tokens. Save anything worth keeping now.`;
 }
 
 function formatTokens(tokens: number): string {

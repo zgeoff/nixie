@@ -189,10 +189,11 @@ test('it opens a password that an earlier nixie locked, after its recovery code'
 
   const opened = await ctx.open();
   const before = await opened.you.act('secrets.reveal', { ref });
-  const view = await opened.host.readPorts(opened.vault.readLock);
+  const read = await opened.you.act('vault.read-lock', {});
 
-  invariant(view !== null, 'the lock came in');
+  invariant(read.kind === 'done' && read.value.lock !== null, 'the lock came in');
 
+  const view = read.value.lock;
   const recovery = { kind: 'recovery', code: earlier.code } as const;
   const privateKey = client.openCopy(view.recoveryCopy, recovery, view.salt);
 
@@ -223,7 +224,7 @@ test('it opens a password that an earlier nixie locked, after its recovery code'
 
   await opened.vault.runWithTapKey(
     opened.host.readPorts,
-    { lockID: needs.opens.lockID, key, passkeyID: 'fern' },
+    { keyID: needs.opens.keyID, key, passkeyID: 'fern' },
     needs.for,
     async (noteAction) => {
       shown.result = await opened.you.act('secrets.reveal', { ref }, { onStarted: noteAction });
@@ -237,7 +238,7 @@ test('it opens a password that an earlier nixie locked, after its recovery code'
       kind: 'refused',
       actionID: expect.any(String),
       refusal: { kind: 'locked' },
-      sentence: 'That secret is sealed. Open it with your passkey.',
+      sentence: 'That secret is sealed. It opens with a passkey.',
     },
     copies: [],
     added: {
@@ -326,7 +327,9 @@ test('it sets up locks that open, in place of the pair that an earlier nixie lef
     recoveryCopy: client.sealCopy(client.privateKey, recovery, needs.salt),
   });
 
-  const view = await opened.host.readPorts(opened.vault.readLock);
+  const read = await opened.you.act('vault.read-lock', {});
+
+  const view = read.kind === 'done' ? read.value.lock : null;
 
   expect({
     setUp: setUp.kind,

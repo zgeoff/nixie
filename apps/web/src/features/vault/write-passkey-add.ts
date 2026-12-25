@@ -1,3 +1,4 @@
+import { runRead } from '../../system/act/run-read.ts';
 import { describePasskeyRefusal } from '../../system/passkeys/describe-passkey-refusal.ts';
 import type { NixieClient } from '../../system/types.ts';
 import { askPasskey } from './ask-passkey.ts';
@@ -23,7 +24,9 @@ export async function writePasskeyAdd(
   const allowed = await askPasskey(nixie, asked.options, waitForPress);
 
   const opened =
-    asked.lock === null ? null : await openPasskeyCopy(asked.passkeys, asked.lock, allowed);
+    asked.tapKey === undefined
+      ? null
+      : await openPasskeyCopy(asked.passkeys, asked.tapKey, allowed);
 
   const privateKey = opened?.kind === 'opened' ? opened.privateKey : null;
 
@@ -55,7 +58,8 @@ export async function writePasskeyAdd(
     }
 
     // Read now, because a page may be older than the locks that the first prompt opened.
-    const view = privateKey === null ? null : await session.readLock({});
+    const read = privateKey === null ? null : await runRead(nixie, 'vault.read-lock', {});
+    const view = read?.lock ?? null;
 
     const copy = await createNewCopy(privateKey, view, made.credentialID, made.derived);
 
@@ -65,7 +69,7 @@ export async function writePasskeyAdd(
       label: null,
       ...(copy === null || view === null
         ? {}
-        : { lockCopy: { publicKeyDigest: view.publicKeyDigest, copy } }),
+        : { keyCopy: { publicKeyDigest: view.publicKeyDigest, copy } }),
     });
 
     if (added.kind === 'refused') {

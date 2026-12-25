@@ -35,6 +35,12 @@ export function buildCancelReminder(
     input: reminderIDInput,
     output: cancelReminderOutput,
     refusal: cancelRefusal,
+    describeRefusal: (refusal) =>
+      match(refusal)
+        .with({ kind: 'not-found' }, () => 'No reminder has that ID.')
+        .with({ kind: 'delivered' }, () => "That reminder already came, so it can't be cancelled.")
+        .with({ kind: 'already-cancelled' }, () => 'That reminder is cancelled already.')
+        .exhaustive(),
     check: async (input, tx) => {
       const found = await readCancellable(tx, input.reminderID, seesAll);
 

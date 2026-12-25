@@ -38,6 +38,7 @@ test('it refuses an action that a deny rule matches, past a matching ask and all
     kind: 'deny',
     text: 'the rule deny-notes refuses notebook.write (No notes.)',
     credits: [deny],
+    deniedBy: [{ rule: 'deny-notes', note: 'No notes.' }],
   });
 });
 
@@ -197,6 +198,7 @@ test('it lets a deny that matches win over a deny whose condition errors', () =>
     kind: 'deny',
     text: 'the rule b-deny refuses notebook.write',
     credits: [deny],
+    deniedBy: [{ rule: 'b-deny' }],
     conditionErrors: [{ rule: 'a-deny', ruling: 'deny', code: 'no_such_key', missing: 'missing' }],
   });
 });
@@ -545,7 +547,14 @@ test.each(['allow', 'ask', 'deny'] as const)(
 );
 
 test.each([
-  ['deny', { kind: 'deny', text: 'the rule mixed refuses notebook.write' }],
+  [
+    'deny',
+    {
+      kind: 'deny',
+      text: 'the rule mixed refuses notebook.write',
+      deniedBy: [{ rule: 'mixed' }],
+    },
+  ],
   [
     'ask',
     {
@@ -681,5 +690,6 @@ test('it refuses an action with a price and no rate that a deny rule matches', (
     kind: 'deny',
     text: 'the rule no-payments refuses notebook.write',
     credits: [deny],
+    deniedBy: [{ rule: 'no-payments' }],
   });
 });

@@ -428,7 +428,7 @@ test('it lets the conversation read a file v1 sent it, and delivers an overdue v
       { state: 'present', text: 'Here is the meter log.' },
       {
         state: 'present',
-        text: 'Overdue call\n\nIt was set for Mon 2 Mar, 22:00, Sydney, and fired 1 h late.',
+        text: 'Overdue call\n\nIt was set for Mon 2 Mar, 22:00, Sydney, and came 1 h late.',
       },
     ],
   });
@@ -483,7 +483,7 @@ test('it converts nothing again on a second start, and delivers the overdue v1 r
       'SYNTH-alpha',
       null,
       'Here is the meter log.',
-      'Overdue call\n\nIt was set for Mon 2 Mar, 22:00, Sydney, and fired 1 h late.',
+      'Overdue call\n\nIt was set for Mon 2 Mar, 22:00, Sydney, and came 1 h late.',
       'Check the meter again',
     ],
     tasks: ['meterrun01'],
@@ -1627,6 +1627,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'threads.stop-wait',
     'threads.wait',
     'vault.add-lock-copy',
+    'vault.read-lock',
     'vault.replace-recovery-copy',
     'vault.set-up-lock',
   ]);

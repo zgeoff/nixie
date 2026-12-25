@@ -49,10 +49,10 @@ await you.act('images.disconnect', { provider: 'openai' });
 - **You can forget a picture that a waiting action uses.** v1 refuses until you cancel the action.
   In v2 the forget withdraws the question itself, as it does for every other item, and a draw that
   hasn't left fails with no charge.
-- **A task opens only a photo or a recording that it was given.** In v1 a task can open any photo
-  that you sent. The [files service](../core/files.md) opens a file to the thread that it belongs
-  to. So the conversation gives the task the file, or imports the photo and gives the task the
-  picture's ID, which every thread can use. The same holds for [moments](moments.md).
+- **A task opens only a photo or a recording that it was given.** The
+  [files service](../core/files.md) opens a file to the thread that it belongs to. So the
+  conversation gives the task the file, or imports the photo and gives the task the picture's ID,
+  which every thread can use. The same holds for [moments](moments.md).
 
 Everything else stays as in v1. These behaviours are easy to miss:
 

@@ -9,8 +9,8 @@ const DESCRIPTION = [
   "You can't withdraw a proposal that you didn't make.",
 ].join(' ');
 
-const NOT_YOURS = 'you have no proposal with that ID';
-const NOT_WITHDRAWABLE = 'that proposal cannot be withdrawn';
+const NOT_YOURS = 'You have no proposal with that ID.';
+const NOT_WITHDRAWABLE = "That proposal can't be withdrawn.";
 
 // Taking back a question stops an action that never ran, and the asker can act again, so it counts
 // as undoable.

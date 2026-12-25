@@ -895,7 +895,7 @@ test('it denies an answer, and keeps none, when the policy waits outside the dat
       kind: 'denied',
       actionID: expect.any(String),
       reason: {
-        text: 'the policy waited on something outside the database, so it could not rule at the commit check',
+        text: 'the rules waited on something outside the database, so they could not decide at the commit check',
         credits: [],
       },
     },

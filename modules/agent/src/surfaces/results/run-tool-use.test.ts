@@ -79,124 +79,142 @@ test.each([
     name: 'a declared field and its rule',
     fields: { confidence: z.enum(['low', 'high']) },
     sent: { confidence: 'middling' },
-    text: 'data/confidence must be equal to one of the allowed values',
+    text: 'confidence must be one of low, high.',
   },
   {
     name: 'a required field that the input leaves out',
     fields: { confidence: z.enum(['low', 'high']), note: z.string() },
     sent: { note: 'x' },
-    text: "data must have required property 'confidence'",
+    text: 'confidence is missing.',
   },
   {
     name: 'a string over its limit',
     fields: { text: z.string().max(2000) },
     sent: { text: 'x'.repeat(2347) },
-    text: 'data/text is 2,347 characters, 347 over the 2,000 limit',
+    text: 'text is 2,347 characters, 347 over the limit of 2,000.',
   },
   {
     name: 'an array over its limit',
     fields: { text: z.array(z.number()).max(3) },
     sent: { text: [1, 2, 3, 4, 5] },
-    text: 'data/text is 5 items, 2 over the 3 limit',
+    text: 'text is 5 items, 2 over the limit of 3.',
   },
   {
     name: 'a string under its limit',
     fields: { text: z.string().min(3) },
     sent: { text: 'ab' },
-    text: 'data/text must NOT have fewer than 3 characters',
+    text: 'text must be at least 3 characters.',
   },
   {
     name: 'a string over its limit, counting a character outside the basic plane once',
     fields: { text: z.string().max(2) },
     sent: { text: '😀😀😀' },
-    text: 'data/text is 3 characters, 1 over the 2 limit',
+    text: 'text is 3 characters, 1 over the limit of 2.',
   },
   {
     name: 'both types of a nullable field',
     fields: { next: z.string().nullable() },
     sent: { next: 7 },
-    text: 'data/next must be string,null',
+    text: 'next must be text or null.',
   },
   {
     name: 'a key that the schema does not declare',
     fields: { name: z.string() },
     sent: { name: 'x', extra: 1 },
-    text: 'data must NOT have additional properties',
+    text: 'This tool takes only name.',
   },
   {
     name: 'an invalid key of a map',
     fields: { fields: z.record(z.string().max(3), z.number()) },
     sent: { fields: { abcd: 1 } },
-    text: 'data/fields has a key name that is invalid',
+    text: "A name inside fields isn't allowed.",
   },
   {
     name: 'a number under its minimum',
     fields: { page: z.int().min(1) },
     sent: { page: 0 },
-    text: 'data/page must be >= 1',
+    text: 'page must be 1 or more.',
   },
   {
     name: 'a string that misses its pattern',
     fields: { id: z.string().regex(/^k[0-9]+$/u) },
     sent: { id: 'x' },
-    text: 'data/id must match pattern "^k[0-9]+$"',
+    text: 'id has the wrong form.',
   },
   {
     name: 'a nullable string that misses its pattern',
     fields: { id: z.string().regex(/^k/u).nullable() },
     sent: { id: 'x' },
-    text: 'data/id must match pattern "^k"',
+    text: 'id has the wrong form.',
   },
   {
     name: 'a nullable constant',
     fields: { kind: z.literal('a').nullable() },
     sent: { kind: 'b' },
-    text: 'data/kind must be equal to constant',
+    text: 'kind must be a.',
   },
   {
     name: 'a value under a key the schema does not declare',
     fields: { fields: z.record(z.string(), z.number()) },
     sent: { fields: { anything: 'x' } },
-    text: 'data/fields/* must be number',
+    text: 'fields.* must be a number.',
   },
   {
-    name: 'the type and the allowed values of a value of the wrong type',
+    name: 'the allowed values for a value of the wrong type',
     fields: { confidence: z.enum(['low', 'high']) },
     sent: { confidence: 1 },
-    text: 'data/confidence must be string, data/confidence must be equal to one of the allowed values',
+    text: 'confidence must be one of low, high.',
   },
   {
     name: 'every field that fails, not only the first',
     fields: { tide: z.string(), berth: z.number() },
     sent: { tide: 1, berth: 'x' },
-    text: 'data/tide must be string, data/berth must be number',
+    text: 'tide must be text.\n- berth must be a number.',
   },
   {
     name: 'a time field as the text it takes',
     fields: { dueAtMs: field.time() },
     sent: { dueAt: true },
-    text: 'data/dueAt must be string',
+    text: 'dueAt must be text.',
   },
   {
     name: 'a subject field that holds no short ID',
     fields: { source: field.subject() },
     sent: { source: 'plt_zzzz' },
-    text: 'data/source is no short ID nixie knows',
+    text: 'source is no ID nixie knows. Copy it from the result or message that showed it.',
+  },
+  {
+    name: 'a field with a sentence of its own, in place of the general one',
+    fields: { bed: z.string({ error: 'set bed to the name of a bed, such as north' }) },
+    sent: { bed: 4 },
+    text: 'Set bed to the name of a bed, such as north.',
+  },
+  {
+    name: 'a sentence of its own for one of the rules of a field',
+    fields: { bed: z.string().max(3, 'a bed has a short name') },
+    sent: { bed: 'north' },
+    text: 'bed: a bed has a short name.',
+  },
+  {
+    name: 'the types of a union when the value has none of them',
+    fields: { depth: z.union([z.string(), z.number()]) },
+    sent: { depth: true },
+    text: 'depth must be text or a number.',
   },
 ])('it words $name', async (row) => {
   const ctx = setupTest();
 
   const text = await ctx.readUseText(row.fields, row.sent);
 
-  expect(text).toBe(row.text);
+  expect(text).toBe(`This call did not run, because its input doesn't fit:\n- ${row.text}`);
 });
 
 test.each([
-  ['a oneOf', 'xor', 'must match exactly one schema in oneOf'],
-  ['an anyOf', 'union', 'must match a schema in anyOf'],
+  ['a oneOf', 'xor'],
+  ['an anyOf', 'union'],
 ] as const)(
-  'it words the pattern and the constant of a field inside a branch of %s, then the rule',
-  async (_name, combine, rule) => {
+  'it words what is wrong with the branch of %s that fits best',
+  async (_name, combine) => {
     const ctx = setupTest();
     const id = z.string().regex(/^k/u);
     const branch = z.strictObject({ id, kind: z.literal('a') });
@@ -205,8 +223,7 @@ test.each([
     const text = await ctx.readUseText({ pick }, { pick: { id: 'x', kind: 'b' } });
 
     expect(text).toBe(
-      'data/pick/id must match pattern "^k", data/pick/kind must be equal to constant, ' +
-        `data/pick must be string, data/pick ${rule}`,
+      "This call did not run, because its input doesn't fit:\n- pick.id has the wrong form.\n- pick.kind must be a.",
     );
   },
 );
@@ -218,7 +235,9 @@ test('it words the pattern of a field inside the one branch of an anyOf that an 
 
   const text = await ctx.readUseText({ items }, { items: [1, { id: 'x' }] });
 
-  expect(text).toBe('data/items/1/id must match pattern "^k"');
+  expect(text).toBe(
+    "This call did not run, because its input doesn't fit:\n- items[1].id has the wrong form.",
+  );
 });
 
 test('it words the pattern of the branch whose tag the value carries', async () => {
@@ -229,7 +248,22 @@ test('it words the pattern of the branch whose tag the value carries', async () 
 
   const text = await ctx.readUseText({ pick }, { pick: { kind: 'b', id: 'x' } });
 
-  expect(text).toBe('data/pick/id must match pattern "^b"');
+  expect(text).toBe(
+    "This call did not run, because its input doesn't fit:\n- pick.id has the wrong form.",
+  );
+});
+
+test('it words the tags that a tagged union takes when no branch has the one sent', async () => {
+  const ctx = setupTest();
+  const dig = z.strictObject({ kind: z.literal('dig') });
+  const prune = z.strictObject({ kind: z.literal('prune') });
+  const job = z.discriminatedUnion('kind', [dig, prune]);
+
+  const text = await ctx.readUseText({ job }, { job: { kind: 'paint' } });
+
+  expect(text).toBe(
+    "This call did not run, because its input doesn't fit:\n- job.kind must be one of dig, prune.",
+  );
 });
 
 test('it words the constant of a field inside a nullable object', async () => {
@@ -238,7 +272,9 @@ test('it words the constant of a field inside a nullable object', async () => {
 
   const text = await ctx.readUseText({ pick }, { pick: { kind: 'b' } });
 
-  expect(text).toBe('data/pick/kind must be equal to constant');
+  expect(text).toBe(
+    "This call did not run, because its input doesn't fit:\n- pick.kind must be a.",
+  );
 });
 
 test("it words an issue from the operation's own check with its field and its message", async () => {
@@ -248,7 +284,9 @@ test("it words an issue from the operation's own check with its field and its me
     invalid('litres', 'pick another amount'),
   );
 
-  expect(text).toBe('data/litres pick another amount');
+  expect(text).toBe(
+    "This call did not run, because its input doesn't fit:\n- litres: pick another amount.",
+  );
 });
 
 test('it repeats neither a value nor a key that the call sent', async () => {

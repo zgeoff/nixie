@@ -93,7 +93,8 @@ These differ from v1 because the core already works that way:
 
 - You can forget a whole task. v1 forgets one message or one result at a time.
 - A brief has up to 20,000 characters and a name up to 120. v1 stops at 8,000 and 80.
-- A model with no price can do a task that has no dollar limit. v1 refuses it.
+- A model with no price can do a task that has no dollar limit. v1 refuses it. A task with one holds
+  when nixie can't tell what an answer cost.
 
 Everything else stays as in v1. These are the parts to watch for:
 

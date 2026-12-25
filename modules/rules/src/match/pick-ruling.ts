@@ -9,6 +9,11 @@ type HeldBy =
   | { readonly by: 'condition-error'; readonly rule: string }
   | { readonly by: 'no-rule' };
 
+interface DeniedBy {
+  readonly rule: string;
+  readonly note?: string;
+}
+
 export interface RulesRuling {
   readonly kind: RulingKind;
   readonly text: string;
@@ -16,6 +21,9 @@ export interface RulesRuling {
 
   // why an ask held the action, by the rule's name, for the words a client puts on it
   readonly held?: HeldBy;
+
+  // each rule that refused the action, by its name, for the words a client puts on it
+  readonly deniedBy?: readonly DeniedBy[];
 
   // each rule that might have applied and whose condition failed, left out when none did
   readonly conditionErrors?: readonly ConditionError[];
@@ -57,7 +65,10 @@ function pickDecision(matched: readonly Matched[], action: RuledAction): RulesRu
   );
 
   if (denied.length > 0) {
-    return buildRuling('deny', denied, action.operation);
+    return {
+      ...buildRuling('deny', denied, action.operation),
+      deniedBy: denied.flatMap((entry) => collectDeniedBy(entry.rule)),
+    };
   }
 
   const asked = matched.filter(
@@ -125,6 +136,14 @@ function renderVerb(kind: RulingKind, operation: string): string {
     .with('ask', () => `asks before ${operation}`)
     .with('allow', () => `allows ${operation}`)
     .exhaustive();
+}
+
+function collectDeniedBy(rule: StoredRule): readonly DeniedBy[] {
+  const body = rule.body;
+
+  return body === null
+    ? []
+    : [{ rule: body.name, ...(body.note === undefined ? {} : { note: body.note }) }];
 }
 
 // A matching ask rule names the hold before a rule whose condition failed. A rule that can't be

@@ -36,7 +36,7 @@ export interface KeyHolder {
   // The one feature whose secrets may be sealed.
   readonly feature: string;
 
-  // What you do to open a sealed secret, as a sentence for a refusal and a card.
+  // What opens a sealed secret, as a sentence for a refusal and a card. The assistant can read it too.
   readonly howToOpen: string;
 
   // The key that the action may use now, or null for none. It throws for an action that may not open

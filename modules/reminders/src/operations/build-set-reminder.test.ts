@@ -213,6 +213,7 @@ test('it sets no reminder and leaves the card open when the owner approves it wi
         kind: 'refused',
         actionID: asked.actionID,
         refusal: { kind: 'in-the-past', nowMs: Date.parse('2026-12-16T09:00:00.000Z') },
+        sentence: 'That time has already passed. Pick a time in the future.',
       },
     },
     sources: expect.any(Array),

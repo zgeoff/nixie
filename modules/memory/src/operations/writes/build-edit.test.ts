@@ -92,7 +92,7 @@ test('it refuses an edit that changes nothing', async () => {
     actionID: expect.any(String),
     refusal: {
       code: 'UNCHANGED',
-      message: `item ${written.shortID} says that already, so nothing changed`,
+      message: `Item ${written.shortID} says that already, so nothing changed.`,
     },
     sentence: 'The item is that way already.',
   });
@@ -168,7 +168,7 @@ test('it asks nobody about an edit from a version that is no longer current', as
     actionID: expect.any(String),
     refusal: {
       code: 'STALE_VERSION',
-      message: `item ${written.shortID} is at version 1, not 4; recall it and try again`,
+      message: `Item ${written.shortID} is at version 1 now, not 4, so nothing changed. Read it again with memory_recall.`,
     },
     sentence: 'The item changed since it was read.',
   });
@@ -390,7 +390,7 @@ test('it refuses an edit that cites only sources the item already keeps', async 
     actionID: expect.any(String),
     refusal: {
       code: 'UNCHANGED',
-      message: `item ${written.shortID} says that already, so nothing changed`,
+      message: `Item ${written.shortID} says that already, so nothing changed.`,
     },
     sentence: 'The item is that way already.',
   });

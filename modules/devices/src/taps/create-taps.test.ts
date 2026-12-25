@@ -376,7 +376,7 @@ test('it asks for the key that the passkey derives from the salt, and for none w
   const asking = { sessionID: ctx.laptop, purpose: ctx.sow };
 
   const salted = await ctx.device().taps.ask({ ...asking, salt: 'c2FsdA' });
-  const plain = await ctx.device().taps.ask({ ...asking, salt: null });
+  const plain = await ctx.device().taps.ask(asking);
 
   invariant(salted.kind === 'asked' && plain.kind === 'asked', 'the passkey can answer');
 

@@ -53,6 +53,6 @@ test('#buildEditedFiles refuses a path the skill does not hold', () => {
     buildEditedFiles(skill, { name: 'garden', version: 'v1', path: 'rows.md', body: 'Beds.' }),
   ).toStrictEqual({
     kind: 'refused',
-    problems: ['No file at rows.md. Use skills_read to list the files.'],
+    problems: ['No file at rows.md. Read the skill to see its files.'],
   });
 });

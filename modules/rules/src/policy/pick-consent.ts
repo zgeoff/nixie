@@ -140,7 +140,13 @@ function pickAfterAnswer(facts: ConsentFacts, deniedAfterSeq: number | null): Ru
 function buildRuledDeny(ruled: RulesRuling): Ruling {
   const credits = ruled.credits.map((rule) => ({ item: rule.item, version: rule.version }));
 
-  return withDetail({ kind: 'deny', reason: { text: ruled.text, credits } }, pickErrors(ruled));
+  return withDetail(
+    { kind: 'deny', reason: { text: ruled.text, credits } },
+    {
+      ...(ruled.deniedBy === undefined ? {} : { deniedBy: ruled.deniedBy }),
+      ...pickErrors(ruled),
+    },
+  );
 }
 
 // Adds to what the detail holds already.

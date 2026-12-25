@@ -12,6 +12,8 @@ const HELD = z.discriminatedUnion('by', [
 ]);
 
 const HELD_DETAIL = z.object({ held: HELD });
+const DENIED_BY = z.object({ rule: z.string(), note: z.string().exactOptional() });
+const DENIED_DETAIL = z.object({ deniedBy: z.array(DENIED_BY).min(1) });
 
 const CONDITION_ERROR = z.object({
   rule: z.string(),
@@ -35,14 +37,26 @@ export function renderHeld(
   const held = HELD_DETAIL.safeParse(reason.detail);
 
   if (ruling === 'denied') {
-    return withNotice(`${ownerAtStart}'s rules refuse this call: ${reason.text}`, notice);
+    const denied = DENIED_DETAIL.safeParse(reason.detail);
+
+    const text = denied.success
+      ? denied.data.deniedBy.map((rule) => renderDenial(rule, ownerAtStart)).join('\n')
+      : `${ownerAtStart}'s rules refuse this call, so it did not run: ${reason.text}`;
+
+    return withNotice(text, notice);
   }
 
   if (held.success) {
     return withNotice(renderHold(held.data.held), notice);
   }
 
-  return notice === null ? null : withNotice(`Held because ${reason.text}.`, notice);
+  return notice === null ? null : withNotice(`It asks because ${reason.text}.`, notice);
+}
+
+function renderDenial(denied: z.output<typeof DENIED_BY>, ownerAtStart: string): string {
+  const said = `${ownerAtStart}'s rule \`${denied.rule}\` refuses this call, so it did not run`;
+
+  return denied.note === undefined ? `${said}.` : `${said}: ${denied.note}`;
 }
 
 // The notice takes a line of its own, because a refusal's text ends with no full stop.
@@ -58,16 +72,13 @@ function renderHold(held: z.output<typeof HELD>): string {
     .with(
       { by: 'ask-rule' },
       (rule) =>
-        `Held by the rule \`${rule.rule}\`, which asks for calls with the effects ${effects}; an ask rule outranks any allow rule that also matches.`,
+        `It asks because of the rule \`${rule.rule}\`, which asks before calls with the effects ${effects}, even when another rule allows them.`,
     )
     .with(
       { by: 'condition-error' },
       (rule) =>
-        `Held because the condition of the rule \`${rule.rule}\` failed to run, so the call asks. Its effects are ${effects}.`,
+        `It asks because nixie couldn't check the condition of the rule \`${rule.rule}\`. Its effects are ${effects}.`,
     )
-    .with(
-      { by: 'no-rule' },
-      () => `Held because no allow rule matched. The call's effects are ${effects}.`,
-    )
+    .with({ by: 'no-rule' }, () => `It asks because no rule allows it. Its effects are ${effects}.`)
     .exhaustive();
 }

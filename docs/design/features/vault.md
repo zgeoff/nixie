@@ -173,7 +173,7 @@ tapLevels: {
 | ---------------------------------------------------------------------------------------------------------- | ------------------------------- |
 | `vault.list`, `vault.inspect`, `vault.sign-in`, `vault.sign-up`, `vault.change-password`, `vault.add-site` | you, the conversation and tasks |
 | `vault.read-entries`, `vault.add`, `vault.edit`, `vault.forget`, `vault.lock`, `vault.unlock`              | you alone                       |
-| `vault.set-up-lock`, `vault.add-lock-copy`, `vault.replace-recovery-copy`                                  | you alone                       |
+| `vault.read-lock`, `vault.set-up-lock`, `vault.add-lock-copy`, `vault.replace-recovery-copy`               | you alone                       |
 | `vault.add-group`, `vault.remove-group`, `vault.set-default-group`                                         | you alone                       |
 | `secrets.reveal`, which stays with secrets because it shows unlocked values too                            | you alone                       |
 

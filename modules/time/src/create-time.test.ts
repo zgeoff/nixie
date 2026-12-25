@@ -730,7 +730,7 @@ test.each([
     'a schedule with less than 5 minutes between two times',
     'time.repeats',
     { schedule: { repeat: { frequency: 'daily', at: ['09:00', '09:04'] } } },
-    'A schedule fires at most every 5 minutes, and 2 of its next fires lie closer than that. Widen the interval, or drop a time from at.',
+    'Times must come at least 5 minutes apart, and 2 of these are closer. Widen the interval, or drop a time from at.',
   ],
   [
     'a schedule that never comes',
@@ -738,7 +738,7 @@ test.each([
     {
       schedule: { repeat: { frequency: 'yearly', byMonth: [2], byMonthDay: [30], at: ['09:00'] } },
     },
-    'This schedule has no fire in the next 400 days. Check that its days, months and hours leave a time that exists, such as a byMonthDay that its byMonth reaches, and a time in at that lies inside hours.',
+    'No time of this repeat comes in the next 400 days. Check that its days, months and hours leave a time that exists, such as a byMonthDay that its byMonth reaches, and a time in at that lies inside hours.',
   ],
 ] as const)(
   'it refuses to check %s, with what to change, and keeps nothing',
@@ -776,7 +776,7 @@ test.each([
     'a schedule with less than 5 minutes between two times',
     'time.repeats',
     { schedule: { repeat: { frequency: 'daily', at: ['09:00', '09:04'] } } },
-    'A schedule fires at most every 5 minutes, and 2 of its next fires lie closer than that. Widen the interval, or drop a time from at.',
+    'Times must come at least 5 minutes apart, and 2 of these are closer. Widen the interval, or drop a time from at.',
   ],
   [
     'a schedule that never comes',
@@ -784,7 +784,7 @@ test.each([
     {
       schedule: { repeat: { frequency: 'yearly', byMonth: [2], byMonthDay: [30], at: ['09:00'] } },
     },
-    'This schedule has no fire in the next 400 days. Check that its days, months and hours leave a time that exists, such as a byMonthDay that its byMonth reaches, and a time in at that lies inside hours.',
+    'No time of this repeat comes in the next 400 days. Check that its days, months and hours leave a time that exists, such as a byMonthDay that its byMonth reaches, and a time in at that lies inside hours.',
   ],
 ] as const)(
   'it refuses to set %s, with what to change, and keeps the wait as it was',

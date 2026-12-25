@@ -378,7 +378,7 @@ test('it says when a reminder that comes more than a minute late was set for', a
   expect(messages).toStrictEqual([
     {
       id: expect.any(String),
-      words: 'Water the ferns\n\nIt was set for Wed 16 Dec, 20:01, Sydney, and fired 2 h late.',
+      words: 'Water the ferns\n\nIt was set for Wed 16 Dec, 20:01, Sydney, and came 2 h late.',
       dueAtMs: t0 + 60_000,
       wakes: true,
     },
@@ -432,7 +432,7 @@ test('it delivers a reminder once, saying when it was due, after a crash before 
   }).toStrictEqual({
     texts: [
       'Sweep the porch',
-      'Water the ferns\n\nIt was set for Wed 16 Dec, 20:01, Sydney, and fired 2 h late.',
+      'Water the ferns\n\nIt was set for Wed 16 Dec, 20:01, Sydney, and came 2 h late.',
       'Call the plumber',
     ],
     listed: [
@@ -508,6 +508,7 @@ test('it refuses a repeating reminder and arms nothing', async () => {
       {
         path: [],
         message: 'a reminder comes once; drop repeat, and set a trigger for something that repeats',
+        isOwnMessage: true,
         code: 'unrecognized_keys',
       },
     ],
@@ -529,7 +530,12 @@ test('it refuses a reminder with blank text, so none comes', async () => {
   expect(result).toStrictEqual({
     kind: 'invalid',
     issues: [
-      { path: ['text'], message: 'set text to the words the reminder should say', code: 'custom' },
+      {
+        path: ['text'],
+        message: 'set text to the words the reminder should say',
+        isOwnMessage: true,
+        code: 'custom',
+      },
     ],
   });
 
@@ -551,6 +557,7 @@ test.each([
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { kind: 'in-the-past', nowMs: t0 },
+    sentence: 'That time has already passed. Pick a time in the future.',
   });
 
   expect(timers).toStrictEqual([]);
@@ -650,6 +657,7 @@ test('it answers cancel with delivered for a reminder already delivered', async 
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { kind: 'delivered' },
+    sentence: "That reminder already came, so it can't be cancelled.",
   });
 });
 
@@ -665,6 +673,7 @@ test('it answers a second cancel with already-cancelled', async () => {
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { kind: 'already-cancelled' },
+    sentence: 'That reminder is cancelled already.',
   });
 });
 
@@ -702,7 +711,12 @@ test('it asks nobody about a cancel of a reminder already delivered', async () =
   const result = await ctx.owner.act('reminders.cancel', { reminderID: set.reminderID });
 
   expect({ result, judged: ctx.countJudged('reminders.cancel') }).toStrictEqual({
-    result: { kind: 'refused', actionID: expect.any(String), refusal: { kind: 'delivered' } },
+    result: {
+      kind: 'refused',
+      actionID: expect.any(String),
+      refusal: { kind: 'delivered' },
+      sentence: "That reminder already came, so it can't be cancelled.",
+    },
     judged: 0,
   });
 });
@@ -745,6 +759,7 @@ test('it refuses a reschedule to now and keeps the old time', async () => {
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { kind: 'in-the-past', nowMs: t0 },
+    sentence: 'That time has already passed. Pick a time in the future.',
   });
 
   expect(timers).toStrictEqual([expect.objectContaining({ dueAtMs: t0 + 60_000 })]);
@@ -768,6 +783,7 @@ test('it never brings back a delivered reminder on reschedule', async () => {
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { kind: 'delivered' },
+    sentence: "That reminder already came, so it can't move. Set a new one.",
   });
 });
 
@@ -789,6 +805,7 @@ test('it never brings back a cancelled reminder on reschedule', async () => {
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { kind: 'cancelled' },
+    sentence: "That reminder was cancelled, so it can't move. Set a new one.",
   });
 });
 
@@ -819,6 +836,7 @@ test('it answers not-found when an actor that is not the owner cancels the owner
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { kind: 'not-found' },
+    sentence: 'No reminder has that ID.',
   });
 });
 
@@ -954,6 +972,7 @@ test.each([0, -1])('it refuses a reminder due at %d ms with in-the-past', async 
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { kind: 'in-the-past', nowMs: ctx.clock.now() },
+    sentence: 'That time has already passed. Pick a time in the future.',
   });
 });
 
@@ -970,6 +989,7 @@ test('it refuses a reschedule to 0 ms with in-the-past', async () => {
     kind: 'refused',
     actionID: expect.any(String),
     refusal: { kind: 'in-the-past', nowMs: ctx.clock.now() },
+    sentence: 'That time has already passed. Pick a time in the future.',
   });
 });
 

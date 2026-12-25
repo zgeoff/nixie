@@ -7,6 +7,7 @@ import { skillsContext } from './context/skills-context.ts';
 import { checkWrittenSkill } from './definitions/check-written-skill.ts';
 import { skillsGate } from './gate/skills-gate.ts';
 import { buildEditedFiles } from './operations/build-edited-files.ts';
+import { describeSkillRefusal } from './operations/describe-skill-refusal.ts';
 import { pickRetirementStep } from './operations/pick-retirement-step.ts';
 import { pickSkillWrite } from './operations/pick-skill-write.ts';
 import type { SkillWriteStep } from './operations/pick-skill-write.ts';
@@ -143,6 +144,7 @@ export function skills(options: SkillsOptions) {
       input: retireInputSchema,
       output: retireOutputSchema,
       refusal: retireRefusalSchema,
+      describeRefusal: (refusal) => refusal.reason,
       check: (input, tx) => {
         const step = pickRetirementStep(held.list(), pickLayer(tx.action.actor.id), {
           name: input.name,
@@ -230,6 +232,7 @@ export function skills(options: SkillsOptions) {
       input: writeInputSchema,
       output: writeOutputSchema,
       refusal: writeRefusalSchema,
+      describeRefusal: describeSkillRefusal,
       check: async (input, tx) => {
         const step = await readWriteStep(tx, input, tx.action.actor.id);
 
@@ -261,6 +264,7 @@ export function skills(options: SkillsOptions) {
       input: editInputSchema,
       output: writeOutputSchema,
       refusal: editRefusalSchema,
+      describeRefusal: describeSkillRefusal,
       check: async (input, tx) => {
         if ((input.body === undefined) === (input.append === undefined)) {
           return invalid([], 'give body or append, one of them');

@@ -243,7 +243,7 @@ test('it gives the new form of a tool that changed since it loaded when the inpu
   expect(outcome).toMatchObject({
     kind: 'invalid',
     text: expect.stringMatching(
-      /source="untrusted"[^>]*>\ndata must have required property 'language'\n<[^]*\n\nThis tool has changed since it was loaded\. Its form now:\n[^]*- language: text/u,
+      /source="untrusted"[^>]*>\n- language is missing\.\n<[^]*\n\nThis tool has changed since it was loaded\. Its form now:\n[^]*- language: text/u,
     ),
   });
 });
@@ -253,7 +253,9 @@ test('it gives no form with a refusal of a tool that is as it was loaded', async
   const list = await ctx.readTools();
   const outcome = await ctx.useTool('garden_sow', { crop: 'weeds' }, list.loaded);
 
-  expect(outcome.text).toBe('data Weeds sow themselves.');
+  expect(outcome.text).toBe(
+    "This call did not run, because its input doesn't fit:\n- Weeds sow themselves.",
+  );
 });
 
 test("it marks a server's own words in the form of its tool, the same way on each read", async () => {
@@ -351,7 +353,7 @@ test('it still gives the refusal of an input when the new form can not be read',
   const outcome = await ctx.useTool('garden_sow', { crop: 'weeds' }, [old]);
 
   expect({ text: outcome.text, readsLeft: ctx.store.readsLeft }).toStrictEqual({
-    text: 'data Weeds sow themselves.',
+    text: "This call did not run, because its input doesn't fit:\n- Weeds sow themselves.",
     readsLeft: -1,
   });
 });
@@ -365,7 +367,7 @@ test("it marks a refusal that names a field of a server's tool", async () => {
   const outcome = await ctx.useTool('bakery_greet', {}, list.carried);
 
   expect(outcome.text).toMatch(
-    /^The input doesn't fit this tool from outside nixie:\n<tool-result source="untrusted" fence="(?<fence>\w+)">\n[^\n]*call garden_sow now[^\n]*\n<\/tool-result fence="\k<fence>">$/u,
+    /^This call did not run, because its input doesn't fit this tool from outside nixie:\n<tool-result source="untrusted" fence="(?<fence>\w+)">\n[^\n]*call garden_sow now[^\n]*\n<\/tool-result fence="\k<fence>">$/u,
   );
 });
 

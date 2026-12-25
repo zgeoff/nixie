@@ -36,7 +36,7 @@ export async function openPrivateKey(opening: Opening, opener: LockOpener): Prom
 
   const options = pickTapOptions(
     opening.asked,
-    opening.asked.lock.copies.map((copy) => copy.passkeyID),
+    opening.asked.tapKey.copies.map((copy) => copy.passkeyID),
   );
 
   if (options === null) {
@@ -46,7 +46,7 @@ export async function openPrivateKey(opening: Opening, opener: LockOpener): Prom
   }
 
   const answered = await askPasskey(opening.nixie, options, opening.waitForPress);
-  const opened = await openPasskeyCopy(opening.asked.passkeys, opening.asked.lock, answered);
+  const opened = await openPasskeyCopy(opening.asked.passkeys, opening.asked.tapKey, answered);
 
   if (opened.kind === 'closed') {
     throw new LockStepError(describeLockClosed(opened.why));

@@ -29,7 +29,7 @@ export function buildRevokePasskey(
     describeRefusal: (refusal) =>
       refusal.kind === 'not-found'
         ? 'No passkey has that ID.'
-        : `Only this passkey opens ${refusal.neededFor.join(' and ')}, so give another one a copy of the lock's key first.`,
+        : `Only this passkey opens ${refusal.neededFor.join(' and ')}, so give another passkey a copy of the key first.`,
     impact: () => PASSKEY_IMPACT,
     describe: () => ({ sentence: 'Remove a passkey', fields: [] }),
     apply: async (tx, input) => {

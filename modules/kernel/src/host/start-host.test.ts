@@ -215,7 +215,7 @@ test('#act denies when the policy runs past its timeout', async () => {
   expect(result).toStrictEqual({
     kind: 'denied',
     actionID: expect.any(String),
-    reason: { text: 'the policy took longer than 5000 ms', credits: [] },
+    reason: { text: 'the rules took longer than 5000 ms', credits: [] },
   });
 });
 

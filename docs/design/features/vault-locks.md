@@ -59,11 +59,13 @@ await act('vault.replace-recovery-copy', {
   recoveryCopy,
 });
 
-// For the page, through session.readLock(). It is no operation, so no action keeps a copy.
-// secrets.reveal takes a fresh tap too. The page sends it with no `clientActionID`, because nixie
-// keeps no answer that a second try could get.
-await vault.readLock(wired);
-// → { salt, publicKey, publicKeyDigest, copies: [{ passkeyID, copy }], recoveryCopy, recoveryVersion, locked: 2 } or null
+// Yours alone too, and a read, so it takes no tap. lock is secret output, so the log keeps no copy.
+await act('vault.read-lock', {});
+// → { lock: { salt, publicKey, publicKeyDigest, copies: [{ passkeyID, copy }], recoveryCopy, recoveryVersion, locked: 2 } }
+// lock is null until you set up locks
+
+// secrets.reveal takes a fresh tap. The page sends it, and vault.read-lock, with no `clientActionID`,
+// because nixie keeps no answer that a second try could get.
 ```
 
 ### What a tap opens
@@ -82,17 +84,21 @@ const secretsService = secrets.create({ alsoKnown, keyHolder: vault.keyHolder })
 
 // For the web server. For kernel.answer, these are the needs of the card's action.
 const needs = await vault.readLockNeeds(wired, { operation, input });
-// → { salt, copies: [{ passkeyID, copy }], opens: { lockID, sealedKey } | null, for: { actionID } | 'this-call' } or null
+// → { salt, copies: [{ passkeyID, copy }], opens?: { keyID, sealedKey }, for: { actionID } | 'this-call' } or null
+// keyID is the ID of the lock
 
-await vault.runWithTapKey(readPorts, { lockID, key, passkeyID }, needs.for, async (noteAction) => {
+await vault.runWithTapKey(readPorts, { keyID, key, passkeyID }, needs.for, async (noteAction) => {
   const result = await you.act(operation, input, { presence, onStarted: noteAction });
   return isNewAndDone(foundBefore, result); // the web server's one test. false drops the key that this call brought
 });
 // → { kind: 'ran' } or { kind: 'refused' }, for a key that opens nothing of that lock
+
+// For the web server too, when you add a passkey.
+await vault.readLockCopies(wired); // → { salt, copies } or null while no locks are set up
 ```
 
 The browser opens the private half with the passkey, uses it to open the key of that one lock, and
-sends that key beside the tap. `opens` is null for the three operations that change the lock,
+sends that key beside the tap. `opens` is left out for the three operations that change the lock,
 because they open no locked secret.
 
 ### What devices asks
@@ -100,8 +106,8 @@ because they open no locked secret.
 ```ts
 // Each runs in the write that adds or ends the passkey.
 const passkeyHooks = vault.passkeyHooks;
-passkeyHooks.onAdded(wired, { passkeyID, allowedBy, lockCopy });
-// allowedBy: the passkey whose tap allowed it, or null. lockCopy: { publicKeyDigest, copy } | null
+passkeyHooks.onAdded(wired, { passkeyID, allowedBy, keyCopy });
+// allowedBy: the passkey whose tap allowed it, or null. keyCopy: { publicKeyDigest, copy }, or left out
 passkeyHooks.onEnd(wired, passkeyID);
 passkeyHooks.readNeeds(wired, passkeyID); // → ['2 locked secrets']. Anything in it refuses the end
 ```
@@ -250,6 +256,8 @@ types nothing, and the card asks for your passkey again.
 | No stored value of a lock opens without a passkey or the recovery code | `it leaves no key store row that opens the secret without the entry key`                                                                                                                                                                               |
 | A tap's key serves one action                                          | `it gives the key back to the action it was held for and to no other`, `it opens a locked password once for one tap, so a second fill of the attempt asks you`                                                                                         |
 | A stop, a crash and a wait each lose the key                           | `it drops the key of an action that a stop cancelled`, `it asks again after a restart dropped the key of a sign-in that waits`, `it finds no key once the tap lifetime has passed`                                                                     |
+| A locked or signed-out browser reads nothing of your locks             | `it reads your locks for your own open browser alone, and refuses a locked, a signed-out and a read-only one`                                                                                                                                          |
+| Reading your locks leaves no copy in the log                           | `it reads the public half and the encrypted copies of your locks with no tap, and the log keeps nothing of them from the read`                                                                                                                         |
 | A held browser or a stolen session opens nothing                       | `it refuses a reveal of a locked secret without a key`, `it opens nothing with a key whose passkey ended after the tap`                                                                                                                                |
 | The scrub covers a value while it is open                              | `it scrubs an opened password only while it is on the page`                                                                                                                                                                                            |
 | The passkey with the last copy can't be removed unseen                 | `it refuses to remove a passkey that something needs, says what, and ends nothing`, `#readPasskeyNeeds names the last live passkey that opens your locks, also beside one that ended unheard`                                                          |
@@ -273,15 +281,15 @@ types nothing, and the card asks for your passkey again.
 
 ## Contracts shared with other pieces
 
-| Contract                                                              | Owner                                    | Who uses it                                                    |
-| --------------------------------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------- |
-| `readLockNeeds`, `runWithTapKey`, `readLock`                          | the vault                                | [the web server](../core/web-server.md), as its `locks` option |
-| `readAskedAction`, `readActionWork`                                   | the kernel                               | the vault                                                      |
-| `KeyHolder`                                                           | [secrets](../core/secrets.md)            | the vault gives one, and the distribution hands it to secrets  |
-| `passkeyHooks`                                                        | [devices](../core/devices-and-taps.md)   | the vault, joined by the distribution                          |
-| `isPasskeyLive`, `hasPasskeyEnded`                                    | [devices](../core/devices-and-taps.md)   | the vault                                                      |
-| the salt in a passkey's options                                       | the vault gives it, devices passes it on | the browser                                                    |
-| `tapLevels` of the three operations, and of all that opens or unlocks | the distribution's rules                 | the vault decides nothing about consent                        |
+| Contract                                                              | Owner                                    | Who uses it                                                      |
+| --------------------------------------------------------------------- | ---------------------------------------- | ---------------------------------------------------------------- |
+| `readLockNeeds`, `runWithTapKey`, `readLockCopies`                    | the vault                                | [the web server](../core/web-server.md), as its `tapKeys` option |
+| `readAskedAction`, `readActionWork`                                   | the kernel                               | the vault                                                        |
+| `KeyHolder`                                                           | [secrets](../core/secrets.md)            | the vault gives one, and the distribution hands it to secrets    |
+| `passkeyHooks`                                                        | [devices](../core/devices-and-taps.md)   | the vault, joined by the distribution                            |
+| `isPasskeyLive`, `hasPasskeyEnded`                                    | [devices](../core/devices-and-taps.md)   | the vault                                                        |
+| the salt in a passkey's options                                       | the vault gives it, devices passes it on | the browser                                                      |
+| `tapLevels` of the three operations, and of all that opens or unlocks | the distribution's rules                 | the vault decides nothing about consent                          |
 
 ## Designer's calls and assumptions
 

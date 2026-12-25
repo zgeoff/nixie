@@ -1,9 +1,9 @@
-import type { ContractOutputs } from '@heynixie/contract';
+import type { OutputOf } from '@heynixie/contract';
 import type { AskedTap } from '../../system/passkeys/types.ts';
 
-export type LockView = NonNullable<ContractOutputs['session']['readLock']>;
+export type LockView = NonNullable<OutputOf<'vault.read-lock'>['lock']>;
 
-export type LockNeeds = NonNullable<AskedTap['lock']>;
+export type LockNeeds = NonNullable<AskedTap['tapKey']>;
 
 // PKCS8 or key bytes, which their holder overwrites when it is done.
 export type KeyBytes = Uint8Array<ArrayBuffer>;

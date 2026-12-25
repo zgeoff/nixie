@@ -22,6 +22,9 @@ import { transportImplementer } from './transport-implementer.ts';
 import type { HTTPTransport, HTTPTransportOptions, RequestContext, SessionPort } from './types.ts';
 import { writeRequestFailure } from './write-request-failure.ts';
 
+// A page on screen sends this every minute with nobody at it, so it keeps no session alive.
+const SHOW_PATH = '/rpc/live/show';
+
 const procedureMethods: ReadonlySet<string> = new Set(['POST']);
 
 // The HTTP transport over each caller's own capability: the generic wire of act, list and follow, and
@@ -126,7 +129,9 @@ export function createHTTPTransport(ports: HTTPTransportOptions): HTTPTransport 
         return new Response('the client header is missing', { status: 403 });
       }
 
-      const signIn = await readSignIn(request, ports);
+      const use = pathname === SHOW_PATH ? 'open' : 'call';
+
+      const signIn = await readSignIn(request, ports, use);
 
       if (signIn.kind === 'failed') {
         writeCheckFailure(ports.log, signIn);

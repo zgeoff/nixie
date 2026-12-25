@@ -102,26 +102,27 @@ test('it refuses a repeat with no when as a task that is already open', async ()
 
   const kept = 'This task was already there, and it goes on as it was.';
 
+  const capped =
+    'This task was already there, and this call did not change its dollar limit. To change that, stop the task with tasks_stop, then create it again.';
+
   expect({ same, less, more }).toStrictEqual({
     same: {
       kind: 'refused',
       actionID: expect.any(String),
       refusal: { kind: 'already-open', taskID, sentence: kept },
+      sentence: 'This task was already there, so nothing was created.',
     },
     less: {
       kind: 'refused',
       actionID: expect.any(String),
       refusal: { kind: 'already-open', taskID, sentence: kept },
+      sentence: 'This task was already there, so nothing was created.',
     },
     more: {
       kind: 'refused',
       actionID: expect.any(String),
-      refusal: {
-        kind: 'already-open',
-        taskID,
-        sentence:
-          'This task was already there, and this call did not change its dollar limit. To change that, stop the task with tasks_stop, then create it again.',
-      },
+      refusal: { kind: 'already-open', taskID, sentence: capped },
+      sentence: 'This task was already there, so nothing was created.',
     },
   });
 });
@@ -571,7 +572,7 @@ test('it leaves the question of a task that ends itself open, and tells the conv
   }).toStrictEqual({
     state: 'ended',
     asked: [],
-    heard: expect.stringMatching(/"tool":"yard_plant","status":"done"/u),
+    heard: expect.stringMatching(/Your call to yard_plant \(`act_\w+`\) is done\./u),
   });
 });
 
@@ -1124,7 +1125,7 @@ test('it keeps a run open while its question waits, and goes on with the answer'
   }).toStrictEqual({
     waiting: 'running',
     told: expect.stringMatching(
-      /\nAn action settled: \{"actionID":"act_\w+","tool":"yard_plant","status":"done"\}\nApproved by your human, Tue 2 Mar, 18:00, London\.\n"planted peas"\n/u,
+      /\nYour call to yard_plant \(`act_\w+`\) is done\. Your human approved it at Tue 2 Mar, 18:00, London\.\n"planted peas"\n/u,
     ),
     after: expect.objectContaining({ state: 'done', report: 'Sown.' }),
   });
@@ -1327,7 +1328,7 @@ test('it brings the conversation a picture that came after the run ended, which 
     transcripts: [[]],
     after: [[]],
     heard: expect.stringMatching(
-      /\nAn action settled: \{"actionID":"act_\w+","tool":"shed_order","status":"done"\}\nApproved by your human, Tue 2 Mar, 18:00, London\.\n\{"picture":\{"file":"fle_/u,
+      /\nYour call to shed_order \(`act_\w+`\) is done\. Your human approved it at Tue 2 Mar, 18:00, London\.\n\{"picture":\{"file":"fle_/u,
     ),
     bytes: 8,
     looked: expect.objectContaining({

@@ -217,14 +217,14 @@ export interface PasskeyHooks {
   readonly onAdded: WiredPort<[added: PasskeyAddition], void>;
   readonly onEnd: WiredPort<[passkeyID: string], void>;
 
-  // What still needs the passkey, in words for the page, such as 2 locked secrets. Anything in it
+  // What still needs the passkey, in words for the page, such as 2 sealed notes. Anything in it
   // refuses the passkey's removal.
   readonly readNeeds: WiredReadPort<[passkeyID: string], readonly string[]>;
 }
 
-// The new passkey's copy of a key that opens what is locked. The browser made it, and devices only
-// passes it on.
-interface PasskeyLockCopy {
+// The new passkey's copy of a key that others hold. The browser made it, and devices only passes it
+// on.
+interface PasskeyKeyCopy {
   readonly publicKeyDigest: string;
   readonly copy: string;
 }
@@ -234,7 +234,9 @@ export interface PasskeyAddition {
 
   // The passkey whose tap allowed it, or null for a code from the host.
   readonly allowedBy: string | null;
-  readonly lockCopy: PasskeyLockCopy | null;
+
+  // Left out when the browser made none.
+  readonly keyCopy?: PasskeyKeyCopy;
 }
 
 export type CheckedSession =
@@ -383,8 +385,8 @@ interface TapRequest {
 }
 
 interface TapAsk extends TapRequest {
-  // What the passkey derives a key from, in base64url, for an act that opens something locked.
-  readonly salt?: string | null;
+  // What the passkey derives a key from, in base64url, for an act that has to do with a key.
+  readonly salt?: string;
 }
 
 interface GivenTap extends TapRequest {
@@ -443,7 +445,7 @@ interface PasskeyRequest {
   readonly endsOthers: boolean;
 
   // What the new passkey derives a key from, in base64url.
-  readonly salt?: string | null;
+  readonly salt?: string;
 }
 
 type BegunPasskey =
@@ -458,8 +460,8 @@ interface MadePasskey {
   // Null names the passkey after the browser that adds it.
   readonly label: string | null;
 
-  // Left out or null, the passkey opens nothing locked.
-  readonly lockCopy?: PasskeyLockCopy | null;
+  // Left out, the passkey holds no copy of a key.
+  readonly keyCopy?: PasskeyKeyCopy;
 }
 
 export interface PasskeyPort {
@@ -548,7 +550,7 @@ export interface DevicesService extends Service<
 }
 
 // What devices tells of a passkey, in the caller's transaction. createDevices gives these only to a
-// distribution that passes passkeyHooks, so whatever needs them for its locks hears of each passkey too.
+// distribution that passes passkeyHooks, so whatever needs them hears of each passkey too.
 export interface PasskeyReads {
   // Whether nixie holds the passkey and it has not ended.
   readonly isPasskeyLive: WiredReadPort<[passkeyID: string], boolean>;

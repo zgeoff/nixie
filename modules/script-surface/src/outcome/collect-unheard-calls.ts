@@ -24,7 +24,7 @@ export function collectUnheardCalls(
 }
 
 const UNSURE =
-  'the script stopped before it heard more, and part of this may have happened. Look before you do it again';
+  'the script stopped before it heard more, and part of this may have happened. Check before you do it again';
 
 function toUnheardCall(action: EndedAction): UnheardCall {
   const kind = pickKind(action);
