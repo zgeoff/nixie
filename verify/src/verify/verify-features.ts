@@ -82,6 +82,11 @@ export const verifyFeatures = [
     summary: 'Read what tools and models cost, and set an allowance',
     area: 'Work',
   },
+  {
+    name: 'web',
+    summary: 'Set the search key, search the web and read a page',
+    area: 'Work',
+  },
   { name: 'pause', summary: 'Pause nixie from any page, and resume it', area: 'Work' },
   {
     name: 'backups',

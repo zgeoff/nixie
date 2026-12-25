@@ -11,6 +11,7 @@ import { buildPromptReplies } from './build-prompt-replies.ts';
 import { buildRecordingReplies } from './build-recording-replies.ts';
 import { buildReminderReplies } from './build-reminder-replies.ts';
 import { buildSkillReplies } from './build-skill-replies.ts';
+import { buildWebReplies } from './build-web-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
 import { isWorkingLineRequest } from './is-working-line-request.ts';
 import type { ScriptedBody, ScriptedReply } from './types.ts';
@@ -63,6 +64,7 @@ export function buildScriptedReplies(
     ...backup,
     ...codeRun,
     ...(reply.askRecording === undefined ? [] : buildRecordingReplies(reply.askRecording)),
+    ...buildWebReplies(reply),
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
     ...(reply.forget === undefined
       ? []

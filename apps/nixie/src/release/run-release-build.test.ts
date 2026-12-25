@@ -13,7 +13,7 @@ test('it bundles the nixie command, its SQLite worker and its sandbox programs, 
   expect(result).toStrictEqual({
     exitCode: 0,
     stdout:
-      'the release bundle holds main.js, model-guest.js, script-check.js, script-guest.js, sqlite-worker.js, with no test-only source\n',
+      'the release bundle holds main.js, model-guest.js, page-guest.js, script-check.js, script-guest.js, sqlite-worker.js, with no test-only source\n',
     stderr: '',
   });
 });
