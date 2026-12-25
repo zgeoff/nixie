@@ -293,11 +293,7 @@ async function writeRestoredStore(
     // The last close removes the log, so a log left now belongs to another connection, and may
     // hold writes the store file lacks. The swap removes it, which would lose those writes.
     if (files.hasLive && existsSync(`${storePath}-wal`)) {
-      return {
-        kind: 'refused',
-        reason: 'store-open',
-        detail: `another process has ${request.dataPath} open; close it, then run the restore again`,
-      };
+      return buildOpenRefusal(request.dataPath);
     }
 
     const joined = await steps.restoreCopy({
@@ -364,6 +360,11 @@ async function writeLiveKeys(
     log: request.log,
   });
 
+  // The restore holds the writer lock, so the lock is another program's, on the store's own file.
+  if (opened.kind === 'locked') {
+    return buildOpenRefusal(request.dataPath);
+  }
+
   if (opened.kind !== 'opened') {
     const detail =
       opened.kind === 'unreadable'
@@ -394,6 +395,14 @@ async function writeLiveKeys(
   } finally {
     await opened.store.close();
   }
+}
+
+function buildOpenRefusal(dataPath: string): Refused {
+  return {
+    kind: 'refused',
+    reason: 'store-open',
+    detail: `another process has ${dataPath} open; close it, then run the restore again`,
+  };
 }
 
 type RestoreRefusal = Extract<Awaited<ReturnType<typeof restoreStoreCopy>>, { kind: 'refused' }>;

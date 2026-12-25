@@ -1096,6 +1096,24 @@ test('it refuses while another process has the store open, and keeps the log tha
   expect(isLateErased).toBe(false);
 });
 
+test('it refuses while the store is not a database, and says how to restore without its keys', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  writeFileSync(ctx.dataPath, 'these bytes are not a database file, only plain text');
+
+  const ended = await ctx.restore('saved');
+
+  expect({ ended, line: ctx.lines.at(-1), leftovers: ctx.readLeftovers() }).toStrictEqual({
+    ended: 'refused',
+    line: expect.stringMatching(
+      /^refused store-unreadable: .*; move it aside to restore with the backup's own keys$/u,
+    ),
+    leftovers: [],
+  });
+});
+
 test('it refuses a backup that was cut before it was whole', async () => {
   const ctx = setupTest();
 
