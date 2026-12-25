@@ -83,7 +83,7 @@ type LockEvents = {
 - Input that names an older lock, or that comes after the deadline, changes nothing.
 - `canRunLocked` is always true for `devices.read-lock`, `devices.lock` and `devices.sign-out`, and
   otherwise reads the `whileLocked` option. The web server and the guard both ask it. The standard
-  distribution passes one operation there, `calls.hang-up` after an idle lock.
+  distribution passes one operation in `whileLocked`: `calls.hang-up`, after an idle lock.
 - A locked browser can lock again, so a lock that you pressed offline still cancels an unlock on its
   way.
 - The lock number goes up by one at each lock you press, each unlock and each change of the idle
