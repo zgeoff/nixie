@@ -475,6 +475,8 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
   go. The import is then to leave behind an entry that v1 marked to ask and a profile that nothing
   in v1 named, and name each in its report.
 - **The small role in use.** No feature asks the small model.
-- **The end of `readWaiting`.** Nothing reads it, and no design needs it, so it is to go. A key's
-  last day shows on the page. A sign-in that ended shows there and in the thread that waits.
+- **The end of the read in `readWaiting`.** Nothing calls `readWaiting.read`, and no design needs
+  it, so it is to go. Its `wakesOn` stays, because `buildAgentModel` uses it to tell a waiting turn
+  of a new key at once. A key's last day shows on the page. A sign-in that ended shows there and in
+  the thread that waits.
 - **The check of OpenRouter's models.** Nobody has recorded a tool use and its result on each one.

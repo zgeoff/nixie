@@ -56,8 +56,8 @@ startWeb({
 
 ```ts
 // A module writes its feature's name, as in WebModule<'files'>. The type then refuses another
-// feature's name in each field that holds names. needs, erasingOperations, programOperations and each
-// forget take only its own, and watches and subjects.types take core's too. A list of modules is of
+// feature's name in the fields named here. erasingOperations, programOperations and each forget take
+// only its own names. needs, watches and subjects.types take core's too. A list of modules is of
 // WebModule<string>.
 interface WebModule<Feature extends string> {
   // …existing fields
