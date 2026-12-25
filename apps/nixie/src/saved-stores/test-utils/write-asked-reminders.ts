@@ -3,7 +3,7 @@ import { HOUR_MS, STORY_START_MS } from './constants.ts';
 import type { StoryNixie } from './types.ts';
 
 interface AskedReminder {
-  readonly text: string;
+  readonly note: string;
 
   // Until the reminder is due, which is also how long its question waits.
   readonly hours: number;
@@ -29,8 +29,9 @@ export async function writeAskedReminders(
         ...reminders.map((reminder) => ({
           name: 'reminders_set',
           input: {
-            text: reminder.text,
-            dueAtMs: new Date(STORY_START_MS + reminder.hours * HOUR_MS).toISOString(),
+            name: 'Garden',
+            note: reminder.note,
+            when: { at: new Date(STORY_START_MS + reminder.hours * HOUR_MS).toISOString() },
           },
         })),
         ...others,

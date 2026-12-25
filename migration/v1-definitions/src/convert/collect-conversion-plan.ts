@@ -2,6 +2,7 @@ import type { ConversionItem } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
 import { RETIRED_NAMES } from '../constants.ts';
 import type { ConversionAct, ConversionPlan } from '../types.ts';
+import { buildUncoveredItems } from './build-uncovered-items.ts';
 import { rewriteCoveredTools } from './rewrite-covered-tools.ts';
 import { rewriteRetiredSlots } from './rewrite-retired-slots.ts';
 
@@ -223,18 +224,15 @@ function collectSkillActs(
     ? listed.filter((name): name is string => typeof name === 'string' && name.includes(':'))
     : [];
 
-  const taskUsers = collectTaskSkillUsers(texts);
+  const collected = names.map((name) => {
+    const written = collectSkillAct(name, folders.get(name) ?? new Map());
+    const isOff = written.acts.length > 0 && !isListedFor(name);
 
-  const collected = names.map((name) =>
-    isListedFor(name)
-      ? collectSkillAct(name, folders.get(name) ?? new Map())
-      : {
-          acts: [],
-          unrepresentable: [
-            { what: `skill ${name}`, detail: pickUnlistedSkillDetail(taskUsers.get(name) ?? []) },
-          ],
-        },
-  );
+    return {
+      acts: isOff ? [...written.acts, buildSwitchOff(name)] : written.acts,
+      unrepresentable: written.unrepresentable,
+    };
+  });
 
   return {
     acts: collected.flatMap((item) => item.acts),
@@ -272,45 +270,6 @@ function collectSkillFolders(
   return folders;
 }
 
-const TASK_DEFINITION = /^tasks\/(?<task>[^/]+)\/task\.yaml$/u;
-
-// The v1 tasks that name each skill in the skills list of their task.yaml, by skill name.
-function collectTaskSkillUsers(
-  texts: ReadonlyMap<string, string | null>,
-): ReadonlyMap<string, readonly string[]> {
-  const users = new Map<string, string[]>();
-
-  for (const [path, text] of [...texts].toSorted(([left], [right]) => (left < right ? -1 : 1))) {
-    const task = TASK_DEFINITION.exec(path)?.groups?.['task'];
-
-    if (task === undefined || text === null) {
-      continue;
-    }
-
-    for (const name of pickTaskSkills(text)) {
-      users.set(name, [...(users.get(name) ?? []), task]);
-    }
-  }
-
-  return users;
-}
-
-function pickTaskSkills(text: string): readonly string[] {
-  let parsed: unknown;
-
-  try {
-    parsed = Bun.YAML.parse(text);
-  } catch {
-    return [];
-  }
-
-  const listed = isRecord(parsed) ? parsed['skills'] : null;
-
-  return Array.isArray(listed)
-    ? [...new Set(listed.filter((name): name is string => typeof name === 'string'))]
-    : [];
-}
-
 function collectSkillAct(name: string, folder: ReadonlyMap<string, string | null>): Collected {
   const what = `skill ${name}`;
   const binary = [...folder].find(([, text]) => text === null);
@@ -335,15 +294,15 @@ function collectSkillAct(name: string, folder: ReadonlyMap<string, string | null
 
   return {
     acts: [{ what, operation: 'skills.write', input: { name, files } }],
-    unrepresentable: rewritten.dropped.map((tool) => ({
-      what: `${what} covered tool ${tool}`,
-      detail: 'this release has no tool for it, so the skill shows before no call of it',
-    })),
+    unrepresentable: buildUncoveredItems(name, rewritten.dropped),
   };
 }
 
-function pickUnlistedSkillDetail(tasks: readonly string[]): string {
-  return tasks.length === 0
-    ? "v1 kept it out of the conversation's skills in nixie.yaml, and this release gives the assistant every skill of yours, so the import leaves it out"
-    : `v1 kept it out of the conversation's skills in nixie.yaml but the v1 tasks ${tasks.join(', ')} name it, and this release gives the assistant every skill of yours, so the import leaves it out and those tasks lose it`;
+// v1 kept the skill out of the conversation, and gave it only to a task that names it.
+function buildSwitchOff(name: string): ConversionAct {
+  return {
+    what: `skill ${name} switched off`,
+    operation: 'skills.switch',
+    input: { name, isOn: false },
+  };
 }
