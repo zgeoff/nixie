@@ -2,6 +2,8 @@ import type { ScriptedReply } from './types.ts';
 
 // The scripted tools that no transcript holds until a search loads them.
 const WAITING_TOOLS: ReadonlySet<string> = new Set([
+  'calls_brief',
+  'calls_ring',
   'code_run',
   'files_send',
   'instructions_edit',

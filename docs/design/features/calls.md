@@ -372,7 +372,8 @@ const sound: LiveConnection = {
 };
 // bytes: 24 kHz mono 16-bit sound, both ways, in frames of 20 ms
 // text from the browser: overlap, quiet, drained:<reply>
-// text to the browser: ready, heard, response:<reply>, finished:<reply>, retry, retry:cancel, retry:commit
+// text to the browser: ready, heard, response:<reply>, finished:<reply>, retry, retry:cancel, retry:commit,
+// and reconnecting, once the speech service dropped and until the next ready
 ```
 
 - A `tabID` is a random ID that a tab keeps in memory. The one that started or answered the call is

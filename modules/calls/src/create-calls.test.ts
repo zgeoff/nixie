@@ -213,6 +213,17 @@ test('it ends a call that has no room for its first minute, and says why', async
   });
 });
 
+test('it tells the browser that the speech service dropped', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  live.session.drop();
+
+  await ctx.settle();
+
+  expect(live.browser.sent).toContain('reconnecting');
+});
+
 test('it opens another session every 2 seconds and says the reconnect line', async () => {
   const ctx = await setupTest();
   const live = await ctx.startLive();

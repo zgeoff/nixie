@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import type { WaitClock } from '../types.ts';
 import { addToolSearches } from './add-tool-searches.ts';
+import { buildCallReplies } from './build-call-replies.ts';
 import { buildCodeReplies } from './build-code-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
@@ -54,6 +55,7 @@ export function buildScriptedReplies(
     ...promptAppend,
     ...skillRead,
     ...codeRun,
+    ...buildCallReplies(reply),
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
     {
       text: reply.text,

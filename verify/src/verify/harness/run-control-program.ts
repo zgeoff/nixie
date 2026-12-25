@@ -8,6 +8,7 @@ import type { NixieRunner } from './create-nixie-runner.ts';
 import { serveControl } from './serve-control.ts';
 import { startModelAPI } from './start-model-api.ts';
 import { startSignInAPI } from './start-sign-in-api.ts';
+import { startSpeechAPI } from './start-speech-api.ts';
 import { superviseNixie } from './supervise-nixie.ts';
 import type { ModelKind, RouteHandler } from './types.ts';
 import { writeRecordLines } from './write-record-lines.ts';
@@ -96,6 +97,10 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(() => signIn?.stop());
 
+  const speech = options.realModelURL === null ? startSpeechAPI() : null;
+
+  stack.defer(() => speech?.stop());
+
   const nixie = await createNixieRunner({
     cliPath: options.cliPath,
     env: {
@@ -104,12 +109,13 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       NIXIE_LOCAL_ORIGINS: new URL(model.url).origin,
     },
     standIns:
-      signIn === null
+      signIn === null || speech === null
         ? {}
         : {
             'https://auth.openai.com': signIn.url,
             'https://chatgpt.com': signIn.url,
             'https://openrouter.ai': model.url,
+            'https://api.grok.com': speech.url,
           },
     port: options.nixiePort,
     model: firstModel,
@@ -204,6 +210,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       nixie,
       model,
       signIn,
+      speech,
       log,
       commit: options.commit,
       isNixieRunning: () => running.isRunning,

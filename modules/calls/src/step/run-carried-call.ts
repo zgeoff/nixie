@@ -106,6 +106,11 @@ export async function runCarriedCall(
         return;
       }
 
+      if (ended === 'speech-gone') {
+        // The browser is still here, and would go on as if you were heard.
+        browser.socket.send('reconnecting');
+      }
+
       if (ended !== 'speech-gone' || clock.now() - sinceMs >= WORKED_MS) {
         untilMs = null;
       }
