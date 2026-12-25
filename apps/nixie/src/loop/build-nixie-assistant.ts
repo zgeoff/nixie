@@ -170,7 +170,12 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     onUnused: (prompts) => {
       logUnusedPrompts(needs.log, prompts);
     },
-    prompts: { compaction: COMPACTION_PROMPT },
+    prompts: {
+      compaction: {
+        ...COMPACTION_PROMPT,
+        about: 'the instruction that shortens a long conversation',
+      },
+    },
   });
 
   const renderCompaction = (
@@ -206,6 +211,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
       return Promise.resolve(whole);
     },
+    readPersona: instructing.readPersona,
     renderCompaction,
     ownerName,
     readZone,

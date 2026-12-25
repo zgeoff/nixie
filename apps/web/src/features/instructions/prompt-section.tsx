@@ -138,7 +138,7 @@ function SafetyNote(props: SafetyNoteProps): ReactNode {
     ))
     .with('left-out', () => (
       <p role="note">
-        Your layout leaves out the safety part, which keeps text from outside from steering the
+        Your changes leave out the safety part, which keeps text from outside from steering the
         assistant.
       </p>
     ))
