@@ -8,6 +8,7 @@ import { timers } from '@heynixie/timers';
 import { z } from 'zod';
 import { makeAccountCaller } from './accounts/make-account-caller.ts';
 import { makeAccountNews } from './accounts/make-account-news.ts';
+import { makePatientCaller } from './accounts/make-patient-caller.ts';
 import type { AccountMemory, NewsDesk } from './accounts/types.ts';
 import { writeChangedSignIn } from './accounts/write-changed-sign-in.ts';
 import { writeDueNews } from './accounts/write-due-news.ts';
@@ -145,9 +146,12 @@ export function createGoogle(options: GoogleOptions) {
   const signIns = kit.uses.accounts;
   const callAccount = makeAccountCaller({ signIns, memory });
 
+  // Whoever uses a tool waits for it. A worker waits longer after a failure, by itself.
+  const callForTool = makePatientCaller(callAccount, options.clock);
+
   const mail = buildGmailOperations({
     options,
-    callAccount,
+    callAccount: callForTool,
     files: kit.uses.files,
     triggers: kit.uses.triggers,
     html: reader === null || html === null ? null : { reader, sandboxes: html },
@@ -179,10 +183,10 @@ export function createGoogle(options: GoogleOptions) {
       ),
       'google.read-status': kit.operation(buildReadStatus(options)),
       ...gmail,
-      ...buildCalendarOperations({ ownerName: options.ownerName, callAccount }),
+      ...buildCalendarOperations({ ownerName: options.ownerName, callAccount: callForTool }),
       ...buildDriveOperations({
         ownerName: options.ownerName,
-        callAccount,
+        callAccount: callForTool,
         files: kit.uses.files,
       }),
     },

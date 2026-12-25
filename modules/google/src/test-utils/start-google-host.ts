@@ -1,8 +1,21 @@
 import { onTestFinished } from 'bun:test';
 import { files } from '@heynixie/files';
 import { createOutsideStorage } from '@heynixie/files/test-utils';
-import type { ActionResult, Actor, Impact, Policy, SubjectRef, UseLimit } from '@heynixie/kernel';
-import { buildSubjectsService, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
+import type {
+  ActionResult,
+  Actor,
+  Clock,
+  Impact,
+  Policy,
+  SubjectRef,
+  UseLimit,
+} from '@heynixie/kernel';
+import {
+  buildSubjectsService,
+  manualClock,
+  startTestHost,
+  waitForQuiet,
+} from '@heynixie/kernel/test-utils';
 import { sandboxes } from '@heynixie/sandboxes';
 import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { secrets, withSecrets } from '@heynixie/secrets';
@@ -75,11 +88,18 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
   const runtime = createFakeRuntime();
   const outside = createOutsideStorage();
 
+  // The host makes its clock, and the feature that reads it is built first.
+  const running: { clock: Clock } = { clock: manualClock(0) };
+
   const options: GoogleOptions = {
     ...buildGmailOptions(gmail),
     news: { threadID: 'home' },
     runType: RUN_TYPE,
     ownerName: 'Wren',
+    clock: {
+      now: () => running.clock.now(),
+      sleep: (durationMs, signal) => running.clock.sleep(durationMs, signal),
+    },
     readZone: () => Promise.resolve('Pacific/Auckland'),
     returnURL: 'https://nixie.example.org/sign-in/return',
     breakNoticeMs: 2 * DAY_MS,
@@ -194,6 +214,7 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
     workers: 'running',
   });
 
+  running.clock = testHost.clock;
   google.gmail.settings.nowMs = () => testHost.clock.now();
 
   const now = { host: testHost, parts: first };

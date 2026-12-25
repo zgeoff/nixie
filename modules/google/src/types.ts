@@ -1,4 +1,11 @@
-import type { ActionID, ActionOrigin, SubjectID, WiredPort, WiredReadPort } from '@heynixie/kernel';
+import type {
+  ActionID,
+  ActionOrigin,
+  Clock,
+  SubjectID,
+  WiredPort,
+  WiredReadPort,
+} from '@heynixie/kernel';
 import type { PageReader } from '@heynixie/page-text';
 import type { ChangedSignIn, SecretHandle, SignInHandle } from '@heynixie/secrets';
 import type { PERMISSIONS } from './constants.ts';
@@ -13,6 +20,9 @@ export interface GoogleOptions {
 
   // The user's configured name.
   readonly ownerName: string;
+
+  // The host's own clock, which a read waits on before it goes out again.
+  readonly clock: Clock;
 
   // The user's time zone, which a card shows each time in.
   readonly readZone: WiredReadPort<[], string>;
