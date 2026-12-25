@@ -2,7 +2,8 @@ import type { WriteTx } from '@heynixie/kernel';
 import { PLACE_SUBJECT_TYPE } from '../constants.ts';
 import type { PlaceLevel, PlacesScope } from '../types.ts';
 
-// Turns an entry known or blocked. Each card about the entry was drawn for its old level, so it closes.
+// Turns an entry known or blocked. Each card that acts on the entry itself, such as one that lifts its
+// block, was drawn for its old level, so it closes. A proposal stays open, and is drawn again.
 export async function writeLevel(
   tx: WriteTx<PlacesScope>,
   placeID: string,
