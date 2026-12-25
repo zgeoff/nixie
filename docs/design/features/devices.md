@@ -60,7 +60,7 @@ Everything else stays as in v1. These are easy to overlook:
 - A call keeps playing when the browser locks by itself.
 - A message keeps the name that its browser had when you sent it.
 - Two browsers with the same name also show the start of their session ID, which `nixie sessions`
-  prints whole. v1 shows a short ID, and in v2 a feature never sees one.
+  prints whole. v1 shows a short ID, and in v2 a feature doesn't handle them.
 
 ## The detail a builder needs
 
