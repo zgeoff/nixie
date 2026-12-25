@@ -17,6 +17,7 @@ import type {
   UntypedCapability,
 } from '@heynixie/kernel';
 import { startManualHost, waitForQuiet } from '@heynixie/kernel/test-utils';
+import type { FastmailMailbox } from '@heynixie/mailhost-fastmail/test-utils';
 import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
@@ -44,6 +45,9 @@ interface StoredNixiePlan {
 
   // Holds the sandboxes, which outlive a restart.
   readonly runtime: NixieRuntime;
+
+  // The mailbox at the mail service, which outlives a restart too.
+  readonly mailbox: FastmailMailbox;
 
   // The folder nixie shares with the backup job, which outlives a restart too.
   readonly staging: BackupStaging;
@@ -147,10 +151,18 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       },
       network: {
         localOrigins: new Set(),
-        fetch: async (pass, url) => {
-          checkNetworkPass(pass, url);
+        fetch: async (pass, url, init) => {
+          const checked = checkNetworkPass(pass, url);
 
-          const reply = await answerStoryRequest(url);
+          const signals = [checked.signal, init?.signal].filter(
+            (signal) => signal instanceof AbortSignal,
+          );
+
+          const request = new Request(url, { ...init, signal: AbortSignal.any(signals) });
+
+          const reply = await answerStoryRequest(request, plan.mailbox);
+
+          checked.noteHeard();
 
           return reply;
         },

@@ -16,8 +16,9 @@ for the places they know.
   before they approve.
 - own: the user's own addresses and numbers stand above the rest, with no buttons. Can't be driven:
   no feature of nixie has an account or a number yet.
-- card-choice: a card about one place offers to mark it known. Can't be driven: no feature of nixie
-  reaches a place outside it yet.
+- card-choice: on a card about one place, the user can mark the place known, and nixie then does
+  what the card asked for. To see such a card, send a mail to an unknown address as the
+  [mail map](feature-mail.md) says.
 - closed: while the assistant acts in a browser, the page says so and takes no change. Can't be
   driven: nixie drives no browser yet.
 

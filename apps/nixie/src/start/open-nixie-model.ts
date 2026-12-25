@@ -1,4 +1,5 @@
 import { createDeploymentProvider, createSandboxHarness } from '@heynixie/model-provider';
+import { createPageReader } from '@heynixie/page-reader';
 import type { PinnedImage } from '@heynixie/sandbox-imp';
 import { createScriptProcess } from '@heynixie/script-process';
 import { systemClock } from '@zgeoff/std';
@@ -15,9 +16,9 @@ export interface NixieSandboxImages {
   readonly code: PinnedImage | null;
 }
 
-// The programs that nixie runs in sandboxes: one sends each request to the model, and one replays the
-// scripts that the model writes.
-export type GuestProgram = 'model-guest' | 'script-guest';
+// The programs that nixie runs in sandboxes: one sends each request to the model, one replays the
+// scripts that the model writes, and one reads the text of a web page.
+export type GuestProgram = 'model-guest' | 'script-guest' | 'page-guest';
 
 export interface NixieModelPorts {
   // Opens the one runtime that nixie's sandboxes run on, which holds each image under its name once
@@ -40,7 +41,7 @@ export interface NixieModelPorts {
 export async function openNixieModel(
   settings: NixieModelSettings,
   ports: NixieModelPorts,
-): Promise<Pick<NixieHostDeps, 'model' | 'code' | 'scripts'>> {
+): Promise<Pick<NixieHostDeps, 'model' | 'code' | 'scripts' | 'pages'>> {
   const images: NixieSandboxImages = {
     model: toPinnedImage('nixie-model-guest', settings.image),
     code: settings.codeImage === null ? null : toPinnedImage('nixie-code', settings.codeImage),
@@ -49,6 +50,7 @@ export async function openNixieModel(
   // read first, so a build without one fails before nixie reaches the sandbox runtime
   const guestScript = await ports.readGuestScript('model-guest');
   const scriptProgram = await ports.readGuestScript('script-guest');
+  const pageProgram = await ports.readGuestScript('page-guest');
   const runtime = await ports.openRuntime(settings, images, ports.mounted);
 
   // A test's clock can jump hours ahead, and a request to the provider still takes real time.
@@ -79,6 +81,10 @@ export async function openNixieModel(
         guestScript: scriptProgram,
         clock: systemClock,
       }),
+    },
+    pages: {
+      runtime,
+      reader: createPageReader({ image: images.model.name, guestScript: pageProgram }),
     },
     ...(images.code === null ? {} : { code: { runtime, image: images.code.name } }),
   };

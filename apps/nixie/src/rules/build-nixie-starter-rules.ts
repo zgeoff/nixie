@@ -107,5 +107,14 @@ export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
       impact: { destinations: 'none' },
       note: 'Linking and retiring a note never asks.',
     },
+    {
+      name: 'allow-sends-to-known',
+      ruling: 'allow',
+      effects: ['mail.send'],
+      impact: {
+        destinations: [{ kind: 'address', in: ['@known', '@owner', '@assistant'] }],
+      },
+      note: 'A send goes at once when you know everyone it goes to. Any other asks, a reply included.',
+    },
   ];
 }

@@ -23,6 +23,7 @@ import { buildNixiePlaces } from '../places/build-nixie-places.ts';
 import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
 import type { NixieRuntime } from '../types.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
+import { buildNixieMail } from './build-nixie-mail.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
@@ -104,10 +105,11 @@ export function buildNixieFeatures(
 
   const searching = buildNixieSearch(parts.encoder ?? null, parts.ownerName ?? null, log);
   const places = buildNixiePlaces(actors);
+  const mail = buildNixieMail(actors, parts, places.lists['@owner']);
 
   const ruling = createRules({
     maxMandateHours: MAX_MANDATE_HOURS,
-    placeLists: places.lists,
+    placeLists: { ...places.lists, '@assistant': mail.isOwnAddress },
     cardOffers: places.readOffers,
     suggest: SUGGEST_RULES,
     news: { threadID: CONVERSATION_THREAD_ID },
@@ -194,6 +196,7 @@ export function buildNixieFeatures(
     features: [
       ruling.feature,
       places.feature,
+      mail.feature,
       modelChoice.feature,
       logExport,
       health.feature,
@@ -213,18 +216,21 @@ export function buildNixieFeatures(
   };
 }
 
-// The one service runs the sandboxes of the model, of its code and of its scripts, so all name one
-// runtime.
+// The one service runs the sandboxes of the model, of its code, of its scripts and of the pages it
+// reads, so all name one runtime.
 function pickSandboxRuntime(
-  parts: Pick<NixieParts, 'model' | 'code' | 'scripts'>,
+  parts: Pick<NixieParts, 'model' | 'code' | 'scripts' | 'pages'>,
 ): NixieRuntime | null {
-  const named = [parts.model?.sandboxes, parts.code, parts.scripts].flatMap((user) =>
+  const named = [parts.model?.sandboxes, parts.code, parts.scripts, parts.pages].flatMap((user) =>
     user === undefined ? [] : [user.runtime],
   );
 
   const runtimes = new Set(named);
 
-  invariant(runtimes.size <= 1, 'the model, its code and its scripts run on one sandbox runtime');
+  invariant(
+    runtimes.size <= 1,
+    'the model, its code, its scripts and its pages run on one sandbox runtime',
+  );
 
   return named[0] ?? null;
 }

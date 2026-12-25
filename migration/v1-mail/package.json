@@ -1,0 +1,28 @@
+{
+  "name": "@heynixie/v1-mail",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the import extension for the mail that v1's mailbox received and sent",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/events": "workspace:*",
+    "@heynixie/files": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/mail": "workspace:*",
+    "@heynixie/storage": "workspace:*",
+    "@heynixie/v1-import": "workspace:*",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/mail-text": "workspace:*",
+    "@heynixie/sandboxes": "workspace:*",
+    "@heynixie/secrets": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "@zgeoff/testing": "catalog:"
+  }
+}

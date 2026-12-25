@@ -1,0 +1,1138 @@
+import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { startMailHost } from './test-utils/start-mail-host.ts';
+
+test('it sends a mail from the connected address, and returns its ID, its thread and its wait', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const sent = await ctx.actInHome('mail.send', {
+    to: ['Sam@Example.org'],
+    subject: 'Saturday at 10',
+    text: 'Does 10 suit you?',
+  });
+
+  expect({ sent, taken: ctx.service.sent.map((taken) => taken.mail) }).toMatchObject({
+    sent: {
+      kind: 'done',
+      value: {
+        mailID: expect.any(String),
+        threadID: expect.any(String),
+        replyTriggerID: expect.any(String),
+        replyWakesUntilMs: ctx.clock.now() + 7 * 24 * 3_600_000,
+      },
+    },
+    taken: [
+      {
+        from: 'nixie@mail.example',
+        to: ['sam@example.org'],
+        subject: 'Saturday at 10',
+        text: 'Does 10 suit you?',
+      },
+    ],
+  });
+});
+
+test('it wakes the conversation that sent a mail when the reply comes, with who wrote and the subject', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  await ctx.actInHome('mail.send', {
+    to: ['sam@example.org'],
+    subject: 'Saturday at 10',
+    text: 'Does 10 suit you?',
+  });
+
+  const inReplyTo = ctx.service.sent[0]?.messageID;
+
+  invariant(inReplyTo !== undefined, 'the mail went out');
+
+  ctx.deliver({ inReplyTo, subject: 'Re: Saturday at 10', from: 'Sam <sam@example.org>' });
+  ctx.deliver({ messageID: 'other@example.org', subject: 'Something else' });
+
+  await ctx.advance(20_000);
+
+  expect(ctx.state.seen).toStrictEqual([
+    [
+      expect.stringMatching(
+        /^mail\.arrived: \{"mailID":"[^"]+","threadID":"[^"]+","from":"sam@example\.org","subject":"Re: Saturday at 10"\}$/u,
+      ),
+    ],
+  ]);
+});
+
+test('it wakes for a reply that came before nixie recorded that the mail went', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  ctx.service.answers.sends = 'taken-in-silence';
+
+  const sending = ctx.actInHome('mail.send', {
+    to: ['sam@example.org'],
+    subject: 'Saturday at 10',
+    text: 'Does 10 suit you?',
+  });
+
+  await ctx.advance(1000);
+
+  const inReplyTo = ctx.service.sent[0]?.messageID;
+
+  invariant(inReplyTo !== undefined, 'the service took the mail');
+
+  ctx.deliver({ inReplyTo });
+
+  await ctx.advance(80_000);
+
+  const heard = await sending;
+
+  expect({ heard: heard.kind, turns: ctx.state.seen.length }).toStrictEqual({
+    heard: 'done',
+    turns: 1,
+  });
+});
+
+test('it sends a mail once, and wakes for its reply, when nixie dies after the service took it', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const crashed: { next?: Promise<void> } = {};
+
+  ctx.service.answers.onTaken = () => {
+    delete ctx.service.answers.onTaken;
+    crashed.next = ctx.crash();
+  };
+
+  void ctx.actInHome('mail.send', {
+    to: ['sam@example.org'],
+    subject: 'Saturday at 10',
+    text: 'Does 10 suit you?',
+  });
+
+  await ctx.advance(1000);
+
+  await crashed.next;
+
+  await ctx.advance(80_000);
+
+  const inReplyTo = ctx.service.sent[0]?.messageID;
+
+  invariant(inReplyTo !== undefined, 'the service took the mail');
+
+  ctx.deliver({ inReplyTo, subject: 'Re: Saturday at 10' });
+
+  await ctx.advance(20_000);
+
+  const cards = await ctx.readCards();
+
+  expect({
+    sent: ctx.service.sent.length,
+    cards: cards.length,
+    woke: ctx.state.seen.flat().filter((text) => text.includes('Re: Saturday at 10')).length,
+  }).toStrictEqual({ sent: 1, cards: 0, woke: 1 });
+});
+
+test('it wakes nobody for a reply that comes after the time that the mail named', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  await ctx.actInHome('mail.send', {
+    to: ['sam@example.org'],
+    subject: 'Saturday at 10',
+    text: 'Does 10 suit you?',
+    replyWake: '1h',
+  });
+
+  const inReplyTo = ctx.service.sent[0]?.messageID;
+
+  invariant(inReplyTo !== undefined, 'the mail went out');
+
+  await ctx.advance(2 * 3_600_000, 60_000);
+
+  ctx.deliver({ inReplyTo });
+
+  await ctx.advance(20_000);
+
+  expect(ctx.state.seen).toStrictEqual([]);
+});
+
+test('it sets no wait for a mail whose sender wants no wake', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const sent = await ctx.actInHome('mail.send', {
+    to: ['sam@example.org'],
+    subject: 'Saturday at 10',
+    text: 'No answer needed.',
+    replyWake: 'off',
+  });
+
+  expect(sent).toMatchObject({
+    kind: 'done',
+    value: { replyTriggerID: null, replyWakesUntilMs: null },
+  });
+});
+
+test.each([
+  ['an address with a name', { to: ['Sam <sam@example.org>'] }],
+  ['an address with a comma', { to: ['sam@example.org,eve@example.org'] }],
+  ['an address with a line break', { to: ['sam@example.org\r\nBcc: eve@example.org'] }],
+  ['an address with a hidden sign', { to: ['sam@exam\u{200B}ple.org'] }],
+  ['an address in wide letters', { to: ['ｓam@example.org'] }],
+  ['a quoted address', { to: ['"sam"@example.org'] }],
+  ['no address', { to: [] }],
+  ['21 addresses', { to: Array.from({ length: 21 }, (_, index) => `a${String(index)}@b.example`) }],
+  ['a subject with a line break', { subject: 'Hi\r\nBcc: eve@example.org' }],
+  ['a text with no word in it', { text: ' \n' }],
+  ['a wake of 0 minutes', { replyWake: '0m' }],
+])('it refuses %s before any card, and sends nothing', async (_name, wrong) => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  ctx.state.asksFirst = true;
+
+  const refused = await ctx.act('mail.send', {
+    to: ['sam@example.org'],
+    subject: 'Saturday',
+    text: 'Hi',
+    ...wrong,
+  });
+
+  const cards = await ctx.readCards();
+
+  expect({ kind: refused.kind, cards, sent: ctx.service.sent }).toStrictEqual({
+    kind: 'invalid',
+    cards: [],
+    sent: [],
+  });
+});
+
+test('it refuses to send, before any card, while no mailbox is connected', async () => {
+  const ctx = await startMailHost();
+
+  ctx.state.asksFirst = true;
+
+  const refused = await ctx.act('mail.send', {
+    to: ['sam@example.org'],
+    subject: 'Saturday',
+    text: 'Hi',
+  });
+
+  const cards = await ctx.readCards();
+
+  expect({ refused, cards }).toMatchObject({
+    refused: { kind: 'refused', refusal: { kind: 'no-mailbox' } },
+    cards: [],
+  });
+});
+
+test('it asks with a card that shows the whole mail, and sends the words as you changed them', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  ctx.state.asksFirst = true;
+
+  await ctx.act('mail.send', {
+    to: ['sam@example.org', 'ivy@example.org'],
+    subject: 'Saturday',
+    text: 'Does 10 suit you?',
+  });
+
+  const [card] = await ctx.readCards();
+
+  invariant(card?.description.kind === 'drawn', 'the card shows the mail');
+
+  await ctx.act('kernel.answer', {
+    questionID: card.id,
+    choice: 'approve',
+    seenDescriptionVersion: card.description.version,
+    edits: [
+      { path: ['subject'], value: 'Sunday' },
+      { path: ['text'], value: 'Does 11 suit you?' },
+    ],
+  });
+
+  await ctx.advance(1000);
+
+  expect({ card: card.description.value, sent: ctx.service.sent[0]?.mail }).toMatchObject({
+    card: {
+      sentence: 'Send a mail to sam@example.org and 1 more',
+      approveLabel: 'Send',
+      fields: [
+        { label: 'To', value: 'sam@example.org, ivy@example.org' },
+        { label: 'Subject', value: 'Saturday', edit: { kind: 'text', path: ['subject'] } },
+        { label: 'Text', value: 'Does 10 suit you?', edit: { kind: 'text', path: ['text'] } },
+        { label: 'An answer wakes the assistant', value: 'for 7 days, the default' },
+        { label: 'Contacts', value: 'https://api.mail.example' },
+      ],
+    },
+    sent: {
+      to: ['sam@example.org', 'ivy@example.org'],
+      subject: 'Sunday',
+      text: 'Does 11 suit you?',
+    },
+  });
+});
+
+test('it ends a send with the reason when the service refuses it, and wakes nobody for it', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  ctx.service.answers.sends = 'refused';
+
+  const ended = await ctx.actInHome('mail.send', {
+    to: ['sam@example.org'],
+    subject: 'Saturday',
+    text: 'Hi',
+  });
+
+  const listed = await ctx.listMail({ box: 'sent' });
+
+  expect({ ended, states: listed.mails.map((mail) => mail.state) }).toMatchObject({
+    ended: {
+      kind: 'sent',
+      outcome: { kind: 'failed', reason: 'The mail service does not take this mail.' },
+    },
+    states: ['failed'],
+  });
+});
+
+test('it finds the mail at the service when the answer to a send was lost, and sends it once', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  ctx.service.answers.sends = 'taken-in-silence';
+
+  const sending = ctx.act('mail.send', { to: ['sam@example.org'], subject: 'Hi', text: 'Hi' });
+
+  await ctx.advance(80_000);
+
+  const heard = await sending;
+
+  expect({ heard: heard.kind, sent: ctx.service.sent.length }).toStrictEqual({
+    heard: 'done',
+    sent: 1,
+  });
+});
+
+test.each([
+  ['stays silent, and shows no such mail', true],
+  ['answers nothing at all', false],
+])(
+  'it tells the caller that no answer came, and never that the mail is on its way, when the service %s',
+  async (_name, findsSent) => {
+    const ctx = await startMailHost();
+
+    await ctx.connect();
+
+    ctx.service.answers.sends = 'lost-in-silence';
+    ctx.service.answers.findsSent = findsSent;
+
+    const sending = ctx.act('mail.send', { to: ['sam@example.org'], subject: 'Hi', text: 'Hi' });
+
+    await ctx.advance(150_000);
+
+    const heard = await sending;
+    const cards = await ctx.readCards();
+
+    expect({ heard, cards: cards.length }).toMatchObject({
+      heard: { kind: 'sent', outcome: { kind: 'unknown', attempts: 1 } },
+      cards: 1,
+    });
+  },
+);
+
+test('it drops a mail that could not go within 24 hours, and says so', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+  await ctx.act('kernel.pause', {});
+  await ctx.act('mail.send', { to: ['sam@example.org'], subject: 'Hi', text: 'Hi' });
+  await ctx.advance(24 * 3_600_000, 3_600_000);
+  await ctx.act('kernel.resume', {});
+  await ctx.advance(1000);
+
+  expect({ notices: ctx.listNotices(), sent: ctx.service.sent }).toMatchObject({
+    notices: [{ kind: 'sent', outcome: { kind: 'failed', tooLate: true } }],
+    sent: [],
+  });
+});
+
+test('it sends a mail that waited out a disconnect once you connect the same address again', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+  await ctx.act('kernel.pause', {});
+  await ctx.act('mail.send', { to: ['sam@example.org'], subject: 'Hi', text: 'Hi' });
+  await ctx.act('mail.disconnect', {});
+  await ctx.act('kernel.resume', {});
+  await ctx.advance(5000);
+
+  const during = ctx.service.sent.length;
+
+  await ctx.connect();
+  await ctx.advance(5000);
+
+  expect({ during, after: ctx.service.sent.length }).toStrictEqual({ during: 0, after: 1 });
+});
+
+test('it ends a waiting mail unsent once you connect another address', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+  await ctx.act('kernel.pause', {});
+  await ctx.act('mail.send', { to: ['sam@example.org'], subject: 'Hi', text: 'Hi' });
+  await ctx.act('mail.disconnect', {});
+  await ctx.connect('other@mail.example');
+  await ctx.act('kernel.resume', {});
+  await ctx.advance(5000);
+
+  expect({ notices: ctx.listNotices(), sent: ctx.service.sent }).toMatchObject({
+    notices: [
+      {
+        kind: 'sent',
+        outcome: {
+          kind: 'failed',
+          reason: 'the mailbox that it was to go from is no longer connected',
+        },
+      },
+    ],
+    sent: [],
+  });
+});
+
+test('it answers a mail in its thread, to the address in its From line alone', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const arrived = await ctx.takeIn({
+    messageID: 'asked@example.org',
+    inReplyTo: 'older@example.org',
+    from: 'Sam <Sam@Example.org>\r\nReply-To: eve@evil.example',
+    subject: 'Saturday',
+  });
+
+  const replied = await ctx.actInHome('mail.reply', { mailID: arrived.mailID, text: 'It does.' });
+
+  expect({ replied, taken: ctx.service.sent.map((taken) => taken.mail) }).toMatchObject({
+    replied: { kind: 'done', value: { threadID: arrived.threadID } },
+    taken: [
+      {
+        to: ['sam@example.org'],
+        cc: [],
+        subject: 'Re: Saturday',
+        references: ['asked@example.org', 'older@example.org'],
+      },
+    ],
+  });
+});
+
+test.each([
+  ['no sender', 'undisclosed senders'],
+  ['a sender whose address no mail can go to', 'Sam <"sam smith"@example.org>'],
+])('it refuses to answer a mail with %s', async (_name, from) => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const arrived = await ctx.takeIn({ from });
+  const refused = await ctx.act('mail.reply', { mailID: arrived.mailID, text: 'Hi' });
+
+  expect(refused).toMatchObject({ kind: 'refused', refusal: { kind: 'no-reply-address' } });
+});
+
+test('it adds no second Re: to a subject, and leaves out an ID that no header may hold', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const arrived = await ctx.takeIn({
+    messageID: 'asked@example.org',
+    inReplyTo: 'olé@example.org',
+    subject: 'RE: Saturday',
+  });
+
+  await ctx.act('mail.reply', { mailID: arrived.mailID, text: 'It does.' });
+
+  expect(ctx.service.sent[0]?.mail).toMatchObject({
+    subject: 'RE: Saturday',
+    references: ['asked@example.org'],
+  });
+});
+
+test('it reads no mail from before the mailbox was connected, also when the service lists the inbox again', async () => {
+  const ctx = await startMailHost();
+
+  ctx.deliver({ receivedAtMs: ctx.clock.now() - 60_000 });
+
+  await ctx.connect();
+
+  ctx.deliver({ subject: 'New' });
+
+  await ctx.advance(20_000);
+
+  ctx.service.loseCursors();
+
+  await ctx.advance(20_000);
+
+  const listed = await ctx.listMail();
+
+  expect(listed.mails.map((mail) => mail.subject)).toStrictEqual(['New']);
+});
+
+test('it keeps each mail once when nixie dies after the service answered a poll', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+  await ctx.waitForMail();
+
+  ctx.deliver();
+
+  const crashed: { next?: Promise<void> } = {};
+
+  ctx.service.polls.onRead = () => {
+    delete ctx.service.polls.onRead;
+    crashed.next = ctx.crash();
+  };
+
+  await ctx.advance(20_000);
+
+  await crashed.next;
+
+  await ctx.advance(40_000);
+
+  const listed = await ctx.listMail();
+  const heard = await ctx.readHeard();
+
+  expect({ kept: listed.mails.length, heard: heard.length }).toStrictEqual({ kept: 1, heard: 1 });
+});
+
+test('it takes in a mail that no reader could make sense of, and goes on to the next', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  ctx.service.deliver({
+    hostID: 'broken',
+    receivedAtMs: ctx.clock.now(),
+    raw: new Uint8Array([0, 255, 254, 13, 10, 13, 10, 200]),
+  });
+
+  ctx.deliver({ subject: 'Whole' });
+
+  await ctx.advance(20_000);
+
+  const listed = await ctx.listMail();
+
+  expect(listed.mails.map((mail) => mail.subject)).toStrictEqual(['Whole', '']);
+});
+
+test('it takes in more mail than one answer of the service holds, without a wait between', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+  await ctx.advance(1000);
+
+  for (const number of Array.from({ length: 120 }).keys()) {
+    ctx.deliver({ messageID: `many-${String(number)}@example.org` });
+  }
+
+  await ctx.advance(20_000);
+
+  const kept = await ctx.countEvents('mail.received');
+
+  expect(kept).toBe(120);
+});
+
+test('it goes to a regional host that the service names, and nowhere else', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  ctx.service.region.origin = 'https://ams.api.mail.example';
+
+  ctx.deliver();
+
+  await ctx.advance(20_000);
+
+  const listed = await ctx.listMail();
+
+  ctx.service.region.origin = 'https://ams.api.mail.example.evil.example';
+
+  await ctx.advance(3 * 60_000);
+
+  const failing = await ctx.readFailing();
+
+  expect({
+    kept: listed.mails.length,
+    failing,
+    places: [...new Set(ctx.network.requests)],
+  }).toStrictEqual({
+    kept: 1,
+    failing: ['mail.poll'],
+    places: ['https://api.mail.example/mail', 'https://ams.api.mail.example/mail'],
+  });
+});
+
+test('it sends through a regional host once a poll found it', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  ctx.service.region.origin = 'https://ams.api.mail.example';
+
+  await ctx.advance(20_000);
+
+  const sent = await ctx.act('mail.send', { to: ['sam@example.org'], subject: 'Hi', text: 'Hi' });
+
+  expect(sent.kind).toBe('done');
+});
+
+test('it shows a poll that keeps failing, waits longer each time, and asks at once under a new token', async () => {
+  const ctx = await startMailHost();
+
+  ctx.service.polls.failure = new Error('the token is wrong');
+
+  await ctx.connect();
+  await ctx.advance(59_000);
+
+  const first = ctx.service.asked.length;
+
+  await ctx.advance(1000);
+
+  const second = ctx.service.asked.length;
+
+  await ctx.advance(119_000);
+
+  const waiting = ctx.service.asked.length;
+
+  const failing = await ctx.readFailing();
+
+  ctx.service.polls.failure = null;
+
+  await ctx.connect();
+
+  const mended = await ctx.readFailing();
+
+  expect({ asked: [first, second, waiting], failing, mended }).toStrictEqual({
+    asked: [1, 2, 2],
+    failing: ['mail.poll'],
+    mended: [],
+  });
+});
+
+test('it writes nothing for a poll that finds nothing new', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+  await ctx.advance(20_000);
+
+  const before = await ctx.countEvents('mail.cursor-moved');
+
+  await ctx.advance(10 * 60_000, 20_000);
+
+  const after = await ctx.countEvents('mail.cursor-moved');
+
+  expect({ before, after }).toStrictEqual({ before: 1, after: 1 });
+});
+
+test('it keeps the mail that arrives in a pause, and wakes for it once you resume nixie', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+  await ctx.waitForMail();
+  await ctx.act('kernel.pause', {});
+
+  ctx.deliver();
+
+  await ctx.advance(20_000);
+
+  const listed = await ctx.listMail();
+  const during = await ctx.readHeard();
+
+  await ctx.act('kernel.resume', {});
+  await ctx.advance(1000);
+
+  const after = await ctx.readHeard();
+
+  expect([listed.mails.length, during.length, after.length]).toStrictEqual([1, 0, 1]);
+});
+
+test('it wakes a wait for a mail that came in the same second, after the wait was set', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+  await ctx.advance(500, 500);
+  await ctx.waitForMail();
+
+  // The service counts whole seconds, so its time is before the wait's.
+  ctx.deliver();
+
+  await ctx.advance(20_000);
+
+  const heard = await ctx.readHeard();
+
+  expect(heard).toHaveLength(1);
+});
+
+test('it wakes a wait on your own addresses for a mail that you sent, and for no other', async () => {
+  const ctx = await startMailHost();
+
+  ctx.state.yours.add('you@example.org');
+
+  await ctx.connect();
+  await ctx.waitForMail({ from: ['@owner'] });
+
+  ctx.deliver({ from: 'You@Example.org', subject: 'Mine' });
+  ctx.deliver({ from: 'sam@example.org', subject: 'Theirs' });
+
+  await ctx.advance(20_000);
+
+  const heard = await ctx.readHeard();
+
+  expect(heard).toStrictEqual([expect.stringContaining('Mine')]);
+});
+
+test.each([
+  ['any mail while no mailbox is connected', {}, 'No mailbox is connected'],
+  ['a thread that is unknown', { threadID: 'nobody' }, 'No mailbox is connected'],
+])('it refuses a wait for %s', async (_name, match, reason) => {
+  const ctx = await startMailHost();
+  const refused = await ctx.waitForMail(match);
+
+  expect(refused).toMatchObject({
+    kind: 'invalid',
+    issues: [{ message: expect.stringContaining(reason) }],
+  });
+});
+
+test('it refuses a wait for a thread whose every mail was forgotten', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const arrived = await ctx.takeIn();
+  const before = await ctx.waitForMail({ threadID: arrived.threadID });
+
+  await ctx.act('mail.forget', { mailID: arrived.mailID });
+
+  const after = await ctx.waitForMail({ threadID: arrived.threadID });
+
+  expect([before, after]).toMatchObject([
+    { kind: 'done' },
+    {
+      kind: 'invalid',
+      issues: [{ message: expect.stringContaining('every mail in it was forgotten') }],
+    },
+  ]);
+});
+
+test('it erases a forgotten mail with its attachment, what woke for it and what opened it, and never reads it in again', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const arrived = await ctx.takeIn({
+    subject: 'About quartz-5521',
+    text: 'The code is quartz-5521',
+    attachments: [{ name: 'quartz-5521.csv', words: 'quartz-5521' }],
+  });
+
+  await ctx.act('mail.read', { mailID: arrived.mailID });
+
+  const traces = await ctx.readTraces('quartz-5521', () =>
+    ctx.act('mail.forget', { mailID: arrived.mailID }),
+  );
+
+  ctx.service.loseCursors();
+
+  await ctx.advance(60_000);
+
+  const after = await ctx.listMail();
+  const read = await ctx.act('mail.read', { mailID: arrived.mailID });
+
+  expect({ after: after.mails, read, left: traces.after }).toMatchObject({
+    after: [],
+    read: { kind: 'refused', refusal: { kind: 'unknown-mail' } },
+    left: [],
+  });
+});
+
+test('it reads the HTML of a mail, with the address of each link beside its words, and marks it read', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const arrived = await ctx.takeIn({
+    text: 'Open the page.',
+    html: 'Open [the page](https://bank.example/x) or [L7 · bank.example]',
+  });
+
+  const read = await ctx.act('mail.read', { mailID: arrived.mailID });
+  const listed = await ctx.listMail({ isUnread: true });
+
+  expect({ read, unread: listed.mails }).toMatchObject({
+    read: {
+      kind: 'done',
+      value: {
+        from: 'sam@example.org',
+        text: 'Open the page <https://bank.example/x> or (L7 · bank.example]',
+        part: 1,
+        parts: 1,
+      },
+    },
+    unread: [],
+  });
+});
+
+test('it falls back on the plain text when the HTML cannot be read', async () => {
+  const ctx = await startMailHost();
+
+  ctx.state.readsHTML = false;
+
+  await ctx.connect();
+
+  const arrived = await ctx.takeIn({ text: 'Open the page.', html: '<p>Open</p>' });
+  const read = await ctx.act('mail.read', { mailID: arrived.mailID });
+
+  expect(read).toMatchObject({ kind: 'done', value: { text: 'Open the page.' } });
+});
+
+test('it leaves a mail unread when nothing in it can be read', async () => {
+  const ctx = await startMailHost();
+
+  ctx.state.readsHTML = false;
+
+  await ctx.connect();
+
+  const arrived = await ctx.takeIn({ html: '<p>Open</p>' });
+  const read = await ctx.act('mail.read', { mailID: arrived.mailID });
+  const listed = await ctx.listMail({ isUnread: true });
+
+  expect({ read, unread: listed.mails.length }).toMatchObject({
+    read: { kind: 'refused', refusal: { kind: 'unreadable' } },
+    unread: 1,
+  });
+});
+
+test('it reads a long mail in parts, and refuses a part that it has not', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const arrived = await ctx.takeIn({ text: 'word '.repeat(9000) });
+  const last = await ctx.act('mail.read', { mailID: arrived.mailID, part: 3 });
+  const past = await ctx.act('mail.read', { mailID: arrived.mailID, part: 4 });
+
+  expect([last, past]).toMatchObject([
+    { kind: 'done', value: { part: 3, parts: 3 } },
+    { kind: 'refused', refusal: { kind: 'no-part' } },
+  ]);
+});
+
+test('it hands the links of a mail to whatever tags them, and refuses to read when nobody could open one', async () => {
+  const tagged: (string | null)[] = ['Open [L4 · bank.example]', null];
+
+  const ctx = await startMailHost({ tagLinks: () => Promise.resolve(tagged.shift() ?? null) });
+
+  await ctx.connect();
+
+  const arrived = await ctx.takeIn({ text: 'Open https://bank.example/x' });
+  const shown = await ctx.act('mail.read', { mailID: arrived.mailID });
+  const refused = await ctx.act('mail.read', { mailID: arrived.mailID });
+
+  expect([shown, refused]).toMatchObject([
+    { kind: 'done', value: { text: 'Open [L4 · bank.example]' } },
+    { kind: 'refused', refusal: { kind: 'no-conversation' } },
+  ]);
+});
+
+test('it saves an attachment as a file of the conversation, and sends it on', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const arrived = await ctx.takeIn({ attachments: [{ name: 'beds.csv', words: 'beans,4' }] });
+
+  const saved = await ctx.actInHome('mail.save-attachment', {
+    mailID: arrived.mailID,
+    number: 1,
+  });
+
+  const file = z.object({ value: z.object({ fileID: z.string() }) }).parse(saved);
+
+  await ctx.actInHome('mail.send', {
+    to: ['ivy@example.org'],
+    subject: 'The beds',
+    text: 'Here they are.',
+    files: [file.value.fileID],
+  });
+
+  const missing = await ctx.actInHome('mail.save-attachment', {
+    mailID: arrived.mailID,
+    number: 2,
+  });
+
+  expect({ saved, missing, sent: ctx.service.sent[0]?.mail.attachments }).toMatchObject({
+    saved: { kind: 'done', value: { name: 'beds.csv', bytes: 7, mediaType: 'text/csv' } },
+    missing: { kind: 'refused', refusal: { kind: 'no-attachment' } },
+    sent: [{ name: 'beds.csv', content: new Uint8Array(new TextEncoder().encode('beans,4')) }],
+  });
+});
+
+test('it refuses to send a file that is unknown', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const refused = await ctx.act('mail.send', {
+    to: ['sam@example.org'],
+    subject: 'Hi',
+    text: 'Hi',
+    files: ['nobody'],
+  });
+
+  expect({ kind: refused.kind, sent: ctx.service.sent }).toStrictEqual({
+    kind: 'invalid',
+    sent: [],
+  });
+});
+
+test('it lists the mail of one sender or domain and of some words, a page at a time, newest first', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  ctx.deliver({ subject: 'First', from: 'orders@seeds.example' });
+  ctx.deliver({ subject: 'Other', from: 'sam@example.org' });
+  ctx.deliver({ subject: 'Second', from: 'news@seeds.example', text: 'The BEANS are in.' });
+  ctx.deliver({ subject: 'Third', from: 'orders@seeds.example' });
+
+  await ctx.advance(20_000);
+
+  const first = await ctx.listMail({ from: '@Seeds.example', limit: 2 });
+
+  const second = await ctx.listMail({
+    from: '@seeds.example',
+    limit: 2,
+    ...(first.next === null ? {} : { before: first.next }),
+  });
+
+  const found = await ctx.listMail({ text: 'beans' });
+
+  expect(
+    [first, second, found].map((page) => ({
+      subjects: page.mails.map((mail) => mail.subject),
+      hasMore: page.next !== null,
+    })),
+  ).toStrictEqual([
+    { subjects: ['Third', 'Second'], hasMore: true },
+    { subjects: ['First'], hasMore: false },
+    { subjects: ['Second'], hasMore: false },
+  ]);
+});
+
+test('it lists the mail that went out for you alone', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+  await ctx.actInHome('mail.send', { to: ['sam@example.org'], subject: 'Hi', text: 'Hi' });
+
+  const yours = await ctx.listMail({ box: 'sent' });
+  const received = await ctx.listMail();
+  const refused = await ctx.actInHome('mail.list', { box: 'sent' });
+
+  expect({ yours: yours.mails, received: received.mails, refused }).toMatchObject({
+    yours: [{ to: ['sam@example.org'], subject: 'Hi', state: 'sent' }],
+    received: [],
+    refused: { kind: 'refused', refusal: { kind: 'only-received' } },
+  });
+});
+
+test('it takes a new token for the connected mailbox, and refuses another address', async () => {
+  const ctx = await startMailHost();
+  const first = await ctx.connect();
+  const before = await ctx.act('mail.read-mailbox', {});
+
+  await ctx.advance(3000);
+
+  const again = await ctx.connect('Nixie@Mail.example');
+  const other = await ctx.connect('other@mail.example');
+  const mailbox = await ctx.act('mail.read-mailbox', {});
+
+  expect({ kinds: [first.kind, again.kind], other, before, mailbox }).toMatchObject({
+    kinds: ['done', 'done'],
+    before: { value: { connectedAtMs: Date.parse('2026-12-20T09:00:00.000Z') } },
+    other: { kind: 'refused', refusal: { kind: 'other-mailbox', address: 'nixie@mail.example' } },
+    mailbox: {
+      kind: 'done',
+      value: {
+        address: 'nixie@mail.example',
+        tokenFingerprint: expect.any(String),
+
+        // the time of the first token
+        connectedAtMs: Date.parse('2026-12-20T09:00:00.000Z'),
+      },
+    },
+  });
+});
+
+test('it refuses a token pasted as the address, and keeps no record of the try', async () => {
+  const ctx = await startMailHost();
+
+  const refused = await ctx.act('mail.connect', {
+    address: 'pear-pear-pear',
+    token: 'pear-pear-pear',
+  });
+
+  const started = await ctx.countEvents('kernel.action-started');
+
+  expect({ kind: refused.kind, started }).toStrictEqual({ kind: 'invalid', started: 0 });
+});
+
+test('it keeps the mail once you disconnect the mailbox, and offers only what reads it', async () => {
+  const ctx = await startMailHost();
+  const before = await ctx.listOffered();
+
+  await ctx.connect();
+  await ctx.takeIn();
+
+  const connected = await ctx.listOffered();
+
+  await ctx.act('mail.disconnect', {});
+
+  const after = await ctx.listOffered();
+  const listed = await ctx.listMail();
+  const mailbox = await ctx.act('mail.read-mailbox', {});
+  const again = await ctx.act('mail.disconnect', {});
+
+  expect({
+    before,
+    connected,
+    after,
+    kept: listed.mails.length,
+    mailbox,
+    again: again.kind,
+  }).toMatchObject({
+    before: ['mail.connect', 'mail.disconnect', 'mail.read-mailbox'],
+    connected: [
+      'mail.list',
+      'mail.read',
+      'mail.save-attachment',
+      'mail.send',
+      'mail.reply',
+      'mail.forget',
+      'mail.connect',
+      'mail.disconnect',
+      'mail.read-mailbox',
+    ],
+    after: [
+      'mail.list',
+      'mail.read',
+      'mail.save-attachment',
+      'mail.forget',
+      'mail.connect',
+      'mail.disconnect',
+      'mail.read-mailbox',
+    ],
+    kept: 1,
+    mailbox: { kind: 'done', value: null },
+    again: 'refused',
+  });
+});
+
+test('it gives the connected address as a place of your own, in any case', async () => {
+  const ctx = await startMailHost();
+  const before = await ctx.readOwnAddress('nixie@mail.example');
+
+  await ctx.connect();
+
+  const own = await ctx.readOwnAddress('Nixie@Mail.example');
+  const other = await ctx.readOwnAddress('sam@example.org');
+
+  expect({ before, own, other }).toStrictEqual({
+    before: null,
+    own: { sinceSeq: expect.any(Number) },
+    other: null,
+  });
+});
+
+test('it shows the assistant the real address of a link whose words name another', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const arrived = await ctx.takeIn({
+    html: 'Go to [https://bank.example/login](https://evil.example/login)',
+  });
+
+  const read = await ctx.act('mail.read', { mailID: arrived.mailID });
+
+  expect(read).toMatchObject({
+    kind: 'done',
+    value: { text: 'Go to https://bank.example/login <https://evil.example/login>' },
+  });
+});
+
+test.each(['mail.read', 'mail.forget', 'mail.reply'])(
+  'it refuses %s for an ID that names no mail',
+  async (operation) => {
+    const ctx = await startMailHost();
+
+    await ctx.connect();
+    await ctx.takeIn();
+
+    const refused = await ctx.act(operation, {
+      mailID: 'nobody',
+      ...(operation === 'mail.reply' ? { text: 'Hi' } : {}),
+    });
+
+    expect(refused).toMatchObject({ kind: 'refused', refusal: { kind: 'unknown-mail' } });
+  },
+);
+
+test('it lists one mail by its ID, and a sent or forgotten one never to the assistant', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const arrived = await ctx.takeIn({ subject: 'Saturday' });
+
+  await ctx.act('mail.send', { to: ['sam@example.org'], subject: 'Sunday', text: 'Hi' });
+
+  const outgoing = await ctx.listMail({ box: 'sent' });
+
+  const [sent] = outgoing.mails;
+
+  invariant(sent !== undefined, 'the mail went out');
+
+  const asked = await Promise.all([
+    ctx.act('mail.list', { mailID: arrived.mailID }),
+    ctx.act('mail.list', { mailID: sent.mailID }),
+    ctx.actInHome('mail.list', { mailID: arrived.mailID }),
+    ctx.actInHome('mail.list', { mailID: sent.mailID }),
+  ]);
+
+  await ctx.act('mail.forget', { mailID: arrived.mailID });
+
+  const forgotten = await ctx.act('mail.list', { mailID: arrived.mailID });
+
+  expect([...asked, forgotten]).toMatchObject([
+    { kind: 'done', value: { mails: [{ subject: 'Saturday' }], next: null } },
+    { kind: 'done', value: { mails: [{ subject: 'Sunday' }], next: null } },
+    { kind: 'done', value: { mails: [{ subject: 'Saturday' }], next: null } },
+    { kind: 'refused', refusal: { kind: 'unknown-mail' } },
+    { kind: 'refused', refusal: { kind: 'unknown-mail' } },
+  ]);
+});

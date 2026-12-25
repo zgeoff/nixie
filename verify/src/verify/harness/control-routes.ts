@@ -60,10 +60,22 @@ const maxReminderMinutes = 52_560_000;
 const actionProposalSchema = z.strictObject({ proposalID: z.string(), tool: z.string() });
 const deviceSchema = z.strictObject({ name: z.string() });
 const modelSchema = z.enum(['real', 'scripted']);
+const mailAnswerSchema = z.enum(['taken', 'taken-in-silence', 'lost-in-silence']);
+
+const sentMailSchema = z.strictObject({
+  messageID: z.string(),
+  to: z.array(z.string()),
+  subject: z.string(),
+  text: z.string(),
+  deliveries: z.int(),
+});
 
 // The routes of the program that runs nixie for a check, on this machine or in a preview. The verify
 // CLI sends each one a POST. Each side parses the other's JSON against the one schema here.
 const codeFileSchema = z.strictObject({ path: z.string(), file: z.string() });
+const toolName = z.string().min(1);
+const toolInput = z.record(z.string(), z.json());
+const toolUseSchema = z.strictObject({ name: toolName, input: toolInput });
 
 export const controlRoutes = {
   health: {
@@ -156,6 +168,10 @@ export const controlRoutes = {
       // the ID of a note that the model retires, or asks to forget, before its reply
       retireNote: z.string().min(1).optional(),
       forgetNote: z.string().min(1).optional(),
+
+      // calls of any tools, in order, before the reply. The text $message in an input stands for the ID
+      // of the user's newest message.
+      toolUses: z.array(toolUseSchema).min(1).optional(),
     }),
     output: z.strictObject({ replies: z.int().positive() }),
   },
@@ -173,6 +189,36 @@ export const controlRoutes = {
     path: '/control/update-sandbox-host',
     input: z.strictObject({ state: z.enum(['on', 'off']) }),
     output: z.strictObject({ state: z.enum(['on', 'off']) }),
+  },
+  deliverMail: {
+    path: '/control/deliver-mail',
+    input: z.strictObject({
+      from: z.string().min(1),
+      subject: z.string(),
+      text: z.string().optional(),
+      html: z.string().optional(),
+
+      // whether it answers the newest mail that nixie sent
+      reply: z.boolean().optional(),
+    }),
+    output: z.strictObject({ messageID: z.string() }),
+  },
+  answerSends: {
+    path: '/control/answer-sends',
+    input: z.strictObject({ as: mailAnswerSchema }),
+    output: z.strictObject({ as: mailAnswerSchema }),
+  },
+  mailService: {
+    path: '/control/mail-service',
+    input: z.strictObject({}),
+
+    // what to connect the stand-in's mailbox with, and each mail that nixie sent there, oldest first, with
+    // how often it was taken for delivery
+    output: z.strictObject({
+      address: z.string(),
+      token: z.string(),
+      sent: z.array(sentMailSchema),
+    }),
   },
   modelReceived: {
     path: '/control/model-received',

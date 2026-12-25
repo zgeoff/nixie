@@ -58,6 +58,18 @@
         "tiny-invariant": "catalog:",
       },
     },
+    "adapters/mailhost-fastmail": {
+      "name": "@heynixie/mailhost-fastmail",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "adapters/model-provider": {
       "name": "@heynixie/model-provider",
       "version": "0.0.0",
@@ -86,6 +98,17 @@
       },
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
+        "zod": "catalog:",
+      },
+    },
+    "adapters/page-reader": {
+      "name": "@heynixie/page-reader",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/page-text": "workspace:*",
+        "@heynixie/sandbox": "workspace:*",
+        "@heynixie/wire": "workspace:*",
         "tiny-invariant": "catalog:",
         "zod": "catalog:",
       },
@@ -201,11 +224,15 @@
         "@heynixie/local-server": "workspace:*",
         "@heynixie/log-export": "workspace:*",
         "@heynixie/logger": "workspace:*",
+        "@heynixie/mail": "workspace:*",
+        "@heynixie/mailhost-fastmail": "workspace:*",
         "@heynixie/memory": "workspace:*",
         "@heynixie/model-provider": "workspace:*",
         "@heynixie/models": "workspace:*",
         "@heynixie/network": "workspace:*",
         "@heynixie/notebook": "workspace:*",
+        "@heynixie/page-reader": "workspace:*",
+        "@heynixie/page-text": "workspace:*",
         "@heynixie/places": "workspace:*",
         "@heynixie/reminders": "workspace:*",
         "@heynixie/rules": "workspace:*",
@@ -235,6 +262,7 @@
       },
       "devDependencies": {
         "@heynixie/backup-set": "workspace:*",
+        "@heynixie/mail-text": "workspace:*",
         "@heynixie/mcp": "workspace:*",
         "@heynixie/sandbox-docker": "workspace:*",
         "@heynixie/web": "workspace:*",
@@ -351,6 +379,20 @@
       "name": "@heynixie/logger",
       "version": "0.0.0",
     },
+    "libs/mail-text": {
+      "name": "@heynixie/mail-text",
+      "version": "0.0.0",
+      "devDependencies": {
+        "tiny-invariant": "catalog:",
+      },
+    },
+    "libs/page-text": {
+      "name": "@heynixie/page-text",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/sandbox": "workspace:*",
+      },
+    },
     "libs/sandbox": {
       "name": "@heynixie/sandbox",
       "version": "0.0.0",
@@ -391,6 +433,7 @@
         "@heynixie/v1-definitions": "workspace:*",
         "@heynixie/v1-import": "workspace:*",
         "@heynixie/v1-loop": "workspace:*",
+        "@heynixie/v1-mail": "workspace:*",
         "@heynixie/v1-memory": "workspace:*",
         "@heynixie/v1-models": "workspace:*",
         "@heynixie/v1-notebook": "workspace:*",
@@ -505,6 +548,28 @@
         "@heynixie/v1-conversation": "workspace:*",
         "@zgeoff/testing": "catalog:",
         "tiny-invariant": "catalog:",
+      },
+    },
+    "migration/v1-mail": {
+      "name": "@heynixie/v1-mail",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/files": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/mail": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+        "@heynixie/v1-import": "workspace:*",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/mail-text": "workspace:*",
+        "@heynixie/sandboxes": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "migration/v1-memory": {
@@ -807,6 +872,25 @@
       },
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
+      },
+    },
+    "modules/mail": {
+      "name": "@heynixie/mail",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/files": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/mail-text": "workspace:*",
+        "@heynixie/page-text": "workspace:*",
+        "@heynixie/sandboxes": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
         "tiny-invariant": "catalog:",
       },
     },
@@ -1154,6 +1238,8 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/contract": "workspace:*",
+        "@heynixie/mail-text": "workspace:*",
+        "@heynixie/mailhost-fastmail": "workspace:*",
         "@heynixie/model-provider": "workspace:*",
         "@heynixie/sandbox-docker": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
@@ -1442,6 +1528,12 @@
 
     "@heynixie/logger": ["@heynixie/logger@workspace:libs/logger"],
 
+    "@heynixie/mail": ["@heynixie/mail@workspace:modules/mail"],
+
+    "@heynixie/mail-text": ["@heynixie/mail-text@workspace:libs/mail-text"],
+
+    "@heynixie/mailhost-fastmail": ["@heynixie/mailhost-fastmail@workspace:adapters/mailhost-fastmail"],
+
     "@heynixie/mcp": ["@heynixie/mcp@workspace:modules/mcp"],
 
     "@heynixie/memory": ["@heynixie/memory@workspace:modules/memory"],
@@ -1455,6 +1547,10 @@
     "@heynixie/nixie": ["@heynixie/nixie@workspace:apps/nixie"],
 
     "@heynixie/notebook": ["@heynixie/notebook@workspace:modules/notebook"],
+
+    "@heynixie/page-reader": ["@heynixie/page-reader@workspace:adapters/page-reader"],
+
+    "@heynixie/page-text": ["@heynixie/page-text@workspace:libs/page-text"],
 
     "@heynixie/places": ["@heynixie/places@workspace:modules/places"],
 
@@ -1513,6 +1609,8 @@
     "@heynixie/v1-import": ["@heynixie/v1-import@workspace:migration/v1-import"],
 
     "@heynixie/v1-loop": ["@heynixie/v1-loop@workspace:migration/v1-loop"],
+
+    "@heynixie/v1-mail": ["@heynixie/v1-mail@workspace:migration/v1-mail"],
 
     "@heynixie/v1-memory": ["@heynixie/v1-memory@workspace:migration/v1-memory"],
 

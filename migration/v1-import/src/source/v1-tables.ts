@@ -50,7 +50,7 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
   ['leases', { kind: 'derived', reason: 'v1 worker leases, held only while v1 runs' }],
   ['legacy_charge_kinds', { kind: 'no-feature-yet', feature: 'budgets and spend' }],
   ['locked_wrappers', { kind: 'no-feature-yet', feature: 'vault and credentials' }],
-  ['mail_messages', { kind: 'no-feature-yet', feature: 'mail' }],
+  ['mail_messages', { kind: 'feature', feature: 'mail' }],
   ['mcp_servers', { kind: 'no-feature-yet', feature: 'MCP' }],
   ['mcp_tool_forms', { kind: 'no-feature-yet', feature: 'MCP' }],
   ['mcp_tools', { kind: 'no-feature-yet', feature: 'MCP' }],

@@ -102,7 +102,7 @@ export function createVerifyRegistry(): Wringer {
     .action({
       name: 'script-reply',
       summary:
-        "Queue the scripted model's next reply. With --memory it first reads the log and saves that memory, citing the user's newest message, with --reminder it first sets that reminder, due in that many minutes, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --rule-write it first proposes that lasting rule, with --place-proposal it first proposes those places, with --task it first creates that task, whose first turn saves the JSON's memory when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON's send is true, with --skill-read it first reads each of those skills, with --notebook it first writes 2 notes, one private, and links them, with --retire-note it first retires the note with that ID, and with --forget-note it first asks to forget the note with that ID",
+        "Queue the scripted model's next reply. With --memory it first reads the log and saves that memory, citing the user's newest message, with --reminder it first sets that reminder, due in that many minutes, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --rule-write it first proposes that lasting rule, with --place-proposal it first proposes those places, with --task it first creates that task, whose first turn saves the JSON's memory when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON's send is true, with --skill-read it first reads each of those skills, with --notebook it first writes 2 notes, one private, and links them, with --retire-note it first retires the note with that ID, with --forget-note it first asks to forget the note with that ID, and with --tool-uses it first makes those tool calls, where $message in a list stands for the ID of the newest message of the user",
       effect: 'write',
       input: controlRoutes.addReply.input,
       data: controlRoutes.addReply.output,
@@ -134,6 +134,33 @@ export function createVerifyRegistry(): Wringer {
       input: controlRoutes.updateSandboxHost.input,
       data: controlRoutes.updateSandboxHost.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateSandboxHost, input),
+    })
+    .action({
+      name: 'deliver-mail',
+      summary:
+        "Bring a mail from --from with --subject, and --text or --html, to the assistant's mailbox at the stand-in service. With --reply it answers the newest mail that nixie sent. nixie reads it within 30 seconds",
+      effect: 'write',
+      input: controlRoutes.deliverMail.input,
+      data: controlRoutes.deliverMail.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.deliverMail, input),
+    })
+    .action({
+      name: 'answer-sends',
+      summary:
+        'Set how the stand-in mail service answers each send from now on: with --as taken it takes the mail, with taken-in-silence it takes the mail and says nothing, and with lost-in-silence it loses the mail and says nothing',
+      effect: 'write',
+      input: controlRoutes.answerSends.input,
+      data: controlRoutes.answerSends.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.answerSends, input),
+    })
+    .command({
+      path: ['mail', 'service'],
+      summary:
+        'Read what connects the mailbox of the stand-in mail service, and each mail that nixie sent there, with how often it was taken for delivery',
+      effect: 'read',
+      args: z.strictObject({}),
+      data: controlRoutes.mailService.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.mailService, {}),
     })
     .command({
       path: ['conversation', 'turn'],

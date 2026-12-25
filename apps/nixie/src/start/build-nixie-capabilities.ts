@@ -120,6 +120,18 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'places.rename': ['you'],
     'places.lift-block': ['you'],
 
+    // The mailbox and its token are yours to give. The page forgets a mail.
+    'mail.connect': ['you'],
+    'mail.disconnect': ['you'],
+    'mail.read-mailbox': ['you'],
+    'mail.forget': ['you'],
+    'mail.list': ['you', ...threads],
+    'mail.read': threads,
+    'mail.save-attachment': threads,
+    'mail.send': threads,
+    'mail.reply': threads,
+    'mail.arrived': threads,
+
     // Only nixie's own round suggests a rule.
     'rules.suggest': [],
 

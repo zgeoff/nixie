@@ -15,6 +15,7 @@ import type { LogExportPorts } from '@heynixie/log-export';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelsOptions } from '@heynixie/models';
 import type { Network } from '@heynixie/network';
+import type { PageReader } from '@heynixie/page-text';
 import type { GuestProxies, PersistentKind } from '@heynixie/sandboxes';
 import type { ScriptProcess } from '@heynixie/script-replay';
 import type { Encoder } from '@heynixie/search';
@@ -79,6 +80,12 @@ export interface NixieScripts {
   readonly process: ScriptProcess;
 }
 
+// What reads the text of a page, and the runtime of its sandbox.
+interface NixiePages {
+  readonly runtime: NixieRuntime;
+  readonly reader: PageReader;
+}
+
 export interface NixieHostDeps {
   readonly clock: Clock;
   readonly ids: IDSource;
@@ -108,6 +115,9 @@ export interface NixieHostDeps {
   // Where the model's scripts replay. Left out, the model gets no execute.
   readonly scripts?: NixieScripts;
 
+  // Where the pages of the web are read. Left out, every fetch refuses and says so.
+  readonly pages?: NixiePages;
+
   // The model folder that search encodes meaning with. Left out, search runs on keywords alone, as
   // install and import need.
   readonly encoder?: Encoder;
@@ -126,6 +136,9 @@ export interface NixieHostDeps {
 
   // What the network a start opens may reach. Left out, it reaches every public address and no other.
   readonly networkSettings?: NetworkSettings;
+
+  // Makes that network. Left out, it is the one that finds each address as the machine does.
+  readonly openNetwork?: (settings: NetworkSettings) => Network;
 
   // Each secret the start read from a mounted file, for the secrets service to scrub. Left out, the secrets service knows
   // only the secrets it keeps.

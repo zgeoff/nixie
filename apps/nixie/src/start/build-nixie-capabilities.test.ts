@@ -343,6 +343,11 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'places_block',
     'places_remove',
     'places_propose',
+    'mail_list',
+    'mail_read',
+    'mail_save_attachment',
+    'mail_send',
+    'mail_reply',
     'files_look',
   ]);
 });
@@ -444,6 +449,12 @@ test('it gives the conversation and a task their operations in order, the code o
       'places.block',
       'places.remove',
       'places.propose',
+      'mail.list',
+      'mail.read',
+      'mail.save-attachment',
+      'mail.send',
+      'mail.reply',
+      'mail.arrived',
       'agent.read-results',
       'files.look',
     ],
@@ -490,6 +501,12 @@ test('it gives the conversation and a task their operations in order, the code o
       'places.block',
       'places.remove',
       'places.propose',
+      'mail.list',
+      'mail.read',
+      'mail.save-attachment',
+      'mail.send',
+      'mail.reply',
+      'mail.arrived',
       'agent.read-results',
       'files.look',
     ],
@@ -511,7 +528,7 @@ test('it keeps the code operations from the conversation and a task with no code
   });
 });
 
-test('it keeps from you only what a task, the host command and sign-in do, starting a script, taking back a question, proposing a place, reading back what tools returned, the rules that nixie suggests or asks for as a task starts, the triggers a wait names, and the look at a picture, which only a model needs', () => {
+test('it keeps from you only what a task, the host command and sign-in do, starting a script, taking back a question, proposing a place, reading and sending mail, reading back what tools returned, the rules that nixie suggests or asks for as a task starts, the triggers a wait names, and the look at a picture, which only a model needs', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -527,6 +544,11 @@ test('it keeps from you only what a task, the host command and sign-in do, start
     'tasks.end',
     'kernel.withdraw',
     'places.propose',
+    'mail.read',
+    'mail.save-attachment',
+    'mail.send',
+    'mail.reply',
+    'mail.arrived',
     'rules.suggest',
     'rules.grant-task',
     'agent.read-results',
