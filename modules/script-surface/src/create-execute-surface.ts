@@ -8,6 +8,7 @@ import { threads } from '@heynixie/threads';
 import type { Step } from '@heynixie/threads';
 import { OUTCOME_SUBJECT_TYPE, SURFACE_OPERATIONS } from './constants.ts';
 import { openExecute } from './execute/open-execute.ts';
+import { makeFunctionPicker } from './functions/make-function-picker.ts';
 import { buildReadResult } from './operations/build-read-result.ts';
 import { buildRunScript } from './operations/build-run-script.ts';
 import { buildStopScript } from './operations/build-stop-script.ts';
@@ -42,18 +43,19 @@ export function createExecuteSurface(options: CreateExecuteSurfaceOptions) {
   const watch = createScriptWatch();
   const engine = options.process === null ? null : createEngineUse(options.process);
 
-  // Never one that another surface keeps to itself.
-  const listHiddenOperations = (): readonly string[] => [
-    ...options.listHiddenOperations(),
-    ...bound.listHidden(),
-  ];
+  const pickOffered = makeFunctionPicker({
+    // Never one that another surface keeps to itself.
+    listHiddenOperations: () => [...options.listHiddenOperations(), ...bound.listHidden()],
+    wordListings: (listings) => bound.wordListings(listings),
+  });
 
   const surface: AgentSurface = {
     operations: SURFACE_OPERATIONS,
     open: (host) =>
       openExecute({
         host,
-        listHiddenOperations,
+        pickOffered,
+        abilities: options.abilities ?? {},
         watch,
         readFunctions: options.process?.readFunctions ?? null,
         readOutcome: (wired, scriptID) => readForTurn(wired, scriptID),
@@ -100,7 +102,7 @@ export function createExecuteSurface(options: CreateExecuteSurfaceOptions) {
     ownerName: options.ownerName,
     readZone: options.readZone,
     clock: options.clock,
-    listHiddenOperations,
+    pickOffered,
     triggers: options.triggers ?? null,
     log: options.log,
     retries: new Map(),

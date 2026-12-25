@@ -111,6 +111,11 @@ export interface CreateExecuteSurfaceOptions {
   // The operations that only a context source runs, so no script has them.
   readonly listHiddenOperations: () => readonly string[];
 
+  // What the model can do with nixie, by the operation that does it, each as a phrase that follows "You
+  // can". The description of execute says those that the thread's scripts can call, in this order, such
+  // as { 'garden.water': 'water the beds' }.
+  readonly abilities?: Readonly<Record<string, string>>;
+
   // Fills each trigger field of what a script calls. Left out, a trigger field takes any trigger by
   // name.
   readonly triggers?: ReadTriggers;

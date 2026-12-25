@@ -1,11 +1,11 @@
 import type { ModelWords, ReadTriggers } from '@heynixie/agent';
 import type { ActionResult, Clock, Log } from '@heynixie/kernel';
+import { toFunctionPath } from '@heynixie/script-replay';
 import type { End, FunctionPath, Script, UsedFunctions } from '@heynixie/script-replay';
 import { lateResult } from '@heynixie/threads';
 import type { Message, Step, StepEnd, StepTx, TriggerListing } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
-import { z } from 'zod';
 import { createScriptCalls } from '../calls/create-script-calls.ts';
 import { toAnswer } from '../calls/to-answer.ts';
 import {
@@ -15,11 +15,12 @@ import {
   SCRIPT_SUBJECT_TYPE,
   SHOW_FUNCTION,
 } from '../constants.ts';
-import { pickFunctions } from '../functions/pick-functions.ts';
+import type { FunctionPicker } from '../functions/make-function-picker.ts';
 import type { PickedFunctions } from '../functions/pick-functions.ts';
 import { writeScriptEnd } from '../outcome/write-script-end.ts';
 import type { EndParts } from '../outcome/write-script-end.ts';
 import { writeTold } from '../outcome/write-told.ts';
+import { parseFunctions } from '../state/parse-functions.ts';
 import { readScript } from '../state/read-script.ts';
 import type { StoredScript } from '../state/read-script.ts';
 import type { CreateExecuteSurfaceOptions, ScriptEnd, ScriptsScope } from '../types.ts';
@@ -38,7 +39,7 @@ export interface StepParts extends EndParts {
   readonly ownerName: string;
   readonly readZone: CreateExecuteSurfaceOptions['readZone'];
   readonly clock: Pick<Clock, 'now' | 'sleep'>;
-  readonly listHiddenOperations: () => readonly string[];
+  readonly pickOffered: FunctionPicker;
   readonly triggers: ReadTriggers | null;
   readonly log: Log;
 
@@ -253,9 +254,11 @@ async function goOn(
     parts.silences.delete(step.thread.id);
 
     if (next.kind === 'silent') {
+      const hasActed = await step.commit((tx) => readHasActed(tx, step.thread.id));
+
       return runEnd(parts, step, {
         state: 'stopped',
-        why: 'nothing answered in the sandbox that runs it, however often nixie tried',
+        why: `the place where scripts run never answered, however often nixie tried${hasActed ? '. Part of this may have happened. Check before you do it again' : ''}`,
       });
     }
 
@@ -274,7 +277,9 @@ async function goOn(
       });
     }
 
-    if (hasForgedCall(next.calls, heard, opened.script.functions)) {
+    const named = opened.script.functions.map((one) => one.operation);
+
+    if (hasForgedCall(next.calls, heard, named)) {
       return runEnd(parts, step, {
         state: 'stopped',
         why: 'it asked for a call that its code does not make',
@@ -330,8 +335,6 @@ interface OpenedScript {
   readonly restoredEnd: ScriptEnd | null;
 }
 
-const functionList = z.array(z.string());
-
 // The script as this step finds it. Its first step fixes what a later one must not change.
 async function writeOpened(
   tx: StepTx<ScriptsScope>,
@@ -343,7 +346,7 @@ async function writeOpened(
 
   const listings = await step.capability.listOffered(tx.wired);
 
-  const functions = pickFunctions(listings, parts.listHiddenOperations());
+  const functions = parts.pickOffered(listings);
 
   const triggers = await (parts.triggers?.(tx.wired, scriptID) ?? Promise.resolve([]));
   const stored = await readOwnScript(tx, scriptID);
@@ -356,7 +359,7 @@ async function writeOpened(
       ? await writeFixed(tx, parts, scriptID, { picked: functions, used })
       : {
           zone: row.zone,
-          functions: functionList.parse(JSON.parse(row.functions)),
+          functions: parseFunctions(row.functions),
           seed: row.seed,
         };
 
@@ -387,16 +390,17 @@ async function writeFixed(
     parts.log('scripts.name_clash', { path: clash.path, count: clash.operations.length }, 'warn');
   }
 
-  const fixed = {
-    zone: await parts.readZone(tx.wired),
-    functions: [
-      ...[...code.picked.functions].flatMap(([path, listing]) =>
-        named.has(path) ? [listing.operation] : [],
-      ),
-      ...[HELP_FUNCTION, SHOW_FUNCTION].filter((path) => named.has(path)),
-    ],
-    seed: tx.newID(),
-  };
+  // Each with its place, because an upgrade may give the operation's tool another name.
+  const functions = [
+    ...[...code.picked.functions].flatMap(([path, listing]) =>
+      named.has(path) ? [{ operation: listing.operation, ...toFunctionPath(path) }] : [],
+    ),
+    ...[HELP_FUNCTION, SHOW_FUNCTION].flatMap((path) =>
+      named.has(path) ? [{ operation: path, ...toFunctionPath(path) }] : [],
+    ),
+  ];
+
+  const fixed = { zone: await parts.readZone(tx.wired), functions, seed: tx.newID() };
 
   await tx.append({
     kind: SCRIPT_KINDS.fixed,
@@ -428,6 +432,14 @@ async function runRetry(
   parts.watch.settle(scriptID);
 
   return { nextAtMs: parts.clock.now() + Math.min(FIRST_RETRY_MS * 2 ** tries, LONGEST_RETRY_MS) };
+}
+
+// Whether the script began any action, also one that it never heard the end of.
+async function readHasActed(tx: StepTx<ScriptsScope>, scriptID: string): Promise<boolean> {
+  const ended = await tx.readEndedActions({ type: SCRIPT_SUBJECT_TYPE, id: scriptID });
+  const open = await tx.readOpenActionCounts(SCRIPT_SUBJECT_TYPE);
+
+  return ended.length > 0 || (open.get(scriptID) ?? 0) > 0;
 }
 
 function toScriptEnd(end: End): ScriptEnd {

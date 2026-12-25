@@ -3,7 +3,6 @@ import type { SurfaceStep, ToolOutcome, ToolUse } from '@heynixie/agent';
 import { z } from 'zod';
 import { CODE_LIMIT_CHARACTERS, SCRIPT_SUBJECT_TYPE } from '../constants.ts';
 import { findUnknownFunction } from '../functions/find-unknown-function.ts';
-import { pickFunctions } from '../functions/pick-functions.ts';
 import { readOutcomeText } from './read-outcome-text.ts';
 import type { ExecuteParts, ReadScriptOutcome } from './types.ts';
 
@@ -79,11 +78,7 @@ async function readRefusal(
 
   const offered = await parts.host.read((wired) => step.listOperations(wired));
 
-  const picked = pickFunctions(
-    offered.map((one) => one.listing),
-    parts.listHiddenOperations(),
-  );
-
+  const picked = parts.pickOffered(offered.map((one) => one.listing));
   const unknown = findUnknownFunction(used.functions, picked);
 
   if (unknown !== null) {

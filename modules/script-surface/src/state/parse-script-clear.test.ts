@@ -14,6 +14,14 @@ test.each([
   },
   { kind: 'scripts.fixed', clear: { zone: 'UTC', functions: ['shed.look'], seed: 'a' } },
   {
+    kind: 'scripts.fixed',
+    clear: {
+      zone: 'UTC',
+      functions: [{ operation: 'shed.look', area: 'shed', name: 'look' }],
+      seed: 'a',
+    },
+  },
+  {
     kind: 'scripts.heard',
     clear: {
       place: 1,
