@@ -71,7 +71,7 @@ These are additions:
 - **You read every change yourself.** A line in the conversation names the tools that are new,
   changed or gone.
 - **A server on nixie's own machine works** when its origin is in `NIXIE_LOCAL_ORIGINS`, as a model
-  at home does. Its address is https there too, because nixie signs in nowhere else.
+  at home does. Its address has to be https too, because nixie signs in only over https.
 
 Everything else stays as in v1. These are easy to overlook:
 
@@ -82,7 +82,7 @@ Everything else stays as in v1. These are easy to overlook:
 - A tool that the server dropped stays on the page, marked as gone.
 - You connect a server by signing in to it. nixie takes no key.
 - A change to a server keeps its tools, your rules and its place in tasks, and keeps its sign-in
-  unless the change is about where that may go.
+  unless you change where the sign-in may go.
 - A server's error reply is a refusal in the server's words, and asks you nothing.
 - Your own one-line description of a server heads its tools in the assistant's list.
 
@@ -161,12 +161,13 @@ calls them by name in `execute`. Neither way of acting needs a line for MCP.
   the server then needs you to sign in. An added scope takes effect the next time you sign in, and a
   new description changes nothing else.
 
-`mcp.connect` refuses an address that isn't https, a `name-taken`, and a change of a server that is
-`not-connected`. It also refuses a `name-used`, which a server that you disconnected had at another
-address or in another range, because your rules for that name would cover the new server. Pick
-another name. `mcp.find-sign-in`, `mcp.sign-in` and `mcp.disconnect` take the name of a connected
-server. The first two refuse `not-connected`. `mcp.sign-in` refuses `no-site` when no site was
-found, and `no-address` while nixie has no web address of its own.
+`mcp.connect` refuses an address that isn't https, a taken name as `name-taken`, and a change of a
+server that isn't connected as `not-connected`. As `name-used`, it also refuses the name of a server
+that you disconnected, when you give another address or range, because your rules for that name
+would cover the new server. Pick another name. `mcp.find-sign-in`, `mcp.sign-in` and
+`mcp.disconnect` take the name of a connected server. The first two refuse `not-connected`.
+`mcp.sign-in` refuses `no-site` when no site was found, and `no-address` while nixie has no web
+address of its own.
 
 ```ts
 // mcp.list-servers. The page and the assistant read the same.
@@ -392,8 +393,8 @@ is sealed.
   with the next try. For a server that changed its tools too often, it says when nixie looks at them
   again. Its tools follow, each marked "only reads" or "changes things", and then those left out,
   with why, and those the server dropped.
-- Each has "Disconnect" and "Change", which opens the form below filled in. It also has "Sign in",
-  or "Sign in again" once you have signed in to it before.
+- Each has "Disconnect" and "Change", which opens the form below filled in. Each server also has
+  "Sign in", or "Sign in again" once you have signed in to it before.
 - "Connect a server" asks for the name, the address, the description and the private range, and then
   for a client ID and scopes. Beside the client ID, and on the row of a server that needs a sign-in,
   it shows the return address to register, which is `returnURL`. With no return address it says that
@@ -459,5 +460,5 @@ card stale; a call never probes for the protocol's form.
 ask the assistant to use one that reads, and one that asks first; change the server's tools and read
 the line in the conversation; stop the server and see its trouble and the next try; disconnect. A
 sign-in needs a site that your browser trusts, which the test build can't have. So the test build
-starts with that server and its token in the store, and the journey of connecting one stops at the
-sign-in form. `use-tool-server.test.ts` signs in from end to end.
+starts with the stand-in server and its token in the store, and the journey that connects a server
+stops at the sign-in form. `use-tool-server.test.ts` signs in from end to end.

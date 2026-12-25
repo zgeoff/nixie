@@ -18,8 +18,8 @@ nixie's own. The page is `/servers`.
 - changed tools: a line in the conversation names the tools that are new, changed or gone. After 10
   changed lists in a day, the page says that nixie stopped looking and when it looks again. Saving a
   change to the server makes nixie look at once.
-- sign in: "Sign in", or "Sign in again", opens the server's sign-in site. Can't be driven past the
-  form: the browser trusts no sign-in site of the test build.
+- sign in: "Sign in", or "Sign in again", opens the server's sign-in site. Drive it only as far as
+  the button, because the browser trusts no sign-in site of the test build.
 
 ## How a user reaches it
 
@@ -27,7 +27,7 @@ nixie's own. The page is `/servers`.
 
 ## How to drive it
 
-A fresh start is signed in to the harness's own stand-in server already, under the name
+On a fresh start, nixie is already signed in to the harness's own stand-in server, under the name
 `greenhouse`. `tool-server` gives its address.
 
 ```wringer
