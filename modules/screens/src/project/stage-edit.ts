@@ -1,4 +1,5 @@
 import type { PrepareContext } from '@heynixie/kernel';
+import { P, match } from 'ts-pattern';
 import { WIDGET_LIMITS } from '../constants.ts';
 import type { ScreensScope } from '../types.ts';
 import { buildKeptManifest } from '../widgets/build-kept-manifest.ts';
@@ -106,13 +107,15 @@ async function readStart(
 }
 
 function buildNextSettings(body: WidgetBody, change: ProjectChange): WidgetBody {
-  if ('name' in change) {
-    return { ...body, name: change.name };
-  }
-
-  return 'manifest' in change
-    ? { ...body, manifest: { ...body.manifest, ...change.manifest } }
-    : body;
+  return match(change)
+    .returnType<WidgetBody>()
+    .with({ name: P.any }, (one) => ({ ...body, name: one.name }))
+    .with({ manifest: P.any }, (one) => ({
+      ...body,
+      manifest: { ...body.manifest, ...one.manifest },
+    }))
+    .with({ put: P.any }, { replace: P.any }, { move: P.any }, { remove: P.any }, () => body)
+    .exhaustive();
 }
 
 function listSizeProblems(files: readonly EditFile[]): readonly string[] {

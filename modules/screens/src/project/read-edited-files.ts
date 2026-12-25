@@ -1,5 +1,6 @@
 import type { PrepareContext } from '@heynixie/kernel';
 import { applyTextEdit } from '@heynixie/text-edit';
+import { P, match } from 'ts-pattern';
 import { WIDGET_LIMITS } from '../constants.ts';
 import type { ScreensScope } from '../types.ts';
 import type { WidgetBody } from '../widgets/constants.ts';
@@ -56,18 +57,13 @@ function readStep(
   files: readonly EditFile[],
   change: ProjectChange,
 ): Promise<ReadStep> {
-  if ('put' in change) {
-    return readPut(context, parts, change.put);
-  }
-
-  if ('replace' in change) {
-    return readReplace(context, parts, files, change.replace);
-  }
-
-  const step: ReadStep =
-    'move' in change || 'remove' in change ? { kind: 'step', step: change } : { kind: 'no-step' };
-
-  return Promise.resolve(step);
+  return match(change)
+    .returnType<Promise<ReadStep>>()
+    .with({ put: P.any }, (one) => readPut(context, parts, one.put))
+    .with({ replace: P.any }, (one) => readReplace(context, parts, files, one.replace))
+    .with({ move: P.any }, { remove: P.any }, (step) => Promise.resolve({ kind: 'step', step }))
+    .with({ manifest: P.any }, { name: P.any }, () => Promise.resolve({ kind: 'no-step' }))
+    .exhaustive();
 }
 
 async function readPut(
