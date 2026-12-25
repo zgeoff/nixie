@@ -21,6 +21,11 @@ const ANSWERS: ReadonlyMap<string, StoryAnswer> = new Map<string, StoryAnswer>([
   ['/ends', () => Promise.resolve(Response.json({ error: 'invalid_grant' }, { status: 400 }))],
   ['/refuses', () => Promise.resolve(new Response('', { status: 400 }))],
   ['/agrees', () => Promise.resolve(new Response(''))],
+
+  // the push services of the story's browsers
+  ['/takes', () => Promise.resolve(new Response(null, { status: 201 }))],
+  ['/ended', () => Promise.resolve(new Response(null, { status: 410 }))],
+
   ['/api/v1/search', answerSearch],
   ['/marrows', () => Promise.resolve(buildTextPage(`${STORY_MARK} Sow each marrow in May.`, 200))],
   ['/peas', () => Promise.resolve(buildTextPage(`${STORY_MARK} Gone.`, 404))],
@@ -52,8 +57,8 @@ const ANSWERS: ReadonlyMap<string, StoryAnswer> = new Map<string, StoryAnswer>([
   ['/tokens', answerTokens],
 ]);
 
-// The network of the story: the sign-in service of its secrets, its tool servers, the search provider
-// and the pages it finds. Each path says how the other end answers there.
+// The network of the story: the sign-in service of its secrets, its push services, its tool servers,
+// the search provider and the pages it finds. Each path says how the other end answers there.
 export function answerStoryRequest(request: Request): Promise<Response> {
   const answer = ANSWERS.get(new URL(request.url).pathname);
 

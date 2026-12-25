@@ -379,6 +379,14 @@
     "mcp_tool_overrides": {
       "description": "What you correct of the tools of your servers, by the name of each, such as garden.water.",
       "type": ["object", "null"]
+    },
+    "notice_presence_seconds": {
+      "description": "How many seconds after a page was last on screen an alert waits. 120 by default.",
+      "type": ["integer", "null"]
+    },
+    "notice_batch_seconds": {
+      "description": "How many seconds nixie waits for more before it tells your browsers. 30 by default.",
+      "type": ["integer", "null"]
     }
   }
 }

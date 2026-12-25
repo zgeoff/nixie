@@ -234,6 +234,7 @@ test('it starts an imported v1 install as imported, and signs you in as the owne
     'allow-host-places',
     'allow-host-tasks',
     'allow-log-export',
+    'allow-notifications',
     'allow-reads',
     'allow-reminder-cancel',
     'allow-sign-in',

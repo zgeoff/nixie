@@ -16,6 +16,7 @@ import { watchNixieFaults } from '../../start/watch-nixie-faults.ts';
 import { buildJourneyClock } from '../build-journey-clock.ts';
 import { buildSplitRuntime } from '../build-split-runtime.ts';
 import { buildFaultWorker } from './build-fault-worker.ts';
+import { buildRecordedPushNetwork } from './build-recorded-push-network.ts';
 import { buildStandInNetwork } from './build-stand-in-network.ts';
 import { buildSwitchedRuntime } from './build-switched-runtime.ts';
 import { formatKillLine } from './format-kill-line.ts';
@@ -88,11 +89,14 @@ process.exitCode = await runNixieCommand({
   stopRequested,
   clock,
   toolServerOrigins: toolServerOrigin === undefined ? [] : [toolServerOrigin],
-  openNetwork: (settings) =>
-    buildStandInNetwork(
-      openPublicNetwork(settings),
-      z.record(z.string(), z.string()).parse(JSON.parse(standIns ?? '{}')),
-    ),
+  openNetwork: (settings) => {
+    const origins = z.record(z.string(), z.string()).parse(JSON.parse(standIns ?? '{}'));
+
+    return buildRecordedPushNetwork(
+      buildStandInNetwork(openPublicNetwork(settings), origins),
+      print,
+    );
+  },
   openRuntime: async (_settings, images) => {
     // beside the store, so whoever removes the store removes them
     const processes = startProcessSandboxes(dirname(env['NIXIE_DATA_PATH'] ?? tmpdir()));

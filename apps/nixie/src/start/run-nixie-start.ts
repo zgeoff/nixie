@@ -258,6 +258,7 @@ async function openHost(
     readerTokenDigests: readers.digests,
     ...(outage === null ? {} : { outage }),
     live,
+    readLastShownAtMs: live.readLastShownAtMs,
     checks: [
       createStoreCheck(opened.store),
       createDiskCheck({

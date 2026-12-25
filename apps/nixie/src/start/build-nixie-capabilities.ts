@@ -218,6 +218,12 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'mcp.sign-in': ['you'],
     'mcp.disconnect': ['you'],
     'mcp.list-servers': ['you', 'conversation'],
+    'notifications.read': ['you'],
+    'notifications.turn-on': ['you'],
+    'notifications.change-settings': ['you'],
+
+    // Only the feature's own worker sends one.
+    'notifications.push': [],
     'spending.read': ['you', 'host'],
     'spending.list-charges': ['you', 'host'],
     'spending.set-allowance': ['you'],
