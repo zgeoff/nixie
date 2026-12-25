@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { buildOperationKey } from '../act/build-operation-query.ts';
+import { dropLeftReads } from '../act/drop-left-reads.ts';
 import { readAgain } from '../act/read-again.ts';
 import { useBrowserLock } from '../lock/use-browser-lock.ts';
 import { buildFileMarksKey } from '../modules/build-file-marks-key.ts';
@@ -47,7 +48,7 @@ const systemWatches: readonly LiveWatch[] = [
   { eventKindPrefix: 'kernel.action-edited', operations: ['kernel.result'] },
   { eventKindPrefix: 'kernel.action-settled', operations: ['kernel.result'] },
   { eventKindPrefix: 'kernel.send-', operations: ['kernel.result'] },
-  { eventKindPrefix: ERASED_EVENT_KIND, operations: ['kernel.result'] },
+  { eventKindPrefix: ERASED_EVENT_KIND, operations: ['kernel.result', 'kernel.questions'] },
   { eventKindPrefix: '', operations: ['kernel.activity'] },
 ];
 
@@ -90,6 +91,23 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
       return readAgain(queryClient, buildOperationKey(operation));
     };
 
+    // Drops what the pages you left still hold of the operation, and of the names that come from it.
+    const dropLeft = (operation: OperationName): void => {
+      dropLeftReads(queryClient, buildOperationKey(operation));
+
+      for (const type of collectWatchedSubjectTypes(modules, operation)) {
+        dropLeftReads(queryClient, buildSubjectNameKey(type));
+      }
+
+      for (const name of collectWatchedFileMarkers(modules, operation)) {
+        dropLeftReads(queryClient, buildFileMarksKey(name));
+      }
+
+      for (const name of collectWatchedCardOffers(modules, operation)) {
+        dropLeftReads(queryClient, buildOfferStandingKey(name));
+      }
+    };
+
     return createLiveFeed({
       follow: (input, signal) => nixie.client.follow(input, { signal }),
       show: (page, signal) => nixie.client.show(page, { signal }),
@@ -104,17 +122,25 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
         shouldRead: (event) =>
           collectWatchedOperations(watches, event.eventKind).includes(operation),
         dropErased: () => {
+          dropLeft(operation);
+
           if (erasableOperations.has(operation)) {
             dropWords(queryClient, buildOperationKey(operation));
             dropWords(queryClient, PRIVATE_WORDS_KEY);
           }
         },
         read: async (event) => {
+          // The page may have missed an erase.
+          if (event === null) {
+            dropLeft(operation);
+          }
+
           const isCurrent = await readOperation(operation, event);
 
-          // A subject's name reads its module's shared reads, so it reads again only after them.
+          // A subject's name reads its module's shared reads, so it reads again only after them. A
+          // first read of it in flight may hold the name from before the change, so it starts over.
           for (const type of collectWatchedSubjectTypes(modules, operation)) {
-            void queryClient.invalidateQueries({ queryKey: buildSubjectNameKey(type) });
+            void readAgain(queryClient, buildSubjectNameKey(type));
           }
 
           // So does a module's mark on a file.

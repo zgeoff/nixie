@@ -3,6 +3,7 @@ import type { RenderResult } from '@testing-library/react';
 import { act, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import invariant from 'tiny-invariant';
+import { burstQuietMs } from '../live/create-burst-gatherer.ts';
 import { LiveProvider } from '../live/live-provider.tsx';
 import type { OfferStanding } from '../modules/types.ts';
 import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
@@ -11,6 +12,7 @@ import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../test-utils/render-with-router.tsx';
+import { pickField } from '../utils/pick-field.ts';
 import { QuestionsPage } from './questions-page.tsx';
 
 function setupTest() {
@@ -680,6 +682,161 @@ test('it keeps the names a card showed when its buttons came on, when later read
 
   expect(first).toHaveTextContent(/Asked by an unknown actor.*garden\.bed bed-1/u);
   expect(approve).toBeEnabled();
+});
+
+test('it drops the name of a forgotten thing from a card whose buttons are on', async () => {
+  const ctx = setupTest();
+  const timer = buildStubTimer();
+  const question = buildMockQuestion({ cause: [{ type: 'garden.bed', id: 'bed-1' }] });
+
+  const readName = mock<() => Promise<string | null>>()
+    .mockResolvedValueOnce('the tomato bed')
+    .mockResolvedValue(null);
+
+  ctx.stub.updateValue('kernel.questions', [question]);
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <QuestionsPage />
+    </LiveProvider>,
+    {
+      nixie: { ...ctx.nixie, startTimer: timer.startTimer },
+      modules: [
+        {
+          name: 'garden',
+          watches: [{ eventKindPrefix: 'events.erased', operations: ['kernel.actors'] }],
+          subjects: { types: ['garden.bed'], name: readName },
+        },
+      ],
+    },
+  );
+
+  await ctx.openCards(rendered);
+  await rendered.findByText('the tomato bed');
+
+  const approve = rendered.getByRole('button', { name: 'Water' });
+
+  await waitFor(() => {
+    expect(approve).toBeEnabled();
+  });
+
+  ctx.pushEvent('events.erased');
+
+  await waitFor(() => {
+    act(() => {
+      timer.advance(burstQuietMs);
+    });
+
+    expect(rendered.getByText('garden.bed bed-1')).toBeInTheDocument();
+  });
+
+  expect({
+    isOff: approve.hasAttribute('disabled'),
+    old: rendered.queryByText('the tomato bed'),
+  }).toStrictEqual({ isOff: false, old: null });
+});
+
+test('it takes the words off a card you answered once what they quote is forgotten', async () => {
+  const ctx = setupTest();
+  const timer = buildStubTimer();
+
+  const question = buildMockQuestion({
+    reason: {
+      kind: 'ruling',
+      reason: {
+        text: 'watering waits for the owner',
+        credits: [{ item: { type: 'garden.rule', id: 'rule-1' }, version: 1 }],
+      },
+      sendID: null,
+    },
+  });
+
+  ctx.stub.updateValue('kernel.questions', [question]);
+
+  ctx.stub.updateValue('kernel.answer', {
+    kind: 'answered',
+    result: { kind: 'rejected', actionID: 'action-1', byActorID: 'actor-you' },
+  });
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <QuestionsPage />
+    </LiveProvider>,
+    { nixie: { ...ctx.nixie, startTimer: timer.startTimer } },
+  );
+
+  await ctx.openCards(rendered);
+
+  const reject = rendered.getByRole('button', { name: 'Reject' });
+
+  await waitFor(() => {
+    expect(reject).toBeEnabled();
+  });
+
+  await ctx.user.click(reject);
+  await ctx.user.click(rendered.getByRole('button', { name: 'Reject' }));
+
+  ctx.stub.updateValueByInput('kernel.questions', (input) =>
+    pickField(input, 'questionID') === undefined
+      ? []
+      : [
+          {
+            ...question,
+            state: {
+              kind: 'answered',
+              byActorID: 'actor-you',
+              choice: 'reject',
+              atMs: 1_800_000_000_500,
+              presence: null,
+              answeredFrom: null,
+            },
+          },
+        ],
+  );
+
+  await rendered.findByText('Rejected. nixie did not run it.');
+  await ctx.openCards(rendered);
+  await rendered.findByText('Tomatoes');
+
+  ctx.stub.updateValueByInput('kernel.questions', (input) =>
+    pickField(input, 'questionID') === undefined
+      ? []
+      : [
+          {
+            ...question,
+            reason: {
+              kind: 'ruling',
+              reason: { text: 'The reason was erased with the action.', credits: [] },
+              sendID: null,
+            },
+            description: { kind: 'failed' },
+          },
+        ],
+  );
+
+  ctx.pushEvent('events.erased');
+
+  await waitFor(() => {
+    act(() => {
+      timer.advance(burstQuietMs);
+    });
+
+    expect(rendered.queryByText('Tomatoes')).toBeNull();
+  });
+
+  const text = rendered.getByRole('region').textContent;
+
+  expect({
+    hasSentence: text.includes('Water the tomato bed'),
+    hasReason: /watering waits for the owner/iu.test(text),
+    hasCredit: text.includes('garden.rule'),
+    ending: rendered.getByRole('status').textContent,
+  }).toStrictEqual({
+    hasSentence: false,
+    hasReason: false,
+    hasCredit: false,
+    ending: 'Rejected. nixie did not run it.',
+  });
 });
 
 test('it approves every routine question with one press, each by its own answer, and leaves the rest', async () => {

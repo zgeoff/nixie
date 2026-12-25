@@ -51,7 +51,7 @@ import { useCardNames } from './use-card-names.ts';
 import { useCardOffers } from './use-card-offers.ts';
 import { useCardSeen } from './use-card-seen.ts';
 import { useFollowedFields } from './use-followed-fields.ts';
-import { useForgottenAction } from './use-forgotten-action.ts';
+import { useForgottenCard } from './use-forgotten-card.ts';
 import { useHeldHeight } from './use-held-height.ts';
 import { useListTicks } from './use-list-ticks.ts';
 import { useRuleCardParts } from './use-rule-card-parts.ts';
@@ -174,8 +174,8 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
   const queryClient = useQueryClient();
   const modules = useWebModules();
   const ruleParts = useRuleCardParts();
-  const isForgotten = useForgottenAction(question.actionID);
-  const names = useCardNames(question, props.areNamesSettled);
+  const forgotten = useForgottenCard(question, props.outcome !== null);
+  const names = useCardNames(forgotten.kept, props.areNamesSettled);
   const isCatchingUp = useCatchingUp('kernel.questions');
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string>>(new Map());
   const [schemaDrafts, setSchemaDrafts] = useState<ReadonlyMap<string, SchemaDraft>>(new Map());
@@ -298,8 +298,9 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
 
   // The words the card drew are words that a forget erased.
   const erased =
-    drawn !== null && ((isErasing && canHaveRun(outcome)) || (outcome !== null && isForgotten))
-      ? buildErasedDescription(drawn, question.operation, isForgotten)
+    drawn !== null &&
+    ((isErasing && canHaveRun(outcome)) || (outcome !== null && forgotten.isForgotten))
+      ? buildErasedDescription(drawn, question.operation, forgotten.isForgotten)
       : null;
 
   const description = erased ?? (drawn === null ? null : { ...drawn, fields: followed.fields });
@@ -354,7 +355,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
             isPutOff={props.isPutOff === true}
             isWaiting={outcome === null}
             names={names}
-            question={question}
+            question={forgotten.kept}
           />
           <CardFieldList
             fields={description?.fields ?? []}

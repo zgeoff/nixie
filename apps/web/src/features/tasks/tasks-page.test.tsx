@@ -3,7 +3,9 @@ import { within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { CatchUpContext } from '../../system/live/catch-up-context.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { renderLivePages } from '../../system/test-utils/render-live-pages.tsx';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { tasksModule } from './tasks-module.tsx';
 import { TasksPage } from './tasks-page.tsx';
 import { buildMockTask } from './test-utils/build-mock-task.ts';
 import type { Task } from './types.ts';
@@ -264,6 +266,62 @@ test('it shows the work beside the tasks after those at work, with what waits fo
     href: '/visits/v-2',
     empty: null,
   });
+});
+
+test('it never shows the name of other work that was forgotten while you were on another page, even when the new read fails', async () => {
+  const ctx = setupTest([]);
+
+  ctx.stub.updateValue('tasks.runs', { runs: [], passed: [], cursor: null });
+
+  ctx.stub.updateValue('tasks.list', {
+    tasks: [],
+    otherWork: [
+      {
+        label: 'Greenhouse visits',
+        rows: [
+          {
+            subject: { type: 'visits.visit', id: 'v-1' },
+            name: 'Check the vents',
+            how: 'started',
+            state: null,
+            waitsForYou: false,
+            lastEventAtMs: null,
+            href: '/visits/v-1',
+          },
+        ],
+      },
+    ],
+  });
+
+  const rendered = renderLivePages({ stub: ctx.stub, module: tasksModule, path: '/tasks' });
+
+  await rendered.findByRole('listitem', { name: 'Check the vents' });
+  await ctx.user.click(rendered.getByRole('link', { name: 'Past runs' }));
+  await rendered.findByRole('heading', { name: 'Past runs' });
+
+  ctx.stub.updateResult('tasks.list', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  await rendered.readAgainAfterErase('tasks.runs');
+
+  const gate = ctx.stub.hold('tasks.list');
+
+  await ctx.user.click(rendered.getByRole('link', { name: 'Tasks' }));
+  await rendered.findByRole('heading', { name: 'Tasks' });
+
+  const whileReading = rendered.queryByRole('listitem', { name: 'Check the vents' });
+
+  gate.resolve();
+
+  await rendered.findByRole('alert');
+
+  expect({
+    whileReading,
+    afterFailure: rendered.queryByRole('listitem', { name: 'Check the vents' }),
+  }).toStrictEqual({ whileReading: null, afterFailure: null });
 });
 
 test('it leaves the other work out while you pick a state of tasks', async () => {
