@@ -146,12 +146,13 @@ interface Trigger {
 ### A thread's own waits
 
 ```ts
-// On threads.runners.use, about the feature's own threads. It counts the waits that can still fire,
-// and leaves out one from setWaitForAsker once it has woken the thread. That one goes on waking it.
+// On threads.runners.use, about the feature's own threads. It counts the waits that can still fire.
+// It leaves out a wait from setWaitForAsker that has woken the thread once, though that wait can
+// wake the thread again.
 await kit.uses.runner.countWaits(wired, threadID); // → 1
 
-// Stops each wait that never ends by itself. One with an end stays, and so do one whose trigger comes
-// once and one from setWaitForAsker, which the feature that set it ends.
+// Stops each wait that never ends by itself. A wait with an end stays, and so does one whose
+// trigger comes once. One from setWaitForAsker stays too, and the feature that set it ends it.
 await kit.uses.runner.stopEndlessWaits(tx.wired, threadID); // → 1, how many it stopped
 ```
 
