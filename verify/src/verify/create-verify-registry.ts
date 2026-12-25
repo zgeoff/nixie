@@ -18,6 +18,14 @@ import { previewDatabaseClient, previewLogReader } from './preview/constants.ts'
 import { previewHost } from './preview/preview-host.ts';
 import { readPreviewEndpoints } from './preview/read-preview-endpoints.ts';
 import { readServedCommit } from './preview/read-served-commit.ts';
+import { buildProdEndpoints } from './prod/build-prod-endpoints.ts';
+import { readProdCount } from './prod/read-prod-count.ts';
+import { readProdErrors } from './prod/read-prod-errors.ts';
+import { readProdHealth } from './prod/read-prod-health.ts';
+import { readProdVersion } from './prod/read-prod-version.ts';
+import { refuseOffProd } from './prod/refuse-off-prod.ts';
+import type { Env } from './prod/types.ts';
+import { addStandInPush } from './push/add-stand-in-push.ts';
 import { readConversationTurn } from './read-conversation-turn.ts';
 import { readHarnessReady } from './read-harness-ready.ts';
 import { readModelReceived } from './read-model-received.ts';
@@ -28,6 +36,13 @@ import { signInCommand } from './sign-in-command.ts';
 import { taskCommand } from './task-command.ts';
 import { verifyFeatures } from './verify-features.ts';
 
+const downPartSchema = z.strictObject({ part: z.string(), reason: z.string() });
+
+const prodHealthSchema = z.strictObject({
+  status: z.string(),
+  downParts: z.array(downPartSchema).readonly(),
+});
+
 const conversationTurnSchema = z.strictObject({ records: z.array(conversationRecordSchema) });
 
 // every control route takes a POST, and the doctor's check, which may only read, sends this one
@@ -36,9 +51,11 @@ const harnessPath = join(import.meta.dir, 'harness', 'run-verify-harness.ts');
 
 // The registry's name is not `nixie`: gunshi reads a command group named like the program as the
 // program itself.
-export function createVerifyRegistry(): Wringer {
+export function createVerifyRegistry(env: Env): Wringer {
+  const withPasskeys = addSoftwarePasskeys(browser({}));
+
   return createWringer({ name: 'nixie-verify' })
-    .use(addSoftwarePasskeys(browser({})))
+    .use(addStandInPush(withPasskeys))
     .use(http({ transport: sendControlRequest, timeoutMs: 120_000 }))
     .use(stream({}))
     .use(db({}))
@@ -86,6 +103,23 @@ export function createVerifyRegistry(): Wringer {
         }),
       },
     })
+    .target('prod', {
+      // the nixie that somebody uses, so its evidence never leaves this machine
+      evidence: 'local',
+      mode: 'attach',
+      access: 'read-only',
+      refusalHint,
+      host: local(),
+      endpoints: () => buildProdEndpoints(env),
+
+      // No POST is granted, because one path takes every operation, reads and writes alike. With no
+      // address, as in a deploy job, the target runs the doctor's cluster checks alone.
+      drivers:
+        (env['NIXIE_PROD_URL'] ?? '') === ''
+          ? {}
+          : { http: () => ({ healthPath: '/health/ready' }) },
+    })
+    .secret('NIXIE_PROD_TOKEN', 'NIXIE_PROD_KUBECONFIG')
     .hook(
       'upload',
       createHostUploader({ urlEnv: 'CLOUD_FILES_URL', tokenEnv: 'CLOUD_FILES_TOKEN' }),
@@ -103,7 +137,7 @@ export function createVerifyRegistry(): Wringer {
     .action({
       name: 'script-reply',
       summary:
-        'Queue the scripted model\'s next reply. With --memory it first reads the log and saves that memory, citing the user\'s newest message, with --reminder it first sets that reminder, due in that many minutes or on that schedule, with --edit-reminder it first changes the reminder with that ID, with --skip-reminder it first skips the next time of the repeat with that ID, with --snooze-reminder it first moves the next time of the repeat with that ID to that many minutes from now, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --rule-write it first proposes that lasting rule, with --place-proposal it first proposes those places, with --contact-proposal it first proposes to know that one contact, with --block-place it first blocks that place, which has to be on the list, with --remove-place it first takes the place with that ID off the list, with --task it first creates that task, whose first turn saves the JSON\'s memory when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON\'s send is true, with --computer it first uses the computer once for each step, whose use is a tool\'s name without computer_ and whose control is a control\'s name on the page last shown, with --web-search it first makes that search, with --web-fetches it then fetches each page of the JSON\'s list, by its url, its linkID or lastPage for the page before, with --skill-read it first reads each of those skills, with --skill-write it first writes that skill, with --skill-edit it first reads that skill and replaces a passage of it, with --skill-retire it first retires the skill with that name, with --backup it first asks for a backup and reads how the backups are, with --notebook it first writes 2 notes, one private, and links them, with --tool-calls it first calls each tool that the JSON\'s calls name, with its input, where {"from":"<tool>","where":{"name":"<name>"},"field":"<field>"} stands for a value that an earlier result holds, with --retire-note it first retires the note with that ID, with --forget-note it first asks to forget the note with that ID, and with --prompt-append it first reads that prompt, and proposes to add the text to the end of its part. With --hold-seconds the reply waits that long, so the turn stays open, and with --working-line the small model answers with that line when nixie asks what the turn is doing',
+        'Queue the scripted model\'s next reply. With --memory it first reads the log and saves that memory, citing the user\'s newest message, with --reminder it first sets that reminder, due in that many minutes or on that schedule, with --edit-reminder it first changes the reminder with that ID, with --skip-reminder it first skips the next time of the repeat with that ID, with --snooze-reminder it first moves the next time of the repeat with that ID to that many minutes from now, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --rule-write it first proposes that lasting rule, with --place-proposal it first proposes those places, with --contact-proposal it first proposes to know that one contact, with --block-place it first blocks that place, which has to be on the list, with --remove-place it first takes the place with that ID off the list, with --task it first creates that task, whose first turn saves the JSON\'s memory when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON\'s send is true, with --computer it first uses the computer once for each step, whose use is a tool\'s name without computer_ and whose control is a control\'s name on the page last shown, with --web-search it first makes that search, with --web-fetches it then fetches each page of the JSON\'s list, by its url, its linkID or lastPage for the page before, with --skill-read it first reads each of those skills, with --skill-write it first writes that skill, with --skill-edit it first reads that skill and replaces a passage of it, with --skill-retire it first retires the skill with that name, with --backup it first asks for a backup and reads how the backups are, with --notebook it first writes 2 notes, one private, and links them, with --tool-calls it first calls each tool that the JSON\'s calls name, with its input, where {"from":"<tool>","where":{"name":"<name>"},"field":"<field>"} stands for a value that an earlier result holds and $message stands for the ID of the user\'s newest message, with --retire-note it first retires the note with that ID, with --forget-note it first asks to forget the note with that ID, and with --prompt-append it first reads that prompt, and proposes to add the text to the end of its part. With --hold-seconds the reply waits that long, so the turn stays open, and with --working-line the small model answers with that line when nixie asks what the turn is doing',
       effect: 'write',
       input: controlRoutes.addReply.input,
       data: controlRoutes.addReply.output,
@@ -231,6 +265,72 @@ export function createVerifyRegistry(): Wringer {
       },
     })
     .command(modelInputCommand)
+    .command({
+      path: ['prod', 'health'],
+      summary: "Read whether prod's nixie reports itself ready, and each part that is down",
+      effect: 'read',
+      args: z.strictObject({}),
+      data: prodHealthSchema,
+      run: (_args, ctx) => {
+        refuseOffProd(ctx.target, 'prod health');
+
+        return readProdHealth(env);
+      },
+    })
+    .command({
+      path: ['prod', 'conversation'],
+      summary: "Read prod's newest messages with the read-only token, and count them",
+      effect: 'read',
+      args: z.strictObject({}),
+      data: z.strictObject({ messageCount: z.int().nonnegative() }),
+      run: async (_args, ctx) => {
+        refuseOffProd(ctx.target, 'prod conversation');
+
+        return {
+          messageCount: await readProdCount(env, ctx.endpoints, (client) =>
+            client.readMessageCount(),
+          ),
+        };
+      },
+    })
+    .command({
+      path: ['prod', 'tasks'],
+      summary: "Read prod's open tasks with the read-only token, and count them",
+      effect: 'read',
+      args: z.strictObject({}),
+      data: z.strictObject({ taskCount: z.int().nonnegative() }),
+      run: async (_args, ctx) => {
+        refuseOffProd(ctx.target, 'prod tasks');
+
+        return {
+          taskCount: await readProdCount(env, ctx.endpoints, (client) => client.readTaskCount()),
+        };
+      },
+    })
+    .check({
+      name: 'prod-version',
+      targets: ['prod'],
+      input: z.strictObject({}),
+      data: z.strictObject({ version: z.string() }),
+      timeoutMs: 30_000,
+      run: () => readProdVersion(env),
+    })
+    .check({
+      name: 'prod-health',
+      targets: ['prod'],
+      input: z.strictObject({}),
+      data: prodHealthSchema,
+      timeoutMs: 30_000,
+      run: () => readProdHealth(env),
+    })
+    .check({
+      name: 'prod-errors',
+      targets: ['prod'],
+      input: z.strictObject({}),
+      data: z.strictObject({ errorLines: z.int().nonnegative() }),
+      timeoutMs: 30_000,
+      run: () => readProdErrors(env),
+    })
     .check({
       name: 'nixie',
       targets: ['local', 'preview'],

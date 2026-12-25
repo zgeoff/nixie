@@ -55,9 +55,10 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `modules/instructions`       | feature      | the user's persona and prompt overrides, and the prompts built from them                                                                                               | `./import`                              |
 | `modules/log-export`         | feature      | the export of the whole event log to one file, with each text opened and every secret left out                                                                         |                                         |
 | `modules/mcp`                | feature      | the MCP servers the user connects, each a feature whose tools are nixie's actions                                                                                      | `./test-utils`                          |
-| `modules/memory`             | feature      | what the assistant remembers, and the context it reads from it                                                                                                         |                                         |
+| `modules/memory`             | feature      | what the assistant remembers, and the context it reads from it                                                                                                         | `./test-utils`                          |
 | `modules/models`             | feature      | the providers the user connects, and the model that the conversation, tasks and small requests run on                                                                  |                                         |
 | `modules/notebook`           | feature      | the assistant's notebook: notes, checklists, versions, links, privacy and forgetting                                                                                   | `./import`                              |
+| `modules/notifications`      | feature      | notifications, which tell each browser that you turned on how many things wait, and never what they are                                                                | `./test-utils`                          |
 | `modules/places`             | feature      | the sites, addresses and numbers you know or block, and the lists of them that rules name                                                                              |                                         |
 | `modules/reminders`          | feature      | reminders, which use a timer and deliver to a conversation                                                                                                             |                                         |
 | `modules/rules`              | feature      | the user's rules as versioned items, and the policy built from them, with CEL conditions                                                                               |                                         |
@@ -74,7 +75,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `libs/backup-set`            | lib          | the backup sets that nixie and the backup job share: their file names, what each file holds, and which keys fit which data                                             | `./test-utils`                          |
 | `libs/computer-wire`         | lib          | what nixie and the program on the assistant's desktop say to each other: requests, replies, questions and the screen's bytes                                           |                                         |
 | `libs/contract`              | lib          | the oRPC contract of nixie's API, and the link every client calls it with                                                                                              | `./host`, `./test-utils`                |
-| `libs/environment`           | lib          | a distribution's settings from the environment, with a refusal for each name or value it can't read                                                                    |                                         |
+| `libs/environment`           | lib          | a distribution's settings from the environment, with a refusal for each value it can't read and a list of the names it doesn't know                                    |                                         |
 | `libs/logger`                | lib          | the one log: a JSON line for each event, with no message of an error, known secrets cut, and the errors that the runtime would print                                   |                                         |
 | `libs/page-text`             | lib          | what a page reader gives: a page's text, with a mark where each link ends                                                                                              |                                         |
 | `libs/place-form`            | lib          | the one form of a host, an address and a phone number that nixie compares                                                                                              |                                         |
@@ -120,6 +121,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `migration/v1-tasks`         | migration    | the import extension for v1's tasks                                                                                                                                    | `./test-utils`                          |
 | `migration/v1-vault`         | migration    | the import extension for v1's passwords, cards and their locks                                                                                                         | `./test-utils`                          |
 | `migration/v1-wallet`        | migration    | the import extension for what v1 bought with your cards                                                                                                                | `./test-utils`                          |
+| `deploy/pulumi-k8s`          | deployment   | the Pulumi component that runs nixie on Kubernetes, with its backups                                                                                                   |                                         |
 | `verify`                     | verify       | the verify CLI, which drives a running nixie as its user would and records what it checked                                                                             |                                         |
 
 <!-- end generated:packages -->
@@ -151,6 +153,7 @@ tests included.
 | `web-entry`     | `apps/{nixie,small}/web/`                                                                | client, lib                                   |
 | `migration`     | `migration/`                                                                             | module, lib, adapter, distribution, migration |
 | `verify`        | `verify`                                                                                 | core, lib, adapter, verify                    |
+| `deployment`    | `deploy/`                                                                                | deployment                                    |
 
 <!-- end generated:edges -->
 
@@ -213,8 +216,8 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 - `bun:sqlite` outside the SQLite store, storage's test helper and the v1 reader, and the Kysely
   SQLite dialect outside the first two;
 - `node:crypto` and `crypto.subtle` outside the event log, the v1 cipher files, the vault's lock
-  cipher in its module and in the web client, and the files of the secrets service that seal a value
-  or make one;
+  cipher in its module and in the web client, the web push cipher in `modules/notifications`, and
+  the files of the secrets service that seal a value or make one;
 - `@heynixie/store-sqlite` outside apps and migration;
 - the ONNX runtime and its tokenizer outside `adapters/encoder-onnx`, imp's client outside
   `adapters/sandbox-imp`, the provider package outside `adapters/model-provider/src/guest/`, the CEL

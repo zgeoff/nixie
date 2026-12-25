@@ -72,11 +72,13 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'reminders.snooze': ['you', ...threads],
     'reminders.cancel': ['you', ...threads],
     'memory.remember': ['you', ...threads],
-    'memory.edit': ['you', ...threads],
-    'memory.recall': ['you', ...threads],
-    'memory.retire': ['you', ...threads],
-    'memory.restore': ['you', ...threads],
-    'memory.pin': ['you', ...threads],
+    'memory.edit': ['you', ...threads, 'host'],
+    'memory.recall': ['you', ...threads, 'host'],
+    'memory.retire': ['you', ...threads, 'host'],
+    'memory.restore': ['you', ...threads, 'host'],
+    'memory.pin': ['you', ...threads, 'host'],
+    'memory.move-topic': ['you', ...threads],
+    'memory.list-unused': ['you', ...threads],
     'screens.view': ['you', 'screen'],
     'screens.tap': ['you', 'screen'],
     'screens.switch': ['you', 'screen'],
@@ -158,7 +160,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'scripts.stop': ['you', ...scripters],
     'tasks.create': ['you', 'conversation'],
     'tasks.list': ['you', 'conversation', 'reader'],
-    'tasks.stop': ['you', 'conversation'],
+    'tasks.stop': ['you', 'conversation', 'host'],
 
     // Only what starts a task picks its model.
     'models.list-for-tasks': ['conversation'],
@@ -181,7 +183,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'threads.stop-wait': ['you', ...threads],
 
     // What a restore cut, for the page that shows it.
-    'threads.read-restored': ['you'],
+    'threads.read-restored': ['you', 'host'],
 
     // Only the asker takes a question back, and your own action never asks; you reject instead.
     'kernel.withdraw': threads,
@@ -271,6 +273,12 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'models.keep-copies': ['you'],
     'models.read-copies': ['you'],
     'models.read-copy': ['you'],
+    'notifications.read': ['you'],
+    'notifications.turn-on': ['you'],
+    'notifications.change-settings': ['you'],
+
+    // Only the feature's own worker sends one.
+    'notifications.push': [],
     'spending.read': ['you', 'host'],
     'spending.list-charges': ['you', 'host'],
     'spending.set-allowance': ['you'],
@@ -290,7 +298,10 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'skills.open': ['you'],
     'skills.switch': ['you'],
     'skills.notices': ['you'],
-    'memory.forget': ['you'],
+    'memory.forget': ['you', 'host'],
+    'memory.list': ['you'],
+    'memory.list-citing': ['you'],
+    'memory.read-versions': ['you'],
     'notebook.open-private': ['you'],
     'notebook.list-linking': ['you'],
     'memory.notices': ['you'],
@@ -314,8 +325,8 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'kernel.result': ['you'],
     'kernel.forget': ['you'],
     'kernel.actors': ['you'],
-    'kernel.pause': ['you'],
-    'kernel.resume': ['you'],
+    'kernel.pause': ['you', 'host'],
+    'kernel.resume': ['you', 'host'],
     'files.upload': ['you'],
     'files.open': ['you'],
     'files.list': ['you'],

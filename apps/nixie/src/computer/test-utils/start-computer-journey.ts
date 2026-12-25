@@ -113,6 +113,7 @@ export async function startComputerJourney(plan: ComputerJourneyPlan) {
           'computer.screen-type',
           'computer.hand-over',
           'computer.cancel-hand-over',
+          'places.block',
         ],
         { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
       ),

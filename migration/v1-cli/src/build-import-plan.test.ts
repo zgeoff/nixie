@@ -343,7 +343,13 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
     rememberAsOwner: async (text: string) => {
       const written = await nixie.host
         .capability(nixie.actors.owner, ['memory.remember'])
-        .act('memory.remember', { text, subject: 'owner' });
+        .act('memory.remember', {
+          gist: 'a note',
+          topic: 'Misc',
+          sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+          text,
+          subject: 'owner',
+        });
 
       invariant(written.kind === 'done', () => `the memory write ended ${written.kind}`);
 
@@ -366,13 +372,25 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
         .capability(nixie.actors.assistant, ['memory.remember'], {
           cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
-        .act('memory.remember', { text, subject: 'owner' }),
+        .act('memory.remember', {
+          gist: 'a note',
+          topic: 'Misc',
+          sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+          text,
+          subject: 'owner',
+        }),
     rememberTopicAsAssistant: (text: string, topic: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['memory.remember'], {
           cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
-        .act('memory.remember', { text, subject: 'owner', topic }),
+        .act('memory.remember', {
+          gist: 'a note',
+          sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+          text,
+          subject: 'owner',
+          topic,
+        }),
     setReminderAsAssistant: (text: string, dueAtMs: number) =>
       nixie.host
         .capability(nixie.actors.assistant, ['reminders.set'], {
@@ -1502,7 +1520,14 @@ test.each([
     'a deny on memory writes holds every memory change, the gone ones through their successors',
     'deny' as const,
     'memory_write',
-    ['memory.edit', 'memory.pin', 'memory.remember', 'memory.retire', 'memory.restore'],
+    [
+      'memory.edit',
+      'memory.pin',
+      'memory.remember',
+      'memory.retire',
+      'memory.move-topic',
+      'memory.restore',
+    ],
   ],
   [
     'a deny on writes holds a task message from a task too',
@@ -1555,6 +1580,7 @@ test.each([
       'screens.read',
       'threads.read',
       'files.look',
+      'memory.list-unused',
       'memory.recall',
       'notebook.list-broken-links',
       'notebook.find',
@@ -1585,6 +1611,7 @@ test.each([
       'screens.read',
       'threads.read',
       'files.look',
+      'memory.list-unused',
       'memory.recall',
       'notebook.list-broken-links',
       'notebook.find',
@@ -1967,7 +1994,10 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'log.export',
     'memory.context',
     'memory.forget',
+    'memory.list',
+    'memory.list-citing',
     'memory.notices',
+    'memory.read-versions',
     'memory.undo',
     'models.choose',
     'models.connect',
@@ -1982,6 +2012,10 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'models.set-model',
     'notebook.list-linking',
     'notebook.open-private',
+    'notifications.change-settings',
+    'notifications.push',
+    'notifications.read',
+    'notifications.turn-on',
     'places.lift-block',
     'places.mark',
     'places.rename',

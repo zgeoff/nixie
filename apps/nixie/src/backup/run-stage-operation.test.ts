@@ -36,7 +36,8 @@ test.each<[string, Result, Awaited<ReturnType<typeof runStageOperation>>]>([
     {
       kind: 'refused',
       reason: 'restore-waits',
-      detail: 'nixie was restored and waits for you; resume it in the web app first',
+      detail:
+        'nixie was restored and waits for you; run nixie resume, or resume it in the web app, first',
     },
   ],
 ])('it tells the operator %s', async (_name, result, expected) => {

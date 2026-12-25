@@ -7,4 +7,5 @@ export const imageSizeBudgets: Record<ImageName, number> = {
   code: 327,
   computer: 603,
   draw: 335,
+  backup: 140,
 };

@@ -272,7 +272,8 @@ check on.
 Each value of configuration has one owner.
 
 - The distribution reads what the host needs to open and serve, such as `NIXIE_DATA_PATH`, from the
-  environment once, before the store opens. It refuses a `NIXIE_` name it doesn't know.
+  settings file and the environment once, before the store opens. It refuses a value it can't read.
+  For a name it doesn't know, it logs a warning and starts.
 - A feature that keeps a value the user changes while nixie runs declares it with `settingsFor` from
   `@heynixie/settings`, and changes it through its own operation. The wording the model reads stays
   with the feature, and each change leaves an audit line.

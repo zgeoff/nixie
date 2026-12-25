@@ -66,6 +66,7 @@ type NotYoursOperation =
   | 'tasks.send'
   | 'tasks.end'
   | 'rules.suggest'
+  | 'notifications.push'
   | 'kernel.withdraw';
 
 export type { NixieHostDeps, NixiePlanOptions } from './types.ts';

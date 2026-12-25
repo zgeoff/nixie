@@ -651,9 +651,9 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
 ## How it's built
 
 The sandbox service, the proxies, the tunnel, the live connection, the page checks, the feature, its
-guest, its page with the banner, and the solver are built. The [vault](vault.md) has
-[its ports](#what-other-features-get), and so has the [wallet](wallet.md). The step left is to hand
-the places page and notifications theirs.
+guest, its page with the banner, and the solver are built. The [vault](vault.md), the
+[wallet](wallet.md) and [notifications](notifications.md) have
+[their ports](#what-other-features-get). The step left is to hand the places page its own.
 
 `computer_locale`, `computer_idle_hand_back_minutes`, `computer_handover_expiry_minutes` and the two
 settings of the solver keep v1's meaning, and stand in the [settings file](deployment.md).
