@@ -477,9 +477,9 @@ that is missing, it says why and which tools that holds back.
 The thread in `news` gets one message, with no wake, when an account breaks, once more after
 `google_break_notice` if it is still broken, when it works again, when a grant has 3 days left, and
 when you turn an account off or on. The first says why it broke, when it last worked and where to
-sign in again. It names the tools that stop only when the grant ended, because nixie keeps trying an
-account that fails in another way. When you forget one, the message says that a Google account was
-removed, and not which.
+sign in again. Only when the grant ended does it also name the tools that stop, because the tools of
+an account that fails in another way still work. When you forget one, the message says that a Google
+account was removed, and not which.
 
 - **When an account works again,** the message counts the calls that failed and the task runs that
   went without it. The `record` of a failed call appends `google.call-failed` while the account is
