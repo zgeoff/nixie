@@ -2,7 +2,10 @@ import type { RuleBody } from '@heynixie/rules';
 import {
   HOST_APPROVAL_ACTIONS,
   HOST_CODE_OPERATIONS,
+  HOST_PLACE_OPERATIONS,
+  SCREEN_CHANGES,
   SIGN_IN_OPERATIONS,
+  WALL_SCREEN_OPERATIONS,
 } from '../start/constants.ts';
 import type { Actors } from '../start/types.ts';
 
@@ -31,11 +34,37 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       note: "Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.",
     },
     {
+      name: 'deny-blocked',
+      ruling: 'deny',
+      impact: {
+        destinations: [
+          { kind: 'host', in: ['@blocked'] },
+          { kind: 'address', in: ['@blocked'] },
+          { kind: 'phone-number', in: ['@blocked'] },
+        ],
+      },
+      note: 'nixie never reaches a place you blocked. Without this rule, a block does nothing.',
+    },
+    {
+      name: 'allow-host-places',
+      ruling: 'allow',
+      actors: [actors.host.id],
+      effects: [...HOST_PLACE_OPERATIONS],
+      note: "Marking a place known, or unmarking it, never asks when you type it on nixie's own machine.",
+    },
+    {
       name: 'allow-sign-in',
       ruling: 'allow',
       actors: [actors['sign-in'].id],
       effects: [...SIGN_IN_OPERATIONS],
       note: 'Signing a device in never waits for a question nobody can answer yet.',
+    },
+    {
+      name: 'allow-wall-screens',
+      ruling: 'allow',
+      actors: [actors.screen.id],
+      effects: [...WALL_SCREEN_OPERATIONS],
+      note: 'A wall screen never waits for a question that nobody is there to answer.',
     },
     {
       name: 'allow-host-codes',
@@ -95,6 +124,13 @@ export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
       effects: ['skills.write', 'skills.edit', 'skills.retire', 'skills.restore'],
       impact: { destinations: 'none' },
       note: 'Keeping skills never asks, and every version stays.',
+    },
+    {
+      name: 'allow-screens',
+      ruling: 'allow',
+      effects: [...SCREEN_CHANGES],
+      impact: { destinations: 'none' },
+      note: 'Changing what your screens show never asks.',
     },
   ];
 }

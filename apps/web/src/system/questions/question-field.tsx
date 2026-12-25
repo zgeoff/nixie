@@ -3,9 +3,11 @@ import { P, match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildHTMLFrameDocument } from './build-html-frame-document.ts';
 import type { SchemaDraft } from './collect-edits.ts';
+import type { ListTicks } from './collect-list-ticks.ts';
 import { pickListItems } from './pick-list-items.ts';
 import { QuestionImage } from './question-image.tsx';
 import { SchemaFieldEditor } from './schema-field-editor.tsx';
+import { TickedList } from './ticked-list.tsx';
 import type { QuestionField as Field } from './types.ts';
 
 export interface QuestionFieldProps {
@@ -25,6 +27,10 @@ export interface QuestionFieldProps {
   // whether the answer went or the question closed, so nixie would take no more words
   readonly isReadOnly: boolean;
   readonly onDraft: (value: string) => void;
+
+  // the ticks of a list, or null while you can take nothing out of it
+  readonly ticks: ListTicks | null;
+  readonly onTick: (index: number, isOn: boolean) => void;
 }
 
 const frame = css({
@@ -76,6 +82,19 @@ export function QuestionField(props: QuestionFieldProps): ReactNode {
         ) : null}
       </>
     ))
+    .with({ value: P.string, edit: { kind: 'list' } }, (field) =>
+      props.ticks === null ? (
+        <FoldedValue field={field} />
+      ) : (
+        <TickedList
+          isFolded={pickListItems(field) !== null}
+          isReadOnly={props.isReadOnly}
+          label={field.label}
+          onTick={props.onTick}
+          ticks={props.ticks}
+        />
+      ),
+    )
     .with({ value: P.string }, (field) =>
       props.draft === null ? (
         <FoldedValue field={field} />

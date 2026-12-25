@@ -36,6 +36,16 @@ export const verifyFeatures = [
     area: 'Conversation',
   },
   {
+    name: 'screens',
+    summary: 'Sign a screen in with a code, and show something on it',
+    area: 'Conversation',
+  },
+  {
+    name: 'widgets',
+    summary: 'Put widgets on a screen, tap one, and forget one',
+    area: 'Conversation',
+  },
+  {
     name: 'approvals',
     summary: 'Approve a call that no rule allows, or see that nothing waits',
     area: 'Approvals',
@@ -43,6 +53,11 @@ export const verifyFeatures = [
   {
     name: 'rules',
     summary: 'Read and change a rule, and approve a mandate with a condition',
+    area: 'Approvals',
+  },
+  {
+    name: 'places',
+    summary: 'Mark a place known, block one, and answer a proposal',
     area: 'Approvals',
   },
   {

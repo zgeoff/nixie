@@ -35,6 +35,7 @@ test.each(['', undefined])(
         impdTokenPath: '/run/secrets/impd-token',
         image: `guest@sha256:${'a'.repeat(64)}`,
         codeImage: null,
+        renderImage: null,
       },
     });
   },
@@ -77,6 +78,7 @@ test('it reads every model setting, with the key and the token left in their fil
       impdTokenPath: '/run/secrets/impd-token',
       image: `guest@sha256:${'a'.repeat(64)}`,
       codeImage: null,
+      renderImage: null,
     },
   });
 });
@@ -138,6 +140,7 @@ test.each([
       impdTokenPath: '/run/secrets/impd-token',
       image: `guest@sha256:${'a'.repeat(64)}`,
       codeImage: null,
+      renderImage: null,
     },
   });
 });
@@ -280,6 +283,27 @@ test('it refuses a code image with no sandbox to run it in', () => {
     kind: 'invalid',
     issue:
       "NIXIE_CODE_IMAGE runs the model's code, so set NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too, or unset NIXIE_CODE_IMAGE",
+  });
+});
+
+test('it takes the image that draws previews', () => {
+  const full = setupTest().full;
+  const image = `render@sha256:${'c'.repeat(64)}`;
+
+  const picked = pickModelSettings(
+    readNixieSettings({ ...full, NIXIE_RENDER_IMAGE: image }).settings,
+  );
+
+  expect(picked).toMatchObject({ kind: 'set', settings: { renderImage: image } });
+});
+
+test('it refuses an image that draws previews with no sandbox to run it in', () => {
+  const settings = readNixieSettings({ NIXIE_RENDER_IMAGE: 'render' }).settings;
+
+  expect(pickModelSettings(settings)).toStrictEqual({
+    kind: 'invalid',
+    issue:
+      'NIXIE_RENDER_IMAGE draws previews of your screens, so set NIXIE_IMPD_URL, NIXIE_IMPD_TOKEN_PATH, NIXIE_MODEL_IMAGE too, or unset NIXIE_RENDER_IMAGE',
   });
 });
 

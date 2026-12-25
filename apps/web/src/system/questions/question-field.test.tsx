@@ -61,6 +61,8 @@ test.each<[string, Field, string | null, RegExp]>([
       isRule={false}
       onDraft={() => {}}
       onSchemaDraft={() => {}}
+      onTick={() => {}}
+      ticks={null}
     />,
   );
 

@@ -15,11 +15,14 @@
 - [skills](feature-skills.md): Read, change, switch off and undo a skill
 - [notebook](feature-notebook.md): Read notes, open a private one, and forget one
 - [reminders](feature-reminders.md): Set, change and forget a reminder, and see it come
+- [screens](feature-screens.md): Sign a screen in with a code, and show something on it
+- [widgets](feature-widgets.md): Put widgets on a screen, tap one, and forget one
 
 ## Approvals
 
 - [approvals](feature-approvals.md): Approve a call that no rule allows, or see that nothing waits
 - [rules](feature-rules.md): Read and change a rule, and approve a mandate with a condition
+- [places](feature-places.md): Mark a place known, block one, and answer a proposal
 
 ## Work
 

@@ -1,10 +1,12 @@
 import type { z } from 'zod';
 import type { WaitClock } from '../types.ts';
 import { addToolSearches } from './add-tool-searches.ts';
+import { buildCallReplies } from './build-call-replies.ts';
 import { buildCodeReplies } from './build-code-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
+import { buildPlaceReplies } from './build-place-replies.ts';
 import { buildPromptReplies } from './build-prompt-replies.ts';
 import { buildReminderReplies } from './build-reminder-replies.ts';
 import { buildSkillReplies } from './build-skill-replies.ts';
@@ -30,6 +32,7 @@ export function buildScriptedReplies(
       ? []
       : [{ toolUse: { name: 'rules_change', input: { kind: 'write', body: reply.ruleWrite } } }];
 
+  const places = buildPlaceReplies(reply);
   const notebook = buildNotebookReplies(reply, forConversation);
 
   const promptAppend =
@@ -43,8 +46,12 @@ export function buildScriptedReplies(
   const searchedCalls = reply.toolCalls?.calls ?? [];
   const calls: ScriptedReply[] = [];
 
-  for (const call of [...(reply.calls ?? []), ...searchedCalls]) {
+  for (const call of reply.calls ?? []) {
     calls.push({ toolUse: call, ...forConversation });
+  }
+
+  if (reply.toolCalls !== undefined) {
+    calls.push(...buildCallReplies(reply.toolCalls, forConversation));
   }
 
   const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
@@ -55,6 +62,7 @@ export function buildScriptedReplies(
     ...buildReminderReplies(reply, clock),
     ...ruleCondition,
     ...ruleWrite,
+    ...places,
     ...notebook,
     ...calls,
     ...promptAppend,
