@@ -37,6 +37,16 @@ test.each([
     words: null,
   },
   {
+    case: 'nothing for two days that only longer months have, of which one can still come',
+    schedule: { repeat: { frequency: 'monthly', byMonthDay: [30, 31], at: ['09:00'] } },
+    words: null,
+  },
+  {
+    case: 'a day that only longer months have, and that shorter months are skipped',
+    schedule: { repeat: { frequency: 'monthly', byMonthDay: [31], at: ['09:00'] } },
+    words: 'every month, on day 31 (skipping shorter months) at 09:00 (UTC)',
+  },
+  {
     case: 'nothing for a repeat that passes over a missed time',
     schedule: { repeat: { frequency: 'daily', at: ['09:00'] }, catchUp: 'skip' },
     words: null,

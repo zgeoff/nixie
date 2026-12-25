@@ -393,6 +393,34 @@ test('it keeps out an allow that checks the start time of log.read, which v2 jud
   });
 });
 
+test.each([
+  { outcome: 'allow', refusals: [], unrepresentable: [{ v1RuleID: 'one-day' }] },
+  { outcome: 'ask', refusals: [{ code: 'rule-unconvertible' }], unrepresentable: [] },
+  { outcome: 'deny', refusals: [{ code: 'rule-unconvertible' }], unrepresentable: [] },
+])(
+  'it never carries a check on the start time of log.read over for a v1 $outcome that names no tool',
+  (row) => {
+    const source = buildMockV1RuleSource([
+      {
+        id: 'one-day',
+        outcome: row.outcome,
+        checks: [{ arg: 'from', op: 'eq', value: 1_801_440_000_000 }],
+      },
+    ]);
+
+    const context = buildMockConversionContext({
+      effects: new Map([['threads.read', []]]),
+      arguments: new Map([['threads.read', new Set(['from'])]]),
+    });
+
+    expect(convertV1Rules(source, context)).toMatchObject({
+      changes: [],
+      refusals: row.refusals,
+      unrepresentable: row.unrepresentable,
+    });
+  },
+);
+
 test('it holds the list of tasks for a deny on the list of their runs, since it shows the newest report', () => {
   const source = buildMockV1RuleSource([
     { id: 'no-runs', outcome: 'deny', tools: ['task.list_runs'] },

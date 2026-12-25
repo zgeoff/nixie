@@ -80,7 +80,9 @@ const RESHAPED_ARGUMENTS: Readonly<Record<string, readonly string[]>> = {
 function isReshapedCheck(arg: unknown, operations: readonly string[] | null): boolean {
   return (
     typeof arg === 'string' &&
-    (operations ?? []).some((operation) => RESHAPED_ARGUMENTS[operation]?.includes(arg) === true)
+    (operations ?? Object.keys(RESHAPED_ARGUMENTS)).some(
+      (operation) => RESHAPED_ARGUMENTS[operation]?.includes(arg) === true,
+    )
   );
 }
 

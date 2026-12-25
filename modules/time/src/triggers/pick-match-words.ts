@@ -20,6 +20,6 @@ function hasUnsaidPart(schedule: z.infer<typeof repeatsMatch>['schedule']): bool
     schedule.catchUp === 'skip' ||
     (repeat.starts !== undefined && (repeat.interval ?? 1) === 1) ||
     (repeat.byDay !== undefined && monthDays.length > 0) ||
-    (monthDays.some((day) => day > 28) && monthDays.some((day) => day <= 28))
+    (monthDays.length > 1 && monthDays.some((day) => day > 28))
   );
 }
