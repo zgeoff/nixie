@@ -327,7 +327,9 @@ What isn't listed here is built, and stays as it is.
 
   // What a one-off between its starts was sent, oldest first. Its next start reads it.
   // text is marked as words from outside, as a report is
-  unread: { messageID: string; from: string; text: string | null; atMs: number }[];
+  // from another task, taskID names it
+  unread: { messageID: string; from: 'user' | 'conversation' | 'task'; taskID: string | null;
+    text: string | null; atMs: number }[];
 }
 
 // PassedTime is what readPassed gives. The two new reasons are tasks' own.
@@ -604,9 +606,10 @@ alone.
    you. When the message isn't the answer, the task can ask again.
 3. When the task run that was asked ends well with the ask still open, its last words are the
    answer. The task that asked gets them as a message and wakes, and the ask closes as answered.
-   This holds for a one-off and an ongoing task alike.
+   This holds for a one-off and an ongoing task alike, and for one that ends itself with `tasks.end`
+   in the same turn.
 4. When that task run ends with no words, fails or is stopped, or its task is forgotten, the ask
-   closes, and the task that asked hears why and wakes.
+   closes, and the task that asked hears why and wakes. This also holds for a start that failed.
 
 - Last words answer only a question that the task run has read. One that arrived without waking it,
   past the limit on waking in a row, stays open until a task run reads it. The next start of a
@@ -717,6 +720,11 @@ await parts.work.begin(tx.wired, threadID, {
   here, through the `describeThread` of the tasks web module. So does a message of tasks itself,
   such as one that a task holds at its limit, because tasks delivers it with `about`. A message box
   sends `tasks.post`. A message between tasks says when it didn't wake its reader.
+- **One task run by itself.** A one-off has a new thread for each start, and the page shows the
+  newest. The link of a message names its thread, as `/tasks/$taskID?thread=…`, and the page then
+  shows that one, at that message. It says which start you are reading, with a link to the newest.
+  Each line of `/tasks/ended` links there too. When the transcript of that start was cleaned up, the
+  page shows its report from `tasks.runs`.
 - The page asks `threads.read` for you, the assistant and others, so what another task said shows as
   soon as it arrives, read or not. A message between two tasks has a type of its own, `tasks.told`,
   with `hasWords`, because the read leaves out a type without it. The brief shows there too, as a
