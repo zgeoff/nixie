@@ -49,7 +49,7 @@ export function createRenewals(parts: Omit<ServiceParts, 'hooks'>): Worker<Servi
     backOffMs: RETRY_FIRST_MS,
 
     // A provider may drop a sign-in that stays idle through a long pause.
-    runsWhileHeld: 'paused',
+    runsWhileHeld: 'only-a-pause',
 
     // One that begins to fail is tried until it works, though nobody uses it.
     wakesOn: { kinds: [SIGN_IN_KINDS.troubleChanged] },

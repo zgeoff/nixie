@@ -5,7 +5,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createRules } from '../create-rules.ts';
 
-type Tap = 'none' | 'recent' | 'fresh';
+type Tap = 'none' | 'recent' | 'every-time';
 
 // A host whose assistant lends a neighbour the key of the shed through a lock service that never
 // answers. Lending widens access, so it always asks, and an approval takes a recent tap.
@@ -58,7 +58,7 @@ export async function startLendingHost() {
       alwaysAsk: [],
       neverAsk: [],
       neverStanding: [],
-      neverNamed: [],
+      leftOutOfOfferedRules: [],
       tapLevels: {},
       isPresent: (presence, level) => presence.evidence === level,
       latestWordWins: true,

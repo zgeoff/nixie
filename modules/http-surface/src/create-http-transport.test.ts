@@ -174,7 +174,7 @@ function setupTest() {
       return Promise.resolve(you.listOffered());
     },
     live,
-    signedIn: {
+    signIn: {
       ...sessions,
       recordRefusedToken: (sessionID) =>
         refusals.failure === null

@@ -1,6 +1,6 @@
 import type { ActAnswerOf } from '@heynixie/contract';
 import { P, match } from 'ts-pattern';
-import { describeUnfinished } from '../errors/describe-call-error.ts';
+import { describeUnfinished } from '../errors/describe-request-error.ts';
 import type { LockRefusal } from './types.ts';
 
 type LockEnd =

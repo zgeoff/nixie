@@ -7,7 +7,7 @@ import type {
   SignInAccount,
   SignInHooks,
 } from '../sign-in/types.ts';
-import type { PasswordRules, Sites } from '../types.ts';
+import type { PasswordLimits, Sites } from '../types.ts';
 import type { GrantSite, SignInTrouble } from '../use/types.ts';
 import type { RemovalOutcome } from './sites-projection.ts';
 
@@ -59,7 +59,7 @@ export interface PutSites {
 // A value of the feature's own, or a password that nixie makes, which you see only by revealing it.
 type PutValue =
   | { readonly value: string; readonly make?: undefined }
-  | { readonly value?: undefined; readonly make: PasswordRules };
+  | { readonly value?: undefined; readonly make: PasswordLimits };
 
 type NoValue = Readonly<Partial<Record<'value' | 'make', undefined>>>;
 

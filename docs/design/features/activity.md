@@ -114,7 +114,7 @@ Everything else stays as in v1. These behaviours are easy to miss:
 // The distribution
 const workingLine = createWorkingLine({
   clock,
-  readCalls: agent.readCalls,
+  readToolUses: agent.readToolUses,
   readWaitingQuestions: ports.readWaitingQuestions, // the kernel's, for the open cards
   readPersona: instructing.readPersona, // NEW, the instructions feature's
   watchers: live.watchers,
@@ -181,14 +181,14 @@ await nixie.live.show({ feedID, threadID: null }); // on a page with no thread
 ### The working line
 
 - The prompt holds the turn's last 4 calls, oldest first, each cut to 510 bytes of input and 510 of
-  result. `readCalls` has already taken out known secrets and private words, so cut after it. A call
-  that still runs shows its name alone, because nixie learns whether it is private only when it
+  result. `readToolUses` has already taken out known secrets and private words, so cut after it. A
+  call that still runs shows its name alone, because nixie learns whether it is private only when it
   ends.
 - It asks nothing before the turn's first call.
 - A request runs beside the worker's rounds. A round that waited for it would leave an old line up
   for as long as 10 seconds after a card or a forget, on every thread.
-- `readCalls` reads every record of the thread, so nixie calls it once to learn when the turn began,
-  and once for each request.
+- `readToolUses` reads every record of the thread, so nixie calls it once to learn when the turn
+  began, and once for each request.
 - A card is open for the thread when the cause of a waiting question names the thread.
 - The turn is quiet when `tx.readLastForgetSeq()` is past the turn's `startedSeq`. The hourly expiry
   of results isn't a forget.

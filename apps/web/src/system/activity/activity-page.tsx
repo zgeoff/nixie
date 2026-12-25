@@ -5,7 +5,7 @@ import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../act/build-operation-query.ts';
 import { runRead } from '../act/run-read.ts';
 import { useActors } from '../actors/use-actors.ts';
-import { describeCallError } from '../errors/describe-call-error.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { ActionRow } from './action-row.tsx';
@@ -62,7 +62,7 @@ export function ActivityPage(): ReactNode {
       {activity.isPending ? <p className={muted}>Loading the activity…</p> : null}
       {activity.isError ? (
         <p role="alert">
-          The activity did not load. {describeCallError(activity.error)}{' '}
+          The activity did not load. {describeRequestError(activity.error)}{' '}
           <button
             onClick={() => {
               void activity.refetch();
