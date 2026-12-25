@@ -1,6 +1,7 @@
 import type { WebSettings } from './types.ts';
 
 export const PAGE_SUBJECT_TYPE = 'web.page';
+export const PAGE_SHORT_ID_PREFIX = 'pag';
 export const LINKS_SUBJECT_TYPE = 'web.links';
 
 export const WEB_KINDS = {

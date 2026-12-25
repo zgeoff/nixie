@@ -351,6 +351,11 @@ export const controlRoutes = {
       sent: z.array(sentTextSchema),
     }),
   },
+  updateDisk: {
+    path: '/control/update-disk',
+    input: z.strictObject({ state: z.enum(['full', 'real']) }),
+    output: z.strictObject({ state: z.enum(['full', 'real']) }),
+  },
   shipBackup: {
     path: '/control/ship-backup',
 

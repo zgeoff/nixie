@@ -48,6 +48,7 @@ export function serveControl(
       ),
       [routes.deliverText.path]: makeRouteHandler(routes.deliverText, handlers.deliverText),
       [routes.textProvider.path]: makeRouteHandler(routes.textProvider, handlers.textProvider),
+      [routes.updateDisk.path]: makeRouteHandler(routes.updateDisk, handlers.updateDisk),
       [routes.shipBackup.path]: makeRouteHandler(routes.shipBackup, handlers.shipBackup),
       [routes.backups.path]: makeRouteHandler(routes.backups, handlers.backups),
       [routes.restoreBackup.path]: makeRouteHandler(routes.restoreBackup, handlers.restoreBackup),
