@@ -8,6 +8,7 @@ import { pickMemorySettings } from './pick-memory-settings.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
 import { pickRuleSettings } from './pick-rule-settings.ts';
+import { pickWakeSettings } from './pick-wake-settings.ts';
 import { pickWebSettings } from './pick-web-settings.ts';
 import type { NixieWebSettings } from './pick-web-settings.ts';
 import type { NixiePlanOptions, RuleSettings } from './types.ts';
@@ -61,6 +62,8 @@ type PlanSettings = Pick<
   | 'screensPackageRegistry'
   | 'projectsProjectBytes'
   | 'projectsTotalBytes'
+  | 'google'
+  | 'wakes'
 >;
 
 export interface NixieSettings extends PlanSettings {
@@ -191,6 +194,17 @@ export function pickNixieSettings(
     return { kind: 'usage', issue: loop.issue };
   }
 
+  const wakes = pickWakeSettings(settings);
+
+  if (wakes.kind === 'invalid') {
+    return { kind: 'usage', issue: wakes.issue };
+  }
+
+  const google = toExactOptional({
+    gmailPollIntervalMs: settings.NIXIE_GOOGLE_GMAIL_POLL_INTERVAL,
+    breakNoticeMs: settings.NIXIE_GOOGLE_BREAK_NOTICE,
+  });
+
   const solver = settings.NIXIE_CAPTCHA_SOLVER;
   const solverKeyPath = settings.NIXIE_CAPTCHA_SOLVER_KEY_PATH;
 
@@ -241,6 +255,8 @@ export function pickNixieSettings(
       web: pickWebSettings(settings),
       ...(passkeyWindowMinutes === undefined ? {} : { passkeyWindowMinutes }),
       ruleSettings: pickRuleSettings(settings),
+      ...(Object.keys(google).length === 0 ? {} : { google }),
+      ...(Object.keys(wakes.wakes).length === 0 ? {} : { wakes: wakes.wakes }),
       ...(solverKeyPath === undefined ? {} : { solverKeyPath }),
       ...(computerLocale === undefined ? {} : { computerLocale }),
       ...(handBackMinutes === undefined ? {} : { handBackAfterMs: handBackMinutes * MINUTE_MS }),

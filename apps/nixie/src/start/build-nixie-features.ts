@@ -25,6 +25,7 @@ import type { Vault } from '@heynixie/vault';
 import invariant from 'tiny-invariant';
 import { buildComputerFeature } from '../computer/build-computer-feature.ts';
 import { buildNixieFiles } from '../files/build-nixie-files.ts';
+import { buildNixieGoogle } from '../google/build-nixie-google.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import type { NixieAssistantNeeds, NixieReach } from '../loop/build-nixie-assistant.ts';
 import { buildNixiePlaces } from '../places/build-nixie-places.ts';
@@ -134,9 +135,13 @@ export function buildNixieFeatures(
 
   const searching = buildNixieSearch(parts.encoder ?? null, parts.ownerName ?? null, log);
 
+  const google = buildNixieGoogle(parts, (wired, action, read) =>
+    web.tagLinks(wired, action, read),
+  );
+
   // The browser that the assistant drives could be showing your places page.
   const readIsActing = (): Promise<boolean> => Promise.resolve(computer.readIsActing());
-  const places = buildNixiePlaces(actors, readIsActing);
+  const places = buildNixiePlaces(actors, [google.readOwnPlaces], readIsActing);
   const ruleSettings = parts.ruleSettings ?? RULE_SETTINGS;
 
   const ruling = createRules({
@@ -197,6 +202,7 @@ export function buildNixieFeatures(
         await web.endTranscript(wired, opened.endedID);
       }
     },
+    googleStatus: google.statusContext,
     pages: {
       subjectType: 'web.page',
       read: (wired, action, pageID) => web.readPageText(wired, action, pageID),
@@ -317,6 +323,7 @@ export function buildNixieFeatures(
       backups.check,
       assistant.agent.healthCheck,
       modelChoice.check,
+      google.check,
       createWorkCheck(ports.readStatus),
     ],
     clock: parts.clock,
@@ -357,6 +364,7 @@ export function buildNixieFeatures(
       spending.feature,
       imaging.feature,
       web.feature,
+      google.feature,
       logExport,
       health.feature,
       backups.feature,

@@ -7,6 +7,7 @@ import { COMPUTER_STORY } from './computer-story.ts';
 import { CONVERSATION_STORY } from './conversation-story.ts';
 import { DEVICES_STORY } from './devices-story.ts';
 import { FILES_STORY } from './files-story.ts';
+import { GOOGLE_STORY } from './google-story.ts';
 import { IMAGES_LIBRARY_STORY } from './images-library-story.ts';
 import { IMAGES_STORY } from './images-story.ts';
 import { INSTRUCTIONS_STORY } from './instructions-story.ts';
@@ -76,4 +77,5 @@ export const STORY_PARTS: readonly StoryPart[] = [
   KERNEL_HOST_STORY,
   BACKUPS_STORY,
   WEB_STORY,
+  GOOGLE_STORY,
 ];
