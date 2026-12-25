@@ -14,6 +14,10 @@ export interface V1TaskRow {
   readonly definition_hash: string | null;
   readonly created_sequence: number;
   readonly read_cursor: number;
+
+  // The conversation or the task that started it. null for one that a definition runs as, and for v1's
+  // own work, which has no definition either.
+  readonly started_by: string | null;
 }
 
 interface V1RunRow {

@@ -193,6 +193,7 @@ function collectActiveTaskIDs(source: V1TaskSource): string[] {
     .filter(
       (task) =>
         task.is_conversation === 0 &&
+        !isOwnWork(task) &&
         (busy.has(task.task_id) ||
           ACTIVE_STATES.has(task.state) ||
           (!(task.state === 'waiting' && following.has(task.task_id)) &&
@@ -200,6 +201,12 @@ function collectActiveTaskIDs(source: V1TaskSource): string[] {
               (task.definition_id === null && !ENDED_STATES.has(task.state))))),
     )
     .map((task) => task.task_id);
+}
+
+// v1 looks after itself with tasks that no one started, such as queue-check. It opens one at every start and
+// never ends it, so an open one holds nothing back.
+function isOwnWork(task: V1TaskRow): boolean {
+  return task.is_conversation === 0 && task.definition_id === null && task.started_by === null;
 }
 
 type TaskPick =
@@ -480,6 +487,10 @@ function pickTaskReason(
 
   if (codingTaskIDs.has(task.task_id)) {
     return "a coding session's task, which comes in with the coding sessions or stays out with them; its records stay in imported history";
+  }
+
+  if (isOwnWork(task)) {
+    return "a task of v1's own, such as its check of the queue; v2 does its own work without one";
   }
 
   return task.definition_id === null

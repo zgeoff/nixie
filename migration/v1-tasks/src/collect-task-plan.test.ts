@@ -17,6 +17,7 @@ test('it plans an armed schedule as a task with the ID of the newest one it ran 
         definition_hash: null,
         created_sequence: 1,
         read_cursor: 0,
+        started_by: null,
       },
       {
         task_id: 'digest-a',
@@ -26,6 +27,7 @@ test('it plans an armed schedule as a task with the ID of the newest one it ran 
         definition_hash: null,
         created_sequence: 4,
         read_cursor: 9,
+        started_by: null,
       },
       {
         task_id: 'digest-b',
@@ -35,6 +37,7 @@ test('it plans an armed schedule as a task with the ID of the newest one it ran 
         definition_hash: null,
         created_sequence: 8,
         read_cursor: 12,
+        started_by: null,
       },
       {
         task_id: 'errand',
@@ -44,6 +47,7 @@ test('it plans an armed schedule as a task with the ID of the newest one it ran 
         definition_hash: null,
         created_sequence: 10,
         read_cursor: 11,
+        started_by: 'conversation',
       },
     ],
     runs: [
@@ -180,6 +184,27 @@ test('it lets the task of an open coding session wait with its run open', () => 
     excluded: [
       { table: 'tasks', reason: expect.stringContaining("a coding session's task"), rows: 1 },
       { table: 'task_runs', reason: expect.any(String), rows: 1 },
+    ],
+  });
+});
+
+test("it leaves out v1's own check of the queue, which v1 always keeps open with a timer", () => {
+  const source = buildMockV1TaskSource({
+    tasks: [
+      buildMockV1TaskRow({ task_id: 'queue-check', state: 'waiting', started_by: null }),
+      buildMockV1TaskRow({ task_id: 'memory-writer', state: 'ready', started_by: null }),
+    ],
+    timers: [{ task_id: 'queue-check', fired_sequence: null, withdrawn_sequence: null }],
+  });
+
+  const plan = collectTaskPlan(source, { taskTools: [], ownerZone: null, toolRenames: {} });
+
+  expect(plan).toStrictEqual({
+    tasks: [],
+    refusals: [],
+    excluded: [
+      { table: 'tasks', reason: expect.stringContaining("a task of v1's own"), rows: 2 },
+      { table: 'timers', reason: expect.any(String), rows: 1 },
     ],
   });
 });

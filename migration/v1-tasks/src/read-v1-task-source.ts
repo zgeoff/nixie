@@ -10,7 +10,7 @@ export function readV1TaskSource(source: V1Source): V1TaskSource {
     tasks: source
       .all(
         `SELECT task_id, is_conversation, state, definition_id, definition_hash, created_sequence,
-          read_cursor FROM tasks ORDER BY created_sequence`,
+          read_cursor, started_by FROM tasks ORDER BY created_sequence`,
       )
       .map((row) => ({
         task_id: readText(row, 'task_id'),
@@ -20,6 +20,7 @@ export function readV1TaskSource(source: V1Source): V1TaskSource {
         definition_hash: readOptionalText(row, 'definition_hash'),
         created_sequence: readInteger(row, 'created_sequence'),
         read_cursor: readInteger(row, 'read_cursor'),
+        started_by: readOptionalText(row, 'started_by'),
       })),
     runs: source.all('SELECT task_id, ended_sequence FROM task_runs').map((row) => ({
       task_id: readText(row, 'task_id'),
