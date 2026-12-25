@@ -138,12 +138,13 @@ test('it starts with the encoder folder set, which nixie check-encoder reads in 
   });
 });
 
-test('it starts with a folder for the copies of requests', () => {
+test('it starts with the copies of requests, at the usual days and bytes', () => {
   const picked = pickNixieSettings(
     readNixieSettings({
       NIXIE_DATA_PATH: '/data/nixie.db',
       NIXIE_ROOT_KEY_PATH: '/keys/root.key',
       NIXIE_FILES_DIR: '/data/files',
+      NIXIE_REQUEST_COPIES: 'always',
       NIXIE_REQUEST_COPIES_DIR: '/data/files-copies',
     }).settings,
     'start',
@@ -151,7 +152,15 @@ test('it starts with a folder for the copies of requests', () => {
 
   expect(picked).toMatchObject({
     kind: 'picked',
-    settings: { filesDir: '/data/files', requestCopiesDir: '/data/files-copies' },
+    settings: {
+      filesDir: '/data/files',
+      requestCopies: {
+        folder: '/data/files-copies',
+        startsOn: true,
+        days: 7,
+        bytes: 2_147_483_648,
+      },
+    },
   });
 });
 
@@ -608,6 +617,65 @@ test.each([undefined, '127.0.0.1', '::1'])(
   },
 );
 
+test.each([
+  { title: 'with no folder', given: { NIXIE_REQUEST_COPIES: 'always' } },
+  { title: 'with no word on them', given: { NIXIE_REQUEST_COPIES_DIR: '/data/copies' } },
+])('it offers no copies of requests $title', (row) => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      ...row.given,
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toSatisfy(
+    (result) => result.kind === 'picked' && result.settings.requestCopies === undefined,
+  );
+});
+
+test('it hands on what the settings say of copies, of a turn and of a key that ends soon', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_REQUEST_COPIES: 'off',
+      NIXIE_REQUEST_COPIES_DIR: '/data/copies',
+      NIXIE_REQUEST_COPIES_DAYS: '30',
+      NIXIE_REQUEST_COPIES_BYTES: '1000000',
+      NIXIE_MODEL_CALLS_PER_TURN: '40',
+      NIXIE_KEY_WARN_DAYS: '10',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({
+    kind: 'picked',
+    settings: {
+      requestCopies: { folder: '/data/copies', startsOn: false, days: 30, bytes: 1_000_000 },
+      loop: { maxRequestsPerTurn: 40 },
+      keyWarnDays: 10,
+    },
+  });
+});
+
+test('it refuses a heads-up that is no lower than the threshold', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_COMPACTION_HEADS_UP: '0.8',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toStrictEqual({
+    kind: 'usage',
+    issue: 'NIXIE_COMPACTION_HEADS_UP must be below NIXIE_COMPACTION_THRESHOLD, which is 0.8',
+  });
+});
+
 test('it reads the solver of page challenges, its key file and the language that sites see', () => {
   const picked = pickNixieSettings(
     readNixieSettings({
@@ -622,10 +690,7 @@ test('it reads the solver of page challenges, its key file and the language that
 
   expect(picked).toMatchObject({
     kind: 'picked',
-    settings: {
-      solverKeyPath: '/keys/solver.key',
-      computerLocale: 'en-AU',
-    },
+    settings: { solverKeyPath: '/keys/solver.key', computerLocale: 'en-AU' },
   });
 });
 

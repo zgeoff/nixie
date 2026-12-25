@@ -200,6 +200,7 @@
         "@heynixie/environment": "workspace:*",
         "@heynixie/logger": "workspace:*",
         "@zgeoff/std": "catalog:",
+        "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
       "devDependencies": {

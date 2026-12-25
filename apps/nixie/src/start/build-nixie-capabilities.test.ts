@@ -95,6 +95,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'memory_remember',
       'memory_restore',
       'memory_retire',
+      'models_list_for_tasks',
       'nixie_status',
       'notebook_edit',
       'notebook_find',
@@ -215,6 +216,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'memory_remember',
       'memory_restore',
       'memory_retire',
+      'models_list_for_tasks',
       'nixie_status',
       'notebook_edit',
       'notebook_find',
@@ -431,6 +433,7 @@ test('it gives the conversation and a task their operations in order, the code o
       'tasks.create',
       'tasks.list',
       'tasks.stop',
+      'models.list-for-tasks',
       'tasks.message',
       'tasks.questions',
       'threads.read',
@@ -538,6 +541,7 @@ test('it keeps from you only what a task, the host command and sign-in do, using
     'computer.cancel-hand-over',
     'computer.take-back',
     'scripts.run',
+    'models.list-for-tasks',
     'tasks.message',
     'tasks.send',
     'tasks.end',
@@ -563,7 +567,7 @@ test('it lets the conversation create a task, and no task', () => {
   }).toStrictEqual({ conversation: true, tasks: false });
 });
 
-test('it keeps forgetting, the notices and their undo from the assistant, and gives memory.context only to the turn context', () => {
+test('it keeps forgetting, the notices and their undo from the assistant, and gives each read of the turn context only to it', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -577,7 +581,7 @@ test('it keeps forgetting, the notices and their undo from the assistant, and gi
       assistant.has(name),
     ),
     context: capabilities.forKind('context'),
-  }).toStrictEqual({ assistant: [], context: ['memory.context'] });
+  }).toStrictEqual({ assistant: [], context: ['memory.context', 'models.context'] });
 });
 
 test('it never asks before the reads of the turn context, and gives none of them to a thread', () => {

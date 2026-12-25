@@ -31,6 +31,7 @@ const HOST = 'nixie';
 
 const listedSnapshot = z.object({
   id: z.string(),
+  time: z.iso.datetime({ offset: true }),
   paths: z.array(z.string()),
   tags: z.array(z.string()).default([]),
 });
@@ -132,6 +133,7 @@ export function openResticRepository(options: ResticRepositoryOptions): Reposito
 
       return {
         snapshotID: snapshot.id,
+        shippedAtMs: Date.parse(snapshot.time),
         mark,
         isUnfinished: mark !== null && snapshot.tags.includes(UNFINISHED_TAG),
         paths: snapshot.paths,

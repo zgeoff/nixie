@@ -27,6 +27,9 @@ export async function runVerifyHarness(): Promise<void> {
   // A start with NIXIE_VERIFY_CODE=1 runs the model's code in Docker containers.
   const hasCode = process.env['NIXIE_VERIFY_CODE'] === '1';
 
+  // A start with NIXIE_VERIFY_BACKUPS=1 turns backups on.
+  const hasBackups = process.env['NIXIE_VERIFY_BACKUPS'] === '1';
+
   // A start with NIXIE_VERIFY_COMPUTER=<image> runs the assistant's computer in a container of it.
   const computerImage = process.env['NIXIE_VERIFY_COMPUTER'] ?? '';
   const shop = computerImage === '' ? null : startShop();
@@ -38,6 +41,7 @@ export async function runVerifyHarness(): Promise<void> {
   const local = await writeLocalNixie({
     folder,
     hasCode,
+    hasBackups,
     computer: shop === null ? null : { image: computerImage, sitePort: shop.port },
   });
 
@@ -64,6 +68,7 @@ export async function runVerifyHarness(): Promise<void> {
     resetRefusal: hasContainers
       ? 'a nixie with containers keeps its store: run `up --restart` for a fresh one'
       : null,
+    backupJob: local.backupJob,
     pickRoutes: () => ({}),
     onServing: (serving) => {
       const ready = {

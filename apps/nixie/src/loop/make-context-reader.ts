@@ -2,6 +2,7 @@ import type { AgentOptions, ContextSource } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { WiredRead } from '@heynixie/kernel';
 import { makeMemoryContext } from '@heynixie/memory';
+import { makeModelsContext } from '@heynixie/models';
 import type { TaskContext } from '@heynixie/tasks';
 import { NIXIE_VERSION } from '../nixie-version.ts';
 import { TASKS_FEATURE } from '../start/constants.ts';
@@ -26,9 +27,16 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
     ownerName: needs.ownerName,
   });
 
+  const warnOfKey = makeModelsContext({ ownerName: needs.ownerName });
+
   return async (wired, feature, threadID) => {
     if (feature !== TASKS_FEATURE) {
-      return [makeStatusContext({ ...status, version: NIXIE_VERSION }), needs.readSkills, remember];
+      return [
+        makeStatusContext({ ...status, version: NIXIE_VERSION }),
+        warnOfKey,
+        needs.readSkills,
+        remember,
+      ];
     }
 
     const context = await needs.readTaskContext(wired, threadID);

@@ -30,6 +30,12 @@ export function buildScriptedReplies(
       : [{ toolUse: { name: 'rules_change', input: { kind: 'write', body: reply.ruleWrite } } }];
 
   const notebook = buildNotebookReplies(reply, forConversation);
+
+  const backup =
+    reply.backup === true
+      ? ['backups_stage', 'backups_read'].map((name) => ({ toolUse: { name, input: {} } }))
+      : [];
+
   const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
   const computer = reply.computer === undefined ? [] : buildComputerReplies(reply.computer);
 
@@ -40,6 +46,7 @@ export function buildScriptedReplies(
     ...ruleWrite,
     ...notebook,
     ...buildSkillReplies(reply),
+    ...backup,
     ...codeRun,
     ...computer,
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
