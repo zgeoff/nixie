@@ -1,4 +1,3 @@
-import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import type { Worker, WorkerContext } from '@heynixie/kernel';
 import { IMAGE_SUBJECT_TYPE, SOURCES_EVERY_MS } from '../constants.ts';
 import type { ImagesScope } from '../types.ts';
@@ -21,14 +20,14 @@ async function forgetOrphans(context: WorkerContext<ImagesScope>): Promise<void>
     const kept = await tx.db
       .selectFrom('images_sources')
       .innerJoin('images_images', 'images_images.image_id', 'images_sources.image_id')
-      .select(['images_sources.image_id', 'images_sources.file_id'])
+      .select(['images_sources.image_id', 'source_type', 'source_id'])
       .where('images_images.is_forgotten', '=', 0)
       .execute();
 
     const gone = new Set<string>();
 
     for (const source of kept) {
-      const isGone = await tx.readIsErased({ type: FILE_SUBJECT_TYPE, id: source.file_id });
+      const isGone = await tx.readIsErased({ type: source.source_type, id: source.source_id });
 
       if (isGone) {
         gone.add(source.image_id);

@@ -183,7 +183,7 @@ export type ImagesTables = SettingsTables<'images', 'settings'> & {
   readonly images_images: ImageRow;
 
   // each file that a kept picture came from
-  readonly images_sources: { image_id: string; file_id: string };
+  readonly images_sources: { image_id: string; source_type: string; source_id: string };
   readonly images_keys: { provider: string; subject_id: string; ref: string };
 };
 

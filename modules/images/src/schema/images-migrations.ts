@@ -26,8 +26,9 @@ async function createImagesTables(db: Kysely<unknown>): Promise<void> {
 
   await sql`CREATE TABLE images_sources (
     image_id TEXT NOT NULL,
-    file_id TEXT NOT NULL,
-    PRIMARY KEY (image_id, file_id)) STRICT`.execute(db);
+    source_type TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    PRIMARY KEY (image_id, source_type, source_id)) STRICT`.execute(db);
 
   await sql`CREATE TABLE images_keys (
     provider TEXT PRIMARY KEY,

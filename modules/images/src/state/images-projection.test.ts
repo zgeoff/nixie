@@ -28,7 +28,12 @@ test('it keeps a forgotten picture in its place with no words, the same live and
     {
       kind: 'images.imported',
       subject: image,
-      clear: { file: 'file-1', sources: ['photo-1'], size: '64x48', hasPhoto: true },
+      clear: {
+        file: 'file-1',
+        sources: [{ type: 'files.file', id: 'photo-1' }],
+        size: '64x48',
+        hasPhoto: true,
+      },
     },
     1000,
   );
@@ -41,7 +46,7 @@ test('it keeps a forgotten picture in its place with no words, the same live and
 
   expect(rows.live).toMatchObject([
     { image_id: 'image-1', is_forgotten: 1, name_event_id: null, has_photo: 1 },
-    { image_id: 'image-1', file_id: 'photo-1' },
+    { image_id: 'image-1', source_type: 'files.file', source_id: 'photo-1' },
   ]);
 
   expect(rows.rebuilt).toStrictEqual(rows.live);

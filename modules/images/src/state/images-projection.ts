@@ -50,10 +50,10 @@ async function writeEvent(db: ImagesDb, event: EventEnvelope, isForgotten: boole
         has_photo: imported.clear.hasPhoto ? 1 : 0,
       });
 
-      for (const fileID of imported.clear.sources) {
+      for (const source of imported.clear.sources) {
         await db
           .insertInto('images_sources')
-          .values({ image_id: event.subject.id, file_id: fileID })
+          .values({ image_id: event.subject.id, source_type: source.type, source_id: source.id })
           .onConflict((conflict) => conflict.doNothing())
           .execute();
       }

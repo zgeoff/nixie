@@ -1,6 +1,5 @@
 import type { Reference, SubjectRef } from '@heynixie/events';
 import type { ImportRecord } from '@heynixie/events/import';
-import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { buildFileImport } from '@heynixie/files/import';
 import { match } from 'ts-pattern';
 import { IMAGE_KINDS, IMAGE_SUBJECT_TYPE } from '../constants.ts';
@@ -106,6 +105,7 @@ function buildPictureEvents(picture: ImageImport, newID: () => string) {
       feature: 'images',
       threadIDs: [],
       isListed: false,
+      isShared: true,
       atMs: picture.atMs,
       actorID: picture.actorID,
       references: [
@@ -149,9 +149,7 @@ function buildPictureEvents(picture: ImageImport, newID: () => string) {
         kind: IMAGE_KINDS.imported,
         clear: {
           ...facts,
-          sources: imported.copies
-            .filter((target) => target.type === FILE_SUBJECT_TYPE)
-            .map((target) => target.id),
+          sources: imported.copies.map((target) => ({ type: target.type, id: target.id })),
         },
         content: { kind: 'present' as const, payload: {} },
       }))

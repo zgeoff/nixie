@@ -17,11 +17,13 @@ const drawn = z.object({
   hasPhoto: z.boolean(),
 });
 
+const source = z.object({ type: z.string(), id: z.string() });
+
 const imported = z.object({
   file: z.string(),
 
-  // the files the picture came from
-  sources: z.array(z.string()),
+  // what the picture came from, such as a file
+  sources: z.array(source),
   size,
   hasPhoto: z.boolean(),
 });

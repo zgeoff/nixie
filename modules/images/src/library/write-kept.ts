@@ -1,4 +1,3 @@
-import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import type { Files } from '@heynixie/files';
 import type { WriteTx } from '@heynixie/kernel';
 import { IMAGE_KINDS, IMAGE_SUBJECT_TYPE } from '../constants.ts';
@@ -32,7 +31,7 @@ export async function writeKept(
     references: options.copies.map((target) => ({ role: 'copies', target })),
     clear: {
       file: staged.staged,
-      sources: options.copies.filter((ref) => ref.type === FILE_SUBJECT_TYPE).map((ref) => ref.id),
+      sources: options.copies.map((ref) => ({ type: ref.type, id: ref.id })),
       size: formatImageSize(staged.size),
       hasPhoto: options.hasPhoto,
     },
