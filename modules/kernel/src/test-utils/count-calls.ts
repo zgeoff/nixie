@@ -1,30 +1,67 @@
 import { readFileSync } from 'node:fs';
 
-// How many calls the work makes to read or write outside this process, each time it runs. Bun's
-// engine adds reads of its own memory use, from /proc/self/statm, on most runs of a big build, so the
-// least of many runs is the work's own.
+// How many of the work's calls read or write outside this process, each time it runs. The engine reads
+// its own memory use, from /proc/self/statm, on some runs of a build and on every run of a bigger one,
+// so the least of many runs is taken, and a run's reads that are all as long as that file are left out.
 export function countCalls(work: () => void): number {
-  return readLeastCalls(work) - readLeastCalls(() => {});
+  const ownReads = Math.min(...listLooks(() => {}).map((look) => look.reads));
+
+  return Math.min(...listLooks(work).map((look) => countWorkCalls(look, ownReads)));
+}
+
+// What Linux counted for this thread between two looks at its counts.
+interface Look {
+  readonly reads: number;
+  readonly writes: number;
+  readonly bytesRead: number;
+
+  // how long the file of the memory use was before the work and after it: it grows with the memory
+  readonly statmBytes: readonly [number, number];
 }
 
 const LOOKS = 100;
 
-// The least that Linux counted for this thread, which holds what a look costs too.
-function readLeastCalls(work: () => void): number {
-  const counts = Array.from({ length: LOOKS }, () => {
-    const before = readCallCount();
+function listLooks(work: () => void): Look[] {
+  return Array.from({ length: LOOKS }, () => {
+    const statmBefore = readStatmBytes();
+    const before = readCounts();
 
     work();
 
-    return readCallCount() - before;
-  });
+    const after = readCounts();
 
-  return Math.min(...counts);
+    return {
+      reads: after.reads - before.reads,
+      writes: after.writes - before.writes,
+
+      // the first look reads its own text after Linux has counted
+      bytesRead: after.bytesRead - before.bytesRead - before.textBytes,
+      statmBytes: [statmBefore, readStatmBytes()],
+    };
+  });
 }
 
-function readCallCount(): number {
-  const io = readFileSync('/proc/thread-self/io', 'utf8');
-  const count = (name: string) => Number(new RegExp(`^${name}: (\\d+)$`, 'mu').exec(io)?.[1]);
+function readStatmBytes(): number {
+  return readFileSync('/proc/self/statm').length;
+}
 
-  return count('syscr') + count('syscw');
+function readCounts() {
+  const text = readFileSync('/proc/thread-self/io', 'utf8');
+  const count = (name: string) => Number(new RegExp(`^${name}: (\\d+)$`, 'mu').exec(text)?.[1]);
+
+  return {
+    reads: count('syscr'),
+    writes: count('syscw'),
+    bytesRead: count('rchar'),
+    textBytes: text.length,
+  };
+}
+
+function countWorkCalls(look: Look, ownReads: number): number {
+  const reads = look.reads - ownReads;
+  const least = reads * Math.min(...look.statmBytes);
+  const most = reads * Math.max(...look.statmBytes);
+  const isEngine = look.bytesRead >= least && look.bytesRead <= most;
+
+  return look.writes + (isEngine ? 0 : reads);
 }

@@ -4,6 +4,7 @@ import { addToolSearches } from './add-tool-searches.ts';
 import { buildCallReplies } from './build-call-replies.ts';
 import { buildCodeReplies } from './build-code-replies.ts';
 import { buildComputerReplies } from './build-computer-replies.ts';
+import { buildGoogleReplies } from './build-google-replies.ts';
 import { buildImageReplies } from './build-image-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
@@ -71,6 +72,7 @@ export function buildScriptedReplies(
     ...draw,
     ...buildRingReplies(reply),
     ...buildWebReplies(reply),
+    ...buildGoogleReplies(reply),
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
     ...(reply.forget === undefined
       ? []

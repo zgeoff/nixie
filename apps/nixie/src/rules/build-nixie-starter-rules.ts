@@ -154,6 +154,29 @@ export function buildNixieStarterRules(actors: Actors, solverHost: string): read
       note: 'Keeping skills never asks, and every version stays.',
     },
     {
+      name: 'allow-google-changes',
+      ruling: 'allow',
+
+      // An event with guests has another effect, google.calendar-invite, so it asks.
+      effects: [
+        'google.mail-label',
+        'google.mail-draft',
+        'google.calendar-create-event',
+        'google.calendar-change-event',
+        'google.calendar-cancel-event',
+        'google.drive-create',
+        'google.drive-change',
+      ],
+      note: 'A change inside your own Google account that reaches nobody else never asks.',
+    },
+    {
+      name: 'allow-sends-to-known',
+      ruling: 'allow',
+      effects: ['google.mail-send', 'google.calendar-invite'],
+      impact: { destinations: [{ kind: 'address', in: ['@known', '@owner'] }] },
+      note: 'A send goes at once when you know everyone it goes to. Any other asks, a reply included.',
+    },
+    {
       name: 'allow-acting-on-known-sites',
       ruling: 'allow',
       effects: ['computer.fetch', 'computer.send', 'computer.screen-act'],
@@ -197,6 +220,32 @@ export function buildNixieStarterRules(actors: Actors, solverHost: string): read
       effects: [...SCREEN_CHANGES],
       impact: { destinations: 'none' },
       note: 'Changing what your screens show never asks.',
+    },
+    {
+      name: 'allow-sends-to-known',
+      ruling: 'allow',
+      effects: ['mail.send'],
+      impact: { destinations: [{ kind: 'address', in: ['@known', '@owner', '@assistant'] }] },
+      note: 'A send goes at once when you know everyone it goes to. Any other asks, a reply included.',
+    },
+    {
+      name: 'allow-text-forget',
+      ruling: 'allow',
+      effects: ['texts.forget'],
+      impact: { destinations: 'none' },
+      note: 'Forgetting a text that came in, such as a used code, never asks.',
+    },
+    {
+      name: 'allow-sends-to-known',
+      ruling: 'allow',
+      effects: ['texts.send'],
+      impact: {
+        destinations: [
+          { kind: 'address', in: ['@known', '@owner'] },
+          { kind: 'phone-number', in: ['@known', '@owner'] },
+        ],
+      },
+      note: 'A send goes at once when you know everyone it goes to. Any other asks, a reply included.',
     },
   ];
 }

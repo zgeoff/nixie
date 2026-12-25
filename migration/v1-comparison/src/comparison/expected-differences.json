@@ -1281,7 +1281,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "0bcdbfd7e392",
+          "digest": "aa8ad9b2ffcf",
           "steps": [4]
         }
       ]
@@ -1804,7 +1804,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_create",
-          "digest": "53b008acdba3",
+          "digest": "624ef3e072b7",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1825,7 +1825,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_change",
-          "digest": "a4776653ac40",
+          "digest": "2a271a91a3de",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1862,7 +1862,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool triggers_set",
-          "digest": "e0a4737cc417",
+          "digest": "5e14179e0ab4",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1883,7 +1883,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool triggers_set",
-          "digest": "36dcf0e8579f",
+          "digest": "eaf292018264",
           "steps": [6]
         },
         {
@@ -1898,6 +1898,29 @@
           "thread": "task",
           "part": "the tool triggers_stop",
           "digest": "d6d1996fb258",
+          "steps": [6]
+        }
+      ]
+    },
+    {
+      "what": "v2 offers google_list_accounts before you connect a Google account, where v1 offers its tools for Google only once you have",
+      "why": {
+        "kind": "choice",
+        "choice": "The page that connects the first account needs the same operation, so nixie never hides it"
+      },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool google_list_accounts",
+          "digest": "669309d52966",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool google_list_accounts",
+          "digest": "669309d52966",
           "steps": [6]
         }
       ]
@@ -2057,7 +2080,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "726e23915a40",
+          "digest": "034dfd0ebca9",
           "steps": [6]
         },
         {

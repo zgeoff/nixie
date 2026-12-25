@@ -10,6 +10,7 @@
 ## Conversation
 
 - [chat](feature-chat.md): Send a message, and read the reply
+- [mail](feature-mail.md): Connect a mailbox, send a mail, and wake on its reply
 - [memory](feature-memory.md): Save, find, correct and forget what nixie remembers
 - [instructions](feature-instructions.md): Write the persona, and change a prompt part by part
 - [skills](feature-skills.md): Read, change, switch off and undo a skill
@@ -18,6 +19,7 @@
 - [calls](feature-calls.md): Talk with the assistant on a call, and answer when it rings
 - [screens](feature-screens.md): Sign a screen in with a code, and show something on it
 - [widgets](feature-widgets.md): Put widgets on a screen, tap one, and forget one
+- [texts](feature-texts.md): Connect a phone number, send a text, and wake on one
 
 ## Approvals
 
@@ -37,6 +39,7 @@
 - [notifications](feature-notifications.md): Tell a browser that something waits, and stay silent
   while you look
 - [web](feature-web.md): Set the search key, search the web and read a page
+- [google](feature-google.md): Connect a Google account, and use its mail, calendar and files
 - [pause](feature-pause.md): Pause nixie from any page, and resume it
 - [backups](feature-backups.md): Hear when a backup fails or is late, and go back to an earlier hour
 - [failures](feature-failures.md): See what keeps failing, and that it recovered

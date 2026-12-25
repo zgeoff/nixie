@@ -948,6 +948,143 @@ declare module '@heynixie/contract' {
           };
     };
 
+    // Begins a sign-in to a Google account, and returns the address of the page where you finish it.
+    // effects: google.connect
+    readonly 'google.connect': {
+      readonly input: {
+        // field: id of google.account
+        readonly accountID?: string;
+      };
+      readonly output: {
+        readonly authorizeURL: string;
+
+        // field: time
+        readonly expiresAtMs: number;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-web-address';
+          }
+        | {
+            readonly kind: 'no-client';
+          }
+        | {
+            readonly kind: 'no-account';
+          }
+        | {
+            readonly kind: 'not-begun';
+            readonly reason: string;
+          };
+    };
+
+    // Forgets a Google account: ends nixie's sign-in at Google, and erases the account and what nixie saved of its mail, events and files.
+    // effects: google.forget-account
+    readonly 'google.forget-account': {
+      readonly input: {
+        // field: id of google.account
+        readonly accountID: string;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'no-account';
+      };
+    };
+
+    // Lists the Google accounts of {{ owner.name }} that are connected, each with its ID, its address, whether it is on and works, and what it may be used for: Gmail, calendar events, the list of calendars and Drive. Use it to learn which accountID to give another Google tool.
+    // effects: google.list-accounts
+    readonly 'google.list-accounts': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly accounts: readonly {
+          // field: id of google.account
+          readonly accountID: string;
+
+          // field: outside-text
+          readonly address: string;
+          readonly isOn: boolean;
+          readonly state: 'working' | 'failing' | 'ended';
+          readonly why: 'denied' | 'refused' | 'busy' | 'no-answer' | null;
+          readonly brokenSinceMs: number | null;
+          readonly lastWorkedAtMs: number | null;
+          readonly endsAtMs: number | null;
+          readonly permissions: Readonly<Record<string, 'granted' | 'left-out' | 'api-off'>>;
+        }[];
+        readonly forgotten: readonly {
+          readonly googleAnswer: 'confirmed' | 'waiting' | 'refused' | 'unknown' | 'never-asked';
+        }[];
+      };
+      readonly refusal: never;
+    };
+
+    // Reads what a Google client needs to know of nixie, and which client is set.
+    // effects: google.read-setup
+    readonly 'google.read-setup': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly returnURL: string | null;
+        readonly origin: string | null;
+        readonly clientID: string | null;
+      };
+      readonly refusal: never;
+    };
+
+    // Removes the OAuth client of your Google project, and erases its secret.
+    // effects: google.remove-client
+    readonly 'google.remove-client': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: null;
+      readonly refusal:
+        | {
+            readonly kind: 'no-client';
+          }
+        | {
+            readonly kind: 'client-in-use';
+            readonly by: 'account' | 'sign-in' | 'removal';
+          };
+    };
+
+    // Sets the OAuth client of your own Google project, which nixie signs you in to Google with. The client that is set already takes the new secret.
+    // effects: google.set-client
+    readonly 'google.set-client': {
+      readonly input: {
+        readonly clientID: string;
+        readonly clientSecret: string;
+      };
+      readonly output: {
+        readonly clientID: string;
+      };
+      readonly refusal: {
+        readonly kind: 'client-in-use';
+        readonly by: 'account' | 'sign-in' | 'removal';
+      };
+    };
+
+    // Turns a Google account off. nixie sends its next request to none of its services, and keeps the sign-in and the waits.
+    // effects: google.turn-off
+    readonly 'google.turn-off': {
+      readonly input: {
+        // field: id of google.account
+        readonly accountID: string;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'no-account';
+      };
+    };
+
+    // Turns a Google account on again, with the sign-in that nixie kept.
+    // effects: google.turn-on
+    readonly 'google.turn-on': {
+      readonly input: {
+        // field: id of google.account
+        readonly accountID: string;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'no-account';
+      };
+    };
+
     // Returns whether nixie works: one status for the whole, and each part with the reason it is not ready or a note.
     // effects: health.read
     readonly 'health.read': {
@@ -2998,6 +3135,133 @@ declare module '@heynixie/contract' {
           readonly sinceMs: number;
         }[];
       };
+      readonly refusal: never;
+    };
+
+    // Connects the assistant's own mailbox with a token of its mail service, so the assistant can send and read mail. The mailbox that is connected already takes the new token.
+    // effects: mail.connect
+    readonly 'mail.connect': {
+      readonly input: {
+        readonly address: string;
+        readonly token: string;
+      };
+      readonly output: {
+        // field: id of mail.mailbox
+        readonly mailboxID: string;
+      };
+      readonly refusal: {
+        readonly kind: 'other-mailbox';
+        readonly address: string;
+      };
+    };
+
+    // Disconnects the assistant's mailbox, and erases its token. The mail that nixie holds stays, and a mail that waits to go out waits until you connect the same address again.
+    // effects: mail.disconnect
+    readonly 'mail.disconnect': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: null;
+      readonly refusal: {
+        readonly kind:
+          | 'no-mailbox'
+          | 'unknown-mail'
+          | 'only-received'
+          | 'no-part'
+          | 'unreadable'
+          | 'no-conversation'
+          | 'no-attachment'
+          | 'not-kept'
+          | 'no-file'
+          | 'too-many-bytes'
+          | 'no-reply-address';
+      };
+    };
+
+    // Erases one mail of the assistant's mailbox for good: its people, its words and its files, with each message that told of it. The mail service keeps its own copy.
+    // effects: mail.forget
+    readonly 'mail.forget': {
+      readonly input: {
+        // field: id of mail.mail
+        readonly mailID: string;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind:
+          | 'no-mailbox'
+          | 'unknown-mail'
+          | 'only-received'
+          | 'no-part'
+          | 'unreadable'
+          | 'no-conversation'
+          | 'no-attachment'
+          | 'not-kept'
+          | 'no-file'
+          | 'too-many-bytes'
+          | 'no-reply-address';
+      };
+    };
+
+    // Lists the mail that arrived in your own mailbox, newest first, each with its ID, thread, sender, subject and time. Use it to find a mail, then open it with mail_read. To hear of mail as it comes, set a wait for mail.arrived with triggers_set. When next is not null, older mail is left.
+    // effects: mail.list
+    readonly 'mail.list': {
+      readonly input: {
+        // field: id of mail.mail
+        readonly mailID?: string;
+        readonly box?: 'received' | 'sent';
+        readonly from?: string;
+        readonly text?: string;
+        readonly isUnread?: true;
+        readonly limit?: number;
+
+        // field: id of mail.mail
+        readonly before?: string;
+      };
+      readonly output: {
+        readonly mails: readonly {
+          // field: id of mail.mail
+          readonly mailID: string;
+
+          // field: id of mail.thread
+          readonly threadID: string;
+          readonly from: string | null;
+          readonly to?: readonly string[];
+          readonly subject: string | null;
+
+          // field: time
+          readonly atMs: number;
+          readonly isUnread: boolean;
+          readonly state?: 'queued' | 'sent' | 'failed' | 'unsure';
+        }[];
+        readonly next: string | null;
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'no-mailbox'
+          | 'unknown-mail'
+          | 'only-received'
+          | 'no-part'
+          | 'unreadable'
+          | 'no-conversation'
+          | 'no-attachment'
+          | 'not-kept'
+          | 'no-file'
+          | 'too-many-bytes'
+          | 'no-reply-address';
+      };
+    };
+
+    // Returns the address of the assistant's own mailbox, when it was connected and the fingerprint of its token, or null while none is connected.
+    // effects: mail.read-mailbox
+    readonly 'mail.read-mailbox': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        // field: id of mail.mailbox
+        readonly mailboxID: string;
+        readonly address: string;
+
+        // field: time
+        readonly connectedAtMs: number;
+        readonly tokenFingerprint: string | null;
+      } | null;
       readonly refusal: never;
     };
 
@@ -8519,6 +8783,44 @@ declare module '@heynixie/contract' {
         | {
             readonly kind: 'changed-since';
           };
+    };
+
+    // Connects the assistant's own phone number with an API key of its provider, so the assistant can send and read texts. The number that is connected already takes the new key.
+    // effects: texts.connect
+    readonly 'texts.connect': {
+      readonly input: {
+        readonly number: string;
+        readonly accountID: string;
+        readonly keyID: string;
+        readonly keySecret: string;
+      };
+      readonly output: {
+        readonly number: string;
+      };
+      readonly refusal: {
+        readonly kind: 'other-number';
+        readonly number: string;
+      };
+    };
+
+    // Disconnects the assistant's phone number, and erases its key. The texts that arrived stay.
+    // effects: texts.disconnect
+    readonly 'texts.disconnect': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'no-number';
+      };
+    };
+
+    // Returns the assistant's own phone number, or null while none is connected.
+    // effects: texts.read-number
+    readonly 'texts.read-number': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly number: string;
+      } | null;
+      readonly refusal: never;
     };
 
     // Lists the triggers that are set, each with its triggerID, the thread it wakes, what it waits for, when it ends and when it last woke the thread. Use it before you set a trigger that may already stand, or to find one to end with triggers_stop. canFire is false when nothing can set the trigger off, and broken then says why.

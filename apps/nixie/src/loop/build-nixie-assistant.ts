@@ -11,6 +11,7 @@ import type {
   AgentOptions,
   AgentService,
   AgentSurface,
+  ContextSource,
   PricedRequest,
   SummaryTarget,
   ThreadToolUses,
@@ -60,6 +61,7 @@ import {
   TASKS_FEATURE,
   TASK_SETTING_TOOLS,
   TRIGGER_DESCRIPTIONS,
+  WAKE_SETTINGS,
 } from '../start/constants.ts';
 import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
@@ -104,6 +106,9 @@ export interface NixieAssistantNeeds {
 
   // Hears of each transcript that a thread opens, with the one that ended.
   readonly onTranscriptOpened: NonNullable<AgentOptions<ProviderProfile>['onTranscriptOpened']>;
+
+  // The status lines of the Google accounts.
+  readonly googleStatus: ContextSource;
 
   // The name of the device that a session signed in on, or null for a session nixie does not know.
   readonly readDeviceName: (wired: WiredRead, sessionID: string) => Promise<string | null>;
@@ -158,6 +163,11 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     wakeLimit: {
       times: (wired): Promise<number> => tasked.readWakeLimit(wired),
       tells: CONVERSATION_THREAD_ID,
+    },
+    waits: {
+      windowMs: parts.wakes?.windowMs ?? WAKE_SETTINGS.windowMs,
+      recentMs: 10 * 60_000,
+      recentCount: 20,
     },
     isRecordSearchable: true,
     giveFiles: needs.files.give,
@@ -422,6 +432,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       nowMs: () => parts.clock.now(),
       newID: () => parts.ids.uuid(),
       ownerName,
+      googleStatus: needs.googleStatus,
 
       // The read that listed the sources has ended by the time the agent asks one.
       readSkills: (query, signal) =>
