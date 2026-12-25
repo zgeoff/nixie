@@ -102,7 +102,8 @@ A rule for `wallet.*`, or one that names no action, still asks. The rest follows
 - A rule counts as yours when you were the last to write, edit or restore it. So a rule of the
   assistant's that you edit on the rules page counts as yours from then on. A rule of yours that the
   assistant restores counts as the assistant's, and lifts nothing until you restore or edit it
-  yourself.
+  yourself. When a task ends, or you undo its card, nixie takes the task's exception out of the
+  rule. That edit counts for nobody, so a rule that was yours before it stays yours.
 - A rule that the app ships never lifts one either. nixie writes those rules in your name when it is
   installed. So `makeStarterRules` refuses the installation (NEW) when a shipped rule allows with
   `widensAccess: true`, or names an effect that always asks. A test of the app refuses a shipped
@@ -248,9 +249,11 @@ of JSON on the built page, and works as v1's rule form does:
 | Everything else | the other fields      | a JSON box, for exceptions, a condition and more           |
 
 **Add a check** and **Remove check** work as in v1, and the tests are the ones that a rule can hold,
-such as `eq`, `in` and `matches`. Lines with the same kind of place become one entry. A field that
-the form can't show, such as `actors`, `uses` or a price with a lowest amount, stays in the JSON
-box, so saving never drops one.
+such as `eq`, `in` and `matches`. When a row has a value and no argument, the form says so and saves
+nothing. v1 dropped such a row. A value is a number only when it is written as the number prints, so
+`0412` stays text, and an ask or a deny takes `13` and the text "13" as the same. Lines with the
+same kind of place become one entry. A field that the form can't show, such as `actors`, `uses` or a
+price with a lowest amount, stays in the JSON box, so saving never drops one.
 
 - Saving an edit sends the version you started from. When the rule changed since, the page shows the
   new one and offers "Save over version 5". This is built.

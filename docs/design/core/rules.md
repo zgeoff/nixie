@@ -155,7 +155,7 @@ interface Grant {
 // In the commit that writes the subject. The rules' worker then opens the card.
 // → { changes, mayStillAsk, refused, … } in words, or null when no card is due
 // The cause is what led to the offer, or left out. The card keeps it, so it opens in the conversation
-// that asked. When that was stopped before the card opens, the card opens with no cause.
+// that asked.
 rules.offerGrant(wired, subject, grant, cause);
 rules.takeBackGrant(wired, subject); // the feature that owns the subject calls it as the subject ends
 
@@ -188,7 +188,8 @@ interface ConsentOptions {
   // 'none' for the whole table: nixie has no way to take a tap, so nothing needs one.
   tapLevels: 'none' | Readonly<Record<Effect, Tap>>;
 
-  // The actors whose approval counts as a recent tap and never as a fresh one, such as the host's.
+  // The actors whose approval counts as a 'recent' tap and never as an 'every-time' one, such as the
+  // host's.
   recentWithoutTap?: readonly string[];
 
   // Whether the evidence is good enough. Devices already checked what it covers.
@@ -475,6 +476,9 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
   known".
 - **The effects that need `alwaysAsk`, `neverStanding` or a tap for a locked secret.** No feature
   has one yet.
+- **The rest of a task's card.** [Tasks](../features/tasks.md) passes only the task's tools, so its
+  card shows no places, limits, skills or accounts. It passes no earlier grant either, so a change
+  that gives a task more opens no card.
 - Two of v1's tests have no v2 test: a screen click on another host is left to ask, and a card
   offers to mark one place known and offers none for two places.
 

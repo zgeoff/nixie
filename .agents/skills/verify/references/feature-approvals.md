@@ -78,6 +78,6 @@ bun verify browser click --role button --name Undo
 - Add a passkey, as the [sign-in map](feature-sign-in.md) says, before you press "Always allow".
 - Run `up --restart` after you change `allow-tasks` or save a permission, because the other maps
   need the starter rules.
-- The buttons of the pop-up stay off for the first moment that a card shows.
+- The pop-up's buttons that answer or dismiss a card stay off for the first moment it is in front.
 - "Reject" and "Ask me later" have the same name on every open card, so press them by ref when
   several are open.
