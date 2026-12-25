@@ -55,7 +55,7 @@ function collectWritten(
     const isNamedNext =
       nextTarget !== undefined &&
       text.slice(end).trim() === '' &&
-      new URL(url).href === new URL(nextTarget).href;
+      URL.parse(url)?.href === URL.parse(nextTarget)?.href;
 
     if (!isNamedNext) {
       parts.push({ link: targets.length });
