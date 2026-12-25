@@ -1,13 +1,5 @@
 import type { AgentReads, IdleWake } from '@heynixie/agent';
-import type {
-  ActionID,
-  ActionWork,
-  FeatureKit,
-  Scope,
-  SubjectRef,
-  WiredRead,
-  WiredReadPort,
-} from '@heynixie/kernel';
+import type { FeatureKit, Scope, SubjectRef, WiredRead } from '@heynixie/kernel';
 import type { Message } from '@heynixie/threads';
 import type { ReadZone } from '@heynixie/timers';
 
@@ -41,13 +33,7 @@ export interface CreateConversationOptions {
   ) => Promise<string | null>;
 
   // What the assistant did on a thread, past its summaries and fresh starts.
-  readonly readCalls: AgentReads['readCalls'];
-
-  // What an action works for, and whether it ended.
-  readonly readActionWork: WiredReadPort<[actionID: ActionID], ActionWork | null>;
-
-  // Whether the assistant reads a line when the user forgets a message.
-  readonly tellsForgets: boolean;
+  readonly readToolUses: AgentReads['readToolUses'];
 
   // The words that ask for a summary of about so many words. Left out, the agent's own.
   readonly renderCompaction?: (wired: WiredRead, summary: SummarySize) => Promise<string>;
@@ -62,7 +48,7 @@ export interface ChatTables {
   conversation_quiet: { wait_id: string; timer_key: string; after_ms: number };
 
   // Each send that the user stopped before it went.
-  conversation_stopped: { send_id: string; action_id: string };
+  conversation_stopped: { send_id: string };
 }
 
 export interface ChatScope extends Scope {

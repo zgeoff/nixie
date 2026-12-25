@@ -184,9 +184,7 @@ export async function startScriptJourney(
       invariant(read.kind === 'done', `the activity read ended ${read.kind}`);
 
       return read.value.records.flatMap((record) =>
-        record.sends
-          .filter((send) => send.state === 'queued')
-          .map((send) => ({ actionID: record.id, sendID: send.sendID })),
+        record.sends.filter((send) => send.state === 'queued').map((send) => send.sendID),
       );
     },
 

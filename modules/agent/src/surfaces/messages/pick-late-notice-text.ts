@@ -1,5 +1,6 @@
 import type { ActionResult, LateNotice } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
+import { formatHeldBack } from '../../words/render/format-held-back.ts';
 import { toSentenceStart } from '../../words/render/to-sentence-start.ts';
 import { pickHoldText } from '../render/pick-hold-text.ts';
 import { renderWithNote } from '../render/render-with-note.ts';
@@ -143,6 +144,7 @@ function pickSentText(sent: SentOutcome, ownerName: string): LateSettledText {
       status: 'unknown',
       mayHaveGone: true,
     }))
+    .with({ kind: 'abandoned', by: 'ruling' }, () => buildFailed(formatHeldBack(ownerName)))
     .with({ kind: 'abandoned' }, (abandoned) => pickAbandonedText(abandoned.by, ownerName))
     .exhaustive();
 }

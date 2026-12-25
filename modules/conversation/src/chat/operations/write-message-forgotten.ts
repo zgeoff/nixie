@@ -12,7 +12,7 @@ import type { AskedTx, ChatThread } from './types.ts';
 // forget of its own, and the line would name the user for it.
 export async function writeMessageForgotten(
   chat: ChatThread,
-  options: Pick<CreateConversationOptions, 'ownerName' | 'tellsForgets'>,
+  options: Pick<CreateConversationOptions, 'ownerName'>,
   tx: WriteTx<ChatScope> & AskedTx,
   messageID: string,
 ) {
@@ -22,7 +22,7 @@ export async function writeMessageForgotten(
     return refuse(forgotten);
   }
 
-  if (options.tellsForgets && !isAskedByAssistant(tx)) {
+  if (!isAskedByAssistant(tx)) {
     await chat.deliver(tx.wired, CONVERSATION_THREAD_ID, 'forgotten', {
       key: `forgotten/${messageID}`,
       value: CHAT_MESSAGE_TYPES.forgotten.value.parse({

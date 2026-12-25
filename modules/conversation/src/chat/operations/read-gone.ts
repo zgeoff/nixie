@@ -11,7 +11,7 @@ import type { AskedTx, ChatThread } from './types.ts';
 // Why there is nothing left to forget, or null while there is.
 export function readGone(
   chat: ChatThread,
-  options: Pick<CreateConversationOptions, 'readCalls'>,
+  options: Pick<CreateConversationOptions, 'readToolUses'>,
   tx: AskedTx,
   target: ForgetTarget,
 ): Promise<ForgetRefusal | null> {
@@ -37,7 +37,7 @@ async function readMessageGone(
 
 // Only the assistant shares its thread with the call, which is what lets the kernel erase it.
 async function readCallGone(
-  options: Pick<CreateConversationOptions, 'readCalls'>,
+  options: Pick<CreateConversationOptions, 'readToolUses'>,
   tx: AskedTx,
   actionID: string,
 ): Promise<ForgetRefusal | null> {

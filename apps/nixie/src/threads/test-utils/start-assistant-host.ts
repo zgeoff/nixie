@@ -158,13 +158,11 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       },
       readDeviceName: (_wired, cause) =>
         Promise.resolve(cause.find((one) => one.type === 'devices.session')?.id ?? null),
-      readCalls: (wired, query) => {
+      readToolUses: (wired, query) => {
         invariant(held.agent !== null, 'nixie has not started');
 
-        return held.agent.readCalls(wired, query);
+        return held.agent.readToolUses(wired, query);
       },
-      readActionWork: () => Promise.resolve(null),
-      tellsForgets: true,
     });
 
     const time = createTime({

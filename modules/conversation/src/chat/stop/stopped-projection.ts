@@ -13,10 +13,7 @@ export const STOPPED_PROJECTION: Projection<ChatTables> = {
     await db.deleteFrom('conversation_stopped').execute();
   },
   apply: async (db, event) => {
-    const rows = parseStoppedClear(event.clear).sends.map((send) => ({
-      send_id: send.sendID,
-      action_id: send.actionID,
-    }));
+    const rows = parseStoppedClear(event.clear).sendIDs.map((sendID) => ({ send_id: sendID }));
 
     if (rows.length > 0) {
       await db

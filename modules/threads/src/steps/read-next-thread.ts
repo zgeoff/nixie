@@ -6,8 +6,6 @@ import type { ThreadsScope } from '../types.ts';
 import { pickNextThreadID } from './pick-next-thread-id.ts';
 import { pickStepScope } from './pick-step-scope.ts';
 import type { RunsWhileHeld } from './pick-step-scope.ts';
-import { readUserWork } from './read-user-work.ts';
-import type { UserWork } from './read-user-work.ts';
 
 export interface NextThread {
   readonly thread: ThreadRow | null;
@@ -23,8 +21,7 @@ interface ListedRunner {
 }
 
 // The open thread of the feature to step now: one cut mid-step, interrupted or due, then the one whose
-// waking message waited longest, and one whose last step failed after all the others. One that a pause
-// leaves to the user steps only for them.
+// waking message waited longest, and one whose last step failed after all the others.
 export async function readNextThread(
   tx: ReadTx<ThreadsScope>,
   runner: ListedRunner,
@@ -41,7 +38,6 @@ export async function readNextThread(
       'is_stepping',
       'is_interrupted',
       'next_at_ms',
-      'is_user_turn',
       'is_turn_full',
     ])
     .where('feature', '=', runner.feature)
@@ -49,7 +45,6 @@ export async function readNextThread(
     .execute();
 
   const free: typeof open = [];
-  const forUser: { readonly threadID: string; readonly work: UserWork }[] = [];
 
   for (const thread of open) {
     if (running.has(thread.thread_id)) {
@@ -58,14 +53,8 @@ export async function readNextThread(
 
     const state = await tx.readCauseState(collectThreadSubjects(thread));
 
-    const scope = pickStepScope(state.held, runner.runsWhileHeld);
-
-    if (scope === 'any') {
+    if (pickStepScope(state.held, runner.runsWhileHeld) === 'any') {
       free.push(thread);
-    }
-
-    if (scope === 'user') {
-      forUser.push({ threadID: thread.thread_id, work: await readUserWork(tx, thread) });
     }
   }
 
@@ -109,28 +98,16 @@ export async function readNextThread(
       (thread.next_at_ms !== null && thread.next_at_ms <= tx.nowMs),
   );
 
-  const ready = [
-    ...waking
-      .filter((message) => message.wakes_at_ms <= tx.nowMs)
-      .map((message) => ({ threadID: message.thread_id, seq: message.seq })),
-    ...forUser.flatMap((held) =>
-      held.work.messageSeq === null ? [] : [{ threadID: held.threadID, seq: held.work.messageSeq }],
-    ),
-  ].toSorted((left, right) => left.seq - right.seq);
+  const ready = waking.filter((message) => message.wakes_at_ms <= tx.nowMs);
 
   const nextID = pickNextThreadID(
-    [
-      ...cut.map((thread) => thread.thread_id),
-      ...forUser.flatMap((held) => (held.work.isTurnDue ? [held.threadID] : [])),
-      ...ready.map((message) => message.threadID),
-    ],
+    [...cut.map((thread) => thread.thread_id), ...ready.map((message) => message.thread_id)],
     failed,
   );
 
   const dueAtMs = [
     ...free.map((thread) => thread.next_at_ms).filter((atMs) => atMs !== null),
     ...waking.map((message) => message.wakes_at_ms).filter((atMs) => atMs > tx.nowMs),
-    ...forUser.map((held) => held.work.nextAtMs).filter((atMs) => atMs !== null),
   ];
 
   return {

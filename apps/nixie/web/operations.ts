@@ -346,6 +346,7 @@ declare module '@heynixie/contract' {
             readonly author: {
               readonly kind: 'sender';
               readonly sender: string;
+              readonly threadID?: string;
             };
             readonly state: 'present';
             readonly text: string;
@@ -364,6 +365,7 @@ declare module '@heynixie/contract' {
               | {
                   readonly kind: 'sender';
                   readonly sender: string;
+                  readonly threadID?: string;
                 };
             readonly state: 'fresh-start';
           }
@@ -380,6 +382,7 @@ declare module '@heynixie/contract' {
               | {
                   readonly kind: 'sender';
                   readonly sender: string;
+                  readonly threadID?: string;
                 };
             readonly state: 'forgotten';
           }
@@ -396,6 +399,7 @@ declare module '@heynixie/contract' {
               | {
                   readonly kind: 'sender';
                   readonly sender: string;
+                  readonly threadID?: string;
                 };
             readonly state: 'damaged';
             readonly detail: string;
@@ -428,18 +432,10 @@ declare module '@heynixie/contract' {
     // effects: conversation.stop
     readonly 'conversation.stop': {
       readonly input: {
-        readonly sends: readonly {
-          // field: id of kernel.action
-          readonly actionID: string;
-          readonly sendID: string;
-          readonly sentence?: string;
-        }[];
+        readonly sendIDs: readonly string[];
       };
       readonly output: {
-        readonly stopped: readonly {
-          readonly actionID: string;
-          readonly sendID: string;
-        }[];
+        readonly stopped: readonly string[];
       };
       readonly refusal: never;
     };

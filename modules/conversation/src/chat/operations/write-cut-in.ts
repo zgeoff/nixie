@@ -12,9 +12,9 @@ const MOST_CALLS = 200;
 export async function writeCutIn(
   wired: WiredTx,
   chat: ChatThread,
-  options: Pick<CreateConversationOptions, 'readCalls'>,
+  options: Pick<CreateConversationOptions, 'readToolUses'>,
 ): Promise<void> {
-  const open = await options.readCalls(wired, {
+  const open = await options.readToolUses(wired, {
     threadID: CONVERSATION_THREAD_ID,
     turn: 'open',
     limit: MOST_CALLS,

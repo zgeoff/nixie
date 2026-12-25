@@ -31,12 +31,6 @@ export interface TestConversationOptions {
   // Gives a message's files to the thread it goes to. Left out, each is given.
   readonly giveFiles?: GiveFiles;
 
-  // What an action works for. Left out, none is known.
-  readonly readActionWork?: CreateConversationOptions['readActionWork'];
-
-  // Whether the assistant reads a line about a forget. Left out, it does.
-  readonly tellsForgets?: boolean;
-
   // The words that ask for a summary. Left out, the agent's own.
   readonly renderCompaction?: CreateConversationOptions['renderCompaction'];
 
@@ -60,9 +54,7 @@ export function createTestConversation(options: TestConversationOptions) {
       ? {}
       : { readCarriedAfterMs: options.readCarriedAfterMs }),
     wordForUser: () => Promise.resolve(null),
-    readCalls: (wired, query) => running.readCalls(wired, query),
-    readActionWork: options.readActionWork ?? (() => Promise.resolve(null)),
-    tellsForgets: options.tellsForgets ?? true,
+    readToolUses: (wired, query) => running.readToolUses(wired, query),
     ...(options.renderCompaction === undefined
       ? {}
       : { renderCompaction: options.renderCompaction }),
@@ -113,7 +105,6 @@ export function createTestConversation(options: TestConversationOptions) {
     // Opens the conversation's thread, as each start of nixie does.
     open: chat.open,
     guardPolicy: chat.guardPolicy,
-    guardOutbox: chat.guardOutbox,
     outbox: service.outbox,
 
     // Every request the model got, in order.

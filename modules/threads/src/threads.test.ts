@@ -1731,6 +1731,79 @@ test('it lets a step that finishes an earlier turn leave the message that came s
   expect(counts).toStrictEqual([1, 1, 1]);
 });
 
+test.each([
+  ['the retry of an open turn', { isTurnOpen: true }],
+  ['a time of its own, such as an idle wake', {}],
+])(
+  'it holds %s in a pause, and a message of the user too, until the resume',
+  async (_case, end) => {
+    const ctx = await setupTest();
+
+    const counts: number[] = [];
+
+    ctx.script.bench = async (step) => {
+      const unread = await step.unread();
+
+      counts.push(unread.length);
+
+      await step.commit((tx) => tx.take(unread));
+
+      return counts.length === 1 ? { nextAtMs: ctx.clock.now() + 60_000, ...end } : undefined;
+    };
+
+    await ctx.openBench('job');
+    await ctx.act('desk.post', { threadID: 'job', words: 'When do I sow peas?' });
+    await ctx.runBench();
+    await ctx.act('kernel.pause', {});
+
+    ctx.clock.advance(60_000);
+
+    await ctx.act('desk.post', { threadID: 'job', words: 'And beans?' });
+    await ctx.runBench();
+
+    const paused = [...counts];
+
+    await ctx.act('kernel.resume', {});
+    await ctx.runBench();
+
+    expect({ paused, resumed: counts }).toStrictEqual({ paused: [1], resumed: [1, 1] });
+  },
+);
+
+test('it holds a step that a crash cut in a pause until the resume', async () => {
+  const ctx = await setupTest();
+
+  const counts: number[] = [];
+
+  ctx.script.bench = async (step) => {
+    const unread = await step.unread();
+
+    counts.push(unread.length);
+
+    await step.commit((tx) => tx.take(unread));
+
+    if (counts.length === 1) {
+      await ctx.crash();
+    }
+  };
+
+  await ctx.openBench('job');
+  await ctx.act('desk.post', { threadID: 'job', words: 'When do I sow peas?' });
+
+  void ctx.runBench();
+
+  await ctx.waitForCrash();
+  await ctx.act('kernel.pause', {});
+  await ctx.runBench();
+
+  const paused = [...counts];
+
+  await ctx.act('kernel.resume', {});
+  await ctx.runBench();
+
+  expect({ paused, resumed: counts }).toStrictEqual({ paused: [1], resumed: [1, 0] });
+});
+
 test('it lets a step leave a message beside the late result that it heard from a repeated call', async () => {
   const ctx = await setupTest();
 

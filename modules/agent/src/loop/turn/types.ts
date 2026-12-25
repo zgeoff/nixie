@@ -140,7 +140,7 @@ export interface UnreadMessage extends ThreadMessage {
   // Its place in the log.
   readonly seq: number;
 
-  // The user wrote it themselves, so a thread that answers the user in a pause reads it at once.
+  // The user wrote it themselves, so they know what became of it in a pause.
   readonly isFromUser: boolean;
 
   // Nothing joins it in the request that reads it, as nothing joins a task's brief.
@@ -163,9 +163,6 @@ export interface ThreadStep {
   // The user ended the turn that this step ran. The step hears one interrupt, so it opens no other
   // turn: the next step does, and can be interrupted afresh.
   readonly isInterrupted: () => boolean;
-
-  // A pause leaves the thread to the user, so a turn opens only for a message of theirs that is due.
-  readonly isForUser: boolean;
 
   // Aborts at the first forget of anything after this place in the log.
   readonly forgotten: (sinceSeq: number) => AbortSignal;
@@ -205,9 +202,8 @@ export interface ThreadStep {
 
   readonly openedAtMs: number;
 
-  // What a pause of all of nixie leaves the thread to do: true for all its work, 'user' for what the
-  // user's own messages ask, and null for nothing.
-  readonly runsWhileHeld: true | 'user' | null;
+  // What a pause of all of nixie leaves the thread to do: true for all its work, and null for nothing.
+  readonly runsWhileHeld: true | null;
 
   // By thread, kept for as long as the process runs.
   readonly knownTurns: Map<string, KnownTurn>;

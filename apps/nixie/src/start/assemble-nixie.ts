@@ -39,7 +39,7 @@ export function assembleNixie(
     // An event of the vault holds a part of a lock on purpose, which opens nothing once a piece is cut.
     scrubPayload: (event) =>
       built.vault.canHoldSecret(event) ? event.payload : built.secretsService.scrubPayload(event),
-    outbox: built.assistant.guardOutbox(built.assistant.threads.outbox),
+    outbox: built.assistant.threads.outbox,
     log: built.log,
     ports: built.ports,
     ...(parts.network === undefined

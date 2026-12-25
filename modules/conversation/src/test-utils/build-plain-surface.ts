@@ -20,7 +20,7 @@ export function buildPlainSurface(): AgentSurface {
             };
           },
           use: runUse,
-          findOperation: (name) => step.findListing(name)?.operation ?? null,
+          findOperationName: (name) => step.findListing(name)?.operation ?? null,
         };
       },
     }),

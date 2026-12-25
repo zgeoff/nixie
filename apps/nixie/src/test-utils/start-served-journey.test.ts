@@ -1130,7 +1130,7 @@ test('it begins no model request while one of your rules denies models.step, and
   });
 });
 
-test('it answers you in the conversation while a restored store waits for you to resume', async () => {
+test('it answers you in the conversation once you resume a restored store, and asks the model nothing before', async () => {
   const ctx = await setupTest();
 
   const model = await ctx.writeModel([
@@ -1149,12 +1149,14 @@ test('it answers you in the conversation while a restored store waits for you to
 
   await you.act('conversation.post', { text: 'When do I sow the peas?' });
 
-  await waitFor(
-    () => {
-      expect(model.requests).toHaveLength(1);
-    },
-    { timeoutMs: 1500, label: 'the model request of the conversation' },
-  );
+  const status = await you.act('kernel.status', {});
+
+  invariant(status.kind === 'done', `the status read ended ${status.kind}`);
+
+  const holds = status.value.holds.map((hold) => hold.reason);
+  const held = model.requests.length;
+
+  await you.act('kernel.resume', {});
 
   const texts = await waitFor(async () => {
     const read = await you.act('conversation.read', {});
@@ -1166,15 +1168,10 @@ test('it answers you in the conversation while a restored store waits for you to
     return messages.map((message) => (message.state === 'present' ? message.text : null));
   });
 
-  const status = await you.act('kernel.status', {});
-
-  invariant(status.kind === 'done', `the status read ended ${status.kind}`);
-
-  const holds = status.value.holds.map((hold) => hold.reason);
-
-  expect({ texts, holds }).toStrictEqual({
+  expect({ texts, holds, held }).toStrictEqual({
     texts: ['When do I sow the peas?', 'Sow them in April.'],
     holds: ['kernel.restored'],
+    held: 0,
   });
 });
 
@@ -1206,6 +1203,9 @@ test('it tells the assistant once that nixie was restored, at your next message,
   const tablet = await second.enrol('Tablet');
 
   const you = second.client(tablet.token);
+
+  await you.act('kernel.resume', {});
+
   const asked = model.requests.length;
 
   await you.act('conversation.post', { text: 'Where were we?' });

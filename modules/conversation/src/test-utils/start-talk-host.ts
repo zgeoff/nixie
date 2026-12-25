@@ -1,9 +1,10 @@
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createKernelPorts } from '@heynixie/kernel';
-import type { KernelPorts, LateNotice, Policy } from '@heynixie/kernel';
+import type { KernelPorts, Policy } from '@heynixie/kernel';
 import { startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { z } from 'zod';
+import { CONVERSATION_THREAD_ID } from '../constants.ts';
 import { buildPlainSurface } from './build-plain-surface.ts';
 import { buildYard, createYardJobs } from './build-yard.ts';
 import { createTestConversation } from './create-test-conversation.ts';
@@ -18,17 +19,17 @@ const toolSchema = z.object({
 
 const turnSchema = z.object({ outcome: z.string().nullable(), tools: z.array(toolSchema) });
 const turnsSchema = z.array(turnSchema);
+const THREAD = { type: 'threads.thread', id: CONVERSATION_THREAD_ID };
 
 // The conversation on a host whose workers run, with a scripted model that can dig, post letters and
 // ask to forget. A test restarts it or crashes it, and goes on with the same model and the same jobs.
 export async function startTalkHost(
-  options: Pick<TestConversationOptions, 'tellsForgets' | 'renderCompaction'> = {},
+  options: Pick<TestConversationOptions, 'renderCompaction'> = {},
 ) {
   const owner = { id: 'owner', label: 'Owner' };
   const assistant = { id: 'assistant', label: 'Assistant' };
   const scripted = buildScriptedProvider();
   const jobs = createYardJobs();
-  const late: LateNotice[] = [];
 
   // The operations that the rules ask about.
   const asking = new Set<string>();
@@ -50,7 +51,6 @@ export async function startTalkHost(
       scripted,
       surfaces: [buildPlainSurface()],
       operationsFor: () => ['yard.dig', 'yard.mail', 'conversation.forget'],
-      readActionWork: ports.readActionWork,
     });
 
     return {
@@ -58,11 +58,7 @@ export async function startTalkHost(
       features: [...built.features, buildYard(jobs)] as const,
       services: built.services,
       policy: built.guardPolicy(decide),
-      outbox: built.guardOutbox((wired, notice) => {
-        late.push(notice);
-
-        return built.outbox(wired, notice);
-      }),
+      outbox: built.outbox,
       open: built.open,
     };
   };
@@ -89,17 +85,16 @@ export async function startTalkHost(
   const you = () => testHost.capability();
 
   const readTurnViews = async () => {
-    const read = await you().actByName('agent.turns', { threadID: 'conversation', sinceMs: 0 });
+    const read = await you().actByName('agent.turns', {
+      threadID: CONVERSATION_THREAD_ID,
+      sinceMs: 0,
+    });
 
     return turnsSchema.parse(pickDoneValue(read));
   };
 
   const readOpen = async () => {
-    const read = await you().act('kernel.activity', {
-      about: { type: 'threads.thread', id: 'conversation' },
-      state: 'open',
-      limit: 200,
-    });
+    const read = await you().act('kernel.activity', { about: THREAD, state: 'open', limit: 200 });
 
     return pickDoneValue(read).records;
   };
@@ -108,7 +103,6 @@ export async function startTalkHost(
     you,
     asking,
     jobs,
-    late,
     requests: scripted.requests,
     script: scripted.push,
     settle: () => waitForQuiet(),
@@ -157,7 +151,7 @@ export async function startTalkHost(
     },
 
     // The action of each tool call that began one, oldest first.
-    readCalls: async () => {
+    readActionIDs: async () => {
       const turns = await readTurnViews();
 
       return turns
@@ -174,28 +168,38 @@ export async function startTalkHost(
     // Every action of the conversation that waits or has a send to end, as the page reads them.
     readOpen,
 
-    // What the page does on a press: it names each send of the conversation that is still queued.
+    pressInterrupt: async () => {
+      await you().actByName('agent.interrupt', { threadID: CONVERSATION_THREAD_ID });
+    },
+
+    // What the page does on Stop: it holds the conversation, then names each send of it that is still
+    // queued. No feature here sets a timer.
     pressStop: async () => {
       const records = await readOpen();
 
-      const queued = records.flatMap((record) =>
+      const sendIDs = records.flatMap((record) =>
         record.sends
           .filter((send) => send.outcome === 'pending' && send.state === 'queued')
-          .map((send) =>
-            record.summary === null
-              ? { actionID: record.id, sendID: send.sendID }
-              : {
-                  actionID: record.id,
-                  sendID: send.sendID,
-                  sentence: record.summary.sentence,
-                },
-          ),
+          .map((send) => send.sendID),
       );
 
-      const stopped = await you().act('conversation.stop', { sends: queued });
+      const held = await you().act('kernel.pause', { only: THREAD });
 
-      return pickDoneValue(stopped).stopped;
+      pickDoneValue(held);
+
+      const ended = await you().act('conversation.stop', { sendIDs });
+
+      return pickDoneValue(ended).stopped;
     },
+
+    // What the page does on Restart.
+    pressRestart: async () => {
+      const ended = await you().act('kernel.resume', { only: THREAD });
+
+      pickDoneValue(ended);
+    },
+
+    // Stops nixie, and starts it again.
     restart: async () => {
       parts = createParts(parts.ports);
 

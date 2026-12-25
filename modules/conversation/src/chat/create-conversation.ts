@@ -22,7 +22,6 @@ import { quietMatch } from './quiet/quiet-match.ts';
 import type { QuietMatch } from './quiet/quiet-match.ts';
 import { QUIET_PROJECTION } from './quiet/quiet-projection.ts';
 import { readQuietRow } from './quiet/read-quiet-row.ts';
-import { makeOutboxGuard } from './stop/make-outbox-guard.ts';
 import { makePolicyGuard } from './stop/make-policy-guard.ts';
 import { STOPPED_PROJECTION } from './stop/stopped-projection.ts';
 import type { ChatScope, ChatTables, CreateConversationOptions } from './types.ts';
@@ -56,10 +55,6 @@ export function createConversation(options: CreateConversationOptions) {
 
   const chat = agent.modelThreads.use<ChatScope>({
     slots: 1,
-
-    // The user goes on talking through a pause. Every other message, and what the assistant sends,
-    // waits for its end.
-    runsWhileHeld: 'user',
     renderSystem: (tx) => options.renderSystem(tx.wired),
     ...(options.idleWake === undefined ? {} : { idleWake: options.idleWake }),
     ...(renderCompaction === undefined
@@ -290,7 +285,7 @@ export function createConversation(options: CreateConversationOptions) {
       'conversation.forget': buildChatForget(kit, parts, options),
       'conversation.retry': buildChatRetry(kit, parts, options),
       'conversation.start-fresh': buildChatStartFresh(kit, parts),
-      'conversation.stop': buildChatStop(kit, parts, options),
+      'conversation.stop': buildChatStop(kit, parts),
     },
     projections: [kit.projection(QUIET_PROJECTION), kit.projection(STOPPED_PROJECTION)],
   });
@@ -300,9 +295,6 @@ export function createConversation(options: CreateConversationOptions) {
 
     // Goes around the distribution's policy, and refuses each send that the user stopped.
     guardPolicy: makePolicyGuard(kit),
-
-    // Goes around the distribution's outbox, and drops the late news of a send that the user stopped.
-    guardOutbox: makeOutboxGuard(kit),
 
     // Opens the conversation's thread when nothing has yet. An installation does it first, so a
     // feature can send to the conversation before the user writes.

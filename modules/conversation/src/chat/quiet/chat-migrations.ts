@@ -23,12 +23,7 @@ export const CHAT_MIGRATIONS: readonly Migration[] = [
     name: 'create-stopped',
     up: async (db) => {
       await sql`CREATE TABLE conversation_stopped (
-        send_id TEXT PRIMARY KEY,
-        action_id TEXT NOT NULL) STRICT`.execute(db);
-
-      await sql`CREATE INDEX conversation_stopped_action ON conversation_stopped (action_id)`.execute(
-        db,
-      );
+        send_id TEXT PRIMARY KEY) STRICT`.execute(db);
     },
   },
 ];

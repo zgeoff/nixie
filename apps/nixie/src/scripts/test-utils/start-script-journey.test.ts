@@ -210,14 +210,14 @@ test('it calls off a parcel that a script queued when you stop the turn, through
 
     expect({ sent: ctx.office.sent, sends, questions }).toMatchObject({
       sent: ['the allotment'],
-      sends: [{}],
+      sends: [expect.any(String)],
       questions: [{}],
     });
 
     return sends;
   });
 
-  await ctx.act('conversation.stop', { sends: queued });
+  await ctx.act('conversation.stop', { sendIDs: queued });
   await ctx.restart();
 
   // the lane is free from here on, so only the stop holds the second parcel back
@@ -278,17 +278,13 @@ test('it lets the parcel of a task that the assistant started go, also when your
     return sends;
   });
 
-  const stopped = await ctx.act('conversation.stop', { sends: queued });
+  await ctx.act('kernel.pause', { only: { type: 'threads.thread', id: 'conversation' } });
+  await ctx.act('conversation.stop', { sendIDs: queued });
 
   ctx.office.answer('receipt 14');
 
   await waitFor(() => {
-    expect(ctx.office.sent).toHaveLength(2);
-  });
-
-  expect({ stopped, sent: ctx.office.sent }).toStrictEqual({
-    stopped: { stopped: [] },
-    sent: ['the allotment', 'the shed'],
+    expect(ctx.office.sent).toStrictEqual(['the allotment', 'the shed']);
   });
 });
 

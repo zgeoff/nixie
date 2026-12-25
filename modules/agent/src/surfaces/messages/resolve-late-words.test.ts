@@ -255,6 +255,24 @@ test('it says that a send nixie gave up on may have gone through, a private one 
   expect([words.text, hidden.text]).toStrictEqual([expected, expected]);
 });
 
+test('it gives one reason for a send that a rule or a stop held back, a private one too', async () => {
+  const ctx = await setupTest();
+
+  const held = {
+    kind: 'sent',
+    actionID: toTagged<ActionID>('action-1'),
+    outcome: { kind: 'abandoned', by: 'ruling' },
+  } as const;
+
+  const words = await ctx.readWords(held, true);
+  const hidden = await ctx.readWords({ ...held, isPrivate: true }, true);
+
+  const expected =
+    'Your call to garden_post (`act_p2m4`) failed: nixie held this call back before it went. A rule refused it, or Robin stopped the conversation. Robin approved it at Tue 1 Jun, 08:30, UTC.';
+
+  expect([words.text, hidden.text]).toStrictEqual([expected, expected]);
+});
+
 test('it says what the user changed on the card, for a call that then failed', async () => {
   const ctx = await setupTest();
 

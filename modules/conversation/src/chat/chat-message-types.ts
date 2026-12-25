@@ -49,35 +49,6 @@ const startedFresh = threads.messages.type({
   value: z.object({}),
 });
 
-const stoppedSend = z.object({
-  actionID: field.id('kernel.action'),
-  sentence: field.outsideText().exactOptional(),
-});
-
-const stoppedSends = z.array(stoppedSend);
-
-// The user stopped the turn. ownerName is their name at the start of a sentence. Each send is one that
-// had not begun, with the sentence its card would show, which a private action leaves out.
-const stopped = threads.messages.type({
-  isForThread: true,
-  pickShownAs: () => 'events',
-  value: z.object({
-    ownerName: z.string(),
-    sends: stoppedSends,
-  }),
-  formatWords: (shown) =>
-    [
-      `${shown.ownerName} stopped the turn.`,
-      ...(shown.sends.length === 0 ? [] : ['None of these goes out, unless it had already begun:']),
-      ...shown.sends.map((send) =>
-        [
-          `- ${String(send.actionID)}`,
-          ...(send.sentence === undefined ? [] : [send.sentence]),
-        ].join(' '),
-      ),
-    ].join('\n'),
-});
-
 const wentQuiet = threads.messages.type({
   value: z.object({
     // When the user last wrote, left out when they never did.
@@ -96,6 +67,5 @@ export const CHAT_MESSAGE_TYPES = {
   forgotten,
   retried,
   startedFresh,
-  stopped,
   wentQuiet,
 } as const;

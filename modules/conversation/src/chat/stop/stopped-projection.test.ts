@@ -13,26 +13,18 @@ test('it keeps each stopped send once, live and after a rebuild', async () => {
       db.selectFrom('conversation_stopped').selectAll().orderBy('send_id').execute(),
   });
 
-  const sends = [
-    { actionID: 'action-1', sendID: 'send-1' },
-    { actionID: 'action-2', sendID: 'send-2' },
-  ];
-
-  for (const [index, stopped] of [sends, sends.slice(0, 1)].entries()) {
+  for (const [index, sendIDs] of [['send-1', 'send-2'], ['send-1'], []].entries()) {
     await projection.append(
       {
         kind: 'conversation.stopped',
         subject: { type: 'conversation.stop', id: `stop-${index}` },
-        clear: { sends: stopped },
+        clear: { sendIDs },
       },
       1_800_000_000_000 + index,
     );
   }
 
-  const kept = [
-    { send_id: 'send-1', action_id: 'action-1' },
-    { send_id: 'send-2', action_id: 'action-2' },
-  ];
+  const kept = [{ send_id: 'send-1' }, { send_id: 'send-2' }];
 
   const rows = await projection.readLiveAndRebuilt();
 

@@ -51,7 +51,7 @@ export const LETTER_WAIT_MS = 5000;
 export function buildYard(jobs: YardJobs) {
   const kit = defineFeature<object>()({
     name: 'yard',
-    subjects: { bed: { shortIDPrefix: 'bed' } },
+    subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
     migrations: [],
   });
 
@@ -79,7 +79,12 @@ export function buildYard(jobs: YardJobs) {
     toolName: 'yard_mail',
     input: z.object({ to: z.string() }),
     output: z.object({ to: z.string() }),
-    impact: () => ({ ...CHANGES, destinations: [{ kind: 'service', id: 'post' }] }),
+    impact: () => ({
+      ...CHANGES,
+      destinations: [{ kind: 'service', id: 'post' }],
+      uses: [],
+      price: 0,
+    }),
     describe: (input) => ({ sentence: `Mail the seed list to ${input.to}`, fields: [] }),
     apply: (tx, input) => tx.send({ to: input.to }),
     send: {

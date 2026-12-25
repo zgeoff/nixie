@@ -19,7 +19,7 @@ test('it forgets the record of a tool call and leaves the call that the assistan
   await ctx.post('Dig the bed we spoke of.');
   await ctx.settle();
 
-  const [actionID] = await ctx.readCalls();
+  const [actionID] = await ctx.readActionIDs();
 
   invariant(actionID !== undefined, 'the dig began an action');
 
@@ -55,7 +55,7 @@ test('it refuses your own client an action, which kernel.forget takes', async ()
   await ctx.post('Dig the north bed.');
   await ctx.settle();
 
-  const [actionID] = await ctx.readCalls();
+  const [actionID] = await ctx.readActionIDs();
   const forgotten = await ctx.you().act('conversation.forget', { actionID: actionID ?? '' });
 
   expect(forgotten).toMatchObject({ kind: 'refused', refusal: { kind: 'not-found' } });
@@ -83,7 +83,7 @@ test('it asks you first, on a card that names the tool and the time', async () =
   await ctx.post('Dig the north bed.');
   await ctx.settle();
 
-  const [actionID] = await ctx.readCalls();
+  const [actionID] = await ctx.readActionIDs();
 
   ctx.asking.add('conversation.forget');
 

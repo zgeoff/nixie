@@ -26,7 +26,6 @@ import type { ForgetWatch } from './create-forget-watch.ts';
 import { pickStepScope } from './pick-step-scope.ts';
 import type { StepScope } from './pick-step-scope.ts';
 import { readHasUserWake } from './read-has-user-wake.ts';
-import { readUserWork } from './read-user-work.ts';
 import { StepOverError } from './step-over-error.ts';
 import type { Hearing } from './write-heard-words.ts';
 import type { Saying } from './write-said.ts';
@@ -314,10 +313,9 @@ export async function runStep(
     },
     stopped,
     interrupted: AbortSignal.any([running.interrupt.signal, roundOver.signal]),
-    isForUser: stepping.scope === 'user',
   };
 
-  const unreadBefore = await readWakingIDs(ctx, threadID, stepping.scope);
+  const unreadBefore = await readWakingIDs(ctx, threadID);
 
   let heardInterrupt = false;
   let hasFinishedTurn = false;
@@ -368,7 +366,7 @@ export async function runStep(
     return 'ended';
   }
 
-  const unreadAfter = await readWakingIDs(ctx, threadID, stepping.scope);
+  const unreadAfter = await readWakingIDs(ctx, threadID);
 
   const left = unreadBefore.filter((id) => unreadAfter.includes(id));
 
@@ -387,7 +385,7 @@ export async function runStep(
 }
 
 type SteppingThread =
-  | { readonly kind: 'open'; readonly thread: ThreadRow; readonly scope: StepScope }
+  | { readonly kind: 'open'; readonly thread: ThreadRow }
   | { readonly kind: 'over'; readonly end: StepOutcome };
 
 // The thread as the step begins, or how the step ends at once: the thread is no longer open, a hold
@@ -410,15 +408,6 @@ async function writeSteppingThread(
     return { kind: 'over', end: before === 'revoked' ? 'revoked' : 'ended' };
   }
 
-  // A pause came since the thread was listed, and nothing of the user's waits on it.
-  if (before === 'user') {
-    const work = await readUserWork(tx, thread);
-
-    if (!work.isTurnDue && work.messageSeq === null) {
-      return { kind: 'over', end: 'ended' };
-    }
-  }
-
   const stepping = await writeWokenRun(deps, tx, thread);
 
   if (stepping?.state !== 'open') {
@@ -435,9 +424,9 @@ async function writeSteppingThread(
     }
   }
 
-  await writeStepWoken(tx, stepping, before);
+  await writeStepWoken(tx, stepping);
 
-  return { kind: 'open', thread: stepping, scope: before };
+  return { kind: 'open', thread: stepping };
 }
 
 // What may start a step of the thread, or revoked once its cause was stopped.
@@ -540,24 +529,21 @@ async function writeHeard(
   return late.some((message) => message.state === 'unread');
 }
 
-// The messages due now that may wake a step in this scope. One that wakes later starts no step before
-// its time.
+// The messages due now that may wake a step. One that wakes later starts no step before its time.
 async function readWakingIDs(
   ctx: WorkerContext<ThreadsScope>,
   threadID: string,
-  scope: StepScope,
 ): Promise<readonly string[]> {
-  const rows = await ctx.read((tx) => {
-    const waking = tx.db
+  const rows = await ctx.read((tx) =>
+    tx.db
       .selectFrom('threads_messages')
       .select('message_id')
       .where('thread_id', '=', threadID)
       .where('state', '=', 'unread')
       .where('wakes', '=', 1)
-      .where('wakes_at_ms', '<=', tx.nowMs);
-
-    return (scope === 'user' ? waking.where('from_kind', '=', 'user') : waking).execute();
-  });
+      .where('wakes_at_ms', '<=', tx.nowMs)
+      .execute(),
+  );
 
   return rows.map((row) => row.message_id);
 }
@@ -590,8 +576,7 @@ async function writeStepEnded(
     thread.is_interrupted === 0 &&
     thread.next_at_ms === ended.nextAtMs &&
     thread.is_turn_open === (ended.isTurnOpen ? 1 : 0) &&
-    thread.is_turn_full === (ended.isTurnFull ? 1 : 0) &&
-    (ended.isTurnOpen || thread.is_user_turn === 0)
+    thread.is_turn_full === (ended.isTurnFull ? 1 : 0)
   ) {
     return;
   }

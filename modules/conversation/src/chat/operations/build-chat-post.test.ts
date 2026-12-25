@@ -356,28 +356,42 @@ test.each([
       { start: 0, end: 4 },
     ],
   ],
-])('it refuses a pasted part %s, and posts nothing', async (_case, spans) => {
+])('it posts all of the text as typed for a pasted part %s', async (_case, spans) => {
   const ctx = await setupTest();
 
-  const posted = await ctx.owner.act('conversation.post', {
+  await ctx.owner.act('conversation.post', {
     text: 'Sow beans, kale',
     pasted: spans.map((span) => ({ ...span, source: 'pasted' as const })),
   });
 
-  expect({ kind: posted.kind, kept: await ctx.readPosted() }).toStrictEqual({
-    kind: 'invalid',
-    kept: [],
+  const posted = await ctx.readPosted();
+
+  expect(posted).toStrictEqual([{ text: 'Sow beans, kale' }]);
+});
+
+test('it drops the pasted parts of a file with no words', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('conversation.post', {
+    text: '',
+    pasted: [{ start: 0, end: 3, source: 'pasted' }],
+    files: ['file-1'],
   });
+
+  const posted = await ctx.readPosted();
+
+  expect(posted).toStrictEqual([{ text: '', fileIDs: ['file-1'] }]);
 });
 
 // A flower counts as two here, as it does in the browser that measured the part.
-test('it checks a pasted part against the same count that the browser uses', async () => {
+test('it places a pasted part by the same count that the browser uses', async () => {
   const ctx = await setupTest();
 
   const pasted = [{ start: 2, end: 6, source: 'pasted' as const }];
 
-  const fits = await ctx.owner.act('conversation.post', { text: '\u{1F33B}kale', pasted });
-  const over = await ctx.owner.act('conversation.post', { text: '\u{1F33B}kal', pasted });
+  await ctx.owner.act('conversation.post', { text: '\u{1F33B}kale', pasted });
 
-  expect([fits.kind, over.kind]).toStrictEqual(['done', 'invalid']);
+  const posted = await ctx.readPosted();
+
+  expect(posted).toStrictEqual([{ text: '\u{1F33B}kale', pasted }]);
 });
