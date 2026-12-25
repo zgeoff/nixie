@@ -44,6 +44,60 @@ test('it changes each field of an event with no guests, emails nobody and leaves
   });
 });
 
+test.each([
+  [
+    'a time to a whole day',
+    ['2027-03-02T09:00:00+13:00', '2027-03-02T10:00:00+13:00'],
+    ['2027-03-04', '2027-03-05'],
+    { start: { date: '2027-03-04' }, end: { date: '2027-03-05' } },
+  ],
+  [
+    'a whole day to a time',
+    ['2027-03-02', '2027-03-03'],
+    ['2027-03-04T09:00:00+13:00', '2027-03-04T10:00:00+13:00'],
+    {
+      start: { dateTime: '2027-03-04T09:00:00+13:00' },
+      end: { dateTime: '2027-03-04T10:00:00+13:00' },
+    },
+  ],
+] as const)('it moves an event from %s', async (_name, from, to, moved) => {
+  const ctx = await setupTest();
+  const eventID = await ctx.showEvent({ start: from[0], end: from[1] });
+  const changed = await ctx.change({ eventID, start: to[0], end: to[1] });
+
+  const pears = ctx.getPears();
+
+  expect(changed.kind).toBe('done');
+  expect({ start: pears.start, end: pears.end }).toStrictEqual(moved);
+});
+
+test('it says on the card that the notes go on, and shortens them to what the card showed', async () => {
+  const ctx = await setupTest();
+
+  const shown = 'n'.repeat(2000);
+
+  const eventID = await ctx.showEvent({ description: `${shown} and the rest` });
+
+  ctx.asks.add('google.calendar-change-event');
+
+  await ctx.change({ eventID, description: shown });
+
+  const cards = await ctx.readCards();
+
+  expect(cards).toMatchObject([
+    {
+      description: {
+        value: {
+          fields: expect.arrayContaining([
+            { label: 'Notes before', value: `${shown} […]` },
+            { label: 'Notes after', value: shown },
+          ]),
+        },
+      },
+    },
+  ]);
+});
+
 test('it leaves every field that you do not name', async () => {
   const ctx = await setupTest();
   const eventID = await ctx.showEvent({ location: 'The near row', description: 'Bring gloves.' });

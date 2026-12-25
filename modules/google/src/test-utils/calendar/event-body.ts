@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
-const dateTime = z.iso.datetime({ offset: true });
-const date = z.iso.date();
-const time = z.union([z.object({ dateTime }), z.object({ date })]);
+const dateTime = z.iso.datetime({ offset: true }).nullable().exactOptional();
+const date = z.iso.date().nullable().exactOptional();
+const time = z.object({ dateTime, date });
 const optionalText = z.string().optional();
 const optionalNumber = z.number().optional();
 const email = z.string().regex(/^[^@\s]+@[^@\s]+$/u);

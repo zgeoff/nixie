@@ -2,13 +2,15 @@ import { toExactOptional } from '@zgeoff/std';
 import { buildFailure } from '../build-failure.ts';
 import type { StandInRequest } from '../types.ts';
 import { eventBody } from './event-body.ts';
+import { mergeEventTime } from './merge-event-time.ts';
 import { mergePrivateProperties } from './merge-private-properties.ts';
 import { sendEmails } from './send-emails.ts';
 import { toEventJSON } from './to-event-json.ts';
 import type { CalendarState, EventPlace, StoredAttendee, StoredEvent } from './types.ts';
 
-// Changes the fields that the caller gives. A list of attendees replaces the whole list, unless it says
-// that some are left out. Only the organizer changes more than an answer.
+// Changes the fields that the caller gives, and merges a start and an end part by part. A list of
+// attendees replaces the whole list, unless it says that some are left out. Only the organizer changes
+// more than an answer.
 export function patchEvent(
   state: CalendarState,
   request: StandInRequest,
@@ -34,6 +36,13 @@ export function patchEvent(
     return buildFailure(403, 'forbiddenForNonOrganizer');
   }
 
+  const start = mergeEventTime(event.start, fields.start ?? {});
+  const end = mergeEventTime(event.end, fields.end ?? {});
+
+  if (start === null || end === null) {
+    return buildFailure(400, 'invalid');
+  }
+
   const before = event.attendees;
 
   if (attendees !== undefined) {
@@ -46,6 +55,8 @@ export function patchEvent(
   }
 
   Object.assign(event, toExactOptional(fields), {
+    start,
+    end,
     etag: state.makeEtag(),
     privateProperties: mergePrivateProperties(
       event.privateProperties,

@@ -66,7 +66,7 @@ export function buildOutgoingMail(draft: OutgoingDraft): Uint8Array | null {
     `Subject: ${buildSubjectHeader(draft.subject)}`,
     ...(nearest === undefined
       ? []
-      : [`In-Reply-To: ${nearest}`, `References: ${answered.join(FOLD)}`]),
+      : [`In-Reply-To: ${nearest}`, `References: ${answered.toReversed().join(FOLD)}`]),
     'MIME-Version: 1.0',
   ];
 
@@ -98,10 +98,13 @@ function buildAddressHeader(name: string, addresses: readonly string[]): string[
   return addresses.length === 0 ? [] : [`${name}: ${addresses.join(`,${FOLD}`)}`];
 }
 
+// A reader decodes words that open so, and would show others than were written.
+const ENCODED_START = '=?';
+
 function buildSubjectHeader(subject: string): string {
   const clean = subject.replaceAll(/[\r\n]+/gu, ' ');
 
-  if (/^[ -~]*$/u.test(clean) && clean.length < 900) {
+  if (/^[ -~]*$/u.test(clean) && !clean.includes(ENCODED_START) && clean.length < 900) {
     return clean;
   }
 
@@ -176,7 +179,7 @@ const LONGEST_NAME = /.{0,150}$/su;
 function buildParameterValue(whole: string): string {
   const name = LONGEST_NAME.exec(whole)?.[0] ?? '';
 
-  return /^[ !#-[\]-~]*$/u.test(name)
+  return /^[ !#-[\]-~]*$/u.test(name) && !name.includes(ENCODED_START)
     ? `"${name}"`
     : `"=?utf-8?B?${Buffer.from(name, 'utf8').toString('base64')}?="`;
 }

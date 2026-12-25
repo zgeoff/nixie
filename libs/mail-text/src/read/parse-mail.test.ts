@@ -339,6 +339,59 @@ test('#parseMail reads no more of a sender line than an address needs', () => {
   expect({ from: parsed.from, text: parsed.text }).toStrictEqual({ from: '', text: 'Hello.' });
 });
 
+test('#parseMail reads the address after a quote that never ends', () => {
+  const ctx = setupTest();
+
+  const parsed = parseMail(
+    ctx.buildRaw([String.raw`From: "Sam \" Plum <sam@x.example.org>`, '', 'Hello.']),
+  );
+
+  expect(parsed.from).toBe('sam@x.example.org');
+});
+
+test('#parseMail lists a part that is no words, though it has no name', () => {
+  const ctx = setupTest();
+
+  const parsed = parseMail(
+    ctx.buildRaw([
+      'From: a@x.example.org',
+      'Content-Type: multipart/related; boundary="b1"',
+      '',
+      '--b1',
+      'Content-Type: text/plain',
+      '',
+      'See the board.',
+      '--b1',
+      'Content-Type: image/png',
+      'Content-Disposition: inline',
+      '',
+      'board',
+      '--b1--',
+    ]),
+  );
+
+  expect([parsed.text, parsed.attachments]).toStrictEqual([
+    'See the board.',
+    [
+      {
+        name: 'attachment',
+        mediaType: 'image/png',
+        content: new Uint8Array(Buffer.from('board')),
+      },
+    ],
+  ]);
+});
+
+test('#parseMail keeps the start of a subject that is too long, and says so', () => {
+  const ctx = setupTest();
+  const parsed = parseMail(ctx.buildRaw([`Subject: ${'x'.repeat(1001)}`, '', 'Hello.']));
+
+  expect({ length: parsed.subject.length, isCut: parsed.isCut }).toStrictEqual({
+    length: 1000,
+    isCut: true,
+  });
+});
+
 test('#parseMail keeps the start of a text that is too long, and says so', () => {
   const ctx = setupTest();
   const parsed = parseMail(ctx.buildRaw(['From: a@x.example.org', '', 'x'.repeat(1_000_001)]));

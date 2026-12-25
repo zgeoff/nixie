@@ -36,8 +36,9 @@ export function collectParts(raw: string, depth = 0): MailParts {
   const disposition = parseContentType(headers.get('content-disposition')?.[0]);
   const name = disposition.parameters.get('filename') ?? contentType.parameters.get('name') ?? null;
   const encoding = headers.get('content-transfer-encoding')?.[0] ?? '7bit';
+  const isWords = ['', 'text/plain', 'text/html'].includes(contentType.type);
 
-  if (name !== null || disposition.type === 'attachment') {
+  if (name !== null || disposition.type === 'attachment' || !isWords) {
     const content = new Uint8Array(decodeBodyBytes(split.body, encoding));
 
     return {
@@ -56,15 +57,9 @@ export function collectParts(raw: string, depth = 0): MailParts {
   const charset = contentType.parameters.get('charset') ?? 'utf8';
   const text = decodeBodyText(split.body, encoding, charset);
 
-  if (contentType.type === 'text/html') {
-    return { texts: [], htmls: [text], attachments: [] };
-  }
-
-  return {
-    texts: contentType.type === '' || contentType.type === 'text/plain' ? [text] : [],
-    htmls: [],
-    attachments: [],
-  };
+  return contentType.type === 'text/html'
+    ? { texts: [], htmls: [text], attachments: [] }
+    : { texts: [text], htmls: [], attachments: [] };
 }
 
 function collectMultipart(body: string, boundary: string, depth: number): MailParts {

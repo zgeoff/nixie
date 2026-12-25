@@ -324,8 +324,8 @@ function buildPatch(
 
   return {
     ...(plan.title === undefined ? {} : { summary: plan.title }),
-    ...(plan.start === undefined ? {} : { start: toGoogleTime(plan.start) }),
-    ...(plan.end === undefined ? {} : { end: toGoogleTime(plan.end) }),
+    ...(plan.start === undefined ? {} : { start: toPatchTime(plan.start) }),
+    ...(plan.end === undefined ? {} : { end: toPatchTime(plan.end) }),
     ...(plan.location === undefined ? {} : { location: plan.location }),
     ...(plan.description === undefined ? {} : { description: plan.description }),
     ...(plan.addGuests.length + plan.removeGuests.length === 0 ? {} : { attendees }),
@@ -333,4 +333,10 @@ function buildPatch(
       private: { [MARKS_KEY]: addMark(event.marks, mark, MOST_MARKS_CHARS) },
     },
   };
+}
+
+// Google keeps the part of a time that a change leaves out, and refuses one with a day and a moment. So
+// the other part goes as null.
+function toPatchTime(text: string): Record<string, string | null> {
+  return { date: null, dateTime: null, ...toGoogleTime(text) };
 }

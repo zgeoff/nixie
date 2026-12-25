@@ -1,6 +1,7 @@
 import { buildFailure } from '../build-failure.ts';
 import type { StandInRequest } from '../types.ts';
 import { eventBody } from './event-body.ts';
+import { mergeEventTime } from './merge-event-time.ts';
 import { mergePrivateProperties } from './merge-private-properties.ts';
 import { sendEmails } from './send-emails.ts';
 import { toEventJSON } from './to-event-json.ts';
@@ -24,6 +25,13 @@ export function insertEvent(
     return buildFailure(400, 'required');
   }
 
+  const start = mergeEventTime({}, body.start);
+  const end = mergeEventTime({}, body.end);
+
+  if (start === null || end === null) {
+    return buildFailure(400, 'invalid');
+  }
+
   if (body.id === undefined || !/^[a-v0-9]{5,1024}$/u.test(body.id)) {
     return buildFailure(400, 'invalid');
   }
@@ -39,8 +47,8 @@ export function insertEvent(
     summary: body.summary,
     location: body.location,
     description: body.description,
-    start: body.start,
-    end: body.end,
+    start,
+    end,
     organizer: place.calendarID,
     attendees: body.attendees ?? [],
     hiddenGuests: [],
