@@ -168,6 +168,26 @@ test('it brings a daily reminder over whose next time v1 skipped, and it next co
   });
 });
 
+test('it lists a reminder that comes every 30 minutes with no start date', async () => {
+  const ctx = setupTest();
+
+  await ctx.importRepeat({
+    schedule: {
+      repeat: { frequency: 'minutely', interval: 30, starts: '1970-01-01' },
+      zone: 'owner',
+      catchUp: 'once',
+    },
+    setAtMs: Date.parse('2030-03-14T00:00:00.000Z'),
+    firedAt: [],
+    after: '2030-03-17T09:00:00.000Z',
+    hold: null,
+  });
+
+  const listed = await ctx.listImported();
+
+  expect(listed.map((reminder) => reminder.timing)).toStrictEqual(['every 30 minutes (UTC)']);
+});
+
 test.each([
   {
     name: 'a time that passed after v1 stopped as still to come',

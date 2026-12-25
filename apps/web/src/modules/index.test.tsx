@@ -1,11 +1,19 @@
 import { expect, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { Conversation } from '../features/conversation/conversation.tsx';
 import { OutboxProvider } from '../features/conversation/outbox-provider.tsx';
 import { buildMockMessage } from '../features/conversation/test-utils/build-mock-message.ts';
 import { FilesPage } from '../features/files/files-page.tsx';
+import { InstructionsPage } from '../features/instructions/instructions-page.tsx';
+import { RemindersPage } from '../features/reminders/reminders-page.tsx';
+import { RulesPage } from '../features/rules/rules-page.tsx';
+import { buildMockListedRule } from '../features/rules/test-utils/build-mock-listed-rule.ts';
+import { TasksPage } from '../features/tasks/tasks-page.tsx';
+import { buildMockTask } from '../features/tasks/test-utils/build-mock-task.ts';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../system/forget/constants.ts';
+import { burstQuietMs } from '../system/live/create-burst-gatherer.ts';
 import { LiveProvider } from '../system/live/live-provider.tsx';
 import type { CardOutcome } from '../system/questions/pick-question-cards.ts';
 import { QuestionCard } from '../system/questions/question-card.tsx';
@@ -15,6 +23,8 @@ import { buildMockActionRecord } from '../system/test-utils/build-mock-action-re
 import { buildMockQuestion } from '../system/test-utils/build-mock-question.ts';
 import { buildMockWireEvent } from '../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../system/test-utils/build-stub-nixie.ts';
+import type { StubNixie } from '../system/test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../system/test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../system/test-utils/render-with-router.tsx';
 import { render } from '../system/test-utils/render.tsx';
 import { UnsentProvider } from '../system/unsent/unsent-provider.tsx';
@@ -23,7 +33,11 @@ import {
   codeModule,
   conversationModule,
   filesModule,
+  instructionsModule,
   placesModule,
+  remindersModule,
+  rulesModule,
+  tasksModule,
 } from './index.ts';
 
 test('it says older backups keep a note on the card that forgets it', () => {
@@ -300,6 +314,101 @@ test('it marks a listed file as sent once nixie sends it, with no reload', async
   await rendered.findByText('Sent to you');
 
   expect(markBefore).toBeNull();
+});
+
+test.each<{
+  readonly title: string;
+  readonly page: ReactElement;
+  readonly updateWords: (stub: StubNixie, words: readonly string[]) => void;
+}>([
+  {
+    title: 'tasks',
+    page: <TasksPage />,
+    updateWords: (stub, words) => {
+      stub.updateValue('tasks.list', {
+        otherWork: [],
+        tasks: words.map((name) => buildMockTask({ name })),
+      });
+    },
+  },
+  {
+    title: 'reminders',
+    page: <RemindersPage />,
+    updateWords: (stub, words) => {
+      stub.updateValue('reminders.list', {
+        reminders: words.map((name) => ({
+          reminderID: 'reminder-1',
+          name,
+          note: '',
+          timing: 'every Friday at 08:00 (Europe/Lisbon)',
+          state: 'scheduled',
+          nextAtMs: null,
+          cameAtMs: [],
+        })),
+        next: null,
+      });
+    },
+  },
+  {
+    title: 'rules',
+    page: <RulesPage />,
+    updateWords: (stub, words) => {
+      stub.updateValue(
+        'rules.list',
+        words.map((name) =>
+          buildMockListedRule({ body: { name, ruling: 'ask' }, words: { words: 'Ask.' } }),
+        ),
+      );
+    },
+  },
+  {
+    title: 'instructions',
+    page: <InstructionsPage />,
+    updateWords: (stub, words) => {
+      stub.updateValue('instructions.read', {
+        prompt: 'persona',
+        version: null,
+        text: words.join(''),
+      });
+    },
+  },
+])('it takes what you forgot in another browser off the page of $title', async (row) => {
+  const streams = buildLiveStreams();
+  const timer = buildStubTimer();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'tasks.read-wake-limit': { times: 20, isDamaged: false },
+    'rules.list-standing': { mandates: [], rules: [] },
+    'instructions.list': { prompts: [] },
+    'instructions.versions': { versions: [] },
+  });
+
+  row.updateWords(stub, ['Tide tables']);
+
+  const rendered = renderWithRouter(<LiveProvider onRefused={() => {}}>{row.page}</LiveProvider>, {
+    nixie: {
+      ...stub.nixie,
+      client: { ...stub.nixie.client, follow: streams.clientFollow },
+      startTimer: timer.startTimer,
+    },
+    modules: [tasksModule, remindersModule, rulesModule, instructionsModule],
+  });
+
+  await rendered.findAllByText(/Tide tables/u);
+
+  row.updateWords(stub, []);
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'events.erased' }),
+  });
+
+  await waitFor(() => {
+    timer.advance(burstQuietMs);
+
+    expect(rendered.queryAllByText(/Tide tables/u)).toHaveLength(0);
+  });
 });
 
 test('it says that the whole code run goes before you press anything and again as it asks, then forgets the run', async () => {

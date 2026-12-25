@@ -18,7 +18,7 @@ export const computerModule: WebModule<'computer'> = {
   watches: [
     { eventKindPrefix: 'computer.', operations: ['computer.read'] },
 
-    // A forget can take the reason of an ask to take over.
+    // a forget takes the words of an ask to take over with no event of its own
     { eventKindPrefix: 'events.erased', operations: ['computer.read'] },
   ],
   Provider: ComputerProvider,

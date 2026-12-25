@@ -56,8 +56,8 @@ export interface MemoryHostOptions {
   // the policy asks before every action that can't be undone, as no starter rule allows a forget
   readonly asksWhatCannotBeUndone?: true;
 
-  // hears each input that the policy judges, and allows it
-  readonly onJudged?: (operation: string, input: unknown) => void;
+  // hears each input that the policy judges, with the effects it has, and allows it
+  readonly onJudged?: (operation: string, input: unknown, effects: readonly string[]) => void;
 }
 
 // Starts memory on the real kernel over a test's own store, with search wired as the distribution
@@ -276,7 +276,7 @@ function pickUndoRuling(_wired: unknown, input: PolicyInput): Promise<Ruling> {
 
 function makeHeardPolicy(onJudged: NonNullable<MemoryHostOptions['onJudged']>) {
   return (_wired: unknown, input: PolicyInput): Promise<Ruling> => {
-    onJudged(input.operation, input.input);
+    onJudged(input.operation, input.input, input.effects);
 
     return Promise.resolve({ kind: 'allow', reason: { text: 'test policy', credits: [] } });
   };

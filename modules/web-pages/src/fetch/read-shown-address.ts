@@ -16,7 +16,7 @@ export async function readShownAddress(tx: ReadTx<WebScope>, input: FetchInput):
     const number = parseLinkNumber(input.linkID);
     const link = number === null ? null : await readLink(tx, number);
 
-    return link?.url ?? input.linkID;
+    return link === null ? input.linkID : toLoginFreeText(link.url);
   }
 
   const page = await tx.db

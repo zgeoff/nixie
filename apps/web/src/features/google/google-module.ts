@@ -17,6 +17,7 @@ export const googleModule: WebModule<'google'> = {
 
     // Google's answer to a forget is news of the sign-in, which is a kept secret
     { eventKindPrefix: 'secrets.', operations: ['google.list-accounts'] },
+    { eventKindPrefix: 'events.erased', operations: ['google.list-accounts'] },
   ],
   subjects: { types: [ACCOUNT_SUBJECT_TYPE], name: nameAccountSubject },
   forgets: (subject) => ({
