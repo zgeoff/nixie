@@ -42,6 +42,8 @@ export type PromptEdit =
   | {
       readonly kind: 'edited';
       readonly body: EditedPromptBody;
+
+      // What this edit makes of the safety part, or null when it leaves it as it was.
       readonly safety: PromptSafety | null;
     }
   | { readonly kind: 'refused'; readonly refusal: PromptEditRefusal };

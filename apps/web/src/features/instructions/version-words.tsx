@@ -18,6 +18,7 @@ export interface VersionWordsProps {
 
   // the version before it that still has its words, or null for the first
   readonly before: number | null;
+  readonly isEditing: (part: string | null) => boolean;
   readonly onUse: (change: VersionChange) => void;
 }
 
@@ -64,18 +65,24 @@ export function VersionWords(props: VersionWordsProps): ReactNode {
             label={`What version ${String(props.version)} changed in ${change.label}`}
           />
           {match(change.became)
-            .with('yours', () => (
-              <button
-                aria-label={`Use this text of ${change.label}`}
-                className={pageStyles.button}
-                onClick={() => {
-                  props.onUse(change);
-                }}
-                type="button"
-              >
-                Use this text
-              </button>
-            ))
+            .with('yours', () =>
+              props.isEditing(change.part) ? (
+                <p className={pageStyles.muted}>
+                  Save or cancel your edit of this text to use these words.
+                </p>
+              ) : (
+                <button
+                  aria-label={`Use this text of ${change.label}`}
+                  className={pageStyles.button}
+                  onClick={() => {
+                    props.onUse(change);
+                  }}
+                  type="button"
+                >
+                  Use this text
+                </button>
+              ),
+            )
             .with('built-in', () => (
               <p className={pageStyles.muted}>It went back to the built-in text.</p>
             ))

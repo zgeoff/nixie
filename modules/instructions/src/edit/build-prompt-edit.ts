@@ -7,9 +7,10 @@ import { MAX_PROMPT_CHARACTERS, PERSONA_NAME, TEMPLATE_PART } from '../constants
 import { normalizeInstructions } from '../definitions/normalize-instructions.ts';
 import { collectOverrideIssues } from '../prompt/collect-override-issues.ts';
 import { findPromptShape } from '../prompt/find-prompt-shape.ts';
+import { listSafetyParts } from '../prompt/list-safety-parts.ts';
 import { pickPromptSafety } from '../prompt/pick-prompt-safety.ts';
 import type { PromptBody } from '../schema/prompt-body-schema.ts';
-import type { PromptOverride, PromptRegistry, PromptShape } from '../types.ts';
+import type { PromptOverride, PromptRegistry, PromptSafety, PromptShape } from '../types.ts';
 import type { PromptEdit, PromptEditBase, PromptEditRefusal, PromptEditRequest } from './types.ts';
 
 // The whole stored body after the edit of one text. The checks run on the same words that are stored,
@@ -78,10 +79,6 @@ function buildEditedText(text: string, edit: TextEdit): EditedText {
   // Two joined texts can form one accented letter that neither held.
   const stored = trimLineBreaks(normalizeInstructions(applied.text));
 
-  if (stored.length > MAX_PROMPT_CHARACTERS) {
-    return refuse({ kind: 'too-long' });
-  }
-
   return stored === text ? refuse({ kind: 'unchanged' }) : { kind: 'edited', text: stored };
 }
 
@@ -133,14 +130,14 @@ function buildOverrideEdit(
   if (change === 'reset') {
     return yours === null
       ? refuse({ kind: 'unchanged' })
-      : buildOverrideResult(registry, prompt, buildWithout(override, part));
+      : buildOverrideResult(registry, request, override, buildWithout(override, part));
   }
 
   const edited = buildEditedText(yours ?? builtIn ?? '', change);
 
   return edited.kind === 'refused'
     ? edited
-    : buildOverrideResult(registry, prompt, buildWith(override, part, edited.text));
+    : buildOverrideResult(registry, request, override, buildWith(override, part, edited.text));
 }
 
 // Drops every text of yours. It takes a prompt that isn't here too, since nothing is left to refuse.
@@ -205,9 +202,11 @@ function formatMissingPart(prompt: string, shape: PromptShape): string {
 // Refused for any issue in the prompt that the edit makes, whoever brought it.
 function buildOverrideResult(
   registry: PromptRegistry,
-  prompt: string,
+  request: PromptEditRequest,
+  before: PromptOverride,
   after: PromptOverride,
 ): PromptEdit {
+  const prompt = request.prompt;
   const shape = findPromptShape(registry, prompt);
   const issues = collectOverrideIssues(registry, prompt, after);
 
@@ -216,8 +215,25 @@ function buildOverrideResult(
     : {
         kind: 'edited',
         body: { kind: 'override', prompt, parts: after.parts, template: after.template },
-        safety: shape === null ? null : pickPromptSafety(shape, after),
+        safety: shape === null ? null : pickSafetyChange(shape, request.part, before, after),
       };
+}
+
+// An edit of another part says nothing of a safety part that was replaced before it.
+function pickSafetyChange(
+  shape: PromptShape,
+  part: string | null,
+  before: PromptOverride,
+  after: PromptOverride,
+): PromptSafety | null {
+  const safety = pickPromptSafety(shape, after);
+
+  const isEdited =
+    part === TEMPLATE_PART
+      ? safety === 'left-out'
+      : part !== null && listSafetyParts(shape).includes(part);
+
+  return isEdited || safety !== pickPromptSafety(shape, before) ? safety : null;
 }
 
 function buildWithout(override: PromptOverride, part: string): PromptOverride {

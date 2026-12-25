@@ -730,10 +730,6 @@ declare module '@heynixie/contract' {
             }[];
           }
         | {
-            readonly kind: 'hidden-character';
-            readonly codePoint: string;
-          }
-        | {
             readonly kind: 'damaged';
             readonly detail: string;
           };

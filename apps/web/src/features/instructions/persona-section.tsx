@@ -42,6 +42,7 @@ export function PersonaSection(): ReactNode {
           />
           <SavedNote version={saved} />
           <PromptHistory
+            isEditing={() => draft !== null}
             onUse={(change) => {
               setDraft({ text: change.after, base: persona.version });
             }}

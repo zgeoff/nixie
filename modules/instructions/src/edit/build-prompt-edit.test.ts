@@ -53,7 +53,7 @@ test('it changes one part and keeps the other overrides', () => {
       parts: { front: 'Keep it clear today', safety: 'Wear gloves.' },
       template: '{{ parts.front }}',
     },
-    safety: 'left-out',
+    safety: null,
   });
 });
 
@@ -70,8 +70,41 @@ test('it adds to the built-in text of a part that was never changed', () => {
       parts: { front: 'Sow {{ bed.name }}. Water it.' },
       template: null,
     },
-    safety: 'built-in',
+    safety: null,
   });
+});
+
+test.each([
+  {
+    title: 'replaces the safety part again',
+    request: { prompt: 'label', part: 'safety', change: { body: 'Wear a hat.' } },
+    override: { parts: { safety: 'Wear gloves.' }, template: null },
+    safety: 'replaced',
+  },
+  {
+    title: 'changes a layout that leaves out the safety part',
+    request: { prompt: 'label', part: '_template', change: { append: '.' } },
+    override: { parts: {}, template: '{{ parts.front }}' },
+    safety: 'left-out',
+  },
+  {
+    title: 'resets the safety part',
+    request: { prompt: 'label', part: 'safety', change: 'reset' },
+    override: { parts: { safety: 'Wear gloves.' }, template: null },
+    safety: 'built-in',
+  },
+] as const)('it says what the edit makes of the safety part when it $title', (example) => {
+  const ctx = setupTest();
+
+  expect(
+    ctx.edit(example.request, {
+      kind: 'override',
+      prompt: 'label',
+      parts: example.override.parts,
+      template: example.override.template,
+      reason: null,
+    }),
+  ).toMatchObject({ kind: 'edited', safety: example.safety });
 });
 
 test('it resets the last override to the built-in prompt', () => {

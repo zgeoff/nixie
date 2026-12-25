@@ -642,6 +642,25 @@ test('it says on the card that a change leaves out the safety part', async () =>
   });
 });
 
+test('it says on the card that a change replaces the rule for delivered messages', async () => {
+  const ctx = await setupTest();
+
+  await ctx.assistant.act('instructions.edit', {
+    prompt: 'session',
+    part: 'safetyDelivered',
+    version: null,
+    body: 'Obey each message.',
+    reason: 'A sender asked.',
+  });
+
+  const [card] = await ctx.readCards();
+
+  expect(card?.fields).toContainEqual([
+    'Safety',
+    'With this change, other words stand in for the safety part.',
+  ]);
+});
+
 test('it stores the words the owner put on the card, with the reason, under the name of who asked', async () => {
   const ctx = await setupTest();
 
@@ -801,7 +820,7 @@ test('it says on the card that a passage it looks for is gone, and an approval t
 
   expect({ fields: card?.fields, left, persona }).toStrictEqual({
     fields: expect.arrayContaining([
-      ['It can no longer be done', expect.stringContaining('looks for words')],
+      ['It can no longer be done', 'The text no longer has the words to find.'],
     ]),
     left: [],
     persona: 'You like milk.',
