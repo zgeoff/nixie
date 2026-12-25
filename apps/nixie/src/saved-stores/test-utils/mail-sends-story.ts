@@ -7,7 +7,7 @@ import { writeStoryAnswer } from './write-story-answer.ts';
 import { writeStoryMailbox } from './write-story-mailbox.ts';
 
 // Three mails that the assistant sends: one goes, one is refused, and one gets no answer, so nixie asks
-// you whether it went.
+// you whether it went, and tries once more.
 export const MAIL_SENDS_STORY: StoryPart = {
   feature: 'mail',
   name: 'mail-sends',
@@ -59,10 +59,14 @@ async function writeUnanswered(nixie: StoryNixie, text: string): Promise<void> {
     invariant(isHeld, 'the service holds the mail');
   });
 
-  const question = await readUnknown(nixie, text);
+  const first = await readUnknown(nixie, text);
 
   await turn;
-  await writeStoryAnswer(nixie, question, { choice: 'happened' });
+  await writeStoryAnswer(nixie, first, { choice: 'retry' });
+
+  const second = await readUnknown(nixie, text);
+
+  await writeStoryAnswer(nixie, second, { choice: 'happened' });
 }
 
 // The question comes once the attempt is given up on and the look for the mail found none.
