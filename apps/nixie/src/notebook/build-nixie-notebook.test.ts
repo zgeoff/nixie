@@ -383,7 +383,7 @@ test("it erases a note's words from the owner's transcript once the owner forget
   const before = await ctx.readTranscriptText();
 
   invariant(
-    before.includes('Locker') && before.includes('plum'),
+    before.includes('Locker') && before.includes('Combination plum'),
     "the model's read result shows the note's title and body in the transcript",
   );
 
@@ -395,7 +395,7 @@ test("it erases a note's words from the owner's transcript once the owner forget
 
   expect({
     isTitleShown: after.includes('Locker'),
-    isBodyShown: after.includes('plum'),
+    isBodyShown: after.includes('Combination plum'),
   }).toStrictEqual({
     isTitleShown: false,
     isBodyShown: false,
