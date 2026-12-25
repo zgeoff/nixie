@@ -60,7 +60,7 @@ covers under that title or one of its own, or gives the reason for a change.
 
 ```ts
 // Threads owns StepEnd. A retry and a wait belong to the open turn, and an idle wake doesn't.
-return { nextAtMs, isTurnOpen: true };
+return { nextAtMs };
 
 // Why a turn waits. The step shows the text and looks again each minute, and when a choice, a
 // connection or a rule changes.
@@ -445,6 +445,8 @@ sent with.
 
 ## Not built yet
 
+- **A conversation that waits in a pause.** Today it answers you while nixie is paused, and its
+  steps end with `isTurnOpen` too, as [thread steps](./thread-steps.md#not-built-yet) says.
 - Memory gives a context source nothing for `changed`, so no related memory follows an action. The
   memory in the sketch and in [one turn, end to end](#one-turn-end-to-end) is an example.
 - No feature passes `renderCompaction`, so nobody can change the words that ask for a summary.

@@ -27,7 +27,7 @@ await act('skills.edit', {
   changes: [{ find: 'net 30', replace: 'net 14' }], // NEW, beside body and append
 });
 await act('skills.retire', { name: 'seed-order' });
-await act('skills.retire', { name: 'seed-order', retired: false }); // NEW: retired. Brings it back
+await act('skills.restore', { name: 'seed-order' }); // brings it back
 
 // Yours alone. All are NEW.
 await act('skills.open', { skillID: 'skl_4f2a', version: 3 }); // any skill, at any version
@@ -43,6 +43,8 @@ await act('skills.notices', { limit: 50 }); // what your rules let through, for 
 - **A switch for each skill replaces v1's list,** which names in the repository the skills that the
   conversation gets. As in v1 with no list, your skills and the assistant's are on until you switch
   one off. A skill that a feature brings is off until you switch it on.
+- **Retiring a skill and bringing it back are two tools.** v1 has one tool with a switch. This was
+  asked for.
 - **Related memories after a change come from [memory](memory.md),** so skills knows nothing of it.
 
 Everything else stays as in v1. These behaviours are easy to miss:
@@ -53,7 +55,7 @@ Everything else stays as in v1. These behaviours are easy to miss:
   still stands in front of it.
 - The line in the conversation opens to all that differs from your version of the skill. Its Undo
   puts your version back, or removes a skill that only the assistant wrote.
-- `skills.retire` with `retired: false` brings a retired skill back.
+
 - A task only reads skills, and one that names no skills gets none.
 - The assistant may write the text of a skill that it retired again, which brings that skill back.
 - The conversation opens with the list of skills, cut to 2% of the model's window. When the
@@ -62,8 +64,8 @@ Everything else stays as in v1. These behaviours are easy to miss:
   happens again after a compaction, in a task and inside a script. Reading the skill first counts.
 - A skill's instructions and files reach the model marked as text from outside, and give no right to
   act. Its description keeps to one line of the list, and can't close the list.
-- A rule that asks about `skills.write`, or denies it, covers an edit and a retirement too,
-  whichever way the retirement goes.
+- A rule that asks about `skills.write`, or denies it, covers an edit, a retirement and a restore
+  too.
 
 ### What shouldn't come along
 
@@ -133,6 +135,7 @@ code({ readSkill: skilling.readFolder, … }); // NEW
 'skills.write': ['you', 'conversation'], // a task only reads
 'skills.edit': ['you', 'conversation'],
 'skills.retire': ['you', 'conversation'],
+'skills.restore': ['you', 'conversation'],
 'skills.list': ['you'],
 'skills.open': ['you'], // NEW, and the two below
 'skills.switch': ['you'],
@@ -140,7 +143,7 @@ code({ readSkill: skilling.readFolder, … }); // NEW
 
 // The starter rule
 { name: 'allow-skills', ruling: 'allow', impact: { destinations: 'none' },
-  effects: ['skills.write', 'skills.edit', 'skills.retire'] }
+  effects: ['skills.write', 'skills.edit', 'skills.retire', 'skills.restore'] }
 ```
 
 ### Which skill a name means
@@ -196,8 +199,8 @@ When you ask yourself, there is no thread, and you have every skill in force.
 { kind: 'many-matches'; change: number; count: number } // how many times it matched
 { kind: 'too-long' } // the edit passes 1,048,576 characters, the most that one file can hold
 
-// skills.retire
-{ name; retired?: boolean } // left out: true. → { name, retired }
+// skills.retire, skills.restore
+{ name } // → { name, retired }
 
 // skills.list → every skill in every layer, retired ones too
 { skills: {
@@ -233,18 +236,18 @@ When you ask yourself, there is no thread, and you have every skill in force.
 - **`skills.retire`** from the assistant refuses a skill of yours, one that isn't in force, and one
   whose text you changed on its card. That last one ends when the assistant writes the skill anew
   under a retired name.
-- **`skills.retire`** with `retired: false` refuses the assistant when the last retirement was
-  yours, and when an active skill has the name. For you it brings back any retired skill whose name
-  no active skill of the same layer has.
+- **`skills.restore`** refuses the assistant when the last retirement was yours, and when an active
+  skill has the name. For you it brings back any retired skill whose name no active skill of the
+  same layer has.
 - A write to a retired name of the assistant's brings the skill back with the new text, also when
   the text is the same. It gives one notice. A write of the text that is in force already is refused
   as `unchanged`.
 - **Impact.** Every change stays inside nixie and closes an older card for the same skill. For your
   rules, a write and an edit are `undoable: false`: an undo brings your text back, and not what the
-  assistant did by the new one meanwhile. A retirement is `undoable: true`, whichever way it goes.
-- **Effects.** `skills.edit` and `skills.retire` each declare their own name and `skills.write`. A
-  rule that asks or denies matches any effect of a call, so one on writing covers them all. A rule
-  that allows has to name both.
+  assistant did by the new one meanwhile. A retirement and a restore are `undoable: true`.
+- **Effects.** `skills.edit`, `skills.retire` and `skills.restore` each declare their own name and
+  `skills.write`. A rule that asks or denies matches any effect of a call, so one on writing covers
+  them all. A rule that allows has to name both effects of the call.
 - A card for any of them waits 14 days.
 
 ### The card for an edit
@@ -338,8 +341,8 @@ assistant's.
 
 ## How it's built
 
-Built: read, write, edit with `body` or `append`, retire, a restore that is a tool of its own today,
-the checks, the list, the gate for the conversation, and versions. The steps left:
+Built: read, write, edit with `body` or `append`, retire, restore, the checks, the list, the gate
+for the conversation, and versions. The steps left:
 
 1. Take `skills.write`, `skills.edit`, `skills.retire` and `skills.restore` away from tasks, in both
    apps.
@@ -351,11 +354,11 @@ the checks, the list, the gate for the conversation, and versions. The steps lef
    of a task joins once tasks has `readTaskSkills`.
 5. Add `included`, and opening an included skill by its `name` with `skills.open`, with the first
    feature that brings a skill, which is [wall screens](wall-screens.md).
-6. Put the restore into `skills.retire`, and add `skills.open`, `skills.switch` and
-   `skills.notices`.
+6. Add `skills.open`, `skills.switch` and `skills.notices`.
 7. Build the page and the line in the conversation.
 8. Declare the effects, and let the import from v1 add `skills.write` to a rule that allows an edit
-   or a retirement.
+   or a retirement. A v1 rule on a retirement covers bringing a skill back too, so the import adds
+   `skills.restore` to it.
 9. Let the import bring every skill of yours. It leaves out one that v1's list for the conversation
    doesn't name, and it has to switch that skill off instead, so a task that names it keeps it. It
    also has to turn `devices:widgets` in a task's list into `screens:widgets`. When a skill of the

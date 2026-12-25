@@ -72,7 +72,7 @@ const backups = createBackups({
   clock,
   listKeptFiles: files.listKept, // null when the files live in the store
 });
-// backups.feature, backups.check for health, and backups.waiting for the notifier
+// backups.feature, backups.check for health, and backups.waiting, which nothing uses today
 
 await act('backups.stage', {});
 // → { kind: 'asked' }, or refused: { code: 'set-waits', set: 41 }, 'off' or 'restore-waits'

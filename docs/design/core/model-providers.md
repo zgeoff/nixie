@@ -399,8 +399,9 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
   provider, because you may have meant your own server and left out its address.
 - Each entry of v1's list of selectable models becomes a task model under its name, and so does a
   profile that nothing in v1 names. Both are marked `asksFirst`.
-- A stored choice of a model that the provider doesn't list stays, and waits with `model-gone`. The
-  import can't choose such a model, so it reports the choice, and you choose again.
+- A stored choice of a model that neither the provider nor you list stays, and waits with
+  `model-gone`. The import types in a model that the provider doesn't list, with v1's window and
+  prices, through [`models.set-model`](../features/models.md#a-model-that-isnt-on-the-list-new).
 - The import brings no key. It names each provider to connect, and reports what has no place here,
   such as a model at home, which only the deployment sets.
 
@@ -435,7 +436,7 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 - **A task whose sign-in ended waits.** Turned down: failing, where you'd have to start each one
   again.
 - **Adapters list the models.** Turned down: asking each provider for its list, which gives no
-  price. A model newer than the release can't be picked until the next one.
+  price. You type in a model that is newer than the release, with `models.set-model`.
 - **Assumes that OpenRouter's Messages API works with tools for each model.** In December 2026, 392
   of its 412 models were listed for another API. The adapter leaves out one that fails.
 - **One role for all small requests.** Turned down: a role for each feature that asks.
@@ -465,6 +466,9 @@ for `renewal-failed`. So each adapter reports `auth` with no knowledge of secret
 
 ## Not built yet
 
+- **A model that you type in.** `models.set-model` doesn't exist, so you can't pick a model newer
+  than the release. The import reports a stored choice of a model that the provider doesn't list,
+  and you choose again. [Models](../features/models.md) is to add the operation.
 - **A task on a model you name.** The page shows the task models that exist and can't add one, and
   no task can choose one. [Tasks](../features/tasks.md) is to let a task choose one.
 - **The end of `asksFirst`.** The mark is stored and shown, and never asks you anything. It is to

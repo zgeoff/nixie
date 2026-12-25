@@ -73,6 +73,7 @@ const backups = createBackups({
   source: createBackupSource(store, keyRing, { dataPath, backup, keptFolder }, deps),
   clock,
   listKeptFiles: files.listKept, // null when the files live in the store
+  readZone, // NEW: your time zone, for the line on the Health page
 });
 
 features: [backups.feature];
@@ -152,7 +153,8 @@ sealed:
   | `unknown`     | Key backups: unknown. nixie could not read the backup state, and the forget still finished.            |
 
 - The [Health](health.md) page says when the last good backup was, or that none has reached storage
-  yet.
+  yet. `backups.check` writes that line, with the time in your time zone, which it gets from
+  `readZone` (NEW).
 - After a restore, the banner with the **Resume** button is on every page, with the list of tasks
   that the [tasks](tasks.md) web module draws. The [runbook](../../runbooks/backup-and-restore.md)
   says what a resume does to the later backups.
@@ -213,6 +215,7 @@ built, with their tests. These steps are left:
 4. Add the list of tasks to check after a restore, in the web module of [tasks](tasks.md).
 5. Start the local nixie of `bun verify` with a backup folder, and add an action that has the job
    make one pass into a repository on disk.
+6. Have `backups.check` say when the last good backup was, for the Health page.
 
 `backups.waiting` is built too, and nothing uses it.
 

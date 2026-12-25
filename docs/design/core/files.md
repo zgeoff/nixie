@@ -309,7 +309,8 @@ holds the photo, so it uploads again and sends the same message.
 
 - The distribution offers `files.list` to you alone.
 - No table holds a file name. The list opens the sealed records of one page, in one read.
-- A damaged record lists its file with no name, and the rest of the page still loads.
+- A list leaves out a file whose record is damaged, and the rest of the page still loads. A read
+  that names a `file` or `madeWith` gives it with no name.
 - A forgotten file leaves the list in the same transaction, and a page that ends at one still has a
   valid `next`.
 - The projection's version goes from 1 to 2, so the first start after the upgrade fills the columns
@@ -391,6 +392,8 @@ No part of this service calls an outside service.
 
 ## Not built yet
 
+- **A list without damaged files.** Today `files.list` gives each one with no name, whatever the
+  read names. [Files](../features/files.md) is to leave them out.
 - **The switch for recordings.** The standard distribution sets no `isOn`, so nixie takes a
   recording that nothing can listen to. [Voice](../features/voice.md) is to set it.
 - **A picture library.** No feature draws a picture, so the drawn picture in the sketches and in the
