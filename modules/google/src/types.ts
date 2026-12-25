@@ -59,6 +59,9 @@ export interface Account {
   readonly failedCalls: number;
   readonly lastWorkedAtMs: number | null;
   readonly endsAtMs: number | null;
+
+  // As Google names them: what you granted at the latest sign-in.
+  readonly scopes: readonly string[];
   readonly permissions: Permissions;
   readonly checkedAtMs: number | null;
 }

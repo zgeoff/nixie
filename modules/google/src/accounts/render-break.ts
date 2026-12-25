@@ -1,0 +1,38 @@
+import { match } from 'ts-pattern';
+import type { AccountState, FailingReason } from '../types.ts';
+
+interface BreakFacts {
+  readonly state: AccountState;
+  readonly why: FailingReason | null;
+}
+
+// Each time as the reader sees it.
+interface BreakTimes {
+  readonly since: unknown;
+  readonly lastWorked: unknown;
+}
+
+// Why an account doesn't work, since when, and when it last did.
+export function renderBreak(facts: BreakFacts, times: BreakTimes): string {
+  const worked =
+    times.lastWorked === null
+      ? 'nixie has no record of when it last worked.'
+      : `It last worked at ${String(times.lastWorked)}.`;
+
+  return `${renderReason(facts)} It broke at ${String(times.since)}. ${worked}`;
+}
+
+function renderReason(facts: BreakFacts): string {
+  if (facts.state === 'ended') {
+    return 'Google ended its sign-in, so only a new sign-in helps.';
+  }
+
+  const reason = match(facts.why)
+    .with('denied', 'refused', () => 'Google refuses to renew its sign-in')
+    .with('busy', () => 'Google is too busy to renew its sign-in')
+    .with('no-answer', () => "Google doesn't answer when nixie renews its sign-in")
+    .with(null, () => "nixie can't renew its sign-in")
+    .exhaustive();
+
+  return `${reason}, and nixie keeps trying.`;
+}

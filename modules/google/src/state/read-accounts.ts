@@ -38,6 +38,7 @@ const scopesSchema = z.array(z.string());
 
 function toAccount(row: AccountRow, address: string): Account {
   const checked = row.checked === null ? null : permissionsSchema.parse(JSON.parse(row.checked));
+  const scopes = scopesSchema.parse(JSON.parse(row.scopes));
 
   return {
     accountID: accountIDSchema.parse(row.account_id),
@@ -53,7 +54,8 @@ function toAccount(row: AccountRow, address: string): Account {
     failedCalls: row.failed_calls,
     lastWorkedAtMs: row.last_worked_at_ms,
     endsAtMs: row.ends_at_ms,
-    permissions: pickPermissions(scopesSchema.parse(JSON.parse(row.scopes)), checked),
+    scopes,
+    permissions: pickPermissions(scopes, checked),
     checkedAtMs: row.checked_at_ms,
   };
 }
