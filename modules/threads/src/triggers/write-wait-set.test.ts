@@ -143,6 +143,8 @@ async function setupTest(options: Pick<TestHostOptions<[]>, 'workers'> = {}) {
     stopRun: (runID: string) => inChores((tx) => tx.stopCause({ type: 'chores.run', id: runID })),
     countWaits: (threadID: string) =>
       host.read(chores.feature, (tx) => chores.work.countWaits(tx.wired, threadID)),
+    stopEndlessWaits: (threadID: string) =>
+      inChores((tx) => chores.work.stopEndlessWaits(tx.wired, threadID)),
     takeIn: (letter: PostedLetter) => inPost((tx) => post.takeIn(tx, letter)),
     ring: (times: number) =>
       host.host.writePorts((wired) => post.ring(wired, times, host.clock.now())),
@@ -554,6 +556,82 @@ test('it goes on hearing late replies until the end that the sender gave, and no
   const heard = await ctx.readHeard();
 
   expect(heard).toStrictEqual([['post.arrived {"sender":"wren","subject":"yes"}']]);
+});
+
+test('it counts the wait for a reply until the first one, and still wakes for the second', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('chores/a');
+  await ctx.actAs('chores/a', 'post.send', { box: 'red', to: 'wren', key: 'sent-1' });
+  await ctx.actAs('chores/a', 'post.send', { box: 'red', to: 'kit', key: 'sent-2' });
+
+  const before = await ctx.countWaits('chores/a');
+
+  await ctx.takeIn({ box: 'red', sender: 'wren', subject: 'yes', takenAtMs: 0 });
+
+  const after = await ctx.countWaits('chores/a');
+
+  await ctx.takeIn({ box: 'red', sender: 'wren', subject: 'or no', takenAtMs: 0 });
+
+  const heard = await ctx.readHeard();
+
+  expect({ before, after, heard }).toStrictEqual({
+    before: 2,
+    after: 1,
+    heard: [
+      [
+        'post.arrived {"sender":"wren","subject":"yes"}',
+        'post.arrived {"sender":"wren","subject":"or no"}',
+      ],
+    ],
+  });
+});
+
+test('it goes on counting a wait that a thread set itself, after a letter came for it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('chores/a');
+  await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: {} } });
+  await ctx.takeIn({ box: 'red', sender: 'wren', subject: 'yes', takenAtMs: 0 });
+
+  const count = await ctx.countWaits('chores/a');
+
+  expect(count).toBe(1);
+});
+
+test('it stops the waits of one thread that have no end, and tells their source', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('chores/a');
+  await ctx.open('chores/b');
+  await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: { box: 'red' } } });
+  await ctx.setWait('chores/a', { when: { on: 'post.arrived', match: { box: 'blue' } } });
+
+  const ending = await ctx.setWait('chores/a', {
+    when: { on: 'post.arrived', match: { box: 'green' } },
+    until: 300_000,
+  });
+
+  const other = await ctx.setWait('chores/b', { when: { on: 'post.arrived', match: {} } });
+  const stopped = await ctx.stopEndlessWaits('chores/a');
+  const timerKeys = await ctx.listTimers();
+
+  expect({ stopped, timerKeys: timerKeys.toSorted() }).toStrictEqual({
+    stopped: 2,
+    timerKeys: [`post/${ending.triggerID}`, `post/${other.triggerID}`].toSorted(),
+  });
+});
+
+test('it leaves the wait for a reply whose letter is still on its way, which has no end yet', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('chores/a');
+  await ctx.actAs('chores/a', 'post.send', { box: 'red', to: 'wren', key: 'sent-1' });
+
+  const stopped = await ctx.stopEndlessWaits('chores/a');
+  const count = await ctx.countWaits('chores/a');
+
+  expect({ stopped, count }).toStrictEqual({ stopped: 0, count: 1 });
 });
 
 test('it sets no wait for an asker when you ask, or when the thread has ended', async () => {

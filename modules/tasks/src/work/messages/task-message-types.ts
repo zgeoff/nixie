@@ -100,6 +100,17 @@ const toolGone = threads.messages.type({
   formatWords: (shown) => shown.actions.map((action) => `${action}.`).join(' '),
 });
 
+// Tells a one-off that a message from the user ended what it waited for with no end.
+const waitsStopped = threads.messages.type({
+  isForThread: true,
+  pickShownAs: () => 'events',
+  value: z.object({ count: z.int().positive() }),
+  formatWords: (shown) =>
+    shown.count === 1
+      ? 'A message came for you, so nixie stopped your trigger that had no end. Set it again if you still need it.'
+      : `A message came for you, so nixie stopped your ${String(shown.count)} triggers that had no end. Set again any that you still need.`,
+});
+
 // The same news for the task that started one, whose page shows it as words.
 const startedReport = threads.messages.type({
   hasWords: true,
@@ -184,6 +195,7 @@ export const TASK_MESSAGE_TYPES = {
   report,
   failed,
   toolGone,
+  waitsStopped,
   startedReport,
   startedFailed,
   startedEnded,

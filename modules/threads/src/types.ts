@@ -330,9 +330,14 @@ export interface OwnThreads {
   // How many messages that wake the thread no step has taken yet. Work that would end asks first.
   readonly readWaiting: (wired: WiredRead, threadID: string) => Promise<number>;
 
-  // How many waits that wake one of the feature's threads can still fire. It counts those the thread
-  // set for itself and those set for it, and none that a feature set with waits of its own.
+  // How many waits one of the feature's threads still waits on. It counts those the thread set for
+  // itself while they can fire, and those an operation set for it, such as for a reply, until they have
+  // woken it once. It counts none that a feature set with waits of its own.
   readonly countWaits: (wired: WiredRead, threadID: string) => Promise<number>;
+
+  // Stops the waits of one of the feature's threads that never end by themselves, and returns how many.
+  // One with an end stays, and so do one that comes once and one that an operation set for the thread.
+  readonly stopEndlessWaits: (wired: WiredTx, threadID: string) => Promise<number>;
 
   // What any thread may do now, such as the one that asks to start another, or null for a thread
   // nixie doesn't know.
