@@ -28,7 +28,7 @@ export function applyTextEdit(text: string, edit: TextEdit, maxLength: number): 
       return refuse({ kind: 'many-matches', change, count });
     }
 
-    if (edited.length + count * countAdded(wanted) > maxLength) {
+    if (countCharacters(edited) + count * countAdded(wanted) > maxLength) {
       return refuse({ kind: 'too-long' });
     }
 
@@ -36,7 +36,7 @@ export function applyTextEdit(text: string, edit: TextEdit, maxLength: number): 
     edited = parts.join(wanted.replace);
   }
 
-  return edited.length + append.length > maxLength
+  return countCharacters(edited) + countCharacters(append) > maxLength
     ? refuse({ kind: 'too-long' })
     : { kind: 'edited', text: `${edited}${append}` };
 }
@@ -50,6 +50,13 @@ function splitAtMatches(text: string, find: string): readonly string[] {
   return find === '' ? [text] : text.split(find);
 }
 
+// An emoji takes two places in a string, and counts as one character.
+function countCharacters(text: string): number {
+  const wide = text.match(/[\u{10000}-\u{10FFFF}]/gu)?.length ?? 0;
+
+  return text.length - wide;
+}
+
 function countAdded(change: TextChange): number {
-  return change.replace.length - change.find.length;
+  return countCharacters(change.replace) - countCharacters(change.find);
 }

@@ -107,6 +107,20 @@ test.each([
   },
 );
 
+test.each([
+  ['a body', '', { body: '🌱🌱🌱' }],
+  ['an addition', '🌱', { append: '🌱🌱' }],
+  ['a change', '🌱a', { changes: [{ find: 'a', replace: '🌱🌱' }] }],
+])('it counts an emoji in %s as one character', (_what, text, edit) => {
+  expect({
+    over: applyTextEdit(text, edit, 2),
+    exactly: applyTextEdit(text, edit, 3),
+  }).toStrictEqual({
+    over: { kind: 'refused', refusal: { kind: 'too-long' } },
+    exactly: { kind: 'edited', text: '🌱🌱🌱' },
+  });
+});
+
 test('it throws on more changes than one edit may hold', () => {
   const change = { find: 'a', replace: 'a' };
 
