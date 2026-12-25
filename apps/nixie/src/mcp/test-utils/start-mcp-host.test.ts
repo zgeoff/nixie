@@ -154,6 +154,94 @@ test('it lets a rule for the server alone cover each of its tools', async () => 
   });
 });
 
+test('it lets a task use a tool that changes things with no question, once you said yes to the task with the server among its places', async () => {
+  const ctx = await setupTest();
+
+  const taskID = await ctx.createTask({
+    name: 'Prune the pears',
+    actions: ['orchard.prune_tree'],
+    places: ['server orchard'],
+  });
+
+  const [card] = await waitFor(async () => {
+    const questions = await ctx.readQuestions();
+
+    expect(questions).toHaveLength(1);
+
+    return questions;
+  });
+
+  const approve = await ctx.readApproval();
+  const approved = await approve();
+
+  await ctx.messageTask(taskID, { name: 'orchard_prune_tree', input: { tree: 'pear' } });
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  expect({
+    card: card?.description,
+    approved: approved.kind,
+    result: ctx.requests.at(-1)?.messages.at(-1),
+    questions: await ctx.readQuestions(),
+    requests: ctx.server.requests,
+  }).toStrictEqual({
+    card: {
+      kind: 'drawn',
+      version: expect.any(String),
+      value: expect.objectContaining({
+        fields: expect.arrayContaining([{ label: 'Places', value: 'server "orchard"' }]),
+      }),
+    },
+    approved: 'done',
+    result: expect.objectContaining({ role: 'result', isError: false }),
+    questions: [],
+    requests: [
+      { method: 'tools/list', tool: null },
+      { method: 'tools/call', tool: 'prune_tree' },
+    ],
+  });
+});
+
+test('it asks before a task uses a tool that changes things, when the task you said yes to names no server', async () => {
+  const ctx = await setupTest();
+
+  const taskID = await ctx.createTask({
+    name: 'Prune the plums',
+    actions: ['orchard.prune_tree'],
+    places: [],
+  });
+
+  await waitFor(async () => {
+    const cards = await ctx.readQuestions();
+
+    expect(cards).toHaveLength(1);
+  });
+
+  const approve = await ctx.readApproval();
+
+  await approve();
+
+  await ctx.messageTask(taskID, { name: 'orchard_prune_tree', input: { tree: 'plum' } });
+
+  const questions = await waitFor(async () => {
+    const asked = await ctx.readQuestions();
+
+    expect(asked).toHaveLength(1);
+
+    return asked;
+  });
+
+  expect({
+    asked: questions.map((question) => question.operation),
+    requests: ctx.server.requests,
+  }).toStrictEqual({
+    asked: ['orchard.prune_tree'],
+    requests: [{ method: 'tools/list', tool: null }],
+  });
+});
+
 test.each([
   ['host', () => ({ kind: 'host', in: ['localhost'] })],
   ['host in capitals', () => ({ kind: 'host', in: ['LOCALHOST'] })],

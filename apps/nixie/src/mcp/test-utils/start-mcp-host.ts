@@ -26,6 +26,12 @@ const offeredSchema = z.object({
   reason: z.object({ detail: z.object({ always: ruleBodySchema }) }),
 });
 
+interface OrchardTask {
+  readonly name: string;
+  readonly actions: readonly string[];
+  readonly places: readonly string[];
+}
+
 // The standard distribution as nixie start starts it, on the real network, signed in to one server on
 // this machine under the name. The host stops when the test ends.
 export async function startMCPHost(name: string, server: SignInDoor) {
@@ -152,6 +158,31 @@ export async function startMCPHost(name: string, server: SignInDoor) {
       });
     },
     readQuestions,
+
+    // Creates an ongoing task that rests until your message, with only the tools and the places given.
+    createTask: async (task: OrchardTask) => {
+      const created = await you.act('tasks.create', {
+        name: task.name,
+        brief: 'Look after the orchard.',
+        ongoing: true,
+        actions: [...task.actions],
+        places: [...task.places],
+        report: 'none',
+      });
+
+      invariant(created.kind === 'done', `the create ended ${JSON.stringify(created)}`);
+
+      return created.value.taskID;
+    },
+
+    // Has the task use the tool in a turn that your message starts, without waiting for its end.
+    messageTask: async (taskID: string, toolUse: ScriptedToolUse) => {
+      scripted.push({ toolUses: [toolUse] }, { text: 'That is done.' });
+
+      const posted = await you.act('tasks.post', { to: taskID, text: 'See to the orchard.' });
+
+      invariant(posted.kind === 'done', `the post ended ${JSON.stringify(posted)}`);
+    },
 
     // Your yes to the one open card as it is drawn now, to press at once or later.
     readApproval: async () => {

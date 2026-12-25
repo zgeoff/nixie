@@ -41,6 +41,7 @@ import {
   PAID_TOOLS,
   READER_KIND,
   RULE_SETTINGS,
+  TASK_PLACE_KINDS,
   WEB_TRANSPORT,
   WIDGET_FILE_LIMITS,
 } from './constants.ts';
@@ -127,6 +128,7 @@ export function buildNixieFeatures(
   const ruling = createRules({
     maxMandateHours: ruleSettings.maxMandateHours,
     placeLists: places.lists,
+    placeKinds: TASK_PLACE_KINDS,
     cardOffers: places.readOffers,
     suggest: ruleSettings.suggest,
     laterTimes: ruleSettings.laterTimes,
