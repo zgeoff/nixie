@@ -236,6 +236,52 @@ test('it asks you about both when the second goes out while nixie looks for the 
   });
 });
 
+test('it asks you about a lost text though you say, while nixie looks for it, that one with the same words went', async () => {
+  const ctx = await startTextsHost();
+
+  await ctx.connect();
+
+  ctx.provider.answers.sends = 'lost-in-silence';
+
+  const lost = ctx.act('texts.send', { to: '+15550100001', body: 'Running late' });
+
+  await ctx.advance(5000);
+
+  ctx.provider.answers.sends = 'taken-in-silence';
+
+  const taken = ctx.act('texts.send', { to: '+15550100001', body: 'Running late' });
+  const look = Promise.withResolvers<undefined>();
+
+  ctx.provider.answers.onLook = () => {
+    delete ctx.provider.answers.onLook;
+
+    return look.promise;
+  };
+
+  await ctx.advance(33_000);
+
+  const [card] = await ctx.readCards();
+
+  await ctx.act('kernel.answer', {
+    questionID: card?.id,
+    choice: 'happened',
+    seenDescriptionVersion:
+      card?.description.kind === 'drawn' ? card.description.version : undefined,
+  });
+
+  look.resolve(undefined);
+
+  await ctx.advance(15_000);
+  await Promise.all([lost, taken]);
+
+  const cards = await ctx.readCards();
+
+  expect({ cards: cards.length, went: await ctx.countEvents('texts.sent') }).toStrictEqual({
+    cards: 1,
+    went: 1,
+  });
+});
+
 test('it asks you about a text that a restored store cannot tell about, though the provider holds one like it', async () => {
   const ctx = await startTextsHost();
 
