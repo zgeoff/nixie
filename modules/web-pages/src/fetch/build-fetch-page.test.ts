@@ -148,7 +148,7 @@ test('it reads another part of a page by its ID, with no new request', async () 
   const result = await ctx.fetch({ pageID, part: 2 });
 
   expect([result, ctx.requests.length]).toMatchObject([
-    { value: { pageID, part: 2, parts: 2, text: 'Low water at noon.', isCached: true } },
+    { value: { pageID, part: 2, parts: 2, text: 'Low water at noon.', isCached: false } },
     1,
   ]);
 });
@@ -745,7 +745,9 @@ test('it opens no page of another conversation', async () => {
   const link = await ctx.fetch({ linkID: 'L1' });
 
   expect([page, link, ctx.requests.length]).toMatchObject([
-    { refusal: { kind: 'unknown-id' } },
+    {
+      refusal: { kind: 'unknown-id', reason: expect.stringContaining('from another conversation') },
+    },
     { refusal: { kind: 'unknown-id' } },
     1,
   ]);
@@ -779,7 +781,13 @@ test('it forgets a page, whose ID then opens nothing', async () => {
 
   const result = await ctx.fetch({ pageID, part: 1 });
 
-  expect(result).toMatchObject({ refusal: { kind: 'unknown-id' } });
+  expect(result).toMatchObject({
+    refusal: {
+      kind: 'unknown-id',
+      reason:
+        'nixie can open no page with that ID, because it was forgotten or damaged, or the ID is wrong, so fetch the page again by its URL',
+    },
+  });
 });
 
 test.each([
@@ -836,7 +844,9 @@ test('it opens no page or link of a transcript that ended', async () => {
   const link = await ctx.fetch({ linkID: 'L1' });
 
   expect([page, link]).toMatchObject([
-    { refusal: { kind: 'unknown-id' } },
+    {
+      refusal: { kind: 'unknown-id', reason: expect.stringContaining('from before a fresh start') },
+    },
     { refusal: { kind: 'unknown-id' } },
   ]);
 });
@@ -1026,6 +1036,201 @@ test('it refuses a link ID that reads like none', async () => {
   expect(result).toMatchObject({
     refusal: { kind: 'unknown-id', reason: 'that is no link ID; one reads like L12' },
   });
+});
+
+test.each(['L1', '[L1 · quay.test/neap]', 'l1'])(
+  'it says that %s is a link ID when it is given as a page ID',
+  async (pageID) => {
+    const ctx = await startWebHost();
+    const result = await ctx.fetch({ pageID, part: 1 });
+
+    expect(result).toMatchObject({
+      refusal: {
+        kind: 'unknown-id',
+        reason: 'L1 is a link ID, not a page ID, so give it as linkID',
+      },
+    });
+  },
+);
+
+test('it says that a page ID is one when it is given as a link ID', async () => {
+  const ctx = await startWebHost();
+
+  ctx.writePage('https://tides.test/spring', 'High at 6.');
+
+  await ctx.fetch({ url: 'https://tides.test/spring' });
+
+  const pageID = await ctx.readNewestPageID();
+  const stored = await ctx.fetch({ linkID: pageID });
+  const short = await ctx.fetch({ linkID: ' pag_7k2m ' });
+
+  expect([stored, short]).toMatchObject([
+    {
+      refusal: {
+        kind: 'unknown-id',
+        reason: `${String(pageID)} is a page ID, not a link ID, so give it as pageID with part or find`,
+      },
+    },
+    { refusal: { reason: expect.stringContaining('pag_7k2m is a page ID') } },
+  ]);
+});
+
+test('it reads a page whose address holds a user name and a password, and keeps neither', async () => {
+  const ctx = await startWebHost();
+
+  ctx.writePage('https://tides.test/spring', 'High at 6.');
+
+  const result = await ctx.fetch({ url: 'https://gate:marrow@tides.test/spring' });
+  const sentences = await ctx.listSentences('web.fetch');
+  const log = await ctx.readOpenedLog();
+
+  const holding = log
+    .filter((event) => JSON.stringify(event).includes('marrow'))
+    .map((event) => event.envelope.kind);
+
+  expect({ result, requests: ctx.requests, sentences, holding }).toMatchObject({
+    result: { value: { url: 'https://tides.test/spring', text: 'High at 6.' } },
+    requests: ['https://tides.test/spring'],
+    sentences: ['Read https://tides.test/spring'],
+
+    // The kernel's own record of what the caller sent.
+    holding: ['kernel.action-started'],
+  });
+});
+
+test('it goes to a typed URL with a login and a secret, and where that redirects, and keeps no login', async () => {
+  const ctx = await startWebHost();
+
+  ctx.state.typed.add('https://gate:marrow@tides.test/?key=hush');
+  ctx.writeRedirect('https://tides.test/?key=hush', 'https://tides.test/in?key=hush');
+  ctx.writePage('https://tides.test/in?key=hush', 'High at 6.');
+
+  const result = await ctx.fetch({ url: 'https://gate:marrow@tides.test/?key=hush' });
+  const log = await ctx.readOpenedLog();
+
+  const holding = log
+    .filter((event) => JSON.stringify(event).includes('marrow'))
+    .map((event) => event.envelope.kind);
+
+  expect([result, holding]).toMatchObject([
+    { value: { text: 'High at 6.' } },
+
+    // The kernel's own record of what the caller sent.
+    ['kernel.action-started'],
+  ]);
+});
+
+test('it never follows a redirect to an address with a secret for a login that nobody typed', async () => {
+  const ctx = await startWebHost();
+
+  ctx.state.typed.add('https://tides.test/spring');
+  ctx.writeRedirect('https://tides.test/spring', 'https://quay.test/?key=hush');
+
+  const result = await ctx.fetch({ url: 'https://gate:marrow@tides.test/spring' });
+
+  expect([result, ctx.requests]).toMatchObject([
+    { refusal: { reason: expect.stringContaining('holds a secret') } },
+    ['https://tides.test/spring'],
+  ]);
+});
+
+test('it shows no login of a link that the log holds with one', async () => {
+  const ctx = await startWebHost();
+
+  await ctx.write(ctx.web.feature, async (tx) => {
+    const url = 'https://gate:marrow@tides.test/spring';
+
+    await tx.append({
+      kind: 'web.linked',
+      subject: tx.newSubject('web.links'),
+      clear: { transcriptID: 'first', firstNumber: 1, urlKeys: [tx.fingerprint(url)] },
+      copies: [],
+      payload: { urls: [url] },
+    });
+  });
+
+  ctx.writePage('https://tides.test/spring', 'High at 6.');
+
+  const result = await ctx.fetch({ linkID: 'L1' });
+  const sentences = await ctx.listSentences('web.fetch');
+
+  expect([result, sentences]).toMatchObject([
+    { value: { text: 'High at 6.' } },
+    ['Read https://tides.test/spring'],
+  ]);
+});
+
+test('it follows a redirect to an address with a user name and a password, and sends neither', async () => {
+  const ctx = await startWebHost();
+
+  ctx.writeRedirect('https://tides.test/spring', 'https://gate:marrow@quay.test/in');
+  ctx.writePage('https://quay.test/in', 'High at 6.');
+
+  const result = await ctx.fetch({ url: 'https://tides.test/spring' });
+  const log = await ctx.readOpenedLog();
+
+  expect([result, ctx.requests, JSON.stringify(log).includes('marrow')]).toMatchObject([
+    { value: { url: 'https://quay.test/in', text: 'High at 6.' } },
+    ['https://tides.test/spring', 'https://quay.test/in'],
+    false,
+  ]);
+});
+
+test('it keeps no user name or password of a link, and opens the link', async () => {
+  const ctx = await startWebHost();
+
+  ctx.writePage('https://tides.test/spring', '[neap](https://gate:marrow@quay.test/neap)');
+  ctx.writePage('https://quay.test/neap', 'Low at noon.');
+
+  const page = await ctx.fetch({ url: 'https://tides.test/spring' });
+  const opened = await ctx.fetch({ linkID: 'L1' });
+  const log = await ctx.readOpenedLog();
+
+  expect([page, opened, JSON.stringify(log).includes('marrow')]).toMatchObject([
+    { value: { text: 'neap [L1 · quay.test/neap]' } },
+    { value: { url: 'https://quay.test/neap', text: 'Low at noon.' } },
+    false,
+  ]);
+});
+
+test.each([
+  ['with an open site as its user name', 'https://tides.test@shut.test/in'],
+  ['with a dot at its end', 'https://shut.test./in'],
+  ['with both', 'https://tides.test:marrow@SHUT.test./in'],
+])('it never goes to a denied site written %s, asked for or redirected to', async (_, url) => {
+  const ctx = await startWebHost();
+
+  ctx.state.denied.set('shut.test', 'deny');
+  ctx.writeRedirect('https://tides.test/spring', url);
+
+  const asked = await ctx.fetch({ url });
+  const redirected = await ctx.fetch({ url: 'https://tides.test/spring' });
+
+  expect([asked, redirected, ctx.requests]).toMatchObject([
+    { kind: 'denied' },
+    {
+      refusal: {
+        host: 'shut.test',
+        reason: 'tides.test redirected to shut.test, where nixie may not go: a rule of the test',
+      },
+    },
+    ['https://tides.test/spring'],
+  ]);
+});
+
+test('it reads a site whose host ends in a dot, and answers for both forms from one copy', async () => {
+  const ctx = await startWebHost();
+
+  ctx.writePage('https://tides.test/spring', 'High at 6.');
+
+  const dotted = await ctx.fetch({ url: 'https://tides.test./spring' });
+  const plain = await ctx.fetch({ url: 'https://tides.test/spring' });
+
+  expect([dotted, plain, ctx.requests]).toMatchObject([
+    { value: { url: 'https://tides.test/spring', isCached: false } },
+    { value: { isCached: true } },
+    ['https://tides.test/spring'],
+  ]);
 });
 
 test('it takes 15 seconds at most for a page and its raw form together', async () => {

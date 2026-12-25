@@ -39,6 +39,8 @@
 - [pause](feature-pause.md): Pause nixie from any page, and resume it
 - [backups](feature-backups.md): Hear when a backup fails or is late, and go back to an earlier hour
 - [failures](feature-failures.md): See what keeps failing, and that it recovered
+- [health](feature-health.md): See how the plan sign-ins and the backups stand, and which part is
+  not ready
 - [code](feature-code.md): Run a program in a sandbox, and see its card
 - [files](feature-files.md): Find, open, save and forget the files nixie keeps
 - [images](feature-images.md): Have a picture drawn or edited, and browse and forget the pictures
