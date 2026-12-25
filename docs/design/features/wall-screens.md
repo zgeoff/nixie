@@ -431,7 +431,7 @@ await kit.uses.messages.deliver(tx.wired, threadID, 'tapped', {
 kit.worker({
   name: 'page-data',
   everyMs: 60_000,
-  runsWhileHeld: 'paused', // a tide table stays right while you pause nixie
+  runsWhileHeld: 'only-a-pause', // a tide table stays right while you pause nixie
   wakesOn: { kinds: [PLACED, LAYOUT_RESTORED, PUBLISHED, SWITCHED, CONNECTED] },
   reaches: (tx) => readDueSources(tx), // [{ origin, coveredBy }], for screens that are online and on
   work: fetchDueSources,

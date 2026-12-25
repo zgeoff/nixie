@@ -165,18 +165,18 @@ interface ServiceContext {
 
 ### What arrives in the middle
 
-| Arrives                | A worker's round                                                                                         | A runner's step, or its socket                                                                 |
-| ---------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| a forget               | goes on. A `write` that names what was forgotten finds nothing                                           | `step.forgotten(sinceSeq)` tells the runner. It closes its socket only when its own words went |
-| a stop of the work     | has no cause to stop. Its `act` with a stopped cause is refused                                          | the step ends, and its socket closes                                                           |
-| a pause                | goes on with `runsWhileHeld`, else the next one waits                                                    | goes on with `runsWhileHeld: true`, else its next step waits                                   |
-| a restore              | waits until you resume, also with `runsWhileHeld: 'paused'`. With `true` it goes on, and reaches nothing | goes on with `runsWhileHeld`                                                                   |
-| a crash or restart     | The next round reads `reaches` afresh                                                                    | The next step connects again                                                                   |
-| a silent service       | cut off after 60 seconds, then backs off                                                                 | the runner's own limit                                                                         |
-| the same request twice | Two rounds of one worker never overlap                                                                   | one step holds the thread                                                                      |
-| an older store         | the first ruling is recorded                                                                             | the same                                                                                       |
-| a rule that now denies | stops the next request within 60 seconds                                                                 | closes the socket within 60 seconds                                                            |
-| a disconnected account | `reaches` no longer names it. The write checks that the account still stands                             | the step ends                                                                                  |
+| Arrives                | A worker's round                                                                                               | A runner's step, or its socket                                                                 |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| a forget               | goes on. A `write` that names what was forgotten finds nothing                                                 | `step.forgotten(sinceSeq)` tells the runner. It closes its socket only when its own words went |
+| a stop of the work     | has no cause to stop. Its `act` with a stopped cause is refused                                                | the step ends, and its socket closes                                                           |
+| a pause                | goes on with `runsWhileHeld`, else the next one waits                                                          | goes on with `runsWhileHeld: true`, else its next step waits                                   |
+| a restore              | waits until you resume, also with `runsWhileHeld: 'only-a-pause'`. With `true` it goes on, and reaches nothing | goes on with `runsWhileHeld`                                                                   |
+| a crash or restart     | The next round reads `reaches` afresh                                                                          | The next step connects again                                                                   |
+| a silent service       | cut off after 60 seconds, then backs off                                                                       | the runner's own limit                                                                         |
+| the same request twice | Two rounds of one worker never overlap                                                                         | one step holds the thread                                                                      |
+| an older store         | the first ruling is recorded                                                                                   | the same                                                                                       |
+| a rule that now denies | stops the next request within 60 seconds                                                                       | closes the socket within 60 seconds                                                            |
+| a disconnected account | `reaches` no longer names it. The write checks that the account still stands                                   | the step ends                                                                                  |
 
 ## Contracts shared with other pieces
 

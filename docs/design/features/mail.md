@@ -265,7 +265,7 @@ kit.worker({
   name: 'poll',
   everyMs: settings.hostPollIntervalMs,
   wakesOn: { kinds: ['mail.connected'] }, // so a new token is tried at once
-  runsWhileHeld: 'paused', // mail comes in during a pause, and waits after a restore
+  runsWhileHeld: 'only-a-pause', // mail comes in during a pause, and waits after a restore
   reaches: (tx) => readReaches(tx), // each origin, with coveredBy: the action that connected it
   work: readNewMail,
 });

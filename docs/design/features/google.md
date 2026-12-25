@@ -334,7 +334,7 @@ if (isHeard) await tx.append(toSeen(message, mail)); // mail that nobody waits f
 - **The poll** has one place in Gmail's history for each account, reads all pages before it moves,
   and waits out a failing account alone, from 1 minute up to 1 hour or as long as Google asks. When
   Gmail has dropped that history, it takes a new place, then reads recent mail with a 10-minute
-  overlap. It uses `runsWhileHeld: 'paused'`, so it goes on in a pause and waits in a restored
+  overlap. It uses `runsWhileHeld: 'only-a-pause'`, so it goes on in a pause and waits in a restored
   store. Its `reaches` is Gmail, `coveredBy` the action that connected the account.
 - **An answer that beats nixie's own record of a sent mail** has no thread to match yet. So the
   first poll after `google.mail-sent` reads that thread once, and fires for what is in it. A wait
