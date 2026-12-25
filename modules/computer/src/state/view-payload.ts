@@ -1,0 +1,57 @@
+import { z } from 'zod';
+
+const control = z.object({
+  control: z.string(),
+  role: z.string(),
+  name: z.string(),
+  value: z.string().nullable(),
+  address: z.string().nullable(),
+  isPlainLink: z.boolean(),
+  frame: z.string(),
+  takesPassword: z.boolean(),
+  point: z.object({ x: z.number(), y: z.number() }).nullable(),
+});
+
+const pageField = z.object({
+  control: z.string(),
+  role: z.string().nullable(),
+  origin: z.string(),
+  depth: z.int(),
+  postsTo: z.string().nullable(),
+  skipped: z.string().nullable(),
+});
+
+const total = z.object({
+  control: z.string(),
+  text: z.string(),
+  amount: z.string(),
+  currency: z.string().nullable(),
+});
+
+// The window in front of a view of the whole screen.
+const frontWindow = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('browser'),
+    tab: z.string(),
+    page: z.int(),
+    address: z.string(),
+    title: z.string(),
+  }),
+  z.object({ kind: z.literal('terminal') }),
+  z.object({ kind: z.literal('other'), window: z.string(), title: z.string() }),
+]);
+
+// What a view keeps sealed, beside the files with its words and its picture.
+export const viewPayload = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('page'),
+    address: z.string(),
+    title: z.string(),
+    controls: z.array(control),
+    fields: z.array(pageField),
+    total: total.nullable(),
+  }),
+  z.object({ kind: z.literal('screen'), front: frontWindow }),
+]);
+
+export type ViewPayload = z.infer<typeof viewPayload>;

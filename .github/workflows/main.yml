@@ -67,6 +67,10 @@ jobs:
       - name: Pull the image the tests run their containers from
         run: bun run --silent ci:test-docker:pull-image
 
+      # the computer runs each command in a user namespace of its own, which Ubuntu's AppArmor refuses
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
       - name: Docker tests
         run: bun run test:docker
 
@@ -121,6 +125,10 @@ jobs:
 
       - name: Install
         run: bun install --frozen-lockfile
+
+      # the computer's tests drive the Chromium that its image carries, not the runner's Chrome
+      - name: Install the computer's browser
+        run: bun run --silent ci:install-browser
 
       - name: Browser tests
         run: bun run test:browser
@@ -213,6 +221,20 @@ jobs:
           IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
         run: bun run --silent ci:images:check-image-size code
 
+      - name: Build the computer image
+        id: computer
+        uses: ./.github/actions/build-image
+        with:
+          repository: localhost:5000/nixie-computer
+          dockerfile: guests/computer/Dockerfile
+          cache-scope: computer
+
+      # within its budget in scripts/images/image-size-budgets.ts
+      - name: Check the computer image size
+        env:
+          IMAGE: localhost:5000/nixie-computer@${{ steps.computer.outputs.digest }}
+        run: bun run --silent ci:images:check-image-size computer
+
       - name: Build the image that draws previews
         id: draw
         uses: ./.github/actions/build-image
@@ -227,8 +249,8 @@ jobs:
           IMAGE: localhost:5000/nixie-draw@${{ steps.draw.outputs.digest }}
         run: bun run --silent ci:images:check-image-size draw
 
-      # after the two sandbox images, whose digests it carries as the defaults of NIXIE_CODE_IMAGE and
-      # NIXIE_RENDER_IMAGE
+      # after the three sandbox images, whose digests it carries as the defaults of NIXIE_CODE_IMAGE,
+      # NIXIE_COMPUTER_IMAGE and NIXIE_RENDER_IMAGE
       - name: Build the nixie image
         id: nixie
         uses: ./.github/actions/build-image
@@ -238,6 +260,7 @@ jobs:
           cache-scope: nixie
           build-args: |
             CODE_IMAGE=localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
+            COMPUTER_IMAGE=localhost:5000/nixie-computer@${{ steps.computer.outputs.digest }}
             RENDER_IMAGE=localhost:5000/nixie-draw@${{ steps.draw.outputs.digest }}
 
       # within its budget in scripts/images/image-size-budgets.ts
@@ -250,6 +273,7 @@ jobs:
         env:
           NIXIE_IMAGE: localhost:5000/nixie@${{ steps.nixie.outputs.digest }}
           CODE_IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
+          COMPUTER_IMAGE: localhost:5000/nixie-computer@${{ steps.computer.outputs.digest }}
           RENDER_IMAGE: localhost:5000/nixie-draw@${{ steps.draw.outputs.digest }}
         run: bun run --silent ci:images:check-nixie-image
 
@@ -275,6 +299,20 @@ jobs:
         env:
           NIXIE_CODE_IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
         run: bun run --silent ci:images:check-code-image
+
+      - name: Pull the computer image
+        env:
+          NIXIE_COMPUTER_IMAGE: localhost:5000/nixie-computer@${{ steps.computer.outputs.digest }}
+        run: docker pull "$NIXIE_COMPUTER_IMAGE"
+
+      # the computer runs each command in a user namespace of its own, which Ubuntu's AppArmor refuses
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Run the desktop's Docker tests on the computer image
+        env:
+          NIXIE_COMPUTER_IMAGE: localhost:5000/nixie-computer@${{ steps.computer.outputs.digest }}
+        run: bun run --silent ci:images:check-computer-image
 
       - name: Pull the image that draws previews
         env:
