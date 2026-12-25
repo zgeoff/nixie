@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
@@ -18,6 +19,7 @@ import { SkillSwitch } from './skill-switch.tsx';
 import type { OpenedSkill } from './types.ts';
 
 export interface SkillPageProps {
+  // its ID, or the name of one that comes with nixie, such as screens:widgets
   readonly skillID: string;
 }
 
@@ -27,7 +29,7 @@ export function SkillPage(props: SkillPageProps): ReactNode {
   const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
 
   const opened = useQuery({
-    ...buildOperationQuery(nixie, 'skills.open', { skillID: props.skillID }),
+    ...buildOperationQuery(nixie, 'skills.open', pickInput(props.skillID)),
     enabled: forgotten === null,
   });
 
@@ -73,6 +75,11 @@ export function SkillPage(props: SkillPageProps): ReactNode {
   );
 }
 
+// No ID has a colon, and the name of each skill that comes with nixie has one.
+function pickInput(skillID: string): { skillID: string } | { name: string } {
+  return skillID.includes(':') ? { name: skillID } : { skillID };
+}
+
 interface SkillViewProps {
   readonly skill: OpenedSkill;
   readonly onForgotten: (mayLeaveQuotes: boolean) => void;
@@ -80,6 +87,8 @@ interface SkillViewProps {
 
 function SkillView(props: SkillViewProps): ReactNode {
   const skill = props.skill;
+  const skillID = skill.skillID;
+  const written = skillID === null ? null : { ...skill, skillID };
 
   return (
     <article aria-label={skill.name} className={pageStyles.stack}>
@@ -89,10 +98,14 @@ function SkillView(props: SkillViewProps): ReactNode {
         {formatSkillPlace(skill)} · version {formatVersion(skill.version)}
       </p>
       {skill.state === 'in-force' ? <SkillSwitch skill={skill} /> : null}
-      <SkillControls onForgotten={props.onForgotten} skill={skill} />
-      <SkillEditor skill={skill} />
-      {skill.state === 'in-force' ? null : <SkillFiles skill={skill} />}
-      <SkillHistory skill={skill} />
+      {written === null ? null : (
+        <>
+          <SkillControls onForgotten={props.onForgotten} skill={written} />
+          <SkillEditor skill={written} />
+        </>
+      )}
+      {written === null || skill.state !== 'in-force' ? <SkillFiles skill={skill} /> : null}
+      {written === null ? null : <SkillHistory skill={written} />}
     </article>
   );
 }
@@ -110,9 +123,17 @@ function SkillFiles(props: SkillFilesProps): ReactNode {
     <section aria-label="Files" className={pageStyles.stack}>
       <h2 className={pageStyles.subheading}>Files</h2>
       <p className={pageStyles.muted}>
-        {skill.state === 'retired'
-          ? 'Bring the skill back to edit it.'
-          : "To edit this skill, retire the assistant's skill of this name first."}
+        {match(skill.state)
+          .with(
+            'in-force',
+            () => 'This skill comes with nixie, so you can read it and not edit it.',
+          )
+          .with('retired', () => 'Bring the skill back to edit it.')
+          .with(
+            'stood-in-for',
+            () => "To edit this skill, retire the assistant's skill of this name first.",
+          )
+          .exhaustive()}
       </p>
       <ul aria-label="Files" className={pageStyles.list}>
         {skill.contents.map((file) => (

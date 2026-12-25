@@ -330,3 +330,27 @@ test('it takes the text off the page once the skill is forgotten elsewhere', asy
 
   expect(rendered.queryByDisplayValue('Check the wind.')).toBeNull();
 });
+
+test('it opens a skill that comes with nixie by its name, to read and not to edit', async () => {
+  const ctx = setupTest({
+    skillID: null,
+    number: null,
+    name: 'screens:widgets',
+    layer: 'included',
+    contents: [{ path: 'SKILL.md', text: 'Draw once.' }],
+    history: [],
+  });
+
+  const rendered = renderWithRouter(<SkillPage skillID="screens:widgets" />, {
+    nixie: ctx.stub.nixie,
+  });
+
+  await rendered.findByText('Draw once.');
+
+  expect({
+    asked: ctx.stub.calls.find((call) => call.operation === 'skills.open')?.input,
+    boxes: rendered.queryAllByRole('textbox').length,
+    buttons: rendered.queryAllByRole('button').length,
+    switches: rendered.getAllByRole('switch').length,
+  }).toStrictEqual({ asked: { name: 'screens:widgets' }, boxes: 0, buttons: 0, switches: 1 });
+});

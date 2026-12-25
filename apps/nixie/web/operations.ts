@@ -5631,14 +5631,14 @@ declare module '@heynixie/contract' {
       readonly input: Readonly<Record<string, never>>;
       readonly output: {
         readonly skills: readonly {
-          readonly skillID: string;
+          readonly skillID: string | null;
           readonly name: string;
-          readonly layer: 'yours' | 'assistant';
+          readonly layer: 'yours' | 'assistant' | 'included';
           readonly state: 'in-force' | 'stood-in-for' | 'retired';
           readonly isOn: boolean;
           readonly description: string;
           readonly version: string;
-          readonly number: number;
+          readonly number: number | null;
           readonly coveredTools: readonly string[];
           readonly files: readonly string[];
         }[];
@@ -5672,20 +5672,24 @@ declare module '@heynixie/contract' {
     // Opens a skill at any version, with its files, what was in force before that version, and its history.
     // effects: skills.open
     readonly 'skills.open': {
-      readonly input: {
-        // field: id of skills.skill
-        readonly skillID: string;
-        readonly version?: number;
-      };
+      readonly input:
+        | {
+            // field: id of skills.skill
+            readonly skillID: string;
+            readonly version?: number;
+          }
+        | {
+            readonly name: string;
+          };
       readonly output: {
-        readonly skillID: string;
+        readonly skillID: string | null;
         readonly name: string;
-        readonly layer: 'yours' | 'assistant';
+        readonly layer: 'yours' | 'assistant' | 'included';
         readonly state: 'in-force' | 'stood-in-for' | 'retired';
         readonly isOn: boolean;
         readonly description: string;
         readonly version: string;
-        readonly number: number;
+        readonly number: number | null;
         readonly coveredTools: readonly string[];
         readonly files: readonly string[];
         readonly contents: readonly {

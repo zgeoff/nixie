@@ -2121,14 +2121,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_edit_widget",
-          "digest": "e097273c330a",
+          "digest": "e68f63101a5f",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_edit_widget",
-          "digest": "e097273c330a",
+          "digest": "e68f63101a5f",
           "steps": [6]
         },
         {
@@ -2373,15 +2373,45 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_write_widget",
-          "digest": "5c24b9320565",
+          "digest": "ccb228dc84d5",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_write_widget",
-          "digest": "5c24b9320565",
+          "digest": "ccb228dc84d5",
           "steps": [6]
+        }
+      ]
+    },
+    {
+      "what": "v2 lists the skill that comes with the wall screens, screens:widgets. In v1 the user turns such a skill on, and here it is off",
+      "why": {
+        "kind": "choice",
+        "choice": "A skill that a feature brings is on by itself"
+      },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "bce7ab74b0de",
+          "steps": [1]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "a message",
+          "digest": "bce7ab74b0de",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "83b2ce7461e0",
+          "steps": [9, 10]
         }
       ]
     }

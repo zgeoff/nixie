@@ -48,7 +48,7 @@ test('it keeps a name off when the assistant writes its own version, and once yo
 
   const written = stoodIn.find((skill) => skill.layer === 'assistant');
 
-  invariant(written !== undefined, 'the assistant wrote its own');
+  invariant(typeof written?.skillID === 'string', 'the assistant wrote its own');
 
   await ctx.you().act('kernel.forget', {
     subject: { type: 'skills.skill', id: written.skillID },

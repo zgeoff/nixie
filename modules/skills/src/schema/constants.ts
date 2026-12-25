@@ -193,14 +193,15 @@ export const retireRefusalSchema = z.discriminatedUnion('kind', [
 export type RetireRefusal = z.infer<typeof retireRefusalSchema>;
 
 const listedSkillSchema = z.strictObject({
-  skillID: z.string(),
+  // null for a skill that a feature brings, and so is number
+  skillID: z.string().nullable(),
   name: z.string(),
-  layer: z.enum(['yours', 'assistant']),
+  layer: z.enum(['yours', 'assistant', 'included']),
   state: z.enum(['in-force', 'stood-in-for', 'retired']),
   isOn: z.boolean(),
   description: z.string(),
   version: z.string(),
-  number: z.int(),
+  number: z.int().nullable(),
   coveredTools: z.array(z.string()),
   files: z.array(z.string()),
 });
@@ -209,10 +210,13 @@ export type ListedSkillView = z.infer<typeof listedSkillSchema>;
 
 export const listOutputSchema = z.strictObject({ skills: z.array(listedSkillSchema) });
 
-export const openInputSchema = z.strictObject({
-  skillID: field.id(SKILL_SUBJECT_TYPE),
-  version: z.int().positive().describe('Left out, the newest.').optional(),
-});
+export const openInputSchema = z.union([
+  z.strictObject({
+    skillID: field.id(SKILL_SUBJECT_TYPE),
+    version: z.int().positive().describe('Left out, the newest.').optional(),
+  }),
+  z.strictObject({ name: z.string().describe('The name of a skill that a feature brings.') }),
+]);
 
 const fileViewSchema = z.strictObject({ path: z.string(), text: z.string() });
 

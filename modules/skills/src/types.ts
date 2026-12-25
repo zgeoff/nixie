@@ -58,6 +58,30 @@ export interface ListedSkill {
   readonly isRetiredByYou: boolean;
 }
 
+// A skill that a feature brings, such as screens:widgets. It comes from code at each start, so it has no
+// item, and nobody can change it or forget it.
+export interface IncludedSkill extends Pick<
+  ListedSkill,
+  'name' | 'description' | 'version' | 'coveredTools' | 'body' | 'files' | 'isOn'
+> {
+  readonly item: null;
+  readonly layer: 'included';
+  readonly state: 'active';
+
+  // the text of every file, SKILL.md too, by its path
+  readonly texts: ReadonlyMap<string, string>;
+}
+
+// A skill of any layer.
+export type AnySkill = ListedSkill | IncludedSkill;
+
+// What a feature brings: the text of each file by its path, SKILL.md too. The name has the feature's in
+// front, such as screens:widgets, and the header of SKILL.md holds the part behind the colon.
+export interface SkillToInclude {
+  readonly name: string;
+  readonly files: Readonly<Record<string, string>>;
+}
+
 // One change of a skill, as the notices and an undo read it.
 export interface SkillChange {
   readonly changeID: string;
@@ -119,7 +143,8 @@ export type NamedSkills =
 
 // Every file of one skill, SKILL.md too, for a program that reads them.
 export interface SkillFolderRead {
-  readonly subject: SubjectRef;
+  // null for a skill that a feature brings
+  readonly subject: SubjectRef | null;
   readonly files: ReadonlyMap<string, string>;
 }
 
@@ -139,6 +164,9 @@ export interface SkillsOptions {
 
   // Which skills a thread has.
   readonly readListed: WiredReadPort<[threadID: string], ThreadSkills>;
+
+  // The skills that features bring. Left out, none does.
+  readonly included?: readonly SkillToInclude[];
 }
 
 // What the model loop asks the catalog, and the blocks it gives back.

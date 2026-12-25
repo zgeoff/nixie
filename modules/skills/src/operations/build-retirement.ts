@@ -31,7 +31,7 @@ export function buildRetirement(kit: SkillsKit, parts: SkillsParts, words: Retir
     check: async (input, tx) => {
       const asker = await parts.readAsker(tx);
 
-      const step = pickRetirementStep(parts.held.list(), asker, { name: input.name, retired });
+      const step = pickRetirementStep(parts.held.listAll(), asker, { name: input.name, retired });
 
       if (step.kind === 'refused') {
         await readNamed(tx, parts, input.name);
@@ -54,7 +54,7 @@ export function buildRetirement(kit: SkillsKit, parts: SkillsParts, words: Retir
 
       const asker = await parts.readAsker(tx);
 
-      const step = pickRetirementStep(parts.held.list(), asker, request);
+      const step = pickRetirementStep(parts.held.listAll(), asker, request);
 
       if (step.kind === 'refused') {
         await readNamed(tx, parts, input.name);

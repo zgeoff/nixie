@@ -940,6 +940,7 @@ test('it tells the model to check again after a forget takes the calls of the tu
       ),
     },
     { role: 'user', text: expect.stringContaining('I will water the ferns.') },
+    { role: 'user', text: expect.stringContaining('- screens:widgets: ') },
     { role: 'user', text: expect.stringContaining('What time is it?') },
     { role: 'user', text: expect.stringContaining('Your human forgot message ') },
   ]);
@@ -973,6 +974,7 @@ test('it tells the model to check again when the opening of its transcript would
         '\n- Your context was rebuilt, so your earlier tool calls and their results are gone. Check again before you rely on one. Earlier history is in the event log.\n',
       ),
     },
+    { role: 'user', text: expect.stringContaining('- screens:widgets: ') },
     { role: 'user', text: expect.stringContaining('What time is it?') },
   ]);
 });
@@ -1370,7 +1372,7 @@ test("it keeps the value of a past action's result from the model", async () => 
   });
 });
 
-test('it reads an empty skill catalog, and no failure, while the conversation has no model', async () => {
+test('it lists its skills by name alone, and reports no failure, while the conversation has no model', async () => {
   const ctx = await setupTest([]);
 
   await ctx.restart(ctx.withNoModelChosen());
@@ -1384,10 +1386,18 @@ test('it reads an empty skill catalog, and no failure, while the conversation ha
     return read;
   });
 
-  expect(texts).toStrictEqual([
-    JSON.stringify({
-      blocks: [{ title: 'Pinned memory', text: 'Nothing is pinned in your memory.' }],
-    }),
+  const blocks: unknown = texts.map((text): unknown => JSON.parse(String(text)));
+
+  expect(blocks).toStrictEqual([
+    {
+      blocks: [
+        {
+          title: 'Skills',
+          text: expect.stringContaining('- More skills, without descriptions: screens:widgets\n'),
+        },
+        { title: 'Pinned memory', text: 'Nothing is pinned in your memory.' },
+      ],
+    },
   ]);
 });
 
@@ -1600,7 +1610,10 @@ test('it opens the conversation with its status lines, then what is pinned, then
       expect.stringMatching(/^\[mem_\w+ v1 · \d+ \w+, about your human\] Allergic to hazelnuts$/u),
       expect.stringMatching(/^<\/system-message /u),
     ],
-    rest: [expect.stringContaining('Good morning!')],
+    rest: [
+      expect.stringContaining('- screens:widgets: '),
+      expect.stringContaining('Good morning!'),
+    ],
   });
 });
 
@@ -1768,16 +1781,22 @@ test('it leaves out an unpinned memory that shares only one word with your messa
 
   const texts = await ctx.readContextTexts();
 
-  expect(texts).toStrictEqual([
-    JSON.stringify({
+  const blocks: unknown = texts.map((text): unknown => JSON.parse(String(text)));
+
+  expect(blocks).toStrictEqual([
+    {
       blocks: [
+        {
+          title: 'Skills',
+          text: expect.stringContaining('- screens:widgets: '),
+        },
         {
           title: 'Pinned memory',
           text: 'Nothing is pinned in your memory.',
           opensAs: 'pinned-memory',
         },
       ],
-    }),
+    },
   ]);
 });
 

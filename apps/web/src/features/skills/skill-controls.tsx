@@ -9,12 +9,12 @@ import { describePressError } from '../../system/errors/describe-press-error.ts'
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import type { OpenedSkill } from './types.ts';
+import type { WrittenSkill } from './types.ts';
 import { useSkillReads } from './use-skill-reads.ts';
 
 export interface SkillControlsProps {
   // the newest version of the skill
-  readonly skill: OpenedSkill;
+  readonly skill: WrittenSkill;
   readonly onForgotten: (mayLeaveQuotes: boolean) => void;
 }
 
