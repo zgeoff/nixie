@@ -11,7 +11,7 @@ import { useActors } from '../../system/actors/use-actors.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useShownThread } from '../../system/live/use-shown-thread.ts';
 import { useWorkingLine } from '../../system/live/use-working-line.ts';
-import { ThreadQuestions } from '../../system/questions/thread-questions.tsx';
+import { usePopupThread } from '../../system/questions/use-popup-thread.ts';
 import { HeldCallsNotice } from '../../system/shell/held-calls-notice.tsx';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { useThreadNotes } from '../../system/timeline/use-thread-notes.tsx';
@@ -70,6 +70,7 @@ export function Conversation(): ReactNode {
   const [sends, setSends] = useState(0);
 
   useShownThread(CONVERSATION_THREAD_ID);
+  usePopupThread(CONVERSATION_THREAD_ID);
 
   // Without live updates, only the transcript tells that the turn on the page ended.
   const hasTurnEnded =
@@ -178,7 +179,6 @@ export function Conversation(): ReactNode {
       <TurnTroubleNotice retryWait={retryWait} trouble={records.trouble} />
       <NoRoomNotice refusedActionID={records.refusedActionID} />
       <HeldCallsNotice />
-      <ThreadQuestions threadID={CONVERSATION_THREAD_ID} />
       <PressWait press={stopPress} />
       {interrupt.isError ? (
         <p className={notice} role="alert">

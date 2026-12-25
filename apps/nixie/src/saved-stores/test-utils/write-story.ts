@@ -191,5 +191,11 @@ export async function writeStory(
   // A write-ahead log left beside the data file holds commits that a copy of the file would miss.
   invariant(!existsSync(`${dataPath}-wal`), 'the story left a write-ahead log');
 
-  return { name: partName, dataPath, saved: { atMs: clock.now(), reads }, lines, logged };
+  const saved = {
+    atMs: clock.now(),
+    ...(part.origin === undefined ? {} : { origin: part.origin }),
+    reads,
+  };
+
+  return { name: partName, dataPath, saved, lines, logged };
 }

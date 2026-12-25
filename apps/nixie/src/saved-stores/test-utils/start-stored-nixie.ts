@@ -187,7 +187,13 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
             return mail;
           }
 
-          const reply = await answerStoryRequest(url, init?.body);
+          const request = new Request(url, {
+            method: init?.method ?? 'GET',
+            headers: new Headers(init?.headers),
+            body: init?.body ?? null,
+          });
+
+          const reply = await answerStoryRequest(request);
 
           checked.noteHeard();
 

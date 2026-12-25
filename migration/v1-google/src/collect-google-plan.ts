@@ -8,7 +8,7 @@ import type {
 } from './types.ts';
 
 const OTHER_REASON =
-  'about an MCP server, and v2 has no importer for those yet. Keep the v1 source, so these rows import when it lands';
+  'about an MCP server, whose sign-in never comes over. Sign in again in v2 to each server that came over';
 
 // Says which of v1's Google accounts come over, and why each other row doesn't. No reason names an
 // account by more than its short ID.

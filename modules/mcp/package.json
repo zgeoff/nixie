@@ -6,12 +6,18 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./import": "./src/import/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
   "dependencies": {
+    "@cfworker/json-schema": "catalog:",
+    "@heynixie/events": "workspace:*",
+    "@heynixie/files": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/secrets": "workspace:*",
+    "@heynixie/threads": "workspace:*",
     "@zgeoff/std": "catalog:",
+    "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
   }

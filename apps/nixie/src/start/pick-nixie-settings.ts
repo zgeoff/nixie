@@ -64,6 +64,7 @@ type PlanSettings = Pick<
   | 'noticeBatchSeconds'
   | 'displayCurrency'
   | 'ratesURL'
+  | 'mcp'
   | 'screensPackageRegistry'
   | 'projectsProjectBytes'
   | 'projectsTotalBytes'
@@ -260,6 +261,13 @@ export function pickNixieSettings(
   const remindersMinGapMinutes = settings.NIXIE_REMINDERS_MIN_GAP_MINUTES;
   const displayCurrency = settings.NIXIE_DISPLAY_CURRENCY;
   const ratesURL = settings.NIXIE_RATES_URL;
+
+  const mcp = toExactOptional({
+    listingTimeoutSeconds: settings.NIXIE_MCP_LISTING_TIMEOUT_SECONDS,
+    resultTextChars: settings.NIXIE_MCP_RESULT_TEXT_CHARS,
+    toolOverrides: settings.NIXIE_MCP_TOOL_OVERRIDES,
+  });
+
   const filesDir = settings.NIXIE_FILES_DIR ?? null;
   const memory = pickMemorySettings(settings);
 
@@ -302,6 +310,7 @@ export function pickNixieSettings(
       ...(maxNotes === undefined ? {} : { maxNotes }),
       ...(noteChars === undefined ? {} : { noteChars }),
       ...(remindersMinGapMinutes === undefined ? {} : { remindersMinGapMinutes }),
+      ...(Object.keys(mcp).length === 0 ? {} : { mcp }),
       ...(Object.keys(codingSettings).length === 0 ? {} : { codingSettings }),
       ...(displayCurrency === undefined ? {} : { displayCurrency }),
       ...(ratesURL === undefined ? {} : { ratesURL }),

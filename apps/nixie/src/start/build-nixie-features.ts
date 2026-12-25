@@ -10,6 +10,7 @@ import { createKernelPorts } from '@heynixie/kernel';
 import type { OperationsOf, WiredRead } from '@heynixie/kernel';
 import { createLogExport } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
+import { createMCP } from '@heynixie/mcp';
 import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
 import { isPublicHost } from '@heynixie/network';
 import { canHoldRegistration, createNotifications } from '@heynixie/notifications';
@@ -55,6 +56,7 @@ import {
   PENDING_NOTICE_AFTER_MS,
   READER_KIND,
   RULE_SETTINGS,
+  TASK_PLACE_KINDS,
   WEB_TRANSPORT,
   WIDGET_FILE_LIMITS,
 } from './constants.ts';
@@ -79,6 +81,7 @@ export function buildNixieFeatures(
 ) {
   const ports = createKernelPorts();
   const origin = parts.origin ?? null;
+  const returnURL = origin === null ? null : buildSignInReturnURL(origin);
   const readerTokenDigests = parts.readerTokenDigests ?? [];
 
   const devices = createDevices({
@@ -137,7 +140,7 @@ export function buildNixieFeatures(
     browsers: {
       isSessionOpen: devices.isSessionOpen,
       sessionType: SESSION_SUBJECT_TYPE,
-      returnURL: origin === null ? null : buildSignInReturnURL(origin),
+      returnURL,
     },
   });
 
@@ -186,6 +189,7 @@ export function buildNixieFeatures(
       ...places.lists,
       '@assistant': (wired, place) => mail.isOwnAddress(wired, place),
     },
+    placeKinds: TASK_PLACE_KINDS,
     cardOffers: places.readOffers,
     suggest: ruleSettings.suggest,
     laterTimes: ruleSettings.laterTimes,
@@ -214,6 +218,17 @@ export function buildNixieFeatures(
       : createRequestCopies({ ...parts.requestCopies, scrubText: secretsService.scrubText });
 
   const modelChoice = buildNixieModels(parts.model ?? null, requestCopies, parts.keyWarnDays);
+
+  const mcp = createMCP({
+    usableBy: ['you', 'conversation', 'tasks'],
+    clock: parts.clock,
+    news: { threadID: CONVERSATION_THREAD_ID },
+    returnURL,
+    settings: parts.mcp ?? {},
+    localOrigins: (parts.networkSettings?.localOrigins ?? []).filter(
+      (local) => parts.toolServerOrigins?.includes(local) !== true,
+    ),
+  });
 
   const spending = createSpending({
     tools: PAID_TOOLS,
@@ -409,6 +424,7 @@ export function buildNixieFeatures(
       places.feature,
       texts.feature,
       modelChoice.feature,
+      mcp.feature,
       spending.feature,
       imaging.feature,
       web.feature,

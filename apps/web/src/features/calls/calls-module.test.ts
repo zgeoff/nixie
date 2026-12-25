@@ -5,6 +5,13 @@ import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { callsModule } from './calls-module.tsx';
 import { buildMockCallsRead } from './test-utils/build-mock-calls-read.ts';
 
+test('it pops up the cards of a call above every page, and those of no other thread', () => {
+  expect([
+    callsModule.popsUpAnywhere?.('calls/call-1'),
+    callsModule.popsUpAnywhere?.('conversation'),
+  ]).toStrictEqual([true, false]);
+});
+
 test.each([
   {
     title: 'a call of this browser',

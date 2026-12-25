@@ -85,6 +85,7 @@ const maxReminderMinutes = 52_560_000;
 const actionProposalSchema = z.strictObject({ proposalID: z.string(), tool: z.string() });
 const deviceSchema = z.strictObject({ name: z.string() });
 const modelSchema = z.enum(['real', 'scripted']);
+const toolServerStateSchema = z.enum(['on', 'off', 'changed']);
 const sentTextSchema = z.strictObject({ to: z.string(), body: z.string() });
 
 // The routes of the program that runs nixie for a check, on this machine or in a preview. The verify
@@ -338,6 +339,15 @@ export const controlRoutes = {
       // pins it as asked, with the default profile unless the script names one
       draw: z.union([drawnSchema, importedSchema]).optional(),
 
+      // a tool of a connected server that the model finds and calls before its reply
+      serverTool: z
+        .strictObject({
+          server: z.string().min(1),
+          tool: z.string().min(1),
+          input: toolInputSchema.optional(),
+        })
+        .optional(),
+
       // a search the model makes with the web search tool before its reply
       webSearch: z.strictObject({ query: z.string().min(1) }).optional(),
 
@@ -422,6 +432,13 @@ export const controlRoutes = {
     path: '/control/update-sandbox-host',
     input: z.strictObject({ state: z.enum(['on', 'off']) }),
     output: z.strictObject({ state: z.enum(['on', 'off']) }),
+  },
+  toolServer: {
+    path: '/control/tool-server',
+
+    // absent, the state stays as it is
+    input: z.strictObject({ state: toolServerStateSchema.optional() }),
+    output: z.strictObject({ url: z.string(), state: toolServerStateSchema }),
   },
   deliverText: {
     path: '/control/deliver-text',

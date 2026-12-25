@@ -450,6 +450,18 @@
       "description": "The fewest minutes between two reminders of one series. 15 by default.",
       "type": ["integer", "null"]
     },
+    "mcp_listing_timeout_seconds": {
+      "description": "How many seconds a tool server may take to list its tools. 10 by default.",
+      "type": ["integer", "null"]
+    },
+    "mcp_result_text_chars": {
+      "description": "The most characters nixie keeps of the text a server's tool answers. 100000 by default.",
+      "type": ["integer", "null"]
+    },
+    "mcp_tool_overrides": {
+      "description": "What you correct of the tools of your servers, by the name of each, such as garden.water.",
+      "type": ["object", "null"]
+    },
     "notice_presence_seconds": {
       "description": "How many seconds after a page was last on screen an alert waits. 120 by default.",
       "type": ["integer", "null"]

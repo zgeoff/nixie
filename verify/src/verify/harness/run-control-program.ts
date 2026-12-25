@@ -1,5 +1,7 @@
-import { rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { createTestCertificate } from '@heynixie/network/test-utils';
 import { startStandInTwilio } from '@heynixie/texts-twilio/test-utils';
 import { ignoreRejection, toSettledResult } from '@zgeoff/std';
 import { createAppClient } from './app-client.ts';
@@ -19,6 +21,7 @@ import { startModelAPI } from './start-model-api.ts';
 import { startPackageRegistry } from './start-package-registry.ts';
 import { startSignInAPI } from './start-sign-in-api.ts';
 import { startSpeechAPI } from './start-speech-api.ts';
+import { startToolServer } from './start-tool-server.ts';
 import { startWebAPI } from './start-web-api.ts';
 import { superviseNixie } from './supervise-nixie.ts';
 import type { ModelKind, RouteHandler } from './types.ts';
@@ -43,6 +46,10 @@ export interface ControlProgramOptions {
   // 0 takes a free port
   readonly nixiePort: number;
   readonly controlPort: number;
+
+  // A store keeps the address of the tool server, so a store that outlives this program needs a port
+  // of its own.
+  readonly toolServerPort: number;
 
   // where the real model answers, or null for the scripted model alone
   readonly realModelURL: string | null;
@@ -69,6 +76,9 @@ export interface ControlProgramOptions {
 
 // less than a proxy waits for an answer
 const logWaitMs = 20_000;
+
+// longer than any target runs
+const CERTIFICATE_DAYS = 365;
 
 // What a command does around the supervisor's next start of nixie.
 interface PlannedRestart {
@@ -114,6 +124,21 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
   });
 
   stack.defer(model.stop);
+
+  // nixie reads the certificate that it trusts from a file, at each of its starts
+  const trust = await mkdtemp(join(tmpdir(), 'nixie-trust-'));
+
+  stack.defer(() => rm(trust, { recursive: true, force: true }));
+
+  const trustPath = join(trust, 'cert.pem');
+
+  const tls = await createTestCertificate(['localhost'], CERTIFICATE_DAYS);
+
+  await writeFile(trustPath, tls.cert);
+
+  const toolServer = startToolServer({ tls, port: options.toolServerPort });
+
+  stack.defer(toolServer.stop);
 
   const time = { readSkippedMs: () => 0 };
 
@@ -176,6 +201,9 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       ...options.env,
       NIXIE_MODEL_BASE_URL: model.url,
       NIXIE_LOCAL_ORIGINS: new URL(model.url).origin,
+      NIXIE_TEST_TOOL_SERVER: toolServer.signedIn,
+      NIXIE_TEST_TOOL_SERVER_ORIGIN: toolServer.origin,
+      NODE_EXTRA_CA_CERTS: trustPath,
     },
     standIns: {
       [CODING_SERVICE_ORIGIN]: coding.url,
@@ -302,6 +330,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
         await nixie.reset(kind);
 
         model.reset(kind);
+        toolServer.update('on');
         signIn?.update('waiting');
         coding.reset();
         mail?.reset();
@@ -344,6 +373,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
     buildControlHandlers({
       nixie,
       model,
+      toolServer,
       texts,
       signIn,
       coding,
