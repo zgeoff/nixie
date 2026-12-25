@@ -1161,12 +1161,12 @@ test('it asks before the assistant sets a reminder that a v1 ask on schedules al
   expect(set).toMatchObject({ kind: 'asked' });
 });
 
-test('it leaves a v1 allow on reads alone as a question, and lists a v1 ask on sends that no ported operation meets', async () => {
+test('it leaves a v1 allow on reads alone as a question, and lists a v1 ask on work at a computer that no ported operation meets', async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture.rules).toIncludeAllMembers([
     { id: 'reads', outcome: 'allow', effects: ['read'] },
-    { id: 'ask-sends', outcome: 'ask', effects: ['send'] },
+    { id: 'ask-computer', outcome: 'ask', effects: ['computer_run'] },
   ]);
 
   invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
@@ -1178,7 +1178,7 @@ test('it leaves a v1 allow on reads alone as a question, and lists a v1 ask on s
     unrepresentable: rules?.unrepresentable.map((item) => item.what),
   }).toStrictEqual({
     pending: ['v1 rule reads'],
-    unrepresentable: ['v1 rule ask-sends'],
+    unrepresentable: ['v1 rule ask-computer'],
   });
 });
 
@@ -1217,7 +1217,7 @@ test.each([
     'an allow on schedules keeps every tool that only schedules, and leaves out the ones that create or stop a task, which do more than schedule',
     'allow' as const,
     'schedule',
-    ['reminders.cancel', 'reminders.set'],
+    ['threads.stop-wait', 'reminders.cancel', 'reminders.set'],
   ],
   [
     'a deny on policy_widen holds a proposal of places and tasks.create',
@@ -1236,7 +1236,16 @@ test.each([
     'deny' as const,
     'write',
     [
+      'google.calendar-cancel-event',
+      'google.calendar-invite',
+      'google.calendar-change-event',
+      'google.calendar-create-event',
+      'google.drive-change',
+      'google.drive-create',
       'code.send-file',
+      'google.mail-draft',
+      'google.mail-label',
+      'threads.wait',
       'notebook.edit',
       'notebook.link',
       'notebook.retire',
@@ -1254,10 +1263,38 @@ test.each([
     ],
   ],
   [
+    'a deny on sends holds every mail that goes out, and every change of an event, since one operation invites guests too',
+    'deny' as const,
+    'send',
+    [
+      'google.calendar-cancel-event',
+      'google.calendar-invite',
+      'google.calendar-change-event',
+      'google.calendar-create-event',
+      'google.mail-send',
+    ],
+  ],
+  [
+    'an allow on sends keeps an answer to an invitation and the mails, and leaves out the changes of an event, which v1 split in two',
+    'allow' as const,
+    'send',
+    ['google.calendar-invite', 'google.mail-send'],
+  ],
+  [
     'a deny on reads holds a notebook listing too, since v1 notebook.find listed notes',
     'deny' as const,
     'read',
     [
+      'google.calendar-list',
+      'google.calendar-list-events',
+      'google.calendar-read-event',
+      'google.list-accounts',
+      'google.drive-read',
+      'google.drive-search',
+      'google.mail-read',
+      'google.mail-read-attachment',
+      'google.mail-search',
+      'threads.list-waits',
       'files.look',
       'memory.recall',
       'notebook.find',
@@ -1278,6 +1315,16 @@ test.each([
     'allow' as const,
     'read',
     [
+      'google.calendar-list',
+      'google.calendar-list-events',
+      'google.calendar-read-event',
+      'google.list-accounts',
+      'google.drive-read',
+      'google.drive-search',
+      'google.mail-read',
+      'google.mail-read-attachment',
+      'google.mail-search',
+      'threads.list-waits',
       'files.look',
       'memory.recall',
       'notebook.find',
@@ -1492,8 +1539,10 @@ test('#convertV1Rules holds no memory restore for a v1 deny that names memory to
   ]);
 });
 
-test('#convertV1Rules lists a deny on send as matching nothing, since no installed operation does what a v1 tool with it did', () => {
-  const source = buildMockV1RuleSource([{ id: 'coarse', outcome: 'deny', effects: ['send'] }]);
+test('#convertV1Rules lists a deny on computer_run as matching nothing, since no installed operation does what a v1 tool with it did', () => {
+  const source = buildMockV1RuleSource([
+    { id: 'coarse', outcome: 'deny', effects: ['computer_run'] },
+  ]);
 
   const conversion = convertV1Rules(source, {
     taskIDs: new Map(),
@@ -1566,6 +1615,47 @@ test("it maps v1's note history tool, by its v1 name and its SDK name, to the ta
   }).toStrictEqual({ v1Name: 'notebook_versions', sdkName: 'notebook_versions' });
 });
 
+test("it keeps each of v1's Google tools in a task, under the name of the task tool that does its work", () => {
+  const taskTools = buildListedNixie().built.assistant.listTaskTools();
+  const renames = collectToolRenames(V1_TOOL_NAMES, taskTools);
+
+  const google = Object.fromEntries(
+    Object.entries(renames).filter(([name]) =>
+      /^(?:gmail|calendar|drive|connection)\./u.test(name),
+    ),
+  );
+
+  expect(google).toStrictEqual({
+    'connection.list': 'google_list_accounts',
+    'gmail.search': 'gmail_search',
+    'gmail.read': 'gmail_read',
+    'gmail.read_attachment': 'gmail_read_attachment',
+    'gmail.label': 'gmail_label',
+    'gmail.draft': 'gmail_draft',
+    'gmail.send': 'gmail_send',
+    'gmail.reply': 'gmail_reply',
+    'gmail.send_draft': 'gmail_send_draft',
+    'gmail.wake_set': 'triggers_set',
+    'gmail.wake_list': 'triggers_list',
+    'gmail.wake_cancel': 'triggers_stop',
+    'calendar.list_calendars': 'calendar_list_calendars',
+    'calendar.list_events': 'calendar_list_events',
+    'calendar.read_event': 'calendar_read_event',
+    'calendar.create_event': 'calendar_create_event',
+    'calendar.create_event_with_guests': 'calendar_create_event',
+    'calendar.change_event': 'calendar_change_event',
+    'calendar.change_event_with_guests': 'calendar_change_event',
+    'calendar.cancel_event': 'calendar_cancel_event',
+    'calendar.cancel_event_with_guests': 'calendar_cancel_event',
+    'calendar.respond': 'calendar_respond',
+    'drive.search': 'drive_search',
+    'drive.read': 'drive_read',
+    'drive.create': 'drive_create',
+    'drive.change': 'drive_change',
+    'drive.trash': 'drive_trash',
+  });
+});
+
 test('it lists v1 effects only for v1 tools whose work an installed operation does', () => {
   const installed = collectInstalledEffects(buildListedNixie().plan);
 
@@ -1606,9 +1696,12 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     ),
   );
 
-  expect(
-    [...installed.keys()].filter((operation) => !held.has(operation)).toSorted(),
-  ).toStrictEqual([
+  // A hold takes an operation on any one of its effects, such as each way to send a mail on one.
+  const free = [...installed]
+    .filter(([, own]) => !own.some((effect) => held.has(effect)))
+    .map(([operation]) => operation);
+
+  expect(free.toSorted()).toStrictEqual([
     'agent.interrupt',
     'agent.read-results',
     'agent.transcript',
@@ -1638,6 +1731,14 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'files.list',
     'files.open',
     'files.upload',
+    'google.connect',
+    'google.forget-account',
+    'google.read-setup',
+    'google.read-status',
+    'google.remove-client',
+    'google.set-client',
+    'google.turn-off',
+    'google.turn-on',
     'health.read',
     'instructions.change',
     'instructions.read',
@@ -1694,11 +1795,8 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'tasks.post',
     'tasks.raise-limits',
     'tasks.set-limits',
-    'threads.list-waits',
     'threads.read',
     'threads.read-restored',
-    'threads.stop-wait',
-    'threads.wait',
     'vault.add-lock-copy',
     'vault.read-lock',
     'vault.replace-recovery-copy',
