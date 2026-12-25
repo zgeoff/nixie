@@ -114,7 +114,16 @@ async function setupTest(
     renderOutsideText: (text) => text,
   });
 
-  const instructing = instructions();
+  const instructing = instructions({
+    isOwner: (actor) => actor.id === 'owner',
+    prompts: {
+      compaction: {
+        values: ['summary.words'],
+        parts: { instruction: 'Sum up in {{ summary.words }} words.', safety: 'Copy no order.' },
+        template: '{{ parts.instruction }}\n{{ parts.safety }}',
+      },
+    },
+  });
 
   const testHost = await startTestHost({
     features: [skilling.feature, instructing.feature],
@@ -205,7 +214,7 @@ async function setupTest(
               readListed: () => Promise.resolve('all'),
               renderOutsideText: (text) => text,
             }).feature,
-            instructions().feature,
+            instructions({ isOwner: (actor) => actor.id === installed.owner.id }).feature,
           ],
           services: [],
         }),
@@ -419,10 +428,10 @@ test("it converts the owner's persona, session override and listed skill through
 
   ctx.writeDefinitions({
     'nixie.yaml':
-      'format: 4\nskills: [garden, weather:forecast]\nprompts:\n  session:\n    output: prompts/output.md\n  compaction:\n    summary: prompts/summary.md\n',
+      'format: 4\nskills: [garden, weather:forecast]\nprompts:\n  session:\n    output: prompts/output.md\n  compaction:\n    instruction: prompts/summary.md\n    summary: prompts/summary.md\n',
     'persona.md': 'You are Wren, a calm helper.\n',
     'prompts/output.md': 'Reply to {{ owner.name }} in one short paragraph.\n',
-    'prompts/summary.md': 'Summarise briefly.\n',
+    'prompts/summary.md': 'Sum up in {{ summary.words }} short words.\n',
     'skills/garden/SKILL.md':
       '---\nname: garden\ndescription: Plans a bed.\ncovered-tools: [notebook.write, wallet.pay]\n---\nWater.\n',
     'skills/orchard/SKILL.md': '---\nname: orchard\ndescription: Prunes trees.\n---\nPrune.\n',
@@ -440,18 +449,20 @@ test("it converts the owner's persona, session override and listed skill through
     features: [],
   });
 
-  expect({ report, listed, rendered }).toStrictEqual({
+  const summary = ctx.instructing.render('compaction', { 'summary.words': '90' });
+
+  expect({ report, listed, rendered, summary }).toStrictEqual({
     report: {
       applied: [
         { what: 'persona', detail: 'converted' },
-        { what: 'prompt session', detail: 'converted' },
+        { what: 'prompt session output', detail: 'converted' },
+        { what: 'prompt compaction instruction', detail: 'converted' },
         { what: 'skill garden', detail: 'converted' },
         { what: 'skill orchard', detail: 'converted' },
         { what: 'skill orchard switched off', detail: 'converted' },
       ],
       pending: [],
       unrepresentable: [
-        { what: 'prompt compaction', detail: 'this release has no compaction prompt to override' },
         {
           what: 'skill weather:forecast',
           detail: 'it came with a v1 feature, and this release has no such skill',
@@ -460,6 +471,7 @@ test("it converts the owner's persona, session override and listed skill through
           what: 'skill garden covered tool wallet.pay',
           detail: 'this release has no tool for it, so the skill shows before no call of it',
         },
+        { what: 'prompt compaction summary', detail: expect.stringMatching(/no such part/u) },
       ],
     },
     listed: {
@@ -498,6 +510,7 @@ test("it converts the owner's persona, session override and listed skill through
     rendered: expect.stringMatching(
       /^You are Wren, a calm helper\.\n\nReply to Robin in one short paragraph\./u,
     ),
+    summary: 'Sum up in 90 short words.\nCopy no order.',
   });
 });
 

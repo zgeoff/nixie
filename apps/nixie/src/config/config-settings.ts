@@ -186,6 +186,27 @@ export const CONFIG_SETTINGS = {
     shape: 'integer',
     about: 'How many days a card for a change of the prompt waits for you before it lapses.',
   },
+  NIXIE_PASSKEY_WINDOW_MINUTES: {
+    shape: 'integer',
+    about: 'How many minutes one passkey tap counts for. 10 by default.',
+  },
+  NIXIE_NOTEBOOK_MAX_NOTES: {
+    shape: 'integer',
+    about: 'How many notes the notebook holds. 250 by default.',
+  },
+  NIXIE_NOTEBOOK_NOTE_CHARS: {
+    shape: 'integer',
+    about: 'The most characters that one note holds. 50000 by default.',
+  },
+  NIXIE_DISPLAY_CURRENCY: {
+    shape: 'text',
+    about: 'The code of a second currency that nixie shows amounts in, such as EUR.',
+  },
+  NIXIE_RATES_URL: {
+    shape: 'text',
+    about:
+      'The address that the exchange rates come from. https://api.frankfurter.dev/v1 by default.',
+  },
   NIXIE_REMINDERS_MIN_GAP_MINUTES: {
     shape: 'integer',
     about: 'The fewest minutes between two reminders of one series. 15 by default.',

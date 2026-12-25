@@ -280,7 +280,7 @@ test('it takes how long each kind of question waits from the settings', async ()
 
   expect(limits).toMatchObject({
     action: 4,
-    byOperation: { 'skills.write': 10, 'rules.change': 11, 'instructions.change': 12 },
+    byOperation: { 'skills.write': 10, 'rules.change': 11, 'instructions.edit': 12 },
   });
 });
 

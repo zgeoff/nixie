@@ -54,7 +54,7 @@ export const DEVICES_STORY: StoryPart = {
     await nixie.actOn(laptop.sessionID, 'devices.sign-out', {});
     await nixie.act('devices.revoke', { sessionID: phone.sessionID });
 
-    await nixie.act('devices.rename', {
+    await nixie.actAs('host', 'devices.rename', {
       sessionID: tablet.sessionID,
       deviceName: 'Cold frame tablet',
     });

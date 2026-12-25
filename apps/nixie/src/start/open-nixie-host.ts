@@ -30,6 +30,8 @@ import type { Store } from '@heynixie/storage';
 import { toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
+import { logPromptsWithoutSafety } from '../loop/log-prompts-without-safety.ts';
+import { logUnusedPrompts } from '../loop/log-unused-prompts.ts';
 import type { Nixie } from './assemble-nixie.ts';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
@@ -106,8 +108,7 @@ export interface NixieHost {
   readonly health: Pick<Health, 'status' | 'readReport'>;
 
   // The host commands', which issue a sign-in code while nobody is signed in, sign every device out,
-  // export the log, ask for a backup, read and answer what the rules hold, and pause nixie or steer a
-  // task.
+  // export the log, ask for a backup, and run the operations that a host command names.
   readonly hostCommands: Capability<
     Pick<NixieOperations, HostCommandOperation | 'backups.stage' | (typeof HOST_ACTIONS)[number]>
   >;
@@ -276,6 +277,14 @@ async function startNixie(
   }
 
   const host = started.host;
+
+  logPromptsWithoutSafety(
+    nixie.built.log,
+    nixie.built.assistant.instructions.readPromptsWithoutSafety(),
+  );
+
+  logUnusedPrompts(nixie.built.log, nixie.built.assistant.instructions.readUnusedPrompts());
+
   const actors = installation.actors;
   const capabilities = nixie.capabilities;
   const copies = nixie.built.modelChoice.copies;

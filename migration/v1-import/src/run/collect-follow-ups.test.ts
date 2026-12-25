@@ -23,13 +23,13 @@ test('#collectFollowUps asks to pair again when v1 sign-in tables hold rows', ()
   expect(
     collectFollowUps([
       { table: 'identities', rows: 2, class: 'not-supported', feature: 'sign-in' },
-      { table: 'passkeys', rows: 1, class: 'not-supported', feature: 'sign-in' },
+      { table: 'push_subscriptions', rows: 1, class: 'not-supported', feature: 'sign-in' },
       { table: 'refusals', rows: 0, class: 'not-supported', feature: 'sign-in' },
     ]).slice(3),
   ).toStrictEqual([
     {
       kind: 'pair-again',
-      tables: ['identities', 'passkeys'],
+      tables: ['identities', 'push_subscriptions'],
       detail: expect.stringContaining('Pair each device again'),
     },
   ]);

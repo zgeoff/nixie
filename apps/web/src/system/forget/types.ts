@@ -6,5 +6,7 @@ export interface ForgetPlan {
 
   // the name of each module that failed or took too long
   readonly unchecked: readonly string[];
-  readonly call: ForgetCall;
+
+  // null when two modules each gave an action to run
+  readonly call: ForgetCall | null;
 }

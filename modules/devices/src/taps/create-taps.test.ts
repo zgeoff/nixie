@@ -254,6 +254,32 @@ test('it opens a window of 10 minutes once the act was done, in that browser alo
   });
 });
 
+test('it opens a window of as many minutes as the distribution gives', async () => {
+  const host = await startPasskeyHost('https://nixie.example', { passkeyWindowMinutes: 2 });
+  const laptop = await host.signIn('Laptop');
+  const passkey = await host.addPasskey(laptop);
+
+  const purpose = { kind: 'act', operation: 'garden.sow', inputDigest: 'digest-1' } as const;
+
+  const asked = await host.ask(laptop, purpose);
+  const evidence = await passkey.authenticator.assert(asked);
+  const tap = await host.device().taps.verify({ sessionID: laptop, purpose, evidence });
+
+  invariant(tap.kind === 'tapped', 'the passkey answers');
+
+  await tap.settle(true);
+
+  host.clock.advance(120_000 - 1);
+
+  const lastMoment = await host.device().taps.readWindow(laptop);
+
+  host.clock.advance(1);
+
+  const after = await host.device().taps.readWindow(laptop);
+
+  expect({ isOpen: lastMoment !== null, after }).toStrictEqual({ isOpen: true, after: null });
+});
+
 test('it opens no window for an act that was not newly done', async () => {
   const ctx = await setupTest();
   const evidence = await ctx.answer();

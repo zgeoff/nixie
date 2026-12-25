@@ -232,6 +232,26 @@
       "description": "How many days a card for a change of the prompt waits for you before it lapses.",
       "type": ["integer", "null"]
     },
+    "passkey_window_minutes": {
+      "description": "How many minutes one passkey tap counts for. 10 by default.",
+      "type": ["integer", "null"]
+    },
+    "notebook_max_notes": {
+      "description": "How many notes the notebook holds. 250 by default.",
+      "type": ["integer", "null"]
+    },
+    "notebook_note_chars": {
+      "description": "The most characters that one note holds. 50000 by default.",
+      "type": ["integer", "null"]
+    },
+    "display_currency": {
+      "description": "The code of a second currency that nixie shows amounts in, such as EUR.",
+      "type": ["string", "null"]
+    },
+    "rates_url": {
+      "description": "The address that the exchange rates come from. https://api.frankfurter.dev/v1 by default.",
+      "type": ["string", "null"]
+    },
     "reminders_min_gap_minutes": {
       "description": "The fewest minutes between two reminders of one series. 15 by default.",
       "type": ["integer", "null"]

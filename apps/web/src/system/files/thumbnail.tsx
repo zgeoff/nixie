@@ -11,6 +11,9 @@ export interface ThumbnailProps {
 
   // the name of the picture, for whoever can't see it
   readonly alt: string;
+
+  // puts the picture in something, such as a button, once there is a picture
+  readonly wrapPicture?: (picture: ReactNode) => ReactNode;
 }
 
 const frame = css({
@@ -49,10 +52,11 @@ export function Thumbnail(props: ThumbnailProps): ReactNode {
   }
 
   const waiting = read.isError || read.data?.kind === 'refused' ? 'Unavailable' : 'Loading…';
+  const shown = url === null ? null : <img alt={props.alt} className={picture} src={url} />;
 
   return (
     <span className={frame} ref={ref}>
-      {url === null ? waiting : <img alt={props.alt} className={picture} src={url} />}
+      {shown === null ? waiting : (props.wrapPicture?.(shown) ?? shown)}
     </span>
   );
 }
