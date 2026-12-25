@@ -1,5 +1,6 @@
 import type { JsonObject } from '@heynixie/kernel';
 import { z } from 'zod';
+import { NAMELESS_TOOL } from '../constants.ts';
 import { jsonObjectSchema } from '../schema/json-object-schema.ts';
 import { ServerFaultError } from '../server-fault-error.ts';
 import type { LeftOutTool, ListedTool, Listing } from '../types.ts';
@@ -127,6 +128,7 @@ function parseTool(serverName: string, listed: JsonObject, taken: ReadonlySet<st
       description: words === '' ? 'The server says nothing about this tool.' : words,
       inputSchema: inputForm,
       outputSchema: outputForm,
+      hints: listed['annotations'] ?? null,
 
       // A tool with no hint counts as one that changes things and can't be undone.
       isReadOnly,
@@ -145,5 +147,5 @@ const MAX_SHOWN_NAME_CHARS = 128;
 function toShownName(name: unknown): string {
   return typeof name === 'string' && name.trim() !== ''
     ? name.slice(0, MAX_SHOWN_NAME_CHARS).toWellFormed()
-    : 'a tool with no name';
+    : NAMELESS_TOOL;
 }

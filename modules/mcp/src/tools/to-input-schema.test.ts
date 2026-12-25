@@ -19,13 +19,16 @@ test('it checks a call against the form, and shows the form as the server gave i
   }).toStrictEqual({ fits: true, misses: false, shown: expect.objectContaining(form) });
 });
 
-test("it leaves a server's pattern for the server to check, because one can keep nixie busy for good", () => {
+test.each([
+  ['fits', 'pear', true],
+  ['breaks', 'plum tree 3', false],
+])('it checks an argument that %s the pattern of its form', (_name, name, fits) => {
   const schema = toInputSchema({
     type: 'object',
-    properties: { name: { type: 'string', pattern: '^(a+)+$' } },
+    properties: { name: { type: 'string', pattern: '^[a-z]+$' } },
   });
 
-  expect(schema?.safeParse({ name: `${'a'.repeat(60)}!` }).success).toBe(true);
+  expect(schema?.safeParse({ name }).success).toBe(fits);
 });
 
 test('it takes an example that looks like a reference, because no check reads it', () => {
@@ -56,6 +59,10 @@ test.each([
   [
     'a form with a type that does not exist',
     { type: 'object', properties: { row: { type: 'tree' } } },
+  ],
+  [
+    'a form with a pattern that does not work',
+    { type: 'object', properties: { row: { type: 'string', pattern: '(' } } },
   ],
 ])('it returns null for %s', (_name, form) => {
   expect(toInputSchema(form)).toBeNull();

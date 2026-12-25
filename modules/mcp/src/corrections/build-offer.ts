@@ -53,13 +53,14 @@ export function buildOffer(
 
 function correctTool(tool: ListedTool, correction: OfferedTool['correction']): OfferedTool {
   if (correction === null) {
-    return { ...tool, correction };
+    return { ...tool, listedInput: tool.inputSchema, correction };
   }
 
   const key = correction.repeatKey;
 
   return {
     ...tool,
+    listedInput: tool.inputSchema,
     inputSchema: key === null ? tool.inputSchema : omitArgument(tool.inputSchema, key),
     isReadOnly: !correction.changesData,
     isUndoable: correction.isUndoable,

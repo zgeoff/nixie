@@ -37,6 +37,11 @@ test.each([
   ['a keyword that nixie cannot check', { not: { type: 'string' } }],
   ['an argument that must go in a header', { type: 'string', 'x-mcp-header': 'Row' }],
   ['a form that is no form', 'string'],
+  ['a type that is no type', { type: 'tree' }],
+  ['a required argument that is no list', { type: 'object', required: 'bed' }],
+  ['a limit that is no number', { type: 'integer', minimum: '1' }],
+  ['words to choose from that are no list', { enum: 'pear' }],
+  ['a pattern that is no text', { type: 'string', pattern: 7 }],
 ])('it refuses a form with %s inside it', (_name, inner) => {
   expect(buildToolForm({ type: 'object', properties: { row: inner } })).toBeNull();
 });

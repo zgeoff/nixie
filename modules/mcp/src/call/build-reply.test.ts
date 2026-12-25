@@ -66,6 +66,34 @@ test('it gives each picture by the type of its bytes, and counts every other par
   });
 });
 
+test('it counts a part in a form of its own, and reads the rest', () => {
+  const ctx = setupTest();
+
+  const reply = buildReply(
+    { content: [{ type: 'text', text: 'one' }, { type: 'chart', data: { rows: 3 } }, 'loose'] },
+    ctx.plain,
+  );
+
+  expect(reply).toMatchObject({ kind: 'done', text: 'one', leftOut: 2 });
+});
+
+test('it counts each part beside the data that is neither words nor a picture', () => {
+  const ctx = setupTest();
+
+  const reply = buildReply(
+    {
+      content: [
+        { type: 'text', text: 'three' },
+        { type: 'audio', data: 'x' },
+      ],
+      structuredContent: { count: 3 },
+    },
+    ctx.counting,
+  );
+
+  expect(reply).toMatchObject({ kind: 'done', data: { count: 3 }, leftOut: 1 });
+});
+
 test('it gives every picture of an answer that holds many', () => {
   const ctx = setupTest();
   const image = { type: 'image', data: ctx.picture.toBase64() };

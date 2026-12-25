@@ -92,7 +92,9 @@ async function* readEvents(body: ReadableStream<Uint8Array>): AsyncIterable<stri
       endsInReturn = decoded.endsWith('\r');
     }
 
-    const lines = (rest + text).split(/\r\n|\n|\r/u);
+    // Only the new text is searched, so a long line in many small parts stays quick to read.
+    const [first = '', ...others] = text.split(/\r\n|\n|\r/u);
+    const lines = [rest + first, ...others];
 
     rest = lines.pop() ?? '';
 

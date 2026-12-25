@@ -1,4 +1,6 @@
 import type { JsonObject, JsonValue } from '@heynixie/kernel';
+import { z } from 'zod';
+import { FORMS, FORM_MAPS } from './constants.ts';
 
 // Keywords that nixie can't check an input against, and the one that asks for an argument to be
 // sent in a header too, which nixie doesn't do.
@@ -19,45 +21,36 @@ const REFUSED: ReadonlySet<string> = new Set([
   'x-mcp-header',
 ]);
 
-// Keywords whose value maps names to forms.
-const FORM_MAPS: ReadonlySet<string> = new Set(['properties', '$defs', 'definitions']);
+const typeName = z.enum(['array', 'boolean', 'integer', 'null', 'number', 'object', 'string']);
 
-// Keywords whose value is a form, or a list of forms.
-const FORMS: ReadonlySet<string> = new Set([
-  'items',
-  'prefixItems',
-  'additionalProperties',
-  'anyOf',
-  'oneOf',
-  'allOf',
-]);
-
-const KEPT: ReadonlySet<string> = new Set([
-  '$schema',
-  '$ref',
-  'type',
-  'title',
-  'description',
-  'enum',
-  'const',
-  'default',
-  'examples',
-  'format',
-  'pattern',
-  'required',
-  'minLength',
-  'maxLength',
-  'minItems',
-  'maxItems',
-  'uniqueItems',
-  'minProperties',
-  'maxProperties',
-  'minimum',
-  'maximum',
-  'exclusiveMinimum',
-  'exclusiveMaximum',
-  'multipleOf',
-]);
+// The other keywords that nixie knows, with what each may hold. A value of another type would make the
+// model's provider refuse every tool of the turn.
+const KEPT: Readonly<Record<string, z.ZodType>> = {
+  $schema: z.unknown(),
+  $ref: z.string(),
+  type: z.union([typeName, z.array(typeName)]),
+  title: z.unknown(),
+  description: z.unknown(),
+  enum: z.array(z.unknown()),
+  const: z.unknown(),
+  default: z.unknown(),
+  examples: z.unknown(),
+  format: z.string(),
+  pattern: z.string(),
+  required: z.array(z.string()),
+  minLength: z.number(),
+  maxLength: z.number(),
+  minItems: z.number(),
+  maxItems: z.number(),
+  uniqueItems: z.boolean(),
+  minProperties: z.number(),
+  maxProperties: z.number(),
+  minimum: z.number(),
+  maximum: z.number(),
+  exclusiveMinimum: z.number(),
+  exclusiveMaximum: z.number(),
+  multipleOf: z.number(),
+};
 
 // A server's form for a tool's input, with only the keywords nixie knows. Any other says nothing
 // about the input, and one such as field would pass for a mark of nixie's own. Null for a form that
@@ -73,7 +66,7 @@ export function buildToolForm(
       return null;
     }
 
-    const isKept = KEPT.has(key) || FORMS.has(key) || FORM_MAPS.has(key);
+    const isKept = Object.hasOwn(KEPT, key) || FORMS.has(key) || FORM_MAPS.has(key);
 
     if (!isKept || omitted.has(key)) {
       continue;
@@ -97,8 +90,10 @@ interface Kept {
 }
 
 function buildKeyword(key: string, value: JsonValue, omitted: ReadonlySet<string>): Kept | null {
-  if (KEPT.has(key)) {
-    return { value };
+  const plain = Object.hasOwn(KEPT, key) ? KEPT[key] : undefined;
+
+  if (plain !== undefined) {
+    return plain.safeParse(value).success ? { value } : null;
   }
 
   if (FORM_MAPS.has(key)) {

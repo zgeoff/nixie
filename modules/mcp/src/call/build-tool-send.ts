@@ -54,13 +54,20 @@ export function buildToolSend(
     timeLimitMs: CALL_LIMIT_MS + 5000,
     attempt: (intent, context) =>
       withCallLimit(parts, context.signal, async (signal) => {
-        const current = await readCallable(parts, { server, tool, intent, context, signal });
+        const asked = { server, tool, intent, context, signal };
+
+        const current = await readCallable(parts, asked);
 
         const reply = await sendCall(parts, {
           ...current,
           input: buildSentInput(current.tool, intent.input, context.key),
           network: context.network,
           signal,
+
+          // The tool can change while a handshake is under way.
+          checkAgain: () => {
+            resolveCallable(parts, asked);
+          },
         });
 
         return stageReply(parts.files, tool.name, reply, context);
@@ -120,18 +127,25 @@ interface CallAttempt extends Callable {
 }
 
 // The tool as it stands, once a call may go to it. The server is listed first when no listing worked since
-// nixie started, so no call goes to a tool that changed while nixie was off. It throws when the call may
-// not leave, and nothing left by then.
+// nixie started, so no call goes to a tool that changed while nixie was off.
 async function readCallable(parts: CallParts, asked: CallAttempt): Promise<Callable> {
-  const intent = asked.intent;
-  const server = asked.server;
-
-  const isListed = await parts.waitForListing(server.id, asked.signal);
+  const isListed = await parts.waitForListing(asked.server.id, asked.signal);
 
   if (!isListed) {
-    throw buildUnsentError(`${server.name} took too long to list its tools`);
+    throw buildUnsentError(`${asked.server.name} took too long to list its tools`);
   }
 
+  return resolveCallable(parts, asked);
+}
+
+function buildUnsentError(reason: string): SendRefusedError {
+  return new SendRefusedError(reason, { changed: 'nothing' });
+}
+
+// It throws when the call may not leave, and nothing left by then.
+function resolveCallable(parts: CallParts, asked: CallAttempt): Callable {
+  const intent = asked.intent;
+  const server = asked.server;
   const trouble = parts.findTrouble(server.id);
 
   if (trouble !== null) {
@@ -181,10 +195,6 @@ async function readCallable(parts: CallParts, asked: CallAttempt): Promise<Calla
   return found;
 }
 
-function buildUnsentError(reason: string): SendRefusedError {
-  return new SendRefusedError(reason, { changed: 'nothing' });
-}
-
 function findCallable(parts: CallParts, serverID: string, name: string): Callable | null {
   const server = parts.findServer(serverID);
 
@@ -198,6 +208,9 @@ interface OutgoingCall extends Callable {
   readonly input: JsonObject;
   readonly network: FeatureNetwork;
   readonly signal: AbortSignal;
+
+  // Throws when the call may leave no more. It runs last before the call leaves.
+  readonly checkAgain?: () => void;
 }
 
 function sendCall(parts: CallParts, call: OutgoingCall): Promise<DoneReply> {
@@ -211,6 +224,7 @@ function sendCall(parts: CallParts, call: OutgoingCall): Promise<DoneReply> {
     data: tool.outputSchema === null ? null : toOutputSchema(tool.outputSchema),
     textChars: parts.textChars,
     signal: call.signal,
+    ...(call.checkAgain === undefined ? {} : { checkAgain: call.checkAgain }),
   });
 }
 
@@ -275,11 +289,15 @@ interface AskedCheck {
 // Asks the tool that the user's correction names whether a lost call arrived.
 async function probeCall(parts: CallParts, asked: AskedCheck): Promise<ProbeResult<SentReply>> {
   const server = asked.server;
+
+  const isListed = await parts.waitForListing(server.id, asked.signal);
+
   const current = findCallable(parts, server.id, asked.tool);
   const reader = findCallable(parts, server.id, asked.check.slice(server.name.length + 1));
 
   // What the check would say of a tool that changed since proves nothing.
   if (
+    !isListed ||
     current === null ||
     reader === null ||
     !isAllowed(parts, asked.intent, buildToolVersion(current.server, current.tool)) ||

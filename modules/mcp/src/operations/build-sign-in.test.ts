@@ -313,6 +313,35 @@ test.each([
 });
 
 test.each([
+  ['the server names a site', { server: { authorization_servers: ['https://model.example'] } }],
+  ['the site hands out its tokens', { site: { token_endpoint: 'https://model.example/token' } }],
+  ['the site ends a sign-in', { site: { revocation_endpoint: 'https://model.example/end' } }],
+])(
+  "it takes no site when %s on nixie's own machine, and sends nothing there",
+  async (_name, options) => {
+    const ctx = await setupTest({
+      ...options,
+      mcp: { localOrigins: ['https://model.example'] },
+    });
+
+    await ctx.connect();
+
+    const found = await ctx.find();
+
+    expect({ found, asked: ctx.asked }).toMatchObject({
+      found: {
+        kind: 'sent',
+        outcome: {
+          kind: 'failed',
+          reason: "the sign-in site model.example is on nixie's own machine",
+        },
+      },
+      asked: expect.not.arrayContaining([expect.stringContaining('model.example')]),
+    });
+  },
+);
+
+test.each([
   [
     'the server writes its address with a slash at the end',
     {

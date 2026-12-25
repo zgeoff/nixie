@@ -1,4 +1,4 @@
-import type { ActionID, FeatureNetwork, SealedSecret } from '@heynixie/kernel';
+import type { ActionID, FeatureNetwork, JsonObject, SealedSecret } from '@heynixie/kernel';
 import type { SignInHandle } from '@heynixie/secrets';
 import type { z } from 'zod';
 import type { toolOverridesSchema } from './corrections/tool-overrides-schema.ts';
@@ -45,7 +45,13 @@ export type ToolCorrections = z.output<typeof toolOverridesSchema>;
 export type ToolCorrection = ToolCorrections[string];
 
 // A tool as the assistant gets it, once the user's correction took the place of its hints.
-export type OfferedTool = ListedTool & { readonly correction: ToolCorrection | null };
+export type OfferedTool = ListedTool & {
+  readonly correction: ToolCorrection | null;
+
+  // The input form with each argument that the correction hides, so a change of one is a change of the
+  // tool.
+  readonly listedInput: JsonObject;
+};
 
 export interface Offer {
   readonly tools: readonly OfferedTool[];

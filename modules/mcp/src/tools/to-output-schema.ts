@@ -1,5 +1,6 @@
 import type { JsonObject, JsonValue } from '@heynixie/kernel';
 import { z } from 'zod';
+import { FORMS, FORM_MAPS } from './constants.ts';
 import { toCheckedSchema } from './to-checked-schema.ts';
 
 // The schema that checks the data of an answer against a tool's form, or null when nixie can't build
@@ -53,5 +54,18 @@ function toInlined(value: JsonValue | undefined, parts: JsonObject): JsonValue {
 
   return typeof ref === 'string'
     ? toInlined(parts[ref.slice(ref.lastIndexOf('/') + 1)], parts)
-    : Object.fromEntries(Object.entries(value).map(([key, part]) => [key, toInlined(part, parts)]));
+    : Object.fromEntries(
+        Object.entries(value).map(([key, part]) => [key, toInlinedKeyword(key, part, parts)]),
+      );
+}
+
+function toInlinedKeyword(key: string, value: JsonValue, parts: JsonObject): JsonValue {
+  if (FORM_MAPS.has(key) && isObject(value)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([name, form]) => [name, toInlined(form, parts)]),
+    );
+  }
+
+  // Any other keyword holds plain values, and null is one of them.
+  return FORMS.has(key) ? toInlined(value, parts) : value;
 }

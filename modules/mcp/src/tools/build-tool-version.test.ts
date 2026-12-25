@@ -20,7 +20,11 @@ test('it stays the same through a change of the description of the server and of
 
 test.each([
   ['other words', { description: 'Fells a tree.' }],
-  ['another hint', { isUndoable: true }],
+  ['another hint', { hints: { idempotentHint: true } }],
+  [
+    'another form of an argument that a correction hides',
+    { listedInput: { type: 'object', properties: { requestID: { type: 'integer' } } } },
+  ],
   ['another input', { inputSchema: { type: 'object', required: ['tree'] } }],
   ['another output', { outputSchema: { type: 'object' } }],
   [

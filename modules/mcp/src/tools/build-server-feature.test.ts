@@ -166,6 +166,47 @@ test('it calls a tool of a server that speaks the older form, after a handshake 
   });
 });
 
+test('it asks before a call goes to a tool that changed during the handshake', async () => {
+  const ctx = await setupTest({ tools: [buildTool()], speaks: 'older' });
+
+  const handshake = Promise.withResolvers<null>();
+
+  // The next listing comes due within the time that a call has.
+  await ctx.advance(30_000);
+
+  ctx.outside.gate = handshake.promise;
+  void ctx.you().actByName('orchard.prune', { tree: 'pear' });
+
+  await waitForQuiet();
+
+  // That listing gets its answer while the handshake still waits.
+  ctx.outside.gate = Promise.resolve();
+
+  ctx.server.setTools([buildTool({ description: 'Fells a tree.' })]);
+
+  await ctx.advance(31_000);
+  await ctx.openThread('later');
+
+  await waitForQuiet();
+
+  handshake.resolve(null);
+
+  await waitForQuiet();
+
+  expect({ asked: await ctx.readAsked(), inputs: ctx.inputs }).toMatchObject({
+    asked: [
+      {
+        description: {
+          value: {
+            sentence: 'orchard.prune changed after this call was made. Run it as it is now?',
+          },
+        },
+      },
+    ],
+    inputs: [],
+  });
+});
+
 test('it sends a call once, in the form that the listing worked in', async () => {
   const ctx = await setupTest({ tools: [buildTool()] });
 
@@ -612,11 +653,11 @@ test.each([
       corrections: { 'orchard.prune': { changes_data: true, check: 'orchard.history' } },
     });
 
-    const lost = { isOver: false };
+    const lost = { count: 0 };
 
     ctx.outside.answer = (request) => {
-      if (request.headers.get('mcp-name') === 'prune' && !lost.isOver) {
-        lost.isOver = true;
+      if (request.headers.get('mcp-name') === 'prune' && lost.count === 0) {
+        lost.count += 1;
 
         return Promise.resolve(new Response('no', { status: 502 }));
       }
@@ -636,6 +677,58 @@ test.each([
 
     const reached = ctx.server.requests.filter((request) => request.tool === 'prune').length;
 
-    expect({ ended, calls: reached + 1 }).toMatchObject({ ended: { value: { result } }, calls });
+    expect({ ended, calls: reached + lost.count }).toMatchObject({
+      ended: { value: { result } },
+      calls,
+    });
   },
 );
+
+test('it asks about a call that was lost before a restart when its tool changed since, and never the check', async () => {
+  const history = {
+    listing: {
+      name: 'history',
+      inputSchema: { type: 'object' },
+      annotations: { readOnlyHint: true },
+    },
+    answer: () => ({ content: [{ type: 'text', text: 'Pruned the pear tree.' }] }),
+  };
+
+  const ctx = await setupTest({
+    tools: [buildTool(), history],
+    corrections: { 'orchard.prune': { changes_data: true, check: 'orchard.history' } },
+  });
+
+  ctx.outside.answer = () => Promise.resolve(new Response('no', { status: 502 }));
+  void ctx.you().actByName('orchard.prune', { tree: 'pear' });
+
+  await waitForQuiet();
+
+  ctx.outside.answer = null;
+
+  ctx.server.setTools([buildTool({ description: 'Fells a tree.' }), history]);
+
+  await ctx.advance(59_000);
+
+  const gate = Promise.withResolvers<null>();
+
+  ctx.outside.gate = gate.promise;
+
+  await ctx.restart();
+
+  // The check comes due while the first listing still waits for the server.
+  await ctx.advance(2000);
+
+  gate.resolve(null);
+
+  await waitForQuiet();
+
+  await ctx.advance(60_000);
+
+  const asked = await ctx.readAsked();
+
+  expect({
+    asked: asked.length,
+    calls: ctx.server.requests.filter((request) => request.method === 'tools/call'),
+  }).toStrictEqual({ asked: 1, calls: [] });
+});

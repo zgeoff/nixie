@@ -147,6 +147,15 @@ async function readPending(source: V1Source, options: V1MCPOptions): Promise<Con
         detail:
           "add nixie's return address, which the Servers page shows, to the client that you registered on the server, then sign in on that page",
       })),
+      ...(options.v1ConfigFile === null && names.length > 0
+        ? [
+            {
+              what: 'mcp.description',
+              detail:
+                "v1 kept your description of each server in its config file, and this import had none. Add each on the Servers page, or import again with v1's config file",
+            },
+          ]
+        : []),
       ...(overrides === null
         ? []
         : [

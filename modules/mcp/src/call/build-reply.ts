@@ -53,9 +53,7 @@ export function buildReply(result: unknown, plan: ReplyPlan): ToolReply {
     };
   }
 
-  const texts = parsed.content.flatMap((block) =>
-    block.type === 'text' && block.text !== undefined ? [block.text] : [],
-  );
+  const texts = parsed.content.flatMap((block) => (block.type === 'text' ? [block.text] : []));
 
   if (parsed.isError === true) {
     const words = cutText(texts.join('\n\n'), plan.textChars);
@@ -71,10 +69,11 @@ export function buildReply(result: unknown, plan: ReplyPlan): ToolReply {
     .filter((picture) => picture !== null);
 
   const data = parsed.structuredContent;
+  const leftOut = parsed.content.length - texts.length - pictures.length;
 
   if (plan.data !== null) {
     return data !== undefined && plan.data.safeParse(data).success
-      ? { kind: 'done', text: '', data, pictures, leftOut: 0, isBlank: isBlankData(data) }
+      ? { kind: 'done', text: '', data, pictures, leftOut, isBlank: isBlankData(data) }
       : { kind: 'broken', reason: "the server's data doesn't fit the form that it lists" };
   }
 
@@ -86,16 +85,12 @@ export function buildReply(result: unknown, plan: ReplyPlan): ToolReply {
     kind: 'done',
     text: cutText(body, plan.textChars),
     pictures,
-    leftOut: parsed.content.length - texts.length - pictures.length,
+    leftOut,
     isBlank: lone === undefined ? body.trim() === '' : isBlankData(lone),
   };
 }
 
-function parsePicture(data: string | undefined): Picture | null {
-  if (data === undefined) {
-    return null;
-  }
-
+function parsePicture(data: string): Picture | null {
   // It throws on text that is no base64.
   try {
     const bytes = Uint8Array.fromBase64(data);

@@ -48,13 +48,19 @@ test('it offers each tool as the server lists it when nothing corrects it', () =
         ...buildListedTool({ name: 'order', inputSchema: ctx.seedForm }),
         isReadOnly: true,
         isUndoable: true,
+        listedInput: ctx.seedForm,
         correction: null,
       },
       {
         ...buildListedTool({ name: 'read-log', isReadOnly: true, isUndoable: true }),
+        listedInput: { type: 'object' },
         correction: null,
       },
-      { ...buildListedTool({ name: 'burn' }), correction: null },
+      {
+        ...buildListedTool({ name: 'burn' }),
+        listedInput: { type: 'object' },
+        correction: null,
+      },
     ],
     leftOut: [{ name: 'dig up', reason: 'its name is odd' }],
   });
@@ -72,6 +78,7 @@ test('it takes the word of a correction over every hint, and shows no repeat key
       properties: { email: { type: 'string' } },
       required: ['email'],
     },
+    listedInput: ctx.seedForm,
   });
 
   expect(offer.tools[0]?.inputSchema).not.toHaveProperty('properties.requestID');

@@ -3,9 +3,8 @@ import { z } from 'zod';
 import { buildToolForm } from './build-tool-form.ts';
 import { isBoundedForm } from './is-bounded-form.ts';
 
-// Left to the server. A bad pattern could keep nixie busy for good, a default would put a value there
-// that nobody saw, and an example is no part of the check.
-const UNCHECKED: ReadonlySet<string> = new Set(['pattern', 'default', 'examples']);
+// A default would put a value there that nobody saw, and an example is no part of the check.
+const UNCHECKED: ReadonlySet<string> = new Set(['default', 'examples']);
 
 interface Checked {
   readonly schema: z.ZodType;

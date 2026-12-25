@@ -6,6 +6,9 @@ export const SERVER_SHORT_ID_PREFIX = 'mcp';
 // One subject for each listing that nixie keeps, so that the next one can drop its words.
 export const LISTING_SUBJECT_TYPE = 'mcp.listing';
 
+// What the page calls a tool that the server lists with no name.
+export const NAMELESS_TOOL = 'a tool with no name';
+
 export const MCP_KINDS = {
   connected: 'mcp.connected',
   changed: 'mcp.changed',

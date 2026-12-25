@@ -20,6 +20,9 @@ export interface ToolCall extends ReplyPlan {
   // run it twice.
   readonly protocol: ProtocolForm;
   readonly signal: AbortSignal;
+
+  // Runs once the way to the tool is open, and throws when the call may leave no more.
+  readonly checkAgain?: () => void;
 }
 
 const MAX_REPLY_BYTES = 8 * 1024 * 1024;
@@ -28,6 +31,8 @@ const MAX_REPLY_BYTES = 8 * 1024 * 1024;
 // other error when nobody can tell what became of the call.
 export async function callTool(line: ServerLine, call: ToolCall): Promise<DoneReply> {
   const session = call.protocol === 'older' ? await openCallSession(line, call.signal) : null;
+
+  call.checkAgain?.();
 
   const answer = await sendRequest(line, {
     method: 'tools/call',

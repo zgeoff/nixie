@@ -25,6 +25,7 @@ export function buildListedTool(changed: Partial<ListedTool> = {}): ListedTool {
     description: 'Prunes a tree.',
     inputSchema: { type: 'object' },
     outputSchema: null,
+    hints: null,
     isReadOnly: false,
     isUndoable: false,
     hasOddHints: false,
@@ -34,7 +35,7 @@ export function buildListedTool(changed: Partial<ListedTool> = {}): ListedTool {
 
 // The same tool, as nixie offers it with no correction.
 export function buildOfferedTool(changed: Partial<OfferedTool> = {}): OfferedTool {
-  return { ...buildListedTool(), correction: null, ...changed };
+  return { ...buildListedTool(), listedInput: { type: 'object' }, correction: null, ...changed };
 }
 
 // A way to sign in that nobody has used yet.

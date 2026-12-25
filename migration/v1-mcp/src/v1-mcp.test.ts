@@ -133,14 +133,17 @@ test('it finds a server that the store holds with another address', async () => 
   expect(mismatches.map((mismatch) => mismatch.what)).toStrictEqual(['MCP server orchard']);
 });
 
-test('it lists a sign-in that waits for you for each server that came over', async () => {
+test("it lists what waits for you: a sign-in to each server that came over, and the descriptions when v1's config file was not given", async () => {
   const ctx = await setupTest([{ serverID: 'orchard' }, { serverID: 'time' }]);
 
   const converted = await ctx.importer.convert?.(ctx.source, {
     act: () => Promise.reject(new Error('it acts nothing')),
   });
 
-  expect(converted?.pending.map((item) => item.what)).toStrictEqual(['mcp.sign-in.orchard']);
+  expect(converted?.pending.map((item) => item.what)).toStrictEqual([
+    'mcp.sign-in.orchard',
+    'mcp.description',
+  ]);
 });
 
 test('it prints the corrections that v1 worked by last, in the form of the settings file', async () => {

@@ -27,6 +27,20 @@ test('it checks data against the form, and shows the form with its references fi
   });
 });
 
+test('it shows the values that the form gives to choose from as they are', () => {
+  const properties = {
+    tree: { enum: ['pear', null] },
+    row: { const: null },
+    enum: { type: 'string' },
+  };
+
+  const schema = toOutputSchema({ type: 'object', properties });
+
+  invariant(schema);
+
+  expect(z.toJSONSchema(schema)).toMatchObject({ properties });
+});
+
 test('it returns nothing for a form that points at a part it does not have', () => {
   const schema = toOutputSchema({ type: 'object', properties: { tree: { $ref: '#/$defs/no' } } });
 

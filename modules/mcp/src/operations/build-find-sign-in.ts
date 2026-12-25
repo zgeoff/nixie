@@ -106,8 +106,10 @@ export function buildFindSignIn(
               signal: context.signal,
               reason: 'finding the sign-in site took more than 30 seconds',
             },
-            (signal) =>
-              discoverSite(intent.address, async (url, init) => {
+            async (signal) => {
+              const site = await discoverSite(intent.address, async (url, init) => {
+                checkSiteOrigin(list, url);
+
                 // The rules allowed the server's own place before the attempt began.
                 if (url.origin !== intent.address.origin) {
                   const ruling = await context.checkDestination(url.origin);
@@ -125,7 +127,18 @@ export function buildFindSignIn(
                   maxBytes: MAX_DESCRIPTION_BYTES,
                   signal,
                 });
-              }),
+              });
+
+              for (const url of [
+                site.authorizeURL,
+                site.tokenURL,
+                site.revokeURL ?? site.tokenURL,
+              ]) {
+                checkSiteOrigin(list, new URL(url));
+              }
+
+              return site;
+            },
           ),
         );
 
@@ -143,6 +156,16 @@ export function buildFindSignIn(
       },
     },
   };
+}
+
+// The user let other work reach some addresses on nixie's own machine, and a server must not send
+// nixie to one.
+function checkSiteOrigin(list: Pick<ServerList, 'localOrigins'>, url: URL): void {
+  if (list.localOrigins.has(url.origin)) {
+    throw new SendRefusedError(`the sign-in site ${url.host} is on nixie's own machine`, {
+      changed: 'nothing',
+    });
+  }
 }
 
 async function writeSite(
