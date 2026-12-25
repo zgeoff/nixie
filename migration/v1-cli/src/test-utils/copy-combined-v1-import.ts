@@ -269,7 +269,7 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
       { id: 'no-revoke', outcome: 'deny', tools: ['devices.revoke'] },
       { id: 'no-memory-writes', outcome: 'deny', effects: ['memory_write'] },
       { id: 'ask-schedules', outcome: 'ask', effects: ['schedule'] },
-      { id: 'ask-sends', outcome: 'ask', effects: ['send'] },
+      { id: 'ask-spending', outcome: 'ask', effects: ['spend'] },
       { id: 'reads', outcome: 'allow', effects: ['read'] },
       { id: 'no-health', outcome: 'deny', checks: [{ arg: 'topic', op: 'eq', value: 'Health' }] },
       {
