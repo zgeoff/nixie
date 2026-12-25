@@ -133,16 +133,19 @@ function isCheckPassed(check: ValueCheck, value: unknown, isCovering: boolean): 
     .exhaustive();
 }
 
-// An allow covers the exact text alone, because the operation acts on that. An ask or a deny also
-// catches text that only looks the same, and text in other capitals, which an operation can take as one
-// name.
+// An allow covers the exact value alone, because the operation acts on that. An ask or a deny also
+// catches text that only looks the same, text in other capitals, and a number or a true or false as its
+// text, which an operation can take as one.
 function isSameScalar(
   listed: string | number | boolean,
   value: unknown,
   isCovering: boolean,
 ): boolean {
-  return !isCovering && typeof listed === 'string' && typeof value === 'string'
-    ? toLower(listed) === toLower(value)
+  const isScalar =
+    typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
+
+  return !isCovering && isScalar
+    ? toLower(String(listed)) === toLower(String(value))
     : listed === value;
 }
 
