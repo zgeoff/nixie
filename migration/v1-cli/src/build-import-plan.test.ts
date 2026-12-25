@@ -1293,7 +1293,6 @@ test.each([
     'write',
     [
       'google.calendar-cancel-event',
-      'google.calendar-invite',
       'google.calendar-change-event',
       'google.calendar-create-event',
       'google.drive-change',
@@ -1315,6 +1314,7 @@ test.each([
       'tasks.message',
       'tasks.send',
       'tasks.create',
+      'google.calendar-invite',
       'skills.restore',
     ],
   ],
@@ -1324,9 +1324,9 @@ test.each([
     'send',
     [
       'google.calendar-cancel-event',
-      'google.calendar-invite',
       'google.calendar-change-event',
       'google.calendar-create-event',
+      'google.calendar-invite',
       'google.mail-send',
     ],
   ],
@@ -1415,6 +1415,38 @@ test.each([
       {
         kind: 'write',
         body: { name: 'coarse', ruling: outcome, actors: ['assistant'], effects: operations },
+      },
+    ]);
+  },
+);
+
+test.each(['create', 'change', 'cancel'])(
+  '#convertV1Rules gives a deny that names v1 calendar.%s_event_with_guests the effect that such a change has',
+  (verb) => {
+    const source = buildMockV1RuleSource([
+      { id: 'guests', outcome: 'deny', tools: [`calendar.${verb}_event_with_guests`] },
+    ]);
+
+    const conversion = convertV1Rules(source, {
+      taskIDs: new Map(),
+      effects: collectInstalledEffects(buildListedNixie().plan),
+      v1ToolEffects: V1_TOOL_EFFECTS,
+      v1PartialEffects: new Map(),
+      arguments: new Map(),
+      assistantID: 'assistant',
+      hostID: 'host',
+      nowMs: Date.UTC(2026, 11, 10),
+    });
+
+    expect(conversion.changes.map((change) => change.input)).toStrictEqual([
+      {
+        kind: 'write',
+        body: {
+          name: 'guests',
+          ruling: 'deny',
+          actors: ['assistant'],
+          effects: [`google.calendar-${verb}-event`, 'google.calendar-invite'],
+        },
       },
     ]);
   },

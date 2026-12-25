@@ -1028,7 +1028,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "d1a417c1007f",
+          "digest": "30e97a837aa3",
           "steps": [5]
         },
         {
@@ -1509,7 +1509,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_create",
-          "digest": "e1793fa6e84d",
+          "digest": "8b261d0f800e",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1546,7 +1546,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool triggers_set",
-          "digest": "077cf186aca9",
+          "digest": "be12825c5fb9",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1567,7 +1567,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool triggers_set",
-          "digest": "d272b0ced79f",
+          "digest": "d37627fc820d",
           "steps": [6]
         },
         {
@@ -1582,6 +1582,29 @@
           "thread": "task",
           "part": "the tool triggers_stop",
           "digest": "d6d1996fb258",
+          "steps": [6]
+        }
+      ]
+    },
+    {
+      "what": "v2 offers google_list_accounts before you connect a Google account, where v1 offers its tools for Google only once you have",
+      "why": {
+        "kind": "choice",
+        "choice": "The page that connects the first account needs the same operation, so nixie never hides it"
+      },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool google_list_accounts",
+          "digest": "669309d52966",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool google_list_accounts",
+          "digest": "669309d52966",
           "steps": [6]
         }
       ]
@@ -1741,7 +1764,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "550f16e9e646",
+          "digest": "bc8d19e1e5bd",
           "steps": [6]
         },
         {
