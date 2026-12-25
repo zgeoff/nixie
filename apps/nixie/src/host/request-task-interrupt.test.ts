@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { HostAction, HostActionAnswer } from '@heynixie/contract/host';
 import type { LongHostAnswer } from '@heynixie/local-server';
+import { toTagged } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
@@ -17,17 +18,17 @@ async function setupTest() {
 
   const you = testHost.nixie.you;
 
-  const readTask = async (taskID: string) => {
-    const read = await you.actByName('tasks.read', { taskID });
+  const readProblem = async (taskID: string) => {
+    const read = await you.act('tasks.read', { taskID: toTagged(taskID) });
 
     invariant(read.kind === 'done', `the read ended ${read.kind}`);
 
-    return read.value;
+    return read.value.problem;
   };
 
   return {
     scripted: testHost.scripted,
-    readTask,
+    readProblem,
     createTask: async (input: TestTask) => {
       const created = await you.act('tasks.create', { ...input, brief: 'Water the beans.' });
 
@@ -65,12 +66,9 @@ test('it ends the turn that a one-off works on, unasked', async () => {
   const answer = await ctx.interrupt(taskID);
 
   await waitFor(async () => {
-    const task = await ctx.readTask(taskID);
+    const problem = await ctx.readProblem(taskID);
 
-    expect(task).toHaveProperty(
-      'problem',
-      'It was interrupted. Send it a message to let it go on.',
-    );
+    expect(problem).toBe('It was interrupted. Send it a message to let it go on.');
   });
 
   expect(answer).toStrictEqual({

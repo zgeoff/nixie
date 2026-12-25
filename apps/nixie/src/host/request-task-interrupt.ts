@@ -18,7 +18,7 @@ const NOT_WORKING = {
 } as const;
 
 // Reads the task for the thread that works now, because each task run of a one-off has its own, and
-// ends the turn there. An answer to the read that names no thread is the answer to the command.
+// ends the turn there.
 export async function requestTaskInterrupt(
   requestAction: RequestAction,
   readAction: HostAction,
