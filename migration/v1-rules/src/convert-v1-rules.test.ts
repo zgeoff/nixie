@@ -1104,3 +1104,43 @@ test('it allows creating a task for a v1 rule that allowed both starting and sch
     { input: { body: { ruling: 'allow', effects: ['tasks.create'] } } },
   ]);
 });
+
+test.each([
+  ['with an effect', { effects: ['read'] }, { effects: ['notebook.read', 'mail.read'] }],
+  ['alone', {}, {}],
+])('it keeps a deny on a site to that site, named %s', (_, match, effects) => {
+  const source = buildMockV1RuleSource([
+    { id: 'no-shop', outcome: 'deny', destinations: ['shop.example'], ...match },
+  ]);
+
+  const conversion = convertV1Rules(source, buildMockConversionContext());
+
+  expect([conversion.refusals, conversion.changes]).toMatchObject([
+    [],
+    [
+      {
+        input: {
+          body: { ...effects, impact: { destinations: [{ kind: 'host', in: ['shop.example'] }] } },
+        },
+        attention: expect.arrayContaining([
+          'in v2 a site in a rule holds each of its subdomains too',
+        ]),
+      },
+    ],
+  ]);
+});
+
+test('it holds every place for a deny on a site and on a place that v2 has no form for, and says so', () => {
+  const source = buildMockV1RuleSource([
+    { id: 'no-shop', outcome: 'deny', effects: ['read'], destinations: ['shop.example', '@known'] },
+  ]);
+
+  const [change] = convertV1Rules(source, buildMockConversionContext()).changes;
+
+  expect(change).toMatchObject({
+    input: { body: { effects: ['notebook.read', 'mail.read'] } },
+    attention: expect.arrayContaining([
+      'v2 has not ported destinations yet, so the rule now holds them all',
+    ]),
+  });
+});
