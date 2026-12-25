@@ -156,7 +156,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool actions_list",
-          "digest": "15b5d85028da",
+          "digest": "9b0e7259a7f4",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -1588,7 +1588,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool actions_list",
-          "digest": "15b5d85028da",
+          "digest": "9b0e7259a7f4",
           "steps": [6]
         },
         {
