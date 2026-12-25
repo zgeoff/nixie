@@ -1,21 +1,21 @@
 import { done, field, refuse } from '@heynixie/kernel';
-import type { Operation } from '@heynixie/kernel';
+import type { ApplyTx, NoIntent, Operation, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { MEMORY_ITEM_TYPE } from '../../constants.ts';
-import { itemVersionInput } from '../../inputs/item-version-input.ts';
-import type { ItemVersionInput } from '../../inputs/item-version-input.ts';
-import { pickItemRefusal } from '../../items/pick-item-refusal.ts';
-import { readMemoryItem } from '../../items/read-memory-item.ts';
+import { forgetInput } from '../../inputs/forget-input.ts';
+import type { ForgetInput } from '../../inputs/forget-input.ts';
+import { toItemID } from '../../items/to-item-id.ts';
 import type { MemoryScope } from '../../types.ts';
 import { describeMemoryRefusal } from '../describe-memory-refusal.ts';
-import type { MemoryParts } from '../types.ts';
 import { memoryRefusal } from '../written-output.ts';
+import { collectStaleItems } from './collect-stale-items.ts';
+import type { HeldItem } from './collect-stale-items.ts';
 
 const forgottenOutput = z.object({
   kind: z.literal('forgotten'),
-  itemID: field.id('memory.item'),
+  itemIDs: z.array(field.id('memory.item')),
 
-  // a damaged record hid what it links to, so something that quotes the item may stay
+  // a damaged record hid what it links to, so something that quotes an item may stay
   mayLeaveQuotes: z.literal(true).exactOptional(),
 });
 
@@ -26,42 +26,101 @@ const FORGETS_MEMORY = {
   widensAccess: false,
 } as const;
 
-// Erases every event of the item, and every event that copies it. A damaged item can still be
-// forgotten, so the owner can always clear one that will not open.
-export function buildForget(
-  parts: MemoryParts,
-): Operation<
+// Erases every event of each item, and every event that copies it, all in one transaction or none.
+// It opens no words, so an item that can't be read can still be forgotten.
+export function buildForget(): Operation<
   MemoryScope,
-  ItemVersionInput,
+  ForgetInput,
   z.infer<typeof forgottenOutput>,
   z.infer<typeof memoryRefusal>
 > {
   return {
     description:
-      'Forgets a memory item: erases every version of it and what was copied from it, and returns its ID. It cannot be undone.',
-    input: itemVersionInput,
+      'Forgets memory items: erases every version of them and what was copied from them, and returns their IDs. It cannot be undone. When any of them changed since the page showed it, nothing is forgotten.',
+    input: forgetInput,
     output: forgottenOutput,
     refusal: memoryRefusal,
     describeRefusal: describeMemoryRefusal,
     impact: () => FORGETS_MEMORY,
-    describe: () => ({ sentence: 'Forget a memory item, for good', fields: [] }),
+    describe: (input) => ({ sentence: formatSentence(input), fields: [] }),
     sources: () => [],
     apply: async (tx, input) => {
-      const lookup = await readMemoryItem(tx, parts.items, input.itemID);
+      if ('all' in input) {
+        const every = await readHeldItems(tx, null);
+        const forgottenAll = await writeForgets(tx, [...every.keys()]);
 
-      const refusal = pickItemRefusal(lookup, input.version, parts.ownerName);
-
-      if (refusal !== null && refusal.code !== 'DAMAGED') {
-        return refuse(refusal);
+        return done(forgottenAll);
       }
 
-      const erased = await tx.forget({ type: MEMORY_ITEM_TYPE, id: input.itemID });
+      const itemIDs = [...new Set(input.items.map((item) => item.itemID))];
 
-      return done({
-        kind: 'forgotten',
-        itemID: input.itemID,
-        ...(erased.mayLeaveQuotes === true ? { mayLeaveQuotes: true } : {}),
-      } as const);
+      const held = await readHeldItems(tx, itemIDs);
+
+      const stale = collectStaleItems(input.items, held);
+
+      if (stale.length > 0) {
+        return refuse({
+          kind: 'stale-items',
+          message: `${stale.length} of these items changed since they were shown, so nothing was forgotten. Read them again.`,
+          items: stale.map((itemID) => toItemID(itemID)),
+        });
+      }
+
+      const forgotten = await writeForgets(tx, itemIDs);
+
+      return done(forgotten);
     },
+  };
+}
+
+function formatSentence(input: ForgetInput): string {
+  if ('all' in input) {
+    return 'Forget everything in memory, for good';
+  }
+
+  return input.items.length === 1
+    ? 'Forget a memory item, for good'
+    : `Forget ${input.items.length} memory items, for good`;
+}
+
+async function readHeldItems(
+  tx: ReadTx<MemoryScope>,
+  itemIDs: readonly string[] | null,
+): Promise<ReadonlyMap<string, HeldItem>> {
+  let select = tx.db
+    .selectFrom('memory_item_items')
+    .select(['item_id', 'version', 'is_retired'])
+    .where('is_forgotten', '=', 0);
+
+  if (itemIDs !== null) {
+    select = select.where('item_id', 'in', itemIDs);
+  }
+
+  const rows = await select.execute();
+
+  return new Map(
+    rows.map((row) => [
+      row.item_id,
+      { version: row.version, state: row.is_retired === 1 ? 'retired' : 'active' },
+    ]),
+  );
+}
+
+async function writeForgets(
+  tx: ApplyTx<MemoryScope, NoIntent>,
+  itemIDs: readonly string[],
+): Promise<z.infer<typeof forgottenOutput>> {
+  let mayLeaveQuotes = false;
+
+  for (const itemID of itemIDs) {
+    const erased = await tx.forget({ type: MEMORY_ITEM_TYPE, id: itemID });
+
+    mayLeaveQuotes ||= erased.mayLeaveQuotes === true;
+  }
+
+  return {
+    kind: 'forgotten',
+    itemIDs: itemIDs.map((itemID) => toItemID(itemID)),
+    ...(mayLeaveQuotes ? { mayLeaveQuotes: true } : {}),
   };
 }
