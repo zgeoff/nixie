@@ -828,6 +828,25 @@
         "tiny-invariant": "catalog:",
       },
     },
+    "modules/mail": {
+      "name": "@heynixie/mail",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/files": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/page-text": "workspace:*",
+        "@heynixie/sandboxes": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
+        "tiny-invariant": "catalog:",
+      },
+    },
     "modules/mcp": {
       "name": "@heynixie/mcp",
       "version": "0.0.0",
@@ -1459,6 +1478,8 @@
     "@heynixie/log-export": ["@heynixie/log-export@workspace:modules/log-export"],
 
     "@heynixie/logger": ["@heynixie/logger@workspace:libs/logger"],
+
+    "@heynixie/mail": ["@heynixie/mail@workspace:modules/mail"],
 
     "@heynixie/mcp": ["@heynixie/mcp@workspace:modules/mcp"],
 
