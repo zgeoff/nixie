@@ -438,6 +438,7 @@
       "dependencies": {
         "@heynixie/contract": "workspace:*",
         "@heynixie/screen-page": "workspace:*",
+        "@novnc/novnc": "catalog:",
         "@orpc/client": "catalog:",
         "@simplewebauthn/browser": "catalog:",
         "@tanstack/react-query": "catalog:",
@@ -1765,6 +1766,7 @@
     "@impz/client": "9.0.0-rc.4",
     "@impz/testing": "9.0.0-rc.6",
     "@marcbachmann/cel-js": "8.0.0",
+    "@novnc/novnc": "1.7.0",
     "@orpc/client": "2.0.0-beta.55",
     "@orpc/contract": "2.0.0-beta.55",
     "@orpc/server": "2.0.0-beta.55",
@@ -2265,6 +2267,8 @@
     "@noble/ciphers": ["@noble/ciphers@2.5.0", "", {}, "sha512-8GB6VZwFrAex77/Mu3UBHhoTKxod8lc0yXxoGyhhyp9uXDLBVE4LoIQCJyOcQInmU7s7GcT0jqa3Vm7aTu7Xww=="],
 
     "@noble/hashes": ["@noble/hashes@2.5.0", "", {}, "sha512-SJV8dKyHXdSX3YveupF9LGoP5fzCZVsB0uC9m30zc0b3/K6yElQq4VKAaCnw06yr2/sznoE7FrBBFRVtiUi7nA=="],
+
+    "@novnc/novnc": ["@novnc/novnc@1.7.0", "", {}, "sha512-ucEJOx4T2avIRCleodk7YobZj5O2Ga2AeLfQ69A/yjG9HHba2+PDgwSkN3FttrmG+70ZGx21sElNFouK13RzyA=="],
 
     "@openapi-spec/downgrader": ["@openapi-spec/downgrader@0.11.0", "", { "dependencies": { "@openapi-spec/types": "^0.11.0" } }, "sha512-ISqeVO+KNbZdWsSslSUygs6NHCgc0BzJsaOpKdjZpW6q2FmXmcQrxtLBVBp0kwowkXPq5TEG0P/ppLkgGoDxdA=="],
 

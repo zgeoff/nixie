@@ -62,6 +62,9 @@ export function buildPageOperation<Input extends object>(
   return buildActOperation<Input, PageView, PageValue>({
     // An answer from the solver comes on top of the act itself.
     timeLimitMs: ACT_LIMIT_MS + (plan.solver === null ? 0 : SOLVE_LIMIT_MS),
+
+    // The solver charges for an answer, and doesn't say how much.
+    ...(plan.solver === null ? {} : { price: null }),
     ...spec,
     output: pageView,
     attempt: (context, input) => runPageAttempt(plan, spec, context, input),

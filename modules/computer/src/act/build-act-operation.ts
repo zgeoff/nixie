@@ -64,6 +64,9 @@ export interface ActFields<Input extends object> {
 
   // Left out, a minute.
   readonly timeLimitMs?: number;
+
+  // null for an act whose price nixie can't know. Left out, the act is free.
+  readonly price?: null;
 }
 
 // What came of an act that went, before its record.
@@ -150,7 +153,7 @@ export function buildActOperation<Input extends object, Output, Value>(
           control === null || spec.whileHeld === 'runs'
             ? []
             : [{ type: DESKTOP_SUBJECT_TYPE, id: control.desktop_id }],
-        price: 0,
+        price: spec.price === undefined ? 0 : spec.price,
       };
     },
     describe: spec.describe,
