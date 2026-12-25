@@ -190,7 +190,8 @@ place and its speaker. The app reads the record from the assistant's last own me
 least one of them came before the turn began.
 
 An action that began before the open turn gets no, because an earlier turn asked for it. So a fact
-whose card you approve after its turn ended doesn't count as your own words.
+whose card you approve after its turn ended doesn't count as your own words. A fact that a script
+saves never does, because a script can outlive its turn, and no read says when it began.
 
 Two things that a turn can take in beside a message of yours are missed:
 
@@ -318,7 +319,8 @@ interface Recall {
 // => beside what it gives today
 {
   // NEW. A folded topic gives the gists of its 3 newest facts alone
-  // and, when it is folded whole, its sub-topics with their counts
+  // and, when it is folded whole, its sub-topics. Each has its count and its newest fact's itemID,
+  // so a forget finds each copy of the name
   index: { subject, topic, count, isFolded, gists: { itemID, shortID, gist }[], subTopics? }[];
   indexLeftOut: { topics: number; items: number }; // NEW
   // NEW. untilMs is the fact's end time, which the line of a lapsed fact names
@@ -511,7 +513,7 @@ interface MemoryScoreRow { // memory_scores, NEW: gives memory.read-versions its
   item_id: string;
   words_version: number;
   at_ms: number;
-  score: number | null; // null when no search brought the fact
+  score: number | null; // null when no search by words brought the fact
 }
 ```
 
