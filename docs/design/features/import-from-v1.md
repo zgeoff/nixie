@@ -48,6 +48,8 @@ These are easy to overlook, and today's importers leave some of them out:
 - **A task keeps its model, its skills, its accounts and how it reports.** One that was turned off
   arrives paused.
 - **A task that you keep open stays open.** It rests, and your next message wakes it.
+- **Your limit on how many times in a row threads wake each other** comes over when it isn't
+  v1's 20. You change it on the [tasks](tasks.md) page from then on.
 - **A note keeps its links** to memories and moments, and those that start at one item of a list.
 - **Your own words for the summary and for calls** come over with your other prompts.
 - **The history comes over as it is.** Each blocked place also becomes an entry in
@@ -73,8 +75,8 @@ These are easy to overlook, and today's importers leave some of them out:
   every screen signs in again after the move. [Widgets](wall-screens.md) come along.
 - **The holds, raises and stops of v1's model gateway.** Each belongs to one day or month, and v2
   has no gateway to apply it to.
-- **The limits on a task's turns and dollars, their defaults and the most a task may have, and the
-  budgets of paid tools.** nixie
+- **The limits on a task's turns and dollars, their defaults and the most a task may have, the
+  budgets of paid tools, and the limit on searches in a day.** nixie
   [stops nothing because of a price](../../decisions/0012-spending-stop.md), so set a cap at the
   provider. The report names each limit and budget that it drops.
 - **v1's suggested rules, and the counts of how often a rule fired.** The rules in v2 are new ones,

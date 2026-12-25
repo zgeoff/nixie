@@ -874,7 +874,8 @@ test('it gives the script of a task only what the task was given', async () => {
 
   const notes = await ctx.readNotes('peas');
 
-  const [written, found] = ctx.readResults();
+  // The task goes on after its answer, so a later request may be here by now.
+  const [written, found] = ctx.readResults(2);
 
   expect({ notes, written, found }).toStrictEqual({
     notes: [],

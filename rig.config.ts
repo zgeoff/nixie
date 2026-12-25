@@ -7,10 +7,11 @@ const isCI = process.env['CI'] !== undefined;
 // node. A host runs several commands at once, and CI runs whole lanes.
 const memory = isCI ? '6G' : '2G';
 
-// rig reads this once it has read this file. Each unit worker uses more than one core, so as many
-// workers as cores slow every test down. On a host under 4 GB, rig picks one worker.
+// rig reads this once it has read this file. As many workers as a CI runner has cores make each test
+// slower and the whole run faster. A host runs other commands beside the tests, so it gets fewer. On
+// a host under 4 GB, rig picks one worker.
 if (totalmem() >= 4 * 1024 ** 3) {
-  process.env['TEST_WORKERS'] ??= isCI ? '3' : '2';
+  process.env['TEST_WORKERS'] ??= isCI ? '4' : '2';
 }
 
 export default defineRig({
