@@ -12,6 +12,7 @@ hour.
 await act('backups.read', {});
 // → { state: 'on', lastReceivedAtMs, waiting: { set: 42, stagedAtMs }, failure: null,
 //     lastCheck: { outcome: 'opens', atMs }, forget: 'pending',
+//     restoredCopyTakenAtMs: null, // NEW: when the copy that nixie was restored from was taken
 //     waitsForResume: false, // NEW: whether a restore holds every copy back until you resume
 //     notice: null } // NEW: what backups.waiting tells notifications
 await act('backups.stage', {}); // → { kind: 'asked' }
@@ -114,6 +115,10 @@ export const backupsModule: WebModule = {
   backup folder, which can be slow or gone.
 - `waitsForResume` is `true` while nixie waits for you after a restore. The page, the line before a
   forget and the assistant each need it, to say that nothing is backed up until you resume.
+- `restoredCopyTakenAtMs` is `null` when nixie was never restored. After a restore,
+  `lastReceivedAtMs` is `null` until storage receives a backup, and `lastCheck` is `null` until
+  nixie checks one. A copy is taken before it is sent, so a restored nixie can't know what storage
+  received since.
 - `notice` is `{ cause: 'failed' | 'late' | 'check', sinceMs }` or `null`. The function that decides
   `backups.waiting` decides it too, so the page and the notification can't disagree. The page can't
   work out "late" by itself, because it doesn't know the interval.
@@ -156,15 +161,18 @@ From top to bottom, the page shows:
   can't know what storage received since. When storage still fails, you see the failure again at the
   first backup after you resume. While the restore waits, the page doesn't say when storage last
   received a backup.
+- After you resume, the page says "Storage has received no backup since nixie was restored. nixie
+  was restored from a backup taken on 3 May at 09:12." That goes with the next backup. The last
+  check says "nixie has checked no stored backup since it was restored. It checks the newest one
+  every 30 days." until the next check. The Health page and the assistant read the same fields.
 - While a restore waits for you, the page says that nothing is backed up until you resume, and so
   does the notice once a backup is late. The backup job isn't at fault then.
 - The warning before a resume says "Do you want a later backup from storage instead? Restore it
   before you resume, as the backup guide says. Soon after you resume, nixie replaces the keys in
   storage, and the later backups there can never be opened again." A backup that you keep by hand
   still opens. "The backup guide" links to the [runbook](../../runbooks/backup-and-restore.md),
-  which says how to move the restored store aside first, and stays plain text when the page has no
-  address for it. The notice shows it whole on every page while a restore waits, this one included,
-  so the page doesn't repeat it.
+  which says how to move the restored store aside first. The notice shows it whole on every page
+  while a restore waits, this one included, so the page doesn't repeat it.
 - A backup turns late with no event, so the page and the notice read again each minute while the tab
   is visible.
 

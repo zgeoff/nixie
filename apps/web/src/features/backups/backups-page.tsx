@@ -63,13 +63,7 @@ function BackupsState(props: BackupsStateProps): ReactNode {
           <p>Nothing is backed up until you resume nixie after the restore.</p>
         ) : (
           <p>
-            {backups.lastReceivedAtMs === null ? (
-              'nixie knows of no backup in storage yet.'
-            ) : (
-              <>
-                Storage last received a backup on <ShownTime atMs={backups.lastReceivedAtMs} />.
-              </>
-            )}
+            <ReceivedSentence backups={backups} />
           </p>
         )}
         {backups.waiting === null ? null : (
@@ -84,7 +78,7 @@ function BackupsState(props: BackupsStateProps): ReactNode {
       <section aria-label="Last check" className={pageStyles.stack}>
         <h2 className={pageStyles.subheading}>Last check</h2>
         <p>
-          <CheckSentence check={backups.lastCheck} />
+          <CheckSentence backups={backups} />
         </p>
       </section>
       <section aria-label="What you forgot" className={pageStyles.stack}>
@@ -98,6 +92,27 @@ function BackupsState(props: BackupsStateProps): ReactNode {
           key somewhere safe, apart from your backups.
         </p>
       </section>
+    </>
+  );
+}
+
+function ReceivedSentence(props: BackupsStateProps): ReactNode {
+  const backups = props.backups;
+
+  if (backups.lastReceivedAtMs !== null) {
+    return (
+      <>
+        Storage last received a backup on <ShownTime atMs={backups.lastReceivedAtMs} />.
+      </>
+    );
+  }
+
+  return backups.restoredCopyTakenAtMs === null ? (
+    'Storage has received no backup yet.'
+  ) : (
+    <>
+      Storage has received no backup since nixie was restored. nixie was restored from a backup
+      taken on <ShownTime atMs={backups.restoredCopyTakenAtMs} />.
     </>
   );
 }
@@ -148,18 +163,18 @@ function describeRefusal(error: unknown): string {
   return refusal ?? describePressError('nixie was not asked for a backup.', error);
 }
 
-interface CheckSentenceProps {
-  readonly check: BackupsOn['lastCheck'];
-}
+function CheckSentence(props: BackupsStateProps): ReactNode {
+  const check = props.backups.lastCheck;
 
-function CheckSentence(props: CheckSentenceProps): ReactNode {
-  if (props.check === null) {
-    return 'nixie has checked no stored backup yet. It checks the newest one every 30 days.';
+  if (check === null) {
+    return props.backups.restoredCopyTakenAtMs === null
+      ? 'nixie has checked no stored backup yet. It checks the newest one every 30 days.'
+      : 'nixie has checked no stored backup since it was restored. It checks the newest one every 30 days.';
   }
 
-  const at = <ShownTime atMs={props.check.atMs} />;
+  const at = <ShownTime atMs={check.atMs} />;
 
-  return match(props.check.outcome)
+  return match(check.outcome)
     .with('opens', () => <>nixie checked your newest backup on {at}, and it opened.</>)
     .with('broken', () => (
       <>

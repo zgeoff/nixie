@@ -78,6 +78,7 @@ test('it stages a scheduled set at once while no set waits', async () => {
     failure: null,
     lastCheck: null,
     forget: 'complete',
+    restoredCopyTakenAtMs: null,
     waitsForResume: false,
     notice: null,
   });
@@ -212,6 +213,7 @@ test('it records a set whose start crashed after the marker, with the receipt th
       failure: null,
       lastCheck: null,
       forget: 'complete',
+      restoredCopyTakenAtMs: null,
       waitsForResume: false,
       notice: null,
     },
@@ -372,6 +374,100 @@ test('it gives no time of a last backup after a restore and a resume, until stor
     { lastReceivedAtMs: null, waitsForResume: false },
     { lastReceivedAtMs: ctx.startMs + 3_600_000, waitsForResume: false },
   ]);
+});
+
+test('it sets aside the last backup and the last check after each restore, and names the copy it came from', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+
+  ctx.publish(1);
+
+  await ctx.round();
+
+  ctx.staging.answerFetch({ kind: 'pair', folder: '/fetched', fileNames: [] });
+
+  await ctx.round();
+
+  const known = await ctx.read();
+
+  await ctx.writeRestored('older-copy');
+  await ctx.resume();
+
+  const first = await ctx.read();
+
+  ctx.advanceHours(1);
+
+  await ctx.round();
+
+  ctx.publish(2);
+
+  await ctx.round();
+
+  const received = await ctx.read();
+
+  await ctx.writeRestored('later-copy');
+  await ctx.resume();
+
+  const second = await ctx.read();
+
+  const nextMs = ctx.startMs + 3_600_000;
+
+  expect([known, first, received, second]).toMatchObject([
+    {
+      lastReceivedAtMs: ctx.startMs,
+      lastCheck: { outcome: 'opens', atMs: ctx.startMs },
+      restoredCopyTakenAtMs: null,
+    },
+    { lastReceivedAtMs: null, lastCheck: null, restoredCopyTakenAtMs: ctx.startMs },
+    { lastReceivedAtMs: nextMs, lastCheck: null, restoredCopyTakenAtMs: ctx.startMs },
+    { lastReceivedAtMs: null, lastCheck: null, restoredCopyTakenAtMs: nextMs },
+  ]);
+});
+
+test('it tells of the next check after a restore, which is due when it would have been without one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+
+  ctx.publish(1);
+
+  await ctx.round();
+
+  ctx.staging.answerFetch({ kind: 'pair', folder: '/fetched', fileNames: [] });
+
+  await ctx.round();
+
+  ctx.advanceHours(5);
+
+  await ctx.writeRestored('older-copy');
+  await ctx.resume();
+
+  ctx.advanceHours(30 * 24 - 6);
+
+  await ctx.round();
+
+  const early = ctx.staging.readShared().askedAtMs;
+
+  ctx.advanceHours(1);
+
+  await ctx.round();
+
+  const asked = ctx.staging.readShared().askedAtMs;
+
+  ctx.staging.answerFetch({ kind: 'pair', folder: '/fetched', fileNames: [] });
+
+  await ctx.round();
+
+  const read = await ctx.read();
+
+  const dueMs = ctx.startMs + 30 * 24 * 3_600_000;
+
+  expect({ early, asked, read }).toMatchObject({
+    early: null,
+    asked: dueMs,
+    read: { lastCheck: { outcome: 'opens', atMs: dueMs }, lastReceivedAtMs: null },
+  });
 });
 
 test('it sets aside a failure from before the copy it was restored from, and tells of the next one', async () => {

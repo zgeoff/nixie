@@ -28,15 +28,22 @@ const noticeOutput = z.object({
 const onOutput = z.object({
   state: z.literal('on'),
 
-  // When storage last took a set, or null before the first.
+  // When storage last took a set, or null before the first one, and before the first one after a
+  // restore. A copy is taken before it is sent, so a restored nixie can't know what storage has.
   lastReceivedAtMs: field.time().nullable(),
   waiting: waitingOutput.nullable(),
 
   // Why the newest set that the job answered for failed, or null when it was published, or when it
   // failed before the copy that nixie was restored from.
   failure: z.string().nullable(),
+
+  // Null before the first check, and before the first one after a restore.
   lastCheck: checkOutput.nullable(),
   forget: z.enum(['pending', 'failed', 'complete', 'unknown']),
+
+  // When the copy that nixie was last restored from was taken, or null when it never was. A
+  // store put back after a failed upgrade is no restored copy.
+  restoredCopyTakenAtMs: field.time().nullable(),
 
   // Whether a restore holds every copy back until the user resumes nixie.
   waitsForResume: z.boolean(),
@@ -62,7 +69,7 @@ export function buildReadBackups(
 ): Operation<BackupsScope, z.infer<typeof readInput>, z.infer<typeof readOutput>> {
   return {
     description:
-      "Returns how the backups are: when one was last stored, whether one waits to be sent, why the newest failed, and how the last check of a stored backup went. Use it when {{ owner.name }} asks about the backups, or to see how one you asked for with backups_stage went. state is off when backups are turned off. forget says whether what was last forgotten is gone from every backup: complete when it is, pending until the next backup, failed when that backup failed, and unknown when the backup folder can't be read. waitsForResume is true when nothing is backed up until {{ owner.name }} resumes nixie after a restore. notice is null while all is well, and otherwise says since when the newest backups failed, none was stored in time (late), or a stored one didn't open (check).",
+      "Returns how the backups are: when one was last stored, whether one waits to be sent, why the newest failed, and how the last check of a stored backup went. Use it when {{ owner.name }} asks about the backups, or to see how one you asked for with backups_stage went. state is off when backups are turned off. forget says whether what was last forgotten is gone from every backup: complete when it is, pending until the next backup, failed when that backup failed, and unknown when the backup folder can't be read. restoredCopyTakenAtMs is when the backup that nixie was last restored from was taken, and null if nixie was never restored. After a restore, lastReceivedAtMs is null until storage receives a new backup, and lastCheck is null until nixie checks one. waitsForResume is true when nothing is backed up until {{ owner.name }} resumes nixie after a restore. notice is null while all is well, and otherwise says since when the newest backups failed, none was stored in time (late), or a stored one didn't open (check).",
     toolName: 'backups_read',
     input: readInput,
     output: readOutput,
@@ -74,9 +81,15 @@ export function buildReadBackups(
         return done({ state: 'off' } as const);
       }
 
-      const published = await readSet(tx, { states: ['published'], order: 'newest' });
-      const waiting = await readSet(tx, { states: ['staged'], order: 'newest' });
       const copyTakenAtMs = await readCopyTakenAtMs(tx);
+
+      const published = await readSet(tx, {
+        states: ['published'],
+        order: 'newest',
+        receivedAfterMs: copyTakenAtMs,
+      });
+
+      const waiting = await readSet(tx, { states: ['staged'], order: 'newest' });
 
       const answered = await readSet(tx, {
         states: ['published', 'failed'],
@@ -84,7 +97,10 @@ export function buildReadBackups(
         receivedAfterMs: copyTakenAtMs,
       });
 
-      const check = await readLastCheck(tx);
+      const lastCheck = await readLastCheck(tx);
+
+      const check = lastCheck !== null && lastCheck.atMs > copyTakenAtMs ? lastCheck : null;
+
       const failure = await readFailure(tx, answered);
       const forget = await readForgetInBackups(tx, seen.readIsLookGood(), copyTakenAtMs);
       const picked = await readNotice(tx, seen.readNoticeOptions());
@@ -98,6 +114,7 @@ export function buildReadBackups(
         failure,
         lastCheck: check === null ? null : { outcome: check.outcome, atMs: check.atMs },
         forget,
+        restoredCopyTakenAtMs: copyTakenAtMs === 0 ? null : copyTakenAtMs,
         waitsForResume: await readIsRestored(tx),
         notice: notice === null ? null : { cause: notice.cause, sinceMs: notice.sinceMs },
       } as const);
