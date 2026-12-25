@@ -81,7 +81,6 @@ export const HOST_APPROVAL_ACTIONS = [
 // What the host's commands do to a task that can't be undone, which a starter rule allows.
 export const HOST_TASK_ACTIONS = [
   'tasks.stop',
-  'tasks.raise-limits',
 ] as const satisfies readonly (keyof NixieOperations)[];
 
 // Every operation that a host command runs by name, for when no browser can sign in. The host socket

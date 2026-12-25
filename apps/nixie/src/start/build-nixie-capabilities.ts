@@ -240,7 +240,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'code.forget': ['you'],
     'code.read-sent': ['you'],
     'tasks.forget': ['you'],
-    'tasks.raise-limits': ['you', 'host'],
+    'tasks.raise-limits': ['you'],
     'tasks.limits': ['you'],
     'tasks.set-limits': ['you'],
     'kernel.answer': ['you', 'host'],

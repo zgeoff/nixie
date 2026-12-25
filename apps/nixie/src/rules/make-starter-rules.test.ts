@@ -233,7 +233,6 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'tasks.message': { to: 'task-1', text: 'Start with the beans.' },
     'tasks.send': { to: 'task-1', text: 'Start with the beans.' },
     'tasks.stop': { taskID: 'task-1' },
-    'tasks.raise-limits': { taskID: 'task-1', turns: 4 },
     'tasks.end': { reason: 'The beds are dug.' },
     'time.skip': { triggerID: 'trigger-1' },
     'time.postpone': { triggerID: 'trigger-1', until: 4_000_000_000_000 },

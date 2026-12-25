@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test';
 import type { HostAction, HostActionAnswer } from '@heynixie/contract/host';
 import type { ActionResult } from '@heynixie/kernel';
 import { toTagged } from '@zgeoff/std';
-import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import { runHostAction } from './run-host-action.ts';
@@ -16,24 +15,15 @@ async function setupTest() {
     stop: () => testHost.nixie.stop({ graceMs: 0 }),
     act: (operation: string, input: HostAction['input'] = {}) =>
       runHostAction(testHost.nixie.hostCommands, { operation, input }),
-    script: testHost.scripted.push,
-    createTask: async (limits: { readonly turns?: number } = {}) => {
+    createTask: async () => {
       const created = await you.act('tasks.create', {
         name: 'Water the beans',
         brief: 'Water the beans.',
-        limits,
       });
 
       invariant(created.kind === 'done', `the task ended ${created.kind}`);
 
       return created.value.taskID;
-    },
-    readTaskState: async (taskID: string) => {
-      const listed = await you.act('tasks.list', { include: 'all' });
-
-      invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
-
-      return listed.value.tasks.find((task) => task.taskID === taskID)?.state;
     },
     readHolds: async () => {
       const status = await you.act('kernel.status', {});
@@ -81,30 +71,6 @@ test('it stops one task unasked', async () => {
   expect(stopped).toStrictEqual({ kind: 'done', value: { kind: 'stopped' } });
 });
 
-test('it raises the limit of a held task unasked', async () => {
-  const ctx = await setupTest();
-
-  ctx.script({
-    toolUses: [{ name: 'time_now', input: {} }],
-    when: (request) => request.system.startsWith('You are the task'),
-  });
-
-  const taskID = await ctx.createTask({ turns: 1 });
-
-  await waitFor(async () => {
-    const state = await ctx.readTaskState(taskID);
-
-    expect(state).toBe('limited');
-  });
-
-  const raised = await ctx.act('tasks.raise-limits', { taskID, turns: 5 });
-
-  expect(raised).toStrictEqual({
-    kind: 'done',
-    value: { kind: 'raised', limits: { turns: 5, dollars: null } },
-  });
-});
-
 test('it reads what the last restore cut, which is nothing for a store never restored', async () => {
   const ctx = await setupTest();
   const read = await ctx.act('threads.read-restored');
@@ -128,6 +94,7 @@ test.each([
   'log.export',
   'conversation.post',
   'spending.set-allowance',
+  'tasks.raise-limits',
   '',
 ])('it runs nothing for %p, which no host command names', async (operation) => {
   const ctx = await setupTest();
