@@ -276,6 +276,7 @@ export function buildNixieFeatures(
     assistant,
     screens,
     health,
+    backups,
     features: [
       ruling.feature,
       places.feature,

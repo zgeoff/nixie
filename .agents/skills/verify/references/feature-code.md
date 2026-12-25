@@ -23,8 +23,9 @@ each file that the model sends, as the [files map](feature-files.md) says.
 - skill: a program reads the files of each skill that the call names, under `/skills/`. nixie
   refuses a skill that isn't on the list of the thread that asks, such as one that the user switched
   off.
-- inputs: a program reads a note or a fetched page. nixie refuses a page that isn't stored any more,
-  such as one that the user's "Start fresh" removed.
+- note: a program reads a note that the call names, as a file of its current text.
+- page: a program reads a fetched page. nixie refuses a page that isn't stored any more, such as one
+  that the user's "Start fresh" removed.
 - script: the model runs the same program from a script. Can't be driven: `action script-reply`
   can't queue a script.
 
@@ -88,6 +89,12 @@ bun verify model input
 Then switch the skill off on `/skills`. Queue the same program with other words in `--text`, and
 send another message. Expect `No skill kites is on your skill list.` in the result that
 `model input` prints.
+
+To check a note, have the assistant write one, as the [notebook map](feature-notebook.md) says. Take
+the note's short ID from its page, queue a program that reads the note, and send a message. Then
+read what the program printed with `bun verify model input`:
+
+`bun verify action script-reply --tool-calls '{"calls":[{"name":"code_run","input":{"language":"bash","program":"cat note.md","files":[{"path":"note.md","noteID":"<note ID>"}]}}]}' --text 'I read the note.'`
 
 To check a program that fails, end it with `exit 3`, and read the exit code with
 `bun verify model input`.

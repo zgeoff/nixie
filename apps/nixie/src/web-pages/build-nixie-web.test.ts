@@ -116,6 +116,40 @@ test('it never reaches a site that a rule denies, asked for or redirected to', a
 });
 
 test.each([
+  ['the site itself', 'quay.test', 'quay.test'],
+  ['the site in capitals', 'quay.test', 'QUAY.test'],
+  ['the site with www', 'quay.test', 'www.quay.test'],
+  ['a subdomain of the site', 'https://www.quay.test/in', 'cdn.quay.test'],
+  ['the xn-- form of the site', 'bücher.test', 'xn--bcher-kva.test'],
+  ['the site in its own letters', 'xn--bcher-kva.test', 'bücher.test'],
+])(
+  'it never reaches a place you blocked, asked for or redirected to, written as %s',
+  async (_title, blocked, host) => {
+    const ctx = await startWebJourney();
+
+    ctx.script(
+      { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL(`${host}/in`) } }] },
+      { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/spring') } }] },
+      { text: 'You blocked that place.' },
+    );
+
+    ctx.writeRedirect('tides.test/spring', ctx.toURL(`${host}/in`));
+
+    await ctx.act('places.block', { place: blocked });
+    await ctx.ask('Read the page of the quay.');
+
+    const asked = await ctx.waitForResult(2);
+    const redirected = await ctx.waitForResult(3);
+
+    expect({ asked, redirected, requests: ctx.requests }).toStrictEqual({
+      asked: expect.stringContaining('deny-blocked'),
+      redirected: expect.stringMatching(/tides\.test redirected to .*deny-blocked/u),
+      requests: ['tides.test/spring'],
+    });
+  },
+);
+
+test.each([
   [['127.0.0.1']],
   [['::ffff:127.0.0.1']],
   [['10.0.0.7']],

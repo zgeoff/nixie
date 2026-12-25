@@ -9,10 +9,12 @@ import { readSet } from '../state/read-set.ts';
 import type { BackupsScope, NumberedSet } from '../types.ts';
 import { collectFolderSteps } from './collect-folder-steps.ts';
 import type { FolderStep } from './collect-folder-steps.ts';
-import { pickReceived } from './pick-received.ts';
+import { logReceived } from './log-received.ts';
 import { pickStage } from './pick-stage.ts';
 import { runCopyCheck } from './run-copy-check.ts';
 import type { RoundDeps } from './types.ts';
+import { writeReceived } from './write-received.ts';
+import type { AnsweredSet } from './write-received.ts';
 
 type Context = WorkerContext<BackupsScope>;
 
@@ -47,19 +49,25 @@ export async function runRound(context: Context, deps: RoundDeps): Promise<void>
   deps.memory.lastReceivedAtMs = facts.lastPublished?.receivedAtMs ?? null;
   deps.memory.lastCheck = facts.lastCheck?.outcome ?? null;
 
-  // A set staged now would replace the only keys that fit the backup nixie came from.
-  if (facts.isRestored || context.closing.aborted) {
+  if (context.closing.aborted) {
     return;
   }
 
-  const why = pickStage({ ...facts, nowMs: context.atMs, everyMs: deps.everyMs });
+  // Until the resume, a set would replace the only keys that fit the backup nixie came from.
+  const why = facts.isRestored
+    ? null
+    : pickStage({ ...facts, nowMs: context.atMs, everyMs: deps.everyMs });
 
   if (why !== null) {
     await stageSet(context, deps, why);
   }
 
   if (!context.closing.aborted) {
-    await runCopyCheck(context, deps, facts);
+    // The newest pair can be later than the backup nixie came from, and lacks each file you forgot in
+    // between, so until the resume the check leaves the files out.
+    const listKeptFiles = facts.isRestored ? null : deps.listKeptFiles;
+
+    await runCopyCheck(context, { ...deps, listKeptFiles }, facts);
   }
 }
 
@@ -119,7 +127,7 @@ async function runFolderStep(context: Context, deps: RoundDeps, step: FolderStep
   const staging = deps.staging;
 
   if (step.kind === 'receive') {
-    await writeReceived(context, step.recorded, step.receipt);
+    await runReceive(context, { set: step.recorded.set, receipt: step.receipt });
 
     // After its record, so a receipt is never lost. While the job runs, a later round removes it.
     await staging.removeSet(step.recorded.set);
@@ -138,38 +146,36 @@ async function runFolderStep(context: Context, deps: RoundDeps, step: FolderStep
   }
 }
 
-async function writeReceived(
-  context: Context,
-  recorded: NumberedSet,
-  receipt: string,
-): Promise<void> {
-  const set = recorded.set;
-  const received = pickReceived(receipt, set);
-  const level = received.outcome === 'failed' ? 'warn' : 'info';
+async function runReceive(context: Context, answered: AnsweredSet): Promise<void> {
+  const received = await context.write((tx) => writeReceived(tx, answered));
 
-  await context.write((tx) =>
-    tx.append({
-      kind: 'backups.received',
-      subject: toSubject(recorded.setID),
-      copies: [],
-      payload: { set, ...received },
-    }),
-  );
-
-  context.log('backups.received', { set, outcome: received.outcome }, level);
+  if (received !== null) {
+    logReceived(context.log, answered.set, received);
+  }
 }
 
 async function writeWithdrawn(context: Context, recorded: NumberedSet): Promise<void> {
-  await context.write((tx) =>
-    tx.append({
+  const isWithdrawn = await context.write(async (tx) => {
+    const waiting = await readRecordedSets(tx, []);
+
+    // An ask for a backup may have recorded the job's answer since the round read the set.
+    if (!waiting.some((set) => set.set === recorded.set)) {
+      return false;
+    }
+
+    await tx.append({
       kind: 'backups.withdrawn',
       subject: toSubject(recorded.setID),
       copies: [],
       payload: { set: recorded.set },
-    }),
-  );
+    });
 
-  context.log('backups.withdrawn', { set: recorded.set });
+    return true;
+  });
+
+  if (isWithdrawn) {
+    context.log('backups.withdrawn', { set: recorded.set });
+  }
 }
 
 async function writeRaisedFloor(deps: RoundDeps, set: number): Promise<void> {

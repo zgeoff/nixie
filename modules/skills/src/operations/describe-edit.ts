@@ -1,3 +1,4 @@
+import { normalize } from 'node:path/posix';
 import type { Description } from '@heynixie/kernel';
 import type { EditInput } from '../schema/constants.ts';
 import type { SkillLayer } from '../types.ts';
@@ -14,7 +15,7 @@ export function describeEdit(input: EditInput, current: EditedText | null): Desc
   const target =
     input.path === undefined
       ? `the instructions of the skill ${input.name}`
-      : `${input.path} in the skill ${input.name}`;
+      : `${normalize(input.path)} in the skill ${input.name}`;
 
   return {
     sentence: buildSentence(input, target),

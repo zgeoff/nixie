@@ -810,6 +810,7 @@
         "@heynixie/backup-set": "workspace:*",
         "@heynixie/kernel": "workspace:*",
         "@heynixie/logger": "workspace:*",
+        "@zgeoff/std": "catalog:",
         "kysely": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
