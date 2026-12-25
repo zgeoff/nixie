@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildMockQuestion } from '../test-utils/build-mock-question.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
+import { renderWithRouter } from '../test-utils/render-with-router.tsx';
 import { render } from '../test-utils/render.tsx';
 import type { CardOutcome } from './pick-question-cards.ts';
 import { QuestionCard } from './question-card.tsx';
@@ -514,7 +515,7 @@ test('it shows only the items you approved once the card is answered', async () 
     },
   });
 
-  const rendered = render(<Board />, { nixie: ctx.nixie });
+  const rendered = renderWithRouter(<Board />, { nixie: ctx.nixie });
 
   const peas = await rendered.findByRole('checkbox', { name: 'Peas' });
 
