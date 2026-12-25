@@ -3,7 +3,7 @@ import type { EventLog, WriteTransaction } from '../core-tier/types.ts';
 import { isDeclined } from '../feature-kit/declined.ts';
 import type { Declined } from '../feature-kit/declined.ts';
 import { kitKey } from '../feature-kit/kit-key.ts';
-import { useKey } from '../feature-kit/use-key.ts';
+import { serviceUseMark } from '../feature-kit/service-use-mark.ts';
 import type { FeatureTxScope } from '../kernel-parts.ts';
 import { buildFeatureReadTx } from '../transactions/build-feature-read-tx.ts';
 import { buildFeatureWriteTx } from '../transactions/build-feature-write-tx.ts';
@@ -93,7 +93,7 @@ export function bindUses(
           buildKitBinding(feature.name, deps),
         );
 
-        releases.push(use[useKey].bind({ feature: feature.name, ...binding }));
+        releases.push(use[serviceUseMark].bind({ feature: feature.name, ...binding }));
       }
     }
   } catch (error) {

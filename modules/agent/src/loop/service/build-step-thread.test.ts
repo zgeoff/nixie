@@ -93,7 +93,7 @@ test('it keeps the short ID of the question that a use waits on, when the surfac
       has: () => true,
       readTools: () => Promise.resolve({ loaded: [], carried: [], groups: [] }),
       use: useTool,
-      findOperation: () => null,
+      findOperationName: () => null,
     };
   });
 
@@ -119,7 +119,7 @@ test('it keeps the short ID of the question that a use waits on, when the surfac
 test('it reads what became of a use by the name that the surface gives the tool', async () => {
   const ctx = await setupTest((step) => ({
     ...buildScriptedSurface([]).forStep(step),
-    findOperation: (name) => (name === 'spade' ? 'garden.dig' : null),
+    findOperationName: (name) => (name === 'spade' ? 'garden.dig' : null),
   }));
 
   await ctx.step.act('use-1', 'garden.dig', {});

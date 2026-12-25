@@ -135,7 +135,7 @@ function setupTest() {
       };
     },
     live: createLiveFeeds({ clock, ids: { uuid: () => 'feed-1' }, log: () => {} }),
-    signedIn: sessions,
+    signIn: sessions,
     readHeadSeq: you.readHeadSeq,
     readCurrentPreviews: () => Promise.resolve([]),
     clock,

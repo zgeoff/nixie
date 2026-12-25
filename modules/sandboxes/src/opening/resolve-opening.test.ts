@@ -40,7 +40,7 @@ async function setupTest() {
     name: 'desktop',
     ...spec,
     network: 'public',
-    tunnels: 'browser',
+    tunnelAccount: 'browser',
     idleMs: 60_000,
     carryOver: null,
   });

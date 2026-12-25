@@ -353,11 +353,11 @@ async function setupTest() {
   const surfaceHost = createSurfaceHost({
     host: testHost.host,
     zone: 'Australia/Sydney',
-    findOperation: testHost.capability(['garden.make-bed']).findListing,
+    findListing: testHost.capability(['garden.make-bed']).findListing,
   });
 
   const surfaceOptions: WordingOptions = {
-    threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+    readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
     ownerName: 'your human',
     listShownItems: (operation, value) => {
       const made = z.object({ bedID: z.string() }).safeParse(value);
@@ -684,7 +684,7 @@ test('it offers, gates, runs and finds a tool by the name the distribution gives
     used: used.kind,
     old: old.text,
     gated: ctx.queries.map((query) => [query.operation, query.name]),
-    found: ['spade', 'garden_make_bed'].map((name) => surface.findOperation(name)),
+    found: ['spade', 'garden_make_bed'].map((name) => surface.findOperationName(name)),
   }).toStrictEqual({
     offered: [['spade', 'Turns the soil over.']],
     used: 'done',
@@ -1193,7 +1193,7 @@ test('it names a sender as its distribution does, and words a ruling and a file 
   const surface = openSurfaces(
     ctx.surfaceHost,
     {
-      threadNames: (_wired, threadID) => Promise.resolve({ other: `plot ${threadID}` }),
+      readThreadNames: (_wired, threadID) => Promise.resolve({ other: `plot ${threadID}` }),
       ownerName: 'Robin',
       startsLoaded: 'all',
     },
@@ -1215,7 +1215,7 @@ test('it names a sender as its distribution does, and words a ruling and a file 
   });
 
   const worded = await ctx.surfaceHost.read((wired) =>
-    surface.wordMessage(wired, message, { threadID: 'south', findOperation: () => null }),
+    surface.wordMessage(wired, message, { threadID: 'south', findListing: () => null }),
   );
 
   expect({ denied: denied.text, from: worded.from, text: worded.text }).toStrictEqual({
@@ -1245,7 +1245,7 @@ test('it says at once that a read failed to a reader who asks once, and still ho
   const surface = openSurfaces(
     surfaceHost,
     {
-      threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+      readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName: 'your human',
       startsLoaded: 'all',
     },
@@ -1263,7 +1263,7 @@ test('it says at once that a read failed to a reader who asks once, and still ho
     from: { kind: 'thread', threadID: 'north' },
   });
 
-  const reader = { threadID: 'south', findOperation: () => null };
+  const reader = { threadID: 'south', findListing: () => null };
 
   const shown = await surfaceHost.read((wired) =>
     surface.wordMessage(wired, message, { ...reader, triesOnce: true }),
@@ -1282,7 +1282,7 @@ test('it words a message for the page of the user with the words its type has fo
   const surface = openSurfaces(
     ctx.surfaceHost,
     {
-      threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+      readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName: 'your human',
       startsLoaded: 'all',
     },
@@ -1300,7 +1300,7 @@ test('it words a message for the page of the user with the words its type has fo
     value: { bed: 'north', ownerName: 'your human' },
   });
 
-  const reader = { threadID: 'south', findOperation: () => null };
+  const reader = { threadID: 'south', findListing: () => null };
 
   const [model, once, user] = await ctx.surfaceHost.read((wired) =>
     Promise.all([
@@ -1323,7 +1323,7 @@ test('it puts each text a model wrote in a block that the text cannot close, and
   const surface = openSurfaces(
     ctx.surfaceHost,
     {
-      threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+      readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName: 'your human',
       startsLoaded: 'all',
     },
@@ -1353,7 +1353,7 @@ test('it puts each text a model wrote in a block that the text cannot close, and
     },
   });
 
-  const reader = { threadID: 'south', findOperation: () => null };
+  const reader = { threadID: 'south', findListing: () => null };
 
   const [model, user] = await ctx.surfaceHost.read((wired) =>
     Promise.all([

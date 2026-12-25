@@ -35,7 +35,7 @@ export function openSurfaces(
 ): OpenedSurfaces {
   const missing = surfaces
     .flatMap((surface) => surface.operations)
-    .filter((operation) => host.findOperation(operation) === null);
+    .filter((operation) => host.findListing(operation) === null);
 
   if (missing.length > 0) {
     throw new Error(
@@ -60,7 +60,7 @@ export function openSurfaces(
   };
 
   const surfaceHost: SurfaceHost = {
-    findOperation: host.findOperation,
+    findListing: host.findListing,
     shortIDs: host.shortIDs,
     clock: host.clock,
     words: host.words,
@@ -95,14 +95,12 @@ export function openSurfaces(
 }
 
 function collectTriggered(
-  host: Pick<WordsHost, 'findOperation'>,
+  host: Pick<WordsHost, 'findListing'>,
   startsLoaded: StartsLoaded,
 ): readonly string[] {
   return startsLoaded === 'all'
     ? []
-    : startsLoaded.filter((operation) =>
-        hasTriggerField(host.findOperation(operation)?.input ?? {}),
-      );
+    : startsLoaded.filter((operation) => hasTriggerField(host.findListing(operation)?.input ?? {}));
 }
 
 function joinTools(joined: readonly ToolSurface[]): ToolSurface {
@@ -142,7 +140,7 @@ function joinTools(joined: readonly ToolSurface[]): ToolSurface {
       };
     },
     use: useTool,
-    findOperation: (name) => findOwner(name)?.findOperation(name) ?? null,
+    findOperationName: (name) => findOwner(name)?.findOperationName(name) ?? null,
   };
 }
 

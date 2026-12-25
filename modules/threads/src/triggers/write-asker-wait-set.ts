@@ -2,7 +2,7 @@ import type { ActionOrigin, WriteTx } from '@heynixie/kernel';
 import type { ThreadsScope } from '../types.ts';
 import { readAskerDraft } from './read-asker-draft.ts';
 import { toSetWait } from './to-set-wait.ts';
-import type { AskerWait, SetForAsker, TriggerDeps } from './types.ts';
+import type { AskerWait, SetWaitForAsker, TriggerDeps } from './types.ts';
 import { writeWaitSet } from './write-wait-set.ts';
 
 export interface AskerRequest {
@@ -17,7 +17,7 @@ export async function writeAskerWaitSet(
   tx: WriteTx<ThreadsScope>,
   deps: TriggerDeps,
   request: AskerRequest,
-): Promise<SetForAsker> {
+): Promise<SetWaitForAsker> {
   const draft = await readAskerDraft(tx, request.feature, request.action, request.wait);
 
   if (draft === null) {

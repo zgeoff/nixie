@@ -1,4 +1,4 @@
-import { useKey } from '@heynixie/kernel';
+import { serviceUseMark } from '@heynixie/kernel';
 import type { Service } from '@heynixie/kernel';
 import type { Guest } from '@heynixie/sandbox';
 import type { GuestUse, Harness, ModelProvider } from '../../types.ts';
@@ -41,7 +41,7 @@ export function createFakeGuests(): FakeGuests {
     get guest(): GuestUse {
       return {
         service: SERVICE_KEY,
-        [useKey]: { bind: () => () => {} },
+        [serviceUseMark]: { bind: () => () => {} },
         open: async (key, options) => {
           await fake.opening(options?.signal);
 

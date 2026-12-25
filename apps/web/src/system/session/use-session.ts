@@ -1,7 +1,7 @@
 import type { NixieClient } from '@heynixie/contract';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { match } from 'ts-pattern';
-import { describeCallError } from '../errors/describe-call-error.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
 import type { BrowserLock } from '../lock/types.ts';
 import type { StartTimer } from '../utils/start-platform-timer.ts';
 import { createSessionEnd } from './create-session-end.ts';
@@ -167,7 +167,7 @@ function pickStateAfterFailure(current: SessionState, error: unknown): SessionSt
     .with('signed-out', (): SessionState => ({ kind: 'signed-out', notice: null }))
     .otherwise((): SessionState => ({
       kind: 'waiting',
-      text: describeCallError(error),
+      text: describeRequestError(error),
       attempt: current.kind === 'waiting' ? current.attempt + 1 : 0,
     }));
 }
