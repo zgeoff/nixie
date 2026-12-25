@@ -112,6 +112,12 @@ const moments = createMoments({
   readTaskName: tasked.readTaskName,
 
   wordForUser: running.wordForUser, // a stored message in words
+
+  // Memory gives both, NEW. Null in an app without memory, which then has no links
+  linked: {
+    describe: remembering.describeItem, // (wired, action, item) => its text, or null unless you ask
+    search: remembering.itemSearch, // for the page's "Link a memory"
+  },
 });
 
 // The line in the session prompt that tells the assistant to keep moments, in SESSION_PARTS.places.
@@ -133,6 +139,7 @@ placementMoment: {
 'moments.note': ['you'],
 'moments.remove-reflection': ['you'],
 'moments.list-holding': ['you'],
+'moments.find-items': ['you'],
 'moments.forget': ['you'],
 ```
 
@@ -159,6 +166,7 @@ is `stale` with the current version. An unknown or forgotten moment is `not-foun
 | `moments.find`               | `query?`, `from?`, `to?`, `threadID?`, `includeRetired?`, `after?`, `limit?` of 1 to 50, or else 10 | `moments`, `next`, `isMeaningReady`   |                                                                      |
 | `moments.read`               | `include?` of `conversation` or `all`, `after?`, and no version                                     | one page, below                       |                                                                      |
 | `moments.list-holding`       | `subject`: a message or an action, and no ID or version                                             | the moments whose stretch has it      |                                                                      |
+| `moments.find-items`         | `query`, and no ID or version                                                                       | up to 10 `items` with their words     |                                                                      |
 | `moments.forget`             | nothing                                                                                             | `mayLeaveQuotes?`                     |                                                                      |
 
 - A title takes 120 characters. A note and a reflection take 4,000 each. A query takes 500.
@@ -209,7 +217,8 @@ interface MomentPage {
   note: { text: string; atMs: number } | null; // on the first page
   // text is marked as text from outside, since a task may have written it
   reflections: { reflectionID: string; model: string; text: string; atMs: number }[];
-  items: SubjectRef[]; // the linked memories
+  // The linked memories. words is null for anyone but you, and when the text can't be read
+  items: { subject: SubjectRef; words: string | null }[];
   entries: (Said | PassedOn | ToolUse)[];
   next: string | null;
 }
@@ -282,12 +291,11 @@ edges, when it was kept and the number of reflections), `moments_tool_uses` and 
 - `/moments/<momentID>` shows the title with Rename, your note, the reflections with Remove, the
   linked memories, each with a link to it and Remove, and the conversation. A tool use is one line
   with its name and outcome. It opens to the kept words and links to its record in the activity.
-- Each linked memory shows its ID and its text, which the page reads with `memory.recall` by
-  `itemIDs`. Memory counts that as named, so it never makes a fact look recently used.
-- "Link a memory" searches with `memory.recall`, as the memory page does, and links the one you
-  pick.
-- The linked memories are left out when the session lacks `memory.recall`, as in an app without
-  memory.
+- Each linked memory shows its ID and its text, which `moments.read` gives. The read never makes a
+  fact look recently used.
+- "Link a memory" searches with `moments.find-items`, and links the one you pick. It searches as the
+  memory page does, and `prepare` encodes the query.
+- The linked memories are left out in an app without memory.
 - "Move the edges" reads the thread with `threads.read`, forward and back from the time of `first`.
   `from` reads forward, and `to` with `newestFirst` reads back. `include` names all three kinds of
   speaker, because a moment holds what tasks and features sent too. The read leaves out a message
@@ -346,8 +354,8 @@ search are built. `useTimelineNotes` takes its thread in the web client's own st
 first. These steps are left, in order:
 
 1. The package, with `keep`, `edit`, `read` and `find`, and its rows in the capabilities table.
-2. `note`, `reflect`, `remove-reflection`, `link`, `unlink`, `retire`, `restore`, `list-holding` and
-   `forget`.
+2. `note`, `reflect`, `remove-reflection`, `link`, `unlink`, `find-items`, `retire`, `restore`,
+   `list-holding` and `forget`.
 3. The two messages to the conversation, the status line and `placementMoment`.
 4. The web module, with the export.
 5. The importer, `migration/v1-moments`. It writes the copies of the tool uses too, because v1 only
