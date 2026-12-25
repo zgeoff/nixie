@@ -26,6 +26,7 @@ async function setupTest() {
   const ruling = createRules({
     maxMandateHours: 24,
     placeLists: places.lists,
+    grants: null,
     consent: buildNixieConsent(actors, {
       canTap: true,
       isPresent: (given) => given.evidence === 'tapped',

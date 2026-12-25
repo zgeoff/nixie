@@ -5,12 +5,12 @@ import { css } from '../../styled-system/css';
 import { runRead } from '../../system/act/run-read.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
-import type { BuiltRule } from '../../system/rule-form/build-rule-body.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { TestForm } from './build-test-input.ts';
 import { buildTestInput } from './build-test-input.ts';
 import { formatTested } from './format-tested.ts';
+import type { BuiltRule } from './rule-form/build-rule-body.ts';
 import { RuleWordsText } from './rule-words-text.tsx';
 import type { TestInput } from './types.ts';
 

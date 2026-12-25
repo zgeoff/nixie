@@ -209,7 +209,7 @@ test('it turns the buttons of a card on when the read behind a name fails once, 
 
   const gate = stub.hold('tasks.list');
 
-  const garden: WebModule = {
+  const garden: WebModule<string> = {
     name: 'garden',
     subjects: {
       types: ['garden.bed'],
@@ -266,7 +266,7 @@ test('it keeps the buttons of a card off when a live event cancels the read behi
 
   stub.hold('tasks.list');
 
-  const garden: WebModule = {
+  const garden: WebModule<string> = {
     name: 'garden',
     watches: [{ eventKindPrefix: 'garden.', operations: ['tasks.list'] }],
     subjects: {
@@ -366,7 +366,7 @@ test.each([
     'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
   });
 
-  const garden: WebModule = {
+  const garden: WebModule<string> = {
     name: 'garden',
     nav: [{ label: 'Garden', to: '/garden' }],
     routes: (root: AnyRoute) => [
@@ -378,7 +378,7 @@ test.each([
     ],
   };
 
-  const shed: WebModule = {
+  const shed: WebModule<string> = {
     name: 'shed',
     nav: [{ label: 'Shed', to: '/shed' }],
     routes: (root: AnyRoute) => [
@@ -390,7 +390,7 @@ test.each([
     ],
   };
 
-  const weather: WebModule = {
+  const weather: WebModule<string> = {
     name: 'weather',
     nav: [{ label: 'Weather', to: '/weather' }],
     routes: (root: AnyRoute) => [
@@ -429,7 +429,10 @@ test('it says at the address of a page the session cannot use that it has no suc
     'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
   });
 
-  const garden: WebModule = { name: 'garden', nav: [{ label: 'Old link', to: '/orchard' }] };
+  const garden: WebModule<string> = {
+    name: 'garden',
+    nav: [{ label: 'Old link', to: '/orchard' }],
+  };
 
   const rendered = render(
     <SignedInApp
@@ -465,7 +468,7 @@ test('it keeps the bar working when a module throws while it draws its page', as
     'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
   });
 
-  const garden: WebModule = {
+  const garden: WebModule<string> = {
     name: 'garden',
     nav: [{ label: 'Garden', to: '/garden' }],
     routes: (root: AnyRoute) => [
@@ -513,7 +516,7 @@ test('it keeps every other page working when the provider of a module throws', a
     'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
   });
 
-  const garden: WebModule = {
+  const garden: WebModule<string> = {
     name: 'garden',
     Provider: () => {
       throw new Error('the hose came off');

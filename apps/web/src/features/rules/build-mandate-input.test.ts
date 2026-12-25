@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
-import { buildEmptyRuleDraft } from '../../system/rule-form/build-empty-rule-draft.ts';
 import { buildMandateInput } from './build-mandate-input.ts';
+import { buildEmptyRuleDraft } from './rule-form/build-empty-rule-draft.ts';
 
 test('it leaves the end to nixie when the field is empty', () => {
   const built = buildMandateInput(

@@ -6,7 +6,7 @@ import { namePlaceSubject } from './name-place-subject.ts';
 import { PlacesPage } from './places-page.tsx';
 import { usePlaceNarrowings } from './use-place-narrowings.tsx';
 
-export const placesModule: WebModule = {
+export const placesModule: WebModule<'places'> = {
   name: 'places',
   nav: [{ label: 'Places', to: '/places' }],
   needs: ['places.list'],

@@ -3,7 +3,7 @@ import { TASK_RULE_WRITTEN_KIND } from '../grant/constants.ts';
 import { parseTaskRuleClear } from './parse-task-rule-clear.ts';
 import type { RulesTables } from './rules-tables.ts';
 
-// Reads only the envelope, so a forget leaves what the end of the task takes back.
+// Reads only the envelope, so a forget leaves what the end of the grant takes back.
 export function buildTaskRulesProjection(): Projection<RulesTables> {
   return {
     name: 'rule-task-rules',

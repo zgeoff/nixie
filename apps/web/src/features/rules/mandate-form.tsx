@@ -7,11 +7,11 @@ import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
-import { buildEmptyRuleDraft } from '../../system/rule-form/build-empty-rule-draft.ts';
-import { RuleForm } from '../../system/rule-form/rule-form.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { MandateDraft } from './build-mandate-input.ts';
 import { buildMandateInput } from './build-mandate-input.ts';
+import { buildEmptyRuleDraft } from './rule-form/build-empty-rule-draft.ts';
+import { RuleForm } from './rule-form/rule-form.tsx';
 import type { MandateInput, StartedMandate } from './types.ts';
 
 export interface MandateFormProps {

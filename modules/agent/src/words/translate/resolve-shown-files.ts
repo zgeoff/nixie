@@ -1,11 +1,13 @@
 import type { ThreadFileInfo } from '../../types.ts';
-import { FILE_SUBJECT_TYPE } from '../constants.ts';
 import type { BoundShortIDs, DamagedFile, MarkedWords } from '../types.ts';
 import type { Replacement } from './build-replaced-value.ts';
 import { collectFileSlots } from './collect-file-slots.ts';
 
 export interface ShownFilesRead {
   readonly shortIDs: BoundShortIDs;
+
+  // The type of a file's subject, or null for a nixie that keeps no files.
+  readonly fileType: string | null;
 
   // null for a file that shows by its ID alone.
   readonly readFile: (fileID: string) => Promise<ThreadFileInfo | DamagedFile | null>;
@@ -27,11 +29,16 @@ export async function resolveShownFiles(
 ): Promise<ShownFiles> {
   const replacements: Replacement[] = [];
   const names: MarkedWords[] = [];
+  const type = read.fileType;
+
+  if (type === null) {
+    return { replacements, names };
+  }
 
   for (const slot of collectFileSlots(schema, value)) {
     const fileID = slot.value;
 
-    const shortID = await read.shortIDs.readShortID({ type: FILE_SUBJECT_TYPE, id: fileID });
+    const shortID = await read.shortIDs.readShortID({ type, id: fileID });
 
     if (shortID === null) {
       continue;

@@ -1,5 +1,5 @@
-import { parseLines } from '../../system/rule-form/parse-lines.ts';
-import type { RuleBody } from '../../system/rule-form/types.ts';
+import { parseLines } from './rule-form/parse-lines.ts';
+import type { RuleBody } from './rule-form/types.ts';
 import type { TestInput } from './types.ts';
 
 export interface TestForm {
