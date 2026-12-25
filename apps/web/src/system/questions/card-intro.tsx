@@ -44,6 +44,9 @@ export function CardIntro(props: CardIntroProps): ReactNode {
   const [nowMs, setNowMs] = useState(() => nixie.now());
   const failedConditions = collectFailedConditions(question);
 
+  // A forget also erases what says whether an ended question was routine.
+  const isKindKnown = props.isWaiting || question.description.kind === 'drawn';
+
   useEachMinute(() => {
     setNowMs(nixie.now());
   });
@@ -51,7 +54,7 @@ export function CardIntro(props: CardIntroProps): ReactNode {
   return (
     <div>
       <p className={meta}>
-        {question.reason.kind === 'ruling' && !isRoutineQuestion(question) ? (
+        {isKindKnown && question.reason.kind === 'ruling' && !isRoutineQuestion(question) ? (
           <>
             <strong className={mark}>Always asks</strong>{' '}
           </>

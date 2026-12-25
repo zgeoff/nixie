@@ -830,11 +830,15 @@ test('it takes the words off a card you answered once what they quote is forgott
     hasSentence: text.includes('Water the tomato bed'),
     hasReason: /watering waits for the owner/iu.test(text),
     hasCredit: text.includes('garden.rule'),
+    hasMark: text.includes('Always asks'),
+    hasNewReason: text.includes('The reason was erased with the action. Asked by'),
     ending: rendered.getByRole('status').textContent,
   }).toStrictEqual({
     hasSentence: false,
     hasReason: false,
     hasCredit: false,
+    hasMark: false,
+    hasNewReason: true,
     ending: 'Rejected. nixie did not run it.',
   });
 });

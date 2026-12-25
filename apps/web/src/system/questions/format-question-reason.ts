@@ -2,11 +2,13 @@ import { match } from 'ts-pattern';
 import type { Question } from './types.ts';
 
 // Why nixie asks, from the rule's own words or the send it lost track of. An unknown send never
-// reads as sent.
+// reads as sent. It ends with no full stop, which the card adds.
 export function formatQuestionReason(reason: Question['reason']): string {
   return match(reason)
     .with({ kind: 'ruling' }, (ruling) =>
-      ruling.reason.text === '' ? 'A rule asks you first' : ruling.reason.text,
+      ruling.reason.text === ''
+        ? 'A rule asks you first'
+        : ruling.reason.text.replace(/(?<!\.)\.$/u, ''),
     )
     .with(
       { kind: 'unknown-send' },
