@@ -1,8 +1,8 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
-import { buildOperationKey, buildOperationQuery } from '../act/build-operation-query.ts';
+import { buildOperationKey } from '../act/build-operation-query.ts';
 import { runRead } from '../act/run-read.ts';
 import { useActors } from '../actors/use-actors.ts';
 import { describeRequestError } from '../errors/describe-request-error.ts';
@@ -10,10 +10,8 @@ import { pageStyles } from '../shell/page-styles.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { ActionRow } from './action-row.tsx';
 import { collectLatestRecords } from './collect-latest-records.ts';
-import { collectRunningRecords } from './collect-running-records.ts';
 
 const firstPage: number | null = null;
-const pageSize = 200;
 
 const page = css({
   display: 'flex',
@@ -49,18 +47,7 @@ export function ActivityPage(): ReactNode {
     getNextPageParam: (last) => (last.hasMore ? (last.nextBeforeSeq ?? undefined) : undefined),
   });
 
-  // The list holds an action once it asked or ended, so one that still runs has a read of its own.
-  const open = useQuery(
-    buildOperationQuery(nixie, 'kernel.activity', {
-      state: 'open',
-      newestFirst: true,
-      limit: pageSize,
-    }),
-  );
-
-  const failed = [activity, open].find((read) => read.isError);
-  const listed = collectLatestRecords(activity.data?.pages.flatMap((read) => read.records) ?? []);
-  const records = [...collectRunningRecords(open.data?.records ?? [], listed), ...listed];
+  const records = collectLatestRecords(activity.data?.pages.flatMap((read) => read.records) ?? []);
 
   return (
     <main className={page}>
@@ -72,22 +59,21 @@ export function ActivityPage(): ReactNode {
           What keeps failing
         </Link>
       </p>
-      {activity.isPending || open.isPending ? <p className={muted}>Loading the activity…</p> : null}
-      {failed === undefined ? null : (
+      {activity.isPending ? <p className={muted}>Loading the activity…</p> : null}
+      {activity.isError ? (
         <p role="alert">
-          The activity did not load. {describeRequestError(failed.error)}{' '}
+          The activity did not load. {describeRequestError(activity.error)}{' '}
           <button
             onClick={() => {
               void activity.refetch();
-              void open.refetch();
             }}
             type="button"
           >
             Load it again
           </button>
         </p>
-      )}
-      {activity.isSuccess && open.data?.records.length === 0 && records.length === 0 ? (
+      ) : null}
+      {activity.isSuccess && records.length === 0 ? (
         <p className={muted}>Nothing has happened yet.</p>
       ) : null}
       <ol aria-label="Activity" className={list}>
@@ -110,6 +96,8 @@ export function ActivityPage(): ReactNode {
     </main>
   );
 }
+
+const pageSize = 200;
 
 function buildPageInput(beforeSeq: number | null): {
   readonly beforeSeq?: number;

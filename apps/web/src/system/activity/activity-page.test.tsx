@@ -9,9 +9,7 @@ import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../test-utils/render-with-router.tsx';
-import { pickField } from '../utils/pick-field.ts';
 import { ActivityPage } from './activity-page.tsx';
-import type { ActionRecord } from './types.ts';
 
 function setupTest() {
   const streams = buildLiveStreams();
@@ -56,20 +54,6 @@ function setupTest() {
       hasMore: false,
       isStoppedEarly: false,
     }),
-
-    updateLists: (open: readonly ActionRecord[], settled: readonly ActionRecord[]) => {
-      stub.updateValueByInput('kernel.activity', (input) => {
-        const records = pickField(input, 'state') === 'open' ? open : settled;
-
-        return {
-          records,
-          nextAfterSeq: 1,
-          nextBeforeSeq: null,
-          hasMore: false,
-          isStoppedEarly: false,
-        };
-      });
-    },
     nixie: {
       ...stub.nixie,
       client: { ...stub.nixie.client, follow: streams.clientFollow },
@@ -505,63 +489,5 @@ test('it hides an open row at each erase of a burst, and reads it once after the
   expect({ duringBurst, reads: ctx.countReads() - before }).toStrictEqual({
     duringBurst: 0,
     reads: 1,
-  });
-});
-
-test('it never says that nothing has happened while a card that the list lacks waits', async () => {
-  const ctx = setupTest();
-
-  ctx.updateLists([buildMockActionRecord({ result: 'asked' })], []);
-
-  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.nixie });
-
-  await waitFor(() => {
-    expect(rendered.queryByText('Loading the activity…')).toBeNull();
-  });
-
-  expect(rendered.queryByText('Nothing has happened yet.')).toBeNull();
-});
-
-test('it lists a program that still runs first, and once in its place when it ends', async () => {
-  const ctx = setupTest();
-
-  const running = buildMockActionRecord({
-    id: 'action-2',
-    operation: 'code.run',
-    result: 'preparing',
-  });
-
-  const watered = buildMockActionRecord({ id: 'action-1', operation: 'garden.water' });
-
-  ctx.updateLists([running], [watered]);
-
-  const rendered = renderWithRouter(
-    <LiveProvider onRefused={() => {}}>
-      <ActivityPage />
-    </LiveProvider>,
-    { nixie: ctx.nixie },
-  );
-
-  const program = await rendered.findByRole('button', { name: 'code.run → preparing' });
-
-  await rendered.findByRole('button', { name: 'garden.water → done' });
-
-  const whileRunning = rendered.getAllByRole('button').map((button) => button.textContent);
-
-  ctx.updateLists([], [{ ...running, result: 'done' }, watered]);
-  ctx.pushEvent('kernel.action-settled');
-
-  await waitFor(() => {
-    ctx.timer.advance(1000);
-
-    expect(program.textContent).toBe('code.run → done');
-  });
-
-  expect({
-    whileRunning,
-    onceEnded: rendered.getAllByRole('button').map((button) => button.textContent),
-  }).toStrictEqual({
-    whileRunning: ['code.run → preparing', 'garden.water → done'],
-    onceEnded: ['code.run → done', 'garden.water → done'],
   });
 });

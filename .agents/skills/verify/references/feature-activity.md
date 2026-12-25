@@ -7,8 +7,8 @@ you can open each tool it used, and forget what the tool was given and what came
 ## Sub-features
 
 - list: each action has a row, newest first, with who asked for it, how it ended and why it was
-  allowed or refused. A program that needed no approval stands first while it runs, as "preparing".
-  A private or forgotten action shows the name of its operation in place of its words.
+  allowed or refused. A private or forgotten action shows the name of its operation in place of its
+  words.
 - contents: press a row to open what the action was given and what came back. A private action shows
   neither until you press "Show private", and nixie notes each press. An opened row says when a
   program waits for the user's approval, and when an approved program has not finished. An opened
