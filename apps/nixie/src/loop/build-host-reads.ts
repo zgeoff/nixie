@@ -2,7 +2,7 @@ import type { ShortIDs, SubjectRef, WiredRead } from '@heynixie/kernel';
 
 interface ReadingHost {
   readonly readPorts: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
-  readonly shortIDs: Pick<ShortIDs, 'readShortID'>;
+  readonly shortIDs: Pick<ShortIDs, 'readShortID' | 'resolve'>;
 }
 
 export interface HostReads {
@@ -11,6 +11,9 @@ export interface HostReads {
 
   // The short ID that the assistant reads for a thing, or null.
   readonly readShortID: (wired: WiredRead, subject: SubjectRef) => Promise<string | null>;
+
+  // What an ID that the assistant reads names, or null for nothing that is still there.
+  readonly resolveShortID: (wired: WiredRead, shortID: string) => Promise<SubjectRef | null>;
   readonly bind: (host: ReadingHost) => void;
 }
 
@@ -29,6 +32,11 @@ export function buildHostReads(): HostReads {
       const host = await bound.promise;
 
       return host.shortIDs.readShortID(subject, wired);
+    },
+    resolveShortID: async (wired, shortID) => {
+      const host = await bound.promise;
+
+      return host.shortIDs.resolve(shortID, wired);
     },
     bind: bound.resolve,
   };

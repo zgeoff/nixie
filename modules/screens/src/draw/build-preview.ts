@@ -133,6 +133,7 @@ async function stageScreen(
       : {
           built: await readScene(tx, parts, tickets, found.row),
           isOnline: parts.live.isOnline(screenID, tx.nowMs),
+          nowMs: tx.nowMs,
         };
   });
 
@@ -204,6 +205,13 @@ async function stageScreen(
     files,
     size,
     errors,
+    openRegions: new Set(
+      (current.layout?.regions ?? []).flatMap((region) =>
+        region.page !== null && parts.live.listViews(region.page.shownID, read.nowMs).length > 0
+          ? [region.region]
+          : [],
+      ),
+    ),
     copies: copies.size === 0 ? [{ type: SCREEN_TYPE, id: screenID }] : [...copies.values()],
     library: given.save === true ? parts.options.library : null,
   });
@@ -224,11 +232,14 @@ async function readTarget(
   folder: string,
 ): Promise<ReadTarget> {
   const reading = { screens: parts, read: context.read };
-  const library = parts.options.library;
+  const originalParts = { files: parts.files, library: parts.options.library };
 
   if (target.kind === 'picture') {
     const answer = await readFileAnswer(reading, target.fileID);
-    const originals = await context.read((tx) => readOriginals(tx, library, target.originalID));
+
+    const originals = await context.read((tx) =>
+      readOriginals(tx, originalParts, target.originalID),
+    );
 
     return {
       files: answer === null ? [] : [{ path: folder, answer }],
@@ -243,7 +254,7 @@ async function readTarget(
     return revision === null
       ? { copied: [], hasPhoto: false }
       : {
-          copied: await readWidgetCopies(tx, library, revision),
+          copied: await readWidgetCopies(tx, originalParts, revision),
           hasPhoto: await readHasPhoto(tx, revision),
         };
   });

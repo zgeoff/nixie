@@ -19,8 +19,9 @@ for the places they know.
   that turn of the conversation says so.
 - host: `nixie places list`, `mark-known` and `unmark` read and change the list on the machine that
   nixie runs on.
-- own: the user's own addresses and numbers stand above the rest, with no buttons. Can't be driven:
-  no feature of nixie has an account or a number yet.
+- own: the user's own addresses and numbers stand above the rest, with no buttons. Connect a number
+  as the [texts map](feature-texts.md) says, or an account as the [Google map](feature-google.md)
+  says.
 - reach: a known site opens to a fetch. nixie sends a blocked one no request, even when another page
   redirects there.
 - browser-reach: a known site opens to the assistant's browser too. A blocked one doesn't, even when

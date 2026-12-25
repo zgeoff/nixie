@@ -33,7 +33,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
   const threads = ['conversation', 'tasks'] as const;
 
   // A call has a fixed list: what the conversation has from the start, the record of a thread, what
-  // starts a task, and the goodbye.
+  // reads a calendar, what starts a task, and the goodbye.
   const callers = [...threads, 'calls'] as const;
   const coders = options.hasCode ? threads : [];
   const computing = options.hasComputer ? threads : [];
@@ -219,6 +219,16 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'places.rename': ['you'],
     'places.lift-block': ['you'],
 
+    // The number, its account and its key are yours to give.
+    'texts.connect': ['you'],
+    'texts.disconnect': ['you'],
+    'texts.read-number': ['you'],
+    'texts.send': threads,
+    'texts.list': threads,
+    'texts.read': threads,
+    'texts.forget': threads,
+    'texts.arrived': threads,
+
     // Only nixie's own round suggests a rule.
     'rules.suggest': [],
 
@@ -226,13 +236,48 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'rules.grant': [],
     'rules.take-back-grant': ['you'],
 
+    // Your Google accounts are yours to connect, turn off and forget. The assistant sees which there are,
+    // and works in them.
+    'google.read-setup': ['you'],
+    'google.set-client': ['you'],
+    'google.remove-client': ['you'],
+    'google.connect': ['you'],
+    'google.turn-off': ['you'],
+    'google.turn-on': ['you'],
+    'google.forget-account': ['you'],
+    'google.list-accounts': ['you', ...threads],
+    'google.mail-arrived': threads,
+    'google.mail-search': threads,
+    'google.mail-read': threads,
+    'google.mail-read-attachment': threads,
+    'google.mail-label': threads,
+    'google.mail-draft': threads,
+    'google.mail-send': threads,
+    'google.mail-reply': threads,
+    'google.mail-send-draft': threads,
+    'google.calendar-list': callers,
+    'google.calendar-list-events': callers,
+    'google.calendar-read-event': callers,
+    'google.calendar-create-event': threads,
+    'google.calendar-change-event': threads,
+    'google.calendar-cancel-event': threads,
+    'google.calendar-respond': threads,
+    'google.drive-search': threads,
+    'google.drive-read': threads,
+    'google.drive-create': threads,
+    'google.drive-change': threads,
+    'google.drive-trash': threads,
+
     // The memory each turn starts with, which no model sees as a tool.
     'memory.context': ['you', 'context'],
+
+    // Which Google accounts need you, which no model sees as a tool either.
+    'google.read-status': ['context'],
 
     // Whether the key of its model ends soon, which no model sees as a tool either.
     'models.context': ['you', 'context'],
 
-    'agent.interrupt': ['you'],
+    'agent.interrupt': ['you', 'host'],
     'agent.transcript': ['you'],
     'agent.turns': ['you'],
     'agent.read-results': threads,
@@ -304,6 +349,18 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'web.connection': ['you'],
     'web.connect': ['you'],
     'web.disconnect': ['you'],
+
+    // You alone connect the mailbox, and forget a mail.
+    'mail.list': ['you', ...threads],
+    'mail.read': threads,
+    'mail.save-attachment': threads,
+    'mail.send': threads,
+    'mail.reply': threads,
+    'mail.arrived': threads,
+    'mail.forget': ['you'],
+    'mail.connect': ['you'],
+    'mail.disconnect': ['you'],
+    'mail.read-mailbox': ['you'],
     'conversation.post': ['you'],
     'conversation.read': ['you', 'reader'],
     'conversation.forget': ['you'],

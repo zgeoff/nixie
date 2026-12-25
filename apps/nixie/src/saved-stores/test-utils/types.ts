@@ -2,6 +2,7 @@ import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import type { TestStaging } from '@heynixie/backups/test-utils';
 import type { DevicesService } from '@heynixie/devices';
 import type { Feature, JsonValue, Presence } from '@heynixie/kernel';
+import type { FastmailMailbox } from '@heynixie/mailhost-fastmail/test-utils';
 import type { FinishSignIn } from '@heynixie/secrets';
 import type { createGrokStandIn } from '@heynixie/speech-xai/test-utils';
 
@@ -17,8 +18,8 @@ export interface StoryPart {
   readonly write: (nixie: StoryNixie) => Promise<void>;
   readonly reads: readonly StoryRead[];
 
-  // The address that a browser opens nixie at, for a part that adds a passkey or signs in to a site. The other parts serve
-  // no browser, so none of their changes takes a tap.
+  // The address that a browser opens nixie at, for a part that adds a passkey or signs in to a site.
+  // The other parts serve no browser, so none of their changes takes a tap.
   readonly origin?: string;
 
   // Paths in the feature's own events whose keys are data, such as 'payload.byFile'. A path in the
@@ -73,7 +74,7 @@ export interface StoryNixie {
   // signed-in browser.
   readonly devices: () => Pick<DevicesService, 'passkeys' | 'taps' | 'recordInput' | 'unlock'>;
 
-  // Takes what a sign-in site sent the browser back with, as the web server does.
+  // Finishes a sign-in to an outside service, as the web server does when your browser comes back.
   readonly finishSignIn: FinishSignIn;
 
   // Opens the page that shows the assistant's computer live, and returns the ID of its connection.
@@ -113,6 +114,9 @@ export interface StoryNixie {
 
   // Takes away every sandbox that the host holds, as after its disk is lost.
   readonly loseSandboxes: () => void;
+
+  // The mailbox at the mail service, which outlives a restart.
+  readonly mailbox: FastmailMailbox;
 
   // Answers for the backup sets that nixie staged, and for the stored one it asked to have back, as
   // the backup job does.

@@ -2,6 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createTestCertificate } from '@heynixie/network/test-utils';
+import { startStandInTwilio } from '@heynixie/texts-twilio/test-utils';
 import { ignoreRejection, toSettledResult } from '@zgeoff/std';
 import { createAppClient } from './app-client.ts';
 import { buildControlHandlers } from './build-control-handlers.ts';
@@ -11,8 +12,11 @@ import { createLog } from './create-log.ts';
 import { createNixieRunner } from './create-nixie-runner.ts';
 import type { NixieRunner } from './create-nixie-runner.ts';
 import { serveControl } from './serve-control.ts';
+import { startGoogleAPI } from './start-google-api.ts';
 import { startImageAPI } from './start-image-api.ts';
+import { startMailAPI } from './start-mail-api.ts';
 import { startModelAPI } from './start-model-api.ts';
+import { startPackageRegistry } from './start-package-registry.ts';
 import { startSignInAPI } from './start-sign-in-api.ts';
 import { startSpeechAPI } from './start-speech-api.ts';
 import { startToolServer } from './start-tool-server.ts';
@@ -26,6 +30,9 @@ interface ServingProgram {
   readonly web: string;
   readonly control: string;
   readonly dataPath: string;
+
+  // where the browser goes in place of Google's page, or null where nixie reaches the real Google
+  readonly googlePage: string | null;
 }
 
 export interface ControlProgramOptions {
@@ -131,6 +138,16 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(toolServer.stop);
 
+  const time = { readSkippedMs: () => 0 };
+
+  // Where the real model answers, a person may connect a number of their own.
+  const texts =
+    options.realModelURL === null
+      ? startStandInTwilio({ nowMs: () => Date.now() + time.readSkippedMs() })
+      : null;
+
+  stack.defer(() => texts?.stop());
+
   // Where the real model answers, a person may sign in to a provider of their own.
   const signIn = options.realModelURL === null ? startSignInAPI() : null;
 
@@ -155,6 +172,23 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(() => webAPI?.stop());
 
+  // The real model gets it too, so no test build asks the real registry.
+  const packages = await startPackageRegistry();
+
+  stack.defer(packages.stop);
+
+  // Where the real model answers, a person may connect a mailbox of their own.
+  const mail =
+    options.realModelURL === null ? startMailAPI(() => Date.now() + time.readSkippedMs()) : null;
+
+  stack.defer(() => mail?.stop());
+
+  // A mail that comes carries the time on nixie's clock.
+  const google =
+    options.realModelURL === null ? startGoogleAPI(() => Date.now() + nixie.readSkippedMs()) : null;
+
+  stack.defer(() => google?.stop());
+
   const nixie = await createNixieRunner({
     cliPath: options.cliPath,
     env: {
@@ -165,8 +199,10 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       NIXIE_TEST_TOOL_SERVER_ORIGIN: toolServer.origin,
       NODE_EXTRA_CA_CERTS: trustPath,
     },
-    standIns:
-      signIn === null || images === null || speech === null
+    standIns: {
+      'https://registry.npmjs.org': packages.url,
+      ...(texts === null ? {} : { 'https://api.twilio.com': texts.origin }),
+      ...(signIn === null || images === null || speech === null
         ? {}
         : {
             'https://api.openai.com': images.url,
@@ -176,13 +212,19 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
             'https://openrouter.ai': model.url,
             'https://api.grok.com': speech.url,
             ...webAPI?.standIns,
-          },
+            ...mail?.standIns,
+            ...google?.standIns,
+          }),
+    },
     port: options.nixiePort,
     model: firstModel,
     onLine: writeLine,
   });
 
   stack.defer(nixie.stop);
+
+  time.readSkippedMs = nixie.readSkippedMs;
+
   model.reset(nixie.readModel());
 
   const web = await nixie.start();
@@ -283,6 +325,8 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
         model.reset(kind);
         toolServer.update('on');
         signIn?.update('waiting');
+        mail?.reset();
+        texts?.messages.splice(0);
       },
       afterStart: async () => {
         current.session = await openSession();
@@ -322,7 +366,10 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       nixie,
       model,
       toolServer,
+      texts,
       signIn,
+      mail,
+      google,
       speech,
       log,
       commit: options.commit,
@@ -349,7 +396,13 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
   );
 
   stack.defer(() => control.stop(true));
-  options.onServing({ web, control: control.url.href, dataPath: nixie.dataPath });
+
+  options.onServing({
+    web,
+    control: control.url.href,
+    dataPath: nixie.dataPath,
+    googlePage: google?.pageURL ?? null,
+  });
 
   while (!options.stopped.signal.aborted) {
     const session = current.session;

@@ -38,7 +38,7 @@ export function ImageDetails(props: ImageDetailsProps): ReactNode {
   return (
     <>
       <FullPicture alt={nameImage(image)} fileID={image.picture.fileID} />
-      <h2 className={pageStyles.subheading}>{image.name ?? 'No name'}</h2>
+      <h2 className={pageStyles.subheading}>{nameImage(image)}</h2>
       {image.prompt === null ? null : <p>{image.prompt}</p>}
       <p className={pageStyles.muted}>
         <ShownTime atMs={image.madeAtMs} />

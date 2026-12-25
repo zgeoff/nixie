@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { layoutSavedClear, layoutSavedPayload } from '../events/constants.ts';
-import type { GridPayload } from '../events/constants.ts';
+import type { GridPayload, SavedRegion } from '../events/constants.ts';
 import { readWords } from '../state/read-words.ts';
 import type { ScreensRead } from '../types.ts';
 
@@ -11,8 +11,8 @@ export interface SavedLayout {
   readonly savedAtMs: number;
   readonly grid: GridPayload;
 
-  // the instance in each region, or null for one that was blank
-  readonly instances: readonly { readonly regionID: string; readonly instanceID: string | null }[];
+  // what was in each region, with no instance for one that was blank
+  readonly instances: readonly SavedRegion[];
 }
 
 const kept = layoutSavedClear.shape.regions;

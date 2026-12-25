@@ -1,6 +1,6 @@
-import { onTestFinished } from 'bun:test';
 import { createSignInSite } from '@heynixie/mcp/test-utils';
 import { createTestCertificate } from '@heynixie/network/test-utils';
+import { createTestStack } from '../../test-utils/create-test-stack.ts';
 
 export interface SignInDoor {
   readonly url: string;
@@ -16,6 +16,8 @@ export interface SignInDoor {
 export async function startSignInDoor(
   answerServer: (request: Request, token: string) => Promise<Response>,
 ): Promise<SignInDoor> {
+  const stack = createTestStack();
+
   const tls = await createTestCertificate(['localhost']);
 
   const door = Bun.serve({
@@ -26,7 +28,7 @@ export async function startSignInDoor(
     fetch: (request) => answerRequest(request),
   });
 
-  onTestFinished(() => door.stop(true));
+  stack.defer(() => door.stop(true));
 
   const origin = `https://localhost:${String(door.port)}`;
   const url = `${origin}/mcp`;

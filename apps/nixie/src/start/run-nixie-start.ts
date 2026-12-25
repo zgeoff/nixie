@@ -257,6 +257,7 @@ async function openHost(
     ...deps,
     networkSettings: settings.network,
     toolServerOrigins: io.toolServerOrigins ?? [],
+    textsSettings: settings.texts,
     ...(io.openNetwork === undefined ? {} : { openNetwork: io.openNetwork }),
     readerTokenDigests: readers.digests,
     ...(outage === null ? {} : { outage }),

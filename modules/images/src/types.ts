@@ -124,6 +124,12 @@ export interface ImagesOptions {
   readonly isCodeFile?: WiredReadPort<[fileID: string], boolean>;
   readonly paid: PaidPort;
 
+  // The ID that the assistant reads for a picture, also once the picture is forgotten.
+  readonly readShortID: WiredReadPort<[subject: SubjectRef], string | null>;
+
+  // What an ID that the assistant reads names, or null for nothing that is still there.
+  readonly resolveShortID: WiredReadPort<[shortID: string], SubjectRef | null>;
+
   // Times the waits between the tries of one draw.
   readonly clock: Clock;
 }

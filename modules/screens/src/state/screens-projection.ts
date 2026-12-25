@@ -201,7 +201,16 @@ function toRestored(
 ): readonly RegionContent[] {
   return region.shownID === null || region.instanceID === null
     ? []
-    : [{ shownID: region.shownID, instanceID: region.instanceID, endsAtMs: null, actionID, seq }];
+    : [
+        {
+          shownID: region.shownID,
+          instanceID: region.instanceID,
+          endsAtMs: region.endsAtMs,
+          actionID,
+          seq,
+        },
+        ...region.covered.map((covered) => ({ ...covered, actionID, seq })),
+      ];
 }
 
 async function writePlaced(db: ScreensDb, event: EventEnvelope): Promise<void> {

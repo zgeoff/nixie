@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { IMAGE_SUBJECT_TYPE, READS_IMAGES } from '../constants.ts';
 import { readImageRow } from '../state/read-image-row.ts';
 import { toImageID } from '../state/to-image-id.ts';
-import type { ImageRow, ImagesScope } from '../types.ts';
+import type { ImageRow, ImagesOptions, ImagesScope } from '../types.ts';
 import { imageFacts, noImage } from './constants.ts';
 import { describeImageRefusal } from './describe-image-refusal.ts';
 import { readImageFacts } from './read-image-facts.ts';
@@ -41,12 +41,9 @@ const listOutput = z.object({
   next: imageID.nullable(),
 });
 
-export function buildList(): Operation<
-  ImagesScope,
-  ListInput,
-  z.infer<typeof listOutput>,
-  z.infer<typeof noImage>
-> {
+export function buildList(
+  options: Pick<ImagesOptions, 'readShortID'>,
+): Operation<ImagesScope, ListInput, z.infer<typeof listOutput>, z.infer<typeof noImage>> {
   return {
     description:
       'Lists the pictures of the library, newest first, with the ID, the name, the prompt and the time of each. Use it to find a picture from earlier. To look at one, use images_read. A forgotten picture stays in the list with no name and no prompt.',
@@ -70,7 +67,7 @@ export function buildList(): Operation<
       const page = found.slice(0, limit);
       const oldest = page.at(-1);
 
-      const images = await readImageFacts(tx, page);
+      const images = await readImageFacts(tx, options, page);
 
       return done({
         images: [...images],

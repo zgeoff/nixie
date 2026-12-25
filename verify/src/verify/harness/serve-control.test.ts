@@ -27,11 +27,17 @@ function setupTest() {
     advanceToTask: () => note('advanceToTask', { dueAt: null }),
     updateSandboxHost: (host) => note('updateSandboxHost', host),
     toolServer: () => note('toolServer', { url: '', state: 'on' }),
+    deliverText: (text) => note('deliverText', text),
+    textProvider: () =>
+      note('textProvider', { number: '', accountID: '', keyID: '', keySecret: '', sent: [] }),
     updateDisk: (disk) => note('updateDisk', disk),
     shipBackup: () => note('shipBackup', { published: [], failed: [] }),
     backups: () => note('backups', { backups: [] }),
     restoreBackup: () => note('restoreBackup', { restored: 'data-1' }),
     updatePlanSignIn: (signIn) => note('updatePlanSignIn', signIn),
+    deliverMail: () => note('deliverMail', { messageID: 'check-1@mail.example' }),
+    answerSends: (answer) => note('answerSends', answer),
+    mailService: () => note('mailService', { address: '', token: '', sent: [] }),
     speak: (spoken) => note('speak', { text: spoken.text }),
     updateSpeechService: (service) => note('updateSpeechService', service),
     speechSessions: () => note('speechSessions', { sessions: [] }),
@@ -40,6 +46,10 @@ function setupTest() {
     tasks: () => note('tasks', { tasks: [] }),
     actionProposals: () => note('actionProposals', { proposals: [] }),
     devices: () => note('devices', { devices: [] }),
+    deliverGmail: () => note('deliverGmail', { account: 'fern@example.org' }),
+    gmailSent: () => note('gmailSent', { sent: [] }),
+    calendarWritten: () => note('calendarWritten', { events: [] }),
+    driveFiles: () => note('driveFiles', { files: [] }),
   };
 
   const server = serveControl(handlers, { port: 0, routes: {} });

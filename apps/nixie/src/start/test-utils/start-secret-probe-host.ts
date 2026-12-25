@@ -9,6 +9,7 @@ import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
+import { makeStopHost } from '../../loop/test-utils/make-stop-host.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
 import type { InstalledStore } from '../../test-utils/write-installed-store.ts';
 import type { NetworkSettings } from '../pick-network-settings.ts';
@@ -62,7 +63,7 @@ export async function startSecretProbeHost(plan: SecretProbePlan) {
   });
 
   invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
-  onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
+  onTestFinished(makeStopHost({ nixie: started.nixie }));
 
   const tokens = readProbeTokens(probe);
   const you = started.nixie.you;

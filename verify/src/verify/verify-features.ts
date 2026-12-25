@@ -15,6 +15,11 @@ export const verifyFeatures = [
   },
   { name: 'chat', summary: 'Send a message, and read the reply', area: 'Conversation' },
   {
+    name: 'mail',
+    summary: 'Connect a mailbox, send a mail, and wake on its reply',
+    area: 'Conversation',
+  },
+  {
     name: 'memory',
     summary: 'Save, find, correct and forget what nixie remembers',
     area: 'Conversation',
@@ -52,6 +57,11 @@ export const verifyFeatures = [
   {
     name: 'widgets',
     summary: 'Put widgets on a screen, tap one, and forget one',
+    area: 'Conversation',
+  },
+  {
+    name: 'texts',
+    summary: 'Connect a phone number, send a text, and wake on one',
     area: 'Conversation',
   },
   {
@@ -95,6 +105,11 @@ export const verifyFeatures = [
   {
     name: 'web',
     summary: 'Set the search key, search the web and read a page',
+    area: 'Work',
+  },
+  {
+    name: 'google',
+    summary: 'Connect a Google account, and use its mail, calendar and files',
     area: 'Work',
   },
   { name: 'pause', summary: 'Pause nixie from any page, and resume it', area: 'Work' },

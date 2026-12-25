@@ -1,7 +1,7 @@
 import type { Effect } from '@heynixie/kernel';
 import type { Tap } from '@heynixie/rules';
 import type { NixieFeatures, NixieOperations } from './build-nixie-features.ts';
-import type { RuleSettings } from './types.ts';
+import type { GoogleSettings, RuleSettings, WakeSettings } from './types.ts';
 
 // The name of each feature that is in. A list typed by it stops compiling when it names one that is
 // left out.
@@ -49,14 +49,21 @@ export const TASKS_FEATURE = 'tasks';
 export const CONTEXT_CALLER = 'context';
 
 // Those reads. They never ask, so a rule that asks before reads takes no memory away from a turn.
-export const CONTEXT_OPERATIONS = ['memory.context', 'models.context'] as const;
+export const CONTEXT_OPERATIONS = [
+  'memory.context',
+  'google.read-status',
+  'models.context',
+] as const;
 
 // What a task may wait for.
 export const NIXIE_TRIGGERS = [
   'time.at',
   'time.repeats',
   'conversation.quiet',
+  'texts.arrived',
+  'google.mail-arrived',
   'screens.changed',
+  'mail.arrived',
 ] as const;
 
 // What starts a task by each trigger, for a wait that has no words of its own.
@@ -64,7 +71,10 @@ export const TRIGGER_DESCRIPTIONS = {
   'time.at': 'One time comes.',
   'time.repeats': 'A time comes again and again.',
   'conversation.quiet': 'The conversation has been quiet for a while.',
+  'texts.arrived': "A text arrives at the assistant's phone number.",
+  'google.mail-arrived': 'A mail arrives in one of the Google accounts.',
   'screens.changed': 'A wall screen goes online or offline.',
+  'mail.arrived': "A mail arrives in the assistant's own mailbox.",
 } as const satisfies Record<(typeof NIXIE_TRIGGERS)[number], string>;
 
 // Each kind of place that a task may list, for your one yes to cover what its tools change there.
@@ -107,6 +117,7 @@ export const HOST_MEMORY_ACTIONS = [
 
 // What the host's commands do to a task that can't be undone, which a starter rule allows.
 export const HOST_TASK_ACTIONS = [
+  'agent.interrupt',
   'tasks.stop',
 ] as const satisfies readonly (keyof NixieOperations)[];
 
@@ -117,6 +128,7 @@ export const HOST_ACTIONS = [
   ...HOST_APPROVAL_ACTIONS,
   ...HOST_MEMORY_ACTIONS,
   ...HOST_TASK_ACTIONS,
+  'tasks.read',
   'kernel.pause',
   'kernel.resume',
   'threads.read-restored',
@@ -194,6 +206,18 @@ export const RULE_SETTINGS = {
   laterTimes: { afterMinutes: 60, eveningAt: '18:00', morningAt: '08:00' },
   lapseDays: { action: 3, skill: 14, ruleChange: 14, prompt: 14 },
 } as const satisfies RuleSettings;
+
+// The settings of Google that a deployment leaves out: 2 minutes and 2 days.
+export const GOOGLE_SETTINGS = {
+  gmailPollIntervalMs: 2 * 60 * 1000,
+  breakNoticeMs: 2 * 24 * 60 * 60 * 1000,
+} as const satisfies GoogleSettings;
+
+// The settings of the waits for news from outside that a deployment leaves out: 15 minutes and 7 days.
+export const WAKE_SETTINGS = {
+  windowMs: 15 * 60 * 1000,
+  replyExpiryMs: 7 * 24 * 60 * 60 * 1000,
+} as const satisfies WakeSettings;
 
 // The changes to what the assistant knows or may do, by the setting that says how long each waits for
 // your answer.

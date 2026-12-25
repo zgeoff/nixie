@@ -1,4 +1,3 @@
-import { onTestFinished } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -19,6 +18,7 @@ import { runLogExport } from '../../host/run-log-export.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
+import { createTestStack } from '../../test-utils/create-test-stack.ts';
 import { installWithToolServer } from '../../test-utils/recover/install-with-tool-server.ts';
 import type { SignInDoor } from './start-sign-in-door.ts';
 
@@ -35,9 +35,10 @@ interface OrchardTask {
 // The standard distribution as nixie start starts it, on the real network, signed in to one server on
 // this machine under the name. The host stops when the test ends.
 export async function startMCPHost(name: string, server: SignInDoor) {
+  const stack = createTestStack();
   const folder = mkdtempSync(join(tmpdir(), 'nixie-mcp-'));
 
-  onTestFinished(() => {
+  stack.defer(() => {
     rmSync(folder, { recursive: true, force: true });
   });
 
@@ -92,7 +93,10 @@ export async function startMCPHost(name: string, server: SignInDoor) {
     });
 
     invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
-    onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
+
+    stack.defer(async () => {
+      await started.nixie.stop({ graceMs: 0 });
+    });
 
     return started.nixie;
   };

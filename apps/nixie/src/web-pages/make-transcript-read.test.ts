@@ -147,7 +147,7 @@ test('it opens no link of a call for the conversation', async () => {
   );
 
   await ctx.ask('Open the link.');
-  await ctx.waitForResultWith('L1 is no link of this conversation');
+  await ctx.waitForResultWith('L1 is no link of this session');
 
   expect(ctx.requests).toStrictEqual(['127.0.0.1/api/v1/search']);
 });
@@ -189,8 +189,8 @@ test('it opens no link and no page of an earlier call on the next one', async ()
   const again = await ctx.waitForCallResult(4);
 
   expect({ link, again, requests: ctx.requests }).toStrictEqual({
-    link: expect.stringContaining('L1 is no link of this conversation'),
-    again: expect.stringContaining('that page ID is from before a fresh start'),
+    link: expect.stringContaining('L1 is no link of this session'),
+    again: expect.stringContaining('A page ID works only in the session'),
     requests: ['127.0.0.1/api/v1/search', 'tides.test/spring'],
   });
 });
@@ -236,7 +236,7 @@ test.each([
   {
     outcome: 'refuses a fetch by a link ID of the call',
     input: () => ({ linkID: 'L1' }),
-    told: 'L1 is no link of this conversation',
+    told: 'L1 is no link of this session',
     requests: ['127.0.0.1/api/v1/search'],
   },
   {
