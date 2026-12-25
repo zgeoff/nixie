@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import type { SubjectRef } from '@heynixie/kernel';
+import type { SubjectID, SubjectRef } from '@heynixie/kernel';
+import { pick } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
@@ -19,7 +20,14 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 
   const assistant = nixie.host.capability(
     nixie.actors.assistant,
-    ['notebook.write', 'notebook.edit', 'notebook.link', 'notebook.walk'],
+    [
+      'notebook.write',
+      'notebook.edit',
+      'notebook.link',
+      'notebook.walk',
+      'notebook.list-broken-links',
+      'memory.recall',
+    ],
     { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
   );
 
@@ -34,6 +42,19 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
       invariant(written.kind === 'done', `the assistant's write ended ${written.kind}`);
 
       return written.value;
+    },
+
+    // What the assistant's walk from the note says of the one memory it links to.
+    readWalkedMemory: async (noteID: SubjectID<'notebook.note'>) => {
+      const walked = await assistant.act('notebook.walk', { noteID });
+
+      invariant(walked.kind === 'done', `the walk ended ${walked.kind}`);
+
+      const found = walked.value.records.find((record) => record.subject.type === 'memory.item');
+
+      invariant(found !== undefined, 'the walk reaches the memory');
+
+      return pick(found, ['title', 'isRetired']);
     },
     readNowMs: () => testHost.clock.now(),
     advanceClock: testHost.advanceClock,
@@ -143,6 +164,119 @@ test("it hides a private note's words from the user's transcript and shows a pub
     isPrivateShown: text.includes('under the boot'),
     isPublicShown: text.includes('Buy oats and honey.'),
   }).toStrictEqual({ isPrivateShown: false, isPublicShown: true });
+});
+
+test('it takes a broken link away by the ID that the list of broken links shows the model', async () => {
+  const ctx = await setupTest();
+  const kept = await ctx.writeAsAssistant({ title: 'Beds', body: 'Sow.' });
+  const gone = await ctx.writeAsAssistant({ title: 'Rows', body: 'Weed.' });
+
+  await ctx.assistant.act('notebook.link', {
+    fromNoteID: kept.noteID,
+    to: { type: 'notebook.note', id: gone.noteID },
+    type: 'cites',
+  });
+
+  await ctx.you.act('notebook.forget', { noteID: gone.noteID, version: 1 });
+
+  ctx.reply(
+    { toolUses: [{ name: 'notebook_list_broken_links', input: {} }], stop: 'tool_uses' },
+    { text: 'One is broken.' },
+  );
+
+  await ctx.post('Is any link broken?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  const listed = JSON.stringify(ctx.requests[1]?.messages.at(-1));
+
+  ctx.reply(
+    {
+      toolUses: [
+        {
+          name: 'notebook_unlink',
+          input: { fromNoteID: kept.shortID, to: gone.shortID, type: 'cites' },
+        },
+      ],
+      stop: 'tool_uses',
+    },
+    { text: 'It is gone.' },
+  );
+
+  await ctx.post('Take it away.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(4);
+  });
+
+  expect({
+    isIDListed: listed.includes(gone.shortID),
+    unlinked: JSON.stringify(ctx.requests[3]?.messages.at(-1)),
+    left: await ctx.assistant.act('notebook.list-broken-links', {}),
+  }).toStrictEqual({
+    isIDListed: true,
+    unlinked: expect.stringContaining('unlinked'),
+    left: expect.objectContaining({ kind: 'done', value: { links: [], total: 0 } }),
+  });
+});
+
+test('it shows the gist of a memory that a note links to, and that you retired it', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.writeAsAssistant({ title: 'Beds', body: 'Sow.' });
+
+  const saved = await ctx.you.act('memory.remember', {
+    text: 'The greenhouse vent opens at nine.',
+    gist: 'greenhouse vent hours',
+    topic: 'Garden',
+    subject: 'owner',
+    sourceIDs: [{ type: 'notebook.note', id: written.noteID }],
+  });
+
+  invariant(saved.kind === 'done', `the save ended ${JSON.stringify(saved)}`);
+
+  await ctx.assistant.act('notebook.link', {
+    fromNoteID: written.noteID,
+    to: { type: 'memory.item', id: saved.value.itemID },
+    type: 'cites',
+  });
+
+  const before = await ctx.readWalkedMemory(written.noteID);
+
+  await ctx.you.act('memory.retire', { itemID: saved.value.itemID, version: 1 });
+
+  const after = await ctx.readWalkedMemory(written.noteID);
+
+  expect({ before, after }).toStrictEqual({
+    before: { title: 'greenhouse vent hours', isRetired: false },
+    after: { title: 'greenhouse vent hours', isRetired: true },
+  });
+});
+
+test.each([
+  [
+    'notebook_write',
+    'how you see a note again',
+    /You see a note only when you open it with notebook_read or find it with notebook_find, so give it a descriptive title and tags/u,
+  ],
+  [
+    'notebook_edit',
+    'what isPrivate says of an edit',
+    /isPrivate in the result is true when the note was private before the edit or is after it, so an edit that makes a note public still returns true/u,
+  ],
+])('it tells the model in %s %s', async (name, _what, words) => {
+  const ctx = await setupTest([{ text: 'Hello.' }]);
+
+  await ctx.post('Hi.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(1);
+  });
+
+  const tool = ctx.requests[0]?.tools.find((listed) => listed.name === name);
+
+  expect(tool?.description).toMatch(words);
 });
 
 test("it lets the conversation's model read an older version of a note", async () => {

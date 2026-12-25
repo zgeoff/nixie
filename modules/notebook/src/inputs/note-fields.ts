@@ -6,6 +6,7 @@ import {
   MAX_REASON_CHARS,
   MAX_TAGS,
   MAX_TAG_CHARS,
+  MAX_TARGET_ID_CHARS,
   MAX_TITLE_CHARS,
 } from '../constants.ts';
 import { noteIDSchema } from '../notes/to-note-id.ts';
@@ -58,6 +59,13 @@ export const noteFields = {
     .subject()
     .describe(
       'What the link points at, by its ID: a note, a memory, a moment, a message or a tool use, such as mem_7k2p. A retired note takes no new link.',
+    ),
+  unlinkTarget: z
+    .string()
+    .min(1)
+    .max(MAX_TARGET_ID_CHARS)
+    .describe(
+      'What the link points at, by its ID as notebook_read or notebook_list_broken_links shows it, such as mem_7k2p. What it points at may be forgotten.',
     ),
   reason: buildLineField(MAX_REASON_CHARS).describe(
     'Why the note relates, one line of up to 200 characters, such as "same landlord". A related link needs one. Leave it out for no reason.',
