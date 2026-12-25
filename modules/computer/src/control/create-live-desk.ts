@@ -1,8 +1,9 @@
-import type { LiveDesk, PageNews } from './types.ts';
+import type { ExpectedWatch, LiveDesk, PageNews } from './types.ts';
 
 export function createLiveDesk(): LiveDesk {
   return {
     expected: new Map(),
+    opening: new Set(),
     watches: new Map(),
     holder: null,
     isToldWatched: false,
@@ -22,6 +23,7 @@ export function writeHolder(live: LiveDesk, connectionID: string | null, atMs: n
 
 // Ends the live view of a page. When it held the desktop, the other pages hear that they can take over.
 export function writeClosed(live: LiveDesk, connectionID: string, atMs: number): void {
+  live.opening.delete(connectionID);
   live.watches.delete(connectionID);
 
   if (live.holder?.connectionID === connectionID) {
@@ -29,6 +31,13 @@ export function writeClosed(live: LiveDesk, connectionID: string, atMs: number):
 
     tellPages(live);
   }
+}
+
+// How long a page has to open its connection.
+const EXPECTED_FOR_MS = 60_000;
+
+export function isExpectedStill(expected: ExpectedWatch, nowMs: number): boolean {
+  return expected.atMs + EXPECTED_FOR_MS >= nowMs;
 }
 
 export function buildControlNews(live: LiveDesk, connectionID: string): PageNews {

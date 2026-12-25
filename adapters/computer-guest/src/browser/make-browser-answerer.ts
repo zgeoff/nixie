@@ -17,6 +17,7 @@ import { parseWebAddress } from './parse-web-address.ts';
 import { pictureControl } from './picture-control.ts';
 import { probeCardHeld } from './probe-card-held.ts';
 import { scrollTab } from './scroll-tab.ts';
+import type { RunAct } from './settle-by-abort.ts';
 import { settleByAbort } from './settle-by-abort.ts';
 import type { BrowserState, Tab } from './types.ts';
 
@@ -68,7 +69,7 @@ export function makeBrowserAnswerer(options: BrowserAnswererOptions): AnswerBrow
     }
 
     return settleByAbort(
-      answerTab(tab, ask, { ...options, signal }),
+      (runAct) => answerTab(tab, ask, { ...options, signal, runAct }),
       signal,
       buildStop('failed', { mayHaveActed: ACTS.has(ask.kind) }),
     );
@@ -77,6 +78,7 @@ export function makeBrowserAnswerer(options: BrowserAnswererOptions): AnswerBrow
 
 interface TabContext extends BrowserAnswererOptions {
   readonly signal: AbortSignal;
+  readonly runAct: RunAct;
 }
 
 // What a tab doesn't do while a card field holds what nixie typed: a press could pay outside the
@@ -96,6 +98,10 @@ async function answerTab(
   context: TabContext,
 ): Promise<TabReply> {
   const isCardHeld = await probeCardHeld(tab);
+
+  if (context.signal.aborted) {
+    return buildStop('failed');
+  }
 
   return isCardHeld && CARD_STOPS.has(ask.kind)
     ? buildStop('card-held')
@@ -122,31 +128,31 @@ function runTabAsk(
       readTabReply(tab, { withPicture: read.withPicture, hasActed: false }),
     )
     .with({ kind: 'picture-control' }, (picture) => pictureControl(tab, picture))
-    .with({ kind: 'scroll' }, (scroll) => scrollTab(tab, scroll))
+    .with({ kind: 'scroll' }, (scroll) => scrollTab(tab, scroll, context.runAct))
     .with({ kind: 'close' }, async () => {
-      await closePage(context.state, tab.page);
+      const closed = await context.runAct(() => closePage(context.state, tab.page));
 
-      return { kind: 'done' } as const;
+      return closed === 'given-up' ? buildStop('failed') : ({ kind: 'done' } as const);
     })
     .with({ kind: 'click', expect: { isPlainLink: true } }, (click) =>
       followLink(tab, click, context.signal),
     )
     .with({ kind: 'click' }, (click) =>
       actOnControl(tab, click, {
-        signal: context.signal,
+        runAct: context.runAct,
         refuse: (facts) => (facts.isSubmit && facts.postsElsewhere ? 'posts-elsewhere' : null),
         run: (element) => element.click({ timeout: ACTION_LIMIT_MS }),
       }),
     )
     .with({ kind: 'fill' }, (fill) =>
       actOnControl(tab, fill, {
-        signal: context.signal,
+        runAct: context.runAct,
         refuse: (facts) => (fill.isSubmitted && facts.postsElsewhere ? 'posts-elsewhere' : null),
         run: (element) => fillControl(element, fill),
       }),
     )
     .with({ kind: 'download' }, (download) => downloadFromControl(tab, download, context))
-    .with({ kind: 'solve' }, (solve) => answerSolve(tab, solve))
+    .with({ kind: 'solve' }, (solve) => answerSolve(tab, solve, context.runAct))
     .exhaustive();
 }
 
@@ -156,12 +162,18 @@ const QUIET_LIMIT_MS = 3000;
 async function answerSolve(
   tab: Tab,
   solve: Extract<GuestAsk, { kind: 'solve' }>,
+  runAct: RunAct,
 ): Promise<TabReply> {
   if (tab.documents !== solve.page) {
     return buildStop('changed');
   }
 
-  await injectSolutionToken(tab.page, solve.answer);
+  const solved = await runAct(() => injectSolutionToken(tab.page, solve.answer));
+
+  if (solved === 'given-up') {
+    return buildStop('failed');
+  }
+
   await awaitSettledPage(tab, QUIET_LIMIT_MS);
 
   return readTabReply(tab, { withPicture: solve.withPicture, hasActed: true });

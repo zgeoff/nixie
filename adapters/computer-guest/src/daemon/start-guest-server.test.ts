@@ -579,7 +579,7 @@ test('it carries the screen of the connection that takes over and hands back', a
 
   client.send({ kind: 'watch' });
 
-  const taken = client.startAsk({ kind: 'take-over' });
+  const taken = client.startAsk({ kind: 'take-over', isGoingOn: false });
 
   client.sendScreen(new Uint8Array([4, 1]));
 

@@ -80,7 +80,13 @@ export const guestAsk = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('write-file'), path: z.string(), text: z.string() }),
 
   // From here until the hand-back, the guest notes the sites that the browser shows.
-  z.strictObject({ kind: z.literal('take-over') }),
+  z.strictObject({
+    kind: z.literal('take-over'),
+
+    // Whether another page of the person goes on with a take-over whose page closed. The guest then
+    // keeps the sites that it noted, and otherwise starts a new list.
+    isGoingOn: z.boolean(),
+  }),
   z.strictObject({ kind: z.literal('hand-back') }),
 
   // Removes the cookies and the storage of each origin and its site.

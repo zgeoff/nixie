@@ -7,6 +7,8 @@ import { buildStop } from './build-stop.ts';
 import { ACTION_LIMIT_MS } from './constants.ts';
 import { readTabReply } from './go-tab.ts';
 import { readControl } from './read-control.ts';
+import { runInput } from './run-input.ts';
+import type { RunAct } from './settle-by-abort.ts';
 import type { Tab } from './types.ts';
 
 const edgeSchema = z.object({ isAtTop: z.boolean(), isAtBottom: z.boolean() });
@@ -16,11 +18,18 @@ const edgeSchema = z.object({ isAtTop: z.boolean(), isAtBottom: z.boolean() });
 export async function scrollTab(
   tab: Tab,
   ask: Extract<GuestAsk, { kind: 'scroll' }>,
+  runAct: RunAct,
 ): Promise<TabReply> {
   if (ask.to === 'up' || ask.to === 'down') {
     const sign = ask.to === 'up' ? '-' : '';
 
-    await tab.page.evaluate(`window.scrollBy(0, ${sign}Math.round(window.innerHeight * 0.85))`);
+    const scrolled = await runAct(() =>
+      tab.page.evaluate(`window.scrollBy(0, ${sign}Math.round(window.innerHeight * 0.85))`),
+    );
+
+    if (scrolled === 'given-up') {
+      return buildStop('failed');
+    }
   } else {
     const found = await readControl(tab, ask.to);
 
@@ -29,8 +38,16 @@ export async function scrollTab(
     }
 
     const scrolled = await toSettledResult(
-      found.element.scrollIntoViewIfNeeded({ timeout: ACTION_LIMIT_MS }),
+      runAct(() =>
+        runInput(found.frame, () =>
+          found.element.scrollIntoViewIfNeeded({ timeout: ACTION_LIMIT_MS }),
+        ),
+      ),
     );
+
+    if (scrolled.status === 'fulfilled' && scrolled.value === 'given-up') {
+      return buildStop('failed');
+    }
 
     if (scrolled.status === 'rejected') {
       return buildStop('failed', { mayHaveActed: true });

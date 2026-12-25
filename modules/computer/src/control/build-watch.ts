@@ -6,6 +6,7 @@ import { readDesktopFacts } from '../session/read-desktop-facts.ts';
 import type { ComputerScope } from '../types.ts';
 import { controlRefusal } from './control-refusal.ts';
 import type { ControlRefusal } from './control-refusal.ts';
+import { isExpectedStill } from './create-live-desk.ts';
 import type { LiveDesk } from './types.ts';
 
 export interface WatchPlan {
@@ -22,9 +23,6 @@ const NO_COMPUTER: ControlRefusal = {
   kind: 'no-computer',
   message: 'This nixie has no computer to watch.',
 };
-
-// How long a page has to open its connection.
-const EXPECTED_FOR_MS = 60_000;
 
 export function buildWatch(
   plan: WatchPlan,
@@ -58,7 +56,7 @@ export function buildWatch(
 
       tx.afterCommit(() => {
         for (const [id, expected] of live.expected) {
-          if (expected.atMs + EXPECTED_FOR_MS < tx.nowMs) {
+          if (!isExpectedStill(expected, tx.nowMs)) {
             live.expected.delete(id);
           }
         }

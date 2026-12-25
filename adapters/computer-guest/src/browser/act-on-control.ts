@@ -8,6 +8,8 @@ import { buildStop } from './build-stop.ts';
 import { readTabReply } from './go-tab.ts';
 import type { ControlFacts, FoundControl } from './read-control.ts';
 import { readControl } from './read-control.ts';
+import { runInput } from './run-input.ts';
+import type { RunAct } from './settle-by-abort.ts';
 import type { Tab } from './types.ts';
 
 export type ControlAsk = Pick<
@@ -19,7 +21,7 @@ export interface ControlAct {
   // Why the control takes no such act, or null.
   readonly refuse?: (facts: ControlFacts) => 'posts-elsewhere' | null;
   readonly run: (element: ElementHandle) => Promise<void>;
-  readonly signal: AbortSignal;
+  readonly runAct: RunAct;
 }
 
 const QUIET_LIMIT_MS = 3000;
@@ -39,13 +41,15 @@ export async function actOnControl(tab: Tab, ask: ControlAsk, act: ControlAct): 
     return buildStop(refusal);
   }
 
-  if (act.signal.aborted) {
-    return buildStop('failed');
-  }
-
   tab.gate.takeRefusal(tab.frameID);
 
-  const acted = await toSettledResult(act.run(found.element));
+  const acted = await toSettledResult(
+    act.runAct(() => runInput(found.frame, () => act.run(found.element))),
+  );
+
+  if (acted.status === 'fulfilled' && acted.value === 'given-up') {
+    return buildStop('failed');
+  }
 
   if (tab.page.isClosed()) {
     return buildStop('gone', { mayHaveActed: true });

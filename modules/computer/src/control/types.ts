@@ -36,6 +36,9 @@ export interface LiveHolder {
 // The live views and the take-over of this start of nixie. A restart ends every one of them.
 export interface LiveDesk {
   readonly expected: Map<string, ExpectedWatch>;
+
+  // The pages whose connection came, and that wait for the desktop's screen.
+  readonly opening: Set<string>;
   readonly watches: Map<string, LiveWatch>;
 
   // The page that holds the desktop, or null. Its input stops a moment before the take-over ends.

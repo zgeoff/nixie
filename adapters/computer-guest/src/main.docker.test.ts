@@ -770,7 +770,7 @@ test.skipIf(COMPUTER_IMAGE === undefined)(
 
     await bridge.greet();
     await bridge.ask({ kind: 'open', url: 'http://garden.example/', withPicture: false });
-    await bridge.ask({ kind: 'take-over' });
+    await bridge.ask({ kind: 'take-over', isGoingOn: false });
 
     // the person's own keys: the address bar, an address and Enter
     await ctx.run(
@@ -803,7 +803,7 @@ test.skipIf(COMPUTER_IMAGE === undefined)(
     const bridge = ctx.openBridge();
 
     await bridge.greet();
-    await bridge.ask({ kind: 'take-over' });
+    await bridge.ask({ kind: 'take-over', isGoingOn: false });
 
     await waitFor(async () => {
       const log = await ctx.run('cat /var/lib/nixie-terminal/terminal.log');
@@ -878,7 +878,7 @@ test.skipIf(COMPUTER_IMAGE === undefined)(
 
     bridge.send({ kind: 'watch' });
 
-    const taken = await bridge.ask({ kind: 'take-over' });
+    const taken = await bridge.ask({ kind: 'take-over', isGoingOn: false });
 
     await waitFor(() => {
       expect(Buffer.concat(bridge.screen).toString('latin1')).toBe('RFB 003.008\n');
@@ -960,7 +960,7 @@ test.skipIf(COMPUTER_IMAGE === undefined)(
 
     await bridge.greet();
     await bridge.ask({ kind: 'open', url: 'http://garden.example/', withPicture: false });
-    await bridge.ask({ kind: 'take-over' });
+    await bridge.ask({ kind: 'take-over', isGoingOn: false });
     await bridge.ask({ kind: 'close', tab: 't1' });
 
     const reply = await bridge.ask({ kind: 'hand-back' });
