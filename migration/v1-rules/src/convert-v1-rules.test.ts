@@ -161,6 +161,42 @@ test('it names a renamed v1 tool by its v2 operation', () => {
   ]);
 });
 
+test.each([
+  {
+    outcome: 'deny',
+    effects: ['threads.read', 'agent.read-results'],
+    attention: [
+      "v1's log.read showed what tools returned too, so the rule holds agent.read-results too",
+    ],
+  },
+  {
+    outcome: 'ask',
+    effects: ['threads.read', 'agent.read-results'],
+    attention: [
+      "v1's log.read showed what tools returned too, so the rule holds agent.read-results too",
+    ],
+  },
+  { outcome: 'allow', effects: ['threads.read'], attention: [] },
+])('it gives a v1 $outcome on log.read the reads that v2 does its work with', (row) => {
+  const source = buildMockV1RuleSource([
+    { id: 'the-log', outcome: row.outcome, tools: ['log.read'] },
+  ]);
+
+  const context = buildMockConversionContext({
+    effects: new Map([
+      ['threads.read', []],
+      ['agent.read-results', []],
+    ]),
+  });
+
+  expect(convertV1Rules(source, context).changes).toMatchObject([
+    {
+      input: { body: { ruling: row.outcome, effects: row.effects } },
+      attention: row.attention,
+    },
+  ]);
+});
+
 test('it lists a deny that names only tools v2 does not have as matching nothing', () => {
   const source = buildMockV1RuleSource([
     { id: 'no-folds', outcome: 'deny', tools: ['memory.set_fold'] },

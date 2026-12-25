@@ -1294,6 +1294,7 @@ test.each([
     'deny' as const,
     'read',
     [
+      'threads.read',
       'files.look',
       'memory.recall',
       'notebook.find',
@@ -1305,6 +1306,7 @@ test.each([
       'skills.read',
       'tasks.list',
       'time.now',
+      'agent.read-results',
       'notebook.list',
     ],
   ],
@@ -1313,6 +1315,7 @@ test.each([
     'allow' as const,
     'read',
     [
+      'threads.read',
       'files.look',
       'memory.recall',
       'notebook.find',
@@ -1620,7 +1623,6 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     [...installed.keys()].filter((operation) => !held.has(operation)).toSorted(),
   ).toStrictEqual([
     'agent.interrupt',
-    'agent.read-results',
     'agent.transcript',
     'agent.turns',
     'backups.read',
@@ -1697,7 +1699,6 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'tasks.raise-limits',
     'tasks.set-limits',
     'threads.list-waits',
-    'threads.read',
     'threads.read-restored',
     'threads.stop-wait',
     'threads.wait',

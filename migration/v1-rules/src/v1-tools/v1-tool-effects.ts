@@ -4,6 +4,7 @@
 export const V1_TOOL_EFFECTS: ReadonlyMap<string, readonly string[]> = new Map([
   ['code.run', ['code_run']],
   ['file.send', ['write']],
+  ['log.read', ['read']],
   ['log.read_image', ['read']],
   ['memory.edit', ['memory_write']],
   ['memory.pin', ['memory_write']],
