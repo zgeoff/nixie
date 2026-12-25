@@ -105,12 +105,12 @@ async function setupTest() {
 
       attach({
         ...nixie,
-        signedIn: {
-          ...nixie.signedIn,
+        devices: {
+          ...nixie.devices,
           sessions: {
-            ...nixie.signedIn.sessions,
+            ...nixie.devices.sessions,
             check: async (token, options) => {
-              const checked = await nixie.signedIn.sessions.check(token, options);
+              const checked = await nixie.devices.sessions.check(token, options);
 
               checks.answered += 1;
 

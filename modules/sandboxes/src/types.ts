@@ -71,7 +71,7 @@ export interface PersistentKind extends SandboxKind {
 
   // The one guest account that may open encrypted connections, of a kind with public network. Its
   // driver has nixie scan each request before it is encrypted. Left out, no account may.
-  readonly tunnels?: string;
+  readonly tunnelAccount?: string;
 }
 
 // What a sandbox is opened for, which ends its use when it ends. A kind with public network opens
@@ -215,7 +215,7 @@ export interface GuestRequest {
   readonly headers: string;
   readonly body: string;
 
-  // Whether it comes from the account in tunnels.
+  // Whether it comes from the account in tunnelAccount.
   readonly isPage: boolean;
 }
 

@@ -83,7 +83,7 @@ export interface NixieHost {
 
   // The operations that the caller of a request can use now.
   readonly listOffered: HTTPTransportOptions['listOffered'];
-  readonly signedIn: DevicesService;
+  readonly devices: DevicesService;
 
   // What takes the key that goes with a tap.
   readonly tapKeys: TapKeysPort;
@@ -343,7 +343,7 @@ async function startNixie(
       youOn,
       openCapability: pickCapability,
       listOffered: (caller) => host.readPorts((wired) => pickCapability(caller).listOffered(wired)),
-      signedIn: nixie.built.signedIn,
+      devices: nixie.built.devices,
       tapKeys: {
         readNeeds: (act) => host.readPorts((wired) => nixie.built.vault.readLockNeeds(wired, act)),
         run: (given, keyFor, work) =>

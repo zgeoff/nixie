@@ -13,7 +13,7 @@ export async function writeStoryTap(
   purpose: TapPurpose,
 ): Promise<Presence> {
   const evidence = await answerStoryTap(nixie, sessionID, passkey, purpose);
-  const tapped = await nixie.signedIn().taps.verify({ sessionID, purpose, evidence });
+  const tapped = await nixie.devices().taps.verify({ sessionID, purpose, evidence });
 
   invariant(tapped.kind === 'tapped', () => `the tap was refused: ${JSON.stringify(tapped)}`);
 

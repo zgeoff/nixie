@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -57,7 +57,7 @@ export function SkillPage(props: SkillPageProps): ReactNode {
         <p role="alert">
           {isGone
             ? 'No skill has this ID. It may be forgotten.'
-            : `The skill did not load. ${describeCallError(opened.error)}`}
+            : `The skill did not load. ${describeRequestError(opened.error)}`}
         </p>
       ) : null}
       {opened.data === undefined || isGone ? null : (

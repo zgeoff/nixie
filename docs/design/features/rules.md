@@ -143,9 +143,9 @@ const consent = {
   alwaysAsk: [], // each port adds its entries, listed in the table above
   neverStanding: [], // no "Always allow". The computer port adds its clicks and form fills
   neverAsk: ['memory.context'],
-  neverNamed: ['tasks.run'],
+  leftOutOfOfferedRules: ['tasks.run'],
   tapLevels: TAP_LEVELS, // which actions need no passkey tap, or a new one each time
-  isPresent: signedIn.isPresent,
+  isPresent: devices.isPresent,
   latestWordWins: true,
   questionLimitMs: settings.approvalsLapseDays.action * DAY_MS, // 3 days
   questionLimitByOperationMs, // 14 days for a skill, an instruction, a rule. NEW: 'rules.suggest'

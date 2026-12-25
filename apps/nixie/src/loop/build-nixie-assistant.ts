@@ -269,7 +269,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     surfaces,
     toolWording: TOOL_WORDING,
     gate: skilling.makeGate(hostReads.read),
-    threadNames: makeThreadNames(tasked.readTaskName),
+    readThreadNames: makeThreadNames(tasked.readTaskName),
     wordRuling: renderHeld,
     triggers: threading.readTriggers,
     listShownItems: skilling.listShownItems,

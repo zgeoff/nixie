@@ -53,14 +53,14 @@ async function setupTest() {
   const wordMessage = makeMessageWording({
     host: createSurfaceHost({ host: host.host, zone: 'Europe/London' }),
     options: {
-      threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+      readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName: 'Robin',
     },
     faults: createWordingFaults(() => {}),
-    tools: createToolWords({ findOperation: () => null, log: () => {} }, {}),
+    tools: createToolWords({ findListing: () => null, log: () => {} }, {}),
   });
 
-  const reader = { threadID: 'call', findOperation: () => null };
+  const reader = { threadID: 'call', findListing: () => null };
 
   return {
     readWorded: () =>

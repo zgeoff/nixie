@@ -8,8 +8,8 @@ import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { useSubjectNames } from '../../system/subjects/use-subject-names.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { FileChanges } from './file-changes.tsx';
@@ -79,7 +79,7 @@ function NoticeChange(props: SkillNoticeProps): ReactNode {
   return (
     <div className={block}>
       {opened.isError ? (
-        <p role="alert">The change did not load. {describeCallError(opened.error)}</p>
+        <p role="alert">The change did not load. {describeRequestError(opened.error)}</p>
       ) : null}
       {opened.data === undefined ? null : (
         <FileChanges

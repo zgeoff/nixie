@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
-import { describeCallError } from '../errors/describe-call-error.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { useEachMinute } from '../utils/use-each-minute.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
@@ -30,7 +30,7 @@ export function FailuresPage(): ReactNode {
       {status.isPending ? <p className={pageStyles.muted}>Loading what keeps failing…</p> : null}
       {status.isError ? (
         <p role="alert">
-          The list did not load. {describeCallError(status.error)}{' '}
+          The list did not load. {describeRequestError(status.error)}{' '}
           <button
             onClick={() => {
               void status.refetch();

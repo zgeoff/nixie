@@ -67,8 +67,8 @@ const running = agent.create({
   // The words of tools and messages, the same for every tool set. The agent keeps these options to
   // itself, apart from ownerName.
   toolWording: { 'kernel.withdraw': { description, fields, alongside } }, // name: too, to rename a tool
-  gate: skilling.makeGate(hostReads.read), // left out: nothing has instructions to read first
-  threadNames, // what to call a thread in a sentence. left out: its short ID
+  gate: skilling.makeGate((work) => host.readPorts(work)), // left out: nothing has instructions to read first
+  readThreadNames, // what to call a thread in a sentence. left out: its short ID
   wordRuling: rules.renderHeld, // left out: the reason's own text
   ownerName: config.ownerName,
   triggers: threading.readTriggers,
@@ -102,7 +102,7 @@ interface OpenedSurface {
 }
 
 interface SurfaceHost {
-  findOperation: (operation: string) => Listing | null;
+  findListing: (operation: string) => Listing | null;
   shortIDs: ShortIDs;
   clock: Pick<Clock, 'now'>;
   words: ModelWords;
@@ -157,7 +157,7 @@ interface ToolSurface {
     carried: readonly string[]; // the tool names that the last transcript held as loaded
   }) => Promise<ToolList>;
   use: (use: ToolUse) => Promise<ToolOutcome>; // use.loaded: each tool the model had, whole
-  findOperation: (name: string) => string | null; // the operation behind a tool's name
+  findOperationName: (name: string) => string | null; // the operation behind a tool's name
 }
 
 // The model reads loaded, then carried.
@@ -253,7 +253,7 @@ already began with input that reads differently, it answers what became of the f
   where it words a field that holds a time. It lets this package write `agent`.
 - No tool set package imports another, and lint edges hold this. A distribution that adds a third
   tool set changes neither of the two.
-- The agent's words name no conversation, task or rule. Those words come from `threadNames` and
+- The agent's words name no conversation, task or rule. Those words come from `readThreadNames` and
   `wordRuling`. Two of v1's texts stay: the type `task-limit` of the message that says two threads
   reached their limit, and the notice that a rule denied an action held for you.
 - The words of every tool, result and refusal start from v1's. A recorded file in the tests of the

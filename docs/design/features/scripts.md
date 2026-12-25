@@ -157,11 +157,11 @@ interface CodeSkill {
 }
 ```
 
-| Port        | Who may read, as its own feature decides                                                           | What the program gets                         |
-| ----------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `notes`     | an action for which `action.holds('notebook.read', [note])` is true, except you for a private note | the body of the current version, as Markdown  |
-| `pages`     | the transcript that fetched the page, while the page is stored                                     | the stored text of the page, all parts joined |
-| `readSkill` | a thread that has the skill on its own list, and you for every skill in force                      | every file of the skill, at its path          |
+| Port        | Who may read, as its own feature decides                                                            | What the program gets                         |
+| ----------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `notes`     | an action for which `action.mayUse('notebook.read', [note])` is true, except you for a private note | the body of the current version, as Markdown  |
+| `pages`     | the transcript that fetched the page, while the page is stored                                      | the stored text of the page, all parts joined |
+| `readSkill` | a thread that has the skill on its own list, and you for every skill in force                       | every file of the skill, at its path          |
 
 - The app passes the subject type of a note and of a page beside the port. The assistant writes a
   short ID such as `nte_4f2k`, and nixie turns it into the full ID only when the input's field names

@@ -1,4 +1,4 @@
-import { useKey } from '@heynixie/kernel';
+import { serviceUseMark } from '@heynixie/kernel';
 import type { Scope, ServiceUse } from '@heynixie/kernel';
 import type { SignInOptions } from '../sign-in/types.ts';
 import { SECRETS_SERVICE, attachUse } from './attach-use.ts';
@@ -7,7 +7,7 @@ import type { Attachable, AttachedHandle, SecretHandle } from './attach-use.ts';
 // The sign-ins that you make in your browser for a feature. It never sees a token.
 export type SignInHandle = Pick<AttachedHandle, 'begin'> & Omit<SecretHandle, 'put' | 'sign'>;
 
-type Binding<S extends Scope> = Parameters<ServiceUse<string, S>[typeof useKey]['bind']>[0];
+type Binding<S extends Scope> = Parameters<ServiceUse<string, S>[typeof serviceUseMark]['bind']>[0];
 
 export function buildSignInUse<S extends Scope>(
   options: SignInOptions<S>,
@@ -39,7 +39,7 @@ export function buildSignInUse<S extends Scope>(
     remove: (tx, ref) => getHandle().remove(tx, ref),
     list: (tx) => getHandle().list(tx),
     seal: (ref) => getHandle().seal(ref),
-    [useKey]: {
+    [serviceUseMark]: {
       bind: (binding) => {
         installed.binding = binding;
 

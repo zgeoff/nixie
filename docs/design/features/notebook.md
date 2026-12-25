@@ -403,7 +403,7 @@ const readText = kit.readPort(
   async (tx, action: ActionOrigin, noteID: string): Promise<CodeText | 'not-allowed' | null> => {
     const note = { type: 'notebook.note', id: noteID };
 
-    if (!action.holds('notebook.read', [note])) return 'not-allowed';
+    if (!action.mayUse('notebook.read', [note])) return 'not-allowed';
 
     // The whole current version as Markdown, checked items too: { subject, text }.
     // null when it is unknown or forgotten, and when you ask for a private one

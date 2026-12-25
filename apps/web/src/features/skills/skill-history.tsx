@@ -5,7 +5,7 @@ import { match } from 'ts-pattern';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -106,7 +106,7 @@ function VersionView(props: VersionViewProps): ReactNode {
 
   if (opened.data === undefined) {
     return opened.isError ? (
-      <p role="alert">The version did not load. {describeCallError(opened.error)}</p>
+      <p role="alert">The version did not load. {describeRequestError(opened.error)}</p>
     ) : (
       <p className={pageStyles.muted}>Loading the version…</p>
     );
@@ -156,6 +156,6 @@ function MissingVersion(props: MissingVersionProps): ReactNode {
   return readRefusalKind(props.error) === 'not-found' ? (
     <p>What came before it was forgotten, so its changes can't be shown.</p>
   ) : (
-    <p role="alert">The version before did not load. {describeCallError(props.error)}</p>
+    <p role="alert">The version before did not load. {describeRequestError(props.error)}</p>
   );
 }

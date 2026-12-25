@@ -49,7 +49,7 @@ async function setupTest() {
   const surfaceHost = createSurfaceHost({
     host: testHost.host,
     zone: 'Australia/Sydney',
-    findOperation: capability.findListing,
+    findListing: capability.findListing,
   });
 
   // Each read of the store after readsLeft fails.
@@ -68,7 +68,7 @@ async function setupTest() {
     },
     {
       toolWording: { 'garden.dig': { name: 'spade', description: 'Turns the garden over.' } },
-      threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+      readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName: 'your human',
       startsLoaded: ['garden.sow'],
     },
@@ -83,7 +83,7 @@ async function setupTest() {
     dug,
     order,
     store,
-    findOperation: tools.findOperation,
+    findOperationName: tools.findOperationName,
     listNames: (specs: readonly ToolSpec[] | undefined): readonly string[] =>
       (specs ?? []).map((spec) => spec.name),
     openStall: (stall: object) =>
@@ -415,7 +415,7 @@ test('it finds the operation behind a tool that the thread has, and none behind 
 
   await ctx.openStall({ toolName: 'tool_search' });
 
-  expect(['spade', 'tool_search'].map((name) => ctx.findOperation(name))).toStrictEqual([
+  expect(['spade', 'tool_search'].map((name) => ctx.findOperationName(name))).toStrictEqual([
     'garden.dig',
     null,
   ]);
