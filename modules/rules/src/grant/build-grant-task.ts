@@ -160,6 +160,7 @@ export function buildGrantTask(
             change: change.rule === null ? 'added' : 'excepted',
             version: written.version,
             blocks: change.blocks,
+            leavesSome: false,
           },
         });
 

@@ -4,21 +4,27 @@ import { collectRuleIssues } from '../match/collect-rule-issues.ts';
 import { normalizeAddress } from '../match/normalize-address.ts';
 import { normalizeHost } from '../match/normalize-host.ts';
 import { normalizeOrigin } from '../match/normalize-origin.ts';
+import { collectWiderPlaces } from './collect-wider-places.ts';
 
 export type ParsedTaskPlaces =
   | { readonly kind: 'parsed'; readonly places: readonly string[] }
   | { readonly kind: 'invalid'; readonly sentence: string };
 
+export interface KnownPlaces {
+  readonly placeLists: ReadonlySet<string>;
+
+  // Each kind of place that an action can reach. A card shows a kind as it is written, so any other word
+  // there could read as a part of the card's own sentence.
+  readonly kinds: ReadonlySet<string>;
+}
+
 // The places a task may reach, each once and in the one form that rules compare, or why one of them is
 // no place. A line is a kind and a place, or a kind alone for any place of it.
-export function parseTaskPlaces(
-  lines: readonly string[],
-  placeLists: ReadonlySet<string>,
-): ParsedTaskPlaces {
+export function parseTaskPlaces(lines: readonly string[], known: KnownPlaces): ParsedTaskPlaces {
   const places = new Set<string>();
 
   for (const line of lines) {
-    const read = parsePlace(line, placeLists);
+    const read = parsePlace(line, known);
 
     if (read.kind === 'invalid') {
       return read;
@@ -27,7 +33,7 @@ export function parseTaskPlaces(
     places.add(read.place);
   }
 
-  return { kind: 'parsed', places: [...places] };
+  return { kind: 'parsed', places: collectWidest([...places]) };
 }
 
 // A kind, then a place with no break in it. Unicode counts the 2 joiners among the unseen marks.
@@ -41,7 +47,7 @@ type ParsedPlace =
   | { readonly kind: 'parsed'; readonly place: string }
   | { readonly kind: 'invalid'; readonly sentence: string };
 
-function parsePlace(line: string, placeLists: ReadonlySet<string>): ParsedPlace {
+function parsePlace(line: string, known: KnownPlaces): ParsedPlace {
   const groups = PLACE_LINE.exec(line.trim())?.groups;
   const kind = groups?.['kind']?.toLowerCase();
 
@@ -57,9 +63,18 @@ function parsePlace(line: string, placeLists: ReadonlySet<string>): ParsedPlace 
     };
   }
 
+  if (!known.kinds.has(kind)) {
+    const kinds = [...known.kinds].join(', ');
+
+    return {
+      kind: 'invalid',
+      sentence: `${JSON.stringify(line)} isn't a place: no action reaches a place of that kind. The kinds are ${kinds}.`,
+    };
+  }
+
   const written = groups?.['id'];
 
-  if (written === undefined) {
+  if (written === undefined || /^\*+$/u.test(written)) {
     return { kind: 'parsed', place: kind };
   }
 
@@ -80,7 +95,7 @@ function parsePlace(line: string, placeLists: ReadonlySet<string>): ParsedPlace 
     return toNoPlace(line);
   }
 
-  if (PLACE_LIST_NAME.test(id) && !placeLists.has(id)) {
+  if (PLACE_LIST_NAME.test(id) && !known.placeLists.has(id)) {
     return {
       kind: 'invalid',
       sentence: `No list of places is called ${id}. Write each place out, or use a list that exists.`,
@@ -89,7 +104,7 @@ function parsePlace(line: string, placeLists: ReadonlySet<string>): ParsedPlace 
 
   const [issue] = collectRuleIssues(
     { name: 'places', ruling: 'allow', impact: { destinations: [{ kind, in: [id] }] } },
-    { effects: new Set(), placeLists, causeTypes: new Set() },
+    { effects: new Set(), placeLists: known.placeLists, causeTypes: new Set() },
   );
 
   return issue === undefined
@@ -102,4 +117,15 @@ function toNoPlace(line: string): ParsedPlace {
     kind: 'invalid',
     sentence: `${JSON.stringify(line)} isn't a place. Write its kind first, such as address sam@shop.example or host shop.example.`,
   };
+}
+
+// The places without each one that another of them covers, which could read as a limit on it.
+function collectWidest(places: readonly string[]): readonly string[] {
+  return places.filter(
+    (place) =>
+      collectWiderPlaces(
+        [place],
+        places.filter((other) => other !== place),
+      ).length > 0,
+  );
 }

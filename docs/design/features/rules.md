@@ -102,9 +102,9 @@ The other ways:
 My pick needs a small change in rules, and the rest of this page describes what is built.
 
 The app's list also holds `places.propose`, so that a task's card names it under "May still ask".
-Whatever lets nixie do more asks under all three, whatever a rule says, such as marking a place
-known or adding a site to a saved password. So `vault.add-site` asks under each of them. You can
-shorten the list later, because it is one line of the app for each entry.
+Under all three, nixie asks before anything that lets it do more, whatever a rule says. Two examples
+are marking a place known and adding a site to a saved password. So `vault.add-site` asks under each
+of them. You can shorten the list later, because it is one line of the app for each entry.
 
 ## The wiring
 
@@ -158,7 +158,7 @@ rules.waiting; // { wakesOn: ['kernel.question'], read }
 'rules.list-standing': ['you', 'conversation'],
 'rules.propose-mandate': ['you', 'conversation'],
 'rules.end-mandate': ['you'],
-'rules.grant-task': ['you'], // NEW: not 'conversation'. Rules' own worker opens the card
+'rules.grant-task': [], // NEW: only rules' own worker, so your yes is always to a card that you saw
 'rules.take-back-task': ['you'], // NEW
 'rules.suggest': [], // only the feature's own worker
 ```
@@ -309,10 +309,11 @@ places, and one for the rest. A list with a site in it holds each contact to the
 in the same rule would make every mail ask. An allow with a list of places covers only an action
 that has a destination, or one that contacts nothing but sites on the list, such as a read of a page
 there. This needs a change in how rules match (NEW). At a site among the places, the rule covers an
-effect in `neverStanding` too, such as a click, because the card names that site. It never holds an
-effect in `alwaysAsk`, also when you choose that a rule may allow one by name. A change that gives a
-task more opens a card of its own, which shows each limit, cap, skill and account before and after.
-nixie closes a card and opens a new one when the task changes under it. [Tasks](tasks.md) says when.
+effect in `neverStanding` too, such as a click, when the card names each site in full. The rule
+never holds an effect in `alwaysAsk`, even when you choose that a rule may allow one by name. A
+change that gives a task more opens a card of its own, which shows each limit, cap, skill and
+account before and after. When the task changes while a card waits, nixie closes the card and opens
+a new one. [Tasks](tasks.md) says when.
 
 **After you approve a new task's rules**, the card has **Undo**. It takes back what that approval
 wrote, and nothing from another card for the same task. A rule that the card added stays when you

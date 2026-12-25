@@ -3,6 +3,9 @@ import { z } from 'zod';
 
 export const GRANT_TASK_OPERATION = 'rules.grant-task';
 export const TASK_RULE_WRITTEN_KIND = 'rules.task-rule-written';
+
+// The kinds of place whose spellings the rules bring into one form.
+export const PLACE_KINDS = ['address', 'host', 'origin', 'payment-frame'];
 export const OFFER_READ_LIMIT = 500;
 
 // A task's rules are due to be asked for until you answer, and that is over.

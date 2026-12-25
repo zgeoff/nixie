@@ -1,4 +1,4 @@
-import { renderPlainValue } from '../mandate/render-plain-value.ts';
+import { renderCardEntry } from './render-card-entry.ts';
 import { renderPlaces } from './render-places.ts';
 import type { RuledTask } from './types.ts';
 
@@ -42,5 +42,5 @@ function toShown(value: string): string {
 const AMOUNT = /^\$\d+(?:\.\d+)?$/u;
 
 function renderEntries(entries: readonly string[]): string {
-  return entries.map((entry) => (AMOUNT.test(entry) ? entry : renderPlainValue(entry))).join(', ');
+  return entries.map((entry) => (AMOUNT.test(entry) ? entry : renderCardEntry(entry))).join(', ');
 }
