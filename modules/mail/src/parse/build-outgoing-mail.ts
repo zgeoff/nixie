@@ -94,20 +94,10 @@ function buildSubjectHeader(subject: string): string {
     return clean;
   }
 
-  return splitCharacters(clean)
+  // A reader takes an encoded word of up to 75 bytes, which holds ten characters of any script.
+  return (clean.match(/.{1,10}/gsu) ?? [])
     .map((words) => `=?utf-8?B?${Buffer.from(words, 'utf8').toString('base64')}?=`)
     .join(FOLD);
-}
-
-// The most characters of one encoded word, which a reader takes up to 75 bytes of.
-const WORD_CHARACTERS = 10;
-
-function splitCharacters(text: string): string[] {
-  const characters = [...text];
-
-  return Array.from({ length: Math.ceil(characters.length / WORD_CHARACTERS) }, (_, index) =>
-    characters.slice(index * WORD_CHARACTERS, (index + 1) * WORD_CHARACTERS).join(''),
-  );
 }
 
 function encodeBase64Lines(bytes: Uint8Array): string {
@@ -139,13 +129,13 @@ function buildFilePart(file: OutgoingFile): string[] {
   ];
 }
 
-// The most characters of a file name that fit on one header line in any script.
-const MOST_NAME_CHARACTERS = 150;
+// The last characters of a file name, as many as fit on one header line in any script.
+const LONGEST_NAME = /.{0,150}$/su;
 
 // A file name as a header parameter: quoted when plain printable ASCII, else an encoded word. A long
 // one keeps its end, which says what kind of file it is.
 function buildParameterValue(whole: string): string {
-  const name = [...whole].slice(-MOST_NAME_CHARACTERS).join('');
+  const name = LONGEST_NAME.exec(whole)?.[0] ?? '';
 
   return /^[ !#-[\]-~]*$/u.test(name)
     ? `"${name}"`

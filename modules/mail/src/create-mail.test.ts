@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { startMailHost } from './test-utils/start-mail-host.ts';
 
 test('it sends a mail from the connected address, and returns its ID, its thread and its wait', async () => {
@@ -828,16 +829,13 @@ test('it saves an attachment as a file of the conversation, and sends it on', as
     number: 1,
   });
 
-  const fileID =
-    saved.kind === 'done' && typeof saved.value === 'object' && saved.value !== null
-      ? Reflect.get(saved.value, 'fileID')
-      : null;
+  const file = z.object({ value: z.object({ fileID: z.string() }) }).parse(saved);
 
   await ctx.actInHome('mail.send', {
     to: ['ivy@example.org'],
     subject: 'The beds',
     text: 'Here they are.',
-    files: [fileID],
+    files: [file.value.fileID],
   });
 
   const missing = await ctx.actInHome('mail.save-attachment', {

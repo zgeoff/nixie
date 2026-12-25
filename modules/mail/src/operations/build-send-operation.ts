@@ -332,23 +332,24 @@ export function buildSendOperation<Input extends SharedInput>(
           ? deps.triggers.endForAsker(tx.wired, intent.mailID, untilMs)
           : deps.triggers.stopForAsker(tx.wired, intent.mailID));
 
-        if (!isDone) {
-          await tx.append({ kind: MAIL_KINDS.failed, subject, clear: { mayHaveGone } });
+        await (isDone
+          ? tx.append({
+              kind: MAIL_KINDS.sent,
+              subject,
 
-          return;
-        }
+              // null for a mail that you said went, which nobody could look up.
+              clear: { hostID: outcome.sent?.hostID ?? null },
+            })
+          : tx.append({ kind: MAIL_KINDS.failed, subject, clear: { mayHaveGone } }));
 
-        // null for a mail that you said went, which nobody could look up.
-        const hostID = outcome.sent?.hostID ?? null;
-
-        await tx.append({ kind: MAIL_KINDS.sent, subject, clear: { hostID } });
-
-        return done({
-          mailID: toMailID(intent.mailID),
-          threadID: toThreadID(intent.threadID),
-          replyTriggerID: sendOutput.shape.replyTriggerID.parse(intent.waitID),
-          replyWakesUntilMs: untilMs,
-        });
+        return isDone
+          ? done({
+              mailID: toMailID(intent.mailID),
+              threadID: toThreadID(intent.threadID),
+              replyTriggerID: sendOutput.shape.replyTriggerID.parse(intent.waitID),
+              replyWakesUntilMs: untilMs,
+            })
+          : undefined;
       },
     },
   };
@@ -472,10 +473,13 @@ function toOutside(
   };
 }
 
-// A regional host that the service named goes in the next attempt's contacts, once the poll has saved it.
-// Every other failure stays as it is.
+// The network refused a place before anything went to it, so nothing was sent. A regional host that the
+// service named goes in the next attempt's contacts, once the poll has saved it. Every other failure stays
+// as it is.
 function toRegionalWait(failure: unknown, hostSuffixes: readonly string[]): unknown {
-  return failure instanceof PlaceRefusedError && toKeptOrigin(failure.place, hostSuffixes) !== null
-    ? new SendRefusedError(failure.message, { canClear: true })
+  return failure instanceof PlaceRefusedError
+    ? new SendRefusedError(failure.message, {
+        canClear: failure.canClear || toKeptOrigin(failure.place, hostSuffixes) !== null,
+      })
     : failure;
 }
