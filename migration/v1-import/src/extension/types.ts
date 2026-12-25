@@ -49,6 +49,10 @@ export interface StagedStore {
     readonly assistantID: string;
     readonly systemID: string;
   };
+
+  // The digest of the text that the named feature's own transactions make once nixie runs, so an
+  // imported record can hold a key that the feature finds.
+  readonly fingerprint: (feature: string, text: string) => string;
 }
 
 export interface Refusal {
@@ -99,7 +103,8 @@ export interface ImportReport {
   readonly refusals?: readonly Refusal[];
 
   // What the import keeps in history but no v2 read shows the owner, such as the image of a v1
-  // message that has no words. The manifest lists each one, so nothing goes out of sight unsaid.
+  // message that has no words, or what stays there after you forget the item it names. The manifest
+  // lists each one, so nothing goes out of sight unsaid.
   readonly unseen?: readonly Unseen[];
 }
 

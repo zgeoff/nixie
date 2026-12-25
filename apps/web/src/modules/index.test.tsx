@@ -1,6 +1,9 @@
 import { expect, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { Conversation } from '../features/conversation/conversation.tsx';
+import { OutboxProvider } from '../features/conversation/outbox-provider.tsx';
+import { buildMockMessage } from '../features/conversation/test-utils/build-mock-message.ts';
 import { FilesPage } from '../features/files/files-page.tsx';
 import { ActionContents } from '../system/activity/action-contents.tsx';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../system/forget/constants.ts';
@@ -14,8 +17,15 @@ import { buildMockWireEvent } from '../system/test-utils/build-mock-wire-event.t
 import { buildStubNixie } from '../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../system/test-utils/render-with-router.tsx';
 import { render } from '../system/test-utils/render.tsx';
+import { UnsentProvider } from '../system/unsent/unsent-provider.tsx';
 import { pickField } from '../system/utils/pick-field.ts';
-import { buildNotebookModule, codeModule, conversationModule, filesModule } from './index.ts';
+import {
+  buildNotebookModule,
+  codeModule,
+  conversationModule,
+  filesModule,
+  placesModule,
+} from './index.ts';
 
 test('it says older backups keep a note on the card that forgets it', () => {
   const rendered = render(
@@ -182,6 +192,66 @@ test('it says that a question came from the conversation by name', async () => {
   );
 
   await expect(rendered.findByText('the conversation')).resolves.toBeInTheDocument();
+});
+
+test('it says in the conversation which places the assistant blocked and took off, below that turn', async () => {
+  const cause = [{ type: 'threads.thread', id: 'conversation' }];
+
+  const stub = buildStubNixie({
+    'conversation.read': [buildMockMessage({ text: 'No more from the shop.', atMs: 1000 })],
+    'agent.transcript': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+    'kernel.activity': {
+      records: [
+        buildMockActionRecord({
+          id: 'action-2',
+          operation: 'places.remove',
+          cause,
+          atMs: 3000,
+          summary: {
+            sentence: 'Take a place off the list',
+            fields: [{ label: 'Place', value: 'sam@example.org' }],
+          },
+        }),
+        buildMockActionRecord({
+          id: 'action-1',
+          operation: 'places.block',
+          cause,
+          atMs: 2000,
+          summary: {
+            sentence: 'Block a place',
+            fields: [{ label: 'Place', value: 'shop.example' }],
+          },
+        }),
+      ],
+      nextAfterSeq: 2,
+      nextBeforeSeq: null,
+      hasMore: false,
+      isStoppedEarly: false,
+    },
+  });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
+    </LiveProvider>,
+    { nixie: stub.nixie, modules: [conversationModule, placesModule] },
+  );
+
+  await rendered.findAllByRole('listitem', { name: 'place narrowed' });
+
+  const list = within(rendered.getByRole('list', { name: 'Conversation' }));
+
+  expect(list.getAllByRole('listitem').map((item) => item.textContent)).toStrictEqual([
+    expect.stringContaining('No more from the shop.'),
+    'Lowered shop.example to blocked',
+    'Removed sam@example.org',
+  ]);
 });
 
 test('it says nothing of backups on the card that retires a note', () => {

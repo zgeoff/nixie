@@ -249,6 +249,7 @@
         "@heynixie/notebook": "workspace:*",
         "@heynixie/page-reader": "workspace:*",
         "@heynixie/page-text": "workspace:*",
+        "@heynixie/places": "workspace:*",
         "@heynixie/rates-frankfurter": "workspace:*",
         "@heynixie/reminders": "workspace:*",
         "@heynixie/rules": "workspace:*",
@@ -408,6 +409,13 @@
         "@heynixie/sandbox": "workspace:*",
       },
     },
+    "libs/place-form": {
+      "name": "@heynixie/place-form",
+      "version": "0.0.0",
+      "dependencies": {
+        "tldts": "catalog:",
+      },
+    },
     "libs/sandbox": {
       "name": "@heynixie/sandbox",
       "version": "0.0.0",
@@ -468,6 +476,7 @@
         "@heynixie/v1-memory": "workspace:*",
         "@heynixie/v1-models": "workspace:*",
         "@heynixie/v1-notebook": "workspace:*",
+        "@heynixie/v1-places": "workspace:*",
         "@heynixie/v1-reminders": "workspace:*",
         "@heynixie/v1-rules": "workspace:*",
         "@heynixie/v1-screens": "workspace:*",
@@ -646,6 +655,24 @@
       "devDependencies": {
         "@heynixie/kernel": "workspace:*",
         "@heynixie/search": "workspace:*",
+      },
+    },
+    "migration/v1-places": {
+      "name": "@heynixie/v1-places",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/places": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+        "@heynixie/v1-import": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/v1-rules": "workspace:*",
+        "tiny-invariant": "catalog:",
       },
     },
     "migration/v1-reminders": {
@@ -979,6 +1006,22 @@
       },
       "devDependencies": {
         "@heynixie/events": "workspace:*",
+      },
+    },
+    "modules/places": {
+      "name": "@heynixie/places",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/place-form": "workspace:*",
+        "kysely": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+        "tiny-invariant": "catalog:",
       },
     },
     "modules/reminders": {
@@ -1635,6 +1678,10 @@
 
     "@heynixie/page-text": ["@heynixie/page-text@workspace:libs/page-text"],
 
+    "@heynixie/place-form": ["@heynixie/place-form@workspace:libs/place-form"],
+
+    "@heynixie/places": ["@heynixie/places@workspace:modules/places"],
+
     "@heynixie/rates-frankfurter": ["@heynixie/rates-frankfurter@workspace:adapters/rates-frankfurter"],
 
     "@heynixie/reminders": ["@heynixie/reminders@workspace:modules/reminders"],
@@ -1710,6 +1757,8 @@
     "@heynixie/v1-models": ["@heynixie/v1-models@workspace:migration/v1-models"],
 
     "@heynixie/v1-notebook": ["@heynixie/v1-notebook@workspace:migration/v1-notebook"],
+
+    "@heynixie/v1-places": ["@heynixie/v1-places@workspace:migration/v1-places"],
 
     "@heynixie/v1-reminders": ["@heynixie/v1-reminders@workspace:migration/v1-reminders"],
 
