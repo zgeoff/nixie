@@ -57,7 +57,7 @@ export function createShopAccounts() {
 
       const text = await request.text();
 
-      const name = updateAccount(passwords, new URLSearchParams(text));
+      const name = updateAccount(passwords, url.pathname, new URLSearchParams(text));
 
       return name === null
         ? buildShopPage(`<p>The shop did not take that.</p>${form}`)
@@ -80,25 +80,31 @@ function renderReminder(password: string | undefined): string {
 <p>Your password is ${Bun.escapeHTML(password ?? 'unknown')}</p>`;
 }
 
-// Returns whose account the form is for, or null when the shop refuses it. A form that names no
-// username is for the account with its old password.
-function updateAccount(passwords: Map<string, string>, form: URLSearchParams): string | null {
-  const old = form.get('password');
+// Returns whose account the form is for, or null when the shop refuses it.
+function updateAccount(
+  passwords: Map<string, string>,
+  path: string,
+  form: URLSearchParams,
+): string | null {
+  const username = form.get('username') ?? '';
+  const old = form.get('password') ?? '';
+  const made = form.get('made') ?? '';
 
-  const named =
-    form.get('username') ?? [...passwords.keys()].find((name) => passwords.get(name) === old);
+  if (path === '/sign-in') {
+    return passwords.get(username) === old ? username : null;
+  }
 
-  if (named === undefined || named === '') {
+  const unusedName = passwords.has(username) ? '' : username;
+
+  // The form for a change names no username, so it is for the account with its old password.
+  const name =
+    path === '/join' ? unusedName : [...passwords.keys()].find((one) => passwords.get(one) === old);
+
+  if (name === undefined || name === '' || made === '') {
     return null;
   }
 
-  const isRight = old === null ? !passwords.has(named) : passwords.get(named) === old;
+  passwords.set(name, made);
 
-  if (!isRight) {
-    return null;
-  }
-
-  passwords.set(named, form.get('made') ?? old ?? '');
-
-  return named;
+  return name;
 }
