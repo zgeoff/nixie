@@ -85,7 +85,11 @@ Everything else stays as in v1. These are easy to overlook:
 // modules/calls. NEW
 const kit = defineFeature<CallsTables>()({
   name: 'calls',
-  subjects: { call: { shortIDPrefix: 'cal' }, settings: { shortIDPrefix: 'cst' } },
+  subjects: {
+    call: { shortIDPrefix: 'cal' },
+    settings: { shortIDPrefix: 'cst' },
+    speech: { shortIDPrefix: 'csp' }, // the kept key, on a record of its own
+  },
   migrations: CALLS_MIGRATIONS,
   uses: {
     calls: threads.runners.use<CallsScope>({
@@ -94,7 +98,7 @@ const kit = defineFeature<CallsTables>()({
       reaches: readSpeechPlace, // [{ origin: speech.origin, coveredBy: connectedBy }]
       runStep: runCall,
     }),
-    messages: threads.messages.use({ news, report, brief, closing }),
+    messages: threads.messages.use({ news, report, brief, opening, closing }),
     asks: agent.asks.use(),
     keys: secrets.use({ type: 'speech-key' }),
   },
@@ -114,10 +118,15 @@ async function runCall(step: Step<CallsScope>): Promise<void> {
 
   if (browser === null) return endAsDropped(step, call);
 
-  await using speech = await options.speech.open(await readOpening(step, call, tools), {
+  const opened = await options.speech.open(await readOpening(step, call, tools), {
     connect: step.network.connect,
+    fetch: step.network.fetch,
     secret: kit.uses.keys.seal(call.keyRef),
   });
+
+  if (opened.kind === 'key-refused') return endAsDropped(step, call);
+
+  await using speech = opened.session;
 
   for await (const event of speech.events) {
     // sound      → browser.send(bytes)
@@ -133,7 +142,11 @@ kit.worker({ name: 'end-rings', everyMs: 5_000, runsWhileHeld: true, work: endOl
 ```ts
 // The distribution
 const calls = createCalls({
-  speech: createGrokVoice(), // NEW: adapters/speech-xai
+  speech: createGrokVoice(clock), // NEW: adapters/speech-xai
+  clock,
+  log, // nixie's own log, for a drop and its reason
+  ownerName, // for the texts that the assistant reads
+  readZone, // for the refusal that says until when calls have stopped
   conversationThreadID: CONVERSATION_THREAD_ID,
   openTools: assistant.agent.openTools,
   wordLateResult: assistant.agent.wordForUser, // built. The words of an answer that comes late
@@ -188,21 +201,21 @@ modelChoice.buildAgentModel({
 
 ### Operations
 
-| Operation    | Gives                                        | Refuses                                                                                                                               |
-| ------------ | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `start`      | `callID`, `threadID`                         | `not-connected`, `no-price`, `call-running`, `no-room`                                                                                |
-| `answer`     | `callID`, `threadID`                         | `not-found`, `ring-over`, also once another browser answered. The same browser's repeat is answered again                             |
-| `decline`    | who ended it                                 | `not-found`, `answered`                                                                                                               |
-| `hang-up`    | who ended it, with the first reason kept     | `not-found`, `locked`                                                                                                                 |
-| `listen`     | the call, for the connection                 | `not-found`, `other-tab`                                                                                                              |
-| `read`       | what the page shows, below                   |                                                                                                                                       |
-| `change`     | the settings                                 | `no-voice`                                                                                                                            |
-| `connect`    | nothing. A wrong key shows at its first call | nothing                                                                                                                               |
-| `disconnect` | whether a key was kept. It ends a live call  | nothing                                                                                                                               |
-| `ring`       | `callID`                                     | in this order: `do-not-disturb`, `quiet-hours`, `call-running`, `no-browser`, `too-many` past the hour's limit, `no-price`, `no-room` |
-| `brief`      | nothing                                      | `not-found`, `ended`                                                                                                                  |
-| `list`       | 20 calls a page, newest first                |                                                                                                                                       |
-| `goodbye`    | nothing                                      |                                                                                                                                       |
+| Operation    | Gives                                                                                          | Refuses                                                                                                                                                |
+| ------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `start`      | `callID`, `threadID`                                                                           | `not-connected`, `no-price`, `call-running`, `no-room`                                                                                                 |
+| `answer`     | `callID`, `threadID`                                                                           | `not-found`, `ring-over`, also once another browser answered. Until the call connects, a tab of the same browser may answer it again                   |
+| `decline`    | who ended it                                                                                   | `not-found`, `answered`                                                                                                                                |
+| `hang-up`    | who ended it, with the first reason kept                                                       | `not-found`, `locked`                                                                                                                                  |
+| `listen`     | the call, for the connection                                                                   | `not-found`, `other-tab`                                                                                                                               |
+| `read`       | what the page shows, below                                                                     |                                                                                                                                                        |
+| `change`     | the settings                                                                                   | `no-voice`                                                                                                                                             |
+| `connect`    | nothing. A wrong key shows at its first call                                                   | nothing                                                                                                                                                |
+| `disconnect` | whether a key was kept. It ends a live call                                                    | nothing                                                                                                                                                |
+| `ring`       | `callID`                                                                                       | in this order: `do-not-disturb`, `quiet-hours`, `call-running`, `no-browser`, `too-many` past the hour's limit, `not-connected`, `no-price`, `no-room` |
+| `brief`      | nothing                                                                                        | `not-found`, `ended`                                                                                                                                   |
+| `list`       | 20 calls a page, newest first, and whether older ones follow. With a `callID`, that call alone |                                                                                                                                                        |
+| `goodbye`    | nothing                                                                                        |                                                                                                                                                        |
 
 - A ring's `reason` is 1 to 500 characters. A brief is 1 to 4,000.
 - `read`, `list` and `listen` change nothing. `start`, `answer`, `decline`, `hang-up`, `ring` and
@@ -227,6 +240,8 @@ The column `calls` has every tool of the conversation, apart from these:
 - `scripts.run`, so a call has no execute tool. A script is longer work, which a call hands to a
   task
 - `conversation.forget`, which works on the conversation's own thread
+- `agent.read-results`, which opens a result that a turn has put away. A call has no turns, so none
+  of its results is put away
 
 A call opens the files that you uploaded, as the conversation does, so you can ask about a recording
 you sent. A task that a call starts reports to the conversation, as every task does.
@@ -281,8 +296,12 @@ interface SpeechService {
   readonly keySites: Binding;
   readonly defaults: { readonly model: string; readonly dollarsPerMinute: number };
   readonly voices: readonly string[]; // the first is the default
-  readonly open: (opening: Opening, context: SpeechContext) => Promise<SpeechSession>; // 12 seconds
+  readonly open: (opening: Opening, context: SpeechContext) => Promise<Opened>; // 12 seconds
 }
+
+type Opened =
+  | { readonly kind: 'opened'; readonly session: SpeechSession }
+  | { readonly kind: 'key-refused' };
 
 interface Opening {
   readonly model: string;
@@ -301,6 +320,7 @@ interface SpeechSession extends AsyncDisposable {
 }
 
 type SpeechEvent =
+  | { readonly kind: 'started' } // the reply that `say` or a result asked for has begun
   | { readonly kind: 'sound'; readonly bytes: Uint8Array }
   | { readonly kind: 'signal'; readonly text: string } // for the browser's playback
   | { readonly kind: 'heard'; readonly text: string }
@@ -314,6 +334,9 @@ type SpeechEvent =
 - **Time to open.** The adapter counts the 12 seconds itself, from the connection until the service
   is ready, and closes the socket when they pass. The network has no time limit of its own for
   connecting.
+- **A refused key.** A socket that fails to open gives no reason. After such a failure the adapter
+  asks the service about the key with one plain request, and answers `key-refused` when the service
+  refuses it.
 - **A new session** gets the instructions, and the thread's last 40 lines up to 24,000 characters,
   sent as background and without the lines that were cut short. The first session of a ring says the
   ring's reason first. A later session says the line for a reconnect.
@@ -349,7 +372,7 @@ const sound: LiveConnection = {
 };
 // bytes: 24 kHz mono 16-bit sound, both ways, in frames of 20 ms
 // text from the browser: overlap, quiet, drained:<reply>
-// text to the browser: ready, heard, response:<reply>, finished:<reply>, retry:cancel, retry:commit
+// text to the browser: ready, heard, response:<reply>, finished:<reply>, retry, retry:cancel, retry:commit
 ```
 
 - A `tabID` is a random ID that a tab keeps in memory. The one that started or answered the call is
@@ -376,7 +399,8 @@ const sound: LiveConnection = {
 | `calls.key-changed`    | the key's ref and the action that brought it, or null                                               |                   |
 
 - One table, `calls_calls`, has a row for each call: its state, session, tab, thread, times, minutes
-  charged and end. The settings are kept with the settings package:
+  charged and end. A second table, `calls_speech`, has one row with the kept key. The settings are
+  kept with the settings package:
 
   | Setting                             | Starts as                                                                              |
   | ----------------------------------- | -------------------------------------------------------------------------------------- |
@@ -450,6 +474,23 @@ await act('calls.read', {});
 | do not disturb, just after a ring | The push looks again before it goes, by `isRinging`, which is false then. The ring ends as missed                                                                                                  |
 | a restore                         | Every session has ended, so a call that was live in the copy ends as dropped                                                                                                                       |
 
+## What comes across from v1
+
+The importer sets calls up as you would, with one `calls.change` for each setting. When one is
+refused, the others still come across, and the report names it.
+
+- Do not disturb comes from v1's own table.
+- How long a ring waits, whether it may come in quiet hours and how many come in an hour are from
+  the `voice` section of v1's config file.
+- The voice, the model and the price of a minute are from `voice/voice.yaml`, and the two lines that
+  the call can say from `voice/lines.yaml`. The price comes across only where v1 charged it, with a
+  provider, a voice and a model beside it. With no `voice` section calls were off, so nothing of the
+  two files comes across.
+- The allowance of a call comes across with the other [allowances](spending.md).
+- The key stays behind. The report asks you to connect the speech service again.
+- Past calls stay in the history that the import keeps, and the Calls page doesn't list them.
+- A rule on v1's `call.ring` or `call.hang_up` names `calls.ring` or `calls.goodbye`.
+
 ## How it's built
 
 These are built: long steps with `unread`, `hear` and `isCutShort`, a socket in a step with its
@@ -468,7 +509,8 @@ client's microphone and live-connection helper.
    nixie's address and the connection in the web server.
 5. The adapter `adapters/speech-xai`, from v1's, with its turns and its limits. Check the price for
    a minute against the provider's list first.
-6. The pages, the bar and the cover, with v1's two sound files from `apps/web/public/voice/`.
+6. The pages, the bar and the cover, with v1's two sound files. The web client bundles them as an
+   audio worklet, so the web server needs no path for them.
 
 Bring these v1 tests across:
 
