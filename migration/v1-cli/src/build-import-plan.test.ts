@@ -839,18 +839,13 @@ test("it cancels a reminder of the assistant without asking once v1's ask on sch
 
 test.each([
   {
-    case: 'with its phone and letter tools',
-    toolEffects: new Map([
-      ['phone.forget', ['delete']],
-      ['letter.forget', ['delete']],
-    ]),
-    phone: 'phone.forget: v2 has no such operation',
+    case: 'with its letter tool',
+    toolEffects: new Map([['letter.forget', ['delete']]]),
     letter: 'letter.forget: v2 has no such operation',
   },
   {
-    case: 'without phone or letter tools',
+    case: 'without letter tools',
     toolEffects: null,
-    phone: "phone.forget: the import doesn't know which coarse effects v1 gave it",
     letter: "letter.forget: the import doesn't know which coarse effects v1 gave it",
   },
 ])(
@@ -896,20 +891,19 @@ test.each([
         applied: [],
         pending: [
           {
-            what: 'v1 rule tidying',
-            detail: expect.stringContaining(
-              `left out notebook.forget: nixie asks before it erases a note, whatever v1 allowed; left out ${row.phone}.`,
-            ),
-          },
-        ],
-        unrepresentable: [
-          {
             what: 'v1 rule allow-personal-erasure',
             detail: expect.stringContaining(
-              `it allows nothing more in v2: notebook.forget: nixie asks before it erases a note, whatever v1 allowed; ${row.phone}; ${row.letter}.`,
+              `phone.forget is texts.forget in v2; left out notebook.forget: nixie asks before it erases a note, whatever v1 allowed; left out ${row.letter}.`,
+            ),
+          },
+          {
+            what: 'v1 rule tidying',
+            detail: expect.stringContaining(
+              'phone.forget is texts.forget in v2; left out notebook.forget: nixie asks before it erases a note, whatever v1 allowed.',
             ),
           },
         ],
+        unrepresentable: [],
       },
       forgotten: { kind: 'asked', reason: { text: 'no rule allows notebook.forget' } },
       retired: { kind: 'done', value: { kind: 'retired' } },
@@ -1385,10 +1379,10 @@ test.each([
     ['recordings.ask', 'images.draw', 'web.fetch', 'web.search'],
   ],
   [
-    'a deny on sends holds a drawing, which can send a photo',
+    'a deny on sends holds a drawing, which can send a photo, and a text',
     'deny' as const,
     'send',
-    ['images.draw'],
+    ['images.draw', 'texts.send'],
   ],
   [
     'a deny on writes holds a task message from a task too',
@@ -1437,6 +1431,9 @@ test.each([
       'notebook.read',
       'notebook.versions',
       'notebook.walk',
+      'texts.list',
+      'texts.read',
+      'threads.list-waits',
       'places.list',
       'tasks.questions',
       'reminders.list',
@@ -1466,6 +1463,8 @@ test.each([
       'notebook.read',
       'notebook.versions',
       'notebook.walk',
+      'texts.list',
+      'texts.read',
       'places.list',
       'tasks.questions',
       'reminders.list',
@@ -1893,11 +1892,10 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'tasks.read-unwoken',
     'tasks.set-limits',
     'tasks.undo',
-    'threads.list-waits',
+    'texts.connect',
+    'texts.disconnect',
     'threads.read',
     'threads.read-restored',
-    'threads.stop-wait',
-    'threads.wait',
     'vault.add-lock-copy',
     'vault.read-lock',
     'vault.replace-recovery-copy',

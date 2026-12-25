@@ -3,8 +3,8 @@ import type { WorkspacePackage } from './types.ts';
 
 // The core packages use some feature names as plain words: a refusal's code, a projection fed in
 // memory, a field that holds a time, the type of a health check, which any package can give, the places
-// an action reaches. A feature's name in any other identifier is still a leak.
-const plainWords = ['code', 'health', 'memory', 'places', 'time'];
+// an action reaches, the texts that a search reads. A feature's name in any other identifier is still a leak.
+const plainWords = ['code', 'health', 'memory', 'places', 'texts', 'time'];
 
 const ignoredIdentifiers = [
   'codePointAt',

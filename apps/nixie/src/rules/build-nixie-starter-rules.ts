@@ -127,5 +127,24 @@ export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
       impact: { destinations: 'none' },
       note: 'Keeping skills never asks, and every version stays.',
     },
+    {
+      name: 'allow-text-forget',
+      ruling: 'allow',
+      effects: ['texts.forget'],
+      impact: { destinations: 'none' },
+      note: 'Forgetting a text that came in, such as a used code, never asks.',
+    },
+    {
+      name: 'allow-sends-to-known',
+      ruling: 'allow',
+      effects: ['texts.send'],
+      impact: {
+        destinations: [
+          { kind: 'address', in: ['@known', '@owner'] },
+          { kind: 'phone-number', in: ['@known', '@owner'] },
+        ],
+      },
+      note: 'A send goes at once when you know everyone it goes to. Any other asks, a reply included.',
+    },
   ];
 }

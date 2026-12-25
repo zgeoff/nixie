@@ -1,0 +1,194 @@
+import type { Actor, Policy } from '@heynixie/kernel';
+import { forgetAndReadTraces, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
+import { secrets } from '@heynixie/secrets';
+import { threads } from '@heynixie/threads';
+import { buildChores } from '@heynixie/threads/test-utils';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { createTexts } from '../create-texts.ts';
+import type { ArrivedText } from '../types.ts';
+import { createTestProvider } from './create-test-provider.ts';
+
+type DeliveredText = Pick<ArrivedText, 'providerID'> & Partial<ArrivedText>;
+
+const START_MS = Date.parse('2026-12-20T09:00:00.000Z');
+const YOU: Actor = { id: 'you', label: 'You' };
+const ASSISTANT: Actor = { id: 'assistant', label: 'The assistant' };
+
+// A host with the texts feature on an in-memory provider, whose workers run on the manual clock, and
+// chores that can wait for a text. A send asks while asksFirst says so.
+export async function startTextsHost() {
+  const clock = { now: () => START_MS };
+  const provider = createTestProvider(() => clock.now());
+  const rules = { asksFirst: false };
+
+  const policy: Policy = (_wired, input) =>
+    Promise.resolve({
+      kind: rules.asksFirst && input.operation === 'texts.send' ? 'ask' : 'allow',
+      reason: { text: 'the test policy', credits: [], detail: { effects: [...input.effects] } },
+    });
+
+  const createParts = () => {
+    const texts = createTexts({ provider, pollEveryMs: 20_000, sendWithinMs: 24 * 60 * 60_000 });
+    const chores = buildChores({ workOn: () => 'over' });
+
+    const services = [
+      secrets.create({ alsoKnown: new Set() }),
+      threads.create({
+        actorID: ASSISTANT.id,
+        userID: YOU.id,
+        operationsFor: (kind) => (kind === 'chores' ? ['chores.create', 'texts.arrived'] : []),
+        isKindNamed: () => true,
+        wakeLimit: { times: 9, tells: 'home' },
+      }),
+    ];
+
+    return { texts, chores, features: [texts.feature, chores.feature] as const, services };
+  };
+
+  const parts = createParts();
+
+  const started = await startTestHost({
+    features: parts.features,
+    services: parts.services,
+    actors: [YOU, ASSISTANT],
+    policy,
+    startMs: START_MS,
+    workers: 'running',
+  });
+
+  clock.now = () => started.clock.now();
+
+  const current = { host: started, parts };
+
+  const act = (operation: string, input: unknown) =>
+    current.host.capability().actByName(operation, input);
+
+  // Moves the clock a second at a time, so each worker and each wait that falls due on the way ends.
+  const advance = async (durationMs: number, stepMs = 1000) => {
+    for (let leftMs = durationMs; leftMs > 0; leftMs -= stepMs) {
+      started.clock.advance(Math.min(stepMs, leftMs));
+
+      await waitForQuiet();
+    }
+  };
+
+  const connect = async (number = '+15550100002') => {
+    const connected = await act('texts.connect', {
+      number,
+      accountID: 'AC1234',
+      keyID: 'SK1234',
+      keySecret: 'pear-pear-pear',
+    });
+
+    await waitForQuiet();
+
+    return connected;
+  };
+
+  return {
+    provider,
+    rules,
+    clock: started.clock,
+    act,
+    advance,
+    connect,
+    you: started.capability(),
+    readOwnPlaces: () =>
+      current.host.host.readPorts((wired) => current.parts.texts.readOwnPlaces(wired)),
+    listOffered: async () => {
+      const listed = await current.host.host.readPorts((wired) =>
+        current.host.capability().listOffered(wired),
+      );
+
+      return listed.map((one) => one.operation).filter((name) => name.startsWith('texts.'));
+    },
+    deliver: (text: DeliveredText) => {
+      provider.deliver({
+        to: '+15550100002',
+        from: '+15550100001',
+        body: 'The gate code is 5521',
+        receivedAtMs: Math.floor(started.clock.now() / 1000) * 1000,
+        ...text,
+      });
+    },
+
+    listTexts: async (input: { from?: string; limit?: number } = {}) => {
+      const listed = await current.host.capability().act('texts.list', input);
+
+      invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
+
+      return listed.value;
+    },
+    waitForText: async (match: object = {}) => {
+      const made = await act('chores.create', {
+        brief: 'Type the code.',
+        when: { on: 'texts.arrived', match },
+      });
+
+      await waitForQuiet();
+
+      return made;
+    },
+
+    // What a wait that a thread sets now is told that it just missed.
+    readRecent: async (match: object = {}) => {
+      const cause = [{ type: 'threads.thread', id: 'chores/recent' }];
+
+      await current.host.write(current.parts.chores.feature, (tx) =>
+        current.parts.chores.work.open(tx.wired, { id: 'chores/recent', cause: [] }),
+      );
+
+      const set = await current.host.host
+        .capability(ASSISTANT, ['threads.wait'], { cause })
+        .actByName('threads.wait', { when: { on: 'texts.arrived', match } });
+
+      const recent = z.array(z.unknown());
+      const value = z.object({ recent });
+
+      return z.object({ value }).parse(set).value.recent;
+    },
+
+    // What each chore heard after its brief.
+    readHeard: async () => {
+      const heard = await current.host.read(current.parts.chores.feature, (tx) =>
+        current.parts.chores.readHeard(tx),
+      );
+
+      return heard.flatMap((words) => words.slice(1));
+    },
+    readCards: async () => {
+      const questions = await current.host.capability().act('kernel.questions', { state: 'open' });
+
+      invariant(questions.kind === 'done', 'the questions read');
+
+      return questions.value;
+    },
+    countEvents: async (kind: string) => {
+      const payloads = await current.host.readKindPayloads(kind);
+
+      return payloads.length;
+    },
+
+    // How each send whose caller had stopped waiting ended.
+    listNotices: () => current.host.notices.map((notice) => notice.result),
+    readFailing: async () => {
+      const status = await current.host.capability().act('kernel.status', {});
+
+      return status.kind === 'done' ? status.value.failing.map((one) => one.worker) : [];
+    },
+    readTraces: (words: string, forget: () => Promise<unknown>) =>
+      forgetAndReadTraces(current.host, { words, forget }),
+    writeRestored: () =>
+      current.host.writeRestored({ copyID: 'copy-1', takenAtMs: started.clock.now() }),
+    crash: async () => {
+      const next = createParts();
+
+      current.host = await current.host.crash(next.features, next.services);
+
+      current.parts = next;
+
+      await waitForQuiet();
+    },
+  };
+}

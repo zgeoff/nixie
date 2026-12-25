@@ -37,6 +37,10 @@ const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'tasks_read',
   'tasks_runs',
   'tasks_stop',
+  'texts_forget',
+  'texts_list',
+  'texts_read',
+  'texts_send',
   'triggers_set',
   'triggers_stop',
 ]);

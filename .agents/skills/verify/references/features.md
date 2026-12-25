@@ -17,6 +17,7 @@
 - [notebook](feature-notebook.md): Read notes, open a private one, and forget one
 - [moments](feature-moments.md): Keep a stretch, read it back, and forget it
 - [reminders](feature-reminders.md): Set, change and forget a reminder, and see it come
+- [texts](feature-texts.md): Connect a phone number, send a text, and wake on one
 
 ## Approvals
 

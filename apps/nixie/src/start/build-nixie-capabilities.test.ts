@@ -501,6 +501,10 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'places_block',
     'places_remove',
     'places_propose',
+    'texts_send',
+    'texts_list',
+    'texts_read',
+    'texts_forget',
     'recordings_ask',
     'web_fetch',
     'web_search',
@@ -636,6 +640,11 @@ test('it gives the conversation and a task their operations in order, the code o
       'places.block',
       'places.remove',
       'places.propose',
+      'texts.send',
+      'texts.list',
+      'texts.read',
+      'texts.forget',
+      'texts.arrived',
       'agent.read-results',
       'mcp.list-servers',
       'recordings.ask',
@@ -719,6 +728,11 @@ test('it gives the conversation and a task their operations in order, the code o
       'places.block',
       'places.remove',
       'places.propose',
+      'texts.send',
+      'texts.list',
+      'texts.read',
+      'texts.forget',
+      'texts.arrived',
       'agent.read-results',
       'recordings.ask',
       'web.fetch',
@@ -744,7 +758,7 @@ test('it keeps code runs from the conversation and a task with no code runner, a
   });
 });
 
-test('it keeps from you only a change of the notebook, what a task, the host command and sign-in do, starting a script, taking back a question, reading back what tools returned, proposing a place, the rules that nixie suggests or asks for as a task starts, a push to a browser, a fetch and a search of the web, the triggers a wait names, the look at a picture, and the work on the pictures of the library, which only a model needs', () => {
+test('it keeps from you only a change of the notebook, what a task, the host command and sign-in do, starting a script, taking back a question, reading back what tools returned, proposing a place, sending a text, the rules that nixie suggests or asks for as a task starts, a push to a browser, a fetch and a search of the web, the triggers a wait names, the look at a picture, and the work on the pictures of the library, which only a model needs', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -779,6 +793,8 @@ test('it keeps from you only a change of the notebook, what a task, the host com
     'tasks.end',
     'kernel.withdraw',
     'places.propose',
+    'texts.send',
+    'texts.arrived',
     'rules.suggest',
     'rules.grant-task',
     'agent.read-results',

@@ -21,7 +21,7 @@ async function setupTest() {
 
   // The evidence of a tap that the test's own transport took.
   const presence = { transport: 'test', evidence: 'tapped' };
-  const places = buildNixiePlaces(actors);
+  const places = buildNixiePlaces(actors, []);
 
   const ruling = createRules({
     maxMandateHours: 24,

@@ -24,13 +24,10 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'only a notice whose action has no row is dropped, and nixie never removes the row of an action, even when it forgets the action',
   'kernel.notice-waiting':
     'only a thread that could not take a notice makes it wait, and the standard distribution takes each one at once unless a write fails',
-  'kernel.send-answered': NEVER_UNKNOWN,
   'kernel.send-held':
     'the story sends only what a rule allows before each try, so nothing holds a send for an answer',
-  'kernel.send-probed': NEVER_UNKNOWN,
   'kernel.send-restored': ONE_TRY,
   'kernel.send-retry-scheduled': ONE_TRY,
-  'kernel.send-unknown': NEVER_UNKNOWN,
   'kernel.send-working': NEVER_UNKNOWN,
   'models.cap-ended': 'the story sends no model request that a provider could refuse',
   'models.cap-reached': 'the story sends no model request that a provider could refuse',

@@ -1,4 +1,5 @@
 import type { StandInGemini } from '@heynixie/listener-gemini/test-utils';
+import type { StandInTwilio } from '@heynixie/texts-twilio/test-utils';
 import type { AppClient } from './app-client.ts';
 import { buildScriptedReplies } from './build-scripted-replies.ts';
 import { collectListedTasks } from './collect-listed-tasks.ts';
@@ -32,6 +33,9 @@ export interface ControlParts {
 
   // The stand-in for the service that listens to recordings, or null where the real one answers.
   readonly listener: StandInGemini | null;
+
+  // The stand-in for the provider of texts, or null where the real one answers.
+  readonly texts: StandInTwilio | null;
   readonly log: Log;
   readonly commit: string | null;
   readonly isNixieRunning: () => boolean;
@@ -174,6 +178,22 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
         bytes: question.bytes.length,
       })),
     }),
+    deliverText: (text) => {
+      requireTexts(parts).deliver(text);
+
+      return text;
+    },
+    textProvider: () => {
+      const texts = requireTexts(parts);
+
+      return {
+        number: texts.number,
+        ...texts.account,
+        sent: texts.messages
+          .filter((message) => message.direction === 'outbound-api')
+          .map((message) => ({ to: message.to, body: message.body })),
+      };
+    },
     modelReceived: async (received) => ({
       requests: await countModelRequests(model, received.text),
     }),
@@ -217,6 +237,14 @@ function requireListener(listener: StandInGemini | null): StandInGemini {
   }
 
   return listener;
+}
+
+function requireTexts(parts: Pick<ControlParts, 'texts'>): StandInTwilio {
+  if (parts.texts === null) {
+    throw new Error('this target reaches the real provider of texts');
+  }
+
+  return parts.texts;
 }
 
 // how long a check waits for the model to receive text

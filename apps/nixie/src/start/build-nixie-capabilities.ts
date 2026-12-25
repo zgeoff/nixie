@@ -158,6 +158,15 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'places.rename': ['you'],
     'places.lift-block': ['you'],
 
+    // The number, its account and its key are yours to give.
+    'texts.connect': ['you'],
+    'texts.disconnect': ['you'],
+    'texts.send': threads,
+    'texts.list': ['you', ...threads],
+    'texts.read': ['you', ...threads],
+    'texts.forget': ['you', ...threads],
+    'texts.arrived': threads,
+
     // Only nixie's own round suggests a rule.
     'rules.suggest': [],
 

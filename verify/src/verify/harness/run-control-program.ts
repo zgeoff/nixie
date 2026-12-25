@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { startStandInGemini } from '@heynixie/listener-gemini/test-utils';
 import { createTestCertificate } from '@heynixie/network/test-utils';
+import { startStandInTwilio } from '@heynixie/texts-twilio/test-utils';
 import { ignoreRejection, toSettledResult } from '@zgeoff/std';
 import { createAppClient } from './app-client.ts';
 import { buildControlHandlers } from './build-control-handlers.ts';
@@ -157,6 +158,16 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(() => images?.stop());
 
+  const time = { readSkippedMs: () => 0 };
+
+  // Where the real model answers, a person may connect a number of their own.
+  const texts =
+    options.realModelURL === null
+      ? startStandInTwilio({ nowMs: () => Date.now() + time.readSkippedMs() })
+      : null;
+
+  stack.defer(() => texts?.stop());
+
   const nixie = await createNixieRunner({
     cliPath: options.cliPath,
     env: {
@@ -167,7 +178,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       NODE_EXTRA_CA_CERTS: trustPath,
     },
     standIns:
-      signIn === null || listener === null || images === null
+      signIn === null || listener === null || images === null || texts === null
         ? {}
         : {
             'https://api.openai.com': images.url,
@@ -175,6 +186,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
             'https://auth.openai.com': signIn.url,
             'https://chatgpt.com': signIn.url,
             'https://openrouter.ai': model.url,
+            'https://api.twilio.com': texts.origin,
             ...webAPI?.standIns,
           },
     port: options.nixiePort,
@@ -183,6 +195,9 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
   });
 
   stack.defer(nixie.stop);
+
+  time.readSkippedMs = nixie.readSkippedMs;
+
   model.reset(nixie.readModel());
 
   const web = await nixie.start();
@@ -287,6 +302,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
       model.reset(kind);
       signIn?.update('waiting');
+      texts?.messages.splice(0);
       toolServer.update('on');
     });
 
@@ -319,6 +335,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       signIn,
       toolServer,
       listener,
+      texts,
       log,
       commit: options.commit,
       isNixieRunning: () => running.isRunning,

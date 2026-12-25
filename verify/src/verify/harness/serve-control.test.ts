@@ -33,6 +33,9 @@ function setupTest() {
     toolServer: () => note('toolServer', { url: '', state: 'on' }),
     answerRecording: (answer) => note('answerRecording', answer),
     listenerReceived: () => note('listenerReceived', { questions: [] }),
+    deliverText: (text) => note('deliverText', text),
+    textProvider: () =>
+      note('textProvider', { number: '', accountID: '', keyID: '', keySecret: '', sent: [] }),
     modelReceived: () => note('modelReceived', { requests: 0 }),
     modelInput: () => note('modelInput', { text: '', system: '' }),
     tasks: () => note('tasks', { tasks: [] }),

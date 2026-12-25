@@ -62,6 +62,8 @@ export function serveControl(
         routes.listenerReceived,
         handlers.listenerReceived,
       ),
+      [routes.deliverText.path]: makeRouteHandler(routes.deliverText, handlers.deliverText),
+      [routes.textProvider.path]: makeRouteHandler(routes.textProvider, handlers.textProvider),
       [routes.modelReceived.path]: makeRouteHandler(routes.modelReceived, handlers.modelReceived),
       [routes.modelInput.path]: makeRouteHandler(routes.modelInput, handlers.modelInput),
       [routes.tasks.path]: makeRouteHandler(routes.tasks, handlers.tasks),

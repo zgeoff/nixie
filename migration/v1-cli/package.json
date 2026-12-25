@@ -29,6 +29,7 @@
     "@heynixie/v1-rules": "workspace:*",
     "@heynixie/v1-spending": "workspace:*",
     "@heynixie/v1-tasks": "workspace:*",
+    "@heynixie/v1-texts": "workspace:*",
     "@zgeoff/std": "catalog:"
   },
   "devDependencies": {

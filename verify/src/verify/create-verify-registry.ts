@@ -256,6 +256,24 @@ export function createVerifyRegistry(env: Env): Wringer {
       data: controlRoutes.answerRecording.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.answerRecording, input),
     })
+    .action({
+      name: 'deliver-text',
+      summary:
+        "Bring a text with the words --body from --from, a phone number or a sender name, to the assistant's number at the stand-in provider. nixie reads it within 20 seconds",
+      effect: 'write',
+      input: controlRoutes.deliverText.input,
+      data: controlRoutes.deliverText.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.deliverText, input),
+    })
+    .command({
+      path: ['texts', 'provider'],
+      summary:
+        'Read what connects the number of the stand-in provider of texts, and each text that nixie sent there',
+      effect: 'read',
+      args: z.strictObject({}),
+      data: controlRoutes.textProvider.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.textProvider, {}),
+    })
     .command({
       path: ['conversation', 'turn'],
       summary:

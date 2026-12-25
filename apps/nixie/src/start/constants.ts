@@ -53,7 +53,12 @@ export const ALWAYS_ASK_EFFECTS = [
 ] as const;
 
 // What a task may wait for.
-export const NIXIE_TRIGGERS = ['time.at', 'time.repeats', 'conversation.quiet'] as const;
+export const NIXIE_TRIGGERS = [
+  'time.at',
+  'time.repeats',
+  'conversation.quiet',
+  'texts.arrived',
+] as const;
 
 // How many messages in a row threads may wake each other with before one waits for you.
 export const WAKE_LIMIT = 20;

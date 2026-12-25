@@ -211,6 +211,14 @@
         "@zgeoff/testing": "catalog:",
       },
     },
+    "adapters/texts-twilio": {
+      "name": "@heynixie/texts-twilio",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "zod": "catalog:",
+      },
+    },
     "apps/backup-job": {
       "name": "@heynixie/backup-job",
       "version": "0.0.0",
@@ -285,6 +293,8 @@
         "@heynixie/storage": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
         "@heynixie/tasks": "workspace:*",
+        "@heynixie/texts": "workspace:*",
+        "@heynixie/texts-twilio": "workspace:*",
         "@heynixie/threads": "workspace:*",
         "@heynixie/time": "workspace:*",
         "@heynixie/timers": "workspace:*",
@@ -498,6 +508,7 @@
         "@heynixie/v1-rules": "workspace:*",
         "@heynixie/v1-spending": "workspace:*",
         "@heynixie/v1-tasks": "workspace:*",
+        "@heynixie/v1-texts": "workspace:*",
         "@zgeoff/std": "catalog:",
       },
       "devDependencies": {
@@ -786,6 +797,23 @@
         "@heynixie/kernel": "workspace:*",
         "@heynixie/time": "workspace:*",
         "@zgeoff/testing": "catalog:",
+      },
+    },
+    "migration/v1-texts": {
+      "name": "@heynixie/v1-texts",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+        "@heynixie/texts": "workspace:*",
+        "@heynixie/v1-import": "workspace:*",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
       },
     },
     "modules/agent": {
@@ -1316,6 +1344,22 @@
         "@heynixie/storage": "workspace:*",
       },
     },
+    "modules/texts": {
+      "name": "@heynixie/texts",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
+        "tiny-invariant": "catalog:",
+      },
+    },
     "modules/threads": {
       "name": "@heynixie/threads",
       "version": "0.0.0",
@@ -1461,6 +1505,7 @@
         "@heynixie/network": "workspace:*",
         "@heynixie/sandbox-docker": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
+        "@heynixie/texts-twilio": "workspace:*",
         "@wringer/browser": "catalog:",
         "@wringer/core": "catalog:",
         "@wringer/db": "catalog:",
@@ -1828,6 +1873,10 @@
 
     "@heynixie/text-edit": ["@heynixie/text-edit@workspace:libs/text-edit"],
 
+    "@heynixie/texts": ["@heynixie/texts@workspace:modules/texts"],
+
+    "@heynixie/texts-twilio": ["@heynixie/texts-twilio@workspace:adapters/texts-twilio"],
+
     "@heynixie/threads": ["@heynixie/threads@workspace:modules/threads"],
 
     "@heynixie/time": ["@heynixie/time@workspace:modules/time"],
@@ -1871,6 +1920,8 @@
     "@heynixie/v1-spending": ["@heynixie/v1-spending@workspace:migration/v1-spending"],
 
     "@heynixie/v1-tasks": ["@heynixie/v1-tasks@workspace:migration/v1-tasks"],
+
+    "@heynixie/v1-texts": ["@heynixie/v1-texts@workspace:migration/v1-texts"],
 
     "@heynixie/vault": ["@heynixie/vault@workspace:modules/vault"],
 

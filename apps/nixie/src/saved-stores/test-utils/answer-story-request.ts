@@ -81,6 +81,34 @@ const ANSWERS: ReadonlyMap<string, (request: Request) => Promise<Response>> = ne
   ],
   ['/marrows', () => Promise.resolve(buildTextPage(`${STORY_MARK} Sow each marrow in May.`, 200))],
   ['/peas', () => Promise.resolve(buildTextPage(`${STORY_MARK} Gone.`, 404))],
+
+  // The provider of texts, for three accounts: one that takes each text and holds two that arrived, one
+  // that refuses, and one whose line is down. Its one path sends a text and lists them, so the reply
+  // answers both.
+  [
+    buildTextsPath('1'),
+    () =>
+      Promise.resolve(
+        Response.json({
+          sid: 'SM-sent',
+          next_page_uri: null,
+          messages: ['The gate code is 5521.', 'The seeds came.'].map((body) => ({
+            sid: `SM-${body}`,
+            from: '+15550100001',
+            body: `${STORY_MARK} ${body}`,
+            direction: 'inbound',
+            date_sent: 'Mon, 02 Mar 2026 09:00:30 +0000',
+            date_created: 'Mon, 02 Mar 2026 09:00:30 +0000',
+          })),
+        }),
+      ),
+  ],
+  [
+    buildTextsPath('2'),
+    () =>
+      Promise.resolve(Response.json({ message: `${STORY_MARK} No such number.` }, { status: 400 })),
+  ],
+  [buildTextsPath('3'), () => Promise.reject(new Error('the line is down'))],
   ['/silent', () => Promise.reject(new Error('the line is down'))],
   ['/mcp', answerStoryTools],
   [
@@ -121,6 +149,11 @@ export function answerStoryRequest(request: Request): Promise<Response> {
 
 function buildTextPage(text: string, status: number): Response {
   return new Response(text, { status, headers: { 'content-type': 'text/plain' } });
+}
+
+// The account's ID is AC and 32 of the digit.
+function buildTextsPath(digit: string): string {
+  return `/2010-04-01/Accounts/AC${digit.repeat(32)}/Messages.json`;
 }
 
 const NAMES = ['spring', 'autumn', 'meadow', 'wilted'] as const;
