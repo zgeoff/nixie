@@ -33,7 +33,7 @@ export async function readPreviewEndpoints(
     });
   }
 
-  invariant(opened.url);
+  invariant(opened.url !== null);
 
   return { web: new URL(opened.url).origin };
 }
