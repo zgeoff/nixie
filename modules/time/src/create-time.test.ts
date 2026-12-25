@@ -1228,7 +1228,7 @@ test.each([
 test.each([
   {
     when: { on: 'time.at', match: { at: Date.parse('2027-06-02T09:00Z') } },
-    words: 'once on Wed 2 Jun at 09:00 (UTC)',
+    words: 'once on Wed 2 Jun 2027 at 09:00 (UTC)',
   },
   {
     when: {
