@@ -202,7 +202,7 @@ const pay = kit.operation({
       ],
     };
   },
-  describe: describePayment, // basis: the card's version and the view
+  describe: describePayment, // basis: the card, its version and the view
   apply: (tx, input) => tx.send(toPayIntent(input, tx.action.id)),
   send: {
     intent: payIntent,

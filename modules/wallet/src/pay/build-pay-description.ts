@@ -43,8 +43,8 @@ export function buildPayDescription<View extends CheckoutView>(
     approveLabel: 'Pay',
     fields,
 
-    // Another version of the card, or another view, needs a new answer.
-    basis: `${String(target.card.version)} ${input.viewID}`,
+    // Another card, another version of it, or another view needs a new answer.
+    basis: `${target.card.entry.id} ${String(target.card.version)} ${input.viewID}`,
   };
 }
 

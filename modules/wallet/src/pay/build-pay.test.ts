@@ -189,6 +189,35 @@ test('it refuses once the card changed after you were asked', async () => {
   });
 });
 
+test('it charges nothing once another card of the same name took the place of the one you saw', async () => {
+  const ctx = await setupTest();
+
+  const [seen = ''] = ctx.held.keys();
+
+  ctx.asks.add('wallet.pay');
+  ctx.checkouts.show({ viewID: 'vue_1' });
+
+  await ctx.pay();
+
+  const [question] = await ctx.readQuestions();
+
+  invariant(question?.description.kind === 'drawn', 'a card waits');
+
+  ctx.held.delete(seen);
+
+  await ctx.addCard();
+
+  await ctx.you().act('kernel.answer', {
+    questionID: question.id,
+    seenDescriptionVersion: question.description.version,
+    choice: 'approve',
+  });
+
+  await waitForQuiet();
+
+  expect(ctx.countCharges()).toBe(0);
+});
+
 test('it keeps a page whose total changed, types nothing and keeps no purchase', async () => {
   const ctx = await setupTest();
 
