@@ -11,5 +11,8 @@ export const SETTLES_WITHIN_MS = 60_000;
 // Past two silent attempts, with the wait and the look after each, so the caller hears how it ended.
 export const WAIT_MS = 210_000;
 
+// The account on the card of work that may use only one, while you have several.
+export const ONLY_ACCOUNT_WORDS = 'the one Google account that this work may use';
+
 // The property that holds the marks of nixie's latest changes, which only nixie can read.
 export const MARKS_KEY = 'nixie';

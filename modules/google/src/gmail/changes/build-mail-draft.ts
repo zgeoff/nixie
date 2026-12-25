@@ -152,7 +152,7 @@ export function buildMailDraft(
       settlesWithinMs: SETTLES_WITHIN_MS,
       waitMs: CHANGE_WAIT_MS,
       tries: () => CHANGE_TRIES,
-      whenUnknown: 'fail',
+      whenUnknown: 'ask',
       attempt: async (intent, context) => {
         const gmail = createGmail(deps.callAccount, context, intent.accountID);
 

@@ -61,7 +61,7 @@ interface AddedPage extends ListedPage {
 export interface Gmail {
   readonly readList: (ask: ListAsk) => Promise<ListedPage>;
 
-  // metadata gives the headers alone.
+  // metadata gives the headers alone that nixie reads of a mail.
   readonly readMessage: (id: string, format: 'full' | 'metadata') => Promise<GmailMessage>;
   readonly readAttachment: (messageID: string, attachmentID: string) => Promise<Uint8Array>;
 
@@ -88,6 +88,23 @@ const USERS = `${GMAIL_ORIGIN}/gmail/v1/users/me`;
 
 // The largest message that Gmail takes in, as base64 in JSON.
 const MOST_BYTES = 70 * 1024 * 1024;
+
+// A stranger's mail can hold any number of other headers, which nixie leaves at Gmail.
+const HEADERS_ALONE = {
+  format: 'metadata',
+  metadataHeaders: [
+    'From',
+    'Reply-To',
+    'To',
+    'Cc',
+    'Subject',
+    'Message-ID',
+    'X-Google-Original-Message-ID',
+    'In-Reply-To',
+    'References',
+  ],
+};
+
 const idSchema = z.object({ id: z.string().min(1) });
 
 const listSchema = z.object({
@@ -156,7 +173,9 @@ export function createGmail(
       };
     },
     readMessage: async (id, format) => {
-      const body = await ask(`messages/${encodeURIComponent(id)}`, { query: { format } });
+      const body = await ask(`messages/${encodeURIComponent(id)}`, {
+        query: format === 'full' ? { format } : HEADERS_ALONE,
+      });
 
       return parseGmailMessage(body);
     },
@@ -170,7 +189,7 @@ export function createGmail(
     },
     readThread: async (id) => {
       const body = await ask(`threads/${encodeURIComponent(id)}`, {
-        query: { format: 'metadata' },
+        query: HEADERS_ALONE,
       });
 
       return threadSchema.parse(body).messages.map((message) => parseGmailMessage(message));

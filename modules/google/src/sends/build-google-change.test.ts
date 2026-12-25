@@ -67,6 +67,43 @@ test('it settles the account again after a card, and writes nothing once you tur
   expect(ctx.listWrites()).toStrictEqual([]);
 });
 
+test('it shows the whole change on the card of work that is held to one of two accounts', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect({ subject: '1002', address: 'kit@example.org' });
+
+  ctx.asks.add('google.calendar-create-event');
+
+  const asked = await ctx.actInRun(
+    'run-1',
+    'google.calendar-create-event',
+    [{ type: 'google.account', in: [ctx.accountID] }],
+    { title: 'Fair', start: '2027-03-04', end: '2027-03-05', guests: ['sam@example.org'] },
+  );
+
+  const cards = await ctx.readCards();
+
+  await ctx.approve();
+
+  expect(asked).toMatchObject({ kind: 'asked' });
+
+  expect(cards).toMatchObject([
+    {
+      description: {
+        value: {
+          sentence: 'Invite sam@example.org to Fair',
+          fields: expect.arrayContaining([
+            { label: 'Guests', value: 'sam@example.org' },
+            { label: 'Account', value: 'the one Google account that this work may use' },
+          ]),
+        },
+      },
+    },
+  ]);
+
+  expect(ctx.calendar.listEvents(ctx.address)).toMatchObject([{ summary: 'Fair' }]);
+});
+
 test('it asks which account to use while several fit, and names them', async () => {
   const ctx = await setupTest();
   const otherID = await ctx.connect({ subject: '1002', address: 'kit@example.org' });

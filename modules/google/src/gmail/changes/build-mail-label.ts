@@ -185,7 +185,7 @@ export function buildMailLabel(
       timeLimitMs: CHANGE_LIMIT_MS,
       tries: () => CHANGE_TRIES,
       waitMs: CHANGE_WAIT_MS,
-      whenUnknown: 'fail',
+      whenUnknown: 'ask',
       attempt: async (intent, context) => {
         try {
           const gmail = createGmail(deps.callAccount, context, intent.accountID);

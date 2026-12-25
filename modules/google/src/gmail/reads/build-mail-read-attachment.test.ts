@@ -14,19 +14,22 @@ async function setupTest() {
   const message = z.object({ messageID: z.string() });
   const found = z.object({ messages: z.array(message) });
 
+  // Delivers a mail, finds it, and gives nixie's ID of it.
+  const takeInMail = async (seed: Parameters<typeof mailbox.deliver>[0]) => {
+    mailbox.deliver(seed);
+
+    const result = await host.act('google.mail-search', { query: 'ladder' });
+
+    invariant(result.kind === 'done', `the search ended ${result.kind}`);
+
+    return found.parse(result.value).messages[0]?.messageID ?? '';
+  };
+
   return {
     ...host,
-
-    // Delivers a mail that carries the file, finds it, and gives nixie's ID of it.
-    takeIn: async (name: string, type: string, bytes: Uint8Array) => {
-      mailbox.deliver({ files: [{ name, type, bytes }] });
-
-      const result = await host.act('google.mail-search', { query: 'ladder' });
-
-      invariant(result.kind === 'done', `the search ended ${result.kind}`);
-
-      return found.parse(result.value).messages[0]?.messageID ?? '';
-    },
+    takeInMail,
+    takeIn: (name: string, type: string, bytes: Uint8Array) =>
+      takeInMail({ files: [{ name, type, bytes }] }),
   };
 }
 
@@ -56,6 +59,20 @@ test('it reads a text attachment in parts', async () => {
       unsupported: false,
     },
   });
+});
+
+test('it reads the file of a mail that is that file alone', async () => {
+  const ctx = await setupTest();
+
+  const messageID = await ctx.takeInMail({
+    onlyFile: { name: 'page.txt', type: 'text/plain', bytes: Buffer.from('The shed rota.') },
+  });
+
+  const mail = await ctx.act('google.mail-read', { messageID });
+  const read = await ctx.act('google.mail-read-attachment', { messageID, attachmentID: '0' });
+
+  expect(mail).toMatchObject({ value: { attachments: [{ attachmentID: '0' }] } });
+  expect(read).toMatchObject({ value: { name: 'page.txt', text: 'The shed rota.' } });
 });
 
 test('it gives a picture as a file that the assistant sees', async () => {

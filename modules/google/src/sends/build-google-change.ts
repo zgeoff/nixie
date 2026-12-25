@@ -17,7 +17,13 @@ import { makeAskGoogle } from '../wire/make-ask-google.ts';
 import { buildMark } from './build-mark.ts';
 import { changeRefusal } from './change-refusal.ts';
 import type { ChangeRefusal, ItemRefusal } from './change-refusal.ts';
-import { REQUEST_LIMIT_MS, SETTLES_WITHIN_MS, TRIES, WAIT_MS } from './constants.ts';
+import {
+  ONLY_ACCOUNT_WORDS,
+  REQUEST_LIMIT_MS,
+  SETTLES_WITHIN_MS,
+  TRIES,
+  WAIT_MS,
+} from './constants.ts';
 import { describeChangeRefusal } from './describe-change-refusal.ts';
 import { readSettled } from './read-settled.ts';
 import type { SettledAsk } from './read-settled.ts';
@@ -123,6 +129,12 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
 ): Operation<GoogleScope, Input, Output, ChangeRefusal, undefined, ChangeIntent<Plan>, Sent> {
   const readLanded = spec.readLanded;
 
+  const plan = (asked: AskedChange<Input>) => {
+    const planned = spec.planChange(asked);
+
+    return planned.kind === 'planned' ? { kind: 'planned' as const, asked, planned } : planned;
+  };
+
   const readPlan = async (
     tx: Parameters<typeof readSettled>[0],
     input: Input,
@@ -140,12 +152,9 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
       return settled;
     }
 
-    const asked: AskedChange<Input> = { input, account: settled.account, item: settled.item };
-    const planned = spec.planChange(asked);
+    const read = plan({ input, account: settled.account, item: settled.item });
 
-    return planned.kind === 'planned'
-      ? { kind: 'planned' as const, account: settled.account, asked, planned }
-      : planned;
+    return read.kind === 'planned' ? { ...read, account: settled.account } : read;
   };
 
   const openLine = async (intent: ChangeIntent<Plan>, context: SendContext): Promise<LookLine> => ({
@@ -203,16 +212,22 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
     describe: async (input, tx) => {
       const read = await readPlan(tx, input, []);
 
-      if (read.kind !== 'planned') {
+      // A card can't tell which accounts the work may use, so with several it says that there is one.
+      const shown =
+        read.kind === 'refused' && read.refusal.kind === 'choose-account'
+          ? plan({ input, account: { address: ONLY_ACCOUNT_WORDS }, item: null })
+          : read;
+
+      if (shown.kind !== 'planned') {
         return { sentence: spec.sentence, fields: [] };
       }
 
-      const description = spec.describe(read.asked, read.planned);
-      const version = read.asked.item?.version;
+      const description = spec.describe(shown.asked, shown.planned);
+      const version = shown.asked.item?.version;
 
       return {
         ...description,
-        fields: [...description.fields, { label: 'Account', value: read.account.address }],
+        fields: [...description.fields, { label: 'Account', value: shown.asked.account.address }],
         ...(version === undefined ? {} : { basis: version }),
       };
     },

@@ -8,6 +8,7 @@ import { writeFailedCall } from '../../accounts/write-failed-call.ts';
 import { ACCOUNT_SUBJECT_TYPE, GMAIL_ORIGIN } from '../../constants.ts';
 import { buildItemDigest } from '../../items/build-item-digest.ts';
 import { readSeen } from '../../items/read-seen.ts';
+import { ONLY_ACCOUNT_WORDS } from '../../sends/constants.ts';
 import { toChangeError } from '../../sends/to-change-error.ts';
 import { accountIDSchema } from '../../state/account-id-schema.ts';
 import type { GoogleOptions, GoogleScope } from '../../types.ts';
@@ -354,7 +355,9 @@ export function buildSendOperation<Input>(
 
         return done({
           accountID: accountIDSchema.parse(intent.accountID),
-          messageID: sendOutput.shape.messageID.parse(intent.messageID),
+
+          // A search can have given the mail an ID of its own before the look found it.
+          messageID: seen?.messageID ?? sendOutput.shape.messageID.parse(intent.messageID),
           threadID: seen?.threadID ?? null,
           replyTriggerID: sendOutput.shape.replyTriggerID.parse(waitID),
           replyWakesUntilMs: untilMs,
@@ -377,7 +380,7 @@ export async function readShownMail(
   }
 
   return ask.kind === 'new' && found.refusal.kind === 'choose-account'
-    ? buildNewMail(ask, { accountID: '', from: 'the one Google account that this work may use' })
+    ? buildNewMail(ask, { accountID: '', from: ONLY_ACCOUNT_WORDS })
     : null;
 }
 

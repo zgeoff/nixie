@@ -17,6 +17,9 @@ export interface MailSeed {
   readonly html?: string;
   readonly files?: readonly SeededFile[];
 
+  // The whole mail in place of any text, as some scanners send a page.
+  readonly onlyFile?: SeededFile;
+
   // Without angle brackets.
   readonly messageID?: string;
   readonly headers?: readonly (readonly [string, string])[];
@@ -42,17 +45,21 @@ export function buildSeededRaw(seed: MailSeed, id: string): Uint8Array {
     ...(seed.html === undefined
       ? []
       : [buildPart('text/html; charset=UTF-8', Buffer.from(seed.html))]),
-    ...(seed.files ?? []).map((file) =>
-      buildPart(file.type, file.bytes, `attachment; filename="${file.name}"`),
-    ),
-  ];
+    ...(seed.files ?? []).map((file) => buildFilePart(file)),
+  ].map((part) => `--seeded\r\n${part.join('\r\n')}`);
+
+  const head = headers.map(([name = '', value = '']) => `${name}: ${value}`);
+
+  if (seed.onlyFile !== undefined) {
+    return Buffer.from([...head, ...buildFilePart(seed.onlyFile), ''].join('\r\n'));
+  }
 
   return Buffer.from(
     [
-      ...headers.map(([name = '', value = '']) => `${name}: ${value}`),
+      ...head,
       'Content-Type: multipart/mixed; boundary="seeded"',
       '',
-      ...parts.flat(),
+      ...parts,
       '--seeded--',
       '',
     ].join('\r\n'),
@@ -61,11 +68,14 @@ export function buildSeededRaw(seed: MailSeed, id: string): Uint8Array {
 
 function buildPart(type: string, bytes: Uint8Array, disposition?: string): string[] {
   return [
-    '--seeded',
     `Content-Type: ${type}`,
     ...(disposition === undefined ? [] : [`Content-Disposition: ${disposition}`]),
     'Content-Transfer-Encoding: base64',
     '',
     Buffer.from(bytes).toString('base64'),
   ];
+}
+
+function buildFilePart(file: SeededFile): string[] {
+  return buildPart(file.type, file.bytes, `attachment; filename="${file.name}"`);
 }

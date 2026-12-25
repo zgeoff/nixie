@@ -74,6 +74,23 @@ test('it finds a draft whose answer was lost, and writes it once', async () => {
   expect(ctx.readDrafts()).toHaveLength(1);
 });
 
+test('it asks you about a draft while Google stays silent', async () => {
+  const ctx = await setupTest();
+
+  ctx.google.hooks.isSilent = (_request, when) => when === 'before';
+
+  await ctx.actOverTime('google.mail-draft', ctx.mail);
+
+  // The try gives up, the look starts 5 minutes later, and then the look gives up too.
+  await ctx.advance(300_000);
+  await ctx.advance(300_000);
+  await ctx.advance(300_000);
+
+  const cards = await ctx.readCards();
+
+  expect(cards).toHaveLength(1);
+});
+
 test('it writes a draft again that Google never heard of', async () => {
   const ctx = await setupTest();
 

@@ -32,6 +32,7 @@ type BenchStep = NonNullable<Parameters<typeof buildBench>[0]['runStep']>;
 interface AskedInRun {
   readonly key: string;
   readonly operation: string;
+  readonly input: object;
   readonly answer: PromiseWithResolvers<ActionResult | OverLimit>;
 }
 
@@ -93,7 +94,7 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
     const one = runActs.get(step.thread.id);
 
     if (one !== undefined) {
-      const result = await step.act(one.key, one.operation, {});
+      const result = await step.act(one.key, one.operation, one.input);
 
       one.answer.resolve(result);
     }
@@ -141,6 +142,7 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
             'google.list-accounts',
             'google.read-status',
             'google.mail-arrived',
+            'google.calendar-create-event',
             'chores.create',
           ],
           isKindNamed: () => true,
@@ -317,11 +319,16 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
     listAccounts,
 
     // Acts as a stretch of background work that is held to the things given, in a thread of its own.
-    actInRun: async (runID: string, operation: string, onlyUses: readonly UseLimit[]) => {
+    actInRun: async (
+      runID: string,
+      operation: string,
+      onlyUses: readonly UseLimit[],
+      input: object = {},
+    ) => {
       const answer = Promise.withResolvers<ActionResult | OverLimit>();
       const bench = now.parts.bench;
 
-      runActs.set(runID, { key: operation, operation, answer });
+      runActs.set(runID, { key: operation, operation, input, answer });
 
       await now.host.write(bench.feature, async (tx) => {
         await bench.work.open(tx.wired, { id: runID, cause: [] });

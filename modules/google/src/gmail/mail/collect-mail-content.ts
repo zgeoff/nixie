@@ -17,6 +17,9 @@ export interface MailContent {
   readonly attachments: readonly MailAttachment[];
 }
 
+// Gmail leaves the ID of a mail's root part empty, which is the file itself when the mail is one file.
+const ROOT_PART = '0';
+
 export function collectMailContent(message: GmailMessage): MailContent {
   const parts = message.payload === null ? [] : collectLeaves(message.payload);
 
@@ -32,7 +35,7 @@ export function collectMailContent(message: GmailMessage): MailContent {
     attachments: parts
       .filter((part) => part !== textPart && part !== htmlPart && isAttachment(part))
       .map((part) => ({
-        attachmentID: part.partID,
+        attachmentID: part.partID === '' ? ROOT_PART : part.partID,
         name: cleanAttachmentName(part.filename),
         type: part.mimeType,
         bytes: part.size,

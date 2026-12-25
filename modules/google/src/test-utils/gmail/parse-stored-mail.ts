@@ -17,7 +17,9 @@ export interface StoredWords {
 // Reads a raw message as Gmail answers with it: its headers, and a tree of parts with their bytes.
 export function parseStoredMail(raw: Uint8Array): StoredWords {
   const text = Buffer.from(raw).toString('utf8');
-  const entity = parseEntity(text, '0');
+
+  // Gmail leaves the ID of the root part empty.
+  const entity = parseEntity(text, '');
 
   return { headers: entity.headers, root: entity.part };
 }
@@ -98,7 +100,7 @@ function splitParts(body: string, boundary: string): string[] {
 }
 
 function buildChildID(parentID: string, index: number): string {
-  return parentID === '0' ? String(index) : `${parentID}.${String(index)}`;
+  return parentID === '' ? String(index) : `${parentID}.${String(index)}`;
 }
 
 function toBytes(body: string, isBase64: boolean): Buffer {

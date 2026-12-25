@@ -17,22 +17,28 @@ async function setupTest() {
   const found = z.object({ messages: z.array(message) });
   const draft = z.object({ draftID: z.string() });
 
+  // Finds the newest mail, and gives nixie's ID of it.
+  const takeInSent = async () => {
+    const result = await host.act('google.mail-search', { query: 'ladder', limit: 1 });
+
+    invariant(result.kind === 'done', `the search ended ${result.kind}`);
+
+    return found.parse(result.value).messages[0]?.messageID ?? '';
+  };
+
   return {
     ...host,
+    takeInSent,
     accountID,
     mailbox,
     sendAddress: 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send',
     mail: { to: ['sam@example.org'], subject: 'The ladder', text: 'Is it free on Saturday?' },
 
     // Delivers a mail, finds it, and gives nixie's ID of it.
-    takeIn: async (seed: Parameters<typeof mailbox.deliver>[0] = {}) => {
+    takeIn: (seed: Parameters<typeof mailbox.deliver>[0] = {}) => {
       mailbox.deliver(seed);
 
-      const result = await host.act('google.mail-search', { query: 'ladder', limit: 1 });
-
-      invariant(result.kind === 'done', `the search ended ${result.kind}`);
-
-      return found.parse(result.value).messages[0]?.messageID ?? '';
+      return takeInSent();
     },
     writeDraft: async (input: object) => {
       const result = await host.act('google.mail-draft', input);
@@ -314,6 +320,21 @@ test('it finds a mail that went although its answer was lost, and sends it once'
   ]);
 
   expect(ctx.readSent()).toHaveLength(1);
+});
+
+test('it returns the ID that a search gave a mail before nixie found that it went', async () => {
+  const ctx = await setupTest();
+
+  ctx.google.hooks.isSilent = (request, when) =>
+    when === 'after' && request.address === ctx.sendAddress;
+
+  await ctx.actOverTime('google.mail-send', ctx.mail);
+
+  const messageID = await ctx.takeInSent();
+
+  await ctx.advance(300_000);
+
+  expect(ctx.listNotices()).toMatchObject([{ kind: 'done', value: { messageID } }]);
 });
 
 test('it asks you about a mail that Google never heard, and sends nothing again', async () => {

@@ -52,6 +52,19 @@ test('it puts labels on a thread, makes a missing one, and archives it as read',
   expect(ctx.readLabels()).toStrictEqual(['Label_9', 'Label_2', 'STARRED']);
 });
 
+test('it asks you about a change of labels while Google stays silent', async () => {
+  const ctx = await setupTest();
+
+  ctx.google.hooks.isSilent = (_request, when) => when === 'before';
+
+  await ctx.actOverTime('google.mail-label', { threadIDs: [ctx.threadID], add: ['Garden'] });
+  await ctx.advance(900_000);
+
+  const cards = await ctx.readCards();
+
+  expect(cards).toHaveLength(1);
+});
+
 test.each([
   ['no label', {}],
   ['one label twice', { add: ['Garden'], remove: ['GARDEN'] }],

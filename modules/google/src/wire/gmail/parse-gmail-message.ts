@@ -86,12 +86,14 @@ function parsePart(value: unknown, depth: number): GmailPart | null {
 
   const part = partSchema.parse(value);
 
-  const headers = new Map<string, readonly string[]>();
+  const headers = new Map<string, string[]>();
 
   for (const header of part.headers ?? []) {
     const name = header.name.toLowerCase();
+    const values = headers.get(name) ?? [];
 
-    headers.set(name, [...(headers.get(name) ?? []), header.value]);
+    values.push(header.value);
+    headers.set(name, values);
   }
 
   return {
