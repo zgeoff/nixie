@@ -128,6 +128,7 @@ function buildForm(address: string, roles: readonly FieldRole[]): FakePage {
       origin: ORIGIN,
       depth: 0,
       postsTo: ORIGIN,
+      form: -1,
       skipped: null,
     })),
   };

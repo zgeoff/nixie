@@ -516,8 +516,13 @@ interface BrowserView {
   readonly desktop: SubjectRef; // for uses and the lane
   readonly picture: FileRef | null;
 
-  // Each control, so a card can mark the one that an act presses. A point is null out of view.
-  readonly controls: readonly { control: string; point: { x: number; y: number } | null }[];
+  // Each control, so a card can mark the one that an act presses. A point is null out of view. form
+  // is the place of its form in the page or frame, and -1 in none, so a fill stays in one form.
+  readonly controls: readonly {
+    control: string;
+    form: number;
+    point: { x: number; y: number } | null;
+  }[];
 
   // Each field a password or a card could go in, picked by the guest. The assistant picks none.
   readonly fields: readonly {
@@ -526,6 +531,7 @@ interface BrowserView {
     readonly origin: string; // of the frame that holds it
     readonly depth: number; // 0 in the page, 1 in a frame directly in it
     readonly postsTo: string | null;
+    readonly form: number; // as for a control
     readonly skipped: string | null; // why it takes no role
   }[];
   readonly total: { control: string; text: string; amount: string; currency: string | null } | null;

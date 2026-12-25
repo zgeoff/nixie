@@ -6,6 +6,9 @@ interface FillAsked {
 
   // false for an entry that has none
   readonly hasUsername: boolean;
+
+  // the control that submits the form
+  readonly submit: string;
 }
 
 export type PickedControls =
@@ -19,10 +22,15 @@ export type PickedControls =
 // text, because a page can ask for a new password twice.
 export function pickFillControls(
   asked: FillAsked,
-  view: Pick<PageView, 'fields' | 'origin'>,
+  view: Pick<PageView, 'controls' | 'fields' | 'origin'>,
 ): PickedControls {
+  const form = view.controls.find((control) => control.control === asked.submit)?.form;
+
+  // The form of the control lives in the page itself, so a field of a frame counts as its own.
+  const fields = view.fields.filter((field) => field.depth > 0 || field.form === form);
+
   const list = (role: string) =>
-    view.fields
+    fields
       .filter((field) => field.role === role && field.skipped === null)
       .map((field) => field.control);
 
@@ -62,7 +70,7 @@ export function pickFillControls(
     return { kind: 'picked', controls };
   }
 
-  return view.fields.some((field) => isPostedElsewhere(field, view.origin))
+  return fields.some((field) => isPostedElsewhere(field, view.origin))
     ? { kind: 'posts-elsewhere' }
     : { kind: 'no-field' };
 }

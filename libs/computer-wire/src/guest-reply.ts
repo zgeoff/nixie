@@ -24,6 +24,9 @@ const controlSchema = z.strictObject({
   frame: z.string(),
   takesPassword: z.boolean(),
 
+  // the place of its form among the forms of that page or frame, or -1 in none
+  form: z.number().int(),
+
   // Its middle in the window, from 0 to 1 across and down, or null when it is out of view.
   point: z.strictObject({ x: z.number(), y: z.number() }).nullable(),
 });
@@ -42,6 +45,9 @@ const fieldSchema = z.strictObject({
 
   // the origin that its form posts to
   postsTo: z.string().nullable(),
+
+  // the place of its form, as a control has it
+  form: z.number().int(),
 
   // why it takes no role
   skipped: z.string().nullable(),

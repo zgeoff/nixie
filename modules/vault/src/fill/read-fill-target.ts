@@ -41,41 +41,7 @@ export async function readPageTarget<View extends PageView>(
 ): Promise<Refused | FillPageTarget<View>> {
   const view = await browser.readView(tx.wired, asked.viewID);
 
-  if (view === null) {
-    return refuseVault(
-      'page-changed',
-      'No view of a web page has that ID now. Read the page again, and ask again with the new view.',
-    );
-  }
-
-  if (!view.controls.some((control) => control.control === asked.submit)) {
-    return refuseVault(
-      'page-changed',
-      `The view has no control ${asked.submit}. Read the page again, and ask again with the control that submits its form.`,
-    );
-  }
-
-  const picked = pickFillControls(asked, view);
-
-  return match(picked)
-    .with({ kind: 'picked' }, (found) => ({
-      kind: 'found' as const,
-      view,
-      controls: found.controls,
-    }))
-    .with({ kind: 'no-field' }, () =>
-      refuseVault(
-        'no-field',
-        'The page holds no field that this may fill. vault_inspect says why each field was skipped.',
-      ),
-    )
-    .with({ kind: 'posts-elsewhere' }, () =>
-      refuseVault(
-        'posts-elsewhere',
-        'The form sends to another site than the one it is on. Check that this is the real page of the site.',
-      ),
-    )
-    .exhaustive();
+  return view === null ? refuseGoneView() : pickPageTarget(view, asked);
 }
 
 // The same for an entry, which is typed only on its own sites.
@@ -100,20 +66,62 @@ export async function readFillTarget<View extends PageView>(
     return refuseVault('wrong-kind', `“${words.label}” is a card, which this never types.`);
   }
 
-  const page = await readPageTarget(browser, tx, {
-    ...asked,
-    hasUsername: words.username !== null,
-  });
+  const view = await browser.readView(tx.wired, asked.viewID);
 
-  const view = page.kind === 'found' ? page.view : await browser.readView(tx.wired, asked.viewID);
+  if (view === null) {
+    return refuseGoneView();
+  }
 
   // Said before the page's own faults, because the wrong page can have any of them.
-  if (view !== null && !entry.sites.includes(view.origin)) {
+  if (!entry.sites.includes(view.origin)) {
     return refuseVault(
       'wrong-site',
       `The page is on ${view.origin}, which is no site of “${words.label}”. When that account signs in there too, vault_add_site asks for the site to be added.`,
     );
   }
 
+  const page = pickPageTarget(view, { ...asked, hasUsername: words.username !== null });
+
   return page.kind === 'refused' ? page : { ...page, entry, words };
+}
+
+function refuseGoneView(): Refused {
+  return refuseVault(
+    'page-changed',
+    'No view of a web page has that ID now. Read the page again, and ask again with the new view.',
+  );
+}
+
+function pickPageTarget<View extends PageView>(
+  view: View,
+  asked: PageAsked & { readonly hasUsername: boolean },
+): Refused | FillPageTarget<View> {
+  if (!view.controls.some((control) => control.control === asked.submit)) {
+    return refuseVault(
+      'page-changed',
+      `The view has no control ${asked.submit}. Read the page again, and ask again with the control that submits its form.`,
+    );
+  }
+
+  const picked = pickFillControls(asked, view);
+
+  return match(picked)
+    .with({ kind: 'picked' }, (found) => ({
+      kind: 'found' as const,
+      view,
+      controls: found.controls,
+    }))
+    .with({ kind: 'no-field' }, () =>
+      refuseVault(
+        'no-field',
+        `The form that ${asked.submit} submits holds no field that this may fill. vault_inspect shows the fields of the page, and why each one was skipped.`,
+      ),
+    )
+    .with({ kind: 'posts-elsewhere' }, () =>
+      refuseVault(
+        'posts-elsewhere',
+        'The form sends to another site than the one it is on. Check that this is the real page of the site.',
+      ),
+    )
+    .exhaustive();
 }
