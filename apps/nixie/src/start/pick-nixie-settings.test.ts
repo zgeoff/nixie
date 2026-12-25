@@ -164,6 +164,36 @@ test('it starts with the copies of requests, at the usual days and bytes', () =>
   });
 });
 
+test('it starts with the second currency and where its rate comes from', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_DISPLAY_CURRENCY: 'EUR',
+      NIXIE_RATES_URL: 'https://rates.example.test/v1',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({
+    kind: 'picked',
+    settings: { displayCurrency: 'EUR', ratesURL: 'https://rates.example.test/v1' },
+  });
+});
+
+test('it starts with how many minutes one passkey tap covers', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_PASSKEY_WINDOW_MINUTES: '3',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({ kind: 'picked', settings: { passkeyWindowMinutes: 3 } });
+});
+
 test('it starts with the files folder set, so the files keep their bytes there', () => {
   const picked = pickNixieSettings(
     readNixieSettings({
@@ -252,6 +282,23 @@ test('it reads the owner name a start shows the model, with no model set', () =>
       ruleSettings: RULE_SETTINGS,
       ownerName: 'Robin Ashgrove',
     },
+  });
+});
+
+test("it passes the notebook's limits on to a start", () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_NOTEBOOK_MAX_NOTES: '400',
+      NIXIE_NOTEBOOK_NOTE_CHARS: '20000',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({
+    kind: 'picked',
+    settings: { maxNotes: 400, noteChars: 20_000 },
   });
 });
 
