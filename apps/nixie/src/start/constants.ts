@@ -1,7 +1,7 @@
 import type { Effect } from '@heynixie/kernel';
 import type { Tap } from '@heynixie/rules';
 import type { NixieFeatures, NixieOperations } from './build-nixie-features.ts';
-import type { RuleSettings } from './types.ts';
+import type { GoogleSettings, RuleSettings, WakeSettings } from './types.ts';
 
 // The name of each feature that is in. A list typed by it stops compiling when it names one that is
 // left out.
@@ -49,7 +49,11 @@ export const TASKS_FEATURE = 'tasks';
 export const CONTEXT_CALLER = 'context';
 
 // Those reads. They never ask, so a rule that asks before reads takes no memory away from a turn.
-export const CONTEXT_OPERATIONS = ['memory.context', 'models.context'] as const;
+export const CONTEXT_OPERATIONS = [
+  'memory.context',
+  'google.read-status',
+  'models.context',
+] as const;
 
 // What a task may wait for.
 export const NIXIE_TRIGGERS = [
@@ -57,6 +61,7 @@ export const NIXIE_TRIGGERS = [
   'time.repeats',
   'conversation.quiet',
   'texts.arrived',
+  'google.mail-arrived',
   'screens.changed',
 ] as const;
 
@@ -66,6 +71,7 @@ export const TRIGGER_DESCRIPTIONS = {
   'time.repeats': 'A time comes again and again.',
   'conversation.quiet': 'The conversation has been quiet for a while.',
   'texts.arrived': "A text arrives at the assistant's phone number.",
+  'google.mail-arrived': 'A mail arrives in one of the Google accounts.',
   'screens.changed': 'A wall screen goes online or offline.',
 } as const satisfies Record<(typeof NIXIE_TRIGGERS)[number], string>;
 
@@ -194,6 +200,18 @@ export const RULE_SETTINGS = {
   lapseDays: { action: 3, skill: 14, ruleChange: 14, prompt: 14 },
 } as const satisfies RuleSettings;
 
+// The settings of Google that a deployment leaves out: 2 minutes and 2 days.
+export const GOOGLE_SETTINGS = {
+  gmailPollIntervalMs: 2 * 60 * 1000,
+  breakNoticeMs: 2 * 24 * 60 * 60 * 1000,
+} as const satisfies GoogleSettings;
+
+// The settings of the waits for news from outside that a deployment leaves out: 15 minutes and 7 days.
+export const WAKE_SETTINGS = {
+  windowMs: 15 * 60 * 1000,
+  replyExpiryMs: 7 * 24 * 60 * 60 * 1000,
+} as const satisfies WakeSettings;
+
 // The changes to what the assistant knows or may do, by the setting that says how long each waits for
 // your answer.
 export const LONG_QUESTIONS = {
@@ -214,6 +232,10 @@ export const ALWAYS_ASK: readonly Effect[] = [
   'places.propose',
   'places.propose-contact',
 ];
+
+// Pressing a control of a page, or filling one in. A site can put anything behind a control, so a card
+// for one never offers to allow the next.
+export const ONE_PRESS_EFFECTS = ['computer.send'] as const;
 
 // The transport that your own client's capability takes, and that every passkey tap names.
 export const WEB_TRANSPORT = 'http';

@@ -129,6 +129,34 @@ export const CONFIG_SETTINGS = {
     shape: 'text',
     about: "The image that the model's code runs in. The release sets it.",
   },
+  NIXIE_COMPUTER_IMAGE: {
+    shape: 'text',
+    about: "The image that the assistant's computer runs in. The release sets it.",
+  },
+  NIXIE_COMPUTER_LOCALE: {
+    shape: 'text',
+    about:
+      "The language that sites see on the assistant's computer, such as en-AU. The browser's own by default.",
+  },
+  NIXIE_COMPUTER_IDLE_HAND_BACK_MINUTES: {
+    shape: 'integer',
+    about:
+      'How many minutes without input from you before the computer goes back to the assistant. 30 by default.',
+  },
+  NIXIE_COMPUTER_HANDOVER_EXPIRY_MINUTES: {
+    shape: 'integer',
+    about:
+      'How many minutes the assistant waits for you to take over the computer before its ask lapses. 60 by default.',
+  },
+  NIXIE_CAPTCHA_SOLVER: {
+    shape: 'text',
+    about:
+      'The service that solves the challenges of a page: capsolver. With none, the assistant asks you to take over.',
+  },
+  NIXIE_CAPTCHA_SOLVER_KEY_PATH: {
+    shape: 'text',
+    about: "The file that holds the captcha solver's key.",
+  },
   NIXIE_RENDER_IMAGE: {
     shape: 'text',
     about: 'The image that draws previews of your screens. The release sets it.',
@@ -261,6 +289,24 @@ export const CONFIG_SETTINGS = {
   NIXIE_SEARCH_API_URL: {
     shape: 'text',
     about: 'The https address of the search service. https://kagi.com/api/v1 by default.',
+  },
+  NIXIE_GOOGLE_GMAIL_POLL_INTERVAL: {
+    shape: 'text',
+    about: 'How often nixie looks for new mail in each Google account, such as 5m. 2m by default.',
+  },
+  NIXIE_GOOGLE_BREAK_NOTICE: {
+    shape: 'text',
+    about:
+      'How long a Google account stays broken before nixie tells you once more, such as 36h. 2d by default.',
+  },
+  NIXIE_WAKE_RULES_WINDOW: {
+    shape: 'text',
+    about:
+      'How long the news that follows a first wake gathers before it wakes the assistant again, such as 5m. 15m by default.',
+  },
+  NIXIE_WAKE_RULES_REPLY_EXPIRY: {
+    shape: 'text',
+    about: 'How long nixie waits for an answer to a message it sent, such as 24h. 7d by default.',
   },
   NIXIE_PROPOSED_RULES_APPROVALS: {
     shape: 'integer',

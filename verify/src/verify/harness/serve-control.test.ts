@@ -34,11 +34,18 @@ function setupTest() {
     backups: () => note('backups', { backups: [] }),
     restoreBackup: () => note('restoreBackup', { restored: 'data-1' }),
     updatePlanSignIn: (signIn) => note('updatePlanSignIn', signIn),
+    speak: (spoken) => note('speak', { text: spoken.text }),
+    updateSpeechService: (service) => note('updateSpeechService', service),
+    speechSessions: () => note('speechSessions', { sessions: [] }),
     modelReceived: () => note('modelReceived', { requests: 0 }),
     modelInput: () => note('modelInput', { text: '', system: '' }),
     tasks: () => note('tasks', { tasks: [] }),
     actionProposals: () => note('actionProposals', { proposals: [] }),
     devices: () => note('devices', { devices: [] }),
+    deliverGmail: () => note('deliverGmail', { account: 'fern@example.org' }),
+    gmailSent: () => note('gmailSent', { sent: [] }),
+    calendarWritten: () => note('calendarWritten', { events: [] }),
+    driveFiles: () => note('driveFiles', { files: [] }),
   };
 
   const server = serveControl(handlers, { port: 0, routes: {} });

@@ -1,5 +1,7 @@
+import type { StandInGrok, StandInReply } from '@heynixie/speech-xai/test-utils';
 import type { StandInTwilio } from '@heynixie/texts-twilio/test-utils';
 import type { AppClient } from './app-client.ts';
+import { buildGoogleHandlers } from './build-google-handlers.ts';
 import { buildScriptedReplies } from './build-scripted-replies.ts';
 import { collectListedTasks } from './collect-listed-tasks.ts';
 import type { BackupJob } from './create-backup-job.ts';
@@ -10,6 +12,7 @@ import { pickTaskMove } from './pick-task-move.ts';
 import { readLastModelInput, readLastSystemPrompt } from './read-last-model-input.ts';
 import { runDatabaseClient } from './run-database-client.ts';
 import type { ControlHandlers } from './serve-control.ts';
+import type { GoogleAPI } from './start-google-api.ts';
 import type { ModelAPI } from './start-model-api.ts';
 import type { SignInAPI } from './start-sign-in-api.ts';
 import type { ModelKind } from './types.ts';
@@ -30,6 +33,12 @@ export interface ControlParts {
 
   // The stand-in for the provider that a code signs in to, or null where the real one answers.
   readonly signIn: SignInAPI | null;
+
+  // The stand-in for Google, or null where nixie reaches the real one.
+  readonly google: GoogleAPI | null;
+
+  // The stand-in for the service that speaks on a call, or null where the real one answers.
+  readonly speech: StandInGrok | null;
   readonly log: Log;
   readonly commit: string | null;
   readonly isNixieRunning: () => boolean;
@@ -47,6 +56,8 @@ export interface ControlParts {
     setsStoreAside: boolean,
   ) => Promise<void>;
 }
+
+const NO_STAND_IN_SPEECH = 'this target speaks through the real service';
 
 // What each control route does. The verify CLI and this program share the routes, so one command
 // works on every target that runs this.
@@ -168,6 +179,40 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return signIn;
     },
+    speak: (spoken) => {
+      const speech = parts.speech;
+
+      if (speech === null) {
+        throw new Error(NO_STAND_IN_SPEECH);
+      }
+
+      const tools: readonly StandInReply[] =
+        spoken.tool === undefined ? [] : [{ use: [spoken.tool] }];
+
+      const reply = spoken.reply === undefined ? [] : [{ say: spoken.reply }];
+
+      speech.script(...tools, ...reply);
+      speech.hear(spoken.text);
+
+      return { text: spoken.text };
+    },
+    updateSpeechService: (service) => {
+      if (parts.speech === null) {
+        throw new Error(NO_STAND_IN_SPEECH);
+      }
+
+      parts.speech.setDown(service.state === 'off');
+
+      return service;
+    },
+    speechSessions: () => ({
+      sessions: (parts.speech?.sessions ?? []).map((session) => ({
+        voice: session.voice,
+        tools: [...session.tools],
+        told: [...session.told],
+        results: [...session.results],
+      })),
+    }),
     modelReceived: async (received) => ({
       requests: await countModelRequests(model, received.text),
     }),
@@ -194,6 +239,7 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return { devices: names.map((name) => ({ name })) };
     },
+    ...buildGoogleHandlers(parts.google),
   };
 }
 

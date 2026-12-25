@@ -116,6 +116,36 @@
       ]
     },
     {
+      "what": "v2 offers calls_brief and calls_list, for the calls you have with the assistant. The recording ran with calls off",
+      "why": {
+        "kind": "choice",
+        "choice": "The assistant can look up an earlier call before you connect a speech service, too"
+      },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool calls_brief",
+          "digest": "af7d40e3368b",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool calls_list",
+          "digest": "c2ee9f1e4084",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool calls_list",
+          "digest": "c2ee9f1e4084",
+          "steps": [6]
+        }
+      ]
+    },
+    {
       "what": "v1's log_read_image takes a message and the number of a picture in it, where v2's files_look takes the file's ID, which each marker shows",
       "why": {
         "kind": "decision",
@@ -392,7 +422,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool instructions_edit",
-          "digest": "17272b62b026",
+          "digest": "a63573ddfeaf",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -406,7 +436,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool instructions_read",
-          "digest": "51a35766b8d6",
+          "digest": "621db810d407",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -1235,7 +1265,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "0bcdbfd7e392",
+          "digest": "aa8ad9b2ffcf",
           "steps": [4]
         }
       ]
@@ -1758,7 +1788,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_create",
-          "digest": "e8380ca773e8",
+          "digest": "b96bbd642e0c",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1779,7 +1809,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_change",
-          "digest": "51424b9191b2",
+          "digest": "9de64134c86f",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1816,7 +1846,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool triggers_set",
-          "digest": "8ecaeb44427f",
+          "digest": "04bdb6aec955",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1837,7 +1867,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool triggers_set",
-          "digest": "5b336f1a62d2",
+          "digest": "bb8f23be6da1",
           "steps": [6]
         },
         {
@@ -1852,6 +1882,29 @@
           "thread": "task",
           "part": "the tool triggers_stop",
           "digest": "d6d1996fb258",
+          "steps": [6]
+        }
+      ]
+    },
+    {
+      "what": "v2 offers google_list_accounts before you connect a Google account, where v1 offers its tools for Google only once you have",
+      "why": {
+        "kind": "choice",
+        "choice": "The page that connects the first account needs the same operation, so nixie never hides it"
+      },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool google_list_accounts",
+          "digest": "669309d52966",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool google_list_accounts",
+          "digest": "669309d52966",
           "steps": [6]
         }
       ]
@@ -2011,7 +2064,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "4164b3a1283c",
+          "digest": "21b08421cef4",
           "steps": [6]
         },
         {
@@ -2487,14 +2540,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_list",
-          "digest": "cecc7e17d2dc",
+          "digest": "b1e16678ab4b",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_list",
-          "digest": "cecc7e17d2dc",
+          "digest": "b1e16678ab4b",
           "steps": [6]
         },
         {

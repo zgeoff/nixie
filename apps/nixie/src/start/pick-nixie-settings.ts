@@ -10,6 +10,7 @@ import type { NetworkSettings } from './pick-network-settings.ts';
 import { pickRuleSettings } from './pick-rule-settings.ts';
 import { pickTextsSettings } from './pick-texts-settings.ts';
 import type { TextsSettings } from './pick-texts-settings.ts';
+import { pickWakeSettings } from './pick-wake-settings.ts';
 import { pickWebSettings } from './pick-web-settings.ts';
 import type { NixieWebSettings } from './pick-web-settings.ts';
 import type { NixiePlanOptions, RuleSettings } from './types.ts';
@@ -63,6 +64,8 @@ type PlanSettings = Pick<
   | 'screensPackageRegistry'
   | 'projectsProjectBytes'
   | 'projectsTotalBytes'
+  | 'google'
+  | 'wakes'
 >;
 
 export interface NixieSettings extends PlanSettings {
@@ -97,6 +100,18 @@ export interface NixieSettings extends PlanSettings {
   // Left out, nixie offers to keep no copies of model requests.
   readonly requestCopies?: RequestCopiesSettings;
 
+  // The file that holds the key of the solver, whose site is the solver host. Left out, every challenge
+  // of a page goes to the user, and install never reads it.
+  readonly solverKeyPath?: string;
+
+  // The language that sites see on the computer. Left out, the browser's own.
+  readonly computerLocale?: string;
+
+  // How long a take-over of the computer lasts with no input, and how long an ask for one stands.
+  // Each one left out takes the computer's own default.
+  readonly handBackAfterMs?: number;
+  readonly handOverLapsesAfterMs?: number;
+
   // How nixie suggests rules, and how long mandates and cards last.
   readonly ruleSettings: RuleSettings;
 
@@ -114,6 +129,8 @@ export type PickedSettings =
   | { readonly kind: 'picked'; readonly settings: NixieSettings }
   | { readonly kind: 'usage'; readonly issue: string | null }
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
+
+const MINUTE_MS = 60_000;
 
 // What install and start run with, from the parsed environment. Each command checks only the
 // settings it reads, in a fixed order.
@@ -183,6 +200,36 @@ export function pickNixieSettings(
     return { kind: 'usage', issue: loop.issue };
   }
 
+  const wakes = pickWakeSettings(settings);
+
+  if (wakes.kind === 'invalid') {
+    return { kind: 'usage', issue: wakes.issue };
+  }
+
+  const google = toExactOptional({
+    gmailPollIntervalMs: settings.NIXIE_GOOGLE_GMAIL_POLL_INTERVAL,
+    breakNoticeMs: settings.NIXIE_GOOGLE_BREAK_NOTICE,
+  });
+
+  const solver = settings.NIXIE_CAPTCHA_SOLVER;
+  const solverKeyPath = settings.NIXIE_CAPTCHA_SOLVER_KEY_PATH;
+
+  if ((solver === undefined) !== (solverKeyPath === undefined)) {
+    const [set, missing] =
+      solver === undefined
+        ? (['NIXIE_CAPTCHA_SOLVER_KEY_PATH', 'NIXIE_CAPTCHA_SOLVER'] as const)
+        : (['NIXIE_CAPTCHA_SOLVER', 'NIXIE_CAPTCHA_SOLVER_KEY_PATH'] as const);
+
+    return {
+      kind: 'refused',
+      reason: 'captcha-solver',
+      detail: `${set} is set, so set ${missing} too, or unset ${set}`,
+    };
+  }
+
+  const computerLocale = settings.NIXIE_COMPUTER_LOCALE;
+  const handBackMinutes = settings.NIXIE_COMPUTER_IDLE_HAND_BACK_MINUTES;
+  const handOverMinutes = settings.NIXIE_COMPUTER_HANDOVER_EXPIRY_MINUTES;
   const ownerName = settings.NIXIE_OWNER_NAME;
   const outageNoticeMinutes = settings.NIXIE_OUTAGE_NOTICE_MINUTES;
   const passkeyWindowMinutes = settings.NIXIE_PASSKEY_WINDOW_MINUTES;
@@ -215,6 +262,14 @@ export function pickNixieSettings(
       web: pickWebSettings(settings),
       ...(passkeyWindowMinutes === undefined ? {} : { passkeyWindowMinutes }),
       ruleSettings: pickRuleSettings(settings),
+      ...(Object.keys(google).length === 0 ? {} : { google }),
+      ...(Object.keys(wakes.wakes).length === 0 ? {} : { wakes: wakes.wakes }),
+      ...(solverKeyPath === undefined ? {} : { solverKeyPath }),
+      ...(computerLocale === undefined ? {} : { computerLocale }),
+      ...(handBackMinutes === undefined ? {} : { handBackAfterMs: handBackMinutes * MINUTE_MS }),
+      ...(handOverMinutes === undefined
+        ? {}
+        : { handOverLapsesAfterMs: handOverMinutes * MINUTE_MS }),
       ...(Object.keys(loop.loop).length === 0 ? {} : { loop: loop.loop }),
       ...(keyWarnDays === undefined ? {} : { keyWarnDays }),
       ...(ownerName === undefined ? {} : { ownerName }),

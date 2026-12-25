@@ -148,6 +148,186 @@ declare module '@heynixie/contract' {
           };
     };
 
+    // Answers a ring, and this tab then carries the call.
+    // effects: calls.answer
+    readonly 'calls.answer': {
+      readonly input: {
+        // field: id of calls.call
+        readonly callID: string;
+        readonly tabID: string;
+      };
+      readonly output: {
+        // field: id of calls.call
+        readonly callID: string;
+        readonly threadID: string;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-found';
+          }
+        | {
+            readonly kind: 'ring-over';
+          };
+    };
+
+    // Changes how calls work, such as the voice, do not disturb or what a minute costs.
+    // effects: calls.change
+    readonly 'calls.change': {
+      readonly input: {
+        readonly model?: string;
+        readonly voice?: string;
+        readonly dollarsPerMinute?: number | null;
+        readonly doNotDisturb?: boolean;
+        readonly ringsInQuietHours?: boolean;
+        readonly ringSeconds?: number;
+        readonly ringsPerHour?: number;
+        readonly reconnectLine?: string;
+      };
+      readonly output: {
+        readonly model: string;
+        readonly voice: string;
+        readonly dollarsPerMinute: number | null;
+        readonly doNotDisturb: boolean;
+        readonly ringsInQuietHours: boolean;
+        readonly ringSeconds: number;
+        readonly ringsPerHour: number;
+        readonly reconnectLine: string;
+      };
+      readonly refusal: {
+        readonly kind: 'no-voice';
+      };
+    };
+
+    // Keeps your key for Grok Voice, in place of an earlier one, so you can call nixie.
+    // effects: calls.connect
+    readonly 'calls.connect': {
+      readonly input: {
+        readonly key: string;
+      };
+      readonly output: null;
+      readonly refusal: never;
+    };
+
+    // Declines a ring, on every browser.
+    // effects: calls.decline
+    readonly 'calls.decline': {
+      readonly input: {
+        // field: id of calls.call
+        readonly callID: string;
+      };
+      readonly output: {
+        readonly endedBy: 'you' | 'nixie' | 'missed' | 'declined' | 'dropped';
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-found';
+          }
+        | {
+            readonly kind: 'answered';
+          };
+    };
+
+    // Erases your key for Grok Voice, and ends a call that is going on.
+    // effects: calls.disconnect
+    readonly 'calls.disconnect': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: boolean;
+      readonly refusal: never;
+    };
+
+    // Ends the call, and says who ended it.
+    // effects: calls.hang-up
+    readonly 'calls.hang-up': {
+      readonly input: {
+        // field: id of calls.call
+        readonly callID: string;
+      };
+      readonly output: {
+        readonly endedBy: 'you' | 'nixie' | 'missed' | 'declined' | 'dropped';
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-found';
+          }
+        | {
+            readonly kind: 'locked';
+          };
+    };
+
+    // Opens the sound of a call, for the tab that carries it.
+    // effects: calls.listen
+    readonly 'calls.listen': {
+      readonly input: {
+        // field: id of calls.call
+        readonly callID: string;
+        readonly tabID: string;
+      };
+      readonly output: {
+        // field: id of calls.call
+        readonly callID: string;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-found';
+          }
+        | {
+            readonly kind: 'other-tab';
+          };
+    };
+
+    // Gives the call that is going on, the settings of calls and the voices.
+    // effects: calls.read
+    readonly 'calls.read': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly isConnected: boolean;
+        readonly service: string;
+        readonly origin: string;
+        readonly voices: readonly string[];
+        readonly defaultModel: string;
+        readonly settings: {
+          readonly model: string;
+          readonly voice: string;
+          readonly dollarsPerMinute: number | null;
+          readonly doNotDisturb: boolean;
+          readonly ringsInQuietHours: boolean;
+          readonly ringSeconds: number;
+          readonly ringsPerHour: number;
+          readonly reconnectLine: string;
+        };
+        readonly call: {
+          // field: id of calls.call
+          readonly callID: string;
+          readonly threadID: string;
+          readonly state: 'ringing' | 'connecting' | 'live';
+          readonly isHere: boolean;
+          readonly startedAtMs: number | null;
+          readonly ringEndsAtMs: number | null;
+        } | null;
+      };
+      readonly refusal: never;
+    };
+
+    // Starts a call with the assistant, which this tab carries.
+    // effects: calls.start
+    readonly 'calls.start': {
+      readonly input: {
+        readonly tabID: string;
+      };
+      readonly output: {
+        // field: id of calls.call
+        readonly callID: string;
+        readonly threadID: string;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'not-connected';
+          }
+        | {
+            readonly kind: 'call-running';
+          };
+    };
+
     // Forgets a code run: erases what it printed, every file it wrote and each message that sent one. Nothing can bring it back.
     // effects: code.forget
     readonly 'code.forget': {
@@ -264,6 +444,86 @@ declare module '@heynixie/contract' {
       };
       readonly refusal: {
         readonly kind: 'refused';
+        readonly message: string;
+      };
+    };
+
+    // Hands the computer back to the assistant, from the page that holds it.
+    // effects: computer.hand-back
+    readonly 'computer.hand-back': {
+      readonly input: {
+        readonly connectionID: string;
+      };
+      readonly output: {
+        readonly heldForMs: number;
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'already-asked'
+          | 'held'
+          | 'no-computer'
+          | 'not-asked'
+          | 'not-held'
+          | 'page-closed';
+        readonly message: string;
+      };
+    };
+
+    // Says who holds the computer, and whether the assistant asks for a take-over.
+    // effects: computer.read
+    readonly 'computer.read': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly hold: {
+          readonly sinceMs: number;
+        } | null;
+        readonly ask: {
+          // field: outside-text
+          readonly reason: string;
+          readonly askedAtMs: number;
+          readonly lapsesAtMs: number;
+        } | null;
+      };
+      readonly refusal: never;
+    };
+
+    // Takes over the computer from the assistant, in the page that shows it live.
+    // effects: computer.take-over
+    readonly 'computer.take-over': {
+      readonly input: {
+        readonly connectionID: string;
+      };
+      readonly output: {
+        readonly takenOverAtMs: number;
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'already-asked'
+          | 'held'
+          | 'no-computer'
+          | 'not-asked'
+          | 'not-held'
+          | 'page-closed';
+        readonly message: string;
+      };
+    };
+
+    // Shows the screen of the computer live. It opens over a live connection.
+    // effects: computer.watch
+    readonly 'computer.watch': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly connectionID: string;
+        readonly actionID: string;
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'already-asked'
+          | 'held'
+          | 'no-computer'
+          | 'not-asked'
+          | 'not-held'
+          | 'page-closed';
         readonly message: string;
       };
     };
@@ -658,6 +918,143 @@ declare module '@heynixie/contract' {
             readonly kind: 'too-big';
             readonly maxBytes: number;
           };
+    };
+
+    // Begins a sign-in to a Google account, and returns the address of the page where you finish it.
+    // effects: google.connect
+    readonly 'google.connect': {
+      readonly input: {
+        // field: id of google.account
+        readonly accountID?: string;
+      };
+      readonly output: {
+        readonly authorizeURL: string;
+
+        // field: time
+        readonly expiresAtMs: number;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-web-address';
+          }
+        | {
+            readonly kind: 'no-client';
+          }
+        | {
+            readonly kind: 'no-account';
+          }
+        | {
+            readonly kind: 'not-begun';
+            readonly reason: string;
+          };
+    };
+
+    // Forgets a Google account: ends nixie's sign-in at Google, and erases the account and what nixie saved of its mail, events and files.
+    // effects: google.forget-account
+    readonly 'google.forget-account': {
+      readonly input: {
+        // field: id of google.account
+        readonly accountID: string;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'no-account';
+      };
+    };
+
+    // Lists the Google accounts of {{ owner.name }} that are connected, each with its ID, its address, whether it is on and works, and what it may be used for: Gmail, calendar events, the list of calendars and Drive. Use it to learn which accountID to give another Google tool.
+    // effects: google.list-accounts
+    readonly 'google.list-accounts': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly accounts: readonly {
+          // field: id of google.account
+          readonly accountID: string;
+
+          // field: outside-text
+          readonly address: string;
+          readonly isOn: boolean;
+          readonly state: 'working' | 'failing' | 'ended';
+          readonly why: 'denied' | 'refused' | 'busy' | 'no-answer' | null;
+          readonly brokenSinceMs: number | null;
+          readonly lastWorkedAtMs: number | null;
+          readonly endsAtMs: number | null;
+          readonly permissions: Readonly<Record<string, 'granted' | 'left-out' | 'api-off'>>;
+        }[];
+        readonly forgotten: readonly {
+          readonly googleAnswer: 'confirmed' | 'waiting' | 'refused' | 'unknown' | 'never-asked';
+        }[];
+      };
+      readonly refusal: never;
+    };
+
+    // Reads what a Google client needs to know of nixie, and which client is set.
+    // effects: google.read-setup
+    readonly 'google.read-setup': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly returnURL: string | null;
+        readonly origin: string | null;
+        readonly clientID: string | null;
+      };
+      readonly refusal: never;
+    };
+
+    // Removes the OAuth client of your Google project, and erases its secret.
+    // effects: google.remove-client
+    readonly 'google.remove-client': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: null;
+      readonly refusal:
+        | {
+            readonly kind: 'no-client';
+          }
+        | {
+            readonly kind: 'client-in-use';
+            readonly by: 'account' | 'sign-in' | 'removal';
+          };
+    };
+
+    // Sets the OAuth client of your own Google project, which nixie signs you in to Google with. The client that is set already takes the new secret.
+    // effects: google.set-client
+    readonly 'google.set-client': {
+      readonly input: {
+        readonly clientID: string;
+        readonly clientSecret: string;
+      };
+      readonly output: {
+        readonly clientID: string;
+      };
+      readonly refusal: {
+        readonly kind: 'client-in-use';
+        readonly by: 'account' | 'sign-in' | 'removal';
+      };
+    };
+
+    // Turns a Google account off. nixie sends its next request to none of its services, and keeps the sign-in and the waits.
+    // effects: google.turn-off
+    readonly 'google.turn-off': {
+      readonly input: {
+        // field: id of google.account
+        readonly accountID: string;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'no-account';
+      };
+    };
+
+    // Turns a Google account on again, with the sign-in that nixie kept.
+    // effects: google.turn-on
+    readonly 'google.turn-on': {
+      readonly input: {
+        // field: id of google.account
+        readonly accountID: string;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'no-account';
+      };
     };
 
     // Returns whether nixie works: one status for the whole, and each part with the reason it is not ready or a note.
@@ -6411,7 +6808,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Returns every screen: the wall screens of {{ owner.name }} and the browsers that show a screen page, with whether each is on and online, its size and what it shows. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last. For the instance in one region, use screens_read, and for the saved layouts, screens_list_layouts. To see a screen as a picture, use screens_preview.
+    // Returns every screen: the wall screens of {{ owner.name }} and the browsers that show a screen page, with whether each is on and online, its size and what it shows. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last, and isOnCall the one that carries a live call. For the instance in one region, use screens_read, and for the saved layouts, screens_list_layouts. To see a screen as a picture, use screens_preview.
     // effects: screens.list
     readonly 'screens.list': {
       readonly input: Readonly<Record<string, never>>;
@@ -6428,6 +6825,7 @@ declare module '@heynixie/contract' {
         readonly isOnline: boolean;
         readonly offlineSince: number | null;
         readonly sentLastMessage: boolean;
+        readonly isOnCall: boolean;
         readonly size: {
           readonly width: number;
           readonly height: number;

@@ -4,8 +4,15 @@ import type { ScriptedReply } from './types.ts';
 const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'backups_read',
   'backups_stage',
+  'calendar_create_event',
+  'calls_brief',
+  'calls_ring',
   'code_run',
+  'drive_create',
   'files_send',
+  'gmail_reply',
+  'gmail_search',
+  'google_list_accounts',
   'images_draw',
   'images_import',
   'images_name',
@@ -55,8 +62,9 @@ export function addToolSearches(
     }
 
     const name = reply.toolUse.name;
+    const isOfComputer = name.startsWith('computer_');
 
-    if (!waiting.has(name) || searched.has(name)) {
+    if ((!waiting.has(name) && !isOfComputer) || searched.has(name)) {
       return [reply];
     }
 

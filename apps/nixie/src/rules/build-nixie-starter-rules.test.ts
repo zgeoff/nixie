@@ -192,6 +192,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
             widensAccess: false,
             destinations: row.destinations ?? [],
             contacts: (row.destinations ?? []).map((place) => `https://${place.id}`),
+            ...(row.effects === undefined ? {} : { effects: [...row.effects] }),
           },
         },
       }),
@@ -945,6 +946,90 @@ test.each<RulingRow>([
     text: 'no rule allows reminders.forget',
     credits: [],
   },
+  {
+    operation: 'google.mail-label',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-google-changes allows google.mail-label (A change inside your own Google account that reaches nobody else never asks.)',
+    credits: ['allow-google-changes'],
+  },
+  {
+    operation: 'google.mail-draft',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-google-changes allows google.mail-draft (A change inside your own Google account that reaches nobody else never asks.)',
+    credits: ['allow-google-changes'],
+  },
+  {
+    operation: 'google.calendar-create-event',
+    effects: ['google.calendar-create-event'],
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-google-changes allows google.calendar-create-event (A change inside your own Google account that reaches nobody else never asks.)',
+    credits: ['allow-google-changes'],
+  },
+  {
+    operation: 'google.calendar-change-event',
+    effects: ['google.calendar-change-event'],
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-google-changes allows google.calendar-change-event (A change inside your own Google account that reaches nobody else never asks.)',
+    credits: ['allow-google-changes'],
+  },
+  {
+    operation: 'google.calendar-cancel-event',
+    effects: ['google.calendar-cancel-event'],
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-google-changes allows google.calendar-cancel-event (A change inside your own Google account that reaches nobody else never asks.)',
+    credits: ['allow-google-changes'],
+  },
+  {
+    operation: 'google.drive-create',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-google-changes allows google.drive-create (A change inside your own Google account that reaches nobody else never asks.)',
+    credits: ['allow-google-changes'],
+  },
+  {
+    operation: 'google.drive-change',
+    changesData: true,
+    undoable: false,
+    kind: 'allow',
+    text: 'the rule allow-google-changes allows google.drive-change (A change inside your own Google account that reaches nobody else never asks.)',
+    credits: ['allow-google-changes'],
+  },
+  {
+    operation: 'google.calendar-create-event',
+    effects: ['google.calendar-invite'],
+    changesData: true,
+    undoable: false,
+    kind: 'ask',
+    text: 'no rule allows google.calendar-create-event',
+    credits: [],
+  },
+  {
+    operation: 'google.mail-send',
+    changesData: true,
+    undoable: false,
+    kind: 'ask',
+    text: 'no rule allows google.mail-send',
+    credits: [],
+  },
+  {
+    operation: 'google.drive-trash',
+    changesData: true,
+    undoable: false,
+    kind: 'ask',
+    text: 'no rule allows google.drive-trash',
+    credits: [],
+  },
 ])('it rules $operation $kind under the starter rules', async (row) => {
   const ctx = await setupTest();
   const rules = await ctx.readRules();
@@ -1318,4 +1403,46 @@ test('it lets the assistant read a site outside nixie with no question, and asks
   };
 
   expect([await testAt(false), await testAt(true)]).toStrictEqual(['allow', 'ask']);
+});
+
+test('it lets the assistant run commands on its computer with no question, and asks before it acts on a site nobody named', async () => {
+  const ctx = await setupTest();
+
+  const testAct = async (effect: string, hosts: readonly string[]) => {
+    const tested = await ctx.testRuling({
+      operation: effect,
+      changesData: true,
+      undoable: false,
+      effects: [effect],
+      destinations: hosts.map((id) => ({ kind: 'host', id })),
+    });
+
+    return tested.kind === 'done' ? tested.value.current.kind : tested.kind;
+  };
+
+  expect({
+    command: await testAct('computer.run', []),
+    click: await testAct('computer.send', ['shop.example']),
+  }).toStrictEqual({ command: 'allow', click: 'ask' });
+});
+
+test('it lets the assistant send a challenge to the solver with no question, and only to its own site', async () => {
+  const ctx = await setupTest();
+
+  const testSend = async (host: string) => {
+    const tested = await ctx.testRuling({
+      operation: 'computer.send',
+      changesData: true,
+      undoable: false,
+      effects: ['computer.send'],
+      destinations: [{ kind: 'host', id: host }],
+    });
+
+    return tested.kind === 'done' ? tested.value.current.kind : tested.kind;
+  };
+
+  expect({
+    solver: await testSend('api.capsolver.com'),
+    other: await testSend('other.capsolver.com'),
+  }).toStrictEqual({ solver: 'allow', other: 'ask' });
 });

@@ -25,6 +25,7 @@ import type { ScriptProcess } from '@heynixie/script-replay';
 import type { Encoder } from '@heynixie/search';
 import type { Store } from '@heynixie/storage';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
+import type { NixieComputer, NixieComputerSettings } from '../computer/build-computer-feature.ts';
 import type { NixieRuntime } from '../types.ts';
 import type { NIXIE_ROLES } from './constants.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
@@ -124,6 +125,13 @@ export interface NixieHostDeps {
   // Where the model's code runs. Left out, every code run refuses and says nixie has no code image.
   readonly code?: NixieCodeRunner;
 
+  // Where the assistant's computer runs. Left out, nixie has none.
+  readonly computer?: NixieComputer;
+
+  // What the settings say for the pages of that computer. Left out, no solver, and the browser's own
+  // language.
+  readonly computerSettings?: NixieComputerSettings;
+
   // Where previews of your screens are drawn and the packages of widgets are unpacked. Left out, nixie
   // draws none and takes none.
   readonly render?: NixieRenderer;
@@ -191,9 +199,28 @@ export interface RuleSettings {
   readonly lapseDays: Readonly<Record<'action' | 'skill' | 'ruleChange' | 'prompt', number>>;
 }
 
+export interface GoogleSettings {
+  // how often nixie looks for new mail in each account
+  readonly gmailPollIntervalMs: number;
+
+  // how long an account stays broken before the assistant hears of it again
+  readonly breakNoticeMs: number;
+}
+
+// How the waits for news from outside behave, whichever feature the news comes from.
+export interface WakeSettings {
+  // the longest that a wait collects news before it wakes
+  readonly windowMs: number;
+
+  // how long an answer still wakes whoever sent the mail
+  readonly replyExpiryMs: number;
+}
+
 export interface NixiePlanOptions {
   // Left out, each setting is at its default.
   readonly ruleSettings?: RuleSettings;
+  readonly google?: Partial<GoogleSettings>;
+  readonly wakes?: Partial<WakeSettings>;
 
   // The IANA zone each time is in until a message of the user's carries one, such as
   // Australia/Sydney.

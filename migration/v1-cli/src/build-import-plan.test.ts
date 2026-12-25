@@ -8,6 +8,7 @@ import { manualClock } from '@heynixie/kernel/test-utils';
 import { buildListedNixie, systemIDs } from '@heynixie/nixie';
 import { buildScriptedModels, startInlineNixie } from '@heynixie/nixie/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import { V1_GOOGLE_TOOL_NAMES } from '@heynixie/v1-google';
 import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, convertV1Rules } from '@heynixie/v1-rules';
 import { buildMockV1RuleSource } from '@heynixie/v1-rules/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -130,6 +131,13 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       nixie.host.capability(nixie.actors.owner, ['places.list']).act('places.list', {}),
     markPlace: (place: string) =>
       nixie.host.capability(nixie.actors.owner, ['places.mark']).act('places.mark', { place }),
+    readCallsSettings: async () => {
+      const read = await nixie.you.act('calls.read', {});
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      return read.value.settings;
+    },
     readWakeLimit: async () => {
       const read = await nixie.host
         .capability(nixie.actors.owner, ['tasks.read-wake-limit'])
@@ -456,16 +464,18 @@ test('it writes the starter rules first, then converts the models and the defini
     'models',
     'definitions',
     'spending',
+    'calls',
     'tasks',
     'rules',
     'screens',
   ]);
 });
 
-test("it drops v1's budget of web search and its limit on searches in a day, and names both in the report", async () => {
+test("it drops v1's budgets of calls and web search and its limit on searches in a day, and names each in the report", async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture.budgets).toStrictEqual([
+    { id: 'call-day', counts: 'tool:call', micros: 1_000_000, period: 'day' },
     { id: 'web.search-day', counts: 'tool:web.search', micros: 2_500_000, period: 'day' },
   ]);
 
@@ -476,6 +486,10 @@ test("it drops v1's budget of web search and its limit on searches in a day, and
     pending: [],
     unrepresentable: [
       {
+        what: 'budgets.call-day',
+        detail: 'dropped, because nixie shows costs and caps none: set a cap at the provider',
+      },
+      {
         what: 'budgets.web.search-day',
         detail: 'dropped, because nixie shows costs and caps none: set a cap at the provider',
       },
@@ -484,6 +498,22 @@ test("it drops v1's budget of web search and its limit on searches in a day, and
         detail: 'dropped, because nixie shows costs and caps none: set a cap at the provider',
       },
     ],
+  });
+});
+
+test("it keeps v1's do not disturb, and names it in the report", async () => {
+  const ctx = await setupTest();
+
+  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
+
+  const settings = await ctx.readCallsSettings();
+
+  expect({
+    isOn: settings.doNotDisturb,
+    applied: ctx.outcome.manifest.conversions['calls']?.applied,
+  }).toStrictEqual({
+    isOn: true,
+    applied: [{ what: 'do not disturb', detail: 'set as v1 had it' }],
   });
 });
 
@@ -1444,6 +1474,8 @@ test.each([
     'deny' as const,
     'write',
     [
+      'calls.goodbye',
+      'calls.ring',
       'screens.set-layout',
       'screens.restore-layout',
       'screens.save-layout',
@@ -1801,6 +1833,47 @@ test("it maps v1's note history tool, by its v1 name and its SDK name, to the ta
   }).toStrictEqual({ v1Name: 'notebook_versions', sdkName: 'notebook_versions' });
 });
 
+test("it keeps each of v1's Google tools in a task, under the name of the task tool that does its work", () => {
+  const taskTools = buildListedNixie().built.assistant.listTaskTools();
+  const renames = collectToolRenames({ ...V1_TOOL_NAMES, ...V1_GOOGLE_TOOL_NAMES }, taskTools);
+
+  const google = Object.fromEntries(
+    Object.entries(renames).filter(([name]) =>
+      /^(?:gmail|calendar|drive|connection)\./u.test(name),
+    ),
+  );
+
+  expect(google).toStrictEqual({
+    'connection.list': 'google_list_accounts',
+    'gmail.search': 'gmail_search',
+    'gmail.read': 'gmail_read',
+    'gmail.read_attachment': 'gmail_read_attachment',
+    'gmail.label': 'gmail_label',
+    'gmail.draft': 'gmail_draft',
+    'gmail.send': 'gmail_send',
+    'gmail.reply': 'gmail_reply',
+    'gmail.send_draft': 'gmail_send_draft',
+    'gmail.wake_set': 'triggers_set',
+    'gmail.wake_list': 'triggers_list',
+    'gmail.wake_cancel': 'triggers_stop',
+    'calendar.list_calendars': 'calendar_list_calendars',
+    'calendar.list_events': 'calendar_list_events',
+    'calendar.read_event': 'calendar_read_event',
+    'calendar.create_event': 'calendar_create_event',
+    'calendar.create_event_with_guests': 'calendar_create_event',
+    'calendar.change_event': 'calendar_change_event',
+    'calendar.change_event_with_guests': 'calendar_change_event',
+    'calendar.cancel_event': 'calendar_cancel_event',
+    'calendar.cancel_event_with_guests': 'calendar_cancel_event',
+    'calendar.respond': 'calendar_respond',
+    'drive.search': 'drive_search',
+    'drive.read': 'drive_read',
+    'drive.create': 'drive_create',
+    'drive.change': 'drive_change',
+    'drive.trash': 'drive_trash',
+  });
+});
+
 test('it lists v1 effects only for v1 tools whose work an installed operation does', () => {
   const installed = collectInstalledEffects(buildListedNixie().plan);
 
@@ -1819,7 +1892,7 @@ test('it lists v1 effects only for v1 tools whose work an installed operation do
   expect(unreached).toStrictEqual([]);
 });
 
-test('it holds, for a v1 hold on every effect a v1 tool declared, each installed operation but the ones no v1 tool did the work of', () => {
+test('it holds, for a v1 hold on every effect a v1 tool declared, each installed operation but the ones that no v1 tool in the tables did the work of', () => {
   const installed = collectInstalledEffects(buildListedNixie().plan);
   const effects = [...new Set([...V1_TOOL_EFFECTS.values()].flat())];
   const source = buildMockV1RuleSource([{ id: 'every-effect', outcome: 'deny', effects }]);
@@ -1849,8 +1922,44 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'agent.turns',
     'backups.read',
     'backups.stage',
+    'calls.answer',
+    'calls.brief',
+    'calls.change',
+    'calls.connect',
+    'calls.decline',
+    'calls.disconnect',
+    'calls.hang-up',
+    'calls.list',
+    'calls.listen',
+    'calls.read',
+    'calls.start',
     'code.forget',
     'code.read-sent',
+    'computer.browser-click',
+    'computer.browser-close',
+    'computer.browser-download',
+    'computer.browser-fill',
+    'computer.browser-navigate',
+    'computer.browser-open',
+    'computer.browser-read',
+    'computer.browser-reload',
+    'computer.browser-screenshot',
+    'computer.browser-scroll',
+    'computer.cancel-hand-over',
+    'computer.export-file',
+    'computer.hand-back',
+    'computer.hand-over',
+    'computer.read',
+    'computer.read-file',
+    'computer.run',
+    'computer.screen-click',
+    'computer.screen-scroll',
+    'computer.screen-type',
+    'computer.screenshot',
+    'computer.take-back',
+    'computer.take-over',
+    'computer.watch',
+    'computer.write-file',
     'conversation.forget',
     'conversation.post',
     'conversation.read',
@@ -1872,6 +1981,35 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'files.list',
     'files.open',
     'files.upload',
+    'google.calendar-cancel-event',
+    'google.calendar-change-event',
+    'google.calendar-create-event',
+    'google.calendar-list',
+    'google.calendar-list-events',
+    'google.calendar-read-event',
+    'google.calendar-respond',
+    'google.connect',
+    'google.drive-change',
+    'google.drive-create',
+    'google.drive-read',
+    'google.drive-search',
+    'google.drive-trash',
+    'google.forget-account',
+    'google.list-accounts',
+    'google.mail-draft',
+    'google.mail-label',
+    'google.mail-read',
+    'google.mail-read-attachment',
+    'google.mail-reply',
+    'google.mail-search',
+    'google.mail-send',
+    'google.mail-send-draft',
+    'google.read-setup',
+    'google.read-status',
+    'google.remove-client',
+    'google.set-client',
+    'google.turn-off',
+    'google.turn-on',
     'health.read',
     'images.change-settings',
     'images.connect',
@@ -2171,6 +2309,50 @@ test("it refuses the assistant a memory on the topic a v1 deny naming no tool ch
   expect(remembered).toMatchObject({
     kind: 'denied',
     reason: { text: expect.stringContaining('the rule no-health refuses memory.remember') },
+  });
+});
+
+test("it brings in v1's Google accounts, and says what you do by hand", async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'v1-cli-google-'));
+
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const copy = await copyCombinedV1Import(folder, {
+    rules: [],
+    toolEffects: null,
+    connections: [
+      { connectionID: 'c-1', shortID: 'plum7orchd' },
+      { connectionID: 'c-2', shortID: 'tidetables', connectorID: 'mcp' },
+    ],
+  });
+
+  invariant(copy.outcome.kind === 'imported', () => `no import: ${JSON.stringify(copy.outcome)}`);
+
+  const manifest = copy.outcome.manifest;
+
+  expect({
+    accounts: manifest.accounts
+      .filter((given) => given.importer === 'google')
+      .map((given) => ({ table: given.table, account: given.account })),
+    byHand: manifest.followUps.filter((step) => step.kind === 'by-hand').length,
+  }).toStrictEqual({
+    accounts: expect.toIncludeSameMembers([
+      {
+        table: 'connections',
+        account: { kind: 'rows', imported: 1, skipped: 1, pending: 0, unrepresentable: 0 },
+      },
+      {
+        table: 'connection_addresses',
+        account: { kind: 'rows', imported: 0, skipped: 0, pending: 0, unrepresentable: 0 },
+      },
+      {
+        table: 'oauth_clients',
+        account: { kind: 'rows', imported: 0, skipped: 1, pending: 0, unrepresentable: 0 },
+      },
+    ]),
+    byHand: 3,
   });
 });
 

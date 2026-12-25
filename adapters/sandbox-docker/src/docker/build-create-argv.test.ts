@@ -96,3 +96,35 @@ test('it runs execs as root with only the powers to chown, switch user and signa
     'infinity',
   ]);
 });
+
+test('it gives a machine every power inside it, and still no network', () => {
+  const argv = buildCreateArgv(
+    { name: 'nixie-sandbox-meadow', label: 'nixie.sandboxes.id=meadow' },
+    { image: 'meadow@sha256:9012', limits: { vcpus: 2, memoryMiB: 2048, diskMiB: 4096 } },
+    'machine',
+  );
+
+  expect(argv).toStrictEqual([
+    'create',
+    '--name',
+    'nixie-sandbox-meadow',
+    '--label',
+    'nixie.sandboxes.id=meadow',
+    '--network',
+    'none',
+    '--privileged',
+    '--memory',
+    '2048m',
+    '--memory-swap',
+    '2048m',
+    '--cpus',
+    '2',
+    '--user',
+    '0:0',
+    '--init',
+    '--entrypoint',
+    'sleep',
+    'meadow@sha256:9012',
+    'infinity',
+  ]);
+});

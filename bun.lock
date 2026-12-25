@@ -28,6 +28,23 @@
         "typescript": "catalog:",
       },
     },
+    "adapters/computer-guest": {
+      "name": "@heynixie/computer-guest",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/computer-wire": "workspace:*",
+        "@heynixie/sandbox": "workspace:*",
+        "@heynixie/wire": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "playwright-core": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "adapters/draw-chromium": {
       "name": "@heynixie/draw-chromium",
       "version": "0.0.0",
@@ -197,6 +214,33 @@
         "zod": "catalog:",
       },
     },
+    "adapters/solver-capsolver": {
+      "name": "@heynixie/solver-capsolver",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
+      },
+    },
+    "adapters/speech-xai": {
+      "name": "@heynixie/speech-xai",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
+      },
+    },
     "adapters/store-sqlite": {
       "name": "@heynixie/store-sqlite",
       "version": "0.0.0",
@@ -256,7 +300,9 @@
       "dependencies": {
         "@heynixie/agent": "workspace:*",
         "@heynixie/backups": "workspace:*",
+        "@heynixie/calls": "workspace:*",
         "@heynixie/code": "workspace:*",
+        "@heynixie/computer": "workspace:*",
         "@heynixie/contract": "workspace:*",
         "@heynixie/conversation": "workspace:*",
         "@heynixie/devices": "workspace:*",
@@ -264,6 +310,7 @@
         "@heynixie/environment": "workspace:*",
         "@heynixie/events": "workspace:*",
         "@heynixie/files": "workspace:*",
+        "@heynixie/google": "workspace:*",
         "@heynixie/health": "workspace:*",
         "@heynixie/http-surface": "workspace:*",
         "@heynixie/image-gemini": "workspace:*",
@@ -297,6 +344,8 @@
         "@heynixie/search-kagi": "workspace:*",
         "@heynixie/secrets": "workspace:*",
         "@heynixie/skills": "workspace:*",
+        "@heynixie/solver-capsolver": "workspace:*",
+        "@heynixie/speech-xai": "workspace:*",
         "@heynixie/spending": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
@@ -428,6 +477,13 @@
         "@zgeoff/testing": "catalog:",
       },
     },
+    "libs/computer-wire": {
+      "name": "@heynixie/computer-wire",
+      "version": "0.0.0",
+      "dependencies": {
+        "zod": "catalog:",
+      },
+    },
     "libs/contract": {
       "name": "@heynixie/contract",
       "version": "0.0.0",
@@ -451,6 +507,16 @@
     "libs/logger": {
       "name": "@heynixie/logger",
       "version": "0.0.0",
+    },
+    "libs/mail-text": {
+      "name": "@heynixie/mail-text",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/place-form": "workspace:*",
+      },
+      "devDependencies": {
+        "tiny-invariant": "catalog:",
+      },
     },
     "libs/page-text": {
       "name": "@heynixie/page-text",
@@ -506,6 +572,16 @@
       "name": "@heynixie/wire",
       "version": "0.0.0",
     },
+    "migration/v1-calls": {
+      "name": "@heynixie/v1-calls",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/v1-import": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+    },
     "migration/v1-cli": {
       "name": "@heynixie/v1-cli",
       "version": "0.0.0",
@@ -517,10 +593,12 @@
         "@heynixie/nixie": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
+        "@heynixie/v1-calls": "workspace:*",
         "@heynixie/v1-code": "workspace:*",
         "@heynixie/v1-conversation": "workspace:*",
         "@heynixie/v1-definitions": "workspace:*",
         "@heynixie/v1-devices": "workspace:*",
+        "@heynixie/v1-google": "workspace:*",
         "@heynixie/v1-images": "workspace:*",
         "@heynixie/v1-import": "workspace:*",
         "@heynixie/v1-loop": "workspace:*",
@@ -623,6 +701,26 @@
         "@heynixie/kernel": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "tiny-invariant": "catalog:",
+      },
+    },
+    "migration/v1-google": {
+      "name": "@heynixie/v1-google",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/google": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+        "@heynixie/v1-import": "workspace:*",
+        "tiny-invariant": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/files": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@heynixie/timers": "workspace:*",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "migration/v1-images": {
@@ -875,6 +973,23 @@
         "tiny-invariant": "catalog:",
       },
     },
+    "modules/calls": {
+      "name": "@heynixie/calls",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/agent": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/logger": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/settings": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+    },
     "modules/code": {
       "name": "@heynixie/code",
       "version": "0.0.0",
@@ -890,6 +1005,29 @@
       },
       "devDependencies": {
         "@heynixie/sandbox": "workspace:*",
+        "@zgeoff/testing": "catalog:",
+      },
+    },
+    "modules/computer": {
+      "name": "@heynixie/computer",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/computer-wire": "workspace:*",
+        "@heynixie/files": "workspace:*",
+        "@heynixie/http-surface": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/sandbox": "workspace:*",
+        "@heynixie/sandboxes": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
         "@zgeoff/testing": "catalog:",
       },
     },
@@ -952,6 +1090,31 @@
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
+      },
+    },
+    "modules/google": {
+      "name": "@heynixie/google",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/agent": "workspace:*",
+        "@heynixie/events": "workspace:*",
+        "@heynixie/files": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/mail-text": "workspace:*",
+        "@heynixie/page-text": "workspace:*",
+        "@heynixie/place-form": "workspace:*",
+        "@heynixie/sandboxes": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@heynixie/timers": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
       },
     },
     "modules/health": {
@@ -1511,8 +1674,11 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/contract": "workspace:*",
+        "@heynixie/google": "workspace:*",
+        "@heynixie/mail-text": "workspace:*",
         "@heynixie/model-provider": "workspace:*",
         "@heynixie/sandbox-docker": "workspace:*",
+        "@heynixie/speech-xai": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
         "@heynixie/texts-twilio": "workspace:*",
         "@wringer/browser": "catalog:",
@@ -1777,7 +1943,15 @@
 
     "@heynixie/backups": ["@heynixie/backups@workspace:modules/backups"],
 
+    "@heynixie/calls": ["@heynixie/calls@workspace:modules/calls"],
+
     "@heynixie/code": ["@heynixie/code@workspace:modules/code"],
+
+    "@heynixie/computer": ["@heynixie/computer@workspace:modules/computer"],
+
+    "@heynixie/computer-guest": ["@heynixie/computer-guest@workspace:adapters/computer-guest"],
+
+    "@heynixie/computer-wire": ["@heynixie/computer-wire@workspace:libs/computer-wire"],
 
     "@heynixie/contract": ["@heynixie/contract@workspace:libs/contract"],
 
@@ -1794,6 +1968,8 @@
     "@heynixie/events": ["@heynixie/events@workspace:modules/events"],
 
     "@heynixie/files": ["@heynixie/files@workspace:modules/files"],
+
+    "@heynixie/google": ["@heynixie/google@workspace:modules/google"],
 
     "@heynixie/health": ["@heynixie/health@workspace:modules/health"],
 
@@ -1814,6 +1990,8 @@
     "@heynixie/log-export": ["@heynixie/log-export@workspace:modules/log-export"],
 
     "@heynixie/logger": ["@heynixie/logger@workspace:libs/logger"],
+
+    "@heynixie/mail-text": ["@heynixie/mail-text@workspace:libs/mail-text"],
 
     "@heynixie/mcp": ["@heynixie/mcp@workspace:modules/mcp"],
 
@@ -1877,6 +2055,10 @@
 
     "@heynixie/small": ["@heynixie/small@workspace:apps/small"],
 
+    "@heynixie/solver-capsolver": ["@heynixie/solver-capsolver@workspace:adapters/solver-capsolver"],
+
+    "@heynixie/speech-xai": ["@heynixie/speech-xai@workspace:adapters/speech-xai"],
+
     "@heynixie/spending": ["@heynixie/spending@workspace:modules/spending"],
 
     "@heynixie/storage": ["@heynixie/storage@workspace:modules/storage"],
@@ -1899,6 +2081,8 @@
 
     "@heynixie/tool-surface": ["@heynixie/tool-surface@workspace:modules/tool-surface"],
 
+    "@heynixie/v1-calls": ["@heynixie/v1-calls@workspace:migration/v1-calls"],
+
     "@heynixie/v1-cli": ["@heynixie/v1-cli@workspace:migration/v1-cli"],
 
     "@heynixie/v1-code": ["@heynixie/v1-code@workspace:migration/v1-code"],
@@ -1910,6 +2094,8 @@
     "@heynixie/v1-definitions": ["@heynixie/v1-definitions@workspace:migration/v1-definitions"],
 
     "@heynixie/v1-devices": ["@heynixie/v1-devices@workspace:migration/v1-devices"],
+
+    "@heynixie/v1-google": ["@heynixie/v1-google@workspace:migration/v1-google"],
 
     "@heynixie/v1-images": ["@heynixie/v1-images@workspace:migration/v1-images"],
 

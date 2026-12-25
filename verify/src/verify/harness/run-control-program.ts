@@ -10,9 +10,11 @@ import { createLog } from './create-log.ts';
 import { createNixieRunner } from './create-nixie-runner.ts';
 import type { NixieRunner } from './create-nixie-runner.ts';
 import { serveControl } from './serve-control.ts';
+import { startGoogleAPI } from './start-google-api.ts';
 import { startImageAPI } from './start-image-api.ts';
 import { startModelAPI } from './start-model-api.ts';
 import { startSignInAPI } from './start-sign-in-api.ts';
+import { startSpeechAPI } from './start-speech-api.ts';
 import { startWebAPI } from './start-web-api.ts';
 import { superviseNixie } from './supervise-nixie.ts';
 import type { ModelKind, RouteHandler } from './types.ts';
@@ -23,6 +25,9 @@ interface ServingProgram {
   readonly web: string;
   readonly control: string;
   readonly dataPath: string;
+
+  // where the browser goes in place of Google's page, or null where nixie reaches the real Google
+  readonly googlePage: string | null;
 }
 
 export interface ControlProgramOptions {
@@ -126,6 +131,10 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(() => images?.stop());
 
+  const speech = options.realModelURL === null ? startSpeechAPI() : null;
+
+  stack.defer(() => speech?.stop());
+
   // The real model reads the real web.
   const webAPI =
     options.realModelURL === null
@@ -136,6 +145,12 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(() => webAPI?.stop());
 
+  // A mail that comes carries the time on nixie's clock.
+  const google =
+    options.realModelURL === null ? startGoogleAPI(() => Date.now() + nixie.readSkippedMs()) : null;
+
+  stack.defer(() => google?.stop());
+
   const nixie = await createNixieRunner({
     cliPath: options.cliPath,
     env: {
@@ -145,7 +160,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
     },
     standIns: {
       ...(texts === null ? {} : { 'https://api.twilio.com': texts.origin }),
-      ...(signIn === null || images === null
+      ...(signIn === null || images === null || speech === null
         ? {}
         : {
             'https://api.openai.com': images.url,
@@ -153,7 +168,9 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
             'https://auth.openai.com': signIn.url,
             'https://chatgpt.com': signIn.url,
             'https://openrouter.ai': model.url,
+            'https://api.grok.com': speech.url,
             ...webAPI?.standIns,
+            ...google?.standIns,
           }),
     },
     port: options.nixiePort,
@@ -305,6 +322,8 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       model,
       texts,
       signIn,
+      google,
+      speech,
       log,
       commit: options.commit,
       isNixieRunning: () => running.isRunning,
@@ -330,7 +349,13 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
   );
 
   stack.defer(() => control.stop(true));
-  options.onServing({ web, control: control.url.href, dataPath: nixie.dataPath });
+
+  options.onServing({
+    web,
+    control: control.url.href,
+    dataPath: nixie.dataPath,
+    googlePage: google?.pageURL ?? null,
+  });
 
   while (!options.stopped.signal.aborted) {
     const session = current.session;
