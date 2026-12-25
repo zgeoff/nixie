@@ -1,10 +1,12 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
+import type { OutputOf } from '@heynixie/contract';
 import type { HostActionAnswer } from '@heynixie/contract/host';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { ActionID } from '@heynixie/kernel';
 import type { LongHostAnswer } from '@heynixie/local-server';
 import type { RuleBody } from '@heynixie/rules';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { runHostAction } from '../host/run-host-action.ts';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import { parseRulesArgs } from './parse-rules-args.ts';
@@ -52,16 +54,19 @@ function setupTest() {
         { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
       );
 
+      const requestAction: RulesCommand['requestAction'] = async (action) => {
+        const answer = await runHostAction(nixie.hostCommands, action);
+
+        invariant(answer !== null, `the host lends ${action.operation} to its commands`);
+
+        return { kind: 'answered', answer };
+      };
+
       const run = (command: RulesCommandName, args: readonly string[]) =>
-        runLine(command, args, async (action) => {
-          const answer = await runHostAction(nixie.hostCommands, action);
-
-          invariant(answer !== null, `the host lends ${action.operation} to its commands`);
-
-          return { kind: 'answered', answer };
-        });
+        runLine(command, args, requestAction);
 
       return {
+        requestAction,
         run,
 
         // Runs a listing, and gives what its one line holds.
@@ -185,6 +190,67 @@ test('it rejects a card by its ID, with your reason on it', async () => {
   });
 });
 
+test('it refuses a card that you answered in the browser after the command read it', async () => {
+  const testHost = setupTest();
+
+  const ctx = await testHost.startNixie();
+
+  const asked = await ctx.proposeRule({
+    name: 'bed notes',
+    ruling: 'allow',
+    effects: ['notebook.write'],
+  });
+
+  const readBefore = await ctx.requestAction({
+    operation: 'kernel.questions',
+    input: { state: 'open' },
+  });
+
+  await ctx.run('proposals', ['reject', asked.shortID]);
+
+  const refused = await testHost.runLine(
+    'proposals',
+    ['approve', asked.shortID],
+    mock(ctx.requestAction).mockResolvedValueOnce(readBefore),
+  );
+
+  expect(refused).toStrictEqual({
+    code: 1,
+    lines: ['refused closed: the card is answered already'],
+  });
+});
+
+test('it escapes the control characters in a list', async () => {
+  const testHost = setupTest();
+
+  const ctx = await testHost.startNixie();
+
+  await ctx.writeRule({
+    name: 'shed\u009B2J\u202Egone',
+    ruling: 'allow',
+    effects: ['notebook.write'],
+  });
+
+  const listed = await ctx.run('rules', ['list']);
+
+  expect(listed).toStrictEqual({
+    code: 0,
+    lines: [expect.stringContaining(String.raw`"shed\u009b2J\u202egone"`)],
+  });
+});
+
+test('it escapes the control characters in a refusal', async () => {
+  const ctx = await setupTest().startNixie();
+  const refused = await ctx.run('proposals', ['approve', 'shed\u001B[2J\ngone']);
+
+  expect(refused).toStrictEqual({
+    code: 1,
+    lines: [
+      String.raw`refused unknown: no card that waits has the ID shed\u001b[2J\u000agone; list them with nixie proposals list`,
+    ],
+  });
+});
+
 test('it refuses an ID that no waiting card has', async () => {
   const ctx = await setupTest().startNixie();
   const refused = await ctx.run('proposals', ['approve', 'qst_none']);
@@ -226,20 +292,18 @@ test('it runs no action that is not among the few a command may name', async () 
   expect(refused).toBeNull();
 });
 
-test.each<[string, HostActionAnswer, string]>([
+test.each<[string, OutputOf<'kernel.answer'>, string]>([
   [
     'takes a tap of its own',
     {
-      kind: 'done',
-      value: {
-        kind: 'not-run',
-        result: {
-          kind: 'denied',
-          reason: {
-            text: 'it needs a fresh passkey tap',
-            credits: [],
-            detail: { level: 'every-time' },
-          },
+      kind: 'not-run',
+      result: {
+        kind: 'denied',
+        actionID: 'action-1',
+        reason: {
+          text: 'it needs a fresh passkey tap',
+          credits: [],
+          detail: { level: 'every-time' },
         },
       },
     },
@@ -248,10 +312,11 @@ test.each<[string, HostActionAnswer, string]>([
   [
     'asks for what a rule now denies',
     {
-      kind: 'done',
-      value: {
-        kind: 'not-run',
-        result: { kind: 'denied', reason: { text: 'the rule no notes refuses it', credits: [] } },
+      kind: 'not-run',
+      result: {
+        kind: 'denied',
+        actionID: 'action-1',
+        reason: { text: 'the rule no notes refuses it', credits: [] },
       },
     },
     'refused not-run: the rule no notes refuses it',
@@ -259,20 +324,43 @@ test.each<[string, HostActionAnswer, string]>([
   [
     'asks for an action that failed',
     {
-      kind: 'done',
-      value: { kind: 'not-run', result: { kind: 'failed', reason: 'the gate is shut' } },
+      kind: 'not-run',
+      result: { kind: 'failed', actionID: 'action-1', reason: 'the gate is shut' },
     },
     'refused not-run: the gate is shut',
   ],
   [
     'changed since it was read',
-    { kind: 'done', value: { kind: 'stale', current: null } },
+    { kind: 'stale', current: { sentence: 'Water the beans', fields: [] } },
     'refused stale: the card changed as you answered it; list the cards and answer it again',
   ],
   [
-    'closed since it was read',
-    { kind: 'done', value: { kind: 'closed', state: 'withdrawn' } },
+    'was withdrawn since it was read',
+    {
+      kind: 'closed',
+      state: { kind: 'withdrawn', by: { kind: 'asker' }, atMs: 1_800_000_000_000 },
+      result: null,
+    },
     'refused closed: the card is withdrawn already',
+  ],
+  [
+    'expired since it was read',
+    {
+      kind: 'closed',
+      state: { kind: 'expired', source: 'policy', atMs: 1_800_000_000_000 },
+      result: null,
+    },
+    'refused closed: the card is expired already',
+  ],
+  [
+    'asks for an action that nixie stopped partway',
+    { kind: 'not-run', result: { kind: 'stopped', hasBegun: true } },
+    'refused unfinished: nixie stopped partway through the action, so part of it may have run. Check what it did; nixie will not run it again on its own.',
+  ],
+  [
+    'asks for an action that nixie stopped before it began',
+    { kind: 'not-run', result: { kind: 'stopped', hasBegun: false } },
+    'refused not-run: the action ended stopped',
   ],
 ])('it says in words why it could not approve a card that %s', async (_name, answer, line) => {
   const card = {
@@ -283,12 +371,18 @@ test.each<[string, HostActionAnswer, string]>([
 
   const ctx = setupTest();
 
-  const ran = await ctx.runLine('proposals', ['approve', 'qst_beans'], (action) =>
-    Promise.resolve({
-      kind: 'answered',
-      answer: action.operation === 'kernel.questions' ? { kind: 'done', value: [card] } : answer,
-    }),
-  );
+  const values = new Map([
+    ['kernel.questions', [card]],
+    ['kernel.answer', z.json().parse(answer)],
+  ]);
+
+  const ran = await ctx.runLine('proposals', ['approve', 'qst_beans'], (action) => {
+    const value = values.get(action.operation);
+
+    invariant(value !== undefined, `the command asks for ${action.operation}`);
+
+    return Promise.resolve({ kind: 'answered', answer: { kind: 'done', value } });
+  });
 
   expect(ran).toStrictEqual({ code: 1, lines: [line] });
 });

@@ -35,6 +35,30 @@ test('it shows a card that says what each change does, with only the new text to
   });
 });
 
+test('it names a file by its plain path on the card, and shows the text it replaces', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.writeWords('conversation', 'garden', 'Water at dawn.');
+
+  invariant(written.kind === 'done', 'the skill was written');
+
+  await ctx.assistantIn('conversation').act('skills.edit', {
+    name: 'garden',
+    version: written.value.version,
+    path: './SKILL.md',
+    body: '---\nname: garden\ndescription: Beds.\n---\nWater at dusk.\n',
+  });
+
+  const card = await ctx.readOpenCard();
+
+  expect(card.description.value).toMatchObject({
+    sentence: 'Replace all the text of SKILL.md in the skill garden',
+    fields: [
+      { label: 'New text' },
+      { label: 'Text it replaces', value: expect.stringContaining('Water at dawn.') },
+    ],
+  });
+});
+
 test('it shows the text that a new body replaces, and that your skill stays as you wrote it', async () => {
   const ctx = await setupTest();
   const written = await ctx.writeWords('you', 'garden', 'Water at dawn.');
