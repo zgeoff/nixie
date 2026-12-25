@@ -5,6 +5,8 @@ import { GOOGLE, PERMISSION_SCOPES } from '../constants.ts';
 import type { Permission } from '../types.ts';
 import { answerProbe } from './answer-probe.ts';
 import { buildIDToken } from './build-id-token.ts';
+import { createStandInGmail } from './gmail/create-stand-in-gmail.ts';
+import type { StandInGmail } from './gmail/create-stand-in-gmail.ts';
 import type { StandInAPI, StandInRequest } from './types.ts';
 
 export interface StandInAccount {
@@ -50,6 +52,11 @@ export interface StandInGoogle {
   // taken out.
   readonly answers: Map<string, () => Response | Promise<Response>>;
 
+  // The requests that no answer comes to, each as a method and an address, such as GET and a URL. An
+  // unheard one never reaches Google, and Google does what a heard one asks for.
+  readonly silences: Map<string, 'unheard' | 'heard'>;
+  readonly gmail: StandInGmail;
+
   // Runs before each request to an API is answered.
   readonly hooks: { onRequest: (request: StandInRequest) => Promise<void> };
 
@@ -58,13 +65,16 @@ export interface StandInGoogle {
   readonly stop: () => Promise<void>;
 }
 
-const APIS: readonly StandInAPI[] = [answerProbe];
-
 // A Google on loopback, with its own page, its token site and the APIs that nixie uses. Each real
 // address is a path of it, such as /oauth2.googleapis.com/token.
 export function startStandInGoogle(): StandInGoogle {
   const requests: StandInRequest[] = [];
+  const gmail = createStandInGmail();
 
+  // The first that knows an address answers it.
+  const apis: readonly StandInAPI[] = [gmail.answer, answerProbe];
+
+  const silences: StandInGoogle['silences'] = new Map();
   const offAPIs = new Set<Permission>();
   const answers = new Map<string, () => Response | Promise<Response>>();
   const codes = new Map<string, Consent & { readonly scopes: readonly string[] }>();
@@ -177,7 +187,7 @@ export function startStandInGoogle(): StandInGoogle {
   };
 
   const answerAPI = async (request: StandInRequest, grant: Grant | null): Promise<Response> => {
-    const [found] = APIS.flatMap((api) => api(request) ?? []);
+    const [found] = apis.flatMap((api) => api(request) ?? []);
 
     if (found === undefined) {
       return buildFailure(404, 'notFound');
@@ -270,20 +280,30 @@ export function startStandInGoogle(): StandInGoogle {
 
         invariant(secret === undefined, 'a secret is put in place before the way out');
 
-        const signals = [checked.signal, ...(plain.signal ? [plain.signal] : [])];
-        const sending = send(url, { ...plain, signal: AbortSignal.any(signals) });
+        const signal = AbortSignal.any([checked.signal, ...(plain.signal ? [plain.signal] : [])]);
+        const silence = silences.get(`${plain.method ?? 'GET'} ${url.replace(/\?.*$/u, '')}`);
+
+        if (silence === 'unheard') {
+          return waitForEnd(signal);
+        }
+
+        const sending = send(url, { ...plain, signal });
 
         out.add(sending);
 
         try {
           const reply = await sending;
 
-          checked.noteHeard();
+          if (silence === undefined) {
+            checked.noteHeard();
 
-          return reply;
+            return reply;
+          }
         } finally {
           out.delete(sending);
         }
+
+        return waitForEnd(signal);
       },
       connect: () => Promise.reject(new Error('the stand-in opens no socket')),
     },
@@ -298,6 +318,8 @@ export function startStandInGoogle(): StandInGoogle {
     endGrants,
     offAPIs,
     answers,
+    silences,
+    gmail,
     hooks,
     waitForAnswers: async () => {
       const wasOut = out.size > 0;
@@ -315,4 +337,15 @@ export function startStandInGoogle(): StandInGoogle {
 // An error in the form that Google's APIs answer with.
 function buildFailure(status: number, reason: string): Response {
   return Response.json({ error: { code: status, errors: [{ reason }] } }, { status });
+}
+
+// Hears nothing until whoever asks gives up.
+function waitForEnd(signal: AbortSignal): Promise<never> {
+  const ended = Promise.withResolvers<never>();
+
+  signal.addEventListener('abort', () => {
+    ended.reject(signal.reason);
+  });
+
+  return ended.promise;
 }
