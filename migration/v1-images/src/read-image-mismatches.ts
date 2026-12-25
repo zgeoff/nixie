@@ -82,7 +82,7 @@ async function readDifferences(
     ...(prompt === wantPrompt ? [] : ['its prompt differs']),
     ...(name === (picture.name?.text ?? null) ? [] : ['its name differs']),
     ...(isPinned === (picture.pinnedAtMs !== null) ? [] : ['its pin differs']),
-    ...(clear.clear.hasPhoto === picture.hasPhoto ? [] : ['its photo mark differs']),
+    ...(hasSameMark(clear, picture.origin) ? [] : ['its photo mark differs']),
     ...(clear.clear.size === picture.size ? [] : ['its size differs']),
     ...(made.atMs === picture.atMs ? [] : ['its time differs']),
     ...(isSameOrigin(clear, picture.origin) ? [] : ['what it was made from differs']),
@@ -105,6 +105,15 @@ type MadeClear = Extract<
   ReturnType<typeof parseImagesClear>,
   { readonly kind: typeof IMAGE_KINDS.drawn | typeof IMAGE_KINDS.imported }
 >;
+
+// Only an import holds the mark, so a drawing has none to differ.
+function hasSameMark(made: MadeClear, origin: ImageImport['origin']): boolean {
+  return (
+    made.kind !== IMAGE_KINDS.imported ||
+    origin.kind !== 'imported' ||
+    made.clear.hasPhoto === origin.hasPhoto
+  );
+}
 
 function isSameOrigin(made: MadeClear, origin: ImageImport['origin']): boolean {
   if (made.kind === IMAGE_KINDS.imported) {

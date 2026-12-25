@@ -49,23 +49,12 @@ interface V1Named {
   readonly fate?: 'forgotten';
 }
 
-interface V1CodeFile {
-  readonly shortID: string;
-
-  // the tool result of the code run, whose call is the record before it
-  readonly sequence: number;
-  readonly given: readonly string[];
-
-  // The tool that wrote the file, code.run when left out.
-  readonly tool?: string;
-}
-
 interface V1Contents {
   readonly images: readonly V1TestImage[];
   readonly names?: readonly V1Named[];
 
-  // code files that the import of code runs brought, each with what its code run was given
-  readonly codeFiles?: readonly V1CodeFile[];
+  // the v1 IDs of the code files that the import of code runs brought
+  readonly codeFiles?: readonly string[];
 
   // rows beyond the images above, such as a damaged one
   readonly extraSQL?: readonly string[];
@@ -76,7 +65,6 @@ interface V1Contents {
 // import activates.
 async function setupTest(contents: V1Contents) {
   const names = contents.names ?? [];
-  const writtenFiles = contents.codeFiles ?? [];
 
   const v1 = createV1TestSource({
     records: [
@@ -86,14 +74,6 @@ async function setupTest(contents: V1Contents) {
           sequence: image.row.sequence,
           kind: 'tool_result',
           parent: image.row.sequence - 1,
-        }),
-      ]),
-      ...writtenFiles.flatMap((written) => [
-        buildV1Record({ sequence: written.sequence - 1, kind: 'tool_called' }),
-        buildV1Record({
-          sequence: written.sequence,
-          kind: 'tool_result',
-          parent: written.sequence - 1,
         }),
       ]),
       ...names.map((named) =>
@@ -106,11 +86,6 @@ async function setupTest(contents: V1Contents) {
     ].toSorted((left, right) => left.sequence - right.sequence),
     extraSQL: [
       ...buildV1ImageSQL(contents.images.map((image) => image.row)),
-      'create table code_files (file_id text primary key, thread text not null, sequence integer not null, position integer not null, bytes integer not null, media_type text not null)',
-      ...writtenFiles.map(
-        (written) =>
-          `insert into code_files values ('${written.shortID}', 'conversation', ${String(written.sequence)}, 0, 1, 'image/png')`,
-      ),
       ...(contents.extraSQL ?? []),
     ],
   });
@@ -241,20 +216,6 @@ async function setupTest(contents: V1Contents) {
         buildHistory(image.row.sequence, 'tool_result', buildResult(image)),
       ];
     }),
-    ...writtenFiles.flatMap((written) => {
-      const given = written.given.map((file) => ({ path: 'in.png', file }));
-
-      return [
-        buildHistory(written.sequence - 1, 'tool_called', {
-          kind: 'present',
-          payload: {
-            fields: { input: { files: given } },
-            payload: { tool: written.tool ?? 'code.run' },
-          },
-        }),
-        buildHistory(written.sequence, 'tool_result', { kind: 'present', payload: {} }),
-      ];
-    }),
     ...names.map((named) => {
       const content: ImportRecord['content'] =
         named.fate === 'forgotten'
@@ -268,8 +229,8 @@ async function setupTest(contents: V1Contents) {
     }),
   ].toSorted((left, right) => (left.seq ?? 0) - (right.seq ?? 0));
 
-  const codeFiles = writtenFiles.map((written) => ({
-    shortID: written.shortID,
+  const codeFiles = (contents.codeFiles ?? []).map((shortID) => ({
+    shortID,
     fileID: crypto.randomUUID(),
   }));
 
@@ -526,7 +487,6 @@ test('it brings an edit with its prompt, its newest name, its pin and the image 
       name: 'Storm',
       prompt: 'make the sky stormy',
       isPinned: true,
-      isForgotten: false,
       madeAtMs: 4000,
     },
   });
@@ -669,7 +629,7 @@ test('it brings the picture of a code run, which goes when you forget its file',
         file: 'beds000001',
       },
     ],
-    codeFiles: [{ shortID: 'beds000001', sequence: 8, given: [] }],
+    codeFiles: ['beds000001'],
   });
 
   await ctx.runImport();
@@ -682,8 +642,8 @@ test('it brings the picture of a code run, which goes when you forget its file',
   const after = await nixie.read('uuid-chart');
 
   expect({ before, after }).toMatchObject({
-    before: { kind: 'done', value: { origin: 'file', isForgotten: false } },
-    after: { kind: 'done', value: { isForgotten: true } },
+    before: { kind: 'done', value: { origin: 'file' } },
+    after: { kind: 'refused', refusal: { kind: 'forgotten' } },
   });
 });
 
@@ -769,36 +729,50 @@ test('it refuses a source whose images break the form that v1 kept', async () =>
   expect(refusals.map((refusal) => refusal.code)).toStrictEqual(['source-damaged']);
 });
 
-test.each([
-  { name: 'a code run that was given a file', given: ['fence00001'], tool: 'code.run' },
-  { name: 'a tool that saves a mail attachment', given: [], tool: 'mail.save_attachment' },
-])('it counts a picture from $name as a photo', async (row) => {
+test('it names an import whose photo mark differs from v1, when it verifies', async () => {
   const content = await encodeTestPicture({ width: 8, height: 6 }, 'png');
 
   const ctx = await setupTest({
     images: [
       {
         row: {
-          imageID: 'crop000001',
-          uuid: 'uuid-crop',
+          imageID: 'fence00001',
+          uuid: 'uuid-fence',
           sequence: 2,
-          source: 'file',
+          source: 'photo',
           sourceSequence: 1,
           size: '8x6',
         },
         content,
-        file: 'cropped001',
       },
     ],
-    codeFiles: [{ shortID: 'cropped001', sequence: 8, given: row.given, tool: row.tool }],
   });
 
-  await ctx.runImport();
+  await ctx.writeImages([
+    {
+      imageID: 'uuid-fence',
+      shortID: 'fence00001',
+      fileID: 'file-fence',
+      fileShortID: 'fle_fence',
+      content,
+      size: '8x6',
+      atMs: 2000,
+      actorID: ctx.assistantID,
+      origin: {
+        kind: 'imported',
+        hasPhoto: false,
+        copies: [{ type: 'threads.message', id: ctx.eventIDOf(1) }],
+      },
+      sourceEventID: ctx.eventIDOf(2),
+      quotingEventIDs: [],
+      name: null,
+      pinnedAtMs: null,
+    },
+  ]);
 
-  const nixie = await ctx.startNixie();
-  const read = await nixie.read('uuid-crop');
+  const mismatches = await ctx.verify();
 
-  expect(read).toMatchObject({ kind: 'done', value: { origin: 'photo' } });
+  expect(mismatches.map((mismatch) => mismatch.detail)).toStrictEqual(['its photo mark differs']);
 });
 
 test('it names each fact of a copy that differs from its v1 image, when it verifies', async () => {
@@ -829,7 +803,6 @@ test('it names each fact of a copy that differs from its v1 image, when it verif
       fileShortID: 'fle_heron',
       content: new Uint8Array([1]),
       size: '9x9',
-      hasPhoto: true,
       atMs: 1,
       actorID: ctx.assistantID,
       origin: {
@@ -854,7 +827,6 @@ test('it names each fact of a copy that differs from its v1 image, when it verif
     'its prompt differs',
     'its name differs',
     'its pin differs',
-    'its photo mark differs',
     'its size differs',
     'its time differs',
     'what it was made from differs',

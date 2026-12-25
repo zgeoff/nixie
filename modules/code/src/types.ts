@@ -132,9 +132,6 @@ interface CodeOutputsTable {
 
   // 1 for a stream that nixie kept whole, which is no file the program wrote
   is_stream: number;
-
-  // 1 when the code run was given a file, or when nothing says
-  had_files: number;
 }
 
 // Each time the user was sent a file, until a forget takes it.

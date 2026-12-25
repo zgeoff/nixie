@@ -18,7 +18,6 @@ export const drawIntent = z.object({
   // needsPadding: the provider doesn't draw at the source's own size
   source: sentPicture.extend({ needsPadding: z.boolean() }).nullable(),
   references: z.array(sentPicture),
-  hasPhoto: z.boolean(),
 });
 
 export type DrawIntent = z.infer<typeof drawIntent>;

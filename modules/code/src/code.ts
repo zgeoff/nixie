@@ -75,17 +75,17 @@ export function code(options: CodeOptions) {
     projections: [kit.projection(codeProjection)],
   });
 
-  // Whether a code run wrote the file and was given no file, so it holds nothing of a photo of the
-  // user's. The answer stays the same after a forget.
-  const isDrawnByCode = kit.readPort(async (tx, fileID: string): Promise<boolean> => {
+  // Whether a code run wrote the file, kept streams and imported files too. It stays true after a
+  // forget.
+  const isCodeFile = kit.readPort(async (tx, fileID: string): Promise<boolean> => {
     const output = await tx.db
       .selectFrom('code_outputs')
-      .select('had_files')
+      .select('file_id')
       .where('file_id', '=', fileID)
       .executeTakeFirst();
 
-    return output?.had_files === 0;
+    return output !== undefined;
   });
 
-  return { feature, isDrawnByCode };
+  return { feature, isCodeFile };
 }

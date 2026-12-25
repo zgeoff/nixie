@@ -14,7 +14,6 @@ const drawn = z.object({
   profile: z.string(),
   model: z.string(),
   size,
-  hasPhoto: z.boolean(),
 });
 
 const source = z.object({ type: z.string(), id: z.string() });

@@ -2,7 +2,6 @@ import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import type { ImageImport, ImageImportName, ImageImportOrigin } from '@heynixie/images/import';
 import { MESSAGE_SUBJECT_TYPE } from '@heynixie/threads/import';
 import invariant from 'tiny-invariant';
-import { makeHasPhoto } from './make-has-photo.ts';
 import type { ImagesPlan, StagedImage, V1Image, V1ImagesSource } from './types.ts';
 
 export interface ImagesPlanInputs {
@@ -27,8 +26,6 @@ const REASONS = {
 // One picture for each v1 image whose bytes the history still holds. The rest are left out, each with
 // its reason, and an edit of one comes without the link to it.
 export function collectImagesPlan(inputs: ImagesPlanInputs): ImagesPlan {
-  const hasPhoto = makeHasPhoto(inputs.source.images, inputs.staged);
-
   const kept = new Map<string, V1Image>();
 
   const pictures: ImageImport[] = [];
@@ -60,7 +57,6 @@ export function collectImagesPlan(inputs: ImagesPlanInputs): ImagesPlan {
       fileShortID: inputs.newFileShortID(),
       content: staged.content,
       size: image.size,
-      hasPhoto: hasPhoto(image.imageID),
       atMs: image.createdAtMs,
       actorID: inputs.assistantID,
       origin: buildOrigin(image, staged, kept, inputs.eventIDOf),
@@ -129,6 +125,7 @@ function buildOrigin(
   if (image.source === 'file') {
     return {
       kind: 'imported',
+      hasPhoto: false,
       copies:
         staged.sourceFileID === null ? [] : [{ type: FILE_SUBJECT_TYPE, id: staged.sourceFileID }],
     };
@@ -136,6 +133,7 @@ function buildOrigin(
 
   return {
     kind: 'imported',
+    hasPhoto: true,
     copies:
       image.sourceSequence === null
         ? []

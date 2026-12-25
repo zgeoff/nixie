@@ -68,7 +68,6 @@ export async function writeDrawEnd(
       profile: intent.profile,
       model: intent.model,
       size: sent.size,
-      hasPhoto: intent.hasPhoto,
     },
     payload: { prompt: intent.prompt },
   });

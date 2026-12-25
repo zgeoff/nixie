@@ -141,7 +141,6 @@ export function buildDraw(
             ? null
             : { ...toSent(plan.source), needsPadding: !isImageSize(plan.source.size) },
         references: plan.references.map((row) => toSent(row)),
-        hasPhoto: plan.hasPhoto,
       });
     },
     send: {

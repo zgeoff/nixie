@@ -9,7 +9,6 @@ function setupTest() {
     prompt: null,
     references: null,
     sourceFileID: null,
-    isFromCodeAlone: false,
   };
 
   return {
@@ -34,7 +33,6 @@ function setupTest() {
             },
           ],
           calls: new Map([[7, 6]]),
-          codeCalls: new Map(),
           names: [],
           pins: [],
         },
@@ -53,8 +51,11 @@ test('it ties the image of a photo to the message that brought it', () => {
   const [picture] = ctx.collect({ source: 'photo', sourceSequence: 3 });
 
   expect(picture).toMatchObject({
-    hasPhoto: true,
-    origin: { kind: 'imported', copies: [{ type: 'threads.message', id: 'event-3' }] },
+    origin: {
+      kind: 'imported',
+      hasPhoto: true,
+      copies: [{ type: 'threads.message', id: 'event-3' }],
+    },
   });
 });
 

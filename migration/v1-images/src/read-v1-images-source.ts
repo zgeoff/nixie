@@ -18,7 +18,6 @@ const imageRow = z.object({
 });
 
 const callRow = z.object({ sequence: z.int(), parent: z.int().nullable() });
-const codeCallRow = z.object({ file_id: z.string().min(1), parent: z.int().nullable() });
 
 // Reads v1's images, the calls behind them, and the records that name and pin them. Throws when a row
 // breaks v1's schema, which only a damaged source can hold.
@@ -39,14 +38,6 @@ export function readV1ImagesSource(source: V1Source): V1ImagesSource {
       ),
     );
 
-  const codeCalls = z
-    .array(codeCallRow)
-    .parse(
-      source.all(
-        'select code_files.file_id, records.parent from code_files join records on records.sequence = code_files.sequence',
-      ),
-    );
-
   return {
     images: images.map((row) => ({
       imageID: row.image_id,
@@ -63,7 +54,6 @@ export function readV1ImagesSource(source: V1Source): V1ImagesSource {
       createdAtMs: row.created_at,
     })),
     calls: new Map(calls.map((row) => [row.sequence, row.parent])),
-    codeCalls: new Map(codeCalls.map((row) => [row.file_id, row.parent])),
     names: readMarks(source, 'image.named'),
     pins: readMarks(source, 'image.pinned'),
   };

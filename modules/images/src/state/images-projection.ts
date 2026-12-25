@@ -38,7 +38,9 @@ async function writeEvent(db: ImagesDb, event: EventEnvelope, isForgotten: boole
         file_id: drawn.clear.file,
         from_image_id: drawn.clear.from,
         size: drawn.clear.size,
-        has_photo: drawn.clear.hasPhoto ? 1 : 0,
+
+        // Only an import can count as a photo of the user's, so an edit of an edit never asks.
+        has_photo: 0,
       }),
     )
     .with({ kind: IMAGE_KINDS.imported }, async (imported) => {

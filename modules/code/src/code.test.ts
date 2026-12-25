@@ -84,7 +84,7 @@ async function setupTest(image: string | null = 'code-test') {
       service,
       shed,
       threading,
-      isDrawnByCode: coding.isDrawnByCode,
+      isCodeFile: coding.isCodeFile,
       features: [coding.feature, shed.feature, bench.feature],
       services: [service, sandboxesService, threading],
     };
@@ -217,8 +217,8 @@ async function setupTest(image: string | null = 'code-test') {
     },
     readRanFiles: (value: unknown) => ranFiles.parse(value).files.map((file) => file.fileID),
     readKeptStream: (value: unknown) => ranStream.parse(value).stdout.fileID,
-    isDrawnByCode: (fileID: string) =>
-      testHost.read(first.bench.feature, (tx) => first.isDrawnByCode(tx.wired, fileID)),
+    isCodeFile: (fileID: string) =>
+      testHost.read(first.bench.feature, (tx) => first.isCodeFile(tx.wired, fileID)),
     writeFile: async (path: string, text: string, threadID?: string) => {
       const written = await writeRun(path, text, threadID);
 
@@ -1206,31 +1206,19 @@ test('it shows the first four pictures by path, past the tables beside them, and
   });
 });
 
-test('it knows a file that a code run made from no file, after a forget too, from one that could hold a photo', async () => {
+test('it knows a file that a code run wrote, after a forget too, from one that you uploaded', async () => {
   const ctx = await setupTest();
   const written = await ctx.writeRun('out/leek.txt', 'leek');
   const photo = await ctx.sendPhotoToTask('fence');
-
-  const cropped = await ctx.conversation.act('code.run', {
-    language: 'bash',
-    program: 'write out/cropped.txt fence',
-    files: [{ path: 'fence.png', fileID: photo }],
-  });
-
-  invariant(cropped.kind === 'done', cropped.kind);
-
-  const [crop] = ctx.readRanFiles(cropped.value);
-
-  const before = await ctx.isDrawnByCode(written.file);
+  const before = await ctx.isCodeFile(written.file);
 
   await ctx.user.actByName('code.forget', { run: written.run });
 
   expect({
     before,
-    after: await ctx.isDrawnByCode(written.file),
-    cropped: await ctx.isDrawnByCode(crop ?? ''),
-    photo: await ctx.isDrawnByCode(photo),
-  }).toStrictEqual({ before: true, after: true, cropped: false, photo: false });
+    after: await ctx.isCodeFile(written.file),
+    photo: await ctx.isCodeFile(photo),
+  }).toStrictEqual({ before: true, after: true, photo: false });
 });
 
 test('it forgets a run with its files and the messages that sent them, and counts what it erased', async () => {

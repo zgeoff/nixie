@@ -18,9 +18,15 @@ export type ImageImportOrigin =
       readonly profile: string;
       readonly model: string;
     }
+  | {
+      readonly kind: 'imported';
 
-  // What the picture was brought in from, so forgetting that forgets the picture.
-  | { readonly kind: 'imported'; readonly copies: readonly SubjectRef[] };
+      // What the picture was brought in from, so forgetting that forgets the picture.
+      readonly copies: readonly SubjectRef[];
+
+      // Whether the picture counts as a photo of the user's, so a draw from it asks first.
+      readonly hasPhoto: boolean;
+    };
 
 export interface ImageImportName {
   readonly text: string;
@@ -44,9 +50,6 @@ export interface ImageImport {
 
   // in pixels, such as 1024x1024
   readonly size: string;
-
-  // Whether the picture counts as a photo of the user's, so a draw from it asks first.
-  readonly hasPhoto: boolean;
   readonly atMs: number;
   readonly actorID: string;
   readonly origin: ImageImportOrigin;
@@ -117,7 +120,7 @@ function buildPictureEvents(picture: ImageImport, newID: () => string) {
     newID,
   );
 
-  const facts = { file: picture.fileID, size: picture.size, hasPhoto: picture.hasPhoto };
+  const facts = { file: picture.fileID, size: picture.size };
 
   const made: ImportRecord = {
     ...base,
@@ -149,6 +152,7 @@ function buildPictureEvents(picture: ImageImport, newID: () => string) {
         kind: IMAGE_KINDS.imported,
         clear: {
           ...facts,
+          hasPhoto: imported.hasPhoto,
           sources: imported.copies.map((target) => ({ type: target.type, id: target.id })),
         },
         content: { kind: 'present' as const, payload: {} },

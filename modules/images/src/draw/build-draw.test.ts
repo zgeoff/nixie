@@ -462,7 +462,7 @@ test('it tells the price to the rules, and never to the assistant', async () => 
   expect(JSON.stringify([drawn, profiles])).not.toContain('0.04');
 });
 
-test('it asks before a photo of yours goes to a provider, as the source, a reference or an edit of an edit', async () => {
+test('it asks before a photo of yours goes to a provider, as the source or a reference', async () => {
   const ctx = await startImagesHost({ policy: rulePhotosAsk });
   const photo = await ctx.writePicture('photo');
   const imported = await ctx.import(photo.fileID);
@@ -480,7 +480,7 @@ test('it asks before a photo of yours goes to a provider, as the source, a refer
   expect([asSource.kind, asReference.kind, ctx.keysSent]).toStrictEqual(['asked', 'asked', []]);
 });
 
-test('it asks before an edit of a picture that was drawn from a photo of yours', async () => {
+test('it asks nothing before an edit of a picture that was drawn from a photo of yours', async () => {
   const photos = { asks: false };
 
   const ctx = await startImagesHost({
@@ -501,7 +501,7 @@ test('it asks before an edit of a picture that was drawn from a photo of yours',
     fromImageID: cartoon.imageID,
   });
 
-  expect(again.kind).toBe('asked');
+  expect(again.kind).toBe('done');
 });
 
 test('it asks nothing before an edit of a drawing or of a picture that a code run wrote', async () => {

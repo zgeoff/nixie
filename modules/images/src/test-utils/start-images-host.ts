@@ -86,7 +86,7 @@ export async function startImagesHost(
         },
       },
       isOwner: (actor) => actor.id === USER.id,
-      isDrawnByCode: (_wired, fileID) => Promise.resolve(codeFiles.has(fileID)),
+      isCodeFile: (_wired, fileID) => Promise.resolve(codeFiles.has(fileID)),
       paid: spending.paid,
       clock,
     });

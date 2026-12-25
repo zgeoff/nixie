@@ -10,7 +10,6 @@ const resultFields = z.object({
 });
 
 const resultPayload = z.object({ fields: z.object({ result: resultFields }) });
-const NO_SOURCE = { sourceFileID: null, isFromCodeAlone: false };
 
 // What the staged history holds of each v1 image, by its v1 ID. Throws when the history holds a result
 // but not its picture, which only damage leaves.
@@ -48,17 +47,17 @@ export async function readStagedImages(
     const fields = parsed.success ? parsed.data.fields.result : null;
     const call = source.calls.get(image.sequence) ?? null;
 
-    const from =
+    const sourceFileID =
       image.source === 'file' && call !== null
-        ? await readSourceFile(tx, log, source, { call, eventIDOf })
-        : NO_SOURCE;
+        ? await readSourceFileID(tx, log, eventIDOf(call))
+        : null;
 
     staged.set(image.imageID, {
       kind: 'present',
       content: picture.bytes,
       prompt: fields?.prompt ?? null,
       references: fields?.references ?? null,
-      ...from,
+      sourceFileID,
     });
   }
 
@@ -67,49 +66,24 @@ export async function readStagedImages(
 
 const importFields = z.object({ input: z.object({ file: z.string().optional() }) });
 const importPayload = z.object({ fields: importFields });
-const codeInput = z.object({ files: z.array(z.unknown()).default([]) });
-const codeFields = z.object({ input: codeInput });
 
-// v1 kept files beside these that no program wrote, such as one saved from a mail.
-const codeTool = z.object({ tool: z.literal('code.run') });
-const codePayload = z.object({ fields: codeFields, payload: codeTool });
-
-interface ImportCall {
-  readonly call: number;
-  readonly eventIDOf: (sequence: number) => string;
-}
-
-// The file that an import's call named, once the import of code runs brought it, and whether the code
-// run that wrote it was given a file of its own.
-async function readSourceFile(
+// The file that an import's call named, once the import of code runs brought it.
+async function readSourceFileID(
   tx: ReadTransaction,
   log: EventLog,
-  source: V1ImagesSource,
-  from: ImportCall,
-): Promise<Pick<Extract<StagedImage, { kind: 'present' }>, 'isFromCodeAlone' | 'sourceFileID'>> {
-  const called = await readOpened(tx, log, from.eventIDOf(from.call));
+  callEventID: string,
+): Promise<string | null> {
+  const called = await log.readPayload(tx, callEventID);
 
-  const asked = importPayload.safeParse(called);
+  const payload = called.kind === 'present' ? called.payload : null;
+  const asked = importPayload.safeParse(payload);
   const shortID = asked.success ? asked.data.fields.input.file : undefined;
 
   if (shortID === undefined) {
-    return NO_SOURCE;
+    return null;
   }
 
   const subject = await log.resolveShortID(tx, shortID);
 
-  const codeCall = source.codeCalls.get(shortID) ?? null;
-  const ran = codeCall === null ? null : await readOpened(tx, log, from.eventIDOf(codeCall));
-  const code = codePayload.safeParse(ran);
-
-  return {
-    sourceFileID: subject?.type === FILE_SUBJECT_TYPE ? subject.id : null,
-    isFromCodeAlone: code.success && code.data.fields.input.files.length === 0,
-  };
-}
-
-async function readOpened(tx: ReadTransaction, log: EventLog, eventID: string): Promise<unknown> {
-  const read = await log.readPayload(tx, eventID);
-
-  return read.kind === 'present' ? read.payload : null;
+  return subject?.type === FILE_SUBJECT_TYPE ? subject.id : null;
 }
