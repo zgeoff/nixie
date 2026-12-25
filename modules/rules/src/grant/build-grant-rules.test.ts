@@ -1,17 +1,19 @@
-import { expect, test } from 'bun:test';
+import { expect, expectTypeOf, test } from 'bun:test';
 import { defineFeature, done } from '@heynixie/kernel';
+import type { SubjectRef } from '@heynixie/kernel';
 import { buildSubjectsService, startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createRules } from '../create-rules.ts';
+import type { RulesOptions } from '../create-rules.ts';
 import { buildTestFetch } from '../test-utils/build-test-fetch.ts';
 import type { RuleBody } from '../types.ts';
-import type { RuledTask } from './types.ts';
+import type { Grant } from './types.ts';
 
 async function setupTest() {
   const kit = defineFeature<object>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' } },
+    subjects: { bed: { shortIDPrefix: 'bed' }, visit: { shortIDPrefix: 'vis' } },
     migrations: [],
   });
 
@@ -30,16 +32,31 @@ async function setupTest() {
 
   const web = buildTestFetch({ moves: new Map(), contacted: [] });
 
-  // The tasks that have not ended, each with what it was given by name.
+  // What each open subject was given by name.
   const open = new Map([
-    ['tidy', ['garden.sow']],
-    ['other', ['garden.sow']],
-    ['prices', ['web.open']],
-    ['errand', ['garden.sow']],
-    ['anything', []],
+    ['tasks.task tidy', ['garden.sow']],
+    ['tasks.task other', ['garden.sow']],
+    ['tasks.task prices', ['web.open']],
+    ['tasks.task errand', ['garden.sow']],
+    ['tasks.task anything', []],
+    ['garden.bed north', ['garden.sow']],
+    ['garden.bed tidy', ['garden.sow']],
   ]);
 
   const once = new Set(['errand']);
+
+  const runTypes = new Map([
+    ['tasks.task', 'tasks.run'],
+    ['garden.bed', 'garden.visit'],
+  ]);
+
+  const readRunType = (subject: SubjectRef) => {
+    const runType = runTypes.get(subject.type);
+
+    invariant(runType !== undefined, 'the subject has runs');
+
+    return runType;
+  };
 
   const rules = createRules({
     maxMandateHours: 24,
@@ -57,20 +74,23 @@ async function setupTest() {
       latestWordWins: true,
       questionLimitMs: 60_000,
     },
-    readTask: (_wired, taskID): Promise<RuledTask | null> => {
-      const operations = open.get(taskID);
+    grants: {
+      read: (_wired, subject): Promise<Grant | null> => {
+        const operations = open.get(`${subject.type} ${subject.id}`);
 
-      const task = {
-        name: `The ${taskID} task`,
-        task: { type: 'tasks.task', id: taskID },
-        runType: 'tasks.run',
-        actorID: 'assistant',
-        runsAgain: !once.has(taskID),
-      };
+        const found =
+          operations === undefined
+            ? null
+            : {
+                name: `the ${subject.id} work`,
+                runType: readRunType(subject),
+                actorID: 'assistant',
+                runsAgain: !once.has(subject.id),
+                operations,
+              };
 
-      const found = operations === undefined ? null : { ...task, operations };
-
-      return Promise.resolve(found);
+        return Promise.resolve(found);
+      },
     },
   });
 
@@ -97,7 +117,7 @@ async function setupTest() {
 
   const assistant = testHost.host.capability({ id: 'assistant', label: 'the assistant' }, [
     'rules.change',
-    'rules.grant-task',
+    'rules.grant',
   ]);
 
   const readCards = async () => {
@@ -110,7 +130,7 @@ async function setupTest() {
 
   return {
     open,
-    grant: (taskID: string) => assistant.actByName('rules.grant-task', { taskID }),
+    grant: (subject: SubjectRef) => assistant.actByName('rules.grant', { subject }),
     proposeRule: (body: RuleBody) => assistant.act('rules.change', { kind: 'write', body }),
     writeRule: async (body: RuleBody) => {
       const written = await owner.act('rules.change', { kind: 'write', body });
@@ -140,19 +160,14 @@ async function setupTest() {
         seenDescriptionVersion: card.description.version,
       });
     },
-    takeBack: (taskID: string) =>
-      testHost.host.writePorts((wired) =>
-        rules.takeBackTask(wired, { type: 'tasks.task', id: taskID }),
-      ),
-    workIn: async (taskID: string, operation: 'garden.sow' | 'garden.dig') => {
+    takeBack: (subject: SubjectRef) =>
+      testHost.host.writePorts((wired) => rules.takeBackGrant(wired, subject)),
+    workIn: async (subject: SubjectRef, operation: 'garden.sow' | 'garden.dig') => {
       const capability = testHost.host.capability(
         { id: 'assistant', label: 'the assistant' },
         ['garden.sow', 'garden.dig'],
         {
-          cause: [
-            { type: 'tasks.task', id: taskID },
-            { type: 'tasks.run', id: 'run-1' },
-          ],
+          cause: [subject, { type: readRunType(subject), id: 'run-1' }],
         },
       );
 
@@ -160,15 +175,12 @@ async function setupTest() {
 
       return result.kind;
     },
-    openPageIn: async (taskID: string, url: string) => {
+    openPageIn: async (subject: SubjectRef, url: string) => {
       const capability = testHost.host.capability(
         { id: 'assistant', label: 'the assistant' },
         ['web.open'],
         {
-          cause: [
-            { type: 'tasks.task', id: taskID },
-            { type: 'tasks.run', id: 'run-1' },
-          ],
+          cause: [subject, { type: readRunType(subject), id: 'run-1' }],
         },
       );
 
@@ -184,7 +196,7 @@ test("it asks for the assistant's call whatever the rules allow", async () => {
 
   await ctx.writeRule({ name: 'all rules', ruling: 'allow', effects: ['rules.*'] });
 
-  const granted = await ctx.grant('tidy');
+  const granted = await ctx.grant({ type: 'tasks.task', id: 'tidy' });
 
   expect(granted.kind).toBe('asked');
 });
@@ -193,14 +205,14 @@ test("it shows every change in full, an exception on the user's own rule include
   const ctx = await setupTest();
 
   await ctx.writeRule({ name: 'ask in runs', ruling: 'ask', cause: ['tasks.run'] });
-  await ctx.grant('tidy');
+  await ctx.grant({ type: 'tasks.task', id: 'tidy' });
 
   const [card] = await ctx.readCards();
 
   invariant(card?.description.kind === 'drawn', 'a card is open');
 
   expect(card.description.value).toStrictEqual({
-    sentence: 'Let the task "The tidy task" run without asking',
+    sentence: 'Let the tidy work run without asking',
     fields: [
       { label: 'Tools', value: 'garden.sow' },
       {
@@ -222,15 +234,15 @@ test('it lets only that task use only its own tools once you say yes', async () 
 
   await ctx.writeRule({ name: 'digging', ruling: 'allow', effects: ['garden.dig'] });
   await ctx.writeRule({ name: 'ask in runs', ruling: 'ask', cause: ['tasks.run'] });
-  await ctx.grant('tidy');
+  await ctx.grant({ type: 'tasks.task', id: 'tidy' });
 
   const [card] = await ctx.readCards();
 
   await ctx.approve(card);
 
-  const own = await ctx.workIn('tidy', 'garden.sow');
-  const otherTool = await ctx.workIn('tidy', 'garden.dig');
-  const otherTask = await ctx.workIn('other', 'garden.sow');
+  const own = await ctx.workIn({ type: 'tasks.task', id: 'tidy' }, 'garden.sow');
+  const otherTool = await ctx.workIn({ type: 'tasks.task', id: 'tidy' }, 'garden.dig');
+  const otherTask = await ctx.workIn({ type: 'tasks.task', id: 'other' }, 'garden.sow');
 
   expect({ own, otherTool, otherTask }).toStrictEqual({
     own: 'done',
@@ -244,13 +256,16 @@ test('it still asks before the task reaches a place outside nixie that another r
 
   await ctx.writeRule({ name: 'pages', ruling: 'allow', effects: ['web.open'] });
   await ctx.writeRule({ name: 'ask in runs', ruling: 'ask', cause: ['tasks.run'] });
-  await ctx.grant('prices');
+  await ctx.grant({ type: 'tasks.task', id: 'prices' });
 
   const [card] = await ctx.readCards();
 
   await ctx.approve(card);
 
-  const opened = await ctx.openPageIn('prices', 'https://seeds.test/prices');
+  const opened = await ctx.openPageIn(
+    { type: 'tasks.task', id: 'prices' },
+    'https://seeds.test/prices',
+  );
 
   expect(opened).toBe('asked');
 });
@@ -259,13 +274,13 @@ test('it still refuses what a rule of yours denies', async () => {
   const ctx = await setupTest();
 
   await ctx.writeRule({ name: 'no sowing', ruling: 'deny', effects: ['garden.sow'] });
-  await ctx.grant('tidy');
+  await ctx.grant({ type: 'tasks.task', id: 'tidy' });
 
   const [card] = await ctx.readCards();
 
   await ctx.approve(card);
 
-  const sown = await ctx.workIn('tidy', 'garden.sow');
+  const sown = await ctx.workIn({ type: 'tasks.task', id: 'tidy' }, 'garden.sow');
 
   expect(sown).toBe('denied');
 });
@@ -274,7 +289,7 @@ test('it writes nothing, and says the card changed, when a rule changed after yo
   const ctx = await setupTest();
   const rule = await ctx.writeRule({ name: 'ask', ruling: 'ask', cause: ['tasks.run'] });
 
-  await ctx.grant('tidy');
+  await ctx.grant({ type: 'tasks.task', id: 'tidy' });
 
   const [card] = await ctx.readCards();
 
@@ -296,13 +311,13 @@ test('it leaves another card of the assistant open', async () => {
   const ctx = await setupTest();
 
   await ctx.proposeRule({ name: 'digging', ruling: 'allow', effects: ['garden.dig'] });
-  await ctx.grant('tidy');
+  await ctx.grant({ type: 'tasks.task', id: 'tidy' });
 
   const cards = await ctx.readCards();
 
   expect(cards.map((card) => card.operation).toSorted()).toStrictEqual([
     'rules.change',
-    'rules.grant-task',
+    'rules.grant',
   ]);
 });
 
@@ -310,7 +325,7 @@ test('it takes back what the card added, and nothing else, once the task ends', 
   const ctx = await setupTest();
   const rule = await ctx.writeRule({ name: 'ask', ruling: 'ask', cause: ['tasks.run'] });
 
-  await ctx.grant('tidy');
+  await ctx.grant({ type: 'tasks.task', id: 'tidy' });
 
   const [card] = await ctx.readCards();
 
@@ -327,7 +342,7 @@ test('it takes back what the card added, and nothing else, once the task ends', 
     except: [...except, { effects: ['garden.dig'] }],
   });
 
-  await ctx.takeBack('tidy');
+  await ctx.takeBack({ type: 'tasks.task', id: 'tidy' });
 
   const left = await ctx.readRules();
 
@@ -344,7 +359,7 @@ test('it takes back what the card added, and nothing else, once the task ends', 
 test('it leaves an added rule that you changed since', async () => {
   const ctx = await setupTest();
 
-  await ctx.grant('tidy');
+  await ctx.grant({ type: 'tasks.task', id: 'tidy' });
 
   const [card] = await ctx.readCards();
 
@@ -355,19 +370,95 @@ test('it leaves an added rule that you changed since', async () => {
   invariant(added !== undefined, 'the card added a rule');
 
   await ctx.editRule(added.rule, 1, { name: 'sowing', ruling: 'allow', effects: ['garden.sow'] });
-  await ctx.takeBack('tidy');
+  await ctx.takeBack({ type: 'tasks.task', id: 'tidy' });
 
   const left = await ctx.readRules();
 
   expect(left.map((one) => one.body?.name)).toStrictEqual(['sowing']);
 });
 
+test('it lets the runs of a subject that is no task work after one yes, until they are taken back', async () => {
+  const ctx = await setupTest();
+
+  const bed = { type: 'garden.bed', id: 'north' };
+
+  await ctx.writeRule({ name: 'ask in visits', ruling: 'ask', cause: ['garden.visit'] });
+  await ctx.grant(bed);
+
+  const [card] = await ctx.readCards();
+
+  await ctx.approve(card);
+
+  const granted = await ctx.workIn(bed, 'garden.sow');
+  const otherBed = await ctx.workIn({ type: 'garden.bed', id: 'tidy' }, 'garden.sow');
+
+  await ctx.takeBack(bed);
+
+  const takenBack = await ctx.workIn(bed, 'garden.sow');
+
+  expect({ description: card?.description, granted, otherBed, takenBack }).toStrictEqual({
+    description: expect.objectContaining({
+      value: {
+        sentence: 'Let the north work run without asking',
+        fields: [
+          { label: 'Tools', value: 'garden.sow' },
+          {
+            label: 'Change 1',
+            value:
+              'Change your rule "ask in visits" from: Ask before any action when its cause is a garden.visit. To: Ask before any action when its cause is a garden.visit, except when every effect it has is garden.sow, it reaches no place outside nixie, its cause is a garden.visit and its cause is this bed.',
+          },
+          {
+            label: 'Change 2',
+            value:
+              'Add the rule "tools of this bed": Allow garden.sow when it reaches no place outside nixie, its cause is a garden.visit and its cause is this bed.',
+          },
+        ],
+      },
+    }),
+    granted: 'done',
+    otherBed: 'asked',
+    takenBack: 'asked',
+  });
+});
+
+test('it keeps the grants of two subjects of different types apart when they share an ID', async () => {
+  const ctx = await setupTest();
+
+  const task = { type: 'tasks.task', id: 'tidy' };
+  const bed = { type: 'garden.bed', id: 'tidy' };
+
+  await ctx.grant(bed);
+
+  const [card] = await ctx.readCards();
+
+  await ctx.grant(task);
+  await ctx.approve(card);
+
+  const cards = await ctx.readCards();
+  const inTask = await ctx.workIn(task, 'garden.sow');
+
+  await ctx.takeBack(task);
+
+  const inBed = await ctx.workIn(bed, 'garden.sow');
+
+  expect({ cards: cards.map((one) => one.operation), inTask, inBed }).toStrictEqual({
+    cards: ['rules.grant'],
+    inTask: 'asked',
+    inBed: 'done',
+  });
+});
+
+test('#createRules takes no options that leave out how grants are read', () => {
+  expectTypeOf<Omit<RulesOptions, 'grants'>>().not.toExtend<RulesOptions>();
+  expectTypeOf<null>().toExtend<RulesOptions['grants']>();
+});
+
 test('it opens no card for a task that has ended', async () => {
   const ctx = await setupTest();
 
-  ctx.open.delete('tidy');
+  ctx.open.delete('tasks.task tidy');
 
-  const granted = await ctx.grant('tidy');
+  const granted = await ctx.grant({ type: 'tasks.task', id: 'tidy' });
 
   expect(granted).toMatchObject({ kind: 'refused', refusal: { code: 'missing' } });
 });
@@ -377,20 +468,20 @@ test('it opens no card when the rules already let the task run', async () => {
 
   await ctx.writeRule({ name: 'sowing', ruling: 'allow', effects: ['garden.sow'] });
 
-  const granted = await ctx.grant('tidy');
+  const granted = await ctx.grant({ type: 'tasks.task', id: 'tidy' });
 
   expect(granted).toMatchObject({ kind: 'refused', refusal: { code: 'nothing_to_change' } });
 });
 
 test('it opens no card for a task that runs only once', async () => {
   const ctx = await setupTest();
-  const granted = await ctx.grant('errand');
+  const granted = await ctx.grant({ type: 'tasks.task', id: 'errand' });
 
   expect({ granted, cards: await ctx.readCards() }).toStrictEqual({
     granted: expect.objectContaining({
       kind: 'refused',
       sentence:
-        'That task runs only once, so there is no rule to offer. The rules decide each action it takes.',
+        'That work runs only once, so there is no rule to offer. The rules decide each action it takes.',
     }),
     cards: [],
   });
@@ -398,13 +489,13 @@ test('it opens no card for a task that runs only once', async () => {
 
 test('it opens no card for a task that was given no tool by name', async () => {
   const ctx = await setupTest();
-  const granted = await ctx.grant('anything');
+  const granted = await ctx.grant({ type: 'tasks.task', id: 'anything' });
 
   expect({ granted, cards: await ctx.readCards() }).toStrictEqual({
     granted: expect.objectContaining({
       kind: 'refused',
       sentence:
-        'No tool was named for that task that it can use now, so there is no rule to offer. The rules decide each action it takes.',
+        'No tool was named for that work that it can use now, so there is no rule to offer. The rules decide each action it takes.',
     }),
     cards: [],
   });

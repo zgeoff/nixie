@@ -1,9 +1,12 @@
 import type { ToolOutcome, ToolSpec, ToolStep, ToolSurface, ToolUse } from '../types.ts';
+import { hasTriggerField } from '../words/schema/has-trigger-field.ts';
 import { createWordingFaults } from './create-wording-faults.ts';
 import { hideOperations } from './hide-operations.ts';
 import { listOthersOperations } from './list-others-operations.ts';
 import { buildToolSpecs } from './list/build-tool-specs.ts';
 import { createToolWords } from './list/create-tool-words.ts';
+import { foldCatalog } from './list/fold-catalog.ts';
+import { isStartingLoaded } from './list/is-starting-loaded.ts';
 import { readOffered } from './list/read-offered.ts';
 import { makeMessageWording } from './messages/make-message-wording.ts';
 import { renderListingForm } from './render/render-listing-form.ts';
@@ -13,12 +16,13 @@ import { runToolUse } from './results/run-tool-use.ts';
 import { runUncutUse } from './results/run-uncut-use.ts';
 import type {
   AgentSurface,
+  OfferingParts,
   OpenedSurfaces,
+  StartsLoaded,
   SurfaceHost,
-  SurfaceParts,
+  SurfaceOptions,
   SurfaceStep,
   ToolListOptions,
-  WordingOptions,
   WordsHost,
 } from './types.ts';
 
@@ -26,7 +30,7 @@ import type {
 // words, the instruction gate and the run of each tool use stay here, so every surface has the same.
 export function openSurfaces(
   host: WordsHost,
-  options: WordingOptions,
+  options: SurfaceOptions,
   surfaces: readonly AgentSurface[],
 ): OpenedSurfaces {
   const missing = surfaces
@@ -39,7 +43,16 @@ export function openSurfaces(
     );
   }
 
-  const parts: SurfaceParts = {
+  const triggered = collectTriggered(host, options.startsLoaded);
+
+  if (triggered.length > 0) {
+    throw new Error(
+      `startsLoaded names ${triggered.join(', ')}, which takes a trigger, so its form changes as triggers come and go: take it out of startsLoaded`,
+    );
+  }
+
+  const parts: OfferingParts = {
+    startsLoaded: options.startsLoaded,
     host,
     options,
     faults: createWordingFaults(host.log),
@@ -65,16 +78,31 @@ export function openSurfaces(
 
   return {
     wordMessage: makeMessageWording(parts),
-    forStep: (step, listOptions) =>
-      joinTools(
+    forStep: (step, listOptions) => {
+      const tools = joinTools(
         opened.map((one) =>
           one.surface.forStep(
             buildSurfaceStep(parts, hideOperations(step, one.hidden), listOptions),
             listOptions,
           ),
         ),
-      ),
+      );
+
+      // Nothing outside the agent's own loop keeps a list as its transcript opened.
+      return listOptions?.list === 'fixed' ? foldCatalogs(tools) : tools;
+    },
   };
+}
+
+function collectTriggered(
+  host: Pick<WordsHost, 'findOperation'>,
+  startsLoaded: StartsLoaded,
+): readonly string[] {
+  return startsLoaded === 'all'
+    ? []
+    : startsLoaded.filter((operation) =>
+        hasTriggerField(host.findOperation(operation)?.input ?? {}),
+      );
 }
 
 function joinTools(joined: readonly ToolSurface[]): ToolSurface {
@@ -119,7 +147,7 @@ function joinTools(joined: readonly ToolSurface[]): ToolSurface {
 }
 
 function buildSurfaceStep(
-  parts: SurfaceParts,
+  parts: OfferingParts,
   step: ToolStep,
   options: ToolListOptions | undefined,
 ): SurfaceStep {
@@ -128,7 +156,14 @@ function buildSurfaceStep(
   return {
     thread: step.thread,
     stopped: step.stopped,
-    listOperations: step.capability.listOffered,
+    listOperations: async (wired) => {
+      const offered = await step.capability.listOffered(wired);
+
+      return offered.map((listing) => ({
+        listing,
+        startsLoaded: isStartingLoaded(parts.startsLoaded, listing),
+      }));
+    },
     readOffered: (wired) => readOffered(parts, step, wired),
     findListing: (name) => parts.tools.findTool(step.capability, name),
     readInstructions: (use, named) =>
@@ -141,5 +176,16 @@ function buildSurfaceStep(
         })),
       ),
     runToolUse: (use, runOptions) => run(parts, step, use, runOptions),
+  };
+}
+
+function foldCatalogs(tools: ToolSurface): ToolSurface {
+  return {
+    ...tools,
+    readTools: async (asked) => {
+      const list = await tools.readTools(asked);
+
+      return { ...list, loaded: list.loaded.map((tool) => foldCatalog(tool)) };
+    },
   };
 }

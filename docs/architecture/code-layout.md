@@ -197,7 +197,18 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 - I/O, the clock and `process` in `modules/` and `libs/`, and the clock, `fetch` and a subprocess in
   `apps/` outside an entry point;
 - a module-level `let`, `var`, `Map` or `Set`, or a `*-schema.ts` file, in a lib's product code;
-- the word v1 in an identifier, a string or a comment of product code outside `migration/`.
+- the word v1 in an identifier, a string or a comment of product code outside `migration/`;
+- a string that is another package's operation, event kind or subject type, such as `'tasks.task'`,
+  or the start of its event kinds, such as `'tasks.'`, in product code whose `package.json` doesn't
+  list that package under `dependencies`. The rule, `nixie/declared-names`, reads the names from the
+  code of the packages under `modules/`. A name inside a longer text passes, and so does a feature's
+  bare name, such as `'tasks'`, so check for that in review.
+
+The web client is one package, so for `nixie/declared-names` each folder under
+`apps/web/src/features/` stands for the package of the same name under `modules/`, and takes its
+dependencies. Every file of the client may name what the core packages declare. The rule also
+refuses a link to a page that another folder under `features/` declares. The rule leaves out the
+distributions, `migration/` and `verify/`, which wire or drive a whole nixie.
 
 Find each exception to a lint rule, with its reason and the change that removes it, in the lint
 config for a whole file, or in a disable comment above a single line.

@@ -1,5 +1,6 @@
 import invariant from 'tiny-invariant';
 import { TOOL_SEARCH_NAME } from '../../constants.ts';
+import type { ToolSpec } from '../../types.ts';
 import { LOOP_KINDS } from '../constants.ts';
 import { readNewestOpening } from '../state/read-newest-opening.ts';
 import type { OpeningReason } from '../state/types.ts';
@@ -134,7 +135,11 @@ async function readOpeningDefinitions(run: StepRun, canLoadTools: boolean): Prom
     return now;
   }
 
-  const loaded = kept.tools.filter((tool) => !last.carried.includes(tool.name));
+  // What a tool can call is of now, as the groups are, because a change of it alone never opens a
+  // transcript that would bring it.
+  const loaded = kept.tools
+    .filter((tool) => !last.carried.includes(tool.name))
+    .map((tool) => pickCurrentCatalog(tool, now.loaded));
 
   const held = new Set([...loaded, ...now.carried].map((tool) => tool.name));
 
@@ -149,4 +154,16 @@ async function readOpeningDefinitions(run: StepRun, canLoadTools: boolean): Prom
       waiting: group.waiting.filter((name) => !held.has(name)),
     })),
   };
+}
+
+function pickCurrentCatalog(kept: ToolSpec, now: readonly ToolSpec[]): ToolSpec {
+  const catalog = now.find((tool) => tool.name === kept.name)?.catalog;
+
+  const form = {
+    name: kept.name,
+    description: kept.description,
+    inputSchema: kept.inputSchema,
+  };
+
+  return catalog === undefined ? form : { ...form, catalog };
 }
