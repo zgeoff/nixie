@@ -10,6 +10,9 @@ export interface BurstGathererOptions<Reader, Event> {
 export interface BurstGatherer<Reader, Event> {
   readonly add: (reader: Reader, event: Event) => void;
 
+  // Drops the read still to come through the reader, once another read follows its last event.
+  readonly remove: (reader: Reader) => void;
+
   // drops the reads still to come
   readonly stop: () => void;
 }
@@ -17,7 +20,7 @@ export interface BurstGatherer<Reader, Event> {
 // A burst ends once no event came for this long.
 export const burstQuietMs = 200;
 
-// A burst that goes on reads after this long, and again after its end.
+// A burst that goes on reads each time this long has passed, and once more after its end.
 export const burstLongestMs = 1000;
 
 // Reads through each reader once for a burst of events, after the last of them, so one forget that
@@ -57,6 +60,9 @@ export function createBurstGatherer<Reader, Event>(
       timers.stopQuiet?.();
       timers.stopQuiet = options.startTimer(flush, burstQuietMs);
       timers.stopLongest ??= options.startTimer(flush, burstLongestMs);
+    },
+    remove: (reader) => {
+      latest.delete(reader);
     },
     stop: () => {
       stopTimers();

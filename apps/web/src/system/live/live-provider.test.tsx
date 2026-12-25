@@ -258,7 +258,8 @@ test('it reads each watched list, and each name that comes from one, once for a 
     });
   }
 
-  // An event that no burst holds back, so its read says that the page has heard the whole burst.
+  // An event that no burst holds back. Its read says that the page has heard the whole burst, and
+  // stands for the read of the places after it.
   streams.opened[0]?.push({
     kind: 'event',
     event: buildMockWireEvent({ eventKind: 'shed.opened' }),
@@ -274,17 +275,13 @@ test('it reads each watched list, and each name that comes from one, once for a 
 
   await rendered.findByText('the bed 2');
 
-  await waitFor(() => {
-    expect(stub.calls).toHaveLength(5);
-  });
-
   expect({
     duringBurst,
     afterBurst: stub.calls.slice(3).map((call) => call.operation),
     names: names.length,
   }).toStrictEqual({
     duringBurst: ['places.list'],
-    afterBurst: ['files.list', 'places.list'],
+    afterBurst: ['files.list'],
     names: 2,
   });
 });

@@ -47,6 +47,17 @@ test('it reads while a long burst goes on, and once more after its last event', 
   ]);
 });
 
+test('it skips a reader that something else read since its last event', () => {
+  const ctx = setupTest();
+
+  ctx.gatherer.add('files', 1);
+  ctx.gatherer.add('notes', 1);
+  ctx.gatherer.remove('files');
+  ctx.timer.advance(burstLongestMs);
+
+  expect(ctx.reads).toStrictEqual([{ reader: 'notes', event: 1, atMs: burstQuietMs }]);
+});
+
 test('it reads nothing after it stops, and leaves no timer', () => {
   const ctx = setupTest();
 

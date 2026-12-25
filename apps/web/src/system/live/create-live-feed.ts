@@ -159,6 +159,9 @@ export function createLiveFeed(options: LiveFeedOptions): LiveFeed {
 
   const handleEvent = (reader: LiveReader, event: WireEvent): void => {
     if (event.eventKind !== ERASED_EVENT_KIND || reader.dropErased === undefined) {
+      // This read follows each erase so far, so none of them needs one of its own.
+      eraseGatherer.remove(reader);
+
       startRead(reader, event, lateReaders.has(reader));
 
       return;

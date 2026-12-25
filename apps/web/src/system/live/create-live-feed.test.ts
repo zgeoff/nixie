@@ -812,6 +812,42 @@ test('it reads once after the last of a burst of erases, and drops what each one
   });
 });
 
+test('it reads once when another event follows an erase, as a forget that ends does', async () => {
+  const ctx = setupTest();
+  const read = mock<(seq: number | null) => Promise<boolean>>(() => Promise.resolve(true));
+
+  ctx.feed.addReader({
+    operation: 'kernel.result',
+    shouldRead: () => true,
+    dropErased: () => {},
+    read: (event) => read(event?.seq ?? null),
+  });
+
+  ctx.holdOpen();
+
+  await waitFor(() => {
+    expect(ctx.streams.opened).toHaveLength(1);
+  });
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ seq: 1, eventKind: 'events.erased' }),
+  });
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ seq: 2, eventKind: 'kernel.action-settled' }),
+  });
+
+  await waitFor(() => {
+    expect(read).toHaveBeenCalledWith(2);
+  });
+
+  ctx.timer.advance(burstQuietMs);
+
+  expect(read.mock.calls).toStrictEqual([[2]]);
+});
+
 test('it stays late through an erase that comes while the page catches up, until the read that follows it', async () => {
   const ctx = setupTest(false);
   const reads: PromiseWithResolvers<boolean>[] = [];
