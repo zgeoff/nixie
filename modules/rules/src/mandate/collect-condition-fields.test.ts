@@ -42,5 +42,9 @@ test('it shows a mark in a condition that would turn the text around it', () => 
     { label: 'Rule', noteBy: 'nixie' },
   );
 
-  expect(fields).toContainEqual({ label: 'Rule condition', value: '`args.to` is "aU+202Eb"' });
+  expect(fields).toStrictEqual([
+    { label: 'Rule condition', value: '`args.to` is "aU+202Eb"' },
+    { label: 'Rule condition as written', value: 'args.to == "aU+202Eb"' },
+    { label: 'Rule note by nixie', value: 'one address' },
+  ]);
 });
