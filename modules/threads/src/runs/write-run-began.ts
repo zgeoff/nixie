@@ -2,6 +2,7 @@ import type { WriteTx } from '@heynixie/kernel';
 import { THREAD_KINDS, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import { readOwnThread } from '../thread/read-own-thread.ts';
 import type { NewRun, ThreadsScope } from '../types.ts';
+import { canUseOperation } from './can-use-operation.ts';
 import { findMaxActionsIssue } from './find-max-actions-issue.ts';
 import { pickAllowed } from './pick-allowed.ts';
 import type { OperationsFor } from './pick-allowed.ts';
@@ -56,7 +57,16 @@ export async function writeRunBegan(
   const isLimited = Object.keys(maxActions).length > 0;
 
   if (isLimited) {
-    const issue = findMaxActionsIssue(maxActions);
+    const installed = tx.wired.readInstalled().operations;
+
+    const allowed = {
+      operations: run.operations ?? most.operations,
+      onlyUses: [...most.onlyUses, ...(run.onlyUses ?? [])],
+    };
+
+    const issue = findMaxActionsIssue(maxActions, (operation) =>
+      installed.some((entry) => entry.operation === operation && canUseOperation(allowed, entry)),
+    );
 
     if (issue !== null) {
       throw new Error(`the run on ${threadID} can't begin: ${issue}`);
