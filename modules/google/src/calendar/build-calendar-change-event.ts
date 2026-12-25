@@ -129,7 +129,10 @@ export function buildCalendarChangeEvent(deps: ServiceDeps) {
         }
 
         if (isAsAsked(event, plan)) {
-          return { kind: 'end', end: toChangedEvent(event, true) };
+          throw new SendRefusedError(
+            'The event already stands as you asked, so nixie changed nothing and emailed nobody.',
+            { changed: 'nothing' },
+          );
         }
 
         const sendUpdates = checkReached(event, plan.addGuests, line);
@@ -291,7 +294,11 @@ function formatChange(before: string, after: string): string {
 function isAsAsked(event: CalendarEvent, plan: EventChangePlan): boolean {
   const guests = new Set<string | null>(event.guests.map((guest) => guest.address));
 
+  // A guest that Google left out of the list may still be on it.
+  const isGuestUnsure = plan.removeGuests.length > 0 && event.isGuestLeftOut;
+
   return (
+    !isGuestUnsure &&
     (plan.title ?? event.title) === event.title &&
     isSameTime(plan.start ?? event.start, event.start) &&
     isSameTime(plan.end ?? event.end, event.end) &&

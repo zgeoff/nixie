@@ -216,9 +216,35 @@ test.each([
   const eventID = await ctx.showEvent({ attendees: [{ email: 'sam@example.org' }] });
   const changed = await ctx.change({ eventID, ...row.input });
 
-  expect(changed).toMatchObject({ kind: 'done', value: { eventID } });
+  expect(changed).toMatchObject({
+    kind: 'sent',
+    outcome: { kind: 'failed', reason: expect.stringContaining('already stands as you asked') },
+  });
+
   expect(ctx.listWrites()).toStrictEqual([]);
   expect(ctx.calendar.emails).toStrictEqual([]);
+});
+
+test('it does not take a guest for gone when Google leaves some out of the event', async () => {
+  const ctx = await setupTest();
+
+  const eventID = await ctx.showEvent({
+    attendees: [{ email: 'sam@example.org' }, { email: 'lee@example.org' }],
+  });
+
+  ctx.calendar.change(ctx.address, 'pears', {
+    attendees: [{ email: 'sam@example.org' }],
+    hiddenGuests: ['lee@example.org'],
+  });
+
+  const changed = await ctx.change({ eventID, removeGuests: ['lee@example.org'] });
+
+  expect(changed).toMatchObject({
+    kind: 'sent',
+    outcome: { kind: 'failed', reason: expect.not.stringContaining('already stands') },
+  });
+
+  expect(ctx.listWrites()).toStrictEqual([]);
 });
 
 test.each([
