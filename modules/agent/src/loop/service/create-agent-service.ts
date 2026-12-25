@@ -220,7 +220,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
             loop.readPort(tx.wired, async (ltx) => {
               const records = await readRecordsSinceAnswer(ltx, options.watchedThreadID);
 
-              return pickTurnsReport(records);
+              return pickTurnsReport(records, settings.unansweredLimit);
             }),
           ),
         wordForUser: (wired, message, threadID) =>

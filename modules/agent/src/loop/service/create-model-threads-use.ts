@@ -61,6 +61,7 @@ export function createModelThreadsUse<S extends Scope>(
     lookAgain: running.lookAgain,
     readWaiting: running.readWaiting,
     countWaits: running.countWaits,
+    stopEndlessWaits: running.stopEndlessWaits,
     readAllowed: running.readAllowed,
     readRecord: running.readRecord,
     forgetMessage: running.forgetMessage,
