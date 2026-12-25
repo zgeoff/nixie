@@ -4,6 +4,7 @@ export { conversationModule } from '../features/conversation/conversation-module
 export { devicesModule } from '../features/devices/devices-module.ts';
 export { filesModule } from '../features/files/files-module.tsx';
 export { healthModule } from '../features/health/health-module.ts';
+export { imagesModule } from '../features/images/images-module.tsx';
 export { instructionsModule } from '../features/instructions/instructions-module.tsx';
 export { memoryModule } from '../features/memory/memory-module.tsx';
 export { modelsModule } from '../features/models/models-module.ts';
