@@ -510,6 +510,14 @@ test.each([
   ['an export followed by another argument', ['export', '--to', 'log.db', 'now']],
   ['a restore that names no folder', ['restore', '--yes']],
   ['a restore with a flag it does not read', ['restore', '--from', 'saved', '--force']],
+  ['rules followed by nothing', ['rules']],
+  ['rules followed by a word it does not know', ['rules', 'grow']],
+  ['a listing followed by another argument', ['rules', 'list', 'now']],
+  ['an approval that names no card', ['proposals', 'approve']],
+  ['an approval with a reason', ['proposals', 'approve', 'qst_beans', '--reason', 'Yes.']],
+  ['a rejection with an empty reason', ['proposals', 'reject', 'qst_beans', '--reason', '']],
+  ['an end that names no mandate', ['mandates', 'end']],
+  ['an approval of a mandate', ['mandates', 'approve', 'man_beans']],
 ])('it refuses %s with the usage line and exit code 2', async (_name, argv) => {
   const ctx = setupTest();
 
@@ -768,16 +776,40 @@ test('it refuses an operator code as not-running when a crashed nixie left its s
   });
 });
 
-test('it names backup, restore, export and health with their flags in the usage line', async () => {
+test('it names each command with its flags in the usage line', async () => {
   const ctx = setupTest();
 
   await ctx.run([]);
 
   expect(ctx.lines).toStrictEqual([
     expect.stringMatching(
-      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie stage-backup \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie health \[--live\], /u,
+      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie stage-backup \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie health \[--live\] \| nixie rules list \| nixie proposals list \| nixie proposals approve <id> \| nixie proposals reject <id> \[--reason <text>\] \| nixie mandates list \| nixie mandates end <id>, /u,
     ),
   ]);
+});
+
+test('it prints the rules, the cards and the mandates of a running nixie', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+  await ctx.startRunning();
+
+  const codes = [
+    await ctx.run(['rules', 'list']),
+    await ctx.run(['proposals', 'list']),
+    await ctx.run(['mandates', 'list']),
+    await ctx.run(['proposals', 'approve', 'qst_none']),
+  ];
+
+  expect({ codes, lines: ctx.lines.slice(1) }).toStrictEqual({
+    codes: [0, 0, 0, 1],
+    lines: [
+      expect.stringMatching(/^\[\{.*"name":"allow-host-approvals".*\}\]$/u),
+      '[]',
+      '[]',
+      'refused unknown: no card that waits has the ID qst_none; list them with nixie proposals list',
+    ],
+  });
 });
 
 test('it backs up a running nixie through its host, which says how long the copy took', async () => {
@@ -2777,7 +2809,7 @@ test.each([[['health', '--now']], [['health', '--live', '--live']]])(
 
     expect({ code, lines: ctx.lines }).toStrictEqual({
       code: 2,
-      lines: [expect.stringMatching(/^usage: .* \| nixie health \[--live\], with /u)],
+      lines: [expect.stringMatching(/^usage: .* \| nixie health \[--live\] \| .*, with /u)],
     });
   },
 );

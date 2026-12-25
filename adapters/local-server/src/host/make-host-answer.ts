@@ -64,6 +64,15 @@ export function makeHostAnswer(
 
         return exportLog(call.input.path);
       }),
+      act: implementer.act.handler((call) => {
+        const act = requireCommands(call.errors).act;
+
+        if (act === undefined) {
+          throw call.errors.UNSUPPORTED();
+        }
+
+        return act(call.input);
+      }),
     }),
     {
       interceptors: [
