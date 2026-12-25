@@ -221,5 +221,24 @@ export function buildNixieStarterRules(actors: Actors, solverHost: string): read
       impact: { destinations: 'none' },
       note: 'Changing what your screens show never asks.',
     },
+    {
+      name: 'allow-text-forget',
+      ruling: 'allow',
+      effects: ['texts.forget'],
+      impact: { destinations: 'none' },
+      note: 'Forgetting a text that came in, such as a used code, never asks.',
+    },
+    {
+      name: 'allow-sends-to-known',
+      ruling: 'allow',
+      effects: ['texts.send'],
+      impact: {
+        destinations: [
+          { kind: 'address', in: ['@known', '@owner'] },
+          { kind: 'phone-number', in: ['@known', '@owner'] },
+        ],
+      },
+      note: 'A send goes at once when you know everyone it goes to. Any other asks, a reply included.',
+    },
   ];
 }
