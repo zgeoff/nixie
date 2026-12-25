@@ -7,7 +7,8 @@ watering only the dry beds. You see each code run and each action of a script on
 and your rules decide each one.
 
 This page is mostly about code runs, which are the feature `code`. They come from v1 and are built.
-Fetched pages wait, as an input, for the feature that owns them. What is marked `NEW` isn't built.
+A code run can't take a fetched page as an input until the feature that owns fetched pages offers
+it. What is marked `NEW` isn't built.
 
 Scripts are built, and nothing of them is left to port, because v1 has none.
 [Scripts](../../architecture/scripts.md) says how they work.
@@ -345,11 +346,11 @@ feature handles scripts by itself.
 
 ## How it's built
 
-Everything on this page is built, except the input that waits for another feature: pass `pages`,
+Everything on this page is built except one input, which waits for another feature. Pass `pages`
 once web search and fetch has `readPageText`.
 
-The tests of the code feature cover pages through a port of their own. With that step, add tests on
-the wired app: a page that the asker may read reaches the program, and one that it may not read is
+The tests of the code feature cover pages through a port of their own. With that step, test on the
+wired app that a page the asker may read reaches the program, and that one the asker may not read is
 refused.
 
 Extend the `code` map of `bun verify` with these journeys:

@@ -309,7 +309,7 @@ test('it cuts a time to 24 hours', async () => {
   });
 });
 
-test('it deletes every copy as it stops, and keeps the ones it makes later', async () => {
+test('it deletes every copy as it stops, and keeps none of the next request', async () => {
   const ctx = await setupTest();
 
   await ctx.write('gate');
@@ -325,17 +325,26 @@ test('it deletes every copy as it stops, and keeps the ones it makes later', asy
 
   const list = await ctx.list();
 
-  const held = [...ctx.outside.held.keys()];
-
-  await ctx.keep('always');
-  await ctx.send('fourth', 'four');
-
-  expect({ dropped, list, held, later: [...ctx.outside.held.keys()] }).toStrictEqual({
+  expect({ dropped, list, held: [...ctx.outside.held.keys()] }).toStrictEqual({
     dropped: expect.toContainEntry(['value', { isOn: false, untilMs: null }]),
     list: [],
     held: [],
-    later: ['fourth'],
   });
+});
+
+test('it keeps new copies once you turn them on again after you deleted the old ones', async () => {
+  const ctx = await setupTest();
+
+  await ctx.write('gate');
+  await ctx.keep('always');
+  await ctx.send('first', 'one');
+  await ctx.drop();
+  await ctx.keep('always');
+  await ctx.send('second', 'two');
+
+  await waitForQuiet();
+
+  expect([...ctx.outside.held.keys()]).toStrictEqual(['second']);
 });
 
 test('it deletes the copies that an earlier stop left', async () => {
@@ -444,15 +453,16 @@ test('it removes the file of a copy you deleted as it was written, after a crash
   expect({ before, after: ctx.outside.held.size }).toStrictEqual({ before: 1, after: 0 });
 });
 
-test.each([24, 'always'] as const)(
-  'it refuses to delete the copies while it keeps them for %p',
-  async (forHours) => {
-    const ctx = await setupTest();
-    const refused = await ctx.act('models.keep-copies', { forHours, drop: true });
+test.each([
+  { forHours: 24, drop: true },
+  { forHours: 'always', drop: true },
+  { forHours: 24, drop: false },
+] as const)('it refuses drop: $drop as it turns copies on with $forHours', async (input) => {
+  const ctx = await setupTest();
+  const refused = await ctx.act('models.keep-copies', input);
 
-    expect(refused).toMatchObject({ kind: 'invalid', issues: [{ path: ['drop'] }] });
-  },
-);
+  expect(refused).toMatchObject({ kind: 'invalid', issues: [{ path: ['drop'] }] });
+});
 
 test('it holds off across a restart until the user turns copies on', async () => {
   const ctx = await setupTest();

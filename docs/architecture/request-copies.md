@@ -37,7 +37,7 @@ A copy holds the request's body and none of its headers, so it never holds the k
 request. Every secret nixie knows is cut out of the body before the bytes are sealed. Each copy has
 a key of its own, which only its record holds. A forget erases the key and leaves the rest of the
 record, so the bytes can't be opened from then on, even before they are removed. The worker below
-erases the key of each other copy that it removes. An export of the log leaves the key out.
+erases the key of every other copy that it removes. An export of the log leaves the key out.
 
 ## Writing a copy
 
@@ -59,14 +59,14 @@ forget does too. It wakes on each forget. It removes the oldest copies past the 
 that the distribution sets. What is left of a record goes only after its bytes do, so the worker
 tries again when it can't remove them.
 
-The user can also delete every copy as they stop nixie from keeping them. All of the copies are
-dropped in one transaction, so nixie opens none of them from then on, and the worker wakes to remove
-them. A copy whose bytes are still being written is dropped too. Whoever writes those bytes then
-removes them, because the worker could look for them too early.
+The user can also delete every copy, which leaves copying off. All of the copies are dropped in one
+transaction, so nixie opens none of them from then on, and the worker wakes to remove them. A copy
+whose bytes are still being written is dropped too. Whoever writes those bytes then removes them,
+because the worker could look for them too early.
 
 A restored store is the exception. Until the user lets it go on, the original nixie may still run
 and use the same folder. The worker then ages out no copy, and removes only the records of copies
-that aren't there. It still removes a copy that the user forgets something from.
+that aren't there. It still removes a copy that the user deletes, or forgets something from.
 
 ## Reading a copy
 

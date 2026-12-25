@@ -241,7 +241,7 @@ model: {
   efforts: Effort[];
   prices?: Rates & { longPrompt?: Rates & { overTokens: number } };
   pictures?: { count; bytes } | null; // null for a model that sees none
-  canLoadTools?: boolean; // true when left out: it can load a tool in mid-conversation
+  canLoadTools?: boolean; // false for one that can't load a tool in mid-conversation
 }
 
 // Dollars for a million tokens. A cache rate left out counts as the input rate.
@@ -304,11 +304,11 @@ are NEW:
   is set. Both go when you change the model, because they belong to it.
 - **The window** for the conversation and for tasks, beside the choice. It shows the model's own
   window as the most you can set.
-- **Copies of requests.** A switch for a day, for always or off, with when it ends. Turning copies
-  off leaves the ones there are. Another button deletes them all, also while copies are off, and
-  turns copies off when they are on. The page asks before it deletes them, because you can't get
-  them back. It says that a copy holds everything the model was sent. It shows only when `copies`
-  isn't `null`. You open the copies themselves from the conversation, so this page lists none.
+- **Copies of requests.** A switch for a day, for always or off, with when it ends. Another button
+  deletes them all, also while copies are off, and turns copies off when they are on. The page asks
+  before it deletes them, because you can't get them back. It says that a copy holds everything the
+  model was sent. It shows only when `copies` isn't `null`. You open the copies themselves from the
+  conversation, so this page lists none.
 
 ### What nixie keeps
 

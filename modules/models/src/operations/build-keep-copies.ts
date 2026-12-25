@@ -24,9 +24,9 @@ const keepInput = z
         'Whether to delete every copy there is as nixie stops. Left out, they stay until they are too old or too many.',
       ),
   })
-  .refine((input) => input.drop !== true || input.forHours === null, {
+  .refine((input) => input.drop === undefined || input.forHours === null, {
     path: ['drop'],
-    error: 'delete the copies only as nixie stops, with null for forHours',
+    error: 'give drop only with null for forHours',
   });
 
 const keepOutput = z.strictObject({ isOn: z.boolean(), untilMs: field.time().nullable() });
