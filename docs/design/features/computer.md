@@ -516,12 +516,12 @@ interface BrowserView {
   readonly desktop: SubjectRef; // for uses and the lane
   readonly picture: FileRef | null;
 
-  // Each control, so a card can mark the one that an act presses. A point is null out of view. form
-  // is the place of its form in the page or frame, and -1 in none, so a fill stays in one form.
+  // Each control, so a card can mark the one that an act presses, and a fill stays in its form.
   readonly controls: readonly {
     control: string;
-    form: number;
-    point: { x: number; y: number } | null;
+    depth: number; // as for a field
+    form: number; // the place of its form in that page or frame, or -1 in none
+    point: { x: number; y: number } | null; // null out of view
   }[];
 
   // Each field a password or a card could go in, picked by the guest. The assistant picks none.
@@ -652,8 +652,8 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
 
 The sandbox service, the proxies, the tunnel, the live connection, the page checks, the feature, its
 guest, its page with the banner, and the solver are built. The [vault](vault.md) has
-[its ports](#what-other-features-get). The step left is to hand theirs to the [wallet](wallet.md),
-the places page and notifications.
+[its ports](#what-other-features-get). The step left is to hand the [wallet](wallet.md), the places
+page and notifications their ports.
 
 `computer_locale`, `computer_idle_hand_back_minutes`, `computer_handover_expiry_minutes` and the two
 settings of the solver keep v1's meaning, and stand in the [settings file](deployment.md).

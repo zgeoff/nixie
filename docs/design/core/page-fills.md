@@ -168,11 +168,11 @@ each does to the key of a locked secret is in
 ## Not built yet
 
 The secrets service's half of a fill is built: the checks, the opening, the report and the release
-of each value. [The computer](../features/computer.md) drives the browser and asks `pageChecks`.
-These parts are not built:
+of each value. [The computer](../features/computer.md) drives the browser and asks `pageChecks`. The
+[vault](../features/vault.md) keeps the cards, and fills a page to sign in, sign up and change a
+password. These parts are not built:
 
-- No [wallet](../features/wallet.md) pays with a card. The [vault](../features/vault.md) keeps the
-  cards, and fills a page to sign in, sign up and change a password.
+- No [wallet](../features/wallet.md) pays with a card.
 - A test types a card into a frame of a real Chrome tab. Another types a locked password that nixie
   made, and a third searches the store and the log for a locked password after a fill. No test
   searches every error.

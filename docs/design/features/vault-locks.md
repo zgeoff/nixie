@@ -224,11 +224,9 @@ types nothing, and the card asks for your passkey again.
   half. The salt is the one that the earlier nixie used with the recovery code.
 - It takes the copy of the private half for each passkey that came along, under the passkey's ID, so
   that passkey still opens your locked entries. The passkeys come in first, as
-  [the import from v1](import-from-v1.md) says. A copy that can't be read stays out, because the
-  recovery code still opens the lock.
-- A locked card of v1 stays out. v1 sealed its number, expiry and code as one value, and nixie can't
-  split it without your passkey. The import refuses, names the card, and says to unlock it in the
-  earlier nixie first.
+  [the import from v1](import-from-v1.md) says.
+- It refuses a locked card of v1, names the card, and says to unlock it in the earlier nixie first.
+  v1 sealed the number, expiry and code as one value, and nixie can't split it without your passkey.
 - It refuses a lock with no recovery copy, a secret with no key, and a public key that `set-up-lock`
   would refuse. It names the secret's label, and says to unlock it in the earlier nixie first.
 - A passkey without a copy opens nothing yet, such as one that you add at a new address. You give it
