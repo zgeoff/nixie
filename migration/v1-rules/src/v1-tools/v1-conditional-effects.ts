@@ -6,4 +6,12 @@ export const V1_CONDITIONAL_EFFECTS: ReadonlyMap<string, readonly string[]> = ne
 
   // a define that hands the task the self-note tools
   ['task.define', ['policy_widen']],
+
+  // a page whose data sources nixie then read
+  ['device.layout_restore', ['fetch']],
+  ['device.region', ['fetch']],
+  ['widget.publish', ['fetch']],
+
+  // a preview that kept its picture
+  ['device.preview', ['write']],
 ]);

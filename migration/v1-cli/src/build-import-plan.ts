@@ -1,5 +1,7 @@
+import { createStoreStorage } from '@heynixie/files';
 import { NIXIE_ROLES, buildListedNixie, buildNixie } from '@heynixie/nixie';
 import type { Actors, Nixie, NixieHostDeps } from '@heynixie/nixie';
+import type { Store } from '@heynixie/storage';
 import { openRootKeyRing, openSqliteStore } from '@heynixie/store-sqlite';
 import { v1Code } from '@heynixie/v1-code';
 import { v1Conversation } from '@heynixie/v1-conversation';
@@ -14,6 +16,7 @@ import { v1Models } from '@heynixie/v1-models';
 import { v1Notebook } from '@heynixie/v1-notebook';
 import { v1Reminders } from '@heynixie/v1-reminders';
 import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, v1Rules } from '@heynixie/v1-rules';
+import { v1Screens } from '@heynixie/v1-screens';
 import { v1Spending } from '@heynixie/v1-spending';
 import { v1Tasks } from '@heynixie/v1-tasks';
 import type { V1TasksOptions } from '@heynixie/v1-tasks';
@@ -27,6 +30,9 @@ type CarriedTask = Parameters<V1TasksOptions['carryTask']>[0];
 
 interface PlanState {
   homeZone: string;
+
+  // the new store, which holds the imported files too
+  store: Store | null;
   built: { readonly actors: Actors; readonly nixie: Nixie } | null;
 
   // What the task or the repeating reminder that the conversion sets next carries over, which the
@@ -43,7 +49,14 @@ interface PlanState {
 export type ImportPlanDeps = Pick<NixieHostDeps, 'clock' | 'ids'>;
 
 export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
-  const state: PlanState = { homeZone: 'UTC', built: null, carriedTask: null, taskIDs: new Map() };
+  const state: PlanState = {
+    homeZone: 'UTC',
+    store: null,
+    built: null,
+    carriedTask: null,
+    taskIDs: new Map(),
+  };
+
   const readActors = () => state.built?.actors ?? null;
 
   const target = createKernelTarget({
@@ -52,7 +65,13 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
 
       return opened.kind === 'opened' ? opened : { kind: 'refused', detail: opened.detail };
     },
-    openStore: openTargetStore,
+    openStore: async (path) => {
+      const opened = await openTargetStore(path);
+
+      state.store = opened.kind === 'opened' ? opened.store : null;
+
+      return opened;
+    },
     clock: deps.clock,
     ids: deps.ids,
     roles: NIXIE_ROLES,
@@ -64,6 +83,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
     build: (actors) => {
       const nixie = buildNixie(actors, {
         homeZone: state.homeZone,
+        ...(state.store === null ? {} : { fileStorage: createStoreStorage(state.store) }),
         clock: deps.clock,
         ids: deps.ids,
 
@@ -133,6 +153,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
 
         // after the code runs, whose files some images came from
         v1Images(),
+        v1Screens({ sourceDir: settings.sourceDir }),
       ];
     },
   };

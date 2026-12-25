@@ -3,6 +3,18 @@
 // every one, and a hold takes it on any one, so the import never lets more through than v1 did.
 export const V1_TOOL_EFFECTS: ReadonlyMap<string, readonly string[]> = new Map([
   ['code.run', ['code_run']],
+  ['device.add_package', ['install_package']],
+  ['device.layout', ['write']],
+  ['device.layout_remove', ['delete']],
+  ['device.layout_restore', ['write', 'fetch']],
+  ['device.layout_save', ['write']],
+  ['device.list', ['read']],
+  ['device.list_layouts', ['read']],
+  ['device.preview', ['read', 'write']],
+  ['device.read', ['read']],
+  ['device.region', ['write', 'fetch']],
+  ['device.set_idle', ['write']],
+  ['device.show', ['write']],
   ['file.send', ['write']],
 
   // a draw that sends a photo of the user's adds send
@@ -61,4 +73,14 @@ export const V1_TOOL_EFFECTS: ReadonlyMap<string, readonly string[]> = new Map([
   ['task.start', ['write']],
   ['task.undefine', ['schedule']],
   ['time.now', ['read']],
+  ['widget.edit', ['write']],
+  ['widget.instantiate', ['write']],
+  ['widget.list', ['read']],
+  ['widget.preview', ['read']],
+  ['widget.publish', ['write', 'fetch']],
+  ['widget.read', ['read']],
+  ['widget.retire', ['write']],
+  ['widget.send', ['write']],
+  ['widget.set_inputs', ['write']],
+  ['widget.write', ['write']],
 ]);

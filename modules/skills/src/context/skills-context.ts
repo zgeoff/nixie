@@ -1,11 +1,11 @@
 import { isListed } from '../lists/is-listed.ts';
-import type { CatalogBlock, ListedCatalogQuery, ListedSkill } from '../types.ts';
+import type { AnySkill, CatalogBlock, ListedCatalogQuery } from '../types.ts';
 import { buildShownCatalog } from './build-shown-catalog.ts';
 import { renderListedSkillCatalog } from './render-listed-skill-catalog.ts';
 
 export interface SkillsContextOptions {
   // the skills in force, from the committed state
-  readonly list: () => readonly ListedSkill[];
+  readonly list: () => readonly AnySkill[];
 }
 
 // The model loop's context reader for the skill catalog. It gives a thread's model the catalog once,
@@ -44,7 +44,7 @@ function collectCatalogBlocks(
         {
           title: 'Skills',
           text: catalog,
-          sources: skills.map((skill) => skill.item),
+          sources: skills.flatMap((skill) => skill.item ?? []),
           shownItems: [shownItem],
         },
       ];
@@ -53,7 +53,7 @@ function collectCatalogBlocks(
 // The names of a thread's own list that no skill has any more, once each, in name order.
 function collectMissingNames(
   listed: ListedCatalogQuery['listed'],
-  skills: readonly ListedSkill[],
+  skills: readonly AnySkill[],
 ): readonly string[] {
   if (listed === null || listed === 'all') {
     return [];

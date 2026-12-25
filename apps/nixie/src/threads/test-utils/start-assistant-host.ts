@@ -42,6 +42,7 @@ const ACTORS: Actors = {
   host: { id: 'host', label: 'Host' },
   'sign-in': { id: 'sign-in', label: 'Sign-in' },
   reader: { id: 'reader', label: 'Reader' },
+  screen: { id: 'screen', label: 'Screen' },
 };
 
 const TRANSCRIPT = z.array(z.looseObject({ text: z.string().nullable() }));

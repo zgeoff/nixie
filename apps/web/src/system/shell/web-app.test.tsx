@@ -15,6 +15,10 @@ import { startPlatformTimer } from '../utils/start-platform-timer.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { WebApp } from './web-app.tsx';
 
+interface SignpostProps {
+  readonly onSignedOut: () => void;
+}
+
 function setupTest() {
   const clock = { nowMs: 1_800_000_000_000 };
 
@@ -47,6 +51,8 @@ function setupTest() {
     nav: [
       { label: 'Garden', to: '/garden' },
 
+      { label: 'Meadow', to: '/meadow' },
+
       // the test's browser keeps no address, so a link stands for the one that a service sent you to
       { label: 'Return', to: '/sign-in/finish' },
     ],
@@ -61,7 +67,21 @@ function setupTest() {
           </label>
         ),
       }),
+      createRoute({
+        getParentRoute: () => root,
+        path: '/meadow',
+        component: () => <p>Meadow over the whole window</p>,
+      }),
     ],
+    fullWindow: ['/meadow'],
+    sessionPage: {
+      sessionKind: 'signpost',
+      Page: (props: SignpostProps) => (
+        <button onClick={props.onSignedOut} type="button">
+          The signpost
+        </button>
+      ),
+    },
   };
 
   onTestFinished(() => {
@@ -319,4 +339,38 @@ test('it finishes a sign-in that came back to a locked browser once you open it,
   await rendered.findByRole('textbox', { name: 'What the koi eat' });
 
   expect({ before, returns: ctx.stub.returns }).toStrictEqual({ before: 0, returns: [returned] });
+});
+
+test('it shows a session of another kind its one page, and asks nixie for nothing else', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateSession('session-signpost', 'signpost');
+
+  const rendered = ctx.show();
+
+  const page = await rendered.findByRole('button', { name: 'The signpost' });
+
+  const links = rendered.queryAllByRole('link');
+
+  await ctx.user.click(page);
+
+  const notice = await rendered.findByText('This screen was signed out.');
+
+  expect({ links, calls: ctx.stub.calls, isGone: notice.isConnected }).toStrictEqual({
+    links: [],
+    calls: [],
+    isGone: true,
+  });
+});
+
+test('it shows a page that fills the window with no bar around it', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.show();
+
+  const link = await rendered.findByRole('link', { name: 'Meadow' });
+
+  await ctx.user.click(link);
+  await rendered.findByText('Meadow over the whole window');
+
+  expect(rendered.queryAllByRole('link')).toStrictEqual([]);
 });

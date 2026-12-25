@@ -22,6 +22,9 @@ export interface AppClient {
   readonly sendUpload: (file: File, text: string) => Promise<string>;
 
   readonly readMessageText: (messageID: string) => Promise<string | null>;
+
+  // sends the user's message to the conversation, and returns its ID
+  readonly writeMessage: (text: string) => Promise<string>;
 }
 
 // Every call the harness makes to nixie's API is in this file, so a change of the API changes this
@@ -91,6 +94,11 @@ export async function createAppClient(url: string, code: string): Promise<AppCli
       const [message] = requireDone(read);
 
       return message?.state === 'present' ? message.text : null;
+    },
+    writeMessage: async (text) => {
+      const posted = await client.act('conversation.post', { text });
+
+      return requireDone(posted).messageID;
     },
   };
 }

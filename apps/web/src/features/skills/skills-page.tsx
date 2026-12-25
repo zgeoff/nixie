@@ -11,7 +11,7 @@ import { formatSkillPlace } from './format-skill-place.ts';
 import { formatVersion } from './format-version.ts';
 import { SkillSwitch } from './skill-switch.tsx';
 
-// Every skill, yours and the assistant's, each with its switch, and the form that adds one.
+// Every skill, yours, the assistant's and those that come with nixie, each with its switch, and the form that adds one.
 export function SkillsPage(): ReactNode {
   const nixie = useNixieClient();
   const [isAll, setAll] = useState(false);
@@ -56,10 +56,10 @@ export function SkillsPage(): ReactNode {
       ) : null}
       <ul aria-label="Skills" className={pageStyles.list}>
         {shown.map((skill) => (
-          <li className={pageStyles.row} key={skill.skillID}>
+          <li className={pageStyles.row} key={skill.skillID ?? skill.name}>
             <Link
               className={pageStyles.link}
-              params={{ skillID: skill.skillID }}
+              params={{ skillID: skill.skillID ?? skill.name }}
               to="/skills/$skillID"
             >
               {skill.name}

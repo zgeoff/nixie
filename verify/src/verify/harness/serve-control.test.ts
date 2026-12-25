@@ -22,6 +22,7 @@ function setupTest() {
       throw new Error('the real model answers nixie');
     },
     sendUpload: () => note('sendUpload', { file: 'file-1' }),
+    postMessage: () => note('postMessage', { messageID: 'message-1' }),
     advanceClock: (advance) => note('advanceClock', { minutes: advance.minutes }),
     advanceToTask: () => note('advanceToTask', { dueAt: null }),
     updateSandboxHost: (host) => note('updateSandboxHost', host),

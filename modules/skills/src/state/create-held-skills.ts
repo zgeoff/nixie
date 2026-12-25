@@ -7,15 +7,28 @@ import { skillBodyClearSchema } from '../schema/skill-body-clear-schema.ts';
 import type { SkillBodyClear } from '../schema/skill-body-clear-schema.ts';
 import { skillStateClearSchema } from '../schema/skill-state-clear-schema.ts';
 import { switchedClearSchema } from '../schema/switched-clear-schema.ts';
-import type { ListedSkill, Skill, SkillChange, SkillWithChanges, SkillsOptions } from '../types.ts';
+import type {
+  AnySkill,
+  IncludedSkill,
+  ListedSkill,
+  Skill,
+  SkillChange,
+  SkillToInclude,
+  SkillWithChanges,
+  SkillsOptions,
+} from '../types.ts';
+import { buildIncludedSkills } from './build-included-skills.ts';
 import { parseSkillBody } from './parse-skill-body.ts';
 import { toFileList } from './to-file-list.ts';
 
 export interface HeldSkills {
   readonly projection: MemoryProjection;
 
-  // every skill of both layers, retired ones too
+  // every skill that somebody wrote, retired ones too
   readonly list: () => readonly ListedSkill[];
+
+  // the same skills, and those that features bring
+  readonly listAll: () => readonly AnySkill[];
 
   // the same skills, each with every change of it
   readonly listWithChanges: () => readonly SkillWithChanges[];
@@ -50,13 +63,19 @@ const PREFIX = `${SKILL_SUBJECT_TYPE}-`;
 
 // Each skill's instructions, paths and changes, and the switches, held after each commit and rebuilt by
 // the replay at start. The layer is the first writer's.
-export function createHeldSkills(isOwner: SkillsOptions['isOwner']): HeldSkills {
+export function createHeldSkills(
+  isOwner: SkillsOptions['isOwner'],
+  brought: readonly SkillToInclude[] = [],
+): HeldSkills {
+  const included = buildIncludedSkills(brought);
+
   const held = new Map<string, Held>();
 
   // items whose first version the replay erased before any body arrived
   const unheld = new Map<string, Unheld>();
 
-  // the last press for each skill, by its ID; a skill with none is on
+  // The last press for each skill, by its ID or the name of one that a feature brings. With none, a
+  // written skill is on, and one that a feature brings is off.
   const switches = new Map<string, Switch>();
 
   const listWithChanges = (): readonly SkillWithChanges[] =>
@@ -74,9 +93,12 @@ export function createHeldSkills(isOwner: SkillsOptions['isOwner']): HeldSkills 
   const applySwitch = (event: ProjectedEvent) => {
     const clear = parseStored(event.kind, switchedClearSchema, event.clear);
 
-    for (const skillID of clear.skillIDs) {
-      if (event.seq > (switches.get(skillID)?.seq ?? -1)) {
-        switches.set(skillID, { seq: event.seq, isOn: clear.isOn });
+    for (const key of [
+      ...clear.skillIDs,
+      ...(clear.included === undefined ? [] : [clear.included]),
+    ]) {
+      if (event.seq > (switches.get(key)?.seq ?? -1)) {
+        switches.set(key, { seq: event.seq, isOn: clear.isOn });
       }
     }
   };
@@ -149,8 +171,16 @@ export function createHeldSkills(isOwner: SkillsOptions['isOwner']): HeldSkills 
     });
   };
 
+  const list = () => listWithChanges().map((entry) => entry.skill);
+
+  const withSwitch = (skill: Omit<IncludedSkill, 'isOn'>): IncludedSkill => ({
+    ...skill,
+    isOn: switches.get(skill.name)?.isOn ?? false,
+  });
+
   return {
-    list: () => listWithChanges().map((entry) => entry.skill),
+    list,
+    listAll: () => [...list(), ...[...included.values()].map((skill) => withSwitch(skill))],
     listWithChanges,
     projection: {
       name: 'skills.skill-held',
