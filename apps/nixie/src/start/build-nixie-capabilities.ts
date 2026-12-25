@@ -33,7 +33,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
   const threads = ['conversation', 'tasks'] as const;
 
   // A call has a fixed list: what the conversation has from the start, the record of a thread, what
-  // starts a task, and the goodbye.
+  // reads a calendar, what starts a task, and the goodbye.
   const callers = [...threads, 'calls'] as const;
   const coders = options.hasCode ? threads : [];
   const computing = options.hasComputer ? threads : [];
@@ -255,9 +255,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'google.mail-send': threads,
     'google.mail-reply': threads,
     'google.mail-send-draft': threads,
-    'google.calendar-list': threads,
-    'google.calendar-list-events': threads,
-    'google.calendar-read-event': threads,
+    'google.calendar-list': callers,
+    'google.calendar-list-events': callers,
+    'google.calendar-read-event': callers,
     'google.calendar-create-event': threads,
     'google.calendar-change-event': threads,
     'google.calendar-cancel-event': threads,
