@@ -44,5 +44,6 @@
 - [health](feature-health.md): See how the plan sign-ins and the backups stand, and which part is
   not ready
 - [code](feature-code.md): Run a program in a sandbox, and see its card
+- [computer](feature-computer.md): Watch the assistant's computer, take it over, and hand it back
 - [files](feature-files.md): Find, open, save and forget the files nixie keeps
 - [images](feature-images.md): Have a picture drawn or edited, and browse and forget the pictures

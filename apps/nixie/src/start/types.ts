@@ -26,6 +26,7 @@ import type { ScriptProcess } from '@heynixie/script-replay';
 import type { Encoder } from '@heynixie/search';
 import type { Store } from '@heynixie/storage';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
+import type { NixieComputer, NixieComputerSettings } from '../computer/build-computer-feature.ts';
 import type { NixieRuntime } from '../types.ts';
 import type { NIXIE_ROLES } from './constants.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
@@ -123,6 +124,13 @@ export interface NixieHostDeps {
 
   // Where the model's code runs. Left out, every code run refuses and says nixie has no code image.
   readonly code?: NixieCodeRunner;
+
+  // Where the assistant's computer runs. Left out, nixie has none.
+  readonly computer?: NixieComputer;
+
+  // What the settings say for the pages of that computer. Left out, no solver, and the browser's own
+  // language.
+  readonly computerSettings?: NixieComputerSettings;
 
   // Where previews of your screens are drawn and the packages of widgets are unpacked. Left out, nixie
   // draws none and takes none.

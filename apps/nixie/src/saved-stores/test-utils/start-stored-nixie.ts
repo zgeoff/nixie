@@ -1,5 +1,6 @@
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { BackupStaging } from '@heynixie/backup-set';
+import { openUserPage } from '@heynixie/computer/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
@@ -18,6 +19,7 @@ import type {
   UntypedCapability,
 } from '@heynixie/kernel';
 import { startManualHost, waitForQuiet } from '@heynixie/kernel/test-utils';
+import { createFakeProxies } from '@heynixie/sandboxes/test-utils';
 import type { Store } from '@heynixie/storage';
 import { openInlineStore } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
@@ -45,7 +47,7 @@ interface StoredNixiePlan {
   readonly origin?: string;
   readonly changeFeatures?: ChangeFeatures;
 
-  // Holds the sandboxes, which outlive a restart.
+  // Holds the sandboxes, the computer's among them, which outlive a restart.
   readonly runtime: NixieRuntime;
 
   // The folder nixie shares with the backup job, which outlives a restart too.
@@ -68,6 +70,7 @@ export type StoredNixie =
       readonly upload: StoryNixie['upload'];
       readonly devices: StoryNixie['devices'];
       readonly finishSignIn: StoryNixie['finishSignIn'];
+      readonly openLiveView: StoryNixie['openLiveView'];
       readonly followScreen: StoryNixie['followScreen'];
       readonly runWorker: StoryNixie['runWorker'];
       readonly failWorker: StoryNixie['failWorker'];
@@ -90,6 +93,7 @@ export type StoredNixie =
 // The line of history that each copy of the store is on.
 const LINE_ID = 'story';
 const uploadRoom = z.object({ file: z.string() });
+const liveView = z.object({ connectionID: z.string(), actionID: z.string() });
 
 // Starts the standard distribution on a store with the story's key, with a model that answers
 // only what is queued, stand-ins for the network and for each copy of the store, a feature that keeps
@@ -136,6 +140,8 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       ...(plan.origin === undefined ? {} : { origin: plan.origin }),
       model: buildStoryModel(scripted.provider, plan.runtime),
       code: { runtime: plan.runtime, image: 'orchard-code' },
+      computer: { runtime: plan.runtime, image: 'orchard-computer' },
+      guestProxies: createFakeProxies().guestProxies,
       scripts,
       pages: buildStoryPages(plan.runtime),
       wakeAfterMs: IDLE_WAKE_MS,
@@ -258,6 +264,12 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
     },
     devices: () => nixie.built.devices,
     finishSignIn: (asked) => nixie.built.secretsService.finishSignIn(asked),
+    openLiveView: async () => {
+      const watched = await runAct(you, 'computer.watch', {});
+      const page = await openUserPage(nixie.built.computer.watch, liveView.parse(watched));
+
+      return page.connectionID;
+    },
     followScreen: (sessionID, screenID) =>
       followStoryScreen(
         nixie.built.screens.serve({ read: host.readPorts, clock: plan.clock }).view,

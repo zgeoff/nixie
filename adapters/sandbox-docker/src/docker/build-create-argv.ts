@@ -10,6 +10,11 @@ export interface RootProfile {
   readonly writablePaths: readonly string[];
 }
 
+// Each sandbox is a machine of its own, as impd's VM is: it writes its whole disk, and its root may do
+// anything, such as start a browser and shut a program into a network of its own. Only for a program
+// of nixie's own, because a container is a weaker wall than a VM.
+export type MachineProfile = 'machine';
+
 // The powers a root guest needs to chown its folders, and to run a program as another user and stop
 // it with a signal. Docker grants each by default, and no more of its defaults.
 const ROOT_CAPABILITIES = ['CHOWN', 'SETUID', 'SETGID', 'KILL'] as const;
@@ -26,8 +31,12 @@ export interface ContainerNames {
 export function buildCreateArgv(
   container: ContainerNames,
   spec: Pick<RuntimeSpec, 'image' | 'limits'>,
-  root: RootProfile | null,
+  root: RootProfile | MachineProfile | null,
 ): readonly string[] {
+  if (root === 'machine') {
+    return buildMachineArgv(container, spec);
+  }
+
   const memory = `${String(spec.limits.memoryMiB)}m`;
   const tmpfs = `rw,nosuid,nodev,size=${String(spec.limits.diskMiB)}m`;
 
@@ -60,6 +69,37 @@ export function buildCreateArgv(
     root === null ? GUEST_USER : '0:0',
     '--workdir',
     '/tmp',
+    '--init',
+    '--entrypoint',
+    'sleep',
+    spec.image,
+    'infinity',
+  ];
+}
+
+function buildMachineArgv(
+  container: ContainerNames,
+  spec: Pick<RuntimeSpec, 'image' | 'limits'>,
+): readonly string[] {
+  const memory = `${String(spec.limits.memoryMiB)}m`;
+
+  return [
+    'create',
+    '--name',
+    container.name,
+    '--label',
+    container.label,
+    '--network',
+    'none',
+    '--privileged',
+    '--memory',
+    memory,
+    '--memory-swap',
+    memory,
+    '--cpus',
+    String(spec.limits.vcpus),
+    '--user',
+    '0:0',
     '--init',
     '--entrypoint',
     'sleep',

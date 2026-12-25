@@ -6,11 +6,14 @@ import { parseIPNetwork } from '../start/parse-ip-network.ts';
 import { parseIPRanges } from '../start/parse-ip-ranges.ts';
 import { parseListenAddress } from '../start/parse-listen-address.ts';
 import { parseLocalOrigins } from '../start/parse-local-origins.ts';
+import { isLocale } from './is-locale.ts';
 import { parseDuration } from './parse-duration.ts';
 import { parseHomeModels } from './parse-home-models.ts';
 import { parseOrigin } from './parse-origin.ts';
 import { parseToolOverrides } from './parse-tool-overrides.ts';
 
+// The most minutes that a safe integer of milliseconds holds.
+const MAX_MINUTES = Math.floor(Number.MAX_SAFE_INTEGER / 60_000);
 const text = z.string().optional();
 
 const zone = buildSetting('must be an IANA time zone, such as Australia/Sydney', (value) =>
@@ -52,7 +55,7 @@ const noteChars = buildSetting(
 );
 
 const minutes = buildSetting('must be a whole number of minutes, 1 or more', (value) =>
-  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+  parseWholeNumber(value, 1, MAX_MINUTES),
 );
 
 const seconds = buildSetting('must be a whole number of seconds, 1 or more', (value) =>
@@ -140,6 +143,14 @@ const ranges = buildSetting(
 );
 
 const network = buildSetting('must be one network, such as 192.168.1.20/32', parseIPNetwork);
+
+const locale = buildSetting('must be a language tag, such as en-AU', (value) =>
+  isLocale(value) ? value : null,
+);
+
+const captchaSolver = buildSetting('must be capsolver, the one service nixie knows', (value) =>
+  value === 'capsolver' ? value : null,
+);
 
 const localOrigins = buildSetting(
   'must hold origins, such as http://localhost:11434, split on commas or spaces',
@@ -267,6 +278,12 @@ export const nixieEnvSchema = z.object({
   NIXIE_IMPD_TOKEN_PATH: text,
   NIXIE_MODEL_IMAGE: text,
   NIXIE_CODE_IMAGE: text,
+  NIXIE_COMPUTER_IMAGE: text,
+  NIXIE_COMPUTER_LOCALE: locale,
+  NIXIE_COMPUTER_IDLE_HAND_BACK_MINUTES: minutes,
+  NIXIE_COMPUTER_HANDOVER_EXPIRY_MINUTES: minutes,
+  NIXIE_CAPTCHA_SOLVER: captchaSolver,
+  NIXIE_CAPTCHA_SOLVER_KEY_PATH: text,
   NIXIE_RENDER_IMAGE: text,
   NIXIE_HOST_ADDRESSES: ranges,
   NIXIE_EGRESS_DENY: ranges,

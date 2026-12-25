@@ -129,6 +129,34 @@ export const CONFIG_SETTINGS = {
     shape: 'text',
     about: "The image that the model's code runs in. The release sets it.",
   },
+  NIXIE_COMPUTER_IMAGE: {
+    shape: 'text',
+    about: "The image that the assistant's computer runs in. The release sets it.",
+  },
+  NIXIE_COMPUTER_LOCALE: {
+    shape: 'text',
+    about:
+      "The language that sites see on the assistant's computer, such as en-AU. The browser's own by default.",
+  },
+  NIXIE_COMPUTER_IDLE_HAND_BACK_MINUTES: {
+    shape: 'integer',
+    about:
+      'How many minutes without input from you before the computer goes back to the assistant. 30 by default.',
+  },
+  NIXIE_COMPUTER_HANDOVER_EXPIRY_MINUTES: {
+    shape: 'integer',
+    about:
+      'How many minutes the assistant waits for you to take over the computer before its ask lapses. 60 by default.',
+  },
+  NIXIE_CAPTCHA_SOLVER: {
+    shape: 'text',
+    about:
+      'The service that solves the challenges of a page: capsolver. With none, the assistant asks you to take over.',
+  },
+  NIXIE_CAPTCHA_SOLVER_KEY_PATH: {
+    shape: 'text',
+    about: "The file that holds the captcha solver's key.",
+  },
   NIXIE_RENDER_IMAGE: {
     shape: 'text',
     about: 'The image that draws previews of your screens. The release sets it.',

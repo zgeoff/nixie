@@ -28,6 +28,23 @@
         "typescript": "catalog:",
       },
     },
+    "adapters/computer-guest": {
+      "name": "@heynixie/computer-guest",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/computer-wire": "workspace:*",
+        "@heynixie/sandbox": "workspace:*",
+        "@heynixie/wire": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "playwright-core": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "adapters/draw-chromium": {
       "name": "@heynixie/draw-chromium",
       "version": "0.0.0",
@@ -197,6 +214,19 @@
         "zod": "catalog:",
       },
     },
+    "adapters/solver-capsolver": {
+      "name": "@heynixie/solver-capsolver",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
+      },
+    },
     "adapters/speech-xai": {
       "name": "@heynixie/speech-xai",
       "version": "0.0.0",
@@ -264,6 +294,7 @@
         "@heynixie/backups": "workspace:*",
         "@heynixie/calls": "workspace:*",
         "@heynixie/code": "workspace:*",
+        "@heynixie/computer": "workspace:*",
         "@heynixie/contract": "workspace:*",
         "@heynixie/conversation": "workspace:*",
         "@heynixie/devices": "workspace:*",
@@ -304,6 +335,7 @@
         "@heynixie/search-kagi": "workspace:*",
         "@heynixie/secrets": "workspace:*",
         "@heynixie/skills": "workspace:*",
+        "@heynixie/solver-capsolver": "workspace:*",
         "@heynixie/speech-xai": "workspace:*",
         "@heynixie/spending": "workspace:*",
         "@heynixie/storage": "workspace:*",
@@ -432,6 +464,13 @@
       },
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
+      },
+    },
+    "libs/computer-wire": {
+      "name": "@heynixie/computer-wire",
+      "version": "0.0.0",
+      "dependencies": {
+        "zod": "catalog:",
       },
     },
     "libs/contract": {
@@ -922,6 +961,29 @@
       },
       "devDependencies": {
         "@heynixie/sandbox": "workspace:*",
+        "@zgeoff/testing": "catalog:",
+      },
+    },
+    "modules/computer": {
+      "name": "@heynixie/computer",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/computer-wire": "workspace:*",
+        "@heynixie/files": "workspace:*",
+        "@heynixie/http-surface": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/sandbox": "workspace:*",
+        "@heynixie/sandboxes": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
         "@zgeoff/testing": "catalog:",
       },
     },
@@ -1806,6 +1868,12 @@
 
     "@heynixie/code": ["@heynixie/code@workspace:modules/code"],
 
+    "@heynixie/computer": ["@heynixie/computer@workspace:modules/computer"],
+
+    "@heynixie/computer-guest": ["@heynixie/computer-guest@workspace:adapters/computer-guest"],
+
+    "@heynixie/computer-wire": ["@heynixie/computer-wire@workspace:libs/computer-wire"],
+
     "@heynixie/contract": ["@heynixie/contract@workspace:libs/contract"],
 
     "@heynixie/conversation": ["@heynixie/conversation@workspace:modules/conversation"],
@@ -1903,6 +1971,8 @@
     "@heynixie/skills": ["@heynixie/skills@workspace:modules/skills"],
 
     "@heynixie/small": ["@heynixie/small@workspace:apps/small"],
+
+    "@heynixie/solver-capsolver": ["@heynixie/solver-capsolver@workspace:adapters/solver-capsolver"],
 
     "@heynixie/speech-xai": ["@heynixie/speech-xai@workspace:adapters/speech-xai"],
 
