@@ -312,11 +312,8 @@ export interface KernelContext {
   readonly fingerprint: (purpose: string, bytes: Uint8Array) => Uint8Array;
   readonly operations: InstalledOperations;
 
-  // The subject types that only their own feature can end.
-  readonly neverForgotten: ReadonlySet<string>;
-
-  // By feature, whether forgetting a subject of it widens access. One not here never does.
-  readonly forgetWidens: ReadonlyMap<string, NonNullable<Feature['forgetWidens']>>;
+  // What a forget of each subject type means. A type of a feature that is left out isn't here.
+  readonly forgetKinds: ReadonlyMap<string, Feature['subjects'][string]['forget']>;
 
   // What the services ask of every input, before the operation's own check.
   readonly inputChecks: readonly InputCheck[];

@@ -40,7 +40,10 @@ export function createTimerParts(options: TimerPartsOptions) {
 
   const kit = defineFeature<TimersTables>()({
     name: 'timers',
-    subjects: { timer: { shortIDPrefix: 'tmr' }, repeat: { shortIDPrefix: 'rpt' } },
+    subjects: {
+      timer: { shortIDPrefix: 'tmr', forget: 'plain' },
+      repeat: { shortIDPrefix: 'rpt', forget: 'plain' },
+    },
     migrations: TIMERS_MIGRATIONS,
   });
 

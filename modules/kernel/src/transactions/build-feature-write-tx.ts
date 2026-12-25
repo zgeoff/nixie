@@ -23,19 +23,30 @@ export function buildFeatureWriteTx(
         return scope.log.derived.put(tx, draft);
       },
     },
-    append: async (event) => {
+    append: async (appended) => {
+      const { copies = [], ...event } = appended;
+
       refuseForeign(scope.feature, 'event kind', event.kind);
       refuseForeign(scope.feature, 'subject type', event.subject.type);
 
       const shortID = await mintShortID(tx, scope, event.subject);
 
-      scope.writes?.push(event.subject, ...collectCopied(event.references ?? []));
+      const references = [
+        ...copies.map((subject) => ({
+          role: 'copies',
+          target: { type: subject.type, id: subject.id },
+        })),
+        ...(event.references ?? []),
+      ];
+
+      scope.writes?.push(event.subject, ...collectCopied(references));
       const eventID = scope.ids.uuid();
 
       scope.markAppended(eventID, event.kind);
 
       return scope.log.append(tx, {
         ...event,
+        references,
         payload: event.payload ?? {},
         eventID,
         atMs: scope.nowMs,
