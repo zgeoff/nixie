@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import type { MailSeed } from '../../test-utils/gmail/build-seeded-raw.ts';
 import { startGoogleHost } from '../../test-utils/start-google-host.ts';
 import type { GoogleOptions } from '../../types.ts';
 
@@ -22,7 +21,7 @@ async function setupTest(changed: Partial<GoogleOptions> = {}) {
     mailbox,
 
     // Delivers a mail, finds it, and gives nixie's ID of it.
-    takeIn: async (seed: MailSeed = {}) => {
+    takeIn: async (seed: Parameters<typeof mailbox.deliver>[0] = {}) => {
       mailbox.deliver(seed);
 
       const result = await host.act('google.mail-search', { query: 'ladder', limit: 1 });
@@ -66,6 +65,27 @@ test('it opens a mail with its people, its words and its attachments', async () 
       unsupported: false,
       attachments: [{ attachmentID: '1', name: 'shed.pdf', type: 'application/pdf', bytes: 3 }],
       attachmentsTotal: 1,
+    },
+  });
+});
+
+test('it shows where a mail asks for its answers, and its labels by name', async () => {
+  const ctx = await setupTest();
+
+  ctx.mailbox.labels.set('Garden [L1]', 'Label_7');
+
+  const messageID = await ctx.takeIn({
+    replyTo: 'The desk <desk@library.example>, shed@library.example',
+    labels: ['INBOX', 'Label_7', 'Label_9'],
+  });
+
+  const read = await ctx.act('google.mail-read', { messageID });
+
+  expect(read).toMatchObject({
+    kind: 'done',
+    value: {
+      replyTo: ['desk@library.example', 'shed@library.example'],
+      labels: ['INBOX', 'Garden (L1]', 'Label_9'],
     },
   });
 });
@@ -211,7 +231,7 @@ test('it marks every text of a stranger, whatever it copies', async () => {
   const operation = ctx.getFeature().feature.operations['google.mail-read'];
   const schema = JSON.stringify(z.toJSONSchema(operation.output));
 
-  expect(schema.match(/"field":"outside-text"/gu)).toHaveLength(8);
+  expect(schema.match(/"field":"outside-text"/gu)).toHaveLength(10);
 });
 
 test('it gives the words of a draft as the draft holds them, so they can be written back', async () => {
