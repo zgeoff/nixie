@@ -119,7 +119,8 @@ const notes = notebook({
   noteChars: env.NIXIE_NOTEBOOK_NOTE_CHARS, // NEW, the same
 });
 
-// NEW: a recalled fact shows the notes that link to it, and a turn's context how many argue with it
+// NEW: a recalled fact shows the notes that link to it. A fact in a turn's context comes with
+// the number of notes that dispute or replace it
 memory({ readLinksTo: notes.readLinksTo, countLinksTo: notes.countLinksTo });
 code({ notes: { subjectType: 'notebook.note', read: notes.readText } }); // a note as an input file
 
@@ -404,7 +405,7 @@ interface LinksTo {
   supersedes: number;
 }
 
-// For memory.context, which holds no notebook.read. It counts private notes too, and names no note.
+// For memory.context, which holds no notebook.read. The counts include private notes and name none.
 type CountLinksTo = WiredReadPort<
   [items: readonly SubjectRef[]],
   ReadonlyMap<string, { disputes: number; supersedes: number }>

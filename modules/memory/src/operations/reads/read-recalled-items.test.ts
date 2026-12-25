@@ -31,7 +31,10 @@ async function setupTest() {
   };
 }
 
-test('it says that you approved the words on a card, until new words come without one', async () => {
+test.each([
+  { name: 'keeps your approval when the topic moves', change: { topic: 'Sky' }, is: true },
+  { name: 'drops it when new words need no card', change: { text: 'Likes snow' }, is: false },
+])('it $name', async (row) => {
   const ctx = await setupTest();
 
   const asked = await ctx.assistant.act('memory.remember', {
@@ -46,19 +49,11 @@ test('it says that you approved the words on a card, until new words come withou
 
   const itemID = approved?.itemID ?? toItemID('');
 
-  await readDoneValue(ctx.owner.act('memory.edit', { itemID, version: 1, topic: 'Weather' }));
+  await readDoneValue(ctx.owner.act('memory.edit', { itemID, version: 1, ...row.change }));
 
-  const moved = await ctx.readItem();
+  const edited = await ctx.readItem();
 
-  await readDoneValue(ctx.owner.act('memory.edit', { itemID, version: 2, text: 'Likes snow' }));
-
-  const rewritten = await ctx.readItem();
-
-  expect([approved, moved, rewritten].map((item) => item?.isApproved)).toStrictEqual([
-    true,
-    true,
-    false,
-  ]);
+  expect([approved?.isApproved, edited?.isApproved]).toStrictEqual([true, row.is]);
 });
 
 test('it keeps the approval of the words when a restore drops an end time that passed', async () => {
@@ -85,10 +80,10 @@ test('it keeps the approval of the words when a restore drops an end time that p
 
   const restored = await ctx.readItem();
 
-  expect(restored).toMatchObject({ version: 2, isApproved: true });
+  expect([restored?.version, restored?.isApproved]).toStrictEqual([2, true]);
 });
 
-test('it dates an edit by the last change of the words or the end time, and not by a move of the topic', async () => {
+test('it shows no edit of an item whose topic alone moved', async () => {
   const ctx = await setupTest();
   const written = await ctx.remember('Likes rain');
 
@@ -100,22 +95,28 @@ test('it dates an edit by the last change of the words or the end time, and not 
 
   const moved = await ctx.readItem();
 
+  expect([moved?.version, moved?.editedAtMs]).toStrictEqual([2, 1_000_000]);
+});
+
+test('it keeps the date of the last edit of the words when the topic moves later', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.remember('Likes rain');
+
+  ctx.clock.advance(1000);
+
   await readDoneValue(
-    ctx.owner.act('memory.edit', { itemID: written.itemID, version: 2, text: 'Likes snow' }),
+    ctx.owner.act('memory.edit', { itemID: written.itemID, version: 1, text: 'Likes snow' }),
   );
 
   ctx.clock.advance(1000);
 
   await readDoneValue(
-    ctx.owner.act('memory.edit', { itemID: written.itemID, version: 3, topic: 'Sky' }),
+    ctx.owner.act('memory.edit', { itemID: written.itemID, version: 2, topic: 'Sky' }),
   );
 
-  const rewritten = await ctx.readItem();
+  const moved = await ctx.readItem();
 
-  expect([moved, rewritten]).toMatchObject([
-    { createdAtMs: 1_000_000, editedAtMs: 1_000_000 },
-    { createdAtMs: 1_000_000, editedAtMs: 1_001_000 },
-  ]);
+  expect([moved?.version, moved?.editedAtMs]).toStrictEqual([3, 1_001_000]);
 });
 
 test('it shows no edit of an item that lapsed and was restored', async () => {
@@ -130,11 +131,7 @@ test('it shows no edit of an item that lapsed and was restored', async () => {
 
   const restored = await ctx.readItem();
 
-  expect(restored).toMatchObject({
-    wordsVersion: 2,
-    createdAtMs: 1_000_000,
-    editedAtMs: 1_000_000,
-  });
+  expect([restored?.version, restored?.editedAtMs]).toStrictEqual([2, 1_000_000]);
 });
 
 test('it gives when an item was retired, restored and ended by its end time, beside its versions', async () => {

@@ -25,7 +25,9 @@ export function MemoryTargetFields(props: MemoryTargetFieldsProps): ReactNode {
       <input
         aria-label="New topic"
         onChange={(event) => {
-          props.onChange({ ...target, topic: cutText(event.target.value, MAX_TOPIC_LENGTH) });
+          const options = { before: target.topic, limit: MAX_TOPIC_LENGTH };
+
+          props.onChange({ ...target, topic: cutText(event.target.value, options) });
         }}
         placeholder="Such as Garden/Beans"
         value={target.topic}

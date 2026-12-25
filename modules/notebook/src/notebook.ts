@@ -93,7 +93,7 @@ export function notebook(options: NotebookOptions) {
       readLinksTo(tx, options, action, items),
     ),
 
-    // How many of them argue with it, for a turn's context, which may not read notes.
+    // How many notes dispute or replace each, for a turn's context, which may not read notes.
     countLinksTo: kit.readPort((tx, items: readonly SubjectRef[]) => countLinksTo(tx, items)),
 
     // A whole note for a program that takes one as its input.

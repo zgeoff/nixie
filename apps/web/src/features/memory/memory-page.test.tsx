@@ -261,7 +261,7 @@ test('it says of an empty list of unused items only what holds for a store of an
   );
 
   const empty = await rendered.findByText(
-    'No unpinned item in use has gone 60 days without coming up.',
+    'No unpinned item in use has gone more than 60 days without coming up.',
   );
 
   expect(empty).toBeInTheDocument();

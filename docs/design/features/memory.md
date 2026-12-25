@@ -138,7 +138,7 @@ const remembering = memory({
 
   // NEW, memory: read ports, each owned by the feature or service that it names
   readLinksTo: notes.readLinksTo, // the notes that link to a fact
-  countLinksTo: notes.countLinksTo, // how many of them argue with it, for a turn's context
+  countLinksTo: notes.countLinksTo, // how many dispute or replace it, for a turn's context
   readMomentsOf: moments.readLinksTo, // the moments that link to it
   readThreadModel: running.readThreadModel, // the model that wrote it
   // The app's words for another feature's record, by (action, subject). The notebook takes the same
@@ -373,14 +373,12 @@ interface Recall {
 - A pinned fact can't change its subject. Unpin it first.
 - A restore that drops a passed end time writes a version without it, then restores it, in one
   apply.
-- `memory.recall` adds to a fact its linked moments and up to 25 linked notes with their titles,
-  with how many dispute or replace it. The notes come only to a caller that may read them, which
-  `readLinksTo` checks.
+- `memory.recall` adds to a fact its linked moments and up to 25 linked notes, with how many dispute
+  or replace it. The notes come only to a caller that may read them, which `readLinksTo` checks.
 - With `includeHistory`, a fact has each past version, its earlier labels, and what replaced it. It
   also has each time the fact was retired, restored or ended by its end time.
-- A fact's edit date is the last edit of its text or its end time. A move to another topic changes
-  neither that date nor your approval of the words, and nor does a restore that drops a passed end
-  time.
+- A fact's edit date is the last edit of its text or its end time. That date and your approval of
+  the words both stay when a fact moves to another topic, or when a restore drops a passed end time.
 - A recall that would be too long leaves out the last facts, and names their short IDs in `leftOut`.
   It never cuts a fact's text without saying so.
 - A task with memory writes facts about you and about you both under your rules. For a write that
@@ -413,9 +411,9 @@ One context source reads `memory.context` for the thread, and its blocks come in
     mem_7k2p v2 · 3 May · you noted it · from a message
   ```
 
-  The line ends with "Robin approved" when you approved the words on a card. A fact that a trigger
-  or a related lookup brings in shows after its words how many notes argue with it, such as
-  "(disputed by 1 note · superseded by 2 notes)".
+  The line ends with "Robin approved" when you approved the words on a card. When a trigger or a
+  related lookup brings in a fact, the number of notes that dispute or replace it comes after its
+  words, such as "(disputed by 1 note · superseded by 2 notes)".
 
 - **`memory.recall` marks what it returns as text from outside,** as in v1, so the agent marks it
   off like a web page.
