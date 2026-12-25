@@ -1,9 +1,32 @@
+import { totalmem } from 'node:os';
 import { defineRig } from '@zgeoff/rig';
+
+const isCI = process.env['CI'] !== undefined;
+
+// One failed assertion can take the whole host: Bun 1.4 walks the page to print the diff of a DOM
+// node. A host runs several commands at once, and CI runs whole lanes.
+const memory = isCI ? '6G' : '2G';
+
+// rig reads this once it has read this file. Each unit worker uses more than one core, so as many
+// workers as cores slow every test down. On a host under 4 GB, rig picks one worker.
+if (totalmem() >= 4 * 1024 ** 3) {
+  process.env['TEST_WORKERS'] ??= isCI ? '3' : '2';
+}
 
 export default defineRig({
   lanes: {
+    unit: { memory },
+    e2e: { memory },
+    browser: { memory },
+    docker: { memory },
+
     // tests on a real impd; a test there boots a VM per sandbox
-    imp: { limit: '60s', start: 'scripts/test-utils/prepare-imp-lane.ts', testMemory: '1G' },
+    imp: {
+      limit: '60s',
+      memory,
+      start: 'scripts/test-utils/prepare-imp-lane.ts',
+      testMemory: '1G',
+    },
   },
   programs: {
     // the nixie command with its fault points, which the e2e tests kill and start again
