@@ -313,7 +313,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool skills_retire",
-          "digest": "23cf3b776ce3",
+          "digest": "3e3a1ce44147",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -729,7 +729,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_set",
-          "digest": "5c744e4ca75b",
+          "digest": "20f59640829a",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -743,7 +743,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_edit",
-          "digest": "3dd555233afa",
+          "digest": "4dbda681da2a",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1180,7 +1180,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_set",
-          "digest": "c255340d6e3b",
+          "digest": "6b9506416f3e",
           "steps": [6]
         },
         {
@@ -1194,7 +1194,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_edit",
-          "digest": "3dd555233afa",
+          "digest": "4dbda681da2a",
           "steps": [6]
         },
         {
@@ -1434,7 +1434,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_create",
-          "digest": "e1793fa6e84d",
+          "digest": "2eaff66f3b69",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1471,7 +1471,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool triggers_set",
-          "digest": "077cf186aca9",
+          "digest": "f6963ca16705",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1492,7 +1492,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool triggers_set",
-          "digest": "d272b0ced79f",
+          "digest": "c1b02faf735f",
           "steps": [6]
         },
         {

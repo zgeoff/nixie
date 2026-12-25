@@ -18,6 +18,9 @@ export interface QuestionFieldProps {
 
   // whether a structured line is a rule
   readonly isRule: boolean;
+
+  // what that form says, or null while it says what the action already holds
+  readonly schemaDraft: SchemaDraft | null;
   readonly onSchemaDraft: (draft: SchemaDraft | null) => void;
 
   // the words being written in place of the field's own, or null while it isn't edited
@@ -68,6 +71,7 @@ export function QuestionField(props: QuestionFieldProps): ReactNode {
         {props.isEditing ? (
           <TimeFieldEditor
             actionID={props.actionID}
+            draft={props.schemaDraft}
             isReadOnly={props.isReadOnly}
             label={field.label}
             onDraft={props.onSchemaDraft}
