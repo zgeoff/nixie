@@ -42,7 +42,6 @@ export function RoleForm(props: RoleFormProps): ReactNode {
   });
 
   const picked = draft === null ? current : draft.choice;
-  const found = picked === null ? null : findShownModel(models.providers, picked);
 
   // Tasks with no model of their own run on the conversation's.
   const runsOn = picked ?? (role === 'task' ? models.conversation.choice : null);
@@ -56,12 +55,6 @@ export function RoleForm(props: RoleFormProps): ReactNode {
 
   // A number typed for another model counts for nothing once the field is gone.
   const isWindowTyped = hasWindow && windowDraft !== null;
-
-  const isSwitch =
-    role === 'conversation' &&
-    current !== null &&
-    found !== null &&
-    found.provider.id !== current.provider;
 
   return (
     <form
@@ -108,11 +101,6 @@ export function RoleForm(props: RoleFormProps): ReactNode {
             With fewer, a summary comes sooner.
           </p>
         </div>
-      ) : null}
-      {isSwitch ? (
-        <p role="note">
-          The conversation goes on in a new transcript that opens with a summary of this one.
-        </p>
       ) : null}
       <button
         className={pageStyles.button}

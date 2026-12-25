@@ -343,7 +343,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool skills_retire",
-          "digest": "23cf3b776ce3",
+          "digest": "3e3a1ce44147",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -794,7 +794,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_set",
-          "digest": "5c744e4ca75b",
+          "digest": "20f59640829a",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -808,7 +808,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_edit",
-          "digest": "3dd555233afa",
+          "digest": "4dbda681da2a",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1273,7 +1273,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_set",
-          "digest": "c255340d6e3b",
+          "digest": "6b9506416f3e",
           "steps": [6]
         },
         {
@@ -1287,7 +1287,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_edit",
-          "digest": "3dd555233afa",
+          "digest": "4dbda681da2a",
           "steps": [6]
         },
         {
@@ -1534,7 +1534,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_create",
-          "digest": "f5d18fb73032",
+          "digest": "6b27a090dbe5",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1555,7 +1555,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_change",
-          "digest": "555713262983",
+          "digest": "a9903199d4fb",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1592,7 +1592,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool triggers_set",
-          "digest": "5ab8b2307a17",
+          "digest": "f0f39f2e86af",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1613,7 +1613,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool triggers_set",
-          "digest": "b27af45164f1",
+          "digest": "d7b3d14a1804",
           "steps": [6]
         },
         {
