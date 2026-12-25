@@ -352,30 +352,9 @@ left:
 1. **Notes.** Pass `notes`, once the notebook has `readText`.
 2. **Pages.** Pass `pages`, once web search and fetch has `readPageText`.
 
-Bring these v1 tests across, from `modules/connectors/src/code/`:
-
-- From `run-code-run.test.ts`:
-  - `it previews the first four image files and stores all five`
-  - `it copies each input file to the work folder and each skill to /skills`
-  - `it copies the current body of a note into the work folder as markdown`
-  - `it refuses a note file for a caller that does not hold notebook.read`
-  - `it refuses an unknown or forgotten note, before it creates a sandbox`
-  - `it refuses a skill that the calling task has not pinned, before it creates a sandbox`
-  - `it copies the stored text of a page of the session into the work folder`
-  - `it refuses a page that the session does not hold, before it creates a sandbox`
-  - `it returns a stream past 32 KiB as a file that counts toward neither files limit`
-- From `build-file-send-tool.test.ts`: `it refuses a kept stream of a code run`.
-- From `build-code-run-body-fields.test.ts`, the skills by name on the card.
-
-Write new tests for 4 tables beside a chart, for a forget of a note during and after a code run, for
-a sandbox that is slow to go, for a file name in a broken encoding, for a sent file in a nixie with
-no code image, for the mark of a sent file before and after a forget, for a kept stream that the
-import brings, and for `isCodeFile` on a file that a code run wrote, an imported one and one that
-you uploaded.
-
-Write two more for a kept stream. In one, you forget a note that a code run printed past 32 KiB. In
-the other, you forget an earlier code run whose file a later one printed past 32 KiB, once live and
-once after an import. Each time the kept stream goes, and a file that the later program wrote stays.
+The tests of the code feature cover notes and pages through ports of their own. With each step, add
+tests on the wired app: a note or a page that the asker may read reaches the program, and one that
+it may not read is refused.
 
 Extend the `code` map of `bun verify` with these journeys:
 
