@@ -434,7 +434,7 @@ const takeOver = kit.operation({
   },
   send: {
     ...inTurn, // so its turn comes when the act under way has ended
-    startBeforeMs: (_intent, times) => times.queuedAtMs + TAKE_OVER_WAIT_MS, // 130 s
+    startBeforeMs: (_intent, times) => times.queuedAtMs + TAKE_OVER_WAIT_MS,
     attempt: giveControl,
     retry: { kind: 'never' },
     whenUnknown: 'fail',
@@ -463,10 +463,10 @@ const takeOver = kit.operation({
   when you hand back. The worker `tell-watching` looks every 2 seconds for a watch that opened or
   closed. After a hand-back it waits 2 seconds more, because the page then opens its watch again.
   After a reload the worker tells of no stop while the page is still opening the live view it asked
-  for. A page that doesn't connect within a minute no longer counts. A hand-back tells the sites you
-  visited, the tabs, the window in front with up to 4,000 characters of its text, and whether the
-  browser restarted. A message goes to the thread that asked, and otherwise to the conversation. The
-  message never holds your key presses or what is in a field.
+  for. A hand-back tells the sites you visited, the tabs, the window in front with up to 4,000
+  characters of its text, and whether the browser restarted. A message goes to the thread that
+  asked, and otherwise to the conversation. The message never holds your key presses or what is in a
+  field.
 - **A hand-back, an ask that lapsed, and the start or the end of a watch each start a turn,** as in
   v1. Their messages show as `computer`. Your taking over starts none. It shows as `events`, and the
   assistant reads it with its next message.
@@ -616,12 +616,10 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
   last connection closes, and the guest ends by itself 3 minutes later, or at once on a hangup or a
   stop signal. It handles the hangup itself before the display starts, because Playwright catches it
   while Chromium is open. It closes the browser first, so its sign-ins reach the disk, and then
-  kills the display, because Xvfb never ends on a hangup. A browser that takes more than 5 seconds
-  to close is killed too.
-- **An act that doesn't stop.** Acts run one at a time. After nixie gives one up, the guest waits 3
-  seconds at most for a page to load or to be read. A press or typing under way keeps its turn until
-  it has ended, so none lands after a take-over. When an act still runs 10 seconds after nixie gave
-  it up, the guest ends, and the next connection starts a new one.
+  kills the display, because Xvfb never ends on a hangup.
+- **An act that doesn't stop.** Acts run one at a time. A press or typing under way keeps its turn
+  until it has ended, so none lands after a take-over. When an act still runs 10 seconds after nixie
+  gave it up, the guest ends, and the next connection starts a new one.
 - **A move.** nixie ends the old desktop's guest before it copies the profile, so the browser writes
   its sign-ins down and changes nothing during the copy.
 - **One nixie.** Each connection names the nixie that opened it. A guest that an earlier nixie
