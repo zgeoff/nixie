@@ -2310,6 +2310,6 @@ test('it lists a mandate that waits when the assistant asks for rule changes, as
 
   expect({ waiting, listed: ctx.readConversationResults().at(-1) }).toStrictEqual({
     waiting: 1,
-    listed: expect.stringContaining('Water the beds'),
+    listed: expect.stringContaining('Allow notebook.*'),
   });
 });
