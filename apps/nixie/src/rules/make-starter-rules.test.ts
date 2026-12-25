@@ -226,6 +226,8 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'rules.list-standing': {},
     'rules.end-mandate': { mandate: 'man_4k2' },
     'log.export': { path: '/orchard.db' },
+    'places.mark': { place: 'seeds.example' },
+    'places.remove': { placeID: 'place-1' },
     'tasks.create': { name: 'Tidy the notes', brief: 'Tidy the garden notes.' },
     'tasks.message': { to: 'task-1', text: 'Start with the beans.' },
     'tasks.send': { to: 'task-1', text: 'Start with the beans.' },
@@ -261,6 +263,6 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
   }).toStrictEqual({
     unread: ['kernel.answer', 'kernel.questions'],
     refused: [],
-    excepted: ['devices.issue-operator-code', 'kernel.answer'],
+    excepted: ['devices.issue-operator-code', 'places.mark', 'kernel.answer'],
   });
 });

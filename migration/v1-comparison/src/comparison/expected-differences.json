@@ -56,10 +56,10 @@
       ]
     },
     {
-      "what": "v1 offers the web fetch tool",
+      "what": "v1 and v2 describe the web fetch tool differently. v2's takes a link's ID or a page's ID beside a URL, and gives a long page in parts",
       "why": {
-        "kind": "feature",
-        "feature": "the web"
+        "kind": "choice",
+        "choice": "The design of web search and fetch words the tool"
       },
       "parts": [
         {
@@ -67,6 +67,13 @@
           "thread": "conversation",
           "part": "the tool web_fetch",
           "digest": "29af7fe87133",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool web_fetch",
+          "digest": "1a17f8bcd078",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -654,7 +661,7 @@
       ]
     },
     {
-      "what": "v1 offers the list of models",
+      "what": "v1's model_list also lists the models that draw pictures, and v2's models_list_for_tasks also says which model asks the user first",
       "why": {
         "kind": "feature",
         "feature": "choosing a task's model"
@@ -665,6 +672,13 @@
           "thread": "conversation",
           "part": "the tool model_list",
           "digest": "58c3ef0d3b4d",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool models_list_for_tasks",
+          "digest": "bf116f8e8ef6",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -1000,7 +1014,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "810550a2d637",
+          "digest": "d1a417c1007f",
           "steps": [5]
         },
         {
@@ -1139,6 +1153,13 @@
         "decision": "A task gets every action and memory unless the assistant narrows it"
       },
       "parts": [
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool web_fetch",
+          "digest": "1a17f8bcd078",
+          "steps": [6]
+        },
         {
           "side": "v2",
           "thread": "task",
@@ -1720,7 +1741,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "36e1f6b0ce88",
+          "digest": "410801a2b256",
           "steps": [6]
         },
         {

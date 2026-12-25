@@ -136,12 +136,13 @@ test('it says why it refuses a place that it cannot read, and an ID that no know
   expect([marking, unmarking]).toStrictEqual([
     {
       code: 1,
-      answer: { kind: 'refused', detail: expect.stringContaining('alone') },
+      answer: { kind: 'refused', reason: 'refused', detail: expect.stringContaining('alone') },
     },
     {
       code: 1,
       answer: {
         kind: 'refused',
+        reason: 'refused',
         detail: 'No place on the list has that ID.',
       },
     },
