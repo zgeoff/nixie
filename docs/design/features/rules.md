@@ -327,7 +327,7 @@ holds an effect in `alwaysAsk`, so such an action still asks.
 A change that gives a task more opens a card of its own, which shows each limit, skill and account
 before and after. The change itself applies at once. When the task changes while a card waits, nixie
 closes the card and opens a new one. [Tasks](tasks.md#your-one-yes) says when. Only the worker calls
-`rules.grant-task`. The button on a task's page asks for the card again through tasks.
+`rules.grant-task`.
 
 **After you approve a new task's rules**, the card has **Undo**. It takes back what that approval
 wrote, and nothing from another card for the same task. A rule that the card added stays when you

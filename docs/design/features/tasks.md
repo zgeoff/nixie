@@ -197,6 +197,8 @@ const tasked = createTasks({
   threadID: CONVERSATION_THREAD_ID, // NEW. The thread that hears reports, as reminders takes it
   listTools, renderSystem, listContextOperations, ownerName, isOwner,
   findPrice: models.findPrice,
+  // Whether the task's own model has a price. NEW: the name. Today it asks about the usual one alone
+  hasPrices: (wired, name) => models.hasPrices(wired, { taskModel: name }), // null: the usual one
   listTriggers, // NEW. The triggers that a task may wait for
   listModels: models.listTaskModels, // NEW here. Models has built it
   pickSkills: skilling.pickNamed, // NEW, the skills feature's: checks the names a task is given
