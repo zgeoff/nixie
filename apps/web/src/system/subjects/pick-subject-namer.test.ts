@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test';
-import type { SubjectNamer } from '../modules/types.ts';
+import type { WebModule } from '../modules/types.ts';
 import { pickSubjectNamer } from './pick-subject-namer.ts';
 
 test('it picks the module that names the subject type', () => {
-  const beds: SubjectNamer = {
+  const beds = {
     types: ['garden.bed'],
     name: () => Promise.resolve('the tomato bed'),
-  };
+  } satisfies WebModule<'garden'>['subjects'];
 
   expect(
     pickSubjectNamer([{ name: 'shed' }, { name: 'garden', subjects: beds }], {

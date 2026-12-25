@@ -70,8 +70,9 @@ async function setupTest() {
       toolWording: { 'garden.dig': { name: 'spade', description: 'Turns the garden over.' } },
       threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName: 'your human',
+      startsLoaded: ['garden.sow'],
     },
-    [createToolSurface({ startsLoaded: ['garden.sow'] })],
+    [createToolSurface()],
   );
 
   // What a hostile server says of itself, which tries to end its own text and speak as nixie.

@@ -24,7 +24,7 @@ import type { SecretsService } from '@heynixie/secrets';
 import { skills } from '@heynixie/skills';
 import type { ThreadSkills } from '@heynixie/skills';
 import { threads } from '@heynixie/threads';
-import { createTime } from '@heynixie/time';
+import { TIME_OPERATIONS, createTime } from '@heynixie/time';
 import { buildCodeFeature } from '../code/build-code-feature.ts';
 import type { CodeWiring } from '../code/build-code-feature.ts';
 import { NIXIE_VERSION } from '../nixie-version.ts';
@@ -38,9 +38,10 @@ import {
 import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
 import { pickTaskTools } from '../tasks/pick-task-tools.ts';
+import { ABILITIES } from './abilities.ts';
 import { buildHostReads } from './build-host-reads.ts';
 import { collectFeatureNames } from './collect-feature-names.ts';
-import { IDLE_WAKE_SENTENCE } from './constants.ts';
+import { IDLE_WAKE_SENTENCE, SCRIPT_EXAMPLE, STARTS_LOADED } from './constants.ts';
 import type { NixieExecute } from './list-nixie-surfaces.ts';
 import { makeContextReader } from './make-context-reader.ts';
 import { makeThreadNames } from './make-thread-names.ts';
@@ -65,7 +66,7 @@ export interface NixieReach {
 export interface NixieAssistantNeeds {
   readonly files: FilesService;
   readonly secretsService: Pick<SecretsService, 'scrubText' | 'scanText'>;
-  readonly ruling: Pick<ReturnType<typeof createRules>, 'readTaskProposal' | 'takeBackTask'>;
+  readonly ruling: Pick<ReturnType<typeof createRules>, 'readGrantProposal' | 'takeBackGrant'>;
   readonly modelChoice: ReturnType<typeof createModels<ProviderProfile>>;
 
   // The name of the device that a session signed in on, or null for a session nixie does not know.
@@ -200,6 +201,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
     // A script's thread has no transcript, so it would read no results there.
     listHiddenOperations: () => [...listContextOperations(), 'agent.read-results'],
+    abilities: ABILITIES,
+    example: SCRIPT_EXAMPLE,
     triggers: threading.readTriggers,
     log: needs.log,
   });
@@ -231,14 +234,15 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
         }),
       ),
     listContextOperations,
+    time: TIME_OPERATIONS,
     ownerName,
     isOwner,
     prices: needs.modelChoice,
     wakeLimit: WAKE_LIMIT,
     rules: {
-      readProposal: (wired, grant) =>
-        needs.ruling.readTaskProposal(wired, { ...grant, actorID: actors.assistant.id }),
-      takeBack: needs.ruling.takeBackTask,
+      readProposal: (wired, task, grant) =>
+        needs.ruling.readGrantProposal(wired, task, { ...grant, actorID: actors.assistant.id }),
+      takeBack: needs.ruling.takeBackGrant,
     },
     ...(readCarriedTask === undefined
       ? {}
@@ -272,6 +276,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     words,
     ownerName,
     ...(parts.onUpdate === undefined ? {} : { onUpdate: parts.onUpdate }),
+    startsLoaded: STARTS_LOADED,
     surfaces,
     toolWording: TOOL_WORDING,
     gate: skilling.makeGate(hostReads.read),

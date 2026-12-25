@@ -18,9 +18,9 @@ export type TakenBack =
   | { readonly kind: 'edit'; readonly body: RuleBody }
   | { readonly kind: 'leave' };
 
-// What the end of a task takes back of one rule: only what the card added. A rule the user has
+// What the end of a grant takes back of one rule: only what the card added. A rule the user has
 // changed since stays, and of the user's own rule only the added block goes, whatever the rule says by
-// now. The block meets only actions of that task's runs, so taking it out lets nothing more through.
+// now. The block meets only actions of that subject's runs, so taking it out lets nothing more through.
 export function pickTakenBack(rule: GrantedRule): TakenBack {
   if (rule.change === 'added') {
     return { kind: rule.isUnchanged ? 'retire' : 'leave' };

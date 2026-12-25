@@ -109,6 +109,7 @@ async function setupTest(tapLevels: ConsentOptions['tapLevels'] = 'none') {
 
   const ruling = createRules({
     maxMandateHours: 24,
+    grants: null,
     consent: {
       you: 'owner',
       widensAccess: 'ask',

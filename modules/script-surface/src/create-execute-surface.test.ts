@@ -1,6 +1,13 @@
 import { expect, test } from 'bun:test';
 import { agent, createModelWords } from '@heynixie/agent';
-import type { GateDecision, ToolOutcome, ToolStep, ToolUse } from '@heynixie/agent';
+import type {
+  GateDecision,
+  ToolOutcome,
+  ToolSpec,
+  ToolStep,
+  ToolUse,
+  ToolWording,
+} from '@heynixie/agent';
 import { createSurfaceHost, openSurfaces } from '@heynixie/agent/test-utils';
 import type { Actor } from '@heynixie/kernel';
 import {
@@ -19,6 +26,7 @@ import { buildBench, buildYard } from '@heynixie/threads/test-utils';
 import type { BenchScope } from '@heynixie/threads/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
+import { SCRIPT_KINDS, SCRIPT_SUBJECT_TYPE } from './constants.ts';
 import { createExecuteSurface } from './create-execute-surface.ts';
 import { buildShed } from './test-utils/build-shed.ts';
 
@@ -29,7 +37,25 @@ async function setupTest() {
   const engine = await openTestProcess();
 
   const runtime = createFakeRuntime();
-  const place = { zone: 'Australia/Sydney' };
+
+  // isSleepOver: each sleep of the surface ends at once, while no worker's does.
+  const place = { zone: 'Australia/Sydney', isSleepOver: false };
+
+  // What the next start of nixie calls each tool, and says of it.
+  const wording: { tools: Readonly<Record<string, ToolWording>> } = {
+    tools: {
+      'shed.look': {
+        description: 'Says when the shed was open.',
+        fields: { atMs: 'Another time to say. To open a door, use doors_open.' },
+        alongside: {
+          'yard.plant': 'To plant a seed, use yard_plant.',
+          'yard.dig': 'To dig a bed, use yard_dig.',
+        },
+      },
+      'shed.open-door': { name: 'doors_open' },
+    },
+  };
+
   const planted: string[] = [];
   const fetched: string[] = [];
 
@@ -63,7 +89,15 @@ async function setupTest() {
 
     // Another tool that the turn uses, and what it then saw.
     other: string | null;
-    seen: { readonly tools: readonly string[]; readonly other: ToolOutcome } | null;
+    seen: {
+      readonly tools: readonly string[];
+      readonly description: string | undefined;
+      readonly catalog: ToolSpec['catalog'];
+      readonly other: ToolOutcome;
+
+      // What a use of execute that names no code came to, with the tools that the turn read.
+      readonly refused: ToolOutcome;
+    } | null;
   } = {
     uses: [],
     signal: new AbortController().signal,
@@ -98,6 +132,7 @@ async function setupTest() {
   };
 
   const createParts = () => {
+    const toolWording = wording.tools;
     const words = createModelWords({ readZone: () => Promise.resolve(place.zone), files: null });
 
     // A script's answers are worded in the write that keeps them.
@@ -121,9 +156,17 @@ async function setupTest() {
       },
       clock: {
         now: () => running.host.clock.now(),
-        sleep: (...args) => running.host.clock.sleep(...args),
+        sleep: (...args) =>
+          place.isSleepOver ? Promise.resolve() : running.host.clock.sleep(...args),
       },
       listHiddenOperations: () => ['yard.dig'],
+      abilities: {
+        'yard.plant': 'plant seeds',
+        'yard.dig': 'dig beds',
+        'shed.post': 'post letters',
+        'shed.look': 'look into the shed',
+      },
+      example: { operation: 'shed.open-door', code: "await nixie.doors.open({ door: 'back' });" },
       log: () => {},
     });
 
@@ -138,6 +181,8 @@ async function setupTest() {
         { ...host, clock: running.host.clock },
         {
           ownerName: 'your human',
+          startsLoaded: ['shed.look'],
+          toolWording,
           gate: (query) => Promise.resolve(gate.decide(query.operation)),
         },
         [execute.surface],
@@ -174,7 +219,13 @@ async function setupTest() {
 
           turns.seen = {
             tools: list.loaded.map((tool) => tool.name),
+            description: list.loaded.find((tool) => tool.name === 'execute')?.description,
+            catalog: list.loaded.find((tool) => tool.name === 'execute')?.catalog,
             other: await surface.use(buildUse(turns.other, 'other', {})),
+            refused: await surface.use({
+              ...buildUse('execute', 'refused', {}),
+              loaded: list.loaded,
+            }),
           };
         }
 
@@ -228,7 +279,9 @@ async function setupTest() {
       model: { readModel: () => Promise.reject(new Error('no thread here has a model')) },
       scrubber: { scrubText: (text) => text, scanText: () => null },
       watchedThreadID: 'home',
+      startsLoaded: ['shed.look'],
       surfaces: [execute.surface],
+      toolWording,
       readContext: () => Promise.resolve([]),
       words,
       ownerName: 'your human',
@@ -324,6 +377,7 @@ async function setupTest() {
   return {
     moments,
     place,
+    wording,
     planted,
     fetched,
     outside,
@@ -419,6 +473,13 @@ async function setupTest() {
 
       bindWords();
     },
+    crash: async () => {
+      current.parts = createParts();
+
+      running.host = await running.host.crash(current.parts.features, current.parts.services);
+
+      bindWords();
+    },
     waitForOutcome: () =>
       waitFor(() => {
         const [outcome] = outcomes;
@@ -462,6 +523,18 @@ async function setupTest() {
       running.host.read(current.parts.execute.feature, (tx) =>
         tx.db.selectFrom('scripts_scripts').selectAll().execute(),
       ),
+
+    // Leaves the one script as a release stored it that named each function by its operation alone.
+    writeOldFunctions: (functions: readonly string[]) =>
+      running.host.write(current.parts.execute.feature, async (tx) => {
+        const row = await tx.db.selectFrom('scripts_scripts').selectAll().executeTakeFirstOrThrow();
+
+        await tx.append({
+          kind: SCRIPT_KINDS.fixed,
+          subject: { type: SCRIPT_SUBJECT_TYPE, id: row.script_id },
+          clear: { zone: row.zone, functions: [...functions], seed: row.seed },
+        });
+      }),
     readPayloads: (kind: string) => running.host.readKindPayloads(kind),
     forgetAndReadTraces: (words: string, forget: () => Promise<unknown>) =>
       forgetAndReadTraces(running.host, { words, forget }),
@@ -750,6 +823,91 @@ test('it stops the script and closes its card when the user interrupts the turn'
   });
 });
 
+test('it stops the script of an interrupted turn when nixie restarts before the stop is stored', async () => {
+  const ctx = await setupTest();
+
+  const turn = new AbortController();
+
+  ctx.turns.signal = turn.signal;
+  ctx.outside.fetch = () => new Promise(() => {});
+
+  const replaying = ctx.pauseAt('replay');
+
+  await ctx.run(["await nixie.yard.fetch({ page: 'slow' })"]);
+
+  await replaying;
+
+  turn.abort();
+
+  await ctx.settle();
+  await ctx.crash();
+  await ctx.settle();
+
+  ctx.advance(1000);
+
+  await ctx.settle();
+
+  const [script] = await ctx.readScripts();
+
+  expect(script?.state).toBe('stopped');
+});
+
+test('it goes on with the script when nixie restarts while a turn waits for it', async () => {
+  const ctx = await setupTest();
+
+  const replaying = ctx.pauseAt('replay');
+
+  await ctx.run(["return nixie.yard.fetch({ page: 'news' })"]);
+
+  await replaying;
+
+  await ctx.crash();
+
+  const outcome = await ctx.waitForOutcome();
+
+  expect(outcome).toMatchObject({ kind: 'done', text: expect.stringContaining('the page news') });
+});
+
+test('it ends the call of an interrupted turn while nixie can store no stop', async () => {
+  const ctx = await setupTest();
+
+  const turn = new AbortController();
+
+  ctx.turns.signal = turn.signal;
+
+  const replaying = Promise.withResolvers<void>();
+  const goOn = Promise.withResolvers<void>();
+
+  ctx.moments.at = async (moment) => {
+    if (moment === 'replay') {
+      replaying.resolve();
+
+      await goOn.promise;
+    }
+  };
+
+  await ctx.run(['return 1']);
+
+  await replaying.promise;
+
+  ctx.turns.uses = [];
+  ctx.place.isSleepOver = true;
+
+  turn.abort();
+
+  const outcome = await ctx.waitForOutcome();
+  const [script] = await ctx.readScripts();
+
+  goOn.resolve();
+
+  await ctx.settle();
+
+  expect({ kind: outcome.kind, state: script?.state }).toStrictEqual({
+    kind: 'interrupted',
+    state: 'open',
+  });
+});
+
 test('it starts nothing more once the user has interrupted the turn', async () => {
   const ctx = await setupTest();
 
@@ -776,13 +934,15 @@ test('it starts nothing more once the user has interrupted the turn', async () =
 
   await replaying.promise;
 
-  turn.abort();
-
-  const outcome = await ctx.waitForOutcome();
-
   ctx.turns.uses = [];
 
+  turn.abort();
+
+  await ctx.settle();
+
   goOn.resolve();
+
+  const outcome = await ctx.waitForOutcome();
 
   await ctx.settle();
 
@@ -821,9 +981,11 @@ test('it calls off an action that the rules still judge when the user interrupts
 
   turn.abort();
 
-  const outcome = await ctx.waitForOutcome();
+  await ctx.settle();
 
   goOn.resolve();
+
+  const outcome = await ctx.waitForOutcome();
 
   await ctx.settle();
 
@@ -941,7 +1103,7 @@ test('it gives the program the refusal of an operation', async () => {
   const ctx = await setupTest();
 
   await ctx.run([
-    `try { await nixie.shed.openDoor({ door: 'back' }); } catch (error) {
+    `try { await nixie.doors.open({ door: 'back' }); } catch (error) {
        return [error.kind, error.operation, error.refusal.lockedBy].join('/');
      }`,
   ]);
@@ -1214,10 +1376,44 @@ test('it stops a script in whose sandbox nothing ever answers', async () => {
   expect({ value: message.value, replays: ctx.replays.count }).toStrictEqual({
     value: expect.objectContaining({
       state: 'stopped',
-      why: 'nothing answered in the sandbox that runs it, however often nixie tried',
+      why: 'the place where scripts run never answered, however often nixie tried',
     }),
     replays: 60,
   });
+});
+
+test.each([
+  [
+    'that it may have acted, once its card was approved',
+    'approve' as const,
+    'the place where scripts run never answered, however often nixie tried. Part of this may have happened. Check before you do it again',
+  ],
+  [
+    'nothing of that, once its card was rejected',
+    'reject' as const,
+    'the place where scripts run never answered, however often nixie tried',
+  ],
+])('it says of a script whose sandbox fell silent %s', async (_what, choice, why) => {
+  const ctx = await setupTest();
+
+  await ctx.run(["return nixie.yard.plant({ seed: 'oak' })"]);
+  await ctx.waitForOutcome();
+
+  ctx.turns.uses = [];
+
+  ctx.nexts.push(...Array.from({ length: 200 }, (): Next => ({ kind: 'broke', isSilent: true })));
+
+  await ctx.answer(choice);
+
+  for (let round = 0; round < 30; round += 1) {
+    await ctx.settle();
+
+    ctx.advance(5 * 60_000);
+  }
+
+  const message = await ctx.waitForMessage();
+
+  expect(message.value).toMatchObject({ state: 'stopped', why });
 });
 
 test('it tells of an approved action that ran when the script stops before it hears', async () => {
@@ -1669,24 +1865,149 @@ test('it gives the model execute and the two tools for what it starts, and point
 
   expect(seen).toStrictEqual({
     tools: ['execute', 'execute_result', 'execute_stop'],
+    description: expect.any(String),
+    catalog: expect.any(Object),
     other: expect.objectContaining({
       kind: 'invalid',
       text: 'You have no tool named shed_look. Call it from a script, with execute.',
     }),
+    refused: expect.any(Object),
   });
 });
 
-test('it says what an area can do, with the form of each function', async () => {
+test('it shows what starts loaded with the names a script passes and the words of its regular tool, names the rest, and leaves out what the thread may not use', async () => {
   const ctx = await setupTest();
 
-  await ctx.run(["return nixie.scripts.help({ area: 'shed' })"]);
+  ctx.table.bench = ['yard.plant', 'yard.dig', 'shed.look', 'shed.open-door', 'scripts.run'];
+  ctx.turns.other = 'shed_look';
+
+  await ctx.run([]);
+
+  const seen = await waitFor(() => {
+    invariant(ctx.turns.seen !== null, 'the turn has not run yet');
+
+    return ctx.turns.seen;
+  });
+
+  expect(seen.catalog).toStrictEqual({
+    names: ['nixie.doors.open', 'nixie.shed.look', 'nixie.yard.plant'],
+    text: [
+      'You may call these functions, by area, each with its input and what it returns.',
+      '',
+      'return await nixie.scripts.help({ area }) shows every function of an area, with each field and what it returns. Leave area out to list the areas.',
+      '',
+      'shed:',
+      'nixie.shed.look({ at?: string }): { openedAt: string } — Says when the shed was open. To plant a seed, use nixie.yard.plant.',
+      '',
+      'These areas have functions too. Call nixie.scripts.help for an area before you call one of its functions:',
+      'doors: nixie.doors.open',
+      'yard: nixie.yard.plant',
+    ].join('\n'),
+  });
+});
+
+test('it says what the model can do with the functions of its thread, and no more', async () => {
+  const ctx = await setupTest();
+
+  ctx.table.bench = ['yard.plant', 'yard.dig', 'shed.look', 'scripts.run'];
+  ctx.turns.other = 'shed_look';
+
+  await ctx.run([]);
+
+  const seen = await waitFor(() => {
+    invariant(ctx.turns.seen !== null, 'the turn has not run yet');
+
+    return ctx.turns.seen;
+  });
+
+  expect(seen.description).toContain('You can plant seeds and look into the shed.');
+  expect(seen.description).not.toContain('Example:');
+});
+
+test('it shows the example to a thread whose scripts can call its function', async () => {
+  const ctx = await setupTest();
+
+  ctx.turns.other = 'shed_look';
+
+  await ctx.run([]);
+
+  const seen = await waitFor(() => {
+    invariant(ctx.turns.seen !== null, 'the turn has not run yet');
+
+    return ctx.turns.seen;
+  });
+
+  expect(seen.description).toContain("Example: await nixie.doors.open({ door: 'back' });");
+});
+
+test('it refuses a use with no code, and says nothing of a change to a tool that has not changed', async () => {
+  const ctx = await setupTest();
+
+  ctx.turns.other = 'shed_look';
+
+  await ctx.run([]);
+
+  const seen = await waitFor(() => {
+    invariant(ctx.turns.seen !== null, 'the turn has not run yet');
+
+    return ctx.turns.seen;
+  });
+
+  expect(seen.refused.kind).toBe('invalid');
+  expect(seen.refused.text).not.toContain('has changed since it was loaded');
+});
+
+test('it says what an area can do, with the form of each function and the words of its regular tool', async () => {
+  const ctx = await setupTest();
+
+  await ctx.run([
+    "return [await nixie.scripts.help({ area: 'doors' }), await nixie.scripts.help({ area: 'shed' })]",
+  ]);
 
   const outcome = await ctx.waitForOutcome();
 
   expect(outcome.text).toContain(
-    '// Opens a door of the shed.\nnixie.shed.openDoor({ door: string }): Promise<string>',
+    String.raw`// Opens a door of the shed.\nnixie.doors.open({ door: string }): Promise<string>`,
   );
+
+  expect(outcome.text).toContain(
+    'Says when the shed was open. To plant a seed, use nixie.yard.plant.',
+  );
+
+  expect(outcome.text).toContain('Another time to say. To open a door, use nixie.doors.open.');
 });
+
+test.each([
+  ['now', null],
+  ['by the operation alone, as an older release did', ['yard.plant']],
+])(
+  'it finishes a script once an upgrade renames its function, stored %s',
+  async (_how, functions) => {
+    const ctx = await setupTest();
+
+    await ctx.run(["return nixie.yard.plant({ seed: 'oak' })"]);
+    await ctx.waitForOutcome();
+
+    ctx.turns.uses = [];
+
+    if (functions !== null) {
+      await ctx.writeOldFunctions(functions);
+    }
+
+    ctx.wording.tools = { 'yard.plant': { name: 'seeds_sow' } };
+
+    await ctx.restart();
+    await ctx.answer('approve');
+
+    const message = await ctx.waitForMessage();
+
+    expect(message.value).toMatchObject({
+      state: 'returned',
+      result: 'planted oak',
+      actions: [{ operation: 'yard.plant', became: 'done', times: 1 }],
+    });
+  },
+);
 
 test('it counts the start of a script as work that may reach outside, so no restore starts one again', async () => {
   const ctx = await setupTest();

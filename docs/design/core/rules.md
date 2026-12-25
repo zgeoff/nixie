@@ -38,7 +38,7 @@ flowchart LR
 | `@task` stands for the places that a job's definition lists                                                                 | changed        | A rule names the task and the place, so one page shows every grant                                                                                                                                                                                                                |
 | Widening a rule, raising a budget and adding a site to a saved password always ask                                          | kept           | `it asks at stage 4 for a spend call with another always-ask effect`. A raise is an operation that only you have                                                                                                                                                                  |
 | Approving one of those takes a tap, and a tap in the last 10 minutes will do                                                | kept           | v2 is built for a new tap each time                                                                                                                                                                                                                                               |
-| Approves always-ask cards in a batch while the window after a tap is open                                                   | changed        | A batch takes routine cards alone, so you look at each of the others. Replaces `#approvals.answerProposals approves a batch of always-ask proposals in an open window`                                                                                                            |
+| (new)                                                                                                                       | built          | A batch takes only routine cards, so you look at each of the others                                                                                                                                                                                                               |
 | Asks again when an approved routine action has since come to always ask                                                     | changed        | Your answer stands against all but a deny                                                                                                                                                                                                                                         |
 | Approving the use of a locked secret takes a new tap                                                                        | kept           | The tests come with the passkeys                                                                                                                                                                                                                                                  |
 | Blocking a place, dropping a place from an allow and removing an allow take no tap                                          | kept           | `it takes an edit that drops a destination, which narrows`, `it refuses an edit that adds a destination, which widens`. `it never calls a change that matches a call on the wider side a narrowing, over rules with blocks`. The built check calls any change of match a widening |
@@ -79,9 +79,9 @@ const rules = createRules({
     you: actors.owner.id,
     widensAccess: 'ask',
     widenByRule: [{ actorID: actors.host.id, operations: ['devices.issue-operator-code'] }],
-    alwaysAsk: ['vault.add-site', 'vault.open-locked', 'tasks.give-own-note'],
+    alwaysAsk: ['vault.add-site', 'vault.open-locked', 'wallet.open-locked', 'tasks.give-own-note'],
     neverAsk: ['memory.context'],
-    neverStanding: ['computer.click', 'computer.fill'],
+    neverStanding: ['computer.send'],
     tapLevels: {
       'devices.issue-code': 'none',
       'devices.revoke-passkey': 'fresh',
@@ -90,7 +90,8 @@ const rules = createRules({
       'vault.set-up-lock': 'fresh',
       'vault.add-lock-copy': 'fresh',
       'vault.replace-recovery-copy': 'fresh',
-      'vault.open-locked': 'fresh', // and each other effect that opens or unlocks a locked secret
+      'vault.open-locked': 'fresh',
+      'wallet.open-locked': 'fresh', // and each other effect that opens or unlocks a locked secret
     },
     isPresent: signedIn.isPresent, // from devices
     latestWordWins: true,
@@ -104,7 +105,7 @@ const rules = createRules({
   },
   cardOffers: places.readOffers,
   readZone: threading.readZone,
-  readTask,
+  grants, // { read }, or null when no feature has a grant to offer
   // …and suggest, news and maxMandateHours, for suggested rules and mandates
 });
 
@@ -118,12 +119,31 @@ const plan = {
 ```ts
 // The rules module.
 interface RulesOptions {
-  // …existing readTask
+  grants: GrantWiring | null; // leaving it out is a type error
   consent: ConsentOptions;
   placeLists?: Readonly<Record<`@${string}`, ListKeeper>>;
   cardOffers?: WiredReadPort<[asked: PolicyInput], readonly CardOffer[]>;
   readZone: WiredReadPort<[], string>;
 }
+
+// rules.grant, which the assistant calls with a subject of any type, offers that subject's rules on one
+// card. The distribution asks the feature that owns the subject what it was given.
+interface GrantWiring {
+  // null for a subject with no grant, such as one that is missing or has ended
+  read: WiredReadPort<[subject: SubjectRef], Grant | null>;
+}
+
+// The rules answer for the subject they asked about, so a reader can't name another.
+interface Grant {
+  name: string; // in full words, as a card's sentence holds them: the task "Sort mail"
+  runType: string; // 'tasks.run'
+  actorID: string; // whom its runs act as
+  runsAgain: boolean; // a subject with one run and no more is offered no rules
+  operations: readonly string[]; // each one it was given by name; none when it was given everything
+}
+
+rules.readGrantProposal(wired, subject, grant); // → the changes in words, writing none
+rules.takeBackGrant(wired, subject); // the feature that owns the subject calls it as the subject ends
 
 // The log's place of the event that put the place on the list, or null when it isn't on it.
 type ListKeeper = (wired: WiredRead, place: Destination) => Promise<{ sinceSeq: number } | null>;
@@ -133,7 +153,8 @@ interface ConsentOptions {
   // …existing you, widensAccess, widenByRule, latestWordWins, questionLimitMs and
   // questionLimitByOperationMs
 
-  // An action of anyone but you with one of these effects asks, whatever an allow rule says.
+  // An action of anyone but you with one of these effects asks, unless a rule that you wrote names
+  // that effect, or says that it covers widening.
   alwaysAsk: readonly Effect[];
 
   // Reads that nixie makes by itself, such as the memory a turn opens with, by operation: only a deny
@@ -223,19 +244,19 @@ These are all of them. `allow-reads` loses its `destinations: 'none'`. None cove
 `devices.sign-out-all`, because the [devices guard](devices-and-taps.md) always allows it from the
 host. A feature's page owns its own.
 
-| Starter rules                                                                                                | With no question, they let                                                                   |
-| ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| `allow-reads`                                                                                                | anyone read, outside nixie too                                                               |
-| `allow-undoable-changes`                                                                                     | a change happen inside nixie that you can undo                                               |
-| `allow-reminder-cancel`                                                                                      | a reminder be cancelled, or one of its times skipped                                         |
-| `allow-sign-in`, `allow-host-codes`, `allow-log-export`                                                      | a device sign in, and the host make a code and export the log                                |
-| `allow-tasks`                                                                                                | a task be created, messaged, stopped or ended, and its time skipped or moved                 |
-| `allow-skills`, `allow-notebook`                                                                             | a skill be written, edited or retired, and a note be linked or retired                       |
-| of [mail](../features/mail.md)                                                                               | a mail go to `@known`, `@owner` or `@assistant`                                              |
-| of [places](../features/places.md)                                                                           | a place be blocked or removed. Another rule denies `@blocked`                                |
-| of [the wallet](../features/wallet.md)                                                                       | a payment go out. One with a locked card still asks                                          |
-| of [images](../features/images.md), [notifications](../features/notifications.md), [MCP](../features/mcp.md) | a picture be drawn, a notice be pushed, and a server be asked to end a long tool             |
-| of [coding](../features/coding.md), [wall screens](../features/wall-screens.md)                              | input reach a session you joined, a session nixie started stop, and a screen show and report |
+| Starter rules                                                                     | With no question, they let                                                                   |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `allow-reads`                                                                     | anyone read, outside nixie too                                                               |
+| `allow-undoable-changes`                                                          | a change happen inside nixie that you can undo                                               |
+| `allow-reminder-cancel`                                                           | a reminder be cancelled, or one of its times skipped                                         |
+| `allow-sign-in`, `allow-host-codes`, `allow-log-export`                           | a device sign in, and the host make a code and export the log                                |
+| `allow-tasks`                                                                     | a task be created, messaged, stopped or ended, and its time skipped or moved                 |
+| `allow-skills`, `allow-notebook`                                                  | a skill be written, edited or retired, and a note be linked or retired                       |
+| of [mail](../features/mail.md)                                                    | a mail go to `@known`, `@owner` or `@assistant`                                              |
+| of [places](../features/places.md)                                                | a place be blocked or removed. Another rule denies `@blocked`                                |
+| of [the wallet](../features/wallet.md)                                            | a payment go out. One with a locked card still asks                                          |
+| of [images](../features/images.md), [notifications](../features/notifications.md) | a picture be drawn, and a notice be pushed                                                   |
+| of [coding](../features/coding.md), [wall screens](../features/wall-screens.md)   | input reach a session you joined, a session nixie started stop, and a screen show and report |
 
 Erasing a note asks you. No starter rule asks about everything that can't be undone, because an ask
 beats an allow, so "always allow" would do nothing. When you move from v1, your own v1 rules become
@@ -245,7 +266,7 @@ the starter rules in place of these, as [Import from v1](../features/import-from
 ## A card number at a shop
 
 The assistant asks to pay with a locked card, and an allow rule covers the shop and the price.
-`vault.open-locked` is on `alwaysAsk`, so nixie asks. The card wants a fresh tap and offers no
+`wallet.open-locked` is on `alwaysAsk`, so nixie asks. The card wants a fresh tap and offers no
 standing rule. You answer with a tap from two minutes ago, and the policy refuses it with
 `level: 'fresh'` and `canRetry`. The client asks for the tap, and the same press goes through.
 
@@ -254,7 +275,9 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 ### The ruling
 
 - The order for a new action is fixed: your own action, then a deny, then widening access, then
-  `alwaysAsk`, then an ask, then an unknown price, then an allow. With none of them, nixie asks.
+  `alwaysAsk`, then an ask, then an unknown price, then an allow. With none of them, nixie asks. An
+  allow rule that you wrote yourself lifts the ask for widening and for `alwaysAsk` when it names
+  each effect that asks, with no `*`, or says `widensAccess: true`.
 - Each other check asks less:
 
 | The kernel checks                            | Rules decide by                                          |

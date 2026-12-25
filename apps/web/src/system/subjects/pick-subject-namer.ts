@@ -2,7 +2,7 @@ import type { SubjectNamer, SubjectRef, WebModule } from '../modules/types.ts';
 
 // The module that names subjects of this type, or null when the build includes none.
 export function pickSubjectNamer(
-  modules: readonly WebModule[],
+  modules: readonly WebModule<string>[],
   subject: SubjectRef,
 ): SubjectNamer | null {
   return (

@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { createSessionEnd } from '../session/create-session-end.ts';
 import { buildStubSockets } from '../test-utils/build-stub-sockets.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { openLimitMs, startConnection, steadyAfterMs } from './start-connection.ts';
@@ -8,11 +9,16 @@ function setupTest() {
   const opened = { name: 'beds.csv', mediaType: 'text/csv', bytes: 12 };
   const sockets = buildStubSockets<'files.open'>();
   const timer = buildStubTimer();
+  const sessionEnd = createSessionEnd();
   const changes: ConnectionChange<'files.open'>[] = [];
   const messages: unknown[] = [];
 
   const connection = startConnection(
-    { openSocket: sockets.openSocket, startTimer: timer.startTimer },
+    {
+      openSocket: sockets.openSocket,
+      startLastingTimer: timer.startTimer,
+      subscribeToSessionEnd: sessionEnd.subscribe,
+    },
     {
       operation: 'files.open',
       input: { file: 'fle_bean' },
@@ -27,8 +33,27 @@ function setupTest() {
 
   onTestFinished(connection.close);
 
-  return { opened, connection, sockets, timer, changes, messages };
+  return { opened, connection, sockets, timer, sessionEnd, changes, messages };
 }
+
+test('it ends as signed out, and opens nothing again, when the session ends while it waits', () => {
+  const ctx = setupTest();
+
+  ctx.sockets.opened[0]?.drop(1006);
+  ctx.sessionEnd.end();
+  ctx.timer.advance(60_000);
+  globalThis.dispatchEvent(new Event('online'));
+
+  expect({
+    changes: ctx.changes,
+    opened: ctx.sockets.opened.length,
+    timers: ctx.timer.countPending(),
+  }).toStrictEqual({
+    changes: [{ kind: 'waiting' }, { kind: 'ended', end: { kind: 'signed-out' } }],
+    opened: 1,
+    timers: 0,
+  });
+});
 
 test('it opens with the value of the operation, then passes on each message of the feature', () => {
   const ctx = setupTest();

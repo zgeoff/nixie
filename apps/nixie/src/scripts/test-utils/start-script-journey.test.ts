@@ -182,6 +182,58 @@ test('it stops the script when you interrupt the turn that waits for it', async 
   });
 });
 
+test('it stops the script when nixie restarts right after you interrupt the turn that waits for it', async () => {
+  const ctx = await setupTest([
+    {
+      toolUses: [
+        {
+          name: 'execute',
+          input: {
+            code: `try {
+                await nixie.post.send({ to: 'the allotment' });
+              } catch {}
+              await nixie.notebook.write({ title: 'Seeds', body: 'They went.' });`,
+          },
+        },
+      ],
+    },
+  ]);
+
+  await ctx.writeRule('allow', 'post.send');
+  await ctx.act('conversation.post', { text: 'Post the seeds, then note it.' });
+
+  await waitFor(() => {
+    expect(ctx.office.sent).toHaveLength(1);
+  });
+
+  // the script comes to rest, so no step of it hears the interrupt
+  await waitFor(async () => {
+    ctx.clock.advance(1000);
+
+    const read = await ctx.readScript();
+
+    expect(read).toMatchObject({ state: 'waits' });
+  });
+
+  await ctx.act('agent.interrupt', { threadID: 'conversation' });
+  await ctx.restart();
+
+  const outcome = await waitFor(async () => {
+    ctx.clock.advance(1000);
+
+    const read = await ctx.readScript();
+
+    expect(read).not.toMatchObject({ state: expect.stringMatching(/waits|running/u) });
+
+    return read;
+  });
+
+  expect(outcome).toMatchObject({
+    state: 'stopped',
+    why: expect.stringContaining('your human interrupted the turn that ran it'),
+  });
+});
+
 test('it goes on with the script when nixie restarts while a turn waits for it', async () => {
   const ctx = await setupTest([
     {
@@ -373,7 +425,7 @@ test('it tells the model how a script ended whose picture you forgot by then', a
 
 test('it refuses a script that reads back tool results, which a script has none of', async () => {
   const ctx = await setupTest([
-    { toolUses: [{ name: 'execute', input: { code: 'return nixie.agent.readResults({})' } }] },
+    { toolUses: [{ name: 'execute', input: { code: 'return nixie.results.read({})' } }] },
     { text: 'I will use the tool.' },
   ]);
 
@@ -381,7 +433,7 @@ test('it refuses a script that reads back tool results, which a script has none 
 
   const read = await ctx.waitForRequest(2);
 
-  expect(read).toContain('nixie.agent.readResults');
+  expect(read).toContain('nixie.results.read');
   expect(read).toContain('"isError":true');
 });
 
@@ -440,7 +492,7 @@ test('it shows the model no word of a note that a script read once you forget th
 test.each([
   [
     'a wait',
-    `await nixie.threads.wait({
+    `await nixie.triggers.set({
       when: { on: 'time.at', match: { at: '2027-01-04T14:00' } },
     });`,
     'time.at',
@@ -487,7 +539,7 @@ test.each([
 
 test('it reads the conversation when a script that the conversation started leaves out the thread', async () => {
   const ctx = await setupTest([
-    { toolUses: [{ name: 'execute', input: { code: 'return nixie.threads.read({})' } }] },
+    { toolUses: [{ name: 'execute', input: { code: 'return nixie.log.read({})' } }] },
     { text: 'You asked about marrows.' },
   ]);
 
@@ -499,7 +551,7 @@ test('it reads the conversation when a script that the conversation started leav
 });
 
 test("it reads the task's own thread when a script that a task started leaves out the thread", async () => {
-  const code = "return nixie.threads.read({ include: ['user', 'assistant', 'others'] })";
+  const code = "return nixie.log.read({ include: ['user', 'assistant', 'others'] })";
 
   const ctx = await setupTest([
     { text: 'In May.' },
@@ -524,7 +576,7 @@ test('it lists what waits for you on the conversation and on its tasks, for a sc
     { toolUses: [{ name: 'notebook_write', input: { title: 'Peas', body: 'In May.' } }] },
     { text: 'The task waits.' },
     { toolUses: [{ name: 'notebook_write', input: { title: 'Marrows', body: 'In May.' } }] },
-    { toolUses: [{ name: 'execute', input: { code: 'return nixie.tasks.questions({})' } }] },
+    { toolUses: [{ name: 'execute', input: { code: 'return nixie.proposals.list({})' } }] },
     { text: 'Two wait.' },
   ]);
 

@@ -40,7 +40,7 @@ flowchart LR
 | Tells you once when a set fails, or when none is received for an interval                                                                | kept, built    | `it raises one notice for a failed receipt, however many passes follow it`                                                                                           |
 | Says when a forget has reached the backups: off, pending, failed, complete or unknown                                                    | kept, built    | `it reads a forget as complete once a set that copied at its record published`, `it reads the failure of the newest set that covers the forget`                      |
 | Fetches the newest pair back every 30 days and opens it, a day after a failure, and counts a day without an answer as one                | kept, built    | `it asks again 30 days after a passed check`, `it records a failed check when the job answers nothing for a day`                                                     |
-| Doesn't tell you that the 30-day check failed                                                                                            | changed, built | A copy that doesn't open counts as a failed backup                                                                                                                   |
+| (new)                                                                                                                                    | built          | A copy that doesn't open counts as a failed backup                                                                                                                   |
 | The job encrypts, holds the credentials, keeps 24 hourly, 7 daily, 4 weekly and 6 monthly snapshots, and refuses one repository for both | kept, built    | `it reads both repos, and keeps 24 hourly, 7 daily, 4 weekly and 6 monthly data snapshots by default`, `it refuses one repository for both the data and the keys`    |
 | Makes a repository that is missing, and never when the password is wrong                                                                 | kept, built    | `it creates a repository that does not exist, and opens one that does`, `it refuses a repository whose password is wrong, rather than creating another`              |
 | The job keeps only the newest keys, prunes the rest and checks that before it reports success                                            | kept, built    | `it keeps the newest key snapshot alone and prunes the blob of every older one, while the data repo keeps both`                                                      |
@@ -74,7 +74,7 @@ const backups = createBackups({
   listKeptFiles: files.listKept, // null when the files live in the store
   probeLacksFiles, // whether files that nixie keeps are gone from their folder
 });
-// backups.feature, backups.check for health, and backups.waiting for the notifier
+// backups.feature, backups.check for health, and backups.waiting, which nothing uses today
 
 await act('backups.stage', {});
 // → { kind: 'asked' }, or refused: { code: 'set-waits', set: 41 }, 'off' or 'restore-waits'
@@ -382,7 +382,7 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 | The folder, its files and `pickPairIssue`                    | `libs/backup-set`                                 | the backups module, storage and its adapter, the job, recipes |
 | Bytes that never change under their ID, and `files.listKept` | [files](files.md)                                 | the job, and the 30-day check                                 |
 | `HealthCheck`, `Host.restoredFrom`                           | the [kernel](../../architecture/actions.md)       | `backups.check`, and the start                                |
-| `WaitingSource`                                              | the module that notifies                          | `backups.waiting`, which has its shape and imports nothing    |
+| `WaitingSource`                                              | the module that notifies                          | `backups.waiting`, which has its shape. Nothing uses it today |
 | `devices.sign-out-all`                                       | [devices and taps](devices-and-taps.md)           | the start, after a restore                                    |
 | `threads.restored`, `threads.read-restored`                  | [threads](threads-and-triggers.md)                | the banner of a restored nixie                                |
 | When a failed upgrade is put back                            | [stored shapes](stored-shapes.md)                 | `restoreBackup`                                               |
@@ -448,7 +448,7 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 
 ## Out of scope
 
-- Which storage the job writes to, how to look after its credentials, and the backups page.
+- Which storage the job writes to, how to look after its credentials, and what the web client shows.
 
 ## Build order
 

@@ -7,6 +7,7 @@ import type { RuleBody } from '../types.ts';
 async function setupTest() {
   const rules = createRules({
     maxMandateHours: 24,
+    grants: null,
     readZone: () => Promise.resolve('Australia/Sydney'),
     consent: {
       you: 'owner',
