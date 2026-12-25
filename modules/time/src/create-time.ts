@@ -34,7 +34,7 @@ export function createTime(options: CreateTimeOptions) {
 
   const kit = defineFeature<TimeTables>()({
     name: 'time',
-    subjects: { timer: { shortIDPrefix: 'tim' } },
+    subjects: { timer: { shortIDPrefix: 'tim', forget: 'plain' } },
     migrations: TIME_MIGRATIONS,
     uses: {
       threads: threads.messages.use({ came }),

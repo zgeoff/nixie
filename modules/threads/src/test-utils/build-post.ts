@@ -63,7 +63,10 @@ const OFFERS = {
 export function buildPost() {
   const kit = defineFeature<PostTables>()({
     name: 'post',
-    subjects: { letter: { shortIDPrefix: 'pst' }, box: { shortIDPrefix: 'pbx' } },
+    subjects: {
+      letter: { shortIDPrefix: 'pst', forget: 'plain' },
+      box: { shortIDPrefix: 'pbx', forget: 'plain' },
+    },
     migrations: [
       {
         name: 'create-letters',
@@ -133,7 +136,7 @@ export function buildPost() {
     await tx.append({
       kind: 'post.kept',
       subject,
-      references: [{ role: 'copies', target: toBox(letter.box) }],
+      copies: [toBox(letter.box)],
       clear: { box: letter.box, takenAtMs: letter.takenAtMs },
       payload: { sender: letter.sender, subject: letter.subject },
     });

@@ -57,7 +57,10 @@ export type LettersOffers = typeof OFFERS;
 export function buildLetters(options: LettersOptions) {
   const kit = defineFeature<LettersTables>()({
     name: 'letters',
-    subjects: { letter: { shortIDPrefix: 'let' }, box: { shortIDPrefix: 'box' } },
+    subjects: {
+      letter: { shortIDPrefix: 'let', forget: 'plain' },
+      box: { shortIDPrefix: 'box', forget: 'plain' },
+    },
     migrations: [
       {
         name: 'create-letters',
@@ -134,7 +137,12 @@ export function buildLetters(options: LettersOptions) {
             for (const letter of letters) {
               const subject = tx.newSubject('letters.letter');
 
-              await tx.append({ kind: 'letters.kept', subject, payload: { ...letter } });
+              await tx.append({
+                kind: 'letters.kept',
+                subject,
+                copies: [],
+                payload: { ...letter },
+              });
 
               await kit.uses.triggers.fire(tx.wired, 'arrived', {
                 atMs: tx.nowMs,

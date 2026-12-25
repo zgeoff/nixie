@@ -62,6 +62,8 @@ async function setupTest() {
     widensAccess: false,
     destinations: [],
     contacts: places.get(asked.name) ?? [],
+    uses: [],
+    price: 0,
   });
 
   const visit = kit.operation({

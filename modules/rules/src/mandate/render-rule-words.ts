@@ -95,7 +95,7 @@ function collectPhrases(
     ...(impact?.destinations === undefined
       ? []
       : [renderDestinations(impact.destinations, isAllow, renderValue)]),
-    ...(impact?.price?.atMost === undefined ? [] : [`it costs at most $${impact.price.atMost}`]),
+    ...(impact?.price?.atMost === undefined ? [] : [renderMost(impact.price.atMost)]),
     ...(impact?.price?.over === undefined ? [] : [`it costs over $${impact.price.over}`]),
     ...(fields.cause === undefined
       ? []
@@ -147,6 +147,10 @@ function renderDestinations(
 
 function renderRange(within: string | undefined, renderValue: RenderValue): string {
   return within === undefined ? '' : ` at an address in ${renderValue(within)}`;
+}
+
+function renderMost(price: number): string {
+  return price === 0 ? 'it costs nothing' : `it costs at most $${price}`;
 }
 
 function renderUses(

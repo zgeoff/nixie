@@ -32,7 +32,10 @@ const INSIDE = {
 export function buildWalletFeature(ports: WalletPorts) {
   const kit = defineFeature<WalletTables>()({
     name: 'wallet',
-    subjects: { card: { shortIDPrefix: 'crd' }, page: { shortIDPrefix: 'wpg' } },
+    subjects: {
+      card: { shortIDPrefix: 'crd', forget: 'plain' },
+      page: { shortIDPrefix: 'wpg', forget: 'plain' },
+    },
     migrations: [
       {
         name: 'create-cards-and-pages',

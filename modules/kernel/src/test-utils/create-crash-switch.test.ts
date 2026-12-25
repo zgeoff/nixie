@@ -40,7 +40,7 @@ function setupTest() {
   const buildPost = (host: string) => {
     const kit = defineFeature<Record<string, never>>()({
       name: 'post',
-      subjects: { letter: { shortIDPrefix: 'ltr' } },
+      subjects: { letter: { shortIDPrefix: 'ltr', forget: 'plain' } },
       migrations: [],
     });
 
@@ -76,6 +76,8 @@ function setupTest() {
             undoable: false,
             destinations: [{ kind: 'host', id: 'mail.test' }],
             widensAccess: false,
+            uses: [],
+            price: 0,
           }),
           describe: () => ({ sentence: 'Mail a letter.', fields: [] }),
           apply: (tx) => tx.send({}),

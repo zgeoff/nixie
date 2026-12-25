@@ -85,8 +85,10 @@ const reply = await context.network.fetch('https://api.mail.example/messages', {
 const found = reply.headers.get('location');
 const ruling = await context.checkDestination(found); // → { kind: 'allow', reason }
 
-// A read changed nothing, so nothing was sent. After a change, add { mayHaveChanged: true }.
-if (ruling.kind !== 'allow') throw new SendRefusedError(`the mailbox moved: ${ruling.reason}`);
+// A read changed nothing, so nothing was sent. After a change, say { changed: 'unknown' }.
+if (ruling.kind !== 'allow') {
+  throw new SendRefusedError(`the mailbox moved: ${ruling.reason}`, { changed: 'nothing' });
+}
 
 await context.network.fetch(found, { secret }); // refused before the allow, and refused after a deny
 ```
@@ -248,7 +250,7 @@ impact: async (input, tx) => ({
   clear.
 - After an earlier request of the attempt left, a refusal by the network or by secrets, such as a
   renewal that failed, makes the attempt unknown. A `SendRefusedError` that the feature throws
-  itself is believed. It throws one without `mayHaveChanged` only when the reply proves that nothing
+  itself is believed. The feature sets `changed: 'nothing'` only when the reply proves that nothing
   was done. A change that was redirected may have been done.
 
 ### Judging places

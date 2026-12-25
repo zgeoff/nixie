@@ -35,6 +35,7 @@ async function setupTest() {
       await tx.append({
         kind: 'garden.delivered',
         subject,
+        copies: [],
         payload: { key: subject.id, attempt: 0, dueAtMs: 0, payload: {} },
       });
     }
