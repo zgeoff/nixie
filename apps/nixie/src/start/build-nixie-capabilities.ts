@@ -212,6 +212,11 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
 
     // Only the feature's own worker sends one.
     'notifications.push': [],
+    'web.fetch': threads,
+    'web.search': threads,
+    'web.connection': ['you'],
+    'web.connect': ['you'],
+    'web.disconnect': ['you'],
     'conversation.post': ['you'],
     'conversation.read': ['you', 'reader'],
     'conversation.forget': ['you', 'conversation'],

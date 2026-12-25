@@ -1,15 +1,12 @@
 import type { UnwrittenKinds } from './types.ts';
 
 const ONE_TRY =
-  'the story sends pushes to browsers and calls of a tool server, and the other end answers each one at its first try';
+  'the story sends pushes to browsers, calls of a tool server, searches and fetches, and the other end answers each one at its first try';
 
 const NEVER_UNKNOWN =
   'the story sends pushes to browsers and calls of a tool server, and knows how each one ended';
 
 const ENDED_SIGN_IN = 'nixie drops the words of a sign-in through your browser as it ends';
-
-const NO_PAID_TOOL =
-  'the standard distribution has no feature yet that costs money for every use, and the part of the first one writes it';
 
 // Remove a kind from here when a story part starts to write it.
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
@@ -56,8 +53,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'secrets.sign-in-ended': ENDED_SIGN_IN,
   'secrets.sign-in-sent': ENDED_SIGN_IN,
   'skills.skill-flagged': 'no operation, worker or import of skills flags a skill',
-  'spending.charged': NO_PAID_TOOL,
-  'spending.credited': NO_PAID_TOOL,
   'tasks.model-taken':
     'only a run whose model has gone writes it, and the standard distribution lets a task name no model yet',
   'tasks.tool-gone':

@@ -34,6 +34,7 @@
 - [spending](feature-spending.md): Read what tools and models cost, and set an allowance
 - [notifications](feature-notifications.md): Tell a browser that something waits, and stay silent
   while you look
+- [web](feature-web.md): Set the search key, search the web and read a page
 - [pause](feature-pause.md): Pause nixie from any page, and resume it
 - [backups](feature-backups.md): See how the backups are, back up now, and go back to an earlier
   hour

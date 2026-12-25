@@ -103,6 +103,14 @@ const reminderTimeSchema = z.strictObject({
   schedule: toolInputSchema.optional(),
 });
 
+const webFetchSchema = z.strictObject({
+  url: z.string().min(1).optional(),
+  linkID: z.string().min(1).optional(),
+  lastPage: z.boolean().optional(),
+  find: z.string().min(1).optional(),
+  part: z.int().positive().optional(),
+});
+
 export const controlRoutes = {
   health: {
     path: '/control/health',
@@ -250,6 +258,12 @@ export const controlRoutes = {
           input: toolInputSchema.optional(),
         })
         .optional(),
+
+      // a search the model makes with the web search tool before its reply
+      webSearch: z.strictObject({ query: z.string().min(1) }).optional(),
+
+      // the pages the model then fetches, in order; lastPage names the page of the fetch before
+      webFetches: z.array(webFetchSchema).min(1).optional(),
 
       // 2 notes the model writes with the notebook tool before its reply, and the link between them
       notebook: writtenNotesSchema.optional(),

@@ -29,6 +29,7 @@ import { buildTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 import type { NixieRuntime } from '../../types.ts';
 import { answerStoryRequest } from './answer-story-request.ts';
 import { buildStoryModel } from './build-story-model.ts';
+import { buildStoryPages } from './build-story-pages.ts';
 import { buildStoryShed } from './build-story-shed.ts';
 import { HOUR_MS, IDLE_WAKE_MS, JSON_VALUE, STORY_ROOT_KEY } from './constants.ts';
 import { openStoryScripts } from './open-story-scripts.ts';
@@ -134,6 +135,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       model: buildStoryModel(scripted.provider, plan.runtime),
       code: { runtime: plan.runtime, image: 'orchard-code' },
       scripts,
+      pages: buildStoryPages(plan.runtime),
       wakeAfterMs: IDLE_WAKE_MS,
       backups: {
         everyMs: HOUR_MS,

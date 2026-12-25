@@ -1,0 +1,57 @@
+import type { FetchContext, FetchDeps, FetchFault, Hop } from './types.ts';
+
+// Why nixie doesn't go to an address on the way to a page, or null when it may. A secret in the
+// address comes first, so nothing that names the address is recorded for one that holds a secret.
+export async function readHopRefusal(
+  deps: Pick<FetchDeps, 'scanText' | 'settings' | 'wasTyped'>,
+  typedText: string,
+  hop: Hop,
+  context: FetchContext,
+): Promise<FetchFault | null> {
+  const address = hop.address;
+  const from = hop.sentBy === null ? null : pickSafeHost(deps, hop.sentBy);
+  const found = deps.scanText(address.href, { shapes: true, isAddress: true });
+
+  if (found !== null) {
+    const mayBeExempt = hop.number === 0 || deps.settings.typedAddressCovers === 'redirects';
+
+    const isTyped = await context.read((tx) => deps.wasTyped(tx.wired, context.action, typedText));
+
+    if (!mayBeExempt || !isTyped) {
+      return { kind: 'refused', reason: formatSecretReason(from, found.rule) };
+    }
+  }
+
+  // The rules let the attempt go to its first address already.
+  if (hop.number === 0) {
+    return null;
+  }
+
+  const ruling = await context.checkDestination(address.href);
+
+  if (ruling.kind === 'allow') {
+    return null;
+  }
+
+  const host = pickSafeHost(deps, address.host);
+
+  return {
+    kind: 'refused',
+    host,
+    reason:
+      ruling.kind === 'ask'
+        ? `${from} redirected to ${host}, where a rule asks before nixie goes. Fetch ${host} itself, and the question goes out.`
+        : `${from} redirected to ${host}, where nixie may not go: ${ruling.reason}`,
+  };
+}
+
+export function formatSecretReason(from: string | null, rule: string): string {
+  return from === null
+    ? `the address holds a secret (${rule}), so nixie did not fetch it`
+    : `${from} redirected to an address that holds a secret (${rule}), so nixie did not fetch it`;
+}
+
+// A host that holds a secret itself would put it in the sentence.
+function pickSafeHost(deps: Pick<FetchDeps, 'scanText'>, host: string): string {
+  return deps.scanText(host, { shapes: true, isAddress: true }) === null ? host : 'a site';
+}

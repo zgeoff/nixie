@@ -571,6 +571,28 @@ test('it makes the calls as one task before its reply, and answers no other thre
   ]);
 });
 
+test('it searches the web, opens a hit, then reads on in the page that came', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'The neap comes on the ninth.',
+      webSearch: { query: 'neap tides' },
+      webFetches: [{ linkID: 'L1' }, { lastPage: true, find: 'neap' }],
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    { name: 'web_fetch', input: {}, result: '{"pageID":"pag_a1","parts":4}' },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'web_search', input: { query: 'neap tides' } },
+    { name: 'web_fetch', input: { linkID: 'L1' } },
+    { name: 'web_fetch', input: { find: 'neap', pageID: 'pag_a1' } },
+    'The neap comes on the ninth.',
+  ]);
+});
+
 test.each([
   { name: 'has the prompt of the conversation', system: 'You are nixie.', isTurn: true },
   { name: 'has no prompt', system: undefined, isTurn: true },

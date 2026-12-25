@@ -12,6 +12,7 @@ import { buildReminderReplies } from './build-reminder-replies.ts';
 import { buildServerToolReplies } from './build-server-tool-replies.ts';
 import { buildSkillReplies } from './build-skill-replies.ts';
 import { buildToolReplies } from './build-tool-replies.ts';
+import { buildWebReplies } from './build-web-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
 import { hasText } from './has-text.ts';
 import { isWorkingLineRequest } from './is-working-line-request.ts';
@@ -74,6 +75,7 @@ export function buildScriptedReplies(
       ...buildSkillReplies(reply),
       ...backup,
       ...codeRun,
+      ...buildWebReplies(reply),
       ...calls,
       ...(reply.toolUses === undefined ? [] : buildToolReplies(reply.toolUses)),
       ...serverTool,

@@ -17,10 +17,10 @@ export function collectImageFailures(seen: ImageObservations): string[] {
 
   if (
     seen.appFiles.join(',') !==
-    'encoder,main.js,model-guest.js,node_modules,script-check.js,script-guest.js,sqlite-worker.js,web'
+    'encoder,main.js,model-guest.js,node_modules,page-guest.js,script-check.js,script-guest.js,sqlite-worker.js,web'
   ) {
     failures.push(
-      `/app holds ${seen.appFiles.join(', ')}, not the encoder, the bundle main.js, the model guest, its node_modules, the script check, the script guest, the store's SQLite worker and the web client`,
+      `/app holds ${seen.appFiles.join(', ')}, not the encoder, the bundle main.js, the model guest, its node_modules, the page guest, the script check, the script guest, the store's SQLite worker and the web client`,
     );
   }
 
