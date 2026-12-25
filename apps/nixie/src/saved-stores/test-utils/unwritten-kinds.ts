@@ -1,7 +1,7 @@
 import type { UnwrittenKinds } from './types.ts';
 
 const NO_SEND =
-  'only a send that ends badly, or that a restart or a restored backup finds under way, writes it, and each send of the story ends well at once';
+  'only a send that ends badly, or that a restart or a restored backup finds under way, writes it, and each send of the story, a push to a browser included, is answered at its first try';
 
 const NO_BROWSER_SIGN_IN = 'no feature of the standard distribution signs in through your browser';
 
@@ -38,6 +38,10 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'models.key-taken': 'the story sets up no key file',
   'moments.moment-flagged': 'no operation, worker or import of moments flags a moment',
   'notebook.note-flagged': 'no operation, worker or import of the notebook flags a note',
+  'notifications.ring-asked':
+    'only a call rings your browsers, and the standard distribution has no calls',
+  'notifications.turned-off':
+    'nixie forgets a browser in the write that turns it off, and a forgotten event has no shape',
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
   'screens.package-added': 'the story adds no package, because its network answers no registry',
   'screens.widget-flagged': 'no operation, worker or import of screens flags a widget',
