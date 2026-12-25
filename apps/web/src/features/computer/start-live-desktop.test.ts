@@ -144,6 +144,32 @@ test('it says why nixie refused the watch, and asks no more', () => {
   });
 });
 
+test('it says that the watch failed when the desktop ends before it shows', () => {
+  const ctx = setupTest();
+
+  ctx.sockets.opened[0]?.accept({ connectionID: 'connection-1', actionID: 'action-1' });
+  ctx.sockets.opened[0]?.push(JSON.stringify({ kind: 'failed' }));
+  ctx.sockets.opened[0]?.drop(1000);
+  ctx.timer.advance(MOVING_RETRY_MS);
+
+  expect({
+    statuses: ctx.shown.map((desktop) => desktop.status),
+    opened: ctx.sockets.opened.length,
+  }).toStrictEqual({ statuses: ['waking', 'failed'], opened: 1 });
+});
+
+test('it asks no more for a desktop that moves once the page stops', () => {
+  const ctx = setupTest();
+
+  ctx.sockets.opened[0]?.accept({ connectionID: 'connection-1', actionID: 'action-1' });
+  ctx.sockets.opened[0]?.push(JSON.stringify({ kind: 'moving' }));
+  ctx.sockets.opened[0]?.drop(1000);
+  ctx.run.stop();
+  ctx.timer.advance(MOVING_RETRY_MS);
+
+  expect(ctx.sockets.opened).toHaveLength(1);
+});
+
 test('it ends the watch as failed when the bytes come from no desktop', () => {
   const ctx = setupTest();
 

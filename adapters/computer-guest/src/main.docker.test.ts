@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { buildControlAsk } from './test-utils/find-test-control.ts';
 import { COMPUTER_IMAGE, startTestComputer } from './test-utils/start-test-computer.ts';
 
 test.skipIf(COMPUTER_IMAGE === undefined)(
@@ -33,9 +35,9 @@ test.skipIf(COMPUTER_IMAGE === undefined)(
   },
 );
 
-test.skipIf(COMPUTER_IMAGE === undefined)(
-  'it closes the browser in order at a signal to end, and leaves nothing running',
-  async () => {
+test.skipIf(COMPUTER_IMAGE === undefined).each(['TERM', 'HUP'])(
+  'it closes the browser in order at a %s signal, and leaves nothing running',
+  async (signal) => {
     const ctx = await startTestComputer();
 
     const first = ctx.openBridge();
@@ -44,7 +46,7 @@ test.skipIf(COMPUTER_IMAGE === undefined)(
 
     await first.ask({ kind: 'open', url: 'http://garden.example/keep', withPicture: false });
     await first.close();
-    await ctx.run('pkill --signal TERM --full "[g]uest.js serve"');
+    await ctx.run(`pkill --signal ${signal} --full "[g]uest.js serve"`);
 
     await waitFor(
       async () => {
@@ -96,6 +98,224 @@ test.skipIf(COMPUTER_IMAGE === undefined)(
 
     expect([next.guest === ready.guest, guests]).toStrictEqual([false, '1']);
     expect(reply).toMatchObject({ kind: 'page', page: { title: 'Shed' } });
+  },
+);
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
+  'it starts a new guest over the desktop that a killed one left running',
+  async () => {
+    const ctx = await startTestComputer();
+
+    const first = ctx.openBridge();
+
+    await first.greet();
+    await first.ask({ kind: 'open', url: 'http://garden.example/', withPicture: false });
+    await ctx.run('pkill --signal KILL --full "[g]uest.js serve"');
+
+    const left = await ctx.run('pgrep --count Xvfb');
+
+    const second = ctx.openBridge();
+
+    await second.greet();
+
+    const reply = await second.ask({
+      kind: 'open',
+      url: 'http://garden.example/other',
+      withPicture: false,
+    });
+
+    const running = await ctx.run('pgrep --count Xvfb');
+
+    expect([left, running]).toStrictEqual(['1', '1']);
+    expect(reply).toMatchObject({ kind: 'page', page: { title: 'Shed' } });
+  },
+);
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
+  'it lets none of its three accounts connect to its socket',
+  async () => {
+    const ctx = await startTestComputer();
+
+    const bridge = ctx.openBridge();
+
+    await bridge.greet();
+
+    const connectAs = (uid: number): Promise<string> =>
+      ctx.run(
+        `setpriv --reuid=${String(uid)} --regid=${String(uid)} --clear-groups python3 -c 'import socket; socket.socket(socket.AF_UNIX).connect("/run/nixie-guest/guest.sock"); print("connected")' 2>&1 | tail -n 1`,
+      );
+
+    const answers = [
+      await connectAs(0),
+      await connectAs(1001),
+      await connectAs(1002),
+      await connectAs(1003),
+    ];
+
+    const refused = 'PermissionError: [Errno 13] Permission denied';
+
+    expect(answers).toStrictEqual(['connected', refused, refused, refused]);
+  },
+);
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
+  "it gives the terminal window no way to the browser's port or the guest's socket",
+  async () => {
+    const ctx = await startTestComputer();
+
+    const bridge = ctx.openBridge();
+
+    await bridge.greet();
+
+    await ctx.run(
+      `cat > /opt/probe.sh <<'END'
+curl --silent --noproxy '*' http://127.0.0.1:8903/
+echo $? > tried.txt
+ls /run/nixie-guest 2>/dev/null
+echo $? >> tried.txt
+mv tried.txt probed.txt
+END`,
+    );
+
+    await waitFor(async () => {
+      const log = await ctx.run('cat /var/lib/nixie-terminal/terminal.log');
+
+      expect(log).toEndWith('~/files#');
+    });
+
+    // the person's own keys in the terminal, the one window that is open
+    await ctx.run(
+      'export DISPLAY=:99; setpriv --reuid=1003 --regid=1003 --clear-groups sh -c "xdotool type \'bash /opt/probe.sh\' && xdotool key Return"',
+    );
+
+    await waitFor(
+      async () => {
+        const probed = await ctx.run('cat /home/computer/files/probed.txt');
+
+        expect(probed).toBe('7\n2');
+      },
+      { timeoutMs: 6000 },
+    );
+  },
+);
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
+  'it ends what a command left running in the account of the terminal',
+  async () => {
+    const ctx = await startTestComputer();
+
+    const bridge = ctx.openBridge();
+
+    await bridge.greet();
+
+    const hold = "trap '' TERM HUP; touch ready; while :; do sleep 1; done";
+
+    const reply = await bridge.ask({
+      kind: 'run',
+      command: `trap '' TERM; export LEFT=kettle; (setsid bash -c "${hold}" >/dev/null 2>&1 </dev/null &); until [ -e ready ]; do sleep 0.05; done; echo up; while :; do sleep 1; done`,
+      timeLimitMs: 3000,
+      maxOutputBytes: 100,
+    });
+
+    await waitFor(async () => {
+      const left = await ctx.run(
+        'grep --no-messages --files-with-matches LEFT=kettle /proc/[0-9]*/environ',
+      );
+
+      expect(left).toBe('');
+    });
+
+    expect(reply).toMatchObject({ kind: 'ran', hasTimedOut: true, stdout: { text: 'up\n' } });
+  },
+);
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
+  'it reads nothing through a link or a second name that the terminal could not read itself',
+  async () => {
+    const ctx = await startTestComputer();
+
+    await ctx.run(
+      [
+        'cd /home/computer/files',
+        'echo held > /home/computer/held.txt',
+        'chmod 600 /home/computer/held.txt',
+        'ln /home/computer/held.txt second-name.txt',
+        'ln --symbolic /home/computer/held.txt link.txt',
+        'echo own > own.txt',
+      ].join(' && '),
+    );
+
+    const bridge = ctx.openBridge();
+
+    await bridge.greet();
+
+    const read = (path: string) => bridge.ask({ kind: 'read-file', path, maxBytes: 100 });
+    const replies = [await read('second-name.txt'), await read('link.txt'), await read('own.txt')];
+
+    const owner = await ctx.run('stat --format "%U %a" /home/computer/held.txt');
+
+    expect(replies).toMatchObject([
+      { kind: 'stopped', reason: 'missing' },
+      { kind: 'stopped', reason: 'outside' },
+      { kind: 'file', base64: Buffer.from('own\n').toString('base64') },
+    ]);
+
+    expect(owner).toBe('root 600');
+  },
+);
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
+  'it saves a download among the files, and none through a link in place of their folder',
+  async () => {
+    const ctx = await startTestComputer();
+
+    const bridge = ctx.openBridge();
+
+    await bridge.greet();
+
+    const opened = await bridge.ask({
+      kind: 'open',
+      url: 'http://garden.example/list',
+      withPicture: false,
+    });
+
+    invariant(opened.kind === 'page', 'the list opens');
+
+    const save = buildControlAsk(opened.page, 'Save');
+
+    const download = {
+      kind: 'download',
+      tab: save.tab,
+      page: save.page,
+      control: save.control,
+      expect: save.expect,
+      maxBytes: 100,
+    } as const;
+
+    const saved = await bridge.ask(download);
+
+    const swapped = await bridge.ask({
+      kind: 'run',
+      command: 'cd /home/computer && mv files moved && mkdir /tmp/other && ln -s /tmp/other files',
+      timeLimitMs: 5000,
+      maxOutputBytes: 100,
+    });
+
+    const next = await bridge.ask(download);
+    const read = await bridge.ask({ kind: 'read-file', path: 'none.txt', maxBytes: 100 });
+    const left = await ctx.run('ls /tmp/other; stat --format %U /home/computer/moved/downloads/*');
+
+    expect([saved, swapped]).toMatchObject([
+      { kind: 'downloaded', path: 'downloads/tools.html' },
+      { kind: 'ran', exitCode: 0 },
+    ]);
+
+    expect([next, read]).toMatchObject([
+      { kind: 'stopped' },
+      { kind: 'stopped', reason: 'outside' },
+    ]);
+
+    expect(left).toBe('terminal');
   },
 );
 
@@ -308,6 +528,43 @@ test.skipIf(COMPUTER_IMAGE === undefined)(
       tabs: [{ tab: 't1', origin: 'http://shed.example' }],
       hasRestarted: false,
       text: 'Tools',
+    });
+  },
+);
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
+  'it tells at a hand-back what the terminal shows when it is in front',
+  async () => {
+    const ctx = await startTestComputer();
+
+    const bridge = ctx.openBridge();
+
+    await bridge.greet();
+    await bridge.ask({ kind: 'take-over' });
+
+    await waitFor(async () => {
+      const log = await ctx.run('cat /var/lib/nixie-terminal/terminal.log');
+
+      expect(log).toEndWith('~/files#');
+    });
+
+    // the person's own hand: the terminal brought to the front, a command and Enter
+    await ctx.run(
+      String.raw`export DISPLAY=:99; setpriv --reuid=1003 --regid=1003 --clear-groups sh -c "xdotool search --class xterm windowactivate --sync && xdotool type 'clear; echo beds: \$((40 + 2))' && xdotool key Return"`,
+    );
+
+    await waitFor(async () => {
+      const log = await ctx.run('cat /var/lib/nixie-terminal/terminal.log');
+
+      expect(log).toInclude('beds: 42');
+    });
+
+    const back = await bridge.ask({ kind: 'hand-back' });
+
+    expect(back).toMatchObject({
+      kind: 'handed-back',
+      front: { kind: 'terminal' },
+      text: expect.stringMatching(/^beds: 42\n[^\n]*:~\/files#$/u),
     });
   },
 );

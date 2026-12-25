@@ -86,6 +86,7 @@ export async function startTestDesk(pages: TestPages, firstTab = 1): Promise<Tes
       clock: systemClock,
     }),
     connectScreen: () => Promise.reject(new Error('the test desk has no screen server')),
+    readTerminalText: () => Promise.reject(new Error('the test desk has no terminal')),
     clock: systemClock,
   });
 

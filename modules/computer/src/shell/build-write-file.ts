@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { buildActOperation } from '../act/build-act-operation.ts';
 import { runDeskAsk } from '../act/run-desk-ask.ts';
 import type { ActPlan } from '../page/build-page-operation.ts';
+import { tellNewDisk } from '../session/tell-new-disk.ts';
 import { writeOpened } from '../state/write-opened.ts';
 import { DISK_NOTE, shellInput } from './shell-input.ts';
 
@@ -42,11 +43,9 @@ export function buildWriteFile(plan: ActPlan) {
       return written.kind === 'refused' ? written : { kind: 'acted', value: written };
     },
     write: async (tx, written) => {
-      const isNewDisk = written.value.isNewDisk;
+      await writeOpened(tx, { ...written.by, isNewDisk: written.value.isNewDisk });
 
-      await writeOpened(tx, { ...written.by, isNewDisk });
-
-      return { path: written.input.path, ...(isNewDisk ? { isNewDisk: true as const } : {}) };
+      return { path: written.input.path, ...tellNewDisk(tx, plan.desktop.run) };
     },
   });
 }

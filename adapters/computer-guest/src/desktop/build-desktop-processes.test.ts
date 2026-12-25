@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { OWN_ACCOUNT } from '../shell/terminal-account.ts';
 import { buildDesktopProcesses } from './build-desktop-processes.ts';
-import { VNC_SOCKET_PATH } from './constants.ts';
+import { TERMINAL_LOG_PATH, VNC_SOCKET_PATH, WINDOW_MANAGER_READY_PATH } from './constants.ts';
 
 function setupTest() {
   const processes = buildDesktopProcesses({
@@ -45,6 +45,23 @@ test('it starts the display first, at 1280 by 800 on an abstract socket alone', 
   ]);
 });
 
+test('it has the window manager say when it is ready, before the terminal in the order', () => {
+  const ctx = setupTest();
+
+  expect(ctx.processes.map((process) => [process.name, process.readyPath])).toStrictEqual([
+    ['display', undefined],
+    ['window-manager', WINDOW_MANAGER_READY_PATH],
+    ['vnc', undefined],
+    ['terminal', undefined],
+  ]);
+
+  expect(ctx.readArgv('window-manager').slice(-3)).toStrictEqual([
+    'openbox',
+    '--startup',
+    `touch ${WINDOW_MANAGER_READY_PATH}`,
+  ]);
+});
+
 test('it listens for VNC on a Unix socket alone, with the primary selection off and no viewer setting the clipboard', () => {
   const ctx = setupTest();
   const vnc = ctx.readArgv('vnc');
@@ -73,6 +90,9 @@ test('it runs the terminal as its own account, with the namespaced shell, in the
   expect(ctx.readArgv('terminal')).toStrictEqual([
     'as-terminal',
     'xterm',
+    '-l',
+    '-lf',
+    TERMINAL_LOG_PATH,
     '-xrm',
     'XTerm*allowWindowOps: false',
     '-xrm',

@@ -2,8 +2,6 @@ import { expect, onTestFinished, test } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createRules } from '@heynixie/rules';
-import type { ConsentOptions } from '@heynixie/rules';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock, toSettledResult } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
@@ -12,7 +10,6 @@ import { buildScriptedEncoder } from '../search/test-utils/build-scripted-encode
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { buildListedNixie } from './build-listed-nixie.ts';
 import type { NixieCapabilities } from './build-nixie-capabilities.ts';
-import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixie } from './build-nixie.ts';
 import { installNixieHost } from './install-nixie-host.ts';
 import { openPublicNetwork } from './open-nixie-host.ts';
@@ -124,30 +121,6 @@ function setupTest() {
       return started;
     },
 
-    // Starts on an installed store whose consent always asks about these effects.
-    startAlwaysAsking: async (alwaysAsk: ConsentOptions['alwaysAsk']) => {
-      await writeInstalledStore(folder);
-
-      return startWiredHost(config, deps, {
-        openNetwork: openPublicNetwork,
-        buildNixie: (actors, parts) => {
-          const nixie = buildNixie(actors, parts);
-          const consent = buildNixieConsent(actors, { canTap: true, isPresent: () => true });
-
-          const strict = createRules({
-            maxMandateHours: 24,
-            grants: null,
-            readZone: () => Promise.resolve('UTC'),
-            consent: { ...consent, alwaysAsk },
-          });
-
-          const ruling = { ...nixie.built.ruling, findNameIssue: strict.findNameIssue };
-
-          return { ...nixie, built: { ...nixie.built, ruling } };
-        },
-      });
-    },
-
     // Starts on a conversation that fails to open, which is the last step of a start.
     startFailingLast: () =>
       startWiredHost(config, deps, {
@@ -220,18 +193,6 @@ test('it refuses a second host on a store another host holds', async () => {
   const result = await ctx.start();
 
   expect(result).toMatchObject({ kind: 'refused', reason: 'store-locked' });
-});
-
-test('it refuses to start when a consent list names what no installed feature has', async () => {
-  const ctx = setupTest();
-
-  const result = await ctx.startAlwaysAsking(['tasks.craete']);
-
-  expect(result).toStrictEqual({
-    kind: 'refused',
-    reason: 'consent',
-    detail: "alwaysAsk names tasks.craete, which tasks doesn't have",
-  });
 });
 
 test('it frees the store for the next start when building an added feature throws', async () => {

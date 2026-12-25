@@ -1,9 +1,11 @@
 import { expect, onTestFinished, spyOn, test } from 'bun:test';
-import { act, fireEvent } from '@testing-library/react';
+import { act, fireEvent, waitFor } from '@testing-library/react';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubSockets } from '../../system/test-utils/build-stub-sockets.ts';
+import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { ComputerPage } from './computer-page.tsx';
+import { MOVING_RETRY_MS } from './start-live-desktop.ts';
 import { TakeOverRequestContext } from './take-over-request-context.ts';
 import { buildStubViewer } from './test-utils/build-stub-viewer.ts';
 
@@ -218,6 +220,156 @@ test('it puts copied text on your clipboard only right after you pressed copy', 
     unasked: 0,
     written: [['text you copied']],
   });
+});
+
+test('it keeps text that the browser would not copy for a press of Copy it', async () => {
+  const ctx = setupTest();
+
+  const written = spyOn(navigator.clipboard, 'writeText')
+    .mockRejectedValueOnce(new Error('no press asked for it'))
+    .mockRejectedValueOnce(new Error('no press asked for it'))
+    .mockResolvedValue();
+
+  onTestFinished(() => {
+    written.mockRestore();
+  });
+
+  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+  ctx.showDesktop();
+  ctx.tell('here');
+  fireEvent.keyDown(rendered.getByRole('application'), { key: 'c', ctrlKey: true });
+
+  act(() => {
+    ctx.viewers.started.at(-1)?.events.onCopy('high at six');
+  });
+
+  const offered = await rendered.findByRole('button', { name: 'Copy it' });
+
+  fireEvent.click(offered);
+
+  await waitFor(() => {
+    expect(written).toHaveBeenCalledTimes(2);
+  });
+
+  // Refused again, so the button stays.
+  const kept = await rendered.findByRole('button', { name: 'Copy it' });
+
+  fireEvent.click(kept);
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('button', { name: 'Copy it' })).toBeNull();
+  });
+
+  expect(written.mock.calls).toStrictEqual([['high at six'], ['high at six'], ['high at six']]);
+});
+
+test('it drops the copied text as your hold ends, and takes none while you only watch', () => {
+  const ctx = setupTest();
+  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+  const copy = () => {
+    act(() => {
+      ctx.viewers.started.at(-1)?.events.onCopy('high at six');
+    });
+  };
+
+  const countOffers = () => rendered.queryAllByRole('button', { name: 'Copy it' }).length;
+
+  ctx.showDesktop();
+  ctx.tell('here');
+
+  copy();
+
+  const held = countOffers();
+
+  ctx.tell('nobody');
+
+  const released = countOffers();
+
+  copy();
+
+  expect([held, released, countOffers()]).toStrictEqual([1, 0, 0]);
+});
+
+test('it says that the computer wakes, and offers no take-over until it shows', () => {
+  const ctx = setupTest();
+  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+  act(() => {
+    ctx.sockets.opened[0]?.accept({ connectionID: 'connection-1', actionID: 'action-1' });
+  });
+
+  expect({
+    line: rendered.getByRole('status').textContent,
+    isDisabled: rendered.getByRole('button', { name: 'Take over' }).hasAttribute('disabled'),
+  }).toStrictEqual({ line: 'The computer is waking.', isDisabled: true });
+});
+
+test('it offers no take-over while the computer moves, and takes it over once it shows', async () => {
+  const ctx = setupTest();
+  const timer = buildStubTimer();
+
+  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, {
+    nixie: { ...ctx.nixie, startTimer: timer.startTimer },
+  });
+
+  act(() => {
+    ctx.sockets.opened[0]?.accept({ connectionID: 'connection-1', actionID: 'action-1' });
+    ctx.sockets.opened[0]?.push(JSON.stringify({ kind: 'moving' }));
+    ctx.sockets.opened[0]?.drop(1000);
+  });
+
+  const line = rendered.getByRole('status').textContent;
+  const isDisabled = rendered.getByRole('button', { name: 'Take over' }).hasAttribute('disabled');
+
+  act(() => {
+    timer.advance(MOVING_RETRY_MS);
+  });
+
+  ctx.showDesktop();
+  fireEvent.click(rendered.getByRole('button', { name: 'Take over' }));
+
+  await waitFor(() => {
+    expect(ctx.stub.calls.map((call) => call.operation)).toStrictEqual(['computer.take-over']);
+  });
+
+  expect({ line, isDisabled }).toStrictEqual({
+    line: 'Your computer is moving to a new version.',
+    isDisabled: true,
+  });
+});
+
+test('it says why nixie refused the watch, and offers to watch again', () => {
+  const ctx = setupTest();
+  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+  act(() => {
+    ctx.sockets.opened[0]?.answer({
+      kind: 'denied',
+      actionID: 'action-1',
+      reason: { text: 'no screens after ten', credits: [] },
+    });
+  });
+
+  expect(rendered.getByRole('status').textContent).toBe(
+    'A rule refuses this: no screens after ten.',
+  );
+
+  expect(rendered.getAllByRole('button', { name: 'Watch again' })).toHaveLength(1);
+});
+
+test('it closes the connection as you leave the page', () => {
+  const ctx = setupTest();
+  const rendered = render(<ComputerPage startViewer={ctx.viewers.startViewer} />, ctx);
+
+  ctx.showDesktop();
+  rendered.unmount();
+
+  expect({
+    isClosed: ctx.sockets.opened[0]?.isClosed(),
+    isStopped: ctx.viewers.started[0]?.isStopped(),
+  }).toStrictEqual({ isClosed: true, isStopped: true });
 });
 
 test('it says that a paste left characters out', () => {

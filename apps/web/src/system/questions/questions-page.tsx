@@ -1,15 +1,13 @@
-import type { ReactNode, RefObject } from 'react';
-import { useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { useCatchingUp } from '../live/use-catching-up.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import type { IdleAnswer } from './approve-routine.tsx';
 import { ApproveRoutine } from './approve-routine.tsx';
-import { HeldPlace } from './held-place.tsx';
 import { isPutOff } from './is-put-off.ts';
 import { isSettledAnswer } from './is-settled-answer.ts';
-import { NewCount } from './new-count.tsx';
 import type { CardPart } from './pick-card-part.ts';
 import type { PageAnswer } from './pick-question-cards.ts';
 import { pickRoutineCards } from './pick-routine-cards.ts';
@@ -29,13 +27,7 @@ const top = css({
   minHeight: '9',
 });
 
-const parted = css({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '3',
-  scrollMarginTop: 'calc(token(sizes.appBar) + token(spacing.3))',
-});
-
+const parted = css({ display: 'flex', flexDirection: 'column', gap: '3' });
 const idleList = css({ fontSize: 'sm' });
 const summary = css({ cursor: 'pointer', fontSize: 'lg', fontWeight: 'semibold' });
 
@@ -46,38 +38,37 @@ export function QuestionsPage(): ReactNode {
   const page = useQuestionCards({ state: 'open' });
   const [answeringIDs, setAnsweringIDs] = useState<ReadonlySet<string>>(new Set());
   const [openIDs, setOpenIDs] = useState<ReadonlySet<string>>(new Set());
+
+  // the cards you opened again after they ended, which each fold as they end
+  const [openEndedIDs, setOpenEndedIDs] = useState<ReadonlySet<string>>(new Set());
   const [idle, setIdle] = useState<readonly IdleAnswer[]>([]);
   const [selectedIDs, setSelectedIDs] = useState<ReadonlySet<string>>(new Set());
-  const newRef = useRef<HTMLDivElement | null>(null);
   const cards = page.cards;
 
-  // The cards of a part as the page opened, with a line left where one stood that came back since.
   const pickPart = (part: CardPart): readonly PageCard[] =>
-    cards.filter((card) => card.origin === part).toSorted((one, other) => one.place - other.place);
+    cards.filter((card) => card.part === part);
 
-  const newCards = cards.filter((card) => card.part === 'new' || card.part === 'back');
-
-  // One press approves only cards that stood here as the page opened, never one that has just come.
-  const routineCards = cards.filter((card) => card.part === 'routine');
+  const routineCards = pickPart('routine');
+  const waitingRoutineCount = routineCards.filter((card) => card.outcome === null).length;
   const routine = pickRoutineCards(routineCards, page.busyIDs, page.nowMs);
 
   const routineIDs = new Set(routine.map((question) => question.id));
 
-  // Folding the answered card moves up each card below it, so it stays open while one of them is open.
   const onSettled = (question: Question, answer: PageAnswer): void => {
-    const at = cards.findIndex((card) => card.question.id === question.id);
-    const isLastOpen = !cards.slice(at + 1).some((card) => openIDs.has(card.question.id));
-
     page.onSettled(question, answer);
 
-    if (answer.kind === 'answered' && isSettledAnswer(answer.answer) && isLastOpen) {
+    if (answer.kind === 'answered' && isSettledAnswer(answer.answer)) {
       setOpenIDs((current) => toggle(current, question.id, false));
+      setSelectedIDs((current) => toggle(current, question.id, false));
     }
   };
 
   const renderCard = (card: PageCard): ReactNode => {
     const id = card.question.id;
-    const isOpen = openIDs.has(id);
+
+    // A card that left the list while you write on it, or while your answer is on its way, stays open.
+    const isEnded = card.outcome !== null && !page.busyIDs.has(id);
+    const isOpen = (isEnded ? openEndedIDs : openIDs).has(id);
 
     const selection = {
       isSelected: selectedIDs.has(id),
@@ -87,12 +78,15 @@ export function QuestionsPage(): ReactNode {
       },
     };
 
+    const isSelectable =
+      card.part === 'routine' && card.outcome === null && waitingRoutineCount > 1;
+
     const fold = {
       isOpen,
       onToggle: () => {
-        setOpenIDs((current) => toggle(current, id, !isOpen));
+        (isEnded ? setOpenEndedIDs : setOpenIDs)((current) => toggle(current, id, !isOpen));
       },
-      ...(card.part === 'routine' && routineCards.length > 1 ? { selection } : {}),
+      ...(isSelectable ? { selection } : {}),
     };
 
     return (
@@ -106,19 +100,18 @@ export function QuestionsPage(): ReactNode {
         onSettled={onSettled}
         outcome={card.outcome}
         question={card.question}
-        {...(card.part === 'unknown' ? {} : { fold })}
+        {...(card.part === 'unknown' && !isEnded ? {} : { fold })}
       />
     );
   };
 
-  const renderPlace = (card: PageCard): ReactNode => (
-    <HeldPlace isLeft={card.part === 'back'} key={card.question.id}>
-      {renderCard(card)}
-    </HeldPlace>
-  );
-
   const later = pickPart('later');
-  const laterCount = later.filter((card) => card.part === 'later').length;
+
+  const laterCount = later.filter(
+    (card) =>
+      card.outcome === null ||
+      (card.outcome.kind === 'answered' && card.outcome.choice === 'later'),
+  ).length;
 
   return (
     <main className={pageStyles.page}>
@@ -134,8 +127,7 @@ export function QuestionsPage(): ReactNode {
             setAnsweringIDs(new Set(questions.map((question) => question.id)));
           }}
           onSettled={(question, answer) => {
-            page.onSettled(question, answer);
-
+            onSettled(question, answer);
             setSelectedIDs((current) => toggle(current, question.id, false));
           }}
           onIdle={(answer) => {
@@ -159,21 +151,15 @@ export function QuestionsPage(): ReactNode {
       {page.isRead && page.error === null && cards.length === 0 ? (
         <p className={pageStyles.muted}>Nothing waits for your approval.</p>
       ) : null}
-      <CardsPart cards={pickPart('unknown')} renderCard={renderPlace} title="Did it happen?" />
-      <CardsPart cards={pickPart('always')} renderCard={renderPlace} title="Always asks" />
-      <RoutineGroups cards={pickPart('routine')} renderCard={renderPlace} />
+      <CardsPart cards={pickPart('unknown')} renderCard={renderCard} title="Did it happen?" />
+      <CardsPart cards={pickPart('always')} renderCard={renderCard} title="Always asks" />
+      <RoutineGroups cards={routineCards} renderCard={renderCard} />
       {later.length === 0 ? null : (
         <details aria-label="Put off">
           <summary className={summary}>Put off ({laterCount})</summary>
-          <div className={parted}>{later.map((card) => renderPlace(card))}</div>
+          <div className={parted}>{later.map((card) => renderCard(card))}</div>
         </details>
       )}
-      <CardsPart
-        cards={newCards}
-        partRef={newRef}
-        renderCard={renderCard}
-        title="New since you opened this page"
-      />
       {idle.length === 0 ? null : (
         <ul aria-label="Answers that changed nothing" className={idleList} role="status">
           {idle.map((answer) => (
@@ -181,7 +167,6 @@ export function QuestionsPage(): ReactNode {
           ))}
         </ul>
       )}
-      <NewCount count={newCards.filter((card) => card.outcome === null).length} partRef={newRef} />
     </main>
   );
 }
@@ -197,19 +182,11 @@ interface CardsPartProps {
   readonly title: string;
   readonly cards: readonly PageCard[];
   readonly renderCard: (card: PageCard) => ReactNode;
-
-  // where the count of the new ones takes you, for the part that has them
-  readonly partRef?: RefObject<HTMLDivElement | null>;
 }
 
 function CardsPart(props: CardsPartProps): ReactNode {
   return props.cards.length === 0 ? null : (
-    <div
-      aria-label={props.title}
-      className={parted}
-      role="group"
-      {...(props.partRef === undefined ? {} : { ref: props.partRef, tabIndex: -1 })}
-    >
+    <div aria-label={props.title} className={parted} role="group">
       <h2 className={pageStyles.subheading}>{props.title}</h2>
       {props.cards.map((card) => props.renderCard(card))}
     </div>

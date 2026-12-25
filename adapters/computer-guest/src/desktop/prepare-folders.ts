@@ -6,6 +6,7 @@ import {
   SCREEN_ACCOUNT,
   SHOT_FOLDER,
   TERMINAL_ACCOUNT,
+  TERMINAL_LOG_FOLDER,
   VNC_SOCKET_FOLDER,
 } from './constants.ts';
 
@@ -21,6 +22,7 @@ const FOLDERS: readonly AccountFolder[] = [
   { path: DOWNLOADS_FOLDER, uid: CHROME_ACCOUNT.uid, gid: CHROME_ACCOUNT.gid, mode: 0o700 },
   { path: SHOT_FOLDER, uid: SCREEN_ACCOUNT.uid, gid: SCREEN_ACCOUNT.gid, mode: 0o700 },
   { path: VNC_SOCKET_FOLDER, uid: SCREEN_ACCOUNT.uid, gid: SCREEN_ACCOUNT.gid, mode: 0o700 },
+  { path: TERMINAL_LOG_FOLDER, uid: TERMINAL_ACCOUNT.uid, gid: TERMINAL_ACCOUNT.gid, mode: 0o700 },
   { path: PROXY_SOCKET_FOLDER, uid: 0, gid: TERMINAL_ACCOUNT.gid, mode: 0o710 },
   { path: '/tmp/.X11-unix', uid: 0, gid: 0, mode: 0o1777 },
 ];

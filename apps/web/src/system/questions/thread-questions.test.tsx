@@ -1,0 +1,264 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { LiveProvider } from '../live/live-provider.tsx';
+import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
+import { buildMockQuestion } from '../test-utils/build-mock-question.ts';
+import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
+import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
+import { renderWithRouter } from '../test-utils/render-with-router.tsx';
+import { ThreadQuestions } from './thread-questions.tsx';
+
+function setupTest() {
+  onTestFinished(() => {
+    globalThis.sessionStorage.clear();
+  });
+
+  const streams = buildLiveStreams();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'kernel.answer': {
+      kind: 'answered',
+      result: { kind: 'done', actionID: 'action-1', value: null },
+    },
+  });
+
+  const nixie = { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } };
+
+  return {
+    stub,
+    user: userEvent.setup(),
+    renderThread: () =>
+      renderWithRouter(
+        <LiveProvider onRefused={() => {}}>
+          <p>the thread</p>
+          <ThreadQuestions threadID="thread-1" />
+        </LiveProvider>,
+        { nixie },
+      ),
+    pushEvent: (eventKind: string) => {
+      streams.opened[0]?.push({ kind: 'event', event: buildMockWireEvent({ eventKind }) });
+    },
+    readAnswers: () =>
+      stub.calls.filter((call) => call.operation === 'kernel.answer').map((call) => call.input),
+  };
+}
+
+test('it shows the newest card of the thread whole, and counts the others that wait in it', async () => {
+  const ctx = setupTest();
+  const cause = [{ type: 'threads.thread', id: 'thread-1' }];
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({ id: 'question-1', cause, raisedAtMs: 1 }),
+    buildMockQuestion({ id: 'question-2', cause, raisedAtMs: 3 }),
+    buildMockQuestion({ id: 'question-3', cause, raisedAtMs: 2 }),
+  ]);
+
+  const rendered = ctx.renderThread();
+
+  const approve = await rendered.findByRole('button', { name: 'Water' });
+
+  await waitFor(() => {
+    expect(approve).toBeEnabled();
+  });
+
+  const link = rendered.getByRole('link', { name: 'Approvals (2 more)' });
+
+  await ctx.user.click(approve);
+
+  await waitFor(() => {
+    expect(ctx.readAnswers()).toHaveLength(1);
+  });
+
+  expect({ to: link.getAttribute('href'), answers: ctx.readAnswers() }).toStrictEqual({
+    to: '/approvals',
+    answers: [{ questionID: 'question-2', choice: 'approve', seenDescriptionVersion: 'version-1' }],
+  });
+});
+
+test('it shows no card that came from another thread, or from none', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({ id: 'question-1', cause: [{ type: 'threads.thread', id: 'thread-2' }] }),
+    buildMockQuestion({ id: 'question-2' }),
+  ]);
+
+  const rendered = ctx.renderThread();
+
+  await rendered.findByText('the thread');
+
+  await waitFor(() => {
+    expect(ctx.stub.calls.map((call) => call.operation)).toContain('kernel.questions');
+  });
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({ id: 'question-3', cause: [{ type: 'threads.thread', id: 'thread-1' }] }),
+    buildMockQuestion({ id: 'question-1', cause: [{ type: 'threads.thread', id: 'thread-2' }] }),
+    buildMockQuestion({ id: 'question-2' }),
+  ]);
+
+  ctx.pushEvent('kernel.question-raised');
+
+  // Only the card of this thread shows, with no others counted.
+  await rendered.findByRole('link', { name: 'Approvals' });
+
+  expect(rendered.getAllByRole('region', { hidden: true })).toHaveLength(1);
+});
+
+test('it keeps the card in front while it waits, with what you typed, when a newer one comes', async () => {
+  const ctx = setupTest();
+  const cause = [{ type: 'threads.thread', id: 'thread-1' }];
+  const older = buildMockQuestion({ id: 'question-1', cause, raisedAtMs: 1 });
+
+  const newer = buildMockQuestion({
+    id: 'question-2',
+    cause,
+    raisedAtMs: 2,
+    description: {
+      kind: 'drawn',
+      value: { sentence: 'Water the bean bed', fields: [] },
+      version: 'version-1',
+    },
+  });
+
+  ctx.stub.updateValue('kernel.questions', [older]);
+
+  const rendered = ctx.renderThread();
+
+  const reject = await rendered.findByRole('button', { name: 'Reject' });
+
+  await ctx.user.click(reject);
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Note (optional)' }), 'Not today');
+
+  ctx.stub.updateValue('kernel.questions', [older, newer]);
+  ctx.pushEvent('kernel.question-raised');
+
+  await rendered.findByRole('link', { name: 'Approvals (1 more)' });
+
+  expect({
+    sentences: rendered.getAllByRole('region').map((card) => card.textContent),
+    note: rendered.getByRole('textbox', { name: 'Note (optional)' }),
+  }).toStrictEqual({
+    sentences: [expect.stringMatching(/^Water the tomato bed/u)],
+    note: expect.objectContaining({ value: 'Not today' }),
+  });
+});
+
+test('it keeps what you typed in a card while another is in front', async () => {
+  const ctx = setupTest();
+  const cause = [{ type: 'threads.thread', id: 'thread-1' }];
+  const older = buildMockQuestion({ id: 'question-1', cause, raisedAtMs: 1 });
+  const newer = buildMockQuestion({ id: 'question-2', cause, raisedAtMs: 2 });
+
+  ctx.stub.updateValue('kernel.questions', [older]);
+
+  const rendered = ctx.renderThread();
+
+  const reject = await rendered.findByRole('button', { name: 'Reject' });
+
+  await ctx.user.click(reject);
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Note (optional)' }), 'Not today');
+
+  // It ends on another device, so the newer one comes to the front.
+  ctx.stub.updateValue('kernel.questions', [newer]);
+  ctx.pushEvent('kernel.question-raised');
+
+  await rendered.findByRole('button', { name: 'Water' });
+
+  // nixie asks about the first one again.
+  ctx.stub.updateValue('kernel.questions', [older, newer]);
+  ctx.pushEvent('kernel.question-raised');
+
+  await rendered.findByRole('link', { name: 'Approvals (1 more)' });
+  await ctx.user.click(rendered.getByRole('button', { name: 'Dismiss' }));
+
+  const note = await rendered.findByRole('textbox', { name: 'Note (optional)' });
+
+  expect(note).toHaveValue('Not today');
+});
+
+test('it hides a card you dismiss through a reload, answers nothing, and shows the next', async () => {
+  const ctx = setupTest();
+  const cause = [{ type: 'threads.thread', id: 'thread-1' }];
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({ id: 'question-1', cause, raisedAtMs: 1 }),
+    buildMockQuestion({ id: 'question-2', cause, raisedAtMs: 2 }),
+  ]);
+
+  const rendered = ctx.renderThread();
+
+  await rendered.findByRole('link', { name: 'Approvals (1 more)' });
+  await ctx.user.click(rendered.getByRole('button', { name: 'Dismiss' }));
+
+  const isNextShown = rendered.queryByRole('link', { name: 'Approvals' }) !== null;
+
+  rendered.unmount();
+
+  const reloaded = ctx.renderThread();
+
+  await reloaded.findByRole('link', { name: 'Approvals' });
+  await ctx.user.click(reloaded.getByRole('button', { name: 'Dismiss' }));
+
+  expect({
+    isNextShown,
+    isShown: reloaded.queryByRole('complementary') !== null,
+    answers: ctx.readAnswers(),
+  }).toStrictEqual({ isNextShown: true, isShown: false, answers: [] });
+});
+
+test('it shows the next card once you answered the one in front, and what became of one when none waits', async () => {
+  const ctx = setupTest();
+  const cause = [{ type: 'threads.thread', id: 'thread-1' }];
+
+  const older = buildMockQuestion({
+    id: 'question-1',
+    cause,
+    raisedAtMs: 1,
+    description: {
+      kind: 'drawn',
+      value: { sentence: 'Water the bean bed', fields: [] },
+      version: 'version-1',
+    },
+  });
+
+  const newer = buildMockQuestion({ id: 'question-2', cause, raisedAtMs: 2 });
+
+  ctx.stub.updateValue('kernel.questions', [older, newer]);
+
+  const rendered = ctx.renderThread();
+
+  const popup = await rendered.findByRole('complementary', { name: 'Approval' });
+
+  const first = within(popup).getByRole('button', { name: 'Water' });
+
+  await waitFor(() => {
+    expect(first).toBeEnabled();
+  });
+
+  ctx.stub.updateValue('kernel.questions', [older]);
+
+  await ctx.user.click(first);
+
+  const next = await within(popup).findByText('Water the bean bed');
+
+  const isEndedHidden = within(popup).queryByRole('status') === null;
+
+  await waitFor(() => {
+    expect(within(popup).getByRole('button', { name: 'Water' })).toBeEnabled();
+  });
+
+  ctx.stub.updateValue('kernel.questions', []);
+
+  await ctx.user.click(within(popup).getByRole('button', { name: 'Water' }));
+
+  const ended = await within(popup).findByRole('status');
+
+  expect({ next: next.tagName, isEndedHidden, ended: ended.textContent }).toStrictEqual({
+    next: 'P',
+    isEndedHidden: true,
+    ended: 'Approved. nixie ran it.',
+  });
+});

@@ -1,14 +1,15 @@
-import { readFile, stat } from 'node:fs/promises';
 import type { GuestAsk } from '@heynixie/computer-wire';
 import { toSettledResult } from '@zgeoff/std';
 import type { Download } from 'playwright-core';
 import { readPage } from '../page/read-page.ts';
+import { readAccountFile } from '../shell/read-account-file.ts';
+import type { TerminalAccount } from '../shell/terminal-account.ts';
 import { readExpectedControl, stopChanged } from './act-on-control.ts';
 import type { TabReply } from './build-stop.ts';
 import { buildStop } from './build-stop.ts';
 import { ACTION_LIMIT_MS } from './constants.ts';
 import type { FoundControl } from './read-control.ts';
-import type { Tab } from './types.ts';
+import type { BrowserState, Tab } from './types.ts';
 import type { DownloadSize } from './watch-download-size.ts';
 import { watchDownloadSize } from './watch-download-size.ts';
 
@@ -17,6 +18,7 @@ import { watchDownloadSize } from './watch-download-size.ts';
 export type WriteDownload = (name: string, bytes: Uint8Array) => Promise<string>;
 
 export interface DownloadContext {
+  readonly state: Pick<BrowserState, 'account'>;
   readonly writeDownload: WriteDownload;
   readonly signal: AbortSignal;
 }
@@ -47,6 +49,7 @@ export async function downloadFromControl(
   try {
     return await runDownload(tab, found, {
       maxBytes: ask.maxBytes,
+      account: context.state.account,
       writeDownload: context.writeDownload,
       signal,
       size,
@@ -58,6 +61,7 @@ export async function downloadFromControl(
 
 interface DownloadRun {
   readonly maxBytes: number;
+  readonly account: TerminalAccount;
   readonly writeDownload: WriteDownload;
   readonly signal: AbortSignal;
   readonly size: DownloadSize;
@@ -152,13 +156,14 @@ async function keepDownload(tab: Tab, download: Download, run: DownloadRun): Pro
   }
 
   try {
-    const arrivedFile = await stat(arrived.value);
+    const bytes = await readAccountFile(run.account, arrived.value, run.maxBytes);
 
-    if (arrivedFile.size > run.maxBytes) {
-      return buildStop('too-large', { mayHaveActed: true });
+    if (typeof bytes === 'string') {
+      const reason = bytes === 'missing' ? 'failed' : bytes;
+
+      return buildStop(reason, { mayHaveActed: true });
     }
 
-    const bytes = await readFile(arrived.value);
     const path = await run.writeDownload(buildDownloadName(download.suggestedFilename()), bytes);
     const page = await readPage(tab, false);
 

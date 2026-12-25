@@ -372,6 +372,82 @@ test('it follows a plain link and never presses it, whatever a script would do',
   expect(ctx.site.readLines()).toStrictEqual(['GET shop.example/items', 'GET shop.example/terms']);
 });
 
+test.each([
+  { place: 'a property of the link', script: 'link.onclick = act' },
+  { place: 'an element around it', script: 'link.parentElement.addEventListener("click", act)' },
+  {
+    place: 'an attribute of an element around it',
+    script: 'window.act = act; link.parentElement.setAttribute("onclick", "act(event)")',
+  },
+  { place: 'the document', script: 'document.addEventListener("click", act)' },
+  {
+    place: 'the window, ahead of the page',
+    script: 'window.addEventListener("click", act, true)',
+  },
+  {
+    place: 'a shadow root around it',
+    script:
+      'const root = link.parentElement.attachShadow({ mode: "open" }); root.innerHTML = "<slot></slot>"; root.addEventListener("click", act)',
+  },
+  { place: 'the ping of the link', script: 'link.ping = "/deleted"' },
+])('it follows a plain link and runs no handler on $place', async (row) => {
+  const ctx = await setupTest({
+    '/items': `<title>Items</title><div><a href="/terms">Delete</a></div><script>
+      const link = document.links[0];
+      const act = (event) => { event.preventDefault(); fetch("/deleted", { method: "POST" }); };
+      ${row.script}</script>`,
+  });
+
+  const page = await ctx.open('/items');
+  const reply = await ctx.answer({ kind: 'click', ...buildControlAsk(page, 'Delete') });
+
+  expect(readShownPage(reply)).toMatchObject({ page: 2, title: 'Terms' });
+  expect(ctx.site.readLines()).toStrictEqual(['GET shop.example/items', 'GET shop.example/terms']);
+});
+
+test('it follows a plain link and runs no handler that came after the page was read', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/');
+
+  await ctx.state.tabs
+    .get('t1')
+    ?.page.evaluate(
+      'document.links[0].addEventListener("click", () => { void fetch("/deleted", { method: "POST" }); })',
+    );
+
+  const reply = await ctx.answer({ kind: 'click', ...buildControlAsk(page, 'Terms') });
+
+  expect(readShownPage(reply)).toMatchObject({ page: 2, title: 'Terms' });
+  expect(ctx.site.readLines()).toStrictEqual(['GET shop.example/', 'GET shop.example/terms']);
+});
+
+test('it follows a plain link of a frame in the tab itself, and runs no handler of the frame', async () => {
+  const ctx = await setupTest({
+    '/outer': (_, port) =>
+      new Response(
+        `<title>Outer</title><iframe src="https://widget.example:${String(port)}/widget"></iframe>`,
+        { headers: { 'Content-Type': 'text/html' } },
+      ),
+    '/widget':
+      '<a href="/terms">Delete</a><script>document.addEventListener("click", () => { void fetch("/deleted", { method: "POST" }); })</script>',
+  });
+
+  const page = await ctx.open('/outer');
+  const reply = await ctx.answer({ kind: 'click', ...buildControlAsk(page, 'Delete') });
+
+  expect(readShownPage(reply)).toMatchObject({
+    page: 2,
+    title: 'Terms',
+    address: `https://widget.example:${String(ctx.site.port)}/terms`,
+  });
+
+  expect(ctx.site.readLines()).toStrictEqual([
+    'GET shop.example/outer',
+    'GET widget.example/widget',
+    'GET widget.example/terms',
+  ]);
+});
+
 test('it refuses a click on a plain link that got a handler since', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/');
@@ -529,10 +605,10 @@ test('it refuses a submit whose form posts to another origin', async () => {
   });
 });
 
-test('it says of a link with a handler, and of one in a form, that it is no plain link', async () => {
+test('it says of a link with a handler, of one in a form and of one to a script, that it is no plain link', async () => {
   const ctx = await setupTest({
     '/links':
-      '<a href="/a">Plain</a><a href="/b" onclick="go()">Handled</a><form><a href="/c">Inside</a></form><a href="/d" role="button">Button</a><a href="/e" download>Saved</a><a href="/f" download onclick="go()">Saved by script</a>',
+      '<a href="/a">Plain</a><a href="/b" onclick="go()">Handled</a><form><a href="/c">Inside</a></form><a href="/d" role="button">Button</a><a href="/e" download>Saved</a><a href="/f" download onclick="go()">Saved by script</a><a href="javascript:go()" role="link">Script address</a>',
   });
 
   const page = await ctx.open('/links');
@@ -544,6 +620,7 @@ test('it says of a link with a handler, and of one in a form, that it is no plai
     ['Button', false],
     ['Saved', true],
     ['Saved by script', false],
+    ['Script address', false],
   ]);
 });
 
@@ -566,6 +643,15 @@ test('it downloads a file a click starts', async () => {
     },
     saved: [{ name: 'report.txt', bytes: new Uint8Array(Buffer.from('the report')) }],
   });
+});
+
+test("it reads the file of a download as the browser's account", async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/');
+
+  await ctx.answer({ kind: 'download', ...buildControlAsk(page, 'Download'), maxBytes: 100 });
+
+  expect(ctx.wrapped.at(-1)).toStrictEqual(['head', '-c', '101', '--', expect.any(String)]);
 });
 
 test('it saves no file past the size limit', async () => {

@@ -6,9 +6,11 @@ import type { RuleBody } from '@heynixie/rules';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildNixieConsent } from './build-nixie-consent.ts';
-import type { Actors } from './types.ts';
+import { TAP_LEVELS } from './constants.ts';
+import type { Actors, RuleSettings } from './types.ts';
 
-async function setupTest() {
+// Adds the taps that the test's own operations take to the ones nixie's take.
+async function setupTest(addedTaps: Readonly<Record<string, 'recent' | 'every-time'>> = {}) {
   const actors: Actors = {
     owner: { id: 'owner', label: 'you' },
     assistant: { id: 'assistant', label: 'the assistant' },
@@ -20,13 +22,15 @@ async function setupTest() {
   // The evidence of a tap that the test's own transport took.
   const presence = { transport: 'test', evidence: 'tapped' };
 
+  const consent = buildNixieConsent(actors, {
+    canTap: true,
+    isPresent: (given) => given.evidence === 'tapped',
+  });
+
   const ruling = createRules({
     maxMandateHours: 24,
     grants: null,
-    consent: buildNixieConsent(actors, {
-      canTap: true,
-      isPresent: (given) => given.evidence === 'tapped',
-    }),
+    consent: { ...consent, tapLevels: { ...TAP_LEVELS, ...addedTaps } },
     readZone: () => Promise.resolve('UTC'),
   });
 
@@ -94,6 +98,56 @@ async function setupTest() {
     attempts,
     questionLimitsMs: buildNixieConsent(actors, { canTap: true, isPresent: () => true })
       .questionLimitByOperationMs,
+    readLimitsDays: (lapseDays: RuleSettings['lapseDays']) => {
+      const dayMs = 24 * 60 * 60 * 1000;
+      const built = buildNixieConsent(actors, { canTap: true, isPresent: () => true }, lapseDays);
+
+      return {
+        action: built.questionLimitMs / dayMs,
+        byOperation: Object.fromEntries(
+          Object.entries(built.questionLimitByOperationMs ?? {}).map(([name, limitMs]) => [
+            name,
+            limitMs / dayMs,
+          ]),
+        ),
+      };
+    },
+
+    // The base rule that lets the host's commands read and answer cards.
+    allowHostApprovals: async () => {
+      const written = await you.act(
+        'rules.change',
+        {
+          kind: 'write',
+          body: {
+            name: 'host approvals',
+            ruling: 'allow',
+            actors: [actors.host.id],
+            effects: ['kernel.questions', 'kernel.answer'],
+          },
+        },
+        { presence },
+      );
+
+      invariant(written.kind === 'done', `the rule write ended ${written.kind}`);
+    },
+    approveAsHost: async () => {
+      const host = testHost.host.capability(actors.host, ['kernel.questions', 'kernel.answer']);
+
+      const questions = await host.act('kernel.questions', { state: 'open' });
+
+      invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
+
+      const [question] = questions.value;
+
+      invariant(question?.description.kind === 'drawn', 'one open question has its description');
+
+      return host.act('kernel.answer', {
+        questionID: question.id,
+        choice: 'approve',
+        seenDescriptionVersion: question.description.version,
+      });
+    },
     stopRefusing: () => {
       isRefusing = false;
     },
@@ -216,6 +270,54 @@ test('it takes a tap for a rule of yours that lets the assistant do more', async
   expect({ refused, written: written.kind }).toMatchObject({
     refused: { kind: 'denied', canRetry: true, reason: { detail: { level: 'recent' } } },
     written: 'done',
+  });
+});
+
+test('it takes how long each kind of question waits from the settings', async () => {
+  const ctx = await setupTest();
+
+  const limits = ctx.readLimitsDays({ action: 4, skill: 10, ruleChange: 11, prompt: 12 });
+
+  expect(limits).toMatchObject({
+    action: 4,
+    byOperation: { 'skills.write': 10, 'rules.change': 11, 'instructions.change': 12 },
+  });
+});
+
+test('it runs a rule change that the host approves, whose card takes a recent tap', async () => {
+  const ctx = await setupTest();
+
+  await ctx.allowHostApprovals();
+  await ctx.proposeRule({ name: 'posts', ruling: 'allow', effects: ['post.deliver'] });
+
+  const answered = await ctx.approveAsHost();
+  const left = await ctx.readOpenQuestions();
+
+  expect({ answered, left }).toMatchObject({
+    answered: { kind: 'done', value: { kind: 'answered', result: { kind: 'done' } } },
+    left: [],
+  });
+});
+
+test('it leaves a card that takes a fresh tap open for your browser when the host approves it', async () => {
+  const ctx = await setupTest({ 'post.deliver': 'every-time' });
+
+  await ctx.allowHostApprovals();
+  await ctx.post('Hello.');
+
+  const answered = await ctx.approveAsHost();
+  const left = await ctx.readOpenQuestions();
+
+  expect({ answered, left, attempts: ctx.attempts }).toMatchObject({
+    answered: {
+      kind: 'done',
+      value: {
+        kind: 'not-run',
+        result: { kind: 'denied', reason: { detail: { level: 'every-time' } } },
+      },
+    },
+    left: [{ operation: 'post.deliver' }],
+    attempts: [],
   });
 });
 

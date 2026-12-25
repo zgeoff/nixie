@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
+import { waitForQuiet } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
 import { startComputerHost } from '../test-utils/start-computer-host.ts';
 
 async function setupTest() {
@@ -101,6 +103,123 @@ test('it closes a page that floods it', async () => {
   page.receive(new Uint8Array([200]));
 
   expect(page.readIsClosed()).toBeTrue();
+});
+
+test('it gives the text copied on the desktop only to the page that holds it', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.openPage();
+  const other = await ctx.openPage();
+
+  await ctx.user.act('computer.take-over', { connectionID: page.connectionID });
+
+  ctx.desktop.pushScreen(ctx.greeting);
+  ctx.desktop.pushScreen(new Uint8Array([3, 0, 0, 0, 0, 0, 0, 4, ...Buffer.from('tide')]));
+
+  // A bell, which every page gets, follows the text.
+  ctx.desktop.pushScreen(new Uint8Array([2]));
+
+  await waitFor(() => {
+    expect([page.screen.at(-1), other.screen.at(-1)]).toStrictEqual([2, 2]);
+  });
+
+  expect(Buffer.from(page.screen).includes('tide')).toBeTrue();
+  expect(other.screen).toStrictEqual([...ctx.greeting, 2]);
+});
+
+test('it closes the page when the bytes of the screen make no sense', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.openPage();
+
+  ctx.desktop.pushScreen(ctx.greeting);
+  ctx.desktop.pushScreen(new Uint8Array([250, 1, 2, 3]));
+
+  await waitFor(() => {
+    expect(page.readIsClosed()).toBeTrue();
+  });
+
+  expect(page.news.at(-1)).toStrictEqual({ kind: 'failed' });
+  expect(page.screen).toStrictEqual([...ctx.greeting]);
+});
+
+test('it tells the page that the live view failed once the desktop is gone', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.openPage();
+
+  ctx.desktop.end();
+
+  await waitFor(() => {
+    expect(page.readIsClosed()).toBeTrue();
+  });
+
+  expect(page.news.at(-1)).toStrictEqual({ kind: 'failed' });
+});
+
+test('it tells the page that the desktop moves to a new disk, and opens nothing', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.openPage();
+
+  first.close();
+
+  ctx.desktop.reply = (ask) => (ask.kind === 'end' ? new Promise(() => {}) : null);
+
+  const next = await ctx.restartComputer({ image: 'computer:2' });
+
+  await next.runWorker('sandboxes.clean-up');
+
+  void next.runWorker('sandboxes.carry-over.computer.desktop');
+
+  await waitFor(() => {
+    expect(ctx.desktop.asked.at(-1)?.kind).toBe('end');
+  });
+
+  const page = await next.openPage();
+
+  expect(page.news).toStrictEqual([{ kind: 'moving' }]);
+  expect(page.readIsClosed()).toBeTrue();
+});
+
+test('it closes a page that floods it while the desktop wakes', async () => {
+  const ctx = await setupTest();
+  const watched = await ctx.user.act('computer.watch', {});
+
+  invariant(watched.kind === 'done', 'the live view opens');
+
+  const closes: string[] = [];
+
+  const handlers = ctx.computer.watch.open(watched.value, {
+    sessionID: 'laptop',
+    send: () => true,
+    readWaitingBytes: () => 0,
+    close: () => closes.push('closed'),
+  });
+
+  handlers.receive(new Uint8Array(64 * 1024 + 1));
+  handlers.closed();
+
+  expect(closes).toStrictEqual(['closed']);
+});
+
+test('it lets the desktop go when the page closes while it wakes', async () => {
+  const ctx = await setupTest();
+  const watched = await ctx.user.act('computer.watch', {});
+
+  invariant(watched.kind === 'done', 'the live view opens');
+
+  const news: unknown[] = [];
+
+  const handlers = ctx.computer.watch.open(watched.value, {
+    sessionID: 'laptop',
+    send: (data) => news.push(data) > 0,
+    readWaitingBytes: () => 0,
+    close: () => {},
+  });
+
+  handlers.closed();
+
+  await waitForQuiet();
+
+  expect(news).toBeEmpty();
+  expect(ctx.desktop.connections.size).toBe(0);
 });
 
 test('it opens nothing for a connection that the operation never named', async () => {

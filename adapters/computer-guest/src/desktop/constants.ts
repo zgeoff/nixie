@@ -59,6 +59,11 @@ export const VNC_CONNECT_WAIT_MS = 5000;
 // The home of the terminal app, which is not there, so the app reads no settings of its account's.
 export const NO_HOME = '/nonexistent';
 
+// Where xterm logs what the terminal shows, in a folder that only the terminal's account and root
+// open. A hand-back reads its last lines.
+export const TERMINAL_LOG_FOLDER = '/var/lib/nixie-terminal';
+export const TERMINAL_LOG_PATH = `${TERMINAL_LOG_FOLDER}/terminal.log`;
+
 // the memory that the terminal's processes and every command share, so a heavy command ends itself
 // before it takes Chromium's memory
 export const TERMINAL_MEMORY_LIMIT_BYTES = 512 * 1024 * 1024;
@@ -77,6 +82,9 @@ export const DOWNLOADS_FOLDER = '/tmp/nixie-downloads';
 
 // where the picture of the screen lands before the guest reads it
 export const SHOT_FOLDER = '/tmp/nixie-screen';
+
+// the file that the window manager makes once it takes windows
+export const WINDOW_MANAGER_READY_PATH = `${SHOT_FOLDER}/window-manager-ready`;
 
 // the unix socket of the proxy, which the terminal's group alone can open
 export const PROXY_SOCKET_FOLDER = '/run/nixie-computer';

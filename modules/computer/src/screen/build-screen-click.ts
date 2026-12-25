@@ -17,7 +17,7 @@ export function buildScreenClick(plan: ScreenPlan) {
         .optional()
         .describe('The mouse button. left when left out.'),
     }),
-    pins: { viewID: 'any', x: 'any', y: 'any' },
+    pins: { viewID: 'any', x: 'any', y: 'any', button: 'any' },
     isLook: false,
     describe: (input, target) => ({
       sentence: `Click a point on ${nameTarget(target)}`,

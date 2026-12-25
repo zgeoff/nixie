@@ -17,7 +17,7 @@ import { toSiteDenied } from '../page/run-page-ask.ts';
 import { readTab } from '../state/read-tab.ts';
 import { readView } from '../state/read-view.ts';
 import type { ComputerScope } from '../types.ts';
-import { SLEEP_NOTE, browserInput } from './browser-input.ts';
+import { BLOCKED_NOTE, SLEEP_NOTE, browserInput } from './browser-input.ts';
 import { checkTab, readTabHosts } from './read-tab-ask.ts';
 
 const input = z.strictObject({
@@ -41,7 +41,7 @@ const DESCRIPTION =
 
 export function buildBrowserRead(plan: ActPlan) {
   return buildPageOperation<ReadInput>(plan, {
-    description: `${DESCRIPTION}${SLEEP_NOTE}`,
+    description: `${DESCRIPTION}${BLOCKED_NOTE}${SLEEP_NOTE}`,
     input,
     opens: 'last',
     whileHeld: 'runs',

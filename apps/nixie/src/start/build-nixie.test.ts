@@ -274,7 +274,7 @@ test('it gives the conversation and a task the activity, and only you what a pas
   }).toStrictEqual({ conversation: [true, false], tasks: [true, false], result: ['you'] });
 });
 
-test('it installs every operation the consent config waits 14 days on', () => {
+test('it installs every operation the consent config sets a longer wait for', () => {
   const ctx = setupTest();
   const built = ctx.build();
 

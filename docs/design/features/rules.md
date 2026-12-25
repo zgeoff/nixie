@@ -161,6 +161,7 @@ rules.waiting; // { wakesOn: ['kernel.question'], read }
 'rules.change': ['you', 'conversation'], // NEW: 'conversation'
 'rules.history': ['you'],
 'rules.test': ['you'],
+'rules.read-later-times': ['you'], // NEW: the times a card offers when you put it off
 'rules.list-standing': ['you', 'conversation', 'host'],
 'rules.propose-mandate': ['you', 'conversation'],
 'rules.end-mandate': ['you', 'host'],
@@ -189,6 +190,10 @@ These are in the [settings file](deployment.md#images-and-settings), as in v1:
 | `approvals_lapse_days_skill`       | 14                | the same, for a skill                                                     |
 | `approvals_lapse_days_rule_change` | 14                | the same, for a rule                                                      |
 | `approvals_lapse_days_prompt`      | 14                | the same, for an instruction                                              |
+
+Until nixie reads a settings file, each is an environment setting of the same name in capitals after
+`NIXIE_`, such as `NIXIE_MANDATES_MAX_HOURS`. The client reads the 3 times to put a card off with
+`rules.read-later-times`.
 
 ### The host's commands
 

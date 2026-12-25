@@ -46,7 +46,7 @@ function setupTest() {
   };
 }
 
-test('it keeps a card above the next one once you answer it', async () => {
+test('it puts a card you answered after the one that waits', async () => {
   const ctx = setupTest();
 
   const first = buildMockQuestion({
@@ -88,12 +88,12 @@ test('it keeps a card above the next one once you answer it', async () => {
   await rendered.findByText('Approved. nixie ran it.');
 
   expect(rendered.getAllByRole('region').map((card) => card.textContent)).toStrictEqual([
-    expect.stringMatching(/^Water the tomato bed.*Approved\. nixie ran it\.$/u),
     expect.stringMatching(/^Water the bean bed/u),
+    expect.stringMatching(/^Water the tomato bed.*Approved\. nixie ran it\.$/u),
   ]);
 });
 
-test('it answers the second question with a press on the place of its card after the first is answered elsewhere', async () => {
+test('it answers the second question from its card after the first is answered elsewhere', async () => {
   const ctx = setupTest();
   const first = buildMockQuestion({ id: 'question-1' });
   const second = buildMockQuestion({ id: 'question-2' });
@@ -118,7 +118,7 @@ test('it answers the second question with a press on the place of its card after
     expect(rendered.getAllByRole('button', { name: 'Water' })).toHaveLength(2);
   });
 
-  const [, card] = rendered.getAllByRole('region');
+  const [card] = rendered.getAllByRole('region');
 
   invariant(card !== undefined, 'the second card is there');
 
@@ -207,15 +207,10 @@ test('it shows only what a read since the page opened holds, when you come back 
   expect(cards).toStrictEqual([expect.stringMatching(/^Water every bed/u)]);
 });
 
-test('it changes nothing on a card nixie redraws until a press on it is refused as stale, then shows and sends the new version', async () => {
+test('it draws an open card again when it changes, with each changed line before and after, and sends the new version', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue('kernel.questions', [buildMockQuestion()]);
-
-  ctx.stub.updateValue('kernel.answer', {
-    kind: 'stale',
-    current: { sentence: 'Water every bed', fields: [] },
-  });
 
   const rendered = renderWithRouter(
     <LiveProvider onRefused={() => {}}>
@@ -228,58 +223,36 @@ test('it changes nothing on a card nixie redraws until a press on it is refused 
 
   const card = await rendered.findByRole('region');
 
-  await waitFor(() => {
-    expect(within(card).getByRole('button', { name: 'Water' })).toBeEnabled();
-  });
-
-  const opened = card.textContent;
-
   ctx.stub.updateValue('kernel.questions', [
     buildMockQuestion({
       description: {
         kind: 'drawn',
-        value: { sentence: 'Water every bed', fields: [] },
+        value: {
+          sentence: 'Water the tomato bed',
+          fields: [{ label: 'Bed', value: 'Tomatoes and beans' }],
+        },
         version: 'version-2',
-      },
-    }),
-    buildMockQuestion({
-      id: 'question-2',
-      description: {
-        kind: 'drawn',
-        value: { sentence: 'Water the bean bed', fields: [] },
-        version: 'version-1',
       },
     }),
   ]);
 
   ctx.pushEvent('kernel.question-redrawn');
 
-  await rendered.findByText('Water the bean bed');
-
-  const redrawn = card.textContent;
-
-  await ctx.user.click(within(card).getByRole('button', { name: 'Water' }));
-
   const changed = await within(card).findByRole('alert', { name: 'What changed' });
 
-  await within(card).findByRole('button', { name: 'Water every bed' });
+  const change = changed.textContent;
 
   await ctx.user.click(within(card).getByRole('button', { name: 'Water' }));
 
   await waitFor(() => {
-    expect(ctx.readAnswers()).toHaveLength(2);
+    expect(ctx.readAnswers()).toHaveLength(1);
   });
 
-  expect(redrawn).toBe(opened);
-
-  expect(changed).toHaveTextContent(
-    'This changed after you opened it. Check it before you answer.',
-  );
-
-  expect(ctx.readAnswers()).toStrictEqual([
-    { questionID: 'question-1', choice: 'approve', seenDescriptionVersion: 'version-1' },
-    { questionID: 'question-1', choice: 'approve', seenDescriptionVersion: 'version-2' },
-  ]);
+  expect({ change, answers: ctx.readAnswers() }).toStrictEqual({
+    change:
+      'This changed after you opened it. Check it before you answer.BedBefore: TomatoesNow: Tomatoes and beans',
+    answers: [{ questionID: 'question-1', choice: 'approve', seenDescriptionVersion: 'version-2' }],
+  });
 });
 
 test('it asks again on the open page when nixie drops the approval it held of a card that changed', async () => {
@@ -482,7 +455,7 @@ test('it shows no buttons, takes no more words and names no ending when a questi
 
   await rendered.findByText('Water the bean bed');
 
-  const [card] = rendered.getAllByRole('region');
+  const [, card] = rendered.getAllByRole('region');
 
   invariant(card !== undefined, 'the answered card is there');
 
@@ -977,7 +950,7 @@ test('it lists the cards in parts, with the cards of one task under its name and
   });
 });
 
-test('it folds a card once you answered it, and keeps it open while a card below it is open', async () => {
+test('it folds a card once you answered it, below the one that waits, and opens it again on a press', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateValue('kernel.questions', [
@@ -1008,21 +981,20 @@ test('it folds a card once you answered it, and keeps it open while a card below
     expect(rendered.getAllByRole('status')).toHaveLength(1);
   });
 
-  const openAfterFirst = readOpen();
+  const folded = readOpen();
+  const [, line] = rendered.getAllByRole('button', { name: 'Water the tomato bed' });
 
-  await ctx.user.click(second);
+  invariant(line !== undefined, 'the answered card has a line');
 
-  await waitFor(() => {
-    expect(rendered.getAllByRole('status')).toHaveLength(2);
-  });
+  await ctx.user.click(line);
 
-  expect({ openAfterFirst, openAfterSecond: readOpen() }).toStrictEqual({
-    openAfterFirst: ['true', 'true'],
-    openAfterSecond: ['true', 'false'],
+  expect({ folded, reopened: readOpen() }).toStrictEqual({
+    folded: ['true', 'false'],
+    reopened: ['true', 'true'],
   });
 });
 
-test('it puts a card that comes while the page is open after the others', async () => {
+test('it puts a card that comes while the page is open in the part it belongs to', async () => {
   const ctx = setupTest();
 
   const reason = {
@@ -1049,11 +1021,11 @@ test('it puts a card that comes while the page is open after the others', async 
 
   ctx.pushEvent('kernel.question-raised');
 
-  await rendered.findByRole('group', { name: 'New since you opened this page' });
+  await rendered.findByRole('group', { name: 'Always asks' });
 
   expect(
     rendered.getAllByRole('group').map((part) => part.getAttribute('aria-label')),
-  ).toStrictEqual(['Routine', 'New since you opened this page']);
+  ).toStrictEqual(['Always asks', 'Routine']);
 });
 
 test('it approves only the routine cards you tick, one answer each, and lists each answer that changed nothing', async () => {
@@ -1109,7 +1081,7 @@ test('it approves only the routine cards you tick, one answer each, and lists ea
   });
 });
 
-test('it leaves a routine card that comes while the page is open out of the press that approves them all', async () => {
+test('it approves a routine card that comes while the page is open with the others', async () => {
   const ctx = setupTest();
 
   const reason = {
@@ -1141,9 +1113,7 @@ test('it leaves a routine card that comes while the page is open out of the pres
 
   ctx.pushEvent('kernel.question-raised');
 
-  await rendered.findByRole('group', { name: 'New since you opened this page' });
-
-  const approve = rendered.getByRole('button', { name: 'Approve all 2 routine' });
+  const approve = await rendered.findByRole('button', { name: 'Approve all 3 routine' });
 
   await waitFor(() => {
     expect(approve).toBeEnabled();
@@ -1152,45 +1122,14 @@ test('it leaves a routine card that comes while the page is open out of the pres
   await ctx.user.click(approve);
 
   await waitFor(() => {
-    expect(rendered.getAllByRole('status')).toHaveLength(2);
+    expect(rendered.getAllByRole('status')).toHaveLength(3);
   });
 
   expect(ctx.readAnswers()).toStrictEqual([
     { questionID: 'question-1', choice: 'approve', seenDescriptionVersion: 'version-1' },
     { questionID: 'question-2', choice: 'approve', seenDescriptionVersion: 'version-1' },
+    { questionID: 'question-3', choice: 'approve', seenDescriptionVersion: 'version-1' },
   ]);
-});
-
-test('it keeps the place of a card that came back, so no line below it moves', async () => {
-  const ctx = setupTest();
-  const timer = buildStubTimer();
-
-  ctx.stub.updateValue('kernel.questions', [
-    buildMockQuestion({ id: 'question-1', laterUntilMs: 90_000 }),
-    buildMockQuestion({ id: 'question-2', laterUntilMs: 900_000 }),
-  ]);
-
-  const rendered = renderWithRouter(<QuestionsPage />, {
-    nixie: { ...ctx.nixie, now: timer.now, startTimer: timer.startTimer },
-  });
-
-  const putOff = await rendered.findByRole('group', { name: 'Put off' });
-
-  act(() => {
-    timer.advance(90_000);
-  });
-
-  await rendered.findByRole('group', { name: 'New since you opened this page' });
-
-  const lines = [...(putOff.querySelector('summary + div')?.children ?? [])];
-
-  expect({
-    lines: lines.map((line) => line.textContent.startsWith('This came back.')),
-    count: rendered.getByText(/^Put off/u).textContent,
-  }).toStrictEqual({
-    lines: [true, false],
-    count: 'Put off (1)',
-  });
 });
 
 test('it sends an answer for exactly the routine cards that stood there, when one comes between the press and the request', async () => {
@@ -1233,7 +1172,9 @@ test('it sends an answer for exactly the routine cards that stood there, when on
 
   ctx.pushEvent('kernel.question-raised');
 
-  await rendered.findByRole('group', { name: 'New since you opened this page' });
+  await waitFor(() => {
+    expect(rendered.getAllByRole('region')).toHaveLength(3);
+  });
 
   gate.resolve();
 
@@ -1247,51 +1188,7 @@ test('it sends an answer for exactly the routine cards that stood there, when on
   ]);
 });
 
-test('it counts the new actions on a page that opened with none, and takes you to them', async () => {
-  const ctx = setupTest();
-
-  const reason = {
-    kind: 'ruling',
-    reason: { text: '', credits: [], detail: { answerTakes: 'none' } },
-    sendID: null,
-  } as const;
-
-  ctx.stub.updateValue('kernel.questions', []);
-
-  const rendered = renderWithRouter(
-    <LiveProvider onRefused={() => {}}>
-      <QuestionsPage />
-    </LiveProvider>,
-    { nixie: ctx.nixie },
-  );
-
-  await rendered.findByText('Nothing waits for your approval.');
-
-  ctx.stub.updateValue('kernel.questions', [buildMockQuestion({ id: 'question-1', reason })]);
-  ctx.pushEvent('kernel.question-raised');
-
-  await rendered.findByRole('button', { name: '1 new action' });
-
-  ctx.stub.updateValue('kernel.questions', [
-    buildMockQuestion({ id: 'question-1', reason }),
-    buildMockQuestion({ id: 'question-2', reason }),
-  ]);
-
-  ctx.pushEvent('kernel.question-raised');
-
-  const count = await rendered.findByRole('button', { name: '2 new actions' });
-
-  await ctx.user.click(count);
-
-  const part = rendered.getByRole('group', { name: 'New since you opened this page' });
-
-  expect({
-    isThere: document.activeElement === part,
-    approves: rendered.queryByRole('button', { name: /^Approve/u }) !== null,
-  }).toStrictEqual({ isThere: true, approves: false });
-});
-
-test('it moves a card you put off here to the new ones once it returns, and leaves it out of the press for all', async () => {
+test('it moves a card you put off here to those put off, and back to its part once its time comes', async () => {
   const ctx = setupTest();
   const timer = buildStubTimer();
 
@@ -1344,53 +1241,11 @@ test('it moves a card you put off here to the new ones once it returns, and leav
     timer.advance(3_600_000);
   });
 
-  const part = await rendered.findByRole('group', { name: 'New since you opened this page' });
+  const approveAll = await rendered.findByRole('button', { name: 'Approve all 3 routine' });
 
   expect({
-    cards: within(part).getAllByRole('region').length,
-    leavesLine:
-      within(rendered.getByRole('group', { name: 'Routine' })).queryByText(/^This came back\./u) !==
-      null,
-    approves: rendered.getByRole('button', { name: /^Approve all/u }).textContent,
-  }).toStrictEqual({ cards: 1, leavesLine: true, approves: 'Approve all 2 routine' });
-});
-
-test('it holds the place of the count for a moment after it goes, so a press meant for it lands on nothing else', async () => {
-  const ctx = setupTest();
-  const timer = buildStubTimer();
-
-  ctx.stub.updateValue('kernel.questions', []);
-
-  const rendered = renderWithRouter(
-    <LiveProvider onRefused={() => {}}>
-      <QuestionsPage />
-    </LiveProvider>,
-    { nixie: { ...ctx.nixie, now: timer.now, startTimer: timer.startTimer } },
-  );
-
-  await rendered.findByText('Nothing waits for your approval.');
-
-  ctx.stub.updateValue('kernel.questions', [buildMockQuestion()]);
-  ctx.pushEvent('kernel.question-raised');
-
-  await rendered.findByRole('button', { name: '1 new action' });
-
-  // It ends on another device.
-  ctx.stub.updateValue('kernel.questions', []);
-  ctx.pushEvent('kernel.question-raised');
-
-  await waitFor(() => {
-    expect(rendered.queryByRole('button', { name: '1 new action' })).toBeNull();
-  });
-
-  const isHeld = rendered.queryByText('1 new action') !== null;
-
-  act(() => {
-    timer.advance(700);
-  });
-
-  expect({ isHeld, isHeldAfter: rendered.queryByText('1 new action') !== null }).toStrictEqual({
-    isHeld: true,
-    isHeldAfter: false,
-  });
+    cards: within(rendered.getByRole('group', { name: 'Routine' })).getAllByRole('region').length,
+    isPutOffShown: rendered.queryByRole('group', { name: 'Put off' }) !== null,
+    approves: approveAll.textContent,
+  }).toStrictEqual({ cards: 3, isPutOffShown: false, approves: 'Approve all 3 routine' });
 });

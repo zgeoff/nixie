@@ -104,7 +104,7 @@ test('it ends a take-over that nobody used for 30 minutes', async () => {
     type: 'computer.handedBack',
     value: {
       how: 'idle',
-      minutes: 30,
+      seconds: 1800,
       front: 'browser tab t1',
       text: expect.stringContaining('what the window says'),
     },
@@ -135,7 +135,7 @@ test('it ends a take-over a minute after its page closed', async () => {
   expect(heard).toContainEqual(
     expect.objectContaining({
       type: 'computer.handedBack',
-      value: expect.objectContaining({ how: 'closed', minutes: 1 }),
+      value: expect.objectContaining({ how: 'closed', seconds: 60 }),
     }),
   );
 });

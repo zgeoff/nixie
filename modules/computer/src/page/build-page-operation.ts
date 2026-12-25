@@ -78,6 +78,7 @@ export function buildPageOperation<Input extends object>(
         as: spec.as?.(written.input) ?? 'controls',
         leavesOut: spec.leavesOut ?? 'nothing',
         showsPicture: spec.showsPicture === true,
+        run: plan.desktop.run,
       });
     },
   });

@@ -205,6 +205,8 @@ export async function connectDesktop(
       signal,
     });
 
+    plan.run.hasNewDisk ||= connected.isNewDisk;
+
     const guest: GuestConnection = {
       ...connected,
       ask: async (ask, options) => {

@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rename, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { resolveFilesPath } from './resolve-files-path.ts';
@@ -42,6 +42,17 @@ test.each(['../outside/x', '~/files/../x', '/etc/passwd', 'link/x', '', 'a/../..
     expect(resolved).toBeNull();
   },
 );
+
+test('it refuses every path once a link stands in place of the folder', async () => {
+  const ctx = await setupTest();
+
+  await rename(ctx.root, join(ctx.base, 'moved'));
+  await symlink(join(ctx.base, 'outside'), ctx.root);
+
+  const resolved = await ctx.resolve('x.txt');
+
+  expect(resolved).toBeNull();
+});
 
 test('it resolves an absolute path inside the folder', async () => {
   const ctx = await setupTest();

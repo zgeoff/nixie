@@ -2,20 +2,20 @@ import { z } from 'zod';
 import { buildPageOperation } from '../page/build-page-operation.ts';
 import type { ActPlan } from '../page/build-page-operation.ts';
 import { findSiteHost } from '../page/find-site-host.ts';
-import { PAGE_NOTE, SLEEP_NOTE, browserInput } from './browser-input.ts';
+import { PAGE_NOTE, browserInput } from './browser-input.ts';
 import { makeAddressCheck, toCheckedAddress } from './make-address-check.ts';
 import type { AddressChecks } from './make-address-check.ts';
 
 const input = z.strictObject({ url: browserInput.url });
 
 const DESCRIPTION =
-  'Opens a page in a new tab of your own browser, and returns a view of it: its viewID, its tabID and its words. The browser runs scripts and keeps its sign-ins, so use it for a site that needs you signed in or that asks you to click. 5 tabs can be open. When challenge or blocked is there, it says what keeps the page from you.';
+  'Opens a page in a new tab of your own browser, and returns a view of it: its viewID, its tabID and its words. The browser runs scripts and keeps its sign-ins, so use it for a site that needs you signed in or that asks you to click. 5 tabs can be open. When challenge is there, it says what keeps the page from you.';
 
 export function buildBrowserOpen(plan: ActPlan & AddressChecks) {
   const checkAddress = makeAddressCheck(plan);
 
   return buildPageOperation(plan, {
-    description: `${DESCRIPTION}${PAGE_NOTE}${SLEEP_NOTE}`,
+    description: `${DESCRIPTION}${PAGE_NOTE}`,
     input,
     effects: ['computer.fetch'],
     opens: 'own',

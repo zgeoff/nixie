@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { buildActOperation } from '../act/build-act-operation.ts';
 import { runDeskAsk } from '../act/run-desk-ask.ts';
 import type { ActPlan } from '../page/build-page-operation.ts';
+import { tellNewDisk } from '../session/tell-new-disk.ts';
 import { writeOpened } from '../state/write-opened.ts';
 import { DISK_NOTE } from './shell-input.ts';
 
@@ -77,10 +78,9 @@ export function buildRun(plan: ActPlan) {
       return ran.kind === 'refused' ? ran : { kind: 'acted', value: ran };
     },
     write: async (tx, written) => {
-      const isNewDisk = written.value.isNewDisk;
       const reply = written.value.reply;
 
-      await writeOpened(tx, { ...written.by, isNewDisk });
+      await writeOpened(tx, { ...written.by, isNewDisk: written.value.isNewDisk });
 
       return {
         exitCode: reply.exitCode,
@@ -90,7 +90,7 @@ export function buildRun(plan: ActPlan) {
         ...(reply.stdout.isCut ? { isStdoutCut: true as const } : {}),
         ...(reply.stderr.isCut ? { isStderrCut: true as const } : {}),
         seconds: reply.seconds,
-        ...(isNewDisk ? { isNewDisk: true as const } : {}),
+        ...tellNewDisk(tx, plan.desktop.run),
       };
     },
   });

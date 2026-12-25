@@ -1,5 +1,6 @@
 import type { Tap } from '@heynixie/rules';
 import type { NixieFeatures, NixieOperations } from './build-nixie-features.ts';
+import type { RuleSettings } from './types.ts';
 
 // The name of each feature that is in. A list typed by it stops compiling when it names one that is
 // left out.
@@ -53,30 +54,51 @@ export const WAKE_LIMIT = 20;
 // nobody can.
 export const HOST_CODE_OPERATIONS = ['devices.issue-operator-code'] as const;
 
+// What the host's commands do with rules, cards and mandates, each through act.
+export const HOST_ACTIONS = [
+  'rules.list',
+  'rules.list-standing',
+  'rules.end-mandate',
+  'kernel.questions',
+  'kernel.answer',
+] as const satisfies readonly (keyof NixieOperations)[];
+
 // What sign-in does, as a rule's effects, before a client has a session.
 export const SIGN_IN_OPERATIONS = ['devices.enrol'] as const;
 
-// The longest a mandate the conversation proposes may last.
-export const MAX_MANDATE_HOURS = 24;
-
-// Three alike approvals in 30 days suggest a rule, and a rejected or lapsed one stays away for 30.
-export const SUGGEST_RULES = { approvals: 3, windowDays: 30, quietDays: 30 } as const;
+// The settings of the rules and the approvals that a deployment leaves out.
+export const RULE_SETTINGS = {
+  suggest: { approvals: 3, windowDays: 30, quietDays: 30 },
+  maxMandateHours: 24,
+  laterTimes: { afterMinutes: 60, eveningAt: '18:00', morningAt: '08:00' },
+  lapseDays: { action: 3, skill: 14, ruleChange: 14, prompt: 14 },
+} as const satisfies RuleSettings;
 
 // How long a copy of a model request stays, and the room all of them may take.
 export const REQUEST_COPY_DAYS = 7;
 export const REQUEST_COPY_BYTES = 2 * 1024 ** 3;
 
-// A change to what the assistant knows or may do waits two weeks for your answer.
-export const LONG_QUESTION_OPERATIONS = [
-  'skills.write',
-  'skills.edit',
-  'skills.retire',
-  'skills.restore',
-  'rules.change',
-  'rules.grant',
-  'rules.suggest',
-  'instructions.change',
-] as const satisfies readonly (keyof NixieOperations)[];
+// The changes to what the assistant knows or may do, by the setting that says how long each waits for
+// your answer.
+export const LONG_QUESTIONS = {
+  skill: ['skills.write', 'skills.edit', 'skills.retire', 'skills.restore'],
+  ruleChange: ['rules.change', 'rules.grant', 'rules.suggest'],
+  prompt: ['instructions.change'],
+} as const satisfies Partial<
+  Record<keyof RuleSettings['lapseDays'], readonly (keyof NixieOperations)[]>
+>;
+
+export const LONG_QUESTION_OPERATIONS = Object.values(LONG_QUESTIONS).flat();
+
+// What the vault's operations do beside the act that each is named for, as a rule's effects.
+type VaultEffect = 'vault.end-locked' | 'vault.open-locked' | 'vault.widen-group';
+
+// What asks whatever a rule says, beside what widens access: a new site for an entry, and an act that
+// opens a locked entry. A feature that has such an effect adds it.
+export const ALWAYS_ASK = ['vault.add-site', 'vault.open-locked'] as const satisfies readonly (
+  | VaultEffect
+  | keyof NixieOperations
+)[];
 
 // Pressing a control of a page, or filling one in. A site can put anything behind a control, so a card
 // for one never offers to allow the next.
@@ -84,16 +106,6 @@ export const ONE_PRESS_EFFECTS = ['computer.send'] as const;
 
 // The transport that your own client's capability takes, and that every passkey tap names.
 export const WEB_TRANSPORT = 'http';
-
-// What the vault's operations do beside the act that each is named for, as a rule's effects.
-type VaultEffect = 'vault.end-locked' | 'vault.open-locked' | 'vault.widen-group';
-
-// What asks you every time, whatever a rule allows: a new site for an entry, and an act that opens a
-// locked entry.
-export const ALWAYS_ASK_EFFECTS = [
-  'vault.add-site',
-  'vault.open-locked',
-] as const satisfies readonly (VaultEffect | keyof NixieOperations)[];
 
 // What takes another tap than the usual one, which is a tap in the last ten minutes for whatever widens
 // access. A code for one more browser takes none. Removing a passkey, changing when a browser locks

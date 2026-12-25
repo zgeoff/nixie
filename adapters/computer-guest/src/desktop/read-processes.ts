@@ -24,7 +24,7 @@ async function readProcess(procFolder: string, pid: string): Promise<RunningProc
 
     const uid = /^Uid:\t(?<uid>\d+)/mv.exec(status ?? '')?.groups?.['uid'];
 
-    if (uid === undefined || commandLine === undefined || /^State:\tZ/mv.test(status ?? '')) {
+    if (uid === undefined || commandLine === undefined || isEnded(status ?? '')) {
       return null;
     }
 
@@ -39,4 +39,9 @@ async function readProcess(procFolder: string, pid: string): Promise<RunningProc
 
     throw error;
   }
+}
+
+// A process whose first thread ended reads as a zombie too, and runs on in its other threads.
+function isEnded(status: string): boolean {
+  return /^State:\tZ/mv.test(status) && !/^Threads:\t(?:[2-9]|\d{2})/mv.test(status);
 }

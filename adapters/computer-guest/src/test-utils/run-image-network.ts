@@ -9,6 +9,7 @@ const scanned: string[] = [];
 const PAGES: Readonly<Record<string, string>> = {
   '/': '<title>Garden</title><h1>Seeds for spring</h1><button onclick="document.title=\'Pressed\'">Press</button>',
   '/other': '<title>Shed</title><h1>Tools</h1>',
+  '/list': '<title>List</title><a href="/other" download="tools.html">Save</a>',
   '/keep':
     '<title>Keep</title><script>document.cookie = "bed=north; max-age=9999; path=/"</script><p>Kept</p>',
   '/type':

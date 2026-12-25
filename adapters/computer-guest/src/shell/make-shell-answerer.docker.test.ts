@@ -1,8 +1,9 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { systemClock } from '@zgeoff/std';
+import { $ } from 'bun';
 import { makeShellAnswerer } from './make-shell-answerer.ts';
 import { startProxySocket } from './start-proxy-socket.ts';
 import { OWN_ACCOUNT } from './terminal-account.ts';
@@ -52,6 +53,25 @@ async function setupTest() {
     root,
     arrived,
     proxyPort: proxy.port ?? 0,
+
+    // Writes hold.sh, which a command starts and leaves. It ignores each request to end, and holds a
+    // pipe open that reads to its end only once every process of the script is gone.
+    startLeftover: async () => {
+      await writeFile(
+        join(root, 'hold.sh'),
+        "trap '' TERM HUP INT\nexec 3>pipe\necho up >&3\ntouch ready\nwhile :; do sleep 1; done\n",
+      );
+
+      await $`mkfifo ${join(root, 'pipe')}`;
+
+      const reader = Bun.spawn(['cat', join(root, 'pipe')], { stdout: 'pipe' });
+
+      onTestFinished(() => {
+        reader.kill();
+      });
+
+      return { readUntilEnded: () => new Response(reader.stdout).text() };
+    },
     run: (command: string, limits: Partial<{ timeLimitMs: number; maxOutputBytes: number }> = {}) =>
       answerer.answer(
         { kind: 'run', command, timeLimitMs: 10_000, maxOutputBytes: 1000, ...limits },
@@ -138,6 +158,46 @@ test('it lets no command take its own /proc away and see the processes under it'
   );
 
   expect(reply).toMatchObject({ stdout: { text: expect.stringMatching(/^32\n32\n\d\n$/u) } });
+});
+
+test.each([
+  { way: 'in a session of its own', start: '(setsid bash hold.sh &)' },
+  { way: 'under another name', start: '(exec -a "[kworker/0:1]" bash hold.sh &)' },
+  {
+    way: 'in process and mount namespaces of its own',
+    start: '(unshare --pid --fork --mount bash hold.sh &)',
+  },
+  {
+    way: 'after it covered its own /proc',
+    start: 'mount -t tmpfs none /proc && (setsid bash hold.sh &)',
+  },
+])('it ends what a command left running $way', async (row) => {
+  const ctx = await setupTest();
+  const left = await ctx.startLeftover();
+
+  const reply = await ctx.run(
+    `{ ${row.start} } >/dev/null 2>&1 </dev/null; until [ -e ready ]; do sleep 0.05; done`,
+  );
+
+  const written = await left.readUntilEnded();
+
+  expect(reply).toMatchObject({ exitCode: 0 });
+  expect(written).toBe('up\n');
+});
+
+test('it ends at the time limit what a command left running, though both ignore a request to end', async () => {
+  const ctx = await setupTest();
+  const left = await ctx.startLeftover();
+
+  const reply = await ctx.run(
+    "trap '' TERM HUP; (setsid bash hold.sh >/dev/null 2>&1 </dev/null &); while :; do sleep 1; done",
+    { timeLimitMs: 2000 },
+  );
+
+  const written = await left.readUntilEnded();
+
+  expect(reply).toMatchObject({ exitCode: null, hasTimedOut: true });
+  expect(written).toBe('up\n');
 });
 
 test('it shows a command only its own processes', async () => {

@@ -19,6 +19,7 @@ import { RuleHistory } from './rule-history.tsx';
 import { RuleStateControls } from './rule-state-controls.tsx';
 import { RuleWordsText } from './rule-words-text.tsx';
 import type { ListedRule } from './types.ts';
+import { useRuleName } from './use-rule-name.ts';
 
 export interface RulePageProps {
   readonly rule: string;
@@ -105,10 +106,11 @@ const code = css({ fontFamily: 'mono', fontSize: 'xs', whiteSpace: 'pre-wrap' })
 
 function RuleView(props: RuleViewProps): ReactNode {
   const rule = props.rule;
+  const name = useRuleName(rule);
 
   return (
-    <article aria-label={rule.body?.name ?? rule.rule} className={pageStyles.stack}>
-      <h1 className={pageStyles.heading}>{rule.body?.name ?? `Rule ${rule.rule}`}</h1>
+    <article aria-label={name ?? rule.rule} className={pageStyles.stack}>
+      <h1 className={pageStyles.heading}>{name ?? `Rule ${rule.rule}`}</h1>
       <p className={pageStyles.muted}>
         {rule.state === 'retired' ? 'Retired · ' : ''}
         {rule.body === null ? '' : `${formatRuling(rule.body.ruling)} · `}

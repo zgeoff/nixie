@@ -1,5 +1,6 @@
 import type { BrowserContext, CDPSession, Page, Response } from 'playwright-core';
 import type { RequestGate } from '../gate/types.ts';
+import type { TerminalAccount } from '../shell/terminal-account.ts';
 
 export interface Tab {
   readonly id: string;
@@ -40,6 +41,9 @@ export interface Tab {
 
 export interface BrowserState {
   readonly context: BrowserContext;
+
+  // the account that the browser runs as, which owns the files it downloads
+  readonly account: TerminalAccount;
   readonly gate: RequestGate;
   readonly tabs: Map<string, Tab>;
 
