@@ -5,10 +5,10 @@
   [0071](../../decisions/0071-a-narrow-agent-layer.md)
 - Read with: [threads and triggers](./threads-and-triggers.md), which says what wakes a thread
 
-A feature's runner steps its thread when a message wakes it. The steps are built. This design lets a
-runner answer you during a pause, leave messages for the next step, hold a task run to a number of
-calls, keep words it heard, and work under the permissions of the thread that started it. It also
-holds the reads that other features get.
+A feature's runner steps its thread when a message wakes it. A runner can answer you during a pause,
+leave messages for the next step, hold a task run to a number of calls, keep words it heard, and
+work under the permissions of the thread that started it. This page also holds the reads that other
+features get.
 
 ## Shape
 
@@ -24,19 +24,20 @@ flowchart LR
 
 ## Behaviours
 
-"Built" means that the code does it today. The tests named are v1's, to carry across.
+v2 does every row, except where a row says otherwise. The tests named are v1's, and v2 covers them
+under its own titles.
 
-| v1                                                                                                                                             | v2                                                                                | v1 test                                                                                                                                                                                            |
-| ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Caps how often a task run may call one tool. A call that ends invalid, denied or failed at once doesn't count, and one that waits for you does | kept                                                                              | `it denies the call one past its task run cap and never runs the tool`, `it counts no call that came back invalid toward the cap`, `it counts no call that came back with an error toward the cap` |
-| Tells the model "This run may make 3 calls to web_fetch and has made them all, so this one did not run."                                       | kept, by the assistant's tools                                                    | The first of those three                                                                                                                                                                           |
-| Keeps a caller's words as yours, marked as dictated                                                                                            | kept                                                                              | `it records each slice of speech as a dictated owner message on the call thread`                                                                                                                   |
-| Lets an address through the secret scan when you typed it in one of the thread's newest 50 messages, whole and not pasted                      | kept                                                                              | `make-owner-typed-check.test.ts`, all 6                                                                                                                                                            |
-| Tells the threads that may use a server's tools when those tools change                                                                        | kept                                                                              | The tool-change notifier's tests                                                                                                                                                                   |
-| Shows an unsent message as delivered once the store has it                                                                                     | kept                                                                              | The stored outbox's tests                                                                                                                                                                          |
-| Holds every arrival but yours while nixie is paused, and goes on with your turn                                                                | changed: v1 holds your next message too. Here you can still talk to the assistant | None. Write one                                                                                                                                                                                    |
-| Takes at most 64 messages in one request, and leaves the rest for the next                                                                     | kept. A step may leave messages unread, and the agent sets the 64                 | `it keeps every record of a batch that holds no brief, up to the batch limit`                                                                                                                      |
-| Lists after a restore which tasks were in the middle of something                                                                              | kept                                                                              | `it lists a task with a started step, with its state and that the step had started`, `it lists a done task and a stopped task that own pending actions, with the count of each`                    |
+| v1                                                                                                                                             | v2                                                                                | v1 test                                                                                                                                                                                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Caps how often a task run may call one tool. A call that ends invalid, denied or failed at once doesn't count, and one that waits for you does | kept                                                                              | `it denies the call one past its task run cap and never runs the tool`, `it counts no call that came back invalid toward the cap`, `it counts no call that came back with an error toward the cap`. Built in part: no task sets `maxActions` |
+| Tells the model "This run may make 3 calls to web_fetch and has made them all, so this one did not run."                                       | kept, by the assistant's tools                                                    | The first of those three. Built in part, as above                                                                                                                                                                                            |
+| Keeps a caller's words as yours, marked as dictated                                                                                            | kept                                                                              | `it records each slice of speech as a dictated owner message on the call thread`. Built in part: `hear` is ready, and no feature calls it                                                                                                    |
+| Lets an address through the secret scan when you typed it in one of the thread's newest 50 messages, whole and not pasted                      | kept                                                                              | `make-owner-typed-check.test.ts`, all 6. Built in part: `wasTyped` is ready, and no feature calls it                                                                                                                                         |
+| Tells the threads that may use a server's tools when those tools change                                                                        | kept                                                                              | The tool-change notifier's tests. Built in part: `readThreadsThatMay` is ready, and no feature calls it                                                                                                                                      |
+| Shows an unsent message as delivered once the store has it                                                                                     | kept                                                                              | The stored outbox's tests                                                                                                                                                                                                                    |
+| Holds every arrival but yours while nixie is paused, and goes on with your turn                                                                | changed: v1 holds your next message too. Here you can still talk to the assistant | None                                                                                                                                                                                                                                         |
+| Takes at most 64 messages in one request, and leaves the rest for the next                                                                     | kept. A step may leave messages unread, and the agent sets the 64                 | `it keeps every record of a batch that holds no brief, up to the batch limit`                                                                                                                                                                |
+| Lists after a restore which tasks were in the middle of something                                                                              | kept                                                                              | `it lists a task with a started step, with its state and that the step had started`, `it lists a done task and a stopped task that own pending actions, with the count of each`. Built in part: no page shows the list                       |
 
 ## Contracts
 
@@ -69,7 +70,7 @@ interface RunnerOptions<S extends Scope> {
 type StepEnd = { nextAtMs: number; isTurnOpen?: boolean; isTurnFull?: true };
 ```
 
-### What a step gains
+### What a step has
 
 ```ts
 interface Step<S extends Scope> {
@@ -160,9 +161,10 @@ your message, and with it a mail that came since. The provider answers 429, so t
 `{ nextAtMs, isTurnOpen: true }`. A minute later the retry goes, and you get your answer. The next
 mail starts nothing until you resume.
 
-**A limit that a script can't pass.** A task run may use `web.fetch` 3 times. It fetches once, then
-starts a script that fetches in a loop. The script's thread follows its starter, so its actions
-count toward the same 3. Its third action is over the limit, and the program hears so.
+**A limit that a script can't pass.** A task run may use one operation, such as `web.fetch`, 3
+times. It fetches once, then starts a script that fetches in a loop. The script's thread follows its
+starter, so its actions count toward the same 3. Its third action is over the limit, and the program
+hears so.
 
 ## Constraints
 
@@ -275,32 +277,16 @@ After a restore:
 - How the open turn is known to the read that picks the next step.
 - Where the count of a task run is kept, and how the copied limits are stored.
 
+## Not built yet
+
+- No task sets `maxActions`, so no task run has a limit on its actions. `web.fetch` is not built
+  either, so the second case is an example.
+- No feature is a phone call. A test runs a stand-in runner in its place, with `runsWhileHeld: true`
+  and an open socket.
+- No feature calls `hear`, `wasTyped`, `readThreadsThatMay` or `readDelivered`.
+- No page shows what `threads.read-restored` returns.
+
 ## Out of scope
 
 - What a turn is, and what it takes from its messages: [the agent](./agent.md).
 - What a script is told at its limit: [scripts](../../architecture/scripts.md).
-
-## Build order
-
-1. Messages left unread, and `forgotten`, once the kernel has `readLastForgetSeq`. The agent needs
-   both before the rest.
-2. `StepEnd` with `isTurnOpen`, and `runsWhileHeld: 'user'`.
-3. `maxActions` and `OverLimit`, then `followsStarter` over it.
-4. `hear` and the reads, then `threads.restored`, once the kernel has `Host.restoredFrom`.
-
-First tests, each on a real store: a retry of your turn goes on in a pause while a mail waits; a
-step that takes one of two messages is followed by another; a step repeated after a crash counts
-nothing twice.
-
-## Done when
-
-Calls and scripts come later, so a stand-in runner takes the place of each here.
-
-- [ ] Both cases above pass as tests on a real store.
-- [ ] In a pause, a mail and an idle wake start no step, and your message starts one.
-- [ ] A task run at its limit gets `over-limit`, from `act` and from a thread it started with
-      `followsStarter`.
-- [ ] A call goes on through a pause, with its socket open.
-- [ ] A brought operation reaches a runner with `followsStarter`, with no row added for it.
-- [ ] `threads.read-restored` lists the same threads before and after the resume.
-- [ ] Each v1 test named under Behaviours passes on v2.

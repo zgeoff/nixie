@@ -4,9 +4,9 @@
 - **Read with:** [outside access](outside-access.md), which owns the pass, contacts and refusals
 
 A worker that polls a mailbox, a call that holds a socket and a token that renews all go outside
-with no action behind them. Today the rules never see where. Each now names its places as `reaches`.
-The kernel asks the rules about each one and opens a network for those allowed. A look adds nothing
-to the log, and a refused place shows in nixie's health.
+with no action behind them. Each names its places as `reaches`. The kernel asks the rules about each
+one and opens a network for those allowed. A look adds nothing to the log, and a refused place shows
+in nixie's health.
 
 ## Shape
 
@@ -23,11 +23,11 @@ flowchart LR
 
 ## Behaviours
 
-| What v1 does                                                | v2   | v1 test to carry across, or the reason for a change |
-| ----------------------------------------------------------- | ---- | --------------------------------------------------- |
-| Polls a mailbox or a phone number with no record of a round | kept | The builder writes one: an idle round adds no event |
-| Goes on polling while nixie is paused, and wakes nobody     | kept | None. The worker has `runsWhileHeld`                |
-| Waits longer after each failed poll, up to an hour          | kept | `backOffMs` takes a first and a longest wait        |
+| What v1 does                                                | v2   | v1 test, or the reason for a change          |
+| ----------------------------------------------------------- | ---- | -------------------------------------------- |
+| Polls a mailbox or a phone number with no record of a round | kept | None: an idle round adds no event            |
+| Goes on polling while nixie is paused, and wakes nobody     | kept | None. The worker has `runsWhileHeld`         |
+| Waits longer after each failed poll, up to an hour          | kept | `backOffMs` takes a first and a longest wait |
 
 ## Contracts
 
@@ -85,7 +85,13 @@ const speech = await step.network.connect(SPEECH_URL, { secret });
 
 // The kernel's event for a place whose ruling is new or has changed. Origin, range and reason sealed.
 // `credits` names the items that decided it, by ID and version.
-'kernel.reach-ruled': { work: string; ruling: 'allow' | 'ask' | 'deny'; credits?: Credit[] };
+// `place` is a keyed digest of the feature, the origin and the range, so nobody can read it back.
+'kernel.reach-ruled': {
+  work: string;
+  ruling: 'allow' | 'ask' | 'deny';
+  place: string;
+  credits?: Credit[];
+};
 
 interface Status {
   // …existing fields
@@ -155,7 +161,7 @@ interface ServiceContext {
   back-off: the next one starts at `nextAtMs`, or at a commit that wakes the worker. With
   `isStillFailing` and no failure, a round leaves the worker's failure as it was.
 - When a round throws an error that carries `retryAfterMs`, the next one waits the longer of that
-  and the back-off.
+  and the back-off. A wait that the service named counts for 24 hours at most.
 
 ### What arrives in the middle
 
@@ -202,27 +208,11 @@ interface ServiceContext {
 
 - How the kernel remembers a worker's last ruling between starts, and internal names.
 
+## Not built yet
+
+- No feature polls a mailbox or a phone number, or holds a call's socket. The mail and call names in
+  the sketches are examples.
+
 ## Out of scope
 
 - What a feature does with what it reads, and when a worker's next round is due.
-
-## Build order
-
-1. `openNetwork`, the `reach` check, and `coveredBy`.
-2. Workers: `reaches`, `backOffMs`, `act` with a cause, and `refusedPlaces`.
-3. The step's network, with a socket.
-
-## Done when
-
-- An idle round adds no event, and a new ruling adds one.
-- A round whose place the rules ask about is refused without `coveredBy`, and goes out with it.
-- `coveredBy` with another `within`, another feature's action, a forgotten one or one that a rule
-  allowed covers nothing.
-- In a held restored store, a call's runner reaches its speech service.
-- A host that names an hour is asked again after an hour, with a back-off of a minute.
-- A deny stops a poll and closes an open socket within 60 seconds on the manual clock, also when the
-  clock was set back an hour just before the deny.
-- A place that is allowed again, or no longer named, leaves `refusedPlaces`.
-- In a held restored store no round goes out, and a renewal that a turn waits for does.
-- Three failed rounds wait longer each time, and one good round sets the wait back.
-- A forget of something else leaves a call's socket open.

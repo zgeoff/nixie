@@ -5,8 +5,7 @@
 
 A message can hold words you pasted, files you attached and pictures that a feature shows. The agent
 marks each part that isn't your own words, puts the pictures in the request, and leaves out the
-oldest when there are too many. The agent's part is built. The conversation can't yet send which
-words you pasted.
+oldest when there are too many.
 
 ## Shape
 
@@ -21,20 +20,21 @@ flowchart LR
 
 ## Behaviours
 
-The last column names the v1 test to carry across, or the reason for a change.
+v2 does every row, except where a row says otherwise. The last column names v1's test, which v2
+covers under a title of its own, or gives the reason for a change.
 
-| What v1 does                                                                                               | v2             | Test or reason                                                                                                                                                         |
-| ---------------------------------------------------------------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Wraps each pasted or dropped part in a block with a fresh ID                                               | kept           | `it keeps a pasted closing tag inside the block it was pasted in`, `it wraps each span you pasted or dropped in its own block with a fresh ID on both tags`            |
-| Marks every attached picture and recording as not your own words                                           | kept           | `it renders a numbered marker with a fresh random ID for each image, in the order sent`, `it renders a marker with the name and length of each audio file`             |
-| Shows the model pictures from a message, a tool's result and an approved call's result                     | kept           | `it stores each image of a message as a block with its digest and size, keeps its bytes as an attachment, and sends them in base64`                                    |
-| Sends at most 100 pictures and 24 MiB of them, in base64, and past that leaves out the oldest down to half | kept           | `it cuts the oldest records once the count passes, down to half of it`, `it keeps the record with the newest image whole when that record alone passes half the limit` |
-| Tells the model what it can no longer see                                                                  | kept           | `it leaves the oldest images out with an images record and its notice once the input passes the count, and sends the one marker each image had`                        |
-| Stores which pictures were left out                                                                        | changed        | The recorded requests give the same answer again, so nothing is stored                                                                                                 |
-| Refuses once a message whose own pictures pass the limit, then goes on with its markers                    | kept           | `it answers the next message, with the markers and none of the images of an earlier message whose images alone pass the limit`                                         |
-| Takes unread messages up to the picture limit, and leaves the rest for the next step                       | kept           | `it takes unread messages up to the profile's image limit, and leaves the rest for the next step`                                                                      |
-| Stops the turn when a stored picture is missing or damaged                                                 | changed        | Its marker says that it is gone, and the turn goes on, because one lost file must not stop the conversation                                                            |
-| Puts each picture's marker after the message, and opens a picture again by its message and its number      | changed, built | The marker is inside the message and shows the file's ID, so the assistant can look closer at the picture or send it                                                   |
+| What v1 does                                                                                               | v2      | Test or reason                                                                                                                                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Wraps each pasted or dropped part in a block with a fresh ID                                               | kept    | `it keeps a pasted closing tag inside the block it was pasted in`, `it wraps each span you pasted or dropped in its own block with a fresh ID on both tags`. Built in part: the conversation can't send which words you pasted |
+| Marks every attached picture and recording as not your own words                                           | kept    | `it renders a numbered marker with a fresh random ID for each image, in the order sent`, `it renders a marker with the name and length of each audio file`                                                                     |
+| Shows the model pictures from a message, a tool's result and an approved call's result                     | kept    | `it stores each image of a message as a block with its digest and size, keeps its bytes as an attachment, and sends them in base64`                                                                                            |
+| Sends at most 100 pictures and 24 MiB of them, in base64, and past that leaves out the oldest down to half | kept    | `it cuts the oldest records once the count passes, down to half of it`, `it keeps the record with the newest image whole when that record alone passes half the limit`                                                         |
+| Tells the model what it can no longer see                                                                  | kept    | `it leaves the oldest images out with an images record and its notice once the input passes the count, and sends the one marker each image had`                                                                                |
+| Stores which pictures were left out                                                                        | changed | The recorded requests give the same answer again, so nothing is stored                                                                                                                                                         |
+| Refuses once a message whose own pictures pass the limit, then goes on with its markers                    | kept    | `it answers the next message, with the markers and none of the images of an earlier message whose images alone pass the limit`                                                                                                 |
+| Takes unread messages up to the picture limit, and leaves the rest for the next step                       | kept    | `it takes unread messages up to the profile's image limit, and leaves the rest for the next step`                                                                                                                              |
+| Stops the turn when a stored picture is missing or damaged                                                 | changed | Its marker says that it is gone, and the turn goes on, because one lost file must not stop the conversation                                                                                                                    |
+| Puts each picture's marker after the message, and opens a picture again by its message and its number      | changed | The marker is inside the message and shows the file's ID, so the assistant can look closer at the picture or send it                                                                                                           |
 
 ## Contracts
 
@@ -115,8 +115,8 @@ interface ThreadFiles {
     threadID: string,
     fileID: string,
     wired?: WiredRead, // when given, the read runs inside that transaction
-  ) => Promise<FileInfo | { kind: 'damaged' } | null>;
-  readPicture: (threadID: string, fileID: string, fit: PictureFit) => Promise<PictureRead>;
+  ) => Promise<ThreadFileInfo | { kind: 'damaged' } | null>;
+  readPicture: (threadID: string, fileID: string, fit: PictureFit) => Promise<ThreadPicture>;
 }
 
 // The model providers' design owns ChosenModel. The agent relies on these fields.
@@ -171,7 +171,7 @@ still name the file to look at it again.
   nixie may scale a picture differently, which costs one prompt cache.
 - The model never gets a recording's bytes, or a picture of any type but the four.
 - A picture that reads as missing, damaged, unreadable or too big leaves its marker, with
-  `shown="no"` and the reason.
+  `shown="no"` and the reason. So does each picture for a model that sees none.
 - The picture limit is the smaller of the model's and the thread's. The distribution can set a count
   and a size for each kind of thread, such as a lower one for tasks.
 - A picture counts by its recorded size, in base64. Which ones go follows from the records and the
@@ -217,8 +217,8 @@ still name the file to look at it again.
 
 - **A marker shows the file's short ID.** The model can then send the file or look closer at it. A
   marker with a number alone, as in v1, would leave it nothing to pass.
-- **Assumes each model API takes a picture of 5 MiB.** The builder sends one to each. An API that
-  refuses gets a lower limit in its adapter. A provider that counts base64 counts 5 MiB as 6.7 MiB.
+- **Assumes each model API takes a picture of 5 MiB.** An API that refuses gets a lower limit in its
+  adapter. A provider that counts base64 counts 5 MiB as 6.7 MiB.
 - **nixie sends at most 24 MiB of pictures in one request, counted in base64.** Measured on each
   adapter, a request with 24 MiB of pictures uses up to 419 MiB of its sandbox's 512 MiB of memory.
   One with 32 MiB uses up to 537 MiB.
@@ -231,33 +231,15 @@ still name the file to look at it again.
 
 - The wording of the notices, starting from v1's.
 
+## Not built yet
+
+- The conversation can't send which words you pasted: `conversation.post` takes no `pasted`.
+- The standard distribution passes no `pictureLimits`, so every kind of thread has the model's
+  limit.
+- Nobody has recorded a real picture going from a message to an answer on each provider's API, or
+  sent each one a picture of 5 MiB.
+
 ## Out of scope
 
 - The composer, and the closer look at a picture, which belong to the conversation and files.
 - What a recording says, which a tool of its own feature answers.
-
-## Build order
-
-1. Spans and markers, with the block ID kept in the input.
-2. Pictures of a message, on each provider's adapter, once files has `readPicture`.
-3. Pictures of a tool's result and of a late result. Add the threads to the `files.look` row of the
-   standard distribution's capabilities in the same change, because until then a look shows the
-   model nothing.
-4. The limit, the notices and the retry with fewer pictures.
-5. `isSpoken` and `isCutShort`, on words that were heard and said.
-
-Steps 2 and 4 need `step.forgotten` and a step that may leave messages unread, which are step 1 of
-[thread steps](thread-steps.md).
-
-First tests: a pasted closing tag stays inside its block; a damaged picture shows a marker and the
-turn goes on; the same records leave out the same pictures after a restart.
-
-## Done when
-
-- [ ] The case above passes end to end on each provider's adapter, with a real picture.
-- [ ] A forget of the picture while a request is out keeps no answer about it.
-- [ ] A message whose own pictures pass the limit is refused once, and the next message is answered.
-- [ ] Every attached file has a marker, and the model never gets a recording's bytes.
-- [ ] A request at the picture limit fits the memory of its sandbox, measured at its peak on each
-      provider's adapter. The adapter keeps no copy of a picture once the answer has ended.
-- [ ] Each v1 test named under Behaviours passes on v2.

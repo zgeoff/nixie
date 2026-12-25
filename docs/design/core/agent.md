@@ -9,9 +9,9 @@
   [asks and reads](../../architecture/asks-and-reads.md)
 
 The agent runs a model on a feature's threads. It keeps the transcript in the event log, builds each
-request from it, runs the tools that the answer asks for, and picks up after a crash. That loop is
-built. This design lets the model find a tool when it needs one, tells it what it changed, and makes
-a turn wait when its model can't be reached.
+request from it, runs the tools that the answer asks for, and picks up after a crash. The model
+finds a tool when it needs one, and hears what it changed. A turn waits when its model can't be
+reached.
 
 ## Shape
 
@@ -29,30 +29,30 @@ flowchart LR
 
 ## Behaviours
 
-"Built" means that v2 has it today. The last column names the test that covers it, under v1's title
-where the two match, or the reason for a change.
+v2 does every row, except where a row says otherwise. The last column names a v1 test, which v2
+covers under that title or one of its own, or gives the reason for a change.
 
-| What v1 does                                                                                                                                                            | v2             | Test or reason                                                                                                                                                                                                                                                                                               |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Rebuilds each request from the log, so a crash loses no turn and repeats no action                                                                                      | kept, built    | `it stores the inbox once when a step that the guest failed runs again`                                                                                                                                                                                                                                      |
-| Keeps one prompt and tool list per transcript, and looks for a change at the start of a turn                                                                            | kept, built    | `it gives another digest for 2 tool lists that differ in a description`                                                                                                                                                                                                                                      |
-| Compacts at 0.8 of the window at the start of a turn, warns once at 0.7, and keeps 20,000 tokens of recent words                                                        | kept, built    | `it gives no heads-up for a turn that ended past the threshold, which compacts at once`                                                                                                                                                                                                                      |
-| Goes on without a summary when the model gives none, and tries again at the next turn                                                                                   | kept, built    | `it answers on the transcript it has when the compaction at the threshold ends with $title, and compacts again in the next turn`                                                                                                                                                                             |
-| Keeps no summary, and no answer, when words it was made from were forgotten meanwhile                                                                                   | kept, built    | `it stores none of the compaction records and ends the step held when a forget finishes while the compaction request is in flight`                                                                                                                                                                           |
-| Lets you change the words that ask for a summary                                                                                                                        | kept           | `it frames the instruction in v1's compaction element, with the owner's name and a word target`                                                                                                                                                                                                              |
-| Rebuilds once when a request is too long for the model, then says why it stops                                                                                          | kept, built    | The builder keeps v2's own test                                                                                                                                                                                                                                                                              |
-| Ends a task's turn after 100 requests, or after 3 in a row with no answer. The conversation has no such limit, and stops only after 3 that a restart or its sandbox cut | kept, built    | `it ends the turn at the request limit`                                                                                                                                                                                                                                                                      |
-| Takes at most 64 messages in one request, and ends the batch at a task's brief                                                                                          | kept           | `it applies the batch limit to the messages before a brief`, `it cuts the batch after an unread brief, so a message behind it waits for the next turn`                                                                                                                                                       |
-| Tells the assistant once, at its next turn, that nixie was restored and from which copy                                                                                 | kept           | `it names the backup time, and says in a second sentence that nothing after it is known`                                                                                                                                                                                                                     |
-| Sends nothing when a request passes 64 MiB, and says so                                                                                                                 | kept           | `it sends nothing, stores no request and waits for you when the frame passes the bytes the guest reads in one frame`                                                                                                                                                                                         |
-| Loads a tool's full form when a search finds it, and keeps it loaded through a compaction                                                                               | kept           | `it sends each form that a search loaded from that result on, in the form it loaded with`, `it keeps a tool that a search loaded through two compactions`                                                                                                                                                    |
-| Never runs a tool that the search loaded in the same answer                                                                                                             | kept           | The model has not read the form yet                                                                                                                                                                                                                                                                          |
-| Gives a model with no tool search every tool in full                                                                                                                    | kept           | `it gives every tool in full, and names no group, to a model that loads none`                                                                                                                                                                                                                                |
-| Opens a new transcript when a tool the model knows only by name changes                                                                                                 | changed        | The change reaches the next search. A tool server that updates would otherwise cost the assistant every result it holds                                                                                                                                                                                      |
-| Adds up to 3 related memories to the result of some actions, and waits 3 seconds at most                                                                                | changed        | They come as context after the step, so no feature knows another, and a forgotten memory leaves no copy in a result. `#addRelatedMemory keeps the text of a related item out of the stored result, so a forget leaves no copy`                                                                               |
-| Tells the assistant at its next turn what happened outside the conversation, such as a restart on a new version                                                         | changed, built | It leaves out a restart before the assistant's first turn                                                                                                                                                                                                                                                    |
-| Opens a shortened transcript with the recent messages, one to a line                                                                                                    | changed, built | Each message reads as it did when it was first sent. After a forget, the assistant is told that its earlier tool calls and results are gone                                                                                                                                                                  |
-| Asks for a summary in words that name the persona, the pinned memory and event IDs                                                                                      | changed, built | The words name message IDs in place of event IDs, because `log_read` opens a message by its ID. Only your own messages show one, so the words ask to describe any other passage. They name neither the persona nor the pinned memory, and say that your instructions and the context come back by themselves |
+| What v1 does                                                                                                                                                            | v2      | Test or reason                                                                                                                                                                                                                                                                                               |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Rebuilds each request from the log, so a crash loses no turn and repeats no action                                                                                      | kept    | `it stores the inbox once when a step that the guest failed runs again`                                                                                                                                                                                                                                      |
+| Keeps one prompt and tool list per transcript, and looks for a change at the start of a turn                                                                            | kept    | `it gives another digest for 2 tool lists that differ in a description`                                                                                                                                                                                                                                      |
+| Compacts at 0.8 of the window at the start of a turn, warns once at 0.7, and keeps 20,000 tokens of recent words                                                        | kept    | `it gives no heads-up for a turn that ended past the threshold, which compacts at once`                                                                                                                                                                                                                      |
+| Goes on without a summary when the model gives none, and tries again at the next turn                                                                                   | kept    | `it answers on the transcript it has when the compaction at the threshold ends with $title, and compacts again in the next turn`                                                                                                                                                                             |
+| Keeps no summary, and no answer, when words it was made from were forgotten meanwhile                                                                                   | kept    | `it stores none of the compaction records and ends the step held when a forget finishes while the compaction request is in flight`                                                                                                                                                                           |
+| Lets you change the words that ask for a summary                                                                                                                        | kept    | `it frames the instruction in v1's compaction element, with the owner's name and a word target`. Built in part: a feature can pass `renderCompaction`, and none does                                                                                                                                         |
+| Rebuilds once when a request is too long for the model, then says why it stops                                                                                          | kept    | v2 has its own test                                                                                                                                                                                                                                                                                          |
+| Ends a task's turn after 100 requests, or after 3 in a row with no answer. The conversation has no such limit, and stops only after 3 that a restart or its sandbox cut | kept    | `it ends the turn at the request limit`                                                                                                                                                                                                                                                                      |
+| Takes at most 64 messages in one request, and ends the batch at a task's brief                                                                                          | kept    | `it applies the batch limit to the messages before a brief`, `it cuts the batch after an unread brief, so a message behind it waits for the next turn`                                                                                                                                                       |
+| Tells the assistant once, at its next turn, that nixie was restored and from which copy                                                                                 | kept    | `it names the backup time, and says in a second sentence that nothing after it is known`                                                                                                                                                                                                                     |
+| Sends nothing when a request passes 64 MiB, and says so                                                                                                                 | kept    | `it sends nothing, stores no request and waits for you when the frame passes the bytes the guest reads in one frame`                                                                                                                                                                                         |
+| Loads a tool's full form when a search finds it, and keeps it loaded through a compaction                                                                               | kept    | `it sends each form that a search loaded from that result on, in the form it loaded with`, `it keeps a tool that a search loaded through two compactions`                                                                                                                                                    |
+| Never runs a tool that the search loaded in the same answer                                                                                                             | kept    | The model has not read the form yet                                                                                                                                                                                                                                                                          |
+| Gives a model with no tool search every tool in full                                                                                                                    | kept    | `it gives every tool in full, and names no group, to a model that loads none`                                                                                                                                                                                                                                |
+| Opens a new transcript when a tool the model knows only by name changes                                                                                                 | changed | The change reaches the next search. A tool server that updates would otherwise cost the assistant every result it holds                                                                                                                                                                                      |
+| Adds up to 3 related memories to the result of some actions, and waits 3 seconds at most                                                                                | changed | They come as context after the step, so no feature knows another, and a forgotten memory leaves no copy in a result. `#addRelatedMemory keeps the text of a related item out of the stored result, so a forget leaves no copy`. Built in part: the loop asks the sources, and memory answers nothing yet     |
+| Tells the assistant at its next turn what happened outside the conversation, such as a restart on a new version                                                         | changed | It leaves out a restart before the assistant's first turn                                                                                                                                                                                                                                                    |
+| Opens a shortened transcript with the recent messages, one to a line                                                                                                    | changed | Each message reads as it did when it was first sent. After a forget, the assistant is told that its earlier tool calls and results are gone                                                                                                                                                                  |
+| Asks for a summary in words that name the persona, the pinned memory and event IDs                                                                                      | changed | The words name message IDs in place of event IDs, because `log_read` opens a message by its ID. Only your own messages show one, so the words ask to describe any other passage. They name neither the persona nor the pinned memory, and say that your instructions and the context come back by themselves |
 
 ## Contracts
 
@@ -88,9 +88,9 @@ interface AgentModel<Profile> {
 }
 
 // ModelChoice is the whole choice a turn began with, such as its effort. Its fields are in
-// model-providers.md, and the agent module declares it. isCurrent goes from ChosenModel.
+// model-providers.md, and the agent module declares it.
 
-// A failed request gains two fields.
+// Two fields of a failed request.
 type FailedRequest = {
   /* …existing */
   retryAtMs?: number;
@@ -220,7 +220,7 @@ interface WordsReader {
 }
 
 interface AgentOptions<Profile> {
-  // …existing fields. zone goes, because words read it
+  // …existing fields. It takes no zone, because words read it
   words: ModelWords;
 }
 
@@ -416,18 +416,16 @@ sent with.
 - **A tool known only by name can change without a new transcript.** The option turned down opens
   one for each change.
 - **15 minutes of silence ends a request.** A model can think for minutes without a word, so a short
-  limit would cut good answers. The builder measures the longest silence of each provider at its
-  highest thinking level, and raises the default when one comes near. Bun's own `fetch` ended a
-  stream after 5 minutes of silence in a test, so each hop between the loop and the provider passes
-  `timeout: false`, in the sandbox too. A test holds a stream silent for longer than that and still
-  gets the answer.
+  limit would cut good answers. Bun's own `fetch` ended a stream after 5 minutes of silence in a
+  test, so the request to the provider passes `timeout: false`, in the sandbox too.
 - **Tool results stay in the transcript until a compaction.** Turned down: clearing old ones sooner.
   Regular wakes keep the prompt cache warm, and a change in the middle of the transcript loses it.
 - **Assumes each model API takes a tool whose form arrives after the request's first bytes, without
   losing its cache.** v1 measured this for tools it had named at the opening, and not for new ones.
-  Before building, send two requests to each API, with a new tool loaded between them, and compare
-  the cached tokens. If one loses its cache, nixie still loads tools and pays that once for each
-  search that finds a new tool. Only an API that refuses such a tool gets `canLoadTools: false`.
+  The table shows two requests to each API, with a new tool loaded between them. When an API loses
+  its cache, nixie still loads tools and pays that once for each search that finds a new tool. Only
+  a model whose API refuses such a tool, or a choice that pins an upstream, gets
+  `canLoadTools: false`.
 
   | API                                       | Takes a tool loaded later | Cached tokens on the request after the load |
   | ----------------------------------------- | ------------------------- | ------------------------------------------- |
@@ -436,8 +434,8 @@ sent with.
   | OpenRouter, `openai/gpt-6-luna`           | yes                       | lost once: 17,637 written, then read        |
   | OpenAI Responses, with a key or on a plan | not checked               | not checked                                 |
 
-  Every API that was checked took the tool, so none of their models sets `canLoadTools: false`. An
-  Anthropic key uses the same API as a Claude plan and was not checked by itself.
+  Every API that was checked took the tool, so none of their models sets `canLoadTools: false` by
+  itself. An Anthropic key uses the same API as a Claude plan and was not checked by itself.
 
 ## Accepted risks
 
@@ -447,7 +445,18 @@ sent with.
 ## Builder decides
 
 - The wording of notices, failures and the news of tools, starting from v1's.
-- How the existing translation moves into the agent.
+
+## Not built yet
+
+- Memory gives a context source nothing for `changed`, so no related memory follows an action. The
+  memory in the sketch and in [one turn, end to end](#one-turn-end-to-end) is an example.
+- No feature passes `renderCompaction`, so nobody can change the words that ask for a summary.
+- Nobody has sent the OpenAI Responses API a tool that loads later, so its row in the table above is
+  empty and its `canLoadTools` rests on the other APIs.
+- Nobody has recorded how long each provider stays silent at its highest thinking level, and no test
+  holds a stream silent for more than 5 minutes. `silentAfterMs` rests on neither.
+- No test forgets a tool's result while a request that carries it is out. The tests forget a
+  message.
 
 ## Out of scope
 
@@ -456,31 +465,3 @@ sent with.
 - Marks, files and pictures in a message, which [what a message shows the model](agent-pictures.md)
   designs.
 - How a request reaches a provider at home or through a plan, which model providers owns.
-
-## Build order
-
-1. `ModelWords` and `AgentSurface`, with the translation moved in, beside the tool package. The zone
-   goes on each record in the same change.
-2. `cutBy`, `retryAtMs`, the waits, `inTurn` and `silentAfterMs`, with model providers and once
-   threads has `step.forgotten`.
-3. The 64 messages, `over-limit` and the news, once [thread steps](thread-steps.md) has its parts.
-4. [What a message shows the model](agent-pictures.md).
-5. The check of each API with two requests, then tools on demand.
-6. Context after a change.
-
-First tests: a refused key makes the turn wait once and go on when the key is replaced; a tool
-loaded once is still callable after two compactions; a forget during a request keeps no answer.
-
-## Done when
-
-- [ ] The same records give the same bytes across a restart and a change of zone.
-- [ ] A refused key shows its text once, costs no try, and the turn goes on after you reconnect.
-- [ ] A forget of a message or a result while a request is out keeps no answer and counts no try. A
-      forget of something else leaves the request running.
-- [ ] A provider that says nothing ends within the limit, and the thread goes on.
-- [ ] A search loads a tool, and the next answer can use it. A use in the same answer is refused.
-- [ ] After a restore, the assistant says so once, and no thread woke for it.
-- [ ] After a restore, a tool use that the copy holds with no action sends nothing, and one that
-      changes only the store runs once.
-- [ ] Each API's cache check is written down, with `canLoadTools` set to match.
-- [ ] Each v1 test named under Behaviours passes on v2.
