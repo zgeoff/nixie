@@ -7,7 +7,6 @@ import { CREDENTIAL_STAND_IN } from '@heynixie/wire';
 import invariant from 'tiny-invariant';
 import { createModels } from './create-models.ts';
 import type { ModelsOptions } from './create-models.ts';
-import type { EndedRequest } from './providers/write-request-ended.ts';
 import { buildTestProvider } from './test-utils/build-test-provider.ts';
 import type { TestProfile } from './test-utils/build-test-provider.ts';
 import type { AskedFor, ReadModel } from './types.ts';
@@ -71,17 +70,14 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
       testHost.host.writePorts((wired) => built.models.findPrice(wired, model, usage)),
 
     // Ends a request that a refused key failed, which began just now unless the test says when.
-    endRequest: (provider: string, end: Partial<EndedRequest> = {}) =>
+    endRequest: (provider: string, end: { startedSeq?: number; error?: string } = {}) =>
       testHost.write(built.models.feature, async (tx) => {
         const headSeq = await tx.readHeadSeq();
 
         await built.models.noteRequestEnded(tx.wired, {
           provider,
-          model: 'pear-1',
-          startedAtMs: testHost.clock.now(),
-          startedSeq: headSeq,
-          error: 'auth',
-          ...end,
+          startedSeq: end.startedSeq ?? headSeq,
+          error: end.error ?? 'auth',
         });
       }),
     readHeadSeq: () => testHost.read(built.models.feature, (tx) => tx.readHeadSeq()),
@@ -179,7 +175,6 @@ test('it runs the conversation, tasks and a named task model each on the model c
       careful: {
         choice: { provider: 'orchard', model: 'pear-1', effort: 'high' },
         about: 'For long research.',
-        asksFirst: true,
       },
     },
   });
@@ -208,7 +203,7 @@ test('it runs the conversation, tasks and a named task model each on the model c
       { url: 'https://orchard.test/v1', authorization: 'Bearer orchard-key-1111' },
       { url: 'https://meadow.test/v1', authorization: 'Bearer meadow-key-2222' },
     ],
-    taskModels: [{ name: 'careful', about: 'For long research.', asksFirst: true, isPriced: true }],
+    taskModels: [{ name: 'careful', about: 'For long research.', isPriced: true }],
   });
 });
 
@@ -726,11 +721,11 @@ test.each([
 
     expect({ kind: model?.kind, before, now: await ctx.check() }).toStrictEqual({
       kind: 'ready',
-      before: { isReady: true },
+      before: { isReady: true, note: 'No plan is signed in.' },
       now: {
         isReady: false,
         reason:
-          "The key file for The orchard (ORCHARD_KEY_FILE) is missing or empty, so a new key there can't be taken.",
+          "The key file for The orchard (ORCHARD_KEY_FILE) is missing or empty, so a new key there can't be taken. No plan is signed in.",
       },
     });
   },
@@ -773,7 +768,7 @@ test('it reads the selectable models and the task run limits that the config set
   await ctx.act('models.choose', {
     taskModels: {
       quick: { choice, about: 'For a short look.' },
-      careful: { choice, about: 'For long research.', asksFirst: true },
+      careful: { choice, about: 'For long research.' },
     },
   });
 
@@ -782,7 +777,7 @@ test('it reads the selectable models and the task run limits that the config set
   const taskModels = await ctx.listTaskModels();
 
   expect(taskModels).toStrictEqual([
-    { name: 'careful', about: 'For long research.', asksFirst: true, isPriced: true },
+    { name: 'careful', about: 'For long research.', isPriced: true },
   ]);
 });
 
@@ -833,9 +828,9 @@ test('it reads a changed window for a turn that has begun, and gives the whole o
   ).toStrictEqual([50_000, 100_000]);
 });
 
-test('it takes no window too small to work in', async () => {
+test('it takes no window of nothing', async () => {
   const ctx = await setupTest();
-  const result = await ctx.act('models.choose', { contextWindows: { task: 49_999 } });
+  const result = await ctx.act('models.choose', { contextWindows: { task: 0 } });
 
   expect(result.kind).toBe('invalid');
 });
@@ -862,4 +857,33 @@ test('it refuses two providers with one ID', () => {
       providers: [buildTestProvider({ id: 'home' }), buildTestProvider({ id: 'home' })],
     }),
   ).toThrow(/an ID of its own/u);
+});
+
+test('it says how each plan that you connected stands, and nothing of a key', async () => {
+  const plans = {
+    providers: [
+      buildTestProvider({ id: 'orchard', isPlan: true }),
+      buildTestProvider({ id: 'meadow' }),
+    ],
+  };
+
+  const ctx = await setupTest(plans);
+  const none = await ctx.check();
+
+  await ctx.act('models.connect', { provider: 'orchard', key: 'key-1' });
+  await ctx.act('models.connect', { provider: 'meadow', key: 'key-2' });
+
+  await waitForQuiet();
+
+  const signedIn = await ctx.check();
+
+  await ctx.endRequest('orchard');
+
+  await waitForQuiet();
+
+  expect([none, signedIn, await ctx.check()]).toStrictEqual([
+    { isReady: true, note: 'No plan is signed in.' },
+    { isReady: true, note: 'The orchard: signed in.' },
+    { isReady: true, note: 'The orchard: needs a new sign-in.' },
+  ]);
 });

@@ -13,8 +13,6 @@ export function buildMockProvider(overrides: Partial<ShownProvider> = {}): Shown
     isPlainHTTP: false,
     fingerprint: null,
     lastDay: null,
-    warning: null,
-    cap: null,
     asks: 'Paste the key of the orchard.',
     pricesFrom: '2027-03-01',
     models: [buildMockModel()],

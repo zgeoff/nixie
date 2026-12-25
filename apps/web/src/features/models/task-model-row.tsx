@@ -42,8 +42,7 @@ export function TaskModelRow(props: TaskModelRowProps): ReactNode {
         {name}: {shown?.model.name ?? model.choice.model}
       </span>
       <span className={pageStyles.muted}>
-        {model.about} {model.asksFirst ? 'nixie asks you before a task starts on it. ' : ''}
-        {formatPrices(shown?.model.prices ?? null)}
+        {model.about} {formatPrices(shown?.model.prices ?? null)}
       </span>
       {model.waiting === null ? null : <span role="alert">{model.waiting}</span>}
       {open === 'remove' ? (

@@ -33,8 +33,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'kernel.send-retry-scheduled': NO_SEND,
   'kernel.send-unknown': NO_SEND,
   'kernel.send-working': NO_SEND,
-  'models.cap-ended': 'the story sends no model request that a provider could refuse',
-  'models.cap-reached': 'the story sends no model request that a provider could refuse',
   'models.connect-asked': 'the story asks no provider for a code to sign in with',
   'models.connect-failed': 'the story asks no provider for a code to sign in with',
   'models.connect-started': 'the story asks no provider for a code to sign in with',

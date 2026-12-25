@@ -81,6 +81,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
 
   const settings = {
     ...DEFAULT_LOOP_SETTINGS,
+    ...options.loop,
     silentAfterMs: options.silentAfterMs ?? DEFAULT_LOOP_SETTINGS.silentAfterMs,
   };
 
@@ -212,7 +213,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
           readTranscript(threadID, (records) => collectOpenTurn(records)?.turnID ?? null),
         readRetry: (threadID) =>
           readTranscript(threadID, (records, nowMs) =>
-            pickRetry(records, nowMs, knownTurns.get(threadID) ?? null),
+            pickRetry(records, settings, nowMs, knownTurns.get(threadID) ?? null),
           ),
         readTurnsReport: () =>
           context.read((tx) =>

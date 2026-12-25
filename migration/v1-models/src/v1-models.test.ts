@@ -71,7 +71,7 @@ models:
       base_url: https://api.openai.com/v1
       credential: deployment:orchard
       model: gpt-4.1-mini
-      effort: low
+      effort: medium
       context_window: 1047576
   roles:
     conversation: daily
@@ -228,26 +228,26 @@ test.each([
     name: 'made',
     result: { kind: 'done', value: {} },
     pending: ['models.connect.anthropic-key'],
-    unrepresentable: ['models.limits', 'models.selectable.deep.ask'],
+    unrepresentable: ['models.limits', 'models.profiles.deep.prices'],
   },
   {
     name: 'waiting for approval',
     result: { kind: 'asked', questionShortID: 'q7' },
     pending: [
-      'models.selectable.deep',
-      'models.selectable.deep.ask',
+      'models.profiles.deep.model',
+      'models.profiles.deep.prices',
       'models.connect.anthropic-key',
     ],
     unrepresentable: ['models.limits'],
   },
   {
     name: 'refused',
-    result: { kind: 'refused', detail: 'Claude, with an API key has no effort max.' },
-    pending: [],
-    unrepresentable: ['models.limits', 'models.selectable.deep'],
+    result: { kind: 'refused', detail: 'This nixie has no provider anthropic-key.' },
+    pending: ['models.connect.anthropic-key'],
+    unrepresentable: ['models.limits', 'models.profiles.deep.model'],
   },
 ] as const)(
-  'it says that a model now asks first only when the import kept it: $name',
+  'it says that a model needs a price only when the import kept it: $name',
   async (row) => {
     const ctx = setupTest();
 
@@ -258,14 +258,13 @@ models:
       api: anthropic-messages
       base_url: https://api.anthropic.com
       credential: deployment:orchard
-      model: claude-haiku-5-5
+      model: thistle-2
       effort: max
       context_window: 1000000
   selectable:
     deep:
       profile: deep
       description: For a plan.
-      ask: true
 `);
 
     ctx.answerNext(row.result);

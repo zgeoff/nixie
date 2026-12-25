@@ -5,23 +5,26 @@ requests run on. The page is `/models`.
 
 ## Sub-features
 
-- providers: each provider with how it stands, its models and their prices. One whose sign-in ended,
-  whose key was refused or ends within 14 days, or that is at its cap, is at the top.
+- providers: each provider with how it stands, its models and their prices. One whose sign-in ended
+  or whose key was refused is at the top.
 - connect with a key: "Connect" opens a form that takes a key and the last day it works. The row
-  then shows the key's fingerprint, and never the key. "Save the key" takes a passkey.
+  then shows the key's fingerprint and its last day, and never the key. "Save the key" takes a
+  passkey.
 - connect with a code: "Connect" on the ChatGPT plan shows an address and a code to type there. A
   stand-in signs the plan in on `local`, and ends the sign-in again.
 - disconnect: removes the key after a confirmation, and says to end the key at the provider too.
-- choose: a model and an effort for the conversation, tasks and small requests. The page says who
-  gets the summary before the conversation moves to another provider. "More settings" holds the time
-  the prompt cache is kept, and the one provider that a model behind OpenRouter runs at.
+- a key that ends soon: the assistant hears of it when a transcript opens, from three days ahead,
+  for the key that the conversation runs on. The page gives no warning.
+- choose: a model and an effort for the conversation, tasks and small requests. "More settings"
+  holds the time the prompt cache is kept, and the one provider that a model behind OpenRouter runs
+  at.
 - window: the most tokens in one request, for the conversation and for tasks.
 - a model of your own: "Models and prices" under a provider opens its list, where "Add a model"
-  takes one that the list lacks. "Change" on a listed one changes what the list says of it.
-- task models: a name that a task can ask for, with what it is for and whether it asks first.
+  takes one that the list lacks. Only a model that the user typed in has "Remove it", and nixie
+  refuses to remove one that a choice names.
+- task models: a name for tasks, with its model and what it is for. The user can add, change and
+  remove one. Can't be driven further: no task can ask for one yet.
 - copies of requests: a switch for a day, for always or off.
-- a provider at its cap: "No credit left" or "Your plan is used up" at the provider. Can't be
-  driven: the scripted model never answers that a plan is used up.
 
 ## How a user reaches it
 
@@ -45,19 +48,39 @@ bun verify db query "select provider, is_connected, fingerprint, last_day from m
 Read that the row of the provider you chose is connected, with the fingerprint that the page shows.
 Then press its "Disconnect", and "Disconnect it", so no turn runs on the made-up key.
 
-Type a last day within 14 days of nixie's clock, and read the warning at the provider.
-
 To choose a model, press `ArrowUp` or `ArrowDown` on the "Model" field of the conversation, by its
 ref, then press "Use it". `End` picks the last one, which is on "Your own model server". Read the
 wait on the same form when its provider isn't connected.
 
 To add a model, open "Models and prices" under "Your own model server" by its ref, and press "Add a
 model". Type any ID, because the scripted model answers to each one. Choose the model for the
-conversation with `End`, queue a reply with `action script-reply`, send a message, and read which
-model and window the request had:
+conversation with `End`, and type a number in "Most tokens in one request" beside it before "Use
+it". Queue a reply with `action script-reply`, send a message, and read which model and window the
+request had:
 
 ```wringer
 bun verify db query "select clear from events_log where kind = 'agent.request-started' order by seq desc limit 1"
+```
+
+Press "Remove it" on that model while the conversation is on it, and read why nixie keeps it. Choose
+another model, and remove it then.
+
+To add a task model, press "Add a model for tasks", and fill in the name, the model and what it is
+for. "Change" and "Remove" are on its row.
+
+Under "Copies of requests", press "Keep them for a day", and read when the copies stop. Send a
+message, and read that nixie kept a copy of its request. Then press "Stop":
+
+```wringer
+bun verify db query "select kind, clear from events_log where kind like 'models.copy-%' order by seq desc limit 2"
+```
+
+To have a key end soon, connect OpenRouter with a made-up key and a last day within three days of
+nixie's clock. Choose one of its models for the conversation, queue a reply, and send a message.
+Read that the request held the line about the key:
+
+```wringer
+bun verify model received --text 'The key of OpenRouter works until'
 ```
 
 To end a sign-in, add a passkey first, because a sign-in with a code takes one too. Press "Connect"
@@ -86,3 +109,4 @@ Move the conversation back to "Your own model server", and the waiting turn goes
   sign-in stands.
 - The snapshot is long, because it lists every model of every provider. Read it from its evidence
   file.
+- The events of a choice hold it sealed. Read what nixie kept from the page, after a reload.
