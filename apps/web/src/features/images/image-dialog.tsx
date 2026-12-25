@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { Navigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
 import { css } from '../../styled-system/css';
@@ -37,6 +38,8 @@ const dialog = css({
 const content = css({ display: 'flex', flexDirection: 'column', gap: '3', minWidth: '0' });
 
 // One image over the page, with what nixie knows of it. Escape, Close or a tap outside closes it.
+// A link can hold the ID that the assistant uses, which finds nothing once the image is forgotten, so
+// the address then takes the whole ID.
 export function ImageDialog(props: ImageDialogProps): ReactNode {
   const nixie = useNixieClient();
   const ref = useRef<HTMLDialogElement>(null);
@@ -90,7 +93,10 @@ export function ImageDialog(props: ImageDialogProps): ReactNode {
             <EditSource imageID={found.fromImageID} search={props.search} />
           </>
         ) : null}
-        {found?.kind === 'kept' ? (
+        {found?.kind === 'kept' && found.image.imageID !== props.imageID ? (
+          <Navigate replace search={{ ...props.search, image: found.image.imageID }} to="/images" />
+        ) : null}
+        {found?.kind === 'kept' && found.image.imageID === props.imageID ? (
           <ImageDetails
             image={found.image}
             key={found.image.imageID}

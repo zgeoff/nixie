@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openLocalKeyRing } from '@heynixie/events';
 import { readInstallation } from '@heynixie/kernel/test-utils';
+import invariant from 'tiny-invariant';
 import type { ConversionSession, StagedStore, V1Source } from '../extension/types.ts';
 import { readFileSHA256 } from '../source/read-file-sha256.ts';
 import { buildV1Record } from '../test-utils/build-v1-record.ts';
@@ -1061,6 +1062,35 @@ test('it lists in the manifest, by importer, what an importer kept in history th
       ],
     },
   });
+});
+
+test('it lists in the manifest, by importer, what an importer leaves for you to do, in its order', async () => {
+  const ctx = await setupTest(true, Buffer.from(new Uint8Array(32).fill(7)).toString('base64'));
+
+  const shed = {
+    name: 'shed',
+    tables: [],
+    check: () => Promise.resolve([]),
+    run: () =>
+      Promise.resolve({
+        counts: {},
+        excluded: [],
+        accounted: {},
+        byHand: ['Oil the lock.', 'Then hang the key.'],
+      }),
+    verify: () => Promise.resolve([]),
+  };
+
+  const outcome = await runImport(ctx.options, [shed], createTestTarget());
+
+  invariant(outcome.kind === 'imported', 'the import finished');
+
+  expect(
+    outcome.manifest.followUps.filter((followUp) => followUp.kind === 'by-hand'),
+  ).toStrictEqual([
+    { kind: 'by-hand', importer: 'shed', detail: 'Oil the lock.' },
+    { kind: 'by-hand', importer: 'shed', detail: 'Then hang the key.' },
+  ]);
 });
 
 test.each([

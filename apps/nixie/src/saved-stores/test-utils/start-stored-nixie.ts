@@ -1,5 +1,6 @@
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { BackupStaging } from '@heynixie/backup-set';
+import { openUserPage } from '@heynixie/computer/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
@@ -18,6 +19,8 @@ import type {
   UntypedCapability,
 } from '@heynixie/kernel';
 import { startManualHost, waitForQuiet } from '@heynixie/kernel/test-utils';
+import type { FastmailMailbox } from '@heynixie/mailhost-fastmail/test-utils';
+import { createFakeProxies } from '@heynixie/sandboxes/test-utils';
 import type { Store } from '@heynixie/storage';
 import { openInlineStore } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
@@ -27,6 +30,7 @@ import { NIXIE_ROLES } from '../../start/constants.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { buildTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 import type { NixieRuntime } from '../../types.ts';
+import { answerStoryMail } from './answer-story-mail.ts';
 import { answerStoryRequest } from './answer-story-request.ts';
 import { buildStoryModel } from './build-story-model.ts';
 import { buildStoryPages } from './build-story-pages.ts';
@@ -45,11 +49,17 @@ interface StoredNixiePlan {
   readonly origin?: string;
   readonly changeFeatures?: ChangeFeatures;
 
-  // Holds the sandboxes, which outlive a restart.
+  // Holds the sandboxes, the computer's among them, which outlive a restart.
   readonly runtime: NixieRuntime;
+
+  // The mailbox at the mail service, which outlives a restart too.
+  readonly mailbox: FastmailMailbox;
 
   // The folder nixie shares with the backup job, which outlives a restart too.
   readonly staging: BackupStaging;
+
+  // Answers on every socket, because only a call opens one.
+  readonly speech: StoryNixie['speech'];
 
   // Gets each line, such as one for a commit hook that threw in an index in memory.
   readonly log: Log;
@@ -64,9 +74,12 @@ export type StoredNixie =
       readonly checkToken: StoryNixie['checkToken'];
       readonly upload: StoryNixie['upload'];
       readonly devices: StoryNixie['devices'];
+      readonly finishSignIn: StoryNixie['finishSignIn'];
+      readonly openLiveView: StoryNixie['openLiveView'];
       readonly followScreen: StoryNixie['followScreen'];
       readonly runWorker: StoryNixie['runWorker'];
       readonly failWorker: StoryNixie['failWorker'];
+      readonly openSound: StoryNixie['openSound'];
       readonly queueAnswers: StoryNixie['queueAnswers'];
       readonly readLastSeen: StoryNixie['readLastSeen'];
 
@@ -85,6 +98,7 @@ export type StoredNixie =
 // The line of history that each copy of the store is on.
 const LINE_ID = 'story';
 const uploadRoom = z.object({ file: z.string() });
+const liveView = z.object({ connectionID: z.string(), actionID: z.string() });
 
 // Starts the standard distribution on a store with the story's key, with a model that answers
 // only what is queued, stand-ins for the network and for each copy of the store, a feature that keeps
@@ -131,6 +145,8 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       ...(plan.origin === undefined ? {} : { origin: plan.origin }),
       model: buildStoryModel(scripted.provider, plan.runtime),
       code: { runtime: plan.runtime, image: 'orchard-code' },
+      computer: { runtime: plan.runtime, image: 'orchard-computer' },
+      guestProxies: createFakeProxies().guestProxies,
       scripts,
       pages: buildStoryPages(plan.runtime),
       wakeAfterMs: IDLE_WAKE_MS,
@@ -149,13 +165,34 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       network: {
         localOrigins: new Set(),
         fetch: async (pass, url, init) => {
-          checkNetworkPass(pass, url);
+          const checked = checkNetworkPass(pass, url);
+
+          const signals = [checked.signal, init?.signal].filter(
+            (signal) => signal instanceof AbortSignal,
+          );
+
+          const mail = await answerStoryMail(
+            new Request(url, { ...init, signal: AbortSignal.any(signals) }),
+            plan.mailbox,
+          );
+
+          if (mail !== null) {
+            checked.noteHeard();
+
+            return mail;
+          }
 
           const reply = await answerStoryRequest(url, init?.body);
 
+          checked.noteHeard();
+
           return reply;
         },
-        connect: () => Promise.reject(new Error('the story opens no socket')),
+        connect: (pass, url) => {
+          checkNetworkPass(pass, url);
+
+          return plan.speech.connect(url);
+        },
       },
     },
     buildStoryShed,
@@ -242,6 +279,13 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       return fileID;
     },
     devices: () => nixie.built.devices,
+    finishSignIn: nixie.built.secretsService.finishSignIn,
+    openLiveView: async () => {
+      const watched = await runAct(you, 'computer.watch', {});
+      const page = await openUserPage(nixie.built.computer.watch, liveView.parse(watched));
+
+      return page.connectionID;
+    },
     followScreen: (sessionID, screenID) =>
       followStoryScreen(
         nixie.built.screens.serve({ read: host.readPorts, clock: plan.clock }).view,
@@ -260,6 +304,22 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       }
     },
     failWorker: started.failWorker,
+    openSound: (callID) => {
+      const browser = nixie.built.calls.sound.open(
+        { callID },
+        {
+          send: (data) => {
+            if (typeof data === 'string' && data.startsWith('finished:')) {
+              browser.receive(data.replace('finished', 'drained'));
+            }
+
+            return true;
+          },
+          readWaitingBytes: () => 0,
+          close: () => {},
+        },
+      );
+    },
     queueAnswers: (...answers) => {
       queued.count += answers.length;
 

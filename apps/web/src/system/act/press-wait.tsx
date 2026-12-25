@@ -21,7 +21,7 @@ export function PressWait(props: PressWaitProps): ReactNode {
   }
 
   return openSheet === null ? (
-    <p role="status">This gives nixie more freedom, so it waits for your passkey.</p>
+    <p role="status">This waits for your passkey.</p>
   ) : (
     <button className={pageStyles.button} onClick={openSheet} type="button">
       Use your passkey

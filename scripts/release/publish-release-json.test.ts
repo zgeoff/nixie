@@ -67,6 +67,7 @@ async function setupTest() {
     NIXIE: `r/nixie@sha256:${'a'.repeat(64)}`,
     BACKUP: `r/nixie-backup@sha256:${'b'.repeat(64)}`,
     CODE: `r/nixie-code@sha256:${'c'.repeat(64)}`,
+    COMPUTER: `r/nixie-computer@sha256:${'e'.repeat(64)}`,
     DRAW: `r/nixie-draw@sha256:${'d'.repeat(64)}`,
   };
 
@@ -113,7 +114,10 @@ test('it uploads the schema, then release.json with the images and the changes o
     version: '1.2.3',
     tag: 'v1.2.3',
     commit: 'a1b2c3',
-    images: { code: `r/nixie-code:1.2.3@sha256:${'c'.repeat(64)}` },
+    images: {
+      code: `r/nixie-code:1.2.3@sha256:${'c'.repeat(64)}`,
+      computer: `r/nixie-computer:1.2.3@sha256:${'e'.repeat(64)}`,
+    },
     since: 'v1.2.2',
     migrations: [{ owner: 'garden', name: 'add-notes' }],
     settings: { asset: 'config.schema.json', added: ['origin'], removed: ['hue'] },
@@ -175,7 +179,7 @@ test('it writes the notes below what the release says, and the same ones on a re
 
   expect({ notes, again: readFileSync(notesPath, 'utf8') }).toStrictEqual({
     notes: expect.stringMatching(
-      /^## Features\n\n- add beds\n\n## Images\n\n- `r\/nixie:1\.2\.3@[^]*garden: add-notes[^]*origin[^]*hue/u,
+      /^## Features\n\n- add beds\n\n## Images\n\n- `r\/nixie:1\.2\.3@[^]*r\/nixie-computer:1\.2\.3@[^]*garden: add-notes[^]*origin[^]*hue/u,
     ),
     again: notes,
   });

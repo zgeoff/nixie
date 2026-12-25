@@ -388,6 +388,28 @@ test.each([
   expect([ctx.keysSent, ctx.spending.listCharges()]).toStrictEqual([[], []]);
 });
 
+test('it names every profile with its model when it refuses an unknown one', async () => {
+  const ctx = await startImagesHost({ connect: ['main'] });
+  const refused = await ctx.assistant('images.draw', { prompt: 'a cove', profile: 'easel' });
+
+  expect(refused).toMatchObject({
+    kind: 'refused',
+    sentence:
+      'There is no image profile easel. The profiles are main (model-a, the default); second (model-b, not connected).',
+  });
+});
+
+test('it names every profile with its model when the provider of one is not connected', async () => {
+  const ctx = await startImagesHost({ connect: ['main'] });
+  const refused = await ctx.assistant('images.draw', { prompt: 'a cove', profile: 'second' });
+
+  expect(refused).toMatchObject({
+    kind: 'refused',
+    sentence:
+      "The provider of the profile second isn't connected. The profiles are main (model-a, the default); second (model-b, not connected).",
+  });
+});
+
 test('it refuses a forgotten picture by its ID, before any charge', async () => {
   const ctx = await setupTest();
   const first = await ctx.draw({ prompt: 'a cove' });
@@ -433,6 +455,8 @@ test.each(['source', 'references'] as const)(
           { profile: 'second', model: 'model-b', isConnected: true, isDefault: false },
         ],
       },
+      sentence:
+        'The profile second draws from words alone. The profiles are main (model-a, the default); second (model-b).',
     });
 
     expect(ctx.second.requests).toStrictEqual([]);

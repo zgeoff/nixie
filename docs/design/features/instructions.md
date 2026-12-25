@@ -9,7 +9,7 @@ it.
 
 ## The whole feature in code
 
-All of it is built but the prompt of a call, which joins with the calls feature. It is marked `NEW`.
+All of it is built.
 
 ```ts
 await act('instructions.read', { prompt: 'session' });
@@ -126,7 +126,8 @@ const instructing = instructions({
     // Exported by the agent: its words that ask for a summary. The assistant reads each `about` in
     // the field that names a prompt
     compaction: { ...COMPACTION_PROMPT, about: 'the instruction that shortens a long conversation' },
-    call: CALL_PROMPT, // NEW, exported by calls: what the speech model is told. It joins with calls
+    // Exported by calls: what the speech model is told
+    call: { ...CALL_PROMPT, about: 'the instruction for talking on a call' },
   },
 });
 
@@ -302,8 +303,8 @@ agent can't import this package, so it writes the shape without the type.
 
 ## How it's built
 
-All of this page is built but the prompt of a call. The calls feature exports `CALL_PROMPT`, the
-distribution adds it to `prompts`, and calls renders it with `render('call', values)`.
+All of this page is built. The calls feature exports `CALL_PROMPT`, the distribution adds it to
+`prompts`, and calls renders it with `render('call', values)`.
 
 The package gives the prompts that lack their safety part and the ones that aren't used. The
 distribution logs both at each start, and through the hooks that `instructions.edit` calls after its

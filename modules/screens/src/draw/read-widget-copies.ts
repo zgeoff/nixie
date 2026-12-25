@@ -2,7 +2,8 @@ import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import type { SubjectRef } from '@heynixie/kernel';
 import { WIDGET_TYPE } from '../constants.ts';
 import { readOriginals } from '../pictures/read-originals.ts';
-import type { PictureLibrary, ScreensRead } from '../types.ts';
+import type { OriginalParts } from '../pictures/read-originals.ts';
+import type { ScreensRead } from '../types.ts';
 import type { Revision } from '../widgets/read-revision.ts';
 
 // What a picture of the widget shows: the widget, and what each of its files was copied from. A
@@ -10,7 +11,7 @@ import type { Revision } from '../widgets/read-revision.ts';
 // out what is forgotten already, because the widget draws none of that.
 export async function readWidgetCopies(
   tx: ScreensRead,
-  library: PictureLibrary | null,
+  parts: OriginalParts,
   revision: Pick<Revision, 'body' | 'widgetID'>,
 ): Promise<readonly SubjectRef[]> {
   const originalIDs = [...revision.body.files, ...revision.body.images]
@@ -23,7 +24,7 @@ export async function readWidgetCopies(
     const isForgotten = await tx.readIsErased({ type: FILE_SUBJECT_TYPE, id });
 
     if (!isForgotten) {
-      const originals = await readOriginals(tx, library, id);
+      const originals = await readOriginals(tx, parts, id);
 
       copies.push(...originals);
     }

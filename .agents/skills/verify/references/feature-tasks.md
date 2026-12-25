@@ -38,7 +38,9 @@ user can read, message, change and stop it on its own page.
   no scripted reply opens one.
 - fresh-reader: a task starts with no persona. Can't be driven: a read of what it was sent, because
   `model input` reads only the newest request.
-- interrupt: "Interrupt" ends the turn that works, and the task waits for the user's next message.
+- interrupt: the user ends the task's current turn with "Interrupt", or with the host command
+  `task-interrupt` and the task's ID. The task then waits for the user's next message. When the task
+  isn't working, the command says so.
 - lapse: a card nobody answers lapses after 14 days, and the task goes on asking. Move the clock a
   day at a time, the most that `advance-clock` takes.
 - restored: a list of the tasks that a restore cut off. Can't be driven: no command restores a
@@ -143,8 +145,10 @@ bun verify action script-reply --as 'Garden round' --text 'It counts.' --tool-ca
   its `triggers_set` call with `--as` and its name. Then move the clock past its next time, and read
   the skipped time on `/tasks/ended`.
 - To pause, change, message, stop or forget a task, use the buttons and the box of its page.
-- To see a task at work, interrupt it, or read "pause requested" after "Pause", queue its reply with
-  `--hold-seconds 30`, which keeps the turn open.
+- To see a task at work, to interrupt it, or to read "pause requested" after "Pause", queue its
+  reply with `--hold-seconds 30`, which keeps the turn open. To interrupt it from the host, run the
+  command as the [pause map](feature-pause.md) says, with the ID from
+  `bun verify task --name '<task name>'`.
 - To see what a stop cancels, press "Stop" while a card for one action of the task waits.
 - To undo a change of the assistant, press "Undo" on its line in the conversation. When a card
   covers the line, press "Dismiss" first.

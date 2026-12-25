@@ -16,8 +16,14 @@ function setupTest() {
   const listed = buildListedNixie();
 
   return {
-    build: (hasCode: boolean, hasScripts = false, hasRenderer = true) =>
-      buildNixieCapabilities({ hasCode, hasScripts, hasRenderer, features: listed.plan.features }),
+    build: (hasCode: boolean, hasScripts = false, hasRenderer = true, hasComputer = false) =>
+      buildNixieCapabilities({
+        hasCode,
+        hasComputer,
+        hasScripts,
+        hasRenderer,
+        features: listed.plan.features,
+      }),
     readTaskToolNames: () => listed.built.assistant.listTaskTools().map((tool) => tool.name),
     readTaskToolNamesWith: (rows: Readonly<Record<string, readonly string[]>>) =>
       buildTestNixie(
@@ -80,9 +86,12 @@ test("it offers the conversation's model and a task's model their tools by name,
       'actions_list',
       'backups_read',
       'backups_stage',
+      'calls_brief',
+      'calls_list',
       'code_run',
       'files_look',
       'files_send',
+      'google_list_accounts',
       'images_forget',
       'images_import',
       'images_list',
@@ -181,9 +190,11 @@ test("it offers the conversation's model and a task's model their tools by name,
     ],
     task: [
       'actions_list',
+      'calls_list',
       'code_run',
       'files_look',
       'files_send',
+      'google_list_accounts',
       'images_forget',
       'images_import',
       'images_list',
@@ -294,8 +305,11 @@ test("it offers the conversation's model and a task's model their tools by name,
       'actions_list',
       'backups_read',
       'backups_stage',
+      'calls_brief',
+      'calls_list',
       'files_look',
       'files_send',
+      'google_list_accounts',
       'images_forget',
       'images_import',
       'images_list',
@@ -394,8 +408,10 @@ test("it offers the conversation's model and a task's model their tools by name,
     ],
     task: [
       'actions_list',
+      'calls_list',
       'files_look',
       'files_send',
+      'google_list_accounts',
       'images_forget',
       'images_import',
       'images_list',
@@ -474,7 +490,7 @@ test("it offers the conversation's model and a task's model their tools by name,
   });
 });
 
-test('it lets a task be granted its tools in the table order, the code ones included, and leaves out those its own thread adds', () => {
+test('it lets a task be granted its tools in the table order, the code and computer ones included, and leaves out those its own thread adds', () => {
   const ctx = setupTest();
 
   expect(ctx.readTaskToolNames()).toStrictEqual([
@@ -542,6 +558,24 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'images_read',
     'images_forget',
     'images_profiles',
+    'computer_browser_open',
+    'computer_browser_navigate',
+    'computer_browser_reload',
+    'computer_browser_read',
+    'computer_browser_screenshot',
+    'computer_browser_scroll',
+    'computer_browser_click',
+    'computer_browser_fill',
+    'computer_browser_download',
+    'computer_browser_close',
+    'computer_screenshot',
+    'computer_screen_click',
+    'computer_screen_type',
+    'computer_screen_scroll',
+    'computer_run',
+    'computer_read_file',
+    'computer_write_file',
+    'computer_export_file',
     'execute',
     'tasks_create',
     'tasks_list',
@@ -557,8 +591,40 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'places_remove',
     'places_propose',
     'places_propose_contact',
+    'texts_send',
+    'texts_list',
+    'texts_read',
+    'texts_forget',
+    'google_list_accounts',
+    'gmail_search',
+    'gmail_read',
+    'gmail_read_attachment',
+    'gmail_label',
+    'gmail_draft',
+    'gmail_send',
+    'gmail_reply',
+    'gmail_send_draft',
+    'calendar_list_calendars',
+    'calendar_list_events',
+    'calendar_read_event',
+    'calendar_create_event',
+    'calendar_change_event',
+    'calendar_cancel_event',
+    'calendar_respond',
+    'drive_search',
+    'drive_read',
+    'drive_create',
+    'drive_change',
+    'drive_trash',
+    'calls_ring',
+    'calls_list',
     'web_fetch',
     'web_search',
+    'mail_list',
+    'mail_read',
+    'mail_save_attachment',
+    'mail_send',
+    'mail_reply',
     'files_look',
   ]);
 });
@@ -707,9 +773,45 @@ test('it gives the conversation and a task their operations in order, the code o
       'places.remove',
       'places.propose',
       'places.propose-contact',
+      'texts.send',
+      'texts.list',
+      'texts.read',
+      'texts.forget',
+      'texts.arrived',
+      'google.list-accounts',
+      'google.mail-arrived',
+      'google.mail-search',
+      'google.mail-read',
+      'google.mail-read-attachment',
+      'google.mail-label',
+      'google.mail-draft',
+      'google.mail-send',
+      'google.mail-reply',
+      'google.mail-send-draft',
+      'google.calendar-list',
+      'google.calendar-list-events',
+      'google.calendar-read-event',
+      'google.calendar-create-event',
+      'google.calendar-change-event',
+      'google.calendar-cancel-event',
+      'google.calendar-respond',
+      'google.drive-search',
+      'google.drive-read',
+      'google.drive-create',
+      'google.drive-change',
+      'google.drive-trash',
       'agent.read-results',
+      'calls.ring',
+      'calls.brief',
+      'calls.list',
       'web.fetch',
       'web.search',
+      'mail.list',
+      'mail.read',
+      'mail.save-attachment',
+      'mail.send',
+      'mail.reply',
+      'mail.arrived',
       'instructions.list',
       'instructions.read',
       'instructions.edit',
@@ -801,12 +903,74 @@ test('it gives the conversation and a task their operations in order, the code o
       'places.remove',
       'places.propose',
       'places.propose-contact',
+      'texts.send',
+      'texts.list',
+      'texts.read',
+      'texts.forget',
+      'texts.arrived',
+      'google.list-accounts',
+      'google.mail-arrived',
+      'google.mail-search',
+      'google.mail-read',
+      'google.mail-read-attachment',
+      'google.mail-label',
+      'google.mail-draft',
+      'google.mail-send',
+      'google.mail-reply',
+      'google.mail-send-draft',
+      'google.calendar-list',
+      'google.calendar-list-events',
+      'google.calendar-read-event',
+      'google.calendar-create-event',
+      'google.calendar-change-event',
+      'google.calendar-cancel-event',
+      'google.calendar-respond',
+      'google.drive-search',
+      'google.drive-read',
+      'google.drive-create',
+      'google.drive-change',
+      'google.drive-trash',
       'agent.read-results',
+      'calls.ring',
+      'calls.list',
       'web.fetch',
       'web.search',
+      'mail.list',
+      'mail.read',
+      'mail.save-attachment',
+      'mail.send',
+      'mail.reply',
+      'mail.arrived',
       'files.look',
     ],
   });
+});
+
+test('it gives a call what the conversation starts with, the record of a thread and the calls, what starts a task, and the goodbye', () => {
+  const ctx = setupTest();
+  const capabilities = ctx.build(true);
+
+  expect(capabilities.forKind('calls')).toStrictEqual([
+    'notebook.read',
+    'notebook.find',
+    'notebook.write',
+    'notebook.edit',
+    'skills.read',
+    'time.now',
+    'reminders.set',
+    'reminders.list',
+    'memory.remember',
+    'memory.edit',
+    'memory.recall',
+    'tasks.create',
+    'tasks.list',
+    'tasks.message',
+    'threads.read',
+    'calls.list',
+    'calls.goodbye',
+    'web.fetch',
+    'web.search',
+  ]);
 });
 
 test('it keeps code runs from the conversation and a task with no code runner, and lets both send you a file', () => {
@@ -824,7 +988,7 @@ test('it keeps code runs from the conversation and a task with no code runner, a
   });
 });
 
-test('it keeps from you only a change of the notebook, what a task, the host command and sign-in do, starting a script, taking back a question, proposing a place, reading back what tools returned, a fetch and a search of the web, the rules that nixie suggests or asks for as a task starts, a push to a browser, the triggers a wait names, the look at a picture, and the work on the pictures of the library, which only a model needs', () => {
+test('it keeps from you only a change of the notebook, what a task, the host command and sign-in do, using the computer, starting a script, taking back a question, proposing a place, sending, reading and forgetting a text, reading back what tools returned, a fetch and a search of the web, reading and writing the mail of its own mailbox, the rules that nixie suggests or asks for as a task starts, a push to a browser, a ring, a brief, the list and a goodbye of a call, the triggers a wait names, the work in your Google accounts and their state as a turn begins, the look at a picture, and the work on the pictures of the library, which only a model needs', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -849,6 +1013,27 @@ test('it keeps from you only a change of the notebook, what a task, the host com
     'images.pin',
     'images.unpin',
     'images.profiles',
+    'computer.browser-open',
+    'computer.browser-navigate',
+    'computer.browser-reload',
+    'computer.browser-read',
+    'computer.browser-screenshot',
+    'computer.browser-scroll',
+    'computer.browser-click',
+    'computer.browser-fill',
+    'computer.browser-download',
+    'computer.browser-close',
+    'computer.screenshot',
+    'computer.screen-click',
+    'computer.screen-type',
+    'computer.screen-scroll',
+    'computer.run',
+    'computer.read-file',
+    'computer.write-file',
+    'computer.export-file',
+    'computer.hand-over',
+    'computer.cancel-hand-over',
+    'computer.take-back',
     'scripts.run',
     'models.list-for-tasks',
     'tasks.message',
@@ -857,13 +1042,49 @@ test('it keeps from you only a change of the notebook, what a task, the host com
     'kernel.withdraw',
     'places.propose',
     'places.propose-contact',
+    'texts.send',
+    'texts.list',
+    'texts.read',
+    'texts.forget',
+    'texts.arrived',
     'rules.suggest',
     'rules.grant',
+    'google.mail-arrived',
+    'google.mail-search',
+    'google.mail-read',
+    'google.mail-read-attachment',
+    'google.mail-label',
+    'google.mail-draft',
+    'google.mail-send',
+    'google.mail-reply',
+    'google.mail-send-draft',
+    'google.calendar-list',
+    'google.calendar-list-events',
+    'google.calendar-read-event',
+    'google.calendar-create-event',
+    'google.calendar-change-event',
+    'google.calendar-cancel-event',
+    'google.calendar-respond',
+    'google.drive-search',
+    'google.drive-read',
+    'google.drive-create',
+    'google.drive-change',
+    'google.drive-trash',
+    'google.read-status',
     'agent.read-results',
     'devices.rename',
     'notifications.push',
+    'calls.ring',
+    'calls.brief',
+    'calls.list',
+    'calls.goodbye',
     'web.fetch',
     'web.search',
+    'mail.read',
+    'mail.save-attachment',
+    'mail.send',
+    'mail.reply',
+    'mail.arrived',
     'files.look',
     'devices.issue-operator-code',
     'devices.sign-out-all',
@@ -884,6 +1105,27 @@ test('it lets the conversation and a task create and stop a task, and the conver
     conversation: ['tasks.create', 'tasks.stop', 'tasks.change'],
     tasks: ['tasks.create', 'tasks.stop'],
   });
+});
+
+test('it lets you and the host interrupt a turn, and nobody else', () => {
+  const ctx = setupTest();
+  const capabilities = ctx.build(true);
+
+  const callers = [
+    'you',
+    'conversation',
+    'tasks',
+    'calls',
+    'host',
+    'sign-in',
+    'screen',
+    'reader',
+    'context',
+  ] as const;
+
+  expect(
+    callers.filter((caller) => capabilities.forKind(caller).includes('agent.interrupt')),
+  ).toStrictEqual(['you', 'host']);
 });
 
 test('it keeps lifting a block, marking a place known and naming one from the assistant', () => {
@@ -917,7 +1159,10 @@ test('it keeps forgetting, the notices and their undo from the assistant, and gi
       assistant.has(name),
     ),
     context: capabilities.forKind('context'),
-  }).toStrictEqual({ assistant: [], context: ['memory.context', 'models.context'] });
+  }).toStrictEqual({
+    assistant: [],
+    context: ['memory.context', 'google.read-status', 'models.context'],
+  });
 });
 
 test('it never asks before the reads of the turn context, and gives none of them to a thread', () => {
@@ -975,6 +1220,47 @@ test('it gives the conversation and a task scripts only when scripts have a plac
 
   expect({ on: listScripts(true), off: listScripts(false) }).toStrictEqual({
     on: [reached, reached, yours],
+    off: [[], [], yours],
+  });
+});
+
+test('it gives the computer to the conversation and a task only when there is one, and leaves its page to you', () => {
+  const ctx = setupTest();
+
+  const listComputer = (hasComputer: boolean) =>
+    ['conversation', 'tasks', 'you'].map((kind) =>
+      ctx
+        .build(false, false, true, hasComputer)
+        .forKind(kind)
+        .filter((name) => name.startsWith('computer.')),
+    );
+
+  const shared = [
+    'computer.browser-open',
+    'computer.browser-navigate',
+    'computer.browser-reload',
+    'computer.browser-read',
+    'computer.browser-screenshot',
+    'computer.browser-scroll',
+    'computer.browser-click',
+    'computer.browser-fill',
+    'computer.browser-download',
+    'computer.browser-close',
+    'computer.screenshot',
+    'computer.screen-click',
+    'computer.screen-type',
+    'computer.screen-scroll',
+    'computer.run',
+    'computer.read-file',
+    'computer.write-file',
+    'computer.export-file',
+  ];
+
+  const alone = ['computer.hand-over', 'computer.cancel-hand-over', 'computer.take-back'];
+  const yours = ['computer.watch', 'computer.take-over', 'computer.hand-back', 'computer.read'];
+
+  expect({ on: listComputer(true), off: listComputer(false) }).toStrictEqual({
+    on: [[...shared, ...alone], shared, yours],
     off: [[], [], yours],
   });
 });

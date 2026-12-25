@@ -54,5 +54,8 @@ export const LATE_MS = 60_000;
 // How often a run whose model is gone looks for the one that its task has now.
 export const MODELS_EVERY_MS = 60_000;
 
+// How often to look for a run whose last wait lapsed, because a lapse writes no event to wake on.
+export const SPENT_RUNS_EVERY_MS = 60_000;
+
 // How often the transcripts of ended threads are erased.
 export const CLEANUP_EVERY_MS = 5000;

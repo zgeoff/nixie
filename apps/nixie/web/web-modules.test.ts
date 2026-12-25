@@ -36,6 +36,53 @@ test.each(['time.', 'timers.fired', 'conversation.quiet-', 'screens.removed'])(
   },
 );
 
+test('it reads again each list and record that a forget can take words from, once nixie erases them', () => {
+  // The page of the conversation hears of each erase itself, and the computer's shows a live picture.
+  // None of the others shows words that a forget can take: they hold browsers, amounts, settings,
+  // marks and how nixie's parts are.
+  const exempt = new Set<string>([
+    'conversation.read',
+    'computer.watch',
+    'calls.read',
+    'code.read-sent',
+    'devices.list',
+    'devices.list-passkeys',
+    'devices.read-lock',
+    'google.read-setup',
+    'health.read',
+    'images.read-settings',
+    'mail.connect',
+    'mail.read-mailbox',
+    'models.read',
+    'models.read-sign-in',
+    'notifications.read',
+    'spending.list-charges',
+    'spending.read',
+    'tasks.read-wake-limit',
+    'texts.connect',
+    'texts.read-number',
+    'vault.set-up-lock',
+    'web.connection',
+  ]);
+
+  const needs = webModules.flatMap((module) => module.needs ?? []);
+  const watches = webModules.flatMap((module) => module.watches ?? []);
+
+  const erased = new Set<string>(
+    watches
+      .filter((watch) => watch.eventKindPrefix === 'events.erased')
+      .flatMap((watch) => watch.operations),
+  );
+
+  const missing = new Set(
+    [...needs, ...watches.flatMap((watch) => watch.operations)]
+      .filter((operation) => !erased.has(operation) && !exempt.has(operation))
+      .map((operation) => `add a watch of events.erased that reads ${operation} again`),
+  );
+
+  expect([...missing]).toStrictEqual([]);
+});
+
 test('it reads the zone nixie is set to from one module', () => {
   const readers = webModules.filter((module) => module.readZone !== undefined);
 

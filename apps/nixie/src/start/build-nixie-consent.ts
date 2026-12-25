@@ -4,6 +4,7 @@ import {
   CONTEXT_OPERATIONS,
   HOST_CODE_OPERATIONS,
   LONG_QUESTIONS,
+  ONE_PRESS_EFFECTS,
   RULE_SETTINGS,
   TAP_LEVELS,
 } from './constants.ts';
@@ -37,7 +38,7 @@ export function buildNixieConsent(
     ],
     alwaysAsk: ALWAYS_ASK,
     neverAsk: CONTEXT_OPERATIONS,
-    neverStanding: [],
+    neverStanding: ONE_PRESS_EFFECTS,
     leftOutOfOfferedRules: ['tasks.run'],
     tapLevels: taps.canTap ? TAP_LEVELS : 'none',
     recentWithoutTap: [actors.host.id],

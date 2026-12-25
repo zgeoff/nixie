@@ -66,6 +66,39 @@ test.each<[AnswerResult, string]>([
   [
     {
       kind: 'answered',
+      result: {
+        kind: 'sent',
+        actionID: 'a-1',
+        outcome: { kind: 'failed', reason: 'The tap is shut.' },
+      },
+    },
+    'Approved, but sending it failed: The tap is shut.',
+  ],
+  [
+    {
+      kind: 'answered',
+      result: {
+        kind: 'sent',
+        actionID: 'a-1',
+        outcome: { kind: 'failed', reason: 'The tap is shut.', mayHaveGone: true },
+      },
+    },
+    'Approved. It may have gone through, and nixie will not try to send it again: The tap is shut. Check before you try it again.',
+  ],
+  [
+    {
+      kind: 'answered',
+      result: {
+        kind: 'sent',
+        actionID: 'a-1',
+        outcome: { kind: 'abandoned', by: 'stop', mayHaveGone: true },
+      },
+    },
+    'Approved. It may have gone through. nixie will not try to send it again.',
+  ],
+  [
+    {
+      kind: 'answered',
       result: { kind: 'sending', actionID: 'a-1', sendID: 's-1' },
     },
     'Approved. nixie is sending it.',

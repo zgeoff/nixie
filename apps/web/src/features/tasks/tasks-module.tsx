@@ -32,6 +32,9 @@ const WATCHES: NonNullable<WebModule<'tasks'>['watches']> = [
 
   // your message to the conversation also moves the next time of a task that waits for quiet
   { eventKindPrefix: 'threads.', operations: [...TASK_READS, ...THREAD_READS] },
+
+  // a forget of a task, a message or a file takes its words out of what these show
+  { eventKindPrefix: 'events.erased', operations: [...TASK_READS, ...THREAD_READS] },
 ];
 
 export const tasksModule: WebModule<'tasks'> = {

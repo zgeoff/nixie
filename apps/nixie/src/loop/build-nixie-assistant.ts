@@ -11,10 +11,12 @@ import type {
   AgentOptions,
   AgentService,
   AgentSurface,
+  ContextSource,
   PricedRequest,
   SummaryTarget,
   ThreadToolUses,
 } from '@heynixie/agent';
+import { CALL_PROMPT, SUMMARY_ROLE, isCallThreadID } from '@heynixie/calls';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
@@ -59,6 +61,7 @@ import {
   TASKS_FEATURE,
   TASK_SETTING_TOOLS,
   TRIGGER_DESCRIPTIONS,
+  WAKE_SETTINGS,
 } from '../start/constants.ts';
 import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
@@ -81,7 +84,7 @@ export interface NixieReach {
   readonly forKind: (kind: string) => readonly string[];
   readonly isKindNamed: (kind: string) => boolean;
 
-  // The tasks column with a code runner and scripts: every tool a task may be given, so an imported
+  // The tasks column with a code runner, a computer and scripts: every tool a task may be given, so an imported
   // task keeps its choice whether or not they are set.
   readonly listGrantable: () => readonly string[];
 
@@ -103,6 +106,9 @@ export interface NixieAssistantNeeds {
 
   // Hears of each transcript that a thread opens, with the one that ended.
   readonly onTranscriptOpened: NonNullable<AgentOptions<ProviderProfile>['onTranscriptOpened']>;
+
+  // The status lines of the Google accounts.
+  readonly googleStatus: ContextSource;
 
   // The name of the device that a session signed in on, or null for a session nixie does not know.
   readonly readDeviceName: (wired: WiredRead, sessionID: string) => Promise<string | null>;
@@ -128,7 +134,7 @@ export interface NixieAssistantNeeds {
 interface StartedHost {
   readonly readPorts: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
   readonly writePorts: <T>(work: (wired: WiredTx) => Promise<T>) => Promise<T>;
-  readonly shortIDs: Pick<ShortIDs, 'readShortID'>;
+  readonly shortIDs: Pick<ShortIDs, 'readShortID' | 'resolve'>;
 }
 
 // The conversation, the tasks and what both work with, and the services that run every thread on a
@@ -158,6 +164,11 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       times: (wired): Promise<number> => tasked.readWakeLimit(wired),
       tells: CONVERSATION_THREAD_ID,
     },
+    waits: {
+      windowMs: parts.wakes?.windowMs ?? WAKE_SETTINGS.windowMs,
+      recentMs: 10 * 60_000,
+      recentCount: 20,
+    },
     isRecordSearchable: true,
     giveFiles: needs.files.give,
     homeZone: parts.homeZone,
@@ -182,6 +193,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
         ...COMPACTION_PROMPT,
         about: 'the instruction that shortens a long conversation',
       },
+      call: { ...CALL_PROMPT, about: 'the instruction for talking on a call' },
     },
   });
 
@@ -201,9 +213,9 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const skilling = skills({
     isOwner,
 
-    // The conversation has every skill that is on, and a task those it was given.
+    // The conversation and a call have every skill that is on, and a task those it was given.
     readListed: (wired, threadID): Promise<ThreadSkills> =>
-      threadID === CONVERSATION_THREAD_ID
+      threadID === CONVERSATION_THREAD_ID || isCallThreadID(threadID)
         ? Promise.resolve('all')
         : tasked.readTaskSkills(wired, threadID),
     included: [WIDGET_SKILL],
@@ -407,6 +419,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
         readTaskModel: tasked.readTaskModel,
       },
       readSandboxHost: needs.readSandboxHost,
+      askRoles: { [SUMMARY_ROLE]: 'conversation' },
       alsoWakesOn: ['rules.rule'],
       onRequestPriced: needs.onRequestPriced,
       log: needs.log,
@@ -418,6 +431,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       nowMs: () => parts.clock.now(),
       newID: () => parts.ids.uuid(),
       ownerName,
+      googleStatus: needs.googleStatus,
 
       // The read that listed the sources has ended by the time the agent asks one.
       readSkills: (query, signal) =>
@@ -452,6 +466,10 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     threads: threading,
     agent: running,
     readShortID: hostReads.readShortID,
+    resolveShortID: hostReads.resolveShortID,
+
+    // What the speech model is told as a call opens.
+    renderCallPrompt: (): Promise<string> => Promise.resolve(instructing.render('call', {})),
 
     // What each start logs about the prompts.
     instructions: {

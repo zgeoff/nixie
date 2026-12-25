@@ -849,6 +849,9 @@ test('it loads the older files as you scroll, marks the one it sent you, and dow
 
   const first = await page.waitForText('row-30.csv');
 
+  // A tile grows once it can say what a forget takes, and then offers the forget. A tile that grows
+  // right after the scroll pushes the end of the list out of view before the browser sees it.
+  await page.waitForSelector('main ul[aria-label="Files"]:not(:has(button:disabled))');
   await page.view.evaluate("document.querySelector('main').scrollIntoView({ block: 'end' })");
   await page.waitForText('row-32.csv');
 

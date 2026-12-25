@@ -151,6 +151,18 @@ test.each<{ from: string; specifier: string; names: string[] }>([
   { from: 'migration/v1-cli/src/a.ts', specifier: '@heynixie/web', names: ['migration'] },
   { from: 'verify/src/verify/a.ts', specifier: '@heynixie/rules', names: ['verify'] },
   { from: 'verify/src/verify/a.ts', specifier: '@heynixie/nixie', names: ['verify'] },
+  { from: 'verify/src/verify/a.ts', specifier: '@heynixie/google', names: ['verify'] },
+  { from: 'verify/src/verify/a.ts', specifier: '@heynixie/google/test-utils', names: ['verify'] },
+  {
+    from: 'verify/src/verify/a.ts',
+    specifier: '@heynixie/google/test-utils/stand-in-google',
+    names: [],
+  },
+  {
+    from: 'modules/google/src/a.ts',
+    specifier: '@heynixie/google/test-utils/stand-in-google',
+    names: ['test-utils'],
+  },
   { from: 'verify/src/verify/a.ts', specifier: '@heynixie/contract', names: [] },
   {
     from: 'verify/src/verify/a.ts',
@@ -228,6 +240,9 @@ test.each<{ from: string; specifier: string; names: string[] }>([
     specifier: '@simplewebauthn/browser',
     names: ['passkey-browser'],
   },
+  { from: 'apps/web/src/features/computer/a.ts', specifier: '@novnc/novnc', names: [] },
+  { from: 'modules/computer/src/watch/a.ts', specifier: '@novnc/novnc', names: ['screen-viewer'] },
+  { from: 'adapters/computer-guest/src/a.ts', specifier: '@novnc/novnc', names: ['screen-viewer'] },
   { from: 'libs/script-replay/src/a.ts', specifier: 'quickjs-wasi', names: [] },
   {
     from: 'modules/script-surface/src/a.ts',

@@ -9,6 +9,7 @@ export {
 export { createV1Key, type V1Key } from './create-v1-key.ts';
 export { createTestOpener } from './create-test-opener.ts';
 export { createTestTarget, type TestTarget, type TestTargetOptions } from './create-test-target.ts';
+export { createV1Sealed } from './create-v1-sealed.ts';
 
 export {
   createV1Source,

@@ -331,12 +331,12 @@ action names the rule.
 
 ### How the app wires it
 
-Rules already has `placeLists`, `cardOffers` and `tapLevels`, and nothing fills the first two yet.
+Rules already has `placeLists`, `cardOffers` and `tapLevels`, and places fills the first two.
 
 ```ts
 const places = createPlaces({
   own: [google.readOwnPlaces, texts.readOwnPlaces], // each joins when its feature is built
-  readIsActing: computer.readIsActing, // left out until the computer is built
+  readIsActing: computer.readIsActing,
 
   // The host of a repository has a kind of its own, because a rule that names a host also covers
   // each site an action contacts, and here that is the coding service. It joins with coding.

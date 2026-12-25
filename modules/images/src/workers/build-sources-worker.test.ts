@@ -30,6 +30,48 @@ test.each(['photo', 'code'] as const)(
   },
 );
 
+test('it forgets every import down a line of them in one round, once what brought the first file is forgotten', async () => {
+  const ctx = await setupTest();
+  const photo = await ctx.writePicture('photo');
+  const first = await ctx.import(photo.fileID);
+  const second = await ctx.import(first.fileID);
+  const third = await ctx.import(second.fileID);
+
+  await ctx.forget(photo.parcel);
+  await ctx.followSources();
+
+  const listed = await ctx.assistant('images.list', {});
+
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: {
+      images: [
+        { imageID: third.imageID, isForgotten: true, fileID: null },
+        { imageID: second.imageID, isForgotten: true, fileID: null },
+        { imageID: first.imageID, isForgotten: true, fileID: null },
+      ],
+    },
+  });
+});
+
+test('it keeps an import of a drawing when the photo that the drawing started from is forgotten', async () => {
+  const ctx = await setupTest();
+  const photo = await ctx.writePicture('photo');
+  const imported = await ctx.import(photo.fileID);
+  const edit = await ctx.draw({ prompt: 'warmer', fromImageID: imported.imageID });
+  const copy = await ctx.import(edit.fileID);
+
+  await ctx.forget(photo.parcel);
+  await ctx.followSources();
+
+  const listed = await ctx.assistant('images.list', { isForgotten: false });
+
+  expect(listed).toMatchObject({
+    kind: 'done',
+    value: { images: [{ imageID: copy.imageID }, { imageID: edit.imageID }] },
+  });
+});
+
 test('it goes with the forgotten file itself at once, with its name', async () => {
   const ctx = await setupTest();
   const photo = await ctx.writePicture('photo');
