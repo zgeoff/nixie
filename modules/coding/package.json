@@ -10,7 +10,6 @@
   },
   "dependencies": {
     "@heynixie/kernel": "workspace:*",
-    "@heynixie/place-form": "workspace:*",
     "@heynixie/secrets": "workspace:*",
     "@heynixie/threads": "workspace:*",
     "@zgeoff/std": "catalog:",

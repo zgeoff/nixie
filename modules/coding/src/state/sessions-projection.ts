@@ -68,6 +68,16 @@ async function applySessionEvent(db: CodingDb, event: ProjectedEvent): Promise<v
     .with(CODING_KINDS.found, async (kind) => {
       const clear = parseStored(kind, CODING_CLEARS[kind], event.clear);
 
+      const known = await db
+        .selectFrom('coding_sessions')
+        .select(['how', 'words_event_id'])
+        .where('session_id', '=', sessionID)
+        .executeTakeFirst();
+
+      // One that you started or joined before keeps the name it had then.
+      const wordsID =
+        known === undefined || known.how === 'found' ? event.eventID : known.words_event_id;
+
       await db
         .insertInto('coding_sessions')
         .values({
@@ -84,7 +94,7 @@ async function applySessionEvent(db: CodingDb, event: ProjectedEvent): Promise<v
           conflict.column('session_id').doUpdateSet({
             state: clear.state,
             target: clear.target,
-            words_event_id: event.eventID,
+            words_event_id: wordsID,
           }),
         )
         .execute();

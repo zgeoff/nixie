@@ -472,3 +472,31 @@ test('it counts a round for what a session says while a steer is still out', asy
 
   expect(heard.map((message) => message.isWaking)).toStrictEqual([true, false]);
 });
+
+test('it hears the question of a session that first waited with none, and shows none once it is gone', async () => {
+  const ctx = await startCodingHost();
+
+  await ctx.connect();
+
+  const codingID = await ctx.start('home');
+
+  ctx.outside.changeSession('session-1', { state: 'waiting' });
+
+  await ctx.runWorker('coding.follow');
+
+  ctx.outside.changeSession('session-1', { question: 'Oak or pine?' });
+
+  await ctx.runWorker('coding.follow');
+
+  ctx.outside.changeSession('session-1', { question: null });
+
+  await ctx.runWorker('coding.follow');
+
+  const heard = await ctx.readHeard('home');
+  const page = await ctx.readAs(null, 'coding.open', { codingID });
+
+  expect({ texts: heard.map((message) => message.value), page }).toMatchObject({
+    texts: [{ text: null }, { text: 'Oak or pine?' }],
+    page: { state: 'waiting', question: null },
+  });
+});

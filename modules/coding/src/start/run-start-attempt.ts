@@ -183,6 +183,12 @@ async function runJoin(
   const cursor = await readCursor(context, parts);
 
   const read = await runServiceCall(context, parts, async (called) => {
+    const refusal = pickServiceRefusal(called.connected, intent, null);
+
+    if (refusal !== null) {
+      return refusal;
+    }
+
     const reply = await called.service.read(called.line, intent.externalID, {
       prompt: false,
       turns: 0,

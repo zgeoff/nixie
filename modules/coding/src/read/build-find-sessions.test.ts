@@ -26,7 +26,7 @@ test('it lists the sessions at work on your machines, and says which nixie follo
   });
 });
 
-test('it can join an ended session again once the session runs again', async () => {
+test('it can join an ended session again once it runs again, under the name it had', async () => {
   const ctx = await startCodingHost();
 
   await ctx.connect();
@@ -37,12 +37,16 @@ test('it can join an ended session again once the session runs again', async () 
 
   await ctx.runWorker('coding.follow');
 
-  ctx.outside.changeSession('session-1', { state: 'running' });
+  ctx.outside.changeSession('session-1', { state: 'running', name: 'Gate, renamed' });
 
-  const joined = await ctx.join('home', 'Fix the gate');
+  await ctx.readAs('home', 'coding.find-sessions', {});
+
+  const found = await ctx.readWork();
+  const joined = await ctx.join('home', 'Gate, renamed');
   const listed = await ctx.readAs(null, 'coding.list', {});
 
-  expect({ joined, listed }).toMatchObject({
+  expect({ found, joined, listed }).toMatchObject({
+    found: [{ name: 'Fix the gate' }],
     joined: codingID,
     listed: { sessions: [{ codingID, state: 'running' }] },
   });

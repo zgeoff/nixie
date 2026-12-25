@@ -26,14 +26,16 @@ export async function writeState(
   }
 
   const text = live.state === 'waiting' ? live.question : null;
+  const isSame = session.state === live.state;
+  const asked = isSame ? await readQuestion(tx, session) : null;
 
-  if (session.state === live.state) {
-    const asked = await readQuestion(tx, session);
-
-    if (text === null || text === asked) {
-      return;
-    }
+  if (isSame && text === asked) {
+    return;
   }
+
+  // Whoever joined a session that waited read that in the result, and one with no question left asks
+  // nothing.
+  const isKnown = isSame && (text === null || !(await probeSaidWaiting(tx, session)));
 
   await writeHappened(tx, session, {
     what: live.state,
@@ -41,11 +43,7 @@ export async function writeState(
     eventKey: null,
     messageRef: null,
     text,
-
-    // Whoever joined it while it waited read that in the result.
-    ...(session.state === live.state && session.question_event_id === null
-      ? { isKnown: true }
-      : {}),
+    ...(isKnown ? { isKnown } : {}),
   });
 }
 
@@ -57,4 +55,16 @@ async function readQuestion(tx: WriteTx<CodingScope>, session: SessionRow): Prom
   const texts = await readHappenedText(tx, [session.question_event_id]);
 
   return texts.get(session.question_event_id) ?? null;
+}
+
+async function probeSaidWaiting(tx: WriteTx<CodingScope>, session: SessionRow): Promise<boolean> {
+  const newest = await tx.db
+    .selectFrom('coding_history')
+    .select('kind')
+    .where('session_id', '=', session.session_id)
+    .where('kind', 'in', ['running', 'waiting', 'idle', 'ended', 'gone'])
+    .orderBy('seq', 'desc')
+    .executeTakeFirst();
+
+  return newest?.kind === 'waiting';
 }
