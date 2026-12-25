@@ -21,11 +21,17 @@ export async function writeFirstGroup(tx: VaultWriteTx): Promise<Group> {
     );
   }
 
-  const subject = tx.newSubject(GROUP_SUBJECT_TYPE);
+  // no two groups share a name, so one that you gave this name becomes the default
+  const named = groups.find((group) => group.name === FIRST_GROUP_NAME);
+  const groupID = named?.groupID ?? tx.newSubject(GROUP_SUBJECT_TYPE).id;
+  const subject = { type: GROUP_SUBJECT_TYPE, id: groupID } as const;
   const payload = { name: FIRST_GROUP_NAME };
 
-  await tx.append({ kind: GROUP_KINDS.added, subject, copies: [], payload });
+  if (named === undefined) {
+    await tx.append({ kind: GROUP_KINDS.added, subject, copies: [], payload });
+  }
+
   await tx.append({ kind: GROUP_KINDS.defaultSet, subject, copies: [], payload });
 
-  return { groupID: subject.id, name: FIRST_GROUP_NAME, isDefault: true };
+  return { groupID, name: FIRST_GROUP_NAME, isDefault: true };
 }
