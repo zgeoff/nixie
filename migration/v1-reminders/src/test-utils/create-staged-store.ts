@@ -35,7 +35,7 @@ export async function createStagedStore() {
   const reminding = createReminders({
     threadID: 'conversation',
     readZone: () => Promise.resolve('UTC'),
-    seesAll: () => true,
+    minGapMinutes: 15,
   });
 
   const schemas = listOwnerSchemas([reminding.feature, timerOwner]);
@@ -106,7 +106,7 @@ export async function createStagedStore() {
         remindersOwner
           .toTables(tx)
           .selectFrom('reminders_items')
-          .select(['reminder_id', 'owner_id', 'due_at_ms', 'state'])
+          .select(['reminder_id', 'repeats', 'state', 'recent_ms'])
           .orderBy('reminder_id')
           .execute(),
       ),

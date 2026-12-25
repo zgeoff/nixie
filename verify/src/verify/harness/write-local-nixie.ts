@@ -85,6 +85,9 @@ function readNixieEnv(options: LocalNixieOptions, webDir: string) {
     PATH: process.env['PATH'] ?? '',
     NIXIE_DATA_PATH: join(dataFolder, 'nixie.db'),
     NIXIE_ROOT_KEY_PATH: join(dataFolder, 'root.key'),
+
+    // off offers the switch on the page, and leaves it to the check to turn copies on
+    NIXIE_REQUEST_COPIES: 'off',
     NIXIE_REQUEST_COPIES_DIR: join(dataFolder, 'request-copies'),
     NIXIE_WEB_DIR: webDir,
     NIXIE_MODEL_API: 'anthropic-messages',

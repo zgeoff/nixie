@@ -2,6 +2,7 @@ import type { AgentOptions, ContextSource } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { WiredRead } from '@heynixie/kernel';
 import { makeMemoryContext } from '@heynixie/memory';
+import { makeModelsContext } from '@heynixie/models';
 import type { TaskContext } from '@heynixie/tasks';
 import { NIXIE_VERSION } from '../nixie-version.ts';
 import { TASKS_FEATURE } from '../start/constants.ts';
@@ -9,14 +10,13 @@ import { makeStatusContext } from './make-status-context.ts';
 import type { StatusContextOptions } from './make-status-context.ts';
 
 export interface ContextReaderNeeds extends Omit<StatusContextOptions, 'version'> {
-  readonly skillCatalog: ContextSource;
+  readonly readSkills: ContextSource;
 
   // What a task's thread was given to read.
   readonly readTaskContext: (wired: WiredRead, threadID: string) => Promise<TaskContext>;
 }
 
-// Reads the context sources of a thread: its status lines, then the skills for the conversation, then
-// memory. A task reads memory only when it was given it.
+// Reads the context sources of a thread: its status lines, then the skills it has, then memory. A task reads memory only when it was given it.
 export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never>['readContext'] {
   const status = { nowMs: needs.nowMs, ownerName: needs.ownerName };
 
@@ -27,11 +27,14 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
     ownerName: needs.ownerName,
   });
 
+  const warnOfKey = makeModelsContext({ ownerName: needs.ownerName });
+
   return async (wired, feature, threadID) => {
     if (feature !== TASKS_FEATURE) {
       return [
         makeStatusContext({ ...status, version: NIXIE_VERSION }),
-        needs.skillCatalog,
+        warnOfKey,
+        needs.readSkills,
         remember,
       ];
     }
@@ -40,6 +43,6 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
 
     const opening = makeStatusContext({ ...status, version: null });
 
-    return context.memory ? [opening, remember] : [opening];
+    return context.memory ? [opening, needs.readSkills, remember] : [opening, needs.readSkills];
   };
 }

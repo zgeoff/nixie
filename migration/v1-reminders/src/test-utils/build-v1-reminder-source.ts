@@ -143,6 +143,7 @@ export function buildV1ReminderSource(
       definition_hash: oneOff.after === 'nothing' ? hash : null,
       target: 'conversation',
       trigger,
+      after: oneOff.setAtMs,
       hold_slot: null,
       hold_until: null,
     });

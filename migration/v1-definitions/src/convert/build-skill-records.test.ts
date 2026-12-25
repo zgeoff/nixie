@@ -6,7 +6,8 @@ function setupTest() {
 
   return {
     identity: {
-      assistantID: 'assistant',
+      writerID: 'assistant',
+      ownerID: 'owner',
       eventIDOf: (sequence: number) => `history-${String(sequence)}`,
       newID: () => {
         next += 1;
@@ -28,6 +29,7 @@ test('it writes and retires a v1 skill as the assistant, copied from each of its
       files: { 'SKILL.md': '---\nname: compost\ndescription: Turns the heap.\n---\nTurn it.\n' },
       writtenAtMs: 1000,
       retiredAtMs: 5000,
+      isUndone: false,
       sourceSequences: [3, 7],
     },
     ctx.identity,

@@ -1,81 +1,79 @@
-import { done, field, refuse } from '@heynixie/kernel';
+import { done, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
-import { z } from 'zod';
-import { CHANGES_REMINDER, IN_THE_PAST_TEXT, REMINDER_SUBJECT_TYPE } from '../constants.ts';
+import type { z } from 'zod';
+import { CHANGES_REMINDER, REMINDER_SUBJECT_TYPE } from '../constants.ts';
 import { setReminderInput } from '../inputs/set-reminder-input.ts';
-import type { ReminderSetPayload, ReminderTimers, RemindersScope } from '../types.ts';
-import { buildReminderTimer } from './build-reminder-timer.ts';
-import { isInThePast } from './is-in-the-past.ts';
+import type { ReminderPorts, RemindersScope } from '../types.ts';
+import { buildContentFields } from './build-content-fields.ts';
+import { changedOutput } from './changed-output.ts';
+import type { Changed } from './changed-output.ts';
+import { findWhenIssue } from './find-when-issue.ts';
+import { pickFirstTime } from './pick-first-time.ts';
+import { readChanged } from './read-changed.ts';
+import { PAST, buildRefusalSchema } from './reminder-refusal.ts';
+import { toStoredContent } from './to-stored-content.ts';
+import { writeReminderTimer } from './write-reminder-timer.ts';
 
-const setReminderOutput = z.object({
-  kind: z.literal('set'),
-  reminderID: field.id('reminders.reminder'),
-  occurrenceID: z.string(),
-  dueAtMs: field.time(),
-});
+const setRefusal = buildRefusalSchema(['past']);
 
-const inThePast = z.object({ kind: z.literal('in-the-past'), nowMs: field.time() });
-
-// An approval that lands after the due time is refused as in-the-past, never set in the past.
+// An approval that lands after the time is refused, never set in the past.
 export function buildSetReminder(
-  timers: ReminderTimers,
+  ports: ReminderPorts,
 ): Operation<
   RemindersScope,
   z.infer<typeof setReminderInput>,
-  z.infer<typeof setReminderOutput>,
-  z.infer<typeof inThePast>
+  Changed,
+  z.infer<typeof setRefusal>
 > {
   return {
     description:
-      'Sets a one-time reminder, and returns its reminderID. You receive its text in the conversation when it comes due. Use it to remind someone, to resume something you intend to do, or to revisit a thought at a better time.',
+      'Sets a reminder that comes once or repeats, and returns its reminderID, its time in words and its next 3 times. You receive its note in the conversation each time it comes. Use it to remind someone, to resume something you intend to do, or to revisit a thought at a better time.',
     toolName: 'reminders_set',
     input: setReminderInput,
-    output: setReminderOutput,
-    refusal: inThePast,
-    describeRefusal: () => IN_THE_PAST_TEXT,
-    check: (input, tx) =>
-      isInThePast(input.dueAtMs, tx.nowMs)
-        ? refuse({ kind: 'in-the-past', nowMs: tx.nowMs } as const)
-        : undefined,
+    content: ['name', 'note'],
+    output: changedOutput,
+    refusal: setRefusal,
+    describeRefusal: (refusal) => refusal.sentence,
+    check: async (input, tx) =>
+      findWhenIssue(input.when, {
+        nowMs: tx.nowMs,
+        zone: await ports.readZone(tx.wired),
+        minGapMinutes: ports.minGapMinutes,
+      }) ?? undefined,
     impact: () => CHANGES_REMINDER,
-    describe: (input) => ({
-      sentence: 'Set a reminder',
-      fields: [
-        { label: 'Reminder', value: input.text, edit: { path: ['text'], kind: 'text' } },
-        {
-          label: 'Due',
-          value: new Date(input.dueAtMs).toISOString(),
-          edit: { path: ['dueAtMs'], kind: 'time' },
-        },
-      ],
-    }),
-    expiresAtMs: (input) => input.dueAtMs,
-    apply: async (tx, input) => {
-      const nowMs = tx.action.appliedAtMs;
+    describe: async (input, tx) => {
+      const zone = await ports.readZone(tx.wired);
 
-      if (isInThePast(input.dueAtMs, nowMs)) {
-        return refuse({ kind: 'in-the-past', nowMs } as const);
+      return {
+        sentence: 'Set a reminder',
+        fields: buildContentFields(input, {
+          zone,
+          nowMs: tx.nowMs,
+          nextAtMs: pickFirstTime(input.when, tx.nowMs, zone),
+          edited: ['name', 'note', 'when'],
+        }),
+      };
+    },
+    expiresAtMs: (input) => ('at' in input.when ? input.when.at : null),
+    apply: async (tx, input) => {
+      if ('at' in input.when && input.when.at <= tx.action.appliedAtMs) {
+        return refuse(PAST);
       }
 
-      const subject = tx.newSubject(REMINDER_SUBJECT_TYPE);
+      const reminder = tx.newSubject(REMINDER_SUBJECT_TYPE);
 
-      const payload: ReminderSetPayload = {
-        reminderID: subject.id,
-        occurrenceID: tx.newID(),
-        ownerID: tx.action.actor.id,
-        text: input.text,
-        dueAtMs: input.dueAtMs,
-      };
+      await tx.append({
+        kind: 'reminders.set',
+        subject: reminder,
+        copies: [],
+        payload: toStoredContent(input),
+      });
 
-      await tx.append({ kind: 'reminders.set', subject, copies: [], payload: { ...payload } });
-      await timers.at(tx.wired, buildReminderTimer(payload));
+      await writeReminderTimer(tx, ports, reminder.id, input.when);
 
-      return done({
-        kind: 'set',
-        reminderID: subject.id,
-        occurrenceID: payload.occurrenceID,
-        dueAtMs: payload.dueAtMs,
-      } as const);
+      const changed = await readChanged(tx, ports, reminder.id, input.when);
+
+      return done(changed);
     },
   };
 }

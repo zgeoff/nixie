@@ -5,6 +5,7 @@ import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
 import { ModelsPage } from './models-page.tsx';
+import { buildMockModel } from './test-utils/build-mock-model.ts';
 import { buildMockProvider } from './test-utils/build-mock-provider.ts';
 import type { ModelsRead } from './types.ts';
 
@@ -15,6 +16,8 @@ function setupTest(read: Partial<ModelsRead>) {
     task: { choice: null, waiting: null },
     small: null,
     taskModels: {},
+    contextWindows: { conversation: null, task: null },
+    copies: null,
     issues: [],
     ...read,
   };
@@ -25,6 +28,8 @@ function setupTest(read: Partial<ModelsRead>) {
     'models.connect': null,
     'models.disconnect': true,
     'models.choose': null,
+    'models.set-model': null,
+    'models.keep-copies': { isOn: true, untilMs: null },
   });
 
   return {
@@ -214,7 +219,7 @@ test('it chooses the model you pick for the conversation, at its usual effort', 
   ]);
 });
 
-test('it says who gets the summary before you move the conversation to another provider', async () => {
+test('it says that a new transcript opens before you move the conversation to another provider', async () => {
   const ctx = setupTest({
     providers: [
       buildMockProvider({ state: 'connected' }),
@@ -223,14 +228,7 @@ test('it says who gets the summary before you move the conversation to another p
         name: 'The meadow',
         state: 'connected',
         models: [
-          {
-            id: 'plum-2',
-            name: 'Plum 2',
-            contextWindow: 100_000,
-            efforts: ['medium'],
-            prices: null,
-            canPinUpstream: false,
-          },
+          buildMockModel({ id: 'plum-2', name: 'Plum 2', efforts: ['medium'], prices: null }),
         ],
       }),
     ],
@@ -247,7 +245,7 @@ test('it says who gets the summary before you move the conversation to another p
   await ctx.user.selectOptions(form.getByLabelText('Model'), 'Plum 2');
 
   expect(form.getByRole('note').textContent).toBe(
-    'The conversation goes on in a new transcript that opens with a summary of this one. The summary goes to The meadow.',
+    'The conversation goes on in a new transcript that opens with a summary of this one.',
   );
 });
 
@@ -277,4 +275,415 @@ test('it shows why the conversation waits', async () => {
   const alert = await ctx.page.findByRole('alert');
 
   expect(alert.textContent).toBe('The orchard isn’t connected.');
+});
+
+test('it keeps the cache for an hour, and pins the one provider behind the model', async () => {
+  const ctx = setupTest({
+    providers: [
+      buildMockProvider({ state: 'connected', models: [buildMockModel({ canPinUpstream: true })] }),
+    ],
+    conversation: {
+      choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
+      waiting: null,
+    },
+  });
+
+  const section = await ctx.page.findByRole('form', { name: 'Conversation' });
+
+  const form = within(section);
+
+  await ctx.user.click(form.getByText('More settings'));
+  await ctx.user.selectOptions(form.getByLabelText('Keep the prompt cache for'), 'hour');
+  await ctx.user.type(form.getByLabelText(/^Only from/u), 'grove');
+  await ctx.user.click(form.getByRole('button', { name: 'Use it' }));
+
+  expect(ctx.readPresses()).toStrictEqual([
+    {
+      operation: 'models.choose',
+      input: {
+        conversation: {
+          provider: 'orchard',
+          model: 'pear-1',
+          effort: 'medium',
+          cacheFor: 'hour',
+          upstream: 'grove',
+        },
+      },
+    },
+  ]);
+});
+
+test('it sets a window alone, and takes none that the model can’t hold', async () => {
+  const ctx = setupTest({
+    providers: [buildMockProvider({ state: 'connected' })],
+    conversation: {
+      choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
+      waiting: null,
+    },
+  });
+
+  const section = await ctx.page.findByRole('form', { name: 'Conversation' });
+
+  const form = within(section);
+  const field = form.getByLabelText(/^Most tokens/u);
+  const use = form.getByRole('button', { name: 'Use it' });
+
+  await ctx.user.type(field, '100001');
+
+  const over = use.hasAttribute('disabled');
+
+  await ctx.user.clear(field);
+  await ctx.user.type(field, '0');
+
+  const under = use.hasAttribute('disabled');
+
+  await ctx.user.clear(field);
+  await ctx.user.type(field, '60000');
+  await ctx.user.click(use);
+
+  expect({ over, under, presses: ctx.readPresses() }).toStrictEqual({
+    over: true,
+    under: true,
+    presses: [{ operation: 'models.choose', input: { contextWindows: { conversation: 60_000 } } }],
+  });
+});
+
+test('it gives the whole window back when you empty the field of tasks', async () => {
+  const ctx = setupTest({
+    providers: [buildMockProvider({ state: 'connected' })],
+    conversation: {
+      choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
+      waiting: null,
+    },
+    contextWindows: { conversation: null, task: 60_000 },
+  });
+
+  const section = await ctx.page.findByRole('form', { name: 'Tasks' });
+
+  const form = within(section);
+
+  await ctx.user.clear(form.getByLabelText(/^Most tokens/u));
+  await ctx.user.click(form.getByRole('button', { name: 'Use it' }));
+
+  expect(ctx.readPresses()).toStrictEqual([
+    { operation: 'models.choose', input: { contextWindows: { task: null } } },
+  ]);
+});
+
+test('it adds a model for tasks', async () => {
+  const ctx = setupTest({});
+
+  const add = await ctx.page.findByRole('button', { name: 'Add a model for tasks' });
+
+  await ctx.user.click(add);
+
+  const form = within(ctx.page.getByRole('form', { name: 'Add a model for tasks' }));
+
+  await ctx.user.type(form.getByLabelText(/^Name/u), 'careful');
+  await ctx.user.selectOptions(form.getByLabelText('Model'), 'Pear 1');
+  await ctx.user.selectOptions(form.getByLabelText('Effort'), 'high');
+  await ctx.user.type(form.getByLabelText(/^What it is for/u), 'For a plan.');
+  await ctx.user.click(form.getByRole('button', { name: 'Save it' }));
+  await ctx.page.findByRole('button', { name: 'Add a model for tasks' });
+
+  expect(ctx.readPresses()).toStrictEqual([
+    {
+      operation: 'models.choose',
+      input: {
+        taskModels: {
+          careful: {
+            choice: { provider: 'orchard', model: 'pear-1', effort: 'high' },
+            about: 'For a plan.',
+          },
+        },
+      },
+    },
+  ]);
+});
+
+test('it saves over no model for tasks that has the name already', async () => {
+  const ctx = setupTest({
+    taskModels: {
+      careful: {
+        choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
+        about: 'For a plan.',
+        waiting: null,
+      },
+    },
+  });
+
+  const add = await ctx.page.findByRole('button', { name: 'Add a model for tasks' });
+
+  await ctx.user.click(add);
+
+  const form = within(ctx.page.getByRole('form', { name: 'Add a model for tasks' }));
+
+  await ctx.user.type(form.getByLabelText(/^Name/u), 'careful');
+  await ctx.user.selectOptions(form.getByLabelText('Model'), 'Pear 1');
+  await ctx.user.type(form.getByLabelText(/^What it is for/u), 'For a review.');
+
+  expect([
+    form.getByRole('alert').textContent,
+    form.getByRole('button', { name: 'Save it' }).hasAttribute('disabled'),
+  ]).toStrictEqual(['There is a model named careful already. Change that one.', true]);
+});
+
+test('it changes what a model for tasks is for, and keeps the rest', async () => {
+  const ctx = setupTest({
+    taskModels: {
+      careful: {
+        choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
+        about: 'For a plan.',
+        waiting: null,
+      },
+    },
+  });
+
+  const change = await ctx.page.findByRole('button', { name: 'Change careful' });
+
+  await ctx.user.click(change);
+
+  const form = within(ctx.page.getByRole('form', { name: 'Change careful' }));
+
+  await ctx.user.type(form.getByLabelText(/^What it is for/u), ' Slow.');
+  await ctx.user.click(form.getByRole('button', { name: 'Save it' }));
+
+  await waitFor(() => {
+    expect(ctx.readPresses()).toStrictEqual([
+      {
+        operation: 'models.choose',
+        input: {
+          taskModels: {
+            careful: {
+              choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
+              about: 'For a plan. Slow.',
+            },
+          },
+        },
+      },
+    ]);
+  });
+});
+
+test('it says that a task on the model waits before you remove it', async () => {
+  const ctx = setupTest({
+    taskModels: {
+      careful: {
+        choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
+        about: 'For a plan.',
+        waiting: null,
+      },
+    },
+  });
+
+  const remove = await ctx.page.findByRole('button', { name: 'Remove careful' });
+
+  await ctx.user.click(remove);
+
+  const confirmation = ctx.page.getByRole('group', { name: 'Remove careful' });
+  const text = confirmation.textContent;
+
+  await ctx.user.click(within(confirmation).getByRole('button', { name: 'Remove it' }));
+
+  expect({ text, presses: ctx.readPresses() }).toStrictEqual({
+    text: expect.stringContaining('A task that is on it already waits'),
+    presses: [{ operation: 'models.choose', input: { taskModels: { careful: null } } }],
+  });
+});
+
+test('it adds a model that the list lacks, with the usual effort first', async () => {
+  const ctx = setupTest({});
+
+  const add = await ctx.page.findByText('Add a model');
+
+  await ctx.user.click(add);
+
+  const form = within(ctx.page.getByRole('form', { name: 'Add a model to The orchard' }));
+
+  await ctx.user.type(form.getByLabelText(/^ID/u), ' thistle-2 ');
+  await ctx.user.type(form.getByLabelText('Context window, in tokens'), '256000');
+  await ctx.user.click(form.getByLabelText('high'));
+  await ctx.user.selectOptions(form.getByLabelText('Usual effort'), 'high');
+  await ctx.user.type(form.getAllByLabelText('Input')[0] ?? document.body, '1.5');
+  await ctx.user.type(form.getAllByLabelText('Output')[0] ?? document.body, '6');
+  await ctx.user.click(form.getByRole('button', { name: 'Save it' }));
+
+  expect(ctx.readPresses()).toStrictEqual([
+    {
+      operation: 'models.set-model',
+      input: {
+        provider: 'orchard',
+        id: 'thistle-2',
+        model: {
+          contextWindow: 256_000,
+          efforts: ['high', 'medium'],
+          prices: { input: 1.5, output: 6 },
+          canLoadTools: false,
+        },
+      },
+    },
+  ]);
+});
+
+test('it adds a price for long prompts, the pictures and the tools of a model', async () => {
+  const ctx = setupTest({});
+
+  const add = await ctx.page.findByText('Add a model');
+
+  await ctx.user.click(add);
+
+  const form = within(ctx.page.getByRole('form', { name: 'Add a model to The orchard' }));
+
+  await ctx.user.type(form.getByLabelText(/^ID/u), 'thistle-2');
+  await ctx.user.type(form.getByLabelText('Context window, in tokens'), '256000');
+  await ctx.user.type(form.getAllByLabelText('Input')[0] ?? document.body, '1.5');
+  await ctx.user.type(form.getAllByLabelText('Output')[0] ?? document.body, '6');
+  await ctx.user.click(form.getByText('Long prompts, pictures and tools'));
+  await ctx.user.type(form.getByLabelText(/^A prompt is long/u), '200000');
+  await ctx.user.type(form.getAllByLabelText('Input')[1] ?? document.body, '3');
+  await ctx.user.type(form.getAllByLabelText('Output')[1] ?? document.body, '12');
+  await ctx.user.selectOptions(form.getByLabelText('Pictures'), 'It takes some');
+  await ctx.user.type(form.getByLabelText('Most pictures in one request'), '4');
+  await ctx.user.type(form.getByLabelText('Most MiB of pictures in one request'), '8');
+  await ctx.user.click(form.getByLabelText(/^It can load a tool/u));
+  await ctx.user.click(form.getByRole('button', { name: 'Save it' }));
+
+  expect(ctx.readPresses().map((press) => press.input)).toStrictEqual([
+    {
+      provider: 'orchard',
+      id: 'thistle-2',
+      model: {
+        contextWindow: 256_000,
+        efforts: ['medium'],
+        prices: {
+          input: 1.5,
+          output: 6,
+          longPrompt: { input: 3, output: 12, overTokens: 200_000 },
+        },
+        pictures: { count: 4, bytes: 8 * 1024 * 1024 },
+        canLoadTools: true,
+      },
+    },
+  ]);
+});
+
+test('it adds no model that the list has already', async () => {
+  const ctx = setupTest({});
+
+  const add = await ctx.page.findByText('Add a model');
+
+  await ctx.user.click(add);
+
+  const form = within(ctx.page.getByRole('form', { name: 'Add a model to The orchard' }));
+
+  await ctx.user.type(form.getByLabelText(/^ID/u), 'pear-1');
+
+  expect([
+    form.getByRole('alert').textContent,
+    form.getByRole('button', { name: 'Save it' }).hasAttribute('disabled'),
+  ]).toStrictEqual([
+    'nixie already lists pear-1 for The orchard, so there is nothing to add.',
+    true,
+  ]);
+});
+
+test('it removes only a model that you typed in', async () => {
+  const ctx = setupTest({
+    providers: [
+      buildMockProvider({
+        models: [buildMockModel(), buildMockModel({ id: 'fig-3', name: 'Fig 3', isYours: true })],
+      }),
+    ],
+  });
+
+  const remove = await ctx.page.findByRole('button', { name: /^Remove/u, hidden: true });
+
+  await ctx.user.click(remove);
+
+  expect(ctx.readPresses()).toStrictEqual([
+    { operation: 'models.set-model', input: { provider: 'orchard', id: 'fig-3', model: null } },
+  ]);
+});
+
+test('it saves nothing when you press Cancel or Keep', async () => {
+  const ctx = setupTest({
+    providers: [buildMockProvider({ state: 'connected', fingerprint: '3f9a11c2' })],
+    taskModels: {
+      careful: {
+        choice: { provider: 'orchard', model: 'pear-1', effort: 'medium' },
+        about: 'For a plan.',
+        waiting: null,
+      },
+    },
+  });
+
+  const replace = await ctx.page.findByRole('button', { name: 'Replace the key' });
+
+  await ctx.user.click(replace);
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Cancel' }));
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Disconnect' }));
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Keep' }));
+  await ctx.user.click(ctx.page.getByText('Add a model'));
+
+  const added = within(ctx.page.getByRole('form', { name: 'Add a model to The orchard' }));
+
+  await ctx.user.click(added.getByRole('button', { name: 'Cancel' }));
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Add a model for tasks' }));
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Cancel' }));
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Change careful' }));
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Cancel' }));
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Remove careful' }));
+  await ctx.user.click(ctx.page.getByRole('button', { name: 'Keep' }));
+
+  expect(ctx.readPresses()).toStrictEqual([]);
+});
+
+test('it loads the models again when you press the button after a failed read', async () => {
+  const ctx = setupTest({});
+
+  ctx.stub.hold('models.read').reject(new ORPCError('UNAUTHORIZED'));
+
+  const again = await ctx.page.findByRole('button', { name: 'Load them again' });
+
+  ctx.stub.release('models.read');
+
+  await ctx.user.click(again);
+
+  const row = await ctx.page.findByRole('listitem', { name: 'The orchard' });
+
+  expect(row).toBeVisible();
+});
+
+test.each([
+  { button: 'Keep them for a day', forHours: 24, copies: { isOn: false, untilMs: null } },
+  { button: 'Always keep them', forHours: 'always', copies: { isOn: false, untilMs: null } },
+  { button: 'Stop', forHours: null, copies: { isOn: true, untilMs: 1_800_000_900_000 } },
+])('it changes the copies of requests when you press $button', async (row) => {
+  const ctx = setupTest({ copies: row.copies });
+
+  const button = await ctx.page.findByRole('button', { name: row.button });
+
+  await ctx.user.click(button);
+
+  expect(ctx.readPresses()).toStrictEqual([
+    { operation: 'models.keep-copies', input: { forHours: row.forHours } },
+  ]);
+});
+
+test('it offers no copies where the deployment keeps none', async () => {
+  const ctx = setupTest({ copies: null });
+
+  await ctx.page.findByRole('form', { name: 'Conversation' });
+
+  expect(ctx.page.queryByRole('heading', { name: 'Copies of requests' })).toBeNull();
+});
+
+test('it offers no form for a model at a provider that this release lacks', async () => {
+  const ctx = setupTest({
+    providers: [buildMockProvider({ connect: 'none', asks: null, models: [] })],
+  });
+
+  await ctx.page.findByRole('listitem', { name: 'The orchard' });
+
+  expect(ctx.page.queryByText('Add a model')).toBeNull();
 });

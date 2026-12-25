@@ -26,6 +26,9 @@ export interface NixieRunnerOptions {
   // too, and nothing that a reset may not remove.
   readonly env: Readonly<Record<string, string | undefined>>;
 
+  // The address that stands in for each origin of the internet, by its origin.
+  readonly standIns: Readonly<Record<string, string>>;
+
   // 0 takes a free port at the first start, and keeps it
   readonly port: number;
 
@@ -63,6 +66,9 @@ export interface NixieRunner {
   // how far nixie's clock runs ahead of the real one
   readonly readSkippedMs: () => number;
   readonly advanceClock: (skipMs: number) => void;
+
+  // Moves the clock that the next start gets. nixie must be down.
+  readonly advanceClockWhileOff: (skipMs: number) => void;
 
   // Makes nixie's check of the sandbox host fail, or pass again. It holds until a reset.
   readonly updateSandboxHost: (state: 'on' | 'off') => Promise<void>;
@@ -109,6 +115,7 @@ export async function createNixieRunner(options: NixieRunnerOptions): Promise<Ni
         NIXIE_PORT: String(port),
         NIXIE_TEST_SKIPPED_MS: String(running.skippedMs),
         NIXIE_TEST_SANDBOX_HOST_OFF_PATH: sandboxHostOffPath,
+        NIXIE_TEST_STAND_INS: JSON.stringify(options.standIns),
       },
 
       // the channel that moves nixie's clock
@@ -240,6 +247,11 @@ export async function createNixieRunner(options: NixieRunnerOptions): Promise<Ni
         writeKept(running.skippedMs);
         throw error;
       }
+    },
+    advanceClockWhileOff: (skipMs) => {
+      writeKept(running.skippedMs + skipMs);
+
+      running.skippedMs += skipMs;
     },
     updateSandboxHost: (state) =>
       state === 'off' ? writeFile(sandboxHostOffPath, '') : rm(sandboxHostOffPath, { force: true }),

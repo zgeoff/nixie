@@ -62,6 +62,7 @@ if (command !== 'start') {
           NIXIE_MODEL_KEY_PATH: join(folder, 'data', 'model.key'),
           NIXIE_IMPD_TOKEN_PATH: join(folder, 'data', 'impd.token'),
         },
+        standIns: {},
         port: 0,
         model: 'real',
         onLine: (line) => {
@@ -101,6 +102,28 @@ test('it keeps the store, the model and the moved clock for the next start of th
   }).toStrictEqual({
     model: 'scripted',
     store: 'a conversation',
+    skipped: ['skipped 0', 'skipped 60000'],
+  });
+});
+
+test('it moves the clock while nixie is off, for its next start', async () => {
+  const ctx = await setupTest();
+  const runner = await ctx.createRunner();
+
+  await runner.start();
+  await runner.stop();
+
+  runner.advanceClockWhileOff(60_000);
+
+  await runner.start();
+
+  const kept: unknown = await Bun.file(join(ctx.dataPath, '..', 'kept.json')).json();
+
+  expect({
+    kept,
+    skipped: ctx.lines.filter((line) => line.startsWith('skipped')),
+  }).toStrictEqual({
+    kept: { model: 'real', skippedMs: 60_000 },
     skipped: ['skipped 0', 'skipped 60000'],
   });
 });

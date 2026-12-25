@@ -17,6 +17,9 @@ export const V1_TOOL_NAMES: V1ToolNames = {
   'reminder.set': { kind: 'renamed', operation: 'reminders.set' },
   'reminder.list': { kind: 'renamed', operation: 'reminders.list' },
   'reminder.cancel': { kind: 'renamed', operation: 'reminders.cancel' },
+  'reminder.update': { kind: 'renamed', operation: 'reminders.edit' },
+  'reminder.snooze': { kind: 'renamed', operation: 'reminders.snooze' },
+  'reminder.skip': { kind: 'renamed', operation: 'reminders.skip' },
   'notebook.read_history': { kind: 'renamed', operation: 'notebook.versions' },
   'task.start': { kind: 'renamed', operation: 'tasks.create', mergedWith: ['task.define'] },
   'task.list': { kind: 'renamed', operation: 'tasks.list' },
@@ -46,21 +49,6 @@ export const V1_TOOL_NAMES: V1ToolNames = {
   'skill.vendor': {
     kind: 'gone',
     fix: 'this release fetches no skills from outside, so remove the name',
-  },
-  'reminder.update': {
-    kind: 'gone',
-    fix: 'this release moves a reminder with reminders.reschedule, so name that',
-    successor: 'reminders.reschedule',
-  },
-  'reminder.snooze': {
-    kind: 'gone',
-    fix: 'this release moves a reminder with reminders.reschedule, so name that',
-    successor: 'reminders.reschedule',
-  },
-  'reminder.skip': {
-    kind: 'gone',
-    fix: 'this release has no skip; reminders.reschedule moves a reminder, so name that or remove the name',
-    successor: 'reminders.reschedule',
   },
   'memory.unpin': {
     kind: 'gone',

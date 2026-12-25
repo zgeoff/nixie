@@ -18,6 +18,8 @@ export function buildScriptedModels(): Required<Pick<NixieModelDeps, 'providers'
   });
 
   const shed = createDeploymentProvider({
+    id: 'shed',
+    name: 'The shed',
     profile: {
       api: 'anthropic-messages',
       model: 'orchard-small',
@@ -31,10 +33,7 @@ export function buildScriptedModels(): Required<Pick<NixieModelDeps, 'providers'
   });
 
   return {
-    providers: [
-      { ...home, models: home.models.map((model) => toFullyLoaded(model)) },
-      { ...shed, id: 'shed', name: 'The shed' },
-    ],
+    providers: [{ ...home, models: home.models.map((model) => toFullyLoaded(model)) }, shed],
     first: { choice: { provider: 'home', model: 'orchard-large', effort: 'medium' } },
   };
 }

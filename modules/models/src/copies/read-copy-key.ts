@@ -1,8 +1,7 @@
+import { UnreadableEventError } from '@heynixie/kernel';
 import type { ReadTx } from '@heynixie/kernel';
-import { z } from 'zod';
 import type { ModelsScope } from '../types.ts';
-
-const PAYLOAD = z.object({ key: z.base64() });
+import { parseCopyKeptPayload } from './parse-copy-kept-payload.ts';
 
 export interface CopyKey {
   readonly key: Uint8Array;
@@ -30,7 +29,18 @@ export async function readCopyKey(
     return null;
   }
 
-  const parsed = opened.kind === 'present' ? PAYLOAD.safeParse(opened.payload) : null;
+  return opened.kind === 'present' ? pickKey(opened.payload) : 'damaged';
+}
 
-  return parsed?.success === true ? { key: Uint8Array.fromBase64(parsed.data.key) } : 'damaged';
+// Read once more, a payload of another shape stays as it is, so whoever asks hears that it is damaged.
+function pickKey(payload: unknown): CopyKey | 'damaged' {
+  try {
+    return { key: Uint8Array.fromBase64(parseCopyKeptPayload(payload).key) };
+  } catch (error) {
+    if (error instanceof UnreadableEventError) {
+      return 'damaged';
+    }
+
+    throw error;
+  }
 }

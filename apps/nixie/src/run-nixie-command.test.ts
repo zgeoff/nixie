@@ -673,6 +673,17 @@ test('it reports cleanup pending and exits 1 when a reader blocks the scrub unti
   });
 });
 
+test('it takes no flag at a start, such as one that names a network', async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['start', '--open-network', 'http://127.0.0.1:9']);
+
+  expect({ code, line: ctx.lines.at(-1) }).toStrictEqual({
+    code: 2,
+    line: expect.stringMatching(/^usage: /u),
+  });
+});
+
 test('it refuses a start whose model settings are incomplete, before it opens the store', async () => {
   const ctx = setupTest();
 
@@ -2782,7 +2793,7 @@ test('it names the sandboxes in its health when their host is away as nixie star
       { part: 'sandboxes', isReady: false, reason: 'The sandbox host does not answer.' },
       { part: 'backups', isReady: true, note: 'Off: this nixie keeps no backups.' },
       { part: 'turns', isReady: true },
-      { part: 'models', isReady: true },
+      expect.objectContaining({ part: 'models', isReady: true }),
       { part: 'work', isReady: true },
     ],
   });

@@ -14,6 +14,7 @@ export function createClaudePlan(): ModelSource<PastedKey> {
   return buildProvider<PastedKey>({
     id: 'claude-plan',
     name: 'Claude plan',
+    isPlan: true,
     connect: {
       kind: 'paste',
       sites: buildSites(ROUTE),

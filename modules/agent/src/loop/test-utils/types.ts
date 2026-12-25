@@ -13,7 +13,7 @@ import type {
 import type { LOOP_KINDS } from '../constants.ts';
 import type { ModelRequestEnd } from '../service/types.ts';
 import type { Outage } from '../turn/types.ts';
-import type { ModelWait, OpenedTranscript, SentCopy } from '../types.ts';
+import type { LoopOptions, ModelWait, OpenedTranscript, SentCopy } from '../types.ts';
 import type { FakeFile } from './build-fake-files.ts';
 import type { ScriptedTool } from './build-scripted-surface.ts';
 import type { FakeGuests } from './create-fake-guests.ts';
@@ -39,6 +39,7 @@ export interface GardenOptions extends Partial<GardenStart> {
   readonly threadPictures?: PictureLimit;
   readonly slots?: number;
   readonly silentAfterMs?: number;
+  readonly loop?: LoopOptions;
 
   // Hears each request's end as whoever prices it does, beside the garden's own list of them.
   readonly onRequestPriced?: (end: PricedRequest) => void;
