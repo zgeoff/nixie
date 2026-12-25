@@ -32,7 +32,7 @@ export interface MailOptions {
   readonly settings: MailSettings;
 }
 
-export interface MailSettings {
+interface MailSettings {
   // How often the poll asks the mail service.
   readonly hostPollIntervalMs: number;
 
