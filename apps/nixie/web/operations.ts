@@ -798,6 +798,8 @@ declare module '@heynixie/contract' {
             readonly type: string;
             readonly id: string;
           }[];
+
+          // field: time
           readonly atMs: number;
           readonly rulings: readonly {
             readonly check: 'new' | 'answer' | 'attempt';
@@ -847,8 +849,12 @@ declare module '@heynixie/contract' {
                     }[];
                     readonly detail?: unknown;
                   };
+
+                  // field: time
                   readonly expiresAtMs?: number;
                 };
+
+            // field: time
             readonly atMs: number;
           }[];
           readonly reads: readonly {
@@ -1383,6 +1389,8 @@ declare module '@heynixie/contract' {
           }
         | {
             readonly kind: 'later';
+
+            // field: time
             readonly untilMs: number;
           }
         | {
@@ -1459,6 +1467,8 @@ declare module '@heynixie/contract' {
                   readonly kind: 'answered';
                   readonly byActorID: string;
                   readonly choice: string;
+
+                  // field: time
                   readonly atMs: number;
                   readonly presence: {
                     readonly transport: string;
@@ -1496,11 +1506,15 @@ declare module '@heynixie/contract' {
                           readonly id: string;
                         };
                       };
+
+                  // field: time
                   readonly atMs: number;
                 }
               | {
                   readonly kind: 'expired';
                   readonly source: 'operation' | 'policy';
+
+                  // field: time
                   readonly atMs: number;
                 };
             readonly result:
@@ -1855,6 +1869,8 @@ declare module '@heynixie/contract' {
                 | 'restored';
               readonly probes: readonly {
                 readonly found: 'landed' | 'missing' | 'working' | 'unknown';
+
+                // field: time
                 readonly atMs: number;
               }[];
             };
@@ -1938,6 +1954,7 @@ declare module '@heynixie/contract' {
         readonly raisedAtMs: number;
         readonly askedAtMs: number;
         readonly expiry: {
+          // field: time
           readonly atMs: number;
           readonly source: 'operation' | 'policy';
         } | null;
@@ -1950,6 +1967,8 @@ declare module '@heynixie/contract' {
               readonly kind: 'answered';
               readonly byActorID: string;
               readonly choice: string;
+
+              // field: time
               readonly atMs: number;
               readonly presence: {
                 readonly transport: string;
@@ -1987,11 +2006,15 @@ declare module '@heynixie/contract' {
                       readonly id: string;
                     };
                   };
+
+              // field: time
               readonly atMs: number;
             }
           | {
               readonly kind: 'expired';
               readonly source: 'operation' | 'policy';
+
+              // field: time
               readonly atMs: number;
             };
       }[];
@@ -2363,6 +2386,8 @@ declare module '@heynixie/contract' {
           readonly work: string;
           readonly origin: string;
           readonly reason: string;
+
+          // field: time
           readonly sinceMs: number;
         }[];
       };
@@ -5538,6 +5563,8 @@ declare module '@heynixie/contract' {
         readonly weekday: string;
         readonly timeZone: string;
         readonly timeZoneFrom: 'message' | 'settings';
+
+        // field: time
         readonly nowMs: number;
       };
       readonly refusal: {

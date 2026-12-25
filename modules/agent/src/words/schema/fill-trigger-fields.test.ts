@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { collectFieldSlots } from '../translate/collect-field-slots.ts';
 import { fillTriggerFields } from './fill-trigger-fields.ts';
 
 test.each(['const', 'enum', 'default', 'examples'])(
@@ -97,4 +98,29 @@ test("it keeps the tool's own named part when a match's part would take its name
       'trigger-2:tide.turned:at': { type: 'string', field: 'time' },
     },
   });
+});
+
+test.each([
+  { name: 'a trigger among those given', on: 'tide.turned', paths: [['setAtMs'], ['match', 'at']] },
+  { name: 'a trigger that is not', on: 'bell.rang', paths: [['setAtMs']] },
+])('it keeps the other fields of a listed trigger, for $name', (row) => {
+  const schema = {
+    type: 'object',
+    field: 'trigger',
+    properties: { on: { type: 'string' }, match: {}, setAtMs: { type: 'integer', field: 'time' } },
+    required: ['on', 'match', 'setAtMs'],
+    additionalProperties: false,
+  };
+
+  const filled = fillTriggerFields(schema, [
+    {
+      on: 'tide.turned',
+      description: 'The tide turns.',
+      match: { type: 'object', properties: { at: { type: 'integer', field: 'time' } } },
+    },
+  ]);
+
+  const slots = collectFieldSlots(filled, { on: row.on, match: { at: 7 }, setAtMs: 5 }, 'time');
+
+  expect(slots.map((slot) => slot.path)).toIncludeSameMembers(row.paths);
 });

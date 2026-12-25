@@ -137,11 +137,47 @@ function renameValue(value: unknown, rename: (ref: string) => string): unknown {
 }
 
 function fillNode(node: SchemaNode, triggers: readonly TriggerListing[]): SchemaNode {
-  if (node['field'] === 'trigger') {
-    return buildTriggerBranches(node, triggers);
+  if (node['field'] !== 'trigger') {
+    return buildWalkedNode(node, (value) => fillValue(value, triggers));
   }
 
-  return buildWalkedNode(node, (value) => fillValue(value, triggers));
+  return hasOwnFields(node)
+    ? buildMarkedMatch(node, triggers)
+    : buildTriggerBranches(node, triggers);
+}
+
+function fillValue(value: unknown, triggers: readonly TriggerListing[]): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item: unknown) => fillValue(item, triggers));
+  }
+
+  return isRecord(value) ? fillNode(value, triggers) : value;
+}
+
+// Whether the trigger field holds more than the trigger, as one in a list of triggers does.
+function hasOwnFields(node: SchemaNode): boolean {
+  const properties = isRecord(node['properties']) ? node['properties'] : {};
+
+  return Object.keys(properties).some((name) => name !== 'on' && name !== 'match');
+}
+
+// The node as it is, whichever trigger it holds, and beside it the match of each trigger, open to the
+// node's other fields.
+function buildMarkedMatch(node: SchemaNode, triggers: readonly TriggerListing[]): SchemaNode {
+  const { field: _field, ...rest } = node;
+
+  return {
+    ...rest,
+    allOf: [
+      {
+        anyOf: triggers.map((trigger) => ({
+          type: 'object',
+          properties: { on: { const: trigger.on }, match: trigger.match },
+          required: ['on', 'match'],
+        })),
+      },
+    ],
+  };
 }
 
 function buildTriggerBranches(node: SchemaNode, triggers: readonly TriggerListing[]): SchemaNode {
@@ -157,12 +193,4 @@ function buildTriggerBranches(node: SchemaNode, triggers: readonly TriggerListin
       additionalProperties: false,
     })),
   };
-}
-
-function fillValue(value: unknown, triggers: readonly TriggerListing[]): unknown {
-  if (Array.isArray(value)) {
-    return value.map((item: unknown) => fillValue(item, triggers));
-  }
-
-  return isRecord(value) ? fillNode(value, triggers) : value;
 }
