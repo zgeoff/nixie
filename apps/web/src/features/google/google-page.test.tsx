@@ -284,10 +284,10 @@ test('it keeps no copy of the secret in the memory of the page once nixie has it
     .getAll()
     .map((mutation) => mutation.state);
 
-  expect({ saves: kept.length, words: JSON.stringify(kept) }).toStrictEqual({
-    saves: 1,
-    words: expect.not.stringContaining('plum-plum-plum'),
-  });
+  expect({
+    saves: kept.length,
+    holdsSecret: JSON.stringify(kept).includes('plum-plum-plum'),
+  }).toStrictEqual({ saves: 1, holdsSecret: false });
 });
 
 test('it shows the client that is set when another one got there first', async () => {
