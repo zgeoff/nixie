@@ -141,7 +141,8 @@ has no mail page.
   isUnread?: true;
   limit?: number; // 1 to 50, 20 when left out
   before?: string; // the next of the page before
-} → { mails: { mailID; threadID; from; to?; subject; atMs; isUnread }[]; next: string | null }
+} → { mails: { mailID; threadID; from; to?; subject; atMs; isUnread; state }[]; next: string | null }
+  // state: 'received', 'queued', 'sent', 'failed', or 'unsure' when nobody can tell
 
 'mail.read': { mailID; part?: number }
   → { from; to; toTotal; cc; ccTotal; subject; threadID; text; part; parts;
@@ -372,6 +373,7 @@ one had queued is refused, because an attempt sends only from the mailbox its ma
 - With none connected, it shows a form: the address and the token.
 - With one connected, it shows the address, since when, the token's fingerprint, and Disconnect.
 - Below, it lists received or sent mail, newest first: the person, the subject, the time and Forget.
+  A mail that has not gone, or that nobody can tell about, says so.
 
 The module also names a mail for other pages, such as the mail "Saturday" on the activity page.
 
