@@ -1,8 +1,10 @@
 import type { InputOf } from '@heynixie/contract';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+
+const CHANGE_KEY = 'images-settings-change';
 
 // One button of the settings, which then reads them again. shown is what the page shows of the
 // setting, as images.read-settings answered it.
@@ -12,7 +14,11 @@ export function useImagesChange<
   const press = usePress(name, shown);
   const queryClient = useQueryClient();
 
+  // One change at a time, because a saved profile sends every profile as the page last read it.
+  const changing = useIsMutating({ mutationKey: [CHANGE_KEY] });
+
   const change = useMutation({
+    mutationKey: [CHANGE_KEY],
     mutationFn: (input: InputOf<Name>) => runOperation(press, input),
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: buildOperationKey('images.read-settings') }),
@@ -21,7 +27,7 @@ export function useImagesChange<
   return {
     press,
     run: change.mutate,
-    isPending: change.isPending,
+    isPending: changing > 0,
     isDone: change.isSuccess,
     error: change.isError ? change.error : null,
   };

@@ -623,3 +623,84 @@ test('it makes another profile the default on a press', async () => {
 
   expect(ctx.readInputs('images.change-settings')).toStrictEqual([{ defaultProfile: 'second' }]);
 });
+
+test('it loads one image again on a press after it did not load', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  ctx.updateResult('images.read', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  const rendered = ctx.show('/images?image=pond');
+
+  const again = await rendered.findByRole('button', { name: 'Load it again' });
+
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
+
+  await user.click(again);
+
+  await expect(rendered.findByRole('heading', { name: 'Pond' })).resolves.toBeVisible();
+});
+
+test('it keeps what you typed when the settings fail to load again, and loads them on a press', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+  const rendered = ctx.show('/images');
+
+  const summary = await rendered.findByText('Drawing settings');
+
+  await user.click(summary);
+
+  const field = within(rendered.getByRole('form', { name: 'Meadow' })).getByLabelText('API key');
+
+  await user.type(field, 'pear');
+
+  ctx.updateResult('images.read-settings', {
+    kind: 'failed',
+    actionID: 'action-1',
+    reason: 'the store is full',
+  });
+
+  const other = within(rendered.getByRole('form', { name: 'Profile second' }));
+
+  await user.click(other.getByRole('button', { name: 'Make it the default' }));
+
+  const again = await rendered.findByRole('button', { name: 'Load them again' });
+
+  ctx.updateValue('images.read-settings', ctx.settings);
+
+  await user.click(again);
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('button', { name: 'Load them again' })).toBeNull();
+  });
+
+  expect(field).toHaveValue('pear');
+});
+
+test('it holds every Save while one change of the settings is under way', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+  const rendered = ctx.show('/images');
+
+  const summary = await rendered.findByText('Drawing settings');
+
+  await user.click(summary);
+
+  const first = within(rendered.getByRole('form', { name: 'Profile first' }));
+  const second = within(rendered.getByRole('form', { name: 'Profile second' }));
+  const answer = ctx.hold('images.change-settings');
+
+  await user.click(second.getByRole('button', { name: 'Make it the default' }));
+
+  expect(first.getByRole('button', { name: 'Save' })).toBeDisabled();
+
+  answer.resolve();
+
+  await waitFor(() => {
+    expect(first.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+});

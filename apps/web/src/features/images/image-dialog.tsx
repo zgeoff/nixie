@@ -69,7 +69,18 @@ export function ImageDialog(props: ImageDialogProps): ReactNode {
         </button>
         {read.isPending ? <p className={pageStyles.muted}>Loading the image…</p> : null}
         {read.isError ? (
-          <p role="alert">The image did not load. {describeCallError(read.error)}</p>
+          <p role="alert">
+            The image did not load. {describeCallError(read.error)}{' '}
+            <button
+              className={pageStyles.button}
+              onClick={() => {
+                void read.refetch();
+              }}
+              type="button"
+            >
+              Load it again
+            </button>
+          </p>
         ) : null}
         {image?.isForgotten === true ? (
           <>

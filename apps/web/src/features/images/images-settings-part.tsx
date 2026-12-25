@@ -15,11 +15,26 @@ export function ImagesSettingsPart(): ReactNode {
   const nixie = useNixieClient();
   const read = useQuery(buildOperationQuery(nixie, 'images.read-settings', {}));
 
-  if (read.isError) {
-    return <p role="alert">The drawing settings did not load. {describeCallError(read.error)}</p>;
-  }
-
-  return read.data === undefined ? null : <SettingsDetails settings={read.data} />;
+  // A failed read leaves the forms there, with what you typed.
+  return (
+    <>
+      {read.isError ? (
+        <p role="alert">
+          The drawing settings did not load. {describeCallError(read.error)}{' '}
+          <button
+            className={pageStyles.button}
+            onClick={() => {
+              void read.refetch();
+            }}
+            type="button"
+          >
+            Load them again
+          </button>
+        </p>
+      ) : null}
+      {read.data === undefined ? null : <SettingsDetails settings={read.data} />}
+    </>
+  );
 }
 
 const summary = css({ cursor: 'pointer', fontSize: 'lg', fontWeight: 'semibold' });
