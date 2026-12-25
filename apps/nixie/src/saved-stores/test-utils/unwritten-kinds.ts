@@ -54,6 +54,7 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'skills.skill-flagged': 'no operation, worker or import of skills flags a skill',
   'spending.charged': NO_PAID_TOOL,
   'spending.credited': NO_PAID_TOOL,
+  'spending.rate-read': 'the settings of the story name no second currency, so nixie reads no rate',
   'tasks.tool-gone':
     'a task has to lose a tool it was given. The standard distribution installs no feature whose tools come and go while it runs, so only a release that drops a tool does that, and the story runs one release',
   'threads.action-counted':

@@ -1,5 +1,5 @@
 import type { ModelUsage, SentTo } from '@heynixie/agent';
-import type { WiredPort, WiredRead, WiredReadPort } from '@heynixie/kernel';
+import type { FeatureNetwork, WiredPort, WiredRead, WiredReadPort } from '@heynixie/kernel';
 import type { SettingsTables } from '@heynixie/settings';
 import type { PERIODS } from './constants.ts';
 
@@ -14,8 +14,8 @@ export interface Charge {
   readonly dollars: number;
 }
 
-// resetsOn is the date the tool works again, such as 2026-11-04, or null when it waits until the user
-// raises the allowance.
+// resetsOn is the date the full period starts again, such as 2026-11-04, or null when nixie can't read
+// the allowance.
 export type Room =
   | { readonly kind: 'room' }
   | { readonly kind: 'no-room'; readonly period: Period; readonly resetsOn: string | null };
@@ -36,6 +36,31 @@ export interface PaidPort {
 export interface Rate {
   readonly dollars: string;
   readonly date: string;
+}
+
+// What one unit of each currency costs in dollars, by the currency's code, on one day.
+export interface DayRates {
+  readonly dollars: Readonly<Record<string, string>>;
+  readonly date: string;
+}
+
+interface AskedRates {
+  readonly network: FeatureNetwork;
+  readonly signal: AbortSignal;
+}
+
+export interface RateSource {
+  // Where the rates come from, such as https://rates.example.
+  readonly origin: string;
+
+  // The rates of the newest day, or null for an answer that holds none.
+  readonly readRates: (asked: AskedRates) => Promise<DayRates | null>;
+}
+
+// The currency that each figure also shows in, by its code, such as EUR.
+export interface SecondCurrency {
+  readonly currency: string;
+  readonly rates: RateSource;
 }
 
 export type FindPrice = (
@@ -84,13 +109,21 @@ interface RequestRow {
   unpriced: number;
 }
 
+interface RateRow {
+  currency: string;
+  subject_id: string;
+  dollars: string;
+  date: string;
+}
+
 export type SpendingTables = SettingsTables<'spending', 'settings'> & {
   readonly spending_charges: ChargeRow;
   readonly spending_requests: RequestRow;
+  readonly spending_rates: RateRow;
 };
 
 export interface SpendingScope {
   readonly name: 'spending';
   readonly tables: SpendingTables;
-  readonly subjects: 'spending.settings' | 'spending.charge' | 'spending.model';
+  readonly subjects: 'spending.settings' | 'spending.charge' | 'spending.model' | 'spending.rate';
 }

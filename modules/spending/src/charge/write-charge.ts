@@ -2,10 +2,9 @@ import type { WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { CHARGE_SUBJECT_TYPE, SPENDING_KINDS } from '../constants.ts';
 import { toMicrosUp } from '../money/to-micros-up.ts';
-import { writeHealed } from '../settings/write-healed.ts';
+import { readToday } from '../period/read-today.ts';
 import type { Charge, PaidTool, ReadZone, Room, SpendingScope } from '../types.ts';
 import { readCharge } from './read-charge.ts';
-import { readChargingDay } from './read-charging-day.ts';
 import { readRoom } from './read-room.ts';
 
 // Charges a key in the caller's own commit, or says which period has no room and charges nothing.
@@ -26,14 +25,12 @@ export async function writeCharge(
     return { kind: 'room' };
   }
 
-  const today = await readChargingDay(tx, readZone, tool.tool);
+  const today = await readToday(tx, readZone);
   const room = await readRoom(tx, tool, { micros, today });
 
   if (room.kind === 'no-room') {
     return room;
   }
-
-  await writeHealed(tx);
 
   await tx.append({
     kind: SPENDING_KINDS.charged,
