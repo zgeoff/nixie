@@ -10,21 +10,21 @@ export function pickItemRefusal(
 ): MemoryRefusal | null {
   if (lookup.kind === 'missing') {
     return {
-      code: 'NOT_FOUND',
+      kind: 'not-found',
       message: 'No memory item has that ID. Find it with memory_recall.',
     };
   }
 
   if (lookup.kind === 'damaged') {
     return {
-      code: 'DAMAGED',
+      kind: 'damaged',
       message: `That item is damaged, so nixie can't read it. ${toSentenceStart(ownerName)} can still forget it.`,
     };
   }
 
   if (lookup.item.version !== version) {
     return {
-      code: 'STALE_VERSION',
+      kind: 'stale',
       message: `Item ${lookup.item.shortID} is at version ${lookup.item.version} now, not ${version}, so nothing changed. Read it again with memory_recall.`,
     };
   }
