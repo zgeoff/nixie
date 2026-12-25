@@ -1,4 +1,4 @@
-import { stat } from 'node:fs/promises';
+import { statSync } from 'node:fs';
 import { Kysely, sql } from 'kysely';
 import { z } from 'zod';
 import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect.ts';
@@ -11,9 +11,9 @@ const checkedRows = z.array(checkedRow);
 // first problem, because one is enough to refuse the file.
 export async function readFileDamage(path: string): Promise<string | null> {
   // SQLite reads an empty file as a whole database with no tables.
-  const info = await stat(path);
+  const info = statSync(path, { throwIfNoEntry: false });
 
-  if (info.size === 0) {
+  if (info?.size === 0) {
     return 'the file is empty';
   }
 
