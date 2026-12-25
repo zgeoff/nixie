@@ -109,15 +109,31 @@ test('it opens a mail that has HTML alone without its text when nixie has nothin
   });
 });
 
-test('it says that it could not read a mail whose HTML nobody could read', async () => {
+test('it opens a mail that has HTML alone without its text when the reader fails', async () => {
   const ctx = await setupTest();
 
   ctx.gmail.readsHTML = false;
 
-  const messageID = await ctx.takeIn({ text: null, html: '<p>Hello</p>' });
+  const messageID = await ctx.takeIn({
+    from: 'Sam Plum <sam@example.org>',
+    subject: 'The ladder',
+    text: null,
+    html: '<p>Hello</p>',
+    files: [{ name: 'shed.pdf', type: 'application/pdf', bytes: new Uint8Array(3) }],
+  });
+
   const read = await ctx.act('google.mail-read', { messageID });
 
-  expect(read).toMatchObject({ kind: 'refused', refusal: { kind: 'unreadable' } });
+  expect(read).toMatchObject({
+    kind: 'done',
+    value: {
+      from: 'Sam Plum <sam@example.org>',
+      subject: 'The ladder',
+      text: null,
+      unsupported: true,
+      attachments: [{ name: 'shed.pdf' }],
+    },
+  });
 });
 
 test('it reads a mail only in a conversation, whose links it can keep', async () => {

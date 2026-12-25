@@ -71,7 +71,7 @@ const readOutput = z.object({
   subject: field.outsideText(),
   atMs: field.time().nullable(),
 
-  // null, and unsupported true, for HTML alone in a nixie with nothing to read it.
+  // null, and unsupported true, for HTML alone that nixie couldn't read.
   text: field.outsideText().nullable(),
   part: z.int(),
   parts: z.int(),
@@ -150,10 +150,6 @@ export function buildMailRead(deps: MailReadDeps) {
           return { messageID: null, threadID: null, draftID };
         })
         .exhaustive();
-
-      if (found.words.kind === 'unreadable') {
-        return refuse<GmailRefusal>({ kind: 'unreadable' });
-      }
 
       const unsupported = found.words.kind === 'unsupported';
       const words = found.words.kind === 'read' ? found.words.read : { text: '', links: [] };
