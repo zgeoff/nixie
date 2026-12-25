@@ -31,6 +31,9 @@ const taskWaits: WebModule<string> = {
     // a time that came late or was skipped has no event but the end of its timer
     { eventKindPrefix: 'timers.fired', operations: WAIT_READS },
     { eventKindPrefix: 'conversation.quiet-', operations: WAIT_READS },
+
+    // a wait on a screen names it, until you remove the screen
+    { eventKindPrefix: 'screens.removed', operations: WAIT_READS },
   ],
 };
 
