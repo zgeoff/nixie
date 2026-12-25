@@ -57,18 +57,19 @@ changes none of them.
 The list lets a model act in its first script, where it would otherwise spend one or more scripts on
 finding out what there is. When the list shows some functions of an area, it names the others too,
 because a model would otherwise take the ones it sees for all there are. An area can hold functions
-of several features, so it shows a feature's line only when it holds all of that feature and nothing
-else, and otherwise names its functions. nixie builds the list from what each operation already has,
-so a feature author writes nothing for it. When a description names another tool, the list shows the
-name of its function instead, because a script can't call the tool. A sentence that the distribution
-adds for the sake of another tool shows only while a script can call that one too. The code that
-picks the functions for the list also picks them for the check of a script's calls, so the two agree
-on which operations are functions.
+of several features, so the list gives a feature's line only for an area that holds all of that
+feature and nothing else. For any other area, it names the functions. nixie builds the list from
+what each operation already has, so a feature author writes nothing for it. When a description names
+another tool, the list shows the name of its function instead, because a script can't call the tool.
+When the distribution adds a sentence about another tool to a description, the list shows that
+sentence only while a script can call the other tool too. The code that picks the functions for the
+list also picks them for the check of a script's calls, so the two agree on which operations are
+functions.
 
-The description also says what the model can do with nixie, such as schedule reminders. No feature
-can name another, so the distribution gives a phrase for each operation, and a thread reads only the
-phrases whose operations its scripts can call. These phrases are part of the tool's form, so a
-thread that gains or loses one of those operations opens a new transcript.
+The description of `execute` also says what the model can do with nixie, such as schedule reminders.
+No feature can name another, so the distribution gives the phrases, each for one operation. A thread
+reads only the phrases whose operations its scripts can call. These phrases are part of the tool's
+form, so a thread that gains or loses one of those operations opens a new transcript.
 
 Help gives every field of an area with its description, and what each function returns, in the same
 words as the list. For a word that names no area, help also gives the functions that match it, by
