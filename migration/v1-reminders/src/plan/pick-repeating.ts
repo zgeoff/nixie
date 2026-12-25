@@ -22,7 +22,6 @@ export interface RepeatingFacts {
 
   // the zone v1 read a schedule of the owner's in
   readonly ownerZone: string | null;
-  readonly nowMs: number;
   readonly label: string;
 }
 
@@ -73,21 +72,12 @@ export function pickRepeating(facts: RepeatingFacts): Repeating | Refused {
     return when;
   }
 
-  const hold = pickHold(definition);
-
-  if (hold !== null && hold.untilMs <= facts.nowMs) {
-    return refuse(
-      'reminder-snooze-ended',
-      `${label} was snoozed until ${new Date(hold.untilMs).toISOString()}, which passed after v1 stopped. Start v1 and let the reminder come, then stop v1, take a new fingerprint and import again.`,
-    );
-  }
-
   return {
     when: when.when,
     occurrence: {
       kind: 'repeating',
       afterMs: definition.after,
-      hold,
+      hold: pickHold(definition),
       fires: fires
         .slice(-SHOWN_FIRES)
         .map((fire) => ({ atMs: fire.atMs, sequence: fire.sequence })),

@@ -26,9 +26,6 @@ const reminderPrefix = 'reminder:';
 export interface ReminderPlanOptions {
   // the zone v1 read a schedule of the owner's in, or null when v1 had none
   readonly ownerZone: string | null;
-
-  // now, which a snoozed time must be later than
-  readonly nowMs: number;
 }
 
 // Decides what each v1 reminder becomes, from every v1 fact about it. A reminder imports only when
@@ -55,7 +52,8 @@ export function collectReminderPlan(
 
   const spentKeys = new Set<string>();
   const usedHashes = new Set<string>();
-  const repeatedIDs = new Set<string>();
+  const repeatingIDs = new Set<string>();
+  const madeOnceIDs = new Set<string>();
 
   if (source.movesCount > 0) {
     refusals.push({
@@ -103,8 +101,10 @@ export function collectReminderPlan(
       spentKeys.add(buildSourceKey(row.reminder_id, when.at));
     }
 
-    if (pickOnceSince(records, row.reminder_id) !== 0) {
-      repeatedIDs.add(row.reminder_id);
+    if (picked.reminder.occurrence.kind === 'repeating') {
+      repeatingIDs.add(row.reminder_id);
+    } else if (pickOnceSince(records, row.reminder_id) !== 0) {
+      madeOnceIDs.add(row.reminder_id);
     }
   }
 
@@ -119,7 +119,7 @@ export function collectReminderPlan(
     }
   }
 
-  const triggers = collectTriggerExclusions(source, { rows, spentKeys, repeatedIDs });
+  const triggers = collectTriggerExclusions(source, { rows, spentKeys, repeatingIDs, madeOnceIDs });
 
   refusals.push(...triggers.refusals);
 
@@ -237,7 +237,6 @@ function pickReminder(facts: ReminderFacts): Picked {
           ...facts,
           trigger: trigger.trigger,
           ownerZone: facts.options.ownerZone,
-          nowMs: facts.options.nowMs,
           label,
         })
       : pickOneTime(facts, trigger.dueAtMs, label);

@@ -83,7 +83,7 @@ test('it accounts for every reminder row of each claimed table, and leaves task 
   };
 
   expect(
-    collectReminderAccounts(source, collectReminderPlan(source, { ownerZone: 'UTC', nowMs: 0 })),
+    collectReminderAccounts(source, collectReminderPlan(source, { ownerZone: 'UTC' })),
   ).toStrictEqual({
     reminders: { kind: 'rows', imported: 4, skipped: 0, pending: 0, unrepresentable: 0 },
     reminder_versions: { kind: 'rows', imported: 4, skipped: 1, pending: 0, unrepresentable: 0 },
@@ -108,7 +108,7 @@ test('it counts a left-out reminder and its version as skipped, never as importe
   ]);
 
   expect(
-    collectReminderAccounts(source, collectReminderPlan(source, { ownerZone: 'UTC', nowMs: 0 })),
+    collectReminderAccounts(source, collectReminderPlan(source, { ownerZone: 'UTC' })),
   ).toStrictEqual({
     reminders: { kind: 'rows', imported: 0, skipped: 1, pending: 0, unrepresentable: 0 },
     reminder_versions: { kind: 'rows', imported: 0, skipped: 1, pending: 0, unrepresentable: 0 },

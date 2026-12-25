@@ -18,7 +18,7 @@ test('it imports an armed one-time reminder as pending at its original due time'
     },
   ]);
 
-  expect(collectReminderPlan(source, { ownerZone: 'UTC', nowMs: 0 })).toStrictEqual({
+  expect(collectReminderPlan(source, { ownerZone: 'UTC' })).toStrictEqual({
     reminders: [
       {
         reminderID: '00000000-0000-4000-8000-000000000001',
@@ -63,7 +63,7 @@ test('it keeps the original due time of a reminder that was overdue when v1 stop
     { headAtMs: Date.parse('2026-12-16T12:00:00.000Z') },
   );
 
-  expect(collectReminderPlan(source, { ownerZone: 'UTC', nowMs: 0 }).reminders).toStrictEqual([
+  expect(collectReminderPlan(source, { ownerZone: 'UTC' }).reminders).toStrictEqual([
     expect.objectContaining({
       content: {
         name: 'Call the vet',
@@ -89,7 +89,7 @@ test('it imports a fired one-time reminder as delivered at its v1 fire time', ()
     },
   ]);
 
-  expect(collectReminderPlan(source, { ownerZone: 'UTC', nowMs: 0 })).toStrictEqual({
+  expect(collectReminderPlan(source, { ownerZone: 'UTC' })).toStrictEqual({
     reminders: [
       expect.objectContaining({
         content: {
@@ -149,7 +149,7 @@ test.each([
     },
   ]);
 
-  expect(collectReminderPlan(source, { ownerZone: 'UTC', nowMs: 0 }).reminders).toStrictEqual([
+  expect(collectReminderPlan(source, { ownerZone: 'UTC' }).reminders).toStrictEqual([
     expect.objectContaining({ occurrence }),
   ]);
 });
@@ -173,7 +173,7 @@ test('it refuses a reminder whose row says active while v1 holds its fire key', 
 
   const source = { ...fired, reminders: [{ ...row, state: 'active', fired_at: null }] };
 
-  expect(collectReminderPlan(source, { ownerZone: 'UTC', nowMs: 0 }).refusals).toStrictEqual([
+  expect(collectReminderPlan(source, { ownerZone: 'UTC' }).refusals).toStrictEqual([
     { code: 'reminder-state-inconsistent', detail: expect.stringContaining('aa5') },
   ]);
 });
@@ -192,7 +192,7 @@ test('it refuses a reminder whose row says fired while v1 holds no fire key', ()
   ]);
 
   expect(
-    collectReminderPlan({ ...fired, sourceKeys: [] }, { ownerZone: 'UTC', nowMs: 0 }).refusals,
+    collectReminderPlan({ ...fired, sourceKeys: [] }, { ownerZone: 'UTC' }).refusals,
   ).toStrictEqual([
     { code: 'reminder-state-inconsistent', detail: expect.stringContaining('aa6') },
   ]);
@@ -217,7 +217,7 @@ test('it refuses an active reminder whose trigger v1 no longer arms', () => {
 
   const source = { ...pending, definitions: [{ ...definition, definition_hash: null }] };
 
-  expect(collectReminderPlan(source, { ownerZone: 'UTC', nowMs: 0 }).refusals).toStrictEqual([
+  expect(collectReminderPlan(source, { ownerZone: 'UTC' }).refusals).toStrictEqual([
     { code: 'reminder-state-inconsistent', detail: expect.stringContaining('not armed') },
   ]);
 });
@@ -236,7 +236,7 @@ test('it refuses a reminder.set record that has no reminders row', () => {
   ]);
 
   expect(
-    collectReminderPlan({ ...pending, reminders: [] }, { ownerZone: 'UTC', nowMs: 0 }).refusals,
+    collectReminderPlan({ ...pending, reminders: [] }, { ownerZone: 'UTC' }).refusals,
   ).toStrictEqual([
     { code: 'reminder-state-inconsistent', detail: expect.stringContaining('no reminders row') },
     {
@@ -275,7 +275,7 @@ test('it refuses a reminder whose row lags its newest reminder.updated record', 
   expect(
     collectReminderPlan(
       { ...pending, records: [...pending.records, updated] },
-      { ownerZone: 'UTC', nowMs: 0 },
+      { ownerZone: 'UTC' },
     ).refusals,
   ).toStrictEqual([
     {
@@ -340,7 +340,7 @@ test('it imports the version and due time of the newest reminder.updated record'
     definitions: [{ ...definition, definition_hash: hash, trigger }],
   };
 
-  expect(collectReminderPlan(source, { ownerZone: 'UTC', nowMs: 0 }).reminders).toStrictEqual([
+  expect(collectReminderPlan(source, { ownerZone: 'UTC' }).reminders).toStrictEqual([
     expect.objectContaining({
       content: {
         name: 'Bins out early',
@@ -377,10 +377,7 @@ test('it carries a repeating reminder over with its schedule, its last 3 times a
     },
   ]);
 
-  const plan = collectReminderPlan(source, {
-    ownerZone: 'UTC',
-    nowMs: Date.parse('2026-12-14T10:00:00.000Z'),
-  });
+  const plan = collectReminderPlan(source, { ownerZone: 'UTC' });
 
   expect(plan).toStrictEqual({
     reminders: [
@@ -450,42 +447,10 @@ test('it drops a hold on a time that v1 has handled since', () => {
     },
   ]);
 
-  const plan = collectReminderPlan(source, {
-    ownerZone: 'UTC',
-    nowMs: Date.parse('2026-12-20T00:00:00.000Z'),
-  });
+  const plan = collectReminderPlan(source, { ownerZone: 'UTC' });
 
   expect(plan.reminders.map((reminder) => reminder.occurrence)).toStrictEqual([
     { kind: 'repeating', afterMs: Date.parse('2026-12-13T09:00:00.000Z'), hold: null, fires: [] },
-  ]);
-});
-
-test('it refuses a repeating reminder whose snooze ended after v1 stopped, and says to let it come', () => {
-  const source = buildV1RepeatSource([
-    {
-      reminderID: '00000000-0000-4000-8000-0000000000d3',
-      shortID: 'rp3',
-      name: 'Ferns',
-      note: 'Water the ferns',
-      schedule: { repeat: { frequency: 'daily', at: ['09:00'] }, zone: 'owner', catchUp: 'once' },
-      setAtMs: Date.parse('2026-12-10T00:00:00.000Z'),
-      firedAt: [],
-      after: '2026-12-13T09:00:00.000Z',
-      hold: { slot: '2026-12-14T09:00:00.000Z', until: '2026-12-14T15:00:00.000Z' },
-    },
-  ]);
-
-  const plan = collectReminderPlan(source, {
-    ownerZone: 'UTC',
-    nowMs: Date.parse('2026-12-14T15:00:00.000Z'),
-  });
-
-  expect(plan.refusals).toStrictEqual([
-    {
-      code: 'reminder-snooze-ended',
-      detail:
-        'reminder rp3 (00000000-0000-4000-8000-0000000000d3) was snoozed until 2026-12-14T15:00:00.000Z, which passed after v1 stopped. Start v1 and let the reminder come, then stop v1, take a new fingerprint and import again.',
-    },
   ]);
 });
 
@@ -542,7 +507,7 @@ test.each([
     ]),
   );
 
-  expect(collectReminderPlan(source, { ownerZone: 'UTC', nowMs: 0 }).refusals).toStrictEqual([
+  expect(collectReminderPlan(source, { ownerZone: 'UTC' }).refusals).toStrictEqual([
     { code: row.code, detail: expect.stringContaining('rp4') },
   ]);
 });
@@ -567,7 +532,7 @@ test('it leaves out a repeating reminder that v1 cancelled', () => {
     reminders: base.reminders.map((row) => Object.assign(row, { state: 'cancelled' })),
   };
 
-  const plan = collectReminderPlan(source, { ownerZone: 'UTC', nowMs: 0 });
+  const plan = collectReminderPlan(source, { ownerZone: 'UTC' });
 
   expect({
     reminders: plan.reminders,
@@ -638,16 +603,25 @@ test('it takes a reminder that repeated and then was made to come once as pendin
     ),
   };
 
-  const plan = collectReminderPlan(source, { ownerZone: 'UTC', nowMs: 0 });
+  const plan = collectReminderPlan(source, { ownerZone: 'UTC' });
 
   expect({
     refusals: plan.refusals,
     when: plan.reminders.map((reminder) => reminder.content.when),
     occurrences: plan.reminders.map((reminder) => reminder.occurrence.kind),
+    keys: plan.excluded.filter((entry) => entry.table === 'trigger_keys'),
   }).toStrictEqual({
     refusals: [],
     when: [{ at: Date.parse('2027-01-02T09:00:00.000Z') }],
     occurrences: ['pending'],
+    keys: [
+      {
+        table: 'trigger_keys',
+        reason:
+          'the fire key of an imported one-time reminder from when it still repeated; its records stay in imported history',
+        rows: 1,
+      },
+    ],
   });
 });
 
@@ -670,7 +644,7 @@ test('it refuses a reminder whose v1 origin names no setter, before any guess at
 
   const unknownOrigin = { ...source, reminders: [{ ...row, origin: 'garden' }] };
 
-  expect(collectReminderPlan(unknownOrigin, { ownerZone: 'UTC', nowMs: 0 })).toMatchObject({
+  expect(collectReminderPlan(unknownOrigin, { ownerZone: 'UTC' })).toMatchObject({
     reminders: [],
     refusals: [
       { code: 'reminder-state-inconsistent', detail: expect.stringContaining('"garden"') },
@@ -692,7 +666,7 @@ test('it refuses a pending reminder whose text v1 no longer stores', () => {
   ]);
 
   expect(
-    collectReminderPlan({ ...pending, versions: [] }, { ownerZone: 'UTC', nowMs: 0 }).refusals,
+    collectReminderPlan({ ...pending, versions: [] }, { ownerZone: 'UTC' }).refusals,
   ).toStrictEqual([{ code: 'reminder-text-missing', detail: expect.stringContaining('ab2') }]);
 });
 
@@ -700,7 +674,6 @@ test('it refuses reminder moves that v1 has not finished', () => {
   expect(
     collectReminderPlan(buildV1ReminderSource([], { movesCount: 2 }), {
       ownerZone: 'UTC',
-      nowMs: 0,
     }).refusals,
   ).toStrictEqual([
     { code: 'reminder-moves-pending', detail: expect.stringContaining('Start v1 once') },
@@ -760,7 +733,7 @@ test('it refuses an armed conversation wake, counts a withdrawn one, other keys 
     sourcesCount: 1,
   });
 
-  expect(collectReminderPlan(source, { ownerZone: 'UTC', nowMs: 0 })).toStrictEqual({
+  expect(collectReminderPlan(source, { ownerZone: 'UTC' })).toStrictEqual({
     reminders: [],
     refusals: [{ code: 'trigger-unsupported', detail: expect.stringContaining('weekly-review') }],
     excluded: [
@@ -802,7 +775,7 @@ test('it refuses a record whose payload lacks the fields v1 writes', () => {
     ],
   });
 
-  expect(collectReminderPlan(source, { ownerZone: 'UTC', nowMs: 0 }).refusals).toStrictEqual([
+  expect(collectReminderPlan(source, { ownerZone: 'UTC' }).refusals).toStrictEqual([
     {
       code: 'reminder-state-inconsistent',
       detail: 'record 1 (trigger.fired) lacks its trigger fields',
@@ -823,7 +796,7 @@ test('it refuses a one-time reminder whose instant does not parse', () => {
     },
   ]);
 
-  expect(collectReminderPlan(pending, { ownerZone: 'UTC', nowMs: 0 }).refusals).toStrictEqual([
+  expect(collectReminderPlan(pending, { ownerZone: 'UTC' }).refusals).toStrictEqual([
     {
       code: 'reminder-state-inconsistent',
       detail: expect.stringContaining('neither a one-time instant'),
@@ -844,7 +817,7 @@ test('it refuses a pending reminder whose name and note are blank', () => {
     },
   ]);
 
-  expect(collectReminderPlan(pending, { ownerZone: 'UTC', nowMs: 0 }).refusals).toStrictEqual([
+  expect(collectReminderPlan(pending, { ownerZone: 'UTC' }).refusals).toStrictEqual([
     { code: 'reminder-text-blank', detail: expect.stringContaining('ab4') },
   ]);
 });
@@ -862,7 +835,7 @@ test('it leaves out a cancelled reminder whose name and note are blank', () => {
     },
   ]);
 
-  expect(collectReminderPlan(cancelled, { ownerZone: 'UTC', nowMs: 0 })).toStrictEqual({
+  expect(collectReminderPlan(cancelled, { ownerZone: 'UTC' })).toStrictEqual({
     reminders: [],
     refusals: [],
     excluded: [
@@ -1136,7 +1109,7 @@ test.each([
     ]),
   );
 
-  expect(collectReminderPlan(source, { ownerZone: 'UTC', nowMs: 0 }).refusals).toStrictEqual([
+  expect(collectReminderPlan(source, { ownerZone: 'UTC' }).refusals).toStrictEqual([
     { code: row.code, detail: expect.stringContaining('ac1') },
   ]);
 });
@@ -1154,7 +1127,7 @@ test('it refuses a one-time reminder due at or before the epoch', () => {
     },
   ]);
 
-  expect(collectReminderPlan(source, { ownerZone: 'UTC', nowMs: 0 }).refusals).toStrictEqual([
+  expect(collectReminderPlan(source, { ownerZone: 'UTC' }).refusals).toStrictEqual([
     { code: 'reminder-state-inconsistent', detail: expect.stringContaining('ac2') },
   ]);
 });
@@ -1195,7 +1168,7 @@ test.each([
     },
   ]);
 
-  expect(collectReminderPlan(source, { ownerZone: 'UTC', nowMs: 0 })).toStrictEqual({
+  expect(collectReminderPlan(source, { ownerZone: 'UTC' })).toStrictEqual({
     reminders: [],
     refusals: [{ code: 'reminder-state-inconsistent', detail: expect.stringContaining('ac3') }],
     excluded: expect.any(Array),

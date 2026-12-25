@@ -12,8 +12,11 @@ interface ReminderFacts {
   // the fire key of each imported one-time reminder that is spent
   readonly spentKeys: ReadonlySet<string>;
 
-  // the imported reminders that repeat, or did before they were made to come once
-  readonly repeatedIDs: ReadonlySet<string>;
+  // the imported reminders that repeat
+  readonly repeatingIDs: ReadonlySet<string>;
+
+  // the imported one-time reminders that repeated before
+  readonly madeOnceIDs: ReadonlySet<string>;
 }
 
 // Decides the reminder importer's share of v1's trigger tables. The tasks importer accounts for
@@ -120,11 +123,16 @@ function pickKeyReason(key: string, reminders: ReminderFacts): string {
   const dedupeKey = key.slice(key.indexOf('\n') + 1);
   const definitionID = pickKeyDefinitionID(key);
 
-  if (
-    definitionID.startsWith(reminderPrefix) &&
-    reminders.repeatedIDs.has(definitionID.slice(reminderPrefix.length))
-  ) {
+  const reminderID = definitionID.startsWith(reminderPrefix)
+    ? definitionID.slice(reminderPrefix.length)
+    : '';
+
+  if (reminders.repeatingIDs.has(reminderID)) {
     return 'the fire key of an imported repeating reminder, which goes on from the last time v1 handled';
+  }
+
+  if (reminders.madeOnceIDs.has(reminderID)) {
+    return 'the fire key of an imported one-time reminder from when it still repeated; its records stay in imported history';
   }
 
   return dedupeKey.startsWith(reminderPrefix)

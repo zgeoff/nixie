@@ -11,11 +11,20 @@ type RepeatingReminder = Omit<ImportedReminder, 'occurrence'> & {
   readonly occurrence: RepeatingOccurrence;
 };
 
+interface RepeatingPorts {
+  readonly carryAfterMs: (afterMs: number | null) => void;
+  readonly readNowMs: () => number;
+}
+
+// How long after now a snooze that has ended moves its time, so the time is still to come when the
+// store takes the snooze.
+const ENDED_SNOOZE_DELAY_MS = 60_000;
+
 // Sets the timer of an imported reminder that repeats, counting from the last time v1 handled, then
 // skips each time that v1 skipped ahead and moves the time that a snooze holds.
 export async function writeRepeating(
   session: ConversionSession,
-  carryAfterMs: (afterMs: number | null) => void,
+  ports: RepeatingPorts,
   reminder: RepeatingReminder,
 ): Promise<RepeatingWritten> {
   const afterMs = reminder.occurrence.afterMs;
@@ -23,23 +32,23 @@ export async function writeRepeating(
   const reminderID = reminder.reminderID;
   const when = toStoredContent(reminder.content)['when'];
 
-  carryAfterMs(afterMs);
+  ports.carryAfterMs(afterMs);
 
   let result: ConversionResult;
 
   try {
     result = await session.act('owner', 'reminders.edit', { reminderID, when });
   } finally {
-    carryAfterMs(null);
+    ports.carryAfterMs(null);
   }
 
-  let nextAtMs = pickNextAtMs(result);
+  let [nextAtMs, followingAtMs] = collectNextAtMs(result);
 
   // The timers count from now at the latest, so a skipped time that is still to come is skipped again.
-  while (nextAtMs !== null && nextAtMs <= afterMs) {
+  while (nextAtMs !== undefined && nextAtMs <= afterMs) {
     result = await session.act('owner', 'reminders.skip', { reminderID });
 
-    nextAtMs = pickNextAtMs(result);
+    [nextAtMs, followingAtMs] = collectNextAtMs(result);
   }
 
   if (result.kind === 'done' && hold !== null) {
@@ -52,7 +61,17 @@ export async function writeRepeating(
       };
     }
 
-    result = await session.act('owner', 'reminders.snooze', { reminderID, untilMs: hold.untilMs });
+    const soonestMs = ports.readNowMs() + ENDED_SNOOZE_DELAY_MS;
+
+    // The time after the snoozed one has come too, and takes its place.
+    if (hold.untilMs < soonestMs && followingAtMs !== undefined && followingAtMs <= soonestMs) {
+      return { kind: 'written' };
+    }
+
+    result = await session.act('owner', 'reminders.snooze', {
+      reminderID,
+      untilMs: Math.max(hold.untilMs, soonestMs),
+    });
   }
 
   if (result.kind === 'done') {
@@ -68,10 +87,10 @@ export async function writeRepeating(
   };
 }
 
-// The first of the times that an act on the reminder returns, or null when it was not done.
-function pickNextAtMs(result: ConversionResult): number | null {
+// The next times that an act on the reminder returns, or none when it was not done.
+function collectNextAtMs(result: ConversionResult): readonly number[] {
   const next = result.kind === 'done' && isRecord(result.value) ? result.value['next'] : null;
-  const first: unknown = Array.isArray(next) ? next[0] : null;
+  const times: readonly unknown[] = Array.isArray(next) ? next : [];
 
-  return typeof first === 'string' ? Date.parse(first) : null;
+  return times.filter((time) => typeof time === 'string').map((time) => Date.parse(time));
 }

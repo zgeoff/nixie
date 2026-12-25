@@ -327,7 +327,8 @@ events. It then sets the timer as you, so your activity shows these actions for 
    the timers never start later than now.
 3. `reminders.snooze` moves a snoozed time. When the snooze ended after v1 stopped, it moves the
    time to a moment just after the import, so the reminder comes at the first start. Without the
-   snooze, a repeat that is late by more than half its interval is dropped.
+   snooze, a repeat that is late by more than half its interval is dropped. When the repeat's next
+   time after the snoozed one has passed too, that later time takes its place, with no snooze.
 
 The `reminders` journey of `bun verify` proves it on the real screens. Its scripted reply takes a
 name and a note, with minutes or a schedule. Set a weekly reminder, see it on the page, move the

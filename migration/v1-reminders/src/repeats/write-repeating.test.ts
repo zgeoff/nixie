@@ -181,6 +181,18 @@ test.each([
     hold: { slot: '2030-03-18T09:00:00.000Z', until: '2030-03-18T15:00:00.000Z' },
     next: '2030-03-18T15:00:00.000Z',
   },
+  {
+    name: 'a snooze that ended after v1 stopped as a time just after the import',
+    after: '2030-03-16T09:00:00.000Z',
+    hold: { slot: '2030-03-17T09:00:00.000Z', until: '2030-03-17T15:00:00.000Z' },
+    next: '2030-03-17T17:47:40.000Z',
+  },
+  {
+    name: 'an ended snooze whose following time has come too as the time it moved',
+    after: '2030-03-15T09:00:00.000Z',
+    hold: { slot: '2030-03-16T09:00:00.000Z', until: '2030-03-16T15:00:00.000Z' },
+    next: '2030-03-16T09:00:00.000Z',
+  },
 ])('it brings over $name', async (row) => {
   const ctx = setupTest();
 

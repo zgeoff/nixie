@@ -25,7 +25,7 @@ export interface V1RemindersOptions {
   // The zone v1 read a schedule of the owner's in, or null when v1 had none.
   readonly ownerZone: string | null;
 
-  // Now, which a snoozed time must be later than.
+  // Now, which a snooze that has ended moves to just after.
   readonly readNowMs: () => number;
 
   // Called with the time that the repeating reminder set next counts from, just before the act, and
@@ -37,25 +37,15 @@ export interface V1RemindersOptions {
 // events, and sets the timer of one that repeats through the feature's own operations, so nothing in
 // the runtime knows v1 existed.
 export function v1Reminders(options: V1RemindersOptions): FeatureImporter {
-  // One import reads the time once, so a snooze that ends while it runs can't change its plan.
-  let nowMs: number | null = null;
-
-  const readNowMs = () => {
-    nowMs ??= options.readNowMs();
-
-    return nowMs;
-  };
-
-  const steady = { ...options, readNowMs };
-  const readPlan = (source: V1Source) => readReminderPlan(source, steady);
+  const readPlan = (source: V1Source) => readReminderPlan(source, options);
 
   return {
     name: 'reminders',
     tables: [...claimedTables],
     check: (source) => Promise.resolve(readPlan(source).refusals),
     historyReferences: (source) => Promise.resolve(buildHistoryCopies(readPlan(source).reminders)),
-    run: (source, target) => writeReminderImport(source, target, steady),
-    convert: (source, session) => convertRepeating(readPlan(source), session, steady),
+    run: (source, target) => writeReminderImport(source, target, options),
+    convert: (source, session) => convertRepeating(readPlan(source), session, options),
     verify: (source, target) => readMismatches(readPlan(source), target),
   };
 }
@@ -87,7 +77,7 @@ function readReminderPlan(source: V1Source, options: V1RemindersOptions): Remind
     };
   }
 
-  return collectReminderPlan(data, { ownerZone: options.ownerZone, nowMs: options.readNowMs() });
+  return collectReminderPlan(data, { ownerZone: options.ownerZone });
 }
 
 async function writeReminderImport(
@@ -96,11 +86,7 @@ async function writeReminderImport(
   options: V1RemindersOptions,
 ) {
   const data = readV1ReminderSource(source);
-
-  const plan = collectReminderPlan(data, {
-    ownerZone: options.ownerZone,
-    nowMs: options.readNowMs(),
-  });
+  const plan = collectReminderPlan(data, { ownerZone: options.ownerZone });
 
   if (plan.refusals.length > 0) {
     throw new Error(
@@ -149,7 +135,7 @@ async function convertRepeating(
     if (reminder.occurrence.kind === 'repeating') {
       const what = `v1 reminder ${reminder.shortID}`;
 
-      const written = await writeRepeating(session, options.carryAfterMs, {
+      const written = await writeRepeating(session, options, {
         ...reminder,
         occurrence: reminder.occurrence,
       });
