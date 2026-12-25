@@ -62,6 +62,7 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
       source: options.isOff === true ? null : source,
       clock: { now: () => time.readNow(), sleep: () => Promise.resolve() },
       listKeptFiles: () => Promise.resolve(pair.keptFiles),
+      readZone: () => Promise.resolve('Pacific/Auckland'),
     };
 
     return { backups: createBackups(parts), shed: buildShed() };
