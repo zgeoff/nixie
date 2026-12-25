@@ -8,7 +8,7 @@ import type { Migration, Store } from '@heynixie/storage';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createUpgradeCopy } from '../backup/create-upgrade-copy.ts';
-import { openSqliteStore } from '../open-sqlite-store.ts';
+import { openInlineStore } from './open-inline-store.ts';
 import { throwHookFailure } from './throw-hook-failure.ts';
 
 export interface BarnPlan {
@@ -46,13 +46,9 @@ export const BARN_ROOT_KEY = Uint8Array.from({ length: 32 }, (_, index) => index
 export async function startBarnHost(plan: BarnPlan) {
   const isNew = !existsSync(plan.path);
 
-  const opened = await openSqliteStore(plan.path, {
-    log: throwHookFailure,
-  });
+  const opened = await openInlineStore(plan.path, { log: throwHookFailure });
 
-  invariant(opened.kind === 'opened', `the store did not open: ${opened.kind}`);
-
-  const store = plan.wrap?.(opened.store) ?? opened.store;
+  const store = plan.wrap?.(opened) ?? opened;
   const clock = buildStillClock(plan.atMs);
 
   const ids = {
@@ -86,11 +82,11 @@ export async function startBarnHost(plan: BarnPlan) {
   const capability = capabilityAllExcept(host, { features: [barn] }, owner, []);
 
   return {
-    store: opened.store,
+    store: opened,
     capability,
     stop: () => host.stop({ graceMs: 0 }),
     readWrappedKeys: () =>
-      opened.store.withReadTransaction(async (tx) => {
+      opened.withReadTransaction(async (tx) => {
         const rows = await EVENTS_OWNER.toTables(tx)
           .selectFrom('events_keys')
           .select('wrapped')
@@ -99,7 +95,7 @@ export async function startBarnHost(plan: BarnPlan) {
         return rows.map((row) => row.wrapped);
       }),
     readLastForgetSeq: () =>
-      opened.store.withReadTransaction(async (tx) => {
+      opened.withReadTransaction(async (tx) => {
         const row = await EVENTS_OWNER.toTables(tx)
           .selectFrom('events_last_forget')
           .select('seq')
@@ -108,7 +104,7 @@ export async function startBarnHost(plan: BarnPlan) {
         return row?.seq ?? 0;
       }),
     readHeadSeq: () =>
-      opened.store.withReadTransaction(async (tx) => {
+      opened.withReadTransaction(async (tx) => {
         const row = await EVENTS_OWNER.toTables(tx)
           .selectFrom('events_log')
           .select((eb) => eb.fn.max('seq').as('headSeq'))

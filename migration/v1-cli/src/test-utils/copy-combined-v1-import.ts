@@ -43,6 +43,7 @@ interface CombinedV1Fixture {
   readonly startsAtMs: number;
   readonly ownerZone: string;
   readonly limits: { readonly turns: number; readonly dollars: number };
+  readonly hopLimit: number;
   readonly rules: readonly Readonly<{ id: string } & Record<string, unknown>>[];
   readonly budgets: readonly V1BudgetRow[];
   readonly reminders: readonly {
@@ -297,6 +298,9 @@ async function writeCombinedImport(
       'mcp:',
       '  servers:',
       ...fixture.servers.map((server) => `    ${server.name}: { description: ${server.about} }`),
+      'tasks:',
+      '  messaging:',
+      `    hopLimit: ${fixture.hopLimit}`,
       '',
     ].join('\n'),
   );
@@ -344,6 +348,7 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
     startsAtMs,
     ownerZone: 'Australia/Sydney',
     limits: { turns: 40, dollars: 2 },
+    hopLimit: 8,
     rules: [
       { id: 'no-revoke', outcome: 'deny', tools: ['devices.revoke'] },
       { id: 'no-memory-writes', outcome: 'deny', effects: ['memory_write'] },

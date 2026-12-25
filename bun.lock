@@ -1279,6 +1279,7 @@
         "zod": "catalog:",
       },
       "devDependencies": {
+        "@heynixie/events": "workspace:*",
         "@heynixie/storage": "workspace:*",
       },
     },

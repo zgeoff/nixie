@@ -1,0 +1,76 @@
+import type { AnyRoute } from '@tanstack/react-router';
+import { createRoute, useParams, useSearch } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import invariant from 'tiny-invariant';
+import type { WebModule } from '../../system/modules/types.ts';
+import { buildMessageSend } from '../../system/unsent/build-message-send.ts';
+import { TASK_READS, TASK_SUBJECT_TYPE, THREAD_READS } from './constants.ts';
+import { describeTaskFile } from './describe-task-file.ts';
+import { describeTaskForget } from './describe-task-forget.ts';
+import { describeTaskThread } from './describe-task-thread.ts';
+import { EndedRunsPage } from './ended-runs-page.tsx';
+import { nameTaskSubject } from './name-task-subject.ts';
+import { RestoredTasks } from './restored-tasks.tsx';
+import { TaskPage } from './task-page.tsx';
+import { TasksPage } from './tasks-page.tsx';
+import { useTaskNotices } from './use-task-notices.tsx';
+
+// The distribution also watches each feature that a task can wait for.
+const WATCHES: NonNullable<WebModule<'tasks'>['watches']> = [
+  {
+    eventKindPrefix: 'tasks.',
+    operations: [...TASK_READS, ...THREAD_READS, 'tasks.read-wake-limit'],
+  },
+
+  // a pause holds a task, and a skip or a postpone moves its next time
+  { eventKindPrefix: 'kernel.held', operations: TASK_READS },
+  { eventKindPrefix: 'kernel.released', operations: TASK_READS },
+  { eventKindPrefix: 'kernel.question-', operations: TASK_READS },
+
+  // a task's turn begins, uses tools and ends
+  { eventKindPrefix: 'agent.', operations: [...TASK_READS, ...THREAD_READS] },
+
+  // your message to the conversation also moves the next time of a task that waits for quiet
+  { eventKindPrefix: 'threads.', operations: [...TASK_READS, ...THREAD_READS] },
+];
+
+export const tasksModule: WebModule<'tasks'> = {
+  name: 'tasks',
+  nav: [{ label: 'Tasks', to: '/tasks' }],
+  needs: ['tasks.list'],
+  routes: (root: AnyRoute) => [
+    createRoute({ getParentRoute: () => root, path: '/tasks', component: TasksPage }),
+    createRoute({ getParentRoute: () => root, path: '/tasks/ended', component: EndedRunsPage }),
+    createRoute({ getParentRoute: () => root, path: '/tasks/$taskID', component: TaskRoute }),
+  ],
+  watches: WATCHES,
+  erasingOperations: ['tasks.forget'],
+  sends: [
+    buildMessageSend('tasks.post', (message) => ({
+      to: message.about?.id ?? '',
+      text: message.text,
+      zone: message.zone,
+    })),
+  ],
+  describeFile: describeTaskFile,
+  describeThread: describeTaskThread,
+  subjects: { types: [TASK_SUBJECT_TYPE], name: nameTaskSubject },
+  ruleSubject: TASK_SUBJECT_TYPE,
+  forgets: (subject) => ({ operation: 'tasks.forget', input: { taskID: subject.id } }),
+  describeForget: describeTaskForget,
+  useTimelineNotes: useTaskNotices,
+  Notice: RestoredTasks,
+};
+
+function TaskRoute(): ReactNode {
+  const params: Record<string, string | undefined> = useParams({ strict: false });
+  const taskID = params['taskID'];
+  const search: Record<string, unknown> = useSearch({ strict: false });
+  const thread = search['thread'];
+
+  invariant(taskID !== undefined, 'the task route names a task');
+
+  return (
+    <TaskPage key={taskID} taskID={taskID} threadID={typeof thread === 'string' ? thread : null} />
+  );
+}

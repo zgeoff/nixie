@@ -94,12 +94,6 @@ async function describeAction(
     );
   }
 
-  if (result.isPrivate === true) {
-    return buildDescription(
-      'The result of this run is private, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. To take those too, choose Keep, press Show private, and then forget it.',
-    );
-  }
-
   return buildDescription(
     'The result of this run is gone already, so nixie forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a long output. If the run wrote a file, forget that file on the Files page to take those too.',
   );
