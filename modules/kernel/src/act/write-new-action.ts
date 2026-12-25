@@ -7,6 +7,7 @@ import { applyAction } from './apply-action.ts';
 import { buildStoredInput } from './build-stored-input.ts';
 import { ACTION_STARTED, CUT_OFF_REASON, FORGOTTEN_REASON } from './constants.ts';
 import type { CauseRun } from './create-cause-grants.ts';
+import { hasForgottenRead } from './has-forgotten-read.ts';
 import { judgeAction } from './judge-action.ts';
 import { pickUnforgottenRuling } from './pick-unforgotten-ruling.ts';
 import { readImpact } from './read-impact.ts';
@@ -165,7 +166,8 @@ export async function writeStarted(
   });
 
   if (action.ruled !== null) {
-    const ruled = pickUnforgottenRuling(action.ruled, action.run.erased);
+    const isForgotten = hasForgottenRead(action.ruled.cardContacts.reads, action.run.erased);
+    const ruled = pickUnforgottenRuling(action.ruled, isForgotten);
 
     await writeRuled(ktx, {
       actionID,

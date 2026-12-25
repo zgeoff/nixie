@@ -11,9 +11,7 @@ test('it keeps a ruling whole when the forget erased nothing that it copied', ()
     },
   } as const;
 
-  expect(pickUnforgottenRuling(ruled, [{ type: 'harbour.pier', id: 'pier-2' }])).toStrictEqual(
-    ruled,
-  );
+  expect(pickUnforgottenRuling(ruled, false)).toStrictEqual(ruled);
 });
 
 test('it keeps the verdict and the credits alone when the forget erased what the ruling copied', () => {
@@ -28,7 +26,7 @@ test('it keeps the verdict and the credits alone when the forget erased what the
     },
   } as const;
 
-  expect(pickUnforgottenRuling(ruled, [{ type: 'harbour.pier', id: 'pier-1' }])).toStrictEqual({
+  expect(pickUnforgottenRuling(ruled, true)).toStrictEqual({
     ruling: {
       kind: 'allow',
       reason: { text: 'The reason for this ruling was forgotten.', credits },

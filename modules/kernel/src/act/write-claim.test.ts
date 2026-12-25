@@ -18,8 +18,21 @@ async function setupTest() {
     prepares: 0,
   };
 
-  // What the tide rule says of each new dredge or tow. It allows an answer and an attempt.
-  const rule: { says: Ruling['kind']; onAsked: () => void } = { says: 'allow', onAsked: () => {} };
+  // What the tide rule says of each new dredge, survey or tow, then of each check of its answer in
+  // turn. It allows any other answer, and each attempt.
+  const rule: {
+    says: Ruling['kind'];
+    answers: ('allow' | 'deny')[];
+    canRetry: boolean;
+    onAsked: () => void;
+    onAnswerAsked: () => void;
+  } = {
+    says: 'allow',
+    answers: [],
+    canRetry: false,
+    onAsked: () => {},
+    onAnswerAsked: () => {},
+  };
 
   const beginPrepare = (signal: AbortSignal): Promise<void> => {
     outside.prepares += 1;
@@ -88,6 +101,29 @@ async function setupTest() {
       apply: () => Promise.resolve(done(null)),
     });
 
+    // Contacts the site of the pier and the buoy its input names, with no prepare.
+    const survey = kit.operation({
+      description: 'Surveys the water between a pier and a buoy.',
+      input: z.object({ eventID: z.string(), buoy: z.string() }),
+      output: z.null(),
+      impact: async (input, tx) => {
+        const read = await tx.readPayload(input.eventID);
+
+        return {
+          changesData: true,
+          undoable: true,
+          destinations: [],
+          widensAccess: false,
+          contacts: [
+            input.buoy,
+            ...(read.kind === 'present' ? [z.string().parse(read.payload['site'])] : []),
+          ],
+        };
+      },
+      describe: () => ({ sentence: 'Survey the harbour.', fields: [] }),
+      apply: () => Promise.resolve(done(null)),
+    });
+
     const tow = kit.operation({
       description: 'Asks a tug to tow a boat.',
       input: z.object({}),
@@ -113,7 +149,12 @@ async function setupTest() {
     });
 
     return kit.feature({
-      operations: { 'harbour.build': build, 'harbour.dredge': dredge, 'harbour.tow': tow },
+      operations: {
+        'harbour.build': build,
+        'harbour.dredge': dredge,
+        'harbour.survey': survey,
+        'harbour.tow': tow,
+      },
 
       // A feature may append only a kind that something reads.
       inMemory: [
@@ -133,19 +174,26 @@ async function setupTest() {
   const testHost = await startTestHost({
     features: [harbour],
     policy: (_wired, input) => {
-      if (input.operation === 'harbour.dredge') {
+      const isWork = ['harbour.dredge', 'harbour.survey', 'harbour.tow'].includes(input.operation);
+
+      if (isWork) {
         rule.onAsked();
       }
 
+      if (input.operation === 'kernel.answer') {
+        rule.onAnswerAsked();
+      }
+
+      const answered = input.check.kind === 'answer' ? (rule.answers.shift() ?? 'allow') : 'allow';
+      const kind = isWork && input.check.kind === 'new' ? rule.says : answered;
+
       return Promise.resolve({
-        kind:
-          input.check.kind === 'new' && ['harbour.dredge', 'harbour.tow'].includes(input.operation)
-            ? rule.says
-            : 'allow',
+        kind,
         reason: {
           text: 'the tide rule',
           credits: [{ item: { type: 'harbour.pier', id: 'tide-rule' }, version: 1 }],
         },
+        ...(kind === 'deny' && rule.canRetry ? { canRetry: true } : {}),
       });
     },
   });
@@ -177,6 +225,7 @@ async function setupTest() {
 
       return testHost.write(harbour, (tx) => tx.forget({ type: 'harbour.pier', id }));
     },
+
     stopWork: (id: string) =>
       testHost.write(harbour, (tx) => tx.stopCause({ type: 'harbour.pier', id })),
     writePier: async (site: string) => {
@@ -637,6 +686,132 @@ test('it writes no place back that a forget erased between the ruling on an edit
         'settled failed',
       ],
       row: ['new ask: the tide rule', 'answer allow: The reason for this ruling was forgotten.'],
+    },
+  });
+});
+
+test('it writes no place back that a forget erased between a deny of an edited card and its record', async () => {
+  const ctx = await setupTest();
+  const pier = await ctx.writePier('https://tide.example');
+  const second = await ctx.writePier('https://quay.example');
+
+  ctx.rule.says = 'ask';
+  ctx.rule.answers = ['deny'];
+
+  await ctx.you.act('harbour.dredge', { eventID: pier.eventID, depth: '4 m' });
+
+  const forgotten = ctx.forgetOnceAsked(second.subject.id);
+
+  await ctx.approve([{ path: ['eventID'], value: second.eventID }]);
+
+  await forgotten;
+
+  const texts = await ctx.readRulingTexts();
+  const record = await ctx.readRecord('harbour.dredge');
+
+  expect({ hasSite: texts.includes('quay.example'), record }).toStrictEqual({
+    hasSite: false,
+    record: {
+      log: [
+        'started',
+        'ruled 0 new before-prepare ask',
+        'settled asked',
+        'ruled 1 answer before-prepare deny',
+      ],
+      row: ['new ask: the tide rule', 'answer deny: The reason for this ruling was forgotten.'],
+    },
+  });
+});
+
+test('it writes no place back that a forget erased between a deny at the commit of an approval and its record', async () => {
+  const ctx = await setupTest();
+  const pier = await ctx.writePier('https://tide.example');
+
+  ctx.rule.says = 'ask';
+  ctx.rule.answers = ['allow', 'deny'];
+  ctx.rule.canRetry = true;
+
+  await ctx.you.act('harbour.survey', { eventID: pier.eventID, buoy: 'https://buoy.example' });
+
+  const forgotten = Promise.withResolvers<unknown>();
+
+  // The second check of the answer is the one in its commit.
+  ctx.rule.onAsked = () => {
+    forgotten.resolve(ctx.forgetOnceAsked(pier.subject.id));
+  };
+
+  await ctx.approve();
+
+  await forgotten.promise;
+
+  const texts = await ctx.readRulingTexts();
+  const record = await ctx.readRecord('harbour.survey');
+
+  expect({ hasSite: texts.includes('tide.example'), record }).toStrictEqual({
+    hasSite: false,
+    record: {
+      log: [
+        'started',
+        'ruled 0 new before-prepare ask',
+        'settled asked',
+        'settled withdrawn',
+        'ruled 1 answer commit deny',
+      ],
+      row: [
+        'new ask: The reason for this ruling was forgotten.',
+        'answer deny: The reason for this ruling was forgotten.',
+      ],
+    },
+  });
+});
+
+test('it writes no place of its input back when a forget of the action comes between a deny of its approval and the record', async () => {
+  const ctx = await setupTest();
+  const pier = await ctx.writePier('https://tide.example');
+
+  ctx.rule.says = 'ask';
+  ctx.rule.answers = ['deny'];
+
+  const asked = await ctx.you.act('harbour.survey', {
+    eventID: pier.eventID,
+    buoy: 'https://buoy.example',
+  });
+
+  invariant(asked.kind === 'asked', asked.kind);
+
+  const answering = Promise.withResolvers<undefined>();
+
+  ctx.rule.onAnswerAsked = () => {
+    answering.resolve(undefined);
+  };
+
+  const approving = ctx.approve();
+
+  await answering.promise;
+
+  // The store takes one transaction at a time, in turn, so the forget begun here commits after the
+  // answer read the input and before it records the deny. The withdrawal below shows that it did.
+  await ctx.you.act('kernel.forget', { subject: { type: 'kernel.action', id: asked.actionID } });
+
+  await approving;
+
+  const texts = await ctx.readRulingTexts();
+  const record = await ctx.readRecord('harbour.survey');
+
+  expect({ hasBuoy: texts.includes('buoy.example'), record }).toStrictEqual({
+    hasBuoy: false,
+    record: {
+      log: [
+        'started',
+        'ruled 0 new before-prepare ask',
+        'settled asked',
+        'settled withdrawn',
+        'ruled 1 answer before-prepare deny',
+      ],
+      row: [
+        'new ask: The reason for this ruling was forgotten.',
+        'answer deny: The reason for this ruling was forgotten.',
+      ],
     },
   });
 });
