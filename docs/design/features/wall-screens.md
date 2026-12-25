@@ -329,7 +329,8 @@ interface Manifest {
   alone, so the assistant can save an unfinished page. Publishing also refuses HTML with a link,
   iframe, frame, object or embed tag, and a file, a picture or a package that the page names and
   nixie lacks. nixie keeps what a page needs with each revision, so a publish refuses before it asks
-  you. `preview-widget` lists those in `errors` beside the picture.
+  you. It keeps nothing of what a copied file names, so a publish finds that once you said yes.
+  `preview-widget` lists those in `errors` beside the picture.
 - `private-site` is for a source that is no site on the internet: a private address, a name with no
   dot, or an origin that you listed as one on this machine. nixie refuses it before it asks you, and
   again at each fetch.
