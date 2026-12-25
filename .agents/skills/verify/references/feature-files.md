@@ -16,7 +16,7 @@ keeps, the user's own uploads included.
 - older-files: the page holds 30 files, and loads 30 more when its end scrolls into view or the user
   presses "Show older files".
 - forget: the user forgets a file on the Files page. For a file that a code run wrote, nixie names
-  what goes with it, and forgets the whole code run.
+  what goes with it, and forgets the whole code run. The mark goes with the file.
 
 ## How a user reaches it
 
@@ -79,17 +79,17 @@ bun verify browser press End
 bun verify browser snapshot --until-text 'row-34.csv'
 ```
 
-To forget the code run that wrote a file, find the file's "Forget" on the Files page. Read the code
-runs before and after:
+To forget the code run that wrote a file, find the file's "Forget" on the Files page. Read the
+events of the code run and its file before and after, and see `erased` go from 0 to 1:
 
 ```wringer
-bun verify db query "select run_id from code_runs"
+bun verify db query "select kind, erased from events_log where subject_type in ('code.run', 'files.file')"
 bun verify browser goto /files
 bun verify browser click --role button --name Forget
-bun verify browser snapshot --until-text 'A code run wrote this file'
+bun verify browser snapshot --until-text 'forgets the whole code run'
 bun verify browser click --role button --name 'Forget for good'
 bun verify browser snapshot --until-text 'nixie keeps no files'
-bun verify db query "select run_id from code_runs"
+bun verify db query "select kind, erased from events_log where subject_type in ('code.run', 'files.file')"
 ```
 
 To have a second code run read a file that nixie holds, queue this. The program finds the file in

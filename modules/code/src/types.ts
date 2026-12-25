@@ -65,9 +65,6 @@ export interface CodeFailure {
 export interface CodeText {
   readonly subject: SubjectRef;
   readonly text: string;
-
-  // Whether only the assistant may read it, which makes the result of the code run private too.
-  readonly isPrivate: boolean;
 }
 
 // Null when it is unknown, forgotten, damaged or not the action's to read, which the feature that
@@ -168,7 +165,9 @@ export interface WrittenFile {
 }
 
 export interface StagedOutput
-  extends StagedFile, Pick<WrittenFile, 'path' | 'mediaType' | 'stream'> {}
+  extends StagedFile, Pick<WrittenFile, 'path' | 'mediaType' | 'stream'> {
+  readonly bytes: number;
+}
 
 // What a result shows of one stream.
 export interface StreamEnding {
@@ -218,5 +217,4 @@ export type PreparedRun =
 
       // each file, note, page and skill that the program read, once
       readonly inputs: readonly SubjectRef[];
-      readonly isPrivate: boolean;
     });

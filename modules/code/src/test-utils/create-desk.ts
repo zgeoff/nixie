@@ -8,7 +8,6 @@ const wordsPayload = z.object({ text: z.string() });
 
 interface Kept {
   readonly eventID: EventID;
-  readonly isPrivate: boolean;
 
   // the one thread that may read it, or null for no such limit
   readonly threadID: string | null;
@@ -45,16 +44,22 @@ export function createDesk() {
         payload: { text },
       });
 
-      kept.set(subject.id, {
-        eventID: event.eventID,
-        isPrivate: false,
-        threadID: null,
-        ...marks,
-      });
+      kept.set(subject.id, { eventID: event.eventID, threadID: null, ...marks });
 
       return subject.id;
     },
   );
+
+  const rewrite = kit.port(async (tx, noteID: string, text: string) => {
+    const event = await tx.append({
+      kind: 'desk.written',
+      subject: { type: 'desk.note', id: noteID },
+      copies: [],
+      payload: { text },
+    });
+
+    kept.set(noteID, { eventID: event.eventID, threadID: null });
+  });
 
   const notes = kit.readPort(
     async (tx, action: ActionOrigin, id: string): Promise<CodeText | 'not-allowed' | null> => {
@@ -69,11 +74,7 @@ export function createDesk() {
 
       return note === undefined || opened?.kind !== 'present'
         ? null
-        : {
-            subject,
-            text: wordsPayload.parse(opened.payload).text,
-            isPrivate: note.isPrivate,
-          };
+        : { subject, text: wordsPayload.parse(opened.payload).text };
     },
   );
 
@@ -91,7 +92,6 @@ export function createDesk() {
         ? {
             subject: { type: 'desk.page', id },
             text: wordsPayload.parse(opened.payload).text,
-            isPrivate: false,
           }
         : null;
     },
@@ -142,6 +142,7 @@ export function createDesk() {
   return {
     feature,
     write,
+    rewrite,
     skills,
     ports: {
       notes: { subjectType: 'desk.note', read: notes },

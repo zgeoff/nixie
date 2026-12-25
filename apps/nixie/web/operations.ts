@@ -219,9 +219,10 @@ declare module '@heynixie/contract' {
 
           // field: outside-text
           readonly path: string;
+          readonly bytes: number;
+          readonly mediaType: string;
         }[];
         readonly pictures: readonly string[];
-        readonly isPrivate: boolean;
       };
       readonly refusal: {
         readonly kind: 'refused';
@@ -241,7 +242,12 @@ declare module '@heynixie/contract' {
         readonly kind: 'sent';
 
         // field: file
-        readonly file: string;
+        readonly fileID: string;
+
+        // field: outside-text
+        readonly name: string;
+        readonly bytes: number;
+        readonly mediaType: string;
       };
       readonly refusal: {
         readonly kind: 'refused';

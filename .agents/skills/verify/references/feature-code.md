@@ -18,7 +18,12 @@ each file that the model sends, as the [files map](feature-files.md) says.
   printed.
 - forget: the user forgets a code run that wrote a file on the Files page, as the
   [files map](feature-files.md) says.
-- note, page and skill inputs. Can't be driven: the app can't give a program any of them yet.
+- forgotten-input: the user forgets a file that a program read. What the program printed goes, and
+  the files it wrote stay.
+- inputs: a program reads a note, a fetched page or a skill. Can't be driven: the app can't give a
+  program any of them yet.
+- script: the model runs the same program from a script. Can't be driven: `action script-reply`
+  can't queue a script.
 
 ## How a user reaches it
 
@@ -42,6 +47,17 @@ its `send`. Then find the picture beside the result in the input of the turn's n
 
 ```wringer
 bun verify model input
+```
+
+To check a forgotten input, have a first program write and send a file, and a second one read it and
+write a file of its own, as the [files map](feature-files.md) says. Forget the first file on the
+Files page, and see that the second program's file stays. Then open the second program's row on the
+activity page, and see that its result is forgotten:
+
+```wringer
+bun verify browser goto /activity
+bun verify browser click --role button --name '▸ Run a bash program in a sandbox with no network → done'
+bun verify browser snapshot --until-text 'was forgotten'
 ```
 
 To check a program that fails, end it with `exit 3`, and read the exit code with

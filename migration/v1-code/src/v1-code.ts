@@ -17,6 +17,7 @@ import { collectCodePlan } from './collect-code-plan.ts';
 import { collectCodeRefusals } from './collect-code-refusals.ts';
 import { readV1CodeSource } from './read-v1-code-source.ts';
 import { readStagedFiles } from './staged/read-staged-files.ts';
+import { readStagedFinishes } from './staged/read-staged-finishes.ts';
 import { readStagedInputs } from './staged/read-staged-inputs.ts';
 import { readStagedSends } from './staged/read-staged-sends.ts';
 import type { CodePlan } from './types.ts';
@@ -53,6 +54,7 @@ async function runCodeImport(source: V1Source, target: StagedStore): Promise<Imp
   const staged = await target.read(async (tx, log) => ({
     files: await readStagedFiles(tx, log, data.files, target.eventIDOf),
     inputs: await readStagedInputs(tx, log, data, target.eventIDOf),
+    finishes: await readStagedFinishes(tx, log, data.resultsWithoutFiles, target.eventIDOf),
     sends: await readStagedSends(tx, log, data.sends, target.eventIDOf),
   }));
 
@@ -62,6 +64,7 @@ async function runCodeImport(source: V1Source, target: StagedStore): Promise<Imp
       source: data,
       staged: staged.files,
       stagedInputs: staged.inputs,
+      stagedFinishes: staged.finishes,
       sendRecords: staged.sends,
       assistantID: target.actors.assistantID,
       eventIDOf: target.eventIDOf,
@@ -159,6 +162,7 @@ function readMismatches(source: V1Source, target: StagedStore): Promise<readonly
       source: data,
       staged: files,
       stagedInputs: new Map(),
+      stagedFinishes: new Set(),
       sendRecords: sends,
       assistantID: target.actors.assistantID,
       eventIDOf: target.eventIDOf,

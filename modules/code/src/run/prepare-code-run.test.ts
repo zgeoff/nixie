@@ -274,7 +274,6 @@ test('it runs a new call once a call whose create never answered passes its limi
     seconds: 0,
     staged: [],
     inputs: [],
-    isPrivate: false,
   });
 });
 
@@ -351,6 +350,20 @@ test('it answers with the call-time error at 120 s when copy out hangs, and dest
 test('it keeps the output of a program that ended in time when the destroy outlives the call limit', async () => {
   const ctx = await setupTest();
 
+  ctx.fake.exec = (command) => {
+    const text = command.argv[0] === 'find' ? '' : 'kale 4';
+
+    const printed = new TextEncoder().encode(text);
+
+    return Promise.resolve({
+      code: 0,
+      signal: null,
+      stdout: { bytes: printed, totalBytes: printed.byteLength, isCut: false },
+      stderr: { bytes: new Uint8Array(0), totalBytes: 0, isCut: false },
+      durationMs: 0,
+    });
+  };
+
   ctx.steps.created = () => {
     ctx.advance(110_000);
 
@@ -369,28 +382,62 @@ test('it keeps the output of a program that ended in time when the destroy outli
 
   const result = await running;
 
-  expect({ kind: result.kind, runFailures: ctx.runFailures }).toStrictEqual({
-    kind: 'ran',
+  expect({ result, runFailures: ctx.runFailures }).toMatchObject({
+    result: { kind: 'ran', stdout: { text: 'kale 4' } },
     runFailures: [],
   });
 });
 
-test('it answers with the run 60 s after a destroy that never answers', async () => {
+test('it answers with the output of the program 60 s after a destroy that never answers, and no sooner', async () => {
   const ctx = await setupTest();
+
+  ctx.fake.exec = (command) => {
+    const text = command.argv[0] === 'find' ? '' : 'kale 4';
+
+    const printed = new TextEncoder().encode(text);
+
+    return Promise.resolve({
+      code: 0,
+      signal: null,
+      stdout: { bytes: printed, totalBytes: printed.byteLength, isCut: false },
+      stderr: { bytes: new Uint8Array(0), totalBytes: 0, isCut: false },
+      durationMs: 0,
+    });
+  };
 
   ctx.steps.destroy = () => new Promise<void>(() => {});
 
-  const running = ctx.run();
+  const answers: string[] = [];
+
+  const running = (async () => {
+    const result = await ctx.run();
+
+    answers.push(result.kind);
+
+    return result;
+  })();
 
   await waitFor(() => {
     expect(ctx.calls).toContain('destroy');
   });
 
-  ctx.advance(60_000);
+  ctx.advance(59_999);
+
+  // Lets each step that the clock woke go on, so an answer that came too soon would show here.
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+
+  const answersBefore = [...answers];
+
+  ctx.advance(1);
 
   const result = await running;
 
-  expect(result.kind).toBe('ran');
+  expect({ answersBefore, result }).toMatchObject({
+    answersBefore: [],
+    result: { kind: 'ran', stdout: { text: 'kale 4' } },
+  });
 });
 
 test('it holds the slot of a sandbox whose destroy failed, and frees it when a retry 60 s later succeeds', async () => {

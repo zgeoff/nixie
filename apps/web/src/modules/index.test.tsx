@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { FilesPage } from '../features/files/files-page.tsx';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../system/forget/constants.ts';
@@ -166,6 +167,62 @@ test('it keeps the program off the card that asks to run code until you open it,
   }).toStrictEqual({ readsBefore: [], reads: { actionID: 'action-9' } });
 });
 
+test('it marks a listed file as sent once nixie sends it, with no reload', async () => {
+  const streams = buildLiveStreams();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'code.read-sent': { sent: [] },
+    'files.list': {
+      files: [
+        {
+          file: 'file-1',
+          name: 'plan.csv',
+          mediaType: 'text/csv',
+          bytes: 2048,
+          durationMs: null,
+          savedAtMs: 0,
+          feature: 'code',
+          threadID: 'conversation',
+          madeWith: { type: 'code.run', id: 'run-1' },
+        },
+      ],
+      next: null,
+    },
+  });
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <FilesPage kind={undefined} onKind={() => {}} />
+    </LiveProvider>,
+    {
+      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+      modules: [filesModule, codeModule],
+    },
+  );
+
+  await rendered.findByRole('listitem', { name: 'plan.csv' });
+
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
+
+  await waitFor(() => {
+    expect(stub.calls.some((call) => call.operation === 'code.read-sent')).toBe(true);
+  });
+
+  const markBefore = rendered.queryByText('Sent to you');
+
+  stub.updateValue('code.read-sent', { sent: ['file-1'] });
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'code.file-sent' }),
+  });
+
+  await rendered.findByText('Sent to you');
+
+  expect(markBefore).toBeNull();
+});
+
 test('it says that the whole code run goes before you forget its file, then forgets the run', async () => {
   const user = userEvent.setup();
 
@@ -197,7 +254,7 @@ test('it says that the whole code run goes before you forget its file, then forg
   const forget = await rendered.findByRole('button', { name: 'Forget' });
 
   await user.click(forget);
-  await rendered.findByText(/nixie forgets the whole run/u);
+  await rendered.findByText(/Forgetting a file forgets the whole code run/u);
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
 
   const changes = stub.calls.filter((call) => call.clientActionID !== undefined);

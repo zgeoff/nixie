@@ -26,7 +26,14 @@ const stream = z.object({
   fileID: field.file().nullable(),
 });
 
-const writtenFile = z.object({ fileID: field.file(), path: field.outsideText() });
+const writtenFile = z.object({
+  fileID: field.file(),
+  path: field.outsideText(),
+  bytes: z.int(),
+
+  // from the file's bytes for a picture, or else from its ending
+  mediaType: z.string(),
+});
 
 const codeRunOutput = z.object({
   kind: z.literal('ran'),
@@ -55,7 +62,6 @@ const codeRunOutput = z.object({
 
   // the first pictures among them, which the model sees at once
   pictures: z.array(field.file({ isShown: true })).max(CODE_RUN_LIMITS.shownPictures),
-  isPrivate: z.boolean(),
 });
 
 // The types that a file gets from its bytes alone, so a table named like a picture is none.
@@ -66,13 +72,7 @@ const PICTURE_TYPES: ReadonlySet<string> = new Set([
   'image/webp',
 ]);
 
-// The kernel closes each refusal and failure of an operation that has this, because no output says
-// whether one was private. So a nixie with no notes to read leaves it out.
-const READS_PRIVATE_NOTES = {
-  isPrivate: (_input: CodeRunInput, output: z.infer<typeof codeRunOutput>) => output.isPrivate,
-};
-
-// The run keeps the program's output in a sealed event and each file it wrote in the files service.
+// The action's result keeps the program's output, and the files service each file it wrote.
 export function buildRunCode(
   plan: CodeRunPlan & { readonly files: Pick<Files, 'save'> },
 ): Operation<
@@ -86,7 +86,6 @@ export function buildRunCode(
 
   return {
     description: buildDescription(ports),
-    ...(ports.notes === undefined ? {} : READS_PRIVATE_NOTES),
     toolName: 'code_run',
     input: buildCodeRunInput(ports),
     output: codeRunOutput,
@@ -115,14 +114,10 @@ export function buildRunCode(
           { label: 'Credentials', value: 'none' },
           ...(files.length === 0 ? [{ label: 'Input files', value: 'none' }] : []),
           ...files.map((entry) => describeFile(entry)),
-          ...(ports.readSkill === undefined
-            ? []
-            : [
-                {
-                  label: 'Skills',
-                  value: skills.length === 0 ? 'none' : `${skills.join(', ')}, read-only`,
-                },
-              ]),
+          {
+            label: 'Skills',
+            value: skills.length === 0 ? 'none' : `${skills.join(', ')}, read-only`,
+          },
         ],
         approveLabel: 'Run program',
       };
@@ -154,9 +149,12 @@ export function buildRunCode(
         payload: {},
       });
 
+      const hasStream = prepared.staged.some((file) => file.stream !== null);
+      const writers = hasStream ? await readWriters(tx.db, prepared.inputs) : [];
+
       // A kept stream repeats the inputs as the output does, and a forget never goes on from the run
       // to it, so it copies them itself, with the code run that wrote each one.
-      const sources = [run, ...prepared.inputs, ...(await readWriters(tx.db, prepared.inputs))];
+      const sources = [run, ...prepared.inputs, ...writers];
 
       // The Files page puts the last file saved first, so the last path is saved first.
       for (const file of prepared.staged.toReversed()) {
@@ -181,12 +179,16 @@ export function buildRunCode(
         limit: prepared.limit,
         filesLeftOut: prepared.filesLeftOut,
         seconds: prepared.seconds,
-        files: files.map((file) => ({ fileID: file.staged, path: file.path })),
+        files: files.map((file) => ({
+          fileID: file.staged,
+          path: file.path,
+          bytes: file.bytes,
+          mediaType: file.mediaType,
+        })),
         pictures: files
           .filter((file) => PICTURE_TYPES.has(file.mediaType))
           .slice(0, CODE_RUN_LIMITS.shownPictures)
           .map((file) => file.staged),
-        isPrivate: prepared.isPrivate,
       } as const);
     },
   };

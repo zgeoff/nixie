@@ -3,10 +3,7 @@ import type { OpenedFile, OutputOf } from '@heynixie/contract';
 import userEvent from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
-import {
-  DAMAGED_MAY_LEAVE_QUOTES_TEXT,
-  PROGRAM_STAYS_TEXT,
-} from '../../system/forget/constants.ts';
+import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import type { WebModule } from '../../system/modules/types.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { registerStubIntersectionObserver } from '../../system/test-utils/register-stub-intersection-observer.ts';
@@ -45,7 +42,6 @@ function setupTest() {
           ? {
               label: 'A code run wrote it',
               forgetNote: 'Forgetting it forgets the whole code run.',
-              stays: PROGRAM_STAYS_TEXT,
             }
           : null;
 
@@ -56,10 +52,10 @@ function setupTest() {
         lines: [{ sentence: 'nixie forgets the whole run.', items: [] }],
         forget: { operation: 'code.forget', input: { run: 'run-1' } },
       }),
-    readSentFiles: async (fileIDs, read) => {
-      const listed = await read('code.read-sent', { fileIDs });
+    markFiles: async (files, read) => {
+      const listed = await read('code.read-sent', { fileIDs: files.map((file) => file.file) });
 
-      return listed.sent;
+      return new Map(listed.sent.map((fileID) => [fileID, 'Sent to you']));
     },
   };
 
@@ -133,9 +129,9 @@ test('it marks each file that was sent to you, and asks once for each page', asy
 
   const rendered = ctx.renderPage();
 
-  const sent = await rendered.findByRole('listitem', { name: 'costs.csv' });
+  await rendered.findByText('Sent to you');
 
-  expect(sent).toHaveTextContent('Sent to you');
+  expect(rendered.getByRole('listitem', { name: 'costs.csv' })).toHaveTextContent('Sent to you');
   expect(rendered.getByRole('listitem', { name: 'plan.csv' })).not.toHaveTextContent('Sent to you');
 
   expect(ctx.calls.filter((call) => call.operation === 'code.read-sent')).toStrictEqual([
@@ -283,7 +279,7 @@ test('it reads an image again on the next press after it did not open', async ()
   await expect(rendered.findByRole('dialog', { name: 'bed.png' })).resolves.toBeVisible();
 });
 
-test('it says that the files did not load when it cannot tell which were sent to you', async () => {
+test('it lists the files without a mark when it cannot tell which were sent to you', async () => {
   const ctx = setupTest();
 
   ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: null });
@@ -296,9 +292,14 @@ test('it says that the files did not load when it cannot tell which were sent to
 
   const rendered = ctx.renderPage();
 
-  const alert = await rendered.findByRole('alert');
+  const tile = await rendered.findByRole('listitem', { name: 'plan.csv' });
 
-  expect(alert).toHaveTextContent('The files did not load.');
+  await waitFor(() => {
+    expect(ctx.calls.map((call) => call.operation)).toContain('code.read-sent');
+  });
+
+  expect(tile).not.toHaveTextContent('Sent to you');
+  expect(rendered.queryByRole('alert')).toBeNull();
 });
 
 test.each([
@@ -525,45 +526,6 @@ test('it loads the older files on a press after they did not load', async () => 
   await user.click(rendered.getByRole('button', { name: 'Show older files' }));
 
   await expect(rendered.findByRole('listitem', { name: 'costs.csv' })).resolves.toBeInTheDocument();
-});
-
-test('it says that the program and the captions stay when a forget takes a whole code run', async () => {
-  const user = userEvent.setup();
-  const ctx = setupTest();
-
-  ctx.updateValue('files.list', { files: [ctx.buildFile('plan')], next: null });
-
-  const rendered = ctx.renderPage();
-
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
-
-  await user.click(forget);
-
-  const dialog = await rendered.findByRole('group', { name: 'Forget this file' });
-
-  expect(dialog).toHaveTextContent(
-    "nixie erases its name and its bytes. The program stays in nixie's own record, and the caption of each file it sent stays too. Other text that repeats it stays,",
-  );
-});
-
-test('it says nothing of a program or a caption when a forget takes an upload', async () => {
-  const user = userEvent.setup();
-  const ctx = setupTest();
-  const madeWith = { type: 'threads.message', id: 'message-1' };
-
-  ctx.updateValue('files.list', { files: [ctx.buildFile('plan', { madeWith })], next: null });
-
-  const rendered = ctx.renderPage();
-
-  const forget = await rendered.findByRole('button', { name: 'Forget' });
-
-  await user.click(forget);
-
-  const dialog = await rendered.findByRole('group', { name: 'Forget this file' });
-
-  expect(dialog).toHaveTextContent(
-    'nixie erases its name and its bytes. Other text that repeats it stays,',
-  );
 });
 
 test('it forgets the whole code run of a file, and every tile of the run goes at once', async () => {

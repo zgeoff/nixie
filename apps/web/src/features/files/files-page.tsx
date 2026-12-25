@@ -4,16 +4,16 @@ import { useCallback, useState } from 'react';
 import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { runRead } from '../../system/act/run-read.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
-import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { FileFilter } from './file-filter.tsx';
 import { FileTile } from './file-tile.tsx';
 import { OlderFiles } from './older-files.tsx';
-import { readFilesPage } from './read-files-page.ts';
 import type { FileKind } from './types.ts';
+import { useFileMarks } from './use-file-marks.ts';
 
 export interface FilesPageProps {
   readonly kind: FileKind | undefined;
@@ -44,14 +44,13 @@ const grid = css({
 // Every file nixie keeps, the last saved first, or only the images or the rest.
 export function FilesPage(props: FilesPageProps): ReactNode {
   const nixie = useNixieClient();
-  const modules = useWebModules();
   const [mayLeaveQuotes, setMayLeaveQuotes] = useState(false);
   const kind = props.kind;
 
   const listed = useInfiniteQuery({
     queryKey: [...buildOperationKey('files.list'), 'pages', kind ?? 'all'],
     queryFn: (context) =>
-      readFilesPage(nixie, modules, {
+      runRead(nixie, 'files.list', {
         limit: pageSize,
         ...(kind === undefined ? {} : { kind }),
         ...(context.pageParam === null ? {} : { after: context.pageParam }),
@@ -66,7 +65,9 @@ export function FilesPage(props: FilesPageProps): ReactNode {
     void fetchNextPage();
   }, [fetchNextPage]);
 
-  const parts = listed.data?.pages ?? [];
+  const pages = listed.data?.pages.map((part) => part.files) ?? [];
+  const files = pages.flat();
+  const marks = useFileMarks(pages);
   const isListFailed = listed.isError && !listed.isFetchNextPageError;
 
   return (
@@ -89,26 +90,24 @@ export function FilesPage(props: FilesPageProps): ReactNode {
           </button>
         </p>
       ) : null}
-      {listed.isSuccess && !listed.hasNextPage && parts.every((part) => part.files.length === 0) ? (
+      {listed.isSuccess && !listed.hasNextPage && files.length === 0 ? (
         <p className={pageStyles.muted}>{describeEmpty(kind)}</p>
       ) : null}
       <ul aria-label="Files" className={grid}>
-        {parts.flatMap((part) =>
-          part.files.map((file) => (
-            <FileTile
-              file={file}
-              isSent={part.sent.has(file.file)}
-              key={file.file}
-              onForgotten={setMayLeaveQuotes}
-            />
-          )),
-        )}
+        {files.map((file) => (
+          <FileTile
+            file={file}
+            key={file.file}
+            mark={marks.get(file.file) ?? null}
+            onForgotten={setMayLeaveQuotes}
+          />
+        ))}
       </ul>
       {listed.hasNextPage ? (
         <OlderFiles
           error={listed.isFetchNextPageError ? listed.error : null}
           isReading={listed.isFetching}
-          key={`${kind ?? 'all'}-${String(parts.length)}`}
+          key={`${kind ?? 'all'}-${String(pages.length)}`}
           onLoad={loadOlder}
         />
       ) : null}

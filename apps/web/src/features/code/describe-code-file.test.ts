@@ -8,8 +8,6 @@ test.each([
     origin: {
       label: 'A code run wrote it',
       forgetNote: 'Forgetting it forgets the whole code run: its output and every file it wrote.',
-      stays:
-        "The program stays in nixie's own record, and the caption of each file it sent stays too.",
     },
   },
   { what: 'something else', madeWith: { type: 'garden.bed', id: 'bed-1' }, origin: null },

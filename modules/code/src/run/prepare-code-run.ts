@@ -19,7 +19,6 @@ import { buildPreparedRun } from './build-prepared-run.ts';
 import { collectFileEntries } from './collect-file-entries.ts';
 import { pickFailureCode } from './pick-failure-code.ts';
 import { readInputFiles } from './read-input-files.ts';
-import { readOwnedInputs } from './read-owned-inputs.ts';
 import { readRunInputs } from './read-run-inputs.ts';
 import { runCodeProgram } from './run-code-program.ts';
 import { waitWithinLimit } from './wait-within-limit.ts';
@@ -47,8 +46,8 @@ export async function prepareCodeRun(
     return { kind: 'refused', message: CODE_RUN_MESSAGES.noImage };
   }
 
-  const owned = await readRunInputs(plan.files, context, input, () =>
-    context.read((tx) => readOwnedInputs(plan.ports, tx.wired, context.action, input)),
+  const owned = await context.read((tx) =>
+    readRunInputs(plan, { wired: tx.wired, action: context.action }, input),
   );
 
   if (owned.kind === 'refused') {
@@ -82,7 +81,6 @@ export async function prepareCodeRun(
       ...entries.map((entry) => ({ type: FILE_SUBJECT_TYPE, id: entry.fileID })),
       ...owned.subjects,
     ]),
-    isPrivate: owned.isPrivate,
   };
 }
 
@@ -311,6 +309,7 @@ async function stageWritten(
       staged: stage.staged,
       path: file.path,
       mediaType: file.mediaType,
+      bytes: file.content.byteLength,
       stream: file.stream,
     });
   }

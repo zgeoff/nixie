@@ -88,9 +88,6 @@ export interface FileOrigin {
 
   // What a forget of the file takes with it, shown on the file.
   readonly forgetNote?: string;
-
-  // What stays after that forget, for the question that asks before it.
-  readonly stays?: string;
 }
 
 interface ModuleProviderProps {
@@ -147,11 +144,12 @@ export interface WebModule<Feature extends string> {
   // What this module can say of where a file came from. null for nothing.
   readonly describeFile?: (file: ListedFile, read: ReadAct) => Promise<FileOrigin | null>;
 
-  // Which of these files this module's feature sent to you. A read that fails fails the page of files.
-  readonly readSentFiles?: (
-    fileIDs: readonly string[],
+  // A mark on files that this module knows, such as "Sent to you", by the file's ID. The files page
+  // asks once for each page of its list.
+  readonly markFiles?: (
+    files: readonly ListedFile[],
     read: ReadAct,
-  ) => Promise<readonly string[]>;
+  ) => Promise<ReadonlyMap<string, string>>;
 
   // The zone nixie is set to. One module at most. With none, a page uses the browser's.
   readonly readZone?: (read: ReadAct) => Promise<string>;

@@ -22,7 +22,9 @@ import { useFileOrigins } from './use-file-origins.ts';
 
 export interface FileTileProps {
   readonly file: OutputOf<'files.list'>['files'][number];
-  readonly isSent: boolean;
+
+  // what a module says of the file, such as "Sent to you"
+  readonly mark: string | null;
   readonly onForgotten: (mayLeaveQuotes: boolean) => void;
 }
 
@@ -44,7 +46,6 @@ export function FileTile(props: FileTileProps): ReactNode {
   const label = file.name ?? 'A file whose record is damaged';
   const origins = useFileOrigins(file);
   const forgetNote = origins.find((origin) => origin.forgetNote !== undefined)?.forgetNote;
-  const stays = origins.find((origin) => origin.stays !== undefined)?.stays;
   const queryClient = useQueryClient();
   const isCatchingUp = useCatchingUp('files.list');
   const [isForgetting, setForgetting] = useState(false);
@@ -62,7 +63,7 @@ export function FileTile(props: FileTileProps): ReactNode {
         Saved <ShownTime atMs={file.savedAtMs} />
       </span>
       <FileOrigins origins={origins} />
-      {props.isSent ? <span className={pageStyles.muted}>Sent to you</span> : null}
+      {props.mark === null ? null : <span className={pageStyles.muted}>{props.mark}</span>}
       {forgetNote === undefined ? null : <p className={pageStyles.muted}>{forgetNote}</p>}
       {isForgetting ? (
         <ForgetConfirmation
@@ -76,7 +77,6 @@ export function FileTile(props: FileTileProps): ReactNode {
           }}
           question="Forget this file for good? nixie erases its name and its bytes."
           shownBy="files.list"
-          stays={stays ?? null}
           subject={{ type: FILE_SUBJECT_TYPE, id: file.file }}
         />
       ) : (

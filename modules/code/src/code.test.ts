@@ -371,9 +371,15 @@ test('it runs a program, returns what it printed, and keeps each file it wrote s
       limit: null,
       filesLeftOut: 0,
       seconds: 0,
-      files: [{ fileID: expect.any(String), path: 'out/harvest.csv' }],
+      files: [
+        {
+          fileID: expect.any(String),
+          path: 'out/harvest.csv',
+          bytes: 9,
+          mediaType: 'text/csv',
+        },
+      ],
       pictures: [],
-      isPrivate: false,
     },
     changed: expect.any(String),
   });
@@ -549,7 +555,16 @@ test("it opens a task's file to the conversation only once the task sends it", a
 
   expect({ before: before.kind, sent, after, shown }).toMatchObject({
     before: 'invalid',
-    sent: { kind: 'done', value: { kind: 'sent', file: written.file } },
+    sent: {
+      kind: 'done',
+      value: {
+        kind: 'sent',
+        fileID: written.file,
+        name: 'beet.txt',
+        bytes: 4,
+        mediaType: 'text/plain',
+      },
+    },
     after: { kind: 'done', value: { stdout: { text: 'beet' } } },
     shown: [
       {
@@ -635,7 +650,7 @@ test('it lets a task send you a file in a nixie with no code image', async () =>
   const shown = await ctx.readShown();
 
   expect({ sent, marked, shown }).toMatchObject({
-    sent: { kind: 'done', value: { kind: 'sent', file: photo } },
+    sent: { kind: 'done', value: { kind: 'sent', fileID: photo } },
     marked: { kind: 'done', value: { sent: [photo] } },
     shown: [{ value: { fileIDs: [photo] } }],
   });
@@ -654,7 +669,7 @@ test('it sends a shared picture from any thread', async () => {
   const picture = await ctx.writeSharedPicture();
   const sent = await ctx.task('seeds').act('code.send-file', { fileID: picture });
 
-  expect(sent).toMatchObject({ kind: 'done', value: { kind: 'sent', file: picture } });
+  expect(sent).toMatchObject({ kind: 'done', value: { kind: 'sent', fileID: picture } });
 });
 
 test('it leaves the kept streams of a run out of the list of files', async () => {
@@ -1136,7 +1151,7 @@ test('it returns a stream past 32 KiB as a file that counts toward neither files
   });
 });
 
-test('it refuses to send a kept stream of a code run, after a rebuild of its tables too', async () => {
+test('it refuses to send a kept stream of a code run', async () => {
   const ctx = await setupTest();
 
   const result = await ctx.conversation.act('code.run', {
@@ -1148,19 +1163,40 @@ test('it refuses to send a kept stream of a code run, after a rebuild of its tab
 
   const stream = ctx.readKeptStream(result.value);
 
-  const before = await ctx.conversation.act('code.send-file', { fileID: stream });
-  const shown = await ctx.readShown();
-  const rebuilt = await ctx.rebuildForUser();
-  const after = await rebuilt.actByName('code.send-file', { fileID: stream });
+  const sent = await ctx.conversation.act('code.send-file', { fileID: stream });
 
-  const refused = {
+  expect({ sent, shown: await ctx.readShown() }).toMatchObject({
+    sent: {
+      kind: 'refused',
+      refusal: {
+        message: `The file ${stream} is the output of a code run, not a file it wrote. Send a file from its files list.`,
+      },
+    },
+    shown: [],
+  });
+});
+
+test('it refuses to send a kept stream after a rebuild of its tables', async () => {
+  const ctx = await setupTest();
+
+  const result = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'fill 40000',
+  });
+
+  invariant(result.kind === 'done', 'the run ended');
+
+  const stream = ctx.readKeptStream(result.value);
+
+  const rebuilt = await ctx.rebuildForUser();
+  const sent = await rebuilt.actByName('code.send-file', { fileID: stream });
+
+  expect(sent).toMatchObject({
     kind: 'refused',
     refusal: {
       message: `The file ${stream} is the output of a code run, not a file it wrote. Send a file from its files list.`,
     },
-  };
-
-  expect({ before, after, shown }).toMatchObject({ before: refused, after: refused, shown: [] });
+  });
 });
 
 test('it shows the first four pictures by path, past the tables beside them, and stores all five', async () => {
@@ -1363,7 +1399,7 @@ test('it marks each file a run reads, writes or sends as a file, and its output 
     [
       'code.send-file',
       { properties: { fileID: { field: 'file' } } },
-      { properties: { file: { field: 'file' } } },
+      { properties: { fileID: { field: 'file' }, name: { field: 'outside-text' } } },
     ],
   ]);
 });

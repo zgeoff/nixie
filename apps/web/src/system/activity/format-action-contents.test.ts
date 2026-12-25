@@ -39,14 +39,17 @@ test('it keeps each text field of an input as text and puts the rest together as
   });
 });
 
-test('it keeps the lines of a text inside a field, and leaves the rest of that field in the JSON', () => {
+test.each([
+  { name: 'several lines', text: 'kale 4\nbeans 7\n' },
+  { name: 'one line', text: 'kale 4' },
+])('it shows $name of text inside a field alone, and the rest of that field in the JSON', (row) => {
   const ctx = setupTest();
 
   const contents = ctx.formatResult({
     kind: 'done',
     actionID: 'action-1',
     value: {
-      stdout: { text: 'kale 4\nbeans 7\n', bytes: 15 },
+      stdout: { text: row.text, bytes: 15 },
       stderr: { text: '', bytes: 0 },
       about: { type: 'garden.bed', id: 'bed-3' },
     },
@@ -55,7 +58,7 @@ test('it keeps the lines of a text inside a field, and leaves the rest of that f
   expect(contents).toStrictEqual({
     kind: 'parts',
     parts: [
-      { label: 'stdout', text: 'kale 4\nbeans 7\n' },
+      { label: 'stdout', text: row.text },
       {
         label: 'Other values',
         text: JSON.stringify(

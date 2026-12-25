@@ -1,4 +1,5 @@
 import type { CodeImportRun, CodeImportSend } from '@heynixie/code/import';
+import type { SubjectRef } from '@heynixie/events';
 import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import invariant from 'tiny-invariant';
 import { pickCodeScope } from './pick-code-scope.ts';
@@ -20,6 +21,9 @@ export interface CodePlanInputs {
 
   // what each program had read, by the sequence of its tool result, with no entry when nothing says
   readonly stagedInputs: ReadonlyMap<number, StagedInputs>;
+
+  // which results of programs that wrote no file the staged history holds, by sequence
+  readonly stagedFinishes: ReadonlySet<number>;
 
   // what the staged history holds of each v1 send's own record, by its sequence
   readonly sendRecords: ReadonlyMap<number, StagedRecord>;
@@ -118,18 +122,11 @@ export function collectCodePlan(inputs: CodePlanInputs): CodePlan {
 
     if (runFiles.length > 0) {
       const staged = inputs.stagedInputs.get(sequence);
-      const read = staged ?? { fileIDs: [], subjects: [] };
 
       streamsWithoutInputs +=
         staged === undefined ? runFiles.filter((file) => file.isStream).length : 0;
 
-      const readFiles = read.fileIDs.flatMap((v1FileID) => {
-        const file = copied.get(v1FileID);
-
-        return file === undefined ? [] : [{ type: FILE_SUBJECT_TYPE, id: file.fileID }];
-      });
-
-      const references = [...readFiles, ...read.subjects];
+      const references = collectReferences(staged, copied);
       const hasStream = runFiles.some((file) => file.isStream);
       const isLeftBehind = staged === undefined || (references.length > 0 && !hasStream);
 
@@ -147,6 +144,13 @@ export function collectCodePlan(inputs: CodePlanInputs): CodePlan {
       });
     }
   }
+
+  // A program that wrote no file gets no run, so nothing links what it printed to what it read.
+  runsWithoutInputs += [...inputs.stagedFinishes].filter((sequence) => {
+    const staged = inputs.stagedInputs.get(sequence);
+
+    return staged === undefined || collectReferences(staged, copied).length > 0;
+  }).length;
 
   const sends: CodeImportSend[] = [];
 
@@ -269,4 +273,18 @@ function groupBySequence(files: readonly V1CodeFile[]): ReadonlyMap<number, V1Co
 
 function isKnownThread(thread: string, taskIDs: ReadonlySet<string>): boolean {
   return thread === CONVERSATION_THREAD || taskIDs.has(thread);
+}
+
+// The copied files and the imported notes that a program read, none when nothing says what it read.
+function collectReferences(
+  read: StagedInputs | undefined,
+  copied: ReadonlyMap<string, { readonly fileID: string }>,
+): SubjectRef[] {
+  const readFiles = (read?.fileIDs ?? []).flatMap((v1FileID) => {
+    const file = copied.get(v1FileID);
+
+    return file === undefined ? [] : [{ type: FILE_SUBJECT_TYPE, id: file.fileID }];
+  });
+
+  return [...readFiles, ...(read?.subjects ?? [])];
 }
