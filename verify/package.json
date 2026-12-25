@@ -15,6 +15,7 @@
     "@heynixie/sandbox-docker": "workspace:*",
     "@heynixie/speech-xai": "workspace:*",
     "@heynixie/store-sqlite": "workspace:*",
+    "@heynixie/texts-twilio": "workspace:*",
     "@wringer/browser": "catalog:",
     "@wringer/core": "catalog:",
     "@wringer/db": "catalog:",

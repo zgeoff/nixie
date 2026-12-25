@@ -1,5 +1,6 @@
 import { rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { startStandInTwilio } from '@heynixie/texts-twilio/test-utils';
 import { ignoreRejection, toSettledResult } from '@zgeoff/std';
 import { createAppClient } from './app-client.ts';
 import { buildControlHandlers } from './build-control-handlers.ts';
@@ -111,6 +112,16 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(model.stop);
 
+  const time = { readSkippedMs: () => 0 };
+
+  // Where the real model answers, a person may connect a number of their own.
+  const texts =
+    options.realModelURL === null
+      ? startStandInTwilio({ nowMs: () => Date.now() + time.readSkippedMs() })
+      : null;
+
+  stack.defer(() => texts?.stop());
+
   // Where the real model answers, a person may sign in to a provider of their own.
   const signIn = options.realModelURL === null ? startSignInAPI() : null;
 
@@ -155,6 +166,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
     },
     standIns: {
       'https://registry.npmjs.org': packages.url,
+      ...(texts === null ? {} : { 'https://api.twilio.com': texts.origin }),
       ...(signIn === null || images === null || speech === null
         ? {}
         : {
@@ -174,6 +186,9 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
   });
 
   stack.defer(nixie.stop);
+
+  time.readSkippedMs = nixie.readSkippedMs;
+
   model.reset(nixie.readModel());
 
   const web = await nixie.start();
@@ -273,6 +288,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
         model.reset(kind);
         signIn?.update('waiting');
+        texts?.messages.splice(0);
       },
       afterStart: async () => {
         current.session = await openSession();
@@ -311,6 +327,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
     buildControlHandlers({
       nixie,
       model,
+      texts,
       signIn,
       google,
       speech,

@@ -749,7 +749,7 @@ test.each<RulingRow>([
     changesData: true,
     undoable: false,
     kind: 'ask',
-    text: 'tasks.create always asks',
+    text: 'tasks.give-own-note always asks',
     credits: [],
   },
   {
@@ -767,7 +767,7 @@ test.each<RulingRow>([
     changesData: true,
     undoable: false,
     kind: 'ask',
-    text: 'tasks.change always asks',
+    text: 'tasks.give-own-note always asks',
     credits: [],
   },
   {
