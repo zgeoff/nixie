@@ -7,7 +7,6 @@ import type { AskedAction } from '../reach/read-done-action.ts';
 import type {
   ActionOrigin,
   AnyScope,
-  AskedNetwork,
   Clock,
   Effect,
   Feature,
@@ -15,13 +14,14 @@ import type {
   KitBinding,
   Listing,
   Log,
-  NetworkAsked,
   Policy,
   ReadTx,
   Scope,
   ShortIDs,
   UntypedCapability,
   WiredRead,
+  WorkNetwork,
+  WorkNetworkOptions,
   Worker,
   WriteTx,
 } from '../types.ts';
@@ -109,7 +109,7 @@ export interface ServiceContext {
 
   // Opens a network for work with no action, in the name of the feature it is for. The rules judge
   // each place alone. Call it from work, and never in start.
-  readonly openNetwork: (asked: NetworkAsked) => Promise<AskedNetwork>;
+  readonly openNetwork: (asked: WorkNetworkOptions) => Promise<WorkNetwork>;
 
   // The places that a finished action of the feature could contact, for work that goes on from it,
   // such as a view of what it opened. Null for an action of another feature, one that didn't end as

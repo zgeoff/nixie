@@ -89,12 +89,6 @@
 @heynixie/kernel AskedFrom
 @heynixie/kernel AskedFrom.actionID
 @heynixie/kernel AskedFrom.questionID
-@heynixie/kernel AskedNetwork
-@heynixie/kernel AskedNetwork.close
-@heynixie/kernel AskedNetwork.network
-@heynixie/kernel AskedNetwork.refused
-@heynixie/kernel AskedNetwork.refused.origin
-@heynixie/kernel AskedNetwork.refused.reason
 @heynixie/kernel AttemptContext
 @heynixie/kernel AttemptContext.action
 @heynixie/kernel AttemptContext.attempt
@@ -1018,6 +1012,12 @@
 @heynixie/kernel WiredReadPort
 @heynixie/kernel WiredTx
 @heynixie/kernel WiredTx.readInstalled
+@heynixie/kernel WorkNetwork
+@heynixie/kernel WorkNetwork.close
+@heynixie/kernel WorkNetwork.network
+@heynixie/kernel WorkNetwork.refused
+@heynixie/kernel WorkNetwork.refused.origin
+@heynixie/kernel WorkNetwork.refused.reason
 @heynixie/kernel Worker
 @heynixie/kernel Worker.backOffMs
 @heynixie/kernel Worker.backOffMs.first

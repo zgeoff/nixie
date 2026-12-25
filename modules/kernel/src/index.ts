@@ -57,7 +57,7 @@ export type {
   ApplyTx,
   AskedAction,
   AskedFrom,
-  AskedNetwork,
+  WorkNetwork,
   AttemptContext,
   Capability,
   CheckedPass,
