@@ -11,7 +11,7 @@ interface AskedRates {
   readonly signal: AbortSignal;
 }
 
-export interface FrankfurterDay {
+interface FrankfurterDay {
   // What one unit of each currency costs in dollars, by its code, such as 1.084 for EUR.
   readonly dollars: Readonly<Record<string, string>>;
   readonly date: string;
