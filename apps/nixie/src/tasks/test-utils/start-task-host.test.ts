@@ -5453,13 +5453,14 @@ test('it closes the card of a change that is open when another gives the task mo
   expect({
     isKept: ids[0]?.[0] === ids[1]?.[0],
     counts: ids.map((one) => one.length),
+    isAnother: both[0]?.id !== first[0]?.id,
     both,
   }).toMatchObject({
     isKept: true,
     counts: [1, 1],
+    isAnother: true,
     both: [
       {
-        id: expect.not.stringMatching(first[0]?.id ?? ''),
         operation: 'rules.grant',
         description: {
           value: {
@@ -5803,7 +5804,7 @@ test('it lets a task stop any task that rests and has no when, and neither itsel
 
   expect({
     heard,
-    states: Object.fromEntries(tasks.map((task) => [task.name, task.state])),
+    states: Object.fromEntries(tasks.map((task) => [String(task.name), task.state] as const)),
   }).toStrictEqual({
     heard: [
       '{"kind":"stopped"}',
@@ -6579,7 +6580,7 @@ test('it lists each past run once across its pages', async () => {
   const first = await ctx.readRuns();
   const second = await ctx.readRuns({ cursor: first.cursor });
 
-  const listed = [...first.runs, ...second.runs].map((run) => run['name']);
+  const listed = [...first.runs, ...second.runs].map((run) => String(run['name']));
 
   expect({
     sizes: [first.runs.length, second.runs.length],

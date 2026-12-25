@@ -72,15 +72,7 @@ test('it opens the start and the message that a link in an address names', async
   await user.click(link);
   await rendered.findByText(/the start that opened/u);
 
-  expect({
-    path: router.state.location.pathname,
-    search: router.state.location.search,
-    hash: router.state.location.hash,
-  }).toStrictEqual({
-    path: '/tasks/task-1',
-    search: { thread: 'tasks/task-1/start-1' },
-    hash: 'at-100',
-  });
+  expect(router.state.location.href).toBe('/tasks/task-1?thread=tasks%2Ftask-1%2Fstart-1#at-100');
 });
 
 test('it posts a message written on the page of a task to that task', async () => {
