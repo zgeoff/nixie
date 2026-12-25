@@ -178,6 +178,27 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
     expected: { kind: 'refused', actionID: 'action-1', refusal: null },
   },
   {
+    name: 'a failure without the reason of the answer, once forgotten, when no record loads',
+    reads: {
+      first: {
+        kind: 'sent',
+        actionID: 'action-1',
+        outcome: { kind: 'failed', reason: 'the seed shop has no beans' },
+      },
+      result: {
+        kind: 'failed',
+        actionID: 'action-1',
+        reason: 'the record of this action was forgotten',
+      },
+      record: undefined,
+    },
+    expected: {
+      kind: 'sent',
+      actionID: 'action-1',
+      outcome: { kind: 'failed', reason: 'the record of this action was forgotten' },
+    },
+  },
+  {
     name: 'a private send with an unknown end as unknown',
     reads: {
       first: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },

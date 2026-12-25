@@ -618,6 +618,51 @@ test('it says that the send went from the record, when the result does not load 
   });
 });
 
+test('it says from the record that an unknown send went, when the result does not load again', async () => {
+  const ctx = setupTest();
+
+  ctx.updateAction(
+    { kind: 'sent', actionID: 'action-1', outcome: { kind: 'unknown', attempts: 1 } },
+    'sent',
+    [{ sendID: 'send-1', outcome: 'unknown', sources: [] }],
+  );
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <CardOutcomeText
+        actionID="action-1"
+        outcome={{
+          kind: 'answered',
+          choice: 'approve',
+          answer: {
+            kind: 'answered',
+            result: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
+          },
+        }}
+        questionID="question-1"
+      />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  await waitFor(() => {
+    expect(ctx.countReads()).toBe(2);
+  });
+
+  ctx.updateAction({ kind: 'sending', actionID: 'action-1', sendID: 'send-1' }, 'sent', [
+    { sendID: 'send-1', outcome: 'done', sources: [] },
+  ]);
+
+  ctx.stub.updateResult('kernel.result', { kind: 'unreachable', operation: 'kernel.result' });
+  ctx.pushEvent('kernel.action-settled');
+
+  await waitFor(() => {
+    ctx.timer.advance(1000);
+
+    expect(rendered.getByRole('status')).toHaveTextContent('Approved. nixie sent it.');
+  });
+});
+
 test('it reads nothing on other events once the send ended', async () => {
   const ctx = setupTest();
 

@@ -44,12 +44,30 @@ export function pickFollowedResult(reads: FollowedReads): AnsweredResult | null 
     .with({ kind: P.union('sending', 'sent', 'done', 'refused') }, (readable) => readable)
     .otherwise((unreadable) =>
       reads.record === undefined || send === undefined
-        ? reads.first
+        ? dropGoneReason(reads.first, unreadable)
         : buildRecordedResult(reads.record, send, {
             first: reads.first,
             reason: pickHiddenReason(unreadable),
           }),
     );
+}
+
+// The answer without the reason it gave, once nixie says that the action holds none any more.
+function dropGoneReason(
+  first: AnsweredResult | null,
+  result: FollowedReads['result'],
+): AnsweredResult | null {
+  return first?.kind === 'sent' && first.outcome.kind === 'failed' && result?.kind === 'failed'
+    ? { ...first, outcome: { ...first.outcome, reason: pickHiddenReason(result) } }
+    : first;
+}
+
+// Why the reason of a failed send can't show.
+function pickHiddenReason(result: FollowedReads['result']): string {
+  return match(result)
+    .with({ kind: 'failed', isPrivate: true }, () => PRIVATE_REASON)
+    .with({ kind: 'failed' }, (failed) => failed.reason)
+    .otherwise(() => 'no reason given');
 }
 
 type SendRecord = ActionRecord['sends'][number];
@@ -112,12 +130,4 @@ function buildRecordedResult(
       },
     }))
     .exhaustive();
-}
-
-// Why the reason of a failed send can't show.
-function pickHiddenReason(result: FollowedReads['result']): string {
-  return match(result)
-    .with({ kind: 'failed', isPrivate: true }, () => PRIVATE_REASON)
-    .with({ kind: 'failed' }, (failed) => failed.reason)
-    .otherwise(() => 'no reason given');
 }
