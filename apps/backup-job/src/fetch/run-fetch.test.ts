@@ -247,9 +247,35 @@ test('it leaves no data in an empty folder that a failed fetch cut short, and re
     again: {
       kind: 'refused',
       reason: 'unfinished',
-      detail: `${ctx.to} holds a fetch that is running or was cut short; empty it once none runs, then try again`,
+      detail: `${ctx.to} holds fetch.partial, from a fetch that is running or was cut short; once none runs, delete what that fetch left there, then try again`,
     },
     names: ['fetch.partial'],
+  });
+});
+
+test('it keeps a file that came into the empty folder during the fetch, and refuses', async () => {
+  const ctx = setupTest();
+
+  await ctx.publish(1, 100);
+
+  mkdirSync(ctx.to);
+
+  ctx.data.setHook((call) => {
+    if (call === 'restore') {
+      writeFileSync(join(ctx.to, 'keys.db'), 'the shed key');
+    }
+  });
+
+  const ended = await ctx.fetch();
+
+  expect({
+    ended,
+    names: readdirSync(ctx.to),
+    keys: readFileSync(join(ctx.to, 'keys.db'), 'utf8'),
+  }).toMatchObject({
+    ended: { kind: 'refused', reason: 'folder-exists' },
+    names: ['keys.db'],
+    keys: 'the shed key',
   });
 });
 

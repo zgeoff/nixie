@@ -52,7 +52,7 @@ export async function runFetch(
     reason: 'unfinished',
     detail: isNew
       ? `${partial} is there already, from a fetch that is running or was cut short; delete it once none runs, then try again`
-      : `${folder} holds a fetch that is running or was cut short; empty it once none runs, then try again`,
+      : `${folder} holds ${INNER_PARTIAL}, from a fetch that is running or was cut short; once none runs, delete what that fetch left there, then try again`,
   };
 
   if (names?.includes(INNER_PARTIAL) === true) {
@@ -98,10 +98,16 @@ export async function runFetch(
     return unfinished;
   }
 
-  // Another fetch may have ended between the first look and the claim.
-  const namesNow = await readFolderNames(realFolder);
+  const probeIsTaken = async () => {
+    const namesNow = await readFolderNames(realFolder);
 
-  if (isNew ? namesNow !== null : namesNow?.some((name) => name !== INNER_PARTIAL) === true) {
+    return isNew ? namesNow !== null : namesNow?.some((name) => name !== INNER_PARTIAL) === true;
+  };
+
+  // Another fetch may have ended between the first look and the claim.
+  const isTakenFirst = await probeIsTaken();
+
+  if (isTakenFirst) {
     await rm(realPartial, { recursive: true });
 
     return refusal;
@@ -117,6 +123,15 @@ export async function runFetch(
     await rm(realPartial, { recursive: true });
 
     return fetched;
+  }
+
+  // The move would replace a file that came during the copies.
+  const isTakenSince = await probeIsTaken();
+
+  if (isTakenSince) {
+    await rm(realPartial, { recursive: true });
+
+    return refusal;
   }
 
   await (isNew ? rename(realPartial, realFolder) : moveOut(realPartial, realFolder));
