@@ -266,7 +266,12 @@ test('it tests an edit in the place of the rule, and hides the result once you e
 
   ctx.updateValue('rules.test', {
     current: { kind: 'ask', text: '', credits: [{ rule: 'rul_4k2p', version: 3, isDraft: false }] },
-    draft: { kind: 'deny', text: '', credits: [{ rule: 'rul_4k2p', version: 4, isDraft: true }] },
+    draft: {
+      kind: 'deny',
+      text: '',
+      credits: [{ rule: 'rul_4k2p', version: 4, isDraft: true }],
+      words: { words: 'Refuse wallet.pay.' },
+    },
     issues: ['No operation has the effect wallet.pay.'],
   });
 
