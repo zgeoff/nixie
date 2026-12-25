@@ -1,11 +1,16 @@
 import { pickModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieEnvSettings } from '../types.ts';
+import { WAKE_SETTINGS } from './constants.ts';
 import { isThisMachineAlone } from './is-this-machine-alone.ts';
 import { pickLoopSettings } from './pick-loop-settings.ts';
+import { pickMailSettings } from './pick-mail-settings.ts';
+import type { NixieMailSettings } from './pick-mail-settings.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
 import { pickRuleSettings } from './pick-rule-settings.ts';
+import { pickWakeSettings } from './pick-wake-settings.ts';
+import type { NixieWakeSettings } from './pick-wake-settings.ts';
 import { pickWebSettings } from './pick-web-settings.ts';
 import type { NixieWebSettings } from './pick-web-settings.ts';
 import type { NixiePlanOptions, RuleSettings } from './types.ts';
@@ -91,6 +96,10 @@ export interface NixieSettings extends PlanSettings {
 
   // What web search and fetch run with. Install reads none of it.
   readonly web: NixieWebSettings;
+
+  // What the mailbox runs with, and how waits wake a thread. Install reads neither.
+  readonly mail: NixieMailSettings;
+  readonly wakes: NixieWakeSettings;
 }
 
 export type PickedSettings =
@@ -129,6 +138,8 @@ export function pickNixieSettings(
         backup: null,
         network: pickNetworkSettings({}),
         web: pickWebSettings({}),
+        mail: pickMailSettings({}),
+        wakes: WAKE_SETTINGS,
         ruleSettings: pickRuleSettings(settings),
       },
     };
@@ -165,6 +176,12 @@ export function pickNixieSettings(
     return { kind: 'usage', issue: loop.issue };
   }
 
+  const waking = pickWakeSettings(settings);
+
+  if (waking.kind === 'invalid') {
+    return { kind: 'usage', issue: waking.issue };
+  }
+
   const ownerName = settings.NIXIE_OWNER_NAME;
   const passkeyWindowMinutes = settings.NIXIE_PASSKEY_WINDOW_MINUTES;
   const keyWarnDays = settings.NIXIE_KEY_WARN_DAYS;
@@ -190,6 +207,8 @@ export function pickNixieSettings(
       ...pickRequestCopies(settings),
       network: pickNetworkSettings(settings),
       web: pickWebSettings(settings),
+      mail: pickMailSettings(settings),
+      wakes: waking.wakes,
       ...(passkeyWindowMinutes === undefined ? {} : { passkeyWindowMinutes }),
       ruleSettings: pickRuleSettings(settings),
       ...(Object.keys(loop.loop).length === 0 ? {} : { loop: loop.loop }),

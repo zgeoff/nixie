@@ -29,6 +29,8 @@
     "@heynixie/local-server": "workspace:*",
     "@heynixie/log-export": "workspace:*",
     "@heynixie/logger": "workspace:*",
+    "@heynixie/mail": "workspace:*",
+    "@heynixie/mailhost-fastmail": "workspace:*",
     "@heynixie/memory": "workspace:*",
     "@heynixie/model-provider": "workspace:*",
     "@heynixie/models": "workspace:*",
@@ -70,6 +72,7 @@
   },
   "devDependencies": {
     "@heynixie/backup-set": "workspace:*",
+    "@heynixie/mail-text": "workspace:*",
     "@heynixie/mcp": "workspace:*",
     "@heynixie/sandbox-docker": "workspace:*",
     "@heynixie/web": "workspace:*",

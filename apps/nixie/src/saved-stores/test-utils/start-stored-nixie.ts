@@ -18,6 +18,7 @@ import type {
   UntypedCapability,
 } from '@heynixie/kernel';
 import { startManualHost, waitForQuiet } from '@heynixie/kernel/test-utils';
+import type { FastmailMailbox } from '@heynixie/mailhost-fastmail/test-utils';
 import type { Store } from '@heynixie/storage';
 import { openSqliteStore } from '@heynixie/store-sqlite';
 import invariant from 'tiny-invariant';
@@ -27,6 +28,7 @@ import { NIXIE_ROLES } from '../../start/constants.ts';
 import { systemIDs } from '../../start/system-ids.ts';
 import { buildTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 import type { NixieRuntime } from '../../types.ts';
+import { answerStoryMail } from './answer-story-mail.ts';
 import { answerStoryRequest } from './answer-story-request.ts';
 import { buildStoryModel } from './build-story-model.ts';
 import { buildStoryPages } from './build-story-pages.ts';
@@ -46,6 +48,9 @@ interface StoredNixiePlan {
 
   // Holds the sandboxes, which outlive a restart.
   readonly runtime: NixieRuntime;
+
+  // The mailbox at the mail service, which outlives a restart too.
+  readonly mailbox: FastmailMailbox;
 
   // The folder nixie shares with the backup job, which outlives a restart too.
   readonly staging: BackupStaging;
@@ -151,9 +156,26 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       network: {
         localOrigins: new Set(),
         fetch: async (pass, url, init) => {
-          checkNetworkPass(pass, url);
+          const checked = checkNetworkPass(pass, url);
+
+          const signals = [checked.signal, init?.signal].filter(
+            (signal) => signal instanceof AbortSignal,
+          );
+
+          const mail = await answerStoryMail(
+            new Request(url, { ...init, signal: AbortSignal.any(signals) }),
+            plan.mailbox,
+          );
+
+          if (mail !== null) {
+            checked.noteHeard();
+
+            return mail;
+          }
 
           const reply = await answerStoryRequest(url, init?.body);
+
+          checked.noteHeard();
 
           return reply;
         },

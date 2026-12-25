@@ -2,6 +2,7 @@ import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import type { TestStaging } from '@heynixie/backups/test-utils';
 import type { DevicesService } from '@heynixie/devices';
 import type { Feature, JsonValue, Presence } from '@heynixie/kernel';
+import type { FastmailMailbox } from '@heynixie/mailhost-fastmail/test-utils';
 
 // What one feature adds to the story that every saved store holds.
 export interface StoryPart {
@@ -84,6 +85,9 @@ export interface StoryNixie {
 
   // Takes away every sandbox that the host holds, as after its disk is lost.
   readonly loseSandboxes: () => void;
+
+  // The mailbox at the mail service, which outlives a restart.
+  readonly mailbox: FastmailMailbox;
 
   // Answers for the backup sets that nixie staged, and for the stored one it asked to have back, as
   // the backup job does.

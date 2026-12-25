@@ -3,6 +3,7 @@ import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createTestStaging } from '@heynixie/backups/test-utils';
 import { createDevices } from '@heynixie/devices';
 import type { JsonValue } from '@heynixie/kernel';
+import { createFastmailMailbox } from '@heynixie/mailhost-fastmail/test-utils';
 import { STORY_MARK } from './constants.ts';
 import { markTexts } from './mark-texts.ts';
 
@@ -43,6 +44,7 @@ function setupTest() {
     addRead: () => {},
     restart: () => Promise.resolve(),
     loseSandboxes: () => {},
+    mailbox: createFastmailMailbox(() => 0),
     backupJob: createTestStaging(),
     restoreBackup: () => Promise.resolve(),
     advance: () => {},

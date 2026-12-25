@@ -1304,7 +1304,7 @@ test('it asks before the assistant sets a reminder that a v1 ask on schedules al
   expect(set).toMatchObject({ kind: 'asked' });
 });
 
-test('it leaves a v1 allow on reads alone as a question, and lists a v1 ask on sends that no ported operation meets', async () => {
+test('it leaves a v1 allow on reads alone as a question, and applies a v1 ask on sends', async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture.rules).toIncludeAllMembers([
@@ -1317,11 +1317,13 @@ test('it leaves a v1 allow on reads alone as a question, and lists a v1 ask on s
   const rules = ctx.outcome.manifest.conversions['rules'];
 
   expect({
+    applied: rules?.applied.map((item) => item.what),
     pending: rules?.pending.map((item) => item.what),
     unrepresentable: rules?.unrepresentable.map((item) => item.what),
   }).toStrictEqual({
+    applied: expect.toIncludeAllMembers(['v1 rule ask-sends']),
     pending: ['v1 rule reads'],
-    unrepresentable: ['v1 rule ask-sends'],
+    unrepresentable: [],
   });
 });
 
@@ -1362,6 +1364,7 @@ test.each([
     'schedule',
     ['reminders.cancel', 'reminders.set', 'reminders.skip', 'reminders.snooze', 'reminders.edit'],
   ],
+  ['a deny on sends holds a mail', 'deny' as const, 'send', ['mail.send']],
   [
     'a deny on policy_widen holds a proposal of places and tasks.create',
     'deny' as const,
@@ -1406,6 +1409,10 @@ test.each([
     [
       'threads.read',
       'files.look',
+      'mail.list',
+      'mail.read',
+      'mail.save-attachment',
+      'threads.list-waits',
       'memory.recall',
       'notebook.list-broken-links',
       'notebook.find',
@@ -1430,6 +1437,9 @@ test.each([
     [
       'threads.read',
       'files.look',
+      'mail.list',
+      'mail.read',
+      'mail.save-attachment',
       'memory.recall',
       'notebook.list-broken-links',
       'notebook.find',
@@ -1645,29 +1655,26 @@ test('#convertV1Rules holds no memory restore for a v1 deny that names memory to
   ]);
 });
 
-test.each(['send', 'fetch'])(
-  '#convertV1Rules lists a deny on %s as matching nothing, since no installed operation does what a v1 tool with it did',
-  (effect) => {
-    const source = buildMockV1RuleSource([{ id: 'coarse', outcome: 'deny', effects: [effect] }]);
+test('#convertV1Rules lists a deny on fetch as matching nothing, since no installed operation does what a v1 tool with it did', () => {
+  const source = buildMockV1RuleSource([{ id: 'coarse', outcome: 'deny', effects: ['fetch'] }]);
 
-    const conversion = convertV1Rules(source, {
-      taskIDs: new Map(),
-      effects: collectInstalledEffects(buildListedNixie().plan),
-      v1ToolEffects: V1_TOOL_EFFECTS,
-      v1PartialEffects: new Map(),
-      arguments: new Map(),
-      assistantID: 'assistant',
-      hostID: 'host',
-      nowMs: Date.UTC(2026, 11, 10),
-    });
+  const conversion = convertV1Rules(source, {
+    taskIDs: new Map(),
+    effects: collectInstalledEffects(buildListedNixie().plan),
+    v1ToolEffects: V1_TOOL_EFFECTS,
+    v1PartialEffects: new Map(),
+    arguments: new Map(),
+    assistantID: 'assistant',
+    hostID: 'host',
+    nowMs: Date.UTC(2026, 11, 10),
+  });
 
-    expect(conversion).toMatchObject({
-      changes: [],
-      matchesNothing: [{ v1RuleID: 'coarse' }],
-      refusals: [],
-    });
-  },
-);
+  expect(conversion).toMatchObject({
+    changes: [],
+    matchesNothing: [{ v1RuleID: 'coarse' }],
+    refusals: [],
+  });
+});
 
 test('it knows the v1 effects of every v1 tool whose work an installed operation does', () => {
   const installed = collectInstalledEffects(buildListedNixie().plan);
@@ -1782,6 +1789,11 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'kernel.resume',
     'kernel.status',
     'log.export',
+    'mail.connect',
+    'mail.disconnect',
+    'mail.forget',
+    'mail.read-mailbox',
+    'mail.reply',
     'memory.context',
     'memory.forget',
     'memory.notices',
@@ -1829,10 +1841,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'tasks.post',
     'tasks.raise-limits',
     'tasks.set-limits',
-    'threads.list-waits',
     'threads.read-restored',
-    'threads.stop-wait',
-    'threads.wait',
     'vault.add-lock-copy',
     'vault.read-lock',
     'vault.replace-recovery-copy',

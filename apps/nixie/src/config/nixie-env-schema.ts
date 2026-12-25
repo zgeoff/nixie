@@ -134,6 +134,23 @@ const searchURL = buildSetting(
   (value) => (URL.parse(value)?.protocol === 'https:' ? value : null),
 );
 
+// The token of the mailbox goes with each request, so no other origin may take one.
+const mailSessionURL = buildSetting(
+  'must be an address at https://api.fastmail.com, because nixie sends the token of your mailbox there',
+  (value) => (URL.parse(value)?.origin === 'https://api.fastmail.com' ? value : null),
+);
+
+const MINUTE_MS = 60_000;
+const MOST_WAKE_MS = 3650 * 24 * 60 * MINUTE_MS;
+
+const wakeDuration = buildSetting('must be a duration from 1m to 3650d, such as 15m', (value) => {
+  const durationMs = parseDuration(value);
+
+  return durationMs !== null && durationMs >= MINUTE_MS && durationMs <= MOST_WAKE_MS
+    ? durationMs
+    : null;
+});
+
 const displayCurrency = buildSetting(
   'must be the code of a currency other than US dollars, such as EUR. nixie shows dollars without it',
   (value) => (/^[A-Z]{3}$/u.test(value) && value !== 'USD' ? value : null),
@@ -228,6 +245,10 @@ export const nixieEnvSchema = z.object({
   NIXIE_SEARCH_DAILY_CALL_CAP: count,
   NIXIE_SEARCH_PRICE_MICROS: count,
   NIXIE_SEARCH_API_URL: searchURL,
+  NIXIE_MAIL_HOST_POLL_INTERVAL: duration,
+  NIXIE_MAIL_SESSION_URL: mailSessionURL,
+  NIXIE_WAKE_RULES_WINDOW: wakeDuration,
+  NIXIE_WAKE_RULES_REPLY_EXPIRY: wakeDuration,
   NIXIE_PROPOSED_RULES_APPROVALS: approvalCount,
   NIXIE_PROPOSED_RULES_WINDOW_DAYS: wholeDays,
   NIXIE_PROPOSED_RULES_QUIET_DAYS: wholeDays,

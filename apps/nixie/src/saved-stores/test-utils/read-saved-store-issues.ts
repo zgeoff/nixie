@@ -5,6 +5,7 @@ import { createTestStaging } from '@heynixie/backups/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { createLog } from '@heynixie/logger';
+import { createFastmailMailbox } from '@heynixie/mailhost-fastmail/test-utils';
 import { z } from 'zod';
 import { JSON_VALUE, SAVED_FILES, STORY_MARK } from './constants.ts';
 import { findAnswerIssue } from './find-answer-issue.ts';
@@ -57,6 +58,7 @@ export async function readSavedStoreIssues(
       purpose: 'check',
       runtime: createFakeCodeRuntime(runFakeLines).runtime,
       staging: createTestStaging(),
+      mailbox: createFastmailMailbox(clock.now),
       log: (event, fields, level) => {
         writeLine(event, fields, level);
 

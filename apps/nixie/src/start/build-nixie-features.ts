@@ -27,6 +27,7 @@ import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
 import type { NixieRuntime } from '../types.ts';
 import { buildNixieWeb } from '../web-pages/build-nixie-web.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
+import { buildNixieMail } from './build-nixie-mail.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
@@ -114,7 +115,10 @@ export function buildNixieFeatures(
 
   const ruling = createRules({
     maxMandateHours: ruleSettings.maxMandateHours,
-    placeLists: places.lists,
+    placeLists: {
+      ...places.lists,
+      '@assistant': (wired, place) => mail.isOwnAddress(wired, place),
+    },
     cardOffers: places.readOffers,
     suggest: ruleSettings.suggest,
     laterTimes: ruleSettings.laterTimes,
@@ -191,6 +195,11 @@ export function buildNixieFeatures(
     agent: assistant.agent,
   });
 
+  const mail = buildNixieMail(actors, parts, {
+    isYours: places.lists['@owner'],
+    tagLinks: web.tagLinks,
+  });
+
   const backups = createBackups({
     source: parts.backups ?? null,
     clock: parts.clock,
@@ -239,6 +248,7 @@ export function buildNixieFeatures(
       modelChoice.feature,
       spending.feature,
       web.feature,
+      mail.feature,
       logExport,
       health.feature,
       backups.feature,

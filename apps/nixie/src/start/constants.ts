@@ -46,7 +46,19 @@ export const CONTEXT_CALLER = 'context';
 export const CONTEXT_OPERATIONS = ['memory.context', 'models.context'] as const;
 
 // What a task may wait for.
-export const NIXIE_TRIGGERS = ['time.at', 'time.repeats', 'conversation.quiet'] as const;
+export const NIXIE_TRIGGERS = [
+  'time.at',
+  'time.repeats',
+  'conversation.quiet',
+  'mail.arrived',
+] as const;
+
+// How waits wake a thread when a deployment sets neither: the window of a wait that names none, and
+// how long an answer still wakes whoever sent the message.
+export const WAKE_SETTINGS = {
+  windowMs: 15 * 60_000,
+  replyExpiryMs: 7 * 24 * 60 * 60_000,
+} as const;
 
 // How many messages in a row threads may wake each other with before one waits for you.
 export const WAKE_LIMIT = 20;

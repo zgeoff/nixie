@@ -148,7 +148,15 @@ test.each([
   ['NIXIE_APPROVALS_LAPSE_DAYS_SKILL', '10', 10],
   ['NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE', '11', 11],
   ['NIXIE_APPROVALS_LAPSE_DAYS_PROMPT', '12', 12],
-])('it reads the rules and approvals setting %s', (name, written, value) => {
+  ['NIXIE_MAIL_HOST_POLL_INTERVAL', '5s', 5000],
+  [
+    'NIXIE_MAIL_SESSION_URL',
+    'https://api.fastmail.com/jmap/other',
+    'https://api.fastmail.com/jmap/other',
+  ],
+  ['NIXIE_WAKE_RULES_WINDOW', '1m', 60_000],
+  ['NIXIE_WAKE_RULES_REPLY_EXPIRY', '3650d', 315_360_000_000],
+])('it reads the setting %s', (name, written, value) => {
   expect(readNixieSettings({ [name]: written })).toStrictEqual({
     kind: 'read',
     settings: { [name]: value, NIXIE_OWNER_ZONE: 'UTC' },
@@ -293,6 +301,18 @@ test.each([
     'ftp://rates.example.test',
     'must be the http or https address of the exchange rates, such as https://api.frankfurter.dev/v1',
   ],
+  [
+    'NIXIE_MAIL_SESSION_URL',
+    'https://mail.example.test/jmap/session',
+    'must be an address at https://api.fastmail.com, because nixie sends the token of your mailbox there',
+  ],
+  [
+    'NIXIE_MAIL_SESSION_URL',
+    'http://api.fastmail.com/jmap/session',
+    'must be an address at https://api.fastmail.com, because nixie sends the token of your mailbox there',
+  ],
+  ['NIXIE_WAKE_RULES_WINDOW', '59s', 'must be a duration from 1m to 3650d, such as 15m'],
+  ['NIXIE_WAKE_RULES_REPLY_EXPIRY', '3651d', 'must be a duration from 1m to 3650d, such as 15m'],
   ['NIXIE_REMINDERS_MIN_GAP_MINUTES', '0', 'must be a whole number of minutes, 1 or more'],
   ['NIXIE_REMINDERS_MIN_GAP_MINUTES', '1.5', 'must be a whole number of minutes, 1 or more'],
 ])('it refuses %s set to %p, and still reads the other settings', (name, value, message) => {

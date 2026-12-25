@@ -25,7 +25,9 @@ import type { Store } from '@heynixie/storage';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
 import type { NixieRuntime } from '../types.ts';
 import type { NIXIE_ROLES } from './constants.ts';
+import type { NixieMailSettings } from './pick-mail-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
+import type { NixieWakeSettings } from './pick-wake-settings.ts';
 import type { NixieWebSettings } from './pick-web-settings.ts';
 
 export type NixieRole = keyof typeof NIXIE_ROLES;
@@ -185,6 +187,12 @@ export interface NixiePlanOptions {
 
   // What web search and fetch run with. Left out, each limit keeps its usual value.
   readonly web?: NixieWebSettings;
+
+  // What the mailbox runs with. Left out, each setting keeps its usual value.
+  readonly mail?: NixieMailSettings;
+
+  // How waits wake a thread. Left out, the window is 15 minutes, and an answer wakes for 7 days.
+  readonly wakes?: NixieWakeSettings;
 
   // How long one passkey tap covers what widens access in the same browser. Left out, 10 minutes.
   readonly passkeyWindowMinutes?: number;

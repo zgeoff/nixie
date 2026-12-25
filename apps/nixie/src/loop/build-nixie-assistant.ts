@@ -52,6 +52,7 @@ import {
   CONVERSATION_FEATURE,
   TASKS_FEATURE,
   WAKE_LIMIT,
+  WAKE_SETTINGS,
 } from '../start/constants.ts';
 import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
@@ -145,6 +146,11 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     operationsFor: (kind) => [...reach.forKind(kind), ...listContextOperations()],
     isKindNamed: reach.isKindNamed,
     wakeLimit: { times: WAKE_LIMIT, tells: CONVERSATION_THREAD_ID },
+    waits: {
+      windowMs: (parts.wakes ?? WAKE_SETTINGS).windowMs,
+      recentMs: 10 * 60_000,
+      recentCount: 20,
+    },
     isRecordSearchable: true,
     giveFiles: needs.files.give,
     homeZone: parts.homeZone,

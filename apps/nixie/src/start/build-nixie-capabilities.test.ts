@@ -387,6 +387,11 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'places_propose_contact',
     'web_fetch',
     'web_search',
+    'mail_list',
+    'mail_read',
+    'mail_save_attachment',
+    'mail_send',
+    'mail_reply',
     'files_look',
   ]);
 });
@@ -500,6 +505,12 @@ test('it gives the conversation and a task their operations in order, the code o
       'agent.read-results',
       'web.fetch',
       'web.search',
+      'mail.list',
+      'mail.read',
+      'mail.save-attachment',
+      'mail.send',
+      'mail.reply',
+      'mail.arrived',
       'instructions.list',
       'instructions.read',
       'instructions.edit',
@@ -555,6 +566,12 @@ test('it gives the conversation and a task their operations in order, the code o
       'agent.read-results',
       'web.fetch',
       'web.search',
+      'mail.list',
+      'mail.read',
+      'mail.save-attachment',
+      'mail.send',
+      'mail.reply',
+      'mail.arrived',
       'files.look',
     ],
   });
@@ -575,7 +592,7 @@ test('it keeps code runs from the conversation and a task with no code runner, a
   });
 });
 
-test('it keeps from you only a change of the notebook, what a task, the host command and sign-in do, starting a script, taking back a question, proposing a place, reading back what tools returned, a fetch and a search of the web, the rules that nixie suggests or asks for as a task starts, the triggers a wait names, and the look at a picture, which only a model needs', () => {
+test('it keeps from you only a change of the notebook, what a task, the host command and sign-in do, starting a script, taking back a question, proposing a place, reading back what tools returned, a fetch and a search of the web, reading and writing the mail of its own mailbox, the rules that nixie suggests or asks for as a task starts, the triggers a wait names, and the look at a picture, which only a model needs', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -607,6 +624,11 @@ test('it keeps from you only a change of the notebook, what a task, the host com
     'devices.rename',
     'web.fetch',
     'web.search',
+    'mail.read',
+    'mail.save-attachment',
+    'mail.send',
+    'mail.reply',
+    'mail.arrived',
     'files.look',
     'devices.issue-operator-code',
     'devices.sign-out-all',
