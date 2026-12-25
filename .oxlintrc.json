@@ -398,12 +398,6 @@
       "rules": { "nixie/declared-names": "error" }
     },
     {
-      // Transitional: the grant names the type of a task. Delete this block once the grant takes any
-      // subject.
-      "files": ["modules/rules/src/grant/**"],
-      "rules": { "nixie/declared-names": "off" }
-    },
-    {
       // A package writes each line to the log it is given, which holds no words and no secret.
       "files": ["modules/**", "libs/**", "adapters/**", "apps/**", "migration/**"],
       "rules": { "no-console": "error" }
