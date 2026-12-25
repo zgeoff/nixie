@@ -79,7 +79,10 @@ const MOMENTS = versioned<MomentTables>()({
 export function createMoments(options: MomentOptions) {
   const kit = defineFeature<MomentTables>()({
     name: 'moments',
-    subjects: { moment: { shortIDPrefix: 'mom' }, 'tool-use': { shortIDPrefix: 'mtu' } },
+    subjects: {
+      moment: { shortIDPrefix: 'mom', forget: 'plain' },
+      'tool-use': { shortIDPrefix: 'mtu', forget: 'plain' },
+    },
     migrations: [...MOMENTS.migrations, ...MOMENT_MIGRATIONS],
     uses: {
       search: search.use(MOMENT_TEXTS), // title, note and reflections, by words and by meaning
@@ -262,20 +265,17 @@ await tx.append({
   subject: tx.newSubject('moments.tool-use'),
   clear: { momentID, seq, position, atMs, actionID, name, outcome }, // stays after a forget of the words
   payload: { input, result },
-  references: [
-    { role: 'copies', target: moment },
-    { role: 'copies', target: { type: 'kernel.action', id: actionID } }, // left out when it has none
-  ],
+  copies: [moment, ...(actionID === null ? [] : [{ type: 'kernel.action', id: actionID }])],
 });
 
-// moments.linked and moments.unlinked, each with { role: 'copies', target: item }.
+// moments.linked and moments.unlinked, each with copies: [item].
 ```
 
 Beside the four tables that `versioned` makes, the feature has `moments_stretches` (the thread, both
 edges, when it was kept and the number of reflections), `moments_tool_uses` and `moments_links`.
 
-- The reference is `copies` and never `quotes`, because expiry erases what quotes a result and
-  leaves what copies it.
+- The action stands in `copies` and never as a `quotes` reference, because expiry erases what quotes
+  a result and leaves what copies it.
 - `readCalls` gives up to 200 tool uses that overlap the places you ask for. Ask again from the
   place after the last one, and keep only those whose own `seq` is inside the stretch and past the
   last one you copied.

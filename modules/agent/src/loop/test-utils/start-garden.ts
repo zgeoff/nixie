@@ -379,8 +379,6 @@ export async function startGarden(options: GardenOptions = {}) {
       testHost.read(parts.feature, (tx) => parts.running.readThreadModel(tx.wired, threadID)),
     readTurnState: (threadID: string) =>
       testHost.read(parts.feature, (tx) => parts.work.readTurnState(tx.wired, threadID)),
-    isStepping: (threadID: string) =>
-      testHost.read(parts.feature, (tx) => parts.work.isStepping(tx.wired, threadID)),
     readTranscriptRef: (threadID: string | null) =>
       testHost.read(parts.feature, (tx) =>
         parts.running.readTranscript(tx.wired, {
@@ -568,7 +566,11 @@ export async function startGarden(options: GardenOptions = {}) {
     // Adds a record of the agent's to the bed, as an import does.
     appendRecord: (record: GardenRecord) =>
       testHost.write(parts.running.owner, (tx) =>
-        tx.append({ ...record, subject: { type: AGENT_THREAD_TYPE, id: 'bed' } }),
+        tx.append({
+          ...record,
+          copies: record.copies ?? [],
+          subject: { type: AGENT_THREAD_TYPE, id: 'bed' },
+        }),
       ),
     readAgent: <T>(work: (tx: ReadTx<LoopScope>) => Promise<T>): Promise<T> =>
       testHost.read(parts.running.owner, work),

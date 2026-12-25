@@ -119,7 +119,7 @@ async function setupTest() {
     actors: [owner, helper],
     workers: 'running',
     network: net.network,
-    policy: signedIn.guard(policy),
+    policy,
   });
 
   const host = testHost.host;
@@ -160,6 +160,7 @@ async function setupTest() {
         await tx.append({
           kind: 'devices.revoked',
           subject: { type: SESSION_SUBJECT_TYPE, id: sessionID },
+          copies: [],
           payload: { revokedBy: 'owner', actionDigest: null, how: 'signed-out' },
         });
       });

@@ -28,7 +28,7 @@ async function setupTest() {
   const buildFeatures = (hasShed = true) => {
     const gardenKit = defineFeature<object>()({
       name: 'garden',
-      subjects: { bed: { shortIDPrefix: 'bed' } },
+      subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
       migrations: [],
     });
 
@@ -69,6 +69,8 @@ async function setupTest() {
           undoable: false,
           destinations: [{ kind: 'address', id: 'robin@post.example' }],
           widensAccess: false,
+          uses: [],
+          price: 0,
         };
       },
       describe: () => ({ sentence: 'Post a seed packet.', fields: [] }),

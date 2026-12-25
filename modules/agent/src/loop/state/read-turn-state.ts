@@ -23,9 +23,17 @@ export async function readTurnState(
     return null;
   }
 
-  if (newest.kind !== 'turn-ended') {
-    return 'open';
+  if (newest.kind === 'turn-ended') {
+    return newest.outcome === 'interrupted' ? 'interrupted' : 'over';
   }
 
-  return newest.outcome === 'interrupted' ? 'interrupted' : 'over';
+  const last = await tx.db
+    .selectFrom('agent_records')
+    .select('kind')
+    .where('thread_id', '=', threadID)
+    .orderBy('seq', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+
+  return last?.kind === LOOP_KINDS.requestStarted ? 'asking' : 'open';
 }

@@ -51,7 +51,6 @@ export interface ThreadsPorts {
   readonly interrupt: (wired: WiredTx, feature: string, threadID: string) => Promise<boolean>;
   readonly lookAgain: (wired: WiredTx, threadID: string) => Promise<boolean>;
   readonly readWaiting: (wired: WiredRead, threadID: string) => Promise<number>;
-  readonly isStepping: (wired: WiredRead, threadID: string) => Promise<boolean>;
   readonly readAllowed: (wired: WiredRead, threadID: string) => Promise<Allowed | null>;
 
   // Refuses a thread that the feature didn't open.
@@ -71,7 +70,6 @@ export interface ThreadsPorts {
   readonly setWait: (wired: WiredTx, feature: string, wait: NewWait) => Promise<SetWait>;
   readonly checkWait: (wired: WiredRead, feature: string, wait: NewWait) => Promise<Refused | null>;
   readonly pickTooLateAtMs: (when: When) => number | null;
-  readonly describeWhen: (wired: WiredRead, when: When) => Promise<string | null>;
   readonly stopWait: (wired: WiredTx, feature: string, key: string) => Promise<void>;
 
   // Refuses a thread that the feature didn't open.

@@ -13,7 +13,7 @@ export function buildDevices() {
 
   const kit = defineFeature<object>()({
     name: 'devices',
-    subjects: { session: { shortIDPrefix: 'ses' } },
+    subjects: { session: { shortIDPrefix: 'ses', forget: 'plain' } },
     migrations: [],
     uses: { messages: threads.messages.use({ nudge }) },
   });

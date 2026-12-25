@@ -82,7 +82,7 @@ export function buildParcels() {
   const readImpact = async (
     tx: ReadTx<ParcelsScope>,
     kind: Pick<Impact, 'changesData' | 'undoable'>,
-  ): Promise<Impact> => {
+  ) => {
     const carrier = await readCarrier(tx);
 
     return {
@@ -90,6 +90,8 @@ export function buildParcels() {
       destinations: [],
       widensAccess: false,
       contacts: carrier === null ? [] : [carrier.origin],
+      uses: [],
+      price: 0,
     };
   };
 
@@ -266,7 +268,9 @@ function describeRefusal(): string {
 // A carrier that says no did nothing. After any other failure nobody knows, so nixie looks first.
 function requireAnswer(reply: Response): void {
   if (reply.status >= 400 && reply.status < 500) {
-    throw new SendRefusedError(`the carrier answered ${String(reply.status)}`);
+    throw new SendRefusedError(`the carrier answered ${String(reply.status)}`, {
+      changed: 'nothing',
+    });
   }
 
   if (!reply.ok) {

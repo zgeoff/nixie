@@ -2,9 +2,10 @@
 // Inside one, await only database work on that transaction.
 import type { z } from 'zod';
 import type { EndedAction, ReadOwnActions } from './act/types.ts';
+import type { AppendedEvent } from './authoring/appended-event.ts';
 import type { SubjectID } from './authoring/field.ts';
 import type { UseLimit } from './authoring/is-use-allowed.ts';
-import type { Description, Effect, Impact, InvalidInput } from './authoring/types.ts';
+import type { Description, Effect, InvalidInput } from './authoring/types.ts';
 import type {
   AttachmentOpened,
   DerivedAttachments,
@@ -12,7 +13,6 @@ import type {
   EventID,
   JsonValue,
   MemoryProjection,
-  NewEvent,
   PayloadOpened,
   Projection,
   ReadDb,
@@ -32,7 +32,7 @@ import type {
 } from './host/types.ts';
 import type { Worker } from './host/workers/types.ts';
 import type { ForgetResult } from './kernel-ops/forget/types.ts';
-import type { Send } from './sends/types.ts';
+import type { Send, SendFor } from './sends/types.ts';
 import type { ServiceUse } from './service/types.ts';
 import type {
   NoIntent,
@@ -257,7 +257,7 @@ export interface CauseState {
 
 export interface WriteTx<S extends Scope> extends ReadTx<S> {
   readonly append: (
-    event: NewEvent & {
+    event: AppendedEvent & {
       readonly kind: `${S['name']}.${string}`;
       readonly subject: { readonly type: S['subjects']; readonly id: string };
     },
@@ -349,7 +349,7 @@ export interface ActionOrigin {
   readonly holds: (operation: string, uses?: readonly SubjectRef[]) => boolean;
 }
 
-interface CheckTx<S extends Scope> extends ReadTx<S> {
+export interface CheckTx<S extends Scope> extends ReadTx<S> {
   readonly action: ActionOrigin;
 }
 
@@ -370,7 +370,6 @@ interface OperationFields<
   Refusal = never,
   Prepared = undefined,
   Intent = NoIntent,
-  Sent = unknown,
 > {
   readonly description: string;
   readonly toolName?: string;
@@ -410,7 +409,6 @@ interface OperationFields<
     | { readonly kind: 'refused'; readonly refusal: Refusal }
     | undefined
   >;
-  readonly impact: (input: Input, tx: CheckTx<S>) => Awaitable<Impact>;
   readonly effects?: readonly Effect[];
   readonly describe: (input: Input, tx: ReadTx<S>) => Awaitable<Description>;
   readonly expiresAtMs?: (input: Input, tx: ReadTx<S>) => Awaitable<number | null>;
@@ -420,7 +418,6 @@ interface OperationFields<
     input: Input,
     prepared: Prepared,
   ) => Awaitable<Applied<Output, Refusal> | Sending>;
-  readonly send?: Send<S, Intent, Sent, Output, Refusal>;
 
   // The action starts work that acts by itself later, such as a script. Once nixie is restored, nobody
   // can tell what that work already sent, so a caller never starts it again unasked.
@@ -455,8 +452,9 @@ export type Operation<
   Prepared = undefined,
   Intent = NoIntent,
   Sent = unknown,
-> = OperationFields<S, Input, Output, Refusal, Prepared, Intent, Sent> &
-  PrepareFor<S, Input, Prepared>;
+> = OperationFields<S, Input, Output, Refusal, Prepared, Intent> &
+  PrepareFor<S, Input, Prepared> &
+  SendFor<S, Input, Output, Refusal, Intent, Sent>;
 
 // An operation that never refuses has nothing to describe, and still fits the table of every
 // operation, whose refusal is open.
@@ -465,17 +463,16 @@ type DescribeRefusal<Refusal> = [Refusal] extends [never] ? never : (refusal: Re
 // oxlint-disable typescript/no-explicit-any -- the table holds operations of every shape, and infer leaves the other slots open
 export type AnyOperation = Operation<any, any, any, any, any, any, any>;
 
-export type InputOf<O> =
-  O extends OperationFields<any, infer I, any, any, any, any, any> ? I : never;
+export type InputOf<O> = O extends OperationFields<any, infer I, any, any, any, any> ? I : never;
 
 export type OutputOf<O> =
-  O extends OperationFields<any, any, infer Out, any, any, any, any> ? Out : never;
+  O extends OperationFields<any, any, infer Out, any, any, any> ? Out : never;
 
-export type RefusalOf<O> =
-  O extends OperationFields<any, any, any, infer R, any, any, any> ? R : never;
+export type RefusalOf<O> = O extends OperationFields<any, any, any, infer R, any, any> ? R : never;
 
-export type SentOf<O> =
-  O extends OperationFields<any, any, any, any, any, any, infer Sent> ? Sent : never;
+export type SentOf<O> = O extends { readonly send: Send<any, any, infer Sent, any, any> }
+  ? Sent
+  : never;
 
 // oxlint-enable typescript/no-explicit-any
 
@@ -488,9 +485,10 @@ interface OwnSubject<S extends Scope> {
 interface SubjectDecl {
   readonly shortIDPrefix: string;
 
-  // The subject must be ended, and only its own feature can: a session, a code, a passkey. The
-  // user's forget refuses it and names the feature.
-  readonly neverForgotten?: true;
+  // What a forget of the subject means. 'never': it must be ended, and only its own feature can, such
+  // as a session, so the user's forget refuses it and names the feature. 'widens': the forget lets
+  // nixie do more, as a deny's does, so it counts as widening access. 'plain': neither.
+  readonly forget: 'plain' | 'never' | 'widens';
 }
 
 export type SubjectDecls = Readonly<Record<string, SubjectDecl>>;
@@ -518,13 +516,7 @@ export interface Feature<S extends Scope = AnyScope, Ops extends OperationMap = 
 
   // Who may use what it brings, by the caller names of the capabilities table.
   readonly usableBy: readonly string[];
-
-  // Whether forgetting one of its subjects widens access, or null when forgetting none of them does.
-  readonly forgetWidens: ForgetWidens<S> | null;
 }
-
-// Read in the transaction that judges the forget, for a subject of the feature. It must not throw.
-type ForgetWidens<S extends Scope> = (tx: ReadTx<S>, subject: SubjectRef) => Promise<boolean>;
 
 // A feature that brings others says who may use them, because nobody can name them before they come.
 // The kernel asks for them each time it lists operations, so features must not throw, and must read
@@ -539,9 +531,6 @@ export interface FeatureParts<S extends Scope, Ops> {
   readonly projections?: readonly Projection<ScopeTables<S>>[];
   readonly inMemory?: readonly MemoryProjection[];
   readonly workers?: readonly Worker<S>[];
-
-  // Whether forgetting one of its subjects lets nixie do more, as a deny's does. Left out: never.
-  readonly forgetWidens?: ForgetWidens<S>;
 }
 
 interface PortOptions<S extends Scope> {

@@ -268,6 +268,7 @@ async function writeCreated(
       definition: { ...plan.definition },
       startedBy: [...startedBy],
     },
+    copies: [],
     payload: { name: input.name, brief: input.brief, when: toStoredWhen(input.when) },
   });
 

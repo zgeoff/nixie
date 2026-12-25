@@ -21,9 +21,10 @@ export interface LoopScope {
   readonly subjects: 'agent.thread' | 'agent.ask';
 }
 
-// open: the turn works, or a restart cut it and its step runs again. over: it ended by itself.
-// interrupted: somebody ended it, and none has opened since.
-export type TurnState = 'open' | 'over' | 'interrupted';
+// asking: the turn is open, and a request to the model is out. open: the turn works otherwise, or a
+// restart cut it and its step runs again. over: it ended by itself. interrupted: somebody ended it, and
+// none has opened since.
+export type TurnState = 'asking' | 'open' | 'over' | 'interrupted';
 
 // What became of one tool use: the surface's result kind, or unknown when a restart cut the use
 // before its result was recorded.

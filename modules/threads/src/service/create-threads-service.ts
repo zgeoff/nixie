@@ -133,10 +133,10 @@ export function createThreadsService(
   const kit = defineFeature<ThreadsTables>()({
     name: THREADS_SERVICE,
     subjects: {
-      thread: { shortIDPrefix: 'thr' },
-      message: { shortIDPrefix: MESSAGE_SHORT_ID_PREFIX },
-      wait: { shortIDPrefix: 'wai' },
-      restore: { shortIDPrefix: 'rst', neverForgotten: true },
+      thread: { shortIDPrefix: 'thr', forget: 'plain' },
+      message: { shortIDPrefix: MESSAGE_SHORT_ID_PREFIX, forget: 'plain' },
+      wait: { shortIDPrefix: 'wai', forget: 'plain' },
+      restore: { shortIDPrefix: 'rst', forget: 'never' },
     },
     migrations: THREADS_MIGRATIONS,
     uses: record === null ? {} : { record },
@@ -313,11 +313,6 @@ export function createThreadsService(
         .executeTakeFirstOrThrow();
 
       return waiting.count;
-    }),
-    isStepping: kit.readPort(async (tx, threadID) => {
-      const thread = await readThreadRow(tx, threadID);
-
-      return thread?.is_stepping === 1;
     }),
   };
 

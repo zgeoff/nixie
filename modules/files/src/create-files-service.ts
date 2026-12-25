@@ -174,7 +174,10 @@ export function createFilesService(options: FilesOptions): FilesService {
 
   const kit = defineFeature<FilesTables>()({
     name: FILES_SERVICE,
-    subjects: { file: { shortIDPrefix: 'fle' }, bytes: { shortIDPrefix: 'fby' } },
+    subjects: {
+      file: { shortIDPrefix: 'fle', forget: 'plain' },
+      bytes: { shortIDPrefix: 'fby', forget: 'plain' },
+    },
     migrations: FILES_MIGRATIONS,
   });
 

@@ -31,7 +31,7 @@ await act('notebook.link', { fromNoteID: noteID, to: memory, type: 'cites' });
 export function notebook(options: NotebookOptions) {
   const kit = defineFeature<NotebookTables>()({
     name: 'notebook',
-    subjects: { note: { shortIDPrefix: 'nte' } },
+    subjects: { note: { shortIDPrefix: 'nte', forget: 'plain' } },
     migrations: [...notes.migrations, ...NOTEBOOK_MIGRATIONS],
     uses: {
       search: search.use(NOTE_TEXTS), // NEW here: notes are found by meaning
@@ -336,7 +336,8 @@ clear: { characters, model, threadID }, // NEW, on a written or edited note. The
 subject: { type: 'notebook.note', id: fromNoteID },
 payload: { reason }, // sealed
 clear: { item, to, type },
-references: [{ role: 'links-to', target: to }], // forgetting the target leaves the link, as gone
+copies: [], // forgetting the target leaves the link, as gone
+references: [{ role: 'links-to', target: to }],
 
 // notebook.private-opened and notebook.note-read, NEW. Neither holds a word of the note
 clear: { version },

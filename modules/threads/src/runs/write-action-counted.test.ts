@@ -100,11 +100,11 @@ async function setupTest() {
         await hooks.onFetch();
 
         if (page === 'gone') {
-          throw new SendRefusedError('no such page');
+          throw new SendRefusedError('no such page', { changed: 'nothing' });
         }
 
         if (page === 'torn') {
-          throw new SendRefusedError('the page tore', { mayHaveChanged: true });
+          throw new SendRefusedError('the page tore', { changed: 'unknown' });
         }
 
         return page;

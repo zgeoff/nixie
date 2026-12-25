@@ -229,6 +229,7 @@ export function createAsker<Profile>(parts: AskerParts<Profile>): Asker {
       kind: ASK_KINDS.started,
       subject: { type: AGENT_ASK_TYPE, id: requestID },
       clear: { ...named, requestID },
+      copies: [],
       payload: {},
     });
 

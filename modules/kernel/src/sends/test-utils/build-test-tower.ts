@@ -23,7 +23,7 @@ export interface Belfry {
 export function buildTestTower(belfry: Belfry) {
   const kit = defineFeature()({
     name: 'tower',
-    subjects: { visit: { shortIDPrefix: 'vis' } },
+    subjects: { visit: { shortIDPrefix: 'vis', forget: 'plain' } },
     migrations: [],
   });
 
@@ -53,6 +53,8 @@ function buildBell(belfry: Belfry): Feature {
         undoable: false,
         destinations: [{ kind: 'host', id: 'bell.test' }],
         widensAccess: false,
+        uses: [],
+        price: 0,
       };
     },
     describe: (input) => ({

@@ -67,6 +67,7 @@ export function buildEnrol(kit: DeviceKit, kinds: SessionKinds) {
       await tx.append({
         kind: 'devices.enrolled',
         subject: session,
+        copies: [],
         payload: {
           codeID: code.code_id,
           deviceName: input.deviceName,
@@ -113,6 +114,7 @@ async function writeRetriedEnrolment(
   await tx.append({
     kind: 'devices.token-replaced',
     subject: { type: SESSION_SUBJECT_TYPE, id: session.session_id },
+    copies: [],
     payload: { tokenDigest: digestToken(tx, token) },
   });
 

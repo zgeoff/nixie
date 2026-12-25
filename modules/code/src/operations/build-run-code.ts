@@ -83,6 +83,7 @@ export function buildRunCode(
           target: { type: FILE_SUBJECT_TYPE, id },
         })),
         clear: { files: prepared.staged.map((staged) => staged.staged) },
+        copies: [],
         payload: { stdout: prepared.stdout, stderr: prepared.stderr },
       });
 

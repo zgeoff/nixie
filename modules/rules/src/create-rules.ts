@@ -15,7 +15,6 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { buildChangeRule } from './change/build-change-rule.ts';
 import { createRuleItems } from './change/create-rule-items.ts';
-import { readForgetWidens } from './change/read-forget-widens.ts';
 import { READ_IMPACT } from './constants.ts';
 import { buildTestRules } from './draft/build-test-rules.ts';
 import { buildGrantRules } from './grant/build-grant-rules.ts';
@@ -154,11 +153,11 @@ export function createRules(options: RulesOptions) {
   const kit = defineFeature<RulesTables>()({
     name: 'rules',
     subjects: {
-      rule: { shortIDPrefix: 'rul' },
-      answer: { shortIDPrefix: 'ans' },
-      suggestion: { shortIDPrefix: 'sug' },
-      mandate: { shortIDPrefix: 'man' },
-      'grant-offer': { shortIDPrefix: 'ofr' },
+      rule: { shortIDPrefix: 'rul', forget: 'widens' },
+      answer: { shortIDPrefix: 'ans', forget: 'plain' },
+      suggestion: { shortIDPrefix: 'sug', forget: 'plain' },
+      mandate: { shortIDPrefix: 'man', forget: 'plain' },
+      'grant-offer': { shortIDPrefix: 'ofr', forget: 'plain' },
     },
     migrations: [
       ...core.migrations,
@@ -456,7 +455,6 @@ export function createRules(options: RulesOptions) {
       buildGrantOffersProjection(),
     ],
     workers,
-    forgetWidens: (tx, subject) => readForgetWidens(items, tx, subject),
   });
 
   const policy = kit.policy(async (input, tx) => {

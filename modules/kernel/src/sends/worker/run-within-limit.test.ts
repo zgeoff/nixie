@@ -13,7 +13,7 @@ interface PostTables {
 async function setupTest() {
   const kit = defineFeature<PostTables>()({
     name: 'post',
-    subjects: { token: { shortIDPrefix: 'tok' } },
+    subjects: { token: { shortIDPrefix: 'tok', forget: 'plain' } },
     migrations: [
       {
         name: 'create-tokens',
@@ -61,6 +61,8 @@ async function setupTest() {
       undoable: false,
       destinations: [{ kind: 'service', id: 'test-service' }],
       widensAccess: false,
+      uses: [],
+      price: 0,
     }),
     describe: (input) => ({ sentence: `Post ${input.text}.`, fields: [] }),
     apply: (tx, input) => tx.send({ text: input.text }),
@@ -89,6 +91,7 @@ async function setupTest() {
             tx.append({
               kind: 'post.token-set',
               subject: tx.newSubject('post.token'),
+              copies: [],
               payload: { value: 'about to post' },
             }),
           );
@@ -142,6 +145,7 @@ async function setupTest() {
         await tx.append({
           kind: 'post.token-set',
           subject: tx.newSubject('post.token'),
+          copies: [],
           payload: { value },
         });
       }),
