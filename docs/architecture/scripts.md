@@ -40,8 +40,8 @@ gives the rest:
 
 ```text
 reminders: set and change reminders for anything owed by a time.
-nixie.reminders.set({ text: string; dueAt: string }): { kind: "set"; reminderID: string; occurrenceID: string; dueAt: string } — Sets a one-time reminder, and returns its reminderID. You receive its text in the conversation when it comes due. …
-Help has more: nixie.reminders.cancel, nixie.reminders.reschedule.
+nixie.reminders.set({ name: string; note: string; when: { at: string } | { schedule: … } }): { reminderID: string; timing: string; next: (string)[] } — Sets a reminder that comes once or repeats, and returns its reminderID, its time in words and its next 3 times. …
+Help has more: nixie.reminders.cancel, nixie.reminders.edit, nixie.reminders.skip, nixie.reminders.snooze.
 
 These areas have functions too. Call nixie.scripts.help for an area before you call one of its functions:
 backups: take a backup now, and read how the backups are.
