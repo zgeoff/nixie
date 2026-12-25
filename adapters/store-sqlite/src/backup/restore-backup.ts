@@ -1,73 +1,37 @@
-import { existsSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { existsSync, realpathSync, renameSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { SHARED_FILES } from '@heynixie/backup-set';
-import { KEY_TABLES, LOG_SEQ } from '@heynixie/events';
-import type { Clock, IDSource, Log } from '@heynixie/kernel';
+import { toErrorFields } from '@heynixie/logger';
 import { withFileLock } from '@zgeoff/std/with-file-lock';
 import { match } from 'ts-pattern';
 import { createFolderFlushed } from '../files-folder/create-folder-flushed.ts';
 import { writeFolderFlushed } from '../files-folder/write-folder-flushed.ts';
 import { openSqliteStore } from '../open-sqlite-store.ts';
 import { openWriterLock } from '../open-writer-lock.ts';
-import type { HeldWriterLock } from '../open-writer-lock.ts';
 import { restoreStoreCopy } from '../restore-store-copy.ts';
-import { DatabaseError } from '../sqlite/database-error.ts';
-import { isDamageError } from '../sqlite/is-damage-error.ts';
-import { isLockError } from '../sqlite/is-lock-error.ts';
 import { COPY_FILES, writeStoreCopy } from '../write-store-copy.ts';
-import { BACKUP_FILES_FOLDER, RESTORE_KEYS_SUFFIX, RESTORING_SUFFIX } from './constants.ts';
+import { buildFailureRefusal } from './build-failure-refusal.ts';
+import { buildUnreadableRefusal } from './build-unreadable-refusal.ts';
+import { BACKUP_FILES_FOLDER } from './constants.ts';
 import { formatShellWord } from './format-shell-word.ts';
 import { isInside } from './is-inside.ts';
-import { readFileDamage } from './read-file-damage.ts';
+import { isSystemError } from './is-system-error.ts';
+import { readEveryByte } from './read-every-byte.ts';
 import { readFoldersIssue } from './read-folders-issue.ts';
-import { readMarkedCopy } from './read-marked-copy.ts';
 import { readStagedSets } from './read-staged-sets.ts';
 import { removeStagedSets } from './remove-staged-sets.ts';
+import type {
+  BackupRestoreRequest,
+  RestoreProgress,
+  RestoreSteps,
+  RestoredBackup,
+} from './types.ts';
 import { writeMissingFiles } from './write-missing-files.ts';
-
-export interface BackupRestoreRequest {
-  // The backup's folder, which may be relative to where the caller runs.
-  readonly from: string;
-  readonly dataPath: string;
-
-  // The folder the files' bytes live in, or null when they live in the store.
-  readonly filesDir: string | null;
-
-  // The folder nixie shares with the backup job, or null when no backups are staged.
-  readonly backupDir: string | null;
-
-  // The root key file that start reads, which neither folder may hold.
-  readonly rootKeyPath: string | null;
-  readonly isConfirmed: boolean;
-
-  // Takes each line about what the restore loses, brings back or adds, before anything changes.
-  readonly warn: (line: string) => void;
-  readonly log: Log;
-  readonly clock: Clock;
-  readonly ids: IDSource;
-}
-
-// The steps that touch the disk, in the order a restore takes them.
-export interface RestoreSteps {
-  readonly openLock: typeof openWriterLock;
-
-  // Opens the store at the data path, to copy its keys.
-  readonly openStore: typeof openSqliteStore;
-  readonly writeCopy: typeof writeStoreCopy;
-  readonly restoreCopy: typeof restoreStoreCopy;
-
-  // Adds the backup's files that the files' folder lacks, before the swap.
-  readonly writeMissingFiles: typeof writeMissingFiles;
-
-  // Clears the sets that the replaced store staged, before the swap.
-  readonly removeSets: typeof removeStagedSets;
-
-  // Renames the restored store over the one at the data path, in one step.
-  readonly moveStore: (from: string, to: string) => void;
-}
+import { writeRestoredStore } from './write-restored-store.ts';
 
 export const RESTORE_STEPS: RestoreSteps = {
   openLock: openWriterLock,
+  readBytes: readEveryByte,
   openStore: openSqliteStore,
   writeCopy: writeStoreCopy,
   restoreCopy: restoreStoreCopy,
@@ -76,15 +40,6 @@ export const RESTORE_STEPS: RestoreSteps = {
   moveStore: renameSync,
 };
 
-export type RestoredBackup =
-  | {
-      readonly kind: 'restored';
-
-      // Work may have run since the backup, so nixie starts held.
-      readonly isHeld: boolean;
-    }
-  | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
-
 // Restores a backup with nixie stopped, with the newest keys there are: a fresh copy of the store
 // at the data path, or the backup's own when there is none. Unconfirmed, it warns of what the restore
 // would lose or bring back, and changes nothing.
@@ -92,10 +47,51 @@ export async function restoreBackup(
   request: BackupRestoreRequest,
   steps: RestoreSteps = RESTORE_STEPS,
 ): Promise<RestoredBackup> {
+  const progress: RestoreProgress = { isClearingSets: false, restored: null };
+
+  try {
+    return await runRestoreSteps(request, steps, progress);
+  } catch (error) {
+    if (!isSystemError(error)) {
+      throw error;
+    }
+
+    if (progress.restored !== null) {
+      request.log('restore.cleanup_failed', { ...toErrorFields(error) }, 'warn');
+
+      return progress.restored;
+    }
+
+    return buildFailureRefusal({
+      request,
+      progress,
+      error,
+      hasStore: existsSync(request.dataPath),
+    });
+  }
+}
+
+async function runRestoreSteps(
+  request: BackupRestoreRequest,
+  steps: RestoreSteps,
+  progress: RestoreProgress,
+): Promise<RestoredBackup> {
   const from = resolve(request.from);
   const backupData = join(from, COPY_FILES.data);
   const backupKeys = join(from, COPY_FILES.apart);
   const hasLive = existsSync(request.dataPath);
+
+  // A folder that this user may not enter looks as if it held nothing.
+  const accessIssue = readAccessIssue(backupData);
+
+  if (accessIssue !== null) {
+    return buildUnreadableRefusal({
+      what: `the backup in ${from}`,
+      reason: accessIssue,
+      dataPath: request.dataPath,
+      hasLive,
+    });
+  }
 
   // A symlink may name a .partial folder by another name.
   if (
@@ -216,12 +212,18 @@ export async function restoreBackup(
 
   try {
     const write = () =>
-      writeRestoredStore(request, steps, lock, {
-        from,
-        backupData,
-        backupKeys,
-        hasLive,
-        filesCopy,
+      writeRestoredStore({
+        request,
+        steps,
+        progress,
+        lock,
+        files: {
+          from,
+          backupData,
+          backupKeys,
+          hasLive,
+          filesCopy,
+        },
       });
 
     return await (backupDir === null ? write() : writeUnderJobLock(backupDir, write));
@@ -230,276 +232,24 @@ export async function restoreBackup(
   }
 }
 
-// A missing folder is fine: the restore makes it.
-function probeIsNotFolder(path: string): boolean {
-  return existsSync(path) && !statSync(path).isDirectory();
-}
-
-interface BackupFiles {
-  readonly from: string;
-  readonly backupData: string;
-  readonly backupKeys: string;
-  readonly hasLive: boolean;
-
-  // The backup's files and the folder they go into, or null when the backup holds none.
-  readonly filesCopy: { readonly from: string; readonly to: string } | null;
-}
-
-interface LiveKeys {
-  readonly kind: 'written';
-  readonly path: string;
-
-  // The restore puts back the copy that an upgrade of this store took, which hasn't started well.
-  readonly putsBack: boolean;
-}
-
-type Refused = Extract<RestoredBackup, { kind: 'refused' }>;
-
-// Under the writer lock, so no start or backup meets a store part way through. A cut restore leaves
-// the old store or the restored one, whole, and a rerun clears what it left.
-async function writeRestoredStore(
-  request: BackupRestoreRequest,
-  steps: RestoreSteps,
-  lock: HeldWriterLock,
-  files: BackupFiles,
-): Promise<RestoredBackup> {
-  const storePath = lock.realPath;
-  const keysFolder = `${storePath}${RESTORE_KEYS_SUFFIX}`;
-  const restoring = `${storePath}${RESTORING_SUFFIX}`;
-
-  // Another restore may put a store in place or move it while this one waits for the lock, and
-  // then the warning the user confirmed names the wrong keys.
-  if (existsSync(request.dataPath) !== files.hasLive) {
-    const change = files.hasLive
-      ? `the store at ${request.dataPath} is gone`
-      : `a store appeared at ${request.dataPath}`;
-
-    return {
-      kind: 'refused',
-      reason: 'store-changed',
-      detail: `${change} since the restore warned you; run the restore again to see what it does now`,
-    };
-  }
-
-  // A damaged file can still join, and the store it makes doesn't start.
-  const damaged = await readBackupDamage(request, files);
-
-  if (damaged !== null) {
-    return damaged;
-  }
-
-  for (const path of [keysFolder, `${keysFolder}.partial`, restoring]) {
-    rmSync(path, { recursive: true, force: true });
-  }
-
-  let isHeld: boolean;
-
-  // The fresh copy holds the newest keys, so it goes before the swap: a forget after the restore
-  // reaches every key that remains.
+// Why the file system won't say whether the file is there, or null when it does.
+function readAccessIssue(path: string): string | null {
   try {
-    const keys: LiveKeys | Refused = files.hasLive
-      ? await writeLiveKeys(request, steps, lock, { keysFolder, from: files.from })
-      : { kind: 'written', path: files.backupKeys, putsBack: false };
+    statSync(path, { throwIfNoEntry: false });
 
-    if (keys.kind === 'refused') {
-      return keys;
-    }
-
-    // The last close removes the log, so a log left now belongs to another connection, and may
-    // hold writes the store file lacks. The swap removes it, which would lose those writes.
-    if (files.hasLive && existsSync(`${storePath}-wal`)) {
-      return {
-        kind: 'refused',
-        reason: 'store-open',
-        detail: `another process has ${request.dataPath} open; close it, then run the restore again`,
-      };
-    }
-
-    const joined = await steps.restoreCopy({
-      dataPath: files.backupData,
-      apartPath: keys.path,
-      apart: KEY_TABLES,
-      storePath: restoring,
-      lineID: request.ids.uuid(),
-      putsBack: keys.putsBack,
-    });
-
-    if (joined.kind === 'refused') {
-      return { kind: 'refused', reason: joined.reason, detail: formatJoinRefusal(request, joined) };
-    }
-
-    isHeld = joined.isCopy;
-  } finally {
-    rmSync(keysFolder, { recursive: true, force: true });
-    rmSync(`${keysFolder}.partial`, { recursive: true, force: true });
-  }
-
-  // Before the swap, which puts the store on a new line: a kill after it would leave a store whose
-  // files a rerun refuses to bring. Adding first only adds, so a rerun is safe.
-  if (files.filesCopy !== null) {
-    await steps.writeMissingFiles(files.filesCopy.from, files.filesCopy.to);
-  }
-
-  // The job would ship them as the newest backup, though they hold the store that goes.
-  if (request.backupDir !== null) {
-    await steps.removeSets(request.backupDir);
-  }
-
-  // SQLite would replay the old store's log into the restored file.
-  rmSync(`${storePath}-wal`, { force: true });
-  rmSync(`${storePath}-shm`, { force: true });
-
-  steps.moveStore(restoring, storePath);
-
-  // The mark names a copy of the old store and that store's line of history, so it stays in force
-  // for the old store until the swap. The restored store is on a new line, and its first upgrade
-  // ignores a mark that a kill here leaves.
-  rmSync(`${request.dataPath}.upgrading`, { force: true });
-
-  return { kind: 'restored', isHeld };
-}
-
-// A copy that an upgrade took holds no keys, so a missing keys file is no damage.
-async function readBackupDamage(
-  request: BackupRestoreRequest,
-  files: BackupFiles,
-): Promise<Refused | null> {
-  const paths = [files.backupData, files.backupKeys].filter((path) => existsSync(path));
-
-  for (const path of paths) {
-    const damage = await readFileDamage(path);
-
-    if (damage !== null) {
-      const state = files.hasLive
-        ? `the store at ${request.dataPath} stays as it was`
-        : `there is still no store at ${request.dataPath}`;
-
-      return {
-        kind: 'refused',
-        reason: 'backup-damaged',
-        detail: `the ${basename(path)} in ${files.from} is damaged: ${damage}; nothing was restored, and ${state}. Restore another backup`,
-      };
-    }
-  }
-
-  return null;
-}
-
-interface KeysFolders {
-  readonly keysFolder: string;
-
-  // The folder that the restore reads.
-  readonly from: string;
-}
-
-// Copies the store at the data path, under the lock the restore holds, and returns the path of its
-// keys.
-async function writeLiveKeys(
-  request: BackupRestoreRequest,
-  steps: RestoreSteps,
-  lock: HeldWriterLock,
-  folders: KeysFolders,
-): Promise<LiveKeys | Refused> {
-  const opened = await steps.openStore(request.dataPath, {
-    writerLock: lock,
-    log: request.log,
-  });
-
-  if (opened.kind !== 'opened') {
-    return match(opened)
-      .with({ kind: 'locked' }, () => buildLockRefusal(request.dataPath))
-      .with({ kind: 'hard-linked' }, () => ({
-        kind: 'refused' as const,
-        reason: 'store-hard-linked',
-        detail: `${request.dataPath} has a second hard link`,
-      }))
-      .with({ kind: 'unreadable', isDamaged: true }, (damaged) =>
-        buildDamageRefusal(request.dataPath, damaged.reason),
-      )
-      .with({ kind: 'unreadable' }, (unreadable) => ({
-        kind: 'refused' as const,
-        reason: 'store-unreadable',
-        detail: `${request.dataPath}: ${unreadable.reason}; check that this user can read the store, then try again`,
-      }))
-      .exhaustive();
-  }
-
-  try {
-    await steps.writeCopy(opened.store, {
-      folder: folders.keysFolder,
-      copyID: request.ids.uuid(),
-      takenAtMs: request.clock.now(),
-      apart: KEY_TABLES,
-      seqFrom: LOG_SEQ,
-      lineID: request.ids.uuid(),
-    });
-
-    const lineID = await opened.store.readLineID();
-    const marked = await readMarkedCopy(request.dataPath, lineID);
-
-    return {
-      kind: 'written',
-      path: join(folders.keysFolder, COPY_FILES.apart),
-      putsBack: marked !== null && realpathSync(marked.folder) === realpathSync(folders.from),
-    };
+    return null;
   } catch (error) {
-    // Another program may lock only the writes, which still lets the store open.
-    if (isLockError(error)) {
-      return buildLockRefusal(request.dataPath);
-    }
-
-    // The open reads only the start of the file, and the copy reads every page.
-    if (error instanceof DatabaseError && isDamageError(error)) {
-      return buildDamageRefusal(request.dataPath, error.message);
+    if (isSystemError(error)) {
+      return error.message;
     }
 
     throw error;
-  } finally {
-    await opened.store.close();
   }
 }
 
-// The restore holds nixie's writer lock, so only another program can lock the store's own file.
-function buildLockRefusal(dataPath: string): Refused {
-  return {
-    kind: 'refused',
-    reason: 'store-locked',
-    detail: `${dataPath} is locked by another program, such as a database tool; try again once it has ended`,
-  };
-}
-
-function buildDamageRefusal(dataPath: string, reason: string): Refused {
-  return {
-    kind: 'refused',
-    reason: 'store-unreadable',
-    detail: `${dataPath}: ${reason}; move it aside to restore with the backup's own keys, and anything you forgot after the backup comes back`,
-  };
-}
-
-type RestoreRefusal = Extract<Awaited<ReturnType<typeof restoreStoreCopy>>, { kind: 'refused' }>;
-
-function formatJoinRefusal(request: BackupRestoreRequest, joined: RestoreRefusal): string {
-  return match(joined.reason)
-    .with(
-      'no-mark',
-      () =>
-        `the backup or the store's keys carry no copy mark; name a folder that nixie backup wrote. The store at ${request.dataPath} stays as it was`,
-    )
-    .with(
-      'apart-older',
-      () =>
-        `the store at ${request.dataPath} holds keys older than the backup's data, which would bring back what was forgotten; it stays as it was. Restore an older backup, or move the store aside first to restore this one with its own keys, and anything you forgot after the backup comes back`,
-    )
-    .with(
-      'apart-other-line',
-      () =>
-        `the backup comes from another line of history than the store at ${request.dataPath}, such as another installation or a store restored since; it stays as it was. To restore the backup with its own keys, move the store aside first, and anything you forgot after the backup comes back`,
-    )
-    .with(
-      'store-exists',
-      () => `${request.dataPath}${RESTORING_SUFFIX} exists; run the restore again`,
-    )
-    .exhaustive();
+// A missing folder is fine: the restore makes it.
+function probeIsNotFolder(path: string): boolean {
+  return existsSync(path) && !statSync(path).isDirectory();
 }
 
 // Holds off the backup job while the restore changes the store and the sets the job reads.

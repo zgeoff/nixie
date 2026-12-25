@@ -37,7 +37,9 @@ export async function checkStoreCopy(
     const damage = await readFileDamage(join(folder, name));
 
     if (damage !== null) {
-      return { kind: 'broken', reason: `the ${name} is damaged: ${damage}` };
+      const what = damage.kind === 'damaged' ? 'is damaged' : "can't be read";
+
+      return { kind: 'broken', reason: `the ${name} ${what}: ${damage.reason}` };
     }
   }
 

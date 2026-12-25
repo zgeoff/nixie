@@ -1,3 +1,4 @@
+import { Database } from 'bun:sqlite';
 import { expect, onTestFinished, test } from 'bun:test';
 import {
   chmodSync,
@@ -21,15 +22,17 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { openSqliteStore } from '../open-sqlite-store.ts';
 import { openWriterLock } from '../open-writer-lock.ts';
+import { DatabaseError } from '../sqlite/database-error.ts';
 import { openBusyReader } from '../test-utils/open-busy-reader.ts';
 import { openLockHolder } from '../test-utils/open-lock-holder.ts';
 import { startBarnHost } from '../test-utils/start-barn-host.ts';
 import type { BarnPlan } from '../test-utils/start-barn-host.ts';
 import { writeDamagedPage } from '../test-utils/write-damaged-page.ts';
 import { COPY_FILES } from '../write-store-copy.ts';
+import { readEveryByte } from './read-every-byte.ts';
 import { readWayBack } from './read-way-back.ts';
 import { RESTORE_STEPS, restoreBackup } from './restore-backup.ts';
-import type { BackupRestoreRequest, RestoreSteps } from './restore-backup.ts';
+import type { BackupRestoreRequest, RestoreSteps } from './types.ts';
 import { writeBackup } from './write-backup.ts';
 
 type Barn = Awaited<ReturnType<typeof startBarnHost>>;
@@ -168,6 +171,10 @@ function setupTest() {
       openLock: typeof openWriterLock = openWriterLock,
       filesDir: string | null = null,
     ) => restore(buildRequest(from, filesDir), { ...RESTORE_STEPS, openLock }),
+
+    // Restores with some steps in place of the real ones.
+    restoreWith: (from: string, steps: Partial<RestoreSteps>) =>
+      restore(buildRequest(from, null), { ...RESTORE_STEPS, ...steps }),
 
     // Restores with a short wait for a store that another program locks.
     restoreImpatiently: (from: string) =>
@@ -338,6 +345,28 @@ function setupTest() {
       writeDamagedPage(join(folder, file), name);
     },
 
+    // Puts another program's database at the data path.
+    writeOtherDatabase: () => {
+      rmSync(dataPath);
+
+      const other = new Database(dataPath);
+
+      other.run('create table tools (name text)');
+      other.close();
+    },
+
+    // Keeps this user out of a folder until the call that it gives back.
+    lockFolder: (name: string) => {
+      const path = join(folder, name);
+
+      const unlock = () => {
+        chmodSync(path, 0o700);
+      };
+
+      chmodSync(path, 0o000);
+
+      return unlock;
+    },
     clearFile: (file: string) => {
       writeFileSync(join(folder, file), '');
     },
@@ -1011,7 +1040,7 @@ test("it refuses keys older than the backup's data, leaves the store as it was a
   }).toStrictEqual({
     ended: 'refused',
     line: expect.stringMatching(
-      /^refused apart-older: the store at .* holds keys older than the backup's data, which would bring back what was forgotten; it stays as it was\. Restore an older backup, or move the store aside first/u,
+      /^refused apart-older: the store at .* holds keys older than the backup's data, which would bring back what was forgotten; it stays as it was\. Restore an older backup, or move the store aside first with every file whose path starts with .*nixie\.db, such as .*nixie\.db-wal, to restore this one/u,
     ),
     isKept: true,
     leftovers: [],
@@ -1042,7 +1071,7 @@ test('it refuses a backup of another installation, and says how to restore it wi
   expect({ ended, line: ctx.lines.at(-1) }).toStrictEqual({
     ended: 'refused',
     line: expect.stringMatching(
-      /^refused apart-other-line: the backup comes from another line of history .* move the store aside first, and anything you forgot after the backup comes back$/u,
+      /^refused apart-other-line: the backup comes from another line of history .* move the store aside first with every file whose path starts with .*nixie\.db, such as .*nixie\.db-wal, and anything you forgot after the backup comes back$/u,
     ),
   });
 });
@@ -1154,7 +1183,7 @@ test('it refuses a store this user cannot read, and says to check that', async (
   expect({ ended, line: ctx.lines.at(-1), leftovers: ctx.readLeftovers() }).toStrictEqual({
     ended: 'refused',
     line: expect.stringMatching(
-      /^refused store-unreadable: .*; check that this user can read the store, then try again$/u,
+      /^refused store-unreadable: .*; check that this user can read and write the store and its folder, and that the disk has room, then try again$/u,
     ),
     leftovers: [],
   });
@@ -1172,7 +1201,7 @@ test('it refuses while the store is not a database, and says how to restore with
   expect({ ended, line: ctx.lines.at(-1), leftovers: ctx.readLeftovers() }).toStrictEqual({
     ended: 'refused',
     line: expect.stringMatching(
-      /^refused store-unreadable: .*; move it aside to restore with the backup's own keys, and anything you forgot after the backup comes back$/u,
+      /^refused store-unreadable: .*; to restore with the backup's own keys, move the store aside first with every file whose path starts with .*nixie\.db, such as .*nixie\.db-wal, and anything you forgot after the backup comes back$/u,
     ),
     leftovers: [],
   });
@@ -1512,8 +1541,246 @@ test('it says to move a store with a damaged page aside, and leaves it as it was
     leftovers: ctx.readLeftovers(),
   }).toStrictEqual({
     ended: 'refused',
-    line: expect.stringMatching(/^refused store-unreadable: .* move it aside to restore/u),
+    line: expect.stringMatching(
+      /^refused store-unreadable: .* move the store aside first with every file whose path starts with /u,
+    ),
     isKept: true,
+    leftovers: [],
+  });
+});
+
+test('it says to move an empty store aside, and leaves it empty', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  ctx.clearFile('nixie.db');
+
+  const ended = await ctx.restore('saved');
+
+  expect({
+    ended,
+    line: ctx.lines.at(-1),
+    bytes: ctx.readDataFile().length,
+    logs: ctx.readLogs(),
+    leftovers: ctx.readLeftovers(),
+  }).toStrictEqual({
+    ended: 'refused',
+    line: expect.stringMatching(
+      /^refused store-unreadable: .*nixie\.db: the file is empty; to restore with the backup's own keys, move the store aside first/u,
+    ),
+    bytes: 0,
+    logs: [],
+    leftovers: [],
+  });
+});
+
+test('it says to move a database that is no nixie store aside, and leaves it as it was', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  ctx.writeOtherDatabase();
+
+  const before = ctx.readDataFile();
+
+  const ended = await ctx.restore('saved');
+
+  expect({
+    ended,
+    line: ctx.lines.at(-1),
+    isKept: ctx.readDataFile().equals(before),
+    logs: ctx.readLogs(),
+  }).toStrictEqual({
+    ended: 'refused',
+    line: expect.stringMatching(
+      /^refused store-unreadable: .*: it holds no events_log or events_keys table; .* move the store aside first/u,
+    ),
+    isKept: true,
+    logs: [],
+  });
+});
+
+test('it says to move a store aside when the disk fails to read a part of it, and never opens it', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  const opened: string[] = [];
+
+  const ended = await ctx.restoreWith('saved', {
+    readBytes: () => readEveryByte('/proc/self/mem'),
+    openStore: (path, options) => {
+      opened.push(path);
+
+      return openSqliteStore(path, options);
+    },
+  });
+
+  expect({ ended, line: ctx.lines.at(-1), opened }).toStrictEqual({
+    ended: 'refused',
+    line: expect.stringMatching(
+      /^refused store-unreadable: .*: EIO: i\/o error, read; .* move the store aside first/u,
+    ),
+    opened: [],
+  });
+});
+
+test('it says why a file of the backup could not be copied, keeps the store and leaves nothing behind', async () => {
+  const ctx = setupTest();
+
+  const original = await ctx.start(1000);
+
+  await original.stop();
+
+  const filesDir = ctx.writeFilesFolder('kept-files', { 'b7e3c1a0-file': 'a picture' });
+
+  await ctx.backup('saved', ctx.dataPath, filesDir);
+
+  ctx.removeFile(join('kept-files', 'b7e3c1a0-file'));
+
+  chmodSync(filesDir, 0o500);
+
+  const before = ctx.readDataFile();
+
+  const ended = await ctx.restore('saved', openWriterLock, filesDir);
+
+  expect({
+    ended,
+    line: ctx.lines.at(-1),
+    isKept: ctx.readDataFile().equals(before),
+    leftovers: ctx.readLeftovers(),
+  }).toStrictEqual({
+    ended: 'refused',
+    line: expect.stringMatching(
+      /^refused restore-failed: the backup in .*saved couldn't be put in place at .*nixie\.db: EACCES: permission denied, .*; the store there stays as it was\. Put that right, then run the restore again$/u,
+    ),
+    isKept: true,
+    leftovers: [],
+  });
+});
+
+test('it says to make room when the disk is full, and removes the half-made store', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  const ended = await ctx.restoreWith('saved', {
+    restoreCopy: (request) => {
+      writeFileSync(`${request.storePath}.partial`, 'half a store');
+
+      return Promise.reject(new DatabaseError('database or disk is full', 'SQLITE_FULL'));
+    },
+  });
+
+  expect({ ended, line: ctx.lines.at(-1), leftovers: ctx.readLeftovers() }).toStrictEqual({
+    ended: 'refused',
+    line: expect.stringMatching(
+      /^refused restore-failed: .*: database or disk is full; the store there stays as it was\. Make room on the disk, then run the restore again$/u,
+    ),
+    leftovers: [],
+  });
+});
+
+test('it says that the backups for the job may be gone when the last step fails', async () => {
+  const ctx = setupTest();
+  const shared = ctx.writeSharedFolder();
+
+  await ctx.writeBackupThenForget();
+
+  const before = ctx.readDataFile();
+
+  const ended = await ctx.restoreShared('saved', shared, {
+    ...RESTORE_STEPS,
+    moveStore: (from, to) => {
+      renameSync(from, join(to, 'no-folder'));
+    },
+  });
+
+  expect({
+    ended,
+    line: ctx.lines.at(-1),
+    isKept: ctx.readDataFile().equals(before),
+    leftovers: ctx.readLeftovers(),
+  }).toStrictEqual({
+    ended: 'refused',
+    line: expect.stringMatching(
+      /^refused restore-failed: .*: ENOTDIR: .*; the store there stays as it was, and the backups that waited in .*shared for the backup job may be gone\. Put that right/u,
+    ),
+    isKept: true,
+    leftovers: [],
+  });
+});
+
+test('it says that there is still no store when a restore onto an empty host fails', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  ctx.removeStore();
+
+  const ended = await ctx.restoreWith('saved', {
+    moveStore: (from, to) => {
+      renameSync(from, join(to, 'no-folder', 'nixie.db'));
+    },
+  });
+
+  expect({ ended, line: ctx.lines.at(-1), hasStore: existsSync(ctx.dataPath) }).toStrictEqual({
+    ended: 'refused',
+    line: expect.stringMatching(/^refused restore-failed: .*; there is still no store there\. /u),
+    hasStore: false,
+  });
+});
+
+test('it counts as restored when only the clean-up after the swap fails', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  const ended = await ctx.restoreWith('saved', {
+    moveStore: (from, to) => {
+      renameSync(from, to);
+      mkdirSync(`${to}.upgrading`);
+    },
+  });
+
+  expect(ended).toBe('held');
+});
+
+test('it says why a backup in a folder that this user may not enter cannot be read', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  const unlock = ctx.lockFolder('saved');
+
+  const ended = await ctx.restore('saved');
+
+  unlock();
+
+  expect({ ended, line: ctx.lines.at(-1), leftovers: ctx.readLeftovers() }).toStrictEqual({
+    ended: 'refused',
+    line: expect.stringMatching(
+      /^refused backup-unreadable: the backup in .*saved can't be read: EACCES: permission denied, .*; nothing was restored, and the store at .* stays as it was\. Put that right, such as by letting this user read the folder/u,
+    ),
+    leftovers: [],
+  });
+});
+
+test('it says why a file of the backup cannot be read, and calls it no damage', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  chmodSync(join(ctx.dataPath, '..', 'saved', 'keys.db'), 0o000);
+
+  const ended = await ctx.restore('saved');
+
+  expect({ ended, line: ctx.lines.at(-1), leftovers: ctx.readLeftovers() }).toStrictEqual({
+    ended: 'refused',
+    line: expect.stringMatching(
+      /^refused backup-unreadable: the keys\.db in .*saved can't be read: EACCES: permission denied, /u,
+    ),
     leftovers: [],
   });
 });
