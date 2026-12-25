@@ -175,7 +175,7 @@ test('it takes no more than 4 photos from two picks that open at once', async ()
     expect(ctx.rendered.getByRole('button', { name: 'Send' })).toBeEnabled();
   });
 
-  expect(ctx.rendered.getAllByRole('img')).toHaveLength(4);
+  expect(ctx.rendered.getAllByRole('listitem')).toHaveLength(4);
 });
 
 test('it holds the message and its words while a photo still opens', async () => {

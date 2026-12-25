@@ -9,8 +9,7 @@ day, a week or a month. The page is `/spending`.
   none left works again. "Show the charges" opens each charge of the day, the week or the month.
 - set an allowance: a field with "Save" for each period. An empty field goes back to the amount that
   the app started the tool with, which is no limit for a week.
-- a refused call: at its allowance a paid tool refuses, and a notice above the composer says so
-  until a later call ends some other way. Drive it with a web search, as the
+- a refused call: at its allowance a paid tool refuses. Drive it with a web search, as the
   [web map](feature-web.md) says.
 - a damaged record: when nixie can't read an allowance, every paid tool stops, and a line at the top
   says what to do. Can't be driven: the test build has no way to damage a stored record.
