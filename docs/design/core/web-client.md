@@ -256,9 +256,9 @@ type UnsentState =
   that erase your text for good, in `erasingOperations`, so a card about one says that older backups
   keep the text. It names those that run a program, in `programOperations`, so a card shows the
   program in a closed part.
-- One forget can erase a hundred records. The page then does each read that a module watches for an
-  erase once, after the last of them. When the erases go on for over a second, it also reads each
-  second. Words that a forget may have taken go at once.
+- One forget can erase a hundred records. After the last erase, the page does each read that a
+  module watches for an erase once. If the erases last more than a second, it also does those reads
+  every second. It removes at once any words that a forget may have taken.
 - A module can draw notes in a thread's timeline, with `useTimelineNotes`. Memory does, in the
   conversation alone.
 
