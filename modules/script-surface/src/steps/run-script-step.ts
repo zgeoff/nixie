@@ -254,11 +254,10 @@ async function goOn(
     parts.silences.delete(step.thread.id);
 
     if (next.kind === 'silent') {
-      const hasActed = await step.commit((tx) => readHasActed(tx, step.thread.id));
-
       return runEnd(parts, step, {
         state: 'stopped',
-        why: `the place where scripts run never answered, however often nixie tried${hasActed ? '. Part of this may have happened. Check before you do it again' : ''}`,
+        why: 'the place where scripts run never answered, however often nixie tried',
+        isUnsure: true,
       });
     }
 
@@ -432,14 +431,6 @@ async function runRetry(
   parts.watch.settle(scriptID);
 
   return { nextAtMs: parts.clock.now() + Math.min(FIRST_RETRY_MS * 2 ** tries, LONGEST_RETRY_MS) };
-}
-
-// Whether the script began any action, also one that it never heard the end of.
-async function readHasActed(tx: StepTx<ScriptsScope>, scriptID: string): Promise<boolean> {
-  const ended = await tx.readEndedActions({ type: SCRIPT_SUBJECT_TYPE, id: scriptID });
-  const open = await tx.readOpenActionCounts(SCRIPT_SUBJECT_TYPE);
-
-  return ended.length > 0 || (open.get(scriptID) ?? 0) > 0;
 }
 
 function toScriptEnd(end: End): ScriptEnd {

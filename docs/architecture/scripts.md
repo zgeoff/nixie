@@ -68,8 +68,9 @@ functions.
 
 The description of `execute` also says what the model can do with nixie, such as schedule reminders.
 No feature can name another, so the distribution gives the phrases, each for one operation. A thread
-reads only the phrases whose operations its scripts can call. These phrases are part of the tool's
-form, so a thread that gains or loses one of those operations opens a new transcript.
+reads only the phrases whose operations its scripts can call. The distribution gives the example the
+same way. Both are part of the tool's form, so a thread that gains or loses one of those operations
+opens a new transcript.
 
 Help gives every field of an area with its description, and what each function returns, in the same
 words as the list. For a word that names no area, help also gives the functions that match it, by

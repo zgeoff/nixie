@@ -149,6 +149,7 @@ function collectFoundListings(
 interface ToolRunOptions {
   check?: () => Promise<ToolOutcome | null>; // after the tool's own instructions, before its action
   wordDone?: (done: Extract<ActionResult, { kind: 'done' }>) => Promise<ToolOutcome>; // for a tool set that says more than the result
+  wordShown?: (listing: Listing) => Promise<Listing>; // the tool as the model holds it, for a tool set that words it for each thread
 }
 
 interface ToolSurface {

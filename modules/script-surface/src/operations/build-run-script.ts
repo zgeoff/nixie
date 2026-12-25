@@ -30,7 +30,7 @@ export function buildRunScript(
   ports: ScriptPorts,
 ): Operation<ScriptsScope, RunInput, z.infer<typeof runOutput>> {
   return {
-    description: buildExecuteDescription({ abilities: [], canFindNotes: false }),
+    description: buildExecuteDescription({ abilities: [], example: null }),
     toolName: EXECUTE_TOOL,
     input: runInput,
     content: ['code'],

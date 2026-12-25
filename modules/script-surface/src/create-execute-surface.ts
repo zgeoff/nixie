@@ -56,6 +56,7 @@ export function createExecuteSurface(options: CreateExecuteSurfaceOptions) {
         host,
         pickOffered,
         abilities: options.abilities ?? {},
+        example: options.example ?? null,
         watch,
         readFunctions: options.process?.readFunctions ?? null,
         readOutcome: (wired, scriptID) => readForTurn(wired, scriptID),

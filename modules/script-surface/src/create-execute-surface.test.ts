@@ -94,6 +94,9 @@ async function setupTest() {
       readonly description: string | undefined;
       readonly catalog: ToolSpec['catalog'];
       readonly other: ToolOutcome;
+
+      // What a use of execute that names no code came to, with the tools that the turn read.
+      readonly refused: ToolOutcome;
     } | null;
   } = {
     uses: [],
@@ -163,6 +166,7 @@ async function setupTest() {
         'shed.post': 'post letters',
         'shed.look': 'look into the shed',
       },
+      example: { operation: 'shed.open-door', code: "await nixie.doors.open({ door: 'back' });" },
       log: () => {},
     });
 
@@ -218,6 +222,10 @@ async function setupTest() {
             description: list.loaded.find((tool) => tool.name === 'execute')?.description,
             catalog: list.loaded.find((tool) => tool.name === 'execute')?.catalog,
             other: await surface.use(buildUse(turns.other, 'other', {})),
+            refused: await surface.use({
+              ...buildUse('execute', 'refused', {}),
+              loaded: list.loaded,
+            }),
           };
         }
 
@@ -1374,7 +1382,18 @@ test('it stops a script in whose sandbox nothing ever answers', async () => {
   });
 });
 
-test('it says that a script may have acted before its sandbox fell silent for good', async () => {
+test.each([
+  [
+    'that it may have acted, once its card was approved',
+    'approve' as const,
+    'the place where scripts run never answered, however often nixie tried. Part of this may have happened. Check before you do it again',
+  ],
+  [
+    'nothing of that, once its card was rejected',
+    'reject' as const,
+    'the place where scripts run never answered, however often nixie tried',
+  ],
+])('it says of a script whose sandbox fell silent %s', async (_what, choice, why) => {
   const ctx = await setupTest();
 
   await ctx.run(["return nixie.yard.plant({ seed: 'oak' })"]);
@@ -1384,7 +1403,7 @@ test('it says that a script may have acted before its sandbox fell silent for go
 
   ctx.nexts.push(...Array.from({ length: 200 }, (): Next => ({ kind: 'broke', isSilent: true })));
 
-  await ctx.answer('approve');
+  await ctx.answer(choice);
 
   for (let round = 0; round < 30; round += 1) {
     await ctx.settle();
@@ -1394,10 +1413,7 @@ test('it says that a script may have acted before its sandbox fell silent for go
 
   const message = await ctx.waitForMessage();
 
-  expect(message.value).toMatchObject({
-    state: 'stopped',
-    why: 'the place where scripts run never answered, however often nixie tried. Part of this may have happened. Check before you do it again',
-  });
+  expect(message.value).toMatchObject({ state: 'stopped', why });
 });
 
 test('it tells of an approved action that ran when the script stops before it hears', async () => {
@@ -1855,6 +1871,7 @@ test('it gives the model execute and the two tools for what it starts, and point
       kind: 'invalid',
       text: 'You have no tool named shed_look. Call it from a script, with execute.',
     }),
+    refused: expect.any(Object),
   });
 });
 
@@ -1904,7 +1921,42 @@ test('it says what the model can do with the functions of its thread, and no mor
   });
 
   expect(seen.description).toContain('You can plant seeds and look into the shed.');
-  expect(seen.description).not.toContain('nixie.notebook');
+  expect(seen.description).not.toContain('Example:');
+});
+
+test('it shows the example to a thread whose scripts can call its function', async () => {
+  const ctx = await setupTest();
+
+  ctx.turns.other = 'shed_look';
+
+  await ctx.run([]);
+
+  const seen = await waitFor(() => {
+    invariant(ctx.turns.seen !== null, 'the turn has not run yet');
+
+    return ctx.turns.seen;
+  });
+
+  expect(seen.description).toContain("Example: await nixie.doors.open({ door: 'back' });");
+});
+
+test('it refuses a use with no code, and says nothing of a change to a tool that has not changed', async () => {
+  const ctx = await setupTest();
+
+  ctx.turns.other = 'shed_look';
+
+  await ctx.run([]);
+
+  const seen = await waitFor(() => {
+    invariant(ctx.turns.seen !== null, 'the turn has not run yet');
+
+    return ctx.turns.seen;
+  });
+
+  expect(seen.refused).toMatchObject({
+    kind: 'invalid',
+    text: expect.not.stringContaining('has changed since it was loaded'),
+  });
 });
 
 test('it says what an area can do, with the form of each function and the words of its regular tool', async () => {

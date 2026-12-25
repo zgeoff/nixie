@@ -45,7 +45,7 @@ export function openExecute(parts: ExecuteParts): OpenedSurface {
           const callable = await step.listOperations(asked.wired);
 
           const picked = parts.pickOffered(callable.map((one) => one.listing));
-          const worded = wordRunListing(running, picked, parts.abilities);
+          const worded = wordRunListing(parts, running, picked);
           const [run, ...rest] = parts.host.buildSpecs([worded, ...others]);
           const catalog = buildCatalog(picked, callable, parts.host);
 

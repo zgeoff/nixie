@@ -62,9 +62,9 @@ test('it words each listing, and names another tool only while its operation is 
   ]);
 });
 
-test('it keeps the own words of an operation whose tool name belongs to another', () => {
+test('it leaves out an operation whose tool name belongs to another', () => {
   const ctx = setupTest();
-  const taken = ctx.buildListing('beds.water');
+  const dig = ctx.buildListing('garden.dig');
 
-  expect(ctx.word([taken])).toStrictEqual([taken]);
+  expect(ctx.word([ctx.buildListing('beds.water'), dig])).toStrictEqual([dig]);
 });
