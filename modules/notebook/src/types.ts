@@ -87,6 +87,13 @@ export interface NotebookOptions {
   readonly ownerName: string;
   readonly describeRecord: DescribeRecord;
 
+  // Whether another feature's record is retired, or false when the action may not read it.
+  readonly readIsRetired: WiredReadPort<[action: ActionOrigin, subject: SubjectRef], boolean>;
+
+  // The ID that the assistant reads for a record, also once the record is forgotten, or null for a
+  // record with none.
+  readonly readShortID: (wired: WiredRead, subject: SubjectRef) => Promise<string | null>;
+
   // The model that a thread runs on, kept with each version the thread writes.
   readonly readThreadModel: (
     wired: WiredRead,

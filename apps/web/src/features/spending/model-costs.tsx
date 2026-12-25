@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { formatModelCost } from './format-model-cost.ts';
+import { formatCost } from './format-cost.ts';
 import type { Shown, ShownModelCost } from './types.ts';
 
 export interface ModelCostsProps {
@@ -44,8 +44,8 @@ export function ModelCosts(props: ModelCostsProps): ReactNode {
             {models.map((model) => (
               <tr key={model.model}>
                 <th scope="row">{model.model}</th>
-                <td>{formatModelCost(model.today, model.unpricedToday, props.shown)}</td>
-                <td>{formatModelCost(model.thisMonth, model.unpricedThisMonth, props.shown)}</td>
+                <td>{formatCost(model.today, model.unpricedToday, props.shown)}</td>
+                <td>{formatCost(model.thisMonth, model.unpricedThisMonth, props.shown)}</td>
               </tr>
             ))}
           </tbody>

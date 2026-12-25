@@ -104,6 +104,8 @@ const notes = notebook({
   threadID: CONVERSATION_THREAD_ID, // NEW: who hears that you forgot a note
   ownerName, // NEW: your name, for that line
   describeRecord, // NEW: the app's words for another feature's record. Memory takes the same port
+  readIsRetired, // NEW: whether a memory is retired, for the walk
+  readShortID, // NEW: the ID the assistant reads for a record, forgotten ones too, for an unlink
   readThreadModel: running.readThreadModel, // the model that wrote a version, for the history
   readZone, // NEW: your time zone, for a note that retires on a date
   // NEW: what a link may point at beside a note, by the type of its subject. Only a memory can be
@@ -194,8 +196,9 @@ note as it was, which makes no version.
 - **`after`** is the `next` that the page before gave, or left out for the first page.
 - **`include`** is `current` or `all`. Retired notes come only with `all`.
 - **`notebook.walk`** follows links both ways and never gives the text of a note. It describes a
-  record only when the caller may read that record, and otherwise gives its type and ID. It lists
-  each forgotten record apart, and goes no further from it.
+  record, and says that a memory is retired, only when the caller may read that record. Otherwise it
+  gives the type and ID, with `isRetired: false`. It lists each forgotten record apart, and goes no
+  further from it.
 - **`notebook.forget`** checks `version` only when it is given. The page always sends the one you
   saw.
 
@@ -273,7 +276,9 @@ if ((await tx.readSubjectState(to)) !== 'present') return refuse({ kind: 'no-tar
   `disputes` point at a note or a memory. `cites` and `related` take each type in `linksTo` too.
 - nixie checks for a loop when the assistant asks, and again when you say yes. A link that another
   one made impossible while its card waited is refused then.
-- Unlinking works on a target that is forgotten, so the assistant can clear a broken link.
+- Unlinking works on a target that is forgotten, so the assistant can clear a broken link. A short
+  ID finds nothing once its record is forgotten, so `notebook.unlink` takes `to` as the ID that the
+  assistant read, and compares it with the ID of each target the note links to.
 
 ### Impact and cards
 

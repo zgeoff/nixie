@@ -5,7 +5,7 @@ import { readLinkLines } from '../../cards/read-link-lines.ts';
 import { CHANGES_NOTES, LINKS_TO_ROLE, NOTE_SUBJECT_TYPE, UNLINKED_KIND } from '../../constants.ts';
 import { unlinkInput } from '../../inputs/link-input.ts';
 import type { UnlinkInput } from '../../inputs/link-input.ts';
-import { readSameLink } from '../../links/read-same-link.ts';
+import { readNamedLink } from '../../links/read-named-link.ts';
 import { readNote } from '../../reads/read-note.ts';
 import { describeNoteRefusal } from '../../refusals/describe-note-refusal.ts';
 import { noteRefusals } from '../../refusals/note-refusals.ts';
@@ -24,7 +24,7 @@ export function buildUnlink(
 > {
   return {
     description:
-      'Takes a link from a note away, one with the same item, target and type. Use it for a link that no longer holds, and for one that notebook_list_broken_links shows. Both notes stay. To change the reason of a link, use notebook_link again.',
+      'Takes a link from a note away, one with the same item, target and type. Use it for a link that no longer holds, and for one that notebook_list_broken_links shows. Both notes stay. When the note has no such link, it returns unchanged. To change the reason of a link, use notebook_link again.',
     input: unlinkInput,
     content: [],
     output: unlinkOutput,
@@ -36,11 +36,17 @@ export function buildUnlink(
       ...CHANGES_NOTES,
       uses: [{ type: NOTE_SUBJECT_TYPE, id: input.fromNoteID }],
     }),
-    describe: async (input, tx) => ({
-      sentence: 'Take a link away from a note',
-      fields: await readLinkLines(tx, parts, input),
-      approveLabel: 'Unlink',
-    }),
+    describe: async (input, tx) => {
+      const link = await readNamedLink(tx, parts, input);
+
+      const to = link === undefined ? null : { type: link.to_type, id: link.to_id };
+
+      return {
+        sentence: 'Take a link away from a note',
+        fields: await readLinkLines(tx, parts, { ...input, to }),
+        approveLabel: 'Unlink',
+      };
+    },
     apply: async (tx, input) => {
       const note = await readNote(tx, input.fromNoteID);
 
@@ -48,19 +54,19 @@ export function buildUnlink(
         return refuse({ kind: 'not-found' });
       }
 
-      if ((await readSameLink(tx, input)) === undefined) {
+      const link = await readNamedLink(tx, parts, input);
+
+      if (link === undefined) {
         return done({ kind: 'unchanged' });
       }
+
+      const to = { type: link.to_type, id: link.to_id };
 
       await tx.append({
         kind: UNLINKED_KIND,
         subject: { type: NOTE_SUBJECT_TYPE, id: note.row.noteID },
-        clear: {
-          item: input.item ?? null,
-          to: { type: input.to.type, id: input.to.id },
-          type: input.type,
-        },
-        references: [{ role: LINKS_TO_ROLE, target: input.to }],
+        clear: { item: link.item, to, type: link.type },
+        references: [{ role: LINKS_TO_ROLE, target: to }],
       });
 
       return done({ kind: 'unlinked' });
