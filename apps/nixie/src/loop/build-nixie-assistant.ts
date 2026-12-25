@@ -210,18 +210,22 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
         }),
   });
 
+  // The user types each command on the host, so what it does is the user's own.
+  const isUser = (actor: Pick<Actor, 'id'>) => isOwner(actor) || actor.id === actors.host.id;
+
+  const describeRecord = makeDescribeRecord({
+    isOwner: isUser,
+    ownerName,
+    readRecord: threading.readRecord,
+    readTaskName: (wired, threadID): Promise<string | null> => tasked.readTaskName(wired, threadID),
+    readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),
+    readZone,
+  });
+
   const keeping = buildNixieNotebook({
     isOwner,
     ownerName,
-    describeRecord: makeDescribeRecord({
-      isOwner,
-      ownerName,
-      readRecord: threading.readRecord,
-      readTaskName: (wired, threadID): Promise<string | null> =>
-        tasked.readTaskName(wired, threadID),
-      readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),
-      readZone,
-    }),
+    describeRecord,
     readThreadModel: (wired, threadID): Promise<{ readonly model: string } | null> =>
       running.readThreadModel(wired, threadID),
     readZone,
@@ -230,9 +234,10 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   });
 
   const remembering = buildNixieMemory({
-    // The user types each command on the host, so its change of a fact is the user's own.
-    isOwner: (actor) => isOwner(actor) || actor.id === actors.host.id,
+    isOwner: isUser,
     ownerName,
+    describeRecord,
+    readLinksTo: keeping.readLinksTo,
     settings: parts.memory ?? {},
     readRecord: threading.readRecord,
     readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),

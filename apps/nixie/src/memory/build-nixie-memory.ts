@@ -2,22 +2,23 @@ import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { ActionOrigin, WiredRead } from '@heynixie/kernel';
 import { memory } from '@heynixie/memory';
 import type { MemoryOptions } from '@heynixie/memory';
+import type { ReadLinksTo } from '@heynixie/notebook';
 import { findAskingThread } from '@heynixie/threads';
 import type { RecordedMessage, ThreadsService } from '@heynixie/threads';
-import { z } from 'zod';
 import type { NixieMemorySettings } from '../start/types.ts';
 import { isFromUser } from './is-from-user.ts';
 import { probeOwnTurn } from './probe-own-turn.ts';
 import type { OwnTurnReads } from './probe-own-turn.ts';
 
-const MESSAGE_TYPE = 'threads.message';
-const ACTION_TYPE = 'kernel.action';
-
 export interface NixieMemoryNeeds
   extends
-    Pick<MemoryOptions, 'isOwner' | 'ownerName' | 'readThreadModel' | 'readTranscript'>,
+    Pick<
+      MemoryOptions,
+      'isOwner' | 'ownerName' | 'describeRecord' | 'readThreadModel' | 'readTranscript'
+    >,
     OwnTurnReads {
   readonly readRecord: ThreadsService['readRecord'];
+  readonly readLinksTo: ReadLinksTo;
   readonly settings: NixieMemorySettings;
 }
 
@@ -28,46 +29,50 @@ export function buildNixieMemory(needs: NixieMemoryNeeds) {
     ...needs.settings,
     isOwner: needs.isOwner,
     ownerName: needs.ownerName,
+    describeRecord: needs.describeRecord,
     readThreadModel: needs.readThreadModel,
     readTranscript: needs.readTranscript,
+    readLinksTo: async (wired, action, items) => {
+      const linking = await needs.readLinksTo(wired, action, items);
+
+      return new Map(
+        [...linking].map(([itemID, linked]) => [
+          itemID,
+          {
+            ...linked,
+            notes: linked.notes.map((link) => ({
+              note: { type: 'notebook.note', id: link.noteID },
+              item: link.item,
+              type: link.type,
+            })),
+          },
+        ]),
+      );
+    },
     probeOwnMessage: async (wired, action, messageID) => {
-      const message = await readMessage(needs, wired, messageID, listNearThreads(action));
+      const message = await readNearMessage(needs, wired, messageID, action);
 
       return message !== null && isFromUser(message);
     },
     probeOwnTurn: (wired, action) => probeOwnTurn(needs, wired, action),
-    describeRecord: async (wired, action, subject) => {
-      if (subject.type === ACTION_TYPE) {
-        return describeAction(needs, wired, subject.id, listNearThreads(action));
-      }
-
-      if (subject.type !== MESSAGE_TYPE) {
-        return null;
-      }
-
-      // The card and the page are the user's, who may read the conversation. A task reads its own
-      // thread alone.
-      const asks = action === null || needs.isOwner(action.actor) ? null : action;
-      const threadID = asks === null ? CONVERSATION_THREAD_ID : findAskingThread(asks.cause);
-
-      const message =
-        threadID === null ? null : await readMessage(needs, wired, subject.id, [threadID]);
-
-      return message === null ? null : pickWords(message);
-    },
 
     // No task has a grant for the assistant's own notes yet.
     readOwnNotesGrant: (_wired, threadID) => Promise.resolve(threadID === CONVERSATION_THREAD_ID),
   });
 }
 
-async function readMessage(
-  needs: NixieMemoryNeeds,
+// Looks in the conversation, then in the thread that asks when it is another one.
+async function readNearMessage(
+  needs: Pick<NixieMemoryNeeds, 'readRecord'>,
   wired: WiredRead,
   messageID: string,
-  threadIDs: readonly string[],
+  action: Pick<ActionOrigin, 'cause'>,
 ): Promise<RecordedMessage | null> {
-  for (const threadID of threadIDs) {
+  const asking = findAskingThread(action.cause);
+
+  const near = new Set([CONVERSATION_THREAD_ID, ...(asking === null ? [] : [asking])]);
+
+  for (const threadID of near) {
     const [message] = await needs.readRecord(wired, threadID, { messageID, limit: 1 });
 
     if (message !== undefined) {
@@ -76,48 +81,4 @@ async function readMessage(
   }
 
   return null;
-}
-
-// The conversation, and the thread that asks when it is another one.
-function listNearThreads(action: Pick<ActionOrigin, 'cause'> | null): readonly string[] {
-  const threadID = action === null ? null : findAskingThread(action.cause);
-
-  return [...new Set([CONVERSATION_THREAD_ID, ...(threadID === null ? [] : [threadID])])];
-}
-
-// The tool that ran an action, such as "a web_fetch result", or null when neither thread holds it.
-async function describeAction(
-  needs: NixieMemoryNeeds,
-  wired: WiredRead,
-  actionID: string,
-  threadIDs: readonly string[],
-): Promise<string | null> {
-  for (const threadID of threadIDs) {
-    const uses = await needs.readToolUses(wired, { threadID, actionID, limit: 1 });
-
-    const [call] = uses.calls;
-
-    if (call !== undefined) {
-      return `${/^[aeiou]/u.test(call.name) ? 'an' : 'a'} ${call.name} result`;
-    }
-  }
-
-  return null;
-}
-
-const MAX_SHOWN_WORDS = 300;
-const saidText = z.object({ text: z.string() });
-
-// Only what the user or the assistant said, because what a feature delivered can hold a stranger's
-// words.
-function pickWords(message: RecordedMessage): string | null {
-  const parsed = saidText.safeParse(message.value);
-
-  if (!parsed.success || (!isFromUser(message) && message.from.kind !== 'thread')) {
-    return null;
-  }
-
-  const text = parsed.data.text.replaceAll(/\s+/gu, ' ').trim();
-
-  return text.length > MAX_SHOWN_WORDS ? `${text.slice(0, MAX_SHOWN_WORDS).toWellFormed()}…` : text;
 }

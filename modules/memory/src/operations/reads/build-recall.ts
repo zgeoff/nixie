@@ -27,6 +27,7 @@ import {
   searchModeOutput,
 } from '../recalled-item-output.ts';
 import type { MemoryParts } from '../types.ts';
+import { addLinkedNotes } from './add-linked-notes.ts';
 import { cutRecalledItems } from './cut-recalled-items.ts';
 import { readHitItems } from './read-hit-items.ts';
 import { readRecalledItems } from './read-recalled-items.ts';
@@ -117,10 +118,11 @@ export function buildRecall(
       }
 
       const { reason, beyondLimit, ...recalled } = await readRecalled(tx, parts, input, vector);
+      const items = await addLinkedNotes(tx, parts, tx.action, recalled.items);
 
       const cut = parts.isOwner(tx.action.actor)
-        ? { items: recalled.items, leftOut: [] }
-        : cutRecalledItems(recalled.items, MAX_RECALL_CHARACTERS);
+        ? { items, leftOut: [] }
+        : cutRecalledItems(items, MAX_RECALL_CHARACTERS);
 
       await writeSurfaced(tx, parts, {
         items: cut.items,

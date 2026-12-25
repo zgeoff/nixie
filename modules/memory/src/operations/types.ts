@@ -9,6 +9,7 @@ export interface MemoryParts extends Pick<
   | 'readThreadModel'
   | 'readTranscript'
   | 'describeRecord'
+  | 'readLinksTo'
   | 'probeOwnMessage'
   | 'probeOwnTurn'
   | 'readOwnNotesGrant'

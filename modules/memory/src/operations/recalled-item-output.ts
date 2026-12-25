@@ -31,6 +31,20 @@ const keptVersion = z.object({
 });
 
 const removedVersion = z.object({ version: z.int(), isRemoved: z.literal(true) });
+
+const linkedNote = z.object({
+  note: field.subject(),
+  item: z.int().nullable(),
+  type: z.string(),
+});
+
+export const linkedNotesOutput = z.object({
+  notes: z.array(linkedNote),
+  total: z.int(),
+  disputes: z.int(),
+  supersedes: z.int(),
+});
+
 const itemSearch = z.object({ score: z.number().optional(), similarity: z.number().optional() });
 const historyOutput = z.array(z.union([keptVersion, removedVersion]));
 
@@ -63,6 +77,9 @@ export const recalledItemOutput = z.object({
   // how often the item came up, in words
   usage: z.string(),
   sources: z.array(shownSourceOutput),
+
+  // the notes that link to the item, in a recall alone
+  linkedNotes: linkedNotesOutput.optional(),
 
   // what was said when an older item came up
   quote: field.outsideText().optional(),

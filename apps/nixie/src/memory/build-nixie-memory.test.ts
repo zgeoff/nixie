@@ -29,6 +29,13 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       cause: [{ type: 'threads.thread', id: threadID }],
     });
 
+  // The assistant with the notebook at hand.
+  const noting = nixie.host.capability(
+    nixie.actors.assistant,
+    ['memory.recall', 'notebook.write', 'notebook.link', 'notebook.read'],
+    { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
+  );
+
   const post = async (text: string): Promise<Source> => {
     const posted = await nixie.you.act('conversation.post', { text });
 
@@ -111,6 +118,38 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       return question;
     },
+
+    // Has the assistant write a note with one link to a fact.
+    linkNote: async (
+      title: string,
+      type: 'cites' | 'disputes',
+      itemID: string,
+      isPrivate: boolean,
+    ) => {
+      const written = await noting.act('notebook.write', { title, body: title, isPrivate });
+
+      invariant(written.kind === 'done', `the note ended ${written.kind}`);
+
+      const noteID = written.value.noteID;
+
+      const linked = await noting.act('notebook.link', {
+        fromNoteID: noteID,
+        to: { type: 'memory.item', id: itemID },
+        type,
+        reason: 'Same key.',
+      });
+
+      invariant(linked.kind === 'done', `the link ended ${linked.kind}`);
+
+      return { type: 'notebook.note', id: noteID } as const;
+    },
+
+    // Every active fact, as the assistant recalls it.
+    recallAsAssistant: async () => {
+      const recalled = await noting.act('memory.recall', {});
+
+      return readRecalled(recalled).items;
+    },
     writeRule: (body: RuleBody) => nixie.you.act('rules.change', { kind: 'write', body }),
     readItems: async () => {
       const recalled = await nixie.you.act('memory.recall', { includeRetired: true });
@@ -148,7 +187,13 @@ test('it says that a fact from your messages, kept in a turn they began, is from
     provenance: 'owner',
     writtenBy: 'assistant',
     threadID: CONVERSATION_THREAD_ID,
-    sources: [{ source: message, isForgotten: false, words: 'The spare key is with Ola.' }],
+    sources: [
+      {
+        source: message,
+        isForgotten: false,
+        words: expect.stringMatching(/^you, .+: "The spare key is with Ola\."$/u),
+      },
+    ],
   });
 });
 
@@ -171,7 +216,10 @@ test('it says that a fact with any other source is not from your own words', asy
 
   const [item] = await ctx.readItems();
 
-  expect(item).toMatchObject({ provenance: 'untrusted', sources: [{ words: null }] });
+  expect(item).toMatchObject({
+    provenance: 'untrusted',
+    sources: [{ words: 'the conversation' }],
+  });
 });
 
 test('it names the tool that a source came from', async () => {
@@ -206,7 +254,12 @@ test('it shows the source on a card that also offers a rule to allow the change 
   expect(card).toMatchObject({
     description: {
       value: {
-        fields: expect.arrayContaining([{ label: 'Source', value: 'The spare key is with Ola.' }]),
+        fields: expect.arrayContaining([
+          {
+            label: 'Source',
+            value: expect.stringMatching(/^you, .+: "The spare key is with Ola\."$/u),
+          },
+        ]),
       },
     },
     reason: { reason: { detail: { always: { name: 'always memory.remember' } } } },
@@ -312,6 +365,51 @@ test('it leaves no gist of a forgotten fact in an earlier answer that listed its
       text: expect.stringContaining('ola has the spare key'),
     }),
     holdsGist: [true, false],
+  });
+});
+
+test('it shows the assistant each note that links to a fact, and leaves the private one out for you', async () => {
+  const ctx = await setupTest([]);
+  const key = await ctx.rememberAsYou('Ola has the spare key', ctx.thread);
+
+  await ctx.rememberAsYou('Ola lives next door', ctx.thread);
+
+  const open = await ctx.linkNote('Keys', 'cites', key.itemID, false);
+  const hidden = await ctx.linkNote('Doubts', 'disputes', key.itemID, true);
+  const seen = await ctx.recallAsAssistant();
+  const yours = await ctx.readItems();
+
+  expect({
+    seen: seen.map((item) => [item.text, item.linkedNotes]),
+    yours: yours.map((item) => [item.text, item.linkedNotes]),
+  }).toStrictEqual({
+    seen: [
+      ['Ola lives next door', undefined],
+      [
+        'Ola has the spare key',
+        {
+          notes: [
+            { note: open, item: null, type: 'cites' },
+            { note: hidden, item: null, type: 'disputes' },
+          ],
+          total: 2,
+          disputes: 1,
+          supersedes: 0,
+        },
+      ],
+    ],
+    yours: [
+      ['Ola lives next door', undefined],
+      [
+        'Ola has the spare key',
+        {
+          notes: [{ note: open, item: null, type: 'cites' }],
+          total: 1,
+          disputes: 0,
+          supersedes: 0,
+        },
+      ],
+    ],
   });
 });
 

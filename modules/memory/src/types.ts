@@ -132,6 +132,20 @@ export interface TriggerSettings {
   readonly minSimilarity: number;
 }
 
+export interface LinkedNotes {
+  // The first of them, each with its checklist item, when the link starts from one, and how it links.
+  readonly notes: readonly {
+    readonly note: SubjectRef;
+    readonly item: number | null;
+    readonly type: string;
+  }[];
+
+  // How many link to it, and how many of those dispute it or replace it.
+  readonly total: number;
+  readonly disputes: number;
+  readonly supersedes: number;
+}
+
 export interface MemoryOptions {
   // Whether an actor is the owner, whose changes need no notice.
   readonly isOwner: (actor: Actor) => boolean;
@@ -163,6 +177,14 @@ export interface MemoryOptions {
     action: ActionOrigin | null,
     subject: SubjectRef,
   ) => Promise<string | null>;
+
+  // The notes that link to each item, by the item's ID, for an action that may read them. Left out: a
+  // recall shows none.
+  readonly readLinksTo?: (
+    wired: WiredRead,
+    action: ActionOrigin,
+    items: readonly SubjectRef[],
+  ) => Promise<ReadonlyMap<string, LinkedNotes>>;
 
   // Whether a message is the owner's own, for an action that cites it.
   readonly probeOwnMessage: (

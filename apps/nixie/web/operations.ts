@@ -2530,6 +2530,20 @@ declare module '@heynixie/contract' {
             readonly isForgotten: boolean;
             readonly words: string | null;
           }[];
+          readonly linkedNotes?: {
+            readonly notes: readonly {
+              // field: subject
+              readonly note: {
+                readonly type: string;
+                readonly id: string;
+              };
+              readonly item: number | null;
+              readonly type: string;
+            }[];
+            readonly total: number;
+            readonly disputes: number;
+            readonly supersedes: number;
+          };
 
           // field: outside-text
           readonly quote?: string;
@@ -2664,6 +2678,20 @@ declare module '@heynixie/contract' {
             readonly isForgotten: boolean;
             readonly words: string | null;
           }[];
+          readonly linkedNotes?: {
+            readonly notes: readonly {
+              // field: subject
+              readonly note: {
+                readonly type: string;
+                readonly id: string;
+              };
+              readonly item: number | null;
+              readonly type: string;
+            }[];
+            readonly total: number;
+            readonly disputes: number;
+            readonly supersedes: number;
+          };
 
           // field: outside-text
           readonly quote?: string;
@@ -2747,6 +2775,20 @@ declare module '@heynixie/contract' {
             readonly isForgotten: boolean;
             readonly words: string | null;
           }[];
+          readonly linkedNotes?: {
+            readonly notes: readonly {
+              // field: subject
+              readonly note: {
+                readonly type: string;
+                readonly id: string;
+              };
+              readonly item: number | null;
+              readonly type: string;
+            }[];
+            readonly total: number;
+            readonly disputes: number;
+            readonly supersedes: number;
+          };
 
           // field: outside-text
           readonly quote?: string;
@@ -2944,6 +2986,20 @@ declare module '@heynixie/contract' {
                   readonly isForgotten: boolean;
                   readonly words: string | null;
                 }[];
+                readonly linkedNotes?: {
+                  readonly notes: readonly {
+                    // field: subject
+                    readonly note: {
+                      readonly type: string;
+                      readonly id: string;
+                    };
+                    readonly item: number | null;
+                    readonly type: string;
+                  }[];
+                  readonly total: number;
+                  readonly disputes: number;
+                  readonly supersedes: number;
+                };
 
                 // field: outside-text
                 readonly quote?: string;
@@ -3306,6 +3362,20 @@ declare module '@heynixie/contract' {
                 readonly isForgotten: boolean;
                 readonly words: string | null;
               }[];
+              readonly linkedNotes?: {
+                readonly notes: readonly {
+                  // field: subject
+                  readonly note: {
+                    readonly type: string;
+                    readonly id: string;
+                  };
+                  readonly item: number | null;
+                  readonly type: string;
+                }[];
+                readonly total: number;
+                readonly disputes: number;
+                readonly supersedes: number;
+              };
 
               // field: outside-text
               readonly quote?: string;
