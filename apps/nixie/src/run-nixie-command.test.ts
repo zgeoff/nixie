@@ -829,7 +829,7 @@ test('it names each command with its flags in the usage line', async () => {
 
   expect(ctx.lines).toStrictEqual([
     expect.stringMatching(
-      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie stage-backup \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie health \[--live\] \| nixie rules list \| nixie proposals list \| nixie proposals approve <id> \| nixie proposals reject <id> \[--reason <text>\] \| nixie mandates list \| nixie mandates end <id> \| nixie spending \[--charges <tool> \[--period day\|week\|month\]\] \| nixie sessions \| nixie session-label <session_id> <label> \| nixie passkeys \[revoke <passkey_id>\], /u,
+      /^usage: nixie install \| nixie start \| nixie enrol-code \| nixie backup --to <folder> \| nixie stage-backup \| nixie restore --from <folder> --yes \| nixie export --to <file> \| nixie places list \| nixie places mark-known <place> \[--name <name>\] \| nixie places unmark <place ID> \| nixie health \[--live\] \| nixie rules list \| nixie proposals list \| nixie proposals approve <id> \| nixie proposals reject <id> \[--reason <text>\] \| nixie mandates list \| nixie mandates end <id> \| nixie spending \[--charges <tool> \[--period day\|week\|month\]\] \| nixie sessions \| nixie session-label <session_id> <label> \| nixie passkeys \[revoke <passkey_id>\], /u,
     ),
   ]);
 });

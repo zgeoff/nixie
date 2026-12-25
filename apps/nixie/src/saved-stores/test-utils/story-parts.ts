@@ -13,6 +13,7 @@ import { MEMORY_STORY } from './memory-story.ts';
 import { MODELS_STORY } from './models-story.ts';
 import { MOMENTS_STORY } from './moments-story.ts';
 import { NOTEBOOK_STORY } from './notebook-story.ts';
+import { PLACES_STORY } from './places-story.ts';
 import { REMINDERS_STORY } from './reminders-story.ts';
 import { RULES_STORY } from './rules-story.ts';
 import { SANDBOXES_STORY } from './sandboxes-story.ts';
@@ -39,6 +40,7 @@ export const STORY_PARTS: readonly StoryPart[] = [
   AGENT_STORY,
   AGENT_TRANSCRIPT_STORY,
   NOTEBOOK_STORY,
+  PLACES_STORY,
   SKILLS_STORY,
   INSTRUCTIONS_STORY,
   MEMORY_STORY,

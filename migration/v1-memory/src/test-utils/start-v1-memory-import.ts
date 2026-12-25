@@ -153,6 +153,7 @@ export async function startV1MemoryImport() {
     write: (work) => store.withWriteTransaction((tx) => work(tx, log)),
     read: (work) => store.withReadTransaction((tx) => work(tx, log)),
     eventIDOf,
+    fingerprint: () => '',
     actors: { ownerID: OWNER.id, assistantID: ASSISTANT.id, systemID: SYSTEM_ID },
   };
 

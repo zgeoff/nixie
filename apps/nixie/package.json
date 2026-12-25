@@ -35,6 +35,7 @@
     "@heynixie/moments": "workspace:*",
     "@heynixie/network": "workspace:*",
     "@heynixie/notebook": "workspace:*",
+    "@heynixie/places": "workspace:*",
     "@heynixie/rates-frankfurter": "workspace:*",
     "@heynixie/reminders": "workspace:*",
     "@heynixie/rules": "workspace:*",
