@@ -29,19 +29,23 @@ const input = z.strictObject({
     .optional(),
 });
 
+const outputSchema = z.null();
+
+const refusalSchema = z.discriminatedUnion('kind', [
+  refusals.missing,
+  refusals.retired,
+  refusals.nameTaken,
+  refusals.inputsDoNotFit,
+]);
+
 export function buildRestore(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
       'Brings back a retired widget, or one retired instance with its old inputs or new ones. Put the instance on a screen again with screens_place. For a saved layout, use screens_restore_layout, and for an older revision of a widget, screens_write_widget with from.',
     input,
     content: ['inputs'],
-    output: z.null(),
-    refusal: z.discriminatedUnion('kind', [
-      refusals.missing,
-      refusals.retired,
-      refusals.nameTaken,
-      refusals.inputsDoNotFit,
-    ]),
+    output: outputSchema,
+    refusal: refusalSchema,
     describeRefusal: describeScreensRefusal,
     check: (given) => {
       const issue = findTargetIssue(given);

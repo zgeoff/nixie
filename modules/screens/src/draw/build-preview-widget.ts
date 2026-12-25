@@ -44,6 +44,8 @@ const input = z.strictObject({
 
 type Given = z.infer<typeof input>;
 
+const refusalSchema = z.discriminatedUnion('kind', [refusals.missing, refusals.inputsDoNotFit]);
+
 export function buildPreviewWidget(kit: ScreensKit, parts: ScreensParts) {
   const readStep = async (tx: ScreensRead, given: Given) => {
     const [instance] =
@@ -76,7 +78,7 @@ export function buildPreviewWidget(kit: ScreensKit, parts: ScreensParts) {
     input,
     content: ['inputs'],
     output: previewOutput,
-    refusal: z.discriminatedUnion('kind', [refusals.missing, refusals.inputsDoNotFit]),
+    refusal: refusalSchema,
     describeRefusal: describeScreensRefusal,
     check: async (given, tx) => {
       const issue = findTargetIssue(given);

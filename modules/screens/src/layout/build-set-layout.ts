@@ -47,18 +47,20 @@ const input = z.strictObject({
 
 const output = z.object({ emptied: z.array(z.string()) });
 
+const refusalSchema = z.discriminatedUnion('kind', [
+  refusals.noScreen,
+  refusals.screenOff,
+  refusals.offline,
+  refusals.badGrid,
+]);
+
 export function buildSetLayout(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
       'Splits a screen into regions, and returns the names of those that it emptied. A region whose name stays keeps what it shows. Put something into a region with screens_place, and keep a whole layout with screens_save_layout. It refuses a screen that is offline or off.',
     input,
     output,
-    refusal: z.discriminatedUnion('kind', [
-      refusals.noScreen,
-      refusals.screenOff,
-      refusals.offline,
-      refusals.badGrid,
-    ]),
+    refusal: refusalSchema,
     describeRefusal: describeScreensRefusal,
     check: async (given, tx) => {
       if (given.clear === true && hasGrid(given)) {

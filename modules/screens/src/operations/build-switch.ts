@@ -7,12 +7,15 @@ import { refusals } from './constants.ts';
 import { describeScreensRefusal } from './describe-screens-refusal.ts';
 import { readOwnScreen } from './read-own-screen.ts';
 
+const inputSchema = z.strictObject({ isOn: z.boolean() });
+const outputSchema = z.object({ isOn: z.boolean() });
+
 // Only the screen itself switches on or off, so nothing lights up unasked in a dark room.
 export function buildSwitch(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description: 'Switches the screen of this session on or off.',
-    input: z.strictObject({ isOn: z.boolean() }),
-    output: z.object({ isOn: z.boolean() }),
+    input: inputSchema,
+    output: outputSchema,
     refusal: refusals.noScreen,
     describeRefusal: describeScreensRefusal,
     impact: () => CHANGE_IMPACT,

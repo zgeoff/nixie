@@ -59,12 +59,14 @@ const instanceRead = z.object({
   errors: z.array(pageError),
 });
 
+const outputSchema = z.discriminatedUnion('kind', [filesRead, fileRead, historyRead, instanceRead]);
+
 export function buildReadWidget(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
       'Reads a widget. Give a widgetID for its manifest and its list of files, with path for the text of one, or with history for its revisions. Give an instanceID for its inputs, its open pages and the last errors that they reported. Use it before screens_edit_widget, which needs the newest revision, and after a publish, to see whether the page works.',
     input,
-    output: z.discriminatedUnion('kind', [filesRead, fileRead, historyRead, instanceRead]),
+    output: outputSchema,
     refusal: refusals.missing,
     describeRefusal: describeScreensRefusal,
     check: (given) =>

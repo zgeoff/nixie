@@ -28,12 +28,14 @@ const input = z.strictObject({
   includeRetired: z.boolean().describe('true lists retired ones too.').optional(),
 });
 
+const outputSchema = z.array(listedWidget);
+
 export function buildListWidgets(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
       'Returns every widget, with its newest and its published revision, its instances, their inputs and the screens they are on. Use it to find a widgetID or an instanceID. To read the files of a widget, use screens_read_widget.',
     input,
-    output: z.array(listedWidget),
+    output: outputSchema,
     impact: () => READ_IMPACT,
     describe: () => ({ sentence: 'List the widgets', fields: [] }),
     apply: async (tx, given) => {

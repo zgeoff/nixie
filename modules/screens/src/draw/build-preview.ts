@@ -23,6 +23,7 @@ import type { SceneFile } from './types.ts';
 import { writePreview } from './write-preview.ts';
 
 const input = z.strictObject({ screenID: screenIDField });
+const refusalSchema = z.discriminatedUnion('kind', [refusals.noScreen, refusals.screenOff]);
 
 export function buildPreview(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
@@ -30,7 +31,7 @@ export function buildPreview(kit: ScreensKit, parts: ScreensParts) {
       'Draws a picture of a screen at its size, from what it shows now, and returns the picture as a file with the last errors that its pages reported. Use it after screens_place or screens_set_layout to check how the whole screen looks. To see one widget that is on no screen, use screens_preview_widget. The picture is drawn fresh, so it leaves out what somebody did on the page, such as an open menu. An offline screen gives its errors and no picture.',
     input,
     output: previewOutput,
-    refusal: z.discriminatedUnion('kind', [refusals.noScreen, refusals.screenOff]),
+    refusal: refusalSchema,
     describeRefusal: describeScreensRefusal,
     check: async (given, tx) => {
       const found = await readScreen(tx, parts, given.screenID, { isOn: true });

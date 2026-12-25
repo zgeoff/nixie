@@ -15,12 +15,13 @@ const savedLayout = z.object({
 });
 
 const output = z.array(savedLayout);
+const inputSchema = z.strictObject({ screenID: screenIDField });
 
 export function buildListLayouts(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
       'Returns the layouts saved for one screen, each with its name and the time it was saved. Use it to find the layoutID for screens_restore_layout or screens_remove_layout. It leaves out the layout that the screen holds now, which screens_list shows.',
-    input: z.strictObject({ screenID: screenIDField }),
+    input: inputSchema,
     output,
     refusal: refusals.noScreen,
     describeRefusal: describeScreensRefusal,

@@ -54,12 +54,15 @@ const listedScreen = z.object({
 
 type ListedScreen = z.input<typeof listedScreen>;
 
+const inputSchema = z.strictObject({});
+const outputSchema = z.array(listedScreen);
+
 export function buildList(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
       'Returns every screen: the wall screens of {{ owner.name }} and the browsers that show a screen page, with whether each is on and online, its size and what it shows. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last. For the instance in one region, use screens_read, and for the saved layouts, screens_list_layouts. To see a screen as a picture, use screens_preview.',
-    input: z.strictObject({}),
-    output: z.array(listedScreen),
+    input: inputSchema,
+    output: outputSchema,
     impact: () => READ_IMPACT,
     describe: () => ({ sentence: 'List the screens', fields: [] }),
     apply: async (tx) => {

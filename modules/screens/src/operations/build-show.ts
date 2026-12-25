@@ -38,18 +38,22 @@ const input = z.strictObject({
   minutes: minutesField,
 });
 
+const outputSchema = z.object({ isWaiting: z.boolean() });
+
+const refusalSchema = z.discriminatedUnion('kind', [
+  refusals.noScreen,
+  refusals.screenOff,
+  refusals.noPicture,
+]);
+
 export function buildShow(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
       'Covers a whole screen with one text or one picture, and brings back what was there when its minutes are over. Use it for something to see now. To fill one part of a screen, use screens_place, and for what an empty screen shows, use screens_set_idle. An offline screen shows it once it is back, and its minutes start then.',
     input,
     content: ['markdown'],
-    output: z.object({ isWaiting: z.boolean() }),
-    refusal: z.discriminatedUnion('kind', [
-      refusals.noScreen,
-      refusals.screenOff,
-      refusals.noPicture,
-    ]),
+    output: outputSchema,
+    refusal: refusalSchema,
     describeRefusal: describeScreensRefusal,
     check: async (given, tx) => {
       if ((given.markdown === undefined) === (given.fileID === undefined)) {

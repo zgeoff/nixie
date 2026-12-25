@@ -14,13 +14,15 @@ const input = z.strictObject({
   data: z.json().describe('One message, such as { "color": "teal" }, up to 16 KiB.'),
 });
 
+const outputSchema = z.object({ sent: z.int().nonnegative() });
+
 export function buildSendToPage(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
       'Sends one message to each open page of an instance, and returns how many were open. Use it for something that happens once, such as a flash. For something that should last, use screens_set_inputs. A page that is not open never hears it.',
     input,
     content: ['data'],
-    output: z.object({ sent: z.int().nonnegative() }),
+    output: outputSchema,
     refusal: refusals.noInstance,
     describeRefusal: describeScreensRefusal,
     check: (given) =>

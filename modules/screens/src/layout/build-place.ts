@@ -38,6 +38,18 @@ const input = z.strictObject({
     .optional(),
 });
 
+const outputSchema = z.null();
+
+const refusalSchema = z.discriminatedUnion('kind', [
+  refusals.noScreen,
+  refusals.screenOff,
+  refusals.offline,
+  refusals.noRegion,
+  refusals.noInstance,
+  refusals.retired,
+  refusals.hasSecret,
+]);
+
 export function buildPlace(kit: ScreensKit, parts: ScreensParts) {
   // An instance with the revision that its page shows, or null.
   const readPage = async (tx: ScreensRead, instanceID: string | null) => {
@@ -93,16 +105,8 @@ export function buildPlace(kit: ScreensKit, parts: ScreensParts) {
     description:
       'Puts one instance of a widget into a region of a screen, or empties the region. Use it once screens_set_layout has made the region and screens_add_instance the instance. To cover the whole screen for a while, use screens_show. The page shows the published revision, and a later publish changes it there too. It refuses a screen that is offline or off.',
     input,
-    output: z.null(),
-    refusal: z.discriminatedUnion('kind', [
-      refusals.noScreen,
-      refusals.screenOff,
-      refusals.offline,
-      refusals.noRegion,
-      refusals.noInstance,
-      refusals.retired,
-      refusals.hasSecret,
-    ]),
+    output: outputSchema,
+    refusal: refusalSchema,
     describeRefusal: describeScreensRefusal,
     check: async (given, tx) => {
       const step = await readStep(tx, given);

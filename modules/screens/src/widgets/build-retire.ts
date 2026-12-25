@@ -14,6 +14,8 @@ import type { Target } from './target-input.ts';
 import { toTargetSubject } from './to-target-subject.ts';
 
 const input = z.strictObject(targetInput);
+const outputSchema = z.null();
+const refusalSchema = z.discriminatedUnion('kind', [refusals.missing, refusals.inUse]);
 
 export function buildRetire(kit: ScreensKit, parts: ScreensParts) {
   const readStep = async (tx: ScreensRead, target: Target) => {
@@ -37,8 +39,8 @@ export function buildRetire(kit: ScreensKit, parts: ScreensParts) {
     description:
       'Puts a widget or one instance out of the way. Use it for one that no screen should show again. It refuses one that a screen or a saved layout still holds, and says where. Everything of it stays, and screens_restore brings it back.',
     input,
-    output: z.null(),
-    refusal: z.discriminatedUnion('kind', [refusals.missing, refusals.inUse]),
+    output: outputSchema,
+    refusal: refusalSchema,
     describeRefusal: describeScreensRefusal,
     check: async (given, tx) => {
       const issue = findTargetIssue(given);
