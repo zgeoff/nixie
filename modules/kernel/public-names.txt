@@ -293,7 +293,7 @@
 @heynixie/kernel HostPlan.whenUnknown
 @heynixie/kernel HostPlan.whenUnknown.change
 @heynixie/kernel HostPlan.whenUnknown.read
-@heynixie/kernel HostPlan.you
+@heynixie/kernel HostPlan.yourActorID
 @heynixie/kernel IDSource
 @heynixie/kernel IDSource.bytes
 @heynixie/kernel IDSource.uuid

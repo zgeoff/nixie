@@ -207,7 +207,7 @@ export function buildSmall(
     services,
     capabilities,
     policy: (_wired, input) => Promise.resolve(decide(input, runsFreely)),
-    you: actors.owner.id,
+    yourActorID: actors.owner.id,
     whenUnknown: { read: 'fail', change: 'ask' },
     outbox: threading.outbox,
     scrubText: secretsService.scrubText,

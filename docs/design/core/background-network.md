@@ -110,7 +110,7 @@ interface RunningService {
 // The kernel knows by this whether you did or approved the action in `coveredBy`.
 interface HostPlan {
   // …existing fields
-  you: string; // your actor ID
+  yourActorID: string; // your actor ID
 }
 
 // How a service opens the network for a feature that uses it. Worker rounds go through it too.

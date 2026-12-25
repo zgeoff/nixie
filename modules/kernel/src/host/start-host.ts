@@ -311,7 +311,7 @@ async function runStart<
     ),
     policyTimeoutMs: plan.policyTimeoutMs,
     network: plan.network ?? null,
-    you: plan.you,
+    yourActorID: plan.yourActorID,
     whenUnknown: plan.whenUnknown,
     resultsKeptMs: plan.resultsKeptMs ?? null,
     scrubText: plan.scrubText,
