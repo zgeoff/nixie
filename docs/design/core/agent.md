@@ -449,7 +449,6 @@ sent with.
   steps end with `isTurnOpen` too, as [thread steps](./thread-steps.md#not-built-yet) says.
 - Memory gives a context source nothing for `changed`, so no related memory follows an action. The
   memory in the sketch and in [one turn, end to end](#one-turn-end-to-end) is an example.
-- No feature passes `renderCompaction`, so nobody can change the words that ask for a summary.
 - Nobody has sent the OpenAI Responses API a tool that loads later, so its row in the table above is
   empty and its `canLoadTools` rests on the other APIs.
 - Nobody has recorded how long each provider stays silent at its highest thinking level, and no test
