@@ -440,7 +440,7 @@ test('it still says that adding one removes the others when nixie then wants a c
   ]);
 });
 
-test('it goes on with the code that you typed before it opened, and asks for none', async () => {
+test('it goes on with the code and the name that you typed before it opened, and asks for no code', async () => {
   const ctx = setupTest();
 
   ctx.answers.begin.push({ kind: 'refused', why: 'too-many' });
@@ -455,16 +455,19 @@ test('it goes on with the code that you typed before it opened, and asks for non
   const rendered = ctx.show(false);
 
   const answer = await act(() =>
-    Promise.resolve({ waiting: ctx.desk.request({ code: 'ABCD-EFGH' }) }),
+    Promise.resolve({ waiting: ctx.desk.request({ code: 'ABCD-EFGH', label: 'Potting shed' }) }),
   );
 
   const replace = await rendered.findByRole('button', { name: 'Remove them and add this one' });
 
   expect(rendered.queryByLabelText(/Code from nixie enrol-code/u)).toBeNull();
+  expect(rendered.getByLabelText('Name (optional)')).toHaveValue('Potting shed');
 
   await userEvent.click(replace);
 
   await expect(answer.waiting).resolves.toBe('added');
+
+  expect(ctx.finishes.map((finish) => finish.label)).toStrictEqual(['Potting shed']);
 
   expect(ctx.begins).toStrictEqual([
     { by: { kind: 'host-code', code: 'ABCD-EFGH' }, endsOthers: false },
@@ -482,7 +485,9 @@ test('it says that the code you typed before it opened is wrong, and lets you ch
 
   const rendered = ctx.show(false);
 
-  await act(() => Promise.resolve({ waiting: ctx.desk.request({ code: 'WRONG-CODE' }) }));
+  await act(() =>
+    Promise.resolve({ waiting: ctx.desk.request({ code: 'WRONG-CODE', label: null }) }),
+  );
 
   const replace = await rendered.findByRole('button', { name: 'Remove them and add this one' });
 

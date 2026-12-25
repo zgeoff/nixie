@@ -1,11 +1,12 @@
 export type PasskeyAnswer = 'added' | 'left';
 
-// What you typed before the page opened, or null when you typed none.
+// What you typed before the page opened. Each is null when you typed none.
 export interface TypedPasskey {
   readonly code: string | null;
+  readonly label: string | null;
 }
 
-const NOTHING_TYPED: TypedPasskey = { code: null };
+const NOTHING_TYPED: TypedPasskey = { code: null, label: null };
 
 // The one place where a press waits while the page adds a passkey.
 export interface PasskeyDesk {

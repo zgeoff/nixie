@@ -76,7 +76,7 @@ export function AddPasskeyDialog(props: AddPasskeyDialogProps): ReactNode {
   });
 
   const [code, setCode] = useState(typedCode ?? '');
-  const [label, setLabel] = useState('');
+  const [label, setLabel] = useState(props.typed?.label ?? '');
 
   if (notes.length > 0) {
     return (

@@ -68,7 +68,7 @@ export function PasskeyAddForm(props: PasskeyAddFormProps): ReactNode {
 
       // the dialog asks before it removes the others, and shows the notes itself
       if (end.kind === 'needs-replace') {
-        const answer = await nixie.passkeys.request({ code: input.code });
+        const answer = await nixie.passkeys.request({ code: input.code, label: input.label });
 
         return { sentence: null, isAdded: answer === 'added', notes: [] };
       }

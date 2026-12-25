@@ -176,9 +176,10 @@ test('it opens that dialog when no passkey you have works at this address, and s
   const rendered = render(<PasskeyAddForm hasLivePasskey />, { nixie: ctx.nixie });
   const button = rendered.getByRole('button', { name: 'Add with a passkey' });
 
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Name (optional)' }), 'Phone');
   await ctx.user.click(button);
 
-  expect(ctx.request).toHaveBeenCalledOnce();
+  expect(ctx.request.mock.calls).toStrictEqual([[{ code: null, label: 'Phone' }]]);
   expect(button).toBeEnabled();
   expect(rendered.queryByRole('status')).toBeNull();
   expect(rendered.queryByRole('alert')).toBeNull();
@@ -199,12 +200,14 @@ test('it shows what a module says to do next with the new passkey', async () => 
   await expect(rendered.findByText('Show it the shed too.')).resolves.toBeInTheDocument();
 });
 
-test('it hands that dialog the code you typed', async () => {
+test('it hands that dialog the code and the name you typed', async () => {
   const ctx = setupTest();
 
   ctx.stub.updateBegunPasskey({ kind: 'refused', why: 'too-many' });
 
   const rendered = render(<PasskeyAddForm hasLivePasskey />, { nixie: ctx.nixie });
+
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Name (optional)' }), 'Phone');
 
   await ctx.user.type(
     rendered.getByRole('textbox', { name: 'Code from nixie enrol-code' }),
@@ -214,5 +217,5 @@ test('it hands that dialog the code you typed', async () => {
   await ctx.user.click(rendered.getByRole('button', { name: 'Add with the code' }));
   await rendered.findByText('The passkey was added.');
 
-  expect(ctx.request.mock.calls).toStrictEqual([[{ code: 'FERNS-2345' }]]);
+  expect(ctx.request.mock.calls).toStrictEqual([[{ code: 'FERNS-2345', label: 'Phone' }]]);
 });

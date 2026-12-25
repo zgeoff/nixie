@@ -10,7 +10,7 @@ test('it answers every press that waited once you are through the page, which ke
     seen.push(desk.getAsked());
   });
 
-  const first = desk.request({ code: 'FERNS-2345' });
+  const first = desk.request({ code: 'FERNS-2345', label: 'Phone' });
   const second = desk.request();
 
   desk.settle('added');
@@ -19,6 +19,6 @@ test('it answers every press that waited once you are through the page, which ke
 
   expect({ answers, seen }).toStrictEqual({
     answers: ['added', 'added'],
-    seen: [{ code: 'FERNS-2345' }, { code: 'FERNS-2345' }, null],
+    seen: [{ code: 'FERNS-2345', label: 'Phone' }, { code: 'FERNS-2345', label: 'Phone' }, null],
   });
 });
