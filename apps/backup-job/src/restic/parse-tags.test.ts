@@ -15,7 +15,7 @@ test('it reads back the mark that the tags were written from, in any order', () 
     ],
   };
 
-  expect(parseTags(formatTags({ ...mark, takenAtMs: 5000 }).toReversed())).toStrictEqual(mark);
+  expect(parseTags(formatTags(mark).toReversed())).toStrictEqual(mark);
 });
 
 test.each([

@@ -21,6 +21,7 @@ import { readServedCommit } from './preview/read-served-commit.ts';
 import { readConversationTurn } from './read-conversation-turn.ts';
 import { readHarnessReady } from './read-harness-ready.ts';
 import { readModelReceived } from './read-model-received.ts';
+import { runHostCLI } from './run-host-cli.ts';
 import { runTaskAdvance } from './run-task-advance.ts';
 import { sendControlRequest } from './send-control-request.ts';
 import { signInCommand } from './sign-in-command.ts';
@@ -136,6 +137,19 @@ export function createVerifyRegistry(): Wringer {
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateSandboxHost, input),
     })
     .action({
+      name: 'stage-backup',
+      summary:
+        'Ask for a backup on the host with `nixie stage-backup`, and return what it printed. When nixie refuses, the error holds its reason',
+      effect: 'write',
+      input: z.strictObject({}),
+      data: z.strictObject({ printed: z.string() }),
+      run: async (_input, ctx) => {
+        const printed = await runHostCLI(ctx, ['stage-backup']);
+
+        return { printed: printed.trim() };
+      },
+    })
+    .action({
       name: 'ship-backup',
       summary:
         'Have the backup job make one pass into storage on this disk, which needs restic on the PATH. With --storage broken, storage refuses the copy. It moves the clock a minute, so nixie hears of it at once',
@@ -157,7 +171,7 @@ export function createVerifyRegistry(): Wringer {
     })
     .command({
       path: ['backups'],
-      summary: 'List the backups in storage, each with its ID and the time nixie took its copy',
+      summary: 'List the backups in storage, each with its ID and the time the job shipped it',
       effect: 'read',
       args: z.strictObject({}),
       data: controlRoutes.backups.output,

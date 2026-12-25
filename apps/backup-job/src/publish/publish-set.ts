@@ -43,7 +43,6 @@ export async function publishSet(
     lines,
     set,
     why: request.manifest.why,
-    takenAtMs: request.manifest.stagedAtMs,
   };
 
   const keysWritten = await readFailure(() =>

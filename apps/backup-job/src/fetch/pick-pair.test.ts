@@ -14,6 +14,7 @@ function setupTest() {
       hasSecondLine = false,
     ): Snapshot => ({
       snapshotID,
+      shippedAtMs: 1000,
       paths: [],
       isUnfinished: false,
       mark: buildMockSnapshotMark({

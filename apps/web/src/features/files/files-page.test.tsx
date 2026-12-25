@@ -41,6 +41,7 @@ function setupTest() {
   const shedModule: WebModule<string> = {
     name: 'shed',
     describeFile: () => Promise.resolve({ label: 'It hangs in the shed' }),
+    AfterForget: () => <p>The shed keeps a copy for a week.</p>,
   };
 
   return {
@@ -83,6 +84,25 @@ test('it forgets the file alone when no page owns what made it', async () => {
       clientActionID: expect.any(String),
     },
   ]);
+});
+
+test("it shows each module's line once a file is forgotten, and not before", async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+
+  const forget = await ctx.rendered.findByRole('button', { name: 'Forget' });
+
+  await user.click(forget);
+  await ctx.rendered.findByText('Each message in which nixie sent it goes too.');
+
+  const early = ctx.rendered.queryByText('The shed keeps a copy for a week.');
+
+  await user.click(ctx.rendered.getByRole('button', { name: 'Forget for good' }));
+
+  const line = await ctx.rendered.findByText('The shed keeps a copy for a week.');
+
+  expect(early).toBeNull();
+  expect(line).toBeInTheDocument();
 });
 
 test('it says when a forget may have left a quote of the file behind', async () => {

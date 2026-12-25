@@ -124,12 +124,15 @@ days.
    `NIXIE_BACKUP_DIR` and `NIXIE_FILES_DIR` as the job has them, so that the fetch can refuse a
    folder inside either one.
 2. To go back further than the newest backup, list the backups in storage, and copy the `snapshotID`
-   of the one you want from a line whose `repository` is `data`. Its `time` is when nixie took the
-   copy, in UTC.
+   of the one you want from a line whose `repository` is `data`. Its `time` is when the job sent it
+   to storage, in UTC.
 
    ```bash
    nixie-backup snapshots
    ```
+
+   The list holds every snapshot, also one that the job never finished and one that the newest keys
+   don't open. The fetch refuses both, so choose another when it does.
 
 3. Fetch the newest backup into a folder that doesn't exist yet, outside `NIXIE_BACKUP_DIR` and
    `NIXIE_FILES_DIR`:

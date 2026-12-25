@@ -54,9 +54,6 @@ export function openResticRepository(options: ResticRepositoryOptions): Reposito
         ...options.storageEnv,
         RESTIC_REPOSITORY: options.settings.address,
         RESTIC_PASSWORD: options.settings.password,
-
-        // restic reads the time of a copy in the zone of its environment.
-        TZ: 'UTC',
       },
       stdinPath,
     });
@@ -103,22 +100,8 @@ export function openResticRepository(options: ResticRepositoryOptions): Reposito
   ): Promise<string> => {
     const tags = formatTags(mark).flatMap((tag) => ['--tag', tag]);
 
-    // The time of the copy, because the set may have waited for storage.
-    const time = ['--time', formatResticTime(mark.takenAtMs)];
-
     const ended = await start(
-      [
-        'backup',
-        '--json',
-        '--quiet',
-        '--host',
-        HOST,
-        '--group-by',
-        'host',
-        ...time,
-        ...tags,
-        ...args,
-      ],
+      ['backup', '--json', '--quiet', '--host', HOST, '--group-by', 'host', ...tags, ...args],
       stdinPath,
     );
 
@@ -146,11 +129,11 @@ export function openResticRepository(options: ResticRepositoryOptions): Reposito
     }
 
     return listed.map((snapshot) => {
-      const tagged = parseTags(snapshot.tags);
-      const mark = tagged === null ? null : { ...tagged, takenAtMs: Date.parse(snapshot.time) };
+      const mark = parseTags(snapshot.tags);
 
       return {
         snapshotID: snapshot.id,
+        shippedAtMs: Date.parse(snapshot.time),
         mark,
         isUnfinished: mark !== null && snapshot.tags.includes(UNFINISHED_TAG),
         paths: snapshot.paths,
@@ -309,11 +292,6 @@ function formatStderr(
     .replaceAll(/\/\/[^/\s@]+@/gu, '//<credential>@')
     .trim()
     .slice(0, MAX_FAILURE_CHARACTERS);
-}
-
-// The one form of a time that restic takes, such as 2031-02-03 09:00:00.
-function formatResticTime(atMs: number): string {
-  return new Date(atMs).toISOString().slice(0, 19).replace('T', ' ');
 }
 
 const summarySchema = z.object({ message_type: z.literal('summary'), snapshot_id: z.string() });

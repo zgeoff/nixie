@@ -38,13 +38,14 @@ const writtenNotesSchema = z.strictObject({
 
 const failedSetSchema = z.strictObject({ set: z.int(), failure: z.string() });
 
-// a backup in storage, as the job's own list tells of it
+// a snapshot in storage, as the job's own list tells of it. The job didn't make one with nulls
 const storedBackupSchema = z.strictObject({
-  repository: z.enum(['data', 'keys']),
+  repository: z.enum(['data', 'key']),
   snapshotID: z.string(),
   time: z.string(),
-  set: z.int(),
-  why: z.string(),
+  set: z.int().nullable(),
+  why: z.string().nullable(),
+  publish: z.int().nullable(),
 });
 
 // 100 years, which keeps the due time a date that JavaScript can write

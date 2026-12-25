@@ -32,7 +32,7 @@ export const verifyFeatures = [
   { name: 'pause', summary: 'Pause nixie from any page, and resume it', area: 'Work' },
   {
     name: 'backups',
-    summary: 'See how the backups are, back up now, and go back to an earlier hour',
+    summary: 'Hear when a backup fails or is late, and go back to an earlier hour',
     area: 'Work',
   },
   { name: 'failures', summary: 'See what keeps failing, and that it recovered', area: 'Work' },

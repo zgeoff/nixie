@@ -9,9 +9,6 @@ export interface StagedSetFacts {
   // The position of the log that the copy holds, which its two files name.
   readonly logSeq: number;
 
-  // When nixie took the copy. One second after the epoch when left out.
-  readonly stagedAtMs?: number;
-
   // The lines of history that the store was on. One line, called first, when left out.
   readonly lines?: Manifest['lines'];
 
@@ -31,7 +28,7 @@ export function writeStagedSet(backupDir: string, facts: StagedSetFacts): string
     format: 1,
     set: facts.set,
     why: 'schedule',
-    stagedAtMs: facts.stagedAtMs ?? 1000,
+    stagedAtMs: 1000,
     hasFilesFolder: true,
     lacksFiles: facts.lacksFiles ?? false,
     copyID: `copy-${String(facts.set)}`,
