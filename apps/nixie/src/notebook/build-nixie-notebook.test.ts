@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import type { SubjectRef } from '@heynixie/kernel';
+import type { SubjectID, SubjectRef } from '@heynixie/kernel';
+import { pick } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
@@ -25,6 +26,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
       'notebook.link',
       'notebook.walk',
       'notebook.list-broken-links',
+      'memory.recall',
     ],
     { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
   );
@@ -40,6 +42,19 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
       invariant(written.kind === 'done', `the assistant's write ended ${written.kind}`);
 
       return written.value;
+    },
+
+    // What the assistant's walk from the note says of the one memory it links to.
+    readWalkedMemory: async (noteID: SubjectID<'notebook.note'>) => {
+      const walked = await assistant.act('notebook.walk', { noteID });
+
+      invariant(walked.kind === 'done', `the walk ended ${walked.kind}`);
+
+      const found = walked.value.records.find((record) => record.subject.type === 'memory.item');
+
+      invariant(found !== undefined, 'the walk reaches the memory');
+
+      return pick(found, ['title', 'isRetired']);
     },
     readNowMs: () => testHost.clock.now(),
     advanceClock: testHost.advanceClock,
@@ -204,6 +219,38 @@ test('it takes a broken link away by the ID that the list of broken links shows 
     isIDListed: true,
     unlinked: expect.stringContaining('unlinked'),
     left: expect.objectContaining({ kind: 'done', value: { links: [], total: 0 } }),
+  });
+});
+
+test('it shows the gist of a memory that a note links to, and that you retired it', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.writeAsAssistant({ title: 'Beds', body: 'Sow.' });
+
+  const saved = await ctx.you.act('memory.remember', {
+    text: 'The greenhouse vent opens at nine.',
+    gist: 'greenhouse vent hours',
+    topic: 'Garden',
+    subject: 'owner',
+    sourceIDs: [{ type: 'notebook.note', id: written.noteID }],
+  });
+
+  invariant(saved.kind === 'done', `the save ended ${JSON.stringify(saved)}`);
+
+  await ctx.assistant.act('notebook.link', {
+    fromNoteID: written.noteID,
+    to: { type: 'memory.item', id: saved.value.itemID },
+    type: 'cites',
+  });
+
+  const before = await ctx.readWalkedMemory(written.noteID);
+
+  await ctx.you.act('memory.retire', { itemID: saved.value.itemID, version: 1 });
+
+  const after = await ctx.readWalkedMemory(written.noteID);
+
+  expect({ before, after }).toStrictEqual({
+    before: { title: 'greenhouse vent hours', isRetired: false },
+    after: { title: 'greenhouse vent hours', isRetired: true },
   });
 });
 

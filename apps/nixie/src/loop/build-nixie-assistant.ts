@@ -238,6 +238,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     isOwner,
     ownerName,
     describeRecord,
+    readIsRetired: (wired, action, subject): Promise<boolean> =>
+      remembering.readIsRetired(wired, action, subject),
     readShortID: makeReadShortID(words),
     readThreadModel: (wired, threadID): Promise<{ readonly model: string } | null> =>
       running.readThreadModel(wired, threadID),

@@ -91,6 +91,7 @@ export async function startNotebookTestHost(options: NotebookTestHostOptions = {
 
         return Promise.resolve(recordName);
       },
+      readIsRetired: () => Promise.resolve(false),
       readShortID: (wired, subject): Promise<string | null> =>
         testHost.host.shortIDs.readShortID(subject, wired),
       readThreadModel: () => Promise.resolve({ model: 'garden-model' }),

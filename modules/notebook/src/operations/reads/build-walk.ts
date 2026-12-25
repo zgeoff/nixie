@@ -135,16 +135,18 @@ interface NodeFacts {
 
 async function readWords(
   tx: ReadTx<NotebookScope>,
-  parts: Pick<NotebookParts, 'describeRecord'>,
-  action: Parameters<NotebookParts['describeRecord']>[1],
+  parts: Pick<NotebookParts, 'describeRecord' | 'readIsRetired'>,
+  action: Parameters<NotebookParts['readIsRetired']>[1],
   facts: NodeFacts,
 ) {
   const subject = facts.node.subject;
 
   if (subject.type !== NOTE_SUBJECT_TYPE) {
-    const title = await parts.describeRecord(tx.wired, action, subject);
-
-    return { title, isRetired: false, isPrivate: false };
+    return {
+      title: await parts.describeRecord(tx.wired, action, subject),
+      isRetired: await parts.readIsRetired(tx.wired, action, subject),
+      isPrivate: false,
+    };
   }
 
   const row = facts.rows.get(subject.id);
