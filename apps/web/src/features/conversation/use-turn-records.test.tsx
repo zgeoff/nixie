@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
-import { waitFor } from '@testing-library/react';
+import { fireEvent, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
 import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
 import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
@@ -30,10 +31,24 @@ function setupTest() {
   );
 
   const Records = (props: RecordsProps): ReactNode => {
-    const view = useTurnRecords(false, props.pageStarts);
+    const [pageStarts, setPageStarts] = useState(props.pageStarts);
+    const view = useTurnRecords(false, pageStarts);
     const hasRebuilt = view.records.some((record) => record.eventID === rebuilt.eventID);
 
-    return <p>{hasRebuilt ? 'rebuilt' : 'none'}</p>;
+    return (
+      <>
+        <p>{hasRebuilt ? 'rebuilt' : 'none'}</p>
+        <output>{view.records.length}</output>
+        <button
+          onClick={() => {
+            setPageStarts([500, ...pageStarts]);
+          }}
+          type="button"
+        >
+          Load an earlier page
+        </button>
+      </>
+    );
   };
 
   return {
@@ -101,6 +116,35 @@ test('it drops the records as a forget lands, though the read after it fails', a
   });
 
   expect(rendered.getByText('none')).toBeVisible();
+});
+
+test('it drops the records as a forget lands while the read of an earlier page is on its way', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.render([9100]);
+
+  await waitFor(() => {
+    expect(rendered.getByRole('status')).toHaveTextContent('200');
+  });
+
+  ctx.holdRecords();
+  fireEvent.click(rendered.getByRole('button', { name: 'Load an earlier page' }));
+
+  await waitFor(() => {
+    expect(ctx.collectLimits()).toStrictEqual([200, 400]);
+  });
+
+  const shownBefore = rendered.getByRole('status').textContent;
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'events.erased' }),
+  });
+
+  await waitFor(() => {
+    expect(rendered.getByRole('status').textContent).toBe('0');
+  });
+
+  expect(shownBefore).toBe('200');
 });
 
 test('it reads the records again after a forget, which may take the words of a summary', async () => {

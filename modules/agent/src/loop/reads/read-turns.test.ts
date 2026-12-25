@@ -26,12 +26,16 @@ test('it reads a turn that began and ended at the time where 2 stretches meet in
   await ctx.say('Second.');
   await ctx.settle();
 
+  const all = await ctx.readTurns();
   const earlier = await ctx.readTurns(0, meetMs);
   const later = await ctx.readTurns(meetMs);
 
-  expect({ earlier, later }).toMatchObject({
-    earlier: { value: [{ startedAtMs: meetMs - 1000, endedAtMs: meetMs - 1000 }] },
-    later: { value: [{ startedAtMs: meetMs, endedAtMs: meetMs }] },
+  invariant(all.kind === 'done' && Array.isArray(all.value), 'the turns were read');
+
+  expect({ count: all.value.length, earlier, later }).toStrictEqual({
+    count: 2,
+    earlier: { ...all, actionID: expect.anything(), value: [all.value[0]] },
+    later: { ...all, actionID: expect.anything(), value: [all.value[1]] },
   });
 });
 

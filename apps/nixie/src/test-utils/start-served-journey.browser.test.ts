@@ -886,8 +886,8 @@ test('it forgets a whole code run from the conversation, with its file and its l
   const files = z.tuple([kept]);
   const ran = z.object({ stdout: kept, files }).parse(result.value.result.value);
 
-  await page.clickButton('Used 2 tools');
-  await page.clickButton('code_run: done');
+  await page.view.click('[aria-label="Conversation"] summary');
+  await page.clickButton('Run a bash program in a sandbox with no network → done');
   await page.waitForText('exitCode');
 
   await page.view.evaluate(

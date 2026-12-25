@@ -116,11 +116,15 @@ const unfinishedResults: ReadonlySet<ActionRecord['result']> = new Set([
   'sending',
 ]);
 
-// Reads the earlier records again where one still waits, such as for your answer to its card.
+// Reads the earlier records again where one still waits, such as for your answer to its card, or where
+// the first read is on its way and may bring one that no longer does.
 async function readUnfinishedAgain(queryClient: QueryClient): Promise<boolean> {
   const unfinished = queryClient
     .getQueriesData<readonly ActionRecord[]>({ queryKey: earlierActionsKey })
-    .filter(([, records]) => records?.some((record) => unfinishedResults.has(record.result)));
+    .filter(
+      ([, records]) =>
+        records === undefined || records.some((record) => unfinishedResults.has(record.result)),
+    );
 
   const reads = await Promise.all(unfinished.map(([key]) => readAgain(queryClient, key)));
 

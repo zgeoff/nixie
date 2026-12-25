@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { isReadCurrent } from '../../system/act/is-read-current.ts';
@@ -42,12 +42,17 @@ export function useTurnRecords(showsRecords: boolean, pageStarts: readonly numbe
   const feed = useLiveFeed();
   const [limit, setLimit] = useState(firstLimit);
 
+  // draws the page again once a forget has emptied the records
+  const [, setErasures] = useState(0);
+
   const transcript = useQuery({
     ...buildOperationQuery(nixie, 'agent.transcript', {
       threadID: CONVERSATION_THREAD_ID,
       limit,
     }),
-    placeholderData: keepPreviousData,
+
+    // A new function each time, so a draw after a forget looks again at what the last read holds.
+    placeholderData: (previous) => previous,
     refetchOnWindowFocus: false,
   });
 
@@ -97,7 +102,11 @@ export function useTurnRecords(showsRecords: boolean, pageStarts: readonly numbe
         }
 
         // A forget may have erased words of the records held here, so they go before the read lands.
-        await queryClient.resetQueries({ queryKey });
+        const landed = queryClient.resetQueries({ queryKey });
+
+        setErasures((count) => count + 1);
+
+        await landed;
 
         return isReadCurrent(queryClient, queryKey);
       },

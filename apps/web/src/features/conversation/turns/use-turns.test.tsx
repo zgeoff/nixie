@@ -362,6 +362,42 @@ test('it reads the turns of each earlier page of messages by that page alone', a
   });
 });
 
+test('it reads the records of an earlier page again when one may have changed during their first read', async () => {
+  const ctx = setupTest();
+
+  ctx.updatePages();
+
+  ctx.stub.updateValue('agent.turns', [
+    buildMockTurn({
+      startedAtMs: ctx.startMs - 4500,
+      endedAtMs: ctx.startMs - 3000,
+      tools: [{ name: 'garden_soil', outcome: 'asked', actionID: 'action-1' }],
+    }),
+  ]);
+
+  ctx.stub.hold('kernel.activity');
+
+  const page = renderConversation(ctx.stub, { linkedMessageID: 'old-0' });
+
+  page.open();
+
+  const collectReads = () =>
+    ctx.stub.calls
+      .filter((call) => call.operation === 'kernel.activity')
+      .map((call) => call.input)
+      .filter((input) => isRecord(input) && 'toMs' in input);
+
+  await waitFor(() => {
+    expect(collectReads()).toHaveLength(1);
+  });
+
+  page.tell(buildMockWireEvent({ eventKind: 'kernel.answered' }));
+
+  await waitFor(() => {
+    expect(collectReads()).toHaveLength(2);
+  });
+});
+
 test('it shows that an old card was answered on an earlier page', async () => {
   const ctx = setupTest();
 
