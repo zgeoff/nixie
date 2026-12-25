@@ -33,9 +33,9 @@ function setupTest(budgets: readonly V1BudgetRow[], searchDays: readonly string[
   };
 }
 
-test('it sets nothing, and names each v1 budget that it dropped with the reason', async () => {
+test('it sets nothing, and names each v1 budget that it dropped with the reason, one that v1 built in only once', async () => {
   const ctx = setupTest([
-    { id: 'search-day', counts: 'tool:web.search', micros: 2_500_000, period: 'day' },
+    { id: 'web.search-day', counts: 'tool:web.search', micros: 2_500_000, period: 'day' },
     { id: 'all-models', counts: 'spend', micros: 4_000_000, period: 'month' },
   ]);
 
@@ -50,7 +50,14 @@ test('it sets nothing, and names each v1 budget that it dropped with the reason'
       pending: [],
       unrepresentable: [
         { what: 'budgets.all-models', detail },
-        { what: 'budgets.search-day', detail },
+        { what: 'budgets.audio.listen-day', detail },
+        { what: 'budgets.audio.listen-month', detail },
+        { what: 'budgets.call-day', detail },
+        { what: 'budgets.call-month', detail },
+        { what: 'budgets.image.draw-day', detail },
+        { what: 'budgets.image.draw-month', detail },
+        { what: 'budgets.web.search-day', detail },
+        { what: 'budgets.web.search-month', detail },
         { what: 'search.daily_call_cap', detail },
       ],
       accounted: {
@@ -73,7 +80,7 @@ test('it sets nothing, and names each v1 budget that it dropped with the reason'
   });
 });
 
-test('it names the limit on searches in a day that it dropped, and accounts for the days v1 counted', async () => {
+test("it names v1's built-in budgets and its limit on searches from a v1 that set none, and accounts for the days v1 counted", async () => {
   const ctx = setupTest([], ['2026-11-02', '2026-11-03']);
 
   const report = await ctx.convert();
@@ -82,11 +89,16 @@ test('it names the limit on searches in a day that it dropped, and accounts for 
     applied: [],
     pending: [],
     unrepresentable: [
-      {
-        what: 'search.daily_call_cap',
-        detail: 'dropped, because nixie shows costs and caps none: set a cap at the provider',
-      },
-    ],
+      'budgets.audio.listen-day',
+      'budgets.audio.listen-month',
+      'budgets.call-day',
+      'budgets.call-month',
+      'budgets.image.draw-day',
+      'budgets.image.draw-month',
+      'budgets.web.search-day',
+      'budgets.web.search-month',
+      'search.daily_call_cap',
+    ].map((what) => ({ what, detail: expect.stringMatching(/^dropped, because /u) })),
     accounted: {
       budgets_in_force: {
         kind: 'rows',

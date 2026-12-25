@@ -462,7 +462,7 @@ test('it writes the starter rules first, then converts the models and the defini
   ]);
 });
 
-test("it drops v1's budget of web search and its limit on searches in a day, and names both in the report", async () => {
+test("it drops v1's budgets and its limit on searches in a day, and names each one in the report", async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture.budgets).toStrictEqual([
@@ -475,15 +475,16 @@ test("it drops v1's budget of web search and its limit on searches in a day, and
     applied: [],
     pending: [],
     unrepresentable: [
-      {
-        what: 'budgets.web.search-day',
-        detail: 'dropped, because nixie shows costs and caps none: set a cap at the provider',
-      },
-      {
-        what: 'search.daily_call_cap',
-        detail: 'dropped, because nixie shows costs and caps none: set a cap at the provider',
-      },
-    ],
+      'budgets.audio.listen-day',
+      'budgets.audio.listen-month',
+      'budgets.call-day',
+      'budgets.call-month',
+      'budgets.image.draw-day',
+      'budgets.image.draw-month',
+      'budgets.web.search-day',
+      'budgets.web.search-month',
+      'search.daily_call_cap',
+    ].map((what) => ({ what, detail: expect.stringMatching(/^dropped, because /u) })),
   });
 });
 

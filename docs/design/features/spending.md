@@ -226,8 +226,10 @@ may then be too low.
 ## What comes across from v1
 
 Nothing does. Each period starts from nothing, and what v1 charged stays behind. The import's report
-gives one line to each v1 budget that it drops, for a paid tool or for all model spending, and to
-v1's limit on searches in a day. It says that a cap belongs at the provider.
+says that a cap belongs at the provider, and gives a line to each limit that it drops:
+
+- each budget, for a paid tool or for all model spending, whether you set it or v1 built it in;
+- the limit on searches in a day.
 
 ## When something arrives in the middle
 

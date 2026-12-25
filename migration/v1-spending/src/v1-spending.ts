@@ -37,14 +37,29 @@ function readSearchDayCount(source: V1Source): number {
 
 const DROPPED = 'dropped, because nixie shows costs and caps none: set a cap at the provider';
 
+// The budgets that v1 held each paid tool and each call to when its definitions named no budget with
+// the same ID. They were in v1's code, so no table holds them.
+const BUILT_IN_BUDGETS = [
+  'audio.listen-day',
+  'audio.listen-month',
+  'call-day',
+  'call-month',
+  'image.draw-day',
+  'image.draw-month',
+  'web.search-day',
+  'web.search-month',
+];
+
 // The report always names the limit on searches: v1 kept it in its settings file, which the import
 // doesn't read, and held to 200 a day when the file named none.
 function buildReport(budgetIDs: readonly string[], searchDays: number): ConversionReport {
+  const dropped = [...new Set([...budgetIDs, ...BUILT_IN_BUDGETS])].toSorted();
+
   return {
     applied: [],
     pending: [],
     unrepresentable: [
-      ...budgetIDs.map((budgetID) => ({ what: `budgets.${budgetID}`, detail: DROPPED })),
+      ...dropped.map((budgetID) => ({ what: `budgets.${budgetID}`, detail: DROPPED })),
       { what: 'search.daily_call_cap', detail: DROPPED },
     ],
     accounted: {
