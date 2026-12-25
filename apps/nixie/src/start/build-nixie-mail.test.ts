@@ -175,7 +175,7 @@ async function setupTest(options: Pick<NixiePlanOptions, 'mail' | 'wakes'> = {})
     // Waits until the first poll has a place to read on from, and gives the mail to the inbox.
     deliver: async (mail: RawMail) => {
       await waitFor(() => {
-        expect(service.requests).toContain('Email/get');
+        expect(service.requests).toContain('Email/changes');
       });
 
       service.deliver(new TextDecoder('latin1').decode(buildRawMail(mail)));
@@ -598,7 +598,7 @@ test('it asks for new mail as often as the settings say', async () => {
   const ctx = await setupTest({ mail: { hostPollIntervalMs: 50 } });
 
   await waitFor(() => {
-    expect(ctx.service.requests).toContain('Email/get');
+    expect(ctx.service.requests).toContain('Email/changes');
   });
 
   // No new token wakes the poll, so only its own time does.
