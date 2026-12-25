@@ -11,6 +11,7 @@
 
 - [chat](feature-chat.md): Send a message, and read the reply
 - [memory](feature-memory.md): Read what memory cites, and browse memory
+- [skills](feature-skills.md): Read, change, switch off and undo a skill
 - [notebook](feature-notebook.md): Browse, retire and forget notes
 - [reminders](feature-reminders.md): Set, change and forget a reminder, and see it come
 

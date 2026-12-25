@@ -1,5 +1,10 @@
 import { checkWrittenSkill } from '@heynixie/skills';
+import type { ConversionItem } from '@heynixie/v1-import/extension';
 import { collectDefinitionsAccounts } from './collect-definitions-accounts.ts';
+import { buildUncoveredItems } from './convert/build-uncovered-items.ts';
+import { collectConversionPlan } from './convert/collect-conversion-plan.ts';
+import { collectStoodInFor } from './convert/collect-stood-in-for.ts';
+import { rewriteCoveredTools } from './convert/rewrite-covered-tools.ts';
 import type {
   DefinitionsFolder,
   DefinitionsPlan,
@@ -44,21 +49,20 @@ export function collectDefinitionsPlan(
   ];
 
   const skills: ImportedSkill[] = [];
+  const uncovered: ConversionItem[] = [];
 
   for (const row of rows) {
     if (row.files === null) {
       continue;
     }
 
-    const imported = toImportedSkill(
-      { ...row, files: row.files },
-      source.recordSequences.get(row.approval_id) ?? [],
-    );
+    const imported = toImportedSkill({ ...row, files: row.files }, source);
 
     if (imported.kind === 'refused') {
       refusals.push(imported.refusal);
     } else {
       skills.push(imported.skill);
+      uncovered.push(...imported.uncovered);
     }
   }
 
@@ -79,8 +83,12 @@ export function collectDefinitionsPlan(
     ...collectTableExclusions(source),
   ];
 
+  const acts = folder.kind === 'read' ? collectConversionPlan(folder.files).acts : [];
+
   return {
     skills,
+    stoodInFor: collectStoodInFor(acts, skills),
+    uncovered,
     refusals,
     excluded,
     accounted: collectDefinitionsAccounts(source.tableRowCounts, skills.length),
@@ -156,24 +164,31 @@ function collectMissingFilesRefusals(rows: readonly V1WrittenSkillRow[]): readon
 }
 
 type ImportedOrRefused =
-  | { readonly kind: 'imported'; readonly skill: ImportedSkill }
+  | {
+      readonly kind: 'imported';
+      readonly skill: ImportedSkill;
+      readonly uncovered: readonly ConversionItem[];
+    }
   | { readonly kind: 'refused'; readonly refusal: Refusal };
 
 function toImportedSkill(
   row: V1WrittenSkillRow & { readonly files: string },
-  sourceSequences: readonly number[],
+  source: Pick<V1DefinitionsSource, 'recordSequences' | 'retiredByAssistant'>,
 ): ImportedOrRefused {
   const files = parseFiles(row.files);
-  const checked = files === null ? null : checkWrittenSkill(row.name, files);
+
+  const checked =
+    files === null
+      ? null
+      : checkWrittenSkill(
+          row.name,
+          Object.entries(files).map(([path, text]) => ({ path, text })),
+        );
 
   if (files === null || checked === null || checked.kind === 'refused') {
-    return {
-      kind: 'refused',
-      refusal: {
-        code: 'written-skill-unreadable',
-        detail: `the written skill ${row.name} fails v2's skill checks${checked?.kind === 'refused' ? ` (${checked.problems.join('; ')})` : ''}. Retire it in v1, or fix its files there, then stop v1 and import again.`,
-      },
-    };
+    const problems = checked?.kind === 'refused' ? checked.problems : [];
+
+    return refuseUnreadable(row.name, problems);
   }
 
   if (checked.skill.version !== row.skill_hash) {
@@ -186,16 +201,34 @@ function toImportedSkill(
     };
   }
 
+  // The hash above covers v1's own text, so the tools take this release's names only after it.
+  const rewritten = rewriteCoveredTools(checked.skill.files.get('SKILL.md') ?? '');
+
+  const converted = checkWrittenSkill(
+    row.name,
+    [...checked.skill.files].map(([path, text]) => ({
+      path,
+      text: path === 'SKILL.md' ? rewritten.text : text,
+    })),
+  );
+
+  // A header that has to be written out again shows a character that v1's text held as an escape.
+  if (converted.kind === 'refused') {
+    return refuseUnreadable(row.name, converted.problems);
+  }
+
   return {
     kind: 'imported',
     skill: {
       name: row.name,
-      version: row.skill_hash,
-      files,
+      version: converted.skill.version,
+      files: Object.fromEntries(converted.skill.files),
       writtenAtMs: row.approved_at,
       retiredAtMs: row.state === 'retired' ? row.updated_at : null,
-      sourceSequences,
+      isUndone: row.state === 'retired' && !source.retiredByAssistant.has(row.approval_id),
+      sourceSequences: source.recordSequences.get(row.approval_id) ?? [],
     },
+    uncovered: buildUncoveredItems(row.name, rewritten.dropped),
   };
 }
 
@@ -217,6 +250,18 @@ function parseFiles(text: string): Readonly<Record<string, string>> | null {
   return entries.every(([, value]) => typeof value === 'string')
     ? Object.fromEntries(entries.map(([path, value]) => [path, String(value)]))
     : null;
+}
+
+function refuseUnreadable(name: string, problems: readonly string[]): ImportedOrRefused {
+  const found = problems.length === 0 ? '' : ` (${problems.join('; ')})`;
+
+  return {
+    kind: 'refused',
+    refusal: {
+      code: 'written-skill-unreadable',
+      detail: `the written skill ${name} fails v2's skill checks${found}. Retire it in v1, or fix its files there, then stop v1 and import again.`,
+    },
+  };
 }
 
 // v1 ran an approved prompt or persona override only once its export merged into the definitions
