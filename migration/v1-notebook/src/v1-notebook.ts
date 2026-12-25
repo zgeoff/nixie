@@ -1,7 +1,9 @@
-import type { EventLog } from '@heynixie/events';
+import type { EventLog, SubjectRef } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
+import { MEMORY_ITEM_TYPE } from '@heynixie/memory';
 import { NOTE_SUBJECT_TYPE } from '@heynixie/notebook/import';
 import type { ReadTransaction } from '@heynixie/storage';
+import { MESSAGE_SUBJECT_TYPE } from '@heynixie/threads/import';
 import type {
   FeatureImporter,
   ImportReport,
@@ -11,11 +13,14 @@ import type {
   TableAccount,
   V1Source,
 } from '@heynixie/v1-import/extension';
+import invariant from 'tiny-invariant';
+import { match } from 'ts-pattern';
 import { buildNotebookEvents } from './build-notebook-events';
 import type { EventIdentity } from './build-notebook-events';
 import { collectNotebookMismatches } from './collect-notebook-mismatches';
 import type { StagedNoteEvent } from './collect-notebook-mismatches';
 import { collectNotebookPlan } from './plan/collect-notebook-plan';
+import { pickReachableLinks } from './plan/pick-reachable-links';
 import { readStagedNotebookSource } from './read-staged-notebook-source';
 import { readV1NotebookSource } from './read-v1-notebook-source';
 import type { NotebookPlan } from './types';
@@ -55,31 +60,7 @@ async function runNotebookImport(source: V1Source, target: StagedStore): Promise
 
   const records = buildNotebookEvents(plan, identity);
 
-  // A link to a note v1 forgot arrives as v2's forget of that note leaves it: erased, with the
-  // history record of its reason erased too.
-  const result = await target.write(async (tx, log) => {
-    const imported = await importEvents(tx, log, records);
-
-    if (imported.kind === 'refused') {
-      return imported;
-    }
-
-    for (const sequence of plan.historyToErase) {
-      const eventID = target.eventIDOf(sequence);
-
-      const payload = await log.readPayload(tx, eventID);
-
-      if (payload.kind === 'present') {
-        await log.erase(
-          tx,
-          { eventID },
-          { actorID: target.actors.systemID, atMs: source.head.recordedAtMs },
-        );
-      }
-    }
-
-    return imported;
-  });
+  const result = await target.write((tx, log) => importEvents(tx, log, records));
 
   if (result.kind === 'refused') {
     throw new Error(
@@ -102,18 +83,42 @@ async function runNotebookImport(source: V1Source, target: StagedStore): Promise
       'notebook.versionsSkipped': sumExcluded(plan, 'notebook_versions'),
       'notebook.linksSkipped': sumExcluded(plan, 'notebook_links'),
       'notebook.linkReasonsLost': plan.links.filter((link) => link.isReasonLost).length,
-      'notebook.readMarksDropped': plan.readMarksDropped,
     },
     accounted: collectNotebookAccounts(plan),
     excluded: plan.excluded,
-    erasedHistory: plan.historyToErase,
   };
 }
 
 async function readStagedPlan(source: V1Source, target: StagedStore): Promise<NotebookPlan> {
   const staged = await readStagedNotebookSource(readV1NotebookSource(source), target);
 
-  return collectNotebookPlan(staged);
+  const plan = collectNotebookPlan(staged);
+
+  const missing = await readMissingItems(plan, target);
+
+  return pickReachableLinks(plan, missing);
+}
+
+// The memories that links point at and the import left out, which the memory importer, running
+// before this one, didn't bring.
+function readMissingItems(plan: NotebookPlan, target: StagedStore): Promise<ReadonlySet<string>> {
+  return target.read(async (tx, log) => {
+    const missing = new Set<string>();
+
+    for (const link of plan.links) {
+      if (link.to.kind === 'memory') {
+        const item = { type: MEMORY_ITEM_TYPE, id: link.to.itemID };
+
+        const state = await log.readSubjectState(tx, item);
+
+        if (state === 'unknown') {
+          missing.add(link.to.itemID);
+        }
+      }
+    }
+
+    return missing;
+  });
 }
 
 // Every row of each claimed table becomes an event, or is left out with its reason. A link to a
@@ -154,8 +159,17 @@ async function readIdentity(
     ...plan.links.flatMap((link) => (link.sequence === null ? [] : [link.sequence])),
   ];
 
-  const erasedAt = await target.read(async (tx, log) => {
+  const read = await target.read(async (tx, log) => {
     const times = new Map<number, number | null>();
+    const records = new Map<number, SubjectRef>();
+
+    for (const link of plan.links) {
+      if (link.to.kind === 'record') {
+        const subject = await readRecordSubject(tx, log, target.eventIDOf(link.to.sequence));
+
+        records.set(link.to.sequence, subject);
+      }
+    }
 
     for (const sequence of sequences) {
       const event = await log.readEnvelope(tx, target.eventIDOf(sequence));
@@ -165,15 +179,48 @@ async function readIdentity(
       times.set(sequence, erasedAtMs);
     }
 
-    return times;
+    return { times, records };
   });
 
   return {
     actors: target.actors,
     eventIDOf: (sequence) => target.eventIDOf(sequence),
-    erasedAtOf: (sequence) => erasedAt.get(sequence) ?? null,
+    erasedAtOf: (sequence) => read.times.get(sequence) ?? null,
+    subjectOf: (to) =>
+      match(to)
+        .with({ kind: 'note' }, (note) => ({ type: NOTE_SUBJECT_TYPE, id: note.noteID }))
+        .with({ kind: 'memory' }, (memory) => ({ type: MEMORY_ITEM_TYPE, id: memory.itemID }))
+        .with({ kind: 'record' }, (record) => {
+          const subject = read.records.get(record.sequence);
+
+          invariant(subject !== undefined, 'the subject of each linked v1 record is read');
+
+          return subject;
+        })
+        .exhaustive(),
     newID,
   };
+}
+
+// A v1 message keeps its history event's ID as its message ID.
+async function readRecordSubject(
+  tx: ReadTransaction,
+  log: EventLog,
+  eventID: string,
+): Promise<SubjectRef> {
+  const message = { type: MESSAGE_SUBJECT_TYPE, id: eventID };
+
+  const state = await log.readSubjectState(tx, message);
+
+  if (state !== 'unknown') {
+    return message;
+  }
+
+  const envelope = await log.readEnvelope(tx, eventID);
+
+  invariant(envelope !== undefined && envelope !== null, 'the history holds each linked record');
+
+  return envelope.subject;
 }
 
 async function readMismatches(source: V1Source, target: StagedStore): Promise<readonly Mismatch[]> {
@@ -188,18 +235,9 @@ async function readMismatches(source: V1Source, target: StagedStore): Promise<re
   const expected = buildNotebookEvents(plan, identity);
   const noteIDs = [...new Set(expected.map((record) => record.subject.id))];
 
-  const read = await target.read(async (tx, log) => ({
-    staged: await readStagedNotes(tx, log, noteIDs),
-    unerased: await readUnerased(tx, log, plan.historyToErase, target),
-  }));
+  const staged = await target.read((tx, log) => readStagedNotes(tx, log, noteIDs));
 
-  return [
-    ...collectNotebookMismatches(expected, read.staged),
-    ...read.unerased.map((sequence) => ({
-      what: 'link-history-kept',
-      detail: `v1 record ${sequence}, the reason of a link to a forgotten note, is still readable in the staged history`,
-    })),
-  ];
+  return collectNotebookMismatches(expected, staged);
 }
 
 async function readStagedNotes(
@@ -236,23 +274,4 @@ async function readStagedNotes(
   }
 
   return staged;
-}
-
-async function readUnerased(
-  tx: ReadTransaction,
-  log: EventLog,
-  sequences: readonly number[],
-  target: StagedStore,
-): Promise<number[]> {
-  const unerased: number[] = [];
-
-  for (const sequence of sequences) {
-    const payload = await log.readPayload(tx, target.eventIDOf(sequence));
-
-    if (payload.kind !== 'erased') {
-      unerased.push(sequence);
-    }
-  }
-
-  return unerased;
 }

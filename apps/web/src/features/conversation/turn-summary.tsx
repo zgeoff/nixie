@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import { formatCall, formatTurnEnd } from './format-turn-activity.ts';
+import { formatTurnEnd } from './format-turn-end.ts';
+import { TurnTools } from './turn-tools.tsx';
 import type { EndedTurn } from './types.ts';
 
 export interface TurnSummaryProps {
@@ -9,9 +11,16 @@ export interface TurnSummaryProps {
 
 const item = css({ color: 'textMuted', fontSize: 'sm', overflowWrap: 'anywhere' });
 
+const opener = css({
+  cursor: 'pointer',
+  _before: { content: '"▸ "' },
+  _expanded: { _before: { content: '"▾ "' } },
+});
+
 // What a turn that ended on this page did: the tools it used and how each ended. The Activity page
 // keeps the lasting record.
 export function TurnSummary(props: TurnSummaryProps): ReactNode {
+  const [isOpen, setOpen] = useState(false);
   const end = formatTurnEnd(props.turn);
   const calls = props.turn.calls;
 
@@ -22,17 +31,18 @@ export function TurnSummary(props: TurnSummaryProps): ReactNode {
   return (
     <li className={item}>
       {calls.length === 0 ? null : (
-        <details>
-          <summary className={css({ cursor: 'pointer' })}>
-            {calls.length === 1 ? 'Used 1 tool' : `Used ${calls.length} tools`}
-          </summary>
-          <ul className={css({ paddingBlock: '1', paddingInlineStart: '4' })}>
-            {calls.map((call, index) => (
-              <li key={index}>{formatCall(call)}</li>
-            ))}
-          </ul>
-        </details>
+        <button
+          aria-expanded={isOpen}
+          className={opener}
+          onClick={() => {
+            setOpen(!isOpen);
+          }}
+          type="button"
+        >
+          {calls.length === 1 ? 'Used 1 tool' : `Used ${calls.length} tools`}
+        </button>
       )}
+      {isOpen ? <TurnTools turn={props.turn} /> : null}
       {end === null ? null : <p role="status">{end}</p>}
     </li>
   );

@@ -103,7 +103,7 @@ process.exitCode = await runNixieCommand({
               ...docker,
 
               // the root and the folders that the code image's VM gives the model's code
-              root: { writablePaths: ['/work', '/opt/nixie'] },
+              root: { writablePaths: ['/work', '/opt/nixie', '/skills'] },
             }),
           );
 

@@ -53,10 +53,13 @@ function setupTest() {
       );
 
       const run = (command: RulesCommandName, args: readonly string[]) =>
-        runLine(command, args, async (action) => ({
-          kind: 'answered',
-          answer: await runHostAction(nixie.hostCommands, action),
-        }));
+        runLine(command, args, async (action) => {
+          const answer = await runHostAction(nixie.hostCommands, action);
+
+          invariant(answer !== null, `the host lends ${action.operation} to its commands`);
+
+          return { kind: 'answered', answer };
+        });
 
       return {
         run,
@@ -220,11 +223,7 @@ test('it runs no action that is not among the few a command may name', async () 
   const ctx = await setupTest().startNixie();
   const refused = await ctx.runHostAction('tasks.create');
 
-  expect(refused).toStrictEqual({
-    kind: 'refused',
-    reason: 'unknown-action',
-    detail: 'no command runs tasks.create',
-  });
+  expect(refused).toBeNull();
 });
 
 test.each<[string, HostActionAnswer, string]>([
@@ -327,6 +326,14 @@ test.each<[string, LongHostAnswer<HostActionAnswer>, string]>([
       answer: { kind: 'refused', reason: 'denied', detail: 'the rule no lists refuses rules.list' },
     },
     'refused denied: the rule no lists refuses rules.list',
+  ],
+  [
+    'nixie stops once it has begun',
+    {
+      kind: 'answered',
+      answer: { kind: 'unfinished', detail: 'nixie stopped partway. Check the mandate first.' },
+    },
+    'refused unfinished: nixie stopped partway. Check the mandate first.',
   ],
 ])('it exits 1 and says so when %s', async (_name, requested, line) => {
   const ctx = setupTest();

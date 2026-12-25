@@ -30,7 +30,7 @@ const listedActions = z.object({ records: z.array(listedAction) });
 
 // The user opens the private words of a note.
 async function writeOpened(nixie: StoryNixie): Promise<void> {
-  await nixie.act('notebook.write', {
+  await nixie.actAs('assistant', 'notebook.write', {
     title: 'Birthday',
     body: 'Wrap the trowel in the shed.',
     isPrivate: true,
@@ -41,7 +41,7 @@ async function writeOpened(nixie: StoryNixie): Promise<void> {
   const listed = listedActions.parse(answer);
   const written = listed.records.find((record) => record.operation === 'notebook.write');
 
-  invariant(written !== undefined, 'the user wrote a private note');
+  invariant(written !== undefined, 'the assistant wrote a private note');
 
   await nixie.act('kernel.result', { actionID: written.id, showPrivate: true });
 }

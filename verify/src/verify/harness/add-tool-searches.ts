@@ -6,6 +6,8 @@ const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'backups_stage',
   'code_run',
   'files_send',
+  'instructions_edit',
+  'instructions_read',
   'notebook_forget',
   'notebook_link',
   'notebook_retire',
@@ -20,10 +22,14 @@ const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'tasks_create',
 ]);
 
-// The replies with a search before the first use of each tool that waits for one, as a real model has
-// to make. A search of its name finds the tool first, apart from one of the computer's: another of them
-// with a longer name can come before it.
-export function addToolSearches(replies: readonly ScriptedReply[]): ScriptedReply[] {
+// The replies with a search before the first use of each tool that waits for one, or that the script
+// named itself, as a real model has to make. A search of its name finds the tool first, apart from one
+// of the computer's: another of them with a longer name can come before it.
+export function addToolSearches(
+  named: readonly string[],
+  replies: readonly ScriptedReply[],
+): ScriptedReply[] {
+  const waiting = new Set([...WAITING_TOOLS, ...named]);
   const searched = new Set<string>();
 
   return replies.flatMap((reply): ScriptedReply[] => {
@@ -34,7 +40,7 @@ export function addToolSearches(replies: readonly ScriptedReply[]): ScriptedRepl
     const name = reply.toolUse.name;
     const isOfComputer = name.startsWith('computer_');
 
-    if ((!WAITING_TOOLS.has(name) && !isOfComputer) || searched.has(name)) {
+    if ((!waiting.has(name) && !isOfComputer) || searched.has(name)) {
       return [reply];
     }
 

@@ -199,6 +199,9 @@ export interface DevicesOptions {
   // The transport that each tap's presence names, which is the one the web server's capability takes.
   readonly transport: string;
 
+  // How long one tap covers the widenings that follow it in the same browser. 10 when left out.
+  readonly passkeyWindowMinutes?: number;
+
   // Each runs in the write that ends a session.
   readonly onSessionEnd?: readonly WiredPort<[sessionID: string, how: SessionEnd], void>[];
 

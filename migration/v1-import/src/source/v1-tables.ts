@@ -11,8 +11,14 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
   ['actions', { kind: 'feature', feature: 'history' }],
   ['backup_notices', { kind: 'no-feature-yet', feature: 'backup' }],
   ['backup_sets', { kind: 'no-feature-yet', feature: 'backup' }],
-  ['budget_charges', { kind: 'no-feature-yet', feature: 'budgets and spend' }],
-  ['budgets_in_force', { kind: 'no-feature-yet', feature: 'budgets and spend' }],
+  [
+    'budget_charges',
+    {
+      kind: 'lapsed',
+      reason: 'v1 counts of what was spent; in v2 each period starts from nothing',
+    },
+  ],
+  ['budgets_in_force', { kind: 'feature', feature: 'spending' }],
   ['call_do_not_disturb', { kind: 'no-feature-yet', feature: 'phone calls and texts' }],
   ['calls', { kind: 'no-feature-yet', feature: 'phone calls and texts' }],
   ['client_actions', { kind: 'not-supported', feature: 'sign-in' }],
@@ -48,7 +54,13 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
     { kind: 'derived', reason: 'v1 key checkpoints after erasure; the forgotten keys are gone' },
   ],
   ['leases', { kind: 'derived', reason: 'v1 worker leases, held only while v1 runs' }],
-  ['legacy_charge_kinds', { kind: 'no-feature-yet', feature: 'budgets and spend' }],
+  [
+    'legacy_charge_kinds',
+    {
+      kind: 'lapsed',
+      reason: 'v1 counts of what was spent; in v2 each period starts from nothing',
+    },
+  ],
   ['locked_wrappers', { kind: 'no-feature-yet', feature: 'vault and credentials' }],
   ['mail_messages', { kind: 'no-feature-yet', feature: 'mail' }],
   ['mcp_servers', { kind: 'no-feature-yet', feature: 'MCP' }],
@@ -73,7 +85,7 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
   ['notebook_notes', { kind: 'feature', feature: 'notebook' }],
   ['notebook_versions', { kind: 'feature', feature: 'notebook' }],
   ['oauth_clients', { kind: 'no-feature-yet', feature: 'connections' }],
-  ['passkeys', { kind: 'not-supported', feature: 'sign-in' }],
+  ['passkeys', { kind: 'feature', feature: 'devices' }],
   ['pause_exemptions', { kind: 'no-feature-yet', feature: 'pause and recovery' }],
   ['personas', { kind: 'feature', feature: 'instructions' }],
   ['phone_send_claims', { kind: 'no-feature-yet', feature: 'phone calls and texts' }],
@@ -126,17 +138,59 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
   ['skill_versions', { kind: 'feature', feature: 'skills' }],
   ['snapshot_rules', { kind: 'feature', feature: 'rules' }],
   ['snapshot_skills', { kind: 'feature', feature: 'skills' }],
-  ['spend_ledger', { kind: 'no-feature-yet', feature: 'budgets and spend' }],
-  ['spend_provider_holds', { kind: 'no-feature-yet', feature: 'budgets and spend' }],
-  ['spend_provider_raises', { kind: 'no-feature-yet', feature: 'budgets and spend' }],
-  ['spend_provider_stops', { kind: 'no-feature-yet', feature: 'budgets and spend' }],
-  ['spend_raises', { kind: 'no-feature-yet', feature: 'budgets and spend' }],
-  ['spend_route_holds', { kind: 'no-feature-yet', feature: 'budgets and spend' }],
-  ['spend_route_raises', { kind: 'no-feature-yet', feature: 'budgets and spend' }],
-  ['spend_route_stops', { kind: 'no-feature-yet', feature: 'budgets and spend' }],
-  ['spend_stop', { kind: 'no-feature-yet', feature: 'budgets and spend' }],
-  ['spend_turns', { kind: 'no-feature-yet', feature: 'budgets and spend' }],
-  ['spend_turns_folded', { kind: 'no-feature-yet', feature: 'budgets and spend' }],
+  [
+    'spend_ledger',
+    {
+      kind: 'lapsed',
+      reason: 'v1 counts of what was spent; in v2 each period starts from nothing',
+    },
+  ],
+  [
+    'spend_provider_holds',
+    { kind: 'lapsed', reason: 'v1 caps on model spending, which the provider sets in v2' },
+  ],
+  [
+    'spend_provider_raises',
+    { kind: 'lapsed', reason: 'v1 caps on model spending, which the provider sets in v2' },
+  ],
+  [
+    'spend_provider_stops',
+    { kind: 'lapsed', reason: 'v1 caps on model spending, which the provider sets in v2' },
+  ],
+  [
+    'spend_raises',
+    { kind: 'lapsed', reason: 'v1 caps on model spending, which the provider sets in v2' },
+  ],
+  [
+    'spend_route_holds',
+    { kind: 'lapsed', reason: 'v1 caps on model spending, which the provider sets in v2' },
+  ],
+  [
+    'spend_route_raises',
+    { kind: 'lapsed', reason: 'v1 caps on model spending, which the provider sets in v2' },
+  ],
+  [
+    'spend_route_stops',
+    { kind: 'lapsed', reason: 'v1 caps on model spending, which the provider sets in v2' },
+  ],
+  [
+    'spend_stop',
+    { kind: 'lapsed', reason: 'v1 caps on model spending, which the provider sets in v2' },
+  ],
+  [
+    'spend_turns',
+    {
+      kind: 'lapsed',
+      reason: 'v1 counts of what was spent; in v2 each period starts from nothing',
+    },
+  ],
+  [
+    'spend_turns_folded',
+    {
+      kind: 'lapsed',
+      reason: 'v1 counts of what was spent; in v2 each period starts from nothing',
+    },
+  ],
   ['stored_credentials', { kind: 'no-feature-yet', feature: 'vault and credentials' }],
   ['suggested_rule_answers', { kind: 'feature', feature: 'rules' }],
   ['suggested_rule_checks', { kind: 'feature', feature: 'rules' }],

@@ -1,0 +1,22 @@
+{
+  "name": "@heynixie/working-line",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the working line: one short phrase about what the assistant is doing now, which a small model writes while a long turn goes on and somebody watches",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/agent": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/logger": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "ts-pattern": "catalog:"
+  },
+  "devDependencies": {
+    "@zgeoff/testing": "catalog:",
+    "tiny-invariant": "catalog:",
+    "zod": "catalog:"
+  }
+}
