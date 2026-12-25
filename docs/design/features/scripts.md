@@ -398,7 +398,8 @@ These v1 tests came across, from `modules/connectors/src/code/`:
 New tests cover a private note, 4 tables beside a chart, a forget of a note during and after a code
 run, a slow sandbox, a file name that isn't valid text, a sent file in a nixie with no code image,
 the mark of a sent file before and after a forget, a kept stream that the import brings, and
-`isCodeFile` on a file that a code run wrote, an imported one and one that you uploaded.
+`isDrawnByCode` on a file that a code run made from nothing, one that it made from your photo, an
+imported one and one that you uploaded.
 
 Two more cover a kept stream. In one, you forget a note that a code run printed past 32 KiB. In the
 other, you forget an earlier code run whose file a later one printed past 32 KiB, once live and once
