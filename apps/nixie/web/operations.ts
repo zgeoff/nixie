@@ -7670,7 +7670,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Reads a widget. Give a widgetID for its manifest and its list of files, with path for the text of one, or with history for its revisions. Give an instanceID for its inputs, the last errors of its pages, and each open page with its revision, the inputs that it last received and its handlers. A revision of null, or null in place of the inputs, means that nixie does not know them yet. Use it before screens_edit_widget, which needs the newest revision, and after a publish, to see whether the page works.
+    // Reads a widget. Give a widgetID for its manifest and its list of files, with path for the text of one, or with history for its revisions. Give an instanceID for its inputs, its open pages and the last errors of its published revision. Each open page has its screen, its region, its revision, the inputs that it last received, its handlers and the time when it last reported. Each error has its screen, its region and its time. A revision of null, or null in place of the inputs, means that nixie does not know them yet. Use it before screens_edit_widget, which needs the newest revision, and after a publish, to see whether the page works.
     // effects: screens.read-widget
     readonly 'screens.read-widget': {
       readonly input: {
@@ -7732,12 +7732,22 @@ declare module '@heynixie/contract' {
             readonly name: string;
             readonly inputs: Readonly<Record<string, unknown>>;
             readonly pages: readonly {
+              // field: id of screens.screen
+              readonly screenID: string;
+              readonly region: string;
+
+              // field: time
+              readonly reportedAtMs: number;
               readonly isCurrent: boolean;
               readonly revision: number | null;
               readonly inputs: unknown;
               readonly handlers: readonly string[];
             }[];
             readonly errors: readonly {
+              // field: id of screens.screen
+              readonly screenID: string;
+              readonly region: string;
+
               // field: time
               readonly atMs: number;
 

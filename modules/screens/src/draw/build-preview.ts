@@ -163,7 +163,7 @@ async function stageScreen(
     region.page === null
       ? []
       : parts.live
-          .listErrors(region.page.shownID)
+          .listErrors(region.page)
           .map((error) => ({ region: region.region, atMs: error.atMs, message: error.message })),
   );
 

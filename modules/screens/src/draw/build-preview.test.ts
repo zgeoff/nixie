@@ -252,6 +252,36 @@ test('it gives each error the time when its page reported it', async () => {
   });
 });
 
+test('it leaves out the errors from before the widget was published again', async () => {
+  const ctx = await setupTest();
+  const tab = await ctx.openTab('ses-desk');
+
+  ctx.reportSize(tab);
+
+  const widget = await ctx.addWidget();
+
+  const widgetID = widget.widgetID;
+
+  await ctx.fillScreen(tab.screenID, widget.instanceID);
+
+  const scene = await tab.waitForScene((one) => (one.layout?.regions[0]?.page ?? null) !== null);
+
+  const shownID = scene.layout?.regions[0]?.page?.shownID;
+
+  invariant(shownID !== undefined, 'the region shows a page');
+
+  tab.report({ kind: 'error', shownID, message: 'tide is not defined' });
+
+  const put = { path: 'index.html', text: '<p>Ebb</p>' };
+
+  await ctx.conversation.run('screens.edit-widget', { widgetID, revision: 1, changes: [{ put }] });
+  await ctx.conversation.run('screens.publish-widget', { widgetID, revision: 2 });
+
+  const drawn = await ctx.conversation.act('screens.preview', { screenID: tab.screenID });
+
+  expect(drawn).toMatchObject({ kind: 'done', value: { errors: [] } });
+});
+
 test('it keeps the newest 20 errors of a region when the drawing of a closed page adds one', async () => {
   const ctx = await setupTest();
   const tab = await ctx.openTab('ses-desk');

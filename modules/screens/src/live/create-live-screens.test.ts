@@ -106,12 +106,13 @@ test('it keeps up to 16 open pages of one shown thing', () => {
 
 test('it keeps the last 20 errors of a page', () => {
   const ctx = setupTest();
+  const page = { shownID: 'shown-1', revision: 1 };
 
   for (let count = 1; count <= 21; count += 1) {
-    ctx.live.addError('shown-1', { atMs: count, message: `broken ${String(count)}` });
+    ctx.live.addError(page, { atMs: count, message: `broken ${String(count)}` });
   }
 
-  const errors = ctx.live.listErrors('shown-1');
+  const errors = ctx.live.listErrors(page);
 
   expect([errors.length, errors[0]?.message, errors.at(-1)?.message]).toStrictEqual([
     20,

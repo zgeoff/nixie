@@ -10,6 +10,12 @@ export interface LiveTab {
   readonly send: (message: ScreenMessage) => void;
 }
 
+// The page of one shown thing, in the revision that it runs.
+export interface RevisionPage {
+  readonly shownID: string;
+  readonly revision: number;
+}
+
 export interface PageError {
   readonly atMs: number;
   readonly message: string;
@@ -48,8 +54,13 @@ export interface LiveScreens {
 
   // The open pages of one shown thing that were heard from lately, over every tab.
   readonly listViews: (shownID: string, nowMs: number) => readonly LiveView[];
-  readonly addError: (shownID: string, error: PageError) => void;
-  readonly listErrors: (shownID: string) => readonly PageError[];
+
+  // The revision that the tab's own page of one shown thing runs, or null while nixie doesn't know it.
+  readonly pickRevision: (tab: LiveTab, shownID: string) => number | null;
+
+  // Errors are held for each revision apart, so a publish leaves those of the older one behind.
+  readonly addError: (page: RevisionPage, error: PageError) => void;
+  readonly listErrors: (page: RevisionPage) => readonly PageError[];
 
   // Forgets what a removed screen left.
   readonly removeScreen: (screenID: string) => void;

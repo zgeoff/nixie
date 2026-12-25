@@ -1,15 +1,22 @@
 import { VIEW_TIMES } from '@heynixie/screen-page';
 import { ONLINE_GRACE_MS, PAGE_MEMORY } from '../constants.ts';
 import { buildLiveView } from './build-live-view.ts';
-import type { LiveScreens, LiveTab, LiveView, PageError, SizeReport } from './types.ts';
+import type {
+  LiveScreens,
+  LiveTab,
+  LiveView,
+  PageError,
+  RevisionPage,
+  SizeReport,
+} from './types.ts';
 
 interface TabState {
   readonly size: { readonly report: SizeReport; readonly atMs: number } | null;
   readonly views: readonly LiveView[];
 }
 
-// How many shown things have errors in memory at once, over every screen.
-const MAX_SHOWN_WITH_ERRORS = 200;
+// How many pages have errors in memory at once, over every screen.
+const MAX_PAGES_WITH_ERRORS = 200;
 
 export function createLiveScreens(): LiveScreens {
   const tabs = new Map<LiveTab, TabState>();
@@ -94,19 +101,22 @@ export function createLiveScreens(): LiveScreens {
         .flatMap((state) => state.views)
         .filter((view) => view.shownID === shownID && nowMs - view.atMs < VIEW_TIMES.forgetMs)
         .slice(0, PAGE_MEMORY.views),
-    addError: (shownID, error) => {
-      const kept = [...(errors.get(shownID) ?? []), error].slice(-PAGE_MEMORY.errors);
+    pickRevision: (tab, shownID) =>
+      tabs.get(tab)?.views.find((view) => view.shownID === shownID)?.revision ?? null,
+    addError: (page, error) => {
+      const key = buildErrorKey(page);
+      const kept = [...(errors.get(key) ?? []), error].slice(-PAGE_MEMORY.errors);
 
-      errors.delete(shownID);
-      errors.set(shownID, kept);
+      errors.delete(key);
+      errors.set(key, kept);
 
       const [oldest] = errors.keys();
 
-      if (errors.size > MAX_SHOWN_WITH_ERRORS && oldest !== undefined) {
+      if (errors.size > MAX_PAGES_WITH_ERRORS && oldest !== undefined) {
         errors.delete(oldest);
       }
     },
-    listErrors: (shownID) => errors.get(shownID) ?? [],
+    listErrors: (page) => errors.get(buildErrorKey(page)) ?? [],
     removeScreen: (screenID) => {
       closedAtMs.delete(screenID);
 
@@ -125,4 +135,8 @@ export function createLiveScreens(): LiveScreens {
     },
     notify,
   };
+}
+
+function buildErrorKey(page: RevisionPage): string {
+  return JSON.stringify([page.shownID, page.revision]);
 }
