@@ -117,6 +117,23 @@ test('it starts with a folder for the copies of requests', () => {
   });
 });
 
+test('it starts with the second currency and where its rate comes from', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_DISPLAY_CURRENCY: 'EUR',
+      NIXIE_RATES_URL: 'https://rates.example.test/v1',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({
+    kind: 'picked',
+    settings: { displayCurrency: 'EUR', ratesURL: 'https://rates.example.test/v1' },
+  });
+});
+
 test('it starts with the files folder set, so the files keep their bytes there', () => {
   const picked = pickNixieSettings(
     readNixieSettings({

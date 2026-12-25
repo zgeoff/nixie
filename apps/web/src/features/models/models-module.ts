@@ -10,11 +10,6 @@ export const modelsModule: WebModule<'models'> = {
   routes: (root: AnyRoute) => [
     createRoute({ getParentRoute: () => root, path: '/models', component: ModelsPage }),
   ],
-  readProviderNames: async (read) => {
-    const models = await read('models.read', {});
-
-    return new Map(models.providers.map((provider) => [provider.id, provider.name]));
-  },
   watches: [
     { eventKindPrefix: 'models.', operations: ['models.read', 'models.read-sign-in'] },
 

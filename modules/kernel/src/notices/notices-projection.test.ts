@@ -15,7 +15,7 @@ type Reply = () => Promise<OutboxReceipt>;
 async function setupTest() {
   const kit = defineFeature<object>()({
     name: 'post',
-    subjects: { board: { shortIDPrefix: 'brd' } },
+    subjects: { board: { shortIDPrefix: 'brd', forget: 'plain' } },
     migrations: [],
   });
 
@@ -29,6 +29,8 @@ async function setupTest() {
       undoable: false,
       destinations: [{ kind: 'service', id: 'test-service' }],
       widensAccess: false,
+      uses: [],
+      price: 0,
     }),
     describe: () => ({ sentence: 'Post a note.', fields: [] }),
     sources: (_output, reads) => reads,
@@ -40,7 +42,8 @@ async function setupTest() {
     send: {
       intent: z.object({ board: z.string() }),
       retry: { kind: 'with-key', windowMs: 60_000 },
-      attempt: () => Promise.reject(new SendRefusedError('the service says no')),
+      attempt: () =>
+        Promise.reject(new SendRefusedError('the service says no', { changed: 'nothing' })),
       record: () => Promise.resolve(),
     },
   });
@@ -71,7 +74,12 @@ async function setupTest() {
     replies,
     openBoard: () =>
       testHost.write(post, (tx) =>
-        tx.append({ kind: 'post.board-opened', subject: tx.newSubject('post.board'), payload: {} }),
+        tx.append({
+          kind: 'post.board-opened',
+          subject: tx.newSubject('post.board'),
+          copies: [],
+          payload: {},
+        }),
       ),
     refuseLate: async (boardEventID: string) => {
       const sending = await testHost.capability().act('post.refuse', { boardEventID });

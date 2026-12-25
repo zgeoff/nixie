@@ -23,3 +23,9 @@ export const STARTS_LOADED = [
   'web.fetch',
   'web.search',
 ] as const;
+
+// What the description of execute shows a thread that can find notes.
+export const SCRIPT_EXAMPLE = {
+  operation: 'notebook.find',
+  code: "const notes = await nixie.notebook.find({ text: 'garden' }); return notes.map((note) => note.title);",
+} as const;

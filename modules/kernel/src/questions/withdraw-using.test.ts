@@ -11,7 +11,10 @@ import { startTestHost } from '../test-utils/start-test-host.ts';
 async function setupTest() {
   const kit = defineFeature()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' }, season: { shortIDPrefix: 'ssn' } },
+    subjects: {
+      bed: { shortIDPrefix: 'bed', forget: 'plain' },
+      season: { shortIDPrefix: 'ssn', forget: 'plain' },
+    },
     migrations: [],
   });
 

@@ -13,13 +13,8 @@ test.each([
 });
 
 test.each([
-  { name: 'in an app with no rates', shown: null },
-  { name: 'with no second currency', shown: { currency: null, rate: null } },
-  { name: 'with no rate for the currency', shown: { currency: 'EUR', rate: null } },
-  {
-    name: 'with a rate of nothing',
-    shown: { currency: 'EUR', rate: { dollars: '0', date: '2026-11-03' } },
-  },
+  { name: 'with no second currency', shown: null },
+  { name: 'with no rate yet', shown: { currency: 'EUR', rate: null } },
 ])('it shows dollars alone $name', (row) => {
   expect(formatAmount(12.4, row.shown)).toBe('$12.40');
 });

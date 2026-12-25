@@ -36,7 +36,7 @@ function setupTest(budgets: readonly V1BudgetRow[]) {
 test('it sets the allowance of each paid tool that v1 had a budget for', async () => {
   const ctx = setupTest([
     { id: 'search-day', counts: 'tool:web.search', micros: 2_500_000, period: 'day' },
-    { id: 'draw-week', counts: 'tool:image.draw', micros: 0, period: 'week' },
+    { id: 'draw-week', counts: 'tool:image.draw', micros: 1_000_000, period: 'week' },
     { id: 'call-day', counts: 'tool:call', micros: 3_000_000, period: 'day' },
     { id: 'listen-month', counts: 'tool:audio.listen', micros: 9_000_000, period: 'month' },
   ]);
@@ -48,7 +48,7 @@ test('it sets the allowance of each paid tool that v1 had a budget for', async (
       {
         role: 'owner',
         operation: 'spending.set-allowance',
-        input: { tool: 'images.draw', period: 'week', dollars: 0 },
+        input: { tool: 'images.draw', period: 'week', dollars: 1 },
       },
       {
         role: 'owner',

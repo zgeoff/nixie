@@ -45,11 +45,11 @@ export function createWebPages(options: WebOptions) {
   const kit = defineFeature<WebTables>()({
     name: 'web',
     subjects: {
-      page: { shortIDPrefix: 'pag' },
-      links: { shortIDPrefix: 'lnk' },
+      page: { shortIDPrefix: 'pag', forget: 'plain' },
+      links: { shortIDPrefix: 'lnk', forget: 'plain' },
 
       // It holds no words, and a forgotten one would give the day a search more.
-      search: { shortIDPrefix: 'sch', neverForgotten: true },
+      search: { shortIDPrefix: 'sch', forget: 'never' },
     },
     migrations: WEB_MIGRATIONS,
     uses: {

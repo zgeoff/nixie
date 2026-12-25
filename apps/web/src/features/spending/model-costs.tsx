@@ -1,11 +1,6 @@
-import { skipToken, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
-import { runRead } from '../../system/act/run-read.ts';
-import type { ReadAct } from '../../system/modules/types.ts';
-import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatModelCost } from './format-model-cost.ts';
 import type { Shown, ShownModelCost } from './types.ts';
 
@@ -22,20 +17,6 @@ const table = css({
 
 // What each model cost, by its provider.
 export function ModelCosts(props: ModelCostsProps): ReactNode {
-  const nixie = useNixieClient();
-  const read: ReadAct = (name, input) => runRead(nixie, name, input);
-
-  const readNames = useWebModules().find(
-    (module) => module.readProviderNames !== undefined,
-  )?.readProviderNames;
-
-  // The page shows the providers' IDs when the read fails.
-  const names = useQuery({
-    queryKey: ['provider-names'],
-    queryFn: readNames === undefined ? skipToken : () => readNames(read),
-  });
-
-  const nameProvider = (id: string) => names.data?.get(id) ?? id;
   const byProvider = Map.groupBy(props.models, (model) => model.provider);
 
   return (
@@ -50,7 +31,7 @@ export function ModelCosts(props: ModelCostsProps): ReactNode {
       {[...byProvider].map(([provider, models]) => (
         <table className={table} key={provider}>
           <caption className={css({ fontWeight: 'semibold', textAlign: 'start' })}>
-            {nameProvider(provider)}
+            {provider}
           </caption>
           <thead>
             <tr>

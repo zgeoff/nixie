@@ -179,6 +179,21 @@ test.each([
     'http://kagi.com/api/v1',
     'must be the https address of the search service, such as https://kagi.com/api/v1',
   ],
+  [
+    'NIXIE_DISPLAY_CURRENCY',
+    'eur',
+    'must be the code of a currency other than US dollars, such as EUR. nixie shows dollars without it',
+  ],
+  [
+    'NIXIE_DISPLAY_CURRENCY',
+    'USD',
+    'must be the code of a currency other than US dollars, such as EUR. nixie shows dollars without it',
+  ],
+  [
+    'NIXIE_RATES_URL',
+    'ftp://rates.example.test',
+    'must be the http or https address of the exchange rates, such as https://api.frankfurter.dev/v1',
+  ],
 ])('it refuses %s set to %p, and still reads the other settings', (name, value, message) => {
   expect(readNixieSettings({ NIXIE_DATA_PATH: '/data/nixie.db', [name]: value })).toStrictEqual({
     kind: 'refused',

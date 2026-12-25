@@ -9,7 +9,7 @@ import type { Policy } from '../types.ts';
 async function setupTest() {
   const kit = defineFeature<object>()({
     name: 'gate',
-    subjects: { rule: { shortIDPrefix: 'rul' } },
+    subjects: { rule: { shortIDPrefix: 'rul', forget: 'plain' } },
     migrations: [],
   });
 

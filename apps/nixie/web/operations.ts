@@ -4950,8 +4950,7 @@ declare module '@heynixie/contract' {
           };
           readonly full: {
             readonly period: 'day' | 'week' | 'month';
-            readonly resetsOn: string | null;
-            readonly isAfterLoss: boolean;
+            readonly resetsOn: string;
           } | null;
         }[];
         readonly models: readonly {
@@ -4963,13 +4962,12 @@ declare module '@heynixie/contract' {
           readonly unpricedThisMonth: number;
         }[];
         readonly shown: {
-          readonly currency: string | null;
+          readonly currency: string;
           readonly rate: {
             readonly dollars: string;
             readonly date: string;
           } | null;
         } | null;
-        readonly lostThrough: string | null;
         readonly issues: readonly string[];
       };
       readonly refusal: never;
@@ -4988,18 +4986,6 @@ declare module '@heynixie/contract' {
         readonly kind: 'no-tool';
         readonly tool: string;
         readonly tools: readonly string[];
-      };
-    };
-
-    // Shows each figure of spending in a second currency too, or stops.
-    // effects: spending.show-in
-    readonly 'spending.show-in': {
-      readonly input: {
-        readonly currency: string | null;
-      };
-      readonly output: null;
-      readonly refusal: {
-        readonly kind: 'no-rates';
       };
     };
 

@@ -65,6 +65,9 @@ export const PAID_TOOLS = {
   'calls.minute': { label: 'Calls', day: 5, month: 50 },
 } as const;
 
+// Where the rate of the second currency comes from until you name another site.
+export const DEFAULT_RATES_URL = 'https://api.frankfurter.dev/v1';
+
 // The longest a mandate the conversation proposes may last.
 export const MAX_MANDATE_HOURS = 24;
 

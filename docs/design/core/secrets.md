@@ -8,8 +8,8 @@
 - **Read with:** [outside access](outside-access.md), which owns where a request may go
 
 One service keeps every password, key and sign-in, and opens each one only as it leaves for a place
-it is bound to. No feature reads a saved value. This page adds passwords that nixie makes,
-signatures, a scrub that lets every reply stream, and a second try when a service refuses a sign-in.
+it is bound to. No feature reads a saved value. The service also makes passwords, signs with a key
+pair, scrubs each reply as it streams, and tries once more when a service refuses a sign-in.
 
 ## Shape
 
@@ -25,19 +25,19 @@ flowchart LR
 
 ## Behaviours
 
-| What v1 does                                                                 | v2          | v1 test to carry across, or the reason for a change                                                                                                    |
-| ---------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Sends a secret only to its bound sites, and drops it on a redirect elsewhere | kept, built | `it refuses a request to an origin the caller did not pass, and sends nothing`. The network follows no redirect                                        |
-| Never sends a sign-in's token to the provider's own sign-in addresses        | kept, built | `it sends a sign-in's token nowhere at its own token address`                                                                                          |
-| Scrubs a sent secret from replies, headers, errors and streams               | kept        | `it removes a value that the service sends split across stream chunks`, `it removes a mixed-case value from the name of a response header`             |
-| Holds one stream event, up to a cap, before it passes it on                  | changed     | Only a possible start of the secret is held, so an event has no cap and no wait for its end                                                            |
-| Names the entry whose secret it scrubbed                                     | kept        | `it cuts the secret out of a text with a marker that names the entry`                                                                                  |
-| Scrubs the deployment's own secrets from results                             | kept        | v2 knows only the secrets it keeps itself                                                                                                              |
-| Finds the public shapes of keys, in linear time                              | kept        | `it scans a 16 KB hostile URL in linear time`                                                                                                          |
-| Sends a refused request again, once, after a renewal                         | kept, built | `it refreshes once and retries once on a rejected request`                                                                                             |
-| Makes a password within the site's rules                                     | kept, built | 24 characters, or fewer when the site says so, with no look-alike characters                                                                           |
-| Shows you one value after a fresh tap                                        | kept, built | `#reveal checks the binding of the tap before the form of the key, and refuses text that is no entry key under a tap for another call as a failed tap` |
-| Leaves the bytes of a picture alone when it scrubs a card's code             | kept        | `it shows a drawn image whose bytes hold a card code`. The sent secret is scrubbed even there                                                          |
+| What v1 does                                                                 | v2      | v1 test, or the reason for a change                                                                                                                    |
+| ---------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Sends a secret only to its bound sites, and drops it on a redirect elsewhere | kept    | `it refuses a request to an origin the caller did not pass, and sends nothing`. The network follows no redirect                                        |
+| Never sends a sign-in's token to the provider's own sign-in addresses        | kept    | `it sends a sign-in's token nowhere at its own token address`                                                                                          |
+| Scrubs a sent secret from replies, headers, errors and streams               | kept    | `it removes a value that the service sends split across stream chunks`, `it removes a mixed-case value from the name of a response header`             |
+| Holds one stream event, up to a cap, before it passes it on                  | changed | Only a possible start of the secret is held, so an event has no cap and no wait for its end                                                            |
+| Names the entry whose secret it scrubbed                                     | kept    | `it cuts the secret out of a text with a marker that names the entry`                                                                                  |
+| Scrubs the deployment's own secrets from results                             | kept    | The distribution hands them over as `alsoKnown`                                                                                                        |
+| Finds the public shapes of keys, in linear time                              | kept    | `it scans a 16 KB hostile URL in linear time`                                                                                                          |
+| Sends a refused request again, once, after a renewal                         | kept    | `it refreshes once and retries once on a rejected request`                                                                                             |
+| Makes a password within the site's rules                                     | kept    | 24 characters, or fewer when the site says so, with no look-alike characters                                                                           |
+| Shows you one value after a fresh tap                                        | kept    | `#reveal checks the binding of the tap before the form of the key, and refuses text that is no entry key under a tap for another call as a failed tap` |
+| Leaves the bytes of a picture alone when it scrubs a card's code             | kept    | `it shows a drawn image whose bytes hold a card code`. The sent secret is scrubbed even there                                                          |
 
 The size limits of a reply and of a socket message are in [outside access](outside-access.md).
 
@@ -48,7 +48,7 @@ The size limits of a reply and of a socket message are in [outside access](outsi
 ```ts
 uses: { passwords: secrets.use({ type: 'password', isRevealable: true }) },
 
-const added = await tx.append({ kind: 'vault.added', subject: entry, payload });
+const added = await tx.append({ kind: 'vault.added', subject: entry, copies: [], payload });
 
 const { ref, isTooShortToScrub } = await kit.uses.passwords.put(tx, {
   shortID: added.shortID, // the entry's, such as 'acc_7k2d', so the mark can name the entry
@@ -69,7 +69,7 @@ interface PasswordRules {
   symbols?: boolean; // true
 }
 
-interface Put {
+interface PutSecret {
   // …existing fields: ref, label, sites, signIn. A key pair takes only label and shortID
   shortID?: string | null; // of the record it belongs to. Given with a new secret, and kept for good
   value?: string; // exactly one of value and make
@@ -77,15 +77,14 @@ interface Put {
 }
 
 interface KeptSecret {
-  // …existing fields: ref, label, sites, isEnded, isTooShortToScrub. sites is null for a key pair
+  // …existing fields: ref, label, sites, isEnded, isTooShortToScrub. sites is null for a key pair.
+  // The end of a sign-in's grant isn't here. onSignedIn gives it once
   fingerprint: string | null; // 8 hex digits, keyed, so you can tell two values apart. null when sealed
   keyID: string | null; // the key that seals the value, for the feature that holds the keys. null for any other
 
   // Set for a sign-in while its renewals fail: when the first of them failed, and why the last did.
   // It stays in memory, so it is null after a restart until a renewal fails.
   trouble: { sinceMs: number; reason: 'denied' | 'refused' | 'busy' | 'no-answer' } | null;
-
-  endsAtMs: number | null; // the end of a sign-in's grant, when the provider names one
 }
 
 type Sites =
@@ -134,7 +133,9 @@ const { refs } = await secrets.importKept(tx, log, {
 ### When a secret can't go
 
 ```ts
-class SecretRefusedError extends Error {
+// Nothing changed, so its changed is always 'nothing'. A secret that is removed once its request may have
+// left ends the use with a plain SendRefusedError that says { changed: 'unknown' }.
+class SecretRefusedError extends SendRefusedError {
   // …existing: canClear
   why: 'ended' | 'missing' | 'renewal-failed' | 'not-allowed'; // the sign-in ended, there is no value, no answer to a renewal, any other refusal
 }
@@ -208,7 +209,8 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
   worker that keeps a sign-in later names the action that asked for it, as `signedInBy` of `put`.
   When secrets has no action, as for a sign-in kept by an older release, only a rule can allow those
   two requests.
-- A provider is at a public address, or at a local origin.
+- A provider is at a public address, at a local origin, or in the private range that the sign-in
+  names as `within`.
 - A change to a secret's sites needs an action that widens access. Removing a site doesn't, and it
   cuts off requests and sockets that use the secret there. Those to a site that stays go on.
 - A new value, or a new provider for the sign-in, cuts off requests that still carry the old one,
@@ -272,13 +274,13 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 - An event of the secrets service that seals a secret, or may, keeps its payload whole. The clear
   part, the subject and the references of an event are never scrubbed, so a feature must put no
   secret in them.
-- In a picture, the request's own secret is scrubbed at any length. Any other value under 8
-  characters and a card's code are left alone, and everything else is scrubbed. A picture is PNG,
-  JPEG, WebP or GIF by its type and by its first bytes.
+- nixie scrubs a request's own secret from the reply at any length, also inside a picture. It looks
+  for no other value in a picture, because a cut would break the picture. A picture is PNG, JPEG,
+  WebP or GIF by its type and by its first bytes.
 - The mark names the kind of secret and its short ID, when its feature gave one. Any other reads
   `[secret removed]`.
-- What the assistant opens or types, and what a terminal sends, is also scanned for the public
-  shapes of keys. Page traffic is scanned for kept values only.
+- What a sandbox sends out is also scanned for the public shapes of keys. Page traffic is scanned
+  for kept values only.
 - A host name leaves in lower case, with wide letters made plain and letters outside ASCII encoded.
   So in the host of an address, nixie looks for a kept value in any letter case and in that
   encoding.
@@ -323,8 +325,8 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 | `alsoKnown`                                      | secrets                                 | the distribution hands over the sandbox host's token, the root key and their like |
 | `SecretRefusedError.why`                         | secrets                                 | [model providers](model-providers.md), to say why work waits                      |
 | `scrubPayload`                                   | secrets                                 | the kernel, on each event it appends                                              |
-| `scrubText` and `scanText`                       | secrets                                 | the kernel, the agent, the browser and page fetches                               |
-| `scrubBytes`                                     | secrets                                 | [files](files.md), on each file a feature stages                                  |
+| `scrubText` and `scanText`                       | secrets                                 | the kernel, the agent and the sandboxes                                           |
+| `scrubBytes`                                     | secrets                                 | [files](files.md), on each file a feature stages, except a picture                |
 | size limits, plain http, the pass                | [outside access](outside-access.md)     | every request with a secret                                                       |
 | `secrets.reveal` takes a fresh tap               | the distribution's `tapLevels`          | the rules                                                                         |
 
@@ -334,9 +336,8 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
   One provider names no content type, and long answers pass any cap.
 - **Every reveal takes a fresh tap,** of an unlocked secret too, because a value on screen can't be
   taken back.
-- **Assumes that holding back a possible start keeps streams fast and leaks nothing.** The builder
-  first tries every form split at every byte, against a reply that ends mid-form. If a form gets
-  through, the scrub holds back its longest form's length instead.
+- **Assumes that holding back a possible start keeps streams fast and leaks nothing.** A test tries
+  every form split at every byte, against a reply that ends mid-form.
 
 ## Accepted risks
 
@@ -347,40 +348,19 @@ await entries.readDoesOpen(tx, { keyID, key }); // → whether the key opens wha
 - **A restore can bring back a key that you disconnected after the last backup.** The page shows it
   after the restore, and you disconnect it again.
 
-## Build order
-
-1. The streamed scrub, starting with the test of every form at every split.
-2. `SecretRefusedError.why`, the second try after a `401`, and trouble with its reason.
-3. `alsoKnown`, the named mark and `scanText`.
-4. The pass in front of secrets, after [outside access](outside-access.md) has it.
-5. Made values, key pairs, lists of bindings and `secrets.reveal`.
-6. [Browser sign-ins](browser-sign-ins.md), then [page fills](page-fills.md) and sealed values.
-7. `importKept`, before the import from v1 needs it.
-
-`put` returns an object where it returned the ref. The new kinds with nothing sealed join the list
-in `can-hold-secret.ts`, so an export keeps them.
-
-## Done when
-
-- Every form of a value, split at every byte of a reply with no content type, comes out scrubbed. An
-  event before it arrives without waiting for the end.
-- A request that gets a `401` goes once more with a new token, body included, and a second `401`
-  reaches the caller.
-- A token of the sandbox host never shows in a result, and appears in no event.
-- A sign-in's token is refused at its own token address and under `/oauth2/`.
-- A site taken away cuts off a request already on its way there.
-- A 16 KB hostile address is scanned in linear time.
-- A site taken away while a request opens stops that request before it sends.
-- An imported password goes out to its site and nowhere else. An imported sealed one stays sealed.
-- A store saved by the release before opens, and its secrets still go out.
-- The v1 tests named in the table pass under their titles.
-
 ## Builder decides
 
 - How a value is sealed, and how the fingerprint is keyed.
 - The order of the forms in the scrub, and how a stream is searched.
 - The table layout, the wording of each refusal, and the names of internal functions, files and
   tests.
+
+## Not built yet
+
+- No page shows what a restore brought back, such as a key that you had disconnected.
+- Nothing calls `importKept` yet. The [import from v1](../features/import-from-v1.md) needs it.
+- No feature opens web pages or drives a browser, so what the assistant opens or types there isn't
+  scanned yet.
 
 ## Out of scope
 

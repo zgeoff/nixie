@@ -1671,7 +1671,6 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'spending.list-charges',
     'spending.read',
     'spending.set-allowance',
-    'spending.show-in',
     'tasks.end',
     'tasks.forget',
     'tasks.limits',

@@ -1,4 +1,4 @@
-import { SecretRefusedError } from '../secret-refused-error.ts';
+import { SendRefusedError } from '@heynixie/kernel';
 import type { Sites } from '../types.ts';
 
 export interface RequestInFlight {
@@ -46,7 +46,11 @@ export function createRequestsInFlight(): RequestsInFlight {
       for (const [controller, mayGoOn] of started) {
         if (sites === null || !mayGoOn(sites)) {
           started.delete(controller);
-          controller.abort(new SecretRefusedError('nixie may no longer use this secret'));
+
+          // The request may have left already, which only the code that sends it can tell.
+          controller.abort(
+            new SendRefusedError('nixie may no longer use this secret', { changed: 'unknown' }),
+          );
         }
       }
     },
