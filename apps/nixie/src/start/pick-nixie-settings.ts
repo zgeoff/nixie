@@ -23,9 +23,12 @@ interface NixieServeSettings {
   readonly origin: string | null;
 }
 
-// The owner name and the idle wake reach the host plan under the plan's own names. Each is left out
-// when unset, and an install leaves both out.
-export interface NixieSettings extends Pick<NixiePlanOptions, 'ownerName' | 'wakeAfterMs'> {
+// The owner name, the idle wake and the notebook's limits reach the host plan under the plan's own
+// names. Each is left out when unset, and an install leaves them all out.
+export interface NixieSettings extends Pick<
+  NixiePlanOptions,
+  'ownerName' | 'wakeAfterMs' | 'maxNotes' | 'noteChars'
+> {
   readonly dataPath: string;
   readonly rootKeyPath: string;
   readonly homeZone: string;
@@ -123,6 +126,8 @@ export function pickNixieSettings(
   }
 
   const ownerName = settings.NIXIE_OWNER_NAME;
+  const maxNotes = settings.NIXIE_NOTEBOOK_MAX_NOTES;
+  const noteChars = settings.NIXIE_NOTEBOOK_NOTE_CHARS;
   const requestCopiesDir = settings.NIXIE_REQUEST_COPIES_DIR;
   const filesDir = settings.NIXIE_FILES_DIR ?? null;
 
@@ -142,6 +147,8 @@ export function pickNixieSettings(
       ...(requestCopiesDir === undefined ? {} : { requestCopiesDir }),
       ...(ownerName === undefined ? {} : { ownerName }),
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),
+      ...(maxNotes === undefined ? {} : { maxNotes }),
+      ...(noteChars === undefined ? {} : { noteChars }),
     },
   };
 }

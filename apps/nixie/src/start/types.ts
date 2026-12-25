@@ -149,6 +149,12 @@ export interface NixiePlanOptions {
 
   // How long the conversation idles before the clock wakes it. Left out, the clock stays off.
   readonly wakeAfterMs?: number;
+
+  // How many notes the notebook holds, the retired ones too. Left out, it is 250.
+  readonly maxNotes?: number;
+
+  // The most characters one note holds. Left out, it is 50,000.
+  readonly noteChars?: number;
 }
 
 export interface NixieParts extends NixiePlanOptions, NixieHostDeps {

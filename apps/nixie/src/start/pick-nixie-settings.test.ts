@@ -202,6 +202,23 @@ test('it reads the owner name a start shows the model, with no model set', () =>
   });
 });
 
+test("it passes the notebook's limits on to a start", () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_NOTEBOOK_MAX_NOTES: '400',
+      NIXIE_NOTEBOOK_NOTE_CHARS: '20000',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({
+    kind: 'picked',
+    settings: { maxNotes: 400, noteChars: 20_000 },
+  });
+});
+
 test('it reads the idle wake of a start with a model as milliseconds', () => {
   const picked = pickNixieSettings(
     readNixieSettings({

@@ -714,6 +714,21 @@ test.each(['15', '0m', '1.5h', 'soon'])(
   },
 );
 
+test("it names the notebook's limits and their defaults in the usage line", async () => {
+  const ctx = setupTest();
+
+  const code = await ctx.run(['grow']);
+
+  expect({ code, lines: ctx.lines }).toStrictEqual({
+    code: 2,
+    lines: [
+      expect.stringMatching(
+        /; NIXIE_NOTEBOOK_MAX_NOTES \(default 250\) sets how many notes the notebook holds, and NIXIE_NOTEBOOK_NOTE_CHARS \(default 50000\) the most characters of one;/u,
+      ),
+    ],
+  });
+});
+
 test('it names NIXIE_OWNER_NAME and NIXIE_WAKE_AFTER in the usage line', async () => {
   const ctx = setupTest();
 
