@@ -142,6 +142,7 @@ has no mail page.
   isUnread?: true;
   limit?: number; // 1 to 50, 20 when left out
   before?: string; // the next of the page before
+  mailID?: string; // one mail alone, for a page that names it. A sent one for you alone
 } → { mails: { mailID; threadID; from; to?; subject; atMs; isUnread; state }[]; next: string | null }
   // state: 'received', 'queued', 'sent', 'failed', or 'unsure' when nobody can tell
 
