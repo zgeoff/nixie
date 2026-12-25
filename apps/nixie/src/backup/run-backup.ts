@@ -98,7 +98,7 @@ async function writeStoppedBackup(command: BackupCommand, folder: string): Promi
     .with(
       { kind: 'locked' },
       () =>
-        `${command.dataPath} is held by a nixie that did not answer at ${command.socketPath}, or by a restore; try again once it ends`,
+        `${command.dataPath} is locked by a nixie that did not answer at ${command.socketPath}, by a restore, or by another program, such as a database tool; try again once it has ended`,
     )
     .with(
       { kind: 'hard-linked' },

@@ -3,6 +3,7 @@ import type { Store } from '@heynixie/storage';
 import { createStore } from '@heynixie/storage';
 import { Kysely, sql } from 'kysely';
 import invariant from 'tiny-invariant';
+import { isLockError } from './is-lock-error.ts';
 import { openWriterLock } from './open-writer-lock.ts';
 import type { HeldWriterLock } from './open-writer-lock.ts';
 import { buildSqliteWorkerDialect } from './sqlite/build-sqlite-worker-dialect.ts';
@@ -58,7 +59,7 @@ export async function openReportedStore(
 
   const opened = await openDatabase(path, lock.realPath, ended.resolve);
 
-  if (opened.kind === 'unreadable') {
+  if (opened.kind !== 'opened') {
     release();
 
     return opened;
@@ -103,7 +104,9 @@ async function openDatabase(
   path: string,
   realPath: string,
   onEnded: () => void,
-): Promise<{ kind: 'opened'; db: Kysely<unknown> } | Extract<OpenStore, { kind: 'unreadable' }>> {
+): Promise<
+  { kind: 'opened'; db: Kysely<unknown> } | Extract<OpenStore, { kind: 'locked' | 'unreadable' }>
+> {
   const db = new Kysely<unknown>({
     dialect: buildSqliteWorkerDialect(realPath, { secureDelete: true }, onEnded),
   });
@@ -132,7 +135,10 @@ async function openDatabase(
   } catch (error) {
     await db.destroy();
 
-    return { kind: 'unreadable', path, reason: formatError(error) };
+    // Another program may lock the store's own file without the writer lock.
+    return isLockError(error)
+      ? { kind: 'locked', path }
+      : { kind: 'unreadable', path, reason: formatError(error) };
   }
 }
 

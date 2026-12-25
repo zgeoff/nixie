@@ -364,6 +364,15 @@ async function writeLiveKeys(
     log: request.log,
   });
 
+  // The restore holds the writer lock, so the lock is another program's, on the store's own file.
+  if (opened.kind === 'locked') {
+    return {
+      kind: 'refused',
+      reason: 'store-locked',
+      detail: `${request.dataPath} is locked by another program, such as a database tool; try again once it has ended`,
+    };
+  }
+
   if (opened.kind !== 'opened') {
     const detail =
       opened.kind === 'unreadable'
