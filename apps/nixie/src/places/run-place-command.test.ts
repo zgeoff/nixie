@@ -109,7 +109,14 @@ test('it marks a place known, lists it, and takes it off again, with nobody ther
       answer: {
         kind: 'listed',
         places: [
-          { placeID, place: 'sam@shop.example', kind: 'address', level: 'known', name: 'Sam' },
+          {
+            placeID,
+            place: 'sam@shop.example',
+            kind: 'address',
+            level: 'known',
+            name: 'Sam',
+            addedBy: 'you',
+          },
         ],
       },
     },
@@ -169,6 +176,7 @@ test.each([
   ['places.rename', { placeID: 'plc-1', name: 'Shop' }],
   ['places.lift-block', { placeID: 'plc-1', becomes: 'known' }],
   ['places.propose', { places: [{ place: 'shop.example', level: 'known', why: 'You read it.' }] }],
+  ['places.propose-contact', { place: 'sam@shop.example' }],
   ['kernel.forget', { subject: { type: 'places.place', id: 'plc-1' } }],
 ])('it refuses %s on the host socket, because no command runs it', async (operation, input) => {
   const ctx = await setupTest();

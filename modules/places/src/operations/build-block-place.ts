@@ -41,7 +41,7 @@ export function buildBlockPlace(
       return { kind: 'refused', refusal: { kind: 'assistant-acting' } };
     }
 
-    const read = await readWantedPlace(tx, options, { text: input.place, level: 'blocked' });
+    const read = await readWantedPlace(tx, options, input.place);
 
     return read.kind === 'refused'
       ? read
@@ -61,7 +61,7 @@ export function buildBlockPlace(
       return read.kind === 'refused' ? read : undefined;
     },
     impact: async (input, tx) => {
-      const parsed = parsePlace(input.place, 'blocked');
+      const parsed = parsePlace(input.place);
 
       const row =
         parsed.kind === 'place'

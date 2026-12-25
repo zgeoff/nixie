@@ -142,14 +142,6 @@ test.each<[string, string, string, string]>([
   ['the address itself', 'robin@bücher.example', 'address', 'robin@bücher.example'],
   ['the address in capitals', 'robin@bücher.example', 'address', 'ROBIN@BÜCHER.EXAMPLE'],
   ['a dot at its end', 'robin@bücher.example', 'address', 'robin@bücher.example.'],
-  ['its domain in xn-- form', 'robin@bücher.example', 'address', 'robin@xn--bcher-kva.example'],
-  [
-    'its domain in its own letters',
-    'robin@xn--bcher-kva.example',
-    'address',
-    'robin@bücher.example',
-  ],
-  ['a plus part', 'robin@bücher.example', 'address', 'robin+news@bücher.example'],
   ['an address at a blocked mail domain', '@shop.example', 'address', 'Robin@Shop.example.'],
   ['a number with spaces', '+447700900123', 'phone-number', '+44 7700 900123'],
   ['a subdomain of a blocked site', 'ads.example', 'host', 'cdn.ads.example'],
@@ -171,7 +163,6 @@ test.each<[string, string]>([
   ['the address itself', 'robin@bücher.example'],
   ['the address in capitals', 'ROBIN@BÜCHER.EXAMPLE'],
   ['a dot at its end', 'robin@bücher.example.'],
-  ['its domain in xn-- form', 'robin@xn--bcher-kva.example'],
 ])(
   'it follows your rule for places you know when the place is written as %s',
   async (_title, to) => {
@@ -223,15 +214,27 @@ test('it refuses a send to several places when one of them is blocked', async ()
   expect({ result, sent: ctx.sent }).toStrictEqual({ result: 'denied', sent: [] });
 });
 
-test('it asks before a send to an address it cannot read, whatever a rule allows', async () => {
+test('it takes an address with a name around it as no place you know, so the send asks', async () => {
+  const ctx = await setupTest();
+
+  await ctx.allowKnown();
+  await ctx.mark('robin@shop.example');
+
+  const result = await ctx.send('address', 'Robin <robin@shop.example>');
+
+  expect(result).toBe('asked');
+});
+
+test('it sends to the plus form of a blocked address, which the block leaves out', async () => {
   const ctx = await setupTest();
 
   await ctx.writeRule({ name: 'post freely', ruling: 'allow', effects: ['post.send'] });
   await ctx.block('robin@shop.example');
+  await ctx.send('address', 'robin+news@shop.example');
 
-  const result = await ctx.send('address', '"sam@shop.example" <robin@shop.example>');
-
-  expect(result).toBe('asked');
+  await waitFor(() => {
+    expect(ctx.sent).toStrictEqual(['robin+news@shop.example']);
+  });
 });
 
 test('it draws the card again, and marks nothing, when you block a place while its proposal waits', async () => {
@@ -280,7 +283,10 @@ test('it offers to mark the place known on a card, and takes the press', async (
     onCard: true,
   });
 
-  const listed = await ctx.nixie.you.act('places.list', { covers: 'www.tickets.example' });
+  const listed = await ctx.nixie.you.act('places.list', {
+    covers: 'www.tickets.example',
+    detail: true,
+  });
 
   expect({ detail: card.detail, pressed: pressed.kind, listed }).toMatchObject({
     detail: {

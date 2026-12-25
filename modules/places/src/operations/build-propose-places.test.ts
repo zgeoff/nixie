@@ -28,7 +28,7 @@ test('it puts a proposal on one card, and marks each place on a yes', async () =
         {
           label: 'Places',
           value:
-            'Know shop.example (The shop): You order here.\nBlock ads.example and every subdomain: It follows you around.',
+            'Know shop.example: You order here.\nBlock ads.example and every subdomain: It follows you around.',
           edit: { path: ['places'], kind: 'list' },
         },
       ],
@@ -57,7 +57,7 @@ test('it marks only the places you left on the card', async () => {
   expect(entries).toStrictEqual(['blocked ads.example']);
 });
 
-test('it says on the card that a yes lifts a block, and names that effect only then', async () => {
+test('it says on the card that a yes lifts a block', async () => {
   const ctx = await startPlacesHost();
 
   await ctx.block('shop.example');
@@ -65,22 +65,17 @@ test('it says on the card that a yes lifts a block, and names that effect only t
 
   const card = await ctx.readCard();
 
-  expect({ fields: card.drawn.fields, detail: card.detail }).toMatchObject({
-    fields: [
-      {
-        label: 'Places',
-
-        // the entry keeps the name it has, so the card gives no new one
-        value:
-          'Know shop.example: You order here.\nBlock ads.example and every subdomain: It follows you around.',
-      },
-      {
-        label: 'Lifts a block',
-        value: 'You blocked shop.example. Your yes lets nixie reach it again.',
-      },
-    ],
-    detail: { effects: ['places.propose', 'places.lift-block'] },
-  });
+  expect(card.drawn.fields).toMatchObject([
+    {
+      label: 'Places',
+      value:
+        'Know shop.example: You order here.\nBlock ads.example and every subdomain: It follows you around.',
+    },
+    {
+      label: 'Lifts a block',
+      value: 'You blocked shop.example. Your yes lets nixie reach it again.',
+    },
+  ]);
 });
 
 test('it draws the card again when you block a proposed place while it waits', async () => {

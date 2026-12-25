@@ -1,7 +1,5 @@
-import { parseAddress } from '../parse/parse-address.ts';
-import { parseNumber } from '../parse/parse-number.ts';
-import { parseSite } from '../parse/parse-site.ts';
-import type { Place } from '../types.ts';
+import { parseReachedPlace } from '../parse/parse-reached-place.ts';
+import type { PlaceKind, ReachedPlace } from '../types.ts';
 
 // One place of an action, as rules hands it to a list.
 export interface HeldPlace {
@@ -9,31 +7,25 @@ export interface HeldPlace {
   readonly id: string;
 }
 
-export type ParsedHeld =
-  | { readonly kind: 'place'; readonly place: Place }
-
-  // a kind of place that no entry can hold, such as a sandbox
-  | { readonly kind: 'other' }
-
-  // an address, a number or a site in a form that nixie can't read
-  | { readonly kind: 'unreadable' };
-
 const HOST_KINDS: readonly string[] = ['host'];
 
-export function parseHeldPlace(held: HeldPlace, hostKinds = HOST_KINDS): ParsedHeld {
-  if (held.kind !== 'address' && held.kind !== 'phone-number' && !hostKinds.includes(held.kind)) {
-    return { kind: 'other' };
-  }
+// The place that an action names, or null for one that no entry can hold: another kind, such as a
+// sandbox, or text that nixie can't read as that kind.
+export function parseHeldPlace(held: HeldPlace, hostKinds = HOST_KINDS): ReachedPlace | null {
+  const kind = pickKind(held.kind, hostKinds);
+  const place = kind === null ? null : parseReachedPlace(held.id);
 
-  const place = parseID(held);
-
-  return place === null ? { kind: 'unreadable' } : { kind: 'place', place };
+  return place?.kind === kind ? place : null;
 }
 
-function parseID(held: HeldPlace): Place | null {
-  if (held.kind === 'address') {
-    return parseAddress(held.id);
+function pickKind(kind: string, hostKinds: readonly string[]): PlaceKind | null {
+  if (kind === 'address') {
+    return 'address';
   }
 
-  return held.kind === 'phone-number' ? parseNumber(held.id) : parseSite(held.id);
+  if (kind === 'phone-number') {
+    return 'number';
+  }
+
+  return hostKinds.includes(kind) ? 'site' : null;
 }

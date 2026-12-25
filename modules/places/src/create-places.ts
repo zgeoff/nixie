@@ -6,6 +6,7 @@ import { buildBlockPlace } from './operations/build-block-place.ts';
 import { buildLiftBlock } from './operations/build-lift-block.ts';
 import { buildListPlaces } from './operations/build-list-places.ts';
 import { buildMarkPlace } from './operations/build-mark-place.ts';
+import { buildProposeContact } from './operations/build-propose-contact.ts';
 import { buildProposePlaces } from './operations/build-propose-places.ts';
 import { buildRemovePlace } from './operations/build-remove-place.ts';
 import { buildRenamePlace } from './operations/build-rename-place.ts';
@@ -32,6 +33,7 @@ export function createPlaces(options: PlacesOptions) {
       'places.mark': kit.operation(buildMarkPlace(options)),
       'places.block': kit.operation(buildBlockPlace(options)),
       'places.propose': kit.operation(buildProposePlaces(options)),
+      'places.propose-contact': kit.operation(buildProposeContact(options)),
       'places.rename': kit.operation(buildRenamePlace(options)),
       'places.remove': kit.operation(buildRemovePlace(options)),
       'places.lift-block': kit.operation(buildLiftBlock(options)),

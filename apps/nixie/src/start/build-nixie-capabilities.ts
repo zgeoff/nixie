@@ -116,6 +116,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'places.block': ['you', ...threads],
     'places.remove': ['you', ...threads, 'host'],
     'places.propose': threads,
+    'places.propose-contact': threads,
     'places.mark': ['you', 'host'],
     'places.rename': ['you'],
     'places.lift-block': ['you'],

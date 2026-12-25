@@ -2,7 +2,7 @@ import type { PolicyInput } from '@heynixie/kernel';
 import { collectCoveringTexts } from '../parse/collect-covering-texts.ts';
 import { formatPlace } from '../parse/format-place.ts';
 import { readCoveringRows } from '../state/read-covering-rows.ts';
-import type { Place, PlacesKit, PlacesOptions } from '../types.ts';
+import type { PlacesKit, PlacesOptions, ReachedPlace } from '../types.ts';
 import { parseHeldPlace } from './parse-held-place.ts';
 import type { HeldPlace } from './parse-held-place.ts';
 import { readOwnPlaces } from './read-own-places.ts';
@@ -48,18 +48,15 @@ export function makeMarkKnownOffer(kit: PlacesKit, options: PlacesOptions) {
 function pickOnePlace(
   destinations: readonly HeldPlace[],
   hostKinds: readonly string[] | undefined,
-): Place | null {
+): ReachedPlace | null {
   const [first, ...rest] = destinations.map((held) => parseHeldPlace(held, hostKinds));
 
-  if (first?.kind !== 'place') {
+  if (first === undefined || first === null) {
     return null;
   }
 
-  const text = formatPlace(first.place);
+  const text = formatPlace(first);
+  const isOne = rest.every((place) => place !== null && formatPlace(place) === text);
 
-  const isOne = rest.every(
-    (parsed) => parsed.kind === 'place' && formatPlace(parsed.place) === text,
-  );
-
-  return isOne ? first.place : null;
+  return isOne ? first : null;
 }

@@ -3517,7 +3517,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Lists the sites, addresses, mail domains and phone numbers that {{ owner.name }} knows or has blocked, and {{ owner.name }}'s own ones, each with its ID, its level, its name and who added it. Use it to see whether nixie may reach a place before you use it, or to find the ID of one to take off. The result gives the next page's after in nextAfter.
+    // Lists the sites, addresses, mail domains and phone numbers that {{ owner.name }} knows or has blocked, and {{ owner.name }}'s own ones, oldest first, each with its ID, its level and its name. Use it to see whether nixie may reach a place before you use it, or to find the ID of one to take off. The result gives the next page's after in nextAfter.
     // effects: places.list
     readonly 'places.list': {
       readonly input: {
@@ -3525,6 +3525,7 @@ declare module '@heynixie/contract' {
         readonly kind?: 'site' | 'address' | 'mail-domain' | 'number';
         readonly query?: string;
         readonly covers?: string;
+        readonly detail?: true;
         readonly limit?: number;
 
         // field: id of places.place
@@ -3537,21 +3538,16 @@ declare module '@heynixie/contract' {
           readonly kind: 'site' | 'address' | 'mail-domain' | 'number';
           readonly level: 'known' | 'blocked' | 'yours';
           readonly name: string | null;
-          readonly addedBy: 'you' | 'card' | 'proposal' | null;
+          readonly addedBy?: 'you' | 'card' | 'proposal';
           readonly addedAtMs: number | null;
         }[];
         readonly total: number;
         readonly nextAfter: string | null;
         readonly isPageClosed?: true;
       };
-      readonly refusal:
-        | {
-            readonly kind: 'unknown-after';
-          }
-        | {
-            readonly kind: 'unreadable';
-            readonly place: string;
-          };
+      readonly refusal: {
+        readonly kind: 'unknown-after';
+      };
     };
 
     // Marks a place known, so a rule that names @known covers it, and returns its ID. A place on the list already keeps its entry and its name, and a blocked place is refused.

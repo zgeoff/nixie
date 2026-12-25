@@ -41,7 +41,7 @@ export function buildMarkPlace(
       return { kind: 'refused', refusal: { kind: 'assistant-acting' } };
     }
 
-    const read = await readWantedPlace(tx, options, { text: input.place, level: 'known' });
+    const read = await readWantedPlace(tx, options, input.place);
 
     return read.kind === 'refused' ? read : pickMarkable(read.wanted);
   };

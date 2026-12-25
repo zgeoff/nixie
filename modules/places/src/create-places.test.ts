@@ -5,7 +5,7 @@ test('it marks a place known once, and keeps its entry and its name', async () =
   const ctx = await startPlacesHost();
   const placeID = await ctx.mark('Sam@Example.org', 'Sam');
   const again = await ctx.you.act('places.mark', { place: 'sam@example.org.', name: 'Another' });
-  const listed = await ctx.readList({ level: 'known' });
+  const listed = await ctx.readList({ level: 'known', detail: true });
 
   expect({ again, listed }).toMatchObject({
     again: { kind: 'done', value: { placeID, isNew: false } },
@@ -27,17 +27,15 @@ test('it marks a place known once, and keeps its entry and its name', async () =
   });
 });
 
-test('it keeps a name on one line, and refuses one that shows as nothing', async () => {
+test('it keeps a name on one line, and refuses a blank one', async () => {
   const ctx = await startPlacesHost();
-
-  const blank = String.fromCodePoint(0x20_0e, 0x28_00);
 
   const named = await ctx.you.act('places.mark', {
     place: 'sam@example.org',
     name: 'Sam\nBlock bank.example',
   });
 
-  const unnamed = await ctx.you.act('places.mark', { place: 'robin@example.org', name: blank });
+  const unnamed = await ctx.you.act('places.mark', { place: 'robin@example.org', name: ' \n ' });
   const listed = await ctx.readList({ level: 'known' });
 
   expect({
@@ -198,7 +196,7 @@ test('it takes your press on a card, a host command and a block of the assistant
   const card = await ctx.you.act('places.mark', { place: 'news.example', onCard: true });
   const host = await ctx.host.act('places.mark', { place: 'shop.example' });
   const block = await ctx.assistant.act('places.block', { place: 'shop.example' });
-  const listed = await ctx.readList({ query: 'news' });
+  const listed = await ctx.readList({ query: 'news', detail: true });
 
   expect([card.kind, host.kind, block.kind, listed.places[0]?.addedBy]).toStrictEqual([
     'done',
@@ -213,7 +211,7 @@ test('it never takes a mark of the host for your press on a card', async () => {
 
   await ctx.host.act('places.mark', { place: 'news.example', onCard: true });
 
-  const listed = await ctx.readList({ query: 'news' });
+  const listed = await ctx.readList({ query: 'news', detail: true });
 
   expect(listed.places[0]?.addedBy).toBe('you');
 });

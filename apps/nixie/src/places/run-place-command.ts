@@ -22,7 +22,9 @@ const listedPlace = z.object({
   kind: z.string(),
   level: z.string(),
   name: z.string().nullable(),
-  addedBy: z.string().nullable(),
+
+  // left out for one of your own places
+  addedBy: z.string().exactOptional(),
   addedAtMs: z.number().nullable(),
 });
 
@@ -76,7 +78,7 @@ async function listEveryPlace(run: PlaceCommandRun): Promise<PlaceAnswer> {
   let next: { readonly after?: string } = {};
 
   for (;;) {
-    const acted = await act(run, 'places.list', { limit: 200, ...next });
+    const acted = await act(run, 'places.list', { detail: true, limit: 200, ...next });
 
     if (acted.kind === 'refused' && next.after !== undefined) {
       return {

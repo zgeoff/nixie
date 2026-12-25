@@ -351,6 +351,13 @@
       "name": "@heynixie/logger",
       "version": "0.0.0",
     },
+    "libs/place-form": {
+      "name": "@heynixie/place-form",
+      "version": "0.0.0",
+      "dependencies": {
+        "tldts": "catalog:",
+      },
+    },
     "libs/sandbox": {
       "name": "@heynixie/sandbox",
       "version": "0.0.0",
@@ -877,8 +884,8 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/place-form": "workspace:*",
         "kysely": "catalog:",
-        "tldts": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
       },
@@ -1455,6 +1462,8 @@
     "@heynixie/nixie": ["@heynixie/nixie@workspace:apps/nixie"],
 
     "@heynixie/notebook": ["@heynixie/notebook@workspace:modules/notebook"],
+
+    "@heynixie/place-form": ["@heynixie/place-form@workspace:libs/place-form"],
 
     "@heynixie/places": ["@heynixie/places@workspace:modules/places"],
 

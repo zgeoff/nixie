@@ -1,21 +1,13 @@
-import { match } from 'ts-pattern';
 import { collectCoveringTexts } from '../parse/collect-covering-texts.ts';
 import type { PlacesOptions } from '../types.ts';
 import type { PlaceListKeeper } from './make-list-keeper.ts';
 import { parseHeldPlace } from './parse-held-place.ts';
 import { readOwnPlaces } from './read-own-places.ts';
-import { UnreadablePlaceError } from './unreadable-place-error.ts';
 
 // The keeper of your own places, which the features that have them keep.
 export function makeOwnKeeper(options: Pick<PlacesOptions, 'own' | 'hostKinds'>): PlaceListKeeper {
   return async (wired, held) => {
-    const place = match(parseHeldPlace(held, options.hostKinds))
-      .with({ kind: 'other' }, () => null)
-      .with({ kind: 'unreadable' }, () => {
-        throw new UnreadablePlaceError(held.kind);
-      })
-      .with({ kind: 'place' }, (parsed) => parsed.place)
-      .exhaustive();
+    const place = parseHeldPlace(held, options.hostKinds);
 
     if (place === null) {
       return null;

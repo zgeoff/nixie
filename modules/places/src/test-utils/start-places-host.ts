@@ -47,6 +47,7 @@ export async function startPlacesHost() {
     'places.block',
     'places.remove',
     'places.propose',
+    'places.propose-contact',
   ]);
 
   const readList = async (input = {}) => {
