@@ -282,6 +282,24 @@ export const CONFIG_SETTINGS = {
     shape: 'text',
     about: 'The https address of the search service. https://kagi.com/api/v1 by default.',
   },
+  NIXIE_GOOGLE_GMAIL_POLL_INTERVAL: {
+    shape: 'text',
+    about: 'How often nixie looks for new mail in each Google account, such as 5m. 2m by default.',
+  },
+  NIXIE_GOOGLE_BREAK_NOTICE: {
+    shape: 'text',
+    about:
+      'How long a Google account stays broken before nixie tells you once more, such as 36h. 2d by default.',
+  },
+  NIXIE_WAKE_RULES_WINDOW: {
+    shape: 'text',
+    about:
+      'How long the news that follows a first wake gathers before it wakes the assistant again, such as 5m. 15m by default.',
+  },
+  NIXIE_WAKE_RULES_REPLY_EXPIRY: {
+    shape: 'text',
+    about: 'How long nixie waits for an answer to a message it sent, such as 24h. 7d by default.',
+  },
   NIXIE_PROPOSED_RULES_APPROVALS: {
     shape: 'integer',
     about: 'How many alike approvals make nixie propose a rule. 3 by default.',

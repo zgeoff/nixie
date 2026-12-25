@@ -96,6 +96,11 @@ export const verifyFeatures = [
     summary: 'Set the search key, search the web and read a page',
     area: 'Work',
   },
+  {
+    name: 'google',
+    summary: 'Connect a Google account, and use its mail, calendar and files',
+    area: 'Work',
+  },
   { name: 'pause', summary: 'Pause nixie from any page, and resume it', area: 'Work' },
   {
     name: 'backups',
