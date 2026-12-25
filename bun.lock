@@ -376,6 +376,13 @@
       "name": "@heynixie/logger",
       "version": "0.0.0",
     },
+    "libs/mail-text": {
+      "name": "@heynixie/mail-text",
+      "version": "0.0.0",
+      "devDependencies": {
+        "tiny-invariant": "catalog:",
+      },
+    },
     "libs/page-text": {
       "name": "@heynixie/page-text",
       "version": "0.0.0",
@@ -776,6 +783,29 @@
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
+      },
+    },
+    "modules/google": {
+      "name": "@heynixie/google",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/agent": "workspace:*",
+        "@heynixie/files": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/mail-text": "workspace:*",
+        "@heynixie/page-text": "workspace:*",
+        "@heynixie/sandboxes": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@heynixie/timers": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
       },
     },
     "modules/health": {
@@ -1505,6 +1535,8 @@
 
     "@heynixie/files": ["@heynixie/files@workspace:modules/files"],
 
+    "@heynixie/google": ["@heynixie/google@workspace:modules/google"],
+
     "@heynixie/health": ["@heynixie/health@workspace:modules/health"],
 
     "@heynixie/http-surface": ["@heynixie/http-surface@workspace:modules/http-surface"],
@@ -1518,6 +1550,8 @@
     "@heynixie/log-export": ["@heynixie/log-export@workspace:modules/log-export"],
 
     "@heynixie/logger": ["@heynixie/logger@workspace:libs/logger"],
+
+    "@heynixie/mail-text": ["@heynixie/mail-text@workspace:libs/mail-text"],
 
     "@heynixie/mcp": ["@heynixie/mcp@workspace:modules/mcp"],
 

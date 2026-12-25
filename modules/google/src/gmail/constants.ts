@@ -1,0 +1,31 @@
+export const MESSAGE_SUBJECT_TYPE = 'google.message';
+export const THREAD_SUBJECT_TYPE = 'google.thread';
+export const DRAFT_SUBJECT_TYPE = 'google.draft';
+
+// A wait that a thread set, as triggers_list shows it.
+export const WAIT_SUBJECT_TYPE = 'threads.wait';
+
+export const MAIL_KINDS = {
+  queued: 'google.mail-queued',
+  sent: 'google.mail-sent',
+  polled: 'google.polled',
+} as const;
+
+export const DRAFT_EFFECT = 'google.mail-draft';
+export const LABEL_EFFECT = 'google.mail-label';
+export const SEND_EFFECT = 'google.mail-send';
+
+// The most that a mail carries.
+export const MOST_FILE_BYTES = 25 * 1024 * 1024;
+
+// An attempt or a look that hears nothing for this long is given up on. The largest mail needs most of
+// it.
+export const CHANGE_LIMIT_MS = 60_000;
+
+// Gmail shows a mail that it took at once. A look that comes too soon asks you, and sends nothing again.
+export const SETTLES_WITHIN_MS = 10_000;
+export const CHANGE_TRIES = 2;
+
+// Past a try that Google failed, the wait after it, a silent attempt, the wait before the look and a
+// silent look, so the caller hears how it ended.
+export const CHANGE_WAIT_MS = 210_000;

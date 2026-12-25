@@ -36,6 +36,11 @@ export interface Trigger<Match = unknown, V = unknown> {
   // It comes once for each wait, such as one time. Left out, it may come again.
   readonly comesOnce?: true;
 
+  // What a wait asks for, in words a person reads, such as each Monday at 09:00. zone is the IANA
+  // zone of whoever reads them. Left out, the description stands for every match.
+  // oxlint-disable-next-line typescript/method-signature-style -- a method's parameter is bivariant, so the service holds every trigger as one type and hands each only a match its own schema read
+  formatMatch?(match: Match, zone: string): string;
+
   // The type of the message a firing delivers, which a threads.messages.use() of the same feature
   // declares.
   readonly message: MessageType<V>;

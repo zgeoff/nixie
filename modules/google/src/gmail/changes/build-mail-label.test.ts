@@ -1,0 +1,88 @@
+import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { startGoogleHost } from '../../test-utils/start-google-host.ts';
+
+async function setupTest() {
+  const host = await startGoogleHost();
+
+  await host.setClient();
+
+  const accountID = await host.connect({ subject: '1001', address: 'robin@library.example' });
+
+  const mailbox = host.google.gmail.open('robin@library.example');
+  const googleID = mailbox.deliver({ subject: 'The ladder' });
+
+  const listed = await host.act('google.mail-search', { query: 'ladder' });
+
+  invariant(listed.kind === 'done', 'the search worked');
+
+  const thread = z.object({ threadID: z.string() });
+  const found = z.object({ messages: z.array(thread) }).parse(listed.value);
+
+  return {
+    ...host,
+    accountID,
+    mailbox,
+    threadID: found.messages[0]?.threadID ?? '',
+    readLabels: () => mailbox.messages.get(googleID)?.labels,
+  };
+}
+
+test('it puts labels on a thread, makes a missing one, and archives it as read', async () => {
+  const ctx = await setupTest();
+
+  ctx.mailbox.labels.set('Garden', 'Label_9');
+
+  const changed = await ctx.act('google.mail-label', {
+    threadIDs: [ctx.threadID],
+    add: ['garden', 'Ladders', 'starred'],
+    remove: ['INBOX', 'unread', 'No such label'],
+  });
+
+  expect(changed).toMatchObject({
+    kind: 'done',
+    value: {
+      accountID: ctx.accountID,
+      threadIDs: [ctx.threadID],
+      createdLabels: ['Ladders'],
+    },
+  });
+
+  expect(ctx.readLabels()).toStrictEqual(['Label_9', 'Label_2', 'STARRED']);
+});
+
+test.each([
+  ['no label', {}],
+  ['one label twice', { add: ['Garden'], remove: ['GARDEN'] }],
+  ['the trash', { add: ['Trash'] }],
+])('it refuses %s', async (_name, change) => {
+  const ctx = await setupTest();
+  const changed = await ctx.act('google.mail-label', { threadIDs: [ctx.threadID], ...change });
+
+  expect(changed.kind).toBe('invalid');
+});
+
+test('it refuses a thread that nixie never showed', async () => {
+  const ctx = await setupTest();
+  const changed = await ctx.act('google.mail-label', { threadIDs: ['b8f0c1d2'], add: ['Garden'] });
+
+  expect(changed).toMatchObject({ kind: 'refused', refusal: { kind: 'unknown-item' } });
+});
+
+test('it says that you have to sign in again when Google ended the sign-in', async () => {
+  const ctx = await setupTest();
+
+  ctx.google.answers.set('https://gmail.googleapis.com/gmail/v1/users/me/labels', () =>
+    Response.json({}, { status: 401 }),
+  );
+
+  const changed = await ctx.act('google.mail-label', {
+    threadIDs: [ctx.threadID],
+    add: ['Garden'],
+  });
+
+  expect(changed).toMatchObject({
+    outcome: { kind: 'failed', reason: expect.stringContaining('sign in') },
+  });
+});

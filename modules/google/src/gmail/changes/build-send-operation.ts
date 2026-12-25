@@ -1,0 +1,387 @@
+import type { Files } from '@heynixie/files';
+import { SendRefusedError, done, field, refuse } from '@heynixie/kernel';
+import type { ActionOrigin, Operation, ProbeResult, ReadTx } from '@heynixie/kernel';
+import type { OfferedTriggers } from '@heynixie/threads';
+import { z } from 'zod';
+import type { CallAccount } from '../../accounts/make-account-caller.ts';
+import { writeFailedCall } from '../../accounts/write-failed-call.ts';
+import { ACCOUNT_SUBJECT_TYPE, GMAIL_ORIGIN } from '../../constants.ts';
+import { buildItemDigest } from '../../items/build-item-digest.ts';
+import { readSeen } from '../../items/read-seen.ts';
+import { accountIDSchema } from '../../state/account-id-schema.ts';
+import type { GoogleOptions, GoogleScope } from '../../types.ts';
+import { createGmail } from '../../wire/gmail/create-gmail.ts';
+import type { SentRef } from '../../wire/gmail/create-gmail.ts';
+import type { MAIL_OFFERS } from '../arrivals/mail-offers.ts';
+import {
+  CHANGE_LIMIT_MS,
+  CHANGE_TRIES,
+  CHANGE_WAIT_MS,
+  MAIL_KINDS,
+  MESSAGE_SUBJECT_TYPE,
+  SEND_EFFECT,
+  SETTLES_WITHIN_MS,
+  THREAD_SUBJECT_TYPE,
+  WAIT_SUBJECT_TYPE,
+} from '../constants.ts';
+import { describeGmailRefusal, gmailRefusal } from '../gmail-refusal.ts';
+import type { GmailRefusal } from '../gmail-refusal.ts';
+import { draftFacts } from '../mail/draft-facts.ts';
+import { writeSeenMail } from '../mail/write-seen-mail.ts';
+import { readHasGmail } from '../read-has-gmail.ts';
+import { parseReplyWake } from '../words/parse-reply-wake.ts';
+import { buildMailCard } from './build-mail-card.ts';
+import type { CardParts } from './build-mail-card.ts';
+import { collectPeople } from './collect-people.ts';
+import { outgoing } from './outgoing.ts';
+import type { Outgoing } from './outgoing.ts';
+import { buildNewMail, readFilesRefusal, readOutgoing } from './read-outgoing.ts';
+import type { OutgoingAsk, OutgoingRead } from './read-outgoing.ts';
+import { readRawMail } from './read-raw-mail.ts';
+import { readSentMail } from './read-sent-mail.ts';
+import { toChangeError } from './to-change-error.ts';
+
+export interface SendDeps {
+  readonly options: Pick<
+    GoogleOptions,
+    'keepSeenMs' | 'ownerName' | 'replyWakeMs' | 'sendWithinMs'
+  >;
+  readonly callAccount: CallAccount;
+  readonly files: Pick<Files, 'readBytes' | 'readInfo'>;
+  readonly triggers: Pick<
+    OfferedTriggers<typeof MAIL_OFFERS>,
+    'endForAsker' | 'setForAsker' | 'stopForAsker'
+  >;
+}
+
+interface SendShape<Input> {
+  readonly toolName: string;
+  readonly description: string;
+  readonly input: z.ZodType<Input>;
+  readonly content: readonly (keyof Input & string)[];
+  readonly toAsk: (input: Input) => OutgoingAsk;
+
+  // What the caller says of the wake for an answer, or null for a mail whose answer wakes nobody.
+  readonly pickReplyWake: ((input: Input) => string | undefined) | null;
+  readonly card: Pick<CardParts, 'edits' | 'verb'>;
+}
+
+const sendOutput = z.object({
+  accountID: field.id(ACCOUNT_SUBJECT_TYPE),
+  messageID: field.id(MESSAGE_SUBJECT_TYPE),
+
+  // null for a mail that you said went, which nixie can't look up.
+  threadID: field.id(THREAD_SUBJECT_TYPE).nullable(),
+
+  // Both are null when no answer wakes anybody.
+  replyTriggerID: field.id(WAIT_SUBJECT_TYPE).nullable(),
+  replyWakesUntilMs: field.time().nullable(),
+});
+
+type SendOutput = z.output<typeof sendOutput>;
+
+// Everything that an attempt needs, so each one writes the same mail.
+const sendIntent = outgoing.extend({
+  messageID: z.string(),
+  headerID: z.string(),
+  writtenAtMs: z.int(),
+  waitID: z.string().nullable(),
+  replyWakeMs: z.int().nullable(),
+});
+
+type SendIntent = z.output<typeof sendIntent>;
+
+// The three tools that send a mail, which differ in what they take it from. One rule covers them all.
+export function buildSendOperation<Input>(
+  deps: SendDeps,
+  shape: SendShape<Input>,
+): Operation<GoogleScope, Input, SendOutput, GmailRefusal, undefined, SendIntent, SentRef> {
+  const options = deps.options;
+
+  const read = async (
+    tx: ReadTx<GoogleScope> & { readonly action: ActionOrigin },
+    input: Input,
+  ): Promise<OutgoingRead> => {
+    const found = await readOutgoing(tx, shape.toAsk(input), tx.action.onlyUses);
+
+    if (found.kind === 'refused') {
+      return found;
+    }
+
+    const refusal = await readFilesRefusal(tx, deps.files, found.mail.files);
+
+    return refusal === null ? found : { kind: 'refused', refusal };
+  };
+
+  const readReplyWakeMs = (input: Input): number | null => {
+    if (shape.pickReplyWake === null) {
+      return null;
+    }
+
+    const asked = shape.pickReplyWake(input);
+
+    if (asked === undefined) {
+      return options.replyWakeMs;
+    }
+
+    return asked === 'off' ? null : parseReplyWake(asked);
+  };
+
+  return {
+    toolName: shape.toolName,
+    description: shape.description,
+    input: shape.input,
+    output: sendOutput,
+    refusal: gmailRefusal,
+    describeRefusal: (refusal) => describeGmailRefusal(refusal, options.ownerName),
+    content: shape.content,
+    effects: [SEND_EFFECT],
+    isOffered: readHasGmail,
+    check: async (input, tx) => {
+      const found = await read(tx, input);
+
+      return found.kind === 'refused' ? refuse(found.refusal) : undefined;
+    },
+    impact: async (input, tx) => {
+      const found = await read(tx, input);
+
+      const mail = found.kind === 'ready' ? found.mail : null;
+      const people = mail === null ? [] : collectPeople(mail);
+
+      return {
+        changesData: true,
+        undoable: false,
+        widensAccess: false,
+        destinations: people.map((id) => ({ kind: 'address', id })),
+        contacts: [GMAIL_ORIGIN],
+        uses: mail === null ? [] : [{ type: ACCOUNT_SUBJECT_TYPE, id: mail.accountID }],
+        effects: [SEND_EFFECT],
+      };
+    },
+    describe: async (input, tx) => {
+      const mail = await readShownMail(tx, shape.toAsk(input));
+
+      if (mail === null) {
+        return { sentence: 'Send a mail that can no longer go', fields: [] };
+      }
+
+      const saved = mail.draft === null ? null : await readSeen(tx, mail.draft.itemID);
+
+      return buildMailCard(mail, {
+        ...shape.card,
+        approveLabel: 'Send',
+        draftFiles: saved === null ? [] : draftFacts.parse(saved.facts).files,
+        ...(shape.pickReplyWake === null
+          ? {}
+          : {
+              replyWake: {
+                lengthMs: readReplyWakeMs(input),
+                isDefault: shape.pickReplyWake(input) === undefined,
+              },
+            }),
+      });
+    },
+    apply: async (tx, input) => {
+      const found = await read(tx, input);
+
+      if (found.kind === 'refused') {
+        return refuse(found.refusal);
+      }
+
+      const mail = found.mail;
+      const subject = tx.newSubject(MESSAGE_SUBJECT_TYPE);
+
+      // Before the mail goes, so the fastest answer finds whoever waits for it.
+      await tx.append({
+        kind: MAIL_KINDS.queued,
+        subject,
+        references: [
+          { role: 'copies', target: { type: ACCOUNT_SUBJECT_TYPE, id: mail.accountID } },
+        ],
+        clear: { accountID: mail.accountID },
+      });
+
+      const replyWakeMs = readReplyWakeMs(input);
+
+      const wait =
+        replyWakeMs === null
+          ? null
+          : await deps.triggers.setForAsker(tx.wired, tx.action, {
+              key: subject.id,
+              name: 'mail-arrived',
+              match: { accountID: mail.accountID, answersID: subject.id },
+              copies: [subject],
+            });
+
+      const waitID = wait?.kind === 'set' ? wait.waitID : null;
+
+      return tx.send({
+        ...mail,
+        messageID: subject.id,
+
+        // The mail's own ID makes it, so every attempt writes the same one and a look finds it.
+        headerID: `${subject.id}${mail.from.slice(mail.from.lastIndexOf('@'))}`,
+        writtenAtMs: tx.nowMs,
+        waitID,
+        replyWakeMs: waitID === null ? null : replyWakeMs,
+      });
+    },
+    send: {
+      intent: sendIntent,
+
+      // Gmail can't tell a repeat from a second mail.
+      retry: { kind: 'never' },
+      timeLimitMs: CHANGE_LIMIT_MS,
+      settlesWithinMs: SETTLES_WITHIN_MS,
+      waitMs: CHANGE_WAIT_MS,
+      whenUnknown: 'ask',
+      tries: () => CHANGE_TRIES,
+      startBeforeMs: (_intent, times) =>
+        (times.approvedAtMs ?? times.queuedAtMs) + options.sendWithinMs,
+      attempt: async (intent, context) => {
+        const allowed = context.destinations.map((place) => `${place.kind} ${place.id}`);
+        const named = collectPeople(intent).map((address) => `address ${address}`);
+
+        if (allowed.toSorted().join('\n') !== named.toSorted().join('\n')) {
+          throw new SendRefusedError('It goes to other people than your rules allowed.');
+        }
+
+        const gmail = createGmail(deps.callAccount, context, intent.accountID);
+
+        const raw = await readRawMail(
+          { gmail, files: deps.files, context, ownerName: options.ownerName },
+          intent,
+        );
+
+        try {
+          const sent = await gmail.writeMail({ raw, threadID: intent.threadGoogleID });
+
+          if (intent.draft !== null) {
+            await removeSentDraft(gmail, intent.draft.googleID);
+          }
+
+          return sent;
+        } catch (error) {
+          throw toChangeError(error, intent.accountID, options.ownerName);
+        }
+      },
+      probe: async (intent, context): Promise<ProbeResult<SentRef>> => {
+        const gmail = createGmail(deps.callAccount, context, intent.accountID);
+
+        const sent = await readSentMail(
+          gmail,
+          intent.headerID,
+          context.times.startedAtMs ?? intent.writtenAtMs,
+        );
+
+        // A mail that Gmail doesn't show may be on its way, so nothing here proves that it is missing.
+        return sent === null ? { kind: 'unknown' } : { kind: 'landed', sent };
+      },
+      foundID: (sent) => sent.googleID,
+      record: async (tx, intent, outcome) => {
+        const subject = { type: MESSAGE_SUBJECT_TYPE, id: intent.messageID } as const;
+        const isDone = outcome.kind === 'done';
+        const sent = isDone ? outcome.sent : null;
+        const mayHaveGone = isDone || outcome.mayHaveGone === true;
+
+        // A mail that you said went is known only by the thread that it answered.
+        const threadGoogleID = sent?.threadGoogleID ?? intent.threadGoogleID;
+
+        const untilMs =
+          intent.replyWakeMs === null || threadGoogleID === null || !mayHaveGone
+            ? null
+            : tx.nowMs + intent.replyWakeMs;
+
+        await (untilMs === null
+          ? deps.triggers.stopForAsker(tx.wired, subject.id)
+          : deps.triggers.endForAsker(tx.wired, subject.id, untilMs));
+
+        const account = { type: ACCOUNT_SUBJECT_TYPE, id: intent.accountID } as const;
+
+        if (threadGoogleID !== null && mayHaveGone) {
+          await tx.append({
+            kind: MAIL_KINDS.sent,
+            subject,
+            references: [{ role: 'copies', target: account }],
+            clear: {
+              threadDigest: buildItemDigest(tx, {
+                type: THREAD_SUBJECT_TYPE,
+                accountID: intent.accountID,
+                googleID: threadGoogleID,
+              }),
+            },
+            payload: { googleID: sent?.googleID ?? null, threadGoogleID },
+          });
+        }
+
+        if (!isDone) {
+          return writeFailedCall(tx, intent.accountID);
+        }
+
+        const seen =
+          sent === null
+            ? null
+            : await writeSeenMail(
+                tx,
+                {
+                  accountID: intent.accountID,
+                  googleID: sent.googleID,
+                  messageID: intent.messageID,
+                  facts: {
+                    threadGoogleID: sent.threadGoogleID,
+                    headerID: intent.headerID,
+                    references: [],
+                    from: intent.from,
+                    fromAddress: intent.from,
+                    replyTo: [],
+                    to: intent.to,
+                    cc: intent.cc,
+                    subject: intent.subject,
+                    atMs: tx.nowMs,
+                  },
+                },
+                options.keepSeenMs,
+              );
+
+        const waitID = untilMs === null ? null : intent.waitID;
+
+        return done({
+          accountID: accountIDSchema.parse(intent.accountID),
+          messageID: sendOutput.shape.messageID.parse(intent.messageID),
+          threadID: seen?.threadID ?? null,
+          replyTriggerID: sendOutput.shape.replyTriggerID.parse(waitID),
+          replyWakesUntilMs: untilMs,
+        });
+      },
+    },
+  };
+}
+
+// The mail that a card shows, or null for one that can't go any more. A card can't tell which accounts
+// the work may use, so with several it says that the work has only one.
+export async function readShownMail(
+  tx: ReadTx<GoogleScope>,
+  ask: OutgoingAsk,
+): Promise<Outgoing | null> {
+  const found = await readOutgoing(tx, ask, []);
+
+  if (found.kind === 'ready') {
+    return found.mail;
+  }
+
+  return ask.kind === 'new' && found.refusal.kind === 'choose-account'
+    ? buildNewMail(ask, { accountID: '', from: 'the one Google account that this work may use' })
+    : null;
+}
+
+// The mail is out, so a draft that stays behind only needs tidying.
+async function removeSentDraft(
+  gmail: ReturnType<typeof createGmail>,
+  googleID: string,
+): Promise<void> {
+  try {
+    await gmail.removeDraft(googleID);
+  } catch {
+    // You see the draft in Gmail, beside the mail that went.
+  }
+}

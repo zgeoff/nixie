@@ -1,230 +1,531 @@
 # Google
 
-You connect one or more Google accounts, and the assistant reads and acts in Gmail, Calendar and
-Drive as the account it names. You can turn an account off, connect it again or forget it. nixie's
-own mailbox is a separate feature, [mail](mail.md).
+You connect one or more Google accounts, and the assistant works in your Gmail, Calendar and Drive.
+It reads and searches them, answers mail, keeps your calendar and writes files, and your rules
+decide each change. New mail stays silent unless the assistant asked to hear about it. You can turn
+an account off, turn it on again or forget it. nixie never copies your mailbox. The assistant's own
+address is a separate feature, [mail](mail.md).
 
-## Behaviours
-
-| v1                                                                                                                                                                | v2      | Why it differs                                                                                                                                  |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Accounts**                                                                                                                                                      |         |                                                                                                                                                 |
-| You register an OAuth client of your own, then connect accounts through Google's consent page                                                                     | Kept    |                                                                                                                                                 |
-| A return from Google works once, for the device session that started it, until it runs out                                                                        | Kept    |                                                                                                                                                 |
-| Adding an account takes a passkey tap when Google sends you back. Signing in again to a known account takes none                                                  | Changed | A tap approves an action, and the return from Google isn't one. The tap approves `google.connect` before you leave, and covers that one sign-in |
-| Signing in again keeps the account's ID, and is refused for a different Google account                                                                            | Kept    |                                                                                                                                                 |
-| You can grant only some permissions, and each tool needs only its own. A daily check brings a tool back once its API is on again                                  | Kept    |                                                                                                                                                 |
-| Once a day, at a fixed time, nixie tries each permission again and clears one that works. A server or quota error changes nothing                                 | Kept    |                                                                                                                                                 |
-| The assistant is told when an account breaks and again 2 days later, when a grant is within 3 days of its end, and when an account is turned off or on            | Kept    | The 2 days are an option                                                                                                                        |
-| When an account works again, it hears which calls failed and which task runs went without it                                                                      | Kept    |                                                                                                                                                 |
-| `connection.list` lists the accounts, their services and their state                                                                                              | Kept    | `google.list-accounts`                                                                                                                          |
-| Turning an account off stops the next request, so a job of several stops halfway                                                                                  | Changed | What has begun finishes                                                                                                                         |
-| A queued action that starts while its account is off sends nothing. A new call hears that it is off, and where to turn it on                                      | Kept    |                                                                                                                                                 |
-| Turning one back on takes a tap                                                                                                                                   | Kept    |                                                                                                                                                 |
-| Forgetting an account blocks it, revokes the grant, erases it with its waits and the words of its wakes, and reports whether Google confirmed                     | Kept    |                                                                                                                                                 |
-| The OAuth client can go only when no account or open sign-in uses it                                                                                              | Kept    |                                                                                                                                                 |
-| With Google gone from the settings, queued actions and held matches stay, and go on once it returns                                                               | Kept    |                                                                                                                                                 |
-| With one usable account the call needn't name it. With several, the assistant gets the choices                                                                    | Kept    |                                                                                                                                                 |
-| A task can be held to some accounts, and never learns of the others. That holds for what it waits for too                                                         | Kept    |                                                                                                                                                 |
-| **Gmail**                                                                                                                                                         |         |                                                                                                                                                 |
-| Search, read in parts, and read an attachment as text or a picture                                                                                                | Kept    |                                                                                                                                                 |
-| Change labels on whole threads, and make a missing label                                                                                                          | Kept    |                                                                                                                                                 |
-| Write a draft, send a new mail, reply to one or all, and send a draft, with Cc, Bcc and HTML                                                                      | Kept    |                                                                                                                                                 |
-| A reply can name any message. Its recipients come from Gmail before the card, and a change to them since the card stops it                                        | Changed | It names a message that nixie has read or found, so the rules and the card judge a saved copy. The live check stays                             |
-| A draft that changed since the card sends nothing                                                                                                                 | Kept    |                                                                                                                                                 |
-| You can edit the subject and text of a new mail, and the text of a reply. A stored draft can't be edited. A changed text drops the HTML                           | Kept    |                                                                                                                                                 |
-| A poll every 2 minutes wakes work for matching mail, and a reply wakes whoever sent the mail. It skips sent mail, drafts, spam and trash                          | Kept    | The time is an option                                                                                                                           |
-| The poll goes on during a pause, and backs off from a minute to an hour while Gmail is silent                                                                     | Kept    | Each account backs off alone, and no sooner than Gmail asks                                                                                     |
-| Tools set, list and cancel wake rules. A caller can wake another task, and cancel any rule                                                                        | Kept    | The same three tools serve every trigger, and Google offers `google.mail-arrived`                                                               |
-| **Calendar**                                                                                                                                                      |         |                                                                                                                                                 |
-| List calendars, list events between two times, and read an event                                                                                                  | Kept    |                                                                                                                                                 |
-| Create, change and cancel an event. Those that email guests are separate tools                                                                                    | Kept    |                                                                                                                                                 |
-| The guests are destinations. A guest added since the card stops the change                                                                                        | Kept    |                                                                                                                                                 |
-| Answer an invitation, with the organizer as destination                                                                                                           | Kept    |                                                                                                                                                 |
-| **Drive**                                                                                                                                                         |         |                                                                                                                                                 |
-| Search, and read Docs, the first tab of Sheets, Slides, text and pictures, up to 25 MiB. A later part is refused once the file changed                            | Kept    |                                                                                                                                                 |
-| Create a Doc or a text file, shared with nobody                                                                                                                   | Kept    |                                                                                                                                                 |
-| Replace the content of a private Doc or text file, or rename it. Shared and trashed files are refused                                                             | Kept    |                                                                                                                                                 |
-| Move one private file to trash, unless anything on the card changed                                                                                               | Kept    |                                                                                                                                                 |
-| **Unknown outcomes**                                                                                                                                              |         |                                                                                                                                                 |
-| A check follows each unknown write, by a mark such as a Message-ID, or by reading the labels, the event or your answer. A move to trash has none, so nixie asks   | Kept    |                                                                                                                                                 |
-| When the check finds nothing, drafts, Drive changes and calendar changes that email nobody are tried again. Mail, and calendar changes that email guests, ask you | Kept    | The probe answers `missing` for the first group and `unknown` for the second                                                                    |
-| For mail, Calendar and Drive, finding nothing counts only 5 minutes after the attempt                                                                             | Kept    |                                                                                                                                                 |
-
-## In code
-
-One feature owns the accounts and all three services, because the services share an account.
-`toolName` keeps the names the model knows, such as `gmail_send`.
+## The whole feature in code
 
 ```ts
-await act('google.mail-reply', { message: 'gms_7f3a', text: 'Ten works for me.' });
-// → { message: 'gms_9c1e', thread: 'gth_2b8d', replyWakes: true }
-//   or { kind: 'choose-account', accounts: [{ account: 'gac_4k2p', address: 'sam@example.org' }] }
-//   or { kind: 'read-it-first' }
+// The app
+const google = createGoogle({ news, tagLinks: web.tagLinks, … });
+
+// The assistant, in the conversation
+await act('google.mail-search', { query: 'from:sam@example.org invoice' });
+// → { accountID, messages: [{ messageID, threadID, from, subject, atMs, snippet, … }], next }
+await act('google.mail-reply', { messageID, text: 'Ten works for me.' });
+// → { messageID, threadID, replyTriggerID }, once a rule or your card lets it go
+await act('threads.wait', {
+  when: { on: 'google.mail-arrived', match: { from: ['@library.example'] } },
+});
+
+// You, on the page. The browser then opens Google's own page.
+await you.act('google.connect', {}); // → { authorizeURL, expiresAtMs }
 ```
 
-Signing in. The secrets service owns the state, the exchange and the tokens:
+## What changes from v1, and why
+
+- **An action names what nixie has shown before.** A reply takes the ID of a message from a search,
+  a read or a wake. The rules and the card need the recipients before nixie may contact Google, so
+  they read them from a saved copy. The attempt still compares them with Google's, and sends nothing
+  when they differ.
+- **nixie keeps the facts of each item it showed.** That is what a card needs: the people, the
+  subject or title, the times and the version, and never the body of a mail or a file. Only a draft
+  that nixie wrote or read keeps its words, for its card. The words go 90 days after nixie last
+  showed the item. v1 kept nothing, and asked Google before each card.
+- **A draft that you change in Gmail has to be read again before it goes.** The assistant is told
+  so, and the new words then show on the card. v1 read the draft again by itself at each send.
+- **A lost answer about a move to the trash no longer asks you.** nixie reads the file again, and is
+  done when the file is in the trash.
+- **The passkey tap for a new account comes before you leave for Google.** The return from Google is
+  no action of yours, so it can't take a tap. v1 opened a page to finish the connection.
+- **An event with guests uses the same tool as one without.** v1 had two for each change, because a
+  tool's effect was fixed. In v2 each action says whom it reaches, so the card and the rules stay as
+  they were.
+- **Gmail's three wake tools are the ones that every trigger shares.** With several accounts, a wait
+  has to name one, as in v1. A wait you set while you had one account names none, so it also hears
+  an account you connect later, where v1 fixed it to the one you had.
+- **Mail that hasn't gone 24 hours after your yes is dropped**, and whoever asked hears so. v1 had
+  no such limit. The time counts from the request when no card was needed. A calendar change has no
+  end time, as in v1.
+- **Each mail arrives as a message of its own.** The first wakes at once, and one wake covers the
+  rest of the window. Forgetting one mail then removes only that one. v1 joined them into one text.
+- **The message that wakes the assistant shows the mail, and not which wait matched.** v1 names each
+  one, with what it matches and when it ends. The assistant finds the wait with `triggers_list`.
+- **A task given only some tools names `google.mail-arrived` among them to hear new mail.**
+  [Tasks](tasks.md) takes a trigger's name there, as it takes a tool's. An answer to a mail that the
+  task sent still wakes it, whatever its list says.
+- **A task mails a stranger unasked only at an address in its `places`.** Your one yes to
+  [the task](tasks.md) covers them. In v1 a task's definition can list addresses.
+- **The count of failed calls leaves out a change that is refused before its card.** v1 counted
+  those too.
+- **The app's code sets the times,** such as how often nixie looks for mail. v1 had them in the
+  deployment's settings.
+- **The wait for an answer counts its 7 days from when nixie knows that the mail went**, so it
+  outlasts a question to you about it. v1 counted from the first attempt.
+
+Everything else stays as in v1. These are easy to miss:
+
+- An arrival fires only for mail that Gmail puts outside sent, drafts, spam and trash. An approved
+  reply still goes after you move its original to spam.
+- The first poll of an account reads no old mail.
+- Turning an account off stops the next request, so a job of several stops halfway.
+- An API that is off in your Google project hides its tools, and they come back within a day of you
+  switching it on.
+- When an account works again, the assistant hears how many calls failed and how many task runs went
+  without it.
+- When somebody shares a file during a change of it, the result says that they may see the new text.
+- Signing in again keeps the account's ID, and Google's answer for another account is refused.
+- The card of a mail shows that an answer will wake whoever sent it, so one yes covers both.
+- An answer to a mail or a reply that the assistant sent wakes it, and the result names that wait,
+  so the assistant can stop it. An answer to a draft it sent wakes nobody.
+- A label that doesn't exist is made when added, and skipped when removed.
+
+## Choices only you can make
+
+- **When Google's answer about an invitation is lost, should nixie ask you or try again?** v1 asks,
+  because a second try could email the guests twice. I'd try again. Google refuses a second event
+  under the same ID, and each change leaves a mark on the event, so nixie can tell that the first
+  try worked, and the guests get one email. This covers changing, cancelling and answering too.
+
+## The detail a builder needs
+
+### The feature and its wiring
 
 ```ts
-uses: {
-  clients: secrets.use({ type: 'client' }), // your OAuth client's secret
-  accounts: secrets.signIns.use({
-    type: 'account',
-    onSignedIn: writeAccount, // { ref, account, scopes, endsAtMs }. A known account keeps its ID
-    onFailed: writeSignInFailed,
-    onChanged: writeAccountState, // working, failing or ended, and the news for the assistant
-  }),
-  // messages, triggers and files, as in mail
+// modules/google. Everything on this page is NEW unless a comment names its owner.
+export function createGoogle(options: GoogleOptions) {
+  const kit = defineFeature<GoogleTables>()({
+    name: 'google',
+    subjects: {
+      client: { shortIDPrefix: 'gcl', neverForgotten: true },
+      account: { shortIDPrefix: 'gac', neverForgotten: true }, // forget-account ends the grant too
+      message: { shortIDPrefix: 'gms' },
+      thread: { shortIDPrefix: 'gth' },
+      draft: { shortIDPrefix: 'gdr' },
+      event: { shortIDPrefix: 'gev' },
+      file: { shortIDPrefix: 'gfi' },
+    },
+    migrations: GOOGLE_MIGRATIONS,
+    uses: {
+      clients: secrets.use({ type: 'client' }),
+      accounts: secrets.signIns.use({ type: 'account', onSignedIn, onFailed, onChanged }),
+      messages: threads.messages.use({ mailArrived, accountNews }),
+      triggers: threads.triggers.offer({
+        offers: { 'mail-arrived': mailArrivedTrigger },
+        checkWait,
+        readCopies,
+      }),
+      due: timers.use({ onDue: writeAccountNews }), // 2 days after a break, 3 days before an end
+      files: files.use(),
+      html: sandboxes.disposable({
+        name: 'html',
+        image: options.htmlImage,
+        limits,
+        network: 'none',
+      }),
+    },
+  });
+
+  const workers = [pollMail, checkAccounts, dropOldCopies];
+  const feature = kit.feature({ about, operations, projections, workers });
+
+  return { feature, readOwnPlaces, readAccounts, statusContext, check };
 }
 
-'google.connect': kit.operation({
-  description: 'Connects a Google account, or signs in again to one.',
-  input: z.strictObject({ account: field.id('google.account').optional() }),
-  output: z.strictObject({ authorizeURL: z.string(), expiresAtMs: field.time() }),
-  secret: { output: ['authorizeURL'] },
-  impact: (input) => ({
-    changesData: true,
-    undoable: true,
-    widensAccess: input.account === undefined, // so signing in again takes no tap
-    destinations: [],
-    contacts: [TOKEN_SITE, GMAIL, CALENDAR, DRIVE], // what the sign-in, the poll and the check reach
-  }),
-  apply: async (tx, input) => {
-    const client = await readClient(tx);
-
-    const { authorizeURL, expiresAtMs } = await kit.uses.accounts.begin(tx, {
-      provider: GOOGLE, // its authorize, token and revoke addresses, and its issuer
-      client: { id: client.id, secret: kit.uses.clients.seal(client.ref) },
-      scopes: SCOPES,
-      params: { access_type: 'offline', prompt: 'consent' },
-      sites: { origins: [GMAIL, CALENDAR, DRIVE], methods: METHODS, placement: BEARER },
-      returnTo: '/settings/google',
-      ...(await readReplaced(tx, input.account)), // { replaces: ref } for a known account
-    });
-
-    return done({ authorizeURL, expiresAtMs });
-  },
-}),
+interface GoogleOptions {
+  news: { threadID: string }; // who hears that an account broke, as the rules feature takes it
+  runType: SubjectType; // the type of one stretch of background work, for the news to count
+  ownerName: string; // your configured name, for the words of the news, the status lines and refusals
+  returnURL: string | null; // buildSignInReturnURL(origin), for the page to show
+  // The web feature's port: each link in a mail's text becomes a link ID
+  tagLinks: WiredPort<
+    [action: ActionOrigin, read: { text: string; links: readonly string[] }],
+    string | null
+  >;
+  htmlImage: string;
+  pollEveryMs: number; // 2 minutes
+  replyWakeMs: number; // 7 days
+  sendWithinMs: number; // 24 hours
+  keepSeenMs: number; // 90 days
+}
 ```
 
-An action names the saved copy of what nixie read, so the rules and the card see the recipients
-without a request of their own:
+| Who may call it   | Operations, each `google.…`                                                                                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| you               | `read-setup`, `set-client`, `remove-client`, `connect`, `turn-off`, `turn-on`, `forget-account`                                                                     |
+| you and `threads` | `list-accounts`                                                                                                                                                     |
+| `threads`         | `mail-search`, `mail-read`, `mail-read-attachment`, `mail-label`, `mail-draft`, `mail-send`, `mail-reply`, `mail-send-draft`, and the trigger `google.mail-arrived` |
+| `threads`         | `calendar-list`, `calendar-list-events`, `calendar-read-event`, `calendar-create-event`, `calendar-change-event`, `calendar-cancel-event`, `calendar-respond`       |
+| `threads`         | `drive-search`, `drive-read`, `drive-create`, `drive-change`, `drive-trash`                                                                                         |
+
+`threads` is the conversation and tasks, as in the capabilities table. `NIXIE_TRIGGERS` lists the
+trigger too. Only the `context` caller may use `google.read-status`, and no model sees it as a tool.
+The app also writes the rules:
 
 ```ts
-'google.mail-reply': kit.operation({
-  toolName: 'gmail_reply',
-  isOffered: (tx) => readHasScope(tx, 'gmail.modify'), // hides the tool
-  check: refuseUnusable, // no account, no scope, account off, several accounts, or read-it-first
+// apps/nixie, the starter rules. The existing allow-reads covers every search and read.
+{
+  name: 'allow-google-changes',
+  ruling: 'allow',
+  effects: [
+    'google.mail-label', 'google.mail-draft',
+    'google.calendar-create-event', 'google.calendar-change-event', 'google.calendar-cancel-event',
+    'google.drive-create', 'google.drive-change',
+  ],
+  // An event with guests has another effect, google.calendar-invite, so it falls through and asks
+  note: 'A change inside your own Google account that reaches nobody else never asks.',
+},
+// Mail and invitations to people you know go at once by allow-sends-to-known, on the places page.
+// Google adds its effects google.mail-send and google.calendar-invite to it
+
+// apps/nixie, build-nixie-features.ts
+const google = createGoogle({
+  news: { threadID: CONVERSATION_THREAD_ID },
+  runType: tasked.runType,
+  returnURL: origin === null ? null : buildSignInReturnURL(origin),
+  tagLinks: web.tagLinks,
+  // …the image and the four times
+});
+createPlaces({ own: [google.readOwnPlaces, …] }); // your Google addresses count as yours
+createHealth({ checks: [google.check, …] });
+makeContextReader({ …, googleStatus: google.statusContext }); // beside memory's and the skills'
+```
+
+### Which account
+
+Every tool of the three services takes an optional `accountID`, and every result returns it. `check`
+settles the account in this order, and `apply` does it again after a card:
+
+1. An item's saved copy names its account. Items of two accounts in one call are refused.
+2. Otherwise the call's `accountID` counts.
+3. Otherwise the only account counts that is on, has the permission and is in `tx.action.onlyUses`.
+   With several, the call is refused with their IDs and addresses.
+
+| Refusal          | When                                                                                      |
+| ---------------- | ----------------------------------------------------------------------------------------- |
+| `no-account`     | none is connected that this work may use                                                  |
+| `choose-account` | several fit. Also after a card, when you connected a second account while the card waited |
+| `account-off`    | you turned it off                                                                         |
+| `sign-in-again`  | the grant ended. A read hears it from its attempt, a change from `check`, before any card |
+| `not-granted`    | you left this permission out on Google's page, or its API is off. The refusal says which  |
+| `unknown-item`   | nixie never showed it, dropped its copy, or you forgot it. The assistant searches again   |
+| `mixed-accounts` | the items belong to two accounts                                                          |
+
+Each action names its account in `uses`, so an account outside a task's own is denied, and no
+refusal lists it. `isOffered` hides a tool until an account that is on has its permission. An
+attempt reads the account's state again before each request, and throws `SendRefusedError` when it
+is off or gone.
+
+### Gmail
+
+| Operation (tool)                                 | Input                                                                                            | Notes                                                                                                                                          |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mail-search` (`gmail_search`)                   | `query` to 1,000 characters, `limit` 1 to 50 (20), `after`                                       | A message has its IDs, people, subject, time, snippet, labels, `isUnread` and `hasAttachments`. `after` needs the same `accountID`             |
+| `mail-read` (`gmail_read`)                       | `messageID` or `draftID`, `part`                                                                 | Text in parts, with links as link IDs. HTML is turned into text in the sandbox when the mail has no plain text. Lists up to 50 attachments     |
+| `mail-read-attachment` (`gmail_read_attachment`) | `messageID`, `attachmentID`, `part`                                                              | Text in parts, or a picture in `field.file({ isShown: true })`. Up to 25 MiB. Another type returns its name, type and size, with `unsupported` |
+| `mail-label` (`gmail_label`)                     | `threadIDs` 1 to 50, `add` and `remove` up to 20 each                                            | Undoable                                                                                                                                       |
+| `mail-draft` (`gmail_draft`)                     | as `mail-send`, or `messageID` to answer                                                         | Returns `draftID`                                                                                                                              |
+| `mail-send` (`gmail_send`)                       | `to`, `cc`, `bcc` (20 in all), `subject` to 989, `text` to 100,000, `html`, `files`, `replyWake` | Up to 10 files and 25 MiB in all. `replyWake` is a time from `1m` to `3650d`, or `off`                                                         |
+| `mail-reply` (`gmail_reply`)                     | `messageID`, `replyAll`, `text`, `html`, `files`, `replyWake`                                    | Goes to Reply-To, or else From. An answer to your own mail goes to its To. Your own address is left out, and nobody left is refused            |
+| `mail-send-draft` (`gmail_send_draft`)           | `draftID`                                                                                        | Its card shows the whole draft as nixie last read it. The draft is removed once it went                                                        |
+
+The last three share one body and one effect, `google.mail-send`, so one rule covers them. Only the
+first two take `replyWake`:
+
+```ts
+const mailSend = {
+  effects: ['google.mail-send'], // each of the three declares it
+  content: ['subject', 'text', 'html', 'files'],
+  check: refuseUnusable,
   impact: async (input, tx) => {
-    const saved = await readSavedHeaders(tx, input.message);
+    const mail = await readOutgoing(tx, input); // recipients from the input or a saved copy
 
     return {
       changesData: true,
       undoable: false,
       widensAccess: false,
-      destinations: saved.recipients.map((id) => ({ kind: 'address', id })),
+      destinations: mail.recipients.map((id) => ({ kind: 'address', id })), // Cc and Bcc too
       contacts: [GMAIL],
-      uses: [saved.account],
+      uses: [mail.account],
       effects: ['google.mail-send'],
     };
   },
-  apply: writeReplyQueued, // setForAsker, as in mail. No HTML when tx.action.edits holds the text
+  describe, // "Reply to sam@example.org about Saturday." The account and the reply wake are lines
+  apply, // appends google.mail-queued, sets any reply wake with setForAsker, and sends the intent
   send: {
-    intent: replyIntent,
+    intent: mailIntent,
     retry: { kind: 'never' },
     startBeforeMs: (_intent, times) =>
       (times.approvedAtMs ?? times.queuedAtMs) + options.sendWithinMs,
-    attempt: async (intent, context) => {
-      if (await context.read((tx) => readIsOff(tx, intent.account))) {
-        throw new SendRefusedError('You turned this account off.');
-      }
-
-      const secret = kit.uses.accounts.seal(intent.ref);
-      const live = await gmail.readHeaders(context, secret, intent.message);
-
-      if (!isSamePeople(live.recipients, context.destinations)) {
-        throw new SendRefusedError('The recipients changed since the card. Read the message again.');
-      }
-
-      return gmail.send(context, secret, intent); // → { messageID, threadID }
-    },
-    probe: findSentReply, // landed by its Message-ID, else unknown, which asks you
-    foundID: (sent) => sent.messageID,
-    settlesWithinMs: 300_000,
-    record: writeReplySent, // endForAsker or stopForAsker, as in mail
+    settlesWithinMs: 300_000, // Gmail's search can lag
+    attempt, // refuses when the live recipients or the draft differ from context.destinations
+    probe, // landed when Gmail has the Message-ID that nixie made from the send's key, else unknown
+    foundID: (sent) => sent.googleMessageID,
+    record, // appends google.mail-sent, then endForAsker, or stopForAsker when nothing went
   },
-}),
+};
 ```
 
-- **Reads** such as `google.mail-search` are sends too, with `retry: { kind: 'repeatable' }` and
-  `contacts` alone. One that Google never answers fails and says so.
-- **Changes that email nobody** answer `missing` from the probe when the check finds nothing, so
-  they are tried again. A move to trash has no probe. An event's guests are destinations, so its
-  attempt reads them again and compares, as a reply does.
-- **A refusal that names a time** passes it on as `retryAfterMs`, and nixie waits at least that
-  long. The poll waits it out for that account alone. When every account waits, the round throws an
-  error that carries the shortest `retryAfterMs`, and the next round waits at least that long.
-- **A release without the feature:** its queued sends wait at the step they are at.
+- You can edit the subject and the text of a new mail, and the text of a reply. Changing the text
+  drops the HTML, by `clears`. A stored draft can't be edited on its card.
+- **`mail-read` calls `tagLinks` in its `record`,** with the text and the link targets that the HTML
+  reader returns, or with `links: []` for plain text. When it answers null, the transcript ended, so
+  the read fails and says so.
+- **A draft that changed in Gmail** fails its attempt, because its digest differs from the saved
+  one. The refusal says to read it again with `mail-read`, which saves its people, subject, words,
+  files and digest for a new card.
+- Gmail can replace a Message-ID and keep the old one in `X-Google-Original-Message-ID`. So the
+  probe searches for the ID, then reads up to 200 sent mails since 10 minutes before the attempt.
+- An address is compared in lower case and in one Unicode form (NFC). The feature writes each
+  destination, saved recipient, own place and wait's sender that way.
+
+### Mail that wakes
 
 ```ts
-// Which account, when the call names none: those on, with the scope, inside what the caller is held to
-const usable = await readUsableAccounts(tx, tx.action.onlyUses);
+const mailArrivedTrigger = {
+  match: z.strictObject({
+    accountID: field.id('google.account').optional(), // needed once you have several
+    from: z.array(z.string()).min(1).optional(), // an address, or @library.example for its domain
+    subject: z.string().min(1).optional(), // part of it, in any case
+    threadID: field.id('google.thread').optional(),
+    answersID: field.id('google.message').optional(), // a mail that nixie sent, for the reply wake
+  }),
+  whileRunning: 'count',
+  formatMatch, // threads' new option: "mail from library.example", for the lists and the cards
+  message: mailArrived, // { messageID, from, subject }, both texts as outside text
+};
 
-kit.worker({
-  name: 'poll-mail',
-  everyMs: options.pollEveryMs, // 2 minutes
-  runsWhileHeld: true, // it brings in mail, and wakes nobody until you resume
-  reaches: (tx) => readPolledPlaces(tx), // → [{ origin: GMAIL, coveredBy: account.connectedBy }, …]
-  work: (context) => pollEachAccount(context), // skips one that is off, or is waiting out a failure
-});
+// In the poll, for each new mail and in one write with the account's place in Gmail's history
+let isHeard = false;
 
 await kit.uses.triggers.fire(tx.wired, 'mail-arrived', {
-  atMs: message.receivedAtMs,
-  uses: [account], // a wait that is held to another account hears nothing
-  isMatch: (match) => isMessageMatch(match, message),
-  message: { key: message.id, value: { message: message.id }, copies: [message.subject, account] },
+  atMs: mail.receivedAtMs,
+  uses: [account],
+  isMatch: (match) => {
+    const isMatched = isMailMatch(match, mail);
+    isHeard ||= isMatched;
+    return isMatched;
+  },
+  message: { key: mail.googleID, value: { messageID, from, subject }, copies: [message, account] },
+});
+
+if (isHeard) await tx.append(toSeen(message, mail)); // mail that nobody waits for leaves nothing
+```
+
+- `checkWait` refuses a wait on an account or a thread that nixie doesn't know or that you forgot,
+  on an account that is off, needs a new sign-in or has no Gmail permission, and when no account
+  could fire it. With several accounts, the match has to name one, and the refusal points at
+  `google.list-accounts`, because `checkWait` can't tell which accounts the task may know of. The
+  check happens again when you approve a card for the wait.
+- `readCopies` returns the account and the thread of the match, so forgetting either ends the wait.
+- A wait returns no list of recent mail, as in v1, because nixie has none. The assistant searches.
+- A wait hears only the accounts that its thread was held to when it was set. A task needs no Gmail
+  tool to hear the sender and the subject, and needs one to read more. `setForAsker` ignores the
+  task's list of tools, so it hears an answer to its own mail.
+- **The poll** has one place in Gmail's history for each account, reads all pages before it moves,
+  and waits out a failing account alone, from 1 minute up to 1 hour or as long as Google asks. When
+  Gmail has dropped that history, it takes a new place, then reads recent mail with a 10-minute
+  overlap. It uses `runsWhileHeld: 'paused'`, so it goes on in a pause and waits in a restored
+  store. Its `reaches` is Gmail, `coveredBy` the action that connected the account.
+- **An answer that beats nixie's own record of a sent mail** has no thread to match yet. So the
+  first poll after `google.mail-sent` reads that thread once, and fires for what is in it. A wait
+  hears one key once, so nothing arrives twice.
+
+### Calendar
+
+| Operation (tool)                                  | Input                                                                                                            | Notes                                                                                                        |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `calendar-list` (`calendar_list_calendars`)       | none                                                                                                             | Google's own ID for each, which the next tools take                                                          |
+| `calendar-list-events` (`calendar_list_events`)   | `calendarID` (`primary`), `from`, `to`, `query`, `limit` 1 to 100 (25), `after`                                  | A repeating event comes as single events                                                                     |
+| `calendar-read-event` (`calendar_read_event`)     | `eventID`                                                                                                        | Notes cut at 20,000 characters                                                                               |
+| `calendar-create-event` (`calendar_create_event`) | `calendarID`, `title` to 1,000, `start`, `end`, `location` to 1,000, `description` to 20,000, `guests` up to 100 | Google's event ID is made from the send's key, and Google refuses a second event with it                     |
+| `calendar-change-event` (`calendar_change_event`) | `eventID`, any field above, `addGuests`, `removeGuests`                                                          | `start` and `end` go together. Refuses when nothing would change. The card shows each field before and after |
+| `calendar-cancel-event` (`calendar_cancel_event`) | `eventID`                                                                                                        | An event that is gone already counts as done                                                                 |
+| `calendar-respond` (`calendar_respond`)           | `eventID`, `answer`: accepted, declined or tentative                                                             | The organizer is the destination                                                                             |
+
+- A time is RFC 3339 with an offset, or a date for a whole day.
+- The guests are destinations, both the saved ones and those added or removed. Your own address is
+  left out. An action that emails somebody has the one effect `google.calendar-invite`. With no
+  guests, Google emails nobody, and the action keeps its own name as its effect. Creating, changing
+  and cancelling declare both effects, and each action reports exactly one, because an empty report
+  counts as both. `calendar-respond` declares and reports only `google.calendar-invite`.
+- `not-organizer`, `cancelled`, `not-invited` and `no-organizer` refuse before a card.
+- Each write uses `retry: { kind: 'with-key', windowMs: 604_800_000 }` and has no probe. An attempt
+  reads the event first. It is done when the event holds the mark of this action, the answer or the
+  cancellation. Otherwise it compares the guests with `context.destinations`, refuses when they
+  differ, and writes with `If-Match`. When Google answers 412, the event changed since, so the
+  attempt reads it again from the start. The mark is a private property that guests can't see. When
+  its tries run out, nixie asks you.
+
+### Drive
+
+| Operation (tool)                | Input                                                            | Notes                                                                                                                                                                                                                                                                                                                |
+| ------------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `drive-search` (`drive_search`) | `query`, `folderID` or both, `limit` 1 to 100 (20), `after`      | Newest first, without the trash                                                                                                                                                                                                                                                                                      |
+| `drive-read` (`drive_read`)     | `fileID`, `part`, `version`                                      | A Doc as Markdown, the first sheet as CSV, slides as text, and text or a picture up to 25 MiB. Another type, such as a PDF or a folder, returns its facts with `unsupported`. A later part is refused once the version moved. Without `version`, it means the one this thread last read, which nixie holds in memory |
+| `drive-create` (`drive_create`) | `name` to 255, `text` to 1,000,000, `as`: `google_doc` or `text` | A file at the top of My Drive, shared with nobody. Returns its link                                                                                                                                                                                                                                                  |
+| `drive-change` (`drive_change`) | `fileID`, `name`, `text`                                         | Replaces the whole text. Refuses a file that is shared, in the trash or of another type, and looks again just before the upload                                                                                                                                                                                      |
+| `drive-trash` (`drive_trash`)   | `fileID`                                                         | One private file of yours, and no folder. Refused when its name, folder, type or version differs from the card. `undoable: false`, so it asks, because Google empties the trash                                                                                                                                      |
+
+A change and a move to the trash use `with-key`, as Calendar does: the file holds the action's mark,
+or is in the trash. A new file and a new draft have no ID to read, so a probe looks for the mark
+after 5 minutes. It answers `missing` when it finds none, and nixie makes the file again. At worst
+you have two private copies.
+
+### Accounts, events and tables
+
+- **Setting up.** `set-client` takes the client ID and the secret of an OAuth client that you make
+  in your own Google project. The secret has the placement `client` and Google's token site as its
+  only origin, so setting it widens access. `remove-client` is refused while an account or an open
+  sign-in uses the client, or while Google has yet to hear that you forgot an account. `set-client`
+  gives the client that is set a new secret, and takes another client only when `remove-client`
+  would pass.
+- **Connecting.** `connect` widens access unless `accountID` names an account to sign in to again.
+  `authorizeURL` is secret output. It is refused with no web address, with no client, and from
+  outside a browser. Its `contacts` are Google's token site and the two origins in the code below,
+  because the poll cites this action as `coveredBy`.
+- **Turning on** widens access. **Turning off** keeps the waits.
+- **Forgetting an account** removes the sign-in, which tells Google, and erases the account, the
+  saved copies of its items, its waits and the messages of its wakes. Queued sends of it end. The
+  page shows the erasure apart from Google's answer, which is confirmed, waiting, refused, unknown
+  or never asked, from `accounts.list`.
+
+```ts
+// in the apply of google.connect
+await kit.uses.accounts.begin(tx, {
+  provider: GOOGLE, // its authorize, token and revoke addresses, and its issuer
+  client: { id: client.id, secret: kit.uses.clients.seal(client.ref) },
+  // openid, email, gmail.modify, calendar.events, calendar.calendarlist.readonly and drive
+  scopes: SCOPES,
+  params: { access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true' },
+  sites: {
+    origins: ['https://gmail.googleapis.com', 'https://www.googleapis.com'],
+    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+    placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+  },
+  returnTo: '/google',
+  ...(known === null ? {} : { replaces: known.ref }), // the account that accountID names
 });
 ```
 
-- **Trigger:** `google.mail-arrived` matches an account, senders, subject text, a thread, or answers
-  to a sent mail. Its `readCopies` returns the account, so forgetting one ends its waits.
-- **A reply that comes before the send is recorded:** Gmail can replace a Message-ID, so only the
-  thread that Gmail names ties the two. `record` looks for mail already stored in that thread, and
-  fires for it.
-- **State of an account:** a second worker checks each account's permissions once a day, sends the
-  word 2 days after an account broke, and the word 3 days before a grant ends. The news goes to the
-  thread that the distribution names in `readHomeThreadID`.
-- **Turning off and forgetting:** `google.turn-off` changes the account's state alone, so its waits
-  stay. `google.turn-on` widens access. `google.forget-account` removes the sign-in, which tells
-  Google, and forgets the account. `google.list-accounts` then says whether Google confirmed, from
-  the removals that the secrets service lists.
-- **Subjects:** `account`, `message`, `mail-thread`, `draft`, `event` and `file`. Each outside thing
-  gets a short ID when nixie first shows it, and its record copies the account.
-- **Events:** the client set and removed; an account connected, broken, working, off, on and
-  forgotten; a copy saved of what nixie read; each write's outcome; and the cursor moved.
-- **Tables:** `google_accounts` (identity digest, scopes, state, last check), `google_seen` (outside
-  ID, account, version) and `google_cursors`. An address is in a sealed payload.
-- **For the distribution:** `readOwnPlaces`, your addresses for the [places feature](places.md),
-  which fills `@owner`. An account that is off still counts until it is forgotten. `check` tells
-  health which account's poll keeps failing.
-- **Rules:** the standard distribution asks before mail to an address no rule covers and before a
-  move to trash. The feature holds no such choice.
+| Event                                           | Subject | Clear                                                             | Sealed                              |
+| ----------------------------------------------- | ------- | ----------------------------------------------------------------- | ----------------------------------- |
+| `google.client-set`, `google.client-removed`    | client  | secret ref                                                        | client ID                           |
+| `google.sign-in-begun`, `google.sign-in-failed` | client  | the sign-in, and for a begun one its action and end               |                                     |
+| `google.signed-in`                              | account | sign-in, sign-in ref, digest of the identity, scopes, end, action | address                             |
+| `google.account-changed`                        | account | working, failing, ended, off or on, why, and when it last worked  |                                     |
+| `google.seen`                                   | an item | account, digest of Google's ID, version                           | Google's IDs, and what a card needs |
+| `google.mail-queued`, `google.mail-sent`        | message | account, digest of Google's ID                                    | Google's IDs                        |
+| `google.polled`                                 | account | the place in the history, when it moves                           |                                     |
+| `google.checked`                                | account | each permission: granted, left out or its API off                 |                                     |
+| `google.call-failed`                            | account | time                                                              |                                     |
+| `google.run-told`                               | account | time, the task run's ID, whether the account was broken           |                                     |
 
-## The core designs it uses
+`google.seen` copies its account, and is appended only for an item that is new or has changed. A
+read is a send with `retry: { kind: 'repeatable' }` and `contacts` alone. It lists `google.seen` in
+`recordsUse`, and its `record` appends it. The tables are `google_clients`, `google_sign_ins` (those
+still open in your browser, each with the action that began it, because the hooks name only the
+sign-in), `google_accounts`, `google_told_runs` (which task run heard of which account),
+`google_items` (looked up by the digest) and `google_sent` (the threads the poll has yet to read).
 
-- [Browser sign-ins](../core/browser-sign-ins.md) and [secrets](../core/secrets.md): the sign-in,
-  the sealed client secret, and a request sent again after a renewal.
-- [The web server](../core/web-server.md): the one return address.
-- [Sends](../core/sends.md) and [outside access](../core/outside-access.md): attempts, probes, and
-  recipients apart from Google's own sites.
-- [The network of background work](../core/background-network.md): the poll and the daily check.
-- [Threads and triggers](../core/threads-and-triggers.md): waits, held to the waiter's accounts.
-- [Kernel actions](../../architecture/actions.md): `onlyUses` and `isOffered`.
-- [Cards and answers](../../architecture/cards-and-answers.md): the edits, for `apply` and for
-  whoever asked.
-- The `tool-surface` design: about 25 tools, loaded by a search.
-- [Files](../core/files.md) and [pictures for the model](../core/agent-pictures.md): attachments and
-  Drive pictures, in fields marked `isShown`.
-- [Devices and taps](../core/devices-and-taps.md): the tap for `google.connect` and
-  `google.turn-on`, set by the distribution.
-- [Health and logs](../core/health-and-logs.md): `check`.
+Once a day, `dropOldCopies` calls `tx.dropWords` on each item that nixie last showed more than
+`keepSeenMs` ago. The results that quote it stay, and so does its row, so a wait on its thread still
+hears. An action that names it gets `unknown-item`. Showing an item again starts its time again, so
+`google.seen` is also appended for an unchanged item in the second half of that time.
+
+### The page, and what the assistant hears
+
+One page at `/google`, a `WebModule` that needs `google.list-accounts`. Until a client is set, it
+lists the steps in Google's console: a project for this nixie alone, because ending one grant
+reaches every client of a project; the three APIs; the consent screen; publishing the app, which
+needs a home page and a privacy policy address on a domain you control; and a web client with
+nixie's return address to copy. It warns that Google may first say that it hasn't verified the app.
+The page shows its web origin too. Then it lists each account with its address, permissions, state
+and last success, and the buttons to sign in again, turn off or on, and forget. For a permission
+that is missing, it says why and which tools that holds back.
+
+The thread in `news` gets one message, with no wake, when an account breaks, 2 days later if it is
+still broken, when it works again, when a grant has 3 days left, and when you turn an account off or
+on. The first says why it broke, when it last worked, which tools stop and where to sign in again.
+When you forget one, the message says that a Google account was removed, and not which.
+
+- **When an account works again,** the message counts the calls that failed and the task runs that
+  went without it. The `record` of a failed call appends `google.call-failed` while the account is
+  broken. `check` lets a read of a broken account through, and its attempt refuses it, so that read
+  counts too. A change that `check` refuses appends nothing, so the count leaves it out.
+- **As a transcript opens, and at the first turn of each task run,** `statusContext` adds a status
+  line for each account that is broken, off or about to end, and nothing while all work. It is a
+  `ContextSource`, as memory's is, and runs `google.read-status` for the thread, so a task reads
+  only of its own accounts. It runs at each turn, because a task that repeats keeps its transcript
+  open between task runs.
+- **To tell a task run once,** `google.read-status` finds the `runType` subject in its action's
+  cause. For each account it lists there, it appends `google.run-told`, named in `recordsUse`,
+  unless that task run already has one for the account. It returns which accounts are new to the
+  task run. When `opening` is null, `statusContext` gives only those, as an ordinary block, because
+  the loop drops an `isStatus` block then. The count of task runs that went without an account takes
+  the events that say it was broken.
+- **The status lines come with four rules for the assistant:** tell you about an account when a
+  request needs it or you ask; tell you once about a long break, when the news says so; mention an
+  ending grant only when it matters to the request or you ask; and say each once in a session.
+- **Once a day, and right after a sign-in,** `checkAccounts` makes one cheap read for each
+  permission that you granted, of each account that is on and works. A quota or server error keeps
+  the last result, and that account alone is tried again, from 1 minute up to 1 hour or as long as
+  Google asks.
+- **The last success** of an account is kept in memory, and written with the event that says it
+  broke. After a restart, it starts from the last daily check.
+
+### What arrives in the middle
+
+| Arrives                      | What happens                                                                                               |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| you forget the original mail | A reply that hasn't gone ends. One that is out is still recorded, without its words                        |
+| a pause                      | Sends wait, and the 24 hours go on counting. The poll goes on, and wakes come at the resume                |
+| a crash during a poll        | The place didn't move, so the next poll reads the same mail, and a wait hears each once                    |
+| Google is silent             | A read fails and says so. Mail is looked for after 5 minutes, then nixie asks you. The rest is tried again |
+| Google names a time to wait  | `retryAfterMs` carries it, for that call or that account's poll alone                                      |
+
+`readAccounts` gives [tasks](tasks.md) the accounts that are on, so a new task is held to them and
+an account you connect later never joins it. `check` tells health how many accounts keep failing
+their check or their poll.
+
+## How it's built
+
+Nothing is built yet. The core has what the feature needs, apart from a trigger's `formatMatch`. It
+waits for the known list of [places](places.md), and for the links and the HTML reader of
+[web search and fetch](web-search-and-fetch.md). Build it in this order, each step working alone:
+
+1. **Accounts:** the client, the sign-in, the page, the news, the status lines and the two checks.
+2. **Gmail:** the reads, then the changes, then the trigger and the poll.
+3. **Calendar**, then **Drive**.
+
+The requests to Google live in the package, under `wire/`, as those of the MCP feature do. The
+package has no adapter, because there is no second Google.
+
+These v1 tests move over with their cases, and with `fake-gmail`, `fake-calendar`, `fake-drive` and
+`start-fake-google-site.ts`:
+
+- `modules/google/src/gmail`, mainly `run-gmail-send`, `check-gmail-sent`, `build-raw-mail`,
+  `collect-addresses`, `decode-header-words` and `poll/`;
+- `modules/google/src/calendar`, mainly `run-calendar-create`, `run-calendar-change`,
+  `run-calendar-cancel`, `run-calendar-respond` and `pick-event-refusal`;
+- `modules/google/src/drive`, mainly `run-drive-create`, `run-drive-change`, `run-drive-trash` and
+  `is-same-trash-file`;
+- `modules/connections/src`, for forgetting, turning off, the daily check, the counts and the news;
+- `apps/server/src/connection`, for the words of the status lines and the news;
+- `apps/server/e2e`: `journey-google-off.browser`, `recover-connection-forget`,
+  `runtime-gmail-card-edit`, `runtime-gmail-wake-forget` and `runtime-drive-trash`.
+
+New tests cover a wait on a forgotten account, a retried invitation that emails once, mail that
+nobody waits for and that leaves no event, and an answer that arrives before the send is recorded.
+
+These journeys in `bun verify` prove it, against the fake Google. Its actions `connect-google` and
+`deliver-gmail`, and the reads `gmail sent`, `calendar written` and `drive files`, are NEW in v2:
+
+- connect an account, turn it off and on, and forget it;
+- answer a mail, edit the text on the card, and find your words in the sent mail;
+- wait for a sender, deliver a mail and see the wake;
+- invite a guest from a card, and make an event with no guest and no card;
+- make a file.
