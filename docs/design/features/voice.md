@@ -184,12 +184,12 @@ interface Listener {
     readonly dollarsPerQuestion: number;
   };
 
-  // Gives the answer. It throws SendRefusedError with the sentence for the assistant, and with
-  // changed: 'nothing' only when the service billed nothing. canClear: true beside it says that the
-  // failure may pass, so the kernel tries again. A question that is too long and a refused key leave
-  // it out. The kernel keeps that sentence for the
-  // assistant, and tells record whether the file may have been heard. Any other error ends as
-  // "it got no answer", and its charge stands.
+  // Gives the answer. It throws SendRefusedError with the sentence for the assistant, which the
+  // kernel keeps. NEW in that error: changed is 'nothing' only when the service billed nothing, and
+  // 'unknown' when it may have billed. canClear: true beside 'nothing' says that the failure may
+  // pass, so the kernel tries again. A question that is too long and a refused key leave it out.
+  // The kernel tells record whether the file may have been heard. Any other error ends as "it got
+  // no answer", and its charge stands.
   readonly ask: (asked: Asked, context: ListenerContext) => Promise<string>; // the answer
 }
 

@@ -194,7 +194,7 @@ home_models: # your own servers. Left out, there is none
     base_url: http://attic.example:11434/v1
     model: moss-7b
     context_window: 128000
-    within: 192.0.2.0/24 # when the address is in a private range
+    within: 192.0.2.20/32 # for a private address. With a key over http, one address alone
     key_path: /run/secrets/attic-key # left out for a server that takes no key
     sees_pictures: false
 ```

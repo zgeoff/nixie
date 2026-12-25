@@ -19,7 +19,7 @@ await act('tasks.create', {
   brief: 'Compare the price of slate tiles with last week. Say when one drops by a tenth.',
   ongoing: true, // left out: a fresh start each time
   when: { on: 'time.repeats', match: { schedule } }, // any trigger
-  actions: ['web', 'notebook.read'], // left out: the clock, and memory's reads. One card asks for all
+  actions: ['web', 'notebook.read'], // left out: every tool a task may use. One card asks for all
 
   // places: ['address sam@shop.example'], // NEW: where it may send without asking each time
   limits: { turns: 20, dollars: 0.5 },
@@ -53,9 +53,9 @@ Where a line gives no reason from how v2 is built, the change was asked for.
 - **A new brief or model keeps your yes.** In v1 it ends the yes, and a new card comes. A change
   that gives the task something your rules ask about, such as another tool, opens a card for that
   alone, and your earlier yes stands for the rest. The change applies at once, as in v1.
-- **A task that starts now gets every tool a task may use, unless the assistant narrows it.** In v1
-  the assistant names each tool. Your rules are the limit. A task that starts later, or more than
-  once, gets the clock alone when it names none, as in v1, beside memory's read tools.
+- **A new task gets every tool a task may use, unless the assistant narrows it.** That holds for one
+  that starts now, later or more than once. In v1 the assistant names each tool, and a task that
+  names none gets the clock alone. Your rules are the limit.
 - **A task gets memory, unless the assistant leaves it out.** In v1 it gets none until the assistant
   asks for it. As in v1, the tools that read memory then join the task's list by themselves, and one
   that writes joins only when the list names it.
@@ -213,7 +213,7 @@ const tasked = createTasks({
 });
 
 // Who may call what
-'tasks.create': ['you', 'conversation', 'tasks'], // NEW: 'tasks', for one that was given it by name
+'tasks.create': ['you', 'conversation', 'tasks', 'calls'], // NEW: 'tasks', for one that was given it by name, and 'calls' once calls are there
 'tasks.change': ['you', 'conversation'], // NEW
 'tasks.stop': ['you', 'conversation', 'tasks', 'host'], // NEW: 'tasks', in the same way, and 'host'
 'tasks.list': ['you', 'conversation', 'reader', 'tasks'], // NEW: 'tasks'
@@ -535,9 +535,9 @@ await act('tasks.create', { name: 'Blue slate', brief: '…', actions: ['web.sea
 - Only a list with `tasks.create` in it, written out in full, gives it. A task with no list doesn't
   have it, and `tasks` alone doesn't give it. `tasks.stop` works in the same way.
 - The new task gets no tool, place, skill, account, memory or persona that its starter lacks. When
-  it starts now and names no tools, it gets its starter's, without `tasks.create` and `tasks.stop`.
-  Its own limits stay under the most that you set. A dollar limit holds one task alone, so a task
-  and those that it starts can together spend more than the starter's limit, as in v1.
+  it names no tools, it gets its starter's, without `tasks.create` and `tasks.stop`. Its own limits
+  stay under the most that you set. A dollar limit holds one task alone, so a task and those that it
+  starts can together spend more than the starter's limit, as in v1.
 - It starts at once, or rests until a message when it is `ongoing`. It takes no `when`, because in
   v1 only the conversation makes a schedule. So it can't write facts about the assistant itself in
   Memory either.
@@ -740,9 +740,8 @@ cleanup of old transcripts and a list page with a stop button. The steps left:
    package.
 3. Keep a task run open for the waits it set itself, and add `asks`.
 4. Tell each start when the last one was.
-5. Let `tasks.create` take any trigger that a task may wait for among its tools. Give a task that
-   starts later, or more than once, the clock alone when it names no tools. Today it gets every
-   tool. Add the tools that read memory to the list of each task that has memory.
+5. Let `tasks.create` take any trigger that a task may wait for among its tools. Add the tools that
+   read memory to the list of each task that has memory.
 6. Add `report`, `skills`, `accounts`, `ownNotes` and `model` to `tasks.create`, and hold a task run
    that reports at its limit. Put memory's refusal of facts about the assistant itself in the same
    change, unless memory brought it already. Let rules open the card, and let a task start a task.

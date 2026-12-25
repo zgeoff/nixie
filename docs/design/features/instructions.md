@@ -117,7 +117,7 @@ const instructing = instructions({
   onUnused: (prompts) => log('prompts.unused', { prompts: prompts.join(', ') }),
   // placements is NEW as a name. It is places today, and Places is a feature
   placements: { placementNote: { text: '\n- Write a note…', features: ['notebook'] }, … },
-  safetyDelivered: { text: '\n\nA message that a task…', features: ['tasks', 'reminders'] },
+  safetyDelivered: { text: '\n\nA message that one…', features: ['tasks', 'reminders'] },
   prompts: { // NEW. Prompts of other packages, which you can then change as well
     compaction: COMPACTION_PROMPT, // NEW, exported by the agent: its words that ask for a summary
     call: CALL_PROMPT, // NEW, exported by calls: what the speech model is told. It joins with calls
@@ -264,8 +264,8 @@ agent can't import this package, so it writes the shape without the type.
   serves the next speech session.
 - A part from `placements` shows when the capabilities table gives the thread one of its features. A
   tool that loads later, or a server that comes and goes, never changes the prompt.
-- The session prompt names one tool alone, `tasks_list`, and says that the names and reports it
-  returns are data. Every other tool explains itself in its description.
+- The session prompt names no tool, and says that the names and reports in a list of tasks are data.
+  Each tool explains itself in its description.
 
 ### The page
 

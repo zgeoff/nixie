@@ -484,7 +484,7 @@ These cases prove Interrupt and Stop:
 3. Write a message while the conversation is stopped. No turn starts until you press Restart, and
    then the assistant answers it.
 4. Press Stop, restart nixie, and press Restart. The queued mail never goes, and the assistant reads
-   that you stopped it.
+   the neutral text, that a rule refused it or you stopped the conversation.
 5. Press Stop while a task has a mail queued. The task's mail goes.
 6. Press Stop with a timer set. The timer never wakes the conversation.
 7. Approve a card while the conversation is stopped. The action starts after Restart.

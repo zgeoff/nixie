@@ -145,9 +145,9 @@ interface ServiceContext {
 - Setting the clock back gives a ruling no more time, and the answer that the kernel asked for last
   always holds.
 - While a restored store is held, no round of a worker reaches anything. A runner with
-  `runsWhileHeld` does, such as the conversation's or a call's, and so does a renewal that one of
-  its requests waits for. The service that opens their network passes `runsWhileHeld`, and the
-  kernel refuses every place of an opening without it.
+  `runsWhileHeld` does, such as a call's, and so does a renewal that one of its requests waits for.
+  The service that opens their network passes `runsWhileHeld`, and the kernel refuses every place of
+  an opening without it.
 - A request of a round that gets no byte for 60 seconds is cut off.
 - Only a failure doubles `backOffMs`. The wait after a round that left due work is always `first`,
   and a success sets the wait back.

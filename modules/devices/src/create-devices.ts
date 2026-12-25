@@ -359,6 +359,7 @@ export function createDevices(options: DevicesOptions): DevicesService & Passkey
           );
     },
     canRunLocked,
+    operations: { enrol: 'devices.enrol', signOut: 'devices.sign-out' },
     sessionKinds: options.sessionKinds,
     taps: taps.port,
     passkeys: passkeys.port,

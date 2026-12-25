@@ -205,8 +205,9 @@ send: {
   and `foundID` lets no other send claim it. The probe answers `unknown` for none or several, while
   another open send has the same number and words, and always in a restored store. To know the open
   sends, the attempt writes `texts.send-began` before its request, and `record` writes
-  `texts.send-ended`. A forget of the send's action ends the note too. It never answers `missing`,
-  because nixie would then send the text again.
+  `texts.send-ended`. The note holds only a keyed digest, so a forget of the send's action leaves it
+  until the attempt has ended. The probe never answers `missing`, because nixie would then send the
+  text again.
 - The provider's own refusal ends the send with its words. A rate limit, a server error or silence
   is an unknown outcome, as in v1.
 

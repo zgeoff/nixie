@@ -517,8 +517,9 @@ everything that stays out.
   its widget. `nixie.image()` still takes the v1 ID, so a page's own script finds them. The report
   lists a picture that v1 no longer holds.
 - Packages come from the folder `device-packages/` beside v1's database, with their names, versions
-  and files. The importer checks each file against v1's record of it, and brings the packages before
-  it publishes a widget. The report lists a package that is missing or doesn't match.
+  and files. v1 keeps no hash of a file, so the importer checks the paths and the total size against
+  v1's record. It brings the packages before it publishes a widget. The report lists a package that
+  is missing or doesn't match.
 - A record of v1 about a tap or a placement copies its widget, so forgetting the widget erases it.
 
 ## How it's built

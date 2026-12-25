@@ -42,7 +42,8 @@ export function createPlaces(options: PlacesOptions) {
     operations: {
       'places.list': kit.operation(buildListPlaces(options)),
       'places.block': kit.operation(buildBlockPlace(options)), // at once, for a place on the list
-      'places.remove': kit.operation(buildRemovePlace(options)), // at once, never a blocked place      'places.propose': kit.operation(buildProposePlaces(options)), // always asks you
+      'places.remove': kit.operation(buildRemovePlace(options)), // at once, never a blocked place
+      'places.propose': kit.operation(buildProposePlaces(options)), // always asks you
       'places.propose-contact': kit.operation(buildProposeContact(options)), // the same, for one
       'places.mark': kit.operation(buildMarkPlace(options)),
       'places.rename': kit.operation(buildRenamePlace(options)),

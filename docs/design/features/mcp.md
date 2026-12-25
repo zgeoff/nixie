@@ -440,7 +440,8 @@ is sealed.
    v1 keeps the description only in its config file, so the import takes it from `--v1-config`.
    Without that file, you type it again under "Change". v1 keeps your corrections of a tool in its
    definitions, so the import's report prints them as `mcp_tool_overrides`, ready to paste into the
-   settings file.
+   settings file. v1 names the arguments that hold a recipient and never their kind, so the report
+   leaves each kind for you to fill in.
 
 **In CI, a stand-in server** answers in the current form and in the older one, as in v1.
 
