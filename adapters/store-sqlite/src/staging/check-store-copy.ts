@@ -5,6 +5,7 @@ import type { KeyRing } from '@heynixie/events';
 import type { IDSource, Log } from '@heynixie/kernel';
 import type { Store } from '@heynixie/storage';
 import { sql } from 'kysely';
+import { readFileDamage } from '../backup/read-file-damage.ts';
 import { openSqliteStore } from '../open-sqlite-store.ts';
 import { restoreStoreCopy } from '../restore-store-copy.ts';
 import { COPY_FILES } from '../write-store-copy.ts';
@@ -31,6 +32,14 @@ export async function checkStoreCopy(
   options: CopyCheckOptions,
 ): Promise<CheckedCopy> {
   const storePath = options.storePath;
+
+  for (const name of [COPY_FILES.data, COPY_FILES.apart]) {
+    const damage = await readFileDamage(join(folder, name));
+
+    if (damage !== null) {
+      return { kind: 'broken', reason: `the ${name} is damaged: ${damage}` };
+    }
+  }
 
   try {
     await removeStore(storePath);
