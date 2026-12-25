@@ -393,8 +393,8 @@ gets it. The [code feature](scripts.md) passes the text to a program.
 
 ## How it's built
 
-Built: the page reader, the fetch with its stored pages, the link IDs with `tagLinks`, the search
-with its key page, and `readPageText`. One step is left:
+The page reader, the fetch with its stored pages, the link IDs with `tagLinks`, the search with its
+key page, and `readPageText` are built. One step is left:
 
 1. Pass `readPageText` to the [code feature](scripts.md), as its `pages`, once both features are in.
 
@@ -420,9 +420,9 @@ The tests hold the cases of these v1 tests:
 
 `bun verify` gets a `web` feature, with a scripted site and a scripted search provider:
 
-- [ ] Connect with a key, search, and open a hit by its link ID.
-- [ ] Fetch a long page, find a word in it, and open the part that holds it.
-- [ ] Deny a site, then fetch a page that redirects there. The result names the site, and nothing
+- [x] Connect with a key, search, and open a hit by its link ID.
+- [x] Fetch a long page, find a word in it, and open the part that holds it.
+- [x] Deny a site, then fetch a page that redirects there. The result names the site, and nothing
       reaches it.
-- [ ] Press **Start fresh** after a search, then open its first link. The link ID no longer opens.
+- [x] Press **Start fresh** after a search, then open its first link. The link ID no longer opens.
       The button is off while a turn runs, so a test covers a fresh start during a fetch.
