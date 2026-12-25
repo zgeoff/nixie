@@ -1,8 +1,5 @@
 import type { UnwrittenKinds } from './types.ts';
 
-const NO_SEND =
-  'neither the standard nor the small distribution has an operation that sends, so no store holds one until a feature that sends ships, and the part of that feature writes it';
-
 const NO_BROWSER_SIGN_IN = 'no feature of the standard distribution signs in through your browser';
 
 // Remove a kind from here when a story part starts to write it.
@@ -20,16 +17,14 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'only a notice whose action has no row is dropped, and nixie never removes the row of an action, even when it forgets the action',
   'kernel.notice-waiting':
     'only a thread that could not take a notice makes it wait, and the standard distribution takes each one at once unless a write fails',
-  'kernel.send-answered': NO_SEND,
-  'kernel.send-attempt-started': NO_SEND,
-  'kernel.send-held': NO_SEND,
-  'kernel.send-outcome': NO_SEND,
-  'kernel.send-probed': NO_SEND,
-  'kernel.send-queued': NO_SEND,
-  'kernel.send-restored': NO_SEND,
-  'kernel.send-retry-scheduled': NO_SEND,
-  'kernel.send-unknown': NO_SEND,
-  'kernel.send-working': NO_SEND,
+  'kernel.send-held':
+    'only a rule that changes while a send waits, or a send that asks you midway, writes it, and no part of the story does either',
+  'kernel.send-restored':
+    'only a restore of a store with an open send writes it, and the part that restores one has none',
+  'kernel.send-retry-scheduled':
+    'only a service that asks nixie to come back later has a send tried again, and the story has none that does',
+  'kernel.send-working':
+    'only a service that says it is still at work writes it, and the one of mail never does',
   'models.connect-asked': 'the story asks no provider for a code to sign in with',
   'models.connect-failed': 'the story asks no provider for a code to sign in with',
   'models.connect-started': 'the story asks no provider for a code to sign in with',
@@ -60,8 +55,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'only a release with other triggers, capabilities or match rules marks it, because the standard distribution changes none of them while it runs, and a task ends its wait before its thread ends',
   'threads.wait-gone':
     'only a release that no longer offers the trigger of a wait marks it, and the story runs one release',
-  'threads.wait-until-set':
-    'only a feature that waits for a reply for whoever asked it to act gives such a wait its end, and the standard distribution has none. A wait that ends while its source is left out is given one too, and the story runs one release',
   'timers.deferred':
     'only a feature that asks for another try as its time comes defers it, and no feature of the standard distribution asks',
   'timers.failed':

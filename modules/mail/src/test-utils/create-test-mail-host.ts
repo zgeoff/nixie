@@ -23,6 +23,9 @@ export interface TestMailHost {
 
     // Whether it answers when nixie looks for a mail that it sent.
     findsSent: boolean;
+
+    // What happens once it took a mail, before nixie hears of it.
+    onTaken?: () => void;
   };
 
   // Why the next polls fail, or null while they work, and what happens once one was answered.
@@ -117,6 +120,7 @@ export function createTestMailHost(): TestMailHost {
 
       if (answers.sends !== 'lost-in-silence') {
         sent.push(taken);
+        answers.onTaken?.();
       }
 
       if (answers.sends !== 'taken') {

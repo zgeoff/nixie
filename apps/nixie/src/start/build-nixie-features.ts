@@ -23,6 +23,7 @@ import { buildNixiePlaces } from '../places/build-nixie-places.ts';
 import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
 import type { NixieRuntime } from '../types.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
+import { buildNixieMail } from './build-nixie-mail.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
@@ -104,10 +105,11 @@ export function buildNixieFeatures(
 
   const searching = buildNixieSearch(parts.encoder ?? null, parts.ownerName ?? null, log);
   const places = buildNixiePlaces(actors);
+  const mail = buildNixieMail(actors, parts, places.lists['@owner']);
 
   const ruling = createRules({
     maxMandateHours: MAX_MANDATE_HOURS,
-    placeLists: places.lists,
+    placeLists: { ...places.lists, '@assistant': mail.isOwnAddress },
     cardOffers: places.readOffers,
     suggest: SUGGEST_RULES,
     news: { threadID: CONVERSATION_THREAD_ID },
@@ -194,6 +196,7 @@ export function buildNixieFeatures(
     features: [
       ruling.feature,
       places.feature,
+      mail.feature,
       modelChoice.feature,
       logExport,
       health.feature,

@@ -95,6 +95,47 @@ test('it wakes for a reply that came before nixie recorded that the mail went', 
   });
 });
 
+test('it sends a mail once, and wakes for its reply, when nixie dies after the service took it', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const crashed: { next?: Promise<void> } = {};
+
+  ctx.service.answers.onTaken = () => {
+    delete ctx.service.answers.onTaken;
+    crashed.next = ctx.crash();
+  };
+
+  void ctx.actInHome('mail.send', {
+    to: ['sam@example.org'],
+    subject: 'Saturday at 10',
+    text: 'Does 10 suit you?',
+  });
+
+  await ctx.advance(1000);
+
+  await crashed.next;
+
+  await ctx.advance(80_000);
+
+  const inReplyTo = ctx.service.sent[0]?.messageID;
+
+  invariant(inReplyTo !== undefined, 'the service took the mail');
+
+  ctx.deliver({ inReplyTo, subject: 'Re: Saturday at 10' });
+
+  await ctx.advance(20_000);
+
+  const cards = await ctx.readCards();
+
+  expect({
+    sent: ctx.service.sent.length,
+    cards: cards.length,
+    woke: ctx.state.seen.flat().filter((text) => text.includes('Re: Saturday at 10')).length,
+  }).toStrictEqual({ sent: 1, cards: 0, woke: 1 });
+});
+
 test('it wakes nobody for a reply that comes after the time that the mail named', async () => {
   const ctx = await startMailHost();
 
