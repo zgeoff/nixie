@@ -17,7 +17,7 @@ test('it shows the messages, and what the live stream tells', async () => {
   page.open();
   page.preview({ kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' });
 
-  const stop = await page.rendered.findByRole('button', { name: 'Stop' });
+  const interrupt = await page.rendered.findByRole('button', { name: 'Interrupt' });
 
-  expect(stop).toBeEnabled();
+  expect(interrupt).toBeEnabled();
 });

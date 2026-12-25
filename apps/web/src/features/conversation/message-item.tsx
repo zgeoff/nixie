@@ -78,6 +78,7 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
               )}
               <MessageForgetControl
                 messageID={present.messageID}
+                noun={present.author.kind === 'actor' || isReminder ? 'message' : 'reply'}
                 onForgotten={(mayLeaveQuotes) => {
                   setForgotten({ mayLeaveQuotes });
 

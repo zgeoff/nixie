@@ -202,6 +202,8 @@ test("it shows each module's line once a message is forgotten, and not before", 
 
   await user.click(rendered.getByRole('button', { name: 'Forget' }));
 
+  expect(rendered.getByRole('group', { name: 'Forget this reply' })).toBeVisible();
+
   const early = rendered.queryByText('The shed keeps a copy for a week.');
 
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));

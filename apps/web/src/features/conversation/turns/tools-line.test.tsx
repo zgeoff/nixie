@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { within } from '@testing-library/react';
+import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../../system/test-utils/render.tsx';
@@ -37,7 +37,10 @@ function setupTest() {
             ],
           }}
         />,
-        { nixie: stub.nixie },
+        {
+          nixie: stub.nixie,
+          modules: [{ name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> }],
+        },
       ),
   };
 }
@@ -122,6 +125,61 @@ test('it says that what a tool was given is forgotten', async () => {
   const input = await rendered.findByRole('region', { name: 'Input' });
 
   expect(input).toHaveTextContent('InputThis was forgotten.');
+});
+
+test('it forgets what a tool was given and what came back, and says what stays', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.forget', {
+    erasedEvents: 1,
+    erasedResults: 1,
+    withdrawnQuestions: 0,
+    abandonedSends: 0,
+  });
+
+  const rendered = ctx.render();
+
+  await ctx.user.click(rendered.getByText(/garden soil/u));
+
+  const tool = await rendered.findByRole('button', { name: 'garden_soil → done' });
+
+  await ctx.user.click(tool);
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
+
+  await ctx.user.click(forget);
+
+  const question = await rendered.findByRole('group', { name: 'Forget this action' });
+
+  expect(question).toHaveTextContent(
+    'What nixie wrote to make this call stays in its own record. Other text that repeats it stays',
+  );
+
+  const confirm = within(question).getByRole('button', { name: 'Forget for good' });
+
+  await waitFor(() => {
+    expect(confirm).toBeEnabled();
+  });
+
+  ctx.stub.updateValue('kernel.result', {
+    result: { kind: 'failed', actionID: 'action-1', reason: 'the result was forgotten' },
+    input: { kind: 'forgotten' },
+    card: null,
+  });
+
+  await ctx.user.click(confirm);
+
+  const line = await rendered.findByText('The shed keeps a copy for a week.');
+
+  const calls = ctx.stub.calls.filter((call) => call.operation === 'kernel.forget');
+
+  expect(line).toBeVisible();
+  expect(rendered.getByRole('region', { name: 'Input' })).toHaveTextContent('This was forgotten.');
+  expect(rendered.queryByRole('button', { name: 'Forget' })).toBeNull();
+
+  expect(calls.map((call) => call.input)).toStrictEqual([
+    { subject: { type: 'kernel.action', id: 'action-1' } },
+  ]);
 });
 
 test('it reads the contents of a tool again on a press when they did not load', async () => {

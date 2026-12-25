@@ -1,13 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../act/build-operation-query.ts';
 import { runRead } from '../act/run-read.ts';
 import { describeRequestError } from '../errors/describe-request-error.ts';
+import { AfterForgetLines } from '../forget/after-forget-lines.tsx';
+import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../forget/constants.ts';
 import { PrivateWordsControl } from '../private-words/private-words-control.tsx';
 import { usePrivateWords } from '../private-words/use-private-words.ts';
 import { ClippedText } from '../text/clipped-text.tsx';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
+import { ActionForgetControl } from './action-forget-control.tsx';
 import type { Contents } from './format-action-contents.ts';
 import { formatActionContents } from './format-action-contents.ts';
 import { hasPrivateContents } from './has-private-contents.ts';
@@ -17,6 +21,9 @@ export interface ActionContentsProps {
 
   // An approval card shows the input alone, since the card says how the action ended.
   readonly shows: 'input' | 'input-and-result';
+
+  // The conversation alone lets you forget what a tool was given and what came back.
+  readonly offersForget?: boolean;
 }
 
 const contents = css({ display: 'flex', flexDirection: 'column', gap: '3', minWidth: '0' });
@@ -29,6 +36,9 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
   const nixie = useNixieClient();
   const words = usePrivateWords(props.actionID, null);
   const input = { actionID: props.actionID };
+
+  // It stays here because the read starts over on a forget, which takes the control away.
+  const [forgotten, setForgotten] = useState<{ readonly mayLeaveQuotes: boolean } | null>(null);
 
   // Taking the signal before the read starts lets a part that closes cancel it. Without that, the
   // cache keeps the words it held until the read ends, and the next opening would show them.
@@ -75,6 +85,18 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
       {isPrivate ? <PrivateWordsControl words={words} /> : null}
       <ContentsSection contents={shown.input} title="Input" />
       {props.shows === 'input' ? null : <ContentsSection contents={shown.result} title="Result" />}
+      {props.offersForget === true && read.data.input.kind !== 'forgotten' ? (
+        <ActionForgetControl
+          actionID={props.actionID}
+          onForgotten={(mayLeaveQuotes) => {
+            setForgotten({ mayLeaveQuotes });
+          }}
+        />
+      ) : null}
+      {forgotten?.mayLeaveQuotes === true ? (
+        <p role="status">{DAMAGED_MAY_LEAVE_QUOTES_TEXT}</p>
+      ) : null}
+      {forgotten === null ? null : <AfterForgetLines />}
     </div>
   );
 }
