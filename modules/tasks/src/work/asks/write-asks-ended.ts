@@ -8,7 +8,8 @@ import { readTaskName } from '../state/read-task-name.ts';
 import { readTask } from '../state/read-task.ts';
 import type { TaskParts } from '../types.ts';
 
-// Closes questions that no answer will come to, and wakes who asked.
+// Closes questions that no answer will come to, and tells who asked. That wakes them, unless too many
+// messages in a row did already.
 export async function writeAsksEnded(
   tx: WriteTx<TasksScope>,
   parts: Pick<TaskParts, 'messages'>,
@@ -16,28 +17,65 @@ export async function writeAsksEnded(
   state: EndedAs,
 ): Promise<void> {
   for (const ask of asks) {
-    const run = await readRun(tx, ask.run_id);
-    const asked = await readTask(tx, ask.asked);
+    const wakes = await writeAskerTold(tx, parts, ask, state);
 
-    const kept = await tx.append({
+    await tx.append({
       kind: TASK_KINDS.askClosed,
       subject: { type: RUN_SUBJECT_TYPE, id: ask.run_id },
-      clear: { asked: ask.asked, why: 'ended', isUnheard: false },
-    });
-
-    if (run?.state !== 'open' || asked === null) {
-      continue;
-    }
-
-    // A forget would take a copy of the name with it, and the news.
-    const isForgotten = state === 'forgotten';
-    const name = isForgotten ? null : await readTaskName(tx, asked);
-
-    await parts.messages.deliver(tx.wired, run.thread_id, 'askEnded', {
-      key: `ask-ended/${kept.eventID}`,
-      value: { name, state },
-      copies: isForgotten ? [] : [{ type: TASK_SUBJECT_TYPE, id: ask.asked }],
-      wake: true,
+      clear: { asked: ask.asked, why: 'ended', isUnheard: wakes === false },
     });
   }
+}
+
+// Whether the news wakes who asked, or null when it goes to nobody.
+async function writeAskerTold(
+  tx: WriteTx<TasksScope>,
+  parts: Pick<TaskParts, 'messages'>,
+  ask: TaskAskRow,
+  state: EndedAs,
+): Promise<boolean | null> {
+  const run = await readRun(tx, ask.run_id);
+  const asked = await readTask(tx, ask.asked);
+
+  if (run?.state !== 'open' || asked === null) {
+    return null;
+  }
+
+  // A forget would take a copy of the name with it, and the news.
+  const isForgotten = state === 'forgotten';
+  const name = isForgotten ? null : await readTaskName(tx, asked);
+
+  const sender = await readSender(tx, ask.asked, state);
+
+  const delivered = await parts.messages.deliver(tx.wired, run.thread_id, 'askEnded', {
+    key: `ask-ended/${tx.newID()}`,
+    value: { name, state },
+    copies: isForgotten ? [] : [{ type: TASK_SUBJECT_TYPE, id: ask.asked }],
+    wake: true,
+    ...(sender === null ? {} : { from: { thread: sender } }),
+  });
+
+  return delivered.kind === 'accepted' ? delivered.wakes : null;
+}
+
+// The thread that the asked task worked on, so the news counts as a message of its own does, and two
+// tasks can't wake each other without end. null when a stop, a forget or a missed time ended it.
+async function readSender(
+  tx: WriteTx<TasksScope>,
+  taskID: string,
+  state: EndedAs,
+): Promise<string | null> {
+  if (state === 'stopped' || state === 'forgotten' || state === 'skipped') {
+    return null;
+  }
+
+  const newest = await tx.db
+    .selectFrom('tasks_runs')
+    .select('thread_id')
+    .where('task_id', '=', taskID)
+    .orderBy('opened_seq', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+
+  return newest?.thread_id ?? null;
 }
