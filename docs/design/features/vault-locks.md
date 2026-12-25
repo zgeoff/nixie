@@ -333,8 +333,8 @@ types nothing, and the card asks for your passkey again.
 ## Not built yet
 
 - `importLocks` doesn't take the passkeys' copies of the private half.
-- No feature drives a browser, so nothing types a locked value into a page.
-  [The computer](computer.md) is to drive it.
+- nixie can't type a locked value into a page yet. [The computer](computer.md) is to drive the
+  browser for it.
 
 ## Builder decides
 

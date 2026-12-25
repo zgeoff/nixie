@@ -329,7 +329,7 @@ interface WorkRow { // NEW, in tasks
     text: string | null; atMs: number }[];
 }
 
-// readPassed gives PassedTime, a type of timers, without its key. The two new reasons are tasks' own.
+// The readPassed of time gives PassedTime, a type of timers, without its key. The two new reasons are tasks' own.
 type Passed = Omit<PassedTime, 'key' | 'reason'> & { reason: PassedTime['reason'] | 'held' | 'working' };
 
 // tasks.runs

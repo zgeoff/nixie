@@ -147,7 +147,7 @@ await kit.uses.messages.deliver(tx.wired, options.threadID, 'due', {
   dueAtMs: due.dueAtMs,
 });
 
-await tx.append({ kind: 'reminders.delivered', subject: reminder }); // it has no words
+await tx.append({ kind: 'reminders.delivered', subject: reminder }); // NEW: no payload
 ```
 
 ### Wiring
@@ -258,7 +258,7 @@ the other cards about that reminder, and so does a one-time reminder that comes.
 | Event                               | In clear | Sealed                               |
 | ----------------------------------- | -------- | ------------------------------------ |
 | `reminders.set`, `reminders.edited` | nothing  | the name, the note and `when`, whole |
-| `reminders.delivered`               | nothing  | nothing                              |
+| `reminders.delivered`               | nothing  | nothing (NEW: two IDs today)         |
 | `reminders.cancelled`               | nothing  | nothing                              |
 
 An edit stores all three fields again, so the newest event is enough to read a reminder. A skip and

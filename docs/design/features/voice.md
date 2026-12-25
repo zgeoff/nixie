@@ -216,7 +216,8 @@ The adapter keeps v1's request to Gemini:
 
 - **Size.** A request of up to 20 MB carries the file. A larger file is uploaded first, waited for
   with a look each second, and deleted after the answer. The delete gets 10 seconds, and a failed
-  one is no error, because the service drops the file after 48 hours.
+  one is no error, because the service drops the file after 48 hours. So an upload doesn't count as
+  a change, and only a charge does.
 - **Part.** The request names a start or an end only when the question does.
 - **Upload address.** An upload address on another origin than the listener's is refused.
 - **Instructions.** They say where the part starts, that times count from the whole file, to say so

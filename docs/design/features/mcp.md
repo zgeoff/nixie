@@ -149,7 +149,7 @@ mcp_tool_overrides:
   rule for `server garden` alone then no longer covers the call, and a rule on people or on a price
   can.
 - Without a correction of the amount, the price is 0, because a server never says what a call costs.
-  An allow rule with a price limit and no places then covers the call.
+  An allow rule with a price limit and no places can then cover the call.
 - With `repeat_key`, the assistant never sees that argument. nixie fills it with the send's key, and
   sends a lost call again for up to 24 hours.
 - With `check`, nixie calls the tool it names with the same arguments after a lost call. An answer

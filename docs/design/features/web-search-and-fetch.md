@@ -319,9 +319,9 @@ interface SearchProvider {
 }
 ```
 
-- **Impact:** changes nothing, names the provider's host, has `uses: []`, and carries the price.
-  `content` is `[]`, so a rule can read the query. It lists `web.searched` in `recordsUse`, because
-  the count is written by a call that changes nothing.
+- **Impact:** a search changes nothing, names the provider's host, has `uses: []`, and carries the
+  price. `content` is `[]`, so a rule can read the query. It lists `web.searched` in `recordsUse`,
+  because the count is written by a call that changes nothing.
 - **Refusals:** `check` refuses with no key, the day's searches used up or no room in the allowance.
   `record` refuses with `started-afresh` when the thread opened a new transcript during the search.
   The others are the provider's `rate-limited`, `refused`, `failed` and `no-answer`. The provider's

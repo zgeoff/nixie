@@ -276,9 +276,9 @@ list is short.
   the kind, the name and who added it. You switch it between Known and Blocked, edit its name, or
   remove it. Your own rows say "Your own" and have no controls.
 - Switching a blocked place to Known, or removing it, runs `places.lift-block` and asks for a tap.
-- The page has no Forget. An entry is forgotten with `kernel.forget`, as any record is, which erases
-  the words as well. Forgetting any place takes a tap, because nixie can reach a blocked one again
-  after it. Taking a known place off the list takes none.
+- The page has no Forget. An entry is forgotten with `kernel.forget`, which erases the words as
+  well. Forgetting any place takes a tap, because nixie can reach a blocked one again after it.
+  Taking a known place off the list, with `places.remove`, takes none.
 - While the assistant acts in a browser, an alert says so and the controls are off.
 
 The module also names a place for other pages, such as the place "Sam" on the activity page.

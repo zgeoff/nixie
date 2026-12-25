@@ -218,7 +218,7 @@ apply: async (tx, input) => {
   return tx.send(toIntent(mail, input, { nowMs: tx.nowMs, replyWakeMs, wait }));
 },
 send: {
-  retry: { kind: 'never' }, // a plain refusal still gets 5 tries. An uncertain one asks you
+  retry: { kind: 'never' }, // a refusal that can clear gets up to 5 tries. An unknown outcome goes to the probe, then to you
   startBeforeMs: (_intent, times) => (times.approvedAtMs ?? times.queuedAtMs) + 24 * HOUR_MS,
   attempt: sendThroughHost, // returns the time that it began, as the probe does
   probe: findByMessageID, // landed or unknown, and never missing
@@ -332,9 +332,10 @@ a `PlaceRefusedError`, because no rule has judged it.
 
 1. The poll meets it first. When the host fits a suffix, the poll saves it as `mail.origin-found`
    and ends the round. The next round names it in `reaches`, and the rules judge it as a read.
-2. A send never saves one. It turns the refusal into a `SendRefusedError` with `changed: 'nothing'`
-   and `canClear: true`, so the mail tries again and names the saved host in its `contacts`. If you
-   approved the mail on a card, you are asked once more.
+2. A send never saves one. When nothing has left yet, it turns the refusal into a `SendRefusedError`
+   with `changed: 'nothing'` and `canClear: true`, so the mail tries again and names the saved host
+   in its `contacts`. If you approved the mail on a card, you are asked once more. After an earlier
+   request of the attempt has left, it throws the network's own error again, and the probe looks.
 3. Any other host stays refused, and the token is never sent to it.
 
 ### Connecting

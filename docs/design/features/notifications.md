@@ -183,14 +183,14 @@ urgent it is, or a ring could arrive after the call has ended. v1 uses the `web-
 also wants the private key to sign the token with, and secrets never gives one out. nixie would take
 one function from it, so v2 doesn't add the package. It builds the signed token itself.
 
-| The push service answers  | The attempt                                                                                                                                      |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 2xx                       | is `sent`                                                                                                                                        |
-| 404 or 410                | is `gone`, and `record` forgets the browser, unless it registered again since the attempt began                                                  |
-| 429                       | throws `SendRefusedError` with `changed: 'nothing'`, `canClear: true` and the wait the service names, 30 seconds when none and 5 minutes at most |
-| 500 and up                | throws `SendRefusedError` with `changed: 'unknown'`. Nothing tries again, because the push may have gone                                         |
-| anything else             | throws `SendRefusedError` with `changed: 'nothing'`, and nothing tries again                                                                     |
-| nothing within 15 seconds | ends as failed                                                                                                                                   |
+| The push service answers  | The attempt                                                                                                                                                                                                      |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2xx                       | is `sent`                                                                                                                                                                                                        |
+| 404 or 410                | is `gone`, and `record` forgets the browser, unless it registered again since the attempt began                                                                                                                  |
+| 429                       | throws `SendRefusedError` with `changed: 'nothing'`, `canClear: true` and `retryAfterMs`, the wait the service names, 30 seconds when none and 5 minutes at most. The kernel's own wait counts when it is longer |
+| another 4xx               | throws `SendRefusedError` with `changed: 'nothing'`, and nothing tries again                                                                                                                                     |
+| any other answer          | throws `SendRefusedError` with `changed: 'unknown'`. Nothing tries again, because the push may have gone                                                                                                         |
+| nothing within 15 seconds | ends as failed                                                                                                                                                                                                   |
 
 ### Deciding when to send
 

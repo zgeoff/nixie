@@ -110,8 +110,8 @@ const kit = defineFeature<ScreensTables>()({
   subjects: {
     screen: { shortIDPrefix: 'scn', forget: 'never' }, // you remove it
     layout: { shortIDPrefix: 'lay', forget: 'plain' }, // a saved one
-    widget: { shortIDPrefix: 'wdg', forget: 'plain' },
-    instance: { shortIDPrefix: 'wdi', forget: 'plain' },
+    widget: { shortIDPrefix: 'wdg', forget: 'never' }, // only screens.forget-widget erases it, with its instances
+    instance: { shortIDPrefix: 'wdi', forget: 'never' },
     package: { shortIDPrefix: 'pkg', forget: 'plain' },
   },
   migrations: SCREENS_MIGRATIONS,

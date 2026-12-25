@@ -288,10 +288,11 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
   ends with that action.
 - While a restored copy of nixie is held, no opening counts and the desktop stays asleep.
 - `browser-download` also lists `computer.files-changed` in its `recordsUse`.
-- Every operation that waits or is refused while you hold the computer has `uses: [DESKTOP]`. The
-  refused ones look at the take-over in `check`: `browser-open`, `browser-navigate`,
-  `browser-reload`, `browser-close`, `browser-download`, `browser-scroll`, `screen-scroll`,
-  `write-file` and `export-file`.
+- Every send here has `price: 0`. Every operation that waits or is refused while you hold the
+  computer has `uses: [DESKTOP]`, and every other send, a hand-back too, has `uses: []`. The refused
+  ones look at the take-over in `check`: `browser-open`, `browser-navigate`, `browser-reload`,
+  `browser-close`, `browser-download`, `browser-scroll`, `screen-scroll`, `write-file` and
+  `export-file`.
 
 ### The browser
 

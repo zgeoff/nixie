@@ -265,7 +265,7 @@ await tx.append({
   subject: tx.newSubject('moments.tool-use'),
   clear: { momentID, seq, position, atMs, actionID, name, outcome }, // stays after a forget of the words
   payload: { input, result },
-  copies: [moment, { type: 'kernel.action', id: actionID }], // the moment alone when it has no action
+  copies: [moment, ...(actionID === null ? [] : [{ type: 'kernel.action', id: actionID }])],
 });
 
 // moments.linked and moments.unlinked, each with copies: [item].

@@ -279,7 +279,8 @@ const draw = kit.operation({
 - **Tried again:** a rate limit, or a failure that cost nothing, up to 3 tries in all. nixie waits
   the time that the provider names, or else 1 second and then 2, and starts no wait that would end
   more than 15 seconds after the call began. nixie never tries again after a charge or a refusal. A
-  server error counts as unbilled, as in v1.
+  server error counts as unbilled, as in v1. A draw leaves nothing at the provider but its charge,
+  so a failure that cost nothing counts as one that changed nothing.
 - **The card** shows the provider, the prompt, the size and each picture that would go. "Always
   allow" on it lets later draws from any photo go to that provider, at up to the same price.
 - **A picture counts as your photo** when it was imported from a file that no code run wrote, and

@@ -222,8 +222,8 @@ Each action names its account in `uses`, so an account outside a task's own is d
 refusal lists it. `isOffered` hides a tool until an account that is on has its permission. It never
 hides `google.list-accounts`, which the page needs before the first account. An attempt reads the
 account's state again before each request, and throws `SendRefusedError` when it is off or gone. The
-error says `changed: 'nothing'` while the attempt has written nothing, and `'unknown'` after that.
-Every send here gives `price: 0`.
+error says `changed: 'nothing'` before the attempt sends its first change, and `'unknown'` after
+that. Every send here gives `price: 0`.
 
 ### Gmail
 

@@ -390,12 +390,13 @@ await nixie.act('kernel.activity', { about: thread, fromMs, toMs, limit: 200 });
 - When the assistant forgets something, a line under that turn says so, such as "Removed a message
   of yours at nixie's request". It comes from the `conversation.forget` action.
 - A message to or from a task is one line, such as 'Received a message from the task "Seed prices"',
-  which links to it on the task's page. The author of such a message carries the ID of its thread,
-  and any web module can say what page a thread has. Tasks does that for its own threads:
+  which links to it on the task's page. Such a message carries the ID of the task's thread, which
+  sent it or got it, and any web module can say what page a thread has. Tasks does that for its own
+  threads:
 
   ```ts
-  // conversation.read, on a message
-  { kind: 'sender', sender: 'tasks', threadID: 'tasks/…' } // NEW: threadID, the thread that sent it or that it tells of
+  // conversation.read, on a message from a task. One that went to a task gives threadID in the same way
+  { kind: 'sender', sender: 'tasks', threadID: 'tasks/…' } // NEW: threadID, the thread that sent it, got it or that it tells of
 
   // A web module, NEW. It gives what describeFile gives, or null for a thread that isn't its own
   describeThread({ threadID, atMs }, read) // → { label: 'the task "Seed prices"', to: '/tasks/…' }

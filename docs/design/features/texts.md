@@ -72,7 +72,7 @@ export function createTexts(options: TextsOptions) {
     subjects: {
       text: { shortIDPrefix: 'txt', forget: 'plain' },
       number: { shortIDPrefix: 'num', forget: 'never' }, // texts.disconnect ends it
-      send: { shortIDPrefix: 'tsn', forget: 'plain' }, // one open send, for the probe
+      send: { shortIDPrefix: 'tsn', forget: 'never' }, // one open send, for the probe. It ends with its attempt
     },
     migrations: TEXTS_MIGRATIONS,
     uses: {
@@ -208,7 +208,7 @@ send: {
   `texts.send-ended`. The note holds only a keyed digest, so a forget of the send's action leaves it
   until the attempt has ended. The probe never answers `missing`, because nixie would then send the
   text again.
-- The provider's own refusal ends the send with its words, as a `SendRefusedError` with
+- A definite refusal by the provider ends the send with its words, as a `SendRefusedError` with
   `changed: 'nothing'`. A rate limit, a server error or silence is an unknown outcome, as in v1.
 
 ### Hearing a text
