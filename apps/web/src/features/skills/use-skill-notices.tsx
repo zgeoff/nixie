@@ -1,0 +1,37 @@
+import { useQuery } from '@tanstack/react-query';
+import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import type { TimelineNote, TimelineNotes } from '../../system/modules/types.ts';
+import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
+import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { SkillNotice } from './skill-notice.tsx';
+
+const noticeLimit = 50;
+
+// The versions of skills that your rules let the assistant save, each as a line under the turn it came
+// in. They show in the conversation alone, because a notice says nothing of the thread it came from.
+export function useSkillNotices(threadID: string): TimelineNotes {
+  const nixie = useNixieClient();
+  const isShown = threadID === CONVERSATION_THREAD_ID;
+
+  const notices = useQuery({
+    ...buildOperationQuery(nixie, 'skills.notices', { limit: noticeLimit }),
+    enabled: isShown,
+  });
+
+  const listed = isShown ? (notices.data ?? []) : [];
+
+  return {
+    notes: listed.map((notice) => ({ key: notice.changeID, atMs: notice.atMs })),
+    isFailed: isShown && notices.isError,
+    retry: () => {
+      void notices.refetch();
+    },
+    render: (notes: readonly TimelineNote[]) => {
+      const keys = new Set(notes.map((note) => note.key));
+
+      return listed
+        .filter((notice) => keys.has(notice.changeID))
+        .map((notice) => <SkillNotice key={notice.changeID} notice={notice} />);
+    },
+  };
+}

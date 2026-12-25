@@ -41,6 +41,7 @@ test('it reads every setting, typed, and leaves other variables out', () => {
     NIXIE_HOST_ADDRESSES: '203.0.113.7/24',
     NIXIE_EGRESS_DENY: '198.51.100.0/24, 192.0.2.9',
     NIXIE_LOCAL_ORIGINS: 'http://localhost:11434',
+    NIXIE_REMINDERS_MIN_GAP_MINUTES: '5',
     PATH: '/usr/bin',
   });
 
@@ -94,6 +95,7 @@ test('it reads every setting, typed, and leaves other variables out', () => {
       NIXIE_HOST_ADDRESSES: ['203.0.113.7/24'],
       NIXIE_EGRESS_DENY: ['198.51.100.0/24', '192.0.2.9'],
       NIXIE_LOCAL_ORIGINS: ['http://localhost:11434'],
+      NIXIE_REMINDERS_MIN_GAP_MINUTES: 5,
     },
   });
 });
@@ -142,7 +144,7 @@ test.each([
   ['NIXIE_COMPACTION_SUMMARY_TOKENS', '99', 'must be a whole number of tokens from 100 up'],
   ['NIXIE_MODEL_CALLS_PER_TURN', '0', 'must be a whole number above 0'],
   ['NIXIE_KEY_WARN_DAYS', '3d', 'must be a number of days, or 0'],
-  ['NIXIE_KEY_WARN_DAYS', '9'.repeat(309), 'must be a number of days, or 0'],
+  ['NIXIE_KEY_WARN_DAYS', '9007199254740993', 'must be a number of days, or 0'],
   ['NIXIE_LOG_LEVEL', 'loud', 'must be debug, info, warn or error'],
   ['NIXIE_PORT', 'eighty', 'must be a port from 1 to 65535, or 0 for any free port'],
   ['NIXIE_PORT', '-1', 'must be a port from 1 to 65535, or 0 for any free port'],
@@ -193,6 +195,8 @@ test.each([
     'ftp://rates.example.test',
     'must be the http or https address of the exchange rates, such as https://api.frankfurter.dev/v1',
   ],
+  ['NIXIE_REMINDERS_MIN_GAP_MINUTES', '0', 'must be a whole number of minutes, 1 or more'],
+  ['NIXIE_REMINDERS_MIN_GAP_MINUTES', '1.5', 'must be a whole number of minutes, 1 or more'],
 ])('it refuses %s set to %p, and still reads the other settings', (name, value, message) => {
   expect(readNixieSettings({ NIXIE_DATA_PATH: '/data/nixie.db', [name]: value })).toStrictEqual({
     kind: 'refused',

@@ -1,10 +1,21 @@
 import { field } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import { z } from 'zod';
+import { formatArrival } from './format-arrival.ts';
 
-// What a reminder says when it comes, with a line under it for one that comes late.
+const HANDLING =
+  'You can handle this now, hand it to a task, set another for later, or snooze or skip it.';
+
+// What a reminder says when it comes. Both words are null when they can't be read, setFor is the time
+// it was set for, and late says how late it comes, or null when it is on time.
 export const reminderDue = threads.messages.type({
-  value: z.object({ text: field.modelText(), late: z.string().nullable() }),
+  value: z.object({
+    name: field.modelText().nullable(),
+    note: field.modelText().nullable(),
+    setFor: z.string(),
+    late: z.string().nullable(),
+  }),
   pickShownAs: () => 'reminder',
-  formatWords: (shown) => (shown.late === null ? shown.text : `${shown.text}\n\n${shown.late}`),
+  formatWords: (shown) => `${formatArrival(shown)}\n${HANDLING}`,
+  formatUserWords: formatArrival,
 });

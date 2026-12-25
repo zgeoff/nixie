@@ -36,12 +36,20 @@ interface NixieServeSettings {
   readonly origin: string | null;
 }
 
-// Each of these reaches the host plan under the plan's own name. Each is left out when unset, and an
-// install leaves them all out.
-export interface NixieSettings extends Pick<
+// These reach the host plan under the plan's own names. Each is left out when unset, and an install
+// leaves them all out.
+type PlanSettings = Pick<
   NixiePlanOptions,
-  'ownerName' | 'wakeAfterMs' | 'loop' | 'keyWarnDays' | 'displayCurrency' | 'ratesURL'
-> {
+  | 'ownerName'
+  | 'wakeAfterMs'
+  | 'loop'
+  | 'keyWarnDays'
+  | 'remindersMinGapMinutes'
+  | 'displayCurrency'
+  | 'ratesURL'
+>;
+
+export interface NixieSettings extends PlanSettings {
   readonly dataPath: string;
   readonly rootKeyPath: string;
   readonly homeZone: string;
@@ -146,6 +154,7 @@ export function pickNixieSettings(
 
   const ownerName = settings.NIXIE_OWNER_NAME;
   const keyWarnDays = settings.NIXIE_KEY_WARN_DAYS;
+  const remindersMinGapMinutes = settings.NIXIE_REMINDERS_MIN_GAP_MINUTES;
   const displayCurrency = settings.NIXIE_DISPLAY_CURRENCY;
   const ratesURL = settings.NIXIE_RATES_URL;
   const filesDir = settings.NIXIE_FILES_DIR ?? null;
@@ -168,6 +177,7 @@ export function pickNixieSettings(
       ...(keyWarnDays === undefined ? {} : { keyWarnDays }),
       ...(ownerName === undefined ? {} : { ownerName }),
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),
+      ...(remindersMinGapMinutes === undefined ? {} : { remindersMinGapMinutes }),
       ...(displayCurrency === undefined ? {} : { displayCurrency }),
       ...(ratesURL === undefined ? {} : { ratesURL }),
     },

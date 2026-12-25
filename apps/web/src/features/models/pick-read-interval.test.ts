@@ -29,18 +29,26 @@ test.each([
   { title: 'copies that just ended', copies: { isOn: true, untilMs: 99_000 }, picked: 10_000 },
 ])('it picks when to read again for $title', (row) => {
   const ctx = setupTest();
+  const data = { ...ctx.models, copies: row.copies };
 
-  expect(pickReadInterval({ ...ctx.models, copies: row.copies }, 100_000)).toBe(row.picked);
+  expect(pickReadInterval({ data, dataUpdatedAt: 100_000, errorUpdatedAt: 0 })).toBe(row.picked);
+});
+
+test('it reads again soon when the read after the copies ended failed', () => {
+  const ctx = setupTest();
+  const data = { ...ctx.models, copies: { isOn: true, untilMs: 160_000 } };
+
+  expect(pickReadInterval({ data, dataUpdatedAt: 100_000, errorUpdatedAt: 161_000 })).toBe(10_000);
 });
 
 test('it reads again soon while someone signs in', () => {
   const ctx = setupTest();
   const signIn = { state: 'waiting' as const, endsAtMs: 900_000, reason: null };
-  const models = { ...ctx.models, providers: [buildMockProvider({ signIn })] };
+  const data = { ...ctx.models, providers: [buildMockProvider({ signIn })] };
 
-  expect(pickReadInterval(models, 100_000)).toBe(10_000);
+  expect(pickReadInterval({ data, dataUpdatedAt: 100_000, errorUpdatedAt: 0 })).toBe(10_000);
 });
 
 test('it reads nothing again before the first answer', () => {
-  expect(pickReadInterval(undefined, 0)).toBe(false);
+  expect(pickReadInterval({ data: undefined, dataUpdatedAt: 0, errorUpdatedAt: 0 })).toBe(false);
 });

@@ -36,6 +36,7 @@ function setupTest() {
   const gardenModule: WebModule<string> = {
     name: 'garden',
     describeFile: () => Promise.resolve({ label: 'From the garden', to: '/garden' }),
+    markFiles: () => Promise.resolve(new Map([['file-1', 'Sent to you']])),
   };
 
   const shedModule: WebModule<string> = {
@@ -83,6 +84,16 @@ test('it forgets the file alone when no page owns what made it', async () => {
       clientActionID: expect.any(String),
     },
   ]);
+});
+
+test('it shows the mark that a module puts on a file', async () => {
+  const ctx = setupTest();
+
+  const row = await ctx.rendered.findByRole('listitem', { name: 'plan.csv' });
+
+  await ctx.rendered.findByText('Sent to you');
+
+  expect(row).toHaveTextContent('Sent to you');
 });
 
 test('it says when a forget may have left a quote of the file behind', async () => {

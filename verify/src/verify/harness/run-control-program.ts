@@ -52,8 +52,10 @@ export interface ControlProgramOptions {
 // less than a proxy waits for an answer
 const logWaitMs = 20_000;
 
-interface PendingReset {
-  readonly model: ModelKind;
+// What a command does around the supervisor's next start of nixie.
+interface PlannedRestart {
+  readonly beforeStart: () => Promise<void> | void;
+  readonly afterStart: () => Promise<void> | void;
   readonly done: PromiseWithResolvers<void>;
 }
 
@@ -132,33 +134,21 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   const running = { isRunning: true };
   const restart: { failure: Error | null } = { failure: null };
-  const reset: { pending: PendingReset | null } = { pending: null };
+  const planned: { restart: PlannedRestart | null } = { restart: null };
 
   ignoreRejection(
     superviseNixie({
       stopped: options.stopped.signal,
       waitForExit: nixie.waitForExit,
       restart: async () => {
-        const pending = reset.pending;
+        const plan = planned.restart;
 
-        if (pending === null) {
-          await nixie.start();
-
-          return;
-        }
-
-        await nixie.reset(pending.model);
-
-        model.reset(pending.model);
-        signIn?.update('waiting');
-
+        await plan?.beforeStart();
         await nixie.start();
+        await plan?.afterStart();
 
-        current.session = await openSession();
-
-        reset.pending = null;
-
-        pending.done.resolve();
+        planned.restart = null;
+        plan?.done.resolve();
       },
       onRunningChange: (isRunning) => {
         running.isRunning = isRunning;
@@ -172,7 +162,21 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
     'onRestartFailed ends the program with the error',
   );
 
-  // The supervisor alone starts nixie, so a reset stops it and waits for the supervisor's next start.
+  // The supervisor alone starts nixie, so this stops it and waits for the supervisor's next start.
+  const runRestart = async (plan: Omit<PlannedRestart, 'done'>): Promise<void> => {
+    if (planned.restart !== null || !running.isRunning) {
+      throw new Error('nixie is starting: wait for it to serve, then run the command again');
+    }
+
+    const done = Promise.withResolvers<void>();
+
+    planned.restart = { ...plan, done };
+
+    await nixie.stop();
+
+    await done.promise;
+  };
+
   const runReset = async (asked: ModelKind | undefined): Promise<ModelKind> => {
     const kind = asked ?? firstModel;
 
@@ -184,17 +188,17 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       throw new Error('this target runs no real model');
     }
 
-    if (reset.pending !== null || !running.isRunning) {
-      throw new Error('nixie is starting: wait for it to serve, then run the command again');
-    }
+    await runRestart({
+      beforeStart: async () => {
+        await nixie.reset(kind);
 
-    const pending: PendingReset = { model: kind, done: Promise.withResolvers<void>() };
-
-    reset.pending = pending;
-
-    await nixie.stop();
-
-    await pending.done.promise;
+        model.reset(kind);
+        signIn?.update('waiting');
+      },
+      afterStart: async () => {
+        current.session = await openSession();
+      },
+    });
 
     return kind;
   };
@@ -214,6 +218,13 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
         return current.session;
       },
+      runOff: (skipMs) =>
+        runRestart({
+          beforeStart: () => {
+            nixie.advanceClockWhileOff(skipMs);
+          },
+          afterStart: () => {},
+        }),
       runReset,
     }),
     { port: options.controlPort, routes: options.pickRoutes(nixie) },

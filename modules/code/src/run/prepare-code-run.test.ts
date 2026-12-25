@@ -14,9 +14,9 @@ import { waitFor } from '@zgeoff/testing';
 import { code } from '../code.ts';
 import { CODE_RUN_SANDBOX_LIMITS } from '../constants.ts';
 import type { CodeFailure, CodeStep } from '../types.ts';
+import type { FileEntry } from './collect-file-entries.ts';
 import type { CodeRunPlan } from './prepare-code-run.ts';
 import { prepareCodeRun } from './prepare-code-run.ts';
-import type { CodeRunFileInput } from './read-input-files.ts';
 
 async function setupTest() {
   const fake = createFakeRuntime();
@@ -44,6 +44,9 @@ async function setupTest() {
   const sizes = new Map<string, number>();
 
   const bytesRead: string[] = [];
+
+  // The text of each skill that a program may read, by its name.
+  const skills = new Map<string, string>();
 
   const filesStandIn: CodeRunPlan['files'] = {
     readInfo: (_context, fileID) => {
@@ -97,7 +100,7 @@ async function setupTest() {
     sleep: (durationMs, signal) => store.clock.sleep(durationMs, signal),
   };
 
-  const feature = code({
+  const coding = code({
     image: null,
     clock,
     threadID: 'conversation',
@@ -105,7 +108,7 @@ async function setupTest() {
   });
 
   const store = await startTestHost({
-    features: [feature, kit.feature({ operations: {} })],
+    features: [coding.feature, kit.feature({ operations: {} })],
     services: [
       files.create({
         storage: createOutsideStorage().storage,
@@ -141,6 +144,16 @@ async function setupTest() {
     },
     clock,
     files: filesStandIn,
+    ports: {
+      readSkill: (_wired, _action, name) => {
+        const text = skills.get(name);
+
+        const skill =
+          text === undefined ? null : { subject: null, files: new Map([['SKILL.md', text]]) };
+
+        return Promise.resolve(skill);
+      },
+    },
     onFailure: (failure) => {
       runFailures.push(failure);
     },
@@ -150,6 +163,7 @@ async function setupTest() {
     fake,
     steps,
     sizes,
+    skills,
     bytesRead,
     calls,
     sandboxFailures,
@@ -161,10 +175,10 @@ async function setupTest() {
     stopHost: () => {
       host.abort();
     },
-    run: (inputs: readonly CodeRunFileInput[] = [], program = 'true') =>
+    run: (inputs: readonly FileEntry[] = [], program = 'true', names: readonly string[] = []) =>
       prepareCodeRun(
         plan,
-        { language: 'bash', program, files: [...inputs] },
+        { language: 'bash', program, files: [...inputs], skills: names },
         {
           action: {
             actor: { id: 'assistant', label: 'Assistant' },
@@ -173,7 +187,7 @@ async function setupTest() {
             mayUse: () => false,
           },
           signal: host.signal,
-          read: (work) => store.read(feature, work),
+          read: (work) => store.read(coding.feature, work),
         },
       ),
   };
@@ -253,10 +267,13 @@ test('it runs a new call once a call whose create never answered passes its limi
     kind: 'ran',
     exitCode: 0,
     signal: null,
-    stdout: '',
-    stderr: '',
+    stdout: { text: '', bytes: 0, isCut: false },
+    stderr: { text: '', bytes: 0, isCut: false },
     limit: null,
+    filesLeftOut: 0,
+    seconds: 0,
     staged: [],
+    inputs: [],
   });
 });
 
@@ -330,11 +347,25 @@ test('it answers with the call-time error at 120 s when copy out hangs, and dest
   });
 });
 
-test('it reports the close as the step under way when a destroy hangs past the call limit', async () => {
+test('it keeps the output of a program that ended in time when the destroy outlives the call limit', async () => {
   const ctx = await setupTest();
 
+  ctx.fake.exec = (command) => {
+    const text = command.argv[0] === 'find' ? '' : 'kale 4';
+
+    const printed = new TextEncoder().encode(text);
+
+    return Promise.resolve({
+      code: 0,
+      signal: null,
+      stdout: { bytes: printed, totalBytes: printed.byteLength, isCut: false },
+      stderr: { bytes: new Uint8Array(0), totalBytes: 0, isCut: false },
+      durationMs: 0,
+    });
+  };
+
   ctx.steps.created = () => {
-    ctx.advance(70_000);
+    ctx.advance(110_000);
 
     return Promise.resolve();
   };
@@ -347,31 +378,66 @@ test('it reports the close as the step under way when a destroy hangs past the c
     expect(ctx.calls).toContain('destroy');
   });
 
-  ctx.advance(50_000);
+  ctx.advance(60_000);
 
-  await running;
+  const result = await running;
 
-  expect(ctx.runFailures).toStrictEqual([
-    { sandboxID: expect.any(String), step: 'close', code: 'CALL_TIME_LIMIT' },
-  ]);
+  expect({ result, runFailures: ctx.runFailures }).toMatchObject({
+    result: { kind: 'ran', stdout: { text: 'kale 4' } },
+    runFailures: [],
+  });
 });
 
-test('it answers with the run 60 s after a destroy that never answers', async () => {
+test('it answers with the output of the program 60 s after a destroy that never answers, and no sooner', async () => {
   const ctx = await setupTest();
+
+  ctx.fake.exec = (command) => {
+    const text = command.argv[0] === 'find' ? '' : 'kale 4';
+
+    const printed = new TextEncoder().encode(text);
+
+    return Promise.resolve({
+      code: 0,
+      signal: null,
+      stdout: { bytes: printed, totalBytes: printed.byteLength, isCut: false },
+      stderr: { bytes: new Uint8Array(0), totalBytes: 0, isCut: false },
+      durationMs: 0,
+    });
+  };
 
   ctx.steps.destroy = () => new Promise<void>(() => {});
 
-  const running = ctx.run();
+  const answers: string[] = [];
+
+  const running = (async () => {
+    const result = await ctx.run();
+
+    answers.push(result.kind);
+
+    return result;
+  })();
 
   await waitFor(() => {
     expect(ctx.calls).toContain('destroy');
   });
 
-  ctx.advance(60_000);
+  ctx.advance(59_999);
+
+  // Lets each step that the clock woke go on, so an answer that came too soon would show here.
+  await new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+
+  const answersBefore = [...answers];
+
+  ctx.advance(1);
 
   const result = await running;
 
-  expect(result.kind).toBe('ran');
+  expect({ answersBefore, result }).toMatchObject({
+    answersBefore: [],
+    result: { kind: 'ran', stdout: { text: 'kale 4' } },
+  });
 });
 
 test('it holds the slot of a sandbox whose destroy failed, and frees it when a retry 60 s later succeeds', async () => {
@@ -689,4 +755,23 @@ test('it refuses an input the caller may not open before it reads the bytes of a
   });
 
   expect(ctx.bytesRead).toStrictEqual([]);
+});
+
+test('it counts the skills toward the 64 MiB of the inputs', async () => {
+  const ctx = await setupTest();
+
+  ctx.sizes.set('fle_oats', 64 * 1024 * 1024 - 10);
+  ctx.skills.set('pruning', 'Cut above a bud.');
+
+  const result = await ctx.run([{ path: 'oats.csv', fileID: 'fle_oats' }], 'true', ['pruning']);
+
+  expect({ result, bytesRead: ctx.bytesRead, calls: ctx.calls }).toStrictEqual({
+    result: {
+      kind: 'refused',
+      message:
+        'The inputs come to 64.0 MiB, past the limit of 64.0 MiB. Pass fewer or smaller files.',
+    },
+    bytesRead: [],
+    calls: [],
+  });
 });
