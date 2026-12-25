@@ -224,6 +224,28 @@ test('it goes on with the same take-over when the page that held the desktop loa
   ]);
 });
 
+test('it tells the desktop which take-over is new and which goes on in another page', async () => {
+  const ctx = await setupTest();
+  const first = await ctx.openPage();
+
+  await ctx.user.act('computer.take-over', { connectionID: first.connectionID });
+
+  first.close();
+
+  const second = await ctx.openPage();
+
+  await ctx.user.act('computer.take-over', { connectionID: second.connectionID });
+  await ctx.user.act('computer.hand-back', { connectionID: second.connectionID });
+  await ctx.user.act('computer.take-over', { connectionID: second.connectionID });
+
+  expect(ctx.desktop.asked).toStrictEqual([
+    { kind: 'take-over', isGoingOn: false },
+    { kind: 'take-over', isGoingOn: true },
+    { kind: 'hand-back' },
+    { kind: 'take-over', isGoingOn: false },
+  ]);
+});
+
 test('it refuses a page whose live view is closed', async () => {
   const ctx = await setupTest();
   const page = await ctx.openPage();

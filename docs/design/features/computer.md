@@ -56,7 +56,9 @@ await you.act('computer.hand-back', { connectionID });
 - **The captcha solver has a rule of its own, `allow-solving`,** because your rules judge every site
   that nixie contacts.
 - **News that you started or stopped watching comes up to 2 seconds late.** v1 told the assistant at
-  once. In v2 a live connection writes nothing itself, so a worker tells it.
+  once. In v2 a live connection writes nothing itself, so a worker tells it. The news that you
+  stopped can come a minute later when another page of yours asked for the live view and never
+  opened it.
 - **A task acts unasked on the sites in its `places`,** beside those you marked known. Your one yes
   to [the task](tasks.md#your-one-yes) covers its clicks, forms and downloads there. v1 read the
   sites from a list in the task's definition, named `@task`.
@@ -459,10 +461,12 @@ const takeOver = kit.operation({
   answers it, and the assistant can withdraw it.
 - **The assistant hears** when you start and stop watching, when you take over, and what is open
   when you hand back. The worker `tell-watching` looks every 2 seconds for a watch that opened or
-  closed. After a hand-back it waits 2 seconds more, because the page then opens its watch again. A
-  hand-back tells the sites you visited, the tabs, the window in front with up to 4,000 characters
-  of its text, and whether the browser restarted. A message goes to the thread that asked, and
-  otherwise to the conversation. It never holds your key presses or what is in a field.
+  closed. After a hand-back it waits 2 seconds more, because the page then opens its watch again.
+  After a reload it tells of no stop while the page that asked for the live view opens it. A page
+  that doesn't connect within a minute no longer counts. A hand-back tells the sites you visited,
+  the tabs, the window in front with up to 4,000 characters of its text, and whether the browser
+  restarted. A message goes to the thread that asked, and otherwise to the conversation. It never
+  holds your key presses or what is in a field.
 - **A hand-back, an ask that lapsed, and the start or the end of a watch each start a turn,** as in
   v1. Their messages show as `computer`. Your taking over starts none. It shows as `events`, and the
   assistant reads it with its next message.
@@ -617,8 +621,10 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
   while Chromium is open. It closes the browser first, so its sign-ins reach the disk, and then
   kills the display, because Xvfb never ends on a hangup. A browser that takes more than 5 seconds
   to close is killed too.
-- **An act that doesn't stop.** Acts run one at a time. When one still runs 10 seconds after nixie
-  gave it up, the guest ends, and the next connection starts a new one.
+- **An act that doesn't stop.** Acts run one at a time. After nixie gives one up, the guest waits 3
+  seconds at most for a page to load or to be read. A press or typing under way keeps its turn until
+  it has ended, so none lands after a take-over. When an act still runs 10 seconds after nixie gave
+  it up, the guest ends, and the next connection starts a new one.
 - **A move.** nixie ends the old desktop's guest before it copies the profile, so the browser writes
   its sign-ins down and changes nothing during the copy.
 - **One nixie.** Each connection names the nixie that opened it. A guest that an earlier nixie

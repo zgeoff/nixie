@@ -1130,7 +1130,7 @@ test('it opens no page that never yields, and closes its tab once the ask is giv
 
 test('it ends a click on a page that never yields once the ask is given up', async () => {
   const ctx = await setupTest({
-    '/loop': '<button onclick="for (;;) {}">Loop</button>',
+    '/loop': '<button onclick="setTimeout(() => { for (;;) {} }, 50)">Loop</button>',
   });
 
   const page = await ctx.open('/loop');
@@ -1141,6 +1141,82 @@ test('it ends a click on a page that never yields once the ask is given up', asy
   );
 
   expect(reply).toStrictEqual({ kind: 'stopped', reason: 'failed', mayHaveActed: true });
+});
+
+test.each([
+  {
+    act: 'click',
+    markup: '<button onmousedown="stall()" onclick="tell(\'/landed\')">Go</button>',
+    ask: { kind: 'click', withPicture: false },
+  },
+  {
+    act: 'press of Enter',
+    markup: '<input aria-label="Go" onfocus="stall()" onkeydown="tell(\'/landed\')">',
+    ask: { kind: 'fill', value: 'moss', isSubmitted: true, withPicture: false },
+  },
+  {
+    act: 'download',
+    markup:
+      '<button onmousedown="stall()" onclick="tell(\'/landed\'); location.href = \'/report.txt\'">Go</button>',
+    ask: { kind: 'download', maxBytes: 100 },
+  },
+] as const)(
+  'it answers a $act that was given up under way only once it has landed',
+  async (row) => {
+    const abort = new AbortController();
+
+    const ctx = await setupTest({
+      '/stalls': `${row.markup}<script>
+        const tell = (path) => { const call = new XMLHttpRequest(); call.open('POST', path, false); call.send(); };
+        const stall = () => { tell('/begun'); const from = Date.now(); while (Date.now() - from < 4000); };
+      </script>`,
+      '/begun': () => {
+        abort.abort();
+
+        return new Response('');
+      },
+      '/landed': '',
+    });
+
+    const page = await ctx.open('/stalls');
+    const reply = await ctx.answer({ ...buildControlAsk(page, 'Go'), ...row.ask }, abort.signal);
+
+    expect({ reply, arrived: ctx.site.readLines() }).toMatchObject({
+      reply: { kind: 'stopped', reason: 'failed', mayHaveActed: true },
+      arrived: expect.arrayContaining(['POST shop.example/landed']),
+    });
+  },
+);
+
+test('it presses nothing once the page yields again after an ask that was given up before the press', async () => {
+  const abort = new AbortController();
+
+  const ctx = await setupTest({
+    '/stalls': '<button onclick="fetch(\'/landed\')">Go</button>',
+    '/landed': '',
+  });
+
+  const page = await ctx.open('/stalls');
+
+  const tab = ctx.state.tabs.get('t1')?.page;
+
+  await tab?.evaluate(
+    'setTimeout(() => { const from = Date.now(); while (Date.now() - from < 4000); })',
+  );
+
+  setTimeout(() => {
+    abort.abort();
+  }, 200);
+
+  const reply = await ctx.answer({ kind: 'click', ...buildControlAsk(page, 'Go') }, abort.signal);
+
+  // answers once the page yields
+  await tab?.evaluate('new Promise((resolve) => { setTimeout(resolve, 500); })');
+
+  expect({ reply, arrived: ctx.site.readLines() }).toMatchObject({
+    reply: { kind: 'stopped', reason: 'failed' },
+    arrived: ['GET shop.example/stalls'],
+  });
 });
 
 test('it presses nothing for an ask that was given up', async () => {

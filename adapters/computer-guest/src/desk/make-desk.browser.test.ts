@@ -162,7 +162,7 @@ test('it hands back each site once, with the tabs and the text of the page in fr
   const ctx = await setupTest();
 
   await ctx.open('/');
-  await ctx.ask({ kind: 'take-over' });
+  await ctx.ask({ kind: 'take-over', isGoingOn: false });
 
   const other = `https://shed.example:${String(ctx.site.port)}`;
 
@@ -186,7 +186,7 @@ test('it leaves out of a hand-back the words that a person can edit', async () =
   const ctx = await setupTest();
 
   await ctx.open('/notes');
-  await ctx.ask({ kind: 'take-over' });
+  await ctx.ask({ kind: 'take-over', isGoingOn: false });
   await ctx.listPages()[0]?.fill('[contenteditable]', 'my own words');
 
   const reply = await ctx.ask({ kind: 'hand-back' });
@@ -198,7 +198,7 @@ test('it says at a hand-back that the browser ended meanwhile', async () => {
   const ctx = await setupTest();
 
   await ctx.open('/');
-  await ctx.ask({ kind: 'take-over' });
+  await ctx.ask({ kind: 'take-over', isGoingOn: false });
   await ctx.listPages()[0]?.context().close();
 
   const reply = await ctx.ask({ kind: 'hand-back' });

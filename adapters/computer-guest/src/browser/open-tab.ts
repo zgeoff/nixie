@@ -36,7 +36,7 @@ export async function openTab(
   const tab = await createTab(state, page);
 
   const reply = await settleByAbort(
-    goTab(tab, { address, withPicture: request.withPicture }),
+    () => goTab(tab, { address, withPicture: request.withPicture }),
     signal,
     buildStop('failed'),
   );

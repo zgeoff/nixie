@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { openUserPage } from '../test-utils/open-user-page.ts';
 import { startComputerHost } from '../test-utils/start-computer-host.ts';
 
 test('it tells the assistant that the user watches and then that nobody does, once each, and starts a turn', async () => {
@@ -59,6 +61,123 @@ test('it says nothing of a page that loaded again', async () => {
   const heard = await ctx.readHeard();
 
   expect(heard).toHaveLength(1);
+});
+
+test('it says nothing while a page that loads again has asked for the live view and not opened it', async () => {
+  const ctx = await startComputerHost();
+  const page = await ctx.openPage();
+
+  await ctx.runWorker('computer.tell-watching');
+
+  page.close();
+
+  const watched = await ctx.user.act('computer.watch', {});
+
+  invariant(watched.kind === 'done', 'the live view opens');
+
+  await ctx.runWorker('computer.tell-watching');
+
+  await openUserPage(ctx.computer.watch, watched.value);
+
+  await ctx.runWorker('computer.tell-watching');
+
+  const heard = await ctx.readHeard();
+
+  expect(heard).toMatchObject([{ value: { isWatched: true } }]);
+});
+
+test('it says nothing while the desktop connects for a page that loaded again', async () => {
+  const ctx = await startComputerHost();
+  const page = await ctx.openPage();
+
+  await ctx.runWorker('computer.tell-watching');
+
+  page.close();
+
+  const watched = await ctx.user.act('computer.watch', {});
+
+  invariant(watched.kind === 'done', 'the live view opens');
+
+  const opened = openUserPage(ctx.computer.watch, watched.value);
+
+  await ctx.runWorker('computer.tell-watching');
+
+  await opened;
+
+  await ctx.runWorker('computer.tell-watching');
+
+  const heard = await ctx.readHeard();
+
+  expect(heard).toMatchObject([{ value: { isWatched: true } }]);
+});
+
+test('it tells that nobody watches a minute after a page asked for the live view and never opened it', async () => {
+  const ctx = await startComputerHost();
+  const page = await ctx.openPage();
+
+  await ctx.runWorker('computer.tell-watching');
+
+  page.close();
+
+  await ctx.user.act('computer.watch', {});
+
+  ctx.clock.advance(60_000);
+
+  await ctx.runWorker('computer.tell-watching');
+
+  const early = await ctx.readHeard();
+
+  ctx.clock.advance(1);
+
+  await ctx.runWorker('computer.tell-watching');
+
+  const late = await ctx.readHeard();
+
+  expect(early).toMatchObject([{ value: { isWatched: true } }]);
+  expect(late).toMatchObject([{ value: { isWatched: true } }, { value: { isWatched: false } }]);
+});
+
+test('it tells that nobody watches once the page that loaded again closes before it shows the desktop', async () => {
+  const ctx = await startComputerHost();
+  const page = await ctx.openPage();
+
+  await ctx.runWorker('computer.tell-watching');
+
+  page.close();
+
+  const watched = await ctx.user.act('computer.watch', {});
+
+  invariant(watched.kind === 'done', 'the live view opens');
+
+  const handlers = ctx.computer.watch.open(watched.value, {
+    sessionID: 'laptop',
+    send: () => true,
+    readWaitingBytes: () => 0,
+    close: () => {},
+  });
+
+  handlers.closed();
+
+  await ctx.runWorker('computer.tell-watching');
+
+  const heard = await ctx.readHeard();
+
+  expect(heard).toMatchObject([{ value: { isWatched: true } }, { value: { isWatched: false } }]);
+});
+
+test('it says nothing of a page that asked for the live view and never opened it', async () => {
+  const ctx = await startComputerHost();
+
+  await ctx.user.act('computer.watch', {});
+  await ctx.runWorker('computer.tell-watching');
+
+  ctx.clock.advance(60_001);
+
+  await ctx.runWorker('computer.tell-watching');
+
+  const heard = await ctx.readHeard();
+
+  expect(heard).toBeEmpty();
 });
 
 test('it says nothing of a page that tries again while the desktop moves', async () => {

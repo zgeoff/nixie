@@ -97,7 +97,7 @@ export function makeDesk(options: DeskOptions): Desk {
         { kind: 'screen-scroll' },
         (act) => answerScreen(act, context.signal),
       )
-      .with({ kind: 'take-over' }, () => hold.begin())
+      .with({ kind: 'take-over' }, (taken) => hold.begin(taken.isGoingOn))
       .with({ kind: 'hand-back' }, () => hold.end())
       .with({ kind: 'clear-sites' }, async (clear): Promise<TabReply> => {
         const state = await keeper.open();

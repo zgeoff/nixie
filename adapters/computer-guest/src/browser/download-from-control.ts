@@ -9,6 +9,8 @@ import type { TabReply } from './build-stop.ts';
 import { buildStop } from './build-stop.ts';
 import { ACTION_LIMIT_MS } from './constants.ts';
 import type { FoundControl } from './read-control.ts';
+import { runInput } from './run-input.ts';
+import type { RunAct } from './settle-by-abort.ts';
 import type { BrowserState, Tab } from './types.ts';
 import type { DownloadSize } from './watch-download-size.ts';
 import { watchDownloadSize } from './watch-download-size.ts';
@@ -25,6 +27,7 @@ export interface DownloadContext {
   readonly state: Pick<BrowserState, 'account'>;
   readonly writeDownload: WriteDownload;
   readonly signal: AbortSignal;
+  readonly runAct: RunAct;
 }
 
 // for the press and the whole file, so that the asks behind this one get their turn
@@ -42,10 +45,6 @@ export async function downloadFromControl(
     return stopChanged(tab);
   }
 
-  if (context.signal.aborted) {
-    return buildStop('failed');
-  }
-
   const signal = AbortSignal.any([context.signal, AbortSignal.timeout(WHOLE_LIMIT_MS)]);
 
   const size = await watchDownloadSize(tab, found.frame, ask.maxBytes);
@@ -55,6 +54,7 @@ export async function downloadFromControl(
       maxBytes: ask.maxBytes,
       account: context.state.account,
       writeDownload: context.writeDownload,
+      runAct: context.runAct,
       signal,
       size,
     });
@@ -68,6 +68,7 @@ interface DownloadRun {
   readonly account: TerminalAccount;
   readonly writeDownload: WriteDownload;
   readonly signal: AbortSignal;
+  readonly runAct: RunAct;
   readonly size: DownloadSize;
 }
 
@@ -78,14 +79,16 @@ async function runDownload(tab: Tab, found: FoundControl, run: DownloadRun): Pro
 
   const waiting = toSettledResult(tab.page.waitForEvent('download', { timeout: DOWNLOAD_WAIT_MS }));
 
-  // a press can wait for the site's answer, so it ends together with the ask
-  const pressed = await Promise.race([
-    toSettledResult(startDownload(found)),
-    awaitAbort(run.signal),
-  ]);
+  const pressed = await toSettledResult(
+    run.runAct(() => runInput(found.frame, () => startDownload(found))),
+  );
 
-  if (pressed === 'aborted' || pressed.status === 'rejected') {
+  if (pressed.status === 'rejected') {
     return buildStop('failed', { mayHaveActed: true });
+  }
+
+  if (pressed.value === 'given-up') {
+    return buildStop('failed');
   }
 
   const started = await Promise.race([waiting, awaitAbort(run.signal)]);
@@ -107,7 +110,8 @@ async function runDownload(tab: Tab, found: FoundControl, run: DownloadRun): Pro
 // stands in no document, saves its file in its place.
 async function startDownload(found: FoundControl): Promise<void> {
   if (!found.facts.isPlainLink) {
-    await found.element.click({ timeout: ACTION_LIMIT_MS });
+    // oxlint-disable-next-line typescript/no-deprecated -- a click still waits for the site's answer, until Playwright drops the option
+    await found.element.click({ timeout: ACTION_LIMIT_MS, noWaitAfter: true });
 
     return;
   }
@@ -168,7 +172,13 @@ async function keepDownload(tab: Tab, download: Download, run: DownloadRun): Pro
       return buildStop(reason, { mayHaveActed: true });
     }
 
-    const written = await run.writeDownload(buildDownloadName(download.suggestedFilename()), bytes);
+    const written = await run.runAct(() =>
+      run.writeDownload(buildDownloadName(download.suggestedFilename()), bytes),
+    );
+
+    if (written === 'given-up') {
+      return buildStop('failed', { mayHaveActed: true });
+    }
 
     if (written.kind === 'failed') {
       return buildStop(written.reason, { mayHaveActed: true });
