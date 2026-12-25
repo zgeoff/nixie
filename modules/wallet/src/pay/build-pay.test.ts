@@ -1,0 +1,231 @@
+import { expect, test } from 'bun:test';
+import { waitForQuiet } from '@heynixie/kernel/test-utils';
+import invariant from 'tiny-invariant';
+import { buildCardField } from '../test-utils/create-fake-checkouts.ts';
+import { startWalletHost } from '../test-utils/start-wallet-host.ts';
+
+async function setupTest() {
+  const ctx = await startWalletHost();
+
+  await ctx.addCard();
+  await ctx.readRates();
+
+  return ctx;
+}
+
+test('it types the card, presses pay once, and keeps the purchase as paid', async () => {
+  const ctx = await setupTest();
+
+  ctx.checkouts.show({ viewID: 'vue_1', text: 'Thank you' });
+
+  const result = await ctx.pay({ repeats: 'yearly' });
+  const wallet = await ctx.readWallet();
+
+  expect({ result, typed: ctx.browser.typed, charges: ctx.countCharges(), wallet }).toMatchObject({
+    result: {
+      kind: 'done',
+      value: {
+        status: 'paid',
+        purchaseID: expect.any(String),
+        charged: '8.98 USD',
+        page: { text: 'Thank you' },
+      },
+    },
+    typed: [
+      { control: 'E1', value: '4242424242424242' },
+      { control: 'E2', value: '04/29' },
+      { control: 'E3', value: '737' },
+    ],
+    charges: 1,
+    wallet: {
+      purchases: [
+        {
+          shop: 'shop.example',
+          amount: '8.00 EUR',
+          charged: '8.98 USD',
+          status: 'paid',
+          item: 'one font licence',
+          allowedBy: 'rule',
+          repeats: 'yearly',
+        },
+      ],
+    },
+  });
+});
+
+test('it leaves no part of the card in the log, in a result or in a kept page', async () => {
+  const ctx = await setupTest();
+
+  ctx.checkouts.show({
+    viewID: 'vue_1',
+    text: 'Declined: {E1} {E2} {E3}',
+    landing: { hasCardField: true, hasMoved: false },
+  });
+
+  const result = await ctx.pay();
+  const words = await ctx.readWords();
+
+  const written = [JSON.stringify(result), ...ctx.keptPages, words].join('\n');
+
+  expect({
+    kept: ctx.keptPages,
+    hasNumber: written.includes('4242424242424242'),
+    hasCode: written.includes('Declined') && /\b737\b/u.test(written),
+  }).toStrictEqual({
+    kept: [expect.stringContaining('Declined')],
+    hasNumber: false,
+    hasCode: false,
+  });
+});
+
+test('it shows the shop, each payment frame, the total, the price and the card before you approve', async () => {
+  const ctx = await setupTest();
+
+  ctx.asks.add('wallet.pay');
+
+  ctx.checkouts.show({
+    viewID: 'vue_1',
+    fields: [
+      buildCardField({
+        control: 'E1',
+        role: 'card-number',
+        origin: 'https://pay.example',
+        depth: 1,
+      }),
+      buildCardField({
+        control: 'E2',
+        role: 'card-expiry',
+        origin: 'https://pay.example',
+        depth: 1,
+      }),
+      buildCardField({
+        control: 'E3',
+        role: 'card-code',
+        origin: 'https://code.example',
+        depth: 1,
+      }),
+    ],
+  });
+
+  await ctx.pay({ repeats: 'monthly' });
+
+  const [question] = await ctx.readQuestions();
+
+  invariant(question?.description.kind === 'drawn', 'a card waits');
+
+  expect(question.description.value).toStrictEqual({
+    sentence: 'Pay 8.00 EUR for one font licence at shop.example with garden club card',
+    approveLabel: 'Pay',
+    fields: [
+      { label: 'Shop', value: 'shop.example' },
+      { label: 'Payment frame', value: 'https://pay.example' },
+      { label: 'Payment frame', value: 'https://code.example' },
+      { label: 'Amount', value: '8.00 EUR' },
+      { label: 'Total on the page', value: '8.00 EUR' },
+      { label: 'Price in dollars', value: '8.98 USD' },
+      { label: 'Item', value: 'one font licence' },
+      { label: 'Card', value: 'garden club card' },
+      { label: 'Repeats', value: 'monthly' },
+    ],
+  });
+});
+
+test('it pays into the frames that you approved, and tells the browser that they are no bank’s check', async () => {
+  const ctx = await setupTest();
+
+  const frame = 'https://pay.example';
+
+  ctx.checkouts.show({
+    viewID: 'vue_1',
+    fields: [
+      buildCardField({ control: 'E1', role: 'card-number', origin: frame, depth: 1 }),
+      buildCardField({ control: 'E2', role: 'card-expiry', origin: frame, depth: 1 }),
+      buildCardField({ control: 'E3', role: 'card-code', origin: frame, depth: 1 }),
+    ],
+  });
+
+  const result = await ctx.pay();
+
+  expect({ result, asked: ctx.checkouts.landingAsks }).toMatchObject({
+    result: { kind: 'done', value: { status: 'paid' } },
+    asked: [[frame]],
+  });
+});
+
+test('it says that you approved a purchase whose card you answered', async () => {
+  const ctx = await setupTest();
+
+  ctx.asks.add('wallet.pay');
+  ctx.checkouts.show({ viewID: 'vue_1' });
+
+  await ctx.pay();
+  await ctx.approve();
+
+  const wallet = await ctx.readWallet();
+
+  expect(wallet.purchases).toMatchObject([{ status: 'paid', allowedBy: 'approval' }]);
+});
+
+test('it refuses once the card changed after you were asked', async () => {
+  const ctx = await setupTest();
+
+  const [entryID = ''] = ctx.held.keys();
+  const card = ctx.held.get(entryID);
+
+  invariant(card !== undefined, 'the card is held');
+
+  ctx.checkouts.show({ viewID: 'vue_1' });
+
+  // It changes once the call is queued, before its attempt reads it.
+  ctx.onQueued(() => {
+    ctx.held.set(entryID, { ...card, version: 2 });
+  });
+
+  const result = await ctx.pay();
+
+  expect({ result, charges: ctx.countCharges() }).toMatchObject({
+    result: { kind: 'refused', refusal: { kind: 'card-changed' } },
+    charges: 0,
+  });
+});
+
+test('it keeps a page whose total changed, types nothing and keeps no purchase', async () => {
+  const ctx = await setupTest();
+
+  ctx.checkouts.show({ viewID: 'vue_1', nowShows: '9.00 EUR', text: 'Pay 9.00 EUR' });
+
+  const result = await ctx.pay();
+  const wallet = await ctx.readWallet();
+
+  expect({
+    result,
+    typed: ctx.browser.typed,
+    kept: ctx.keptPages,
+    purchases: wallet.purchases,
+  }).toMatchObject({
+    result: { kind: 'refused', refusal: { kind: 'total-changed' } },
+    typed: [],
+    kept: ['<p>Pay 9.00 EUR</p>'],
+    purchases: [],
+  });
+});
+
+test('it refuses the second of two equal calls once the first one paid and the page moved on', async () => {
+  const ctx = await setupTest();
+
+  ctx.checkouts.show({
+    viewID: 'vue_1',
+    beforeSubmit: () => {
+      ctx.checkouts.close('vue_1');
+    },
+  });
+
+  const [one, two] = await Promise.all([ctx.pay(), ctx.pay()]);
+
+  await waitForQuiet();
+
+  expect({ kinds: [one.kind, two.kind].toSorted(), charges: ctx.countCharges() }).toStrictEqual({
+    kinds: ['done', 'refused'],
+    charges: 1,
+  });
+});

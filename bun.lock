@@ -1337,6 +1337,24 @@
         "@heynixie/storage": "workspace:*",
       },
     },
+    "modules/wallet": {
+      "name": "@heynixie/wallet",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/files": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/logger": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "tiny-invariant": "catalog:",
+      },
+    },
     "modules/working-line": {
       "name": "@heynixie/working-line",
       "version": "0.0.0",
@@ -1761,6 +1779,8 @@
     "@heynixie/verify": ["@heynixie/verify@workspace:verify"],
 
     "@heynixie/versions": ["@heynixie/versions@workspace:modules/versions"],
+
+    "@heynixie/wallet": ["@heynixie/wallet@workspace:modules/wallet"],
 
     "@heynixie/web": ["@heynixie/web@workspace:apps/web"],
 

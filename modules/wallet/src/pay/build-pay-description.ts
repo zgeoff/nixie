@@ -1,0 +1,59 @@
+import type { Description, DescriptionField } from '@heynixie/kernel';
+import { HOME_CURRENCY } from '../constants.ts';
+import { formatAmount } from '../money/format-amount.ts';
+import type { CheckoutTotal, CheckoutView, PurchaseRow } from '../types.ts';
+import type { PayInput } from './build-pay-input.ts';
+import type { PayTarget } from './pick-pay-target.ts';
+
+// The card that you approve. It never holds a part of the payment card.
+export function buildPayDescription<View extends CheckoutView>(
+  input: Pick<PayInput, 'amount' | 'item' | 'repeats' | 'submit' | 'viewID'>,
+  target: PayTarget<View>,
+): Description {
+  const view = target.view;
+  const charge = target.charge;
+  const declared = formatAmount(charge.amountMicros, input.amount.currency);
+  const point = view.controls.find((control) => control.control === input.submit)?.point ?? null;
+
+  const fields: readonly DescriptionField[] = [
+    { label: 'Shop', value: view.host },
+    ...target.fields.frames.map((frame) => ({ label: 'Payment frame', value: frame })),
+    { label: 'Amount', value: declared },
+    { label: 'Total on the page', value: formatTotal(view.total) },
+    {
+      label: 'Price in dollars',
+      value:
+        charge.chargedMicros === null
+          ? 'no exchange rate found'
+          : formatAmount(charge.chargedMicros, HOME_CURRENCY),
+    },
+    { label: 'Item', value: input.item },
+    { label: 'Card', value: target.card.label },
+    { label: 'Repeats', value: input.repeats ?? 'no' },
+    ...(target.repeat === null
+      ? []
+      : [{ label: 'Equal payment', value: formatRepeat(target.repeat) }]),
+    ...(view.picture === null
+      ? []
+      : [{ label: 'Page', file: view.picture, ...(point === null ? {} : { point }) }]),
+  ];
+
+  return {
+    sentence: `Pay ${declared} for ${input.item} at ${view.host} with ${target.card.label}`,
+    approveLabel: 'Pay',
+    fields,
+
+    // Another version of the card, or another view, needs a new answer.
+    basis: `${String(target.card.version)} ${input.viewID}`,
+  };
+}
+
+function formatTotal(total: CheckoutTotal | null): string {
+  return total === null ? 'no total found' : `${total.amount} ${total.currency ?? '$'}`;
+}
+
+function formatRepeat(repeat: PurchaseRow): string {
+  const at = new Date(repeat.purchased_at_ms).toISOString().slice(0, 16).replace('T', ' ');
+
+  return `${repeat.short_id ?? 'a purchase'} of ${at} UTC is still unconfirmed, so it may have charged the card`;
+}

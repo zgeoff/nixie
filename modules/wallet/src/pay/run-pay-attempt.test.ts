@@ -1,0 +1,106 @@
+import { expect, test } from 'bun:test';
+import { startWalletHost } from '../test-utils/start-wallet-host.ts';
+
+async function setupTest() {
+  const ctx = await startWalletHost();
+
+  await ctx.addCard();
+  await ctx.readRates();
+
+  return ctx;
+}
+
+test('it is unconfirmed, and keeps the page, when the fill stopped after it typed and before it pressed pay', async () => {
+  const ctx = await setupTest();
+
+  ctx.checkouts.show({
+    viewID: 'vue_1',
+    beforeSubmit: () => {
+      ctx.browser.changePage('vue_1', { shows: { E4: '80.00 EUR' } });
+    },
+  });
+
+  const result = await ctx.pay();
+
+  expect({ result, charges: ctx.countCharges(), kept: ctx.keptPages.length }).toMatchObject({
+    result: {
+      kind: 'done',
+      value: {
+        status: 'unconfirmed',
+        reason: expect.stringContaining('the page may have sent the card on its own'),
+      },
+    },
+    charges: 0,
+    kept: 1,
+  });
+});
+
+test('it is unconfirmed when nixie can’t read the page after pay was pressed', async () => {
+  const ctx = await setupTest();
+
+  ctx.checkouts.show({ viewID: 'vue_1', landing: null });
+
+  const result = await ctx.pay();
+
+  expect(result).toMatchObject({
+    kind: 'done',
+    value: {
+      status: 'unconfirmed',
+      reason: expect.stringContaining('could not read the page after that'),
+    },
+  });
+});
+
+test('it is unconfirmed when the browser fails after it got the card', async () => {
+  const ctx = await setupTest();
+
+  ctx.checkouts.show({ viewID: 'vue_1', failure: 'the guest went away' });
+
+  const result = await ctx.pay();
+
+  expect(result).toMatchObject({
+    kind: 'done',
+    value: {
+      status: 'unconfirmed',
+      reason: expect.stringContaining('The computer stopped answering during the payment'),
+    },
+  });
+});
+
+test('it is unconfirmed when the bank’s check was still open, and says to look at the bank', async () => {
+  const ctx = await setupTest();
+
+  ctx.checkouts.show({ viewID: 'vue_1', landing: { bankCheck: 'timeout' } });
+
+  const result = await ctx.pay();
+  const wallet = await ctx.readWallet();
+
+  expect({ result, purchases: wallet.purchases, cards: wallet.cards }).toMatchObject({
+    result: {
+      kind: 'done',
+      value: {
+        status: 'unconfirmed',
+        reason: expect.stringContaining("Ask marlow to look at the bank's app."),
+      },
+    },
+    purchases: [{ status: 'unconfirmed' }],
+
+    // It counts until you mark it.
+    cards: [{ spent: '8.98 USD' }],
+  });
+});
+
+test('it refuses, and keeps no purchase, when a control went before anything was typed', async () => {
+  const ctx = await setupTest();
+
+  ctx.checkouts.show({ viewID: 'vue_1', missing: ['E3'] });
+
+  const result = await ctx.pay();
+  const wallet = await ctx.readWallet();
+
+  expect({ result, typed: ctx.browser.typed, purchases: wallet.purchases }).toMatchObject({
+    result: { kind: 'refused', refusal: { kind: 'page-changed' } },
+    typed: [],
+    purchases: [],
+  });
+});
