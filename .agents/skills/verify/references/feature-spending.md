@@ -8,13 +8,13 @@ tool or a model because of its cost.
 - paid tools: each with what it cost today, this week and this month. "Show the charges" opens each
   charge of the day, the week or the month. A search that the service didn't bill shows as given
   back.
-- an unknown price: a charge that nixie knows no price for says so, and the total reads "at least".
-  Can't be driven: each paid tool of the test build knows its price.
+- an unknown price: a charge that nixie knows no price for shows as an unknown price, and the total
+  reads "at least". Can't be driven: nixie knows the price of each paid tool in the test build.
 - models: what each model cost today and this month, by provider. A total reads "at least" when
   nixie can't tell what one of its requests cost.
-- a second currency: each figure also shows about how much it is in the currency that the
-  `NIXIE_DISPLAY_CURRENCY` setting names, with the date of the rate. Can't be driven: the test build
-  sets no second currency.
+- a second currency: each figure also shows about how much it is in the currency set in
+  `NIXIE_DISPLAY_CURRENCY`, with the date of the rate. Can't be driven: the test build sets no
+  second currency.
 - on the host: `nixie spending` prints the same as one JSON line, and `--charges <tool>` prints the
   charges of a tool.
 
