@@ -189,6 +189,13 @@ test.each<[string, JsonObject]>([
   ['is anything but itself', { not: { $ref: '#' } }],
   ['is itself, the older way', { allOf: [{ $recursiveRef: '#' }] }],
   [
+    'has a part with an address of its own that is itself',
+    {
+      $defs: { bed: { $id: 'bed', $recursiveAnchor: true, $recursiveRef: '#' } },
+      properties: { row: { $ref: 'bed' } },
+    },
+  ],
+  [
     'has two parts that are each other',
     { $defs: { row: { anyOf: [{ $ref: '#/$defs/bed' }] }, bed: { $ref: '#/$defs/row' } } },
   ],
@@ -200,6 +207,18 @@ test.each<[string, JsonObject]>([
   ['takes null for no type', { nullable: true }],
 ])('it returns null for a form that %s', (_name, form) => {
   expect(buildFormChecker(form)).toBeNull();
+});
+
+test.each([
+  [50, false],
+  [51, true],
+])('it returns null for more than 50 parts with an address of their own: %d', (count, isNull) => {
+  const form = Array.from({ length: count }).reduce<JsonObject>(
+    (inner, _, index) => ({ $id: `bed${index}`, items: inner }),
+    {},
+  );
+
+  expect(buildFormChecker(form) === null).toBe(isNull);
 });
 
 test('it returns null for a form whose parts double the work at each step', () => {

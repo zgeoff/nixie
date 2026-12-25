@@ -18,7 +18,7 @@ export function findFormPart(form: JsonObject, ref: string): JsonValue | undefin
       return undefined;
     }
 
-    const next: JsonValue | undefined = new Map<string, JsonValue>(Object.entries(part)).get(name);
+    const next: JsonValue | undefined = isList(part) ? part[Number(name)] : part[name];
 
     if (next === undefined) {
       return undefined;
@@ -36,4 +36,8 @@ function decodeStep(step: string): string {
   } catch {
     return step;
   }
+}
+
+function isList(value: JsonValue): value is readonly JsonValue[] {
+  return Array.isArray(value);
 }

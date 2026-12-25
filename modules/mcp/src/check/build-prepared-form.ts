@@ -18,6 +18,9 @@ export interface PreparedForm {
   readonly nodes: readonly Schema[];
 }
 
+// cfworker walks a part with an address of its own once for each such part around it.
+const MAX_ADDRESSES = 50;
+
 // Copies a form into what cfworker checks as a caller expects, sharing no node with it, so a second
 // copy never meets the addresses that the first left on its nodes. It throws on a form that can't
 // work. The values of the keywords are already known to be of their types.
@@ -25,8 +28,13 @@ export function buildPreparedForm(form: JsonObject): PreparedForm {
   installStringFormats();
 
   const nodes: Schema[] = [];
+  const schema = prepareNode(form, nodes);
 
-  return { schema: prepareNode(form, nodes), nodes };
+  if (nodes.filter((node) => node.$id !== undefined).length > MAX_ADDRESSES) {
+    throw new Error(`A form can have ${MAX_ADDRESSES} parts with an address at most`);
+  }
+
+  return { schema, nodes };
 }
 
 function prepareNode(node: object, nodes: Schema[]): Schema {
@@ -48,7 +56,8 @@ function prepareNode(node: object, nodes: Schema[]): Schema {
     throw new Error('"nullable" cannot be used without "type"');
   }
 
-  // cfworker reads neither dynamic keyword, and with one form they mean what the plain ones do.
+  // cfworker reads neither dynamic keyword. They mean what the plain ones do, unless two parts of the
+  // form share one dynamic name, and the server then checks the rest itself.
   if (typeof anchor === 'string') {
     prepared.$anchor = anchor;
   }

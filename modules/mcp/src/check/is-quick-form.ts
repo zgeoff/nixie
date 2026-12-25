@@ -56,7 +56,7 @@ function collectPartsForSameValue(node: Schema, form: FormNodes): readonly (Sche
 
   return [
     target,
-    node['$recursiveRef'] === undefined ? undefined : form.root,
+    ...(node.$recursiveRef === undefined ? [] : collectRecursiveTargets(form)),
     ...(node.allOf ?? []),
     ...(node.anyOf ?? []),
     ...(node.oneOf ?? []),
@@ -67,4 +67,14 @@ function collectPartsForSameValue(node: Schema, form: FormNodes): readonly (Sche
     ...Object.values(node.dependentSchemas ?? {}),
     ...dependent,
   ].filter((part) => part !== undefined);
+}
+
+// The way to the reference decides which part with an anchor it leads to, so each one counts, beside
+// the form and each part with an address of its own.
+function collectRecursiveTargets(form: FormNodes): readonly Schema[] {
+  const named = form.nodes.filter(
+    (node) => node.$recursiveAnchor === true || node.$id !== undefined,
+  );
+
+  return [...new Set([form.root, ...named])];
 }

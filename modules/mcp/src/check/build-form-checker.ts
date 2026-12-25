@@ -22,7 +22,8 @@ export interface FormChecker {
   // It stops at the first fault.
   readonly isFitting: (value: JsonValue) => boolean;
 
-  // Each fault of the value. The words hold no key and no value that only the value holds.
+  // Each fault of the value. It repeats no text of the value, and no key that only the value names,
+  // other than a number.
   readonly collectFaults: (value: JsonValue) => readonly FormFault[];
 }
 
