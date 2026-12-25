@@ -74,16 +74,13 @@ export function makeDesk(options: DeskOptions): Desk {
 
     const answer = makeBrowserAnswerer({ state, writeDownload: options.shell.writeDownload });
 
-    return await answer(ask, signal);
+    return answer(ask, signal);
   };
 
-  const answerOnTab = async (
-    id: string,
-    answer: (tab: Tab) => Promise<TabReply>,
-  ): Promise<TabReply> => {
+  const answerOnTab = (id: string, answer: (tab: Tab) => Promise<TabReply>): Promise<TabReply> => {
     const tab = keeper.getCurrent()?.tabs.get(id);
 
-    return tab === undefined ? buildStop('gone') : await answer(tab);
+    return tab === undefined ? Promise.resolve(buildStop('gone')) : answer(tab);
   };
 
   const answerAsk = (ask: GuestAsk, context: AskContext): Promise<TabReply> =>
@@ -137,7 +134,7 @@ export function makeDesk(options: DeskOptions): Desk {
     answer: async (ask, context) => {
       const reply = await answerAsk(ask, context);
 
-      return await addFront(ask, reply, screen);
+      return addFront(ask, reply, screen);
     },
     openScreen: options.connectScreen,
     stop: keeper.stop,

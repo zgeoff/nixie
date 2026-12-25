@@ -49,6 +49,11 @@ export async function readSnapshot(page: Page, firstNew: number): Promise<PageSn
   return { frames, snapshots, nextControl: next };
 }
 
+// An element, as far as a note on it needs.
+interface Marked {
+  readonly setAttribute: (name: string, value: string) => void;
+}
+
 // Notes on the element that embeds a frame which frame it is, because the page inside it can't say.
 async function writeFrameIndex(frame: Frame, index: number): Promise<void> {
   if (frame.parentFrame() === null) {
@@ -59,10 +64,8 @@ async function writeFrameIndex(frame: Frame, index: number): Promise<void> {
     const element = await frame.frameElement();
 
     await element.evaluate(
-      (embedding, [name, value]) => {
-        if ('setAttribute' in embedding && typeof embedding.setAttribute === 'function') {
-          embedding.setAttribute(name, value);
-        }
+      (embedding: Marked, [name, value]) => {
+        embedding.setAttribute(name, value);
       },
       [FRAME_ATTRIBUTE, String(index)] as const,
     );

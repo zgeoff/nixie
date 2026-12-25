@@ -163,6 +163,7 @@
       },
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
       },
     },
     "adapters/store-sqlite": {

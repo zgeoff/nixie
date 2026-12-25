@@ -22,7 +22,9 @@ for (const port of [8902, 8903]) {
     if (port === 8903 && request.method === 'POST' && url.pathname === '/scan') {
       const chunks: Buffer[] = [];
 
-      request.on('data', (chunk: Buffer) => chunks.push(chunk));
+      request.on('data', (chunk: Buffer) => {
+        chunks.push(chunk);
+      });
 
       request.on('end', () => {
         scanned.push(Buffer.concat(chunks).toString('utf8'));

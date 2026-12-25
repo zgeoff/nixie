@@ -44,6 +44,10 @@ export async function startProxySocket(options: ProxySocketOptions): Promise<Ser
 }
 
 function joinEnds(one: Socket, other: Socket): void {
-  one.on('error', () => other.destroy());
-  one.on('close', () => other.destroy());
+  const stopOther = () => {
+    other.destroy();
+  };
+
+  one.on('error', stopOther);
+  one.on('close', stopOther);
 }

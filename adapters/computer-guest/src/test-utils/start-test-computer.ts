@@ -72,8 +72,8 @@ export async function startTestComputer(): Promise<TestComputer> {
       });
 
       const client = createWireClient((bytes) => {
-        bridge.stdin.write(bytes);
-        bridge.stdin.flush();
+        void bridge.stdin.write(bytes);
+        void bridge.stdin.flush();
       });
 
       ignoreRejection(readOutput(bridge.stdout, client), 'the test reads what came before the end');
@@ -83,7 +83,7 @@ export async function startTestComputer(): Promise<TestComputer> {
         close: async () => {
           await bridge.stdin.end();
 
-          return await bridge.exited;
+          return bridge.exited;
         },
       };
     },

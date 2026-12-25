@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
+import invariant from 'tiny-invariant';
 import { createCapsolver } from './create-capsolver.ts';
 
 interface Sent {
@@ -19,10 +20,12 @@ function setupTest(replies: readonly unknown[]) {
   const context = {
     signal: abort.signal,
     network: {
-      fetch: (url: string, init: RequestInit = {}) => {
+      fetch: (url: string, init: { readonly body?: unknown } = {}) => {
+        invariant(typeof init.body === 'string', 'the request holds JSON');
+
         const [reply] = waiting.length > 1 ? waiting.splice(0, 1) : waiting;
 
-        sent.push({ url, body: JSON.parse(String(init.body)) });
+        sent.push({ url, body: JSON.parse(init.body) });
 
         const text = typeof reply === 'string' ? reply : JSON.stringify(reply);
 

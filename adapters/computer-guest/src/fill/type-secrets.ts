@@ -112,10 +112,10 @@ async function runFill(tab: Tab, ask: FillAsk, run: FillRun): Promise<FillStop> 
     return { kind: 'site' };
   }
 
-  const check = async (withTexts: boolean): Promise<FillStop> =>
+  const check = (withTexts: boolean): Promise<FillStop> =>
     run.signal.aborted || tab.documents !== documents
-      ? { kind: 'changed' }
-      : await readChange(plan, withTexts);
+      ? Promise.resolve({ kind: 'changed' })
+      : readChange(plan, withTexts);
 
   const before = await check(true);
 
@@ -197,7 +197,7 @@ async function readPlan(tab: Tab, ask: FillAsk): Promise<PlanReading> {
 
     return placed === null
       ? null
-      : await readGuardedControl({ control, frame: placed.frame, element: placed.element });
+      : readGuardedControl({ control, frame: placed.frame, element: placed.element });
   };
 
   const plain = await readEach(

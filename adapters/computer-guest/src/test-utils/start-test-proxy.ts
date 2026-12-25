@@ -138,8 +138,13 @@ function readNoRule(): null {
 }
 
 function joinEnds(one: Socket, other: Socket): void {
-  one.on('error', () => other.destroy());
-  other.on('error', () => one.destroy());
-  one.on('close', () => other.destroy());
-  other.on('close', () => one.destroy());
+  const stop = () => {
+    one.destroy();
+    other.destroy();
+  };
+
+  one.on('error', stop);
+  other.on('error', stop);
+  one.on('close', stop);
+  other.on('close', stop);
 }

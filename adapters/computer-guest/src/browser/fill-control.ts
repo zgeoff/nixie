@@ -17,6 +17,11 @@ export async function fillControl(element: ElementHandle, ask: FillAsk): Promise
   }
 }
 
+// An option of a list, as far as its words go.
+interface Labelled {
+  readonly label: string;
+}
+
 // Picks an option of a list by the words it shows, or by its own value when no words match.
 async function writeChoice(element: ElementHandle, value: string): Promise<void> {
   const isList = await element.evaluate((held) => 'options' in held);
@@ -27,8 +32,8 @@ async function writeChoice(element: ElementHandle, value: string): Promise<void>
     return;
   }
 
-  const labels = await element.$$eval('option', (options) =>
-    options.map((option) => ('label' in option ? String(option.label).trim() : '')),
+  const labels = await element.$$eval('option', (options: readonly Labelled[]) =>
+    options.map((option) => option.label.trim()),
   );
 
   const choice = labels.includes(value.trim()) ? { label: value.trim() } : { value };

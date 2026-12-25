@@ -46,7 +46,8 @@ export async function startTestFill(options: TestBrowserOptions): Promise<TestFi
     ...browser,
     found,
     news,
-    runScript: async (script) => await browser.state.tabs.get('t1')?.page.evaluate(script),
+    runScript: (script) =>
+      browser.state.tabs.get('t1')?.page.evaluate(script) ?? Promise.resolve(undefined),
     fill: (page, fill) => {
       const tab = browser.state.tabs.get(page.tab);
 

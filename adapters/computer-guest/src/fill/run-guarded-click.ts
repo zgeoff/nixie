@@ -67,6 +67,7 @@ export async function runGuardedClick(click: GuardedClick): Promise<ClickOutcome
   });
 
   const pressed = await toSettledResult(
+    // oxlint-disable-next-line typescript/no-deprecated -- a click still waits for the page it leads to, until Playwright drops the option
     click.submit.element.click({ timeout: CLICK_LIMIT_MS, noWaitAfter: true }),
   );
 

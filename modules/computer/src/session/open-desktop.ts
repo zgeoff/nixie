@@ -155,12 +155,12 @@ export async function openWithLast(
   return 'none';
 }
 
-export async function openWithAction(
+export function openWithAction(
   plan: DesktopPlan,
   action: ActionID,
   signal?: AbortSignal,
 ): Promise<OpenSandbox | null> {
-  return await requireSandboxes(plan).open(DESKTOP_KEY, {
+  return requireSandboxes(plan).open(DESKTOP_KEY, {
     action,
     whenMoving: 'refuse',
     ...(signal === undefined ? {} : { signal }),

@@ -58,7 +58,7 @@ const CARD_STOPS: ReadonlySet<BrowserAsk['kind']> = new Set([
 export function makeBrowserAnswerer(options: BrowserAnswererOptions): AnswerBrowserAsk {
   return async (ask, signal) => {
     if (ask.kind === 'open') {
-      return await openTab(options.state, ask);
+      return openTab(options.state, ask);
     }
 
     const tab = options.state.tabs.get(ask.tab);
@@ -71,7 +71,7 @@ export function makeBrowserAnswerer(options: BrowserAnswererOptions): AnswerBrow
 
     return isCardHeld && CARD_STOPS.has(ask.kind)
       ? buildStop('card-held')
-      : await answerTab(tab, ask, { ...options, signal });
+      : answerTab(tab, ask, { ...options, signal });
   };
 }
 

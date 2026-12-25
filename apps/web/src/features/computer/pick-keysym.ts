@@ -38,13 +38,11 @@ export function pickKeysym(key: string): number | null {
     return FIRST_FUNCTION_KEY + Number(functionKey.groups?.['number']) - 1;
   }
 
-  const [character, ...rest] = [...key];
+  const codePoint = key.codePointAt(0);
 
-  if (character === undefined || rest.length > 0) {
+  if (codePoint === undefined || key !== String.fromCodePoint(codePoint)) {
     return null;
   }
-
-  const codePoint = character.codePointAt(0) ?? 0;
 
   if (codePoint < 0x20 || (codePoint >= 0x7f && codePoint < 0xa0)) {
     return null;
