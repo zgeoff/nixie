@@ -91,8 +91,14 @@ interface GoogleChange<Input extends ChangeInput, Output, Plan, Sent> {
   readonly sentence: string;
   readonly attempt: (plan: Plan, line: ChangeLine) => Promise<Sent>;
 
+  // How long a request may hear nothing, and how long Google has to show the change before nixie looks for
+  // it: REQUEST_LIMIT_MS and SETTLES_WITHIN_MS when left out.
+  readonly timeLimitMs?: number;
+  readonly settlesWithinMs?: number;
+
   // What an attempt whose answer was lost left at Google, or null when it shows nothing. It only reads.
-  readonly readLanded: (plan: Plan, line: LookLine) => Promise<Sent | null>;
+  // ask: no look can tell, so you are asked at once.
+  readonly readLanded: 'ask' | ((plan: Plan, line: LookLine) => Promise<Sent | null>);
   readonly record: (
     tx: WriteTx<GoogleScope>,
     asked: RecordedChange<Plan>,
@@ -115,6 +121,8 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
   deps: ServiceDeps,
   spec: GoogleChange<Input, Output, Plan, Sent>,
 ): Operation<GoogleScope, Input, Output, ChangeRefusal, undefined, ChangeIntent<Plan>, Sent> {
+  const readLanded = spec.readLanded;
+
   const readPlan = async (
     tx: Parameters<typeof readSettled>[0],
     input: Input,
@@ -230,8 +238,8 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
 
       // Google emails people about a repeat too, so nixie looks before it writes again.
       retry: { kind: 'never' },
-      timeLimitMs: REQUEST_LIMIT_MS,
-      settlesWithinMs: SETTLES_WITHIN_MS,
+      timeLimitMs: spec.timeLimitMs ?? REQUEST_LIMIT_MS,
+      settlesWithinMs: spec.settlesWithinMs ?? SETTLES_WITHIN_MS,
       tries: () => TRIES,
       waitMs: WAIT_MS,
       whenUnknown: 'ask',
@@ -249,21 +257,25 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
           throw toChangeError(error, intent.accountID, deps.ownerName);
         }
       },
-      probe: async (intent, context): Promise<ProbeResult<Sent>> => {
-        if (context.isRestored) {
-          return { kind: 'unknown' };
-        }
+      ...(readLanded === 'ask'
+        ? {}
+        : {
+            probe: async (intent, context): Promise<ProbeResult<Sent>> => {
+              if (context.isRestored) {
+                return { kind: 'unknown' };
+              }
 
-        const line = await openLine(intent, context);
-        const landed = await spec.readLanded(intent.plan, line);
+              const line = await openLine(intent, context);
+              const landed = await readLanded(intent.plan, line);
 
-        if (landed !== null) {
-          return { kind: 'landed', sent: landed };
-        }
+              if (landed !== null) {
+                return { kind: 'landed', sent: landed };
+              }
 
-        // An email may be out although the change doesn't show, so only you can say.
-        return { kind: intent.isEmailing ? 'unknown' : 'missing' };
-      },
+              // An email may be out although the change doesn't show, so only you can say.
+              return { kind: intent.isEmailing ? 'unknown' : 'missing' };
+            },
+          }),
       record: async (tx, intent, outcome) => {
         const sent = outcome.kind === 'done' ? outcome.sent : null;
 

@@ -8,6 +8,8 @@ import { buildFailure } from './build-failure.ts';
 import { buildIDToken } from './build-id-token.ts';
 import { createStandInCalendar } from './calendar/create-stand-in-calendar.ts';
 import type { StandInCalendar } from './calendar/types.ts';
+import { createStandInDrive } from './drive/create-stand-in-drive.ts';
+import type { StandInDrive } from './drive/types.ts';
 import { createStandInGmail } from './gmail/create-stand-in-gmail.ts';
 import type { StandInGmail } from './gmail/create-stand-in-gmail.ts';
 import type { StandInAPI, StandInRequest } from './types.ts';
@@ -60,6 +62,7 @@ export interface StandInGoogle {
 
   readonly gmail: StandInGmail;
   readonly calendar: StandInCalendar;
+  readonly drive: StandInDrive;
   readonly hooks: {
     // Runs before each request to an API is answered.
     onRequest: (request: StandInRequest) => Promise<void>;
@@ -80,9 +83,10 @@ export function startStandInGoogle(): StandInGoogle {
   const requests: StandInRequest[] = [];
   const gmail = createStandInGmail();
   const calendar = createStandInCalendar();
+  const drive = createStandInDrive();
 
   // The first that knows an address answers it.
-  const apis: readonly StandInAPI[] = [gmail.answer, calendar.api, answerProbe];
+  const apis: readonly StandInAPI[] = [gmail.answer, calendar.api, drive.api, answerProbe];
 
   const offAPIs = new Set<Permission>();
   const answers = new Map<string, () => Response | Promise<Response>>();
@@ -334,6 +338,7 @@ export function startStandInGoogle(): StandInGoogle {
     answers,
     gmail,
     calendar,
+    drive,
     hooks,
     waitForAnswers: async () => {
       const wasOut = out.size > 0;

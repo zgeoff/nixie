@@ -1,5 +1,5 @@
 import { done, field, refuse } from '@heynixie/kernel';
-import type { Description, Operation, WriteTx } from '@heynixie/kernel';
+import type { ActionOrigin, Description, Operation, WriteTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { accountRefusal } from '../accounts/account-refusal.ts';
 import type { AccountRefusal } from '../accounts/account-refusal.ts';
@@ -39,6 +39,11 @@ interface RecordedRead<Input> extends AskedRead<Input> {
   readonly actionID: string;
 }
 
+export interface ReadLine extends GoogleLine {
+  // Who reads, and what led to it.
+  readonly action: ActionOrigin;
+}
+
 interface GoogleRead<Input extends ReadInput, Output, Found> {
   readonly toolName: string;
   readonly description: string;
@@ -46,10 +51,10 @@ interface GoogleRead<Input extends ReadInput, Output, Found> {
   readonly output: z.ZodType<Output>;
   readonly permission: Permission;
 
-  // The item that the call names. Left out, a call names none.
-  readonly pickItemID?: (input: Input) => string;
+  // The item that the call names, or null for none. Left out, a call names none.
+  readonly pickItemID?: (input: Input) => string | null;
   readonly describe: (input: Input, item: SettledItem | null) => Description;
-  readonly read: (asked: AskedRead<Input>, line: GoogleLine) => Promise<Found>;
+  readonly read: (asked: AskedRead<Input>, line: ReadLine) => Promise<Found>;
 
   // Keeps what the assistant now sees, and gives the result.
   readonly record: (
@@ -170,6 +175,7 @@ export function buildGoogleRead<Input extends ReadInput, Output, Found>(
             accountID: intent.accountID,
             address: intent.address,
             ask,
+            action: context.action,
             read: context.read,
             signal: context.signal,
           });

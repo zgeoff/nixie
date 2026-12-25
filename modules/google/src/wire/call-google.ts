@@ -14,6 +14,9 @@ export interface GoogleRequest {
   readonly headers?: Readonly<Record<string, string>>;
   readonly json?: unknown;
 
+  // A body of another type, in place of json.
+  readonly body?: { readonly type: string; readonly text: string };
+
   // The reply is given up on past this many bytes: 32 MiB when left out.
   readonly maxBytes?: number;
 }
@@ -57,9 +60,11 @@ export async function callGoogle(line: GoogleLine, request: GoogleRequest): Prom
       method: request.method ?? 'GET',
       headers: {
         ...(request.json === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(request.body === undefined ? {} : { 'content-type': request.body.type }),
         ...request.headers,
       },
       ...(request.json === undefined ? {} : { body: JSON.stringify(request.json) }),
+      ...(request.body === undefined ? {} : { body: request.body.text }),
       ...(request.maxBytes === undefined ? {} : { maxBytes: request.maxBytes }),
       secret: line.secret,
       signal: line.signal,
