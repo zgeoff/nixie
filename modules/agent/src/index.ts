@@ -12,6 +12,7 @@ export type {
   ModelThreads,
   ModelThreadsOptions,
   ModelTurnEnd,
+  SummaryTarget,
 } from './loop/service/types.ts';
 
 export type {
@@ -27,7 +28,7 @@ export type {
 
 export { buildInvalidOutcome } from './surfaces/results/build-invalid-outcome.ts';
 export { actOnce } from './act-once.ts';
-export { TOOL_SEARCH_NAME } from './constants.ts';
+export { COMPACTION_PROMPT, TOOL_SEARCH_NAME } from './constants.ts';
 export { OWN_TOOL_NAMES } from './loop/constants.ts';
 export { createModelWords } from './words/create-model-words.ts';
 export type { ModelWordsOptions } from './words/create-model-words.ts';

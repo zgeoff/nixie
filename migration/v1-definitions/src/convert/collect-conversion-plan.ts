@@ -1,7 +1,9 @@
 import type { ConversionItem } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
+import { RETIRED_NAMES } from '../constants.ts';
 import type { ConversionAct, ConversionPlan } from '../types.ts';
 import { rewriteCoveredTools } from './rewrite-covered-tools.ts';
+import { rewriteRetiredSlots } from './rewrite-retired-slots.ts';
 
 const MANIFEST_PATH = 'nixie.yaml';
 const PERSONA_PATH = 'persona.md';
@@ -91,8 +93,8 @@ function collectPersonaActs(text: string | null | undefined): Collected {
         acts: [
           {
             what: 'persona',
-            operation: 'instructions.change',
-            input: { kind: 'persona', text, base: null },
+            operation: 'instructions.edit',
+            input: { prompt: 'persona', version: null, body: text },
           },
         ],
         unrepresentable: [],
@@ -115,84 +117,90 @@ function collectPromptActs(
     return { acts: [], unrepresentable: [] };
   }
 
-  const collected = Object.entries(prompts).flatMap(([id, entry]) => {
-    const act = entry === null || entry === undefined ? null : collectPromptAct(id, entry, texts);
-
-    return act === null ? [] : [act];
-  });
+  const collected = Object.entries(prompts).flatMap(([id, entry]) =>
+    entry === null || entry === undefined ? [] : [collectPromptEntryActs(id, entry, texts)],
+  );
 
   return {
-    acts: collected.flatMap((item) => (item.kind === 'act' ? [item.act] : [])),
-    unrepresentable: collected.flatMap((item) => (item.kind === 'item' ? [item.item] : [])),
+    acts: collected.flatMap((item) => item.acts),
+    unrepresentable: collected.flatMap((item) => item.unrepresentable),
   };
 }
 
-type PromptAct =
-  | { readonly kind: 'act'; readonly act: ConversionAct }
-  | { readonly kind: 'item'; readonly item: ConversionItem };
+const PROMPT_IDS: readonly string[] = ['session', 'task', 'compaction'];
 
-const PROMPT_IDS: readonly string[] = ['session', 'task'];
-
-function collectPromptAct(
+// One act for each text, so one that this release refuses keeps no other out.
+function collectPromptEntryActs(
   id: string,
   entry: unknown,
   texts: ReadonlyMap<string, string | null>,
-): PromptAct | null {
+): Collected {
   const what = `prompt ${id}`;
 
   if (!PROMPT_IDS.includes(id)) {
-    const detail =
-      id === 'compaction'
-        ? 'this release has no compaction prompt to override'
-        : `this release has no ${id} prompt; its prompts are ${PROMPT_IDS.join(' and ')}`;
-
-    return { kind: 'item', item: { what, detail } };
+    return refuseItem(
+      what,
+      `this release has no ${id} prompt; its prompts are ${PROMPT_IDS.join(', ')}`,
+    );
   }
 
   if (!isRecord(entry)) {
-    return { kind: 'item', item: { what, detail: `prompts.${id} is not a mapping` } };
+    return refuseItem(what, `prompts.${id} is not a mapping`);
   }
 
-  const parts: Record<string, string> = {};
-  let template: string | null = null;
-
-  for (const [key, value] of Object.entries(entry)) {
-    if (typeof value !== 'string') {
-      return { kind: 'item', item: { what, detail: `prompts.${id}.${key} is not text` } };
-    }
-
-    if (key === '_template') {
-      template = trimLineBreaks(value);
-      continue;
-    }
-
-    const text = texts.get(value);
-
-    if (text === undefined || text === null) {
-      return {
-        kind: 'item',
-        item: {
-          what,
-          detail: `prompts.${id}.${key} names ${value}, which the folder holds as no text file`,
-        },
-      };
-    }
-
-    parts[key] = trimLineBreaks(text);
-  }
-
-  // v1 ran no override for an entry with no parts and no template, such as session: {}.
-  if (Object.keys(parts).length === 0 && template === null) {
-    return null;
-  }
+  const collected = Object.entries(entry).map(([part, value]) =>
+    collectPromptPartAct(id, part, value, texts),
+  );
 
   return {
-    kind: 'act',
-    act: {
+    acts: collected.flatMap((item) => item.acts),
+    unrepresentable: collected.flatMap((item) => item.unrepresentable),
+  };
+}
+
+function refuseItem(what: string, detail: string): Collected {
+  return { acts: [], unrepresentable: [{ what, detail }] };
+}
+
+function collectPromptPartAct(
+  id: string,
+  part: string,
+  value: unknown,
+  texts: ReadonlyMap<string, string | null>,
+): Collected {
+  const what = part === '_template' ? `prompt ${id} layout` : `prompt ${id} ${part}`;
+  const retired = RETIRED_NAMES.get(part);
+
+  if (retired !== undefined) {
+    return refuseItem(what, retired);
+  }
+
+  if (typeof value !== 'string') {
+    return refuseItem(what, `prompts.${id}.${part} is not text`);
+  }
+
+  // v1 kept a layout in the manifest and each part in a file of its own.
+  const text = part === '_template' ? value : (texts.get(value) ?? null);
+
+  if (text === null) {
+    return refuseItem(
       what,
-      operation: 'instructions.change',
-      input: { kind: 'override', prompt: id, parts, template, base: null },
-    },
+      `prompts.${id}.${part} names ${value}, which the folder holds as no text file`,
+    );
+  }
+
+  const rewritten = rewriteRetiredSlots(trimLineBreaks(text));
+
+  // Each part is written once, so null holds as its version whichever part went first.
+  return {
+    acts: [
+      {
+        what,
+        operation: 'instructions.edit',
+        input: { prompt: id, part, version: null, body: rewritten.text },
+      },
+    ],
+    unrepresentable: rewritten.dropped.map((detail) => ({ what, detail })),
   };
 }
 

@@ -50,9 +50,16 @@ export function createTasks(options: CreateTasksOptions) {
     return options.renderSystem(tx.wired, frame);
   };
 
+  const renderCompaction = options.renderCompaction;
+
   const work = agent.modelThreads.use<TasksScope>({
     slots: options.slots ?? DEFAULT_SLOTS,
     renderSystem: readSystem,
+    ...(renderCompaction === undefined
+      ? {}
+      : {
+          renderCompaction: (tx, _threadID, summary) => renderCompaction(tx.wired, summary),
+        }),
     onWoken: async (tx, threadID) => {
       const task = await readTask(tx, toTaskID(threadID));
 

@@ -83,7 +83,7 @@ export const LONG_QUESTION_OPERATIONS = [
   'skills.restore',
   'rules.change',
   'rules.grant-task',
-  'instructions.change',
+  'instructions.edit',
 ] as const satisfies readonly (keyof NixieOperations)[];
 
 // The transport that your own client's capability takes, and that every passkey tap names.

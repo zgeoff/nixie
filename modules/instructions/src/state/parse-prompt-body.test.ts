@@ -3,14 +3,21 @@ import { UnreadableEventError } from '@heynixie/kernel';
 import { parsePromptBody } from './parse-prompt-body.ts';
 
 test.each([
-  { kind: 'persona' as const, text: 'Be brief.' },
+  { kind: 'persona' as const, text: 'Be brief.', reason: null },
   {
     kind: 'override' as const,
-    prompt: 'session' as const,
+    prompt: 'session',
     parts: { output: 'Write in full sentences.' },
     template: null,
+    reason: 'Notes are hard to read.',
   },
-  { kind: 'override' as const, prompt: 'task' as const, parts: {}, template: 'Tend the beds.' },
+  {
+    kind: 'override' as const,
+    prompt: 'garden',
+    parts: {},
+    template: 'Tend the beds.',
+    reason: null,
+  },
 ])('it reads %o, and drops a field it does not know', (body) => {
   const parsed = parsePromptBody('instructions.prompt-written', {
     body: { ...body, stale: true },
@@ -24,9 +31,10 @@ test.each([
   ['instructions.prompt-written', {}, 'body'],
   ['instructions.prompt-written', { body: { kind: 'motto', text: 'Dig.' } }, 'body.kind'],
   ['instructions.prompt-written', { body: { kind: 'persona' } }, 'body.text'],
+  ['instructions.prompt-written', { body: { kind: 'persona', text: 'Dig.' } }, 'body.reason'],
   [
     'instructions.prompt-edited',
-    { body: { kind: 'override', prompt: 'garden', parts: {}, template: null } },
+    { body: { kind: 'override', prompt: 4, parts: {}, template: null, reason: null } },
     'body.prompt',
   ],
   [

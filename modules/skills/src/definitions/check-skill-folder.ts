@@ -1,7 +1,7 @@
+import { findHiddenCharacter } from '@heynixie/text-edit';
 import type { Skill } from '../types.ts';
 import { buildContentHash } from './build-content-hash.ts';
 import { MAX_FILE_BYTES } from './constants.ts';
-import { findHiddenCharacter } from './find-hidden-character.ts';
 import { normalizeLineEndings } from './normalize-line-endings.ts';
 import { parseSkillFrontmatter } from './parse-skill-frontmatter.ts';
 
