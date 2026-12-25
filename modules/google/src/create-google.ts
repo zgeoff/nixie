@@ -105,7 +105,7 @@ export function createGoogle(options: GoogleOptions) {
   const callAccount = makeAccountCaller({ signIns, memory });
 
   const feature = kit.feature({
-    about: "use the user's Gmail, Google Calendar and Google Drive.",
+    about: 'work in the Gmail, Google Calendar and Google Drive of {{ owner.name }}.',
     operations: {
       'google.read-setup': kit.operation(buildReadSetup(options)),
       'google.set-client': kit.operation(buildSetClient(clients, signIns)),

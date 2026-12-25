@@ -117,6 +117,19 @@ test('it starts an account afresh once you sign in again, and leaves it off', as
   });
 });
 
+test('it finds the latest sign-in of an account that you signed in to twice and then forgot', async () => {
+  const ctx = await setupTest();
+
+  await ctx.signIn('ref-1', 1000);
+  await ctx.signIn('ref-2', 2000);
+  await ctx.erase({ subject: ctx.subject });
+
+  const rows = await ctx.readLiveAndRebuilt();
+
+  expect(rows.live).toStrictEqual(rows.rebuilt);
+  expect(rows.live).toMatchObject([{ accounts: [{ event_id: null, sign_in_ref: 'ref-2' }] }]);
+});
+
 test('it keeps only how to find the sign-in of an account that you forgot', async () => {
   const ctx = await setupTest();
 

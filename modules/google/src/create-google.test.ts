@@ -163,8 +163,9 @@ test('it connects only from your browser', async () => {
 
   expect(connected).toMatchObject({
     kind: 'refused',
-    refusal: { kind: 'no-browser' },
-    sentence: 'Connect a Google account from a browser signed in to nixie.',
+    refusal: { kind: 'not-begun' },
+    sentence:
+      'The sign-in did not begin: a sign-in starts from a browser that you signed in to nixie.',
   });
 });
 
@@ -263,6 +264,21 @@ test('it says that Google has yet to answer about an account that you forgot', a
   const after = await ctx.listAccounts();
 
   expect(after.forgotten).toStrictEqual([{ googleAnswer: 'confirmed' }]);
+});
+
+test('it says what Google answered of an account that you connected twice and then forgot', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect(ctx.robin);
+
+  const accountID = await ctx.connect(ctx.robin);
+
+  await ctx.act('google.forget-account', { accountID });
+  await ctx.settle();
+
+  const listed = await ctx.listAccounts();
+
+  expect(listed).toStrictEqual({ accounts: [], forgotten: [{ googleAnswer: 'confirmed' }] });
 });
 
 test('it gives an account that you forgot a new ID when you connect it again', async () => {

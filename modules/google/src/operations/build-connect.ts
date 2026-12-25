@@ -35,7 +35,9 @@ const connectRefusal = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('no-web-address') }),
   noClient,
   noAccount,
-  z.object({ kind: z.literal('no-browser') }),
+
+  // Such as a sign-in from outside your browser. reason is nixie's own sentence.
+  z.object({ kind: z.literal('not-begun'), reason: z.string() }),
 ]);
 
 type ConnectInput = z.infer<typeof connectInput>;
@@ -81,14 +83,14 @@ export function buildConnect(
     output: connectOutput,
     refusal: connectRefusal,
     describeRefusal: (refusal) =>
-      match(refusal.kind)
+      match(refusal)
         .with(
-          'no-web-address',
+          { kind: 'no-web-address' },
           () => 'nixie has no web address that Google could send your browser back to.',
         )
-        .with('no-client', () => NO_CLIENT_WORDS)
-        .with('no-account', () => NO_ACCOUNT_WORDS)
-        .with('no-browser', () => 'Connect a Google account from a browser signed in to nixie.')
+        .with({ kind: 'no-client' }, () => NO_CLIENT_WORDS)
+        .with({ kind: 'no-account' }, () => NO_ACCOUNT_WORDS)
+        .with({ kind: 'not-begun' }, (refused) => `The sign-in did not begin: ${refused.reason}.`)
         .exhaustive(),
     secret: { output: ['authorizeURL'] },
     check: async (input, tx) => {
@@ -153,9 +155,8 @@ export function buildConnect(
 
         return done({ authorizeURL: begun.authorizeURL, expiresAtMs: begun.expiresAtMs });
       } catch (error) {
-        // With an address of nixie's own, it refuses only a sign-in from outside your browser.
         if (error instanceof SecretRefusedError) {
-          return refuse({ kind: 'no-browser' as const });
+          return refuse({ kind: 'not-begun' as const, reason: error.message });
         }
 
         throw error;
