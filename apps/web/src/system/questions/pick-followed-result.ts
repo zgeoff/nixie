@@ -16,11 +16,9 @@ export interface FollowedReads {
   readonly record: ActionRecord | undefined;
 }
 
-const PRIVATE_REASON = 'The reason is private';
-
-// How an approved action's send stands, or null when it sent nothing. A private, forgotten or expired
-// result reads as failed, however the send ended, and one read as unknown stays so while nixie tries
-// again. The record tells the difference, and holds no words of the action.
+// How an approved action's send stands, or null when it sent nothing. A forgotten or expired result
+// reads as failed, however the send ended, and one read as unknown stays so while nixie tries again.
+// The record tells the difference, and holds no words of the action.
 export function pickFollowedResult(reads: FollowedReads): AnsweredResult | null {
   const send = reads.record?.sends[0];
 
@@ -39,15 +37,6 @@ export function pickFollowedResult(reads: FollowedReads): AnsweredResult | null 
         ? { kind: 'sending', actionID: sent.actionID, sendID: send.sendID }
         : sent,
     )
-    .with({ kind: 'sent', isPrivate: true, outcome: { kind: 'failed' } }, (sent) => ({
-      ...sent,
-      outcome: { ...sent.outcome, reason: PRIVATE_REASON },
-    }))
-    .with({ kind: 'refused', isPrivate: true }, (refused) => ({
-      kind: 'refused',
-      actionID: refused.actionID,
-      refusal: null,
-    }))
     .with({ kind: P.union('sending', 'sent', 'done', 'refused') }, (readable) => readable)
     .otherwise((unreadable) =>
       reads.record === undefined || send === undefined
@@ -78,10 +67,7 @@ function dropGoneReason(
 
 // Why the reason of a failed send can't show.
 function pickHiddenReason(result: FollowedReads['result']): string {
-  return match(result)
-    .with({ kind: 'failed', isPrivate: true }, () => PRIVATE_REASON)
-    .with({ kind: 'failed' }, (failed) => failed.reason)
-    .otherwise(() => 'no reason given');
+  return result?.kind === 'failed' ? result.reason : 'no reason given';
 }
 
 type SendRecord = ActionRecord['sends'][number];

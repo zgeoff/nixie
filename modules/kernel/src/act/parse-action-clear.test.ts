@@ -39,7 +39,7 @@ test.each([
       freesKey: true,
     },
   ],
-  ['kernel.action-described', { isPrivate: true }],
+  ['kernel.action-described', { changesData: true }],
   ['kernel.action-described', {}],
   ['kernel.cause-stopped', { cause: { type: 'garden.bed', id: 'bed-1' }, stoppedAtMs: 5 }],
 ] as const)('it reads the fields of %s %o', (kind, stored) => {
@@ -78,7 +78,7 @@ test.each([
     'ruling',
   ],
   ['kernel.action-settled', { state: 'done' }, 'reads'],
-  ['kernel.action-described', { isPrivate: 'yes' }, 'isPrivate'],
+  ['kernel.action-described', { changesData: 'yes' }, 'changesData'],
   ['kernel.cause-stopped', { cause: { type: 'garden.bed' }, stoppedAtMs: 5 }, 'cause.id'],
 ] as const)('it refuses %s with %o, and names the field', (kind, stored, field) => {
   expect(() => parseActionClear(kind, stored)).toThrowWithMessage(

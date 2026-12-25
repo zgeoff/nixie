@@ -100,9 +100,7 @@ function buildToolUseEnd(turnID: string, toolUseID: string, used: EndedUse, kept
   const sources = outcome.sources === 'untraced' ? [] : outcome.sources;
   const shownItems = outcome.shownItems ?? [];
   const loads = outcome.loads ?? [];
-
-  // The question to the sources would hold a private action's words.
-  const changed = outcome.isPrivate ? undefined : outcome.changed;
+  const changed = outcome.changed;
 
   return {
     clear: {
@@ -112,7 +110,6 @@ function buildToolUseEnd(turnID: string, toolUseID: string, used: EndedUse, kept
       sources: sources.map((source) => ({ type: source.type, id: source.id })),
       ...(shownItems.length > 0 ? { shownItems: [...shownItems] } : {}),
       ...(loads.length > 0 ? { loads: loads.map((tool) => tool.name) } : {}),
-      ...(outcome.isPrivate ? { private: true } : {}),
       ...(outcome.sources === 'untraced' ? { untraced: true } : {}),
       ...(used.questionShortID === null ? {} : { questionShortID: used.questionShortID }),
       ...(changed === undefined ? {} : { hasChanged: true }),

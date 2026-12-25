@@ -14,7 +14,6 @@ export function openTestTools(step: ToolStep): ToolSurface {
         text: 'Read this first: hoe between the rows.',
         isError: false,
         sources: [],
-        isPrivate: false,
         shownItems: [HOE_INSTRUCTIONS],
       };
     }
@@ -28,7 +27,6 @@ export function openTestTools(step: ToolStep): ToolSurface {
       text: done ?? result.kind,
       isError: done === null,
       sources: [],
-      isPrivate: false,
       ...('actionID' in result ? { actionID: result.actionID } : {}),
     };
   };

@@ -21,8 +21,7 @@ const pathPart = z.union([z.string(), z.number()]);
 const userEdit = z.object({
   path: z.array(pathPart),
   label: z.string(),
-  value: z.json().exactOptional(),
-  isPrivate: z.literal(true).exactOptional(),
+  value: z.json(),
 });
 
 // The input an approval edited the action to, and what the user changed, words and all.
@@ -36,23 +35,13 @@ const ruledPayload = z.object({
   destination: z.object({ kind: z.string(), id: z.string() }).exactOptional(),
 });
 
-// A private field keeps its label alone.
-const summaryField = z.union([
-  z.object({ label: z.string(), value: z.string() }),
-  z.object({ label: z.string(), isPrivate: z.literal(true) }),
-]);
-
+const summaryField = z.object({ label: z.string(), value: z.string() });
 const describedPayload = z.object({ sentence: z.string(), fields: z.array(summaryField) });
 
 // A routine read keeps no result, and an action whose operation keeps its results to itself holds
 // only that.
 const settledPayload = z.union([
-  z.object({
-    result: KERNEL_OP_SCHEMAS.actionResult,
-
-    // The same result with the private words it leaves out.
-    opened: KERNEL_OP_SCHEMAS.actionResult.exactOptional(),
-  }),
+  z.object({ result: KERNEL_OP_SCHEMAS.actionResult }),
   z.object({ routine: z.literal(true) }),
   z.object({ kept: z.literal('kind') }),
 ]);

@@ -41,13 +41,10 @@ export async function readResultPage(
   tx: ReadTx<LoopScope>,
   request: ResultPageRequest,
 ): Promise<ResultPage> {
-  const read = await readThreadResults(tx, request.threadID);
+  const results = await readThreadResults(tx, request.threadID);
 
   const beforeSeq = request.beforeSeq;
-
-  const left = read.results.filter(
-    (result) => beforeSeq === null || result.call.input.seq < beforeSeq,
-  );
+  const left = results.filter((result) => beforeSeq === null || result.call.input.seq < beforeSeq);
 
   const words =
     request.query
@@ -64,7 +61,7 @@ export async function readResultPage(
     const opened = await readCallWords(
       tx,
       part.map((result) => result.call),
-      { hidden: read.hidden, scrubText: request.scrubText },
+      request.scrubText,
     );
 
     found.push(
@@ -80,19 +77,17 @@ export async function readResultPage(
 
   const listed = found.slice(0, request.limit);
 
-  const results = pickPageEntries(
+  const shown = pickPageEntries(
     listed.map((one) => one.shown),
     RECORD_PAGE_BYTES,
   );
 
-  const last = listed[results.length - 1];
+  const last = listed[shown.length - 1];
 
   return {
-    results,
+    results: shown,
     next:
-      found.length > results.length && last !== undefined
-        ? String(last.result.call.input.seq)
-        : null,
+      found.length > shown.length && last !== undefined ? String(last.result.call.input.seq) : null,
   };
 }
 

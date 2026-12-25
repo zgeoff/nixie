@@ -55,14 +55,6 @@ export async function drawDescription(
     const drawn = await installed.operation.describe(value, ftx);
 
     const own = buildWithoutFileFacts(drawn);
-    const readable = findReadableEdit(own, installed.operation.content);
-
-    // A rule offered on the card would repeat the words of an input that content leaves out.
-    if (readable !== undefined) {
-      throw new Error(
-        `${installed.name} edits ${readable} on a private line, so content must list it`,
-      );
-    }
 
     // Last, so each field keeps the place an edit names it by.
     const description = { ...own, fields: [...own.fields, ...contacts.fields] };
@@ -118,24 +110,8 @@ function buildWithoutFileFacts(description: Description): Description {
             label: field.label,
             file: field.file,
             ...(field.point === undefined ? {} : { point: field.point }),
-            ...(field.isPrivate === undefined ? {} : { isPrivate: field.isPrivate }),
           }
         : field,
     ),
   };
-}
-
-// The input that a private line edits and that a rule may read, or undefined. An operation that leaves
-// content out keeps every input from the rules.
-function findReadableEdit(
-  description: Description,
-  content: readonly string[] | undefined,
-): string | undefined {
-  const edited = description.fields.flatMap((field) =>
-    field.isPrivate === true && 'edit' in field && field.edit !== undefined
-      ? [String(field.edit.path[0])]
-      : [],
-  );
-
-  return content === undefined ? undefined : edited.find((name) => !content.includes(name));
 }

@@ -53,8 +53,6 @@ export async function resolveLateWords(
     : { ...words, text: `${words.text}\n${edits}` };
 }
 
-const PRIVATE_TEXT = 'Its result is private, so this message leaves it out.';
-
 async function resolveSettledWords(
   parts: SurfaceParts,
   late: LateAnswer,
@@ -104,27 +102,23 @@ async function resolveSettledWords(
 
   const actionID = await readActionID(parts, late.result, reader);
 
-  const isPrivate = 'isPrivate' in late.result && late.result.isPrivate;
-  const result = isPrivate ? PRIVATE_TEXT : outcome.text;
-
   const lines = [
     ...renderSettled(parts, picked, {
       actionID,
       tool: listing.toolName,
-      isPrivate,
       approval:
         approvedAtMs === undefined
           ? ''
           : ` ${toSentenceStart(parts.options.ownerName)} approved it at ${formatTime(approvedAtMs)}.`,
     }),
-    ...(picked.showsResult ? [result] : []),
+    ...(picked.showsResult ? [outcome.text] : []),
   ];
 
   return {
     text: lines.join('\n'),
     messageType: 'outcome',
     ...carried,
-    ...(picked.showsResult && !isPrivate ? pictured : {}),
+    ...(picked.showsResult ? pictured : {}),
   };
 }
 
@@ -170,7 +164,6 @@ interface LateCall {
   // By its short ID, which is null for an end that names no action.
   readonly actionID: string | null;
   readonly tool: string;
-  readonly isPrivate: boolean;
 
   // When the user approved the call, as a sentence with a space before it, or nothing.
   readonly approval: string;
@@ -185,14 +178,9 @@ function renderSettled(
   const name = call.actionID === null ? '' : ` (\`${call.actionID}\`)`;
   const line = renderEnd(`Your call to ${call.tool}${name}`, settled, call);
 
-  if (settled.detail === undefined) {
-    return [line];
-  }
-
-  return [
-    line,
-    call.isPrivate ? PRIVATE_TEXT : renderOutsideText(settled.detail, parts.host.newFence()),
-  ];
+  return settled.detail === undefined
+    ? [line]
+    : [line, renderOutsideText(settled.detail, parts.host.newFence())];
 }
 
 function renderEnd(subject: string, settled: LateSettledText, call: LateCall): string {

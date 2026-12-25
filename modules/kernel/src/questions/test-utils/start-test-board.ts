@@ -12,9 +12,6 @@ interface Outside {
   check: (text: string) => void;
   hear: (wired: WiredTx) => Promise<void>;
 
-  // Whether the text of every card is private from now on.
-  hidesText: boolean;
-
   // The word that the rules refuse once an approval asks for it.
   refused: string | null;
 
@@ -33,7 +30,6 @@ export async function startTestBoard() {
     prepare: () => Promise.resolve(),
     check: () => {},
     hear: () => Promise.resolve(),
-    hidesText: false,
     refused: null,
     isSignedOut: false,
   };
@@ -44,7 +40,6 @@ export async function startTestBoard() {
       check: (text) => {
         outside.check(text);
       },
-      hidesText: () => outside.hidesText,
       onPinned: (card) => {
         outside.applied.push(card);
       },
@@ -91,13 +86,19 @@ export async function startTestBoard() {
 
       return [board.feature] as const;
     },
-    pin: async (text: string, options: { readonly isPrivate?: boolean } = {}) => {
-      const asked = await you.act('board.pin', { text, place: 'left', ...options });
+    pin: async (text: string) => {
+      const asked = await you.act('board.pin', { text, place: 'left' });
 
       invariant(asked.kind === 'asked', asked.kind);
 
       return asked.actionID;
     },
+
+    // The open questions about a card that uses the place.
+    readWaitingOn: (place: string) =>
+      testHost.read(board.feature, (tx) =>
+        tx.readOpenQuestions({ uses: { type: 'board.place', id: place } }),
+      ),
     approve: async (edits: readonly Edit[] = []) => {
       const card = await readCard();
 

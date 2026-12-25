@@ -11,7 +11,6 @@ import {
 } from '../../constants.ts';
 import { readInput } from '../../inputs/read-input.ts';
 import type { ReadInput } from '../../inputs/read-input.ts';
-import { hasPrivateWords } from '../../links/has-private-words.ts';
 import { backlinkView, linkView } from '../../links/link-view.ts';
 import { getNoteText } from '../../notes/get-note-text.ts';
 import { NOTEBOOK_NOTES } from '../../notes/notebook-notes.ts';
@@ -21,7 +20,6 @@ import { isNoteShown } from '../../reads/is-note-shown.ts';
 import { readNoteContent } from '../../reads/read-note-contents.ts';
 import { readNoteLinks } from '../../reads/read-note-links.ts';
 import { readNoteRow } from '../../reads/read-note-row.ts';
-import { readPrivateOpened } from '../../reads/read-private-opened.ts';
 import { describeNoteRefusal } from '../../refusals/describe-note-refusal.ts';
 import { noteRefusals } from '../../refusals/note-refusals.ts';
 import { pickReadPart } from '../../text/pick-read-part.ts';
@@ -101,21 +99,6 @@ export function buildRead(
     impact: () => READS_NOTES,
     recordsUse: [NOTE_READ_KIND],
     describe: () => ({ sentence: 'Read a note', fields: [] }),
-    isPrivate: (_input, output) => {
-      if (output.kind !== 'note') {
-        return false;
-      }
-
-      const shown = [
-        ...(output.links ?? []).map((link) => ({
-          isPrivate: link.isPrivate,
-          gone: link.isGone ? link.to : null,
-        })),
-        ...(output.linkedFrom ?? []).map((link) => ({ isPrivate: link.isPrivate, gone: null })),
-      ];
-
-      return output.isPrivate || shown.some((link) => hasPrivateWords(link));
-    },
     apply: async (tx, input) => {
       const row = await readNoteRow(tx, input.noteID);
 
@@ -164,8 +147,6 @@ export function buildRead(
             })
           : null;
 
-      const privateOpenedAtMs = row.isPrivate ? await readPrivateOpened(tx, row) : null;
-
       if (!reader.isOwner) {
         await tx.append({ kind: NOTE_READ_KIND, subject: note, clear: { version: row.version } });
       }
@@ -194,7 +175,7 @@ export function buildRead(
         retireAtMs: row.retireAtMs,
         retiredAtMs: row.isRetired ? await readRetiredAt(tx, row) : null,
         readAtMs: row.readAtMs,
-        privateOpenedAtMs,
+        privateOpenedAtMs: row.isPrivate ? row.openedAtMs : null,
       });
     },
   };

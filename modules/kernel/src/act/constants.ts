@@ -7,9 +7,6 @@ export const ACTION_EDITED = 'kernel.action-edited';
 export const ACTION_DESCRIBED = 'kernel.action-described';
 export const CAUSE_STOPPED = 'kernel.cause-stopped';
 
-// The user opened the private words of an action.
-export const PRIVATE_OPENED = 'kernel.private-opened';
-
 // The loop that erases old results, and the actor it erases them as, so a read can tell a result
 // that expired from one a forget erased.
 export const RESULT_EXPIRY_LOOP = 'kernel.result-expiry';
@@ -24,9 +21,6 @@ export const FORGOTTEN_REASON = 'A forget came during this action, so nixie kept
 
 // What activity reads in place of a ruling's reason that a forget erased.
 export const FORGOTTEN_RULING_TEXT = 'The reason for this ruling was forgotten.';
-
-// What anyone but the reader who asks for private words reads in place of why an action failed.
-export const PRIVATE_REASON = 'The reason is private.';
 
 // What the record of an action reads when its caller gave up on it while it ran.
 export const CALLED_OFF_REASON =
