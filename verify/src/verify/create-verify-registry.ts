@@ -28,6 +28,7 @@ import { postControl } from './post-control';
 import { checkPreviewCommit } from './preview/check-preview-commit';
 import { createPreviewHost } from './preview/create-preview-host';
 import { makeCachedRead } from './preview/make-cached-read';
+import { readPreview } from './preview/read-preview';
 import { readPreviewEndpoints } from './preview/read-preview-endpoints';
 import { readPullRequest } from './preview/read-pull-request';
 import { readServedCommit } from './preview/read-served-commit';
@@ -57,7 +58,8 @@ const harnessPath = join(import.meta.dir, 'harness', 'run-verify-harness.ts');
 export function createVerifyRegistry(): Wringer {
   const env = process.env;
   const pullRequest = makeCachedRead(readPullRequest);
-  const previewHost = createPreviewHost(env, pullRequest);
+  const preview = () => readPreview(env, pullRequest);
+  const previewHost = createPreviewHost(env, preview);
 
   return createWringer({ name: 'nixie-verify' })
     .use(browser({}))
@@ -104,8 +106,8 @@ export function createVerifyRegistry(): Wringer {
       access: 'read-write',
       refusalHint,
       host: previewHost,
-      endpoints: () => readPreviewEndpoints(pullRequest),
-      revision: () => readServedCommit(previewHost),
+      endpoints: () => readPreviewEndpoints(env, preview),
+      revision: () => readServedCommit(preview),
       drivers: {
         browser: () => ({}),
         http: () => ({ healthPath: '/health/ready' }),
@@ -133,7 +135,7 @@ export function createVerifyRegistry(): Wringer {
       'upload',
       createHostUploader({ urlEnv: 'CLOUD_FILES_URL', tokenEnv: 'CLOUD_FILES_TOKEN' }),
     )
-    .secret('NIXIE_PREVIEW_SSH', 'NIXIE_PREVIEW_IMP_EXEC')
+    .secret('STICKYBEAK_URL', 'STICKYBEAK_TOKEN')
     .secret('NIXIE_PROD_TOKEN', 'NIXIE_PROD_KUBECONFIG')
     .secret('NIXIE_FASTMAIL_TOKEN')
     .action({
@@ -493,12 +495,10 @@ export function createVerifyRegistry(): Wringer {
       targets: ['local', 'preview'],
       input: z.strictObject({}),
       data: z.strictObject({ commit: z.string() }),
-
-      // the preview's container hashes each source file it holds
-      timeoutMs: 60_000,
+      timeoutMs: 30_000,
       run: (_input, ctx) =>
         match(ctx.target)
-          .with('preview', () => checkPreviewCommit(previewHost))
+          .with('preview', () => checkPreviewCommit(preview))
           .otherwise(() => checkHarness(ctx.drivers.http)),
     })
     .feature(...verifyFeatures)

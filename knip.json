@@ -44,8 +44,7 @@
         "src/test-utils/write-test-program.ts",
         "src/test-utils/run-stub-*.ts",
         "src/run-config-schema-check.ts",
-        "src/run-release-manifest.ts",
-        "src/run-preview-route-config.ts"
+        "src/run-release-manifest.ts"
       ]
     },
     // the release jobs run the migration check and the schema report by their paths, and the
@@ -87,15 +86,9 @@
         "src/verify/mailbox/print-mailbox-round-trip.ts"
       ]
     },
-    // rig and chex load their configs and the lane start hooks by path, and the web image build and
-    // the preview doctor run the source lister by its path
+    // rig and chex load their configs and the lane start hooks by path
     ".": {
-      "entry": [
-        "rig.config.ts",
-        "chex.config.ts",
-        "scripts/test-utils/prepare-*-lane.ts",
-        "preview/write-source-blobs.ts"
-      ]
+      "entry": ["rig.config.ts", "chex.config.ts", "scripts/test-utils/prepare-*-lane.ts"]
     }
   }
 }

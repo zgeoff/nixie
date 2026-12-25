@@ -22,6 +22,7 @@ minimumReleaseAgeExcludes = [
   "@earendil-works/pi-telemetry",
   "@impz/client",
   "@impz/testing",
+  "@stickybeak/cli",
   "@wringer/browser",
   "@wringer/core",
   "@wringer/db",

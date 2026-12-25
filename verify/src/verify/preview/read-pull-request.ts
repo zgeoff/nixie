@@ -2,23 +2,19 @@ import { WringerError } from '@wringer/core';
 import { $ } from 'bun';
 import { z } from 'zod';
 
-const commentSchema = z.object({ body: z.string() });
-
 const pullRequestSchema = z.object({
   number: z.int().positive(),
   url: z.url(),
-  comments: z.array(commentSchema),
 });
 
 export interface PullRequest {
   readonly repo: string;
   readonly number: number;
-  readonly commentBodies: readonly string[];
 }
 
 // The open pull request of the branch this tree is on, from GitHub's CLI.
 export async function readPullRequest(): Promise<PullRequest> {
-  const viewed = await $`gh pr view --json number,url,comments`.quiet().nothrow();
+  const viewed = await $`gh pr view --json number,url`.quiet().nothrow();
 
   if (viewed.exitCode !== 0) {
     throw new WringerError('environment', {
@@ -34,6 +30,5 @@ export async function readPullRequest(): Promise<PullRequest> {
   return {
     repo,
     number: pullRequest.number,
-    commentBodies: pullRequest.comments.map((comment) => comment.body),
   };
 }
