@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { runStageOperation } from './run-stage-operation.ts';
 
-type Act = Parameters<typeof runStageOperation>[0]['act'];
+type Act = Parameters<typeof runStageOperation>[0]['hostCommands']['act'];
 
 type Result = Awaited<ReturnType<Act>>;
 
@@ -42,7 +42,10 @@ test.each<[string, Result, Awaited<ReturnType<typeof runStageOperation>>]>([
 ])('it tells the operator %s', async (_name, result, expected) => {
   const act: Act = () => Promise.resolve(result);
 
-  const answer = await runStageOperation({ act });
+  const answer = await runStageOperation({
+    hostCommands: { act },
+    recordReceipts: () => Promise.resolve(),
+  });
 
   expect(answer).toStrictEqual(expected);
 });

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { readRefusalKind } from '../../system/act/read-refusal-kind.ts';
 import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -42,6 +43,7 @@ export function SkillPage(props: SkillPageProps): ReactNode {
           The skill is forgotten.
           {forgotten.mayLeaveQuotes ? ` ${DAMAGED_MAY_LEAVE_QUOTES_TEXT}` : null}
         </p>
+        <AfterForgetLines />
         <Link className={pageStyles.link} to="/skills">
           Back to the skills
         </Link>
