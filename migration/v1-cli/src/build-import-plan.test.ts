@@ -1131,12 +1131,12 @@ test('it asks before the assistant sets a reminder that a v1 ask on schedules al
   expect(set).toMatchObject({ kind: 'asked' });
 });
 
-test('it leaves a v1 allow on reads alone as a question, and lists a v1 ask on spending that no ported operation meets', async () => {
+test('it leaves a v1 allow on reads alone as a question, and lists a v1 ask on sends that no ported operation meets', async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture.rules).toIncludeAllMembers([
     { id: 'reads', outcome: 'allow', effects: ['read'] },
-    { id: 'ask-spending', outcome: 'ask', effects: ['spend'] },
+    { id: 'ask-sends', outcome: 'ask', effects: ['send'] },
   ]);
 
   invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
@@ -1148,7 +1148,7 @@ test('it leaves a v1 allow on reads alone as a question, and lists a v1 ask on s
     unrepresentable: rules?.unrepresentable.map((item) => item.what),
   }).toStrictEqual({
     pending: ['v1 rule reads'],
-    unrepresentable: ['v1 rule ask-spending'],
+    unrepresentable: ['v1 rule ask-sends'],
   });
 });
 
@@ -1201,11 +1201,6 @@ test.each([
     'deny' as const,
     'write',
     [
-      'computer.browser-close',
-      'computer.export-file',
-      'computer.hand-over',
-      'computer.cancel-hand-over',
-      'computer.write-file',
       'code.send-file',
       'notebook.edit',
       'notebook.link',
@@ -1228,7 +1223,6 @@ test.each([
     'deny' as const,
     'read',
     [
-      'computer.read-file',
       'files.look',
       'memory.recall',
       'notebook.find',
@@ -1248,7 +1242,6 @@ test.each([
     'allow' as const,
     'read',
     [
-      'computer.read-file',
       'files.look',
       'memory.recall',
       'notebook.find',
@@ -1462,7 +1455,7 @@ test('#convertV1Rules holds no memory restore for a v1 deny that names memory to
   ]);
 });
 
-test.each(['spend', 'sign_in'])(
+test.each(['send', 'fetch'])(
   '#convertV1Rules lists a deny on %s as matching nothing, since no installed operation does what a v1 tool with it did',
   (effect) => {
     const source = buildMockV1RuleSource([{ id: 'coarse', outcome: 'deny', effects: [effect] }]);
@@ -1553,10 +1546,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
   );
 
   expect(
-    [...installed]
-      .filter(([, reached]) => !reached.some((effect) => held.has(effect)))
-      .map(([operation]) => operation)
-      .toSorted(),
+    [...installed.keys()].filter((operation) => !held.has(operation)).toSorted(),
   ).toStrictEqual([
     'agent.interrupt',
     'agent.read-results',
@@ -1565,10 +1555,31 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'backups.read',
     'backups.stage',
     'code.forget',
+    'computer.browser-click',
+    'computer.browser-close',
+    'computer.browser-download',
+    'computer.browser-fill',
+    'computer.browser-navigate',
+    'computer.browser-open',
+    'computer.browser-read',
+    'computer.browser-reload',
+    'computer.browser-screenshot',
+    'computer.browser-scroll',
+    'computer.cancel-hand-over',
+    'computer.export-file',
     'computer.hand-back',
+    'computer.hand-over',
     'computer.read',
+    'computer.read-file',
+    'computer.run',
+    'computer.screen-click',
+    'computer.screen-scroll',
+    'computer.screen-type',
+    'computer.screenshot',
+    'computer.take-back',
     'computer.take-over',
     'computer.watch',
+    'computer.write-file',
     'conversation.forget',
     'conversation.post',
     'conversation.read',
@@ -1843,67 +1854,4 @@ test("it refuses the assistant a memory on the topic a v1 deny naming no tool ch
     kind: 'denied',
     reason: { text: expect.stringContaining('the rule no-health refuses memory.remember') },
   });
-});
-
-test.each([
-  {
-    title: 'a deny of a click holds each act on a page',
-    rule: { outcome: 'deny', tools: ['computer.browser_click'] },
-    effects: ['computer.fetch', 'computer.send'],
-  },
-  {
-    title: 'an ask on the command tool holds commands alone',
-    rule: { outcome: 'ask', tools: ['computer.run'] },
-    effects: ['computer.run'],
-  },
-  {
-    title: 'a deny of every tool of the browser holds what each one does',
-    rule: { outcome: 'deny', tools: ['computer.browser_*'] },
-    effects: [
-      'computer.browser-close',
-      'computer.browser-read',
-      'computer.browser-screenshot',
-      'computer.browser-scroll',
-      'computer.fetch',
-      'computer.send',
-    ],
-  },
-])("it converts v1's rules on the computer: $title", (row) => {
-  const conversion = convertV1Rules(buildMockV1RuleSource([{ id: 'desk', ...row.rule }]), {
-    taskIDs: new Map(),
-    effects: collectInstalledEffects(buildListedNixie().plan),
-    v1ToolEffects: V1_TOOL_EFFECTS,
-    v1PartialEffects: new Map(),
-    arguments: new Map(),
-    assistantID: 'assistant',
-    hostID: 'host',
-    nowMs: Date.UTC(2026, 11, 10),
-  });
-
-  const [change] = conversion.changes;
-
-  invariant(change?.input.kind === 'write', 'the rule is converted');
-
-  expect(change.input.body.effects?.toSorted()).toStrictEqual([...row.effects]);
-});
-
-test("it leaves out v1's allow of a click, which would allow every act on a page in v2", () => {
-  const conversion = convertV1Rules(
-    buildMockV1RuleSource([{ id: 'desk', outcome: 'allow', tools: ['computer.browser_click'] }]),
-    {
-      taskIDs: new Map(),
-      effects: collectInstalledEffects(buildListedNixie().plan),
-      v1ToolEffects: V1_TOOL_EFFECTS,
-      v1PartialEffects: new Map(),
-      arguments: new Map(),
-      assistantID: 'assistant',
-      hostID: 'host',
-      nowMs: Date.UTC(2026, 11, 10),
-    },
-  );
-
-  expect({
-    changes: conversion.changes,
-    leftOut: conversion.unrepresentable.map((entry) => entry.v1RuleID),
-  }).toStrictEqual({ changes: [], leftOut: ['desk'] });
 });

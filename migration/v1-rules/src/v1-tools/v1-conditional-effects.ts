@@ -3,7 +3,4 @@
 export const V1_CONDITIONAL_EFFECTS: ReadonlyMap<string, readonly string[]> = new Map([
   // a define that hands the task the self-note tools
   ['task.define', ['policy_widen']],
-
-  // a click on anything but a plain link
-  ['computer.browser_click', ['send']],
 ]);

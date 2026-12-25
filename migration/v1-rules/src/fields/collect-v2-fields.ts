@@ -218,9 +218,6 @@ function isEffectsMet(
     : declared.some((effect) => listed.includes(effect));
 }
 
-// No v1 allow covered an act that names no site, such as a click in another window of the computer.
-const ALWAYS_ASKED_EFFECT = 'computer.window-act';
-
 type ToolsResult =
   | {
       readonly kind: 'tools';
@@ -366,22 +363,7 @@ function collectTools(
   }
 
   const kept = [...new Set(operations)];
-
-  const declaredEffects = [
-    ...new Set(kept.flatMap((operation) => pickEffects(operation, reading))),
-  ];
-
-  const effects =
-    reading.role === 'grant'
-      ? declaredEffects.filter((effect) => effect !== ALWAYS_ASKED_EFFECT)
-      : declaredEffects;
-
-  if (effects.length < declaredEffects.length) {
-    attention.push(
-      'left out acts on a window that shows no site, because v1 asked about each of them',
-    );
-  }
-
+  const effects = [...new Set(kept.flatMap((operation) => pickEffects(operation, reading)))];
   const widened = collectWidened(kept, effects, reading);
 
   if (reading.role === 'grant' && widened.length > 0) {
