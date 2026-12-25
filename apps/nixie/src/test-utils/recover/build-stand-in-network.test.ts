@@ -48,6 +48,7 @@ function setupTest() {
 
   const network = buildStandInNetwork(given, {
     'https://login.orchard.test': server.url.href,
+    'https://mail.orchard.test': new URL('/mail', server.url).href,
     'https://speech.orchard.test': sockets.url.href,
   });
 
@@ -56,6 +57,7 @@ function setupTest() {
   const opened = createNetworkPass(
     [
       { origin: 'https://login.orchard.test', within: null },
+      { origin: 'https://mail.orchard.test', within: null },
       { origin: 'https://speech.orchard.test', within: null },
     ],
     work.signal,
@@ -97,6 +99,14 @@ test('it sends a request to the stand-in of its origin, with its path and body',
   const text = await ctx.read('https://login.orchard.test/oauth/token');
 
   expect(text).toBe('POST /oauth/token plum');
+});
+
+test('it keeps the path of a stand-in before the path that the work named', async () => {
+  const ctx = setupTest();
+
+  const text = await ctx.read('https://mail.orchard.test/inbox');
+
+  expect(text).toBe('POST /mail/inbox plum');
 });
 
 test('it sends any other request on', async () => {

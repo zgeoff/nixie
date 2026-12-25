@@ -9,5 +9,6 @@ export function readHarnessReady(line: Record<string, unknown>): Record<string, 
     control: String(line['control']),
     cli: String(line['cli']),
     db: String(line['db']),
+    googlePage: String(line['googlePage']),
   };
 }
