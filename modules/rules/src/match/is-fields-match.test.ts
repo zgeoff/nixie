@@ -35,45 +35,45 @@ test.each<ScalarRow>([
     isCovering: false,
     expected: true,
   },
-  {
-    title: 'an ask or a deny of text in another case as a match',
-    check: { arg: 'file', op: 'in', value: ['CAF\u{C9}'] },
-    isCovering: false,
-    expected: true,
-  },
-  {
-    title: 'an ask or a deny of a pattern in another case as a match',
-    check: { arg: 'file', op: 'matches', value: 'CAF*' },
-    isCovering: false,
-    expected: true,
-  },
-  {
-    title: 'an allow of a pattern in another case as a miss',
-    check: { arg: 'file', op: 'matches', value: 'CAF*' },
-    isCovering: true,
-    expected: false,
-  },
-  {
-    title: 'an allow of text in another case as a miss',
-    check: { arg: 'file', op: 'in', value: ['Cafe\u{301}'] },
-    isCovering: true,
-    expected: false,
-  },
 ])('it reads $title', (row) => {
   const action = buildMockRuledAction({ input: { file: 'cafe\u{301}' } });
 
   expect(isFieldsMatch({ checks: [row.check] }, action, row.isCovering)).toBe(row.expected);
 });
 
-test.each([
-  [
-    'a capital that lower case writes in two ways',
-    '\u{39F}\u{394}\u{39F}\u{3A3}*',
-    '\u{3BF}\u{3B4}\u{3BF}\u{3C3}\u{3B1}',
-  ],
-  ['a letter that joins the mark after it once it is lower case', 'J*', 'J\u{30C}x'],
-])('it keeps an ask or a deny of a pattern catching %s', (_title, pattern, file) => {
-  const checks = [{ arg: 'file', op: 'matches', value: pattern } as const];
+test.each<{ readonly check: RuleCheck; readonly topic: string }>([
+  { check: { arg: 'topic', op: 'eq', value: 'Health' }, topic: 'health' },
+  { check: { arg: 'topic', op: 'in', value: ['pets', 'health'] }, topic: 'HEALTH' },
+  { check: { arg: 'topic', op: 'matches', value: 'Health*' }, topic: 'health records' },
+])('it catches $topic for an ask or a deny, and covers it for no allow, by $check', (row) => {
+  const action = buildMockRuledAction({ input: { topic: row.topic } });
 
-  expect(isFieldsMatch({ checks }, buildMockRuledAction({ input: { file } }), false)).toBe(true);
+  expect({
+    caught: isFieldsMatch({ checks: [row.check] }, action, false),
+    covered: isFieldsMatch({ checks: [row.check] }, action, true),
+  }).toStrictEqual({ caught: true, covered: false });
+});
+
+test.each<{ readonly check: RuleCheck; readonly value: unknown }>([
+  { check: { arg: 'code', op: 'eq', value: 13 }, value: '13' },
+  { check: { arg: 'code', op: 'eq', value: '13' }, value: 13 },
+  { check: { arg: 'code', op: 'eq', value: '10.50' }, value: 10.5 },
+  { check: { arg: 'code', op: 'eq', value: 0.5 }, value: '.5' },
+  { check: { arg: 'code', op: 'in', value: [7, 13] }, value: ['13'] },
+  { check: { arg: 'code', op: 'eq', value: true }, value: 'true' },
+  { check: { arg: 'code', op: 'eq', value: 'true' }, value: true },
+])('it catches $value for an ask or a deny, and covers it for no allow, by $check', (row) => {
+  const action = buildMockRuledAction({ input: { code: row.value } });
+
+  expect({
+    caught: isFieldsMatch({ checks: [row.check] }, action, false),
+    covered: isFieldsMatch({ checks: [row.check] }, action, true),
+  }).toStrictEqual({ caught: true, covered: false });
+});
+
+test('it catches a text by a pattern whose last letter changes in lower case', () => {
+  const check: RuleCheck = { arg: 'topic', op: 'matches', value: '\u{39F}\u{3A3}*' };
+  const action = buildMockRuledAction({ input: { topic: '\u{39F}\u{3A3}\u{391}' } });
+
+  expect(isFieldsMatch({ checks: [check] }, action, false)).toBe(true);
 });

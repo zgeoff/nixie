@@ -13,7 +13,7 @@ export function findConsentIssue(
 
   return missing.length === 0
     ? null
-    : `the consent config waits 14 days for an answer about ${missing.join(', ')}, which the installed feature of that name doesn't offer; correct the name, or take it off the list of long questions`;
+    : `the consent config sets a longer wait for an answer about ${missing.join(', ')}, which the installed feature of that name doesn't offer; correct the name, or take it off the list of long questions`;
 }
 
 // The feature that an operation's name starts with.

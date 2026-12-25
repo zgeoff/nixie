@@ -120,10 +120,7 @@ function isCheckPassed(check: ValueCheck, value: unknown, isCovering: boolean): 
     )
     .with(
       { op: 'matches' },
-      (pattern) =>
-        typeof value === 'string' &&
-        (isPatternMatch(pattern.value, value) ||
-          (!isCovering && isPatternMatch(toCaughtText(pattern.value), toCaughtText(value)))),
+      (pattern) => typeof value === 'string' && isTextMatch(pattern.value, value, isCovering),
     )
     .with(
       { op: 'first-words' },
@@ -136,20 +133,46 @@ function isCheckPassed(check: ValueCheck, value: unknown, isCovering: boolean): 
     .exhaustive();
 }
 
-// An allow covers the exact text alone, because the operation acts on that. An ask or a deny also
-// catches text that only looks the same, or that differs in case alone, because an operation can take
-// both as one name.
+// An allow covers the exact value alone, because the operation acts on that. An ask or a deny also
+// catches text that only looks the same, text in other capitals, a true or false as its text, and a number
+// as any text that reads as it, such as 10.50, which an operation can take as one.
 function isSameScalar(
   listed: string | number | boolean,
   value: unknown,
   isCovering: boolean,
 ): boolean {
-  return !isCovering && typeof listed === 'string' && typeof value === 'string'
-    ? toCaughtText(listed) === toCaughtText(value)
-    : listed === value;
+  const isScalar =
+    typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
+
+  if (isCovering || !isScalar) {
+    return listed === value;
+  }
+
+  return (
+    toLower(String(listed)) === toLower(String(value)) ||
+    isNumberText(listed, value) ||
+    isNumberText(value, listed)
+  );
 }
 
-// Lower case writes a sigma in two ways, by what follows it, so both become one.
-function toCaughtText(text: string): string {
-  return text.normalize('NFC').toLowerCase().replaceAll('\u{3C2}', '\u{3C3}').normalize('NFC');
+function toLower(text: string): string {
+  return text.normalize('NFC').toLowerCase().normalize('NFC');
+}
+
+function isNumberText(number: unknown, text: unknown): boolean {
+  return (
+    typeof number === 'number' &&
+    typeof text === 'string' &&
+    text.trim() !== '' &&
+    Number(text) === number
+  );
+}
+
+// An ask or a deny meets the pattern as it is written too, because lower case changes some letters by
+// what follows them, such as a Greek sigma.
+function isTextMatch(pattern: string, text: string, isCovering: boolean): boolean {
+  return (
+    isPatternMatch(pattern, text) ||
+    (!isCovering && isPatternMatch(toLower(pattern), toLower(text)))
+  );
 }

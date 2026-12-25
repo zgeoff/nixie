@@ -894,7 +894,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'reminders_skip',
       'reminders_snooze',
       'results_read',
-      'rules_grant',
+      'rules_change',
       'rules_list',
       'rules_propose_mandate',
       'skills_edit',

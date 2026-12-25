@@ -6,7 +6,8 @@ import { pickLoopSettings } from './pick-loop-settings.ts';
 import { pickMemorySettings } from './pick-memory-settings.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
-import type { NixiePlanOptions } from './types.ts';
+import { pickRuleSettings } from './pick-rule-settings.ts';
+import type { NixiePlanOptions, RuleSettings } from './types.ts';
 
 interface BackupSettings {
   // The folder nixie shares with the backup job.
@@ -73,6 +74,9 @@ export interface NixieSettings extends PlanSettings {
   // Left out, nixie offers to keep no copies of model requests.
   readonly requestCopies?: RequestCopiesSettings;
 
+  // How nixie suggests rules, and how long mandates and cards last.
+  readonly ruleSettings: RuleSettings;
+
   // What nixie's network may reach. Install reaches nothing, so it reads none of it.
   readonly network: NetworkSettings;
 }
@@ -112,6 +116,7 @@ export function pickNixieSettings(
         filesDir: null,
         backup: null,
         network: pickNetworkSettings({}),
+        ruleSettings: pickRuleSettings(settings),
       },
     };
   }
@@ -167,6 +172,7 @@ export function pickNixieSettings(
       backup: pickBackupSettings(settings),
       ...pickRequestCopies(settings),
       network: pickNetworkSettings(settings),
+      ruleSettings: pickRuleSettings(settings),
       ...(Object.keys(loop.loop).length === 0 ? {} : { loop: loop.loop }),
       ...(keyWarnDays === undefined ? {} : { keyWarnDays }),
       ...(ownerName === undefined ? {} : { ownerName }),
