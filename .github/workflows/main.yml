@@ -254,6 +254,30 @@ jobs:
           NIXIE_CODE_IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
         run: bun run --silent ci:images:check-code-image
 
+      - name: Build the computer image
+        id: computer
+        uses: ./.github/actions/build-image
+        with:
+          repository: localhost:5000/nixie-computer
+          dockerfile: guests/computer/Dockerfile
+          cache-scope: computer
+
+      # within its budget in scripts/images/image-size-budgets.ts
+      - name: Check the computer image size
+        env:
+          IMAGE: localhost:5000/nixie-computer@${{ steps.computer.outputs.digest }}
+        run: bun run --silent ci:images:check-image-size computer
+
+      - name: Pull the computer image
+        env:
+          NIXIE_COMPUTER_IMAGE: localhost:5000/nixie-computer@${{ steps.computer.outputs.digest }}
+        run: docker pull "$NIXIE_COMPUTER_IMAGE"
+
+      - name: Run the desktop's Docker tests on the computer image
+        env:
+          NIXIE_COMPUTER_IMAGE: localhost:5000/nixie-computer@${{ steps.computer.outputs.digest }}
+        run: bun run --silent ci:images:check-computer-image
+
   # Starts the preview recipe as a preview's host starts it, waits until each service is healthy,
   # then checks nixie through the preview's one origin: its health, its client's page, a sign-in and
   # the operations it lists. The preview has no model credential here, and the check asks for no turn.

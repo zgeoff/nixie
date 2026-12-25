@@ -1,5 +1,5 @@
 // The images that have a size budget, which the images job of main.yml checks by name
-export const imageNames = ['nixie', 'code'] as const;
+export const imageNames = ['nixie', 'code', 'computer'] as const;
 
 export type ImageName = (typeof imageNames)[number];
 
