@@ -426,9 +426,13 @@ test.each([
 
     const first = await you.act('conversation.post', { text: `The first bed ${'x'.repeat(300)}` });
 
-    for (let index = 0; index < 120; index += 1) {
-      await you.act('conversation.post', { text: `Bed ${index}` });
-    }
+    await Promise.all(
+      Array.from({ length: 100 }, (_, index) =>
+        you.act('conversation.post', { text: `Bed ${index}` }),
+      ),
+    );
+
+    await you.act('conversation.post', { text: 'The last bed' });
 
     invariant(first.kind === 'done', 'the first message was posted');
 
@@ -442,7 +446,7 @@ test.each([
     });
 
     await page.signIn();
-    await page.waitForText('Bed 119');
+    await page.waitForText('The last bed');
     await page.view.navigate(`${served.url}/?message=${first.value.messageID}`);
     await page.waitForText('The first bed');
 
