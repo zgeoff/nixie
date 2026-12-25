@@ -748,6 +748,29 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
+    // Says what an edit of a prompt would do to its safety part, without changing the prompt.
+    // effects: instructions.preview
+    readonly 'instructions.preview': {
+      readonly input: {
+        readonly prompt: string;
+        readonly part?: string;
+        readonly version: number | null;
+        readonly body?: string;
+        readonly changes?: readonly {
+          readonly find: string;
+          readonly replace: string;
+          readonly all?: boolean;
+        }[];
+        readonly append?: string;
+        readonly reset?: true;
+        readonly reason?: string;
+      };
+      readonly output: {
+        readonly safety: string | null;
+      };
+      readonly refusal: never;
+    };
+
     // Reads your persona, or one of the prompts that say how you work, and returns its version with each part: the built-in text, the text of {{ owner.name }} in its place, and the values that the part may name. Use it before instructions_edit, or when {{ owner.name }} asks how you are told to behave. A part may name the values listed with it, in double curly braces, and no others.
     // effects: instructions.read
     readonly 'instructions.read': {

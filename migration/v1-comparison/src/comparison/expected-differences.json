@@ -264,7 +264,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool instructions_edit",
-          "digest": "3d1c85a0e34f",
+          "digest": "17272b62b026",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -278,7 +278,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool instructions_read",
-          "digest": "37e7d09411df",
+          "digest": "51a35766b8d6",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]

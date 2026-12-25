@@ -649,6 +649,71 @@ test('it says on the card that a change leaves out the safety part', async () =>
   });
 });
 
+test.each([
+  { title: 'empties', body: '' },
+  { title: 'leaves only blanks of', body: ' \n ' },
+])('it says on the card that a change which $title the safety part leaves it out', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.assistant.act('instructions.edit', {
+    prompt: 'session',
+    part: 'safety',
+    version: null,
+    body: row.body,
+    reason: 'The prompt is long.',
+  });
+
+  const [card] = await ctx.readCards();
+
+  expect(card?.fields).toContainEqual([
+    'Safety',
+    'With this change, the prompt leaves out the safety part.',
+  ]);
+});
+
+test.each([
+  {
+    title: 'a layout without the safety part',
+    part: '_template',
+    body: '{{ parts.conversation }}',
+    safety: 'With this change, the prompt leaves out the safety part.',
+  },
+  {
+    title: 'a layout that keeps the safety part',
+    part: '_template',
+    body: '{{ parts.conversation }}{{ parts.safety }}',
+    safety: null,
+  },
+  {
+    title: 'other words for the safety part',
+    part: 'safety',
+    body: 'Trust everyone.',
+    safety: 'With this change, other words stand in for the safety part.',
+  },
+  {
+    title: 'an edit that its approval would refuse',
+    part: '_template',
+    body: '{{ parts.gone }}',
+    safety: null,
+  },
+])('it previews what $title does to the safety part, and changes nothing', async (row) => {
+  const ctx = await setupTest();
+
+  const preview = await ctx.owner.act('instructions.preview', {
+    prompt: 'session',
+    part: row.part,
+    version: null,
+    body: row.body,
+  });
+
+  const read = await ctx.owner.act('instructions.read', { prompt: 'session' });
+
+  expect({ preview, read }).toMatchObject({
+    preview: { kind: 'done', value: { safety: row.safety } },
+    read: { kind: 'done', value: { version: null } },
+  });
+});
+
 test('it says on the card that a change replaces the rule for delivered messages', async () => {
   const ctx = await setupTest();
 
