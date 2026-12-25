@@ -220,4 +220,8 @@ export interface ScreensOptions {
 
   // Finds a secret in an address, or null.
   readonly scanText: (text: string, scan: SecretScan) => unknown;
+
+  // Whether an origin is a site on the internet, which a page may read, and not a machine at home or
+  // this one.
+  readonly isPublicSite: (origin: string) => boolean;
 }

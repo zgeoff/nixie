@@ -224,3 +224,25 @@ test('it brings in a package whose files are there, and names each other one to 
     ],
   });
 });
+
+test.each(['https://192.168.1.7/status', 'https://10.0.0.4/', 'https://router/'])(
+  'it brings in a widget that fetched %s without its sources, and names them',
+  (url) => {
+    const revision = buildMockOpenedRevision({
+      body: {
+        manifest: { name: 'Tide board', entry: 'index.html', sources: [{ url }] },
+        manifestBlobID: 'settings-1',
+        files: [],
+      },
+    });
+
+    const plan = collectScreensPlan(
+      buildMockPlanInputs({ widget: { revisions: [revision], publishedRevision: 'rev-1' } }),
+    );
+
+    expect([
+      plan.data.widgets[0]?.revisions[0]?.body?.manifest,
+      plan.publishes[0]?.lost,
+    ]).toStrictEqual([{ entry: 'index.html' }, ['sources']]);
+  },
+);

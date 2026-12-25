@@ -9,7 +9,7 @@ import { readScreen } from '../operations/read-screen.ts';
 import { readScreenRow } from '../state/read-screen-row.ts';
 import type { ScreensParts, ScreensRead } from '../types.ts';
 import { describeSources } from '../widgets/describe-sources.ts';
-import { findSecretSource } from '../widgets/find-secret-source.ts';
+import { findSourceRefusal } from '../widgets/find-source-refusal.ts';
 import { listContacts } from '../widgets/list-contacts.ts';
 import { readRestoredLayout } from './read-restored-layout.ts';
 
@@ -22,6 +22,7 @@ const restoreRefusal = z.discriminatedUnion('kind', [
   refusals.offline,
   refusals.missing,
   refusals.hasSecret,
+  refusals.privateSite,
 ]);
 
 export function buildRestoreLayout(kit: ScreensKit, parts: ScreensParts) {
@@ -39,11 +40,11 @@ export function buildRestoreLayout(kit: ScreensKit, parts: ScreensParts) {
     }
 
     const sources = restored.contents.flatMap((content) => content.manifest.sources ?? []);
-    const secret = findSecretSource({ sources }, parts.options.scanText);
+    const refused = findSourceRefusal({ sources }, parts.options);
 
-    return secret === null
+    return refused === null
       ? ({ kind: 'ready', row: found.row, restored } as const)
-      : refuse({ kind: 'has-secret', site: secret });
+      : refuse(refused);
   };
 
   return kit.operation({

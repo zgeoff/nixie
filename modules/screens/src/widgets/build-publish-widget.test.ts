@@ -271,3 +271,23 @@ test('it keeps each instance its own inputs, and tells an open page of a change'
     isSamePage: true,
   });
 });
+
+test('it refuses a page that fetches from no site on the internet before the rules see the call', async () => {
+  const ctx = await setupTest();
+
+  ctx.privateSites.add('https://192.168.1.7');
+
+  const widgetID = await ctx.addDraft({
+    manifest: { sources: [{ url: 'https://192.168.1.7/status' }] },
+  });
+
+  const result = await ctx.publish(widgetID, 1);
+
+  expect([
+    result,
+    ctx.judged.filter((call) => call.operation === 'screens.publish-widget'),
+  ]).toMatchObject([
+    { kind: 'refused', refusal: { kind: 'private-site', site: 'https://192.168.1.7' } },
+    [],
+  ]);
+});

@@ -53,6 +53,7 @@ export const refusals = {
   noInstance: z.object({ kind: z.literal('no-instance') }),
   retired: z.object({ kind: z.literal('retired') }),
   hasSecret: z.object({ kind: z.literal('has-secret'), site: z.string() }),
+  privateSite: z.object({ kind: z.literal('private-site'), site: z.string() }),
   stale: z.object({ kind: z.literal('stale'), revision: z.int() }),
   nameTaken: z.object({ kind: z.literal('name-taken'), name: z.string() }),
   badWidget: z.object({ kind: z.literal('bad-widget'), problems: words }),

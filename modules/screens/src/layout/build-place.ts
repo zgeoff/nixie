@@ -23,7 +23,7 @@ import { readScreenRow } from '../state/read-screen-row.ts';
 import { readShownScreen } from '../state/read-shown-screen.ts';
 import type { ScreensParts, ScreensRead } from '../types.ts';
 import { describeSources } from '../widgets/describe-sources.ts';
-import { findSecretSource } from '../widgets/find-secret-source.ts';
+import { findSourceRefusal } from '../widgets/find-source-refusal.ts';
 import { listContacts } from '../widgets/list-contacts.ts';
 import { readRevision } from '../widgets/read-revision.ts';
 
@@ -82,11 +82,11 @@ export function buildPlace(kit: ScreensKit, parts: ScreensParts) {
       return refuse({ kind: 'retired' });
     }
 
-    const secret = findSecretSource(page.revision.body.manifest, parts.options.scanText);
+    const refused = findSourceRefusal(page.revision.body.manifest, parts.options);
 
-    return secret === null
+    return refused === null
       ? ({ kind: 'ready', row: found.row, region, page } as const)
-      : refuse({ kind: 'has-secret', site: secret });
+      : refuse(refused);
   };
 
   return kit.operation({
@@ -102,6 +102,7 @@ export function buildPlace(kit: ScreensKit, parts: ScreensParts) {
       refusals.noInstance,
       refusals.retired,
       refusals.hasSecret,
+      refusals.privateSite,
     ]),
     describeRefusal: describeScreensRefusal,
     check: async (given, tx) => {

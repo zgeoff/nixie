@@ -208,3 +208,30 @@ test('it saves what shows once a timed page is over, and not that page', async (
 
   expect(scene.layout?.regions[0]?.page?.name).toBe('Tides one');
 });
+
+test('it refuses a layout with a page whose site is no longer one on the internet', async () => {
+  const ctx = await setupTest();
+
+  const tides = await ctx.addWidget({
+    manifest: { sources: [{ url: 'https://tides.example/a' }] },
+  });
+
+  await ctx.fillScreen(ctx.deskTab.screenID, tides.instanceID);
+
+  const layoutID = await ctx.writeLayout('Morning');
+
+  ctx.privateSites.add('https://tides.example');
+
+  const result = await ctx.conversation.act('screens.restore-layout', {
+    screenID: ctx.deskTab.screenID,
+    layoutID,
+  });
+
+  expect([
+    result,
+    ctx.judged.filter((call) => call.operation === 'screens.restore-layout'),
+  ]).toMatchObject([
+    { kind: 'refused', refusal: { kind: 'private-site', site: 'https://tides.example' } },
+    [],
+  ]);
+});

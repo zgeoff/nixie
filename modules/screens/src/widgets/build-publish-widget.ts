@@ -15,7 +15,7 @@ import { pickRegionContent } from '../state/pick-region-content.ts';
 import { readInstanceRows } from '../state/read-instance-rows.ts';
 import type { ScreensParts, ScreensRead } from '../types.ts';
 import { describeSources } from './describe-sources.ts';
-import { findSecretSource } from './find-secret-source.ts';
+import { findSourceRefusal } from './find-source-refusal.ts';
 import { listContacts } from './list-contacts.ts';
 import { readKnownProblems } from './read-known-problems.ts';
 import { readPlaces } from './read-places.ts';
@@ -44,10 +44,10 @@ export function buildPublishWidget(kit: ScreensKit, parts: ScreensParts) {
     }
 
     const manifest = found.body.manifest;
-    const secret = findSecretSource(manifest, parts.options.scanText);
+    const refused = findSourceRefusal(manifest, parts.options);
 
-    if (secret !== null) {
-      return refuse({ kind: 'has-secret', site: secret });
+    if (refused !== null) {
+      return refuse(refused);
     }
 
     const instances = await readInstanceRows(tx, { widgetID: given.widgetID });
@@ -81,6 +81,7 @@ export function buildPublishWidget(kit: ScreensKit, parts: ScreensParts) {
       refusals.missing,
       refusals.retired,
       refusals.hasSecret,
+      refusals.privateSite,
       refusals.badWidget,
       refusals.inputsDoNotFit,
     ]),

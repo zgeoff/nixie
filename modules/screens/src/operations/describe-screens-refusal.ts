@@ -28,6 +28,11 @@ export function describeScreensRefusal(refusal: ScreensRefusal): string {
       (it) => `An address at ${it.site} holds a secret, so no page may fetch it.`,
     )
     .with(
+      { kind: 'private-site' },
+      (it) =>
+        `A page can't fetch from ${it.site}, because it may read only sites on the internet. Take the source out of the manifest.`,
+    )
+    .with(
       { kind: 'stale' },
       (it) => `It has changed since. Its newest revision is ${String(it.revision)}.`,
     )
