@@ -90,7 +90,7 @@ test('it shows the mail that went out on a press, and says what became of each',
   await ctx.user.click(rendered.getByRole('button', { name: 'Sent' }));
   await rendered.findByRole('listitem', { name: 'Mail: Gone' });
 
-  const rows = rendered.getAllByRole('listitem').map((row) => row.textContent);
+  const rows: unknown[] = rendered.getAllByRole('listitem').map((row) => row.textContent);
 
   expect({ rows, input: ctx.calls.at(-1)?.input }).toStrictEqual({
     rows: [
