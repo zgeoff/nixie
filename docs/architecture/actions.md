@@ -142,9 +142,9 @@ reads them from the input each time and keeps no copy in the action's own record
 receives a late result keeps a copy, and so does the record of a model's tool use. Each copy names
 the action it came from, so a forget of the action takes every copy.
 
-The kernel leaves `changed` out when the result, the summary or any line of the card is private, and
-when it can no longer put the words together. The results of `kernel.answer` and `kernel.result`
-never have it, because a line can turn private after the action ended.
+The kernel leaves `changed` out when it kept no words of the action, such as one that took a secret,
+and when the action's input is gone. The results of `kernel.answer` and `kernel.result` never have
+it, because no caller of theirs needs it.
 
 ## What arrives in the middle
 

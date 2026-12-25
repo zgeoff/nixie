@@ -7,12 +7,11 @@ you can open each tool it used, and forget what the tool was given and what came
 ## Sub-features
 
 - list: each action has a row, newest first, with who asked for it, how it ended and why it was
-  allowed or refused. A private or forgotten action shows the name of its operation in place of its
-  words.
-- contents: press a row to open what the action was given and what came back. A private action shows
-  neither until you press "Show private", and nixie notes each press. An opened row says when a
-  program waits for the user's approval, and when an approved program has not finished. An opened
-  row has no "Forget".
+  allowed or refused. A forgotten action shows the name of its operation in place of its words. The
+  row of a written note shows its words, a private note's too.
+- contents: press a row to open what the action was given and what came back. An opened row says
+  when a program waits for the user's approval, and when an approved program has not finished. An
+  opened row has no "Forget".
 - forget: in the conversation, press "Used 1 tool" under a turn that ended, open a tool, and press
   "Forget". Then choose "Forget for good" or "Keep". The tool stays in the list, and its words go.
 - working-line: beside the spinner, a line appears in a turn that has used a tool and is 6 seconds
