@@ -220,10 +220,24 @@ export async function startCallsHost() {
     // Moves the clock half a second at a time, so each wait ends at its own time.
     pass,
     settle: () => waitForQuiet(),
+
+    // Moves the clock at once, so what comes next is read before any worker wakes.
+    jump: (durationMs: number) => {
+      running.host.clock.advance(durationMs);
+    },
     now: () => running.host.clock.now(),
     listTold: () => running.garden.told,
     scriptSummary: (words: string) => {
       summaries.push({ text: words });
+    },
+
+    // The model gives these words only once the gate that it returns resolves.
+    holdSummary: (words: string) => {
+      const gate = Promise.withResolvers<void>();
+
+      summaries.push({ text: words, gate: gate.promise });
+
+      return gate;
     },
     listSummaryRequests: () => summaries.requests,
 
@@ -284,6 +298,15 @@ export async function startCallsHost() {
       const forgotten = await running.host
         .capability()
         .actByName('kernel.forget', { subject: found.envelope.subject });
+
+      invariant(forgotten.kind === 'done', `the forget was ${forgotten.kind}`);
+
+      await waitForQuiet();
+    },
+    forgetCall: async (callID: string) => {
+      const forgotten = await running.host
+        .capability()
+        .actByName('kernel.forget', { subject: { type: 'calls.call', id: callID } });
 
       invariant(forgotten.kind === 'done', `the forget was ${forgotten.kind}`);
 

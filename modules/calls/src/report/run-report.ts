@@ -1,7 +1,11 @@
+import type { WriteTx } from '@heynixie/kernel';
+import type { Message } from '@heynixie/threads';
 import { CALL_SUBJECT_TYPE, SUMMARY_ROLE } from '../constants.ts';
+import { CALL_MESSAGE_TYPES } from '../messages/call-message-types.ts';
 import { toSubjectID } from '../state/to-subject-id.ts';
+import { readLineWords } from '../step/read-line-words.ts';
 import type { CallStep } from '../step/types.ts';
-import type { CallParts, CallRow } from '../types.ts';
+import type { CallParts, CallRow, CallsScope } from '../types.ts';
 import { countActions } from './count-actions.ts';
 import { readTranscript } from './read-transcript.ts';
 
@@ -11,17 +15,24 @@ export async function runReport(
   step: CallStep,
   call: CallRow | null,
 ): Promise<void> {
-  if (call === null || call.live_at_ms === null) {
-    await writeFinished(parts, step, call, null);
+  const taken: Message[] = [];
 
-    return;
-  }
+  let summary =
+    call === null || call.live_at_ms === null ? null : await askForSummary(parts, step, call);
 
-  const summary = await askForSummary(parts, step, call);
-  const isWritten = await writeFinished(parts, step, call, summary);
+  for (;;) {
+    const unread = await step.unread();
+    const written = await writeFinished(parts, step, call, { summary, taken, unread });
 
-  if (!isWritten) {
-    await writeFinished(parts, step, call, null);
+    if (written === 'finished') {
+      return;
+    }
+
+    if (written === 'forgotten') {
+      summary = null;
+    } else {
+      taken.push(...unread);
+    }
   }
 }
 
@@ -29,49 +40,6 @@ interface Summary {
   readonly text: string;
   readonly messageIDs: readonly string[];
   readonly forgetSeq: number;
-}
-
-// Delivers the report and ends the thread in one commit, or returns false when a line that the summary
-// was drawn from has been forgotten since.
-function writeFinished(
-  parts: CallParts,
-  step: CallStep,
-  call: CallRow | null,
-  summary: Summary | null,
-): Promise<boolean> {
-  return step.commit(async (tx) => {
-    const lines = (summary?.messageIDs ?? []).map((id) => ({ type: 'threads.message', id }));
-
-    for (const line of lines) {
-      const isErased = await tx.readIsErased(line, summary?.forgetSeq ?? 0);
-
-      if (isErased) {
-        return false;
-      }
-    }
-
-    if (call !== null && call.live_at_ms !== null) {
-      const subject = { type: CALL_SUBJECT_TYPE, id: call.call_id };
-      const actions = summary === null ? await tx.readEndedActions(subject) : [];
-
-      await parts.messages.deliver(tx.wired, parts.options.conversationThreadID, 'report', {
-        key: `${call.call_id}/report`,
-        value: {
-          callID: toSubjectID(call.call_id, CALL_SUBJECT_TYPE),
-          threadID: toSubjectID(call.thread_id, 'threads.thread'),
-          minutes: call.minutes,
-          summary: summary?.text ?? null,
-          actions: [...countActions(actions)],
-        },
-        copies: [subject, ...lines],
-        wake: true,
-      });
-    }
-
-    await parts.threads.finish(tx.wired, step.thread.id, { leave: 'ended' });
-
-    return true;
-  });
 }
 
 const SYSTEM =
@@ -109,4 +77,105 @@ async function askForSummary(
         messageIDs: read.transcript.messageIDs,
         forgetSeq: read.forgetSeq,
       };
+}
+
+interface Finishing {
+  readonly summary: Summary | null;
+
+  // What an earlier try took from the thread, and what this one takes.
+  readonly taken: readonly Message[];
+  readonly unread: readonly Message[];
+}
+
+// Delivers the report and ends the thread in one commit. It ends nothing when a line that the summary
+// was drawn from has been forgotten since, or when more came for the thread than it was given.
+function writeFinished(
+  parts: CallParts,
+  step: CallStep,
+  call: CallRow | null,
+  finishing: Finishing,
+): Promise<'finished' | 'forgotten' | 'more'> {
+  const summary = finishing.summary;
+
+  return step.commit(async (tx) => {
+    const lines = (summary?.messageIDs ?? []).map((id) => ({ type: 'threads.message', id }));
+
+    for (const line of lines) {
+      const isErased = await tx.readIsErased(line, summary?.forgetSeq ?? 0);
+
+      if (isErased) {
+        return 'forgotten';
+      }
+    }
+
+    await tx.take(finishing.unread);
+
+    const waiting = await parts.threads.readWaiting(tx.wired, step.thread.id);
+
+    if (waiting > 0) {
+      return 'more';
+    }
+
+    if (call !== null && call.live_at_ms !== null) {
+      const subject = { type: CALL_SUBJECT_TYPE, id: call.call_id };
+      const actions = summary === null ? await tx.readEndedActions(subject) : [];
+
+      const unheard = await readUnheard(tx, parts, step.thread.id, [
+        ...finishing.taken,
+        ...finishing.unread,
+      ]);
+
+      await parts.messages.deliver(tx.wired, parts.options.conversationThreadID, 'report', {
+        key: `${call.call_id}/report`,
+        value: {
+          callID: toSubjectID(call.call_id, CALL_SUBJECT_TYPE),
+          threadID: toSubjectID(call.thread_id, 'threads.thread'),
+          minutes: call.minutes,
+          summary: summary?.text ?? null,
+          actions: [...countActions(actions)],
+          ...(unheard.length === 0 ? {} : { unheard: unheard.map((one) => one.text) }),
+        },
+        copies: [
+          subject,
+          ...lines,
+          ...unheard.map((one) => ({ type: 'threads.message', id: one.messageID })),
+        ],
+        wake: true,
+      });
+    }
+
+    await parts.threads.finish(tx.wired, step.thread.id, { leave: 'ended' });
+
+    return 'finished';
+  });
+}
+
+interface Unheard {
+  readonly messageID: string;
+  readonly text: string;
+}
+
+// The news that reached the call too late for it to hear, such as the answer to a card. The thread
+// ends here, so the conversation hears it in its place. It knows its own briefs already.
+async function readUnheard(
+  tx: WriteTx<CallsScope>,
+  parts: CallParts,
+  threadID: string,
+  messages: readonly Message[],
+): Promise<readonly Unheard[]> {
+  const unheard: Unheard[] = [];
+
+  for (const message of messages) {
+    const isErased = await tx.readIsErased({ type: 'threads.message', id: message.id }, 0);
+
+    if (!isErased && !CALL_MESSAGE_TYPES.brief.is(message)) {
+      const line = await readLineWords(parts, tx.wired, message, threadID);
+
+      if (line?.who === 'news') {
+        unheard.push({ messageID: message.id, text: line.text });
+      }
+    }
+  }
+
+  return unheard;
 }

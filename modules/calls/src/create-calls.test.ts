@@ -156,6 +156,110 @@ test('it reports the call with no summary when the model gives none', async () =
   );
 });
 
+test('it reports the call with no summary, and asks for no second one, when a line goes meanwhile', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  const gate = ctx.holdSummary('The gate code is on the shed.');
+
+  live.session.emit({ kind: 'heard', text: 'The gate code is on the shed.' });
+
+  await ctx.settle();
+  await ctx.act('calls.hang-up', { callID: live.callID });
+  await ctx.forgetMessage('The gate code is on the shed.');
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  expect({
+    told: ctx.listTold().at(-1)?.words,
+    asked: ctx.listSummaryRequests().length,
+  }).toStrictEqual({
+    told: `The call ${live.callID} ended with no summary. Every word is on the thread calls/${live.callID}, which log_read opens.`,
+    asked: 1,
+  });
+});
+
+test('it passes on what came for the call while the summary was written', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  const gate = ctx.holdSummary('You settled on tulips.');
+
+  live.session.emit({ kind: 'heard', text: 'Tulips it is.' });
+
+  await ctx.settle();
+  await ctx.act('calls.hang-up', { callID: live.callID });
+  await ctx.settle();
+  await ctx.deliverText(`calls/${live.callID}`, 'The bulbs were not ordered.');
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  expect(ctx.listTold().at(-1)?.words).toBe(
+    `Summary of the call ${live.callID}, 1 min long:\nYou settled on tulips.\nEvery word is on the thread calls/${live.callID}, which log_read opens.\nCame too late for the call:\nThe bulbs were not ordered.`,
+  );
+});
+
+test('it passes on nothing that was forgotten while the summary was written', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  const gate = ctx.holdSummary('You settled on tulips.');
+
+  live.session.emit({ kind: 'heard', text: 'Tulips it is.' });
+
+  await ctx.settle();
+  await ctx.act('calls.hang-up', { callID: live.callID });
+  await ctx.settle();
+  await ctx.deliverText(`calls/${live.callID}`, 'The gate code is on the shed.');
+  await ctx.forgetMessage('The gate code is on the shed.');
+
+  gate.resolve();
+
+  await ctx.settle();
+
+  expect(ctx.listTold().at(-1)?.words).toBe(
+    `The call ${live.callID} ended with no summary. Every word is on the thread calls/${live.callID}, which log_read opens.`,
+  );
+});
+
+test('it reports the call once after a crash while the summary is written', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  ctx.holdSummary('Lost with the crash.');
+  live.session.emit({ kind: 'heard', text: 'Tulips it is.' });
+
+  await ctx.settle();
+  await ctx.act('calls.hang-up', { callID: live.callID });
+
+  ctx.scriptSummary('You settled on tulips.');
+
+  await ctx.restart('crash');
+  await ctx.pass(1000);
+
+  const summed = ctx.listTold().filter((one) => one.words.startsWith('Summary of the call'));
+
+  expect(summed.map((one) => one.words)).toStrictEqual([
+    `Summary of the call ${live.callID}, 1 min long:\nYou settled on tulips.\nEvery word is on the thread calls/${live.callID}, which log_read opens.`,
+  ]);
+});
+
+test('it tells the browser who ended the call, and then closes the connection', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  await ctx.act('calls.hang-up', { callID: live.callID }, 'phone');
+
+  expect([live.browser.sent.at(-1), live.browser.state.isClosed]).toStrictEqual([
+    'ended:you',
+    true,
+  ]);
+});
+
 test('it charges each minute as it starts, while a drop lasts too', async () => {
   const ctx = await setupTest();
   const live = await ctx.startLive();
@@ -701,6 +805,63 @@ test('it refuses the fourth ring in an hour', async () => {
   const fourth = await ctx.actAsThread(CONVERSATION, 'calls.ring', { reason: 'Four.' });
 
   expect(fourth).toStrictEqual({ refused: { kind: 'too-many', most: 3 } });
+});
+
+test('it rings again once an hour has passed since the first of three rings', async () => {
+  const ctx = await setupTest();
+
+  for (const reason of ['One.', 'Two.', 'Three.']) {
+    const callID = await ctx.ring(reason);
+
+    await ctx.act('calls.decline', { callID });
+  }
+
+  ctx.jump(60 * 60 * 1000 + 1);
+
+  await ctx.settle();
+
+  const fourth = await ctx.actAsThread(CONVERSATION, 'calls.ring', { reason: 'Four.' });
+
+  expect(fourth).toStrictEqual({ callID: expect.any(String) });
+});
+
+test('it rings in quiet hours only once you let it', async () => {
+  const ctx = await setupTest();
+
+  ctx.world.quietEndMs = ctx.now() + 60_000;
+
+  const quiet = await ctx.actAsThread(CONVERSATION, 'calls.ring', { reason: 'Frost.' });
+
+  await ctx.act('calls.change', { ringsInQuietHours: true });
+
+  const allowed = await ctx.actAsThread(CONVERSATION, 'calls.ring', { reason: 'Frost.' });
+
+  expect([quiet, allowed]).toStrictEqual([
+    { refused: { kind: 'quiet-hours' } },
+    { callID: expect.any(String) },
+  ]);
+});
+
+test('it refuses an answer once the time of the ring has passed, before the ring is ended', async () => {
+  const ctx = await setupTest();
+  const callID = await ctx.ring();
+
+  ctx.jump(45_000);
+
+  const answered = await ctx.act('calls.answer', { callID, tabID: 'tab-one-1' });
+
+  expect(answered).toStrictEqual({ refused: { kind: 'ring-over' } });
+});
+
+test('it says no reason on a call whose ring was forgotten', async () => {
+  const ctx = await setupTest();
+  const callID = await ctx.ring('The gate code is on the shed.');
+
+  await ctx.act('calls.answer', { callID, tabID: 'tab-one-1' });
+  await ctx.forgetCall(callID);
+  await ctx.join(callID);
+
+  expect(ctx.readSession().said).toStrictEqual([]);
 });
 
 test('it starts no second call while one goes on or rings', async () => {
