@@ -127,7 +127,7 @@ const exceptions = [
   },
   {
     where: 'modules/secrets/src/scan/public-rules.generated.ts',
-    names: ['agent', 'code', 'memory', 'notebook', 'search', 'time', 'vault'],
+    names: ['agent', 'code', 'computer', 'memory', 'notebook', 'search', 'time', 'vault'],
     reason: "they are keywords and values in another project's patterns of public keys",
   },
   {
