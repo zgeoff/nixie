@@ -62,9 +62,12 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
   const record = useQuery({
     ...buildOperationQuery(nixie, 'kernel.activity', input),
     enabled: isAsked,
+
+    // What an earlier opening read may say that the card still waits.
+    staleTime: 0,
   });
 
-  const isWaiting = isAsked && record.data?.records[0]?.result === 'asked';
+  const isWaiting = isAsked && record.isSuccess && record.data.records[0]?.result === 'asked';
 
   if (read.isError) {
     return (
@@ -82,7 +85,7 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
     );
   }
 
-  if (read.data === undefined || (isAsked && record.isPending)) {
+  if (read.data === undefined || (isAsked && !record.isFetchedAfterMount)) {
     return <p className={muted}>Loading…</p>;
   }
 

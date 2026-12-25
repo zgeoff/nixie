@@ -408,6 +408,55 @@ test('it says that an open row has not finished once you approve it', async () =
   });
 });
 
+test('it asks again whether a card waits each time you open a row', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.activity', ctx.buildPage('asked'));
+
+  ctx.stub.updateValue('kernel.result', {
+    result: {
+      kind: 'asked',
+      actionID: 'action-1',
+      questionID: 'question-1',
+      shortID: 'q1',
+      reason: { text: 'the rule ask-first asks', credits: [] },
+    },
+    input: { kind: 'present', value: { program: 'a = 9' } },
+    card: null,
+  });
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <ActivityPage />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  const row = await rendered.findByRole('button', { name: /^Run a program/u });
+
+  await ctx.user.click(row);
+  await rendered.findByText('It waits for your approval. Answer it in Approvals.');
+  await ctx.user.click(row);
+
+  const before = ctx.stub.calls.length;
+  const answer = ctx.stub.hold('kernel.activity');
+
+  await ctx.user.click(row);
+
+  // The result of the action, and its record.
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(before + 2);
+  });
+
+  const whileAsking = rendered.queryByText('It waits for your approval.', { exact: false });
+
+  answer.resolve();
+
+  await rendered.findByText('It waits for your approval. Answer it in Approvals.');
+
+  expect(whileAsking).toBeNull();
+});
+
 test('it hides an open row at each erase of a burst, and reads it once after the last', async () => {
   const ctx = setupTest();
 

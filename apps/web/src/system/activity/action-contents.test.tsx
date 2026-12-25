@@ -319,5 +319,5 @@ test('it says that an asked action has not finished when nixie cannot say whethe
 
   const result = await rendered.findByRole('region', { name: 'Result' });
 
-  expect(result).toHaveTextContent('This has not finished.');
+  expect(result.textContent).toBe('ResultThis has not finished.');
 });
