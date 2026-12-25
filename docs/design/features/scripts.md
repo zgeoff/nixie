@@ -109,7 +109,8 @@ regular tools, and the small app offers these alone:
 ```ts
 const execute = createExecuteSurface({ process, words, ownerName, readZone, clock, … });
 
-agent.create({ surfaces: [createToolSurface({ startsLoaded }), execute.surface], … });
+// startsLoaded: what every tool set shows from the start. Each finds the rest in its own way
+agent.create({ startsLoaded, surfaces: [createToolSurface(), execute.surface], … });
 
 const features = [execute.feature, codeRuns.feature, …];
 
@@ -348,10 +349,7 @@ feature handles scripts by itself.
 ## How it's built
 
 Built: the sandbox, its limits and its clean-up, files in and out, sending, forgetting, the card and
-the import of v1's code runs. Scripts are built too. The
-[build issue](https://github.com/zgeoff/nixie/issues/2338) still has one step for them: what
-`execute` shows the model of the actions it can call. The rest of this page asks nothing of the
-core:
+the import of v1's code runs. Scripts are built too. This page asks nothing of the core:
 
 1. **The result and the sending.** Give the result the fields above, refuse to send a kept stream,
    record each sent file, add `code.read-sent`, save files from last to first, fix the two faults

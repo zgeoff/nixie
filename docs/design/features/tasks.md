@@ -180,7 +180,7 @@ await act('agent.interrupt', { threadID }); // ends the turn that works now
 // createTasks returns
 {
   feature,
-  readTaskGrant, // rules: the task that a card of rules is for
+  readTaskGrant, // rules: what a subject was given, or null when it is no open task
   readTaskName, // the agent: the name of a task's thread
   readTaskContext, // the agent: whether the task has the persona and memory
   needsPrice, // models: whether the task has a dollar limit, so its model needs a price
@@ -209,7 +209,7 @@ const tasked = createTasks({
   otherWork: [coding.readWork], // NEW. Other work that the list shows, such as coding sessions
   wakeLimit: settings.tasks_messaging_hop_limit, // v1's setting, 20 by default
   slots: settings.tasks_runners, // v1's setting, 3 by default. How many tasks work at once
-  rules: { offer: ruling.offerTaskRules /* NEW */, takeBack: ruling.takeBackTask },
+  rules: { offer /* NEW: ruling.offerGrant, below */, takeBack: ruling.takeBackGrant }, // or null
 });
 
 // Who may call what
@@ -448,20 +448,25 @@ it.
 
 ```ts
 // tasks.create, in its own commit. Rules keeps that a card is due, and says what it asks
-// grant has the tools, the places, and a line for each limit, skill and account
-const rules = await options.rules.offer(tx.wired, grant); // NEW, in place of readProposal
+// grant has the tools and, all NEW, the places and a line for each limit, skill and account
+const subject = { type: 'tasks.task', id: taskID };
+const rules = await options.rules.offer(tx.wired, subject, grant); // NEW, in place of readProposal
 // → { changes, mayStillAsk, refused }, or null when your rules already allow all of it
 
 // Rules' own worker opens the card, as it does for a rule that nixie suggests
-await context.act('rules.grant-task', { taskID }, { once: offerID }); // NEW: from that worker alone
+await context.act('rules.grant', { subject }, { once: offerID }); // CHANGED: from that worker alone
 ```
 
 - nixie opens the card by itself, as v1 does. Today the assistant has to ask for it in a second
-  call. Only rules' worker calls `rules.grant-task`, so one task never has two of these cards, and
-  your yes is always to a card that you saw. Leave it out of what you and the assistant may call.
+  call. Only rules' worker calls `rules.grant`, so one task never has two of these cards, and your
+  yes is always to a card that you saw. Take it away from you and the assistant, who may both call
+  it today, and take the line on `rules_grant` out of the tool's description. No card opens when a
+  [rule of yours](rules.md#what-always-asks) allows everything that lets nixie do more. The task
+  then gets its rules at once.
 - This holds for each task with a `when`, a single time included, and for each ongoing task. Today
-  both the offer and the card refuse a task that runs only once, so both have to take one with a
-  `when`. A one-off with no `when` starts at once, so its first question comes while you are there.
+  `runsAgain` is false for a task with a single time, and rules then refuses it, so `readTaskGrant`
+  has to give true for one with a `when`. A one-off with no `when` starts at once, so its first
+  question comes while you are there.
 - `actions: []` names no tools, so there is no card. Such a task still has the time and its
   messages. **What it covers.** Your yes covers the task's tools at its `places`, and what they do
   inside nixie, which means with no place to send to and no other party to contact.

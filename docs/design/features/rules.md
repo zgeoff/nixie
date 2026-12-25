@@ -99,12 +99,19 @@ A rule for `wallet.*`, or one that names no action, still asks. The rest follows
 
 - A rule that the assistant proposed never lifts a question, also after your yes. The same goes for
   a mandate that it proposed, a suggested rule, and a rule that a task's card added.
-- You wrote a rule when the version in force is yours. So a rule of the assistant's that you edit on
-  the rules page counts as yours from then on.
+- A rule counts as yours when you were the last to write, edit or restore it. So a rule of the
+  assistant's that you edit on the rules page counts as yours from then on. A rule of yours that the
+  assistant restores counts as the assistant's, and lifts nothing until you restore or edit it
+  yourself.
 - A rule that the app ships never lifts one either. nixie writes those rules in your name when it is
-  installed, so a test of the app refuses a shipped rule that would lift a question. The consent
-  option `widenByRule` holds the exceptions: what the host's commands may do by rule alone.
+  installed. So `makeStarterRules` refuses the installation (NEW) when a shipped rule allows with
+  `widensAccess: true`, or names an effect that always asks. A test of the app refuses a shipped
+  rule that names an action which lets nixie do more. The consent option `widenByRule` holds that
+  test's exceptions: what the host's commands may do by rule alone.
 - A deny, an ask rule and an unknown price still win over such a rule.
+- A rule with `widensAccess: true` also covers `rules.propose-mandate`, `rules.suggest` and
+  `rules.grant`. A mandate, a suggested rule and a new task's rules then count at once, with no
+  card.
 - A rule for `vault.open-locked` doesn't open the lock, because only your passkey can. The action
   then waits for your tap.
 - The app lists an effect only when it installs the feature that has it.
@@ -119,7 +126,7 @@ const rules = createRules({
   suggest: settings.proposedRules, // { approvals: 3, windowDays: 30, quietDays: 30 }
   news: { threadID: CONVERSATION_THREAD_ID }, // where a mandate's start and end are told
   readZone,
-  readTask, // what a task may do, so a new task's rules come on one card
+  grants: { read: readGrant }, // built. What a task was given, so its rules come on one card. null: no grants
   placeLists, // built, wired by the places port: '@known', '@blocked', …
   cardOffers, // the same: "Mark shop.example known"
   // NEW: how rules reads the cards that wait, for `rules.waiting`
@@ -157,8 +164,8 @@ rules.waiting; // { wakesOn: ['kernel.question'], read }
 'rules.list-standing': ['you', 'conversation', 'host'],
 'rules.propose-mandate': ['you', 'conversation'],
 'rules.end-mandate': ['you', 'host'],
-'rules.grant-task': [], // NEW: only rules' own worker, so your yes is always to a card that you saw
-'rules.take-back-task': ['you'], // NEW
+'rules.grant': [], // CHANGED: only rules' own worker. Today you and the conversation may call it
+'rules.take-back-grant': ['you'], // NEW
 'rules.suggest': [], // only the feature's own worker
 ```
 
@@ -310,10 +317,15 @@ retires it. **Edit** lets you untick places when it names more than one. It keep
 when the rule names one, because a rule that names no site allows contact with any. Both use
 `rules.change`.
 
-**A new task's card opens by itself.** Tasks calls `offerTaskRules` as it makes a task that starts
-later or more than once. Rules keeps `rules.task-offered`, and its worker opens the card, as it does
-for a suggested rule. The tools `tasks_create` and `tasks_change` no longer tell the assistant to
-ask for it. When the card lapses, the task goes on and asks about each action.
+**A new task's card opens by itself.** Tasks calls `offerGrant` (NEW) as it makes a task that starts
+later or more than once. Rules keeps `rules.grant-offered` (NEW), and its worker runs `rules.grant`
+with `{ subject }`, which opens the card, as it does for a suggested rule. `tasks_create` no longer
+tells the assistant to call `rules_grant`. When the card lapses, the task goes on and asks about
+each action.
+
+The merged `Grant` holds `name`, `runType`, `actorID`, `runsAgain` and `operations`. These parts of
+it are NEW: the places, and a line for each limit, skill and account. `runsAgain` also becomes true
+for a task with a single `when`, which rules refuses today.
 
 The card lists the task's places. It adds one rule for what has no destination and no contact, as
 today, one for the sites among the places, and one for the rest. A list with a site in it holds each
@@ -327,7 +339,8 @@ holds an effect in `alwaysAsk`, so such an action still asks.
 A change that gives a task more opens a card of its own, which shows each limit, skill and account
 before and after. The change itself applies at once. When the task changes while a card waits, nixie
 closes the card and opens a new one. [Tasks](tasks.md#your-one-yes) says when. Only the worker calls
-`rules.grant-task`.
+`rules.grant`. When a rule of yours lifts the question for it, the task gets its rules at once, and
+no card opens.
 
 **After you approve a new task's rules**, the card has **Undo**. It takes back what that approval
 wrote, and nothing from another card for the same task. A rule that the card added stays when you
@@ -337,13 +350,13 @@ exception stays until the task ends, because the allow would then cover the task
 page names the rule:
 
 ```ts
-await you.act('rules.take-back-task', { grantActionID }); // NEW. The action of the approved card
+await you.act('rules.take-back-grant', { grantActionID }); // NEW. The action of the approved card
 // → { takenBack: ['rul_3k9a'], left: ['rul_8d2c'] }
 ```
 
-It uses the code that takes a task's rules back when the task ends. That code returns nothing and
-goes by the task alone today, so it has to return the rules, and `rules.task-rule-written` and its
-table have to hold the card's action ID.
+It uses `takeBackGrant`, which takes a task's rules back when the task ends. That returns nothing
+and goes by the task alone today, so it has to return the rules. The stored event
+`rules.task-rule-written` keeps its name, and it and its table have to hold the card's action ID.
 
 ## What the assistant is told
 
@@ -392,8 +405,9 @@ The engine, its tables, events and workers are built. Eight steps are left:
    is written too, because lower case changes some letters by what follows them, such as a Greek
    sigma, and the pattern could then miss text that it catches today.
 3. The rule of yours that lifts a question, in `modules/rules` alone. `readStoredRules` passes on
-   the `actorID` of the version, which the stored version holds already. `pickAlwaysAsk` gets the
-   allow rules that matched, and gives no question when one of them lifts it, as
+   who last wrote, edited or restored each rule. The table of changes holds the actor of each
+   already, and the version alone names only its writer. `pickAlwaysAsk` gets the allow rules that
+   matched, and gives no question when one of them lifts it, as
    [What always asks](#what-always-asks) says. Then the settings, the host's commands,
    `rules.suggest` on the 14-day list, and `rules.waiting`.
 4. The new fields of `rules.list`, everyone's mandates in `rules.list-standing`, and a policy that
@@ -417,8 +431,11 @@ New tests cover an address in other capitals, a card that waits and one that you
 of the assistant's that you can see, a proposal from an old version that makes no card, and an undo
 of one card that leaves the rules of another. Test an action that always asks under a broad rule of
 yours, under one that names it, under one that names only one of its two effects, and under one with
-`widensAccess: true`. Test that the same rules lift nothing when the assistant proposed them, and
-that no shipped rule lifts a question. Test a host's approval of a card that takes a fresh tap.
+`widensAccess: true`. Test that the same rules lift nothing when the assistant proposed them. Test
+that your retired rule lifts nothing after the assistant restores it, and lifts again after you do.
+Test that the installation refuses a shipped rule with `widensAccess: true` and one that names an
+effect that always asks, and that no shipped rule names an action that lets nixie do more, apart
+from `widenByRule`. Test a host's approval of a card that takes a fresh tap.
 
 With `bun verify`, extend the maps for rules and approvals. Write a rule in the form, save it and
 see the assistant act without a card. Start a mandate, then end it. Ask the assistant for a rule,

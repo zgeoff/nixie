@@ -13,3 +13,6 @@ export const READ_IMPACT = {
   destinations: [],
   widensAccess: false,
 } as const;
+
+// the longest name a rule may have
+export const NAME_MAX_CHARS = 120;
