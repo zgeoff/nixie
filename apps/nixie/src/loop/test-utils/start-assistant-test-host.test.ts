@@ -232,12 +232,17 @@ test('it offers no code_run with no code runner, even to a task you gave it, and
 
   testHost.advanceClock(3_600_000);
 
-  await waitFor(() => {
-    expect(testHost.scripted.requests).toHaveLength(2);
+  // The conversation asks a third time once it hears the task's report, which this test leaves out.
+  const requests = await waitFor(() => {
+    const first = testHost.scripted.requests.slice(0, 2);
+
+    expect(first).toHaveLength(2);
+
+    return first;
   });
 
   const readCodeTools = (isTask: boolean) =>
-    testHost.scripted.requests
+    requests
       .filter((request) => request.system.includes('Compare kettles') === isTask)
       .flatMap((request) => request.tools.map((tool) => tool.name))
       .filter((name) => /^(?:code_|files_send)/u.test(name))

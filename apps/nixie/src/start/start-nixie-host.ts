@@ -9,6 +9,7 @@ import type {
   NixieWiring,
   OpenedHost,
 } from './open-nixie-host.ts';
+import type { HeldStore } from './types.ts';
 
 export interface NixieStartConfig extends NixiePlanOptions, StoreFiles {}
 
@@ -35,13 +36,19 @@ export async function startWiredHost(
 ): Promise<OpenedHost> {
   const opened = await openInstalledStore(config, deps);
 
-  if (opened.kind === 'refused') {
-    return opened;
-  }
+  return opened.kind === 'refused' ? opened : startHeldHost(opened, config, deps, wiring);
+}
 
+// The same start, on a store that is already open. A refusal closes the store.
+export function startHeldHost(
+  held: HeldStore,
+  config: NixieStartConfig,
+  deps: NixieStartDeps,
+  wiring: Omit<NixieWiring, 'opening'>,
+): Promise<OpenedHost> {
   // This start serves nothing and reads no settings, so it has no web folder and no files folder.
   const places = { dataPath: config.dataPath, webDir: null, filesDir: null };
-  const opening = buildCopiedOpening(opened, places, deps);
+  const opening = buildCopiedOpening(held, places, deps);
 
-  return openWiredHost(opened.store, { ...wiring, opening }, config, deps);
+  return openWiredHost(held.store, { ...wiring, opening }, config, deps);
 }

@@ -22,9 +22,9 @@ import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import type { NixieModelPorts } from '../open-nixie-model.ts';
 import { openNixieModel } from '../open-nixie-model.ts';
 import { pickNetworkSettings } from '../pick-network-settings.ts';
-import { startNixieHost } from '../start-nixie-host.ts';
 import type { NixieStartDeps } from '../start-nixie-host.ts';
 import { systemIDs } from '../system-ids.ts';
+import { startInlineNixie } from './start-inline-nixie.ts';
 
 export interface ModelHostPlan {
   // The store of a host that stopped, for a restart. Left out, a new one.
@@ -112,7 +112,7 @@ export async function startModelHost(plan: ModelHostPlan) {
       ? null
       : await serveClient({ store, clock, webDir: plan.webDir, stack });
 
-  const started = await startNixieHost(
+  const started = await startInlineNixie(
     { ...store, homeZone: 'UTC' },
     {
       ...opened,
