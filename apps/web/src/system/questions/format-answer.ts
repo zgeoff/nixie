@@ -76,7 +76,10 @@ function formatResult(result: AnsweredResult): string {
           { kind: 'failed', tooLate: true },
           (outcome) => `Approved. ${describeUnfinished({ ...sent, outcome })}`,
         )
-        .with({ kind: 'failed' }, (failed) => `Approved, but sending it failed: ${failed.reason}.`)
+        .with(
+          { kind: 'failed' },
+          (failed) => `Approved, but sending it failed: ${failed.reason.replace(/\.$/u, '')}.`,
+        )
         .with(
           { kind: 'unknown' },
           () => 'Approved. Whether it went through is unknown. Check before you try it again.',
