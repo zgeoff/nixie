@@ -320,6 +320,9 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 
 ### Restoring
 
+- A restore runs SQLite's integrity check on both files of the backup before it touches anything in
+  place, and refuses a damaged one with `backup-damaged`. Without the check, a file with one damaged
+  page still joins, and replaces a good store with one that doesn't start.
 - When a store is already there, the restore uses its newer keys, so what you forgot since the
   backup stays forgotten. On an empty host, it uses the newest keys that were published.
 - A restore refuses data that is newer than the keys, or from a line that the keys never saw. So
@@ -349,9 +352,11 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 
 ### The 30-day check
 
-- The job fetches the two databases and lists the names of the files. nixie opens the copy, reads 20
-  sealed values, and checks that each file it kept from before the copy's `takenAtMs` is in the
-  list.
+- The job fetches the two databases and lists the names of the files. nixie runs the integrity check
+  on both, opens the copy, reads 20 sealed values, and checks that each file it kept from before the
+  copy's `takenAtMs` is in the list.
+- The check goes on between a restore and the resume. It leaves out the names of the files then,
+  because the newest backup lacks each file that you forgot after the one you restored.
 - The job has a day to answer. When nixie restarts in that time, the day counts from the restart.
 - A `broken` check and one with no answer make `backups.check` not ready, and put one item in
   `backups.waiting`, until a later check passes.

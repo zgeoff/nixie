@@ -134,8 +134,8 @@ days.
    The list holds every snapshot, also one that the job never finished and one that the newest keys
    don't open. The fetch refuses both, so choose another when it does.
 
-3. Fetch the newest backup into a folder that doesn't exist yet, outside `NIXIE_BACKUP_DIR` and
-   `NIXIE_FILES_DIR`:
+3. Fetch the newest backup into an empty folder, or one that doesn't exist yet, outside
+   `NIXIE_BACKUP_DIR` and `NIXIE_FILES_DIR`:
 
    ```bash
    nixie-backup fetch --to <backup_folder>
@@ -150,8 +150,9 @@ days.
 5. Delete `<backup_folder>` once nixie runs on the restored store. It holds the keys beside the
    data.
 
-When a fetch is cut short, it leaves `<backup_folder>.partial`, and the next one refuses with
-`unfinished`. Delete that folder, then fetch again.
+When a fetch is cut short, the next one into the same folder refuses with `unfinished`, or with
+`folder-exists`. Delete `<backup_folder>.partial` when it is there, and otherwise empty
+`<backup_folder>`. Then fetch again.
 
 ## Restore
 
@@ -180,6 +181,9 @@ Before you confirm, copy out any set in the warning that you want to keep.
    ```
 
    Expect: `restored <data_path> from <backup_folder>`.
+
+   When it prints `refused backup-damaged` in place of that line, nothing in place changed. Restore
+   another backup.
 
 4. Start nixie. It starts held: the conversation answers you, but no task, timer, approval or send
    runs. For the reason, read [decision 0079](../decisions/0079-a-restored-store-starts-held.md).

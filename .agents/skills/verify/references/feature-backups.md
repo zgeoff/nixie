@@ -16,12 +16,13 @@ something.
   one. nixie refuses while a copy waits for the job, and while a restore waits for the user.
 - assistant: the user asks in the conversation how the backups are.
 - restore: the user picks a backup from the job's list, and nixie comes back as it was then, paused.
+  The restore refuses a damaged backup and changes nothing.
 
 ## How a user reaches it
 
 - Open any page while a backup has failed or is late.
-- Press "Forget" on a message, a memory, a note or a file, read the confirmation, and press "Forget
-  for good".
+- Press "Forget" on a message, a memory, a note, a file, a reminder, a skill or a rule, read the
+  confirmation, and press "Forget for good".
 - Ask for a copy, list the backups and restore one on the host. The actions below run the commands
   for it.
 

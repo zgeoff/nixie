@@ -54,8 +54,10 @@ Everything else stays as in v1. A builder could overlook these:
   keys could replace the only ones that open the backup you came from.
 - The job keeps 24 hourly, 7 daily, 4 weekly and 6 monthly copies of the data, and only the newest
   keys. It refuses to keep both in one repository.
-- Every 30 days nixie has the job fetch the newest backup, and checks that it opens. A check that
-  fails makes the backups part of the health report not ready, and puts no notice above the pages.
+- A restore checks both files of the backup before it changes anything, and refuses a damaged one.
+- Every 30 days nixie has the job fetch the newest backup, and checks that both files are whole and
+  that it opens. It does so between a restore and the resume too. A check that fails makes the
+  backups part of the health report not ready, and puts no notice above the pages.
 - A late or failed backup shows above every page. It never sounds your phone. Health reports a late
   one too.
 - When you forget something, a line afterwards says how its backup stands.
@@ -110,10 +112,14 @@ export const backupsModule: WebModule<'backups'> = {
 
 - `backups.stage` changes data, reaches nothing outside and widens nothing. Two asks before the copy
   is made give one copy.
+- `nixie stage-backup` first records what the job answered, so it isn't refused for a copy that the
+  job has just sent. The assistant's ask is refused until nixie next looks at the folder, within a
+  minute.
 - `backups.read` answers from the database and from what the worker last saw. It never reads the
   backup folder, which can be slow or gone.
 - `notice` is `{ cause: 'failed' | 'late', sinceMs }` or `null`. The page can't work out "late" by
-  itself, because it doesn't know the interval. A copy is late once it has waited one interval.
+  itself, because it doesn't know the interval. A copy is late once it has waited one interval. One
+  that a forget replaced is never late, because the job must not send it.
 
 ### What is stored
 
@@ -172,6 +178,8 @@ sealed:
 - A snapshot's time is when the job shipped it. The number and the reason come from its tags.
 - Give each nixie its own two repositories, as the [runbook](../../runbooks/backup-and-restore.md)
   says, because the job can't tell two copies of one nixie apart.
+- `fetch` takes an empty folder, or one that doesn't exist yet. It works inside an empty one, which
+  can be a mounted disk.
 - `loop` and `snapshots` start from the settings that `run` reads, and `snapshots` needs only read
   access.
 
