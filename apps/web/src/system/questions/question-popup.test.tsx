@@ -276,9 +276,7 @@ test('it shows what became of a card again when you come back from the page of a
     expect(rendered.queryByRole('complementary')).toBeNull();
   });
 
-  act(() => {
-    rendered.router.history.back();
-  });
+  await act(() => rendered.router.navigate({ to: '/garden' }));
 
   const ended = await rendered.findByRole('status');
 
