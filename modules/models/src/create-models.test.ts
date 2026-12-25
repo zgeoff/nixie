@@ -243,6 +243,28 @@ test('it keeps a turn on the choice it began with, and puts tasks back on the co
   expect([kept?.provider, next?.provider]).toStrictEqual(['meadow', 'orchard']);
 });
 
+test('it makes a turn wait once the name of its task model is gone', async () => {
+  const ctx = await setupTest();
+
+  const choice = { provider: 'orchard', model: 'pear-1' };
+
+  await ctx.act('models.connect', { provider: 'orchard', key: 'key-1' });
+  await ctx.act('models.choose', { taskModels: { careful: { choice, about: 'For a plan.' } } });
+  await ctx.act('models.choose', { taskModels: { careful: null } });
+
+  const read = await ctx.readModel({
+    taskModel: 'careful',
+    inTurn: { ...choice, effort: 'medium' },
+  });
+
+  expect(read).toStrictEqual({
+    kind: 'waiting',
+    provider: null,
+    reason: 'model-gone',
+    text: 'There is no model for tasks named careful any more.',
+  });
+});
+
 test.each([
   {
     name: 'a provider that is not connected',
