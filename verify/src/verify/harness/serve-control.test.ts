@@ -39,6 +39,7 @@ function setupTest() {
     mailService: () => note('mailService', { address: '', token: '', sent: [] }),
     speak: (spoken) => note('speak', { text: spoken.text }),
     updateSpeechService: (service) => note('updateSpeechService', service),
+    updateModelService: (service) => note('updateModelService', service),
     speechSessions: () => note('speechSessions', { sessions: [] }),
     modelReceived: () => note('modelReceived', { requests: 0 }),
     modelInput: () => note('modelInput', { text: '', system: '' }),

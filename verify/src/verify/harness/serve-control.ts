@@ -71,6 +71,10 @@ export function serveControl(
         routes.updateSpeechService,
         handlers.updateSpeechService,
       ),
+      [routes.updateModelService.path]: makeRouteHandler(
+        routes.updateModelService,
+        handlers.updateModelService,
+      ),
       [routes.speechSessions.path]: makeRouteHandler(
         routes.speechSessions,
         handlers.speechSessions,

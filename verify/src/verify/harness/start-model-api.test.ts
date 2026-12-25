@@ -97,6 +97,24 @@ test('it never answers a request for the working line with the reply of a turn',
   expect(text).toContain('Pick them on Friday.');
 });
 
+test('it refuses each request as overloaded while it is down, and keeps the reply that waits', async () => {
+  const ctx = setupTest();
+
+  ctx.model.reset('scripted');
+  ctx.model.addReplies({ text: 'Pick them on Friday.' });
+  ctx.model.setDown(true);
+
+  const refused = await ctx.ask();
+
+  ctx.model.setDown(false);
+
+  const answer = await ctx.ask();
+  const text = await answer.text();
+
+  expect(refused.status).toBe(529);
+  expect(text).toContain('Pick them on Friday.');
+});
+
 test('it forgets the requests and the waiting replies at a reset', async () => {
   const ctx = setupTest();
 

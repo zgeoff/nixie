@@ -518,6 +518,11 @@ export const controlRoutes = {
     input: z.strictObject({ state: z.enum(['on', 'off']) }),
     output: z.strictObject({ state: z.enum(['on', 'off']) }),
   },
+  updateModelService: {
+    path: '/control/update-model-service',
+    input: z.strictObject({ state: z.enum(['on', 'off']) }),
+    output: z.strictObject({ state: z.enum(['on', 'off']) }),
+  },
   speechSessions: {
     path: '/control/speech-sessions',
     input: z.strictObject({}),

@@ -384,6 +384,15 @@ export function createVerifyRegistry(env: Env): Wringer {
       data: controlRoutes.updateSpeechService.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateSpeechService, input),
     })
+    .action({
+      name: 'model-service',
+      summary:
+        "Make the model's service refuse each request as overloaded with --state off, or answer again with --state on. A restart from `up` or `reset-data` brings it back",
+      effect: 'write',
+      input: controlRoutes.updateModelService.input,
+      data: controlRoutes.updateModelService.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateModelService, input),
+    })
     .command({
       path: ['speech', 'sessions'],
       summary:
