@@ -211,6 +211,20 @@
         "zod": "catalog:",
       },
     },
+    "adapters/speech-xai": {
+      "name": "@heynixie/speech-xai",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
+      },
+    },
     "adapters/store-sqlite": {
       "name": "@heynixie/store-sqlite",
       "version": "0.0.0",
@@ -262,6 +276,7 @@
       "dependencies": {
         "@heynixie/agent": "workspace:*",
         "@heynixie/backups": "workspace:*",
+        "@heynixie/calls": "workspace:*",
         "@heynixie/code": "workspace:*",
         "@heynixie/coding": "workspace:*",
         "@heynixie/coding-atc": "workspace:*",
@@ -305,6 +320,7 @@
         "@heynixie/search-kagi": "workspace:*",
         "@heynixie/secrets": "workspace:*",
         "@heynixie/skills": "workspace:*",
+        "@heynixie/speech-xai": "workspace:*",
         "@heynixie/spending": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
@@ -512,6 +528,16 @@
       "name": "@heynixie/wire",
       "version": "0.0.0",
     },
+    "migration/v1-calls": {
+      "name": "@heynixie/v1-calls",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/v1-import": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+    },
     "migration/v1-cli": {
       "name": "@heynixie/v1-cli",
       "version": "0.0.0",
@@ -523,6 +549,7 @@
         "@heynixie/nixie": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
+        "@heynixie/v1-calls": "workspace:*",
         "@heynixie/v1-code": "workspace:*",
         "@heynixie/v1-coding": "workspace:*",
         "@heynixie/v1-conversation": "workspace:*",
@@ -883,6 +910,23 @@
       "devDependencies": {
         "@heynixie/storage": "workspace:*",
         "tiny-invariant": "catalog:",
+      },
+    },
+    "modules/calls": {
+      "name": "@heynixie/calls",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/agent": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/logger": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/settings": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
       },
     },
     "modules/code": {
@@ -1522,6 +1566,7 @@
         "@heynixie/contract": "workspace:*",
         "@heynixie/model-provider": "workspace:*",
         "@heynixie/sandbox-docker": "workspace:*",
+        "@heynixie/speech-xai": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
         "@wringer/browser": "catalog:",
         "@wringer/core": "catalog:",
@@ -1793,6 +1838,8 @@
 
     "@heynixie/backups": ["@heynixie/backups@workspace:modules/backups"],
 
+    "@heynixie/calls": ["@heynixie/calls@workspace:modules/calls"],
+
     "@heynixie/code": ["@heynixie/code@workspace:modules/code"],
 
     "@heynixie/coding": ["@heynixie/coding@workspace:modules/coding"],
@@ -1897,6 +1944,8 @@
 
     "@heynixie/small": ["@heynixie/small@workspace:apps/small"],
 
+    "@heynixie/speech-xai": ["@heynixie/speech-xai@workspace:adapters/speech-xai"],
+
     "@heynixie/spending": ["@heynixie/spending@workspace:modules/spending"],
 
     "@heynixie/storage": ["@heynixie/storage@workspace:modules/storage"],
@@ -1914,6 +1963,8 @@
     "@heynixie/timers": ["@heynixie/timers@workspace:modules/timers"],
 
     "@heynixie/tool-surface": ["@heynixie/tool-surface@workspace:modules/tool-surface"],
+
+    "@heynixie/v1-calls": ["@heynixie/v1-calls@workspace:migration/v1-calls"],
 
     "@heynixie/v1-cli": ["@heynixie/v1-cli@workspace:migration/v1-cli"],
 

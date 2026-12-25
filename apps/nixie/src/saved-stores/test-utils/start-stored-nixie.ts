@@ -55,6 +55,9 @@ interface StoredNixiePlan {
   // The folder nixie shares with the backup job, which outlives a restart too.
   readonly staging: BackupStaging;
 
+  // Answers on every socket, because only a call opens one.
+  readonly speech: StoryNixie['speech'];
+
   // Gets each line, such as one for a commit hook that threw in an index in memory.
   readonly log: Log;
 }
@@ -71,6 +74,7 @@ export type StoredNixie =
       readonly followScreen: StoryNixie['followScreen'];
       readonly runWorker: StoryNixie['runWorker'];
       readonly failWorker: StoryNixie['failWorker'];
+      readonly openSound: StoryNixie['openSound'];
       readonly queueAnswers: StoryNixie['queueAnswers'];
       readonly readLastSeen: StoryNixie['readLastSeen'];
 
@@ -160,7 +164,11 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
 
           return reply;
         },
-        connect: () => Promise.reject(new Error('the story opens no socket')),
+        connect: (pass, url) => {
+          checkNetworkPass(pass, url);
+
+          return plan.speech.connect(url);
+        },
       },
     },
     buildStoryShed,
@@ -265,6 +273,22 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       }
     },
     failWorker: started.failWorker,
+    openSound: (callID) => {
+      const browser = nixie.built.calls.sound.open(
+        { callID },
+        {
+          send: (data) => {
+            if (typeof data === 'string' && data.startsWith('finished:')) {
+              browser.receive(data.replace('finished', 'drained'));
+            }
+
+            return true;
+          },
+          readWaitingBytes: () => 0,
+          close: () => {},
+        },
+      );
+    },
     queueAnswers: (...answers) => {
       queued.count += answers.length;
 

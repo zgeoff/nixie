@@ -46,6 +46,7 @@ export function serveControl(
         routes.updateSandboxHost,
         handlers.updateSandboxHost,
       ),
+      [routes.updateDisk.path]: makeRouteHandler(routes.updateDisk, handlers.updateDisk),
       [routes.shipBackup.path]: makeRouteHandler(routes.shipBackup, handlers.shipBackup),
       [routes.backups.path]: makeRouteHandler(routes.backups, handlers.backups),
       [routes.restoreBackup.path]: makeRouteHandler(routes.restoreBackup, handlers.restoreBackup),
@@ -64,6 +65,15 @@ export function serveControl(
       [routes.codingSessions.path]: makeRouteHandler(
         routes.codingSessions,
         handlers.codingSessions,
+      ),
+      [routes.speak.path]: makeRouteHandler(routes.speak, handlers.speak),
+      [routes.updateSpeechService.path]: makeRouteHandler(
+        routes.updateSpeechService,
+        handlers.updateSpeechService,
+      ),
+      [routes.speechSessions.path]: makeRouteHandler(
+        routes.speechSessions,
+        handlers.speechSessions,
       ),
       [routes.modelReceived.path]: makeRouteHandler(routes.modelReceived, handlers.modelReceived),
       [routes.modelInput.path]: makeRouteHandler(routes.modelInput, handlers.modelInput),

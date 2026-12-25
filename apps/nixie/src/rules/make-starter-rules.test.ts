@@ -228,6 +228,8 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'reminders.cancel': { reminderID: 'reminder-1' },
     'reminders.skip': { reminderID: 'reminder-1' },
     'reminders.snooze': { reminderID: 'reminder-1', untilMs: 4_000_000_000_000 },
+    'calls.ring': { reason: 'The beans need water.' },
+    'calls.brief': { callID: 'call-1', text: 'The beans have water now.' },
     'devices.enrol': { code: 'BEANS-PEAS1', name: 'Laptop' },
     'devices.issue-operator-code': {},
     'devices.revoke-passkey': { passkeyID: 'passkey-1' },

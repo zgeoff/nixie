@@ -80,6 +80,8 @@ test("it offers the conversation's model and a task's model their tools by name,
       'actions_list',
       'backups_read',
       'backups_stage',
+      'calls_brief',
+      'calls_list',
       'code_run',
       'coding_list',
       'coding_message',
@@ -185,6 +187,7 @@ test("it offers the conversation's model and a task's model their tools by name,
     ],
     task: [
       'actions_list',
+      'calls_list',
       'code_run',
       'coding_list',
       'coding_message',
@@ -302,6 +305,8 @@ test("it offers the conversation's model and a task's model their tools by name,
       'actions_list',
       'backups_read',
       'backups_stage',
+      'calls_brief',
+      'calls_list',
       'coding_list',
       'coding_message',
       'coding_read',
@@ -406,6 +411,7 @@ test("it offers the conversation's model and a task's model their tools by name,
     ],
     task: [
       'actions_list',
+      'calls_list',
       'coding_list',
       'coding_message',
       'coding_read',
@@ -581,6 +587,8 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'places_remove',
     'places_propose',
     'places_propose_contact',
+    'calls_ring',
+    'calls_list',
     'web_fetch',
     'web_search',
     'files_look',
@@ -740,6 +748,9 @@ test('it gives the conversation and a task their operations in order, the code o
       'places.propose',
       'places.propose-contact',
       'agent.read-results',
+      'calls.ring',
+      'calls.brief',
+      'calls.list',
       'web.fetch',
       'web.search',
       'instructions.list',
@@ -842,11 +853,40 @@ test('it gives the conversation and a task their operations in order, the code o
       'places.propose',
       'places.propose-contact',
       'agent.read-results',
+      'calls.ring',
+      'calls.list',
       'web.fetch',
       'web.search',
       'files.look',
     ],
   });
+});
+
+test('it gives a call what the conversation starts with, the record of a thread and the calls, what starts a task, and the goodbye', () => {
+  const ctx = setupTest();
+  const capabilities = ctx.build(true);
+
+  expect(capabilities.forKind('calls')).toStrictEqual([
+    'notebook.read',
+    'notebook.find',
+    'notebook.write',
+    'notebook.edit',
+    'skills.read',
+    'time.now',
+    'reminders.set',
+    'reminders.list',
+    'memory.remember',
+    'memory.edit',
+    'memory.recall',
+    'tasks.create',
+    'tasks.list',
+    'tasks.message',
+    'threads.read',
+    'calls.list',
+    'calls.goodbye',
+    'web.fetch',
+    'web.search',
+  ]);
 });
 
 test('it keeps code runs from the conversation and a task with no code runner, and lets both send you a file', () => {
@@ -864,7 +904,7 @@ test('it keeps code runs from the conversation and a task with no code runner, a
   });
 });
 
-test('it keeps from you only a change of the notebook, what a task, the host command and sign-in do, starting and steering a coding session, starting a script, taking back a question, proposing a place, reading back what tools returned, a fetch and a search of the web, the rules that nixie suggests or asks for as a task starts, a push to a browser, the triggers a wait names, the look at a picture, and the work on the pictures of the library, which only a model needs', () => {
+test('it keeps from you only a change of the notebook, what a task, the host command and sign-in do, starting and steering a coding session, starting a script, taking back a question, proposing a place, reading back what tools returned, a fetch and a search of the web, the rules that nixie suggests or asks for as a task starts, a push to a browser, a ring, a brief, the list and a goodbye of a call, the triggers a wait names, the look at a picture, and the work on the pictures of the library, which only a model needs', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -906,6 +946,10 @@ test('it keeps from you only a change of the notebook, what a task, the host com
     'agent.read-results',
     'devices.rename',
     'notifications.push',
+    'calls.ring',
+    'calls.brief',
+    'calls.list',
+    'calls.goodbye',
     'web.fetch',
     'web.search',
     'files.look',

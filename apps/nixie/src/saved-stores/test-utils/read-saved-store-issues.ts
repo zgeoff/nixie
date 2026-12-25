@@ -6,6 +6,7 @@ import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { createStandInService } from '@heynixie/coding/test-utils';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { createLog } from '@heynixie/logger';
+import { createGrokStandIn } from '@heynixie/speech-xai/test-utils';
 import { z } from 'zod';
 import { JSON_VALUE, SAVED_FILES, STORY_MARK } from './constants.ts';
 import { findAnswerIssue } from './find-answer-issue.ts';
@@ -53,6 +54,7 @@ export async function readSavedStoreIssues(
     });
 
     const nixie = await startStoredNixie({
+      speech: createGrokStandIn(),
       dataPath,
       clock,
       purpose: 'check',

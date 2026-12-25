@@ -1,3 +1,4 @@
+import type { StandInGrok, StandInReply } from '@heynixie/speech-xai/test-utils';
 import type { AppClient } from './app-client.ts';
 import { buildScriptedReplies } from './build-scripted-replies.ts';
 import { collectListedTasks } from './collect-listed-tasks.ts';
@@ -31,6 +32,9 @@ export interface ControlParts {
 
   // The stand-in for the coding service that the user connects.
   readonly coding: CodingAPI;
+
+  // The stand-in for the service that speaks on a call, or null where the real one answers.
+  readonly speech: StandInGrok | null;
   readonly log: Log;
   readonly commit: string | null;
   readonly isNixieRunning: () => boolean;
@@ -48,6 +52,8 @@ export interface ControlParts {
     setsStoreAside: boolean,
   ) => Promise<void>;
 }
+
+const NO_STAND_IN_SPEECH = 'this target speaks through the real service';
 
 // What each control route does. The verify CLI and this program share the routes, so one command
 // works on every target that runs this.
@@ -120,6 +126,14 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return host;
     },
+    updateDisk: async (disk) => {
+      await nixie.updateDisk(disk.state);
+
+      // nixie checks its disk twice a minute, so this makes it check now
+      nixie.advanceClock(60_000);
+
+      return disk;
+    },
     shipBackup: async (ship) => {
       const shipped = await requireBackupJob(parts).ship(ship.storage ?? 'works');
 
@@ -156,6 +170,40 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
       return { sessions: [...parts.coding.list()] };
     },
     codingSessions: () => ({ sessions: [...parts.coding.list()] }),
+    speak: (spoken) => {
+      const speech = parts.speech;
+
+      if (speech === null) {
+        throw new Error(NO_STAND_IN_SPEECH);
+      }
+
+      const tools: readonly StandInReply[] =
+        spoken.tool === undefined ? [] : [{ use: [spoken.tool] }];
+
+      const reply = spoken.reply === undefined ? [] : [{ say: spoken.reply }];
+
+      speech.script(...tools, ...reply);
+      speech.hear(spoken.text);
+
+      return { text: spoken.text };
+    },
+    updateSpeechService: (service) => {
+      if (parts.speech === null) {
+        throw new Error(NO_STAND_IN_SPEECH);
+      }
+
+      parts.speech.setDown(service.state === 'off');
+
+      return service;
+    },
+    speechSessions: () => ({
+      sessions: (parts.speech?.sessions ?? []).map((session) => ({
+        voice: session.voice,
+        tools: [...session.tools],
+        told: [...session.told],
+        results: [...session.results],
+      })),
+    }),
     modelReceived: async (received) => ({
       requests: await countModelRequests(model, received.text),
     }),
