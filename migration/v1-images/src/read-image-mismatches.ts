@@ -83,6 +83,9 @@ async function readDifferences(
     ...(name === (picture.name?.text ?? null) ? [] : ['its name differs']),
     ...(isPinned === (picture.pinnedAtMs !== null) ? [] : ['its pin differs']),
     ...(clear.clear.hasPhoto === picture.hasPhoto ? [] : ['its photo mark differs']),
+    ...(clear.clear.size === picture.size ? [] : ['its size differs']),
+    ...(made.atMs === picture.atMs ? [] : ['its time differs']),
+    ...(isSameOrigin(clear, picture.origin) ? [] : ['what it was made from differs']),
   ];
 }
 
@@ -96,4 +99,29 @@ async function readText(
   const text = read?.kind === 'present' ? read.payload[field] : null;
 
   return typeof text === 'string' ? text : null;
+}
+
+type MadeClear = Extract<
+  ReturnType<typeof parseImagesClear>,
+  { readonly kind: typeof IMAGE_KINDS.drawn | typeof IMAGE_KINDS.imported }
+>;
+
+function isSameOrigin(made: MadeClear, origin: ImageImport['origin']): boolean {
+  if (made.kind === IMAGE_KINDS.imported) {
+    return (
+      origin.kind === 'imported' &&
+      Bun.deepEquals(
+        made.clear.sources,
+        origin.copies.map((target) => ({ type: target.type, id: target.id })),
+      )
+    );
+  }
+
+  return (
+    origin.kind === 'drawn' &&
+    made.clear.from === origin.fromImageID &&
+    Bun.deepEquals(made.clear.references, origin.referenceImageIDs) &&
+    made.clear.profile === origin.profile &&
+    made.clear.model === origin.model
+  );
 }

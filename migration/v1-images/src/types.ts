@@ -35,6 +35,9 @@ export interface V1ImagesSource {
   // the call behind each tool result that holds an image, or null when the result names none
   readonly calls: ReadonlyMap<number, number | null>;
 
+  // The call of the code run that wrote each code file, by the file's v1 ID, or null when none is known.
+  readonly codeCalls: ReadonlyMap<string, number | null>;
+
   // each oldest first
   readonly names: readonly V1Mark[];
   readonly pins: readonly V1Mark[];
@@ -53,6 +56,9 @@ export type StagedImage =
 
       // the file that an import copied, as the import of code runs brought it
       readonly sourceFileID: string | null;
+
+      // Whether v1 says that a code run wrote the image and was given no file, so it shows no photo.
+      readonly isFromCodeAlone: boolean;
     };
 
 export interface ImagesPlan {

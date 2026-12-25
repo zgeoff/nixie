@@ -9,6 +9,7 @@ function setupTest() {
     prompt: null,
     references: null,
     sourceFileID: null,
+    isFromCodeAlone: false,
   };
 
   return {
@@ -33,6 +34,7 @@ function setupTest() {
             },
           ],
           calls: new Map([[7, 6]]),
+          codeCalls: new Map(),
           names: [],
           pins: [],
         },

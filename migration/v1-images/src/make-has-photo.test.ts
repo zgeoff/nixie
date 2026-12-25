@@ -33,6 +33,7 @@ function setupTest() {
         prompt: null,
         references,
         sourceFileID: null,
+        isFromCodeAlone: imageID === 'chart',
       });
     },
   };
@@ -43,6 +44,7 @@ test('it follows a photo through each edit of it and each drawing that saw it', 
 
   ctx.add('fence', { source: 'photo' });
   ctx.add('chart', { source: 'file' });
+  ctx.add('cropped', { source: 'file' });
   ctx.add('heron', {});
   ctx.add('fence-cartoon', { parentID: 'fence' });
   ctx.add('fence-night', { parentID: 'fence-cartoon' });
@@ -53,7 +55,7 @@ test('it follows a photo through each edit of it and each drawing that saw it', 
 
   expect(
     ctx.images.filter((image) => hasPhoto(image.imageID)).map((image) => image.imageID),
-  ).toStrictEqual(['fence', 'fence-cartoon', 'fence-night', 'heron-by-fence']);
+  ).toStrictEqual(['fence', 'cropped', 'fence-cartoon', 'fence-night', 'heron-by-fence']);
 });
 
 test('it counts an image as a photo when nothing says what it was made from', () => {

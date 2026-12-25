@@ -1,7 +1,7 @@
 import type { StagedImage, V1Image } from './types.ts';
 
 // Whether an image counts as a photo of the user's: a photo does, and so does a drawing made from one,
-// however far back. An image that nothing says enough of counts as one too, because the mark makes
+// however far back. A picture that a code run wrote does unless the code run was given no file. An image that nothing says enough of counts as one too, because the mark makes
 // nixie ask before the image leaves.
 export function makeHasPhoto(
   images: readonly V1Image[],
@@ -22,11 +22,15 @@ function hasPhoto(
   staged: StagedImage | undefined,
   known: ReadonlyMap<string, boolean>,
 ): boolean {
-  if (image.source !== 'draw') {
-    return image.source === 'photo';
+  if (image.source === 'photo' || staged?.kind !== 'present') {
+    return true;
   }
 
-  if (staged?.kind !== 'present' || staged.references === null) {
+  if (image.source === 'file') {
+    return !staged.isFromCodeAlone;
+  }
+
+  if (staged.references === null) {
     return true;
   }
 
