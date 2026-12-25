@@ -106,7 +106,7 @@ test('it gives a held action with the detail of its ruling, and when it was seen
 });
 
 test.each([
-  ['send', new NeedsUserError('mail.test asks for a code')],
+  ['send', new NeedsUserError('mail.test asks for a code', { changed: 'nothing' })],
   ['unknown-send', new Error('socket hang up')],
 ] as const)(
   'it gives a question that an attempt raised as %s, with no detail',

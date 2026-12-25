@@ -24,7 +24,10 @@ export interface TestBoardOptions {
 export function buildTestBoard(options: TestBoardOptions) {
   const kit = defineFeature<object>()({
     name: 'board',
-    subjects: { card: { shortIDPrefix: 'crd' }, tally: { shortIDPrefix: 'tly' } },
+    subjects: {
+      card: { shortIDPrefix: 'crd', forget: 'plain' },
+      tally: { shortIDPrefix: 'tly', forget: 'plain' },
+    },
     migrations: [],
   });
 

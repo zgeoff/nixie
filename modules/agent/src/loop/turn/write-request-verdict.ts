@@ -25,6 +25,7 @@ export async function writeRequestVerdict(
 
   await appendLoopEvent(tx, run.thread.threadID, LOOP_KINDS.limited, {
     clear: { turnID: end.turnID, requestID: end.requestID },
+    copies: [],
     payload: {},
   });
 }

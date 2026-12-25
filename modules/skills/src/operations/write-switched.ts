@@ -13,5 +13,6 @@ export async function writeSwitched(
     subject: tx.newSubject(SWITCH_SUBJECT_TYPE),
     clear: { isOn: switched.isOn, skillIDs: [...switched.skillIDs] },
     payload: {},
+    copies: [],
   });
 }

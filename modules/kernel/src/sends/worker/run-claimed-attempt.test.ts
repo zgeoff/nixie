@@ -23,7 +23,7 @@ async function setupTest() {
 
   const trips = defineFeature<object>()({
     name: 'trips',
-    subjects: { trip: { shortIDPrefix: 'trp' } },
+    subjects: { trip: { shortIDPrefix: 'trp', forget: 'plain' } },
     migrations: [],
   }).feature({ operations: {} });
 
@@ -373,7 +373,7 @@ test('it believes a refusal that the feature gives itself after a request', asyn
   ctx.harbour.cross = async (_route, context) => {
     await context.network.fetch('https://north.example/tickets');
 
-    throw new SendRefusedError('the ferry is full');
+    throw new SendRefusedError('the ferry is full', { changed: 'nothing' });
   };
 
   await ctx.cross();
@@ -580,7 +580,9 @@ test.each([
     ctx.asks.isAsking = true;
 
     ctx.harbour.cross = () =>
-      Promise.reject(new SendRefusedError('the tide is out', { canClear: true }));
+      Promise.reject(
+        new SendRefusedError('the tide is out', { changed: 'nothing', canClear: true }),
+      );
 
     await ctx.cross();
     await ctx.approve();
@@ -663,7 +665,7 @@ test('it gives up an approved send whose new place a rule denies, with no questi
   ctx.asks.isAsking = true;
 
   ctx.harbour.cross = () =>
-    Promise.reject(new SendRefusedError('the tide is out', { canClear: true }));
+    Promise.reject(new SendRefusedError('the tide is out', { changed: 'nothing', canClear: true }));
 
   await ctx.cross();
   await ctx.approve();
@@ -719,7 +721,7 @@ test('it fails a send whose contact goes bad before a later attempt', async () =
   const ctx = await setupTest();
 
   ctx.harbour.cross = () =>
-    Promise.reject(new SendRefusedError('the tide is out', { canClear: true }));
+    Promise.reject(new SendRefusedError('the tide is out', { changed: 'nothing', canClear: true }));
 
   await ctx.cross();
 
@@ -934,7 +936,9 @@ test('it sends nothing when the feature finds that it would reach other people t
     const allowed = new Set(context.destinations.map((place) => place.id));
 
     if (listed.some((id) => !allowed.has(id))) {
-      throw new SendRefusedError('the list reaches people that you did not approve');
+      throw new SendRefusedError('the list reaches people that you did not approve', {
+        changed: 'nothing',
+      });
     }
 
     const reply = await context.network.fetch('https://north.example/tickets');

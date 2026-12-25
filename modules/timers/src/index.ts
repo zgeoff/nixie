@@ -1,3 +1,4 @@
+export { buildTimerReferences } from './timers/build-timer-references.ts';
 export { buildTimerSetDraft } from './timers/build-timer-set-draft.ts';
 export { parseTimerEvent } from './timers/parse-timer-event.ts';
 export { parseRepeatClear } from './repeats/parse-repeat-clear.ts';

@@ -9,8 +9,8 @@ export function defineSkillsKit(versions: Pick<SkillVersions, 'migrations'>) {
   return defineFeature<SkillsTables>()({
     name: 'skills',
     subjects: {
-      skill: { shortIDPrefix: SKILL_SHORT_ID_PREFIX },
-      switch: { shortIDPrefix: 'sks' },
+      skill: { shortIDPrefix: SKILL_SHORT_ID_PREFIX, forget: 'plain' },
+      switch: { shortIDPrefix: 'sks', forget: 'plain' },
     },
     migrations: [...versions.migrations],
   });

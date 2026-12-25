@@ -60,6 +60,7 @@ export function buildLock(kit: DeviceKit, parts: LockParts) {
       await tx.append({
         kind: 'devices.locked',
         subject: { type: SESSION_SUBJECT_TYPE, id: session.session_id },
+        copies: [],
         payload: {},
       });
 

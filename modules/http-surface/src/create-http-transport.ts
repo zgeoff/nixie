@@ -5,6 +5,7 @@ import { RPCHandler } from '@orpc/server/fetch';
 import { ResponseHeadersPlugin } from '@orpc/server/plugins';
 import { CONNECT_PATH, answerConnection } from './connections/answer-connection.ts';
 import { createConnectionLives } from './connections/create-connection-lives.ts';
+import { createTransportImplementer } from './create-transport-implementer.ts';
 import { FILES_PATH, answerFile } from './files/answer-file.ts';
 import { PAGES_PATH, answerFrame } from './frames/answer-frame.ts';
 import { hubKey } from './live/hub-key.ts';
@@ -16,9 +17,7 @@ import { SIGN_IN_RETURN_PATH } from './returns/constants.ts';
 import { createPasskeyProcedures } from './sessions/create-passkey-procedures.ts';
 import { createSessionProcedures } from './sessions/create-session-procedures.ts';
 import { readSignIn } from './sessions/read-sign-in.ts';
-import { requireSession } from './sessions/require-session.ts';
 import { writeCheckFailure } from './sessions/write-check-failure.ts';
-import { transportImplementer } from './transport-implementer.ts';
 import type { HTTPTransport, HTTPTransportOptions, RequestContext, SessionPort } from './types.ts';
 import { writeRequestFailure } from './write-request-failure.ts';
 
@@ -33,13 +32,17 @@ export function createHTTPTransport(ports: HTTPTransportOptions): HTTPTransport 
   const hub = ports.live[hubKey];
   const lives = createConnectionLives();
   const turns = createTurns();
+  const implementer = createTransportImplementer(ports.signedIn);
 
-  const router = transportImplementer.router({
-    session: { ...createSessionProcedures(ports), ...createPasskeyProcedures(ports, turns) },
-    operations: createOperationProcedures(ports, turns),
+  const router = implementer.router({
+    session: {
+      ...createSessionProcedures(implementer, ports),
+      ...createPasskeyProcedures(implementer, ports, turns),
+    },
+    operations: createOperationProcedures(implementer, ports, turns),
     live: {
-      follow: transportImplementer.live.follow.handler(async function* followLive(options) {
-        const session = requireSession(options.context.signIn, options.errors);
+      follow: implementer.forSession.live.follow.handler(async function* followLive(options) {
+        const session = options.context.session;
 
         // Only the user's own browser hears of everything. A wall screen shows its own page.
         if (!hasFeed(ports.signedIn, session.sessionKind)) {
@@ -67,8 +70,8 @@ export function createHTTPTransport(ports: HTTPTransportOptions): HTTPTransport 
         }
       }),
 
-      show: transportImplementer.live.show.handler((options) => {
-        const session = requireSession(options.context.signIn, options.errors);
+      show: implementer.forSession.live.show.handler((options) => {
+        const session = options.context.session;
         const isShown = hub.show({ ...options.input, sessionID: session.sessionID }, ports);
 
         if (!isShown) {
@@ -142,7 +145,7 @@ export function createHTTPTransport(ports: HTTPTransportOptions): HTTPTransport 
       }
 
       const result = await handler.handle(request, {
-        context: { request, signIn },
+        context: { request, uncheckedSignIn: signIn },
         prefix: '/rpc',
       });
 

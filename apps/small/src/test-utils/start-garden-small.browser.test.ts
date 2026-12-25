@@ -115,7 +115,7 @@ const heard = [];
 const connection = startConnection({
   openSocket: openBrowserSocket,
   startLastingTimer: startPlatformTimer,
-  subscribeToSessionEnd: () => () => {},
+  sessionSignal: new AbortController().signal,
 }, {
   operation: 'garden.watch',
   input: { bed: 'north' },

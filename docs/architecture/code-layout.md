@@ -131,6 +131,10 @@ tests included.
 
 <!-- end generated:edges -->
 
+The table leaves out the edges that only refuse an import. Two of them split product packages:
+`script-surface` never imports `tool-surface`, because a distribution chooses its tool sets, and
+only `adapters/script-process` imports `script-check`.
+
 A file must pass every edge that covers it, so a core package passes `module` and its own tighter
 edge. Each edge in the table lets a package import its own files. Each name under "May import" is a
 zone, a named set of folders: `core` holds the packages of the kind core, `module` holds every
@@ -186,7 +190,8 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 - `bun:sqlite` outside the SQLite store, storage's test helper and the v1 reader, and the Kysely
   SQLite dialect outside the first two;
 - `node:crypto` and `crypto.subtle` outside the event log, the v1 cipher files, the vault's lock
-  cipher, and the files of the secrets service that seal a value or make one;
+  cipher in its module and in the web client, and the files of the secrets service that seal a value
+  or make one;
 - `@heynixie/store-sqlite` outside apps and migration;
 - the ONNX runtime and its tokenizer outside `adapters/encoder-onnx`, imp's client outside
   `adapters/sandbox-imp`, the provider package outside `adapters/model-provider/src/guest/`, the CEL
@@ -218,6 +223,10 @@ config for a whole file, or in a disable comment above a single line.
 - the key of a service, such as `timers` or `search`, in any core package other than the one that
   owns that service. [Record 0077](../decisions/0077-no-bridge-packages.md) says why a service is
   the kernel's one plug-in point.
+
+The check allows the exceptions in
+[`pick-name-leaks.ts`](../../scripts/boundaries/pick-name-leaks.ts), each with its reason. For
+example, the kernel may write `time`, because a time is a kind of field there.
 
 `bun run test` refuses:
 

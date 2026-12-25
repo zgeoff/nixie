@@ -1,15 +1,13 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { createSessionEnd } from '../session/create-session-end.ts';
 import { buildStubSockets } from '../test-utils/build-stub-sockets.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { openLimitMs, startConnection, steadyAfterMs } from './start-connection.ts';
 import type { ConnectionChange } from './types.ts';
 
-function setupTest() {
+function setupTest(session = new AbortController()) {
   const opened = { name: 'beds.csv', mediaType: 'text/csv', bytes: 12 };
   const sockets = buildStubSockets<'files.open'>();
   const timer = buildStubTimer();
-  const sessionEnd = createSessionEnd();
   const changes: ConnectionChange<'files.open'>[] = [];
   const messages: unknown[] = [];
 
@@ -17,7 +15,7 @@ function setupTest() {
     {
       openSocket: sockets.openSocket,
       startLastingTimer: timer.startTimer,
-      subscribeToSessionEnd: sessionEnd.subscribe,
+      sessionSignal: session.signal,
     },
     {
       operation: 'files.open',
@@ -33,14 +31,14 @@ function setupTest() {
 
   onTestFinished(connection.close);
 
-  return { opened, connection, sockets, timer, sessionEnd, changes, messages };
+  return { opened, connection, sockets, timer, session, changes, messages };
 }
 
 test('it ends as signed out, and opens nothing again, when the session ends while it waits', () => {
   const ctx = setupTest();
 
   ctx.sockets.opened[0]?.drop(1006);
-  ctx.sessionEnd.end();
+  ctx.session.abort();
   ctx.timer.advance(60_000);
   globalThis.dispatchEvent(new Event('online'));
 
@@ -51,6 +49,30 @@ test('it ends as signed out, and opens nothing again, when the session ends whil
   }).toStrictEqual({
     changes: [{ kind: 'waiting' }, { kind: 'ended', end: { kind: 'signed-out' } }],
     opened: 1,
+    timers: 0,
+  });
+});
+
+test('it opens nothing, and then ends as signed out, when its session was over before it started', () => {
+  const session = new AbortController();
+
+  session.abort();
+
+  const ctx = setupTest(session);
+  const changesAtStart = [...ctx.changes];
+
+  globalThis.dispatchEvent(new Event('online'));
+  ctx.timer.advance(60_000);
+
+  expect({
+    changesAtStart,
+    changes: ctx.changes,
+    opened: ctx.sockets.opened.length,
+    timers: ctx.timer.countPending(),
+  }).toStrictEqual({
+    changesAtStart: [],
+    changes: [{ kind: 'ended', end: { kind: 'signed-out' } }],
+    opened: 0,
     timers: 0,
   });
 });

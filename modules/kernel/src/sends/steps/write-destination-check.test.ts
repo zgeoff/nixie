@@ -24,6 +24,8 @@ async function setupTest() {
       undoable: false,
       destinations: [{ kind: 'host', id: 'field.test' }],
       widensAccess: false,
+      uses: [],
+      price: 0,
     }),
     describe: (input) => ({ sentence: `Fly to ${input.field}.`, fields: [] }),
     apply: (tx, input) => tx.send({ field: input.field }),

@@ -31,7 +31,10 @@ const refusal = z.discriminatedUnion('kind', [
 export function buildTestPost(outside: Outside) {
   const kit = defineFeature<PostTables>()({
     name: 'post',
-    subjects: { item: { shortIDPrefix: 'itm' }, sent: { shortIDPrefix: 'snt' } },
+    subjects: {
+      item: { shortIDPrefix: 'itm', forget: 'plain' },
+      sent: { shortIDPrefix: 'snt', forget: 'plain' },
+    },
     migrations: [
       {
         name: 'create-items',
@@ -102,6 +105,7 @@ export function buildTestPost(outside: Outside) {
             kind: 'post.fetched',
             subject: page,
             clear: { url: intent.url },
+            copies: [],
             payload: { text: sent.text },
           });
 
@@ -170,7 +174,13 @@ export function buildTestPost(outside: Outside) {
 
           const receipt = tx.newSubject('post.sent');
 
-          await tx.append({ kind: 'post.sent', subject: receipt, clear: {}, payload: {} });
+          await tx.append({
+            kind: 'post.sent',
+            subject: receipt,
+            clear: {},
+            copies: [],
+            payload: {},
+          });
 
           return done({ sent: receipt.id });
         }),
@@ -184,7 +194,7 @@ export function buildTestPost(outside: Outside) {
     refusal,
     describeRefusal: (value) =>
       value.kind === 'total-changed' ? `The total is now ${value.pageTotal}.` : 'Nothing was paid.',
-    impact: () => goesTo('shop.test'),
+    impact: (input) => ({ ...goesTo('shop.test'), price: Number(input.total) }),
     describe: (input) => ({ sentence: `Pay ${input.total}`, fields: [] }),
     apply: (tx, input) => tx.send({ total: input.total }),
     send: {
@@ -234,5 +244,7 @@ function goesTo(place: string) {
     undoable: false,
     destinations: [{ kind: 'host', id }],
     widensAccess: false,
+    uses: [],
+    price: 0,
   };
 }

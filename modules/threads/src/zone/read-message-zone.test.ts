@@ -45,7 +45,7 @@ async function setupTest(options: { readonly homeZone?: string } = {}) {
 
   const kit = defineFeature<object>()({
     name: 'post',
-    subjects: { card: { shortIDPrefix: 'crd' } },
+    subjects: { card: { shortIDPrefix: 'crd', forget: 'plain' } },
     migrations: [],
     uses: {
       messages: threads.messages.use({}),
