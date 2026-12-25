@@ -43,6 +43,7 @@ export function MessageForgetControl(props: MessageForgetControlProps): ReactNod
   return (
     <ForgetConfirmation
       label={`Forget this ${props.noun}`}
+      needsEveryAnswer
       onClosed={() => {
         setOpen(false);
       }}

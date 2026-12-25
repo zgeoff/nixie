@@ -180,6 +180,22 @@ test('it leaves what stays to the module that gives its own forget', async () =>
   );
 });
 
+test('it offers no forget of a tool call when a feature could not say what goes', async () => {
+  const ctx = setupTest();
+
+  const rendered = await ctx.openForget([
+    { name: 'shed', describeForget: () => Promise.reject(new Error('the shed is locked')) },
+  ]);
+
+  const alert = await rendered.findByRole('alert');
+
+  expect(alert).toHaveTextContent(
+    'The forget could not read what it removes. Reload the page to try again.',
+  );
+
+  expect(rendered.queryByRole('button', { name: 'Forget for good' })).toBeNull();
+});
+
 test('it says that the files of a program may stay when nixie cannot check them or read the action again', async () => {
   const ctx = setupTest({ operation: 'code.run' });
 

@@ -76,6 +76,7 @@ function ActionForgetConfirmation(props: ActionForgetConfirmationProps): ReactNo
   return (
     <ForgetConfirmation
       label="Forget this action"
+      needsEveryAnswer
       onClosed={props.onClosed}
       onForgotten={props.onForgotten}
       opened={props.opened}
