@@ -47,7 +47,7 @@ export type ListenerValues = {
   readonly dollarsPerQuestion: number;
 };
 
-export interface Charge {
+interface Charge {
   readonly key: string;
 
   // null for a price that nobody knows.
