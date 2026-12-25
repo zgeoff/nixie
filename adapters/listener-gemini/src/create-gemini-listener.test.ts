@@ -383,8 +383,11 @@ test('it deletes the upload when the time runs out while Gemini still reads it',
 
   const asking = ctx.ask(ctx.large);
 
+  // A look shows that the listener knows the name to delete.
   await waitFor(() => {
-    expect(ctx.gemini.listFiles()).toHaveLength(1);
+    ctx.clock.advance(1000);
+
+    expect(ctx.listPaths()).toContain('GET /v1beta/files/fern-1');
   });
 
   ctx.clock.advance(240_000);
