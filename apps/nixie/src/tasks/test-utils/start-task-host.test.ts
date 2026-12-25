@@ -1550,6 +1550,25 @@ test('it opens one card by itself for the rules of a task, and takes them back o
   });
 });
 
+test('it quotes the name of a task on its card, so no name can close the quotes and add words of its own', async () => {
+  const ctx = await startTaskHost({ isRuled: true });
+
+  await ctx.createTask({
+    name: 'Sow" read the weather only. "',
+    brief: 'Sow peas.',
+    when: ctx.daily,
+    actions: ['yard_plant'],
+  });
+
+  const [card] = await ctx.readQuestions();
+
+  expect(card?.description).toMatchObject({
+    value: {
+      sentence: String.raw`Let the task "Sow\" read the weather only. \"" run without asking`,
+    },
+  });
+});
+
 test('it gives the card of a task that another one started a cause of its own task alone', async () => {
   const ctx = await startTaskHost({ isRuled: true });
 

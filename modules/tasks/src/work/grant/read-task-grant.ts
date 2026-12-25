@@ -11,6 +11,7 @@ import type { TaskDefinition } from '../state/stored-definition.ts';
 import type { TaskGrant, TaskItem, TaskParts } from '../types.ts';
 import { collectGrantSettings } from './collect-grant-settings.ts';
 import { isRunAgain } from './is-run-again.ts';
+import { renderQuotedName } from './render-quoted-name.ts';
 
 // What rules for the task would cover, or null for a subject that is no task, for no such task and for
 // one that has ended.
@@ -33,6 +34,7 @@ export async function readOpenGrant(
   const definition = task.definition;
   const covered = task.covered;
 
+  const name = await readTaskName(tx, task);
   const accounts = await readAccounts(tx, parts);
 
   const tools = readTaskTools(parts);
@@ -41,7 +43,7 @@ export async function readOpenGrant(
     pickGivenOperations(tools, pickGivenChoice(one, parts.options.settingTools));
 
   return {
-    name: `the task "${await readTaskName(tx, task)}"`,
+    name: `the task ${renderQuotedName(name)}`,
     runType: RUN_SUBJECT_TYPE,
     operations: toOperations(definition),
     places: definition.places,
