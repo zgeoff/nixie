@@ -14,7 +14,8 @@ export function describeSearchRefusal(refusal: SearchRefusal): string {
     .with({ kind: 'no-room' }, formatNoRoom)
     .with(
       { kind: 'started-afresh' },
-      () => 'The conversation started afresh while the search was out. Search again.',
+      () =>
+        'The conversation started afresh, or the call ended, while the search was out. Search again.',
     )
     .with({ kind: 'rate-limited' }, (told) =>
       formatWith('The search provider wants fewer searches for now.', told.detail),

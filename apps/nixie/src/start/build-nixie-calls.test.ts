@@ -16,6 +16,7 @@ import { buildStandInNetwork } from '../test-utils/recover/build-stand-in-networ
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { systemIDs } from './system-ids.ts';
 import { signInDevice } from './test-utils/sign-in-device.ts';
+import { startTestCall } from './test-utils/start-test-call.ts';
 import { startTestNixie } from './test-utils/start-test-nixie.ts';
 
 async function setupTest() {
@@ -95,44 +96,7 @@ async function setupTest() {
     clock,
     readSession,
 
-    // Starts a call as the page does, with a browser that plays each reply at once.
-    startCall: async () => {
-      const call = await desk.act('calls.start', { tabID: 'tab-one-1' });
-
-      invariant(call.kind === 'done', `the call ended ${JSON.stringify(call)}`);
-
-      const [sound] = nixie.connections;
-
-      invariant(sound !== undefined, 'a call has a connection for its sound');
-
-      const heard: string[] = [];
-
-      const browser = sound.open(
-        { callID: call.value.callID },
-        {
-          send: (data) => {
-            if (typeof data === 'string') {
-              heard.push(data);
-            }
-
-            if (typeof data === 'string' && data.startsWith('finished:')) {
-              browser.receive(data.replace('finished', 'drained'));
-            }
-
-            return true;
-          },
-          readWaitingBytes: () => 0,
-          close: () => {},
-          sessionID: signedIn.sessionID,
-        },
-      );
-
-      await waitFor(() => {
-        expect(heard).toContain('ready');
-      });
-
-      return { callID: call.value.callID, threadID: call.value.threadID };
-    },
+    startCall: () => startTestCall(nixie, signedIn.sessionID),
     readLines: async (threadID: string) => {
       const read = await desk.actByName('threads.read', { threadID });
 
@@ -195,6 +159,7 @@ test('it tells the speech model how to talk on a call, and gives it the tools th
       'tasks_list',
       'tasks_message',
       'time_now',
+      'web_fetch',
     ],
   });
 });

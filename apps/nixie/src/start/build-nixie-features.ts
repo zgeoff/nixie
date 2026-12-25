@@ -30,6 +30,7 @@ import { makeGuestScan } from '../sandboxes/make-guest-scan.ts';
 import { makeLastWriterRead } from '../screens/make-last-writer-read.ts';
 import type { NixieRuntime } from '../types.ts';
 import { buildNixieWeb } from '../web-pages/build-nixie-web.ts';
+import { makeTranscriptRead } from '../web-pages/make-transcript-read.ts';
 import { buildNixieCalls } from './build-nixie-calls.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
@@ -204,7 +205,10 @@ export function buildNixieFeatures(
     secretsService,
     paid: spending.paidFor('web.search'),
     threads: assistant.threads,
-    agent: assistant.agent,
+    readTranscript: makeTranscriptRead({
+      agent: assistant.agent,
+      readAskingCall: (wired, action) => calls.readAskingCall(wired, action),
+    }),
   });
 
   const screens: ReturnType<typeof createScreens> = createScreens({
@@ -257,6 +261,7 @@ export function buildNixieFeatures(
     countRingable: (wired) => notifications.countRingable(wired),
     ring: (wired, ring) => notifications.ring(wired, ring),
     readQuietEndMs: (wired) => notifications.readQuietEndMs(wired),
+    onCallEnd: web.endTranscript,
 
     // Spending keeps no unknown price, and what it answers never stops a call.
     paid: {

@@ -56,6 +56,15 @@ bun verify browser click --role link --name Notebook
 bun verify action speak --text 'Note the garlic.' --tool '{"name":"notebook_write","input":{"title":"Garlic","body":"Two beds."}}' --reply 'It is noted.'
 ```
 
+To search on a call, save the search key before you start it, as the [web map](feature-web.md) says.
+Save the speech key before that one, because the first key asks for a passkey. Then speak once for
+the search, and once more to open its first hit:
+
+```wringer
+bun verify action speak --text 'Look for the spring tides.' --tool '{"name":"web_search","input":{"query":"spring tides"}}' --reply 'I found two.'
+bun verify action speak --text 'Open the first.' --tool '{"name":"web_fetch","input":{"linkID":"L1"}}' --reply 'I read it.'
+```
+
 To pass a brief, queue it and send a message as the [chat map](feature-chat.md) says. Then list what
 the speech service was told and what each tool gave back:
 
@@ -96,4 +105,6 @@ disturb" on `/calls` first.
   minute.
 - When nobody speaks on a call, nixie asks for no summary, so a reply that you queued for the
   summary answers the next turn.
+- After a call, "Start another call" only brings back "Start a call". Press both to start the next.
+- `action speak` with no call open fails, and its replies answer the next call. Run `up --restart`.
 - Only `local` has the stand-in for the speech service.

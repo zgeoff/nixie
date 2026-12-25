@@ -40,6 +40,8 @@ export async function writeCallEnd(
     clear: { endedBy },
   });
 
+  await parts.options.onCallEnd(tx.wired, callID);
+
   tx.afterCommit(() => {
     parts.browsers.end(callID, endedBy);
   });

@@ -23,6 +23,9 @@ export const CONVERSATION = 'conversation';
 export const TASK = 'tasks/prune';
 
 interface World {
+  // Whether what others do as a call ends goes wrong.
+  failsAtEnd: boolean;
+
   // How many browsers have notifications on.
   ringable: number;
   quietEndMs: number | null;
@@ -41,8 +44,10 @@ export async function startCallsHost() {
     [];
 
   const logged: string[] = [];
+  const ends: string[] = [];
 
   const world: World = {
+    failsAtEnd: false,
     ringable: 1,
     quietEndMs: null,
     lockedSessions: new Set<string>(),
@@ -83,6 +88,15 @@ export async function startCallsHost() {
       },
       readQuietEndMs: () => Promise.resolve(world.quietEndMs),
       paid: paid.paid,
+      onCallEnd: (_wired, callID) => {
+        if (world.failsAtEnd) {
+          return Promise.reject(new Error('the shed is locked'));
+        }
+
+        ends.push(callID);
+
+        return Promise.resolve();
+      },
     });
 
     const small = {
@@ -217,6 +231,9 @@ export async function startCallsHost() {
     paid,
     rings,
 
+    // Each call that others heard the end of, in order.
+    ends,
+
     // The name of each line that calls wrote to the log.
     logged,
     network,
@@ -323,6 +340,12 @@ export async function startCallsHost() {
         isCallLive: await running.calls.isCallLive(tx.wired),
         callSession: await running.calls.readCallSession(tx.wired),
       })),
+    readAskingCall: (threadID: string) =>
+      running.host.read(running.garden.feature, (tx) =>
+        running.calls.readAskingCall(tx.wired, {
+          cause: [{ type: 'threads.thread', id: threadID }],
+        }),
+      ),
     isRinging: (callID: string) =>
       running.host.read(running.garden.feature, (tx) =>
         running.calls.isRinging(tx.wired, { type: 'calls.call', id: callID }),

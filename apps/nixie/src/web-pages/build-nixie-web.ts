@@ -1,8 +1,7 @@
-import type { AgentService } from '@heynixie/agent';
 import type { SecretsService } from '@heynixie/secrets';
 import type { ThreadsService } from '@heynixie/threads';
 import { createWebPages } from '@heynixie/web-pages';
-import type { SearchAllowance, SearchProvider } from '@heynixie/web-pages';
+import type { SearchAllowance, SearchProvider, WebOptions } from '@heynixie/web-pages';
 import type { NixieParts } from '../start/types.ts';
 
 export interface NixieWebNeeds {
@@ -12,7 +11,7 @@ export interface NixieWebNeeds {
   // The allowance that each search is paid from.
   readonly paid: SearchAllowance;
   readonly threads: Pick<ThreadsService, 'readZone' | 'wasTyped'>;
-  readonly agent: Pick<AgentService, 'readTranscript'>;
+  readonly readTranscript: WebOptions['readTranscript'];
 }
 
 // Web search, and pages, which nixie reads in a sandbox of its own. With no sandboxes
@@ -28,7 +27,7 @@ export function buildNixieWeb(
     search: needs.search,
     paid: needs.paid,
     wasTyped: needs.threads.wasTyped,
-    readTranscript: needs.agent.readTranscript,
+    readTranscript: needs.readTranscript,
     readZone: needs.threads.readZone,
     scanText: needs.secretsService.scanText,
     scrubText: needs.secretsService.scrubText,

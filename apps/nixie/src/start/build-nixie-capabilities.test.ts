@@ -754,6 +754,8 @@ test('it gives a call what the conversation starts with, the record of a thread 
     'threads.read',
     'calls.list',
     'calls.goodbye',
+    'web.fetch',
+    'web.search',
   ]);
 });
 

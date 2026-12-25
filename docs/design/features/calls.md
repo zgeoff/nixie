@@ -171,6 +171,14 @@ const calls = createCalls({
   ring: notifications.ring,
   readQuietEndMs: notifications.readQuietEndMs,
   paid: spending.paidFor('calls.minute'), // NEW: the spending feature's
+  onCallEnd: web.endTranscript, // in the commit that ends the call, with the call's ID
+});
+
+createWebPages({
+  // …
+  // The agent's transcript, or for a live call its own ID from calls.readAskingCall. Once the call has
+  // ended, the conversation's transcript
+  readTranscript,
 });
 
 createDevices({
@@ -251,11 +259,15 @@ The column `calls` holds a fixed list and nothing else: the tools that start loa
 conversation, those that read a thread or a calendar, the one that starts a task, and
 `calls.goodbye`. A call hands longer work to a task. These tools stay out of the list:
 
-- `web.search` and `web.fetch`. They keep each link and page with the transcript of the thread that
-  asked, and a call's thread has no transcript. A call hands a search to a task.
 - `agent.read-results`, which opens a result that a turn has put away. A call has no turns, so none
   of its results is put away.
 - `calls.ring`.
+
+A call searches the web and reads pages while you wait on the line. The links and pages that it
+finds are kept under the call's ID, so they still open after a dropped connection. Neither the
+conversation nor another call can open them. When you approve a search after the call, the hits go
+to the conversation, with links that it can open. A search that is still out as the call ends keeps
+nothing, and nobody is told of it.
 
 A call opens none of the files that you uploaded, and it can't ask about a recording. v1's list
 leaves out the tool that listens to one, because that tool doesn't start loaded. A task that a call
@@ -273,8 +285,9 @@ starts reports to the conversation, as every task does.
 - **The thread** opens with the call, with the conversation as its starter. While the call rings, a
   brief waits there and starts no step. Starting or answering wakes the thread.
 - **The end** is one commit, whoever makes it. It writes `calls.ended`, charges the minutes that are
-  owed, interrupts the step, delivers `closing` to the call's thread, and tells the conversation.
-  For a ring that nobody answered it finishes the thread.
+  owed, drops the links and pages that the call found on the web, interrupts the step, delivers
+  `closing` to the call's thread, and tells the conversation. What the call read of those pages
+  stays in its record. For a ring that nobody answered it finishes the thread.
 - **The minutes** count from the first time the call was live, a dropped connection included. Each
   started minute is charged once, under the call and the minute. The first is charged in the commit
   that makes the call live. A charge refuses nothing. It records the price that the call began with,

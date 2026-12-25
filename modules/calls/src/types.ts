@@ -163,6 +163,9 @@ export interface CallsOptions {
   // When the quiet hours end, or null outside them.
   readonly readQuietEndMs: WiredReadPort<[], number | null>;
   readonly paid: PaidPort;
+
+  // Runs once for each call, in the commit that ends it.
+  readonly onCallEnd: WiredPort<[callID: string], void>;
 }
 
 // ---------------------------------------------------------------------------------------------

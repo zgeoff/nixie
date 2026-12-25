@@ -972,6 +972,60 @@ test('it says which browser carries a live call', async () => {
   ]);
 });
 
+test('it names the call that an action comes from, and says once it has ended', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  const threadID = `calls/${live.callID}`;
+
+  const during = await ctx.readAskingCall(threadID);
+
+  await ctx.act('calls.hang-up', { callID: live.callID });
+
+  const after = await ctx.readAskingCall(threadID);
+  const elsewhere = await ctx.readAskingCall(CONVERSATION);
+
+  expect([during, after, elsewhere]).toStrictEqual([
+    { callID: live.callID, hasEnded: false },
+    { callID: live.callID, hasEnded: true },
+    null,
+  ]);
+});
+
+test('it tells others once of the end of a call that you hang up', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  await ctx.act('calls.hang-up', { callID: live.callID });
+  await ctx.act('calls.hang-up', { callID: live.callID });
+
+  expect(ctx.ends).toStrictEqual([live.callID]);
+});
+
+test('it tells others once of the end of a call whose browser never came back', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  live.browser.closed();
+
+  await ctx.pass(31_000);
+
+  expect([ctx.ends, await ctx.readEndedBy()]).toStrictEqual([[live.callID], 'dropped']);
+});
+
+test('it ends no call whose end goes wrong for others, since both are one commit', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  ctx.world.failsAtEnd = true;
+
+  await ctx.act('calls.hang-up', { callID: live.callID });
+
+  const endedBy = await ctx.readEndedBy();
+
+  expect(endedBy).toBeNull();
+});
+
 test('it ends a live call as the key is erased, and offers no ring without one', async () => {
   const ctx = await setupTest();
 

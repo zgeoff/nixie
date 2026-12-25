@@ -1,8 +1,8 @@
 import { agent } from '@heynixie/agent';
 import { defineFeature } from '@heynixie/kernel';
-import type { ActionID, SubjectRef } from '@heynixie/kernel';
+import type { ActionID, ActionOrigin, SubjectRef } from '@heynixie/kernel';
 import { secrets } from '@heynixie/secrets';
-import { threads } from '@heynixie/threads';
+import { findAskingThread, threads } from '@heynixie/threads';
 import { toTagged } from '@zgeoff/std';
 import { createBrowsers } from './browser/create-browsers.ts';
 import type { BrowserHandlers, BrowserSocket } from './browser/create-browsers.ts';
@@ -27,10 +27,12 @@ import { buildStart } from './operations/build-start.ts';
 import { createCallsTables } from './schema/create-calls-tables.ts';
 import { buildCallsSettings } from './settings/build-calls-settings.ts';
 import { CALLS_PROJECTION } from './state/calls-projection.ts';
+import { isCallThreadID } from './state/is-call-thread-id.ts';
 import { readCall } from './state/read-call.ts';
 import { readKey } from './state/read-key.ts';
 import { readRunningCall } from './state/read-running-call.ts';
 import { SPEECH_PROJECTION } from './state/speech-projection.ts';
+import { toCallID } from './state/to-call-id.ts';
 import { runCallStep } from './step/run-call-step.ts';
 import type { CallParts, CallsOptions, CallsScope, CallsTables } from './types.ts';
 
@@ -205,6 +207,19 @@ export function createCalls(options: CallsOptions) {
       const running = await readRunningCall(tx);
 
       return running?.state === 'live' ? running.session_id : null;
+    }),
+
+    // The call that asked for the action, or null for an action that no call asked for.
+    readAskingCall: kit.readPort(async (tx, action: Pick<ActionOrigin, 'cause'>) => {
+      const threadID = findAskingThread(action.cause);
+
+      if (threadID === null || !isCallThreadID(threadID)) {
+        return null;
+      }
+
+      const call = await readCall(tx, toCallID(threadID));
+
+      return call === null ? null : { callID: call.call_id, hasEnded: call.ended_by !== null };
     }),
   };
 }

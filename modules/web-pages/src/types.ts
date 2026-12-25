@@ -9,7 +9,7 @@ import type {
 } from '@heynixie/kernel';
 import type { PageReader } from '@heynixie/page-text';
 
-// The pages and the links of one transcript last as long as it does.
+// The pages and the links of one transcript last as long as it does. A call counts as one.
 interface TranscriptRef {
   readonly id: string;
 }
