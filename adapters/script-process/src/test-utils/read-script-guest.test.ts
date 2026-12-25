@@ -27,7 +27,7 @@ async function setupTest() {
     replay: (code: string) => {
       const script: Script = {
         code,
-        functions: ['beds.read'],
+        functions: [{ operation: 'beds.read', area: 'beds', name: 'read' }],
         startedAtMs: 0,
         zone: 'UTC',
         seed: 'marrow',

@@ -38,8 +38,9 @@ import {
 import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
 import { pickTaskTools } from '../tasks/pick-task-tools.ts';
+import { ABILITIES } from './abilities.ts';
 import { collectFeatureNames } from './collect-feature-names.ts';
-import { IDLE_WAKE_SENTENCE, STARTS_LOADED } from './constants.ts';
+import { IDLE_WAKE_SENTENCE, SCRIPT_EXAMPLE, STARTS_LOADED } from './constants.ts';
 import type { NixieExecute } from './list-nixie-surfaces.ts';
 import { makeContextReader } from './make-context-reader.ts';
 import { makeThreadNames } from './make-thread-names.ts';
@@ -190,6 +191,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
     // A script's thread has no transcript, so it would read no results there.
     listHiddenOperations: () => [...listContextOperations(), 'agent.read-results'],
+    abilities: ABILITIES,
+    example: SCRIPT_EXAMPLE,
     triggers: threading.readTriggers,
     log: needs.log,
   });
