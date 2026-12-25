@@ -8,6 +8,7 @@ export function buildPageField(
     origin: 'https://tide.example',
     depth: 0,
     postsTo: 'https://tide.example',
+    form: 0,
     skipped: null,
     ...field,
   };

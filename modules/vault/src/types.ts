@@ -130,11 +130,15 @@ export interface PageField {
 
   // the origin that its form sends to
   readonly postsTo: string | null;
+
+  // the place of its form among the forms of its page or frame, or -1 in none
+  readonly form: number;
   readonly skipped: string | null;
 }
 
 interface PageControl {
   readonly control: string;
+  readonly form: number;
 
   // Its middle on the picture, from 0 to 1 across and down, or null out of view.
   readonly point: { readonly x: number; readonly y: number } | null;

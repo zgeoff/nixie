@@ -236,6 +236,63 @@ test('it brings over a locked password, still closed, with the copy of each live
   });
 });
 
+test('it leaves out a copy that is gone or broken, because the recovery code still opens the lock', async () => {
+  const ctx = await setupTest();
+
+  const earlier = buildEarlierLock();
+
+  const source = ctx.openSource(
+    {
+      lock: earlier.lock,
+      entries: [
+        {
+          entryID: earlier.sealed.boundTo,
+          account: 'a7q2m9x4kd',
+          label: 'Tide shop',
+          secret: earlier.sealed.value,
+          sites: ['https://shop.test'],
+          lockedWith: earlier.sealed.key,
+        },
+      ],
+      copies: [
+        { credentialID: 'shed-key', copy: 'A'.repeat(88) },
+        { credentialID: 'desk-key', copy: 'too short' },
+        { credentialID: 'gone-key', copy: 'B'.repeat(88) },
+      ],
+    },
+    [
+      "insert into passkeys values ('passkey-1', 'shed-key', null)",
+      "insert into passkeys values ('passkey-2', 'desk-key', null)",
+      "insert into passkeys values ('passkey-3', 'gone-key', null)",
+      "update vault_lock_copies set key_id = 'gone' where credential_id = 'gone-key'",
+    ],
+  );
+
+  const refusals = await ctx.importer.check(source);
+  const report = await ctx.importer.run(source, ctx.target);
+  const mismatches = await ctx.importer.verify(source, ctx.target);
+  const staged = await readStagedVault(ctx.target);
+
+  expect({
+    refusals,
+    mismatches,
+    excluded: report.excluded,
+    copies: staged.lock.copies,
+  }).toStrictEqual({
+    refusals: [],
+    mismatches: [],
+    excluded: [
+      {
+        table: 'vault_lock_copies',
+        rows: 2,
+        reason:
+          "the copy can't be read, so open the lock with your recovery code to give that passkey a new one",
+      },
+    ],
+    copies: new Map([['passkey-1', 'A'.repeat(88)]]),
+  });
+});
+
 test('it names whoever added each entry, and the old record of it', async () => {
   const ctx = await setupTest();
 

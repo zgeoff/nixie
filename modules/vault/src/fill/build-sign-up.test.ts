@@ -1,10 +1,72 @@
 import { expect, test } from 'bun:test';
+import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildPageField } from '../test-utils/build-page-field.ts';
 import { startEntryHost } from '../test-utils/start-entry-host.ts';
 
-function setupTest() {
-  return startEntryHost();
+async function setupTest() {
+  const host = await startEntryHost();
+
+  return {
+    ...host,
+
+    // A sign-up that waits, because a sign-in holds the desktop until the test finishes both.
+    queueSignUp: async () => {
+      const otherID = await host.addPassword({ label: 'Moss forum' });
+
+      const landed = Promise.withResolvers<void>();
+
+      host.pages.show({
+        viewID: 'vue_1',
+        fields: [buildPageField({ control: 'E2', role: 'password' })],
+        landing: () => landed.promise,
+      });
+
+      host.pages.show({
+        viewID: 'vue_2',
+        fields: [
+          buildPageField({ control: 'E1', role: 'username' }),
+          buildPageField({ control: 'E2', role: 'new-password' }),
+        ],
+      });
+
+      const signedIn = host.you.act('vault.sign-in', {
+        viewID: 'vue_1',
+        entryID: otherID,
+        submit: 'E9',
+      });
+
+      await waitFor(() => {
+        invariant(host.browser.pressed.length > 0, 'the sign-in pressed');
+      });
+
+      const signedUp = host.you.act('vault.sign-up', {
+        viewID: 'vue_2',
+        submit: 'E9',
+        label: 'Tide shop',
+        username: 'moss',
+      });
+
+      const entryID = await waitFor(async () => {
+        const read = await host.readEntries();
+
+        const made = read.entries.find((entry) => entry.label === 'Tide shop');
+
+        invariant(made !== undefined, 'the sign-up made its entry');
+
+        return made.entryID;
+      });
+
+      return {
+        entryID,
+        finish: async () => {
+          landed.resolve();
+
+          await Promise.all([signedIn, signedUp]);
+        },
+      };
+    },
+  };
 }
 
 test('it types the username and one made password, and leaves a ready entry', async () => {
@@ -140,6 +202,40 @@ test('it makes no account from a card once you changed the default group', async
   expect({ entries: read.entries, typed: ctx.browser.typed }).toStrictEqual({
     entries: [],
     typed: [],
+  });
+});
+
+test('it keeps an entry that you gave another password before anything was typed', async () => {
+  const ctx = await setupTest();
+  const queued = await ctx.queueSignUp();
+
+  await ctx.you.actByName('vault.edit', {
+    entryID: queued.entryID,
+    password: 'high-tide-at-noon',
+  });
+
+  await queued.finish();
+
+  const kept = await ctx.reveal(queued.entryID);
+
+  expect({ kept, typed: ctx.browser.typed.map((typed) => typed.control) }).toMatchObject({
+    kept: { kind: 'done', value: { value: 'high-tide-at-noon' } },
+    typed: ['E2'],
+  });
+});
+
+test('it keeps an entry that you locked before anything was typed', async () => {
+  const ctx = await setupTest();
+  const queued = await ctx.queueSignUp();
+
+  await ctx.lockEntry(queued.entryID);
+  await queued.finish();
+
+  const kept = await ctx.readEntry(queued.entryID);
+
+  expect({ kept, typed: ctx.browser.typed.map((typed) => typed.control) }).toMatchObject({
+    kept: { isForgotten: false, isLocked: true, isPending: true },
+    typed: ['E2'],
   });
 });
 

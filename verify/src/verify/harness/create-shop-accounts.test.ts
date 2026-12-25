@@ -53,6 +53,19 @@ test('it opens an account under a name that nobody has', async () => {
   ]).toStrictEqual(['/account?name=fern', null, '/account?name=fern']);
 });
 
+test('it takes no form that misses a field, and no join under a name that is taken', async () => {
+  const ctx = setupTest();
+
+  expect([
+    await ctx.send('/sign-in', { username: 'fern' }),
+    await ctx.send('/sign-in', { username: 'fern', made: 'moss-and-rain' }),
+    await ctx.send('/join', { username: 'fern' }),
+    await ctx.send('/join', { username: 'marlow', password: 'low-tide-at-dawn', made: 'gull' }),
+    await ctx.send('/join', { made: 'moss-and-rain' }),
+    await ctx.send('/password', { password: 'low-tide-at-dawn' }),
+  ]).toStrictEqual([null, null, null, null, null, null]);
+});
+
 test('it repeats a password on the reminder page alone', async () => {
   const ctx = setupTest();
 

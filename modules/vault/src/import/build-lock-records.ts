@@ -1,10 +1,10 @@
 import type { ImportRecord } from '@heynixie/events/import';
 import type { JsonObject } from '@heynixie/kernel';
-import { SecretRefusedError, toPlainBase64url } from '@heynixie/secrets';
+import { SecretRefusedError } from '@heynixie/secrets';
 import { LOCK_KINDS, LOCK_SUBJECT_TYPE } from '../lock/constants.ts';
-import { lockInputs } from '../lock/lock-inputs.ts';
 import { pickImportedKey } from './pick-imported-key.ts';
 import { pickImportedLock } from './pick-imported-lock.ts';
+import { toLockCopy } from './to-lock-copy.ts';
 import type { LocksImport } from './types.ts';
 
 interface LockRecords {
@@ -34,11 +34,11 @@ export function buildLockRecords(given: LocksImport): LockRecords {
   });
 
   const buildCopy = (passkeyID: string, text: string): readonly ImportRecord[] => {
-    const copy = lockInputs.addCopy.shape.copy.safeParse(toPlainBase64url(text));
+    const copy = toLockCopy(text);
 
-    return copy.success
-      ? [buildRecord(LOCK_KINDS.copyAdded, given.newID(), { passkeyID }, { copy: copy.data })]
-      : [];
+    return copy === null
+      ? []
+      : [buildRecord(LOCK_KINDS.copyAdded, given.newID(), { passkeyID }, { copy })];
   };
 
   const pair =

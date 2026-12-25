@@ -6,7 +6,7 @@ import { STORY_SIGN_UP } from './constants.ts';
 export function buildSignUpPage(): FakePage {
   const origin = new URL(STORY_SIGN_UP).origin;
 
-  const field = { origin, depth: 0, postsTo: origin, skipped: null };
+  const field = { origin, depth: 0, postsTo: origin, form: -1, skipped: null };
 
   return {
     title: 'Join the orchard shop',

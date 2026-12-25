@@ -23,8 +23,9 @@ export interface BrowserView {
   readonly desktop: SubjectRef;
   readonly picture: SubjectRef | null;
 
-  // Each control with its place on the picture, so a card can mark the one that an act presses.
-  readonly controls: readonly Pick<SavedPage['controls'][number], 'control' | 'point'>[];
+  // Each control with its place on the picture, so a card can mark the one that an act presses, and
+  // with its form, so a fill types into the form that the control submits.
+  readonly controls: readonly Pick<SavedPage['controls'][number], 'control' | 'form' | 'point'>[];
 
   // Each field a password or a card could go in, picked by the guest. The assistant picks none.
   readonly fields: SavedPage['fields'];

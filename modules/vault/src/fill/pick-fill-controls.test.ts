@@ -47,9 +47,10 @@ test.each<{
   },
 ])('it picks $name', (row) => {
   const picked = pickFillControls(
-    { purpose: row.purpose, hasUsername: true },
+    { purpose: row.purpose, hasUsername: true, submit: 'E9' },
     {
       origin: 'https://tide.example',
+      controls: [{ control: 'E9', form: 0, point: null }],
       fields: row.roles.map((role, place) =>
         buildPageField({ control: `E${String(place)}`, role }),
       ),
@@ -64,9 +65,10 @@ test.each<{
 
 test('it types no username for an entry that has none', () => {
   const picked = pickFillControls(
-    { purpose: 'sign-in', hasUsername: false },
+    { purpose: 'sign-in', hasUsername: false, submit: 'E9' },
     {
       origin: 'https://tide.example',
+      controls: [{ control: 'E9', form: 0, point: null }],
       fields: [
         buildPageField({ control: 'E1', role: 'username' }),
         buildPageField({ control: 'E2', role: 'password' }),
@@ -80,15 +82,41 @@ test('it types no username for an entry that has none', () => {
   });
 });
 
+test('it picks fields of the form that the control submits, and of a frame, alone', () => {
+  const picked = pickFillControls(
+    { purpose: 'sign-in', hasUsername: true, submit: 'E9' },
+    {
+      origin: 'https://tide.example',
+      controls: [
+        { control: 'E8', form: 0, point: null },
+        { control: 'E9', form: 1, point: null },
+      ],
+      fields: [
+        buildPageField({ control: 'E1', role: 'username', form: 0 }),
+        buildPageField({ control: 'E2', role: 'password', form: 0 }),
+        buildPageField({ control: 'E3', role: 'password', form: -1 }),
+        buildPageField({ control: 'E4', role: 'username', form: 1 }),
+        buildPageField({ control: 'E5', role: 'password', form: 0, depth: 1 }),
+      ],
+    },
+  );
+
+  expect(picked).toStrictEqual({
+    kind: 'picked',
+    controls: { username: ['E4'], password: ['E5'], newPassword: [] },
+  });
+});
+
 test.each<{ readonly purpose: FillPurpose; readonly role: string }>([
   { purpose: 'sign-in', role: 'new-password' },
   { purpose: 'sign-up', role: 'username' },
   { purpose: 'change-password', role: 'username' },
 ])('it finds no field for a $purpose on a page that has only a $role', (row) => {
   const picked = pickFillControls(
-    { purpose: row.purpose, hasUsername: true },
+    { purpose: row.purpose, hasUsername: true, submit: 'E9' },
     {
       origin: 'https://tide.example',
+      controls: [{ control: 'E9', form: 0, point: null }],
       fields: [buildPageField({ control: 'E1', role: row.role })],
     },
   );
@@ -98,9 +126,10 @@ test.each<{ readonly purpose: FillPurpose; readonly role: string }>([
 
 test('it never types into a change of a password on a page that signs in', () => {
   const picked = pickFillControls(
-    { purpose: 'change-password', hasUsername: true },
+    { purpose: 'change-password', hasUsername: true, submit: 'E9' },
     {
       origin: 'https://tide.example',
+      controls: [{ control: 'E9', form: 0, point: null }],
       fields: [
         buildPageField({ control: 'E1', role: 'username' }),
         buildPageField({ control: 'E2', role: 'password' }),
@@ -113,9 +142,10 @@ test('it never types into a change of a password on a page that signs in', () =>
 
 test('it leaves out a field that the page skips', () => {
   const picked = pickFillControls(
-    { purpose: 'sign-in', hasUsername: true },
+    { purpose: 'sign-in', hasUsername: true, submit: 'E9' },
     {
       origin: 'https://tide.example',
+      controls: [{ control: 'E9', form: 0, point: null }],
       fields: [
         buildPageField({ control: 'E1', role: 'username', skipped: 'hidden' }),
         buildPageField({ control: 'E2', role: 'password' }),
@@ -131,9 +161,10 @@ test('it leaves out a field that the page skips', () => {
 
 test('it says so when the form sends to another site', () => {
   const picked = pickFillControls(
-    { purpose: 'sign-in', hasUsername: true },
+    { purpose: 'sign-in', hasUsername: true, submit: 'E9' },
     {
       origin: 'https://tide.example',
+      controls: [{ control: 'E9', form: 0, point: null }],
       fields: [
         buildPageField({
           control: 'E2',

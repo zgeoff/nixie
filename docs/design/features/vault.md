@@ -196,11 +196,12 @@ tapLevels: {
 view.tab; // names the tab for a fill
 view.origin; // 'https://tide.example'
 view.desktop; // the subject of the desktop, for uses and the lane
-view.fields; // [{ control: 'E4', role: 'username', origin, depth: 0, skipped: null }, …]
+view.fields; // [{ control: 'E4', role: 'username', origin, depth: 0, form: 0, skipped: null }, …]
 ```
 
 nixie picks the fields, never the assistant. A role is `username`, `password`, `current-password` or
-`new-password`, and `skipped` says why a field takes none, such as "hidden".
+`new-password`, and `skipped` says why a field takes none, such as "hidden". A fill types only into
+the form that `submit` belongs to, and into frames of the page.
 
 ### The operations of the assistant
 
@@ -288,7 +289,8 @@ send: {
   result of any kind leaves one. The made password goes with `{ old: 'dropped' }`, so the action
   keeps its answer.
 - When you edited or forgot the entry while the fill was out, `record` leaves your edit and removes
-  the made password. The assistant hears that the entry may no longer hold the right one.
+  the made password. The assistant hears that the entry may no longer hold the right one. An entry
+  that you changed before its sign-up typed anything stays too.
 - A fill that stopped keeps a scrubbed copy of the page and the list of fields, as a file that
   copies the entry. It has `isListed: false`, so the Files page leaves it out. nixie keeps the
   newest 50, or as many as `vault_dumps_kept` says.
@@ -387,7 +389,7 @@ its secret refs and its version. No table and no event holds a value.
 | a crash after the first key | It ends as failed, and says that the site may have taken it. A sign-up stays pending, and a password change keeps the old one |
 | a restart while it waits    | The computer slept, which closed the page. The fill is refused with `page-changed`, and the assistant opens the page again    |
 | a silent browser            | The time limit ends it, as a crash after the first key does                                                                   |
-| the same request twice      | The second waits its turn, and finds that the page changed                                                                    |
+| the same request twice      | The second waits its turn, and finds that the page changed. On a page that stayed, it types and submits again                 |
 
 ### What the wallet gets
 

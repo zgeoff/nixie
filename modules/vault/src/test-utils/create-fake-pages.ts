@@ -62,8 +62,12 @@ export function createFakePages(
         desktop: { type: 'safe.task', id: 'task-1' },
         picture: null,
         controls: [
-          ...page.fields.map((field) => ({ control: field.control, point: null })),
-          { control: 'E9', point: { x: 0.5, y: 0.75 } },
+          ...page.fields.map((field) => ({
+            control: field.control,
+            form: field.form,
+            point: null,
+          })),
+          { control: 'E9', form: 0, point: { x: 0.5, y: 0.75 } },
         ],
         fields: page.fields,
       });
