@@ -7,14 +7,14 @@ back.
 ## Sub-features
 
 - pages: the assistant opens a web page, reads it, and fills in and presses what is on it.
-- card: when a rule asks before a press or a typed text, the card names the site and the control,
-  and shows a picture of the page with a ring at the control.
+- card: when a rule asks before a press or a typed text, the user finds the site and the control on
+  the card, with a picture of the page that has a ring at the control.
 - live-view: the "Computer" page shows the desktop live. The user's keys and pointer do nothing
   there until they take over.
-- take-over: "Take over" gives the desktop to that page, and "Hand back" returns it. The assistant
-  hears of the hand-back in a new turn.
-- ask: the assistant asks the user to take over. A line on every page gives the reason, with its own
-  "Take over" button.
+- take-over: the user takes the desktop for that page with "Take over", and returns it with "Hand
+  back". The assistant hears of the hand-back in a new turn.
+- ask: the assistant asks the user to take over. The user reads the reason in a line on every page,
+  which has its own "Take over" button.
 - shell: the assistant runs commands in the terminal, and writes, reads and exports files.
 
 ## How a user reaches it
@@ -31,9 +31,9 @@ Build the image from the repo root with
 build serves. Any other address goes out to the internet.
 
 Queue the assistant's steps, then one plain reply for the turn that your answer to the card starts,
-and send a message as the [chat map](feature-chat.md) says. Open the card and approve it. In a step,
-`use` names the tool, `input` holds its fields, and `control` picks a control by its name from the
-page as the assistant last read it:
+and send a message as the [chat map](feature-chat.md) says. Open the card and approve it. In each
+step, name the tool in `use` and put its fields in `input`. To pick a control, put its name in
+`control`, from the page as the assistant last read it:
 
 ```wringer
 bun verify action script-reply --computer '[{"use":"browser_open","input":{"url":"http://tide-shop.example/"}},{"use":"browser_read"},{"use":"browser_fill","control":"Name","input":{"value":"Marlow"}}]' --text 'I typed the name.'
@@ -53,11 +53,10 @@ bun verify action script-reply --computer '[{"use":"browser_read"}]' --text 'The
 bun verify browser snapshot --until-text 'nixie asks you to take over the computer'
 ```
 
-The shop asks for the word gull typed backwards. Press "Take over", and type on the desktop with the
-keyboard:
+The shop asks for the word gull typed backwards. Press "Take over" in the line that asks, on any
+page but "Computer". It opens the "Computer" page, where you type on the desktop with the keyboard:
 
 ```wringer
-bun verify browser goto /computer
 bun verify browser click --role button --name 'Take over'
 bun verify browser snapshot --until-text 'You have taken over the computer'
 bun verify browser press l --role application --name "The computer's desktop"
@@ -80,7 +79,7 @@ Read what the assistant hears of the hand-back with `bun verify model input`, an
 - The first page takes some seconds, while the desktop starts.
 - A hand-back, a lapsed ask, and a click or a command that waited for the hand-back each start a
   turn. Queue a reply for each one first.
-- Reloading the page ends its hold. Press "Take over" again, or the assistant gets the desktop back
-  a minute later.
-- Without `NIXIE_VERIFY_COMPUTER`, nixie has no computer. The page says so, and each scripted step
-  fails.
+- After you reload the page, press "Take over" again, or the assistant gets the desktop back a
+  minute later.
+- Without `NIXIE_VERIFY_COMPUTER`, nixie has no computer. You see that on the page, and each
+  scripted step fails.
