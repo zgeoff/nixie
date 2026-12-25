@@ -95,6 +95,7 @@ async function setupTest() {
     testHost,
     scripted,
     paid,
+    outside,
     requests,
     you: user,
     createParts,
@@ -185,6 +186,47 @@ test('it answers from the recording, and the listener gets the file, the part an
       },
     ],
   ]);
+});
+
+test('it answers a second question about the same recording', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const bytes = buildMP3Bytes(5);
+
+  const fileID = await ctx.writeFile('garden', bytes);
+
+  await ctx.act('garden').act('recordings.ask', { fileID, question: 'What boils?' });
+
+  ctx.scripted.answerWith(() => Promise.resolve('A kettle boils.'));
+
+  const again = await ctx.act('garden').act('recordings.ask', { fileID, question: 'And then?' });
+
+  expect([again, ctx.scripted.asked]).toMatchObject([
+    { kind: 'done', value: { answer: 'A kettle boils.' } },
+    [
+      { question: 'What boils?', bytes },
+      { question: 'And then?', bytes },
+    ],
+  ]);
+});
+
+test('it tells the assistant nothing of what a question costs', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const fileID = await ctx.writeFile('garden', buildMP3Bytes(5));
+  const asked = await ctx.act('garden').act('recordings.ask', { fileID, question: 'What boils?' });
+
+  invariant(asked.kind === 'done', `the question ended ${asked.kind}`);
+
+  expect(asked.value).toStrictEqual({
+    answer: expect.any(String),
+    durationMs: expect.any(Number),
+    mediaType: 'audio/mpeg',
+  });
 });
 
 test('it charges for each second of the whole file and once for the question, also for a part of it', async () => {
@@ -576,7 +618,7 @@ test('it charges and asks once for the same action twice', async () => {
   ]);
 });
 
-test('it erases the answer with the recording', async () => {
+test('it erases the answer with the recording, and keeps the question', async () => {
   const ctx = await setupTest();
 
   await ctx.connect();
@@ -592,7 +634,86 @@ test('it erases the answer with the recording', async () => {
     forget: () => ctx.forgetFile(fileID),
   });
 
-  expect(answer.after).toStrictEqual([]);
+  const log = await ctx.testHost.readOpenedLog();
+
+  const asking = log
+    .filter((event) => event.texts.some((text) => text.includes('What about the gate?')))
+    .map((event) => event.envelope.kind);
+
+  expect({ answer: answer.after, asking }).toStrictEqual({
+    answer: [],
+    asking: ['kernel.action-started', 'kernel.send-queued'],
+  });
+});
+
+test('it gives the money back when the recording cannot be read, because nothing was sent', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const fileID = await ctx.writeFile('garden', buildMP3Bytes(5));
+
+  const reads = { count: 0 };
+
+  ctx.outside.at = (moment) => {
+    if (moment !== 'get') {
+      return Promise.resolve();
+    }
+
+    reads.count += 1;
+
+    return Promise.reject(new Error('the disk is gone'));
+  };
+
+  const asking = ctx.act('garden').act('recordings.ask', { fileID, question: 'What boils?' });
+
+  await waitFor(() => {
+    expect(reads.count).toBe(1);
+  });
+
+  await waitForQuiet();
+
+  ctx.testHost.clock.advance(30_000);
+
+  await waitFor(() => {
+    expect(reads.count).toBe(2);
+  });
+
+  await waitForQuiet();
+
+  ctx.testHost.clock.advance(120_000);
+
+  const asked = await asking;
+
+  expect([asked, ctx.scripted.asked, ctx.paid.listCharges()]).toMatchObject([
+    {
+      kind: 'sent',
+      outcome: { kind: 'failed', reason: expect.stringContaining('could not read the recording') },
+    },
+    [],
+    [{ isGivenBack: true }],
+  ]);
+});
+
+test('it asks nobody and gives the money back when the question itself is forgotten before it leaves', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const fileID = await ctx.writeFile('garden', buildMP3Bytes(5));
+
+  await ctx.you.act('kernel.pause', {});
+
+  const asked = await ctx.act('garden').act('recordings.ask', { fileID, question: 'What rings?' });
+
+  invariant('actionID' in asked && asked.actionID !== null, 'the question is an action');
+
+  await ctx.you.act('kernel.forget', { subject: { type: 'kernel.action', id: asked.actionID } });
+  await ctx.you.act('kernel.resume', {});
+
+  await waitForQuiet();
+
+  expect([ctx.scripted.asked, ctx.paid.listCharges()]).toMatchObject([[], [{ isGivenBack: true }]]);
 });
 
 test('it asks nobody and gives the money back when the recording is forgotten before the question leaves', async () => {

@@ -1,6 +1,7 @@
 import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { SendRefusedError, done, field, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
+import { toSettledResult } from '@zgeoff/std';
 import { z } from 'zod';
 import { ASK_INPUT } from '../ask/ask-input.ts';
 import type { AskInput } from '../ask/ask-input.ts';
@@ -125,7 +126,17 @@ export function buildAsk(
       waitMs: ASK_WAIT_MS,
       timeLimitMs: ASK_TIME_LIMIT_MS,
       attempt: async (intent, context) => {
-        const read = await files.readBytes(context, intent.fileID);
+        const settled = await toSettledResult(files.readBytes(context, intent.fileID));
+
+        // Nothing was sent, so the charge goes back.
+        if (settled.status === 'rejected') {
+          throw new SendRefusedError('nixie could not read the recording', {
+            changed: 'nothing',
+            canClear: true,
+          });
+        }
+
+        const read = settled.value;
 
         if (read.kind !== 'read' || read.file.durationMs === null) {
           throw new SendRefusedError('the recording is no longer here', { changed: 'nothing' });

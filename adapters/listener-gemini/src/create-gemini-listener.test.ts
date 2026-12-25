@@ -95,6 +95,14 @@ test('it asks about the whole file in one request, and stores nothing at Gemini'
   ]);
 });
 
+test("it names the revision of Gemini's API that its requests follow", async () => {
+  const ctx = setupTest();
+
+  await ctx.ask();
+
+  expect(ctx.gemini.requests[0]?.headers.get('api-revision')).toBe('2026-05-20');
+});
+
 test('it asks about a part, and says where the part starts', async () => {
   const ctx = setupTest();
 

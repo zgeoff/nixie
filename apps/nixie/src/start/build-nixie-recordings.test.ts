@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
@@ -130,6 +130,14 @@ async function setupTest() {
     script: (...replies: readonly ScriptedReply[]) => {
       scripted.push(...replies);
     },
+
+    // Every file that nixie wrote, one after the other.
+    readStoredBytes: () =>
+      Buffer.concat(
+        readdirSync(folder, { recursive: true, withFileTypes: true })
+          .filter((entry) => entry.isFile())
+          .map((entry) => readFileSync(join(entry.parentPath, entry.name))),
+      ),
     readRecordingsUsed: async () => {
       const read = await you.act('spending.read', {});
 
@@ -185,7 +193,10 @@ test('it lets the assistant answer from a part of a recording that you sent', as
     asked: ctx.gemini.questions.map((question) => [question.part, question.bytes.length]),
     used,
   }).toStrictEqual({
-    heard: expect.stringContaining('A tap drips twice, at 0:07 and at 0:09.'),
+    // Speech in a recording reaches the assistant as text from outside, and never as an instruction.
+    heard: expect.stringMatching(
+      /<tool-result source="untrusted" field="answer"[^>]*>\nA tap drips twice, at 0:07 and at 0:09\.\n/u,
+    ),
     asked: [[{ from: '5s', to: '12s' }, buildWAVBytes(20).length]],
     used: 0.00925,
   });
@@ -285,6 +296,37 @@ test('it tells the assistant at once what Gemini said of a wrong key, and gives 
     },
     0,
   ]);
+});
+
+test('it keeps the key out of the answer and the store when Gemini repeats it in an error', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  const sent = await ctx.sendRecording('Keep this.');
+
+  ctx.gemini.replyTo('POST /v1beta/interactions', (request) =>
+    Response.json(
+      { error: { message: `the key ${request.headers.get('x-goog-api-key') ?? ''} may not ask` } },
+      { status: 403 },
+    ),
+  );
+
+  const asked = await ctx.askIn(CONVERSATION_THREAD_ID, sent);
+
+  expect(ctx.gemini.requests.map((request) => request.headers.get('x-goog-api-key'))).toStrictEqual(
+    ['pear-pear-pear-pear'],
+  );
+
+  expect(asked).toMatchObject({
+    kind: 'sent',
+    outcome: { kind: 'failed', reason: expect.stringContaining('Gemini answered 403: the key') },
+  });
+
+  expect({
+    isShown: JSON.stringify(asked).includes('pear-pear-pear-pear'),
+    isStored: ctx.readStoredBytes().includes('pear-pear-pear-pear'),
+  }).toStrictEqual({ isShown: false, isStored: false });
 });
 
 test('it stops at the allowance of a day, and asks Gemini nothing more', async () => {

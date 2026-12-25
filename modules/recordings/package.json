@@ -13,6 +13,7 @@
     "@heynixie/kernel": "workspace:*",
     "@heynixie/secrets": "workspace:*",
     "@heynixie/settings": "workspace:*",
+    "@zgeoff/std": "catalog:",
     "kysely": "catalog:",
     "ts-pattern": "catalog:",
     "zod": "catalog:"
