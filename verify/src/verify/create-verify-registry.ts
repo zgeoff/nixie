@@ -102,11 +102,20 @@ export function createVerifyRegistry(): Wringer {
     .action({
       name: 'script-reply',
       summary:
-        "Queue the scripted model's next reply. With --memory it first reads the log and saves that memory, citing the user's newest message, with --reminder it first sets that reminder, due in that many minutes, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --task it first creates that task, whose first turn saves the JSON's memory when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON's send is true, with --skill-read it first reads each of those skills, with --skill-write it first writes that skill, with --skill-edit it first reads that skill and replaces a passage of it, with --skill-retire it first retires the skill with that name, with --notebook it first writes 2 notes, one private, and links them, with --retire-note it first retires the note with that ID, and with --forget-note it first asks to forget the note with that ID",
+        'Queue the scripted model\'s next reply. With --memory it first reads the log and saves that memory, citing the user\'s newest message, with --reminder it first sets that reminder, due in that many minutes, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --task it first creates that task, whose first turn saves the JSON\'s memory when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON\'s send is true, with --skill-read it first reads each of those skills, with --skill-write it first writes that skill, with --skill-edit it first reads that skill and replaces a passage of it, with --skill-retire it first retires the skill with that name, with --notebook it first writes 2 notes, one private, and links them, with --retire-note it first retires the note with that ID, with --forget-note it first asks to forget the note with that ID, and with --calls it first makes each call of the JSON\'s steps, a tool and its input, where {"from":"<tool>","where":{"name":"<name>"},"field":"<field>"} stands for a value that an earlier result holds',
       effect: 'write',
       input: controlRoutes.addReply.input,
       data: controlRoutes.addReply.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.addReply, input),
+    })
+    .action({
+      name: 'post-message',
+      summary:
+        "Send the user's message --text with no page, for a check whose browser is signed in as a screen",
+      effect: 'write',
+      input: controlRoutes.postMessage.input,
+      data: controlRoutes.postMessage.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.postMessage, input),
     })
     .action({
       name: 'advance-clock',

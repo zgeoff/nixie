@@ -57,6 +57,9 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return { replies: replies.length };
     },
+    postMessage: async (message) => ({
+      messageID: await parts.readSession().app.writeMessage(message.text),
+    }),
     advanceClock: (advance) => {
       nixie.advanceClock(advance.minutes * 60_000);
 
