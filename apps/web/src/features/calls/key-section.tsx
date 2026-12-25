@@ -1,0 +1,119 @@
+import type { ReactNode } from 'react';
+import { useState } from 'react';
+import { PressWait } from '../../system/act/press-wait.tsx';
+import { describePressError } from '../../system/errors/describe-press-error.ts';
+import { pageStyles } from '../../system/shell/page-styles.ts';
+import type { CallsRead } from './types.ts';
+import { useCallsChange } from './use-calls-change.ts';
+
+export interface KeySectionProps {
+  readonly read: CallsRead;
+}
+
+// The key of the speech service: the field for one, and the way to erase it.
+export function KeySection(props: KeySectionProps): ReactNode {
+  const read = props.read;
+  const connect = useCallsChange('calls.connect', read);
+  const disconnect = useCallsChange('calls.disconnect', read);
+  const [key, setKey] = useState('');
+  const [isAsking, setAsking] = useState(false);
+
+  return (
+    <section aria-label="Speech service" className={pageStyles.stack}>
+      <h2 className={pageStyles.subheading}>{read.service}</h2>
+      <p className={pageStyles.muted}>
+        During a call, your voice, the persona and what tools give back go to {read.service} at{' '}
+        {read.origin}.
+      </p>
+      <form
+        aria-label={`Connect ${read.service}`}
+        className={pageStyles.form}
+        onSubmit={(event) => {
+          event.preventDefault();
+
+          connect.change.mutate(
+            { key },
+            {
+              onSuccess: () => {
+                setKey('');
+              },
+            },
+          );
+        }}
+      >
+        <input
+          aria-label="Key"
+          autoComplete="off"
+          onChange={(event) => {
+            setKey(event.target.value);
+          }}
+          type="password"
+          value={key}
+        />
+        <button
+          className={pageStyles.button}
+          disabled={connect.change.isPending || key.trim() === ''}
+          type="submit"
+        >
+          {read.isConnected ? 'Replace the key' : 'Save the key'}
+        </button>
+      </form>
+      <PressWait press={connect.press} />
+      {connect.change.isError ? (
+        <p role="alert">{describePressError('The key was not saved.', connect.change.error)}</p>
+      ) : null}
+      {read.isConnected && !isAsking ? (
+        <button
+          className={pageStyles.button}
+          onClick={() => {
+            setAsking(true);
+          }}
+          type="button"
+        >
+          Disconnect
+        </button>
+      ) : null}
+      {read.isConnected && isAsking ? (
+        <div
+          aria-label={`Disconnect ${read.service}`}
+          className={pageStyles.confirmation}
+          role="group"
+        >
+          <span>
+            Disconnect {read.service}? This ends a call that is going on. The key still works at{' '}
+            {read.service}, so end it there too.
+          </span>
+          <button
+            disabled={disconnect.change.isPending}
+            onClick={() => {
+              disconnect.change.mutate(
+                {},
+                {
+                  onSuccess: () => {
+                    setAsking(false);
+                  },
+                },
+              );
+            }}
+            type="button"
+          >
+            Disconnect it
+          </button>
+          <button
+            disabled={disconnect.change.isPending}
+            onClick={() => {
+              setAsking(false);
+            }}
+            type="button"
+          >
+            Keep
+          </button>
+        </div>
+      ) : null}
+      <PressWait press={disconnect.press} />
+      {disconnect.change.isError ? (
+        <p role="alert">{describePressError('It did not disconnect.', disconnect.change.error)}</p>
+      ) : null}
+    </section>
+  );
+}

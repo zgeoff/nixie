@@ -95,7 +95,8 @@ These hold for every feature, so keep them here and out of each map. The help ma
   as the [code map](references/feature-code.md). nixie then runs the model's code in Docker
   containers. Set `NIXIE_VERIFY_DRAW=1` in the same way for a map that names it, such as the
   [screens map](references/feature-screens.md). nixie then draws previews and unpacks npm packages
-  in Docker. Set both when you need both. You need Docker only for these maps.
+  in Docker. Set both when you need both. You need Docker only for these maps and the
+  [computer map](references/feature-computer.md).
 - Leave 1 GB of disk for the first start with `NIXIE_VERIFY_DRAW=1`, which downloads a browser to
   build the image that draws. On a slow link it takes over 10 minutes. After an edit, the next start
   installs the image's npm packages again.

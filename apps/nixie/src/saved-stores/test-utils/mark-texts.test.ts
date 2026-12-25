@@ -3,6 +3,7 @@ import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { createTestStaging } from '@heynixie/backups/test-utils';
 import { createDevices } from '@heynixie/devices';
 import type { JsonValue } from '@heynixie/kernel';
+import { createGrokStandIn } from '@heynixie/speech-xai/test-utils';
 import { STORY_MARK } from './constants.ts';
 import { markTexts } from './mark-texts.ts';
 
@@ -34,6 +35,7 @@ function setupTest() {
         origin: null,
         transport: 'http',
       }),
+    openLiveView: () => Promise.resolve('connection-1'),
     followScreen: () => ({ readShownID: () => Promise.resolve('shown-1'), close: () => {} }),
     runWorker: () => Promise.resolve(),
     failWorker: (_name, reason) => {
@@ -41,6 +43,8 @@ function setupTest() {
 
       return Promise.resolve();
     },
+    openSound: () => {},
+    speech: createGrokStandIn(),
     addRead: () => {},
     restart: () => Promise.resolve(),
     loseSandboxes: () => {},

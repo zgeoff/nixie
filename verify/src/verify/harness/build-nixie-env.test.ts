@@ -1,24 +1,40 @@
 import { expect, test } from 'bun:test';
 import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
 import { buildNixieEnv } from './build-nixie-env.ts';
+import type { NixieEnvOptions } from './build-nixie-env.ts';
 
-test.each([
-  [{ hasCode: false, hasDrawing: false }, {}],
-  [{ hasCode: false, hasDrawing: true }, { NIXIE_RENDER_IMAGE: 'nixie-verify-draw:local' }],
-  [{ hasCode: true, hasDrawing: false }, { NIXIE_CODE_IMAGE: TEST_IMAGE }],
+type Asked = Pick<NixieEnvOptions, 'hasCode' | 'hasDrawing' | 'computer'>;
+
+test.each<[Asked, Record<string, unknown>]>([
+  [{ hasCode: false, hasDrawing: false, computer: null }, {}],
   [
-    { hasCode: true, hasDrawing: true },
-    { NIXIE_CODE_IMAGE: TEST_IMAGE, NIXIE_RENDER_IMAGE: 'nixie-verify-draw:local' },
+    { hasCode: false, hasDrawing: true, computer: null },
+    { NIXIE_RENDER_IMAGE: expect.stringMatching(/^nixie-verify-draw:[\da-f]+$/u) },
   ],
-])('it sets the image of each switch that is on, with %j', (switches, images) => {
+  [{ hasCode: true, hasDrawing: false, computer: null }, { NIXIE_CODE_IMAGE: TEST_IMAGE }],
+  [
+    {
+      hasCode: true,
+      hasDrawing: true,
+      computer: { image: 'computer:local', sitePort: 4321 },
+    },
+    {
+      NIXIE_CODE_IMAGE: TEST_IMAGE,
+      NIXIE_RENDER_IMAGE: expect.stringMatching(/^nixie-verify-draw:[\da-f]+$/u),
+      NIXIE_COMPUTER_IMAGE: expect.stringMatching(/^computer@sha256:b{64}$/u),
+      NIXIE_TEST_COMPUTER_IMAGE: 'computer:local',
+      NIXIE_TEST_SITE_PORT: '4321',
+    },
+  ],
+])('it sets the image of each part that is on, with %j', (asked, images) => {
   const env = buildNixieEnv({
     folder: '/scratch',
     webDir: '/scratch/web',
     path: '/usr/bin',
-    ...switches,
+    ...asked,
   });
 
-  expect<Record<string, string>>(env).toStrictEqual({
+  expect<Record<string, unknown>>(env).toStrictEqual({
     HOME: '/scratch',
     TMPDIR: '/scratch',
     PATH: '/usr/bin',

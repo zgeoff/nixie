@@ -92,4 +92,5 @@ press the widget's name, "Forget", then "Forget it for good".
   Queue a `skills_read` call with that name first.
 - An approval starts a turn of its own. Queue a reply for it, and wait for that turn before you send
   the next message, or one turn takes both.
-- nixie retires a widget only when no screen and no saved layout holds it.
+- Before you retire an instance, take it off every screen and remove every saved layout that holds
+  it, or nixie refuses. Retire each instance of a widget before the widget.

@@ -3,6 +3,7 @@ import type { Operation, SealedSecret, WiredRead, WriteTx } from '@heynixie/kern
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { parsePageAddress } from '../address/parse-page-address.ts';
+import { toLoginFreeText } from '../address/to-login-free-text.ts';
 import { NOTHING_REACHED } from '../constants.ts';
 import { escapeLinkTags } from '../links/escape-link-tags.ts';
 import { writeLinkNumbers } from '../links/write-link-numbers.ts';
@@ -141,8 +142,18 @@ function toProviderPlace(address: string): { readonly host: string; readonly ori
     throw new Error(`the address of the search provider can't be used: ${parsed.reason}`);
   }
 
+  // The provider sends to the address as it is set, so the rules have to judge that very form.
+  if (parsed.address.href !== new URL(address).href) {
+    throw new Error(
+      "the address of the search provider can't be used: it holds a user name or a password, or its host ends in a dot",
+    );
+  }
+
   return { host: parsed.address.host, origin: new URL(parsed.address.href).origin };
 }
+
+// A provider that asks for a longer pause than a day is asked again after one.
+const LONGEST_PAUSE_MS = 86_400_000;
 
 async function writeSearchEnd(
   deps: Pick<SearchOperationDeps, 'readTranscript'>,
@@ -156,7 +167,13 @@ async function writeSearchEnd(
     return refuse(
       match(reply)
         .returnType<SearchRefusal>()
-        .with({ kind: 'rate-limited' }, (told) => ({ kind: told.kind, detail: told.detail }))
+        .with({ kind: 'rate-limited' }, (told) => ({
+          kind: told.kind,
+          ...(told.retryAfterMs === null
+            ? {}
+            : { retryAfterMs: tx.nowMs + Math.min(told.retryAfterMs, LONGEST_PAUSE_MS) }),
+          detail: told.detail,
+        }))
         .with({ kind: 'unreadable' }, (told) => ({ kind: 'failed', detail: told.detail }))
         .otherwise((told) => told),
     );
@@ -188,7 +205,7 @@ function buildHit(hit: FoundHit, number: number | undefined): SearchOutput['hits
         {
           linkID: `L${String(number)}`,
           title: escapeLinkTags(hit.title),
-          url: hit.url,
+          url: toLoginFreeText(hit.url),
           snippet: hit.snippet === null ? null : escapeLinkTags(hit.snippet),
           ...(date.success ? { date: date.data } : {}),
         },

@@ -5,7 +5,7 @@ import { parseImage } from './parse-image.ts';
 import { pickTagRefusal } from './pick-tag-refusal.ts';
 
 // The sandbox images first and nixie last, so nobody finds a nixie version whose images are untagged.
-const TAG_ORDER = ['CODE', 'DRAW', 'BACKUP', 'NIXIE'] as const;
+const TAG_ORDER = ['CODE', 'COMPUTER', 'DRAW', 'BACKUP', 'NIXIE'] as const;
 
 // Gives each image the release's version tag. It refuses before it tags anything when a repository
 // already gives the version to another digest, so no tag that a deployment may pin ever moves. A tag

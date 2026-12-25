@@ -2,11 +2,12 @@ import { mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import invariant from 'tiny-invariant';
 import { buildNixieEnv } from './build-nixie-env.ts';
+import type { NixieEnvOptions } from './build-nixie-env.ts';
 import { DRAWING_IMAGE } from './constants.ts';
 import { createBackupJob } from './create-backup-job.ts';
 import type { StartSwitches } from './pick-start-switches.ts';
 
-export interface LocalNixieOptions extends StartSwitches {
+export interface LocalNixieOptions extends StartSwitches, Pick<NixieEnvOptions, 'computer'> {
   // the harness's own folder, which its stop removes
   readonly folder: string;
 }

@@ -4,6 +4,8 @@ import type { ScriptedReply } from './types.ts';
 const WAITING_TOOLS: ReadonlySet<string> = new Set([
   'backups_read',
   'backups_stage',
+  'calls_brief',
+  'calls_ring',
   'code_run',
   'files_send',
   'images_draw',
@@ -55,8 +57,9 @@ export function addToolSearches(
     }
 
     const name = reply.toolUse.name;
+    const isOfComputer = name.startsWith('computer_');
 
-    if (!waiting.has(name) || searched.has(name)) {
+    if ((!waiting.has(name) && !isOfComputer) || searched.has(name)) {
       return [reply];
     }
 

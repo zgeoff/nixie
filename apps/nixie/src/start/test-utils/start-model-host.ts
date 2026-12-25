@@ -85,6 +85,7 @@ export async function startModelHost(plan: ModelHostPlan) {
       impdTokenPath: join(folder, 'impd.token'),
       image: TEST_IMAGE,
       codeImage: null,
+      computerImage: null,
       renderImage: null,
     },
     {

@@ -78,7 +78,9 @@ function setupTest() {
   const run = (
     argv: readonly string[],
     extraEnv: Readonly<Record<string, string>> = {},
-    io: Partial<Pick<CommandIO, 'clock' | 'openRuntime' | 'print' | 'stopRequested'>> = {},
+    io: Partial<
+      Pick<CommandIO, 'clock' | 'openRuntime' | 'print' | 'readVolume' | 'stopRequested'>
+    > = {},
   ) =>
     runNixieCommand({
       argv,
@@ -97,7 +99,7 @@ function setupTest() {
   // runs nixie start in this process until the test stops it or ends
   const startUntilStopped = (
     extraEnv: Readonly<Record<string, string>>,
-    io: Partial<Pick<CommandIO, 'openRuntime'>> = {},
+    io: Partial<Pick<CommandIO, 'openRuntime' | 'readVolume'>> = {},
   ) => {
     const stop = Promise.withResolvers<void>();
     const exit = run(['start'], extraEnv, { ...io, stopRequested: stop.promise });
@@ -432,7 +434,7 @@ function setupTest() {
         openRuntime: (_settings, images) =>
           startImpRuntime({
             port: imp.port,
-            images: images.code === null ? [images.model] : [images.model, images.code],
+            images: Object.values(images).filter((image) => image !== null),
           }),
       };
 
@@ -2192,7 +2194,7 @@ test('it refuses a model whose impd token file is missing, naming the settings t
       level: 'error',
       reason: 'model',
       detail:
-        'check the NIXIE_MODEL, NIXIE_CODE_IMAGE and NIXIE_IMPD settings and their files, or unset them all to start nixie without a model',
+        'check the NIXIE_MODEL, NIXIE_CODE_IMAGE, NIXIE_COMPUTER_IMAGE and NIXIE_IMPD settings and their files, or unset them all to start nixie without a model',
       error: 'Error',
       code: 'ENOENT',
       path: '/nonexistent/impd-token',
@@ -2716,6 +2718,11 @@ test.each([
     env: { NIXIE_CODE_IMAGE: `code@sha256:${'b'.repeat(64)}` },
     held: ['nixie-code-bbbbbbbbbbbb', 'nixie-model-guest-aaaaaaaaaaaa'],
   },
+  {
+    title: 'with a computer image',
+    env: { NIXIE_COMPUTER_IMAGE: `computer@sha256:${'c'.repeat(64)}` },
+    held: ['nixie-computer-cccccccccccc', 'nixie-model-guest-aaaaaaaaaaaa'],
+  },
 ])(
   'it starts on a model $title, holds each image on impd under the start of its digest, and stops',
   async (row) => {
@@ -2726,6 +2733,10 @@ test.each([
     // the images that a row may name, which the test impd adds with no registry
     model.impd.stubImage(`guest@sha256:${'a'.repeat(64)}`, { digest: `sha256:${'a'.repeat(64)}` });
     model.impd.stubImage(`code@sha256:${'b'.repeat(64)}`, { digest: `sha256:${'b'.repeat(64)}` });
+
+    model.impd.stubImage(`computer@sha256:${'c'.repeat(64)}`, {
+      digest: `sha256:${'c'.repeat(64)}`,
+    });
 
     await ctx.run(['install']);
 
@@ -3063,6 +3074,26 @@ test('it answers health with each part once a start has checked it', async () =>
   });
 });
 
+test('it says in its health how full the disk is, by the volume it is given to read', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeInstalledStore();
+
+  ctx.startUntilStopped({}, { readVolume: () => Promise.resolve({ blocks: 100, bavail: 7 }) });
+
+  const line = await waitFor(() => {
+    const found = ctx
+      .readLog()
+      .find((entry) => entry.event === 'health.part_unready' && entry['part'] === 'disk');
+
+    invariant(found, 'the disk is not unready yet');
+
+    return found;
+  });
+
+  expect(line).toMatchObject({ reason: 'the volume that holds nixie.db is 93% full' });
+});
+
 test('it names the sandboxes in its health when their host is away as nixie starts', async () => {
   const ctx = setupTest();
 
@@ -3177,11 +3208,14 @@ test('it prints the images its sandboxes run from, with no store and no root key
     NIXIE_ROOT_KEY_PATH: '',
     NIXIE_MODEL_IMAGE: 'bun@sha256:a1',
     NIXIE_CODE_IMAGE: 'code@sha256:b2',
+    NIXIE_COMPUTER_IMAGE: 'computer@sha256:d4',
     NIXIE_RENDER_IMAGE: 'draw@sha256:c3',
   });
 
   expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 0,
-    lines: ['{"model":"bun@sha256:a1","code":"code@sha256:b2","draw":"draw@sha256:c3"}'],
+    lines: [
+      '{"model":"bun@sha256:a1","code":"code@sha256:b2","computer":"computer@sha256:d4","draw":"draw@sha256:c3"}',
+    ],
   });
 });

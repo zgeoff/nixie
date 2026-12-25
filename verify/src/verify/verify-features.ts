@@ -40,6 +40,11 @@ export const verifyFeatures = [
     area: 'Conversation',
   },
   {
+    name: 'calls',
+    summary: 'Talk with the assistant on a call, and answer when it rings',
+    area: 'Conversation',
+  },
+  {
     name: 'screens',
     summary: 'Sign a screen in with a code, and show something on it',
     area: 'Conversation',
@@ -98,7 +103,17 @@ export const verifyFeatures = [
     area: 'Work',
   },
   { name: 'failures', summary: 'See what keeps failing, and that it recovered', area: 'Work' },
+  {
+    name: 'health',
+    summary: 'See how the plan sign-ins and the backups stand, and which part is not ready',
+    area: 'Work',
+  },
   { name: 'code', summary: 'Run a program in a sandbox, and see its card', area: 'Work' },
+  {
+    name: 'computer',
+    summary: "Watch the assistant's computer, take it over, and hand it back",
+    area: 'Work',
+  },
   { name: 'files', summary: 'Find, open, save and forget the files nixie keeps', area: 'Work' },
   {
     name: 'images',
