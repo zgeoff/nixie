@@ -20,15 +20,15 @@ export const storedDefinition = z.object({
   places: z.array(text),
   context: z.object({ persona: flag, memory: flag }),
 
-  // Each null meter takes the user's default as a run opens. uses counts calls by operation.
-  limits: storedMeters.extend({ uses: z.record(text, count) }),
+  // Each null meter takes the user's default as a run opens.
+  limits: storedMeters,
   report: reportMode,
 
   // The name of a task model, or null for the usual one.
   model: text.nullable(),
 
-  // null for every skill.
-  skills: z.array(text).nullable(),
+  // The skills it may use, by name.
+  skills: z.array(text),
   accounts: z.array(z.object({ type: text, id: text })),
   ownNotes: flag,
 

@@ -21,8 +21,6 @@ async function setupTest() {
         waits: await db.selectFrom('tasks_waits').selectAll().orderBy('wait_id').execute(),
         asks: await db.selectFrom('tasks_asks').selectAll().orderBy('asked').execute(),
         kept: await db.selectFrom('tasks_kept').selectAll().orderBy('seq').execute(),
-        ancestors: await db.selectFrom('tasks_ancestors').selectAll().orderBy('depth').execute(),
-        pending: await db.selectFrom('tasks_pending').selectAll().execute(),
         changes: await db.selectFrom('tasks_changes').selectAll().orderBy('seq').execute(),
       },
     ],
@@ -46,7 +44,7 @@ test('it builds the same tasks and runs live and after a rebuild', async () => {
   const created = await ctx.appendTask(
     TASK_KINDS.created,
     'task-1',
-    { isOngoing: true, definition: { ...buildMockDefinition() }, startedBy: [] },
+    { isOngoing: true, definition: { ...buildMockDefinition() }, covered: null, startedBy: null },
     1000,
   );
 
@@ -58,7 +56,6 @@ test('it builds the same tasks and runs live and after a rebuild', async () => {
       threadID: 'thread-1',
       limits: { turns: 20, dollars: 2 },
       startedBy: { on: 'time.at', dueAtMs: 1900, isLate: false },
-      isCardHeld: false,
     },
     2000,
   );
@@ -93,6 +90,7 @@ test('it builds the same tasks and runs live and after a rebuild', async () => {
         task_id: 'task-1',
         definition_event_id: created.eventID,
         definition: JSON.stringify(buildMockDefinition()),
+        covered: null,
         is_ongoing: 1 as const,
         thread_id: 'tasks/task-1',
         created_at_ms: 1000,
@@ -101,8 +99,6 @@ test('it builds the same tasks and runs live and after a rebuild', async () => {
         ended_at_ms: 11_000,
         wait_break: 'missed' as const,
         reply_event_id: replied.eventID,
-        card: 'none' as const,
-        card_since_ms: 1000,
         started_by: null,
       },
     ],
@@ -120,7 +116,6 @@ test('it builds the same tasks and runs live and after a rebuild', async () => {
         used_dollars: 2,
         limit_meter: null,
         reply_event_id: replied.eventID,
-        reply_seq: replied.seq,
         failure_event_id: null,
         opened_seq: opened.seq,
         opened_at_ms: 2000,
@@ -130,8 +125,6 @@ test('it builds the same tasks and runs live and after a rebuild', async () => {
         due_at_ms: 1900,
         is_late: 0 as const,
         has_unheard: 0 as const,
-        is_card_held: 0 as const,
-        is_unawaited: 0 as const,
         is_transcript_erased: 1 as const,
       },
     ],
@@ -139,8 +132,6 @@ test('it builds the same tasks and runs live and after a rebuild', async () => {
     waits: [],
     asks: [],
     kept: [],
-    ancestors: [],
-    pending: [],
     changes: [
       {
         change_id: created.eventID,
@@ -167,14 +158,14 @@ test('it keeps a forgotten task and its runs gone live and after a rebuild, and 
   const task = {
     isOngoing: false,
     definition: { ...buildMockDefinition() },
-    startedBy: ['task-9'],
+    covered: null,
+    startedBy: 'task-9',
   };
 
   const run = {
     threadID: 'thread-1',
     limits: { turns: null, dollars: null },
     startedBy: null,
-    isCardHeld: false,
   };
 
   await ctx.appendTask(TASK_KINDS.created, 'task-1', task, 1000);
@@ -200,18 +191,6 @@ test('it keeps a forgotten task and its runs gone live and after a rebuild, and 
     4400,
   );
 
-  await ctx.appendTask(
-    TASK_KINDS.changeWaits,
-    'task-1',
-    {
-      fields: ['turns'],
-      definition: { ...buildMockDefinition() },
-      cause: [],
-      undoes: null,
-    },
-    4500,
-  );
-
   await ctx.erase({ subject: { type: 'tasks.task', id: 'task-1' } });
 
   const rows = await ctx.readLiveAndRebuilt();
@@ -219,19 +198,15 @@ test('it keeps a forgotten task and its runs gone live and after a rebuild, and 
   const pickIDs = (tables: (typeof rows.live)[number]) => ({
     tasks: tables.tasks.map((row) => row.task_id),
     runs: tables.runs.map((row) => row.run_id),
-    others: [...tables.skipped, ...tables.waits, ...tables.asks, ...tables.kept, ...tables.pending]
-      .length,
-    ancestors: tables.ancestors.map((row) => row.task_id),
+    others: [...tables.skipped, ...tables.waits, ...tables.asks, ...tables.kept].length,
     changes: tables.changes.map((row) => row.task_id),
   });
 
+  const kept = { tasks: ['task-2'], runs: ['run-2'], others: 0, changes: ['task-2'] };
+
   expect({ live: rows.live.map(pickIDs), rebuilt: rows.rebuilt.map(pickIDs) }).toStrictEqual({
-    live: [
-      { tasks: ['task-2'], runs: ['run-2'], others: 0, ancestors: ['task-2'], changes: ['task-2'] },
-    ],
-    rebuilt: [
-      { tasks: ['task-2'], runs: ['run-2'], others: 0, ancestors: ['task-2'], changes: ['task-2'] },
-    ],
+    live: [kept],
+    rebuilt: [kept],
   });
 });
 
@@ -243,14 +218,14 @@ test('it keeps the changes of a task, and brings a stopped one back on a new thr
   const created = await ctx.appendTask(
     TASK_KINDS.created,
     'task-1',
-    { isOngoing: true, definition: { ...weekly }, startedBy: [] },
+    { isOngoing: true, definition: { ...weekly }, covered: null, startedBy: null },
     1000,
   );
 
   const changed = await ctx.appendTask(
     TASK_KINDS.changed,
     'task-1',
-    { fields: ['report'], definition: { ...weekly, report: 'none' }, askedBy: null },
+    { fields: ['report'], definition: { ...weekly, report: 'none' }, covered: null },
     2000,
   );
 
@@ -315,78 +290,36 @@ test('it keeps the changes of a task, and brings a stopped one back on a new thr
   });
 });
 
-test('it keeps the card of a task and a change that waits, and lets its held runs go, live and after a rebuild', async () => {
+test('it keeps what the rules of a task cover until the task comes back from a stop, live and after a rebuild', async () => {
   const ctx = await setupTest();
 
   const definition = { ...buildMockDefinition() };
-  const limits = { turns: 5, dollars: null };
+  const created = { isOngoing: false, definition, covered: null, startedBy: null };
+  const changed = { fields: ['turns'], definition, covered: definition };
+
+  await ctx.appendTask(TASK_KINDS.created, 'task-1', created, 1000);
+  await ctx.appendTask(TASK_KINDS.changed, 'task-1', changed, 2000);
+  await ctx.appendTask(TASK_KINDS.created, 'task-2', created, 3000);
+  await ctx.appendTask(TASK_KINDS.changed, 'task-2', changed, 4000);
+
+  const stopped = await ctx.appendTask(TASK_KINDS.ended, 'task-2', { state: 'stopped' }, 5000);
 
   await ctx.appendTask(
-    TASK_KINDS.created,
-    'task-1',
-    { isOngoing: false, definition, startedBy: [] },
-    1000,
-  );
-
-  await ctx.appendTask(TASK_KINDS.cardSet, 'task-1', { card: 'waiting' }, 2000);
-
-  await ctx.appendRun(
-    TASK_KINDS.runOpened,
-    'run-1',
-    { taskID: 'task-1', threadID: 'thread-1', limits, startedBy: null, isCardHeld: true },
-    3000,
-  );
-
-  await ctx.appendTask(
-    TASK_KINDS.changed,
-    'task-1',
-    { fields: ['turns'], definition, askedBy: null },
-    4000,
-  );
-
-  const renewed = { taskID: 'task-1', limits: { turns: 9, dollars: null } };
-
-  await ctx.appendRun(TASK_KINDS.runRenewed, 'run-1', renewed, 5000);
-  await ctx.appendTask(TASK_KINDS.cardSet, 'task-1', { card: 'yes' }, 5000);
-
-  const waits = { fields: ['places'], definition, cause: [], undoes: null };
-
-  await ctx.appendTask(TASK_KINDS.changeWaits, 'task-1', waits, 6000);
-
-  const second = await ctx.appendTask(
-    TASK_KINDS.changeWaits,
-    'task-1',
-    { ...waits, fields: ['turns'] },
-    7000,
+    TASK_KINDS.undone,
+    'task-2',
+    { changeID: stopped.eventID, isReopened: true, threadID: null },
+    6000,
   );
 
   const rows = await ctx.readLiveAndRebuilt();
 
-  const pickCard = (tables: (typeof rows.live)[number]) => ({
-    tasks: tables.tasks.map((row) => ({ card: row.card, sinceMs: row.card_since_ms })),
-    runs: tables.runs.map((row) => ({ isHeld: row.is_card_held, turns: row.limit_turns })),
-    pending: tables.pending,
-  });
+  const pickCovered = (tables: (typeof rows.live)[number]) =>
+    tables.tasks.map((row) => row.covered);
 
-  const kept = {
-    tasks: [{ card: 'yes' as const, sinceMs: 5000 }],
-    runs: [{ isHeld: 0 as const, turns: 9 }],
-    pending: [
-      {
-        task_id: 'task-1',
-        event_id: second.eventID,
-        fields: '["turns"]',
-        definition: JSON.stringify(definition),
-        cause: '[]',
-        actor_id: expect.any(String),
-        undoes: null,
-        since_ms: 7000,
-      },
-    ],
-  };
+  const kept = [JSON.stringify(definition), null];
 
-  expect({ live: rows.live.map(pickCard), rebuilt: rows.rebuilt.map(pickCard) }).toStrictEqual({
-    live: [kept],
-    rebuilt: [kept],
-  });
+  expect({
+    live: rows.live.map(pickCovered),
+    rebuilt: rows.rebuilt.map(pickCovered),
+  }).toStrictEqual({ live: [kept], rebuilt: [kept] });
 });

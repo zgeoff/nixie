@@ -2,7 +2,7 @@ import type { EventEnvelope, Projection } from '@heynixie/kernel';
 import type { Transaction } from 'kysely';
 import { match } from 'ts-pattern';
 import { TASK_SUBJECT_TYPE } from '../../constants.ts';
-import type { TaskCard, TaskChangeRow, TaskItemRow, TasksTables } from '../../types.ts';
+import type { TaskChangeRow, TaskItemRow, TasksTables } from '../../types.ts';
 import { TASK_KINDS } from '../constants.ts';
 import { parseAskKeys } from './parse-ask-keys.ts';
 import { parseDefinition } from './parse-definition.ts';
@@ -11,9 +11,6 @@ import type { WorkClear } from './parse-work-clear.ts';
 import { toTaskThreadID } from './to-task-thread-id.ts';
 
 const TABLES = [
-  'tasks_pending',
-  'tasks_ancestors',
-  'tasks_unwoken',
   'tasks_changes',
   'tasks_kept',
   'tasks_asks',
@@ -60,7 +57,6 @@ async function applyWorkEvent(db: TasksDb, event: EventEnvelope): Promise<void> 
     .with({ kind: TASK_KINDS.replied }, (replied) =>
       setRun(db, replied.clear.runID, {
         reply_event_id: event.eventID,
-        reply_seq: event.seq,
         last_active_at_ms: event.atMs,
       }),
     )
@@ -144,41 +140,7 @@ async function applyWorkEvent(db: TasksDb, event: EventEnvelope): Promise<void> 
         .where('thread_id', '=', erased.clear.threadID)
         .execute();
     })
-    .with({ kind: TASK_KINDS.asked }, async (asked) => {
-      const task = await readTaskRow(db, asked.clear.taskID);
-
-      if (task === undefined) {
-        return;
-      }
-
-      const open = await db
-        .selectFrom('tasks_asks')
-        .select('message_keys')
-        .where('run_id', '=', id)
-        .where('asked', '=', asked.clear.asked)
-        .executeTakeFirst();
-
-      const earlier = open === undefined ? [] : parseAskKeys(open.message_keys);
-
-      const keys = {
-        message_keys: JSON.stringify([...earlier, asked.clear.messageKey]),
-        asked_seq: event.seq,
-      };
-
-      await db
-        .insertInto('tasks_asks')
-        .values({
-          run_id: id,
-          task_id: asked.clear.taskID,
-          asked: asked.clear.asked,
-          ...keys,
-          since_ms: event.atMs,
-        })
-        .onConflict((conflict) => conflict.doUpdateSet(keys))
-        .execute();
-
-      await setRun(db, id, { last_active_at_ms: event.atMs });
-    })
+    .with({ kind: TASK_KINDS.asked }, (asked) => applyAsked(db, event, asked.clear))
     .with({ kind: TASK_KINDS.askClosed }, async (closed) => {
       await db
         .deleteFrom('tasks_asks')
@@ -205,35 +167,6 @@ async function applyWorkEvent(db: TasksDb, event: EventEnvelope): Promise<void> 
         .execute();
     })
     .with({ kind: TASK_KINDS.modelTaken }, (taken) => applyModelTaken(db, id, taken.clear.model))
-    .with({ kind: TASK_KINDS.cardSet }, (set) => applyCardSet(db, event, set.clear.card))
-    .with({ kind: TASK_KINDS.runRenewed }, (renewed) => applyRunRenewed(db, id, renewed.clear))
-    .with({ kind: TASK_KINDS.changeWaits }, async (waits) => {
-      const pending = {
-        event_id: event.eventID,
-        fields: JSON.stringify(waits.clear.fields),
-        definition: JSON.stringify(waits.clear.definition),
-        cause: JSON.stringify(waits.clear.cause),
-        actor_id: event.actorID,
-        undoes: waits.clear.undoes,
-        since_ms: event.atMs,
-      };
-
-      await db
-        .insertInto('tasks_pending')
-        .values({ task_id: id, ...pending })
-        .onConflict((conflict) => conflict.column('task_id').doUpdateSet(pending))
-        .execute();
-    })
-    .with({ kind: TASK_KINDS.changeDropped }, async () => {
-      await db.deleteFrom('tasks_pending').where('task_id', '=', id).execute();
-    })
-    .with({ kind: TASK_KINDS.starterFreed }, () => setRun(db, id, { is_unawaited: 1 }))
-    .with({ kind: TASK_KINDS.messageUnwoken }, async (unwoken) => {
-      await db
-        .insertInto('tasks_unwoken')
-        .values({ message_id: unwoken.clear.messageID, event_id: event.eventID, task_id: id })
-        .execute();
-    })
     .exhaustive();
 }
 
@@ -271,18 +204,10 @@ async function insertTask(
       ended_at_ms: null,
       wait_break: null,
       reply_event_id: null,
-      card: 'none',
-      card_since_ms: event.atMs,
-      started_by: created.startedBy[0] ?? null,
+      covered: toCoveredText(created.covered),
+      started_by: created.startedBy,
     })
     .execute();
-
-  for (const [depth, ancestorID] of created.startedBy.entries()) {
-    await db
-      .insertInto('tasks_ancestors')
-      .values({ task_id: taskID, ancestor_id: ancestorID, depth })
-      .execute();
-  }
 
   await insertChange(db, event, {
     kind: 'scheduled',
@@ -292,14 +217,15 @@ async function insertTask(
   });
 }
 
+function toCoveredText(covered: ClearOf<typeof TASK_KINDS.changed>['covered']): string | null {
+  return covered === null ? null : JSON.stringify(covered);
+}
+
 interface Change {
   readonly kind: TaskChangeRow['kind'];
   readonly isOnTrigger: boolean;
   readonly definitionEventID: string;
   readonly before: Pick<TaskItemRow, 'definition_event_id' | 'definition'> | null;
-
-  // Who made it, where that isn't whoever wrote the event.
-  readonly actorID?: string;
 }
 
 async function insertChange(db: TasksDb, event: EventEnvelope, change: Change): Promise<void> {
@@ -310,7 +236,7 @@ async function insertChange(db: TasksDb, event: EventEnvelope, change: Change): 
       seq: event.seq,
       task_id: event.subject.id,
       kind: change.kind,
-      actor_id: change.actorID ?? event.actorID,
+      actor_id: event.actorID,
       at_ms: event.atMs,
       is_on_trigger: change.isOnTrigger ? 1 : 0,
       definition_event_id: change.definitionEventID,
@@ -337,6 +263,7 @@ async function applyChanged(
   await setTask(db, event.subject.id, {
     definition_event_id: event.eventID,
     definition: JSON.stringify(definition),
+    covered: toCoveredText(changed.covered),
   });
 
   await insertChange(db, event, {
@@ -344,7 +271,6 @@ async function applyChanged(
     isOnTrigger: definition.startsOn !== null || hasTrigger(before),
     definitionEventID: event.eventID,
     before,
-    actorID: changed.askedBy ?? event.actorID,
   });
 }
 
@@ -360,6 +286,7 @@ function hasTrigger(task: Pick<TaskItemRow, 'definition'>): boolean {
   return parseDefinition(task.definition).startsOn !== null;
 }
 
+// The rules of a task that ended are gone, so one that comes back has nothing that they cover.
 async function applyUndone(
   db: TasksDb,
   taskID: string,
@@ -378,7 +305,7 @@ async function applyUndone(
       ending_event_id: null,
       wait_break: null,
       thread_id: undone.threadID,
-      card: 'none',
+      covered: null,
     });
   }
 }
@@ -411,7 +338,6 @@ async function insertRun(
       used_dollars: 0,
       limit_meter: null,
       reply_event_id: null,
-      reply_seq: null,
       failure_event_id: null,
       opened_seq: event.seq,
       opened_at_ms: event.atMs,
@@ -421,8 +347,6 @@ async function insertRun(
       due_at_ms: opened.startedBy?.dueAtMs ?? null,
       is_late: opened.startedBy?.isLate === true ? 1 : 0,
       has_unheard: 0,
-      is_card_held: opened.isCardHeld ? 1 : 0,
-      is_unawaited: 0,
       is_transcript_erased: 0,
     })
     .execute();
@@ -452,7 +376,6 @@ async function applyEnded(
   await setTask(db, taskID, { state, ended_at_ms: event.atMs });
 
   await db.deleteFrom('tasks_kept').where('task_id', '=', taskID).execute();
-  await db.deleteFrom('tasks_pending').where('task_id', '=', taskID).execute();
 
   if (state === 'stopped' && before !== undefined) {
     await insertChange(db, event, {
@@ -462,6 +385,45 @@ async function applyEnded(
       before,
     });
   }
+}
+
+// The same one asked twice is one question, open since the first message with it.
+async function applyAsked(
+  db: TasksDb,
+  event: EventEnvelope,
+  asked: ClearOf<typeof TASK_KINDS.asked>,
+): Promise<void> {
+  const runID = event.subject.id;
+
+  const task = await readTaskRow(db, asked.taskID);
+
+  if (task === undefined) {
+    return;
+  }
+
+  const open = await db
+    .selectFrom('tasks_asks')
+    .select('message_keys')
+    .where('run_id', '=', runID)
+    .where('asked', '=', asked.asked)
+    .executeTakeFirst();
+
+  const earlier = open === undefined ? [] : parseAskKeys(open.message_keys);
+  const keys = { message_keys: JSON.stringify([...earlier, asked.messageKey]) };
+
+  await db
+    .insertInto('tasks_asks')
+    .values({
+      run_id: runID,
+      task_id: asked.taskID,
+      asked: asked.asked,
+      ...keys,
+      since_ms: event.atMs,
+    })
+    .onConflict((conflict) => conflict.doUpdateSet(keys))
+    .execute();
+
+  await setRun(db, runID, { last_active_at_ms: event.atMs });
 }
 
 async function applyModelTaken(db: TasksDb, runID: string, model: string | null): Promise<void> {
@@ -478,44 +440,7 @@ async function applyModelTaken(db: TasksDb, runID: string, model: string | null)
   }
 }
 
-// Once the user answered, no run waits for the card any more.
-async function applyCardSet(db: TasksDb, event: EventEnvelope, card: TaskCard): Promise<void> {
-  const taskID = event.subject.id;
-
-  await setTask(db, taskID, { card, card_since_ms: event.atMs });
-
-  if (card !== 'waiting') {
-    await db
-      .updateTable('tasks_runs')
-      .set({ is_card_held: 0 })
-      .where('task_id', '=', taskID)
-      .execute();
-  }
-}
-
-async function applyRunRenewed(
-  db: TasksDb,
-  runID: string,
-  renewed: ClearOf<typeof TASK_KINDS.runRenewed>,
-): Promise<void> {
-  const task = await readTaskRow(db, renewed.taskID);
-
-  if (task !== undefined) {
-    await setRun(db, runID, {
-      definition_event_id: task.definition_event_id,
-      definition: task.definition,
-      limit_turns: renewed.limits.turns,
-      limit_dollars: renewed.limits.dollars,
-      limit_meter: null,
-    });
-  }
-}
-
 async function forgetWorkEvent(db: TasksDb, event: EventEnvelope): Promise<void> {
-  if (event.kind === TASK_KINDS.messageUnwoken) {
-    await db.deleteFrom('tasks_unwoken').where('event_id', '=', event.eventID).execute();
-  }
-
   if (event.kind !== TASK_KINDS.created) {
     return;
   }

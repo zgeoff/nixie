@@ -24,20 +24,19 @@ export async function writeRunClosed(
 ): Promise<void> {
   const subject = { type: RUN_SUBJECT_TYPE, id: run.run_id } as const;
   const failure = end.failure;
+  const ended = { kind: TASK_KINDS.runEnded, subject, clear: { outcome: end.outcome } };
 
-  await tx.append({
-    kind: TASK_KINDS.runEnded,
-    subject,
-    clear: { outcome: end.outcome },
-    ...(failure === null
-      ? {}
-      : {
-          payload: { text: failure.text, lastError: failure.lastError ?? null },
+  if (failure === null) {
+    await tx.append(ended);
+  } else {
+    await tx.append({
+      ...ended,
+      payload: { text: failure.text, lastError: failure.lastError ?? null },
 
-          // The error can quote the task's words, so a forget of the task erases it too.
-          references: [{ role: 'copies', target: { type: TASK_SUBJECT_TYPE, id: run.task_id } }],
-        }),
-  });
+      // The error can quote the task's words, so a forget of the task erases it too.
+      copies: [{ type: TASK_SUBJECT_TYPE, id: run.task_id }],
+    });
+  }
 
   await tx.withdrawQuestions(subject);
 

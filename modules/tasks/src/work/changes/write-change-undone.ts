@@ -10,7 +10,7 @@ import { TASK_KINDS } from '../constants.ts';
 import { collectChangedFields } from '../definition/collect-changed-fields.ts';
 import type { OfferedRules } from '../grant/to-offered-rules.ts';
 import { writeChange } from '../grant/write-change.ts';
-import { writeFirstCard } from '../grant/write-first-card.ts';
+import { writeOffer } from '../grant/write-offer.ts';
 import type { versionForgottenRefusal } from '../operations/change-refusal.ts';
 import type { nameTakenRefusal, waitRefusal } from '../operations/create-refusal.ts';
 import { writeFirstThread } from '../runs/write-first-thread.ts';
@@ -117,26 +117,21 @@ async function writePutBack(
     isBriefNew: now?.brief !== back.words.brief,
     isWaitSet: !isSpent && (isWhenBack || isHeardAnew),
     cause: tx.action.cause,
-    isByUser: true,
-    undoes: back.change.change_id,
   });
 
   if (changed.kind === 'refused') {
     return { kind: 'wait-refused', sentence: changed.sentence };
   }
 
-  // A change that waits for a yes is undone once that comes.
-  if (changed.kind === 'changed') {
-    if (isWhenBack && isSpent) {
-      await parts.waits.stop(tx.wired, task.task_id);
-    }
-
-    await writeUndone(tx, task, {
-      changeID: back.change.change_id,
-      isReopened: false,
-      threadID: null,
-    });
+  if (isWhenBack && isSpent) {
+    await parts.waits.stop(tx.wired, task.task_id);
   }
+
+  await writeUndone(tx, task, {
+    changeID: back.change.change_id,
+    isReopened: false,
+    threadID: null,
+  });
 
   return { kind: 'undone', rules: changed.rules };
 }
@@ -200,5 +195,5 @@ async function writeReopened(
 
   await writeFirstThread(tx, parts, reopened);
 
-  return { kind: 'undone', rules: await writeFirstCard(tx, parts, reopened) };
+  return { kind: 'undone', rules: await writeOffer(tx, parts, reopened) };
 }

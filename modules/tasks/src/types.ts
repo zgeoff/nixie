@@ -74,33 +74,12 @@ export interface TaskItemRow {
   wait_break: TaskWaitBreak | null;
   reply_event_id: string | null;
 
-  // What became of the card for all that it may do, and since when.
-  card: TaskCard;
-  card_since_ms: number;
+  // What it had when the user's rules last covered all of it, as JSON, or null before that. A later
+  // card shows only what is more than this.
+  covered: string | null;
 
   // The task that started it, or null for you and the conversation.
   started_by: string | null;
-}
-
-export type TaskCard = 'none' | 'waiting' | 'yes' | 'no' | 'covered';
-
-// Each task above a task that another one started. depth is 0 for the one that started it.
-interface TaskAncestorRow {
-  task_id: string;
-  ancestor_id: string;
-  depth: number;
-}
-
-// A change that waits for the user's yes. fields, definition and cause are JSON.
-interface TaskPendingRow {
-  task_id: string;
-  event_id: string;
-  fields: string;
-  definition: string;
-  cause: string;
-  actor_id: string;
-  undoes: string | null;
-  since_ms: number;
 }
 
 // Why a task's wait can't start it any more. held: its only start time came while it was held.
@@ -125,9 +104,6 @@ export interface TaskRunRow {
   limit_meter: RunMeter | null;
   reply_event_id: string | null;
 
-  // Where that reply stands in the log, or null.
-  reply_seq: number | null;
-
   // The event that says why it failed, or null.
   failure_event_id: string | null;
   opened_seq: number;
@@ -145,12 +121,6 @@ export interface TaskRunRow {
 
   // 1 once an answer came to it past the limit on wakes, until something wakes it.
   has_unheard: 0 | 1;
-
-  // 1 while it waits for the user's answer to the card of its task.
-  is_card_held: 0 | 1;
-
-  // 1 once the task that started this one stopped waiting for it.
-  is_unawaited: 0 | 1;
 
   // 1 once what the model read on the run's thread was erased, after the thread ended.
   is_transcript_erased: 0 | 1;
@@ -196,9 +166,6 @@ export interface TaskAskRow {
 
   // JSON: the key that each message with the question was delivered under, the oldest first.
   message_keys: string;
-
-  // Where the newest of those messages stands in the log.
-  asked_seq: number;
   since_ms: number;
 }
 
@@ -217,12 +184,6 @@ export interface TaskKeptRow {
   // The action that sent it, or null for news that nixie itself gives.
   action_id: string | null;
   at_ms: number;
-}
-
-interface TaskUnwokenRow {
-  message_id: string;
-  event_id: string;
-  task_id: string;
 }
 
 export interface TaskChangeRow {
@@ -250,10 +211,7 @@ export interface TasksTables extends SettingsTables<'tasks', 'settings'> {
   tasks_waits: TaskWaitRow;
   tasks_asks: TaskAskRow;
   tasks_kept: TaskKeptRow;
-  tasks_unwoken: TaskUnwokenRow;
   tasks_changes: TaskChangeRow;
-  tasks_ancestors: TaskAncestorRow;
-  tasks_pending: TaskPendingRow;
 }
 
 export interface TasksScope {

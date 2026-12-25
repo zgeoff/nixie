@@ -8,12 +8,12 @@ import type { TasksScope } from '../../types.ts';
 import { pickActionNames } from '../choice/pick-action-names.ts';
 import { pickWaitIssue } from '../choice/pick-wait-issue.ts';
 import { pickWaitOperations } from '../choice/pick-wait-operations.ts';
+import { readTriggerNames } from '../choice/read-trigger-names.ts';
 import { buildCreatedDefinition } from '../definition/build-created-definition.ts';
 import { collectChangedFields } from '../definition/collect-changed-fields.ts';
 import { parseAskedPlaces } from '../definition/parse-asked-places.ts';
 import { pickNextDefinition } from '../definition/pick-next-definition.ts';
 import { pickSettingEffects } from '../definition/pick-setting-effects.ts';
-import { readNamingRefusal } from '../definition/read-naming-refusal.ts';
 import { readSettingFacts } from '../definition/read-setting-facts.ts';
 import type { SettingFacts } from '../definition/types.ts';
 import type { CreateTaskInput } from '../inputs/create-task-input.ts';
@@ -50,6 +50,11 @@ export type CreatePlan =
   | { readonly kind: 'refused'; readonly refusal: z.infer<typeof createRefusal> }
   | InvalidInput;
 
+interface CreateAction extends Pick<ActionOrigin, 'actor' | 'cause' | 'onlyUses'> {
+  // When the create was asked, which a card can put well before it runs.
+  readonly askedAtMs: number;
+}
+
 // Stands in for the ID of a task that isn't there yet.
 const NEW_KEY = 'new';
 
@@ -59,7 +64,7 @@ export async function readCreatePlan(
   tx: ReadTx<TasksScope>,
   parts: TaskParts,
   input: CreateTaskInput,
-  action: Pick<ActionOrigin, 'actor' | 'cause' | 'onlyUses'>,
+  action: CreateAction,
 ): Promise<CreatePlan> {
   const starter = await readStarter(tx, parts, action.cause);
 
@@ -69,7 +74,7 @@ export async function readCreatePlan(
 
   const facts = await readSettingFacts(tx, parts, action, input);
 
-  const fresh = pickFresh(parts, input, facts, starter);
+  const fresh = pickFresh(parts, input, { facts, starter, askedAtMs: action.askedAtMs });
 
   if (fresh.kind !== 'next') {
     return fresh;
@@ -79,23 +84,6 @@ export async function readCreatePlan(
 
   if (named !== null && named.words.brief !== input.brief) {
     return { kind: 'refused', refusal: buildNameTaken(named.task.task_id) };
-  }
-
-  // An import brings a task over as it was, so it names no more than it did.
-  const isCarried = (parts.options.readCarriedTaskID?.() ?? null) !== null;
-
-  // A repeat keeps the tools it has.
-  const unnamed =
-    named !== null || isCarried
-      ? null
-      : await readNamingRefusal(tx, parts, {
-          definition: fresh.definition,
-          isOngoing: input.ongoing === true,
-          tools: facts.tools,
-        });
-
-  if (unnamed !== null) {
-    return { kind: 'refused', refusal: unnamed };
   }
 
   // A repeat changes only what the task waits for, so its wait goes with the tools it already has.
@@ -118,19 +106,8 @@ export async function readCreatePlan(
       kind: 'new',
       definition: fresh.definition,
       starter: starter?.task ?? null,
-      effects: pickSettingEffects(null, fresh.definition, facts.models),
+      effects: pickSettingEffects(null, fresh.definition),
     };
-  }
-
-  // The new when could make it start later, and it keeps the tools it has.
-  const unnamedAgain = await readNamingRefusal(tx, parts, {
-    definition: { ...definition, startsOn: input.when?.on ?? definition.startsOn },
-    isOngoing: named.task.is_ongoing === 1,
-    tools: facts.tools,
-  });
-
-  if (unnamedAgain !== null) {
-    return { kind: 'refused', refusal: unnamedAgain };
   }
 
   const changed = collectChangedFields(
@@ -162,13 +139,20 @@ type Fresh =
   | { readonly kind: 'refused'; readonly refusal: z.infer<typeof createRefusal> }
   | InvalidInput;
 
+interface FreshFacts {
+  readonly facts: SettingFacts;
+  readonly starter: Starter | null;
+  readonly askedAtMs: number;
+}
+
 // What a new task would have, with what its starter lacks refused or left out.
 function pickFresh(
   parts: Pick<TaskParts, 'options'>,
   input: CreateTaskInput,
-  facts: SettingFacts,
-  starter: Starter | null,
+  known: FreshFacts,
 ): Fresh {
+  const facts = known.facts;
+  const starter = known.starter;
   const places = parseAskedPlaces(parts, input.places);
 
   if (places.kind === 'invalid') {
@@ -176,16 +160,14 @@ function pickFresh(
   }
 
   const asked = { ...input, places: places.places, startsOn: input.when?.on ?? null };
-  const base = buildCreatedDefinition(asked, facts);
+  const base = buildCreatedDefinition(asked, facts, known.askedAtMs);
 
   if (starter === null) {
     return pickNextDefinition(base, asked, facts);
   }
 
-  const given = pickStartedAsked(
-    { asked, facts, isOngoing: input.ongoing === true },
-    starter.holds,
-    (more, had) => collectUncoveredPlaces(parts, more, had),
+  const given = pickStartedAsked({ asked, facts }, starter.holds, (more, had) =>
+    collectUncoveredPlaces(parts, more, had),
   );
 
   if (given.kind === 'refused') {
@@ -222,7 +204,9 @@ async function readWaitIssue(
   asked: AskedWait,
 ): Promise<InvalidInput | null> {
   const names = pickActionNames(asked.definition);
-  const issue = pickWaitIssue(names, asked.when.on, parts.options.listTriggers());
+  const triggers = readTriggerNames(parts);
+  const time = parts.options.time;
+  const issue = pickWaitIssue(names, asked.when.on, { triggers, time });
 
   // A repeat gives the task no actions, so there the wait's own reason stands.
   if (issue !== null && asked.key === NEW_KEY) {
@@ -233,7 +217,7 @@ async function readWaitIssue(
     key: asked.key,
     when: asked.when,
     cause: action.cause,
-    ...pickWaitOperations(names, parts.options.listTriggers()),
+    ...pickWaitOperations(names, triggers, time),
   });
 
   return refused === null ? null : invalid(['when', refused.path], refused.reason);
@@ -261,7 +245,6 @@ function pickAskedAgain(
     limits: {
       turns: input.limits?.turns ?? definition.limits.turns,
       dollars: input.limits?.dollars ?? definition.limits.dollars,
-      uses: input.limits?.uses === undefined ? definition.limits.uses : fresh.limits.uses,
     },
   };
 }

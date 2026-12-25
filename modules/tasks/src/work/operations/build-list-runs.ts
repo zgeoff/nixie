@@ -1,5 +1,6 @@
-import { done, field, invalid } from '@heynixie/kernel';
+import { done, field, invalid, refuse } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { READS_TASKS, RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { taskIDField } from '../../inputs/task-id-field.ts';
@@ -16,6 +17,7 @@ import type { TaskParts } from '../types.ts';
 import { cutToLine } from '../view/cut-to-line.ts';
 import { startedByView } from '../view/task-view.ts';
 import { toStartedByView } from '../view/to-started-by-view.ts';
+import { notFoundRefusal } from './change-refusal.ts';
 
 const PAGE_RUNS = 50;
 const runOutcome = z.enum(['done', 'failed', 'stopped']);
@@ -32,7 +34,7 @@ const listRunsInput = z.strictObject({
   runID: field
     .id('tasks.run')
     .exactOptional()
-    .describe('One run, with its whole report. Leave out every other field with it.'),
+    .describe('One run that ended, with its whole report. Leave out every other field with it.'),
 });
 
 type ListRunsInput = z.infer<typeof listRunsInput>;
@@ -42,7 +44,7 @@ const runView = z.object({
   taskID: field.id('tasks.task'),
   name: z.string(),
   threadID: z.string(),
-  outcome: z.enum(['open', ...runOutcome.options]),
+  outcome: runOutcome,
 
   // Why it failed, or null. It can hold what a provider said, so a surface marks it.
   failure: field.outsideText().nullable(),
@@ -70,7 +72,12 @@ const listRunsOutput = z.object({
 
 export function buildListRuns(
   parts: TaskParts,
-): Operation<TasksScope, ListRunsInput, z.infer<typeof listRunsOutput>> {
+): Operation<
+  TasksScope,
+  ListRunsInput,
+  z.infer<typeof listRunsOutput>,
+  z.infer<typeof notFoundRefusal>
+> {
   return {
     description:
       "Lists the past runs of the tasks, newest first, 50 at a time, each with how it ended, what it used, what started it and the first line of its report. passed lists the times that came late or were skipped, and why, from since on, or from the last 7 days. Use it to answer what a task did, or why it didn't run. Give a runID to read that run's whole report.",
@@ -78,6 +85,8 @@ export function buildListRuns(
     input: listRunsInput,
     content: [],
     output: listRunsOutput,
+    refusal: notFoundRefusal,
+    describeRefusal: () => 'There is no run with that ID that has ended.',
     impact: () => READS_TASKS,
     describe: () => ({ sentence: 'List the past runs of tasks', fields: [] }),
     check: (input) =>
@@ -90,7 +99,12 @@ export function buildListRuns(
           .selectFrom('tasks_runs')
           .selectAll()
           .where('run_id', '=', input.runID)
+          .where('state', '!=', 'open')
           .execute();
+
+        if (rows.length === 0) {
+          return refuse({ kind: 'not-found' } as const);
+        }
 
         return done({ runs: await readRunViews(tx, rows, true), passed: [], cursor: null });
       }
@@ -126,6 +140,8 @@ async function readRunViews(
   );
 
   return rows.map((row) => {
+    invariant(row.state !== 'open', 'only runs that ended are listed');
+
     const reply =
       row.reply_event_id === null
         ? null

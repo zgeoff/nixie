@@ -8,7 +8,6 @@ const FIELDS = [
   'memory',
   'turns',
   'dollars',
-  'uses',
   'report',
   'model',
   'skills',
@@ -37,12 +36,9 @@ function toFieldTexts(
     memory: String(definition.context.memory),
     turns: String(definition.limits.turns),
     dollars: String(definition.limits.dollars),
-    uses: toSortedText(
-      Object.entries(definition.limits.uses).map(([operation, most]) => `${operation} ${most}`),
-    ),
     report: definition.report,
     model: JSON.stringify(definition.model),
-    skills: toSortedText(definition.skills ?? undefined),
+    skills: toSortedText(definition.skills),
     accounts: toSortedText(definition.accounts.map((account) => `${account.type} ${account.id}`)),
     ownNotes: String(definition.ownNotes),
   };

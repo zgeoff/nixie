@@ -1,7 +1,7 @@
 import type { UseLimit } from '@heynixie/kernel';
 import type { LimitSettings, TaskTool } from '../../types.ts';
 import type { ReportMode } from '../state/stored-definition.ts';
-import type { NamedModel, PickedSkills, TaskAccount } from '../types.ts';
+import type { NamedModel, PickedSkills, SettingTools, TaskAccount } from '../types.ts';
 
 // What a call asks a task to be given. A field left out keeps what the task has, and null goes back to
 // what a task has that names nothing.
@@ -17,12 +17,11 @@ export interface AskedSettings {
     | {
         readonly turns?: number | null | undefined;
         readonly dollars?: number | null | undefined;
-        readonly uses?: Readonly<Record<string, number>> | null | undefined;
       }
     | undefined;
   readonly report?: ReportMode | undefined;
   readonly model?: string | null | undefined;
-  readonly skills?: readonly string[] | null | undefined;
+  readonly skills?: readonly string[] | undefined;
   readonly accounts?: readonly string[] | undefined;
   readonly ownNotes?: boolean | undefined;
 
@@ -34,6 +33,7 @@ export interface AskedSettings {
 export interface SettingFacts {
   readonly tools: readonly TaskTool[];
   readonly triggers: readonly string[];
+  readonly settingTools: SettingTools;
   readonly models: readonly NamedModel[];
   readonly accounts: readonly TaskAccount[];
 
@@ -56,7 +56,6 @@ export type ChangedField =
   | 'memory'
   | 'turns'
   | 'dollars'
-  | 'uses'
   | 'report'
   | 'model'
   | 'skills'

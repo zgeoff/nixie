@@ -35,7 +35,6 @@ function nameField(field: ChangedField): string {
     .with('memory', () => 'whether it reads the memory')
     .with('turns', () => 'its limit of turns')
     .with('dollars', () => 'its dollar limit')
-    .with('uses', () => 'its caps on tools')
     .with('report', () => 'how it reports')
     .with('model', () => 'its model')
     .with('skills', () => 'its skills')

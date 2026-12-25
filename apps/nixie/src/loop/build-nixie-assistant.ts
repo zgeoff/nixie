@@ -34,10 +34,13 @@ import {
   CONVERSATION_FEATURE,
   NIXIE_TRIGGERS,
   TASKS_FEATURE,
+  TASK_SETTING_TOOLS,
+  TRIGGER_DESCRIPTIONS,
   WAKE_LIMIT,
 } from '../start/constants.ts';
 import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
+import { makeTaskModelReader } from '../tasks/make-task-model-reader.ts';
 import { ABILITIES } from './abilities.ts';
 import { collectFeatureNames } from './collect-feature-names.ts';
 import { IDLE_WAKE_SENTENCE, SCRIPT_EXAMPLE, STARTS_LOADED } from './constants.ts';
@@ -93,6 +96,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const ownerName = parts.ownerName ?? DEFAULT_OWNER_NAME;
   const owner = { name: ownerName };
   const wakeAfterMs = parts.wakeAfterMs ?? null;
+  const wakeLimit = parts.messagingHopLimit ?? WAKE_LIMIT;
   const newFence = makeFenceSource(() => parts.ids.uuid());
   const isOwner = (actor: Actor) => actor.id === actors.owner.id;
   const listContextOperations = () => reach.forKind(CONTEXT_CALLER);
@@ -109,7 +113,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     userID: actors.owner.id,
     operationsFor: (kind) => [...reach.forKind(kind), ...listContextOperations()],
     isKindNamed: reach.isKindNamed,
-    wakeLimit: { times: WAKE_LIMIT, tells: CONVERSATION_THREAD_ID },
+    wakeLimit: { times: wakeLimit, tells: CONVERSATION_THREAD_ID },
     isRecordSearchable: true,
     giveFiles: needs.files.give,
     homeZone: parts.homeZone,
@@ -214,13 +218,17 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const listTriggers = () => {
     const usable = reach.forKind(TASKS_FEATURE);
 
-    return NIXIE_TRIGGERS.filter((trigger) => usable.includes(trigger));
+    return NIXIE_TRIGGERS.filter((trigger) => usable.includes(trigger)).map((name) => ({
+      name,
+      description: TRIGGER_DESCRIPTIONS[name],
+    }));
   };
 
   const tasked = buildNixieTasks({
     threadID: CONVERSATION_THREAD_ID,
     listTools,
     listTriggers,
+    settingTools: TASK_SETTING_TOOLS,
     toToolName: (operation) => pickToolName(operation, collectOperations(reach.listFeatures())),
     readPassed: telling.readPassed,
     renderSystem: (_wired, task) =>
@@ -236,13 +244,13 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     ownerName,
     isOwner,
     models: needs.modelChoice,
-    wakeLimit: WAKE_LIMIT,
+    wakeLimit,
+    ...(parts.taskRunners === undefined ? {} : { slots: parts.taskRunners }),
     rules: {
       offer: (wired, task, grant) =>
         needs.ruling.offerGrant(wired, task, { ...grant, actorID: actors.assistant.id }),
       takeBack: needs.ruling.takeBackGrant,
-      trim: (wired, task, grant) =>
-        needs.ruling.trimGrant(wired, task, { ...grant, actorID: actors.assistant.id }),
+      trim: needs.ruling.trimGrant,
       parsePlaces: needs.ruling.parseGrantPlaces,
       collectWiderPlaces: needs.ruling.collectWiderPlaces,
     },
@@ -253,16 +261,25 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const guest = parts.model?.sandboxes?.kind;
 
+  const agentModel = needs.modelChoice.buildAgentModel({
+    tasks: { feature: TASKS_FEATURE, needsPrice: tasked.needsPrice },
+    readSandboxHost: needs.readSandboxHost,
+    alsoWakesOn: ['rules.rule'],
+  });
+
   // With no model the service still owns the transcript and agent.thread, which install and import
   // need, and each turn waits for a model.
   const running: AgentService = agent.create<ProviderProfile>({
     harness: parts.model?.harness ?? null,
     ...(guest === undefined ? {} : { guest: sandboxes.persistent(guest) }),
-    model: needs.modelChoice.buildAgentModel({
-      tasks: { feature: TASKS_FEATURE, needsPrice: tasked.needsPrice },
-      readSandboxHost: needs.readSandboxHost,
-      alsoWakesOn: ['rules.rule'],
-    }),
+    model: {
+      ...agentModel,
+      readModel: makeTaskModelReader(agentModel.readModel, {
+        readTaskModel: tasked.readTaskModel,
+        needsPrice: tasked.needsPrice,
+        readModel: needs.modelChoice.readModel,
+      }),
+    },
     scrubber: needs.secretsService,
     watchedThreadID: CONVERSATION_THREAD_ID,
     readContext: makeContextReader({
@@ -290,7 +307,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   return {
     readTaskGrant: tasked.readTaskGrant,
-    recordGrantAnswer: tasked.recordGrantAnswer,
     threads: threading,
     agent: running,
 

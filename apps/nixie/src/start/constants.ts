@@ -48,8 +48,24 @@ export const CONTEXT_OPERATIONS = ['memory.context'] as const;
 // What a task may wait for.
 export const NIXIE_TRIGGERS = ['time.at', 'time.repeats', 'conversation.quiet'] as const;
 
-// How many messages in a row threads may wake each other with before one waits for you.
+// What starts a task by each trigger, for a wait that has no words of its own.
+export const TRIGGER_DESCRIPTIONS = {
+  'time.at': 'One time comes.',
+  'time.repeats': 'A time comes again and again.',
+  'conversation.quiet': 'The conversation has been quiet for a while.',
+} as const satisfies Record<(typeof NIXIE_TRIGGERS)[number], string>;
+
+// How many messages in a row threads may wake each other with before one waits for you, when the
+// deployment sets no number.
 export const WAKE_LIMIT = 20;
+
+// The memory and skill operations that a task has by a setting of its own. A list of tools has to name
+// those that write memory.
+export const TASK_SETTING_TOOLS = {
+  memoryReads: ['memory.recall'],
+  memoryWrites: ['memory.remember', 'memory.edit', 'memory.retire', 'memory.restore', 'memory.pin'],
+  skillReads: ['skills.read'],
+} as const satisfies Record<string, readonly (keyof NixieOperations)[]>;
 
 // What a host command does, as a rule's effects: issue the codes that sign a device in while
 // nobody can.

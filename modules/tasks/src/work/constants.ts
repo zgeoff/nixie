@@ -20,20 +20,11 @@ export const TASK_KINDS = {
   asked: 'tasks.asked',
   askClosed: 'tasks.ask-closed',
   messageKept: 'tasks.message-kept',
-  messageUnwoken: 'tasks.message-unwoken',
   modelTaken: 'tasks.model-taken',
-  cardSet: 'tasks.card-set',
-  runRenewed: 'tasks.run-renewed',
-  changeWaits: 'tasks.change-waits',
-  changeDropped: 'tasks.change-dropped',
-  starterFreed: 'tasks.starter-freed',
 } as const;
 
 // Why a run at its limit is held, beside any hold of the user's on the task itself.
 export const LIMIT_HOLD_REASON = 'limit';
-
-// Why a run waits that would start before the user answered the card for its task.
-export const CARD_HOLD_REASON = 'card';
 
 // A task that ends itself, which only an ongoing one does.
 export const END_TASK_OPERATION = 'tasks.end';
@@ -58,9 +49,7 @@ export const LIST_TASKS_OPERATION = 'tasks.list';
 // lets it act on other tasks. No area holds them, and neither does everything a task may use.
 export const NAMED_ONLY_OPERATIONS = ['tasks.create', 'tasks.stop'] as const;
 
-// The effects that always ask: a model that the user marked to ask first, and a task that writes the
-// assistant's own notes.
-export const GUARDED_MODEL_EFFECT = 'tasks.use-guarded-model';
+// What always asks: a task that writes the assistant's own notes.
 export const OWN_NOTES_EFFECT = 'tasks.give-own-note';
 
 // A start that came more than a minute after it was due is late.

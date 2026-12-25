@@ -8,8 +8,8 @@ test.each([
   { title: 'an account by its ID', asked: ['acc-1'], ids: ['acc-1'] },
   { title: 'one named both ways once', asked: ['acc-1', 'work@orchard.test'], ids: ['acc-1'] },
 ])('it gives $title', (row) => {
-  const work = { type: 'mail.account', id: 'acc-1', name: 'work@orchard.test' };
-  const home = { type: 'mail.account', id: 'acc-2', name: 'home@orchard.test' };
+  const work = { type: 'mail.account', id: 'acc-1', name: 'work@orchard.test', connectedAtMs: 1 };
+  const home = { type: 'mail.account', id: 'acc-2', name: 'home@orchard.test', connectedAtMs: 2 };
 
   expect(pickTaskAccounts(row.asked, [work, home], [])).toStrictEqual({
     kind: 'accounts',
@@ -18,8 +18,8 @@ test.each([
 });
 
 test('it takes a name that two accounts have for neither, and tells them apart by their IDs', () => {
-  const mail = { type: 'mail.account', id: 'acc-1', name: 'work' };
-  const calendar = { type: 'calendar.account', id: 'acc-2', name: 'work' };
+  const mail = { type: 'mail.account', id: 'acc-1', name: 'work', connectedAtMs: 1 };
+  const calendar = { type: 'calendar.account', id: 'acc-2', name: 'work', connectedAtMs: 2 };
 
   expect({
     named: pickTaskAccounts(['work'], [mail, calendar], []),
@@ -31,8 +31,8 @@ test('it takes a name that two accounts have for neither, and tells them apart b
 });
 
 test('it keeps back an account that the starter may not use, under its name and its ID', () => {
-  const work = { type: 'mail.account', id: 'acc-1', name: 'work@orchard.test' };
-  const home = { type: 'mail.account', id: 'acc-2', name: 'home@orchard.test' };
+  const work = { type: 'mail.account', id: 'acc-1', name: 'work@orchard.test', connectedAtMs: 1 };
+  const home = { type: 'mail.account', id: 'acc-2', name: 'home@orchard.test', connectedAtMs: 2 };
   const onlyUses = [{ type: 'mail.account', in: ['acc-1'] }];
 
   expect({

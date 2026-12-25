@@ -3,7 +3,6 @@ import { TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TasksScope } from '../../types.ts';
 import { writeModelsTaken } from '../runs/write-models-taken.ts';
 import { writePricesFound } from '../runs/write-prices-found.ts';
-import { readOpenRuns } from '../state/read-open-runs.ts';
 import { writeTaskWait } from '../triggers/write-task-wait.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
 import { writeDefinitionChanged } from './write-definition-changed.ts';
@@ -22,8 +21,8 @@ export type TaskChanged =
   | { readonly kind: 'changed'; readonly task: TaskItem }
   | { readonly kind: 'refused'; readonly sentence: string };
 
-// Changes a task that has not ended: keeps what it has now, sets or stops its wait, and tells its thread
-// a new brief.
+// Changes a task that has not ended: keeps what it has from then on, sets or stops its wait, and tells
+// its thread a new brief.
 export async function writeTaskChanged(
   tx: WriteTx<TasksScope>,
   parts: TaskParts,
@@ -48,41 +47,25 @@ export async function writeTaskChanged(
     return { kind: 'refused', sentence: refused };
   }
 
-  if (change.isBriefNew) {
-    await writeBriefTold(tx, parts, task, change.words.brief);
+  // An ongoing task reads its new brief as a message. Any other has it from its next start.
+  if (change.isBriefNew && task.thread_id !== null) {
+    await parts.messages.deliver(tx.wired, task.thread_id, 'newBrief', {
+      key: `brief/${task.definition_event_id}`,
+      value: { text: change.words.brief },
+      copies: [{ type: TASK_SUBJECT_TYPE, id: task.task_id }],
+      wake: false,
+    });
   }
 
   if (before.definition.model !== task.definition.model) {
     await writeModelsTaken(tx, parts);
     await writePricesFound(tx, parts);
-  }
 
-  // An ongoing task works on with its own model, so a turn that waits for one looks again.
-  if (before.definition.model !== task.definition.model && task.thread_id !== null) {
-    await parts.work.lookAgain(tx.wired, task.thread_id);
+    // An ongoing task works on with its own model, so a turn that waits for one looks again.
+    if (task.thread_id !== null) {
+      await parts.work.lookAgain(tx.wired, task.thread_id);
+    }
   }
 
   return { kind: 'changed', task };
-}
-
-// An ongoing task reads its new brief as a message. So does a start of a one-off that waits for the
-// user's answer to the card, because it works by what the task has then.
-async function writeBriefTold(
-  tx: WriteTx<TasksScope>,
-  parts: TaskParts,
-  task: TaskItem,
-  brief: string,
-): Promise<void> {
-  const runs = await readOpenRuns(tx, task.task_id);
-
-  const threadID = task.thread_id ?? runs.find((run) => run.is_card_held === 1)?.thread_id ?? null;
-
-  if (threadID !== null) {
-    await parts.messages.deliver(tx.wired, threadID, 'newBrief', {
-      key: `brief/${task.definition_event_id}`,
-      value: { text: brief },
-      copies: [{ type: TASK_SUBJECT_TYPE, id: task.task_id }],
-      wake: false,
-    });
-  }
 }

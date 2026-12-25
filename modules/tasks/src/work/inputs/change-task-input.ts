@@ -23,7 +23,7 @@ export const changeTaskInput = z.strictObject({
     .nullable()
     .exactOptional()
     .describe(
-      'The whole new list of tools, areas and triggers. null gives everything a task may use, which only a task that starts once and now can have.',
+      'The whole new list of tools, areas and triggers, as in tasks_create. null gives everything a task may use.',
     ),
   places: placesField
     .exactOptional()
@@ -43,9 +43,8 @@ export const changeTaskInput = z.strictObject({
     .exactOptional()
     .describe("The name of one of {{ owner.name }}'s models for tasks. null is the usual one."),
   skills: namesField
-    .nullable()
     .exactOptional()
-    .describe('The whole new list of skills, by name. null gives every skill.'),
+    .describe('The whole new list of skills, by name. [] gives none.'),
   accounts: namesField
     .exactOptional()
     .describe('The whole new list of connected accounts, by name.'),

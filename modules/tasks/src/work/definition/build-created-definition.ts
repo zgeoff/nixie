@@ -3,13 +3,16 @@ import type { TaskDefinition } from '../state/stored-definition.ts';
 import { buildNewDefinition } from './build-new-definition.ts';
 import type { AskedSettings, SettingFacts } from './types.ts';
 
-// What a new task starts from, before what the call names: the accounts its starter may use now, held
-// to what the starter is held to.
+// What a new task starts from, before what the call names: the accounts its starter could use when the
+// task was asked for, held to what the starter is held to. An account that was connected while a card
+// waited is none of them, because nobody agreed to it.
 export function buildCreatedDefinition(
   asked: Pick<AskedSettings, 'startsOn'>,
-  facts: SettingFacts,
+  facts: Pick<SettingFacts, 'accounts' | 'onlyUses'>,
+  askedAtMs: number,
 ): TaskDefinition {
-  const accounts = pickTaskAccounts(null, facts.accounts, facts.onlyUses);
+  const known = facts.accounts.filter((account) => account.connectedAtMs <= askedAtMs);
+  const accounts = pickTaskAccounts(null, known, facts.onlyUses);
 
   return {
     ...buildNewDefinition(asked.startsOn ?? null),

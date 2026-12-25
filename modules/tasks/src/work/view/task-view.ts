@@ -37,8 +37,8 @@ export const taskView = z.object({
   isOngoing: z.boolean(),
   state: taskStatus,
 
-  // Whether a step of it is under way. A pause lets that step end.
-  isStepping: z.boolean(),
+  // Whether its model is being asked now. A pause lets that request end.
+  isAsking: z.boolean(),
   tools: z.array(z.string()),
 
   // The trigger that starts it, by its name and in words, or null for none, and when that comes next,
@@ -60,7 +60,7 @@ export const taskView = z.object({
   // The run that is open now.
   run: openRunView.nullable(),
 
-  // What the task waits for, and the tasks that asked or started this one and wait.
+  // What the task waits for, and the tasks that asked this one and wait for its answer.
   waitsFor: z.array(waitedForView),
   waitedForBy: z.array(taskNameView),
 

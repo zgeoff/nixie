@@ -3,11 +3,20 @@ import { pickRunOperations } from './pick-run-operations.ts';
 
 test('it keeps what the context of a task runs, beside its choice', () => {
   const picked = pickRunOperations(
-    { actions: ['web.get'], isOngoing: false, kept: ['memory.context'] },
+    { names: ['web.get'], without: [], isOngoing: false, kept: ['memory.context'] },
     ['web.get', 'notebook.read', 'memory.context'],
   );
 
   expect(picked).toStrictEqual(['web.get', 'memory.context']);
+});
+
+test('it leaves out what a task with no list lacks by another setting', () => {
+  const picked = pickRunOperations({ names: null, without: ['memory.recall'], isOngoing: false }, [
+    'web.get',
+    'memory.recall',
+  ]);
+
+  expect(picked).toStrictEqual(['web.get']);
 });
 
 test.each([
@@ -64,7 +73,7 @@ test.each([
   },
 ])('it gives $title', (row) => {
   const picked = pickRunOperations(
-    { actions: row.actions, isOngoing: row.isOngoing, kept: ['time'] },
+    { names: row.actions, without: [], isOngoing: row.isOngoing, kept: ['time'] },
     [
       'web.get',
       'notebook.read',

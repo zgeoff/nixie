@@ -41,10 +41,10 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'notebook.retire': ['you', ...threads],
     'notebook.forget': ['you', ...threads],
     'skills.read': ['you', ...threads],
-    'skills.write': ['you', ...threads],
-    'skills.edit': ['you', ...threads],
-    'skills.retire': ['you', ...threads],
-    'skills.restore': ['you', ...threads],
+    'skills.write': ['you', 'conversation'],
+    'skills.edit': ['you', 'conversation'],
+    'skills.retire': ['you', 'conversation'],
+    'skills.restore': ['you', 'conversation'],
     'time.now': ['you', ...threads],
     'time.skip': ['you', 'conversation'],
     'time.postpone': ['you', 'conversation'],
@@ -72,9 +72,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'tasks.create': ['you', 'conversation', 'tasks'],
     'tasks.change': ['you', 'conversation'],
     'tasks.list': ['you', 'conversation', 'reader', 'tasks'],
-    'tasks.read': ['you', 'conversation'],
+    'tasks.read': ['you', 'conversation', 'host'],
     'tasks.runs': ['you', 'conversation'],
-    'tasks.stop': ['you', 'conversation', 'tasks'],
+    'tasks.stop': ['you', 'conversation', 'tasks', 'host'],
     'tasks.message': ['conversation'],
     'tasks.questions': ['you', 'conversation'],
 
@@ -84,9 +84,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
 
     // What the assistant changed, and the way back, which the conversation shows you.
     'tasks.notices': ['you'],
-    'tasks.read-unwoken': ['you'],
     'tasks.undo': ['you'],
-    'tasks.ask-again': ['you'],
 
     // Only an ongoing task ends itself. Anyone else stops it.
     'tasks.end': ['tasks'],
@@ -175,7 +173,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'reminders.forget': ['you'],
     'code.forget': ['you'],
     'tasks.forget': ['you'],
-    'tasks.raise-limits': ['you'],
+    'tasks.raise-limits': ['you', 'host'],
     'tasks.limits': ['you'],
     'tasks.set-limits': ['you'],
     'kernel.answer': ['you', 'host'],

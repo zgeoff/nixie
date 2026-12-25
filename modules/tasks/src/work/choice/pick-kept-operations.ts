@@ -1,17 +1,26 @@
 import type { TaskTool } from '../../types.ts';
 import type { TaskAction } from '../types.ts';
+import { isGiven } from './is-given.ts';
+import type { GivenChoice } from './pick-given-choice.ts';
 
-// The operations of the tools that a task was given, with those that come with each, whether or not the
-// tool can run now.
+// The operations that a task keeps, with those that come with each, whether or not a tool can run or is
+// there now. A tool that is away stays the task's.
 export function pickKeptOperations(
   tools: readonly TaskTool[],
-  actions: readonly TaskAction[],
+  actions: readonly TaskAction[] | null,
+  choice: GivenChoice,
 ): readonly string[] {
-  const names = actions
-    .filter((action) => action.source !== 'trigger')
+  const kept = tools.filter((tool) => isGiven(choice, tool.operation));
+
+  const named = (actions ?? [])
+    .filter((action) => action.source !== 'trigger' && isGiven(choice, action.name))
     .map((action) => action.name);
 
-  const known = tools.filter((tool) => names.includes(tool.operation));
-
-  return [...names, ...known.flatMap((tool) => tool.covers ?? [])];
+  return [
+    ...new Set([
+      ...named,
+      ...kept.map((tool) => tool.operation),
+      ...kept.flatMap((tool) => tool.covers ?? []),
+    ]),
+  ];
 }

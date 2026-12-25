@@ -9,7 +9,6 @@ import { buildMessageRefusal } from '../messages/build-message-refusal.ts';
 import { readMessageImpact } from '../messages/read-message-impact.ts';
 import { readMessageReceiver } from '../messages/read-message-receiver.ts';
 import { writeTaskMessage } from '../messages/write-task-message.ts';
-import { writeStartersSettled } from '../started/write-starters-settled.ts';
 import { readRun } from '../state/read-run.ts';
 import { readTask } from '../state/read-task.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
@@ -85,11 +84,6 @@ export function buildSendTaskMessage(
 
       if (input.asks === true) {
         await writeAsked(tx, sender.task, input.to);
-      }
-
-      // The task that started this one may have waited for it alone, and now waits no more.
-      if (!sent.woke) {
-        await writeStartersSettled(tx, parts, sender.task);
       }
 
       return done(sent);

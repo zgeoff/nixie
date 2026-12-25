@@ -2,15 +2,10 @@ import type { WriteTx } from '@heynixie/kernel';
 import type { Fired } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
-import type { TaskRunRow, TasksScope } from '../../types.ts';
-import { writeAskedEnded } from '../asks/write-asked-ended.ts';
-import { writeAsksReplied } from '../asks/write-asks-replied.ts';
+import type { TasksScope } from '../../types.ts';
 import { LATE_MS, TASK_KINDS } from '../constants.ts';
-import { readAncestorIDs } from '../grant/read-ancestor-ids.ts';
 import { readEarlierStartMs } from '../runs/read-earlier-start-ms.ts';
 import { writeOneOffOpened } from '../runs/write-one-off-opened.ts';
-import { writeReport } from '../runs/write-report.ts';
-import { writeRunClosed } from '../runs/write-run-closed.ts';
 import { writeRunOpened } from '../runs/write-run-opened.ts';
 import { writeStartedMessage } from '../runs/write-started-message.ts';
 import { pickToldThreadID } from '../state/pick-told-thread-id.ts';
@@ -40,25 +35,14 @@ export async function writeFired(
     return null;
   }
 
-  const open = await readOpenRuns(tx, taskID);
-  const above = await readAncestorIDs(tx, taskID);
-
-  // A run that waits for the user's card alone counts as one that works, so what comes joins it.
-  const limited = open.filter((run) => run.is_card_held === 0 || run.limit_meter !== null);
+  const runs = await readOpenRuns(tx, taskID);
 
   const state = await tx.readCauseState([
-    ...[taskID, ...above].map((id) => ({ type: TASK_SUBJECT_TYPE, id })),
-    ...limited.map((run) => ({ type: RUN_SUBJECT_TYPE, id: run.run_id })),
+    { type: TASK_SUBJECT_TYPE, id: taskID },
+    ...runs.map((run) => ({ type: RUN_SUBJECT_TYPE, id: run.run_id })),
   ]);
 
   const idle = state.held === null ? await readIdleRun(tx, parts, task) : null;
-
-  // What happens, such as a mail, may be what the run waits for, so only a time closes it.
-  if (idle !== null && fired.whileRunning === 'wait') {
-    await writeIdleRunEnded(tx, parts, task, idle);
-  }
-
-  const runs = await readOpenRuns(tx, taskID);
 
   const reason = pickSkip({
     heldBy: state.held?.scope ?? null,
@@ -94,20 +78,6 @@ export async function writeFired(
   }
 
   return null;
-}
-
-// Ends the run of a one-off that waits for nothing but what it set itself to wait for, and gives its
-// report. It could wait for ever, and the task would never start again.
-async function writeIdleRunEnded(
-  tx: WriteTx<TasksScope>,
-  parts: TaskParts,
-  task: TaskItem,
-  run: TaskRunRow,
-): Promise<void> {
-  await writeReport(tx, parts, task, run);
-  await writeAsksReplied(tx, parts, task, run);
-  await writeRunClosed(tx, parts, run, { outcome: 'done', failure: null, isThreadOver: true });
-  await writeAskedEnded(tx, parts, task.task_id, 'finished');
 }
 
 // Opens the run that the firing starts, and returns its thread.

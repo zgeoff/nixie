@@ -15,11 +15,16 @@ export const limitsDamagedRefusal = z.object({
 });
 
 const namedModel = z.object({ name: z.string(), about: z.string() });
-const sendingTool = z.object({ tool: z.string(), kinds: names });
 
 // Why a task can't be given what a call asks for, each with what would do.
 export const SETTING_REFUSALS = [
   unknownToolsRefusal,
+
+  // The list names a tool of the memory for a task that has none.
+  z.object({ kind: z.literal('memory-tools'), tools: names, sentence: z.string() }),
+
+  // The list names the tool that reads skills, which comes with the skills.
+  z.object({ kind: z.literal('skill-tools'), tools: names, sentence: z.string() }),
   overLimitRefusal,
   limitsDamagedRefusal,
   z.object({
@@ -29,15 +34,6 @@ export const SETTING_REFUSALS = [
   z.object({ kind: z.literal('unknown-skills'), unknown: names, skills: names }),
   z.object({ kind: z.literal('unknown-accounts'), unknown: names, accounts: names }),
   z.object({ kind: z.literal('own-notes-need-a-trigger') }),
-  z.object({ kind: z.literal('unknown-uses'), unknown: names }),
-
-  // One yes answers for a task that starts later, so it has to say what it will use, and where its
-  // sending tools go.
-  z.object({ kind: z.literal('tools-not-named'), tools: names }),
-  z.object({
-    kind: z.literal('places-not-named'),
-    tools: z.array(sendingTool),
-  }),
 ] as const;
 
 const settingRefusal = z.discriminatedUnion('kind', SETTING_REFUSALS);

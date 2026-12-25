@@ -29,7 +29,7 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { TOOL_WORDING } from '../../loop/tool-wording.ts';
 import { buildNixieConsent } from '../../start/build-nixie-consent.ts';
-import { RESULTS_KEPT_MS } from '../../start/constants.ts';
+import { RESULTS_KEPT_MS, TASK_SETTING_TOOLS } from '../../start/constants.ts';
 import type { Actors } from '../../start/types.ts';
 import { buildDevices } from './build-devices.ts';
 import { buildScriptedModel } from './build-scripted-model.ts';
@@ -104,9 +104,6 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
   // The accounts that are on, which a test sets.
   const accounts: TaskAccount[] = [];
 
-  // The kinds of place that a tool sends to, by its operation, which a test sets.
-  const placeKinds = new Map<string, readonly string[]>();
-
   // What each request of a task costs, or null while its model has no price.
   const prices: { dollarsEach: number | null } = { dollarsEach: 0 };
   let facts: Facts = { outage: null };
@@ -167,15 +164,15 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
           return grant === null ? null : { ...grant, actorID: ASSISTANT.id };
         },
       },
-      onTaskAnswered: (wired, answered) => tasks.recordGrantAnswer(wired, answered),
     });
 
     const tasks = createTasks({
       threadID: 'conversation',
       toToolName: (operation) => operation.replace('.', '_'),
-      listTriggers: () => [...TRIGGERS, 'conversation.quiet'],
+      listTriggers: () =>
+        [...TRIGGERS, 'conversation.quiet'].map((name) => ({ name, description: `${name} comes` })),
+      settingTools: TASK_SETTING_TOOLS,
       listModels: () => Promise.resolve(taskModels),
-      readPlaceKinds: (_wired, operation) => Promise.resolve(placeKinds.get(operation) ?? null),
       accounts: { types: ['mail.account'], list: () => Promise.resolve(accounts) },
       readPassed: time.readPassed,
       listTools: () => listTestTaskTools(columns.get('tasks') ?? [], market),
@@ -196,8 +193,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
         offer: (wired, task, grant) =>
           rules.offerGrant(wired, task, { ...grant, actorID: ASSISTANT.id }),
         takeBack: rules.takeBackGrant,
-        trim: (wired, task, grant) =>
-          rules.trimGrant(wired, task, { ...grant, actorID: ASSISTANT.id }),
+        trim: rules.trimGrant,
         parsePlaces: rules.parseGrantPlaces,
         collectWiderPlaces: rules.collectWiderPlaces,
       },
@@ -387,7 +383,6 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     model,
     prices,
     taskModels,
-    placeKinds,
     accounts,
     parcels: post,
     fileReads,

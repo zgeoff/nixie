@@ -173,22 +173,6 @@ const skipped = threads.messages.type({
     `The task "${shown.name}" ended, because its only start time passed while it was paused. If it should still run, create it again.`,
 });
 
-// What became of a change that gave a task more, so it waited for the user. ownerName is the user's name
-// at the start of a sentence.
-const changeAnswered = threads.messages.type({
-  pickShownAs,
-  value: z.object({
-    name: z.string(),
-    ownerName: z.string(),
-    answer: z.enum(['yes', 'no']),
-
-    // Why it couldn't apply after a yes, or null.
-    refusal: z.string().nullable(),
-  }),
-  formatWords: (shown) => renderChangeAnswer(shown, shown.ownerName),
-  formatUserWords: (shown) => renderChangeAnswer(shown, 'You'),
-});
-
 // The messages tasks sends, by the name each is delivered under.
 export const TASK_MESSAGE_TYPES = {
   brief,
@@ -209,26 +193,9 @@ export const TASK_MESSAGE_TYPES = {
   waitBroken,
   startMissed,
   skipped,
-  changeAnswered,
 } as const;
 
 // The element that a model reads each in, as the messages of a task.
 function pickShownAs(): string {
   return 'task-messages';
-}
-
-interface ChangeAnswer {
-  readonly name: string;
-  readonly answer: 'yes' | 'no';
-  readonly refusal: string | null;
-}
-
-function renderChangeAnswer(shown: ChangeAnswer, owner: string): string {
-  if (shown.answer === 'no') {
-    return `${owner} said no to the change of the task "${shown.name}", so it goes on as it was.`;
-  }
-
-  return shown.refusal === null
-    ? `${owner} agreed to the change of the task "${shown.name}", so it applies now.`
-    : `${owner} agreed to the change of the task "${shown.name}", but it goes on as it was: ${shown.refusal}`;
 }

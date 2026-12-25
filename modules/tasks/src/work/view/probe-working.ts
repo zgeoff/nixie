@@ -21,5 +21,5 @@ export async function probeWorking(
 
   const turn = await parts.work.readTurnState(tx.wired, run.thread_id);
 
-  return turn === 'open';
+  return turn === 'open' || turn === 'asking';
 }

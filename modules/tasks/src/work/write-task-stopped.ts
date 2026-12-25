@@ -1,9 +1,9 @@
 import type { WriteTx } from '@heynixie/kernel';
 import { RUN_SUBJECT_TYPE } from '../constants.ts';
 import type { TasksScope } from '../types.ts';
+import { writeAskedEnded } from './asks/write-asked-ended.ts';
 import { TASK_KINDS } from './constants.ts';
 import { writeStarterTold } from './started/write-starter-told.ts';
-import { writeStartersSettled } from './started/write-starters-settled.ts';
 import { readOpenRuns } from './state/read-open-runs.ts';
 import { readTaskName } from './state/read-task-name.ts';
 import type { TaskItem, TaskParts } from './types.ts';
@@ -37,8 +37,7 @@ export async function writeTaskStopped(
     await parts.work.finish(tx.wired, task.thread_id, { leave: 'ended' });
   }
 
-  await writeTaskEnded(tx, parts, task.task_id, 'stopped');
-
+  // First, because it closes what the starter asked, so the starter hears of the stop once.
   if (told !== null && task.definition.report !== 'none') {
     await writeStarterTold(tx, parts, task, {
       key: `stopped/${task.task_id}/${tx.newID()}`,
@@ -53,5 +52,6 @@ export async function writeTaskStopped(
     });
   }
 
-  await writeStartersSettled(tx, parts, task);
+  await writeAskedEnded(tx, parts, task.task_id, told ?? 'stopped');
+  await writeTaskEnded(tx, parts, task.task_id, 'stopped');
 }

@@ -1,11 +1,9 @@
 import { findOverLimit } from '../../limits/find-over-limit.ts';
 import { refuseUnknownTools } from '../../operations/refuse-unknown-tools.ts';
-import { pickActionNames } from '../choice/pick-action-names.ts';
-import { pickStandingUses } from '../choice/pick-standing-uses.ts';
 import { pickTaskAccounts } from '../choice/pick-task-accounts.ts';
 import { pickTaskChoice } from '../choice/pick-task-choice.ts';
-import { pickToolUses } from '../choice/pick-tool-uses.ts';
 import type { TaskDefinition } from '../state/stored-definition.ts';
+import type { TaskAction } from '../types.ts';
 import { LIMITS_DAMAGED } from './setting-refusal.ts';
 import type { SettingRefusal } from './setting-refusal.ts';
 import type { AskedSettings, SettingFacts } from './types.ts';
@@ -32,6 +30,15 @@ export function pickNextDefinition(
     return refuseUnknownTools(choice.unknown, available);
   }
 
+  const hasMemory = asked.context?.memory ?? base.context.memory;
+
+  const misplaced =
+    asked.actions === undefined ? null : findMisplacedTools(choice.actions ?? [], hasMemory, facts);
+
+  if (misplaced !== null) {
+    return { kind: 'refused', refusal: misplaced };
+  }
+
   if (facts.limits === null) {
     return { kind: 'refused', refusal: LIMITS_DAMAGED };
   }
@@ -40,24 +47,6 @@ export function pickNextDefinition(
 
   if (over !== null) {
     return { kind: 'refused', refusal: { kind: 'over-limit', ...over } };
-  }
-
-  const actions =
-    choice.actions?.map((action) => ({ name: action.name, source: action.source })) ?? null;
-
-  const actionNames = pickActionNames({ actions });
-  const askedUses = asked.limits?.uses;
-
-  const uses =
-    askedUses === undefined || askedUses === null
-      ? {
-          kind: 'uses' as const,
-          uses: askedUses === null ? {} : pickStandingUses(base.limits.uses, actionNames),
-        }
-      : pickToolUses(askedUses, { tools: facts.tools, kept: base.limits.uses }, actionNames);
-
-  if (uses.kind === 'unknown') {
-    return { kind: 'refused', refusal: { kind: 'unknown-uses', unknown: [...uses.unknown] } };
   }
 
   const model = asked.model === undefined ? base.model : asked.model;
@@ -108,20 +97,17 @@ export function pickNextDefinition(
   return {
     kind: 'next',
     definition: {
-      actions,
+      actions:
+        choice.actions?.map((action) => ({ name: action.name, source: action.source })) ?? null,
       places: [...(asked.places ?? base.places)],
-      context: {
-        persona: asked.context?.persona ?? base.context.persona,
-        memory: asked.context?.memory ?? base.context.memory,
-      },
+      context: { persona: asked.context?.persona ?? base.context.persona, memory: hasMemory },
       limits: {
         turns: pickAsked(asked.limits?.turns, base.limits.turns),
         dollars: pickAsked(asked.limits?.dollars, base.limits.dollars),
-        uses: { ...uses.uses },
       },
       report: asked.report ?? base.report,
       model,
-      skills: asked.skills === undefined ? base.skills : toList(asked.skills),
+      skills: [...new Set(asked.skills ?? base.skills)],
       accounts: accounts.accounts,
       ownNotes,
       onlyUses: isGiving
@@ -132,10 +118,44 @@ export function pickNextDefinition(
   };
 }
 
-function pickAsked<Value>(asked: Value | null | undefined, kept: Value | null): Value | null {
-  return asked === undefined ? kept : asked;
+// Why a list can't name the tools it does, because another setting decides on them, or null.
+function findMisplacedTools(
+  actions: readonly TaskAction[],
+  hasMemory: boolean,
+  facts: Pick<SettingFacts, 'settingTools' | 'tools'>,
+): SettingRefusal | null {
+  const settingTools = facts.settingTools;
+
+  const collectNamed = (operations: readonly string[]) =>
+    actions
+      .filter((action) => operations.includes(action.name))
+      .map(
+        (action) => facts.tools.find((tool) => tool.operation === action.name)?.name ?? action.name,
+      );
+
+  const ofSkills = collectNamed(settingTools.skillReads);
+
+  if (ofSkills.length > 0) {
+    return {
+      kind: 'skill-tools',
+      tools: ofSkills,
+      sentence: `Leave ${ofSkills.join(' and ')} out of actions. A task gets it with its skills, so name those in skills.`,
+    };
+  }
+
+  const ofMemory = hasMemory
+    ? []
+    : collectNamed([...settingTools.memoryReads, ...settingTools.memoryWrites]);
+
+  return ofMemory.length === 0
+    ? null
+    : {
+        kind: 'memory-tools',
+        tools: ofMemory,
+        sentence: `A task without memory can't use ${ofMemory.join(' or ')}. Leave that out of actions, or let the task have memory.`,
+      };
 }
 
-function toList(names: readonly string[] | null): string[] | null {
-  return names === null ? null : [...new Set(names)];
+function pickAsked<Value>(asked: Value | null | undefined, kept: Value | null): Value | null {
+  return asked === undefined ? kept : asked;
 }

@@ -24,9 +24,12 @@ interface NixieServeSettings {
   readonly origin: string | null;
 }
 
-// The owner name and the idle wake reach the host plan under the plan's own names. Each is left out
-// when unset, and an install leaves both out.
-export interface NixieSettings extends Pick<NixiePlanOptions, 'ownerName' | 'wakeAfterMs'> {
+// The owner name, the idle wake and the numbers of the tasks reach the host plan under the plan's own
+// names. Each is left out when unset, and an install leaves them all out.
+export interface NixieSettings extends Pick<
+  NixiePlanOptions,
+  'messagingHopLimit' | 'ownerName' | 'taskRunners' | 'wakeAfterMs'
+> {
   readonly dataPath: string;
   readonly rootKeyPath: string;
   readonly homeZone: string;
@@ -128,6 +131,8 @@ export function pickNixieSettings(
   }
 
   const ownerName = settings.NIXIE_OWNER_NAME;
+  const taskRunners = settings.NIXIE_TASKS_RUNNERS;
+  const messagingHopLimit = settings.NIXIE_TASKS_MESSAGING_HOP_LIMIT;
   const requestCopiesDir = settings.NIXIE_REQUEST_COPIES_DIR;
   const filesDir = settings.NIXIE_FILES_DIR ?? null;
 
@@ -148,6 +153,8 @@ export function pickNixieSettings(
       ...(requestCopiesDir === undefined ? {} : { requestCopiesDir }),
       ...(ownerName === undefined ? {} : { ownerName }),
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),
+      ...(taskRunners === undefined ? {} : { taskRunners }),
+      ...(messagingHopLimit === undefined ? {} : { messagingHopLimit }),
     },
   };
 }

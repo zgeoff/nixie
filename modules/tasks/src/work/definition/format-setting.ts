@@ -14,24 +14,15 @@ export function formatSetting(
 ): string {
   return match(field)
     .with('actions', () =>
-      formatNames(
-        definition.actions?.map((action) => action.name),
-        'Everything a task may use',
-      ),
+      definition.actions === null
+        ? 'Everything a task may use'
+        : formatNames(definition.actions.map((action) => action.name)),
     )
-    .with('places', () => formatNames(definition.places, 'None'))
+    .with('places', () => formatNames(definition.places))
     .with('persona', () => formatFlag(definition.context.persona))
     .with('memory', () => formatFlag(definition.context.memory))
     .with('turns', () => String(definition.limits.turns ?? 'The default'))
     .with('dollars', () => String(definition.limits.dollars ?? 'The default'))
-    .with('uses', () =>
-      formatNames(
-        Object.entries(definition.limits.uses).map(
-          ([operation, most]) => `${operation}: ${String(most)}`,
-        ),
-        'None',
-      ),
-    )
     .with('report', () =>
       match(definition.report)
         .with('wake', () => 'Wakes the assistant')
@@ -40,17 +31,13 @@ export function formatSetting(
         .exhaustive(),
     )
     .with('model', () => definition.model ?? 'The usual one')
-    .with('skills', () => formatNames(definition.skills ?? undefined, 'Every skill'))
-    .with('accounts', () => formatNames(toAccountNames(definition.accounts, accounts), 'None'))
+    .with('skills', () => formatNames(definition.skills))
+    .with('accounts', () => formatNames(toAccountNames(definition.accounts, accounts)))
     .with('ownNotes', () => formatFlag(definition.ownNotes))
     .exhaustive();
 }
 
-function formatNames(names: readonly string[] | undefined, whole: string): string {
-  if (names === undefined) {
-    return whole;
-  }
-
+function formatNames(names: readonly string[]): string {
   return names.length === 0 ? 'None' : names.join(', ');
 }
 

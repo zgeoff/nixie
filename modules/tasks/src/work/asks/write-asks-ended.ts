@@ -7,7 +7,6 @@ import { readRun } from '../state/read-run.ts';
 import { readTaskName } from '../state/read-task-name.ts';
 import { readTask } from '../state/read-task.ts';
 import type { TaskParts } from '../types.ts';
-import { isToldByReport } from './is-told-by-report.ts';
 
 // Closes questions that no answer will come to, and wakes who asked.
 export async function writeAsksEnded(
@@ -26,7 +25,7 @@ export async function writeAsksEnded(
       clear: { asked: ask.asked, why: 'ended', isUnheard: false },
     });
 
-    if (run?.state !== 'open' || asked === null || isToldByReport(asked, ask)) {
+    if (run?.state !== 'open' || asked === null) {
       continue;
     }
 

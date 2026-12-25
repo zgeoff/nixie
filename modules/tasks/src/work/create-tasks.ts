@@ -4,7 +4,7 @@ import { defineFeature } from '@heynixie/kernel';
 import type { ActionOrigin, ReadTx, SubjectRef, WriteTx } from '@heynixie/kernel';
 import { findAskingThread, threads } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
-import { DEFAULT_SLOTS, TASK_SUBJECT_TYPE } from '../constants.ts';
+import { DEFAULT_SLOTS, RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../constants.ts';
 import { buildListQuestions } from '../operations/build-list-questions.ts';
 import type { StartedTask } from '../operations/build-list-questions.ts';
 import { buildReadLimits } from '../operations/build-read-limits.ts';
@@ -16,9 +16,7 @@ import type { TasksScope, TasksTables } from '../types.ts';
 import { runTranscriptCleanup } from './cleanup/run-transcript-cleanup.ts';
 import { CLEANUP_EVERY_MS, PRICES_EVERY_MS, TASK_KINDS } from './constants.ts';
 import { readTaskGrant } from './grant/read-task-grant.ts';
-import { writeCardAnswered } from './grant/write-card-answered.ts';
 import { TASK_MESSAGE_TYPES } from './messages/task-message-types.ts';
-import { buildAskAgain } from './operations/build-ask-again.ts';
 import { buildChangeTask } from './operations/build-change-task.ts';
 import { buildCreateTask } from './operations/build-create-task.ts';
 import { buildEndTask } from './operations/build-end-task.ts';
@@ -30,7 +28,6 @@ import { buildMessageTask } from './operations/build-message-task.ts';
 import { buildPostToTask } from './operations/build-post-to-task.ts';
 import { buildRaiseLimits } from './operations/build-raise-limits.ts';
 import { buildReadTask } from './operations/build-read-task.ts';
-import { buildReadUnwoken } from './operations/build-read-unwoken.ts';
 import { buildSendTaskMessage } from './operations/build-send-task-message.ts';
 import { buildStopTask } from './operations/build-stop-task.ts';
 import { buildUndoChange } from './operations/build-undo-change.ts';
@@ -51,7 +48,6 @@ import { writeWaitBroken } from './triggers/write-wait-broken.ts';
 import type {
   CreateTasksOptions,
   SummaryTarget,
-  TaskAnswer,
   TaskContext,
   TaskParts,
   WorkFrame,
@@ -139,10 +135,8 @@ export function createTasks(options: CreateTasksOptions) {
       'tasks.list': kit.operation(buildListTasks(parts)),
       'tasks.read': kit.operation(buildReadTask(parts)),
       'tasks.runs': kit.operation(buildListRuns(parts)),
-      'tasks.ask-again': kit.operation(buildAskAgain(parts)),
       'tasks.notices': kit.operation(buildListNotices(parts)),
       'tasks.undo': kit.operation(buildUndoChange(parts)),
-      'tasks.read-unwoken': kit.operation(buildReadUnwoken()),
       'tasks.message': kit.operation(buildMessageTask(parts)),
       'tasks.post': kit.operation(buildPostToTask(parts)),
       'tasks.send': kit.operation(buildSendTaskMessage(parts)),
@@ -183,10 +177,8 @@ export function createTasks(options: CreateTasksOptions) {
     // What rules for a task would cover, or null once it has ended.
     readTaskGrant: kit.readPort((tx, subject: SubjectRef) => readTaskGrant(tx, parts, subject)),
 
-    // Hears what became of the card for a task, in the commit that settles it.
-    recordGrantAnswer: kit.port((tx, answered: TaskAnswer) =>
-      writeCardAnswered(tx, parts, answered),
-    ),
+    // The type of a run, for a feature that keeps something about each.
+    runType: RUN_SUBJECT_TYPE,
 
     // The name of the task that a thread works for, or null for any other thread.
     readTaskName: kit.readPort(async (tx, threadID: string): Promise<string | null> => {
@@ -225,15 +217,12 @@ export function createTasks(options: CreateTasksOptions) {
       return task?.definition.model ?? null;
     }),
 
-    // The skills that the task of a thread is held to, by name, or all of them.
-    readTaskSkills: kit.readPort(
-      async (tx, threadID: string): Promise<readonly string[] | 'all'> => {
-        const task = await readThreadTask(tx, threadID);
+    // The skills that the task of a thread was given, by name.
+    readTaskSkills: kit.readPort(async (tx, threadID: string): Promise<readonly string[]> => {
+      const task = await readThreadTask(tx, threadID);
 
-        // A thread of a task that nothing knows is held to none.
-        return task === null ? [] : (task.definition.skills ?? 'all');
-      },
-    ),
+      return task?.definition.skills ?? [];
+    }),
 
     // Whether the task of a thread may write the assistant's own notes.
     readOwnNotesGrant: kit.readPort(async (tx, threadID: string): Promise<boolean> => {
@@ -274,14 +263,14 @@ async function writeReplied(tx: WriteTx<TasksScope>, reply: ModelReply): Promise
   });
 }
 
-// Whoever may stop a task may move its next time: the user and the conversation, and no task.
+// Only the user and the conversation move the next time of a task, because no task sets a schedule.
 function canStop(homeID: string, by: Pick<ActionOrigin, 'actor' | 'cause'>): boolean {
   const threadID = findAskingThread(by.cause);
 
   return threadID === null || threadID === homeID;
 }
 
-// The conversation starts every task, so no other thread started one.
+// The conversation answers for every task, also for one that another task started.
 async function readStarted(
   tx: ReadTx<TasksScope>,
   homeID: string,

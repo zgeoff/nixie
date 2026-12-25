@@ -10,7 +10,6 @@ import { readViewReader } from '../view/read-view-reader.ts';
 import { taskView } from '../view/task-view.ts';
 import type { TaskView } from '../view/task-view.ts';
 import { workRow } from '../view/work-row.ts';
-import type { WorkRow } from '../view/work-row.ts';
 
 const listTasksInput = z.strictObject({
   include: z
@@ -21,11 +20,13 @@ const listTasksInput = z.strictObject({
     ),
 });
 
+const otherWorkView = z.object({ label: z.string(), rows: z.array(workRow) });
+
 const listTasksOutput = z.object({
   tasks: z.array(taskView),
 
-  // Work beside tasks, such as a coding session. Whoever shows it knows its shape.
-  otherWork: z.array(workRow),
+  // Work beside tasks, such as coding sessions, each kind under its own label.
+  otherWork: z.array(otherWorkView),
 });
 
 export function buildListTasks(
@@ -64,12 +65,14 @@ export function buildListTasks(
         tasks.push(view);
       }
 
-      const otherWork: WorkRow[] = [];
+      const otherWork: z.infer<typeof otherWorkView>[] = [];
 
-      for (const readWork of parts.options.otherWork ?? []) {
-        const work = await readWork(tx.wired);
+      for (const work of parts.options.otherWork ?? []) {
+        const listed = await work.read(tx.wired);
 
-        otherWork.push(...work);
+        if (listed !== null) {
+          otherWork.push({ label: work.label, rows: [...listed] });
+        }
       }
 
       return done({ tasks, otherWork });

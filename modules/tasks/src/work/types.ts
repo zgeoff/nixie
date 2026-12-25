@@ -15,8 +15,11 @@ import type { TaskDefinition } from './state/stored-definition.ts';
 import type { WorkRow } from './view/work-row.ts';
 
 // A task's row, with all that it was given read.
-export interface TaskItem extends Omit<TaskItemRow, 'definition'> {
+export interface TaskItem extends Omit<TaskItemRow, 'definition' | 'covered'> {
   readonly definition: TaskDefinition;
+
+  // What it had when the user's rules last covered all of it, or null before that.
+  readonly covered: TaskDefinition | null;
 }
 
 // What a task's prompt shows of nixie's own context. Each part is on unless the task was created
@@ -49,8 +52,7 @@ export interface RuleProposal {
   readonly elsewhere: string;
 }
 
-// What rules for a task would cover: the type of its runs, and the operations it was given by name,
-// which are none for a task that was given everything.
+// What rules for a task would cover: the type of its runs, and the operations of every tool it gets.
 export interface TaskGrant {
   // the task in full words, as they stand inside a sentence, such as: the task "Sort mail"
   readonly name: string;
@@ -98,8 +100,11 @@ export interface TaskRules {
     had: readonly string[],
   ) => readonly string[];
 
-  // Takes out of what a yes added each tool and place that the task no longer has.
-  readonly trim: WiredPort<[task: SubjectRef, grant: TaskGrant], void>;
+  // Takes out of what a yes added each tool and place that the task does not have.
+  readonly trim: WiredPort<
+    [task: SubjectRef, kept: Pick<TaskGrant, 'operations' | 'places'>],
+    void
+  >;
 
   // Takes back what a yes to the task's rules added, once the task has ended, and closes a card that waits.
   readonly takeBack: WiredPort<[task: SubjectRef], void>;
@@ -125,14 +130,39 @@ export interface StartedBy {
 export interface NamedModel {
   readonly name: string;
   readonly about: string;
-
-  // Whether the user is asked before a task gets it.
-  readonly asksFirst: boolean;
 }
 
 // An account that the user connected and that is on.
 export interface TaskAccount extends SubjectRef {
   readonly name: string;
+
+  // When the user connected it, so one that came while a card waited joins no task by itself.
+  readonly connectedAtMs: number;
+}
+
+// Something that can start a task, with the words for one that has none of its own.
+export interface TaskTrigger {
+  readonly name: string;
+  readonly description: string;
+}
+
+// The operations that a task gets or lacks by a setting of its own, whatever its list of tools says.
+export interface SettingTools {
+  // A task with memory gets those that read it. A list has to name those that write. A task without
+  // memory gets neither.
+  readonly memoryReads: readonly string[];
+  readonly memoryWrites: readonly string[];
+
+  // A task gets these with its skills, and never by name.
+  readonly skillReads: readonly string[];
+}
+
+// Other work that the list of tasks shows, under its own label.
+export interface OtherWork {
+  readonly label: string;
+
+  // null while there is nothing to show a region for.
+  readonly read: WiredReadPort<[], readonly WorkRow[] | null>;
 }
 
 // What a feature says of the skills a task would be given: all of them stand, or the names that don't
@@ -178,7 +208,9 @@ export interface CreateTasksOptions {
   readonly toToolName: (operation: string) => string;
 
   // The triggers that a task may wait for.
-  readonly listTriggers: () => readonly string[];
+  readonly listTriggers: () => readonly TaskTrigger[];
+
+  readonly settingTools: SettingTools;
 
   // The models that the user marked for tasks.
   readonly listModels: WiredReadPort<[], readonly NamedModel[]>;
@@ -207,8 +239,8 @@ export interface CreateTasksOptions {
     summary: SummaryTarget,
   ) => Promise<string>;
 
-  // Work beside tasks that the list of tasks shows. Each reader owns the shape of its rows.
-  readonly otherWork?: readonly WiredReadPort<[], readonly WorkRow[]>[];
+  // Work beside tasks that the list of tasks shows. Left out, there is none.
+  readonly otherWork?: readonly OtherWork[];
 
   // Renders a task's system prompt as each step begins.
   readonly renderSystem: (wired: WiredRead, task: WorkFrame) => Promise<string>;

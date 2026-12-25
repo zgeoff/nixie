@@ -8,7 +8,6 @@ export const SETTING_LABELS: Readonly<Record<SettingField, string>> = {
   memory: 'Reads the memory',
   turns: 'Most turns',
   dollars: 'Most dollars',
-  uses: 'Most uses of a tool',
   report: 'Report',
   model: 'Model',
   skills: 'Skills',

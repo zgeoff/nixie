@@ -2,29 +2,25 @@ import { done, field, refuse } from '@heynixie/kernel';
 import type { ApplyTx, DescriptionField, Operation, ReadTx, WriteTx } from '@heynixie/kernel';
 import type { When } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
-import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { CHANGES_TASKS, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { toSubjectID } from '../../to-subject-id.ts';
 import type { TasksScope } from '../../types.ts';
-import { pickActionNames } from '../choice/pick-action-names.ts';
+import { pickGivenChoice } from '../choice/pick-given-choice.ts';
 import { pickGivenTools } from '../choice/pick-given-tools.ts';
-import { GUARDED_MODEL_EFFECT, OWN_NOTES_EFFECT, TASK_KINDS } from '../constants.ts';
+import { OWN_NOTES_EFFECT, TASK_KINDS } from '../constants.ts';
 import { buildCreatedDefinition } from '../definition/build-created-definition.ts';
 import { collectChangedFields } from '../definition/collect-changed-fields.ts';
 import { SETTING_LABELS } from '../definition/constants.ts';
-import { describeSettingRefusal } from '../definition/describe-setting-refusal.ts';
 import { formatSetting } from '../definition/format-setting.ts';
 import type { SettingField } from '../definition/format-setting.ts';
 import { parseAskedPlaces } from '../definition/parse-asked-places.ts';
 import { pickNextDefinition } from '../definition/pick-next-definition.ts';
 import { readSettingFacts } from '../definition/read-setting-facts.ts';
-import { isUserAsking } from '../grant/is-user-asking.ts';
-import { readAncestorIDs } from '../grant/read-ancestor-ids.ts';
 import { offeredRules } from '../grant/to-offered-rules.ts';
 import type { OfferedRules } from '../grant/to-offered-rules.ts';
 import { writeChange } from '../grant/write-change.ts';
-import { writeFirstCard } from '../grant/write-first-card.ts';
+import { writeOffer } from '../grant/write-offer.ts';
 import { createTaskInput } from '../inputs/create-task-input.ts';
 import type { CreateTaskInput } from '../inputs/create-task-input.ts';
 import { readTaskTools } from '../read-task-tools.ts';
@@ -34,7 +30,7 @@ import { readTask } from '../state/read-task.ts';
 import { readWhenText } from '../triggers/read-when-text.ts';
 import { writeTaskWait } from '../triggers/write-task-wait.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
-import { createRefusal } from './create-refusal.ts';
+import { createRefusal, describeCreateRefusal } from './create-refusal.ts';
 import { readCreatePlan } from './read-create-plan.ts';
 import type { CreatePlan } from './read-create-plan.ts';
 
@@ -55,8 +51,7 @@ const DESCRIPTION = [
   'Its report reaches you as a message after this turn.',
   'Use it for work that needs its own context or can run in the background, such as research, and for work that repeats, such as a weekly summary.',
   'When an open task may already cover the work, check tasks_list and send the work to it with tasks_message.',
-  'For a task with a when or an ongoing one, name its tools in actions, so that {{ owner.name }} can answer for all of them once.',
-  "When the result lists rule changes, nixie shows {{ owner.name }} one card for all of them, so don't ask for them yourself.",
+  "When the result lists rule changes, nixie shows {{ owner.name }} one card for all of them, so don't ask for them yourself. The task goes on meanwhile.",
   'To change a task that has not ended, use tasks_change.',
 ].join(' ');
 
@@ -70,25 +65,8 @@ export function buildCreateTask(
     content: ['name', 'brief'],
     output: createTaskOutput,
     refusal: createRefusal,
-    describeRefusal: (refusal) =>
-      match(refusal)
-        .with(
-          { kind: 'already-open' },
-          () => 'This task was already there, so nothing was created.',
-        )
-        .with(
-          { kind: 'wider-than-starter' },
-          (one) =>
-            `A task gives another only what it has itself, and it has no ${[...one.actions, ...one.places, ...one.skills, ...one.accounts].join(', ')}.`,
-        )
-        .with(
-          { kind: 'starts-now-only' },
-          () =>
-            'A task starts another one now, so leave when out. Only the conversation sets a schedule.',
-        )
-        .with({ kind: 'name-taken' }, { kind: 'wait-refused' }, (one) => one.sentence)
-        .otherwise((one) => describeSettingRefusal(one)),
-    effects: ['tasks.create', GUARDED_MODEL_EFFECT, OWN_NOTES_EFFECT],
+    describeRefusal: describeCreateRefusal,
+    effects: ['tasks.create', OWN_NOTES_EFFECT],
 
     // Looking for the name opens every open task, and the result holds nothing of the others.
     sources: (output, touched) =>
@@ -96,12 +74,12 @@ export function buildCreateTask(
         (subject) => subject.type !== TASK_SUBJECT_TYPE || subject.id === output.taskID,
       ),
     check: async (input, tx) => {
-      const plan = await readCreatePlan(tx, parts, input, tx.action);
+      const plan = await readCreatePlan(tx, parts, input, { ...tx.action, askedAtMs: tx.nowMs });
 
       return plan.kind === 'refused' || plan.kind === 'invalid' ? plan : undefined;
     },
     impact: async (input, tx) => {
-      const plan = await readCreatePlan(tx, parts, input, tx.action);
+      const plan = await readCreatePlan(tx, parts, input, { ...tx.action, askedAtMs: tx.nowMs });
 
       return {
         ...CHANGES_TASKS,
@@ -136,7 +114,8 @@ export function buildCreateTask(
 
       const wait = await parts.waits.read(tx.wired, task.task_id);
 
-      const tools = pickGivenTools(readTaskTools(parts), pickActionNames(task.definition));
+      const choice = pickGivenChoice(task.definition, parts.options.settingTools);
+      const tools = pickGivenTools(readTaskTools(parts), choice);
       const sentence = plan.kind === 'new' ? null : plan.sentence;
 
       return done({
@@ -146,7 +125,6 @@ export function buildCreateTask(
         ...(sentence === null ? {} : { sentence }),
         tools: tools.map((tool) => tool.name),
         firstAtMs: wait?.nextAtMs ?? null,
-
         rules: written.rules,
       } as const);
     },
@@ -164,7 +142,7 @@ async function readCardFields(
 
   const facts = await readSettingFacts(tx, parts, null, input);
 
-  const base = buildCreatedDefinition({ startsOn: input.when?.on ?? null }, facts);
+  const base = buildCreatedDefinition({ startsOn: input.when?.on ?? null }, facts, tx.nowMs);
   const places = parseAskedPlaces(parts, input.places);
 
   const picked = pickNextDefinition(
@@ -216,8 +194,6 @@ async function writePlanned(
       isBriefNew: false,
       isWaitSet: when !== null,
       cause,
-      isByUser: isUserAsking(parts.options, tx.action),
-      undoes: null,
     });
 
     return changed.kind === 'refused'
@@ -225,7 +201,9 @@ async function writePlanned(
       : { kind: 'written', task: plan.task, rules: changed.rules };
   }
 
-  const task = await writeCreated(tx, parts, input, plan);
+  const carriedID = parts.options.readCarriedTaskID?.() ?? null;
+
+  const task = await writeCreated(tx, input, plan, carriedID);
 
   const refused = when === null ? null : await writeTaskWait(tx, parts, task, { when, cause });
 
@@ -235,30 +213,22 @@ async function writePlanned(
 
   await writeFirstThread(tx, parts, task);
 
-  // An import brings a task over with what it could do, so it waits for no card.
-  const isCarried = (parts.options.readCarriedTaskID?.() ?? null) !== null;
-  const rules = isCarried ? null : await writeFirstCard(tx, parts, task);
+  // An import brings the rules of a task over with it, so nixie asks for none.
+  const rules = carriedID === null ? await writeOffer(tx, parts, task) : null;
 
   return { kind: 'written', task, rules };
 }
 
 async function writeCreated(
   tx: WriteTx<TasksScope>,
-  parts: TaskParts,
   input: CreateTaskInput,
   plan: Extract<CreatePlan, { readonly kind: 'new' }>,
+  carriedID: string | null,
 ): Promise<TaskItem> {
-  const carriedID = parts.options.readCarriedTaskID?.() ?? null;
-
   const subject =
     carriedID === null
       ? tx.newSubject(TASK_SUBJECT_TYPE)
       : ({ type: TASK_SUBJECT_TYPE, id: carriedID } as const);
-
-  const startedBy =
-    plan.starter === null
-      ? []
-      : [plan.starter.task_id, ...(await readAncestorIDs(tx, plan.starter.task_id))];
 
   await tx.append({
     kind: TASK_KINDS.created,
@@ -266,7 +236,8 @@ async function writeCreated(
     clear: {
       isOngoing: input.ongoing === true,
       definition: { ...plan.definition },
-      startedBy: [...startedBy],
+      covered: carriedID === null ? null : { ...plan.definition },
+      startedBy: plan.starter?.task_id ?? null,
     },
     copies: [],
     payload: { name: input.name, brief: input.brief, when: toStoredWhen(input.when) },

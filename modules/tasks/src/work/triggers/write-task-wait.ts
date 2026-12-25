@@ -5,6 +5,7 @@ import type { TasksScope } from '../../types.ts';
 import { pickActionNames } from '../choice/pick-action-names.ts';
 import { pickHeldUses } from '../choice/pick-held-uses.ts';
 import { pickWaitOperations } from '../choice/pick-wait-operations.ts';
+import { readTriggerNames } from '../choice/read-trigger-names.ts';
 import { TASK_KINDS } from '../constants.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
 
@@ -24,7 +25,7 @@ export async function writeTaskWait(
   asked: AskedWait,
 ): Promise<string | null> {
   const subject = { type: TASK_SUBJECT_TYPE, id: task.task_id } as const;
-  const triggers = parts.options.listTriggers();
+  const names = pickActionNames(task.definition);
 
   const set = await parts.waits.set(tx.wired, {
     key: task.task_id,
@@ -32,7 +33,7 @@ export async function writeTaskWait(
     cause: asked.cause,
     onlyUses: pickHeldUses(parts, task.definition),
     copies: [subject],
-    ...pickWaitOperations(pickActionNames(task.definition), triggers),
+    ...pickWaitOperations(names, readTriggerNames(parts), parts.options.time),
   });
 
   if (set.kind === 'refused') {

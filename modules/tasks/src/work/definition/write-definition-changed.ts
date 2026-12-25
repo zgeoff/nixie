@@ -15,12 +15,11 @@ export interface DefinitionChange {
   readonly words: DefinitionWords;
   readonly definition: TaskDefinition;
 
-  // The ID of the actor that asked for a change which waited for the user's yes. Left out, whoever acts
-  // now asks for it.
-  readonly askedBy?: string;
+  // What the task had when the user's rules last covered all of it, or null.
+  readonly covered: TaskDefinition | null;
 }
 
-// Keeps all that the task has from now on, in one event, so an undo needs only the event before it. It
+// Keeps all that the task has from then on, in one event, so an undo needs only the event before it. It
 // writes nothing when nothing differs, and returns the task as it is then.
 export async function writeDefinitionChanged(
   tx: WriteTx<TasksScope>,
@@ -42,7 +41,12 @@ export async function writeDefinitionChanged(
   await tx.append({
     kind: TASK_KINDS.changed,
     subject: { type: TASK_SUBJECT_TYPE, id: task.task_id },
-    clear: { fields, definition: { ...change.definition }, askedBy: change.askedBy ?? null },
+    clear: {
+      fields,
+      definition: { ...change.definition },
+      covered: change.covered === null ? null : { ...change.covered },
+    },
+    copies: [],
     payload: { ...change.words },
   });
 

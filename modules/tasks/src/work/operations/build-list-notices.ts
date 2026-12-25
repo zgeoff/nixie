@@ -1,10 +1,12 @@
 import { done, field } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
+import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { READS_TASKS, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { readEventWords } from '../../state/read-event-words.ts';
 import { toSubjectID } from '../../to-subject-id.ts';
 import type { TaskChangeRow, TasksScope } from '../../types.ts';
+import { pickNoticeWords } from '../changes/pick-notice-words.ts';
 import { pickUndoState } from '../changes/pick-undo-state.ts';
 import { readLatestChangeID } from '../changes/read-latest-change-id.ts';
 import { parseDefinitionWords } from '../state/parse-definition-words.ts';
@@ -21,7 +23,10 @@ const listNoticesInput = z.strictObject({
 const noticeView = z.object({
   changeID: z.string(),
   taskID: field.id('tasks.task'),
-  name: z.string(),
+
+  // null when the words of the change are damaged, which isUnreadable then says.
+  name: z.string().nullable(),
+  isUnreadable: z.boolean(),
   isOngoing: z.boolean(),
   atMs: field.time(),
   kind: z.enum(['scheduled', 'changed', 'removed']),
@@ -72,9 +77,7 @@ export function buildListNotices(
       for (const row of rows) {
         const notice = await readNotice(tx, parts, row);
 
-        if (notice !== null) {
-          notices.push(notice);
-        }
+        notices.push(notice);
       }
 
       return done({ notices });
@@ -86,14 +89,14 @@ async function readNotice(
   tx: ReadTx<TasksScope>,
   parts: TaskParts,
   change: TaskChangeRow,
-): Promise<z.infer<typeof noticeView> | null> {
+): Promise<z.infer<typeof noticeView>> {
   const task = await readTask(tx, change.task_id);
+
+  invariant(task !== null, 'a forget of a task takes its changes with it');
+
   const words = await readEventWords(tx, change.definition_event_id, parseDefinitionWords);
 
-  // The words of a damaged change are gone, so nothing can say what it did.
-  if (task === null || words === null) {
-    return null;
-  }
+  const shown = pickNoticeWords(change.kind, words);
 
   const latestID = await readLatestChangeID(tx, task.task_id);
   const wait = await parts.waits.read(tx.wired, task.task_id);
@@ -103,14 +106,12 @@ async function readNotice(
   return {
     changeID: change.change_id,
     taskID: toSubjectID(task.task_id, TASK_SUBJECT_TYPE),
-    name: words.name,
+    name: shown.name,
+    isUnreadable: shown.isUnreadable,
     isOngoing: task.is_ongoing === 1,
     atMs: change.at_ms,
     kind: change.kind,
-    startsWhen:
-      words.when === null || change.kind === 'removed'
-        ? null
-        : await readWhenText(tx, parts, words.when),
+    startsWhen: shown.when === null ? null : await readWhenText(tx, parts, shown.when),
     nextAtMs: isLatest ? (wait?.nextAtMs ?? null) : null,
     undo: pickUndoState(change, latestID, task.state),
   };

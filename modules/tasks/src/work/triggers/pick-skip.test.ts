@@ -10,6 +10,8 @@ test.each([
   { heldBy: 'cause', isRunning: true, isIdle: false, whileRunning: 'wait', skip: 'held' },
   { heldBy: null, isRunning: false, isIdle: false, whileRunning: 'wait', skip: null },
   { heldBy: null, isRunning: false, isIdle: false, whileRunning: 'skip', skip: null },
+  { heldBy: null, isRunning: true, isIdle: true, whileRunning: 'wait', skip: 'working' },
+  { heldBy: null, isRunning: true, isIdle: true, whileRunning: 'count', skip: null },
   { heldBy: null, isRunning: true, isIdle: true, whileRunning: 'skip', skip: null },
   { heldBy: 'cause', isRunning: true, isIdle: true, whileRunning: 'skip', skip: 'held' },
 ] as const)(

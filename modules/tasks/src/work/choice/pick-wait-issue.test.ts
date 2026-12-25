@@ -10,5 +10,7 @@ test.each([
   // Nothing says that it is there, so the wait itself is refused.
   { actions: [], on: 'mail.gone', issue: null },
 ])('it reads a wait for $on by a task given $actions as $issue', (row) => {
-  expect(pickWaitIssue(row.actions, row.on, ['time.at', 'mail.arrived'])).toStrictEqual(row.issue);
+  const facts = { triggers: ['time.at', 'mail.arrived'], time: { area: 'time' } };
+
+  expect(pickWaitIssue(row.actions, row.on, facts)).toStrictEqual(row.issue);
 });

@@ -5,10 +5,7 @@ import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { readEventWords } from '../../state/read-event-words.ts';
 import type { TaskRunRow, TasksScope } from '../../types.ts';
 import { readOwnAsks } from '../asks/read-own-asks.ts';
-import { writeAsksReplied } from '../asks/write-asks-replied.ts';
 import { cutLastError } from '../messages/cut-last-error.ts';
-import { readAwaited } from '../started/read-awaited.ts';
-import { writeStartedAnswered } from '../started/write-started-answered.ts';
 import { writeStarterTold } from '../started/write-starter-told.ts';
 import { parseEndingPayload } from '../state/parse-ending-payload.ts';
 import { readTaskName } from '../state/read-task-name.ts';
@@ -43,25 +40,18 @@ export async function writeRunJudged(
 
   if (task.ending_event_id !== null) {
     await writeEndReason(tx, parts, task, run);
-    await writeAsksReplied(tx, parts, task, run);
     await writeRunEnded(tx, parts, run, { outcome: 'done', failure: null });
 
     return;
   }
 
-  if (turn.outcome === 'finished') {
-    await writeStartedAnswered(tx, parts, task, run);
-  }
-
   const asks = await readOwnAsks(tx, task.task_id);
-  const awaited = await readAwaited(tx, task.task_id);
 
   const picked = pickRunEnd({
     outcome: turn.outcome,
     meter: run.limit_meter,
     openQuestions: questions.length,
     openAsks: asks.length,
-    openStarted: awaited.length,
     waiting: await parts.work.readWaiting(tx.wired, run.thread_id),
 
     // An ongoing task keeps its thread, and so what it set itself to wait for, from one run to the next.
@@ -82,7 +72,6 @@ export async function writeRunJudged(
         await writeSilentEnd(tx, parts, task, run);
       }
 
-      await writeAsksReplied(tx, parts, task, run);
       await writeRunEnded(tx, parts, run, { outcome: 'done', failure: null });
     })
     .with('failed', 'cut', async (failed) => {
@@ -130,7 +119,7 @@ async function writeEndReason(
   });
 }
 
-// A task that waits for the one it started hears that no report comes.
+// The task that started this one hears that no report comes.
 async function writeSilentEnd(
   tx: WriteTx<TasksScope>,
   parts: TaskParts,

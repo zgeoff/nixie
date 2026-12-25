@@ -16,12 +16,17 @@ export function pickHeldByBoth(
 ): Holdings {
   const widerPlaces = new Set(collectWiderPlaces(began.places, now.places));
 
+  // null stands for everything, so the other list is all that both hold.
+  const actions =
+    began.actions === null || now.actions === null
+      ? (began.actions ?? now.actions)
+      : pickBoth(began.actions, now.actions, (action) => action.name);
+
   return {
-    actions: pickBoth(began.actions, now.actions, (action) => action.name),
+    actions,
     places: began.places.filter((place) => !widerPlaces.has(place)),
     skills: pickBoth(began.skills, now.skills, (skill) => skill),
-    accounts:
-      pickBoth(began.accounts, now.accounts, (account) => `${account.type} ${account.id}`) ?? [],
+    accounts: pickBoth(began.accounts, now.accounts, (account) => `${account.type} ${account.id}`),
     context: {
       persona: began.context.persona && now.context.persona,
       memory: began.context.memory && now.context.memory,
@@ -29,16 +34,11 @@ export function pickHeldByBoth(
   };
 }
 
-// null stands for everything, so the other list is all that both hold.
 function pickBoth<Entry>(
-  first: Entry[] | null,
-  second: Entry[] | null,
+  first: readonly Entry[],
+  second: readonly Entry[],
   toKey: (entry: Entry) => string,
-): Entry[] | null {
-  if (first === null || second === null) {
-    return first ?? second;
-  }
-
+): Entry[] {
   const kept = new Set(second.map((entry) => toKey(entry)));
 
   return first.filter((entry) => kept.has(toKey(entry)));

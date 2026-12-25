@@ -4,13 +4,22 @@ import { pickNextDefinition } from './pick-next-definition.ts';
 
 function setupTest() {
   const facts = {
-    tools: [
-      { name: 'notes_list', operation: 'notes.list', broughtBy: null, canRun: true },
-      { name: 'web_fetch', operation: 'web.fetch', broughtBy: null, canRun: true },
-    ],
+    tools: ['notes.list', 'web.fetch', 'diary.find', 'diary.keep', 'manual.open'].map(
+      (operation) => ({
+        name: operation.replace('.', '_'),
+        operation,
+        broughtBy: null,
+        canRun: true,
+      }),
+    ),
     triggers: ['time.repeats'],
-    models: [{ name: 'heron', about: 'Quick.', asksFirst: false }],
-    accounts: [{ type: 'mail.account', id: 'account-1', name: 'harbour' }],
+    settingTools: {
+      memoryReads: ['diary.find'],
+      memoryWrites: ['diary.keep'],
+      skillReads: ['manual.open'],
+    },
+    models: [{ name: 'heron', about: 'Quick.' }],
+    accounts: [{ type: 'mail.account', id: 'account-1', name: 'harbour', connectedAtMs: 0 }],
     skills: { kind: 'found' as const },
     limits: { default: { turns: 10, dollars: null }, max: { turns: 20, dollars: null } },
     onlyUses: [],
@@ -19,7 +28,7 @@ function setupTest() {
   const base = {
     ...buildNewDefinition('time.repeats'),
     actions: [{ name: 'web.fetch', source: 'nixie' as const }],
-    limits: { turns: 30, dollars: null, uses: { 'web.fetch': 3 } },
+    limits: { turns: 30, dollars: null },
   };
 
   return { facts, base };
@@ -35,22 +44,6 @@ test('it keeps what a call leaves out, a limit past the most that was lowered si
   });
 });
 
-test('it drops the cap on a tool that the task no longer gets', () => {
-  const ctx = setupTest();
-  const next = pickNextDefinition(ctx.base, { actions: ['notes_list'] }, ctx.facts);
-
-  expect(next).toMatchObject({
-    definition: { actions: [{ name: 'notes.list' }], limits: { uses: {} } },
-  });
-});
-
-test('it keeps a cap through another change while its tool is away', () => {
-  const ctx = setupTest();
-  const next = pickNextDefinition(ctx.base, { report: 'none' }, { ...ctx.facts, tools: [] });
-
-  expect(next).toMatchObject({ definition: { limits: { uses: { 'web.fetch': 3 } } } });
-});
-
 test('it keeps the ID of the account that a call names', () => {
   const ctx = setupTest();
   const next = pickNextDefinition(ctx.base, { accounts: ['harbour'] }, ctx.facts);
@@ -60,10 +53,22 @@ test('it keeps the ID of the account that a call names', () => {
   });
 });
 
+test('it gives a task no skills when nobody names any', () => {
+  const ctx = setupTest();
+
+  expect(pickNextDefinition(ctx.base, {}, ctx.facts)).toMatchObject({ definition: { skills: [] } });
+});
+
+test('it keeps a skill once that a call names twice', () => {
+  const ctx = setupTest();
+  const next = pickNextDefinition(ctx.base, { skills: ['prune', 'graft', 'prune'] }, ctx.facts);
+
+  expect(next).toMatchObject({ definition: { skills: ['prune', 'graft'] } });
+});
+
 test.each([
   ['a tool that is not there', { actions: ['bell_ring'] }, 'unknown-tools'],
   ['a limit past the most', { limits: { turns: 21 } }, 'over-limit'],
-  ['a cap on a tool it does not get', { limits: { uses: { notes_list: 1 } } }, 'unknown-uses'],
   ['a model that is not marked', { model: 'stork' }, 'unknown-model'],
   ['an account that is not there', { accounts: ['quay'] }, 'unknown-accounts'],
   ['own notes with no trigger', { ownNotes: true, startsOn: null }, 'own-notes-need-a-trigger'],
@@ -73,6 +78,34 @@ test.each([
   expect(pickNextDefinition(ctx.base, asked, ctx.facts)).toMatchObject({
     kind: 'refused',
     refusal: { kind },
+  });
+});
+
+test.each(['diary_find', 'diary_keep'])(
+  'it refuses %s for a task with no memory, and takes it for one with memory',
+  (tool) => {
+    const ctx = setupTest();
+
+    const pick = (memory: boolean) =>
+      pickNextDefinition(ctx.base, { actions: [tool], context: { memory } }, ctx.facts);
+
+    expect([pick(false), pick(true)]).toMatchObject([
+      { kind: 'refused', refusal: { kind: 'memory-tools', tools: [tool] } },
+      { kind: 'next' },
+    ]);
+  },
+);
+
+test('it refuses the tool that reads skills, and names the field that gives it', () => {
+  const ctx = setupTest();
+  const next = pickNextDefinition(ctx.base, { actions: ['manual_open'] }, ctx.facts);
+
+  expect(next).toMatchObject({
+    refusal: {
+      kind: 'skill-tools',
+      tools: ['manual_open'],
+      sentence: expect.stringContaining('name those in skills'),
+    },
   });
 });
 

@@ -167,6 +167,12 @@ export interface NixiePlanOptions {
 
   // How long the conversation idles before the clock wakes it. Left out, the clock stays off.
   readonly wakeAfterMs?: number;
+
+  // How many tasks work at once. Left out, the tasks feature's own number.
+  readonly taskRunners?: number;
+
+  // How many messages in a row threads may wake each other with. Left out, it is 20.
+  readonly messagingHopLimit?: number;
 }
 
 export interface NixieParts extends NixiePlanOptions, NixieHostDeps {

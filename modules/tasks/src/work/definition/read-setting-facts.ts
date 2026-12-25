@@ -2,6 +2,7 @@ import type { ActionOrigin, ReadTx } from '@heynixie/kernel';
 import { readLimitSettings } from '../../settings/read-limit-settings.ts';
 import type { TasksScope } from '../../types.ts';
 import { readAccounts } from '../choice/read-accounts.ts';
+import { readTriggerNames } from '../choice/read-trigger-names.ts';
 import { readTaskTools } from '../read-task-tools.ts';
 import type { PickedSkills, TaskParts } from '../types.ts';
 import type { AskedSettings, SettingFacts } from './types.ts';
@@ -19,20 +20,22 @@ export async function readSettingFacts(
   asked: Pick<AskedSettings, 'skills'>,
 ): Promise<SettingFacts> {
   const options = parts.options;
+  const names = asked.skills ?? [];
 
   const picked =
-    action === null || asked.skills === undefined || asked.skills === null
+    action === null || names.length === 0
       ? FOUND
-      : await options.pickSkills?.(tx.wired, action, asked.skills);
+      : await options.pickSkills?.(tx.wired, action, names);
 
   return {
     tools: readTaskTools(parts),
-    triggers: options.listTriggers(),
+    triggers: readTriggerNames(parts),
+    settingTools: options.settingTools,
     models: await options.listModels(tx.wired),
     accounts: await readAccounts(tx, parts),
 
-    // Without a feature that has skills, a list of them would hold a task to nothing.
-    skills: picked ?? { kind: 'unknown', unknown: asked.skills ?? [], skills: [] },
+    // Without a feature that has skills, there are none to give.
+    skills: picked ?? { kind: 'unknown', unknown: names, skills: [] },
     limits: await readLimitSettings(tx),
     onlyUses: action?.onlyUses ?? [],
   };

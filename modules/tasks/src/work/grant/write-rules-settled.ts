@@ -1,17 +1,16 @@
 import type { WriteTx } from '@heynixie/kernel';
 import { TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TasksScope } from '../../types.ts';
+import { pickGivenChoice } from '../choice/pick-given-choice.ts';
 import { pickKeptOperations } from '../choice/pick-kept-operations.ts';
 import { readTaskTools } from '../read-task-tools.ts';
+import { readOpenRuns } from '../state/read-open-runs.ts';
 import { readTask } from '../state/read-task.ts';
 import type { TaskParts } from '../types.ts';
-import { probeFamilyAtWork } from './probe-family-at-work.ts';
-import { readAncestorIDs } from './read-ancestor-ids.ts';
-import { readDefinedGrant } from './read-defined-grant.ts';
 
-// Brings the rules that a yes added in line with what the task, and each task above it, has now: all of
-// them go with a task that has ended, and else those for a tool or a place that it lost. Work under way
-// keeps the rules it started with, so a task waits for its own open run and for each one below it.
+// Brings the rules that a yes added in line with what the task has: all of them go with a task that has
+// ended, and else those for a tool or a place that it lost. Work under way keeps the rules that it
+// started with, so an open run waits for its own end.
 export async function writeRulesSettled(
   tx: WriteTx<TasksScope>,
   parts: Pick<TaskParts, 'options'>,
@@ -19,33 +18,31 @@ export async function writeRulesSettled(
 ): Promise<void> {
   const rules = parts.options.rules;
 
-  if (rules === undefined) {
+  const runs = await readOpenRuns(tx, taskID);
+
+  if (rules === null || runs.length > 0) {
     return;
   }
 
-  const above = await readAncestorIDs(tx, taskID);
+  const task = await readTask(tx, taskID);
 
-  for (const id of [taskID, ...above]) {
-    const isAtWork = await probeFamilyAtWork(tx, id);
+  const subject = { type: TASK_SUBJECT_TYPE, id: taskID };
 
-    if (isAtWork) {
-      return;
-    }
+  if (task?.state !== 'open') {
+    await rules.takeBack(tx.wired, subject);
 
-    const task = await readTask(tx, id);
-
-    if (task?.state !== 'open') {
-      await rules.takeBack(tx.wired, { type: TASK_SUBJECT_TYPE, id });
-    } else if (task.card === 'yes') {
-      const grant = await readDefinedGrant(tx, parts, task, {
-        definition: task.definition,
-        agreed: null,
-      });
-
-      // A tool whose server is away stays the task's, so its rule stays too.
-      const operations = pickKeptOperations(readTaskTools(parts), task.definition.actions ?? []);
-
-      await rules.trim(tx.wired, { ...grant, operations });
-    }
+    return;
   }
+
+  const definition = task.definition;
+
+  await rules.trim(tx.wired, subject, {
+    // A tool whose server is away stays the task's, so its rule stays too.
+    operations: pickKeptOperations(
+      readTaskTools(parts),
+      definition.actions,
+      pickGivenChoice(definition, parts.options.settingTools),
+    ),
+    places: definition.places,
+  });
 }

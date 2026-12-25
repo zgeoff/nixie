@@ -1,7 +1,7 @@
 import type { ReadTx, SubjectRef } from '@heynixie/kernel';
 import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TasksScope } from '../../types.ts';
-import { pickActionNames } from '../choice/pick-action-names.ts';
+import { pickGivenChoice } from '../choice/pick-given-choice.ts';
 import { pickGivenOperations } from '../choice/pick-given-operations.ts';
 import { readAccounts } from '../choice/read-accounts.ts';
 import { readTaskTools } from '../read-task-tools.ts';
@@ -10,6 +10,7 @@ import { readTask } from '../state/read-task.ts';
 import type { TaskDefinition } from '../state/stored-definition.ts';
 import type { TaskGrant, TaskItem, TaskParts } from '../types.ts';
 import { collectGrantSettings } from './collect-grant-settings.ts';
+import { isRunAgain } from './is-run-again.ts';
 
 // What rules for the task would cover, or null for a subject that is no task, for no such task and for
 // one that has ended.
@@ -35,7 +36,9 @@ export async function readOpenGrant(
   const accounts = await readAccounts(tx, parts);
 
   const tools = readTaskTools(parts);
-  const toOperations = (one: TaskDefinition) => pickGivenOperations(tools, pickActionNames(one));
+
+  const toOperations = (one: TaskDefinition) =>
+    pickGivenOperations(tools, pickGivenChoice(one, parts.options.settingTools));
 
   return {
     name: `the task "${await readTaskName(tx, task)}"`,
@@ -45,6 +48,6 @@ export async function readOpenGrant(
     settings: collectGrantSettings(covered, definition, accounts),
     had:
       covered === null ? null : { operations: toOperations(covered), places: [...covered.places] },
-    runsAgain: task.is_ongoing === 1 || definition.startsOn !== null,
+    runsAgain: isRunAgain(task),
   };
 }

@@ -1,12 +1,13 @@
 import type { WriteTx } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
-import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
+import { TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TaskRunRow, TasksScope } from '../../types.ts';
+import { readAnsweredAsks } from '../asks/read-answered-asks.ts';
+import { writeAsksClosed } from '../asks/write-asks-closed.ts';
 import { TASK_KINDS } from '../constants.ts';
 import type { EndedAs } from '../messages/ended-as.ts';
 import { renderStartedEnded } from '../messages/render-started-ended.ts';
 import { renderStartedFailed } from '../messages/render-started-failed.ts';
-import { writeMessageUnwoken } from '../messages/write-message-unwoken.ts';
 import { writeTaskWoken } from '../messages/write-task-woken.ts';
 import { readOpenRuns } from '../state/read-open-runs.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
@@ -37,8 +38,8 @@ export interface ToldStarter {
   readonly wake: boolean;
 }
 
-// Tells the task that started this one what became of it. A starter between its starts reads it at the
-// next one. Nothing goes to a starter that has ended.
+// Tells the task that started this one what became of it, which closes what the starter asked it. A
+// starter between its starts reads it at the next one. Nothing goes to a starter that has ended.
 export async function writeStarterTold(
   tx: WriteTx<TasksScope>,
   parts: TaskParts,
@@ -61,6 +62,16 @@ export async function writeStarterTold(
     return;
   }
 
+  // An ongoing task that ends a run with nothing to say can still answer in the next one.
+  const isAnswerDue =
+    told.news.kind === 'ended' && told.news.state === 'finished' && task.is_ongoing === 1;
+
+  const asks = isAnswerDue
+    ? []
+    : await readAnsweredAsks(tx, starter.task_id, { isUser: false, asked: task.task_id });
+
+  const isWaking = told.wake || asks.length > 0;
+
   // A copy of what was forgotten would take the news with it.
   const isForgotten = told.news.kind === 'ended' && told.news.name === null;
   const run = told.run;
@@ -71,7 +82,7 @@ export async function writeStarterTold(
       { type: TASK_SUBJECT_TYPE, id: starter.task_id },
       ...(isForgotten ? [] : [{ type: TASK_SUBJECT_TYPE, id: task.task_id }]),
     ],
-    wake: told.wake,
+    wake: isWaking,
     ...(run === null || isForgotten ? {} : { from: { thread: run.thread_id } }),
   };
 
@@ -96,24 +107,15 @@ export async function writeStarterTold(
     )
     .exhaustive();
 
-  if (delivered.kind !== 'accepted' || !told.wake) {
-    return;
-  }
+  const wakes = delivered.kind === 'accepted' && delivered.wakes;
 
-  if (delivered.wakes) {
+  await writeAsksClosed(tx, asks, {
+    why: told.news.kind === 'report' ? 'answered' : 'ended',
+    isUnheard: !wakes,
+  });
+
+  if (wakes) {
     await writeTaskWoken(tx, starter);
-
-    return;
-  }
-
-  await writeMessageUnwoken(tx, starter, delivered.messageID);
-
-  if (run !== null) {
-    await tx.append({
-      kind: TASK_KINDS.starterFreed,
-      subject: { type: RUN_SUBJECT_TYPE, id: run.run_id },
-      clear: {},
-    });
   }
 }
 
@@ -139,7 +141,7 @@ async function writeNewsKept(
   await tx.append({
     kind: TASK_KINDS.messageKept,
     subject: { type: TASK_SUBJECT_TYPE, id: starter.task_id },
-    references: [{ role: 'copies', target: { type: TASK_SUBJECT_TYPE, id: task.task_id } }],
+    copies: [{ type: TASK_SUBJECT_TYPE, id: task.task_id }],
     clear: {
       from: task.task_id,
       by: 'task',

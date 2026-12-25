@@ -3,10 +3,9 @@ import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { pickEventWords } from '../../state/pick-event-words.ts';
 import { toSubjectID } from '../../to-subject-id.ts';
 import type { TaskRunRow, TasksScope } from '../../types.ts';
-import { pickActionNames } from '../choice/pick-action-names.ts';
+import { pickGivenChoice } from '../choice/pick-given-choice.ts';
 import { pickGivenTools } from '../choice/pick-given-tools.ts';
 import { pickGoneActions } from '../choice/pick-gone-actions.ts';
-import { readAncestorIDs } from '../grant/read-ancestor-ids.ts';
 import { pickTaskStatus } from '../operations/pick-task-status.ts';
 import { renderTaskProblem } from '../operations/render-task-problem.ts';
 import { readTaskTools } from '../read-task-tools.ts';
@@ -67,16 +66,12 @@ export async function readTaskView(
   const isAtWork = await probeAtWork(tx, parts, runs);
   const isWorking = await probeWorking(tx, parts, run);
 
-  const isStepping = run === null ? false : await parts.work.isStepping(tx.wired, run.thread_id);
+  const turn = run === null ? null : await parts.work.readTurnState(tx.wired, run.thread_id);
 
   const wait = await parts.waits.read(tx.wired, taskID);
-  const above = await readAncestorIDs(tx, taskID);
+  const state = await tx.readCauseState([{ type: TASK_SUBJECT_TYPE, id: taskID }]);
 
-  // A pause of a task above it holds it too.
-  const state = await tx.readCauseState(
-    [taskID, ...above].map((id) => ({ type: TASK_SUBJECT_TYPE, id })),
-  );
-
+  const choice = pickGivenChoice(task.definition, parts.options.settingTools);
   const meter = runs.find((one) => one.limit_meter !== null)?.limit_meter ?? null;
 
   return {
@@ -87,10 +82,10 @@ export async function readTaskView(
     state: pickTaskStatus(task.state, {
       isPaused: state.held?.scope === 'cause',
       isAtLimit: meter !== null,
-      isRunning: isAtWork && isWorking && run?.is_card_held !== 1,
+      isRunning: isAtWork && isWorking,
     }),
-    isStepping,
-    tools: pickGivenTools(tools, pickActionNames(task.definition)).map((tool) => tool.name),
+    isAsking: turn === 'asking',
+    tools: pickGivenTools(tools, choice).map((tool) => tool.name),
     startsOn: wait?.on ?? null,
     startsWhen:
       wait === null

@@ -8,7 +8,12 @@ import type { WorkClear } from './parse-work-clear.ts';
 test.each<Extract<WorkClear, { readonly clear: unknown }>>([
   {
     kind: TASK_KINDS.created,
-    clear: { isOngoing: true, definition: buildMockDefinition(), startedBy: ['task-2', 'task-3'] },
+    clear: {
+      isOngoing: true,
+      definition: buildMockDefinition(),
+      covered: null,
+      startedBy: 'task-2',
+    },
   },
   {
     kind: TASK_KINDS.changed,
@@ -24,7 +29,7 @@ test.each<Extract<WorkClear, { readonly clear: unknown }>>([
         onlyUses: [{ type: 'mail.account', in: ['work'] }],
         startsOn: 'time.repeats',
       },
-      askedBy: null,
+      covered: buildMockDefinition(),
     },
   },
   {
@@ -38,25 +43,8 @@ test.each<Extract<WorkClear, { readonly clear: unknown }>>([
       threadID: 'thread-1',
       limits: { turns: 5, dollars: null },
       startedBy: { on: 'time.at', dueAtMs: 1000, isLate: false },
-      isCardHeld: true,
     },
   },
-  {
-    kind: TASK_KINDS.runRenewed,
-    clear: { taskID: 'task-1', limits: { turns: null, dollars: 2 } },
-  },
-  { kind: TASK_KINDS.cardSet, clear: { card: 'waiting' } },
-  {
-    kind: TASK_KINDS.changeWaits,
-    clear: {
-      fields: ['places', 'turns'],
-      definition: buildMockDefinition(),
-      cause: [{ type: 'threads.thread', id: 'conversation' }],
-      undoes: null,
-    },
-  },
-  { kind: TASK_KINDS.changeDropped, clear: {} },
-  { kind: TASK_KINDS.starterFreed, clear: {} },
   {
     kind: TASK_KINDS.asked,
     clear: { taskID: 'task-1', asked: 'conversation', messageKey: 'action-1' },
@@ -82,6 +70,7 @@ test.each<Extract<WorkClear, { readonly clear: unknown }>>([
     clear: { runID: 'run-1', actions: [{ name: 'garden.dig', source: 'server' }] },
   },
   { kind: TASK_KINDS.transcriptErased, clear: { threadID: 'thread-1' } },
+  { kind: TASK_KINDS.modelTaken, clear: { model: null } },
 ])('it reads a well-formed $kind', (event) => {
   expect(parseWorkClear(event.kind, event.clear)).toStrictEqual(event);
 });
@@ -99,7 +88,6 @@ test('it drops a field it does not know at each level', () => {
     threadID: 'thread-1',
     limits: { turns: 5, dollars: null, stale: true },
     startedBy: null,
-    isCardHeld: false,
     stale: true,
   });
 
@@ -110,7 +98,6 @@ test('it drops a field it does not know at each level', () => {
       threadID: 'thread-1',
       limits: { turns: 5, dollars: null },
       startedBy: null,
-      isCardHeld: false,
     },
   });
 });
@@ -127,9 +114,10 @@ test.each([
     { isOngoing: false, definition: { ...buildMockDefinition(), onlyUses: undefined } },
     'definition.onlyUses',
   ],
+  ['tasks.created', { isOngoing: false, definition: buildMockDefinition() }, 'covered'],
   [
     'tasks.changed',
-    { fields: [], definition: { ...buildMockDefinition(), limits: { turns: 5, uses: {} } } },
+    { fields: [], definition: { ...buildMockDefinition(), limits: { turns: 5 } } },
     'definition.limits.dollars',
   ],
   ['tasks.undone', { changeID: 'event-1', isReopened: true }, 'threadID'],

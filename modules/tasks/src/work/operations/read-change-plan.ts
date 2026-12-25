@@ -10,7 +10,6 @@ import { collectChangedFields } from '../definition/collect-changed-fields.ts';
 import { parseAskedPlaces } from '../definition/parse-asked-places.ts';
 import { pickNextDefinition } from '../definition/pick-next-definition.ts';
 import { pickSettingEffects } from '../definition/pick-setting-effects.ts';
-import { readNamingRefusal } from '../definition/read-naming-refusal.ts';
 import { readSettingFacts } from '../definition/read-setting-facts.ts';
 import type { ChangedField } from '../definition/types.ts';
 import type { ChangeTaskInput } from '../inputs/change-task-input.ts';
@@ -100,24 +99,6 @@ export async function readChangePlan(
     ...settings,
   ];
 
-  const isLater = task.is_ongoing === 1 || next.definition.startsOn !== null;
-  const wasLater = task.is_ongoing === 1 || task.definition.startsOn !== null;
-
-  // Only a change of what it uses or reaches has to name it, so a task that came over as it was keeps
-  // going on.
-  const unnamed =
-    settings.some((one) => one === 'actions' || one === 'places') || isLater !== wasLater
-      ? await readNamingRefusal(tx, parts, {
-          definition: next.definition,
-          isOngoing: task.is_ongoing === 1,
-          tools: facts.tools,
-        })
-      : null;
-
-  if (unnamed !== null) {
-    return { kind: 'refused', refusal: unnamed };
-  }
-
   // The same trigger again sets a wait that broke.
   const isMended = input.when !== undefined && when !== null && task.wait_break !== null;
 
@@ -141,11 +122,11 @@ export async function readChangePlan(
   // A run whose model is gone takes the new one at once.
   const open = await readOpenRuns(tx, task.task_id);
 
-  const names = new Set(facts.models.map((one) => one.name));
+  const models = new Set(facts.models.map((one) => one.name));
 
   const isModelGone = open
     .map((run) => parseDefinition(run.definition).model)
-    .some((model) => model !== null && !names.has(model));
+    .some((model) => model !== null && !models.has(model));
 
   const isForNextStart = fields.some(
     (one) => one !== 'when' && one !== 'report' && !(one === 'model' && isModelGone),
@@ -161,7 +142,9 @@ export async function readChangePlan(
   const isWaitSet = when !== null && (isWhenChanged || isMended || isHeardAnew);
 
   if (isWaitSet) {
-    const issue = pickWaitIssue(pickActionNames(next.definition), when.on, facts.triggers);
+    const names = pickActionNames(next.definition);
+    const time = parts.options.time;
+    const issue = pickWaitIssue(names, when.on, { triggers: facts.triggers, time });
 
     if (issue !== null) {
       return invalid(['actions'], issue);
@@ -171,7 +154,7 @@ export async function readChangePlan(
       key: task.task_id,
       when,
       cause: action?.cause ?? [],
-      ...pickWaitOperations(pickActionNames(next.definition), facts.triggers),
+      ...pickWaitOperations(names, facts.triggers, time),
     });
 
     if (refused !== null) {
@@ -188,7 +171,7 @@ export async function readChangePlan(
     fields,
     isWaitSet,
     isBriefNew: before.brief !== words.brief,
-    effects: pickSettingEffects(task.definition, next.definition, facts.models),
+    effects: pickSettingEffects(task.definition, next.definition),
     accounts: facts.accounts,
   };
 }

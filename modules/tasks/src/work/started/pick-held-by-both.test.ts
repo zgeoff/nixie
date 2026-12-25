@@ -12,14 +12,14 @@ test('it holds only what the run began with and the task still has', () => {
     buildMockDefinition({
       actions: [dig, sow],
       places: ['host a.example', 'host b.example'],
-      skills: ['prune'],
+      skills: ['prune', 'graft'],
       accounts: [quay, pier],
       context: { persona: true, memory: true },
     }),
     buildMockDefinition({
       actions: [sow],
       places: ['host b.example', 'host c.example'],
-      skills: null,
+      skills: ['graft', 'water'],
       accounts: [quay],
       context: { persona: false, memory: true },
     }),
@@ -29,8 +29,20 @@ test('it holds only what the run began with and the task still has', () => {
   expect(held).toStrictEqual({
     actions: [sow],
     places: ['host b.example'],
-    skills: ['prune'],
+    skills: ['graft'],
     accounts: [quay],
     context: { persona: false, memory: true },
   });
+});
+
+test('it holds the list of one side when the other had every tool', () => {
+  const sow = { name: 'shed.sow', source: 'nixie' as const };
+
+  const held = pickHeldByBoth(
+    buildMockDefinition({ actions: null }),
+    buildMockDefinition({ actions: [sow] }),
+    () => [],
+  );
+
+  expect(held.actions).toStrictEqual([sow]);
 });

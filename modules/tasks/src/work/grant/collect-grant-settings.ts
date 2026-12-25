@@ -4,10 +4,10 @@ import { SETTING_LABELS } from '../definition/constants.ts';
 import type { TaskDefinition } from '../state/stored-definition.ts';
 import type { TaskAccount, TaskSetting } from '../types.ts';
 
-const FIELDS = ['turns', 'dollars', 'uses', 'skills', 'accounts'] as const;
+const FIELDS = ['turns', 'dollars', 'skills', 'accounts'] as const;
 
-// The limits, caps, skills and accounts that a card shows: those a task has, and those a change would
-// alter, each as it was and as it will be. before is null for a first card.
+// The limits, skills and accounts that a card shows: those a task has, and those a change would alter,
+// each as it was and as it will be. before is null for a first card.
 export function collectGrantSettings(
   before: TaskDefinition | null,
   after: TaskDefinition,
@@ -24,7 +24,7 @@ export function collectGrantSettings(
   });
 }
 
-// None for a limit that the task leaves to the default, and for caps and accounts that it has none of.
+// None for a limit that the task leaves to the default, and for skills and accounts that it has none of.
 function toLines(
   definition: TaskDefinition,
   field: (typeof FIELDS)[number],
@@ -33,12 +33,7 @@ function toLines(
   return match(field)
     .with('turns', () => toLine(definition.limits.turns))
     .with('dollars', () => toLine(definition.limits.dollars))
-    .with('uses', () =>
-      Object.entries(definition.limits.uses).map(
-        ([operation, most]) => `${operation}: ${String(most)}`,
-      ),
-    )
-    .with('skills', () => definition.skills ?? ['Every skill'])
+    .with('skills', () => definition.skills)
     .with('accounts', () => toAccountNames(definition.accounts, accounts))
     .exhaustive();
 }

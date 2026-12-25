@@ -607,7 +607,10 @@ test('it gives a task the rules it needs at once under your rule that names it, 
     const bodies = await ctx.readRuleBodies();
 
     expect(bodies).toContainEqual(
-      expect.objectContaining({ ruling: 'allow', effects: ['notebook.forget'] }),
+      expect.objectContaining({
+        ruling: 'allow',
+        effects: ['notebook.forget', 'memory.recall'],
+      }),
     );
   });
 
@@ -710,7 +713,7 @@ test.each<RulingRow>([
   },
   {
     operation: 'tasks.create',
-    effects: ['tasks.create', 'tasks.use-guarded-model'],
+    effects: ['tasks.create', 'tasks.give-own-note'],
     changesData: true,
     undoable: false,
     kind: 'ask',

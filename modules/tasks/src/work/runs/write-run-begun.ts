@@ -4,7 +4,7 @@ import invariant from 'tiny-invariant';
 import { pickCappedLimits } from '../../limits/pick-capped-limits.ts';
 import { readLimitSettings } from '../../settings/read-limit-settings.ts';
 import type { TaskLimits, TaskTool, TasksScope } from '../../types.ts';
-import { pickActionNames } from '../choice/pick-action-names.ts';
+import { pickGivenChoice } from '../choice/pick-given-choice.ts';
 import { pickGivenOperations } from '../choice/pick-given-operations.ts';
 import { pickHeldUses } from '../choice/pick-held-uses.ts';
 import { pickRunOperations } from '../choice/pick-run-operations.ts';
@@ -37,37 +37,39 @@ export async function writeRunBegun(
 
   const settings = await readLimitSettings(tx);
 
-  const asked = { turns: definition.limits.turns, dollars: definition.limits.dollars };
-  const limits = settings === null ? asked : pickCappedLimits(asked, settings);
+  const limits =
+    settings === null ? definition.limits : pickCappedLimits(definition.limits, settings);
 
   const allowed = await parts.work.readAllowed(tx.wired, threadID);
 
   invariant(allowed !== null, 'a run opens on a thread that nixie knows');
 
   const tools = readTaskTools(parts);
-  const actions = pickActionNames(definition);
-  const serverUses = pickServerUses(actions, tools);
+  const choice = pickGivenChoice(definition, parts.options.settingTools);
+  const serverUses = pickServerUses(choice.names, tools);
+
+  // A task without memory has no prompt part that reads it.
+  const contextOperations = (parts.options.listContextOperations?.() ?? []).filter(
+    (operation) => !choice.without.includes(operation),
+  );
 
   const operations = pickRunOperations(
     {
-      actions,
+      ...choice,
       isOngoing: task.is_ongoing === 1,
       kept: [
-        ...pickGivenOperations(tools, actions),
-        ...(parts.options.listContextOperations?.() ?? []),
+        ...pickGivenOperations(tools, choice),
+        ...contextOperations,
         ...serverUses.map((limit) => toBroughtReach(limit.type)),
       ],
     },
     [...allowed.operations, ...allowed.triggers],
   );
 
-  const maxActions = definition.limits.uses;
-
   await parts.work.begin(tx.wired, threadID, {
     run: on.run,
     operations,
     onlyUses: [...serverUses, ...pickHeldUses(parts, definition)],
-    ...(Object.keys(maxActions).length === 0 ? {} : { maxActions }),
   });
 
   return { limits, isLimitsDamaged: settings === null, tools };

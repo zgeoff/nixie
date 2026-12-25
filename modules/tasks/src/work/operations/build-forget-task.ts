@@ -4,7 +4,6 @@ import { z } from 'zod';
 import { CHANGES_TASKS, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { taskIDInput } from '../../inputs/task-id-input.ts';
 import type { TasksScope } from '../../types.ts';
-import { writeAskedEnded } from '../asks/write-asked-ended.ts';
 import { readTask } from '../state/read-task.ts';
 import type { TaskParts } from '../types.ts';
 import { writeTaskStopped } from '../write-task-stopped.ts';
@@ -57,7 +56,6 @@ export function buildForgetTask(
         .execute();
 
       if (task.state === 'open') {
-        await writeAskedEnded(tx, parts, task.task_id, 'forgotten');
         await writeTaskStopped(tx, parts, task, 'forgotten');
       }
 

@@ -124,7 +124,6 @@ export function buildNixieFeatures(
         return grant === null ? null : { ...grant, actorID: actors.assistant.id };
       },
     },
-    onTaskAnswered: (wired, answered) => assistant.recordGrantAnswer(wired, answered),
   });
 
   const requestCopies =
