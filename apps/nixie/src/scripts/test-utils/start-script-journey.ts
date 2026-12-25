@@ -182,7 +182,12 @@ export async function startScriptJourney(
         kind: 'write',
         body: { name: `${ruling} ${operation}`, ruling, effects: [operation] },
       }),
-    answer: async (choice: 'approve' | 'reject') => {
+
+    // Answers the oldest open question, with what the user changed on its card first.
+    answer: async (
+      choice: 'approve' | 'reject',
+      edits: readonly { readonly path: readonly string[]; readonly value: number }[] = [],
+    ) => {
       const [question] = await waitFor(async () => {
         const open = await listQuestions();
 
@@ -197,6 +202,7 @@ export async function startScriptJourney(
         questionID: question.id,
         choice,
         seenDescriptionVersion: question.description.version,
+        ...(edits.length === 0 ? {} : { edits }),
       });
     },
 

@@ -1,4 +1,4 @@
-import type { Harness, Outage, WriteUpdate } from '@heynixie/agent';
+import type { Harness, LoopOptions, Outage, WriteUpdate } from '@heynixie/agent';
 import type { BackupSource } from '@heynixie/backups';
 import type { FileStorage } from '@heynixie/files';
 import type {
@@ -14,7 +14,7 @@ import type {
 import type { LogExportPorts } from '@heynixie/log-export';
 import type { MemoryOptions } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
-import type { ModelsOptions } from '@heynixie/models';
+import type { ModelsOptions, RequestCopiesOptions } from '@heynixie/models';
 import type { Network } from '@heynixie/network';
 import type { GuestProxies, PersistentKind } from '@heynixie/sandboxes';
 import type { ScriptProcess } from '@heynixie/script-replay';
@@ -121,12 +121,15 @@ export interface NixieHostDeps {
   // listed needs.
   readonly fileStorage?: FileStorage;
 
-  // Where the sealed copies of model requests go, in a folder that no backup reads. Left out, nixie
-  // offers to keep none.
-  readonly requestCopyStorage?: FileStorage;
+  // The copies of model requests, whose sealed bytes go in a folder that no backup reads. Left out,
+  // nixie offers to keep none.
+  readonly requestCopies?: Omit<RequestCopiesOptions, 'scrubText'>;
 
   // What the network a start opens may reach. Left out, it reaches every public address and no other.
   readonly networkSettings?: NetworkSettings;
+
+  // Makes that network. Left out, it is the one that finds each address as the machine does.
+  readonly openNetwork?: (settings: NetworkSettings) => Network;
 
   // Each secret the start read from a mounted file, for the secrets service to scrub. Left out, the secrets service knows
   // only the secrets it keeps.
@@ -150,6 +153,12 @@ export interface NixiePlanOptions {
 
   // How long the conversation idles before the clock wakes it. Left out, the clock stays off.
   readonly wakeAfterMs?: number;
+
+  // What the settings change of how the agent's turns work.
+  readonly loop?: LoopOptions;
+
+  // How many days before a key's last one the assistant hears of it. 3 when left out.
+  readonly keyWarnDays?: number;
 
   // How much of memory each turn gets. Each one left out takes memory's own default.
   readonly memory?: NixieMemorySettings;

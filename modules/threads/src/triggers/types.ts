@@ -15,7 +15,7 @@ import type { z } from 'zod';
 import type { typeKey } from '../messages/type-key.ts';
 import type { OperationsFor } from '../runs/pick-allowed.ts';
 import type { ThreadsTables, WaitOwner } from '../schema/types.ts';
-import type { AnyMessageType, Delivered, Delivery, MessageType } from '../types.ts';
+import type { AnyMessageType, Delivered, Delivery, MessageType, ThreadsScope } from '../types.ts';
 import type { KnownTriggers, Waiter } from './collect-triggers.ts';
 import type { WaitGrant } from './pick-wait-triggers.ts';
 
@@ -468,6 +468,9 @@ export interface TriggerDeps {
 
   // Every trigger offered and every waiter, known once the service starts.
   readonly getKnown: () => KnownTriggers;
+
+  // The user's IANA zone.
+  readonly readZone: (tx: ReadTx<ThreadsScope>) => Promise<string>;
 
   // Runs the waiter's onFired and the delivery in a savepoint of their own, which a refused
   // delivery rolls back.

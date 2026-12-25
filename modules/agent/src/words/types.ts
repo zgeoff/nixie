@@ -1,4 +1,11 @@
-import type { Issue, JsonObject, ShortIDs, SubjectRef, WiredRead } from '@heynixie/kernel';
+import type {
+  ActionResult,
+  Issue,
+  JsonObject,
+  ShortIDs,
+  SubjectRef,
+  WiredRead,
+} from '@heynixie/kernel';
 import type { TriggerListing } from '@heynixie/threads';
 import type { bindShortIDs } from './bind-short-ids.ts';
 
@@ -67,6 +74,9 @@ export interface ShownOutput {
   // The texts that a model wrote. One that may be from outside too counts only as outside text.
   readonly modelTexts: readonly MarkedWords[];
 }
+
+// What the user changed on the card of a call.
+export type UserEdits = NonNullable<Extract<ActionResult, { readonly kind: 'done' }>['edits']>;
 
 // Turns IDs, times and files into what a model reads, and back, by the marks on a value's schema.
 export interface ModelWords {
