@@ -23,6 +23,9 @@ export interface FileImport {
 
   // Left out of files.list, for a working part of something else.
   readonly isListed?: false;
+
+  // Open to every thread, whenever it was made.
+  readonly isShared?: true;
   readonly atMs: number;
   readonly actorID: string;
 
@@ -69,6 +72,7 @@ export function buildFileImport(file: FileImport, newID: () => string): Imported
       bytes: file.content.byteLength,
       threadIDs: [...new Set(file.threadIDs)],
       ...(file.isListed === false ? { isListed: false } : {}),
+      ...(file.isShared === true ? { isShared: true } : {}),
     },
     content: {
       kind: 'present',

@@ -51,7 +51,7 @@ export function buildBlockPlace(
 
   return {
     description:
-      'Blocks a place that is on the list, at once, so nixie never reaches it, and returns its ID. Use it when {{ owner.name }} wants nothing more to do with a place. To block a place that is not on the list, use places_propose.',
+      "Blocks a place that is on the list, at once, so nixie never reaches it, and returns its ID. Use it when {{ owner.name }} wants nothing more to do with a place. To mark a place known, or to block one that is not on the list, use places_propose. A place that is blocked already is refused, and so is one of {{ owner.name }}'s own.",
     input: blockInput,
     output: placeOutput,
     refusal: placeRefusal,

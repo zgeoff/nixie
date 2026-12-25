@@ -114,3 +114,18 @@ test('it says that your page is closed while the assistant acts in a browser, an
     },
   ]);
 });
+
+test('it finds the blocked entry that covers a place when a more specific one is known', async () => {
+  const ctx = await startPlacesHost();
+
+  await ctx.mark('cdn.ads.example');
+  await ctx.block('ads.example');
+
+  const either = await ctx.readEntries({ covers: 'cdn.ads.example' });
+  const blocked = await ctx.readEntries({ covers: 'cdn.ads.example', level: 'blocked' });
+
+  expect({ either, blocked }).toStrictEqual({
+    either: ['known cdn.ads.example'],
+    blocked: ['blocked ads.example'],
+  });
+});

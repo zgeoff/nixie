@@ -904,17 +904,17 @@ test('it excepts the forget of a note from an allow that names no tool, and says
 
 test.each([
   [
-    'had its phone and image tools',
+    'had its phone and letter tools',
     [
       ['phone.forget', ['delete']],
-      ['image.forget', ['delete']],
+      ['letter.forget', ['delete']],
     ] as const,
-    'it allows nothing more in v2: notebook.forget: nixie asks before it erases a note, whatever v1 allowed; phone.forget: v2 has no such operation; image.forget: v2 has no such operation',
+    'it allows nothing more in v2: notebook.forget: nixie asks before it erases a note, whatever v1 allowed; phone.forget: v2 has no such operation; letter.forget: v2 has no such operation',
   ],
   [
-    'had no phone or image tools',
+    'had no phone or letter tools',
     [],
-    "it allows nothing more in v2: notebook.forget: nixie asks before it erases a note, whatever v1 allowed; phone.forget: the import doesn't know which coarse effects v1 gave it; image.forget: the import doesn't know which coarse effects v1 gave it",
+    "it allows nothing more in v2: notebook.forget: nixie asks before it erases a note, whatever v1 allowed; phone.forget: the import doesn't know which coarse effects v1 gave it; letter.forget: the import doesn't know which coarse effects v1 gave it",
   ],
 ])(
   "it leaves out v1's starter allow on erasing notes when v1 %s, and names the forget of a note",
@@ -923,7 +923,7 @@ test.each([
       {
         id: 'allow-personal-erasure',
         outcome: 'allow',
-        tools: ['notebook.forget', 'phone.forget', 'image.forget'],
+        tools: ['notebook.forget', 'phone.forget', 'letter.forget'],
         effects: ['delete'],
       },
     ]);
