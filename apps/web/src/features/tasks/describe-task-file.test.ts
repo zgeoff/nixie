@@ -13,10 +13,10 @@ test.each([
     'tasks/task-1/run-4',
     { label: 'From the task “Seed order”', to: '/tasks/task-1?thread=tasks%2Ftask-1%2Frun-4' },
   ],
-  ['tasks/task-2', { label: 'From a task that was since forgotten' }],
+  ['tasks/task-2', { label: 'From a task that was since forgotten', to: '/tasks/task-2' }],
   ['conversation', null],
   [null, null],
-])('it names the task whose thread is %s', async (threadID, origin) => {
+])('it names the task whose thread is %s, and links to its page', async (threadID, origin) => {
   const stub = buildStubNixie({
     'tasks.list': {
       otherWork: [],

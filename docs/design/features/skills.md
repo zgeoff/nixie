@@ -131,7 +131,7 @@ agent.create({
 // the sources has ended, so each ask takes a read of its own
 host.readPorts((wired) => skilling.catalog(wired, query, signal));
 createTasks({ pickSkills: skilling.pickNamed, … });
-code({ readSkill: skilling.readFolder, … }); // NEW
+code({ readSkill: skilling.readFolder, … });
 
 // Who may call what
 'skills.read': ['you', 'conversation', 'tasks'],
@@ -347,11 +347,12 @@ assistant's.
 
 ## How it's built
 
-Built: every operation, the layers, the checks, the list, the gate, the switches, the page and the
-line in the conversation. The import from v1 works like this:
+The built parts are every operation, the layers, the checks, the list, the gate, the switches, the
+page, the line in the conversation and the files of a skill in a code run. The import from v1 works
+like this:
 
 - It brings every skill of yours, and switches off one that v1's list for the conversation doesn't
-  name, so a task that names it keeps it.
+  name.
 - When a skill of the assistant's has the same name as one of yours, yours comes in as a separate
   record beside it.
 - It gives the tools that a skill covers their v2 names, and reports each one that v2 doesn't have.
@@ -362,11 +363,8 @@ line in the conversation. The import from v1 works like this:
   write too. It names `skills.restore` beside a retirement, because v1's rule on one covers bringing
   a skill back.
 
-The steps left:
-
-1. Give a code run the files of a skill, once code calls `readFolder`.
-2. Add `included`, and opening an included skill by its `name` with `skills.open`, with the first
-   feature that brings a skill, which is [wall screens](wall-screens.md).
+One step is left. Add `included`, and opening an included skill by its `name` with `skills.open`,
+with the first feature that brings a skill, which is [wall screens](wall-screens.md).
 
 These v1 tests on `main` hold the behaviour that v2 carries over:
 

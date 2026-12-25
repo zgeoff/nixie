@@ -12,7 +12,7 @@ function setupTest() {
     menu: buildMenuSurface({
       operation: 'notebook.find',
       toolName: 'notebook_find',
-      input: { text: 'marrow' },
+      input: { query: 'marrow' },
     }),
     regular: createToolSurface(),
 
@@ -45,7 +45,7 @@ test('it gives the assistant the regular tools alone, with nothing of execute', 
     [
       {
         toolUses: [
-          { name: 'notebook_find', input: { text: 'marrow' } },
+          { name: 'notebook_find', input: { query: 'marrow' } },
           { name: 'execute', input: { code: 'return 1' } },
         ],
       },
@@ -66,7 +66,7 @@ test('it gives the assistant the regular tools alone, with nothing of execute', 
   }).toStrictEqual({
     hasRegular: true,
     scripting: [],
-    results: ['[]', 'You have no tool named execute.'],
+    results: [expect.stringContaining('"notes":[]'), 'You have no tool named execute.'],
   });
 });
 
@@ -77,8 +77,8 @@ test('it gives the assistant execute alone', async () => {
     [
       {
         toolUses: [
-          { name: 'notebook_find', input: { text: 'marrow' } },
-          { name: 'execute', input: { code: "return nixie.notebook.find({ text: 'marrow' })" } },
+          { name: 'notebook_find', input: { query: 'marrow' } },
+          { name: 'execute', input: { code: "return nixie.notebook.find({ query: 'marrow' })" } },
         ],
       },
       { text: 'No marrows.' },
@@ -112,8 +112,8 @@ test('it gives the assistant both, and neither shows a tool of the other', async
     [
       {
         toolUses: [
-          { name: 'notebook_find', input: { text: 'marrow' } },
-          { name: 'execute', input: { code: "return nixie.notebook.find({ text: 'marrow' })" } },
+          { name: 'notebook_find', input: { query: 'marrow' } },
+          { name: 'execute', input: { code: "return nixie.notebook.find({ query: 'marrow' })" } },
           { name: 'execute', input: { code: "return nixie.scripts.run({ code: 'return 1' })" } },
         ],
       },
@@ -135,7 +135,7 @@ test('it gives the assistant both, and neither shows a tool of the other', async
     refused,
   }).toStrictEqual({
     scripting: ['execute', 'execute_result', 'execute_stop'],
-    found: '[]',
+    found: expect.stringContaining('"notes":[]'),
     ran: expect.stringContaining('"operation":"notebook.find","became":"done"'),
     refused: expect.stringContaining("nixie.scripts.run on line 1, which nixie doesn't have"),
   });
@@ -172,7 +172,7 @@ test('it gives a task that may run scripts all three tools of execute', async ()
         { name: 'execute', input: { code: 'return 1 + 1' } },
         { name: 'execute_result', input: { scriptID: 'scr_none' } },
         { name: 'execute_stop', input: { scriptID: 'scr_none' } },
-        { name: 'notebook_find', input: { text: 'marrow' } },
+        { name: 'notebook_find', input: { query: 'marrow' } },
       ],
     },
     { text: 'Two.' },
@@ -221,7 +221,7 @@ test('it takes a third surface beside the two, and changes neither', async () =>
     hasRegular: true,
     others: ['execute', 'execute_result', 'execute_stop', 'menu_pick'],
     isExecuteShown: false,
-    results: ['[]'],
+    results: [expect.stringContaining('"notes":[]')],
   });
 });
 

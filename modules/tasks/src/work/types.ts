@@ -1,4 +1,4 @@
-import type { ModelThreads } from '@heynixie/agent';
+import type { ModelThreads, SummaryTarget } from '@heynixie/agent';
 import type {
   ActionOrigin,
   Actor,
@@ -195,10 +195,6 @@ export interface PassedStart {
   readonly reason: string | null;
 }
 
-export interface SummaryTarget {
-  readonly words: number;
-}
-
 interface PassedQuery {
   readonly waitID: string;
   readonly sinceMs: number;
@@ -240,18 +236,18 @@ export interface CreateTasksOptions {
   // The times of one wait that came late or went by. Left out, no trigger tells of any.
   readonly readPassed?: WiredReadPort<[query: PassedQuery], readonly PassedStart[]>;
 
-  // The words that ask for a summary of about so many words. Left out, the agent's own.
-  readonly renderCompaction?: (
-    wired: WiredRead,
-    task: WorkFrame,
-    summary: SummaryTarget,
-  ) => Promise<string>;
-
   // Work beside tasks that the list of tasks shows. Left out, there is none.
   readonly otherWork?: readonly OtherWork[];
 
   // Renders a task's system prompt as each step begins.
   readonly renderSystem: (wired: WiredRead, task: WorkFrame) => Promise<string>;
+
+  // The words that ask a task's model for a summary. Left out, the agent's own.
+  readonly renderCompaction?: (
+    wired: WiredRead,
+    threadID: string,
+    summary: SummaryTarget,
+  ) => Promise<string>;
 
   // The operations a task's context sources run, such as the one that reads memory. A task keeps them
   // whatever it was given. It is asked as a run opens, so the distribution may list them later.

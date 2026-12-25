@@ -72,10 +72,10 @@
       ]
     },
     {
-      "what": "v1's code_run and file_send name skills, images in a result, and the image, computer and mail tools. v2's code_run takes no skill yet, and v2 has none of those tools. For good, v2's files_send also tells a task to name the file in its report",
+      "what": "v1's code_run and file_send name the image, computer and mail tools, and v2 has none of those tools. Both name skills and images in a result, each in its own words. For good, v2's files_send also tells a task to name the file in its report",
       "why": {
         "kind": "feature",
-        "feature": "skills, images, the computer and mail, until their ports"
+        "feature": "images, the computer and mail, until their ports"
       },
       "parts": [
         {
@@ -96,14 +96,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool code_run",
-          "digest": "c295b98bd56a",
+          "digest": "eb60db2e59c5",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool files_send",
-          "digest": "abc32c590464",
+          "digest": "034aacf9ba31",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -217,10 +217,10 @@
       ]
     },
     {
-      "what": "v1 offers prompt_read and the forget tools, which v2 lacks",
+      "what": "v1 offers the forget tools, which v2 lacks",
       "why": {
         "kind": "feature",
-        "feature": "reading its own prompt and forgetting a message, until their ports"
+        "feature": "forgetting a message, until its port"
       },
       "parts": [
         {
@@ -228,13 +228,6 @@
           "thread": "conversation",
           "part": "the tool forget_message",
           "digest": "604c505bdfab",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool prompt_read",
-          "digest": "713dcffb9440",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -249,6 +242,43 @@
           "thread": "conversation",
           "part": "the tool forget_retry",
           "digest": "ca6051d42e36",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
+      "what": "v2 offers instructions_read, instructions_list and instructions_edit, where v1 offers prompt_read alone here, because it edits a prompt only with a repository to open a pull request on",
+      "why": {
+        "kind": "choice",
+        "choice": "A card takes the place of the pull request, so the assistant can always suggest a change"
+      },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool prompt_read",
+          "digest": "713dcffb9440",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool instructions_edit",
+          "digest": "3d1c85a0e34f",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool instructions_list",
+          "digest": "2c9649faab9f",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool instructions_read",
+          "digest": "37e7d09411df",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -491,10 +521,10 @@
       ]
     },
     {
-      "what": "v1 and v2 name and describe the notebook tools differently, and v2 lacks some of them",
+      "what": "v1 and v2 name and describe the notebook tools differently. v2 also has notebook_list, which v1 lacks, and calls three tools by other names: notebook_list_broken_links for notebook.check, notebook_versions for notebook.read_history, and notebook_restore for notebook.unretire",
       "why": {
-        "kind": "feature",
-        "feature": "the notebook, until its port"
+        "kind": "choice",
+        "choice": "The design of the notebook names each tool after its operation"
       },
       "parts": [
         {
@@ -591,64 +621,99 @@
         {
           "side": "v2",
           "thread": "conversation",
-          "part": "the tool notebook_write",
-          "digest": "c4b4d603766d",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
           "part": "the tool notebook_edit",
-          "digest": "f88bdfc67e6c",
+          "digest": "1ae0ef6e2c8f",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
-          "part": "the tool notebook_read",
-          "digest": "6055b1e1eba4",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool notebook_versions",
-          "digest": "ef7dc836073d",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool notebook_list",
-          "digest": "e67031b6b092",
+          "part": "the tool notebook_edit_checklist",
+          "digest": "56dc2aaea73e",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool notebook_find",
-          "digest": "cbc7124f55f3",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool notebook_link",
-          "digest": "2a269e44fba5",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "the tool notebook_retire",
-          "digest": "2993085dd1a4",
+          "digest": "1c2bc2273f93",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool notebook_forget",
-          "digest": "9977d35e4b72",
+          "digest": "46daa4382845",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool notebook_link",
+          "digest": "2c3eabc3f1e6",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool notebook_list",
+          "digest": "7e71034b552d",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool notebook_list_broken_links",
+          "digest": "c84a8cab2c20",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool notebook_read",
+          "digest": "4f02b7ad31d7",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool notebook_restore",
+          "digest": "55c48dbb9743",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool notebook_retire",
+          "digest": "9aa6e6f7a9b1",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool notebook_unlink",
+          "digest": "36d2ee1269fc",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool notebook_versions",
+          "digest": "0783a4177b9d",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool notebook_walk",
+          "digest": "5b87eb342856",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool notebook_write",
+          "digest": "ad65d851b4e0",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -960,7 +1025,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "dd8f314adb31",
+          "digest": "d1a417c1007f",
           "steps": [5]
         },
         {
@@ -1102,64 +1167,99 @@
         {
           "side": "v2",
           "thread": "task",
-          "part": "the tool notebook_write",
-          "digest": "c4b4d603766d",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
           "part": "the tool notebook_edit",
-          "digest": "f88bdfc67e6c",
+          "digest": "1ae0ef6e2c8f",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
-          "part": "the tool notebook_read",
-          "digest": "6055b1e1eba4",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool notebook_versions",
-          "digest": "ef7dc836073d",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool notebook_list",
-          "digest": "e67031b6b092",
+          "part": "the tool notebook_edit_checklist",
+          "digest": "56dc2aaea73e",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool notebook_find",
-          "digest": "cbc7124f55f3",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool notebook_link",
-          "digest": "2a269e44fba5",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool notebook_retire",
-          "digest": "2993085dd1a4",
+          "digest": "1c2bc2273f93",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool notebook_forget",
-          "digest": "9977d35e4b72",
+          "digest": "46daa4382845",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_link",
+          "digest": "2c3eabc3f1e6",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_list",
+          "digest": "7e71034b552d",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_list_broken_links",
+          "digest": "c84a8cab2c20",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_read",
+          "digest": "4f02b7ad31d7",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_restore",
+          "digest": "55c48dbb9743",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_retire",
+          "digest": "9aa6e6f7a9b1",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_unlink",
+          "digest": "36d2ee1269fc",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_versions",
+          "digest": "0783a4177b9d",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_walk",
+          "digest": "5b87eb342856",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_write",
+          "digest": "ad65d851b4e0",
           "steps": [6]
         },
         {
@@ -1257,14 +1357,14 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool code_run",
-          "digest": "c295b98bd56a",
+          "digest": "eb60db2e59c5",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool files_send",
-          "digest": "abc32c590464",
+          "digest": "034aacf9ba31",
           "steps": [6]
         },
         {
@@ -1687,7 +1787,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "dbaa2a8f07c7",
+          "digest": "4314ea720043",
           "steps": [6]
         },
         {

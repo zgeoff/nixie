@@ -47,7 +47,11 @@ type PlanSettings = Pick<
   | 'keyWarnDays'
   | 'taskRunners'
   | 'messagingHopLimit'
+  | 'maxNotes'
+  | 'noteChars'
   | 'remindersMinGapMinutes'
+  | 'displayCurrency'
+  | 'ratesURL'
 >;
 
 export interface NixieSettings extends PlanSettings {
@@ -158,10 +162,15 @@ export function pickNixieSettings(
   }
 
   const ownerName = settings.NIXIE_OWNER_NAME;
+  const passkeyWindowMinutes = settings.NIXIE_PASSKEY_WINDOW_MINUTES;
   const keyWarnDays = settings.NIXIE_KEY_WARN_DAYS;
   const taskRunners = settings.NIXIE_TASKS_RUNNERS;
   const messagingHopLimit = settings.NIXIE_TASKS_MESSAGING_HOP_LIMIT;
+  const maxNotes = settings.NIXIE_NOTEBOOK_MAX_NOTES;
+  const noteChars = settings.NIXIE_NOTEBOOK_NOTE_CHARS;
   const remindersMinGapMinutes = settings.NIXIE_REMINDERS_MIN_GAP_MINUTES;
+  const displayCurrency = settings.NIXIE_DISPLAY_CURRENCY;
+  const ratesURL = settings.NIXIE_RATES_URL;
   const filesDir = settings.NIXIE_FILES_DIR ?? null;
 
   return {
@@ -178,6 +187,7 @@ export function pickNixieSettings(
       backup: pickBackupSettings(settings),
       ...pickRequestCopies(settings),
       network: pickNetworkSettings(settings),
+      ...(passkeyWindowMinutes === undefined ? {} : { passkeyWindowMinutes }),
       ruleSettings: pickRuleSettings(settings),
       ...(Object.keys(loop.loop).length === 0 ? {} : { loop: loop.loop }),
       ...(keyWarnDays === undefined ? {} : { keyWarnDays }),
@@ -185,7 +195,11 @@ export function pickNixieSettings(
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),
       ...(taskRunners === undefined ? {} : { taskRunners }),
       ...(messagingHopLimit === undefined ? {} : { messagingHopLimit }),
+      ...(maxNotes === undefined ? {} : { maxNotes }),
+      ...(noteChars === undefined ? {} : { noteChars }),
       ...(remindersMinGapMinutes === undefined ? {} : { remindersMinGapMinutes }),
+      ...(displayCurrency === undefined ? {} : { displayCurrency }),
+      ...(ratesURL === undefined ? {} : { ratesURL }),
     },
   };
 }

@@ -51,19 +51,22 @@ export function MessageItem(props: MessageItemProps): ReactNode {
         .with({ state: 'present' }, (present) => {
           const FileView = fileView;
 
+          const words = isYours ? (
+            <span className={ownerText}>{present.text}</span>
+          ) : (
+            <ReplyText
+              text={
+                present.author.kind === 'sender' ? formatOutsideText(present.text) : present.text
+              }
+            />
+          );
+
+          // the words of a file that nixie sent are its caption, which goes under it
+          const isCaption = !isYours && (present.files ?? []).length > 0;
+
           return (
             <>
-              {isYours ? (
-                <span className={ownerText}>{present.text}</span>
-              ) : (
-                <ReplyText
-                  text={
-                    present.author.kind === 'sender'
-                      ? formatOutsideText(present.text)
-                      : present.text
-                  }
-                />
-              )}
+              {isCaption ? null : words}
               <MessageForgetControl
                 messageID={present.messageID}
                 onForgotten={(mayLeaveQuotes) => {
@@ -81,6 +84,7 @@ export function MessageItem(props: MessageItemProps): ReactNode {
                   <FileView file={file} key={file} />
                 ),
               )}
+              {isCaption ? words : null}
             </>
           );
         })

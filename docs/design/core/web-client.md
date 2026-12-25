@@ -80,10 +80,11 @@ interface WebModule<Feature extends string> {
 
   // What this module can say of where a file came from. The page asks every module, and shows each
   // line. So one names the task whose thread the file is in, and another says that a code run sent it.
+  // forgetNote says what a forget of the file takes with it, which the page shows before you press.
   describeFile?: (
     file: ListedFile,
     read: ReadAct,
-  ) => Promise<{ label: string; to?: string } | null>;
+  ) => Promise<{ label: string; to?: string; forgetNote?: string } | null>;
 
   // A mark on files that this module knows, such as "Sent to you", by the file's ID. The files page
   // asks once for each page of its list.
@@ -263,8 +264,9 @@ type UnsentState =
 - The web client is a package, and a distribution's web entry may import it. The contract package
   names no operation of any feature: its `Operations` interface is empty until a distribution, or
   the verify tool, fills it.
-- The questions, activity and lock pages belong to the system half, so a new feature shows up in
-  them with no page of its own.
+- The questions and activity pages belong to the system half, so a new feature shows up in them with
+  no page of its own. The devices module owns the page of browsers, and the page of passkeys with
+  the automatic lock.
 - A module's page that the session can't use never shows, and its address says so.
 - An open card closes when another device answers it.
 - A module that throws while it draws leaves the rest of the page working.
@@ -423,13 +425,11 @@ The vault's module does all of this. The system half of the client knows nothing
 
 - **`AfterForget`.** It is to be an optional part of a module: one line under a forget that is done.
   [Backups](../features/backups.md) needs it.
-- **A feature that uses `Notice`, `Thumbnail` or the microphone.** [Backups](../features/backups.md)
-  needs the first, [files](../features/files.md) and [images](../features/images.md) the second, and
-  [calls](../features/calls.md), [voice](../features/voice.md) and
-  [wall screens](../features/wall-screens.md) the third.
+- **A feature that uses `Notice` or the microphone.** [Backups](../features/backups.md) needs the
+  first, and [calls](../features/calls.md), [voice](../features/voice.md) and
+  [wall screens](../features/wall-screens.md) the second.
 - **The `forget` of an action.** The page takes a described `forget` only from the owner of the
   subject or of `madeWith`. So for an action it runs `kernel.forget`, whatever a module describes.
-- **`markFiles`.** [Files](../features/files.md) and [images](../features/images.md) need it.
 - **A message that waits in a pause.** The conversation answers you while nixie is paused, and is to
   wait until you resume.
 - **Notes in a task's timeline.** Only the conversation draws what `useTimelineNotes` gives.

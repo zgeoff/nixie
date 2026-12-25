@@ -206,7 +206,7 @@ const tasked = createTasks({
   accounts: { types, list },
   readPassed: telling.readPassed, // time's: the times that went by
   toToolName, // the tool that runs an operation, for tasks.questions
-  renderCompaction, // NEW, from instructions: the words that ask for a summary
+  renderCompaction, // from instructions: the words that ask for a summary
   otherWork: [{ label: 'Coding sessions', read: coding.readWork }], // NEW, from coding. Other work that the list shows
   wakeLimit: settings.tasks_messaging_hop_limit, // v1's setting, 20 by default
   slots: settings.tasks_runners, // v1's setting, 3 by default. How many tasks work at once
@@ -724,11 +724,10 @@ The tasks package and its pages are built. What is left waits for another featur
 
 1. Refuse a task's write to a fact about the assistant itself in [Memory](memory.md), through
    `readOwnNotesGrant`. Memory takes no such port today, so only your rules judge that write.
-2. Pass `renderCompaction` once [instructions](instructions.md) can render the words.
-3. Pass `accounts` with the first feature that has some, and let the
+2. Pass `accounts` with the first feature that has some, and let the
    [import from v1](import-from-v1.md) carry a task's accounts.
-4. Pass `otherWork` with [coding](coding.md).
-5. Let [calls](calls.md) create a task.
+3. Pass `otherWork` with [coding](coding.md).
+4. Let [calls](calls.md) create a task.
 
 These v1 tests on `main` hold behaviour to carry over:
 

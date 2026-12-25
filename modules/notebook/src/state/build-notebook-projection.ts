@@ -1,192 +1,132 @@
 import type { EventEnvelope, Projection } from '@heynixie/kernel';
 import type { Transaction } from 'kysely';
-import { sql } from 'kysely';
 import { match } from 'ts-pattern';
 import {
   EDITED_KIND,
   LINKED_KIND,
-  NOTE_SUBJECT_TYPE,
+  NOTE_READ_KIND,
+  PRIVATE_OPENED_KIND,
   RETIRED_KIND,
+  UNLINKED_KIND,
   WRITTEN_KIND,
 } from '../constants.ts';
-import type { NotebookKit, NotebookTables } from '../types.ts';
-import { collectCopiedFrom } from './collect-copied-from.ts';
-import { parseLinkedPayload } from './parse-linked-payload.ts';
-import { parseNoteContent } from './parse-note-content.ts';
+import { parseNoteContent } from '../notes/parse-note-content.ts';
+import type { NotebookOwnTables, NotebookTables } from '../types.ts';
+import { parseLinkClear } from './parse-link-clear.ts';
+import type { LinkClear } from './parse-link-clear.ts';
 
 // Reads only the event and the notebook's own tables, never the clock, so a rebuild gives the same
-// rows. Privacy comes from the sealed content as each version is applied, and a forget drops it,
-// so a forgotten note keeps no record of whether it was private.
-export function buildNotebookProjection(kit: NotebookKit): Projection<NotebookTables> {
-  return kit.projection({
+// rows. Whether a note is private and when it retires come from the sealed content of its current
+// version.
+export function buildNotebookProjection(): Projection<NotebookTables> {
+  return {
     name: 'notes',
-    version: 2,
-    kinds: [WRITTEN_KIND, EDITED_KIND, RETIRED_KIND, LINKED_KIND],
+    version: 3,
+    kinds: [
+      WRITTEN_KIND,
+      EDITED_KIND,
+      RETIRED_KIND,
+      LINKED_KIND,
+      UNLINKED_KIND,
+      NOTE_READ_KIND,
+      PRIVATE_OPENED_KIND,
+    ],
     reset: async (db) => {
-      await db.deleteFrom('notebook_notes').execute();
-      await db.deleteFrom('notebook_version_privacy').execute();
-      await db.deleteFrom('notebook_links').execute();
-      await db.deleteFrom('notebook_note_events').execute();
-      await db.deleteFrom('notebook_copies').execute();
+      await toOwnTables(db).deleteFrom('notebook_notes').execute();
+      await toOwnTables(db).deleteFrom('notebook_links').execute();
     },
-    apply: async (db, event) => {
-      await writeEventOwnership(db, event);
-
-      await match(event.kind)
-        .with(WRITTEN_KIND, EDITED_KIND, (kind) =>
-          writeVersion(db, event, parseNoteContent(kind, event.data).isPrivate),
-        )
-        .with(RETIRED_KIND, () => writeRetired(db, event))
-        .with(LINKED_KIND, () => writeLink(db, event))
-        .otherwise(() => Promise.resolve());
-    },
-    forget: (db, event) => forgetEvent(db, event),
-  });
+    apply: (db, event) => applyEvent(toOwnTables(db), event),
+    forget: (db, envelope) => forgetEvent(toOwnTables(db), envelope),
+  };
 }
 
-// Records which note an event belongs to, and the history events it was copied from, so a link to
-// one of the note's events, or to a record copied into it, resolves to the note. Forget writes the
-// same rows from the envelope, so a rebuild and the live path agree.
-type Db = Transaction<NotebookTables>;
+type Db = Transaction<NotebookOwnTables>;
 
-async function writeEventOwnership(db: Db, event: EventEnvelope): Promise<void> {
-  await db
-    .insertInto('notebook_note_events')
-    .values({ event_id: event.eventID, note_id: event.subject.id })
-    .onConflict((conflict) => conflict.doNothing())
-    .execute();
-
-  for (const source of collectCopiedFrom(event)) {
-    await db
-      .insertInto('notebook_copies')
-      .values({ event_id: event.eventID, note_id: event.subject.id, copied_from: source })
-      .onConflict((conflict) => conflict.doNothing())
-      .execute();
-  }
-}
-
-async function writeVersion(db: Db, event: EventEnvelope, isPrivate: boolean): Promise<void> {
-  const flag = isPrivate ? 1 : 0;
-
-  await db
-    .insertInto('notebook_notes')
-    .values({
-      note_id: event.subject.id,
-      state: 'active',
-      is_private: flag,
-      created_at_ms: event.atMs,
-      edited_at_ms: event.atMs,
-      retired_at_ms: null,
-      forgotten_at_ms: null,
-    })
-    .onConflict((conflict) =>
-      conflict.column('note_id').doUpdateSet({ is_private: flag, edited_at_ms: event.atMs }),
-    )
-    .execute();
-
-  await db
-    .insertInto('notebook_version_privacy')
-    .values({
-      event_id: event.eventID,
-      note_id: event.subject.id,
-      is_private: flag,
-      copied_from: collectCopiedFrom(event).at(0) ?? null,
-    })
-    .execute();
-}
-
-async function writeRetired(db: Db, event: EventEnvelope): Promise<void> {
-  await db
-    .updateTable('notebook_notes')
-    .set({ state: 'retired', retired_at_ms: event.atMs })
-    .where('note_id', '=', event.subject.id)
-    .where('state', '=', 'active')
-    .execute();
+function toOwnTables(db: Transaction<NotebookTables>): Db {
+  return db;
 }
 
 type ProjectedEvent = Parameters<Projection<NotebookTables>['apply']>[1];
 
+function applyEvent(db: Db, event: ProjectedEvent): Promise<void> {
+  const noteID = event.subject.id;
+
+  return match(event.kind)
+    .with(WRITTEN_KIND, EDITED_KIND, () => writeVersion(db, event))
+    .with(RETIRED_KIND, () => writeNoteTime(db, noteID, { retire_at_ms: null }))
+    .with(NOTE_READ_KIND, () => writeNoteTime(db, noteID, { read_at_ms: event.atMs }))
+    .with(PRIVATE_OPENED_KIND, () => writeNoteTime(db, noteID, { opened_at_ms: event.atMs }))
+    .with(LINKED_KIND, () => writeLink(db, event))
+    .with(UNLINKED_KIND, () => removeLink(db, noteID, parseLinkClear(event.kind, event.clear)))
+    .otherwise(() => Promise.resolve());
+}
+
+async function writeVersion(db: Db, event: ProjectedEvent): Promise<void> {
+  const content = parseNoteContent(event.kind, event.data);
+
+  const fields = {
+    edited_at_ms: event.atMs,
+    is_private: content.isPrivate ? 1 : 0,
+    retire_at_ms: content.retire?.atMs ?? null,
+  };
+
+  await db
+    .insertInto('notebook_notes')
+    .values({ note_id: event.subject.id, ...fields, opened_at_ms: null, read_at_ms: null })
+    .onConflict((conflict) => conflict.column('note_id').doUpdateSet(fields))
+    .execute();
+}
+
+type NoteTime =
+  | { readonly retire_at_ms: null }
+  | { readonly read_at_ms: number }
+  | { readonly opened_at_ms: number };
+
+async function writeNoteTime(db: Db, noteID: string, time: NoteTime): Promise<void> {
+  await db.updateTable('notebook_notes').set(time).where('note_id', '=', noteID).execute();
+}
+
+// A second link between the same ends with the same type takes the place of the first.
 async function writeLink(db: Db, event: ProjectedEvent): Promise<void> {
-  const linked = parseLinkedPayload(event.data);
+  const link = parseLinkClear(event.kind, event.clear);
+
+  await removeLink(db, event.subject.id, link);
 
   await db
     .insertInto('notebook_links')
     .values({
-      link_id: event.eventID,
-      from_note_id: event.subject.id,
-      target_kind: linked.to.kind,
-      target_id: linked.to.kind === 'note' ? linked.to.noteID : linked.to.eventID,
-      type: linked.type,
-      at_ms: event.atMs,
-      copied_from: collectCopiedFrom(event).at(0) ?? null,
-      target_note_id: findTargetNote(event),
-    })
-    .execute();
-}
-
-// The note a link points at, or the note that owns the event it cites; null for an event outside
-// the notebook.
-function findTargetNote(event: EventEnvelope): string | null {
-  const reference = event.references.find(
-    (candidate) => candidate.role === 'copies' && candidate.target.type === NOTE_SUBJECT_TYPE,
-  );
-
-  return reference?.target.id ?? null;
-}
-
-// An erased version leaves a forgotten stub built from the envelope alone, so a rebuild and the live
-// path agree. An erased link goes. Only a whole-note forget erases a retirement, and the stub
-// already drops it.
-async function forgetEvent(db: Db, event: EventEnvelope): Promise<void> {
-  if (event.subject.type !== NOTE_SUBJECT_TYPE) {
-    return;
-  }
-
-  await writeEventOwnership(db, event);
-
-  if (event.kind === LINKED_KIND) {
-    await db.deleteFrom('notebook_links').where('link_id', '=', event.eventID).execute();
-
-    return;
-  }
-
-  if (event.kind !== WRITTEN_KIND && event.kind !== EDITED_KIND) {
-    return;
-  }
-
-  const forgottenAtMs = event.payload.kind === 'erased' ? event.payload.erasedAtMs : null;
-
-  await db
-    .insertInto('notebook_notes')
-    .values({
-      note_id: event.subject.id,
-      state: 'forgotten',
-      is_private: 0,
-      created_at_ms: event.atMs,
-      edited_at_ms: event.atMs,
-      retired_at_ms: null,
-      forgotten_at_ms: forgottenAtMs,
-    })
-    .onConflict((conflict) =>
-      conflict.column('note_id').doUpdateSet((update) => ({
-        state: 'forgotten',
-        is_private: 0,
-        retired_at_ms: null,
-        forgotten_at_ms: update.ref('excluded.forgotten_at_ms'),
-        created_at_ms: sql`min(notebook_notes.created_at_ms, ${event.atMs})`,
-        edited_at_ms: sql`max(notebook_notes.edited_at_ms, ${event.atMs})`,
-      })),
-    )
-    .execute();
-
-  await db
-    .insertInto('notebook_version_privacy')
-    .values({
       event_id: event.eventID,
-      note_id: event.subject.id,
-      is_private: 0,
-      copied_from: collectCopiedFrom(event).at(0) ?? null,
+      from_id: event.subject.id,
+      item: link.item,
+      to_type: link.to.type,
+      to_id: link.to.id,
+      type: link.type,
+      at_ms: event.atMs,
     })
-    .onConflict((conflict) => conflict.column('event_id').doUpdateSet({ is_private: 0 }))
     .execute();
+}
+
+async function removeLink(db: Db, fromID: string, link: LinkClear): Promise<void> {
+  const operator = link.item === null ? 'is' : '=';
+
+  await db
+    .deleteFrom('notebook_links')
+    .where('from_id', '=', fromID)
+    .where('item', operator, link.item)
+    .where('to_type', '=', link.to.type)
+    .where('to_id', '=', link.to.id)
+    .where('type', '=', link.type)
+    .execute();
+}
+
+// A forget erases every event of the note, so its row and its own links go. A link from another note
+// stays and reads as gone.
+async function forgetEvent(db: Db, envelope: EventEnvelope): Promise<void> {
+  if (envelope.kind === WRITTEN_KIND || envelope.kind === EDITED_KIND) {
+    await db.deleteFrom('notebook_notes').where('note_id', '=', envelope.subject.id).execute();
+  }
+
+  if (envelope.kind === LINKED_KIND) {
+    await db.deleteFrom('notebook_links').where('event_id', '=', envelope.eventID).execute();
+  }
 }

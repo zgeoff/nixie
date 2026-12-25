@@ -45,42 +45,29 @@ import { toTaskID } from './state/to-task-id.ts';
 import { WORK_PROJECTION } from './state/work-projection.ts';
 import { writeFired } from './triggers/write-fired.ts';
 import { writeWaitBroken } from './triggers/write-wait-broken.ts';
-import type {
-  CreateTasksOptions,
-  SummaryTarget,
-  TaskContext,
-  TaskParts,
-  WorkFrame,
-} from './types.ts';
+import type { CreateTasksOptions, TaskContext, TaskParts, WorkFrame } from './types.ts';
 
 // Background tasks, each on threads that a model runs. A one-off task opens a clean thread for each
 // of its runs, and an ongoing one keeps its one thread. What starts a task is a trigger, which tasks
 // never looks into.
 export function createTasks(options: CreateTasksOptions) {
-  const renderCompaction = options.renderCompaction;
-
   const readSystem = async (tx: ReadTx<TasksScope>, threadID: string): Promise<string> => {
     const frame = await readFrame(tx, threadID);
 
     return options.renderSystem(tx.wired, frame);
   };
 
-  const readCompaction = async (
-    tx: ReadTx<TasksScope>,
-    threadID: string,
-    summary: SummaryTarget,
-  ): Promise<string> => {
-    invariant(renderCompaction !== undefined, 'the agent asks only for words that are given');
-
-    const frame = await readFrame(tx, threadID);
-
-    return renderCompaction(tx.wired, frame, summary);
-  };
+  const renderCompaction = options.renderCompaction;
 
   const work = agent.modelThreads.use<TasksScope>({
     slots: options.slots ?? DEFAULT_SLOTS,
     renderSystem: readSystem,
-    ...(renderCompaction === undefined ? {} : { renderCompaction: readCompaction }),
+    ...(renderCompaction === undefined
+      ? {}
+      : {
+          renderCompaction: (tx, threadID, summary) =>
+            renderCompaction(tx.wired, threadID, summary),
+        }),
     onWoken: async (tx, threadID) => {
       const task = await readTask(tx, toTaskID(threadID));
 
