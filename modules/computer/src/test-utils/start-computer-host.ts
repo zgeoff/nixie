@@ -66,7 +66,7 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
   };
 
   // Fresh instances for each host, since each use binds to one running service.
-  const createParts = () => {
+  const createParts = (changed: Partial<ComputerOptions> = {}) => {
     const service = files.create({
       storage: outside.storage,
       userID: USER.id,
@@ -109,6 +109,7 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
       handOverLapsesAfterMs: 60 * 60_000,
       timeZone: () => 'Europe/Lisbon',
       ...options.computer,
+      ...changed,
     });
 
     const sandboxesService = sandboxes.create({
@@ -211,9 +212,10 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
     ...buildRunning(testHost, parts),
     desktop,
 
-    // Starts nixie again on the same store and the same desktop.
-    restartComputer: async () => {
-      const next = createParts();
+    // Starts nixie again on the same store and the same desktop, with the options that changed. A new
+    // image makes the desktop move.
+    restartComputer: async (changed: Partial<ComputerOptions> = {}) => {
+      const next = createParts(changed);
 
       const host = await testHost.restart(next.features, next.services);
 

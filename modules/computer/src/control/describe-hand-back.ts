@@ -34,14 +34,14 @@ export function describeHandBack(read: HandBackRead | null): HandBackWords {
 function pickFrontWords(read: HandBackRead): { readonly front: string; readonly text: string } {
   const front = read.front;
 
-  if (front.kind === 'browser') {
-    return { front: `browser tab ${front.tab}`, text: read.text };
+  if (front.kind === 'other') {
+    return { front: 'another window', text: front.title };
   }
 
-  // The terminal's lines hold what was typed there.
-  return front.kind === 'terminal'
-    ? { front: 'the terminal', text: '' }
-    : { front: 'another window', text: front.title };
+  return {
+    front: front.kind === 'browser' ? `browser tab ${front.tab}` : 'the terminal',
+    text: read.text,
+  };
 }
 
 // A secure site by its host alone, and any other whole, so a plain address shows as one.

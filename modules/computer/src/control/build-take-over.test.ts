@@ -130,6 +130,50 @@ test('it refuses a second page while the first holds the desktop', async () => {
   expect(second.news.at(-1)).toStrictEqual({ kind: 'control', holder: 'elsewhere' });
 });
 
+test('it answers the page that holds the desktop already with when it took over', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.openPage();
+  const first = await ctx.user.act('computer.take-over', { connectionID: page.connectionID });
+
+  invariant(first.kind === 'done', 'the page takes over');
+
+  const heard = await ctx.readHeard();
+
+  ctx.clock.advance(5000);
+
+  const second = await ctx.user.act('computer.take-over', { connectionID: page.connectionID });
+  const heardAfter = await ctx.readHeard();
+
+  expect(second).toMatchObject({ kind: 'done', value: first.value });
+  expect(heardAfter).toStrictEqual(heard);
+  expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['take-over']);
+});
+
+test('it takes over once when a page asks twice at the same moment', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.openPage();
+
+  const guest = Promise.withResolvers<null>();
+
+  ctx.desktop.reply = (ask) => (ask.kind === 'take-over' ? guest.promise : null);
+
+  const taking = [
+    ctx.user.act('computer.take-over', { connectionID: page.connectionID }),
+    ctx.user.act('computer.take-over', { connectionID: page.connectionID }),
+  ];
+
+  await waitForQuiet();
+
+  guest.resolve(null);
+
+  const taken = await Promise.all(taking);
+  const heard = await ctx.readHeard();
+
+  expect(taken.map((result) => result.kind)).toStrictEqual(['done', 'done']);
+  expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['take-over']);
+  expect(heard.map((told) => told.type)).toStrictEqual(['computer.watched', 'computer.takenOver']);
+});
+
 test('it gives the desktop to a new page once the one that held it closed', async () => {
   const ctx = await setupTest();
   const first = await ctx.openPage();

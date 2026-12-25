@@ -178,6 +178,139 @@ test('it gives no picture of the screen while a page holds what nixie typed', as
   expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['open']);
 });
 
+test('it says that you watch while your live view is open', async () => {
+  const ctx = await setupTest();
+
+  await ctx.openPage();
+
+  const shot = await ctx.shoot();
+
+  expect(shot.isWatched).toBeTrue();
+});
+
+test('it presses the button that the assistant names', async () => {
+  const ctx = await setupTest();
+  const view = await ctx.shoot();
+
+  await ctx.assistant.act('computer.screen-click', {
+    viewID: view.viewID,
+    x: 1279,
+    y: 799,
+    button: 'right',
+  });
+
+  expect(ctx.desktop.asked.at(-1)).toMatchObject({ x: 1279, y: 799, button: 'right' });
+});
+
+test.each([
+  ['computer.screen-click', { x: 1280, y: 400 }],
+  ['computer.screen-click', { x: 640, y: 800 }],
+  ['computer.screen-click', { x: -1, y: 400 }],
+  ['computer.screen-scroll', { x: 640, y: 400, by: 51 }],
+  ['computer.screen-scroll', { x: 640, y: 400, by: 0 }],
+])('it refuses %s with %p, which the screen or the wheel does not take', async (name, input) => {
+  const ctx = await setupTest();
+  const view = await ctx.shoot();
+  const acted = await ctx.assistant.actByName(name, { viewID: view.viewID, ...input });
+
+  expect(acted.kind).toBe('invalid');
+  expect(ctx.desktop.asked.at(-1)?.kind).toBe('screen');
+});
+
+test('it scrolls without asking', async () => {
+  const ctx = await setupTest({ policy: askToChange });
+  const view = await ctx.shoot();
+
+  const scrolled = await ctx.assistant.act('computer.screen-scroll', {
+    viewID: view.viewID,
+    x: 640,
+    y: 400,
+    by: -3,
+  });
+
+  expect(scrolled.kind).toBe('done');
+  expect(ctx.desktop.asked.at(-1)).toMatchObject({ kind: 'screen-scroll', by: -3 });
+});
+
+test('it names the tool for an address when a click would reach the address bar', async () => {
+  const ctx = await setupTest();
+  const view = await ctx.shoot();
+
+  ctx.desktop.reply = () => ({
+    kind: 'stopped',
+    reason: 'address-bar',
+    mayHaveActed: false,
+    front: null,
+  });
+
+  const clicked = await ctx.assistant.act('computer.screen-click', {
+    viewID: view.viewID,
+    x: 300,
+    y: 20,
+  });
+
+  expect(clicked).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'use-browser-open',
+      message: expect.stringContaining('computer_browser_open'),
+    },
+  });
+});
+
+test('it says that a click happened, with no picture, once a page holds what nixie typed', async () => {
+  const held: { reason: string | null } = { reason: null };
+
+  const ctx = await setupTest({
+    computer: {
+      pageChecks: {
+        findRequestRefusal: () => null,
+        findTabRefusal: () => null,
+        findPictureRefusal: () => held.reason,
+      },
+    },
+  });
+
+  const view = await ctx.shoot();
+
+  held.reason = 'the tab holds a password';
+
+  const clicked = await ctx.assistant.act('computer.screen-click', {
+    viewID: view.viewID,
+    x: 1,
+    y: 1,
+  });
+
+  expect(clicked).toMatchObject({ kind: 'done', value: { front: { tabID: 't1' } } });
+  expect(clicked).not.toHaveProperty('value.picture');
+});
+
+test.each([
+  ['a window of another program', { kind: 'other', window: '0x5', title: 'Save file' }],
+  [
+    'a page that is no web page',
+    { kind: 'browser', tab: 't1', page: 1, address: 'chrome://settings/', title: 'Settings' },
+  ],
+] as const)('it names no site for a click on %s', async (_case, front) => {
+  const places: unknown[] = [];
+
+  const ctx = await setupTest({
+    policy: (_wired, input) => {
+      places.push(input.impact.destinations);
+
+      return Promise.resolve({ kind: 'allow', reason: { text: 'allowed', credits: [] } });
+    },
+  });
+
+  ctx.desktop.front = front;
+
+  const view = await ctx.shoot();
+
+  await ctx.assistant.act('computer.screen-click', { viewID: view.viewID, x: 1, y: 1 });
+
+  expect(places.at(-1)).toStrictEqual([]);
+});
+
 test('it reads a tab that only the screen showed', async () => {
   const ctx = await setupTest();
 

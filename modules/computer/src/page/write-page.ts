@@ -2,6 +2,8 @@ import type { Files } from '@heynixie/files';
 import type { WriteTx } from '@heynixie/kernel';
 import type { ActIntent } from '../act/act-intent.ts';
 import { COMPUTER_KINDS, PART_CHARACTERS, VIEW_SUBJECT_TYPE } from '../constants.ts';
+import { tellNewDisk } from '../session/tell-new-disk.ts';
+import type { DesktopRun } from '../session/types.ts';
 import type { ViewPayload } from '../state/view-payload.ts';
 import { writeOpened } from '../state/write-opened.ts';
 import type { ComputerScope } from '../types.ts';
@@ -19,6 +21,7 @@ export interface PageWrite {
   readonly as: 'controls' | 'text';
   readonly leavesOut: LeftOut;
   readonly showsPicture: boolean;
+  readonly run: DesktopRun;
 }
 
 // Saves the page that an act read as a view, and answers with it.
@@ -74,7 +77,7 @@ export async function writePage(
     tabID: page.tab,
     ...(write.leavesOut === 'words' ? {} : buildWords(write)),
     ...(write.leavesOut !== 'nothing' || page.status === null ? {} : { status: page.status }),
-    ...(opened.isNewDisk ? { isNewDisk: true as const } : {}),
+    ...tellNewDisk(tx, write.run),
     ...(page.blocked === null ? {} : { blocked: page.blocked }),
     ...(write.read.challenge === null ? {} : { challenge: write.read.challenge }),
     ...(write.read.isAtEnd === null ? {} : { isAtEnd: write.read.isAtEnd }),

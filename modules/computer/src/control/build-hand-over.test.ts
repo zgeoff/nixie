@@ -50,6 +50,42 @@ test('it ends as the assistant withdraws it', async () => {
   expect(read).toMatchObject({ value: { ask: null } });
 });
 
+test('it lets the assistant ask again once it withdrew the first ask', async () => {
+  const ctx = await startComputerHost();
+
+  await ctx.assistant.act('computer.hand-over', { reason: 'A code' });
+  await ctx.assistant.act('computer.cancel-hand-over', {});
+
+  const again = await ctx.assistant.act('computer.hand-over', { reason: 'Another code' });
+
+  expect(again.kind).toBe('done');
+});
+
+test('it refuses an ask while you hold the computer already', async () => {
+  const ctx = await startComputerHost();
+  const page = await ctx.openPage();
+
+  await ctx.user.act('computer.take-over', { connectionID: page.connectionID });
+
+  const asked = await ctx.assistant.act('computer.hand-over', { reason: 'A code' });
+
+  expect(asked).toMatchObject({ kind: 'refused', refusal: { kind: 'held' } });
+});
+
+test('it refuses an ask with no reason', async () => {
+  const ctx = await startComputerHost();
+  const asked = await ctx.assistant.act('computer.hand-over', { reason: '' });
+
+  expect(asked.kind).toBe('invalid');
+});
+
+test('it refuses to withdraw an ask when none stands', async () => {
+  const ctx = await startComputerHost();
+  const withdrawn = await ctx.assistant.act('computer.cancel-hand-over', {});
+
+  expect(withdrawn).toMatchObject({ kind: 'refused', refusal: { kind: 'not-asked' } });
+});
+
 test('it tells the assistant once it lapsed', async () => {
   const ctx = await startComputerHost();
 

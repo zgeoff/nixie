@@ -55,7 +55,7 @@ export async function writeHandBack(
       value: {
         ownerName: toSentenceStart(plan.ownerName),
         how: handBack.how,
-        minutes: Math.round((tx.nowMs - (control.held_since_ms ?? tx.nowMs)) / 60_000),
+        seconds: Math.round((tx.nowMs - (control.held_since_ms ?? tx.nowMs)) / 1000),
         ...describeHandBack(read),
       },
       copies: [],

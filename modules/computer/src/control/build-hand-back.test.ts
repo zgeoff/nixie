@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
+import { forgetAndReadTraces } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { denyHost } from '../test-utils/deny-host.ts';
 import type { ComputerHostOptions } from '../test-utils/start-computer-host.ts';
-import { startComputerHost } from '../test-utils/start-computer-host.ts';
+import { USER, startComputerHost } from '../test-utils/start-computer-host.ts';
 
 async function setupTest(options: ComputerHostOptions = {}) {
   const host = await startComputerHost(options);
@@ -35,7 +36,7 @@ test('it tells the assistant which sites and tabs are open, and what is in front
     value: {
       ownerName: 'Marlow',
       how: 'handed-back',
-      minutes: 2,
+      seconds: 120,
       sites: 'tide.example, then http://reef.example',
       tabs: 't1 tide.example',
       front: 'browser tab t1',
@@ -119,7 +120,7 @@ test('it reads a tab that you opened while you held the computer', async () => {
   expect(read).toMatchObject({ kind: 'done', value: { tabID: 't2' } });
 });
 
-test('it leaves out what the terminal shows, which holds what you typed', async () => {
+test('it tells the assistant what the terminal shows', async () => {
   const ctx = await setupTest();
 
   ctx.desktop.front = { kind: 'terminal' };
@@ -128,6 +129,40 @@ test('it leaves out what the terminal shows, which holds what you typed', async 
 
   const heard = await ctx.readHeard();
 
-  expect(heard.at(-1)).toMatchObject({ value: { front: 'the terminal' } });
-  expect(JSON.stringify(heard.at(-1))).not.toContain('what the window says');
+  expect(heard.at(-1)).toMatchObject({
+    value: { front: 'the terminal', text: 'what the window says' },
+  });
+});
+
+test('it lets the assistant act again once it took the computer back', async () => {
+  const ctx = await setupTest();
+
+  await ctx.assistant.act('computer.take-back', {});
+
+  const opened = await ctx.assistant.act('computer.browser-open', {
+    url: 'https://tide.example/',
+  });
+
+  expect(opened.kind).toBe('done');
+});
+
+test('it keeps the words of the window only in the message that tells them', async () => {
+  const ctx = await setupTest();
+
+  await ctx.user.act('computer.hand-back', { connectionID: ctx.page.connectionID });
+
+  const log = await ctx.readOpenedLog();
+
+  const told = log.findLast((event) => event.envelope.kind === 'threads.delivered');
+
+  invariant(told !== undefined, 'the assistant was told');
+
+  const user = ctx.host.capability(USER, ['kernel.forget']);
+
+  const traces = await forgetAndReadTraces(ctx, {
+    words: 'what the window says',
+    forget: () => user.act('kernel.forget', { subject: told.envelope.subject }),
+  });
+
+  expect(traces.after).toStrictEqual([]);
 });

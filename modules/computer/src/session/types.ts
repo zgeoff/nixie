@@ -58,4 +58,8 @@ export interface DesktopRun {
 
   // the highest number of a tab that this start heard of, or 0
   lastTab: number;
+
+  // Whether a guest said that its disk is new, and no result told the assistant yet. The guest says it
+  // once, to whoever connects first, such as the live view.
+  hasNewDisk: boolean;
 }

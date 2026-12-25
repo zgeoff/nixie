@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { MAX_FILE_BYTES } from '../constants.ts';
 import { buildPageOperation } from '../page/build-page-operation.ts';
 import type { ActPlan } from '../page/build-page-operation.ts';
-import { browserInput } from './browser-input.ts';
+import { SLEEP_NOTE, browserInput } from './browser-input.ts';
 import {
   checkPageTarget,
   describeTarget,
@@ -17,7 +17,7 @@ const DESCRIPTION =
 
 export function buildBrowserDownload(plan: ActPlan) {
   return buildPageOperation(plan, {
-    description: DESCRIPTION,
+    description: `${DESCRIPTION}${SLEEP_NOTE}`,
     input,
     effects: ['computer.fetch'],
     pins: { viewID: 'any' },

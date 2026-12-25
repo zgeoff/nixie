@@ -84,6 +84,12 @@ export function buildTakeOver(
         return refuse(PAGE_CLOSED);
       }
 
+      const heldSinceMs = pickHeldSince(control, asked.connectionID);
+
+      if (heldSinceMs !== null) {
+        return done({ takenOverAtMs: heldSinceMs });
+      }
+
       if (readIsHeld(live, control)) {
         return refuse(HELD);
       }
@@ -107,6 +113,14 @@ export function buildTakeOver(
           throw new SendRefusedError(PAGE_CLOSED.message, { changed: 'nothing' });
         }
 
+        const control = await context.read((tx) => readControl(tx));
+
+        // A page that pressed twice has it already, and asking the guest again would drop the sites
+        // that it noted since.
+        if (pickHeldSince(control, intent.connectionID) !== null) {
+          return null;
+        }
+
         const reply = await watch.guest.ask({ kind: 'take-over' }, { signal: context.signal });
 
         if (reply.kind !== 'done') {
@@ -119,6 +133,11 @@ export function buildTakeOver(
         const control = await readControl(tx);
 
         const isHere = live.watches.has(intent.connectionID);
+        const heldSinceMs = pickHeldSince(control, intent.connectionID);
+
+        if (outcome.kind === 'done' && isHere && heldSinceMs !== null) {
+          return done({ takenOverAtMs: heldSinceMs });
+        }
 
         if (outcome.kind === 'done' && isHere && !readIsHeld(live, control)) {
           // An earlier take-over that ended meanwhile, or another that failed, lifted the one hold
@@ -141,6 +160,11 @@ export function buildTakeOver(
       },
     },
   };
+}
+
+// When the page's own take-over began, or null when it does not hold the desktop.
+function pickHeldSince(control: ControlRow | null, connectionID: string): number | null {
+  return control?.held_by === connectionID ? control.held_since_ms : null;
 }
 
 // Whether a page that is still open holds the desktop. One that closed may be followed by another.

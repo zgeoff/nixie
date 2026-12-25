@@ -9,6 +9,7 @@ import type { ActRefused } from '../act/types.ts';
 import { MAX_FILE_BYTES, PART_CHARACTERS } from '../constants.ts';
 import type { ActPlan } from '../page/build-page-operation.ts';
 import { collectTextParts } from '../page/collect-text-parts.ts';
+import { tellNewDisk } from '../session/tell-new-disk.ts';
 import { writeOpened } from '../state/write-opened.ts';
 import type { ComputerScope } from '../types.ts';
 import { decodeText } from './decode-text.ts';
@@ -51,7 +52,7 @@ export function buildReadFile(plan: ActPlan) {
       return {
         path: written.input.path,
         ...content,
-        ...(isNewDisk ? { isNewDisk: true as const } : {}),
+        ...tellNewDisk(tx, plan.desktop.run),
       };
     },
   });

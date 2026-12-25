@@ -94,7 +94,7 @@ export function createComputer(options: ComputerOptions) {
   const desktop: DesktopPlan = {
     sandboxes: kit.uses.desktop ?? null,
     ...guest,
-    run: { id: null, lastTab: 0 },
+    run: { id: null, lastTab: 0, hasNewDisk: false },
     acts: { open: 0, lastEndedAtMs: 0 },
     now: () => options.clock.now(),
   };

@@ -1,5 +1,6 @@
 import { field } from '@heynixie/kernel';
 import { z } from 'zod';
+import { AWAKE_AFTER_USE_MS } from '../constants.ts';
 
 // The fields that several of the browser's operations take.
 export const browserInput = {
@@ -17,8 +18,8 @@ export const browserInput = {
     .describe('The whole http or https address, such as https://tide.example/orders.'),
 };
 
-export const PAGE_NOTE =
-  ' The words come in parts, and computer_browser_read gives another. A mark such as [E4 textbox "Name"] is a control: pass E4 and the viewID to click or fill it.';
+export const BLOCKED_NOTE =
+  " When the site's bot protection answers in place of the page, blocked says why, and trying again won't get past it.";
 
-export const SLEEP_NOTE =
-  ' The computer sleeps after 30 minutes without use, which closes every tab and keeps the sign-ins.';
+export const SLEEP_NOTE = ` The computer sleeps after ${String(AWAKE_AFTER_USE_MS / 60_000)} minutes without use, which closes every tab and keeps the sign-ins, so open the page again then.`;
+export const PAGE_NOTE = ` The words come in parts, and computer_browser_read gives another. A mark such as [E4 textbox "Name"] is a control: pass E4 and the viewID to click or fill it.${BLOCKED_NOTE}${SLEEP_NOTE}`;

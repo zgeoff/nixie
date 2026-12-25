@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { buildActOperation } from '../act/build-act-operation.ts';
 import { runDeskAsk } from '../act/run-desk-ask.ts';
 import type { ActPlan } from '../page/build-page-operation.ts';
-import { browserInput } from './browser-input.ts';
+import { SLEEP_NOTE, browserInput } from './browser-input.ts';
 import { checkTab } from './read-tab-ask.ts';
 
 const DESCRIPTION =
@@ -10,7 +10,7 @@ const DESCRIPTION =
 
 export function buildBrowserClose(plan: ActPlan) {
   return buildActOperation({
-    description: DESCRIPTION,
+    description: `${DESCRIPTION}${SLEEP_NOTE}`,
     input: z.strictObject({ tabID: browserInput.tabID }),
     output: z.object({ tabID: z.string() }),
     effects: ['computer.browser-close'],

@@ -30,7 +30,7 @@ const handedBack = threads.messages.type({
   value: z.object({
     ownerName,
     how: z.enum(['handed-back', 'taken-back', 'closed', 'idle', 'lost']),
-    minutes: z.int(),
+    seconds: z.int(),
     hasRestarted: z.boolean(),
 
     // the sites shown meanwhile, and the tabs that are open
@@ -42,13 +42,13 @@ const handedBack = threads.messages.type({
     text: field.outsideText().optional(),
   }),
   formatWords: (shown) => {
-    const minutes = `${String(shown.minutes)} min`;
+    const duration = formatDuration(Number(shown.seconds));
 
     const first = {
-      'handed-back': `${shown.ownerName} handed the computer back after ${minutes}.`,
-      'taken-back': `You took the computer back after ${minutes}.`,
-      closed: `${shown.ownerName} closed the page that held the computer, so it came back to you after ${minutes}.`,
-      idle: `The computer came back to you after ${minutes}, because nobody used it.`,
+      'handed-back': `${shown.ownerName} handed the computer back after ${duration}.`,
+      'taken-back': `You took the computer back after ${duration}.`,
+      closed: `${shown.ownerName} closed the page that held the computer, so it came back to you after ${duration}.`,
+      idle: `The computer came back to you after ${duration}, because nobody used it.`,
       lost: 'The computer came back to you when nixie restarted, and its tabs are closed.',
     }[shown.how];
 
@@ -75,3 +75,7 @@ const askLapsed = threads.messages.type({
 
 // What a thread hears of the desktop, by the name each is delivered under.
 export const COMPUTER_MESSAGE_TYPES = { watched, takenOver, handedBack, askLapsed } as const;
+
+function formatDuration(seconds: number): string {
+  return seconds < 60 ? `${String(seconds)} sec` : `${String(Math.round(seconds / 60))} min`;
+}
