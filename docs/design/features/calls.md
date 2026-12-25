@@ -425,9 +425,9 @@ const sound: LiveConnection = {
   `calls.read`, whose `isHere` says that some tab of this browser carries it. Signing out ends it
   too.
 - Two parts come from the web client's own system half, and are built before this page: the
-  microphone, which [voice typing](voice.md#in-your-browser) shares, and the helper that keeps a
-  live connection open, which [wall screens](wall-screens.md) share. The helper opens `calls.listen`
-  again after a drop, and the call's own code moves the sound.
+  microphone, which [voice typing](voice.md) shares, and the helper that keeps a live connection
+  open, which [wall screens](wall-screens.md) share. The helper opens `calls.listen` again after a
+  drop, and the call's own code moves the sound.
 
 ```ts
 await act('calls.read', {});
