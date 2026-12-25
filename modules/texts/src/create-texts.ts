@@ -52,7 +52,10 @@ export function createTexts(options: TextsOptions) {
             number !== null &&
             isUseAllowed(asked.onlyUses, { type: NUMBER_SUBJECT_TYPE, id: number.numberID });
 
-          return isAllowed ? readRecent(tx, asked) : [];
+          // The texts of a number that you disconnected are no news to a wait on this one.
+          return isAllowed
+            ? readRecent(tx, { ...asked, sinceMs: Math.max(asked.sinceMs, number.startsAtMs) })
+            : [];
         },
       }),
       keys: secrets.use({ type: 'provider-key' }),

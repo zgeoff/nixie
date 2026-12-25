@@ -15,8 +15,9 @@ test.each([
   [
     'a text stamped with the second that the attempt began in',
     [{ providerID: 'SM1', createdAtMs: 4000 }],
-    undefined,
+    'SM1',
   ],
+  ['a text of the second before', [{ providerID: 'SM1', createdAtMs: 3000 }], undefined],
 ])('it answers for %s', (_name, found, providerID) => {
   expect(pickSentText(found, 4500)?.providerID).toBe(providerID);
 });

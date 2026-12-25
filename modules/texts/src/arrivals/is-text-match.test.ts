@@ -15,6 +15,17 @@ test.each([
   expect(isMatch).toBe(expected);
 });
 
+test.each(['+1 555-010-0001', '+1 (555) 010 0001', '+1\u{A0}555.010.0001'])(
+  'it matches a number that is written %j',
+  (sender) => {
+    expect(isTextMatch({ from: [sender] }, { from: '+15550100001', body: 'Hi' })).toBeTrue();
+  },
+);
+
+test('it tells two names apart by their spaces and marks', () => {
+  expect(isTextMatch({ from: ['Garden-Club'] }, { from: 'Garden Club', body: 'Hi' })).toBeFalse();
+});
+
 test.each([
   [{}, true],
   [{ from: ['Garden Club'] }, false],

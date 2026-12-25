@@ -164,9 +164,6 @@ async function readKnownIDs(
 // An older text, such as one from before an outage, is kept and wakes nobody.
 const WAKES_WITHIN_MS = 60 * 60_000;
 
-// The provider's clock counts whole seconds, so a text can have come this long after its time.
-const CLOCK_STEP_MS = 999;
-
 async function writeArrival(
   tx: WriteTx<TextsScope>,
   text: ArrivedText,
@@ -187,7 +184,9 @@ async function writeArrival(
 
   await parts.fire(tx.wired, 'arrived', {
     fromMs: text.receivedAtMs,
-    atMs: text.receivedAtMs + CLOCK_STEP_MS,
+
+    // A wait set before this read found no such text among the recent ones, so it hears it now.
+    atMs: tx.nowMs,
     uses: [{ type: NUMBER_SUBJECT_TYPE, id: parts.number.numberID }],
     isMatch: (match) => isTextMatch(match, text),
     message: {

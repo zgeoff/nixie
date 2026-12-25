@@ -4,6 +4,7 @@ import { secrets } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
 import { buildChores } from '@heynixie/threads/test-utils';
 import invariant from 'tiny-invariant';
+import { z } from 'zod';
 import { createTexts } from '../create-texts.ts';
 import type { ArrivedText } from '../types.ts';
 import { createTestProvider } from './create-test-provider.ts';
@@ -128,6 +129,24 @@ export async function startTextsHost() {
       await waitForQuiet();
 
       return made;
+    },
+
+    // What a wait that a thread sets now is told that it just missed.
+    readRecent: async (match: object = {}) => {
+      const cause = [{ type: 'threads.thread', id: 'chores/recent' }];
+
+      await current.host.write(current.parts.chores.feature, (tx) =>
+        current.parts.chores.work.open(tx.wired, { id: 'chores/recent', cause: [] }),
+      );
+
+      const set = await current.host.host
+        .capability(ASSISTANT, ['threads.wait'], { cause })
+        .actByName('threads.wait', { when: { on: 'texts.arrived', match } });
+
+      const recent = z.array(z.unknown());
+      const value = z.object({ recent });
+
+      return z.object({ value }).parse(set).value.recent;
     },
 
     // What each chore heard after its brief.
