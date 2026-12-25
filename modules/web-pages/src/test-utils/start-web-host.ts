@@ -276,6 +276,25 @@ export async function startWebHost(changed: Partial<WebOptions> = {}) {
         .filter((record) => record.operation === operation)
         .map((record) => record.summary?.sentence ?? null);
     },
+
+    // What you see when you open each action of an operation in the activity, oldest first.
+    openResults: async (operation: string) => {
+      const activity = await testHost.capability().act('kernel.activity', {});
+
+      invariant(activity.kind === 'done', 'nixie lists its activity');
+
+      const records = activity.value.records.filter((record) => record.operation === operation);
+
+      return Promise.all(
+        records.map(async (record) => {
+          const read = await testHost.capability().act('kernel.result', { actionID: record.id });
+
+          invariant(read.kind === 'done', 'nixie opens the result');
+
+          return read.value;
+        }),
+      );
+    },
     writeTags: (read: LinkedSource) =>
       testHost.write(web.feature, (tx) => web.tagLinks(tx.wired, { cause: [] }, read)),
     readPageText: (pageID: string) =>

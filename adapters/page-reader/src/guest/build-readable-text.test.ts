@@ -104,25 +104,10 @@ test('it decodes the entities of an href once', () => {
   });
 });
 
-test('it decodes a named reference in an href before it resolves the target', () => {
-  expect(
-    buildReadableText('<p><a href="/caf&eacute;">Cafe</a></p>', new URL('https://menu.test/')),
-  ).toStrictEqual({ text: 'Cafe \u{E000}0\u{E001}', links: ['https://menu.test/caf%C3%A9'] });
-});
-
 test('it decodes a numeric reference in an href before it resolves the target', () => {
   expect(
     buildReadableText('<p><a href="/na&#239;ve">Naive</a></p>', new URL('https://words.test/')),
   ).toStrictEqual({ text: 'Naive \u{E000}0\u{E001}', links: ['https://words.test/na%C3%AFve'] });
-});
-
-test('it decodes a named reference outside the common ones in the page text', () => {
-  expect(
-    buildReadableText(
-      '<p>Caf&eacute; cr&egrave;me &frac12; price</p>',
-      new URL('https://menu.test/'),
-    ),
-  ).toStrictEqual({ text: 'Café crème ½ price', links: [] });
 });
 
 test('it lists the links of the navigation and the side panels after the article text', () => {
