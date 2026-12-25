@@ -54,7 +54,8 @@ await act('web.disconnect', {});
 - **A script shares the links and pages of the thread that started it.** In v1 a call from outside a
   conversation has its own.
 
-Everything else stays as in v1. A builder could overlook these behaviours:
+Everything else stays as in v1, except the named characters below. A builder could overlook these
+behaviours:
 
 - GitHub, npm, PyPI and Wikipedia addresses are rewritten to their raw or JSON form. nixie goes back
   to the URL as given on a 404, a rate limit or a paused host.
@@ -62,6 +63,8 @@ Everything else stays as in v1. A builder could overlook these behaviours:
   refused or has no server, and never once https connected and then failed.
 - nixie asks for Markdown first, then HTML, then plain text, and its user agent names nixie.
 - A page past the size limit comes back cut, and says so.
+- nixie decodes numbered HTML characters and the 14 common named ones, such as `&nbsp;`. Any other
+  name, such as `&eacute;`, stays as it is written.
 - One URL has one link ID in a transcript, whether a search, a page or a mail showed it. Unlike in
   v1, no number ever comes back, in any transcript. `describe`, which words a card, isn't told which
   conversation asked, so the number alone has to name the URL. An old ID that a summary carries over
