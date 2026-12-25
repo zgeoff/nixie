@@ -129,11 +129,7 @@ export interface NoticeRow {
   count: number;
 
   // The count that a browser got from it, or null when none has.
-  // Browsers can get different ones, when a push was counted again before it went. It is the highest.
   told_count: number | null;
-
-  // 0 when a browser may show another count than that.
-  is_told_sure: number;
 
   // Since this notice, 1 once an alert is held, and 0 once that one has nothing left to tell of.
   is_alert_held: number | null;

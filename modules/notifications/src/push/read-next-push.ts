@@ -164,9 +164,9 @@ async function readCount(tx: ReadTx<NotificationsScope>, parts: CountParts): Pro
   const isLoud = parts.notice.level === 'alert';
 
   // Counted without this notice, which another browser may have got already.
-  const before = await readToldCount(tx, parts.notice.seq);
+  const toldBefore = await readToldCount(tx, parts.notice.seq);
 
-  const isCountTold = before.toldCount > 0;
+  const isCountTold = toldBefore > 0;
 
   if (count === 0 && (isLoud || (!isCountTold && (parts.notice.told_count ?? 0) === 0))) {
     return { kind: 'nothing' };

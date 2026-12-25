@@ -4,13 +4,13 @@ import type { NoticeState } from '../decide/pick-notice-state.ts';
 import type { NotificationsScope } from '../types.ts';
 import { parseCovers } from './parse-notification-event.ts';
 import { readToldCount } from './read-told-count.ts';
-import type { ToldCount } from './read-told-count.ts';
 
-export interface TellState extends NoticeState, ToldCount {
+export interface TellState extends NoticeState {
   readonly browserIDs: readonly string[];
 
   // The last notice of a count, or null before the first.
   readonly noticeID: string | null;
+  readonly toldCount: number;
 }
 
 export async function readTellState(tx: ReadTx<NotificationsScope>): Promise<TellState> {
@@ -22,7 +22,7 @@ export async function readTellState(tx: ReadTx<NotificationsScope>): Promise<Tel
 
   const notice = await tx.db
     .selectFrom('notifications_notices')
-    .select(['notice_id', 'level', 'covers', 'told_count', 'is_told_sure', 'is_alert_held'])
+    .select(['notice_id', 'level', 'covers', 'told_count', 'is_alert_held'])
     .where('kind', '=', 'count')
     .orderBy('seq', 'desc')
     .limit(1)
@@ -36,7 +36,6 @@ export async function readTellState(tx: ReadTx<NotificationsScope>): Promise<Tel
           covers: parseCovers(notice.covers),
           pushes: await readPushStates(tx, notice.notice_id),
           isTold: notice.told_count !== null,
-          isToldSure: notice.is_told_sure === 1,
           isAlertHeld: notice.is_alert_held === null ? null : notice.is_alert_held === 1,
         };
 
@@ -44,7 +43,7 @@ export async function readTellState(tx: ReadTx<NotificationsScope>): Promise<Tel
     ...pickNoticeState(told),
     browserIDs: browsers.map((browser) => browser.browser_id),
     noticeID: notice?.notice_id ?? null,
-    ...(await readToldCount(tx)),
+    toldCount: await readToldCount(tx),
   };
 }
 

@@ -11,7 +11,6 @@ test('it covers nothing before the first notice', () => {
     isAlertHeld: false,
     isAlertPending: false,
     isMissed: false,
-    isToldApart: false,
   });
 });
 
@@ -60,7 +59,6 @@ test.each([
       covers: [COVERED_BED, { ...COVERED_PATH, isNew: true }],
       pushes: row.pushes,
       isTold: row.isTold,
-      isToldSure: true,
       isAlertHeld: null,
     }),
   ).toStrictEqual({
@@ -69,7 +67,6 @@ test.each([
     isAlertHeld: false,
     isAlertPending: false,
     isMissed: false,
-    isToldApart: false,
   });
 });
 
@@ -83,7 +80,6 @@ test.each([
       covers: [COVERED_BED, { ...COVERED_PATH, isNew: true }],
       pushes: ['held', 'failed'],
       isTold: false,
-      isToldSure: true,
       isAlertHeld: null,
     }),
   ).toStrictEqual({
@@ -92,7 +88,6 @@ test.each([
     isAlertHeld: row.isAlertHeld,
     isAlertPending: false,
     isMissed: true,
-    isToldApart: false,
   });
 });
 
@@ -103,7 +98,6 @@ test('it names what an alert on its way brought, while no browser has got it', (
       covers: [COVERED_BED, { ...COVERED_PATH, isNew: true }],
       pushes: ['asked', 'held'],
       isTold: false,
-      isToldSure: true,
       isAlertHeld: null,
     }),
   ).toStrictEqual({
@@ -112,7 +106,6 @@ test('it names what an alert on its way brought, while no browser has got it', (
     isAlertHeld: false,
     isAlertPending: true,
     isMissed: false,
-    isToldApart: false,
   });
 });
 
@@ -136,21 +129,7 @@ test.each([
       covers: [COVERED_BED],
       pushes: row.pushes,
       isTold: row.isTold,
-      isToldSure: true,
       isAlertHeld: row.isAlertHeld,
     }).isAlertHeld,
   ).toBe(row.isAlertHeld);
-});
-
-test('it says that browsers were left at different counts', () => {
-  expect(
-    pickNoticeState({
-      level: 'silent',
-      covers: [COVERED_BED],
-      pushes: ['sent', 'sent'],
-      isTold: true,
-      isToldSure: false,
-      isAlertHeld: null,
-    }).isToldApart,
-  ).toBe(true);
 });

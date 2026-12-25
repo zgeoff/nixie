@@ -11,10 +11,6 @@ export interface PlanFacts extends HoldFacts, NoticeState {
   // The last count that a browser got, or 0 when none got one.
   readonly toldCount: number;
 
-  // Whether every browser that got a count shows this one. A push that may have arrived, or that was
-  // counted again before it went, leaves it open.
-  readonly isToldSure: boolean;
-
   // When a round first found something due, or null when none has since the last notice.
   readonly firstDueAtMs: number | null;
   readonly batchMs: number;
@@ -104,16 +100,13 @@ function pickNew(
 // were told, and only once something went since the last notice, so a push that a push service refuses
 // is never repeated.
 function isSilentDue(facts: PlanFacts): boolean {
-  const isOther = facts.items.length !== facts.toldCount;
-
-  if (facts.isToldSure && !isOther) {
+  if (facts.items.length === facts.toldCount) {
     return false;
   }
 
   return (
     pickNew(facts.items, facts.covered).length > 0 ||
-    (facts.toldCount > 0 &&
-      (facts.isMissed || (facts.isToldApart && isOther) || hasItemGone(facts)))
+    (facts.toldCount > 0 && (facts.isMissed || hasItemGone(facts)))
   );
 }
 
