@@ -53,6 +53,7 @@ if (command !== 'start') {
           NIXIE_MODEL_KEY_PATH: join(folder, 'data', 'model.key'),
           NIXIE_IMPD_TOKEN_PATH: join(folder, 'data', 'impd.token'),
         },
+        standIns: {},
         port: 0,
         model: 'real',
         onLine: (line) => {

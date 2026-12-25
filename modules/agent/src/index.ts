@@ -76,6 +76,7 @@ export type {
   InterruptInput,
   Interrupted,
   LoopOperations,
+  LoopOptions,
   LoopScope,
   LoopModel,
   LoopUpdate,

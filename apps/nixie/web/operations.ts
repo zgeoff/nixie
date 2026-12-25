@@ -2916,10 +2916,13 @@ declare module '@heynixie/contract' {
                 readonly upstream?: string;
               };
               readonly about: string;
-              readonly asksFirst?: boolean;
             } | null
           >
         >;
+        readonly contextWindows?: {
+          readonly conversation?: number | null;
+          readonly task?: number | null;
+        };
       };
       readonly output: null;
       readonly refusal:
@@ -2967,6 +2970,16 @@ declare module '@heynixie/contract' {
             readonly name: string;
             readonly asks: string;
           };
+    };
+
+    // Reads whether the key of the model that the conversation runs on ends soon.
+    // effects: models.context
+    readonly 'models.context': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly warning: string | null;
+      };
+      readonly refusal: never;
     };
 
     // Disconnects a model provider. What runs on it waits until you connect it again or choose another model.
@@ -3023,8 +3036,25 @@ declare module '@heynixie/contract' {
             readonly prices: {
               readonly input: number;
               readonly output: number;
+              readonly cachedInput?: number;
+              readonly cacheWrite?: number;
+              readonly cacheWrite1h?: number;
+              readonly longPrompt?: {
+                readonly input: number;
+                readonly output: number;
+                readonly cachedInput?: number;
+                readonly cacheWrite?: number;
+                readonly cacheWrite1h?: number;
+                readonly overTokens: number;
+              };
             } | null;
             readonly canPinUpstream: boolean;
+            readonly pictures?: {
+              readonly count: number;
+              readonly bytes: number;
+            } | null;
+            readonly canLoadTools: boolean;
+            readonly isYours: boolean;
           }[];
         }[];
         readonly conversation: {
@@ -3069,11 +3099,18 @@ declare module '@heynixie/contract' {
                 readonly upstream?: string;
               };
               readonly about: string;
-              readonly asksFirst: boolean;
               readonly waiting: string | null;
             }
           >
         >;
+        readonly contextWindows: {
+          readonly conversation: number | null;
+          readonly task: number | null;
+        };
+        readonly copies: {
+          readonly isOn: boolean;
+          readonly untilMs: number | null;
+        } | null;
         readonly issues: readonly string[];
       };
       readonly refusal: never;
@@ -3124,6 +3161,54 @@ declare module '@heynixie/contract' {
         readonly endsAtMs: number;
       } | null;
       readonly refusal: never;
+    };
+
+    // Adds a model that a provider's list lacks. With null it takes one that you added away.
+    // effects: models.set-model
+    readonly 'models.set-model': {
+      readonly input: {
+        readonly provider: string;
+        readonly id: string;
+        readonly model: {
+          readonly contextWindow: number;
+          readonly efforts: readonly ('low' | 'medium' | 'high' | 'xhigh' | 'max')[];
+          readonly prices?: {
+            readonly input: number;
+            readonly output: number;
+            readonly cachedInput?: number;
+            readonly cacheWrite?: number;
+            readonly cacheWrite1h?: number;
+            readonly longPrompt?: {
+              readonly input: number;
+              readonly output: number;
+              readonly cachedInput?: number;
+              readonly cacheWrite?: number;
+              readonly cacheWrite1h?: number;
+              readonly overTokens: number;
+            };
+          };
+          readonly pictures?: {
+            readonly count: number;
+            readonly bytes: number;
+          } | null;
+          readonly canLoadTools?: boolean;
+        } | null;
+      };
+      readonly output: null;
+      readonly refusal:
+        | {
+            readonly kind: 'no-provider';
+            readonly provider: string;
+          }
+        | {
+            readonly kind: 'is-listed';
+            readonly name: string;
+            readonly model: string;
+          }
+        | {
+            readonly kind: 'in-use';
+            readonly model: string;
+          };
     };
 
     // Edits a note as a new version, and keeps every older one, which notebook_versions shows. Use it to correct, extend or retitle a note you read. Give at least one of title, body, tags and isPrivate; a field you leave out stays as it is. A retired note can't be edited.
