@@ -63,8 +63,8 @@ bun verify action script-reply --call-brief 'The gate is at the back.' --text 'I
 bun verify speech sessions
 ```
 
-To see the call come back, take the speech service away for a few seconds. Then restart nixie, which
-`advance-clock` does with `--off`:
+To see the call come back, take the speech service away for a few seconds. Then restart nixie with
+`advance-clock --off`:
 
 ```wringer
 bun verify action speech-service --state off
@@ -94,6 +94,6 @@ that holds one more minute, then let a call run past a minute.
 - Moving the clock without `--off` drops the browser's connection. To see the cover of a locked
   browser, save 1 in "Minutes without a touch" on `/lock`, and leave the page alone for over a
   minute.
-- A call on which nobody spoke asks for no summary, so a reply that you queued for one answers the
-  next turn.
+- When nobody speaks on a call, nixie asks for no summary, so a reply that you queued for the
+  summary answers the next turn.
 - Only `local` has the stand-in for the speech service.

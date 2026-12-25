@@ -277,9 +277,9 @@ you sent. A task that a call starts reports to the conversation, as every task d
   is no summary, and lists what the call's actions came to. An ask that ends as `forgotten` gave no
   answer either.
 - **The report** lists every line it was drawn from in `copies`, so a forgotten line leaves the
-  conversation too. It also passes on what came too late for the call to hear, such as the answer to
-  a card while the summary was written. Then the thread finishes. An answer that comes later goes to
-  the thread's starter, which is the conversation.
+  conversation too. It also passes on what came too late for the call to hear, such as your answer
+  to a card while the summary is written. Then the thread finishes. An answer that comes later goes
+  to the thread's starter, which is the conversation.
 
 What the assistant is told:
 
@@ -449,9 +449,9 @@ const sound: LiveConnection = {
   and volume levels. The log lives in the page's memory and holds no sound and no words. It is what
   you tune the sound with.
 - **A hang-up that fails** says so and lets you try again. The microphone stops at once either way.
-- The call and its sound live outside React, by the client that every page and the lock's cover
-  share. So moving between pages never ends the call, and neither does a lock, which removes
-  everything that shows what nixie holds.
+- The call and its sound live outside React, kept with the client that every page and the lock's
+  cover share. So the call goes on when you move between pages, and when the browser locks itself
+  and removes everything that shows what nixie holds.
 - **When the browser locks itself,** the call goes on, and the cover offers Mute and Hang up while
   it is live. A connection that drops after that can't come back, so the call ends as dropped.
 - **When you press Lock,** the page first asks, because it ends the call: `describeLock` reads
