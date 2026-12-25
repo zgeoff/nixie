@@ -54,12 +54,12 @@ bun verify browser goto '/files?kind=image'
 bun verify browser snapshot --until-text 'wave.png'
 ```
 
-To forget the code run, press the "Forget" of either tile by its ref. Read the events of the code
-run and its files before and after, and see `erased` go from 0 to 1 on each:
+To forget the code run, press "Forget" on the filtered page, which has one tile. Read the events of
+the code run and its files before and after, and see `erased` go from 0 to 1 on each:
 
 ```wringer
 bun verify db query "select kind, erased from events_log where subject_type in ('code.run', 'code.send', 'files.file')"
-bun verify browser click --ref <ref>
+bun verify browser click --role button --name Forget
 bun verify browser snapshot --until-text 'forgets the whole code run'
 bun verify browser click --role button --name 'Forget for good'
 bun verify browser goto /files
