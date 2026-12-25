@@ -54,7 +54,7 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
   ],
   ['expired_keys', { kind: 'feature', feature: 'history' }],
   ['identities', { kind: 'not-supported', feature: 'sign-in' }],
-  ['images', { kind: 'no-feature-yet', feature: 'images' }],
+  ['images', { kind: 'feature', feature: 'images' }],
   [
     'key_marks',
     { kind: 'derived', reason: 'v1 key checkpoints after erasure; the forgotten keys are gone' },
@@ -137,10 +137,7 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
     },
   ],
   ['schema_version', { kind: 'feature', feature: 'history' }],
-  [
-    'search_calls',
-    { kind: 'lapsed', reason: 'v1 counts of searches; in v2 each day starts from nothing' },
-  ],
+  ['search_calls', { kind: 'feature', feature: 'spending' }],
   ['seeded_rules', { kind: 'feature', feature: 'rules' }],
   ['skill_export_attempts', { kind: 'feature', feature: 'skills' }],
   ['skill_exports', { kind: 'feature', feature: 'skills' }],

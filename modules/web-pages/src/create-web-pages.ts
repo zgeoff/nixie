@@ -17,7 +17,6 @@ import { WEB_MIGRATIONS } from './schema/web-migrations.ts';
 import { buildSearch } from './search/build-search.ts';
 import { buildPagesProjection } from './state/build-pages-projection.ts';
 import { LINKS_PROJECTION } from './state/links-projection.ts';
-import { SEARCH_DAYS_PROJECTION } from './state/search-days-projection.ts';
 import type { LinkedSource, PageForProgram, WebOptions, WebTables } from './types.ts';
 
 interface KeyTx {
@@ -47,9 +46,6 @@ export function createWebPages(options: WebOptions) {
     subjects: {
       page: { shortIDPrefix: 'pag', forget: 'plain' },
       links: { shortIDPrefix: 'lnk', forget: 'plain' },
-
-      // It holds no words, and a forgotten one would give the day a search more.
-      search: { shortIDPrefix: 'sch', forget: 'never' },
     },
     migrations: WEB_MIGRATIONS,
     uses: {
@@ -79,7 +75,7 @@ export function createWebPages(options: WebOptions) {
     about: 'search the web and read its pages.',
     operations: {
       'web.fetch': kit.operation(buildFetchPage(fetchDeps)),
-      'web.search': kit.operation(buildSearch({ ...options, settings, readKey })),
+      'web.search': kit.operation(buildSearch({ ...options, readKey })),
       'web.connection': kit.operation(buildReadConnection(keys, options.search)),
       'web.connect': kit.operation(buildConnect(keys, options.search)),
       'web.disconnect': kit.operation(buildDisconnect(keys, options.search)),
@@ -87,7 +83,6 @@ export function createWebPages(options: WebOptions) {
     projections: [
       kit.projection(buildPagesProjection(pauses.clear)),
       kit.projection(LINKS_PROJECTION),
-      kit.projection(SEARCH_DAYS_PROJECTION),
     ],
   });
 

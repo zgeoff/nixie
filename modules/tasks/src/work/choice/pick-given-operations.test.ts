@@ -30,6 +30,14 @@ test.each([
   { given: ['pond.drain'], operations: [] },
 ])('it gives a task that holds $given the operations $operations', (row) => {
   const ctx = setupTest();
+  const operations = pickGivenOperations(ctx.tools, { names: row.given, without: [] });
 
-  expect(pickGivenOperations(ctx.tools, row.given)).toStrictEqual(row.operations);
+  expect(operations).toStrictEqual(row.operations);
+});
+
+test('it leaves out what a task with no list lacks by another setting', () => {
+  const ctx = setupTest();
+  const operations = pickGivenOperations(ctx.tools, { names: null, without: ['shed.boil'] });
+
+  expect(operations).toStrictEqual(['shed.sweep']);
 });

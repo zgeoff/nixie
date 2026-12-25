@@ -26,12 +26,13 @@
 
 ## Work
 
-- [tasks](feature-tasks.md): Create a task, read its report, and stop it
+- [tasks](feature-tasks.md): Create a task, answer its card, and see it ask, start another and
+  report
 - [triggers](feature-triggers.md): Start a task at a time, on a schedule or when it is quiet
 - [activity](feature-activity.md): Read why an action ran, forget it, and see what a long turn is
   doing
 - [models](feature-models.md): Connect a model provider, and choose a model
-- [spending](feature-spending.md): Read what tools and models cost, and set an allowance
+- [spending](feature-spending.md): Read what paid tools and models cost
 - [notifications](feature-notifications.md): Tell a browser that something waits, and stay silent
   while you look
 - [web](feature-web.md): Set the search key, search the web and read a page
@@ -41,3 +42,4 @@
 - [failures](feature-failures.md): See what keeps failing, and that it recovered
 - [code](feature-code.md): Run a program in a sandbox, and see its card
 - [files](feature-files.md): Find, open, save and forget the files nixie keeps
+- [images](feature-images.md): Have a picture drawn or edited, and browse and forget the pictures

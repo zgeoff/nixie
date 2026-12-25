@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ModelRequest } from '@heynixie/agent';
@@ -19,9 +19,9 @@ import { NIXIE_VERSION } from '../nixie-version.ts';
 import { writeTestNote } from '../notebook/test-utils/write-test-note.ts';
 import type { TestNote } from '../notebook/test-utils/write-test-note.ts';
 import { buildListedNixie } from '../start/build-listed-nixie.ts';
-import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { signInDevice } from '../start/test-utils/sign-in-device.ts';
+import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import type { NixieModelDeps } from '../start/types.ts';
 import { collectToolTextIssues } from './test-utils/collect-tool-text-issues.ts';
 import { startAssistantTestHost } from './test-utils/start-assistant-test-host.ts';
@@ -332,7 +332,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     restart: async (model: NixieModelDeps = testHost.model) => {
       await nixie.stop({ graceMs: 0 });
 
-      const started = await startNixieHost(
+      const started = await startInlineNixie(
         {
           dataPath: join(testHost.folder, 'nixie.db'),
           rootKeyPath: join(testHost.folder, 'root.key'),
@@ -348,7 +348,8 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       );
 
       invariant(started.kind === 'started', `the restart was refused: ${JSON.stringify(started)}`);
-      onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
+
+      testHost.replaceHost(started.nixie);
 
       nixie = started.nixie;
     },
@@ -452,6 +453,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
         name,
         brief,
         when: { on: 'time.at', match: { at: atMs } },
+        actions: [],
       });
 
       invariant(created.kind === 'done', `the create ended ${created.kind}`);
@@ -1463,6 +1465,7 @@ test('it skips and then moves the next time of a task by the triggerID that its 
       on: 'time.repeats',
       match: { schedule: { repeat: { frequency: 'daily', at: ['09:00'] } } },
     },
+    actions: [],
   });
 
   const created = await ctx.callTool('tasks_list', {});
@@ -1698,7 +1701,9 @@ test('it asks the model for a readable time only in the fields that carry a time
     'reminders_snooze',
     'rules_change',
     'rules_propose_mandate',
+    'tasks_change',
     'tasks_create',
+    'tasks_runs',
     'triggers_postpone',
     'triggers_set',
   ]);
@@ -2826,7 +2831,7 @@ test('it lists a change that waits for you among the proposals about a prompt', 
     reason: 'Two plants share the name bluebell.',
   });
 
-  const listed = await ctx.callTool('proposals_list', { family: 'prompt' });
+  const listed = await ctx.callTool('proposals_list', { tool: 'instructions_edit' });
 
   expect(listed).toContain('in the prompt of the conversation');
 });

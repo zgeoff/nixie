@@ -5,8 +5,6 @@ import invariant from 'tiny-invariant';
 import { buildAgentModel } from './choices/build-agent-model.ts';
 import type { AgentModelOptions } from './choices/build-agent-model.ts';
 import { findAdded } from './choices/find-added.ts';
-import { listOffered } from './choices/list-offered.ts';
-import { pickAskedChoice } from './choices/pick-asked-choice.ts';
 import { readChoices } from './choices/read-choices.ts';
 import { readChosenModel } from './choices/read-chosen-model.ts';
 import { runRecorder } from './choices/run-recorder.ts';
@@ -36,7 +34,7 @@ import { MODELS_MIGRATIONS } from './schema/models-migrations.ts';
 import { modelsSettings } from './settings/models-settings.ts';
 import { createSignInRunner } from './sign-in/create-sign-in-runner.ts';
 import { SIGN_INS_PROJECTION } from './sign-in/sign-ins-projection.ts';
-import type { AddedEntry, AskedFor, FirstModel, ModelsTables, Provider } from './types.ts';
+import type { AskedFor, FirstModel, ModelsTables, Provider } from './types.ts';
 
 export interface ModelsOptions<Profile> {
   // Where models may run, in the order the page shows them.
@@ -168,22 +166,12 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
       readChosenModel(tx, deps, asked),
   );
 
-  // It asks nothing of the connection, so a task with a dollar limit waits for its provider.
-  const hasPrices = kit.readPort(async (tx, asked: AskedFor): Promise<boolean> => {
-    const read = await readChoices(tx, deps);
-
-    const picked = pickAskedChoice(read.choices, asked);
-
-    return picked.kind === 'chosen' && hasPrice(deps.providers, read.added, picked.choice);
-  });
-
   const listTaskModels = kit.readPort(async (tx) => {
     const read = await readChoices(tx, deps);
 
     return Object.entries(read.choices.taskModels).map(([name, model]) => ({
       name,
       about: model.about,
-      isPriced: hasPrice(deps.providers, read.added, model.choice),
     }));
   });
 
@@ -246,23 +234,10 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
         },
         needs,
       ),
-    hasPrices,
     listTaskModels,
     findPrice,
     noteRequestEnded,
     check,
     copies: copyPorts,
   };
-}
-
-function hasPrice<Profile>(
-  providers: readonly Provider<Profile>[],
-  added: readonly AddedEntry[],
-  choice: ModelChoice,
-): boolean {
-  const provider = providers.find((candidate) => candidate.id === choice.provider);
-  const offered = provider === undefined ? [] : listOffered(provider, added);
-  const model = offered.find((candidate) => candidate.id === choice.model);
-
-  return model !== undefined && model.prices !== null;
 }

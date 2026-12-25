@@ -137,6 +137,7 @@ async function readReplace(
     mediaType: file.mediaType,
     data: new TextEncoder().encode(edited.text),
     originalID: file.originalID,
+    changedID: 'data' in file ? (file.changedID ?? null) : file.fileID,
   };
 
   return { kind: 'step', step: { put: next } };

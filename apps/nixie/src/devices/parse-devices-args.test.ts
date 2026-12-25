@@ -13,6 +13,15 @@ test.each([
     ['session-1', ' Hall tablet '],
     { kind: 'rename-session' as const, sessionID: 'session-1', deviceName: 'Hall tablet' },
   ],
+  [
+    'session-label' as const,
+    ['session-1', ' Hall   tablet', '', 'by\t\nthe door '],
+    {
+      kind: 'rename-session' as const,
+      sessionID: 'session-1',
+      deviceName: 'Hall tablet by the door',
+    },
+  ],
   ['passkeys' as const, [], { kind: 'list-passkeys' as const }],
   [
     'passkeys' as const,

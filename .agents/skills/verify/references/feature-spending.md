@@ -1,24 +1,21 @@
 # spending
 
-The user reads what each paid tool and each model cost, and sets how much a paid tool may cost in a
-day, a week or a month. The page is `/spending`.
+The user reads what each paid tool and each model cost. The page is `/spending`. nixie never stops a
+tool or a model because of its cost.
 
 ## Sub-features
 
-- paid tools: each with its use, a bar against each allowance, and a line that says when a tool with
-  none left works again. "Show the charges" opens each charge of the day, the week or the month.
-- set an allowance: a field with "Save" for each period. An empty field goes back to the amount that
-  the app started the tool with, which is no limit for a week.
-- a refused call: at its allowance a paid tool refuses, and a notice above the composer says so
-  until a later call ends some other way. Drive it with a web search, as the
-  [web map](feature-web.md) says.
-- a damaged record: when nixie can't read an allowance, every paid tool stops, and a line at the top
-  says what to do. Can't be driven: the test build has no way to damage a stored record.
+- paid tools: each with what it cost today, this week and this month. "Show the charges" opens each
+  charge of the day, the week or the month. A search that the service didn't bill shows as given
+  back.
+- an unknown price: a charge that nixie knows no price for shows as an unknown price, and the total
+  reads "at least". To see one, empty the price of a square picture under "Drawing settings" and
+  draw a picture, as the [images map](feature-images.md) says.
 - models: what each model cost today and this month, by provider. A total reads "at least" when
   nixie can't tell what one of its requests cost.
-- a second currency: each figure also shows about how much it is in the currency that the
-  `NIXIE_DISPLAY_CURRENCY` setting names, with the date of the rate. Can't be driven: the test build
-  sets no second currency.
+- a second currency: each figure also shows about how much it is in the currency set in
+  `NIXIE_DISPLAY_CURRENCY`, with the date of the rate. Can't be driven: the test build sets no
+  second currency.
 - on the host: `nixie spending` prints the same as one JSON line, and `--charges <tool>` prints the
   charges of a tool.
 
@@ -28,18 +25,14 @@ day, a week or a month. The page is `/spending`.
 
 ## How to drive it
 
-Each tool has a form for each period, such as "Web search, a day". Take the refs of its field and of
-its "Save" from the snapshot:
+To see what a paid tool cost, make a search with the steps in the [web map](feature-web.md). Then
+open the page, and read the charge under "Web search":
 
 ```wringer
 bun verify browser goto /spending
 bun verify browser snapshot --until-text 'Paid tools'
-bun verify db query "select payload from events_log where kind = 'spending.settings-changed' order by seq desc limit 1"
+bun verify db query "select tool, date, micros, is_credited from spending_charges"
 ```
-
-Type an amount, press "Save", and read the new allowance beside the use. Reload the page to see that
-it stayed. Type a word or 0 in place of an amount, and read what the page asks for. Then save the
-field empty, and read the app's own amount again.
 
 To see what a model cost, queue a reply with `action script-reply`, send a message, and open the
 page again. Read the day's rows beside it:

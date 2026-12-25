@@ -16,6 +16,8 @@ test('it writes every task table and reads each row back through the source', ()
     versions: [buildMockV1VersionRow()],
     triggers: [buildMockV1TaskTriggerRow({ hold_slot: 9 })],
     keyDefinitionIDs: ['digest'],
+    headAtMs: 5000,
+    folderTasks: [{ definition_id: 'digest', definition_hash: 'h1' }],
   });
 
   const seeded = seedV1TaskSource(data, 5000);

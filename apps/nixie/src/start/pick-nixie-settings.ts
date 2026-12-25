@@ -50,6 +50,7 @@ type PlanSettings = Pick<
   | 'wakeAfterMs'
   | 'loop'
   | 'keyWarnDays'
+  | 'taskRunners'
   | 'memory'
   | 'maxNotes'
   | 'noteChars'
@@ -194,6 +195,7 @@ export function pickNixieSettings(
   const outageNoticeMinutes = settings.NIXIE_OUTAGE_NOTICE_MINUTES;
   const passkeyWindowMinutes = settings.NIXIE_PASSKEY_WINDOW_MINUTES;
   const keyWarnDays = settings.NIXIE_KEY_WARN_DAYS;
+  const taskRunners = settings.NIXIE_TASKS_RUNNERS;
   const maxNotes = settings.NIXIE_NOTEBOOK_MAX_NOTES;
   const noteChars = settings.NIXIE_NOTEBOOK_NOTE_CHARS;
   const remindersMinGapMinutes = settings.NIXIE_REMINDERS_MIN_GAP_MINUTES;
@@ -226,6 +228,7 @@ export function pickNixieSettings(
       ...(keyWarnDays === undefined ? {} : { keyWarnDays }),
       ...(ownerName === undefined ? {} : { ownerName }),
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),
+      ...(taskRunners === undefined ? {} : { taskRunners }),
       ...(memory === null ? {} : { memory }),
       ...(maxNotes === undefined ? {} : { maxNotes }),
       ...(noteChars === undefined ? {} : { noteChars }),

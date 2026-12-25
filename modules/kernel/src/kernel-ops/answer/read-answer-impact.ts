@@ -103,6 +103,9 @@ async function readTargetImpact(
       action: buildActionOrigin(kit.context.operations, view),
     });
 
+    // The places can come from the action's input, so a forget of the action reaches a copy of them.
+    target.reads.push({ type: 'kernel.action', id: actionID });
+
     return {
       impact,
       answers: { operation: installed.name, effects: pickEffects(installed, impact) },

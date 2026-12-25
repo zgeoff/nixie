@@ -253,6 +253,29 @@ test('it sends to the plus form of a blocked address, which the block leaves out
   });
 });
 
+test('it goes ahead when you approve a card after you blocked its place, and refuses the next action', async () => {
+  const ctx = await setupTest();
+
+  await ctx.send('host', 'harbour.example');
+
+  const card = await ctx.readCard();
+
+  await ctx.block('harbour.example');
+
+  const answered = await ctx.approve(card.questionID, card.version);
+
+  await waitFor(() => {
+    expect(ctx.sent).toStrictEqual(['harbour.example']);
+  });
+
+  const next = await ctx.send('host', 'harbour.example');
+
+  expect({ answered, next }).toMatchObject({
+    answered: { kind: 'done', value: { kind: 'answered' } },
+    next: 'denied',
+  });
+});
+
 test('it draws the card again, and marks nothing, when you block a place while its proposal waits', async () => {
   const ctx = await setupTest();
 

@@ -178,7 +178,7 @@ const ratesURL = buildSetting(
   (value) => (z.url({ protocol: /^https?$/u }).safeParse(value).success ? value : null),
 );
 
-const approvalCount = buildSetting('must be a whole number from 1 to 1000', (value) =>
+const upToThousand = buildSetting('must be a whole number from 1 to 1000', (value) =>
   parseWholeNumber(value, 1, 1000),
 );
 
@@ -206,6 +206,7 @@ export const nixieEnvSchema = z.object({
   NIXIE_OWNER_ZONE: zone.default('UTC'),
   NIXIE_OWNER_NAME: text,
   NIXIE_WAKE_AFTER: duration,
+  NIXIE_TASKS_RUNNERS: upToThousand,
   NIXIE_OUTAGE_NOTICE_MINUTES: minutes,
   NIXIE_PASSKEY_WINDOW_MINUTES: minutes,
   NIXIE_NOTEBOOK_MAX_NOTES: maxNotes,
@@ -269,14 +270,13 @@ export const nixieEnvSchema = z.object({
   NIXIE_WEB_FETCH_BACKOFF_CAP_MS: countOrZero,
   NIXIE_WEB_FETCH_BACKOFF_WAIT_MS: countOrZero,
   NIXIE_WEB_FETCH_SECRET_TYPED_URL_COVERS: typedURLCovers,
-  NIXIE_SEARCH_DAILY_CALL_CAP: count,
   NIXIE_SEARCH_PRICE_MICROS: count,
   NIXIE_SEARCH_API_URL: searchURL,
   NIXIE_GOOGLE_GMAIL_POLL_INTERVAL: duration,
   NIXIE_GOOGLE_BREAK_NOTICE: duration,
   NIXIE_WAKE_RULES_WINDOW: duration,
   NIXIE_WAKE_RULES_REPLY_EXPIRY: duration,
-  NIXIE_PROPOSED_RULES_APPROVALS: approvalCount,
+  NIXIE_PROPOSED_RULES_APPROVALS: upToThousand,
   NIXIE_PROPOSED_RULES_WINDOW_DAYS: wholeDays,
   NIXIE_PROPOSED_RULES_QUIET_DAYS: wholeDays,
   NIXIE_MANDATES_MAX_HOURS: hours,

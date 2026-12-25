@@ -8,7 +8,6 @@ export function formatTaskState(state: TaskState): string {
     .with('running', () => 'at work')
     .with('waiting', () => 'waiting')
     .with('paused', () => 'paused')
-    .with('limited', () => 'paused at its limit until you raise it')
     .with('done', () => 'done')
     .with('failed', () => 'failed')
     .with('stopped', () => 'stopped')
@@ -19,5 +18,5 @@ export function formatTaskState(state: TaskState): string {
 
 // A task that has not ended can be stopped.
 export function isStoppable(state: TaskState): boolean {
-  return ['running', 'waiting', 'paused', 'limited'].includes(state);
+  return ['running', 'waiting', 'paused'].includes(state);
 }

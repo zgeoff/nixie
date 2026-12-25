@@ -4,6 +4,7 @@ export { conversationModule } from '../features/conversation/conversation-module
 export { devicesModule } from '../features/devices/devices-module.ts';
 export { filesModule } from '../features/files/files-module.tsx';
 export { googleModule } from '../features/google/google-module.ts';
+export { imagesModule } from '../features/images/images-module.tsx';
 export { instructionsModule } from '../features/instructions/instructions-module.tsx';
 export { memoryModule } from '../features/memory/memory-module.tsx';
 export { modelsModule } from '../features/models/models-module.ts';
@@ -15,7 +16,7 @@ export { rulesModule } from '../features/rules/rules-module.tsx';
 export { screensModule } from '../features/screens/screens-module.tsx';
 export { skillsModule } from '../features/skills/skills-module.tsx';
 export { spendingModule } from '../features/spending/spending-module.ts';
-export { tasksModule } from '../features/tasks/tasks-module.ts';
+export { tasksModule } from '../features/tasks/tasks-module.tsx';
 export { timeModule } from '../features/time/time-module.ts';
 export { vaultModule } from '../features/vault/vault-module.ts';
 export { webPagesModule } from '../features/web-pages/web-pages-module.ts';

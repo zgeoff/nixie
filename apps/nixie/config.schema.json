@@ -284,10 +284,6 @@
       "description": "What an address that you typed with a secret in it allows: redirects for its redirects too, or named_url for that address alone. redirects by default.",
       "type": ["string", "null"]
     },
-    "search_daily_call_cap": {
-      "description": "How many web searches nixie makes in one day. 200 by default.",
-      "type": ["integer", "null"]
-    },
     "search_price_micros": {
       "description": "What one web search costs, in millionths of a dollar. 12000 by default.",
       "type": ["integer", "null"]
@@ -354,6 +350,10 @@
     },
     "approvals_lapse_days_prompt": {
       "description": "How many days a card for a change of the prompt waits for you before it lapses.",
+      "type": ["integer", "null"]
+    },
+    "tasks_runners": {
+      "description": "How many tasks work at once, up to 1000. 3 by default.",
       "type": ["integer", "null"]
     },
     "outage_notice_minutes": {

@@ -7,7 +7,7 @@ import { parseSpendingClear } from './parse-spending-clear.ts';
 // A charge holds no words of the user, so a forget leaves it.
 export const CHARGES_PROJECTION: Projection<SpendingTables> = {
   name: 'charges',
-  version: 1,
+  version: 2,
   kinds: [SPENDING_KINDS.charged, SPENDING_KINDS.credited],
   reset: async (db) => {
     await db.deleteFrom('spending_charges').execute();
@@ -24,7 +24,7 @@ export const CHARGES_PROJECTION: Projection<SpendingTables> = {
           is_credited: 0,
         };
 
-        // Only a key whose charge was given back is charged again.
+        // Only a key whose charge was taken back is charged again.
         await db
           .insertInto('spending_charges')
           .values({ tool: charged.clear.tool, key: charged.clear.key, ...row })

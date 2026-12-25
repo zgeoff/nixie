@@ -19,9 +19,9 @@ export const TOOL_WORDING = {
   },
   'kernel.activity': {
     description: [
-      'Lists the actions taken for {{ owner.name }}, a page at a time, each with a summary, who asked, why it was allowed or refused, what it read and how it ended.',
+      'Lists the actions taken for {{ owner.name }}, a page at a time, each with a summary where it has one, who asked, why it was allowed or refused, what it read and how it ended.',
       'Use it when {{ owner.name }} asks what was done or why, so you answer from the record and not from what you remember.',
-      'A summary is null when it was forgotten or is private.',
+      'The summary can be null, such as for an action that was denied or stopped, only read something, was forgotten, or is private and asked for by someone else.',
       'What {{ owner.name }} only looked at is left out.',
     ].join(' '),
     fields: {
@@ -103,6 +103,11 @@ export const TOOL_WORDING = {
         'A check reads the fields that you give the memory tool, such as itemID or to.topic.',
         'For a memory tidy-up, propose one rule with memory.edit, memory.retire, memory.pin and each memory.change effect it needs.',
       ].join(' '),
+    },
+  },
+  'places.propose': {
+    alongside: {
+      'rules.propose-mandate': 'To allow a kind of action for a while, use rules_propose_mandate.',
     },
   },
   'memory.recall': {

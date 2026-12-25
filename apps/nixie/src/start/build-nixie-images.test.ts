@@ -1,0 +1,497 @@
+import { expect, onTestFinished, test } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { buildScriptedProvider } from '@heynixie/agent/test-utils';
+import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
+import { encodeTestPicture } from '@heynixie/files/test-utils';
+import type { JsonObject } from '@heynixie/kernel';
+import { screenMessage } from '@heynixie/screen-page';
+import type { ScreenMessage } from '@heynixie/screen-page';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
+import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
+import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
+import { buildStandInNetwork } from '../test-utils/recover/build-stand-in-network.ts';
+import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
+import { openPublicNetwork } from './open-nixie-host.ts';
+import { systemIDs } from './system-ids.ts';
+import { startImageAPIs } from './test-utils/start-image-apis.ts';
+import { startTestNixie } from './test-utils/start-test-nixie.ts';
+
+async function setupTest() {
+  const apis = startImageAPIs();
+  const folder = mkdtempSync(join(tmpdir(), 'nixie-images-'));
+
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const files = await writeInstalledStore(folder);
+
+  const scripted = buildScriptedProvider();
+
+  const started = await startTestNixie({
+    config: { ...files, homeZone: 'UTC' },
+    deps: {
+      clock: buildJourneyClock(Date.parse('2030-11-04T10:00:00Z')),
+      ids: systemIDs,
+      log: throwHookFailure,
+      model: { ...buildScriptedModels(), harness: () => scripted.provider },
+      code: { runtime: createFakeCodeRuntime(runFakeLines).runtime, image: 'code-test' },
+    },
+    network: buildStandInNetwork(
+      openPublicNetwork({ localOrigins: [], hostAddresses: [], deniedRanges: [] }),
+      apis.standIns,
+    ),
+  });
+
+  invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
+
+  const nixie = started.nixie;
+
+  onTestFinished(() => nixie.stop({ graceMs: 0 }));
+
+  const act = async (operation: string, input: unknown) => {
+    const result = await nixie.you.actByName(operation, input);
+
+    invariant(result.kind === 'done', `${operation} ended ${JSON.stringify(result)}`);
+
+    return result.value;
+  };
+
+  return {
+    apis,
+    act,
+
+    // Gives the whole result, for an operation that refuses.
+    actByName: nixie.you.actByName,
+
+    // Signs a browser in, holds its screen open and shows the newest widget on all of it. Waits for the
+    // page there, and gives its address below the web server's.
+    showWidget: async () => {
+      const hostCommands = nixie.host.capability(nixie.actors.host, [
+        'devices.issue-operator-code',
+      ]);
+
+      const issued = await hostCommands.act('devices.issue-operator-code', {});
+
+      invariant(issued.kind === 'done', 'nixie issued a code');
+
+      const enrolled = await nixie
+        .openCapability({ kind: 'signed-out' })
+        .actByName('devices.enrol', {
+          clientActionID: 'enrol',
+          deviceName: 'desk',
+          code: issued.value.code,
+        });
+
+      invariant(enrolled.kind === 'done', 'the browser is signed in');
+
+      const sessionID = z.object({ sessionID: z.string() }).parse(enrolled.value).sessionID;
+
+      const viewed = await nixie.youOn(sessionID).actByName('screens.view', {});
+
+      invariant(viewed.kind === 'done', 'the browser has a screen');
+
+      const screenID = z.object({ screenID: z.string() }).parse(viewed.value).screenID;
+      const received: ScreenMessage[] = [];
+
+      const handlers = nixie.screens.view.open(
+        { screenID },
+        {
+          sessionID,
+          send: (data) => {
+            const message: unknown = JSON.parse(String(data));
+
+            received.push(screenMessage.parse(message));
+
+            return true;
+          },
+          readWaitingBytes: () => 0,
+          close: () => {},
+        },
+      );
+
+      onTestFinished(() => {
+        handlers.closed();
+      });
+
+      const listed = await act('screens.list-widgets', {});
+
+      const widgetID = z.array(z.object({ widgetID: z.string() })).parse(listed)[0]?.widgetID;
+
+      await act('screens.publish-widget', { widgetID, revision: 1 });
+
+      const added = await act('screens.add-instance', { widgetID, name: 'Pond', inputs: {} });
+
+      const region = { region: 'main', column: 1, row: 1 };
+
+      await act('screens.set-layout', {
+        screenID,
+        columns: ['1fr'],
+        rows: ['1fr'],
+        regions: [region],
+      });
+
+      await act('screens.place', {
+        screenID,
+        region: 'main',
+        instanceID: z.object({ instanceID: z.string() }).parse(added).instanceID,
+      });
+
+      return {
+        waitForPath: (isWanted: (path: string) => boolean = () => true): Promise<string> =>
+          waitFor(() => {
+            const scene = received.findLast((message) => message.kind === 'scene')?.scene;
+            const path = scene?.layout?.regions[0]?.page?.path;
+
+            invariant(path !== undefined && isWanted(path), 'the page is there');
+
+            return path;
+          }),
+      };
+    },
+
+    // One request of a page in a frame, as the web server passes it on.
+    readFrame: (path: string) =>
+      nixie.screens.page.answer(path, { origin: 'https://nixie.example' }),
+
+    // Has the conversation's model use one tool, and gives back what the model reads of it.
+    runTool: async (name: string, input: JsonObject) => {
+      const before = scripted.requests.length;
+
+      scripted.push({ toolUses: [{ name, input }] }, { text: 'Done.' });
+
+      await act('conversation.post', { text: 'A picture, please.' });
+
+      const last = await waitFor(() => {
+        expect(scripted.requests).toHaveLength(before + 2);
+
+        return scripted.requests.at(-1)?.messages.at(-1);
+      });
+
+      return last?.role === 'result' ? last.text : '';
+    },
+    readImages: async () => {
+      const listed = await act('images.list', { isForgotten: false });
+
+      const listedImage = z.object({
+        imageID: z.string(),
+        fileID: z.string(),
+        prompt: z.string().nullable(),
+      });
+
+      return z.object({ images: z.array(listedImage) }).parse(listed).images;
+    },
+    readCards: async () => {
+      const listed = await act('kernel.questions', { state: 'open' });
+
+      const value = z.object({ fields: z.array(z.unknown()) });
+      const description = z.object({ version: z.string(), value });
+
+      return z.array(z.object({ id: z.string(), description })).parse(listed);
+    },
+
+    // Sends a photo in a message, and gives back its ID and the short one that the model reads there.
+    sendPhoto: async () => {
+      const bytes = await encodeTestPicture({ width: 40, height: 30 }, 'png');
+      const made = await act('files.upload', { mediaType: 'image/png', bytes: bytes.length });
+
+      const file = z.object({ file: z.string() }).parse(made).file;
+
+      await nixie.files.writeUpload(file, { name: 'fence.png', bytes });
+
+      scripted.push({ text: 'A fine fence.' });
+
+      await act('conversation.post', { text: 'My fence.', files: [file] });
+
+      const shown = await waitFor(() => {
+        const found = /fle_\w+/u.exec(JSON.stringify(scripted.requests.at(-1)?.messages));
+
+        expect(found).not.toBeNull();
+
+        return found;
+      });
+
+      return { fileID: file, shortID: shown?.[0] ?? '' };
+    },
+  };
+}
+
+test('it draws a picture and changes it without asking, once a provider is connected', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+  await ctx.runTool('images_draw', { prompt: 'a heron at dawn' });
+
+  const [heron] = await ctx.readImages();
+
+  await ctx.runTool('images_draw', { prompt: 'a stormy sky', fromImageID: heron?.imageID ?? '' });
+
+  const images = await ctx.readImages();
+
+  expect({
+    prompts: images.map((image) => image.prompt),
+    requests: ctx.apis.requests.map((request) => [request.path, request.key]),
+    cards: await ctx.readCards(),
+  }).toStrictEqual({
+    prompts: ['a stormy sky', 'a heron at dawn'],
+    requests: [
+      ['/v1/images/generations', 'Bearer pear-pear-pear-pear'],
+      ['/v1/images/edits', 'Bearer pear-pear-pear-pear'],
+    ],
+    cards: [],
+  });
+});
+
+test('it draws with the other provider when the assistant names its profile', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('images.connect', { provider: 'gemini', key: 'plum-plum-plum-plum' });
+  await ctx.runTool('images_draw', { prompt: 'a heron asleep', profile: 'google' });
+
+  const images = await ctx.readImages();
+
+  expect([images.map((image) => image.prompt), ctx.apis.requests]).toStrictEqual([
+    ['a heron asleep'],
+    [
+      {
+        path: '/v1beta/interactions',
+        key: 'plum-plum-plum-plum',
+        body: expect.stringContaining('a heron asleep'),
+      },
+    ],
+  ]);
+});
+
+test('it asks before a photo of yours leaves, and draws from it once you approve', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+
+  const photo = await ctx.sendPhoto();
+
+  await ctx.runTool('images_import', { fileID: photo.shortID });
+
+  const [imported] = await ctx.readImages();
+
+  await ctx.runTool('images_draw', { prompt: 'a cartoon', fromImageID: imported?.imageID ?? '' });
+
+  const [card] = await ctx.readCards();
+
+  const before = ctx.apis.requests.length;
+
+  await ctx.act('kernel.answer', {
+    questionID: card?.id,
+    choice: 'approve',
+    seenDescriptionVersion: card?.description.version,
+  });
+
+  await waitFor(() => {
+    expect(ctx.apis.requests).toHaveLength(1);
+  });
+
+  expect(before).toBe(0);
+
+  expect(card?.description.value.fields).toContainEqual(
+    expect.objectContaining({
+      label: 'Picture to change',
+      file: { type: 'files.file', id: imported?.fileID },
+    }),
+  );
+});
+
+test('it edits a picture that a code run wrote without asking, whatever the code run was given', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+
+  const photo = await ctx.sendPhoto();
+
+  const ran = await ctx.runTool('code_run', {
+    language: 'bash',
+    program: 'draw out/chart.png',
+    files: [{ path: 'fence.png', fileID: photo.shortID }],
+  });
+
+  const chart = /fle_\w+/u.exec(ran)?.[0] ?? '';
+
+  await ctx.runTool('images_import', { fileID: chart });
+
+  const [imported] = await ctx.readImages();
+
+  await ctx.runTool('images_draw', { prompt: 'in blue', fromImageID: imported?.imageID ?? '' });
+
+  const cards = await ctx.readCards();
+
+  expect([cards, ctx.apis.requests.map((request) => request.path)]).toStrictEqual([
+    [],
+    ['/v1/images/edits'],
+  ]);
+});
+
+test.each([
+  { price: 'of 90 dollars', dollars: 90, used: 90, unpriced: 0 },
+  { price: 'that nobody has set', dollars: null, used: 0, unpriced: 1 },
+])('it draws at a price $price without asking, and shows it with the costs', async (row) => {
+  const ctx = await setupTest();
+
+  const dollars = { '1024x1024': row.dollars, '1536x1024': 0.05, '1024x1536': 0.05 };
+
+  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+
+  await ctx.act('images.change-settings', {
+    profiles: { openai: { provider: 'openai', model: 'orchard-paint', dollars } },
+  });
+
+  await ctx.runTool('images_draw', { prompt: 'a heron' });
+
+  const images = await ctx.readImages();
+  const cards = await ctx.readCards();
+  const spending = await ctx.act('spending.read', {});
+
+  const count = z.object({ day: z.number(), week: z.number(), month: z.number() });
+  const paidTool = z.object({ tool: z.string(), used: count, unpriced: count });
+  const tools = z.object({ tools: z.array(paidTool) }).parse(spending).tools;
+  const drawing = tools.find((tool) => tool.tool === 'images.draw');
+
+  expect({ prompts: images.map((image) => image.prompt), cards, drawing }).toStrictEqual({
+    prompts: ['a heron'],
+    cards: [],
+    drawing: {
+      tool: 'images.draw',
+      used: { day: row.used, week: row.used, month: row.used },
+      unpriced: { day: row.unpriced, week: row.unpriced, month: row.unpriced },
+    },
+  });
+});
+
+test('it shows a drawn picture on a page whose script names it by the ID that the assistant read', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+
+  const drawn = await ctx.runTool('images_draw', { prompt: 'a heron at dawn' });
+
+  const fileID = /fle_\w+/u.exec(drawn)?.[0] ?? '';
+
+  await ctx.runTool('tool_search', { query: 'screens_write_widget' });
+
+  await ctx.runTool('screens_write_widget', {
+    name: 'Heron',
+    manifest: { images: [fileID] },
+    put: [{ path: 'index.html', text: `<script>nixie.image('${fileID}')</script>` }],
+  });
+
+  const screen = await ctx.showWidget();
+  const path = await screen.waitForPath();
+  const page = await ctx.readFrame(path);
+
+  // Where the page's own script looks the name up.
+  const address = new RegExp(`"${fileID}":"(?<address>[^"]+)"`, 'u').exec(String(page?.body));
+
+  const folder = path.slice(0, path.indexOf('/'));
+
+  const picture = await ctx.readFrame(`${folder}/${address?.groups?.['address'] ?? ''}`);
+
+  expect(picture?.mediaType).toBe('image/png');
+});
+
+test('it loads an open page again without a picture that you forget on the Images page', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+  await ctx.runTool('images_draw', { prompt: 'a heron at dawn' });
+
+  const [heron] = await ctx.readImages();
+
+  await ctx.act('screens.write-widget', {
+    name: 'Heron',
+    manifest: { images: [heron?.fileID ?? ''] },
+    put: [{ path: 'index.html', text: '<p>Heron</p>' }],
+  });
+
+  const screen = await ctx.showWidget();
+  const before = await screen.waitForPath();
+
+  await ctx.act('images.forget', { imageID: heron?.imageID ?? '' });
+
+  // Only a new address makes a browser load the page again.
+  const after = await screen.waitForPath((path) => path !== before);
+
+  const folder = after.slice(0, after.indexOf('/'));
+
+  const page = await ctx.readFrame(after);
+  const picture = await ctx.readFrame(`${folder}/pictures/${heron?.fileID ?? ''}`);
+
+  expect([page?.mediaType, picture]).toStrictEqual(['text/html; charset=utf-8', null]);
+});
+
+test("it takes a widget's copy of a drawn picture with the picture that you forget", async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('images.connect', { provider: 'openai', key: 'pear-pear-pear-pear' });
+  await ctx.runTool('images_draw', { prompt: 'a heron at dawn' });
+
+  const [heron] = await ctx.readImages();
+
+  const written = await ctx.act('screens.write-widget', {
+    name: 'Heron',
+    manifest: { images: [heron?.fileID ?? ''] },
+    put: [{ path: 'index.html', text: '<p>Heron</p>' }],
+  });
+
+  await ctx.act('images.forget', { imageID: heron?.imageID ?? '' });
+
+  const widgetID = z.object({ widgetID: z.string() }).parse(written).widgetID;
+
+  const published = await ctx.actByName('screens.publish-widget', { widgetID, revision: 1 });
+
+  expect(published).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'bad-widget',
+      problems: ['A picture of the widget is gone. Take it out of images.'],
+    },
+  });
+});
+
+test("it takes a widget's copy of an imported picture with the photo that you forget", async () => {
+  const ctx = await setupTest();
+  const photo = await ctx.sendPhoto();
+
+  await ctx.runTool('images_import', { fileID: photo.shortID });
+
+  const [fence] = await ctx.readImages();
+
+  const written = await ctx.act('screens.write-widget', {
+    name: 'Fence',
+    manifest: { images: [fence?.fileID ?? ''] },
+    put: [{ path: 'index.html', text: '<p>Fence</p>' }],
+  });
+
+  await ctx.act('kernel.forget', { subject: { type: 'files.file', id: photo.fileID } });
+
+  const widgetID = z.object({ widgetID: z.string() }).parse(written).widgetID;
+
+  const published = await ctx.actByName('screens.publish-widget', { widgetID, revision: 1 });
+
+  expect(published).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'bad-widget',
+      problems: ['A picture of the widget is gone. Take it out of images.'],
+    },
+  });
+});
+
+test('it offers the assistant no drawing until a provider is connected', async () => {
+  const ctx = await setupTest();
+  const refused = await ctx.runTool('images_draw', { prompt: 'a heron' });
+
+  expect(refused).toContain('images_draw is a deferred tool that no search has loaded');
+  expect(ctx.apis.requests).toStrictEqual([]);
+});

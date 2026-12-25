@@ -94,7 +94,7 @@ export interface RuledAction {
     readonly contacts: readonly RuledPlace[] | 'any';
     readonly uses?: readonly RuledUse[];
 
-    // in the distribution's one currency; null when nixie has no rate, left out when it costs nothing
+    // in the distribution's one currency; null when it isn't known, left out when it costs nothing
     readonly price?: number | null;
   };
   readonly input: unknown;

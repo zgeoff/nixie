@@ -7,12 +7,11 @@ import { removeCopyMark } from './copy/remove-copy-mark.ts';
 import { writeCopy } from './copy/write-copy.ts';
 import { writeFirstLine } from './copy/write-first-line.ts';
 import { readLineID } from './lines/read-line-id.ts';
-import { parseStatementText } from './migrations/parse-statement-text.ts';
-import { pickStatementRefusal } from './migrations/pick-statement-refusal.ts';
 import { readMigrations } from './migrations/read-migrations.ts';
 import { runMigrations } from './migrations/run-migrations.ts';
 import { NestedTransactionError } from './nested-transaction-error.ts';
 import { readRowNumber } from './rows/read-row-number.ts';
+import { findStatementRefusal } from './statement/find-statement-refusal.ts';
 import { runStatement } from './statement/run-statement.ts';
 import type { Frame } from './transaction-states.ts';
 import { transactionStates } from './transaction-states.ts';
@@ -375,9 +374,9 @@ function guardConnection(connection: DatabaseConnection, watch: Watch): Database
 }
 
 function ensureStatementAllowed(text: string): void {
-  const refusal = pickStatementRefusal(parseStatementText(text));
+  const refusal = findStatementRefusal(text);
 
-  if (refusal !== undefined) {
+  if (refusal !== null) {
     throw new Error(`the store refuses this statement: ${refusal}`);
   }
 }
