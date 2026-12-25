@@ -26,6 +26,10 @@ export function buildPageDocument(page: PageDocument): string {
 
   return [
     '<!doctype html><html><head><meta charset="utf-8">',
+
+    // A browser may look up the host of a link before anybody follows it. Once a document turns that
+    // off, nothing later in it can turn it back on.
+    '<meta http-equiv="x-dns-prefetch-control" content="off">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     '<style>html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }</style>',
     `<script>${script}</script></head><body>${cleanMarkup(page.html)}</body></html>`,

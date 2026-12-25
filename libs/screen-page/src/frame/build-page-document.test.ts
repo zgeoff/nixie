@@ -12,6 +12,17 @@ test('it puts the page in the body, after the script that talks for it', () => {
   expect(document).toMatch(/window, 'nixie'.*<body><canvas id="pond"><\/canvas><\/body>/su);
 });
 
+test('it turns off early host lookups before anything of the page', () => {
+  const document = buildPageDocument({
+    html: '<a href="https://weeds.example">Weeds</a>',
+    inputs: {},
+    pictures: {},
+    sources: [],
+  });
+
+  expect(document).toMatch(/x-dns-prefetch-control" content="off">.*<script>.*weeds\.example/su);
+});
+
 test('it keeps a closing script tag in the inputs and the pictures out of the markup', () => {
   const document = buildPageDocument({
     html: '<output></output>',

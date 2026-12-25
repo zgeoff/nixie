@@ -5218,7 +5218,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Keeps the layout of a screen under a name, with the instance in each region, and returns its layoutID. Use it before you change a layout that should come back. The same name on the same screen replaces the one before. Put it back with screens_restore_layout. It keeps no copy of the widgets, so a restore shows them as they are then.
+    // Saves the layout of a screen under a name, with the instance in each region, and returns its layoutID. Use it before you change a layout that should come back. The same name on the same screen replaces the one before. Put it back with screens_restore_layout. It keeps no copy of the widgets, so a restore shows them as they are then.
     // effects: screens.save-layout
     readonly 'screens.save-layout': {
       readonly input: {

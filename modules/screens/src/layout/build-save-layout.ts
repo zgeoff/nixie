@@ -18,7 +18,7 @@ const input = z.strictObject({
 export function buildSaveLayout(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
-      'Keeps the layout of a screen under a name, with the instance in each region, and returns its layoutID. Use it before you change a layout that should come back. The same name on the same screen replaces the one before. Put it back with screens_restore_layout. It keeps no copy of the widgets, so a restore shows them as they are then.',
+      'Saves the layout of a screen under a name, with the instance in each region, and returns its layoutID. Use it before you change a layout that should come back. The same name on the same screen replaces the one before. Put it back with screens_restore_layout. It keeps no copy of the widgets, so a restore shows them as they are then.',
     input,
     content: ['name'],
     output: z.object({ layoutID: field.id(LAYOUT_TYPE) }),
