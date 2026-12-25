@@ -27,13 +27,19 @@ export async function readTurnState(
     return newest.outcome === 'interrupted' ? 'interrupted' : 'over';
   }
 
-  const last = await tx.db
+  const lastRow = await tx.db
     .selectFrom('agent_records')
-    .select('kind')
+    .selectAll()
     .where('thread_id', '=', threadID)
     .orderBy('seq', 'desc')
     .limit(1)
     .executeTakeFirst();
 
-  return last?.kind === LOOP_KINDS.requestStarted ? 'asking' : 'open';
+  const last = lastRow === undefined ? null : parseLoopRecord(lastRow);
+
+  if (last?.kind !== 'request-started') {
+    return 'open';
+  }
+
+  return last.purpose === 'compaction' ? 'summing-up' : 'asking';
 }
