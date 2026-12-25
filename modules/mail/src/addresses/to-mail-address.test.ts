@@ -19,6 +19,11 @@ test.each([
   'sam@example.org,lee@example.org',
   `${'s'.repeat(65)}@example.org`,
   '\u{FF53}am@example.org',
+  'sam/shop@example.org',
+  'sam*shop@example.org',
+  'sam@xn--a.example',
+  'sam@192.0.2.1',
+  'sam@example.0x1',
 ])('it takes %j for no address', (text) => {
   expect(toMailAddress(text)).toBeNull();
 });

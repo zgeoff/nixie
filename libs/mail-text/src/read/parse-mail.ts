@@ -25,11 +25,14 @@ export function parseMail(raw: Uint8Array): ParsedMail {
     .trim();
 
   const html = parts.htmls.join('\n').trim();
-  const answered = [...(headers.get('in-reply-to') ?? []), ...(headers.get('references') ?? [])];
+  const parents = collectIDs(headers.get('in-reply-to') ?? []);
+
+  // The header lists the oldest first.
+  const ancestors = collectIDs(headers.get('references') ?? []).toReversed();
 
   return {
     messageID: collectIDs(headers.get('message-id') ?? [])[0] ?? null,
-    references: [...new Set(collectIDs(answered))],
+    references: [...new Set([...parents, ...ancestors])],
     from: collectAddresses(headers.get('from') ?? [])[0] ?? '',
     to: collectAddresses(headers.get('to') ?? []),
     cc: collectAddresses(headers.get('cc') ?? []),

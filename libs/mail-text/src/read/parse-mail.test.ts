@@ -45,14 +45,18 @@ test('#parseMail lists the IDs that a reply answers, nearest first', () => {
       'Message-ID: <c@x.example.org>',
       'From: a@x.example.org',
       'In-Reply-To: <b@x.example.org>',
-      'References: <a@x.example.org> <b@x.example.org>',
+      'References: <oldest@x.example.org> <a@x.example.org> <b@x.example.org>',
       'Subject: Re: lunch',
       '',
       'Yes.',
     ]),
   );
 
-  expect(parsed.references).toStrictEqual(['b@x.example.org', 'a@x.example.org']);
+  expect(parsed.references).toStrictEqual([
+    'b@x.example.org',
+    'a@x.example.org',
+    'oldest@x.example.org',
+  ]);
 });
 
 test('#parseMail decodes an encoded subject', () => {

@@ -1,6 +1,6 @@
 import { field } from '@heynixie/kernel';
 import { z } from 'zod';
-import { MAIL_ADDRESS_PATTERN, MOST_ADDRESS_CHARS } from '../addresses/to-mail-address.ts';
+import { MOST_ADDRESS_CHARS, toMailAddress } from '../addresses/to-mail-address.ts';
 import { THREAD_SUBJECT_TYPE } from '../constants.ts';
 
 // A wait names your own addresses by this.
@@ -11,7 +11,7 @@ const DOMAIN = /^@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})+$/u;
 export const senderFilter = z
   .string()
   .max(MOST_ADDRESS_CHARS)
-  .refine((text) => MAIL_ADDRESS_PATTERN.test(text) || DOMAIN.test(text), {
+  .refine((text) => toMailAddress(text) !== null || DOMAIN.test(text), {
     error: 'write one address such as sam@example.org, or a domain such as @example.org',
   })
   .toLowerCase();

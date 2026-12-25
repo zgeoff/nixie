@@ -46,6 +46,7 @@ export function buildOutgoingMail(draft: OutgoingDraft): Uint8Array | null {
 
   const answered = draft.references.map((id) => `<${id}>`);
   const [nearest] = answered;
+  const oldestFirst = answered.toReversed().join(FOLD);
 
   const headers = [
     `Message-ID: <${draft.messageID}>`,
@@ -53,9 +54,7 @@ export function buildOutgoingMail(draft: OutgoingDraft): Uint8Array | null {
     `From: ${draft.from}`,
     `To: ${draft.to.join(`,${FOLD}`)}`,
     `Subject: ${buildSubjectHeader(draft.subject)}`,
-    ...(nearest === undefined
-      ? []
-      : [`In-Reply-To: ${nearest}`, `References: ${answered.join(FOLD)}`]),
+    ...(nearest === undefined ? [] : [`In-Reply-To: ${nearest}`, `References: ${oldestFirst}`]),
     'MIME-Version: 1.0',
   ];
 
@@ -81,7 +80,7 @@ export function buildOutgoingMail(draft: OutgoingDraft): Uint8Array | null {
   ]);
 }
 
-const ADDRESS = /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]{1,64}@[A-Za-z0-9.-]{1,253}$/u;
+const ADDRESS = /^[A-Za-z0-9!#$%&'+=?^_`{|}~.-]{1,64}@[A-Za-z0-9.-]{1,253}$/u;
 
 // One bare address, with nothing that starts another address or another header.
 function isAddress(value: string): boolean {
