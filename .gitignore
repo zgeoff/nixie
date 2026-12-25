@@ -24,6 +24,9 @@ Thumbs.db
 .env.*
 !.env.example
 
+# the Compose recipe comes with one, which holds an address and a port and no secret
+!deploy/compose/.env
+
 # the verify CLI's runs and evidence
 .wringer/
 

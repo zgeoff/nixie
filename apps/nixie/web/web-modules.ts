@@ -19,6 +19,7 @@ import {
   tasksModule,
   timeModule,
   vaultModule,
+  webPagesModule,
 } from '@heynixie/web/modules';
 
 const WAIT_READS = ['tasks.list', 'tasks.read', 'tasks.runs'] as const;
@@ -72,6 +73,7 @@ export const webModules: readonly WebModule<string>[] = [
   placesModule,
   modelsModule,
   spendingModule,
+  webPagesModule,
   vaultModule,
   backupsModule,
 ];

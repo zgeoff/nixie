@@ -171,8 +171,7 @@ copies and the results that opened it hold.
   forget each record that the feature left behind. It checks before it asks and again when it runs,
   and says the same both times.
 - A forget takes a tap only when it widens access, which the feature that owns the subject declares
-  with `forget: 'widens'`. Each [rule](rules.md) is declared so, and so are the task limits, because
-  forgetting the limits leaves each task with none.
+  with `forget: 'widens'`. Each [rule](rules.md) is declared so.
 - A thread's wait for something that was forgotten ends within a minute, and
   [threads](threads-and-triggers.md) ends it.
 
@@ -345,7 +344,6 @@ files, or the code run, by themselves.
 
 ## Not built yet
 
-- No feature fetches web pages, so the page in [the case](#shape) is an example.
 - No single test forgets a page and then follows a message that only quotes a result drawn from it,
   a copy of a copy, and the input of the action that opened the page. Separate tests cover the
   parts.

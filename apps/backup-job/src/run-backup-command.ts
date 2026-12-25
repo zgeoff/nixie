@@ -57,6 +57,10 @@ export async function runBackupCommand(io: BackupCommandIO): Promise<number> {
     level: 'info',
   });
 
+  for (const unknown of read.unknownKeys) {
+    log('config.unknown_key', { ...unknown }, 'warn');
+  }
+
   const open = () => openRepositories(read.settings, io.startRestic, args.command);
 
   try {

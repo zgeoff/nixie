@@ -13,6 +13,7 @@ import { serveControl } from './serve-control.ts';
 import { startCodingAPI } from './start-coding-api.ts';
 import { startModelAPI } from './start-model-api.ts';
 import { startSignInAPI } from './start-sign-in-api.ts';
+import { startWebAPI } from './start-web-api.ts';
 import { superviseNixie } from './supervise-nixie.ts';
 import type { ModelKind, RouteHandler } from './types.ts';
 import { writeRecordLines } from './write-record-lines.ts';
@@ -83,19 +84,23 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
   const firstModel = options.realModelURL === null ? 'scripted' : 'real';
   const current: { session: AppSession | null } = { session: null };
 
-  // The page says only that the provider refused a request, so the reason goes in with the records.
+  // A line among the records of the conversation, for what a page doesn't say.
+  const writeRecord = (kind: string, text: string): void => {
+    writeLine(
+      JSON.stringify({
+        event: 'record',
+        sequence: current.session?.seen.sequence ?? 0,
+        kind,
+        text,
+      }),
+    );
+  };
+
   const model = startModelAPI({
     model: firstModel,
     realURL: options.realModelURL,
     onRefused: (reason) => {
-      writeLine(
-        JSON.stringify({
-          event: 'record',
-          sequence: current.session?.seen.sequence ?? 0,
-          kind: 'scripted-model.refused',
-          text: reason,
-        }),
-      );
+      writeRecord('scripted-model.refused', reason);
     },
   });
 
@@ -112,6 +117,16 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(coding.stop);
 
+  // The real model reads the real web.
+  const webAPI =
+    options.realModelURL === null
+      ? startWebAPI((address) => {
+          writeRecord('web-site.asked', address);
+        })
+      : null;
+
+  stack.defer(() => webAPI?.stop());
+
   const nixie = await createNixieRunner({
     cliPath: options.cliPath,
     env: {
@@ -127,6 +142,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
             'https://auth.openai.com': signIn.url,
             'https://chatgpt.com': signIn.url,
             'https://openrouter.ai': model.url,
+            ...webAPI?.standIns,
           }),
     },
     port: options.nixiePort,

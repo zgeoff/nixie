@@ -154,7 +154,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'threads.stop-wait': ['you', ...threads],
 
     // What a restore cut, for the page that shows it.
-    'threads.read-restored': ['you'],
+    'threads.read-restored': ['you', 'host'],
 
     // Only the asker takes a question back, and your own action never asks; you reject instead.
     'kernel.withdraw': threads,
@@ -236,6 +236,11 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'spending.read': ['you', 'host'],
     'spending.list-charges': ['you', 'host'],
     'spending.set-allowance': ['you'],
+    'web.fetch': threads,
+    'web.search': threads,
+    'web.connection': ['you'],
+    'web.connect': ['you'],
+    'web.disconnect': ['you'],
     'conversation.post': ['you'],
     'conversation.read': ['you', 'reader'],
     'conversation.forget': ['you'],
@@ -271,8 +276,8 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'kernel.result': ['you'],
     'kernel.forget': ['you'],
     'kernel.actors': ['you'],
-    'kernel.pause': ['you'],
-    'kernel.resume': ['you'],
+    'kernel.pause': ['you', 'host'],
+    'kernel.resume': ['you', 'host'],
     'files.upload': ['you'],
     'files.open': ['you'],
     'files.list': ['you'],

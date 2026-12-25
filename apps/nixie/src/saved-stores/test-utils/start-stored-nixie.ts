@@ -30,6 +30,7 @@ import { buildTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 import type { NixieRuntime } from '../../types.ts';
 import { answerStoryRequest } from './answer-story-request.ts';
 import { buildStoryModel } from './build-story-model.ts';
+import { buildStoryPages } from './build-story-pages.ts';
 import { buildStoryShed } from './build-story-shed.ts';
 import { HOUR_MS, IDLE_WAKE_MS, JSON_VALUE, STORY_ROOT_KEY } from './constants.ts';
 import { followStoryScreen } from './follow-story-screen.ts';
@@ -140,6 +141,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       code: { runtime: plan.runtime, image: 'orchard-code' },
       codingService: plan.codingService,
       scripts,
+      pages: buildStoryPages(plan.runtime),
       wakeAfterMs: IDLE_WAKE_MS,
       backups: {
         everyMs: HOUR_MS,
@@ -155,10 +157,10 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       },
       network: {
         localOrigins: new Set(),
-        fetch: async (pass, url) => {
+        fetch: async (pass, url, init) => {
           checkNetworkPass(pass, url);
 
-          const reply = await answerStoryRequest(url);
+          const reply = await answerStoryRequest(url, init?.body);
 
           return reply;
         },

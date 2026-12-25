@@ -50,7 +50,7 @@ nixie follows, never ask you. Joining a session, and a start from any other host
 ## What changes from v1, and why
 
 - **A session is no longer a task underneath, but you and the assistant still find it among them.**
-  It stands on the tasks page and in `tasks.list`, as in v1. In v2 a task is a thread with a budget,
+  It stands on the tasks page and in `tasks.list`, as in v1. In v2 a task is a thread with a brief,
   tools and a model of nixie's own, and a session has none of them, so the feature keeps its own
   records and hands tasks the rows to show.
 - **A start is one action with one card.** v1 judges the start and the spawn of the session one by
@@ -65,10 +65,10 @@ nixie follows, never ask you. Joining a session, and a start from any other host
 Everything else stays as in v1. A builder could overlook these:
 
 - One read of the service's event trail stays open for all sessions, with one saved place.
-- A session and the assistant stop waking each other after 20 rounds, and later messages wait for
-  the next turn. A round is a wake after the assistant wrote to the session, so a session that
-  nobody writes to never reaches the limit. A turn that you, a time or another event started begins
-  the count again.
+- A session and the assistant stop waking each other after 20 rounds, or the number that you set,
+  and later messages wait for the next turn. A round is a wake after the assistant wrote to the
+  session, so a session that nobody writes to never reaches the limit. A turn that you, a time or
+  another event started begins the count again.
 - `coding.read` with `notes` reads saved notes from nixie's store, also when the service is silent
   or the session has ended.
 - A list of sessions leaves out a machine that doesn't answer, and fails when none does.
@@ -195,14 +195,13 @@ A task that starts later names `repository-host code.example` among its `places`
 [the task](tasks.md#your-one-yes) then covers its starts from that host. In v1 the start rule allows
 them by the name `@task`.
 
-The settings of v1 stay yours. Until nixie reads the settings file that [deployment](deployment.md)
-describes, each one is a variable of nixie's environment. The 20 rounds are
-`tasks_messaging_hop_limit`, the setting that two tasks share.
+The settings of v1 stay yours, in the settings file that [deployment](deployment.md) describes. The
+20 rounds are `tasks_messaging_hop_limit`, the limit for [tasks](tasks.md) that wake each other.
 
-```sh
-NIXIE_CODING_TOOL_WAIT_MS=5000 # how long a steer or a message waits for its outcome
-NIXIE_CODING_WAKE_STARTED=waiting,idle,blocked,decision,ended,gone
-NIXIE_CODING_WAKE_JOINED=waiting,ended,gone # or none
+```yaml
+coding_tool_wait_ms: 5000 # how long a steer or a message waits for its outcome
+coding_wake_started: [waiting, idle, blocked, decision, ended, gone]
+coding_wake_joined: [waiting, ended, gone] # or [none]
 ```
 
 ### Operations
@@ -346,9 +345,9 @@ follow: {
 - Before a wake, `tellThreads` reads the newest message that woke the thread and that no session
   sent: yours, a timer's or another event's. When its ID isn't the one that `coding_rounds` holds,
   or you wrote to the session since, the count starts at 0. A wake raises the count only when the
-  assistant has steered or messaged the session since the wake before it. Past
-  `tasks_messaging_hop_limit` a message arrives with `wake: false`, and the thread reads it at its
-  next turn.
+  assistant has steered or messaged the session since the wake before it. Past the 20 rounds, or the
+  number that you set, a message arrives with `wake: false`, and the thread reads it at its next
+  turn.
 
 | What happened                                   | Who hears it                                             | Wakes             |
 | ----------------------------------------------- | -------------------------------------------------------- | ----------------- |
