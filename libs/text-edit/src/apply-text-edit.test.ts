@@ -80,6 +80,15 @@ test.each([
   expect(applyTextEdit('bed 1, bed 2', edit, 100)).toStrictEqual({ kind: 'refused', refusal });
 });
 
+test('it finds no match for half of an emoji', () => {
+  const edit = { changes: [{ find: '\uD83C', replace: 'row', all: true }] };
+
+  expect(applyTextEdit('🌱', edit, 100)).toStrictEqual({
+    kind: 'refused',
+    refusal: { kind: 'no-match', change: 0 },
+  });
+});
+
 test.each([
   ['a body', { body: 'abcdef' }, 'abcdef'],
   ['an addition', { append: 'cdef' }, 'abcdef'],
@@ -106,6 +115,20 @@ test.each([
     });
   },
 );
+
+test.each([
+  ['a body', '', { body: '🌱🌱🌱' }],
+  ['an addition', '🌱', { append: '🌱🌱' }],
+  ['a change', '🌱a', { changes: [{ find: 'a', replace: '🌱🌱' }] }],
+])('it counts an emoji in %s as one character', (_what, text, edit) => {
+  expect({
+    over: applyTextEdit(text, edit, 2),
+    exactly: applyTextEdit(text, edit, 3),
+  }).toStrictEqual({
+    over: { kind: 'refused', refusal: { kind: 'too-long' } },
+    exactly: { kind: 'edited', text: '🌱🌱🌱' },
+  });
+});
 
 test('it throws on more changes than one edit may hold', () => {
   const change = { find: 'a', replace: 'a' };
