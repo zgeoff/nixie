@@ -89,6 +89,7 @@ export function createRecordings(options: RecordingsOptions) {
       widensAccess: false,
       destinations: [], // the kernel takes the contact's host
       contacts: [listener.origin],
+      uses: [],
       price: await readPrice(tx, input.fileID),
     }),
     apply: chargeAndSend, // options.paid.charge and tx.send, in one commit
@@ -109,7 +110,15 @@ export function createRecordings(options: RecordingsOptions) {
   });
 
   return {
-    feature: kit.feature({ operations: { ask, read, connect, change, disconnect } }),
+    feature: kit.feature({
+      operations: {
+        'recordings.ask': ask,
+        'recordings.read': read,
+        'recordings.connect': connect,
+        'recordings.change': change,
+        'recordings.disconnect': disconnect,
+      },
+    }),
     isListening: kit.readPort(hasKey),
   };
 }
@@ -185,7 +194,7 @@ interface Listener {
   };
 
   // Gives the answer. It throws SendRefusedError with the sentence for the assistant, which the
-  // kernel keeps. NEW in that error: changed is 'nothing' only when the service billed nothing, and
+  // kernel keeps. changed is 'nothing' only when the service billed nothing, and
   // 'unknown' when it may have billed. canClear: true beside 'nothing' says that the failure may
   // pass, so the kernel tries again. A question that is too long and a refused key leave it out.
   // The kernel tells record whether the file may have been heard. Any other error ends as "it got
@@ -207,7 +216,8 @@ The adapter keeps v1's request to Gemini:
 
 - **Size.** A request of up to 20 MB carries the file. A larger file is uploaded first, waited for
   with a look each second, and deleted after the answer. The delete gets 10 seconds, and a failed
-  one is no error, because the service drops the file after 48 hours.
+  one is no error, because the service drops the file after 48 hours. So an upload doesn't count as
+  a change, and only a charge does.
 - **Part.** The request names a start or an end only when the question does.
 - **Upload address.** An upload address on another origin than the listener's is refused.
 - **Instructions.** They say where the part starts, that times count from the whole file, to say so

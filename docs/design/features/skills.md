@@ -89,7 +89,10 @@ export function skills(options: SkillsOptions) {
 
   const kit = defineFeature<SkillsTables>()({
     name: 'skills',
-    subjects: { skill: { shortIDPrefix: 'skl' }, switch: { shortIDPrefix: 'sks' } }, // NEW: switch
+    subjects: {
+      skill: { shortIDPrefix: 'skl', forget: 'plain' },
+      switch: { shortIDPrefix: 'sks', forget: 'never' },
+    }, // NEW: switch
     migrations: [...versions.migrations],
   });
   // …operations
@@ -120,13 +123,13 @@ const skilling = skills({
 agent.create({
   // NEW. The agent asks a gate with plain values, so skills reads the thread's list by itself,
   // through the host's reads
-  gate: skilling.makeGate(hostReads.read),
+  gate: skilling.makeGate((work) => host.readPorts(work)),
   listShownItems: skilling.listShownItems,
   …
 });
 // NEW: wired, for the list of the thread. The agent asks a context source after the read that listed
 // the sources has ended, so each ask takes a read of its own
-hostReads.read((wired) => skilling.catalog(wired, query, signal));
+host.readPorts((wired) => skilling.catalog(wired, query, signal));
 createTasks({ pickSkills: skilling.pickNamed, … }); // NEW
 code({ readSkill: skilling.readFolder, … }); // NEW
 
@@ -293,9 +296,9 @@ assistant's.
 - `isNew` is true when no skill had the name before the write.
 - `isAsked` is true when `tx.action.approvedBy` isn't null. `skills.notices` leaves those out,
   because you saw the words on the card.
-- A switch holds no words, so a forget has nothing to erase in it. The commit that first writes a
-  skill under an off name adds a `skills.switched` for the new record. The name of an included skill
-  comes from the code.
+- A switch holds no words, so nobody forgets it. The commit that first writes a skill under an off
+  name adds a `skills.switched` for the new record. The name of an included skill comes from the
+  code.
 - The four tables are those that `@heynixie/versions` makes: `skills_skill_items`, `_versions`,
   `_changes` and `_flags`. The switches and these clear fields are held in memory, as the skills
   are.

@@ -70,9 +70,9 @@ export function createTexts(options: TextsOptions) {
   const kit = defineFeature<TextsTables>()({
     name: 'texts',
     subjects: {
-      text: { shortIDPrefix: 'txt' },
+      text: { shortIDPrefix: 'txt', forget: 'plain' },
       number: { shortIDPrefix: 'num', forget: 'never' }, // texts.disconnect ends it
-      send: { shortIDPrefix: 'tsn' }, // one open send, for the probe
+      send: { shortIDPrefix: 'tsn', forget: 'never' }, // one open send, for the probe. It ends with its attempt
     },
     migrations: TEXTS_MIGRATIONS,
     uses: {
@@ -169,8 +169,8 @@ texts_provider_url: https://api.twilio.com
 | `texts.disconnect` | none                                                                                                               | no number is connected                                                                   |
 
 - **Sending** has the number as its one destination, of the kind `phone-number`, and the provider as
-  its contact. The card shows the number and the words, and you can edit the words. `content` is
-  `['body']`.
+  its contact. Its `uses` names the connected number, and its price is 0. The card shows the number
+  and the words, and you can edit the words. `content` is `['body']`.
 - **Connecting** widens access, takes `keySecret` as a secret input and names the provider in
   `contacts`. It asks for an API key because you can revoke that key alone, while the account's main
   token opens everything.
@@ -208,8 +208,8 @@ send: {
   `texts.send-ended`. The note holds only a keyed digest, so a forget of the send's action leaves it
   until the attempt has ended. The probe never answers `missing`, because nixie would then send the
   text again.
-- The provider's own refusal ends the send with its words. A rate limit, a server error or silence
-  is an unknown outcome, as in v1.
+- A definite refusal by the provider ends the send with its words, as a `SendRefusedError` with
+  `changed: 'nothing'`. A rate limit, a server error or silence is an unknown outcome, as in v1.
 
 ### Hearing a text
 

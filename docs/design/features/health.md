@@ -78,7 +78,7 @@ const health = createHealth({
 
 ```ts
 // NEW: the web module
-export const healthModule: WebModule = {
+export const healthModule: WebModule<'health'> = {
   name: 'health',
   nav: [{ label: 'Health', to: '/health' }],
   needs: ['health.read'],
