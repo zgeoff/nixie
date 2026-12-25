@@ -53,8 +53,8 @@ other write until the model answers, so a feature never asks there.
 
 ## Reads of a thread
 
-`readCalls` gives the tool calls of a thread that a model ran, and reads past a summary and a fresh
-start, because the log still holds those calls. It finds them by their place in the log, so a
+`readToolUses` gives the tool calls of a thread that a model ran, and reads past a summary and a
+fresh start, because the log still holds those calls. It finds them by their place in the log, so a
 stretch that starts at a tool result is found too. The operation `agent.turns` gives what each turn
 of a stretch of time did and opens no words. The assistant's own tool, `results_read`, pages and
 searches the results of the thread that asks. It takes no thread, so an assistant can't name another

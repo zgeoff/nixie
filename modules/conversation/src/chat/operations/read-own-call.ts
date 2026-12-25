@@ -1,4 +1,4 @@
-import type { ThreadCall } from '@heynixie/agent';
+import type { ThreadToolUse } from '@heynixie/agent';
 import type { WiredRead } from '@heynixie/kernel';
 import { CONVERSATION_THREAD_ID } from '../../constants.ts';
 import type { CreateConversationOptions } from '../types.ts';
@@ -7,10 +7,10 @@ import type { CreateConversationOptions } from '../types.ts';
 // a script made.
 export async function readOwnCall(
   wired: WiredRead,
-  options: Pick<CreateConversationOptions, 'readCalls'>,
+  options: Pick<CreateConversationOptions, 'readToolUses'>,
   actionID: string,
-): Promise<ThreadCall | null> {
-  const read = await options.readCalls(wired, {
+): Promise<ThreadToolUse | null> {
+  const read = await options.readToolUses(wired, {
     threadID: CONVERSATION_THREAD_ID,
     actionID,
     limit: 1,

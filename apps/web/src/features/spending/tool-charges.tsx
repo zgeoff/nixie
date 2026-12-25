@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useId, useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -48,7 +48,7 @@ export function ToolCharges(props: ToolChargesProps): ReactNode {
       {read.isPending ? <p className={pageStyles.muted}>Loading the charges…</p> : null}
       {read.isError ? (
         <p role="alert">
-          The charges did not load. {describeCallError(read.error)}{' '}
+          The charges did not load. {describeRequestError(read.error)}{' '}
           <button
             className={pageStyles.button}
             onClick={() => {

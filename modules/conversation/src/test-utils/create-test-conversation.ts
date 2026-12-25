@@ -60,7 +60,7 @@ export function createTestConversation(options: TestConversationOptions) {
       ? {}
       : { readCarriedAfterMs: options.readCarriedAfterMs }),
     wordForUser: () => Promise.resolve(null),
-    readCalls: (wired, query) => running.readCalls(wired, query),
+    readToolUses: (wired, query) => running.readToolUses(wired, query),
     readActionWork: options.readActionWork ?? (() => Promise.resolve(null)),
     tellsForgets: options.tellsForgets ?? true,
     ...(options.renderCompaction === undefined

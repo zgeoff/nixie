@@ -40,7 +40,7 @@ const input = postInput
 export function buildChatPost(
   kit: ChatKit,
   chat: ChatThread,
-  options: Pick<CreateConversationOptions, 'readCalls' | 'readDeviceName'>,
+  options: Pick<CreateConversationOptions, 'readToolUses' | 'readDeviceName'>,
 ) {
   return kit.operation({
     description: 'Posts a message in the conversation.',

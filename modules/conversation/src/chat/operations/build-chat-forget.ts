@@ -26,7 +26,7 @@ export function buildChatForget(
   chat: ChatThread,
   options: Pick<
     CreateConversationOptions,
-    'ownerName' | 'readCalls' | 'tellsForgets' | 'wordForUser'
+    'ownerName' | 'readToolUses' | 'tellsForgets' | 'wordForUser'
   >,
 ) {
   return kit.operation({
@@ -130,7 +130,7 @@ const CALL_STAYS =
 
 // A result can be very long, so the card names the call.
 async function readCallFields(
-  options: Pick<CreateConversationOptions, 'readCalls'>,
+  options: Pick<CreateConversationOptions, 'readToolUses'>,
   wired: WiredRead,
   actionID: string,
 ) {

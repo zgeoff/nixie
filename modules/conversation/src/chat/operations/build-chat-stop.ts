@@ -11,7 +11,7 @@ import type { StopInput } from '../schema/stop-input.ts';
 import type { ChatKit, CreateConversationOptions } from '../types.ts';
 import type { ChatThread } from './types.ts';
 
-type StopOptions = Pick<CreateConversationOptions, 'ownerName' | 'readActionWork' | 'readCalls'>;
+type StopOptions = Pick<CreateConversationOptions, 'ownerName' | 'readActionWork' | 'readToolUses'>;
 
 // Ends the turn and calls off the sends it queued, in one commit. The turn's cards and timers stay, and
 // so does a send of other work that the page named by mistake.
@@ -26,7 +26,7 @@ export function buildChatStop(kit: ChatKit, chat: ChatThread, options: StopOptio
     apply: async (tx, input) => {
       await chat.open(tx.wired);
 
-      const open = await options.readCalls(tx.wired, {
+      const open = await options.readToolUses(tx.wired, {
         threadID: CONVERSATION_THREAD_ID,
         turn: 'open',
         limit: 0,

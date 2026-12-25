@@ -147,7 +147,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     wordForUser: (wired, message): Promise<string | null> =>
       running.wordForUser(wired, message, CONVERSATION_THREAD_ID),
     readDeviceName: (wired, cause) => readCauseDevice(needs.readDeviceName, wired, cause),
-    readCalls: (wired, query) => running.readCalls(wired, query),
+    readToolUses: (wired, query) => running.readToolUses(wired, query),
     readActionWork: needs.readActionWork,
     tellsForgets: true,
     ...(wakeAfterMs === null
@@ -270,7 +270,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     surfaces,
     toolWording: TOOL_WORDING,
     gate: skilling.gate,
-    threadNames: makeThreadNames(tasked.readTaskName),
+    readThreadNames: makeThreadNames(tasked.readTaskName),
     wordRuling: renderHeld,
     triggers: threading.readTriggers,
     listShownItems: skilling.listShownItems,

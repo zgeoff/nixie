@@ -74,7 +74,7 @@ export function buildScriptedSurface(scripted: readonly ScriptedTool[]): Scripte
           });
         },
         use: answerToolUse,
-        findOperation: () => null,
+        findOperationName: () => null,
       };
     },
   };

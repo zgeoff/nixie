@@ -18,14 +18,14 @@ export function createPasskeyProcedures(
       const lockable = options.context.lockableSession;
       const purpose = options.input.purpose;
       const asking = purpose.kind === 'unlock' ? lockable : requireOpenSession(lockable, errors);
-      const session = requireFirstKind(ports.signedIn, asking, errors);
+      const session = requireFirstKind(ports.signIn, asking, errors);
       const sessionID = session.sessionID;
 
       if (purpose.kind !== 'act') {
         // The passkey that allows another gives it a copy of the key that it holds.
         const held = purpose.kind === 'add-passkey' ? await readCopies(ports) : null;
 
-        const asked = await ports.signedIn.taps.ask({
+        const asked = await ports.signIn.taps.ask({
           sessionID,
           purpose,
           ...(held === null ? {} : { salt: held.salt }),
@@ -50,7 +50,7 @@ export function createPasskeyProcedures(
 
       const needs = read ?? null;
 
-      const asked = await ports.signedIn.taps.ask({
+      const asked = await ports.signIn.taps.ask({
         sessionID,
         purpose: {
           kind: 'act',
@@ -73,11 +73,11 @@ export function createPasskeyProcedures(
     }),
 
     beginPasskey: implementer.forSession.session.beginPasskey.handler(async (options) => {
-      const session = requireFirstKind(ports.signedIn, options.context.session, options.errors);
+      const session = requireFirstKind(ports.signIn, options.context.session, options.errors);
 
       const held = await readCopies(ports);
 
-      return ports.signedIn.passkeys.begin({
+      return ports.signIn.passkeys.begin({
         sessionID: session.sessionID,
         by: options.input.by,
         endsOthers: options.input.endsOthers,
@@ -86,12 +86,12 @@ export function createPasskeyProcedures(
     }),
 
     finishPasskey: implementer.forSession.session.finishPasskey.handler((options) => {
-      const session = requireFirstKind(ports.signedIn, options.context.session, options.errors);
+      const session = requireFirstKind(ports.signIn, options.context.session, options.errors);
       const once = buildOnceKey(session.sessionID, options.input.clientActionID);
 
       // A second try waits for the first, so it gets the same passkey back.
       return turns.run(once, () =>
-        ports.signedIn.passkeys.finish({
+        ports.signIn.passkeys.finish({
           sessionID: session.sessionID,
           clientActionID: options.input.clientActionID,
           response: options.input.response,

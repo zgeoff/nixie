@@ -170,7 +170,7 @@ async function setupTest() {
             actor: { id: 'assistant', label: 'Assistant' },
             cause: [],
             onlyUses: [],
-            holds: () => false,
+            mayUse: () => false,
           },
           signal: host.signal,
           read: (work) => store.read(feature, work),

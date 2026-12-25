@@ -54,7 +54,7 @@ export interface KernelOpening {
   readonly policy: Policy;
   readonly policyTimeoutMs: number;
   readonly network: PassNetwork | null;
-  readonly you: string;
+  readonly yourActorID: string;
   readonly whenUnknown: KernelContext['whenUnknown'];
   readonly resultsKeptMs: number | null;
   readonly scrubText: (text: string) => string;
@@ -132,7 +132,7 @@ export function openKernel(opening: KernelOpening): OpenedKernel {
     policy: opening.policy,
     policyTimeoutMs: opening.policyTimeoutMs,
     network: opening.network,
-    you: opening.you,
+    yourActorID: opening.yourActorID,
     refusedPlaces: createRefusedPlaces({
       now: opening.clock.now,
       scrubText: opening.scrubText,

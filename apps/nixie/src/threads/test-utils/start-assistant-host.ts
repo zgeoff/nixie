@@ -158,10 +158,10 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       },
       readDeviceName: (_wired, cause) =>
         Promise.resolve(cause.find((one) => one.type === 'devices.session')?.id ?? null),
-      readCalls: (wired, query) => {
+      readToolUses: (wired, query) => {
         invariant(held.agent !== null, 'nixie has not started');
 
-        return held.agent.readCalls(wired, query);
+        return held.agent.readToolUses(wired, query);
       },
       readActionWork: () => Promise.resolve(null),
       tellsForgets: true,
@@ -265,7 +265,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       startsLoaded: options.startsLoaded ?? 'all',
       surfaces: [createToolSurface()],
       toolWording: TOOL_WORDING,
-      threadNames: async (wired, threadID) => {
+      readThreadNames: async (wired, threadID) => {
         const taskName = await tasks.readTaskName(wired, threadID);
 
         return { other: taskName === null ? `the ${threadID}` : `"${taskName}"` };

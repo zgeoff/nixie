@@ -41,7 +41,7 @@ export interface CreateConversationOptions {
   ) => Promise<string | null>;
 
   // What the assistant did on a thread, past its summaries and fresh starts.
-  readonly readCalls: AgentReads['readCalls'];
+  readonly readToolUses: AgentReads['readToolUses'];
 
   // What an action works for, and whether it ended.
   readonly readActionWork: WiredReadPort<[actionID: ActionID], ActionWork | null>;
