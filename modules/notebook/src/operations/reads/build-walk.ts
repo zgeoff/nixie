@@ -44,6 +44,8 @@ const walkOutput = z.strictObject({
 
 type WalkOutput = z.infer<typeof walkOutput>;
 
+const MAX_RECORDS = 200;
+
 export function buildWalk(
   parts: NotebookParts,
 ): Operation<NotebookScope, WalkInput, WalkOutput, z.infer<typeof noteRefusals.notFound>> {
@@ -80,6 +82,7 @@ export function buildWalk(
         startID: start.noteID,
         hops: input.hops ?? 1,
         types: input.types,
+        maxRecords: MAX_RECORDS,
         isHidden: (noteID) => {
           const row = all.get(noteID);
 
