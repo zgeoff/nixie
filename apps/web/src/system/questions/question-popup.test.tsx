@@ -249,6 +249,42 @@ test('it keeps an answered card above every page, with what became of it, until 
   });
 });
 
+test('it shows what became of a card again when you come back from the page of approvals', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({ cause: [{ type: 'threads.thread', id: 'garden/walk-1' }] }),
+  ]);
+
+  const rendered = ctx.renderThread();
+
+  await rendered.findByRole('button', { name: 'Water' });
+
+  // Every path but the first keeps the pop-up mounted, as every path of the app does.
+  await act(() => rendered.router.navigate({ to: '/garden' }));
+
+  const approve = await rendered.findByRole('button', { name: 'Water' });
+
+  ctx.passWait();
+  ctx.stub.updateValue('kernel.questions', []);
+
+  await ctx.user.click(approve);
+  await rendered.findByRole('status');
+  await ctx.user.click(rendered.getByRole('link', { name: 'Approvals' }));
+
+  await waitFor(() => {
+    expect(rendered.queryByRole('complementary')).toBeNull();
+  });
+
+  act(() => {
+    rendered.router.history.back();
+  });
+
+  const ended = await rendered.findByRole('status');
+
+  expect(ended).toHaveTextContent('Approved. nixie ran it.');
+});
+
 test('it shows no card over the page of approvals, which holds it already', async () => {
   const ctx = setupTest();
 

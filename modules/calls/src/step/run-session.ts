@@ -11,16 +11,12 @@ import {
   TAKE_RESULTS_MS,
   TICK_MS,
 } from '../constants.ts';
-import { countOwedMinutes } from '../end/count-owed-minutes.ts';
 import { writeCallEnd } from '../end/write-call-end.ts';
-import { writeOwedMinutes } from '../end/write-owed-minutes.ts';
 import { CALL_MESSAGE_TYPES } from '../messages/call-message-types.ts';
-import { readCall } from '../state/read-call.ts';
 import type { CallParts, SpeechEvent, SpeechSession, ToolRequest } from '../types.ts';
 import { createMailbox } from './create-mailbox.ts';
 import { createSoundGate } from './create-sound-gate.ts';
 import { isRuledOut } from './is-ruled-out.ts';
-import { readIsRuledOut } from './read-is-ruled-out.ts';
 import { readLineWords } from './read-line-words.ts';
 import { readRefusedSubjects } from './read-refused-subjects.ts';
 import { readWasGiven } from './read-was-given.ts';
@@ -275,7 +271,7 @@ export async function runSession(
       })
       .exhaustive();
 
-  // Charges the minute that has begun, and passes on what came to the thread since the last look.
+  // Passes on what came to the thread since the last look.
   const runTick = async (): Promise<SessionEnd | null> => {
     const messages = await step.unread();
 
@@ -284,27 +280,11 @@ export async function runSession(
       return 'over';
     }
 
-    const known = await step.commit((tx) => readCall(tx, callID));
-
-    const isMinuteDue = known !== null && countOwedMinutes(known, clock.now()) > 0;
-
-    // The network looks at the rules once a minute, at a time of its own. This look comes before each
-    // charge, so a rule that denies the service is never followed by one.
-    if (isMinuteDue) {
-      const isDenied = await readIsRuledOut(step, parts.options.speech.origin);
-
-      if (isDenied) {
-        return 'ruled-out';
-      }
+    if (messages.length === 0) {
+      return null;
     }
 
     const lines = await step.commit(async (tx) => {
-      const call = await readCall(tx, callID);
-
-      if (call !== null) {
-        await writeOwedMinutes(tx, parts, call);
-      }
-
       const words: string[] = [];
 
       for (const message of messages) {

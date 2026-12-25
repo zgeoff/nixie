@@ -246,7 +246,6 @@ modelChoice.buildAgentModel({
 - No operation lists a destination. The rules judge the speech service through `reaches`, before a
   step and each minute while the socket is open. A rule that comes to deny it ends the call within a
   minute.
-- The description of `ring` says how many times an hour the assistant can ring, from the setting.
 - Without a key, `ring` isn't offered, so the assistant has no tool that can only fail. A ring that
   was asked for before you disconnected is refused as `not-connected`.
 - A card appears only when one of your rules asks. For a ring it shows the reason, which you can
@@ -303,17 +302,15 @@ starts reports to the conversation, as every task does.
   started minute is charged once, under the call and the minute. The first is charged in the commit
   that makes the call live. A charge refuses nothing. It records the price that the call began with,
   or null when none was set, which the [spending](spending.md) page shows as an unknown cost.
-- **The summary** is one ask, over at most the last 32,000 characters of the transcript, with each
-  line cut to 8,000. The transcript holds what was said and what each tool gave. A line that was cut
-  short is marked, and what a tool gave from outside is marked as outside text. The report gives the
-  summary and the thread to read. With nothing said and no tool used, the conversation is promised
-  no summary, and nixie asks for none. When the ask gives no answer, the report says that there is
-  no summary, and lists what the call's actions came to. An ask that ends as `forgotten` gave no
-  answer either.
-- **The report** lists every line it was drawn from in `copies`, and the sources of each tool
-  result, so what you forget leaves the conversation too. It also passes on what came too late for
-  the call to hear, such as your answer to a card while the summary is written. Then the thread
-  finishes. An answer that comes later goes to the thread's starter, which is the conversation.
+- **The summary** is one ask, over at most the last 32,000 characters of the transcript. The
+  transcript holds what was said and what each tool gave. The report gives the summary and the
+  thread to read. When the ask gives no answer, the report says that there is no summary, and lists
+  what the call's actions came to. An ask that ends as `forgotten` gave no answer either.
+- **The report** lists every line it was drawn from in `copies`, and the sources and the action of
+  each tool result, so what you forget leaves the conversation too. It also passes on what came too
+  late for the call to hear, such as your answer to a card while the summary is written. Then the
+  thread finishes. An answer that comes later goes to the thread's starter, which is the
+  conversation.
 
 What the assistant is told:
 
@@ -382,8 +379,8 @@ type SpeechEvent =
   refuses it. The call ends at once, and the page says v1's "The speech service refused nixie. Check
   its key."
 - **A new session** gets the instructions, and the call's last 40 lines up to 24,000 characters,
-  sent as background and without the lines that were cut short. The lines are what was said, the
-  messages that the call took, such as what became of a card, and what each tool gave. The first
+  sent as background and without the lines that were cut short. The lines are what was said, what
+  each tool gave, and the messages that the call took, such as what became of a card. The first
   session of a ring says the ring's reason first. A later session says the line for a reconnect.
 - **While the socket is open** the step asks `unread` each second, so a brief reaches the call at
   once. The speech model takes it as background and brings it up at a pause, never over you. The
@@ -396,8 +393,9 @@ type SpeechEvent =
   step keeps the `sources` and `shownItems` of what each session was given, and passes them back as
   `seen` and `seenItems`. It adds them only once the service took the results, adds none for a
   result it replaced as too long, and starts empty with each new session.
-- **Results of an older session** reach a new one only as those lines. The instructions of a tool
-  stay out of them, so the model reads them again before it uses the tool.
+- **Results of an older session** reach a new one only among the call's last 40 lines. The
+  instructions of a tool stay out of those lines, so the model reads them again before it uses the
+  tool.
 - **Interruptions.** The browser lowers the volume on possible speech, and only speech counts. After
   a confirmed interruption the adapter cancels the reply, waits for quiet and sends what you said
   once. When that takes over 5 seconds, it drops the sound, and the page asks you to repeat.
@@ -407,8 +405,8 @@ type SpeechEvent =
   When the browser drops, the step waits 30 seconds for `calls.listen` from the same tab. Then the
   call ends as `dropped`. A key that the service refuses ends it at once.
 - **A rule that denies the service** ends the call as `dropped` with no wait. The step asks the
-  rules after each drop and before it charges a minute, so no minute that starts after the rule is
-  charged.
+  rules after each drop and before it charges a minute, so it never charges a minute that starts
+  after the rule.
 
 ### The browser's sound
 
@@ -462,7 +460,7 @@ const sound: LiveConnection = {
   | `ringSeconds`, `ringsPerHour`       | 45 and 3                                                                    |
   | `reconnectLine`                     | "I dropped out for a second."                                               |
 
-- "One call at a time" is a check on that table, in the commit that opens a call.
+- "One call at a time" is a check on `calls_calls`, in the commit that opens a call.
 - The words live in the thread's record. Your words are marked as spoken, so they never pass for
   typed ones.
 - Every line copies the call. Forgetting the call erases its lines, the reason and the report.
@@ -477,8 +475,8 @@ const sound: LiveConnection = {
 - **Another tab of the same browser** shows no bar, as in v1. Its Calls page says that the call is
   in another tab, and offers Hang up. Reloading the tab that carries the call loses it, and it ends
   as dropped after 30 seconds.
-- **The answer screen,** at `/calls?ring=<callID>`, has Answer and Decline. Once the ring is over it
-  says how the call ended, such as "The call went unanswered.", in any of your browsers.
+- **The answer screen,** at `/calls?ring=<callID>`, has Answer and Decline, and says so when the
+  ring is over.
 - **The bar** shows on every other page during a call: the time, mute, hang up and the way back. You
   can look at anything while you talk.
 - **A card of the call** pops up below the bar. On a phone it takes the lower half of the screen, so

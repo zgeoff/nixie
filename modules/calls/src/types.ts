@@ -227,7 +227,7 @@ interface ToolUseRow {
   // before they were kept.
   kind: string;
 
-  // JSON: the subjects that its words copy.
+  // JSON: the subjects that its words copy, and the action that gave them.
   copies: string;
 }
 

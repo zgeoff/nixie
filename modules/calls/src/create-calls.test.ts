@@ -1309,6 +1309,34 @@ test('it reports no summary when what a tool gave is forgotten while the summary
   );
 });
 
+test('it takes the summary back when the action behind a tool result is forgotten', async () => {
+  const ctx = await setupTest();
+
+  await ctx.plantBed('The gate code is on the shed.');
+
+  const live = await ctx.startLive();
+
+  ctx.scriptSummary('You asked where the code hangs.');
+
+  live.session.emit({
+    kind: 'asks',
+    id: 'reply-1',
+    requests: [{ id: 'look-1', name: 'garden.look', input: '{}' }],
+  });
+
+  await ctx.settle();
+  await ctx.act('calls.hang-up', { callID: live.callID });
+
+  const wasKept = await ctx.readIsKept('where the code hangs');
+
+  await ctx.forgetToolAction('look-1');
+
+  expect({ wasKept, isKept: await ctx.readIsKept('where the code hangs') }).toStrictEqual({
+    wasKept: true,
+    isKept: false,
+  });
+});
+
 test('it promises no summary of a call on which nothing was said', async () => {
   const ctx = await setupTest();
   const live = await ctx.startLive();
@@ -1371,6 +1399,61 @@ test('it charges no minute that starts after a rule, though the session began at
     endedBy: await ctx.readEndedBy(),
     charges: [...ctx.paid.charges.keys()],
   }).toStrictEqual({ endedBy: 'dropped', charges: [`${live.callID}/1`] });
+});
+
+test('it charges no minute that starts after a rule while the browser is away', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  await ctx.pass(45_000);
+
+  live.browser.closed();
+
+  await ctx.pass(5000);
+
+  ctx.world.deniesSpeech = true;
+
+  await ctx.pass(40_000);
+
+  expect({
+    endedBy: await ctx.readEndedBy(),
+    charges: [...ctx.paid.charges.keys()],
+  }).toStrictEqual({ endedBy: 'dropped', charges: [`${live.callID}/1`] });
+});
+
+test('it charges a minute that started before a rule, though the browser was away', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  await ctx.pass(45_000);
+
+  live.browser.closed();
+
+  await ctx.pass(20_000);
+
+  ctx.world.deniesSpeech = true;
+
+  await ctx.join(live.callID);
+  await ctx.settle();
+
+  expect({
+    endedBy: await ctx.readEndedBy(),
+    charges: [...ctx.paid.charges.keys()],
+  }).toStrictEqual({ endedBy: 'dropped', charges: [`${live.callID}/1`, `${live.callID}/2`] });
+});
+
+test('it charges no minute that starts after a rule when you hang up as it starts', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  await ctx.pass(59_500);
+
+  ctx.world.deniesSpeech = true;
+
+  await ctx.pass(500);
+  await ctx.act('calls.hang-up', { callID: live.callID });
+
+  expect([...ctx.paid.charges.keys()]).toStrictEqual([`${live.callID}/1`]);
 });
 
 test('it ends the call at once when the service drops and a rule denies another session', async () => {

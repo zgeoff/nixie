@@ -85,19 +85,22 @@ export function QuestionPopup(props: QuestionPopupProps): ReactNode {
   const modules = useWebModules();
   const path = useLocation({ select: (location) => location.pathname });
 
-  const page = useQuestionCards({ state: 'open' }, (question) => {
+  // A card you answered here stays kept while you look at a page that shows it itself, so you still see
+  // what became of it when you come back.
+  const page = useQuestionCards({ state: 'open' }, (question, isAnswered) => {
     const threadID = pickAskingThreadID(question);
 
     return (
       threadID !== null &&
       (shownIDs.includes(threadID) || isAnywhere(modules, threadID)) &&
-      !isCardOnPage(question, path)
+      (isAnswered || !isCardOnPage(question, path))
     );
   });
 
+  const offPage = page.cards.filter((card) => !isCardOnPage(card.question, path));
   const dismissed = useDismissedCards();
   const [frontID, setFrontID] = useState<string | null>(null);
-  const cards = collectPopupCards(page.cards, dismissed.ids, page.nowMs);
+  const cards = collectPopupCards(offPage, dismissed.ids, page.nowMs);
   const kept = cards.find((card) => card.question.id === frontID && card.outcome === null);
   const front = kept ?? cards[0];
   const shownID = front?.question.id ?? null;

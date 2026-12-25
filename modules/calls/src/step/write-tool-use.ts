@@ -60,7 +60,13 @@ export async function writeToolUse(
   const kept = await tx.append({
     kind: TOOL_USED,
     subject,
-    clear: { toolUseID: used.toolUseID, kind: outcome?.kind ?? 'unknown', copies },
+    clear: {
+      toolUseID: used.toolUseID,
+      kind: outcome?.kind ?? 'unknown',
+
+      // What a text that is drawn from this one copies too.
+      copies: [...copies, ...action],
+    },
     payload: { text: used.text },
     copies,
     references: [...copies, ...action].map((target) => ({ role: 'quotes', target })),

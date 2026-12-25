@@ -2,7 +2,7 @@
 
 nixie holds a call that no rule allows, or that a rule asks about, until the user answers it. Every
 card waits on the approvals page. A card that came from a conversation also pops up over that
-conversation. A card that a call raised pops up on every other page, as the
+conversation. A card that a call raised pops up on every page but the approvals page, as the
 [calls map](feature-calls.md) says.
 
 ## Sub-features

@@ -378,6 +378,27 @@ export async function startCallsHost() {
     forgetCall: (callID: string) => forget({ type: 'calls.call', id: callID }),
     forget,
 
+    // Forgets the action that a tool request of a call ran.
+    forgetToolAction: async (toolUseID: string) => {
+      const events = await running.host.readOpenedLog();
+
+      const action = events
+        .filter((event) => JSON.stringify(event.envelope.clear).includes(toolUseID))
+        .flatMap((event) => event.envelope.references)
+        .find((reference) => reference.target.type === 'kernel.action');
+
+      invariant(action !== undefined, 'the tool request ran an action');
+
+      await forget(action.target);
+    },
+
+    // Whether the log still holds the words.
+    readIsKept: async (words: string) => {
+      const events = await running.host.readOpenedLog();
+
+      return JSON.stringify(events).includes(words);
+    },
+
     // A bed whose label a tool of the call can read.
     plantBed: (words: string) =>
       running.host.write(running.garden.feature, (tx) => running.garden.plant(tx, words)),

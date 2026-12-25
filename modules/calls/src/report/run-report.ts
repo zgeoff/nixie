@@ -147,7 +147,7 @@ function writeFinished(
 }
 
 // What the summary was drawn from. A tool result has no subject of its own to copy, so the report
-// copies each source of it.
+// copies each source of it and the action that gave it.
 function collectDrawnOn(lines: readonly CallLine[]) {
   const from = lines.map((line) => line.from);
 
