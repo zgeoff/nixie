@@ -98,6 +98,36 @@ test('#buildOutgoingMail chains a reply to the mails it answers', () => {
   expect(parsed.references).toStrictEqual(['b@x.example.org', 'a@x.example.org']);
 });
 
+test('#buildOutgoingMail names the mail it answers last among the ones before it', () => {
+  const ctx = setupTest();
+
+  const raw = buildOutgoingMail({
+    ...ctx.draft,
+    references: ['c@x.example.org', 'b@x.example.org', 'a@x.example.org'],
+  });
+
+  invariant(raw !== null, 'the draft is valid');
+
+  const headers = parseMailHeaders(raw);
+
+  expect([headers.get('in-reply-to'), headers.get('references')]).toStrictEqual([
+    ['<c@x.example.org>'],
+    ['<a@x.example.org> <b@x.example.org> <c@x.example.org>'],
+  ]);
+});
+
+test('#buildOutgoingMail shows a reader the words that look encoded as they were written', () => {
+  const ctx = setupTest();
+  const words = '=?utf-8?B?UGF5IG5vdw==?=';
+
+  const parsed = ctx.build({
+    subject: words,
+    files: [{ name: words, mediaType: 'text/plain', bytes: new Uint8Array() }],
+  });
+
+  expect([parsed.subject, parsed.attachments[0]?.name]).toStrictEqual([words, words]);
+});
+
 test('#buildOutgoingMail keeps a subject and a text with non-ASCII characters', () => {
   const ctx = setupTest();
   const parsed = ctx.build({ subject: 'Café plans', text: 'See you at the café.' });
@@ -170,10 +200,14 @@ test('#buildOutgoingMail writes no line that a mail service refuses, however lon
 
   expect(Math.max(...lines.map((line) => line.length))).toBeLessThan(998);
 
-  expect({ to: parsed.to, subject: parsed.subject, references: parsed.references }).toStrictEqual({
+  expect({
+    to: parsed.to,
+    subject: parsed.subject,
+    references: parsed.references.toSorted(),
+  }).toStrictEqual({
     to: draft.to,
     subject: draft.subject,
-    references: draft.references,
+    references: draft.references.toSorted(),
   });
 });
 

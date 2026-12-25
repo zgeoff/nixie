@@ -21,6 +21,7 @@ export function parseMail(raw: Uint8Array): ParsedMail {
     .trim();
 
   const html = parts.htmls.join('\n').trim();
+  const subject = decodeHeaderWords(headers.get('subject')?.[0] ?? '');
   const answered = [...(headers.get('in-reply-to') ?? []), ...(headers.get('references') ?? [])];
 
   return {
@@ -29,10 +30,13 @@ export function parseMail(raw: Uint8Array): ParsedMail {
     from: collectAddresses(headers.get('from') ?? [])[0] ?? '',
     to: collectAddresses(headers.get('to') ?? []),
     cc: collectAddresses(headers.get('cc') ?? []),
-    subject: decodeHeaderWords(headers.get('subject')?.[0] ?? '').slice(0, MOST_SUBJECT_CHARS),
+    subject: subject.slice(0, MOST_SUBJECT_CHARS),
     text: text.slice(0, MOST_WORDS_CHARS),
     html: html.slice(0, MOST_WORDS_CHARS),
-    isCut: text.length > MOST_WORDS_CHARS || html.length > MOST_WORDS_CHARS,
+    isCut:
+      subject.length > MOST_SUBJECT_CHARS ||
+      text.length > MOST_WORDS_CHARS ||
+      html.length > MOST_WORDS_CHARS,
     attachments: parts.attachments,
   };
 }
