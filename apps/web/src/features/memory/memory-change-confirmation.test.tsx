@@ -40,7 +40,7 @@ test('it lets you forget an item only once it has said what else goes', async ()
   });
 });
 
-test('it keeps the forget off when a feature can not say what else goes, and says so', async () => {
+test('it names a feature that can not say what else goes, and still lets you forget', async () => {
   const rendered = render(
     <MemoryChangeConfirmation
       change="forget"
@@ -57,14 +57,9 @@ test('it keeps the forget off when a feature can not say what else goes, and say
     },
   );
 
-  const alert = await rendered.findByRole('alert');
+  await rendered.findByText(/couldn't check shed for what else this touches/u);
 
-  expect(alert).toHaveTextContent(
-    "nixie couldn't check shed for what else this touches, so you can't forget it yet. Close this and try again.",
-  );
-
-  expect(rendered.getByRole('button', { name: 'Forget for good' })).toBeDisabled();
-  expect(rendered.getByRole('button', { name: 'Keep it as it is' })).toBeEnabled();
+  expect(rendered.getByRole('button', { name: 'Forget for good' })).toBeEnabled();
 });
 
 test('it does not let you forget an item while the page catches up', () => {

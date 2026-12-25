@@ -11,27 +11,15 @@ export interface MemoryForgetButtonProps {
   readonly onPress: () => void;
 }
 
-// Says what else a forget of the item touches, then offers it. The button waits for every answer, and
-// stays off when one can't be read, because a forget can't be undone.
+// Says what else a forget of the item touches, then offers it. The button waits for the answers, so
+// you read them first, and a module that can't answer never keeps it off.
 export function MemoryForgetButton(props: MemoryForgetButtonProps): ReactNode {
   const plan = useForgetPlan({ type: 'memory.item', id: props.itemID }).data;
-  const unchecked = plan?.unchecked ?? [];
 
   return (
     <>
-      {unchecked.length === 0 ? (
-        <ForgetLines plan={plan} />
-      ) : (
-        <p role="alert">
-          nixie couldn't check {unchecked.join(' or ')} for what else this touches, so you can't
-          forget it yet. Close this and try again.
-        </p>
-      )}
-      <button
-        disabled={plan === undefined || unchecked.length > 0 || props.isOff}
-        onClick={props.onPress}
-        type="button"
-      >
+      <ForgetLines plan={plan} />
+      <button disabled={plan === undefined || props.isOff} onClick={props.onPress} type="button">
         {props.label}
       </button>
     </>
