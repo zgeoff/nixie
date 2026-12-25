@@ -12,7 +12,7 @@ The user locks a browser. It then shows only a cover, until the user opens it wi
 ## How a user reaches it
 
 - Press "Lock now" on any page. The button shows once nixie holds a passkey.
-- Open "Devices" in the main navigation to set the minutes.
+- Open "Passkeys" in the main navigation to set the minutes.
 
 ## How to drive it
 
@@ -24,10 +24,10 @@ bun verify browser click --role button --name 'Lock now'
 bun verify browser click --role button --name 'Open with your passkey'
 ```
 
-To make the browser lock by itself, save 1 in "Minutes without a touch" on `/devices`, then run
+To make the browser lock by itself, save 1 in "Minutes without a touch" on `/passkeys`, then run
 `bun verify action advance-clock --minutes 2`.
 
 ## Gotchas
 
-- Press "Never lock by itself" on `/devices` before you check another feature, or the browser can
+- Press "Never lock by itself" on `/passkeys` before you check another feature, or the browser can
   lock in the middle of that check.

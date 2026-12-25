@@ -1,44 +1,48 @@
 # devices
 
-The user sees every browser that is signed in to nixie, and every passkey, and changes them.
+The user sees every browser that is signed in to nixie and signs any of them out. On a page of its
+own, the user sees every passkey, adds one and removes one.
 
 ## Sub-features
 
-- browsers: each browser with its name, when it was last used, whether it is locked, and which
-  browser signed it in. The user renames any of them, and signs out any but the one in use.
-- code: the user makes a code that signs one more browser in.
-- passkeys: the user adds a passkey, and removes one with a tap.
+- browsers: each browser with its name, its kind and whether it is the one in use. The user signs
+  out any other one, and the page first names every browser that ends with it.
+- signed-out-page: a browser that another one signs out goes to the enrolment form. Can't be driven:
+  the harness has one browser, and a second sign-in replaces the first one's session.
+- passkeys: the user adds a passkey with a code from the host, and removes one with a tap.
 - second-passkey: the user adds one more passkey. Can't be driven: a tab's virtual authenticator
   refuses to make a second one for nixie.
-- automatic-lock: the user sets when the browser in use locks itself.
+- automatic-lock: the user sets when the browser in use locks itself. It shows once nixie holds a
+  passkey, and the [lock map](feature-lock.md) drives it.
 - host-commands: `nixie sessions`, `nixie session-label` and `nixie passkeys` list and change the
-  same things with nobody signed in.
+  same things with nobody signed in. Only the host names a browser again.
 
 ## How a user reaches it
 
-- Open "Devices" in the main navigation.
+- Open "Devices" or "Passkeys" in the main navigation.
 - Run one of the commands on the host.
 
 ## How to drive it
 
-The harness holds a session of its own, which the page lists as `verify harness`. Sign it out to see
-the page name what ended:
+To put a second browser on the list, sign in again under another name. The first one stays, because
+it never signed out. Then sign the first one out:
 
 ```wringer
+bun verify sign-in --reset --device 'garden phone'
 bun verify browser goto /devices
-bun verify browser click --role button --name 'Sign out verify harness'
+bun verify browser click --role button --name 'Sign out hallway tablet'
 bun verify browser click --role button --name 'Sign it out'
 ```
 
-- To sign one more browser in on `local`, press "Sign in another browser", and read the code in the
-  page. Run `browser reset`, open `/`, and type the code into the form. The browser you reset stays
-  in the list, because it never signed out.
-- To add a passkey, press "Add a passkey". The dialog has a button with the same name, so press that
-  one by its ref. When the dialog has a field for a code, type one from `nixie enrol-code`.
 - To run a host command, take `cli` and `db` from `data.endpoints` of `bun verify status`, and run
   `bun verify exec -- env NIXIE_DATA_PATH=<db> bun <cli> sessions`.
+- To add a passkey, open `/passkeys`. Get a code with the host command `enrol-code`, type it into
+  "Code from nixie enrol-code" with `browser type`, and press "Add with the code". Type a made-up
+  code first for the wrong-code path.
+- To remove a passkey, press "Remove" beside it and confirm. The tab answers the tap by itself.
 
 ## Gotchas
 
-- The control API and `proposals` stop working once you sign out `verify harness`. Run
-  `up --restart` before you check another feature.
+- The harness holds a session of its own, which the page lists as `verify harness`. The control API
+  and `proposals` stop working once you sign it out. Run `up --restart` before you check another
+  feature.

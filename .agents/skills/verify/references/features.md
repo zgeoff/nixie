@@ -3,7 +3,7 @@
 ## Access
 
 - [sign-in](feature-sign-in.md): Enrol a browser with a code, and sign it in
-- [devices](feature-devices.md): See, rename and sign out browsers, and add or remove a passkey
+- [devices](feature-devices.md): See and sign out browsers, and add or remove a passkey
 - [lock](feature-lock.md): Lock a browser, and open it with a passkey
 - [locked-secrets](feature-locked-secrets.md): Set up locks for secrets, and make a recovery code
 
