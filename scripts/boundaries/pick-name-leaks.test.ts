@@ -60,7 +60,7 @@ test('it checks the src folder of each core package for each feature name and se
       'agent',
       'sandboxes',
     ],
-    plainWords: ['code', 'health', 'memory', 'time'],
+    plainWords: ['calls', 'code', 'health', 'memory', 'time'],
     ignoredIdentifiers: expect.any(Array),
     exceptions: [],
     owned: {
@@ -125,6 +125,8 @@ test.each<{ source: string; leaks: string[] }>([
   { source: "export const first = 'name'.codePointAt(0);", leaks: [] },
   { source: 'export type Feed = MemoryProjection;', leaks: [] },
   { source: 'export const memory = 1;', leaks: [] },
+  { source: 'export const calls = 1;', leaks: [] },
+  { source: 'export const callsLive = 1;', leaks: ['calls'] },
   { source: "export const refused = { code: 'stale' };", leaks: [] },
   { source: 'export const timeMs = 1;', leaks: [] },
   { source: 'export const timeLimitMs = 1;', leaks: [] },
@@ -155,7 +157,7 @@ test.each<{ source: string; leaks: string[] }>([
     collectNameLeaks(
       parser,
       [{ path: 'modules/events/src/feed.ts', text: row.source }],
-      ['code', 'memory', 'time', ...config.names],
+      ['calls', 'code', 'memory', 'time', ...config.names],
       {
         plainWords: config.plainWords ?? [],
         ignoredIdentifiers: config.ignoredIdentifiers ?? [],

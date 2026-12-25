@@ -657,6 +657,26 @@
         "tiny-invariant": "catalog:",
       },
     },
+    "modules/calls": {
+      "name": "@heynixie/calls",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/agent": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/logger": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/settings": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "modules/code": {
       "name": "@heynixie/code",
       "version": "0.0.0",
@@ -1447,6 +1467,8 @@
     "@heynixie/backup-set": ["@heynixie/backup-set@workspace:libs/backup-set"],
 
     "@heynixie/backups": ["@heynixie/backups@workspace:modules/backups"],
+
+    "@heynixie/calls": ["@heynixie/calls@workspace:modules/calls"],
 
     "@heynixie/code": ["@heynixie/code@workspace:modules/code"],
 

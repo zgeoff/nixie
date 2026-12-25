@@ -1,0 +1,866 @@
+import { expect, test } from 'bun:test';
+import { CONVERSATION, TASK, startCallsHost } from './test-utils/start-calls-host.ts';
+
+async function setupTest() {
+  const host = await startCallsHost();
+
+  await host.connect();
+
+  return host;
+}
+
+test('it opens the speech session once the tab has joined, and charges the first minute', async () => {
+  const ctx = await setupTest();
+  const callID = await ctx.start();
+
+  const before = ctx.speech.sessions.length;
+
+  await ctx.join(callID);
+
+  expect({
+    before,
+    openings: ctx.speech.sessions.map((session) => ({
+      model: session.opening.model,
+      voice: session.opening.voice,
+      instructions: session.opening.instructions,
+      tools: session.opening.tools.map((tool) => tool.name),
+    })),
+    charges: [...ctx.paid.charges],
+    read: await ctx.act('calls.read', {}),
+  }).toStrictEqual({
+    before: 0,
+    openings: [
+      {
+        model: 'speaker-2',
+        voice: 'fern',
+        instructions: 'Talk like a gardener.',
+        tools: ['garden.dig', 'garden.hoe', 'calls.goodbye', 'calls.list'],
+      },
+    ],
+    charges: [[`${callID}/1`, 0.25]],
+    read: expect.objectContaining({
+      isConnected: true,
+      call: {
+        callID,
+        threadID: `calls/${callID}`,
+        state: 'live',
+        isHere: true,
+        startedAtMs: ctx.now(),
+        ringEndsAtMs: null,
+      },
+    }),
+  });
+});
+
+test('it carries the sound both ways', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  const spoken = new Uint8Array([1, 2, 3, 4]);
+  const played = new Uint8Array([5, 6]);
+
+  live.browser.receive(spoken);
+  live.browser.receive('quiet');
+  live.session.emit({ kind: 'signal', text: 'response:one' });
+  live.session.emit({ kind: 'sound', bytes: played });
+
+  await ctx.settle();
+
+  expect({
+    heard: live.session.heard,
+    signals: live.session.browserSignals,
+    sent: live.browser.sent,
+  }).toStrictEqual({ heard: [spoken], signals: ['quiet'], sent: ['response:one', played] });
+});
+
+test('it holds sound back while the browser has not taken what it was sent', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  live.browser.state.waitingBytes = 2 * 1024 * 1024;
+
+  live.session.emit({ kind: 'sound', bytes: new Uint8Array([1]) });
+
+  await ctx.pass(500);
+
+  const whileFull = live.browser.sent.length;
+
+  live.browser.state.waitingBytes = 0;
+
+  await ctx.pass(500);
+
+  expect([whileFull, live.browser.sent.length]).toStrictEqual([0, 1]);
+});
+
+test('it sums the call up for the conversation once you hang up', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  ctx.scriptSummary('You settled on tulips.');
+  live.session.emit({ kind: 'heard', text: 'Tulips or daffodils?' });
+  live.session.emit({ kind: 'spoke', text: 'Tulips.', isCutShort: false });
+
+  await ctx.settle();
+
+  const hungUp = await ctx.act('calls.hang-up', { callID: live.callID });
+  const again = await ctx.act('calls.hang-up', { callID: live.callID });
+
+  const thread = `calls/${live.callID}`;
+
+  expect({
+    hungUp,
+    again,
+    isClosed: live.session.isClosed(),
+    isBrowserClosed: live.browser.state.isClosed,
+    told: ctx.listTold(),
+  }).toStrictEqual({
+    hungUp: { endedBy: 'you' },
+    again: { endedBy: 'you' },
+    isClosed: true,
+    isBrowserClosed: true,
+    told: [
+      {
+        threadID: CONVERSATION,
+        words: `Robin started a call, ${live.callID}. It runs on a thread of its own, ${thread}. Pass something to it with calls_brief, or end this turn with nothing said.`,
+        isWaking: true,
+      },
+      {
+        threadID: CONVERSATION,
+        words: `The call ${live.callID} ended when Robin hung up, after 1 min. Its summary follows.`,
+        isWaking: true,
+      },
+      {
+        threadID: CONVERSATION,
+        words: `Summary of the call ${live.callID}, 1 min long:\nYou settled on tulips.\nEvery word is on the thread ${thread}, which threads_read opens.`,
+        isWaking: true,
+      },
+    ],
+  });
+});
+
+test('it reports the call with no summary when the model gives none', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  live.session.emit({
+    kind: 'asks',
+    id: 'reply-1',
+    requests: [{ id: 'dig-1', name: 'garden.dig', input: '{}' }],
+  });
+
+  await ctx.settle();
+  await ctx.act('calls.hang-up', { callID: live.callID });
+
+  expect(ctx.listTold().at(-1)?.words).toBe(
+    `The call ${live.callID} ended with no summary. What it did: 1 garden.dig ended as done. Every word is on the thread calls/${live.callID}, which threads_read opens.`,
+  );
+});
+
+test('it charges each minute as it starts, while a drop lasts too', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  await ctx.pass(61_000);
+
+  live.session.drop();
+
+  await ctx.pass(60_000);
+
+  expect([...ctx.paid.charges.keys()]).toStrictEqual([
+    `${live.callID}/1`,
+    `${live.callID}/2`,
+    `${live.callID}/3`,
+  ]);
+});
+
+test('it says the allowance line and ends once there is no room for the next minute', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  ctx.paid.setRoom({ kind: 'no-room', period: 'day', resetsOn: '2031-03-06' });
+
+  await ctx.pass(61_000);
+
+  const said = live.session.said.at(-1);
+
+  live.session.emit({ kind: 'quiet' });
+
+  await ctx.settle();
+
+  expect({ said, calls: await ctx.listCalls() }).toStrictEqual({
+    said: {
+      text: 'The calls budget is used up for now, so I need to end this call.',
+      how: 'aloud',
+    },
+    calls: [expect.objectContaining({ endedBy: 'allowance', minutes: 1 })],
+  });
+});
+
+test('it ends a call that has no room for its first minute, and says why', async () => {
+  const ctx = await setupTest();
+  const callID = await ctx.start();
+
+  ctx.paid.setRoom({ kind: 'no-room', period: 'day', resetsOn: null });
+
+  await ctx.join(callID);
+
+  expect({
+    calls: await ctx.listCalls(),
+    told: ctx.listTold().at(-1)?.words,
+  }).toStrictEqual({
+    calls: [expect.objectContaining({ endedBy: 'allowance', minutes: 0 })],
+    told: `The call ${callID} ended because the allowance for calls ran out.`,
+  });
+});
+
+test('it opens another session every 2 seconds and says the reconnect line', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  live.session.emit({ kind: 'heard', text: 'Is the soil dry?' });
+  live.session.emit({ kind: 'spoke', text: 'It is a bit', isCutShort: true });
+
+  await ctx.settle();
+
+  ctx.speech.setNext('fails');
+  live.session.drop();
+
+  await ctx.pass(3000);
+
+  ctx.speech.setNext('opens');
+
+  await ctx.pass(2000);
+
+  expect(ctx.readSession().said).toStrictEqual([
+    {
+      text: 'Background information only. What was said on this call so far, oldest first:\n{"who":"caller","text":"Is the soil dry?"}',
+      how: 'background',
+    },
+    { text: 'I dropped out for a second.', how: 'aloud' },
+  ]);
+});
+
+test.each([
+  ['the speech service stays away for 30 seconds', 'speech'],
+  ['the browser stays away for 30 seconds', 'browser'],
+] as const)('it ends the call as dropped when %s', async (_name, side) => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  await ctx.pass(11_000);
+
+  ctx.speech.setNext('fails');
+
+  const drops = { speech: live.session.drop, browser: live.browser.closed };
+
+  drops[side]();
+
+  await ctx.pass(25_000);
+
+  const before = await ctx.readEndedBy();
+
+  await ctx.pass(6000);
+
+  expect([before, await ctx.readEndedBy()]).toStrictEqual([null, 'dropped']);
+});
+
+test('it ends the call at once when the service refuses the key', async () => {
+  const ctx = await setupTest();
+  const callID = await ctx.start();
+
+  ctx.speech.setNext('key-refused');
+
+  await ctx.join(callID);
+
+  const seen = await ctx.listCalls();
+
+  expect(seen).toStrictEqual([expect.objectContaining({ callID, endedBy: 'dropped' })]);
+});
+
+test('it ends a call as dropped when no browser joins within 30 seconds', async () => {
+  const ctx = await setupTest();
+
+  await ctx.start();
+  await ctx.pass(31_000);
+
+  const seen = await ctx.listCalls();
+
+  expect(seen).toStrictEqual([expect.objectContaining({ endedBy: 'dropped' })]);
+});
+
+test('it lets the tab come back to its call after a drop', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  live.browser.closed();
+
+  await ctx.pass(5000);
+  await ctx.join(live.callID);
+
+  expect({
+    isOldClosed: live.session.isClosed(),
+    said: ctx.readSession().said,
+    state: await ctx.act('calls.read', {}),
+  }).toStrictEqual({
+    isOldClosed: true,
+    said: [{ text: 'I dropped out for a second.', how: 'aloud' }],
+    state: expect.objectContaining({ call: expect.objectContaining({ state: 'live' }) }),
+  });
+});
+
+test('it takes the newer connection of a tab in place of the older one', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+  const newer = await ctx.join(live.callID);
+
+  ctx.readSession().emit({ kind: 'sound', bytes: new Uint8Array([7]) });
+
+  await ctx.settle();
+
+  expect({
+    isOldClosed: live.browser.state.isClosed,
+    old: live.browser.sent,
+    newer: newer.sent,
+  }).toStrictEqual({ isOldClosed: true, old: [], newer: [new Uint8Array([7])] });
+});
+
+test('it refuses the sound to any other tab, and the first keeps it', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  const callID = live.callID;
+
+  expect({
+    first: await ctx.act('calls.listen', { callID, tabID: 'tab-one-1' }),
+    second: await ctx.act('calls.listen', { callID, tabID: 'tab-two-2' }),
+    otherBrowser: await ctx.act('calls.listen', { callID, tabID: 'tab-one-1' }, 'phone'),
+    isClosed: live.browser.state.isClosed,
+  }).toStrictEqual({
+    first: { callID },
+    second: { refused: { kind: 'other-tab' } },
+    otherBrowser: { refused: { kind: 'other-tab' } },
+    isClosed: false,
+  });
+});
+
+test('it runs a tool once for a request that comes twice', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  const requests = [{ id: 'dig-1', name: 'garden.dig', input: '{}' }];
+
+  live.session.emit({ kind: 'asks', id: 'reply-1', requests });
+
+  await ctx.settle();
+
+  live.session.emit({ kind: 'asks', id: 'reply-2', requests });
+
+  await ctx.settle();
+  await ctx.act('calls.hang-up', { callID: live.callID });
+
+  expect({
+    results: live.session.results,
+    report: ctx.listTold().at(-1)?.words,
+  }).toStrictEqual({
+    results: [
+      { requestID: 'reply-1', results: [{ id: 'dig-1', text: '"dig done"' }] },
+      { requestID: 'reply-2', results: [{ id: 'dig-1', text: '"dig done"' }] },
+    ],
+    report: expect.stringContaining('1 garden.dig ended as done'),
+  });
+});
+
+test('it tells the model that arguments which are no object ran nothing', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  live.session.emit({
+    kind: 'asks',
+    id: 'reply-1',
+    requests: [{ id: 'dig-1', name: 'garden.dig', input: '["north"]' }],
+  });
+
+  await ctx.settle();
+
+  expect(live.session.results).toStrictEqual([
+    {
+      requestID: 'reply-1',
+      results: [
+        {
+          id: 'dig-1',
+          text: 'The arguments were no JSON object, so nothing ran. Check them and ask again.',
+        },
+      ],
+    },
+  ]);
+});
+
+test('it runs a tool with instructions once they were read, and stops it again in a new session', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  const askToHoe = async (id: string) => {
+    ctx.readSession().emit({
+      kind: 'asks',
+      id,
+      requests: [{ id: `hoe-${id}`, name: 'garden.hoe', input: '{}' }],
+    });
+
+    await ctx.settle();
+
+    return ctx.readSession().results.at(-1)?.results[0]?.text;
+  };
+
+  const first = await askToHoe('one');
+  const second = await askToHoe('two');
+
+  live.session.drop();
+
+  await ctx.pass(2500);
+
+  const inNewSession = await askToHoe('three');
+
+  expect([first, second, inNewSession]).toStrictEqual([
+    'Read this first: hoe between the rows.',
+    '"hoe done"',
+    'Read this first: hoe between the rows.',
+  ]);
+});
+
+test('it drops the session when the service takes no results for 5 seconds', async () => {
+  const ctx = await setupTest();
+
+  ctx.speech.setNext('takes-no-results');
+
+  const live = await ctx.startLive();
+
+  live.session.emit({
+    kind: 'asks',
+    id: 'one',
+    requests: [{ id: 'dig-1', name: 'garden.dig', input: '{}' }],
+  });
+
+  await ctx.pass(4500);
+
+  const before = live.session.isClosed();
+
+  await ctx.pass(1000);
+
+  expect([before, live.session.isClosed()]).toStrictEqual([false, true]);
+});
+
+test('it drops the session on the sixth reply in a row that asks for tools', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  const closed: boolean[] = [];
+
+  for (const id of ['1', '2', '3', '4', '5', '6']) {
+    live.session.emit({ kind: 'asks', id, requests: [{ id, name: 'garden.dig', input: '{}' }] });
+
+    await ctx.settle();
+
+    closed.push(live.session.isClosed());
+  }
+
+  expect(closed).toStrictEqual([false, false, false, false, false, true]);
+});
+
+test('it ends the call 2 seconds after the goodbye has played', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  live.session.emit({
+    kind: 'asks',
+    id: 'one',
+    requests: [{ id: 'bye', name: 'calls.goodbye', input: '{}' }],
+  });
+
+  await ctx.settle();
+
+  live.session.emit({ kind: 'spoke', text: 'Goodbye!', isCutShort: false });
+  live.session.emit({ kind: 'quiet' });
+
+  await ctx.pass(1500);
+
+  const before = await ctx.readEndedBy();
+
+  await ctx.pass(1000);
+
+  expect([before, await ctx.readEndedBy()]).toStrictEqual([null, 'nixie']);
+});
+
+test('it goes on with the call when you speak after the goodbye', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  live.session.emit({
+    kind: 'asks',
+    id: 'one',
+    requests: [{ id: 'bye', name: 'calls.goodbye', input: '{}' }],
+  });
+
+  await ctx.settle();
+
+  live.session.emit({ kind: 'quiet' });
+
+  await ctx.pass(1000);
+
+  live.session.emit({ kind: 'started' });
+
+  await ctx.pass(20_000);
+
+  const seen = await ctx.readEndedBy();
+
+  expect(seen).toBeNull();
+});
+
+test('it ends a goodbye that never plays within 15 seconds', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  live.session.emit({
+    kind: 'asks',
+    id: 'one',
+    requests: [{ id: 'bye', name: 'calls.goodbye', input: '{}' }],
+  });
+
+  await ctx.pass(16_000);
+
+  const seen = await ctx.readEndedBy();
+
+  expect(seen).toBe('nixie');
+});
+
+test('it passes a brief to the call as background', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  await ctx.actAsThread(CONVERSATION, 'calls.brief', {
+    callID: live.callID,
+    text: 'The seeds came.',
+  });
+
+  await ctx.pass(1000);
+
+  expect(live.session.said).toStrictEqual([
+    { text: 'Background information only: "The seeds came."', how: 'background' },
+  ]);
+});
+
+test('it keeps a brief for a call that still rings until it is answered', async () => {
+  const ctx = await setupTest();
+  const callID = await ctx.ring();
+
+  await ctx.actAsThread(CONVERSATION, 'calls.brief', { callID, text: 'Bring the fleece.' });
+
+  const before = ctx.speech.sessions.length;
+
+  await ctx.act('calls.answer', { callID, tabID: 'tab-one-1' });
+  await ctx.join(callID);
+  await ctx.pass(1000);
+
+  expect({ before, said: ctx.readSession().said }).toStrictEqual({
+    before: 0,
+    said: expect.arrayContaining([
+      { text: 'The frost comes tonight.', how: 'aloud' },
+      { text: expect.stringContaining('Bring the fleece.'), how: 'background' },
+    ]),
+  });
+});
+
+test('it rings, and tells whoever rang that you answered, once', async () => {
+  const ctx = await setupTest();
+  const callID = await ctx.ring('The frost comes tonight.', TASK);
+  const answered = await ctx.act('calls.answer', { callID, tabID: 'tab-one-1' });
+
+  expect({
+    rings: ctx.rings,
+    answered,
+    told: ctx.listTold().map((one) => [one.threadID, one.words, one.isWaking]),
+  }).toStrictEqual({
+    rings: [
+      {
+        link: `/calls?ring=${callID}`,
+        endsAtMs: ctx.now() + 45_000,
+        cause: { type: 'calls.call', id: callID },
+      },
+    ],
+    answered: { callID, threadID: `calls/${callID}` },
+    told: [[TASK, `Robin answered the call ${callID}.`, true]],
+  });
+});
+
+test('it ends a ring that nobody answers as missed, with no charge and no summary', async () => {
+  const ctx = await setupTest();
+  const callID = await ctx.ring();
+
+  await ctx.pass(51_000);
+
+  expect({
+    calls: await ctx.listCalls(),
+    charges: ctx.paid.charges.size,
+    told: ctx.listTold().at(-1),
+    summaries: ctx.listSummaryRequests().length,
+    late: await ctx.act('calls.answer', { callID, tabID: 'tab-one-1' }),
+  }).toStrictEqual({
+    calls: [expect.objectContaining({ endedBy: 'missed', minutes: 0 })],
+    charges: 0,
+    told: {
+      threadID: CONVERSATION,
+      words: `The call ${callID} ended because Robin did not answer.`,
+      isWaking: true,
+    },
+    summaries: 0,
+    late: { refused: { kind: 'ring-over' } },
+  });
+});
+
+test('it tells whoever rang that the ring reached no browser', async () => {
+  const ctx = await setupTest();
+  const callID = await ctx.ring();
+
+  await ctx.noteRung(callID, 0);
+
+  expect({ calls: await ctx.listCalls(), told: ctx.listTold().at(-1)?.words }).toStrictEqual({
+    calls: [expect.objectContaining({ endedBy: 'missed' })],
+    told: `The ring of the call ${callID} reached no browser, so Robin never saw it. Send a message instead.`,
+  });
+});
+
+test('it declines a ring, and not a call that was answered', async () => {
+  const ctx = await setupTest();
+  const declined = await ctx.ring();
+  const first = await ctx.act('calls.decline', { callID: declined });
+  const answered = await ctx.ring();
+
+  await ctx.act('calls.answer', { callID: answered, tabID: 'tab-one-1' });
+
+  expect([first, await ctx.act('calls.decline', { callID: answered })]).toStrictEqual([
+    { endedBy: 'declined' },
+    { refused: { kind: 'answered' } },
+  ]);
+});
+
+test('it lets the first of two browsers that answer carry the call', async () => {
+  const ctx = await setupTest();
+  const callID = await ctx.ring();
+
+  const answers = await Promise.all([
+    ctx.act('calls.answer', { callID, tabID: 'tab-one-1' }, 'desk'),
+    ctx.act('calls.answer', { callID, tabID: 'tab-two-2' }, 'phone'),
+  ]);
+
+  expect(answers).toIncludeSameMembers([
+    { callID, threadID: `calls/${callID}` },
+    { refused: { kind: 'ring-over' } },
+  ]);
+});
+
+test('it refuses a ring in do not disturb, and stops one on its way out', async () => {
+  const ctx = await setupTest();
+  const callID = await ctx.ring();
+  const before = await ctx.isRinging(callID);
+
+  await ctx.act('calls.change', { doNotDisturb: true });
+
+  expect({
+    before,
+    after: await ctx.isRinging(callID),
+    ring: await ctx.actAsThread(CONVERSATION, 'calls.ring', { reason: 'Frost.' }),
+  }).toStrictEqual({
+    before: true,
+    after: false,
+    ring: { refused: { kind: 'do-not-disturb' } },
+  });
+});
+
+test('it refuses the fourth ring in an hour', async () => {
+  const ctx = await setupTest();
+
+  for (const reason of ['One.', 'Two.', 'Three.']) {
+    const callID = await ctx.ring(reason);
+
+    await ctx.act('calls.decline', { callID });
+  }
+
+  const fourth = await ctx.actAsThread(CONVERSATION, 'calls.ring', { reason: 'Four.' });
+
+  expect(fourth).toStrictEqual({ refused: { kind: 'too-many', most: 3 } });
+});
+
+test('it starts no second call while one goes on or rings', async () => {
+  const ctx = await setupTest();
+
+  await ctx.ring();
+
+  const seen = await ctx.act('calls.start', { tabID: 'tab-one-1' });
+
+  expect(seen).toStrictEqual({
+    refused: { kind: 'call-running' },
+  });
+});
+
+test('it starts a second call while the summary of the first is written', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  live.session.emit({ kind: 'heard', text: 'Bye for now.' });
+
+  await ctx.settle();
+  await ctx.act('calls.hang-up', { callID: live.callID });
+
+  const second = await ctx.start('tab-two-2');
+
+  await ctx.join(second);
+
+  expect(ctx.speech.sessions).toHaveLength(2);
+});
+
+test('it lets a locked browser hang up only the live call that it carries', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  ctx.world.lockedSessions.add('desk').add('phone');
+
+  expect({
+    other: await ctx.act('calls.hang-up', { callID: live.callID }, 'phone'),
+    own: await ctx.act('calls.hang-up', { callID: live.callID }, 'desk'),
+  }).toStrictEqual({ other: { refused: { kind: 'locked' } }, own: { endedBy: 'you' } });
+});
+
+test('it refuses a locked browser that hangs up a ring', async () => {
+  const ctx = await setupTest();
+  const callID = await ctx.ring();
+
+  ctx.world.lockedSessions.add('desk');
+
+  const seen = await ctx.act('calls.hang-up', { callID });
+
+  expect(seen).toStrictEqual({
+    refused: { kind: 'locked' },
+  });
+});
+
+test('it ends the call that a session carries as that session ends, and no other', async () => {
+  const ctx = await setupTest();
+
+  await ctx.startLive();
+  await ctx.endSession('phone');
+
+  const afterOther = await ctx.readEndedBy();
+
+  await ctx.endSession('desk');
+
+  expect([afterOther, await ctx.readEndedBy()]).toStrictEqual([null, 'you']);
+});
+
+test('it says which browser carries a live call', async () => {
+  const ctx = await setupTest();
+  const before = await ctx.readPorts();
+
+  await ctx.startLive();
+
+  expect([before, await ctx.readPorts()]).toStrictEqual([
+    { isCallLive: false, callSession: null },
+    { isCallLive: true, callSession: 'desk' },
+  ]);
+});
+
+test('it ends a live call as the key is erased, and offers no ring without one', async () => {
+  const ctx = await setupTest();
+
+  await ctx.startLive();
+
+  const erased = await ctx.act('calls.disconnect', {});
+
+  expect({
+    erased,
+    endedBy: await ctx.readEndedBy(),
+    start: await ctx.act('calls.start', { tabID: 'tab-one-1' }),
+  }).toStrictEqual({
+    erased: true,
+    endedBy: 'you',
+    start: { refused: { kind: 'not-connected' } },
+  });
+});
+
+test('it clears the price for another model, and starts no call until you set one', async () => {
+  const ctx = await setupTest();
+  const changed = await ctx.act('calls.change', { model: 'speaker-3' });
+  const refused = await ctx.act('calls.start', { tabID: 'tab-one-1' });
+  const back = await ctx.act('calls.change', { model: 'speaker-2' });
+
+  expect({ changed, refused, back }).toStrictEqual({
+    changed: expect.objectContaining({ model: 'speaker-3', dollarsPerMinute: null }),
+    refused: { refused: { kind: 'no-price' } },
+    back: expect.objectContaining({ model: 'speaker-2', dollarsPerMinute: 0.25 }),
+  });
+});
+
+test('it refuses a voice that the service lacks', async () => {
+  const ctx = await setupTest();
+  const seen = await ctx.act('calls.change', { voice: 'gravel' });
+
+  expect(seen).toStrictEqual({
+    refused: { kind: 'no-voice' },
+  });
+});
+
+test('it says until when calls have stopped, with the date in your zone', async () => {
+  const ctx = await setupTest();
+
+  ctx.paid.setRoom({ kind: 'no-room', period: 'day', resetsOn: '2031-03-06' });
+
+  const seen = await ctx.act('calls.start', { tabID: 'tab-one-1' });
+
+  expect(seen).toStrictEqual({
+    refused: { kind: 'no-room', period: 'day', resetsOn: '2031-03-06', today: '2031-03-05' },
+  });
+});
+
+test('it keeps the socket through a forget of something else, and replaces it once a line goes', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  live.session.emit({ kind: 'heard', text: 'The gate code is on the shed.' });
+
+  await ctx.settle();
+  await ctx.deliverText(TASK, 'An unrelated note.');
+  await ctx.forgetMessage('An unrelated note.');
+
+  const afterOther = ctx.speech.sessions.length;
+
+  await ctx.forgetMessage('The gate code is on the shed.');
+
+  expect({
+    afterOther,
+    sessions: ctx.speech.sessions.length,
+    isOldClosed: live.session.isClosed(),
+    said: ctx.readSession().said,
+  }).toStrictEqual({
+    afterOther: 1,
+    sessions: 2,
+    isOldClosed: true,
+    said: [{ text: 'I dropped out for a second.', how: 'aloud' }],
+  });
+});
+
+test('it comes back to a live call after a crash, once its tab joins again', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  await ctx.restart('crash');
+  await ctx.pass(5000);
+  await ctx.join(live.callID);
+
+  expect({
+    said: ctx.readSession().said.at(-1),
+    call: await ctx.act('calls.read', {}),
+    charges: [...ctx.paid.charges.keys()],
+  }).toStrictEqual({
+    said: { text: 'I dropped out for a second.', how: 'aloud' },
+    call: expect.objectContaining({ call: expect.objectContaining({ state: 'live' }) }),
+    charges: [`${live.callID}/1`],
+  });
+});
