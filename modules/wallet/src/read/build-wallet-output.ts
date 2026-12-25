@@ -27,7 +27,6 @@ const pageDetail = z.object({
   pageTotal: z.string().nullable(),
   actionID: z.string(),
   threadID: z.string().nullable(),
-  isCancelled: z.boolean(),
 });
 
 const shop = z.object({ shop: z.string(), spent: z.string(), purchases: z.int() });

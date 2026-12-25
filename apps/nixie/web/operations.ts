@@ -7701,7 +7701,6 @@ declare module '@heynixie/contract' {
             readonly pageTotal: string | null;
             readonly actionID: string;
             readonly threadID: string | null;
-            readonly isCancelled: boolean;
           }[];
         };
       };

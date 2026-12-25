@@ -33,6 +33,12 @@ test.each(['time.', 'conversation.quiet-'])(
   },
 );
 
+test('it reads the wallet again when a card of the vault changes', () => {
+  const watches = webModules.flatMap((module) => module.watches ?? []);
+
+  expect(watches).toContainEqual({ eventKindPrefix: 'vault.', operations: ['wallet.read'] });
+});
+
 test('it reads the zone nixie is set to from one module', () => {
   const readers = webModules.filter((module) => module.readZone !== undefined);
 

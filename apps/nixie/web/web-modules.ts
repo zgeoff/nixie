@@ -2,6 +2,7 @@ import type { WebModule } from '@heynixie/web';
 import {
   backupsModule,
   buildNotebookModule,
+  buildWalletModule,
   codeModule,
   computerModule,
   conversationModule,
@@ -19,6 +20,7 @@ import {
   timeModule,
   vaultModule,
 } from '@heynixie/web/modules';
+import { linkPayerThread } from './link-payer-thread.ts';
 
 // The list of tasks shows when each wait comes next, and only the feature that keeps that time says
 // when it moves. Neither feature knows the other, so the distribution joins them here.
@@ -28,6 +30,12 @@ const taskWaits: WebModule<string> = {
     { eventKindPrefix: 'time.', operations: ['tasks.list'] },
     { eventKindPrefix: 'conversation.quiet-', operations: ['tasks.list'] },
   ],
+};
+
+// The Wallet page lists the cards, which only the vault adds, locks and forgets.
+const walletCards: WebModule<string> = {
+  name: 'wallet-cards',
+  watches: [{ eventKindPrefix: 'vault.', operations: ['wallet.read'] }],
 };
 
 // The pages of the standard distribution, in the order the bar lists them.
@@ -55,5 +63,7 @@ export const webModules: readonly WebModule<string>[] = [
   modelsModule,
   spendingModule,
   vaultModule,
+  buildWalletModule({ cardsPage: '/vault', linkPayer: linkPayerThread }),
+  walletCards,
   backupsModule,
 ];

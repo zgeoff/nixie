@@ -126,7 +126,6 @@ export function buildReadWallet(
                       : formatAmount(row.page_total_micros, row.currency),
                   actionID: row.action_id,
                   threadID: row.thread_id,
-                  isCancelled: row.cancelled_at_ms !== null,
                 })),
               },
             }
