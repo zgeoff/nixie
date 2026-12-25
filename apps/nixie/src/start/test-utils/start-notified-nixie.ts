@@ -1,4 +1,3 @@
-import { onTestFinished } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,6 +10,7 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
+import { createTestStack } from '../../test-utils/create-test-stack.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { systemIDs } from '../system-ids.ts';
 import { signInDevice } from './sign-in-device.ts';
@@ -29,9 +29,7 @@ interface PostedPush {
 export async function startNotifiedNixie() {
   const folder = await mkdtemp(join(tmpdir(), 'nixie-notified-'));
 
-  const stack = new AsyncDisposableStack();
-
-  onTestFinished(() => stack.disposeAsync());
+  const stack = createTestStack();
 
   stack.defer(() => rm(folder, { recursive: true, force: true }));
 
