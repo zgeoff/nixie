@@ -17,7 +17,6 @@ import { FORGOTTEN_REASON } from './constants.ts';
 import type { CauseRun } from './create-cause-grants.ts';
 import { isPrivateEnd } from './is-private-end.ts';
 import { judgeAction } from './judge-action.ts';
-import type { Judgement } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
 import type { ActInput } from './parse-act-input.ts';
 import { readHeldPrivacy } from './read-action-privacy.ts';
@@ -32,6 +31,7 @@ import { writeAnsweredAsk } from './write-answered-ask.ts';
 import { writeEditedInput } from './write-edited-input.ts';
 import { writeFailed } from './write-failed.ts';
 import { ActionStoppedError } from './write-new-action.ts';
+import type { FirstRuling } from './write-new-action.ts';
 import { writeRuled } from './write-ruled.ts';
 import { writeSettled } from './write-settled.ts';
 import { writeTurnedPrivate } from './write-turned-private.ts';
@@ -94,6 +94,9 @@ interface ApprovedInput {
 
   // What the rules judged before the claim.
   readonly facts: PolicyFacts;
+
+  // What they said of it, which the claim records.
+  readonly ruled: FirstRuling;
 }
 
 async function runApproval(
@@ -161,6 +164,7 @@ async function runApproval(
       answers: null,
       atMs: judged.atMs,
     }),
+    ruled: judged,
   };
 
   const isClaimed = installed.operation.prepare !== undefined;
@@ -217,7 +221,6 @@ async function runApproval(
       value: input.value,
       inputDigest,
       prepared,
-      before: judged,
       isClaimed,
       run: approval.run,
     }),
@@ -295,7 +298,8 @@ function writeEarlyClaim(deps: ActDeps, claim: ApprovalClaim): Promise<ResumeRes
 }
 
 // An approval of held work claims nothing, so its question stays open and nothing of it begins. What
-// the user changed commits with the claim, so an action that then fails still shows it.
+// the user changed and the ruling on the approval commit with the claim, so an action that then fails
+// still shows both.
 async function writeClaim(
   deps: ActDeps,
   ktx: KernelWriteTx,
@@ -345,6 +349,17 @@ async function writeClaim(
     answerer: request.answerer,
     heldAtMs: request.heldAtMs,
     given: { choice: 'approve', asked: isEdited ? null : approved.facts },
+  });
+
+  await writeRuled(ktx, {
+    actionID: request.actionID,
+    position: await readRulingCount(ktx, request.actionID),
+    check: request.check.kind,
+    phase: 'before-prepare',
+    ruling: approved.ruled.ruling,
+    contacts: approved.ruled.cardContacts.contacts,
+    copies: approved.ruled.cardContacts.reads,
+    routine: false,
   });
 
   return claimed;
@@ -442,7 +457,6 @@ interface Approved {
   readonly value: unknown;
   readonly inputDigest: string;
   readonly prepared: Extract<Prepared, { kind: 'prepared' }>;
-  readonly before: Extract<Judgement, { kind: 'ruled' }>;
 
   // The question is already claimed, so no better answer can come to it.
   readonly isClaimed: boolean;
@@ -457,17 +471,6 @@ async function writeApproved(
 ): Promise<ResumeResult> {
   const request = approved.request;
   const view = approved.view;
-
-  await writeRuled(ktx, {
-    actionID: request.actionID,
-    position: await readRulingCount(ktx, request.actionID),
-    check: request.check.kind,
-    phase: 'before-prepare',
-    ruling: approved.before.ruling,
-    contacts: approved.before.cardContacts.contacts,
-    copies: approved.before.cardContacts.reads,
-    routine: false,
-  });
 
   // A forget that committed after the prepare outranks every later ruling.
   if (approved.run.signal.aborted) {

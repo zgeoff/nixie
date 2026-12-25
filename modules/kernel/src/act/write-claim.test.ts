@@ -5,7 +5,7 @@ import { done } from '../authoring/done.ts';
 import { defineFeature } from '../feature-kit/define-feature.ts';
 import { startTestHost } from '../test-utils/start-test-host.ts';
 import { waitForQuiet } from '../test-utils/wait-for-quiet.ts';
-import type { Ruling } from '../types.ts';
+import type { Edit, Ruling } from '../types.ts';
 import { waitForAbort } from './test-utils/wait-for-abort.ts';
 
 type Prepare = (signal: AbortSignal) => Promise<void>;
@@ -162,6 +162,22 @@ async function setupTest() {
         eventID: built.value.eventID,
         subject: { type: 'harbour.pier', id: built.value.pierID },
       };
+    },
+    approve: async (edits: readonly Edit[] = []) => {
+      const listed = await you.act('kernel.questions', { state: 'open' });
+
+      invariant(listed.kind === 'done', listed.kind);
+
+      const [card] = listed.value;
+
+      invariant(card?.description.kind === 'drawn', 'one card is open and drawn');
+
+      return you.act('kernel.answer', {
+        questionID: card.id,
+        choice: 'approve',
+        seenDescriptionVersion: card.description.version,
+        edits,
+      });
     },
 
     // The start, the rulings and the ends of the one action of the operation, in the log's order,
@@ -357,6 +373,68 @@ test('it claims nothing for a denied action, which prepares nothing and records 
       row: ['new deny: the tide rule'],
     },
     prepares: 0,
+  });
+});
+
+test('it records each ruling of an action once when you edit its card and approve it', async () => {
+  const ctx = await setupTest();
+  const pier = await ctx.writePier('https://tide.example');
+
+  ctx.rule.says = 'ask';
+
+  await ctx.you.act(
+    'harbour.dredge',
+    { eventID: pier.eventID, depth: '4 m' },
+    { once: 'thread-1/call-1' },
+  );
+
+  await ctx.approve([{ path: ['depth'], value: '6 m' }]);
+
+  const record = await ctx.readRecord('harbour.dredge');
+
+  expect(record).toStrictEqual({
+    log: [
+      'started',
+      'ruled 0 new before-prepare ask',
+      'settled asked',
+      'edited',
+      'ruled 1 answer before-prepare allow',
+      'ruled 2 answer commit allow',
+      'settled done',
+    ],
+    row: ['new ask: the tide rule', 'answer allow: the tide rule', 'answer allow: the tide rule'],
+  });
+});
+
+test('it keeps the ruling on your approval when a crash cuts the prepare', async () => {
+  const ctx = await setupTest();
+  const pier = await ctx.writePier('https://tide.example');
+
+  ctx.rule.says = 'ask';
+  ctx.outside.prepare = () => new Promise(() => {});
+
+  await ctx.you.act(
+    'harbour.dredge',
+    { eventID: pier.eventID, depth: '4 m' },
+    { once: 'thread-1/call-1' },
+  );
+
+  void ctx.approve();
+
+  await ctx.begun;
+
+  const restarted = await ctx.crash();
+  const record = await ctx.readRecord('harbour.dredge', restarted);
+
+  expect(record).toStrictEqual({
+    log: [
+      'started',
+      'ruled 0 new before-prepare ask',
+      'settled asked',
+      'ruled 1 answer before-prepare allow',
+      'settled failed',
+    ],
+    row: ['new ask: the tide rule', 'answer allow: the tide rule'],
   });
 });
 
