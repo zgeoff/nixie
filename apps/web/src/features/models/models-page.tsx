@@ -18,12 +18,7 @@ export function ModelsPage(): ReactNode {
     ...buildOperationQuery(nixie, 'models.read', {}),
 
     // No event says that a rule starts to keep nixie from the provider, or that the copies ended.
-    // A read that failed counts as the last one too, so the next comes soon.
-    refetchInterval: (query) =>
-      pickReadInterval(
-        query.state.data,
-        Math.max(query.state.dataUpdatedAt, query.state.errorUpdatedAt),
-      ),
+    refetchInterval: (query) => pickReadInterval(query.state),
   });
 
   const models = read.data;
