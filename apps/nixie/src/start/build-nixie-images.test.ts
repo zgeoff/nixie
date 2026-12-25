@@ -106,7 +106,7 @@ async function setupTest() {
       handlers.closed();
     });
 
-    return { screenID, received };
+    return { sessionID, screenID, received };
   };
 
   return {
@@ -159,6 +159,35 @@ async function setupTest() {
 
             return path;
           }),
+
+        // Has the page send one event that wakes the assistant, and gives what the model reads of it.
+        tap: async (): Promise<string> => {
+          const before = scripted.requests.length;
+
+          const shownID = await waitFor(() => {
+            const scene = screen.received.findLast((message) => message.kind === 'scene')?.scene;
+            const page = scene?.layout?.regions[0]?.page;
+
+            invariant(page, 'the page is there');
+
+            return page.shownID;
+          });
+
+          scripted.push({ text: 'Noted.' });
+
+          await nixie.youOn(screen.sessionID).actByName('screens.tap', {
+            shownID,
+            region: 'main',
+            name: 'refresh',
+            wantsWake: true,
+          });
+
+          await waitFor(() => {
+            expect(scripted.requests.length).toBeGreaterThan(before);
+          });
+
+          return JSON.stringify(scripted.requests.at(-1)?.messages.at(-1));
+        },
       };
     },
 
@@ -597,4 +626,34 @@ test('it offers the assistant no drawing until a provider is connected', async (
 
   expect(refused).toContain('images_draw is a deferred tool that no search has loaded');
   expect(ctx.apis.requests).toStrictEqual([]);
+});
+
+test('it lists a photo on a screen by the ID that the assistant reads in the message', async () => {
+  const ctx = await setupTest();
+  const photo = await ctx.sendPhoto();
+  const screen = await ctx.openScreen();
+
+  await ctx.act('screens.show', { screenID: screen.screenID, fileID: photo.fileID });
+
+  const listed = await ctx.runTool('screens_list', {});
+
+  expect(listed).toContain(`"fileID":{"file":"${photo.shortID}"`);
+});
+
+test('it names the instance of a tap by the ID that the assistant reads in the list', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('screens.write-widget', {
+    name: 'Fence',
+    manifest: {},
+    put: [{ path: 'index.html', text: '<p>Fence</p>' }],
+  });
+
+  const shown = await ctx.showWidget();
+  const heard = await shown.tap();
+  const listed = await ctx.runTool('screens_list_widgets', {});
+
+  const instanceID = /wdi_\w+/u.exec(listed)?.[0] ?? 'none';
+
+  expect(heard).toContain(`(instance ${instanceID}, revision 1)`);
 });
