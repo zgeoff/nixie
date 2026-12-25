@@ -6,6 +6,7 @@ import type {
   FeatureImporter,
   ImportReport,
   Mismatch,
+  Refusal,
   StagedStore,
   TableAccount,
   V1Source,
@@ -16,17 +17,21 @@ import type { ConvertedTask } from './check/collect-task-mismatches';
 import { readStagedTasks } from './check/read-staged-tasks';
 import { collectTaskPlan } from './collect-task-plan';
 import type { PlanOptions } from './collect-task-plan';
-import { pickLimitChange } from './pick-limit-change';
-import type { SetMeter } from './pick-limit-change';
+import { buildCreateInput } from './create/build-create-input';
+import { pickFreeName } from './create/pick-free-name';
+import { pickGivenSettings } from './create/pick-given-settings';
+import { readGivable } from './create/read-givable';
+import { formatHeldDetail } from './format-held-detail';
 import { pickTextRangeIssue } from './pick-text-range-issue';
-import { readV1TaskRunSection } from './read-v1-task-run-section';
 import { readV1TaskSource } from './read-v1-task-source';
 import { pickMissedTimes } from './schedule/pick-missed-times';
 import type { MissedTimes } from './schedule/pick-missed-times';
 import { pickWaitInput } from './schedule/pick-wait-input';
 import type { TaskWait } from './schedule/pick-wait-input';
 import { readEpochOffsetMinutes } from './schedule/read-epoch-offset-minutes';
-import type { Excluded, PlannedTask, TaskPlan, V1TaskSource } from './types';
+import { writeTaskSettings } from './settings/write-task-settings';
+import type { ConversionOutcome, Excluded, PlannedTask, TaskPlan, V1TaskSource } from './types';
+import { writeTaskHeld } from './write-task-held';
 
 export interface CarriedTask {
   readonly afterMs: number;
@@ -50,7 +55,7 @@ export interface V1TasksOptions extends PlanOptions {
   readonly readNowMs: () => number;
 
   // The config.yaml v1 last started with, or null when the import was given none. The conversion
-  // reads only its task run limits.
+  // reads only its settings for tasks.
   readonly v1ConfigFile: string | null;
 }
 
@@ -64,7 +69,7 @@ const TASK_TABLES = [
   'runtime_task_definitions',
 ] as const;
 
-// Converts v1's armed task schedules into tasks through tasks.create, as whoever defined each one, and
+// Converts v1's task definitions into tasks through tasks.create, as whoever defined each one, and
 // refuses v1 tasks still at work. A task carries on from v1's watermark with its newest v1 task's ID,
 // and v1's runs of it stay in imported history.
 export function v1Tasks(options: V1TasksOptions): FeatureImporter {
@@ -175,17 +180,17 @@ function collectRunAccounts(excluded: readonly Excluded[]): Record<string, Table
   );
 }
 
-interface ConversionOutcome {
-  readonly list: 'applied' | 'pending' | 'unrepresentable';
-  readonly detail: string;
-  readonly taskID: string | null;
-}
+const HELD = { kind: 'held' } as const;
 
-const DEFAULT_REPORT_ITEM: ConversionItem = {
-  what: 'when a v1 task reports',
+// The card for a task that has to arrive paused, which the import declined for the owner.
+const DECLINED: ConversionOutcome = {
+  list: 'unrepresentable',
   detail:
-    "v1 held a task's report for the conversation's next turn unless its definition said otherwise, and a v2 report wakes the conversation at once",
+    'one of your rules asks before it is created, and a task made from that card would not arrive paused, so the import declined the card. Create the task again in v2',
+  taskID: null,
 };
+
+const NO_WAIT = { kind: 'input', input: null } as const;
 
 async function runConversion(
   source: V1Source,
@@ -206,51 +211,75 @@ async function runConversion(
   const taskIDs = new Map<string, string>();
   const keptTaskIDs = new Set<string>();
   const names = new Set<string>();
+  const plannedNames = new Set(plan.tasks.map((task) => task.name.trim()));
 
-  let hasMovedReport = false;
+  const refusals: Refusal[] = [];
   const soleTaskIDs = collectSoleTaskIDs(plan.tasks);
   const userZone = options.ownerZone ?? 'UTC';
 
-  for (const limit of await writeLimitChange(session, options.v1ConfigFile)) {
-    lists[limit.list].push(limit.item);
+  for (const setting of await writeTaskSettings(session, options.v1ConfigFile)) {
+    lists[setting.list].push(setting.item);
   }
 
   for (const task of plan.tasks.filter((planned) => !isSpentOneShot(planned))) {
-    const what = `v1 task schedule ${task.definitionID}`;
+    const what =
+      task.trigger === null
+        ? `v1 task ${task.definitionID}, which a message starts`
+        : `v1 task schedule ${task.definitionID}`;
 
-    const picked = pickWaitInput(task.trigger, {
-      userZone,
-      epochOffsetMinutes: readEpochOffsetMinutes(task.trigger, options.ownerZone),
-    });
+    // The run accounts for the row of a turned-off schedule, since v1 had withdrawn it.
+    const isArmed = task.trigger !== null && !task.isOff;
 
-    const issue =
-      picked.kind === 'unrepresentable'
-        ? picked.reason
-        : (pickTextRangeIssue(task) ?? pickNameIssue(task, names));
+    const picked =
+      task.trigger === null
+        ? NO_WAIT
+        : pickWaitInput(task.trigger, {
+            userZone,
+            epochOffsetMinutes: readEpochOffsetMinutes(task.trigger, options.ownerZone),
+          });
+
+    const issue = picked.kind === 'unrepresentable' ? picked.reason : pickTextRangeIssue(task);
 
     if (picked.kind === 'unrepresentable' || issue !== null) {
       lists.unrepresentable.push({ what, detail: issue ?? '' });
 
-      counts.unrepresentable += 1;
+      if (isArmed) {
+        counts.unrepresentable += 1;
+      }
+
       continue;
     }
 
     const wait = picked.input;
+    const name = pickFreeName(task.name, names, plannedNames);
+    const actions = collectActions(task, wait);
+
+    const givable = await readGivable(session, task);
+
+    const given = pickGivenSettings(task, givable);
 
     const v1TaskID =
       task.v1TaskID !== null && soleTaskIDs.has(task.v1TaskID) ? task.v1TaskID : null;
 
     const result = await writeCarriedAct(session, options, task, {
       carried: { afterMs: task.afterMs, taskID: v1TaskID },
-      input: buildCreateInput(task, wait),
+      input: buildCreateInput(task, { name, actions, wait, given }),
     });
 
-    const outcome = pickConversionOutcome(result);
+    const isHeld = task.isOff || task.lostHolds.length > 0;
+    const held = isHeld ? await writeTaskHeld(session, result) : HELD;
+
+    if (held.kind === 'loose') {
+      refusals.push({
+        code: 'task-not-paused',
+        detail: `${what} ${formatLoose(task, held.detail)}, stop v1, and import again.`,
+      });
+    }
+
+    const outcome = isHeld && result.kind === 'asked' ? DECLINED : pickConversionOutcome(result);
 
     if (outcome.list !== 'unrepresentable') {
-      names.add(task.name.trim());
-
-      hasMovedReport ||= task.hasDefaultReport;
+      names.add(name);
     }
 
     if (outcome.taskID !== null) {
@@ -262,37 +291,49 @@ async function runConversion(
 
       converted.set(outcome.taskID, {
         definitionID: task.definitionID,
-        actions: collectActions(task, wait),
+        actions,
         isOngoing: task.isOngoing,
         context: task.context,
+        model: given.model,
+        skills: given.skills,
+        report: task.report,
+        hasOwnNotes: task.hasOwnNotes,
         wait,
         afterMs: task.afterMs,
         v1TaskID,
       });
     }
 
-    const detail = formatOutcomeDetail(outcome, {
-      wait,
-      afterMs: task.afterMs,
-      nowMs: options.readNowMs(),
-      userZone,
-    });
+    const detail = isHeld
+      ? formatHeldDetail(outcome, task, options.readNowMs())
+      : formatOutcomeDetail(outcome, {
+          wait,
+          afterMs: task.afterMs,
+          nowMs: options.readNowMs(),
+          userZone,
+        });
 
-    lists[outcome.list].push({ what, detail: `${detail}${formatDropped(outcome, task)}` });
+    const isRenamed = outcome.list !== 'unrepresentable' && name !== task.name.trim();
 
-    counts[outcome.list] += 1;
+    const numbered = isRenamed
+      ? '. Another v1 task has its name, so its own ends with a number in v2'
+      : '';
+
+    const dropped = formatDropped(outcome, [...given.dropped, ...task.dropped]);
+
+    lists[outcome.list].push({ what, detail: `${detail}${numbered}${dropped}` });
+
+    if (isArmed) {
+      counts[outcome.list] += 1;
+    }
   }
 
   options.onTasks(taskIDs);
-
-  if (hasMovedReport) {
-    lists.unrepresentable.push(DEFAULT_REPORT_ITEM);
-  }
-
   lists.unrepresentable.push(...collectUnkeptTasks(plan.tasks, keptTaskIDs, soleTaskIDs));
 
   return {
     ...lists,
+    ...(refusals.length === 0 ? {} : { refusals }),
     accounted: {
       trigger_definitions: {
         kind: 'rows',
@@ -314,77 +355,9 @@ function collectSoleTaskIDs(tasks: readonly PlannedTask[]): Set<string> {
   );
 }
 
-interface LimitItem {
-  readonly list: ConversionOutcome['list'];
-  readonly item: ConversionItem;
-}
-
-const LIMITS_WHAT = 'v1 task run limits';
-
-// Sets v1's task run limits as the owner, all at once, so a refusal leaves every limit as it was.
-async function writeLimitChange(
-  session: ConversionSession,
-  v1ConfigFile: string | null,
-): Promise<readonly LimitItem[]> {
-  const section = await readV1TaskRunSection(v1ConfigFile);
-
-  if (section.kind === 'not-given') {
-    return [];
-  }
-
-  if (section.kind === 'unreadable') {
-    return [{ list: 'unrepresentable', item: { what: LIMITS_WHAT, detail: section.detail } }];
-  }
-
-  const picked = pickLimitChange(section.taskRun);
-
-  if (picked.kind === 'none') {
-    return [];
-  }
-
-  if (picked.kind === 'unreadable') {
-    return [{ list: 'unrepresentable', item: { what: LIMITS_WHAT, detail: picked.detail } }];
-  }
-
-  const result = await session.act('owner', 'tasks.set-limits', picked.input);
-
-  return collectLimitItems(result, picked.meters);
-}
-
-function collectLimitItems(result: ConversionResult, meters: readonly SetMeter[]): LimitItem[] {
-  if (result.kind === 'done') {
-    return meters.map((meter) => ({
-      list: 'applied',
-      item: { what: `v1 task run limit ${meter.path}`, detail: `set to ${String(meter.value)}` },
-    }));
-  }
-
-  if (result.kind === 'asked') {
-    return [
-      {
-        list: 'pending',
-        item: {
-          what: LIMITS_WHAT,
-          detail: `waits for the owner as question ${result.questionShortID}`,
-        },
-      },
-    ];
-  }
-
-  return [
-    {
-      list: 'unrepresentable',
-      item: { what: LIMITS_WHAT, detail: `${result.kind}: ${result.detail}` },
-    },
-  ];
-}
-
-// v1 named no definition apart from another, and v2 refuses a name that an open task has. A second
-// create with the same brief would move the first task to the second's times.
-function pickNameIssue(task: PlannedTask, names: ReadonlySet<string>): string | null {
-  return names.has(task.name.trim())
-    ? 'another v1 schedule with the same name already became a task; create this one again under another name'
-    : null;
+// A named list says what the task may wait for too, past the times that every task may.
+function collectActions(task: PlannedTask, wait: TaskWait | null): readonly string[] {
+  return wait?.on === 'conversation.quiet' ? [...task.tools, wait.on] : task.tools;
 }
 
 interface CarriedAct {
@@ -408,31 +381,11 @@ async function writeCarriedAct(
   }
 }
 
-function buildCreateInput(task: PlannedTask, wait: TaskWait): Record<string, unknown> {
-  const hasLimits = task.limits.turns !== undefined || task.limits.dollars !== undefined;
-  const hasWholeContext = task.context.persona && task.context.memory;
-
-  const context = {
-    ...(task.context.persona ? {} : { persona: false }),
-    ...(task.context.memory ? {} : { memory: false }),
-  };
-
-  return {
-    name: task.name,
-    brief: task.brief,
-
-    actions: collectActions(task, wait),
-    when: wait,
-    ...(task.isOngoing ? { ongoing: true } : {}),
-    ...(hasWholeContext ? {} : { context }),
-    ...(hasLimits ? { limits: task.limits } : {}),
-  };
-}
-
-// Always named, since a task given no list gets every tool that a task may use. A named list says what
-// the task may wait for too, past the times that every task may.
-function collectActions(task: PlannedTask, wait: TaskWait): readonly string[] {
-  return wait.on === 'conversation.quiet' ? [...task.tools, wait.on] : task.tools;
+// Why a task that has to arrive paused can't come over, and what to do in v1 first.
+function formatLoose(task: PlannedTask, detail: string): string {
+  return task.lostHolds.length > 0
+    ? `could do more in v2 than v1 let it, and the import couldn't pause it: ${detail}. Take ${task.lostHolds.join(' and ')} out of its definition in v1, or withdraw it`
+    : `was turned off in v1, and the import couldn't pause it: ${detail}. Remove its definition in v1`;
 }
 
 function pickConversionOutcome(result: ConversionResult): ConversionOutcome {
@@ -465,7 +418,7 @@ const SKIP_SENTENCES: Readonly<Record<SkipReason, string>> = {
 };
 
 interface OutcomeFacts {
-  readonly wait: TaskWait;
+  readonly wait: TaskWait | null;
   readonly afterMs: number;
   readonly nowMs: number;
   readonly userZone: string;
@@ -473,6 +426,12 @@ interface OutcomeFacts {
 
 // What happened to the schedule, and for a task, the times that came due since v1 last handled it.
 function formatOutcomeDetail(outcome: ConversionOutcome, facts: OutcomeFacts): string {
+  if (facts.wait === null) {
+    return outcome.taskID === null
+      ? outcome.detail
+      : `${outcome.detail}, which rests until you write to it`;
+  }
+
   const from = `${new Date(facts.afterMs).toISOString().slice(0, ISO_MINUTES)}Z`;
 
   if (outcome.list === 'pending') {
@@ -503,10 +462,10 @@ function formatOutcomeDetail(outcome: ConversionOutcome, facts: OutcomeFacts): s
 }
 
 // What the task goes without, for a schedule that became one or may once the owner approves it.
-function formatDropped(outcome: ConversionOutcome, task: PlannedTask): string {
-  return outcome.list === 'unrepresentable' || task.dropped.length === 0
+function formatDropped(outcome: ConversionOutcome, dropped: readonly string[]): string {
+  return outcome.list === 'unrepresentable' || dropped.length === 0
     ? ''
-    : `. Its v1 definition set what v2 leaves out: ${task.dropped.join('; ')}`;
+    : `. Its v1 definition set what v2 leaves out: ${dropped.join('; ')}`;
 }
 
 // The newest v1 task of each schedule whose task doesn't keep its ID. Its files stay in the v1 task's

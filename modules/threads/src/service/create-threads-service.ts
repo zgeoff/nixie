@@ -119,7 +119,7 @@ export function createThreadsService(
 ): ThreadsService<RecordOperations> | ThreadsService {
   const times = options.wakeLimit.times;
 
-  if (!Number.isInteger(times) || times < 1) {
+  if (typeof times === 'number' && (!Number.isInteger(times) || times < 1)) {
     throw new Error(`wakeLimit.times is ${String(times)}; give a whole number of 1 or more`);
   }
 
@@ -424,7 +424,7 @@ export function createThreadsService(
         const deps: StepDeps = {
           ...pickRunner(use),
           types: known.types,
-          wakeLimit: options.wakeLimit.times,
+          wakeLimit: options.wakeLimit,
           take,
           say,
           hear,

@@ -86,7 +86,7 @@ function pickNote(model: OwnModel): ConversionItem | null {
   };
 }
 
-const SET_ONE = 'Set one in the app, because until then no task with a dollar limit runs on it';
+const SET_ONE = "Set one in the app, because until then nixie can't tell what its answers cost";
 
 function pickPriceNote(model: OwnModel): string | null {
   if (!hasOnePrice(model.profiles)) {

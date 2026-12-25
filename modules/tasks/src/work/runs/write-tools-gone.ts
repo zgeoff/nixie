@@ -1,11 +1,10 @@
 import type { WriteTx } from '@heynixie/kernel';
 import { TASK_SUBJECT_TYPE } from '../../constants.ts';
-import type { TaskItemRow, TaskTool, TasksScope } from '../../types.ts';
-import { parseChoice } from '../choice/parse-choice.ts';
+import type { TaskTool, TasksScope } from '../../types.ts';
 import { pickGoneActions } from '../choice/pick-gone-actions.ts';
 import { renderGoneAction } from '../choice/render-gone-action.ts';
 import { TASK_KINDS } from '../constants.ts';
-import type { TaskParts } from '../types.ts';
+import type { TaskItem, TaskParts } from '../types.ts';
 
 interface OpenedRun {
   readonly runID: string;
@@ -17,10 +16,10 @@ interface OpenedRun {
 export async function writeToolsGone(
   tx: WriteTx<TasksScope>,
   parts: TaskParts,
-  task: TaskItemRow,
+  task: TaskItem,
   opened: OpenedRun,
 ): Promise<void> {
-  const gone = pickGoneActions(parseChoice(task.actions), opened.tools);
+  const gone = pickGoneActions(task.definition.actions, opened.tools);
 
   if (gone.length === 0) {
     return;
