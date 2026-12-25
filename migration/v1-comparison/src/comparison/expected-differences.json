@@ -673,7 +673,7 @@
       "what": "v1 and v2 name and describe the reminder tools differently",
       "why": {
         "kind": "choice",
-        "choice": "The design of the reminders gives v1's six tools v2's names, takes one time or a schedule in one field, and answers with the times in your zone"
+        "choice": "The design of the reminders gives v1's six tools v2's names, takes one time or a schedule in one field, and answers with the next times as text in the reminder's own zone, or in yours"
       },
       "parts": [
         {
@@ -1015,7 +1015,7 @@
       "what": "v1 and v2 take, answer and deliver a reminder differently",
       "why": {
         "kind": "choice",
-        "choice": "The design of the reminders gives v1's six tools v2's names, takes one time or a schedule in one field, and answers with the times in your zone"
+        "choice": "The design of the reminders gives v1's six tools v2's names, takes one time or a schedule in one field, and answers with the next times as text in the reminder's own zone, or in yours"
       },
       "parts": [
         {

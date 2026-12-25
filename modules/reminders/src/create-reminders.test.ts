@@ -646,6 +646,25 @@ test('it returns the time in words and the next 3 times of an hourly repeat with
   });
 });
 
+test('it takes a repeat whose times are exactly the least time apart', async () => {
+  const ctx = await setupTest();
+
+  const result = await ctx.owner.actByName('reminders.set', {
+    name: 'Kiln',
+    note: 'Look at the kiln',
+    when: {
+      schedule: { repeat: { frequency: 'minutely', interval: 15, starts: '2026-12-17' } },
+    },
+  });
+
+  expect(result).toMatchObject({
+    kind: 'done',
+    value: {
+      next: ['2026-12-17T00:00+11:00', '2026-12-17T00:15+11:00', '2026-12-17T00:30+11:00'],
+    },
+  });
+});
+
 test('it returns the next times, and the one that a skip dropped, in the zone that the schedule names', async () => {
   const ctx = await setupTest();
 
