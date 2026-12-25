@@ -62,7 +62,7 @@ test('it names a feature that can not say what else goes, and still lets you for
   expect(rendered.getByRole('button', { name: 'Forget for good' })).toBeEnabled();
 });
 
-test('it does not let you forget an item while the page catches up', () => {
+test('it does not let you forget an item while the page catches up', async () => {
   const rendered = render(
     <CatchUpContext value={{ late: ['memory.recall'], addWait: () => () => {}, isWaiting: true }}>
       <MemoryChangeConfirmation
@@ -73,8 +73,20 @@ test('it does not let you forget an item while the page catches up', () => {
         version={1}
       />
     </CatchUpContext>,
-    { nixie: buildStubNixie({}).nixie },
+    {
+      nixie: buildStubNixie({}).nixie,
+      modules: [
+        {
+          name: 'shed',
+          describeForget: () =>
+            Promise.resolve({ lines: [{ sentence: '2 notes cite it, and stay:', items: [] }] }),
+        },
+      ],
+    },
   );
+
+  // the button also waits for this, so an earlier look proves nothing of the catch-up
+  await rendered.findByText('2 notes cite it, and stay:');
 
   expect(rendered.getByRole('button', { name: 'Forget for good' })).toBeDisabled();
 });

@@ -5,8 +5,6 @@ import { useForgetPlan } from '../../system/forget/use-forget-plan.ts';
 export interface MemoryForgetButtonProps {
   readonly itemID: string;
   readonly label: string;
-
-  // keeps the button off for a reason of the page's own
   readonly isOff: boolean;
   readonly onPress: () => void;
 }
