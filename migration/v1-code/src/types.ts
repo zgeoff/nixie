@@ -60,7 +60,8 @@ export interface StagedInputs {
   readonly fileIDs: readonly string[];
   readonly subjects: readonly SubjectRef[];
 
-  // Whether it had read anything, such as a stored image, which the import doesn't bring.
+  // Whether it had read anything, such as a stored image, which the import doesn't bring. It is true
+  // too for a file that no program wrote.
   readonly hadFiles: boolean;
 }
 

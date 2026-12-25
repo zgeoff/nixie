@@ -50,6 +50,9 @@ interface V1Call {
   readonly sequence: number;
   readonly files: readonly ({ readonly path: string } & Readonly<Record<string, string>>)[];
 
+  // the tool that wrote the file, code.run when left out
+  readonly tool?: string;
+
   // what the history holds in place of the call's own content
   readonly content?: ImportRecord['content'];
 }
@@ -218,7 +221,7 @@ async function setupTest(contents: V1Contents) {
         kind: 'present',
         payload: {
           fields: { input: { language: 'bash', program: 'cat *', files: [...call.files] } },
-          payload: { tool: 'code.run' },
+          payload: { tool: call.tool ?? 'code.run' },
         },
       },
     })),
@@ -614,6 +617,7 @@ test.each([
 
 test.each([
   { name: 'nothing', given: [], isDrawnByCode: true },
+  { name: 'a mail', given: [], tool: 'mail.save_attachment', isDrawnByCode: false },
   { name: 'a file', given: [{ path: 'in.png', file: 'k3x9m2p7qa' }], isDrawnByCode: false },
   { name: 'a kept image', given: [{ path: 'in.png', image: 'h4k7m2q9wa' }], isDrawnByCode: false },
 ])('it knows whether v1 gave the program that wrote a file $name', async (row) => {
@@ -623,7 +627,7 @@ test.each([
       {
         sequence: 12,
         thread: 'conversation',
-        call: { sequence: 11, files: row.given },
+        call: { sequence: 11, files: row.given, tool: row.tool ?? 'code.run' },
         files: [
           { fileID: 'm8q2w4z1xb', path: 'out/rows.csv', text: 'bean', mediaType: 'text/csv' },
         ],

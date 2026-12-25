@@ -69,7 +69,10 @@ const importFields = z.object({ input: z.object({ file: z.string().optional() })
 const importPayload = z.object({ fields: importFields });
 const codeInput = z.object({ files: z.array(z.unknown()).default([]) });
 const codeFields = z.object({ input: codeInput });
-const codePayload = z.object({ fields: codeFields });
+
+// v1 kept files beside these that no program wrote, such as one saved from a mail.
+const codeTool = z.object({ tool: z.literal('code.run') });
+const codePayload = z.object({ fields: codeFields, payload: codeTool });
 
 interface ImportCall {
   readonly call: number;

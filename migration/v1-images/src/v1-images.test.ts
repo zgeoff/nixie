@@ -55,6 +55,9 @@ interface V1CodeFile {
   // the tool result of the code run, whose call is the record before it
   readonly sequence: number;
   readonly given: readonly string[];
+
+  // The tool that wrote the file, code.run when left out.
+  readonly tool?: string;
 }
 
 interface V1Contents {
@@ -244,7 +247,10 @@ async function setupTest(contents: V1Contents) {
       return [
         buildHistory(written.sequence - 1, 'tool_called', {
           kind: 'present',
-          payload: { fields: { input: { files: given } }, payload: {} },
+          payload: {
+            fields: { input: { files: given } },
+            payload: { tool: written.tool ?? 'code.run' },
+          },
         }),
         buildHistory(written.sequence, 'tool_result', { kind: 'present', payload: {} }),
       ];
@@ -763,7 +769,10 @@ test('it refuses a source whose images break the form that v1 kept', async () =>
   expect(refusals.map((refusal) => refusal.code)).toStrictEqual(['source-damaged']);
 });
 
-test('it counts what a code run made from a file it was given as a photo', async () => {
+test.each([
+  { name: 'a code run that was given a file', given: ['fence00001'], tool: 'code.run' },
+  { name: 'a tool that saves a mail attachment', given: [], tool: 'mail.save_attachment' },
+])('it counts a picture from $name as a photo', async (row) => {
   const content = await encodeTestPicture({ width: 8, height: 6 }, 'png');
 
   const ctx = await setupTest({
@@ -781,7 +790,7 @@ test('it counts what a code run made from a file it was given as a photo', async
         file: 'cropped001',
       },
     ],
-    codeFiles: [{ shortID: 'cropped001', sequence: 8, given: ['fence00001'] }],
+    codeFiles: [{ shortID: 'cropped001', sequence: 8, given: row.given, tool: row.tool }],
   });
 
   await ctx.runImport();
