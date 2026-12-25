@@ -36,7 +36,7 @@ export function MessageItem(props: MessageItemProps): ReactNode {
 
 const speaker = css({ display: 'block', fontWeight: 'semibold' });
 const muted = css({ color: 'textMuted' });
-const ownerText = css({ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' });
+const plainText = css({ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' });
 
 function WholeMessageItem(props: MessageItemProps): ReactNode {
   const message = props.message;
@@ -63,15 +63,16 @@ function WholeMessageItem(props: MessageItemProps): ReactNode {
         .with({ state: 'present' }, (present) => {
           const FileView = fileView;
 
-          const words =
-            isYours || isReminder ? (
-              <span className={ownerText}>{present.text}</span>
-            ) : (
-              <ReplyText text={formatOutsideText(present.text)} />
-            );
-
           // the words of a file that nixie sent are its caption, which goes under it
           const isCaption = !isYours && (present.files ?? []).length > 0;
+          const text = isYours || isReminder ? present.text : formatOutsideText(present.text);
+
+          const words =
+            isYours || isReminder || isCaption ? (
+              <span className={plainText}>{text}</span>
+            ) : (
+              <ReplyText text={text} />
+            );
 
           return (
             <>

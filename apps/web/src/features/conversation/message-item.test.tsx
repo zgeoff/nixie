@@ -131,6 +131,34 @@ test('it shows the caption of a file that nixie sent under the file, and the for
   expect(rendered.getByRole('listitem')).toHaveTextContent(/Forget\s*plan\.png\s*The bed plan\.$/u);
 });
 
+test('it shows the caption of a file that nixie sent as plain text, with its line breaks', () => {
+  const stub = buildStubNixie({});
+  const text = 'Plant 2*3*4 beans.\nWater them on Monday.';
+
+  const rendered = render(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      message={{
+        messageID: 'msg-1',
+        atMs: 1_800_000_000_000,
+        author: { kind: 'sender', sender: 'assistant' },
+        state: 'present',
+        text,
+        files: ['file-1'],
+      }}
+      onForgotten={() => {}}
+    />,
+    { nixie: stub.nixie, modules: [{ name: 'files', FileView: () => <p>plan.png</p> }] },
+  );
+
+  const caption = rendered.getByText(/^Plant/u);
+
+  expect({
+    text: caption.textContent,
+    keepsLines: caption.classList.contains('white-space_pre-wrap'),
+  }).toStrictEqual({ text, keepsLines: true });
+});
+
 test("it puts your message's forget above its files, which can grow as they load", () => {
   const stub = buildStubNixie({});
 
