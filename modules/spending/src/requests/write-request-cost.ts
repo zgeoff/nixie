@@ -1,6 +1,6 @@
 import type { PricedRequest } from '@heynixie/agent';
 import type { WriteTx } from '@heynixie/kernel';
-import { MODEL_SUBJECT_TYPE, SPENDING_KINDS } from '../constants.ts';
+import { REQUEST_SUBJECT_TYPE, SPENDING_KINDS } from '../constants.ts';
 import { toMicrosUp } from '../money/to-micros-up.ts';
 import { readToday } from '../period/read-today.ts';
 import type { FindPrice, ReadZone, SpendingScope } from '../types.ts';
@@ -32,8 +32,8 @@ export async function writeRequestCost(
     kind: SPENDING_KINDS.requested,
     subject:
       known === undefined
-        ? tx.newSubject(MODEL_SUBJECT_TYPE)
-        : { type: MODEL_SUBJECT_TYPE, id: known.subject_id },
+        ? tx.newSubject(REQUEST_SUBJECT_TYPE)
+        : { type: REQUEST_SUBJECT_TYPE, id: known.subject_id },
     clear: {
       date,
       provider: end.provider,
