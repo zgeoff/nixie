@@ -1,12 +1,13 @@
+export { backupsModule } from '../features/backups/backups-module.ts';
 export { callsModule } from '../features/calls/calls-module.tsx';
 export { codeModule } from '../features/code/code-module.ts';
 export { conversationModule } from '../features/conversation/conversation-module.ts';
 export { devicesModule } from '../features/devices/devices-module.ts';
-export { filesModule } from '../features/files/files-module.ts';
+export { filesModule } from '../features/files/files-module.tsx';
 export { instructionsModule } from '../features/instructions/instructions-module.tsx';
 export { memoryModule } from '../features/memory/memory-module.tsx';
 export { modelsModule } from '../features/models/models-module.ts';
-export { notebookModule } from '../features/notebook/notebook-module.tsx';
+export { buildNotebookModule } from '../features/notebook/build-notebook-module.tsx';
 export { notificationsModule } from '../features/notifications/notifications-module.tsx';
 export { remindersModule } from '../features/reminders/reminders-module.ts';
 export { rulesModule } from '../features/rules/rules-module.tsx';

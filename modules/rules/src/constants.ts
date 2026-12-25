@@ -14,5 +14,8 @@ export const READ_IMPACT = {
   widensAccess: false,
 } as const;
 
+// the times a card offers when you put it off, unless the app sets others
+export const LATER_TIMES = { afterMinutes: 60, eveningAt: '18:00', morningAt: '08:00' } as const;
+
 // the longest name a rule may have
 export const NAME_MAX_CHARS = 120;

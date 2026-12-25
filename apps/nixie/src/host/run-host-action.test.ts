@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { ActAnswer } from '@heynixie/contract/host';
+import type { HostAction, HostActionAnswer } from '@heynixie/contract/host';
 import type { ActionResult } from '@heynixie/kernel';
 import { toTagged } from '@zgeoff/std';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
@@ -10,7 +10,7 @@ async function setupTest() {
 
   return {
     stop: () => testHost.nixie.stop({ graceMs: 0 }),
-    act: (operation: string, input: Readonly<Record<string, unknown>> = {}) =>
+    act: (operation: string, input: HostAction['input'] = {}) =>
       runHostAction(testHost.nixie.hostCommands, { operation, input }),
   };
 }
@@ -37,6 +37,7 @@ test('it says that nothing ran, and to run it again, once nixie has stopped', as
 
   expect(stopped).toStrictEqual({
     kind: 'refused',
+    reason: 'stopped',
     detail: 'nixie stopped before it ran this command. Run it again once nixie has started.',
   });
 });
@@ -54,7 +55,7 @@ test('it says that part may have run, and what to check, when nixie stopped afte
   });
 });
 
-test.each<[string, ActionResult, ActAnswer]>([
+test.each<[string, ActionResult, HostActionAnswer]>([
   [
     'is still sending',
     { kind: 'sending', actionID: toTagged('action-1'), sendID: toTagged('send-1') },
@@ -82,6 +83,7 @@ test.each<[string, ActionResult, ActAnswer]>([
     },
     {
       kind: 'refused',
+      reason: 'failed',
       detail: "nixie couldn't send it, and nothing went out. The reason: the post is shut",
     },
   ],
@@ -114,7 +116,11 @@ test.each<[string, ActionResult, ActAnswer]>([
   [
     'called off before it went',
     { kind: 'sent', actionID: toTagged('action-1'), outcome: { kind: 'abandoned', by: 'stop' } },
-    { kind: 'refused', detail: 'this was called off before nixie sent it, so nothing went out.' },
+    {
+      kind: 'refused',
+      reason: 'abandoned',
+      detail: 'this was called off before nixie sent it, so nothing went out.',
+    },
   ],
   [
     'heard no answer about',

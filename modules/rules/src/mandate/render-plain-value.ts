@@ -1,3 +1,5 @@
+import { renderMisleadingMarks } from './render-misleading-marks.ts';
+
 const NAME = /^[\w@*][\w@*./:-]*$/u;
 const NEEDS_ESCAPES = /["\p{Cc}]/u;
 
@@ -13,5 +15,7 @@ export function renderPlainValue(text: string): string {
   }
 
   // Escapes would show a pattern's backslashes twice, so only text that needs them gets them.
-  return NEEDS_ESCAPES.test(text) ? JSON.stringify(text) : `"${text}"`;
+  const quoted = NEEDS_ESCAPES.test(text) ? JSON.stringify(text) : `"${text}"`;
+
+  return renderMisleadingMarks(quoted);
 }

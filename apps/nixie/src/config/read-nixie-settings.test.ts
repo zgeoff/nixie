@@ -8,6 +8,8 @@ test('it reads every setting, typed, and leaves other variables out', () => {
     NIXIE_OWNER_ZONE: 'Australia/Sydney',
     NIXIE_OWNER_NAME: 'Robin Ashgrove',
     NIXIE_WAKE_AFTER: '15m',
+    NIXIE_NOTEBOOK_MAX_NOTES: '400',
+    NIXIE_NOTEBOOK_NOTE_CHARS: '20000',
     NIXIE_LOG_LEVEL: 'warn',
     NIXIE_PORT: '8080',
     NIXIE_LISTEN: '192.0.2.7',
@@ -53,6 +55,8 @@ test('it reads every setting, typed, and leaves other variables out', () => {
       NIXIE_OWNER_ZONE: 'Australia/Sydney',
       NIXIE_OWNER_NAME: 'Robin Ashgrove',
       NIXIE_WAKE_AFTER: 900_000,
+      NIXIE_NOTEBOOK_MAX_NOTES: 400,
+      NIXIE_NOTEBOOK_NOTE_CHARS: 20_000,
       NIXIE_LOG_LEVEL: 'warn',
       NIXIE_PORT: 8080,
       NIXIE_LISTEN: '192.0.2.7',
@@ -100,6 +104,53 @@ test('it reads every setting, typed, and leaves other variables out', () => {
   });
 });
 
+test.each([
+  ['NIXIE_PROPOSED_RULES_APPROVALS', '5', 5],
+  ['NIXIE_PROPOSED_RULES_WINDOW_DAYS', '20', 20],
+  ['NIXIE_PROPOSED_RULES_QUIET_DAYS', '40', 40],
+  ['NIXIE_MANDATES_MAX_HOURS', '48', 48],
+  ['NIXIE_APPROVALS_DEFER_DEFAULT_MINUTES', '90', 90],
+  ['NIXIE_APPROVALS_DEFER_EVENING_AT', '19:30', '19:30'],
+  ['NIXIE_APPROVALS_DEFER_MORNING_AT', '07:15', '07:15'],
+  ['NIXIE_APPROVALS_LAPSE_DAYS_ACTION', '4', 4],
+  ['NIXIE_APPROVALS_LAPSE_DAYS_SKILL', '10', 10],
+  ['NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE', '11', 11],
+  ['NIXIE_APPROVALS_LAPSE_DAYS_PROMPT', '12', 12],
+])('it reads the rules and approvals setting %s', (name, written, value) => {
+  expect(readNixieSettings({ [name]: written })).toStrictEqual({
+    kind: 'read',
+    settings: { [name]: value, NIXIE_OWNER_ZONE: 'UTC' },
+  });
+});
+
+test.each([
+  ['NIXIE_PROPOSED_RULES_APPROVALS', '0', 'must be a whole number from 1 to 1000'],
+  ['NIXIE_PROPOSED_RULES_WINDOW_DAYS', '0', 'must be a whole number of days from 1 to 36500'],
+  ['NIXIE_PROPOSED_RULES_QUIET_DAYS', 'month', 'must be a whole number of days from 1 to 36500'],
+  ['NIXIE_MANDATES_MAX_HOURS', '8761', 'must be a whole number of hours from 1 to 8760'],
+  [
+    'NIXIE_APPROVALS_DEFER_DEFAULT_MINUTES',
+    '43201',
+    'must be a whole number of minutes from 1 to 43200',
+  ],
+  ['NIXIE_APPROVALS_DEFER_EVENING_AT', '24:00', 'must be a time on a 24-hour clock, such as 18:00'],
+  ['NIXIE_APPROVALS_DEFER_MORNING_AT', '8:00', 'must be a time on a 24-hour clock, such as 18:00'],
+  ['NIXIE_APPROVALS_LAPSE_DAYS_ACTION', '1.5', 'must be a whole number of days from 1 to 36500'],
+  ['NIXIE_APPROVALS_LAPSE_DAYS_SKILL', '-1', 'must be a whole number of days from 1 to 36500'],
+  [
+    'NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE',
+    '36501',
+    'must be a whole number of days from 1 to 36500',
+  ],
+  ['NIXIE_APPROVALS_LAPSE_DAYS_PROMPT', 'never', 'must be a whole number of days from 1 to 36500'],
+])('it refuses the rules and approvals setting %s set to %p', (name, value, message) => {
+  expect(readNixieSettings({ [name]: value })).toStrictEqual({
+    kind: 'refused',
+    lines: [`refused bad-setting: ${name} ${message}`],
+    settings: { NIXIE_OWNER_ZONE: 'UTC' },
+  });
+});
+
 test('it reads every section, with the default of each setting the deployment leaves out', () => {
   expect(readNixieSettings({ NIXIE_DATA_PATH: '/data/nixie.db' })).toStrictEqual({
     kind: 'read',
@@ -136,6 +187,8 @@ test.each([
   ['NIXIE_OWNER_ZONE', 'Garden/Shed', 'must be an IANA time zone, such as Australia/Sydney'],
   ['NIXIE_WAKE_AFTER', '15', 'must be a duration such as 500ms, 5s, 10m or 24h'],
   ['NIXIE_WAKE_AFTER', '0m', 'must be a duration such as 500ms, 5s, 10m or 24h'],
+  ['NIXIE_NOTEBOOK_MAX_NOTES', '0', 'must be how many notes the notebook holds, such as 250'],
+  ['NIXIE_NOTEBOOK_NOTE_CHARS', '50k', 'must be the most characters one note holds, such as 50000'],
   ['NIXIE_REQUEST_COPIES', 'on', 'must be always or off'],
   ['NIXIE_REQUEST_COPIES_DAYS', '5', 'must be 3, 7 or 30'],
   ['NIXIE_REQUEST_COPIES_BYTES', '0', 'must be a whole number of bytes above 0'],
@@ -165,6 +218,8 @@ test.each([
     '200k',
     "must be the model's context window in tokens, such as 200000",
   ],
+  ['NIXIE_PASSKEY_WINDOW_MINUTES', '0', 'must be a whole number of minutes, 1 or more'],
+  ['NIXIE_PASSKEY_WINDOW_MINUTES', '10m', 'must be a whole number of minutes, 1 or more'],
   [
     'NIXIE_HOST_ADDRESSES',
     'shed.example',

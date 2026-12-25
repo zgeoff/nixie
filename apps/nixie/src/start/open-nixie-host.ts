@@ -30,7 +30,6 @@ import type { Store } from '@heynixie/storage';
 import { toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
-import type { HOST_ACTIONS } from '../host/constants.ts';
 import { logPromptsWithoutSafety } from '../loop/log-prompts-without-safety.ts';
 import { logUnusedPrompts } from '../loop/log-unused-prompts.ts';
 import type { Nixie } from './assemble-nixie.ts';
@@ -44,6 +43,7 @@ import {
   NIXIE_STOP_TIMEOUT_MS,
   WEB_TRANSPORT,
 } from './constants.ts';
+import type { HOST_ACTIONS } from './constants.ts';
 import { findConsentIssue } from './find-consent-issue.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';

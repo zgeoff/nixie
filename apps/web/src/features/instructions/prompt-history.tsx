@@ -15,6 +15,9 @@ import { VersionWords } from './version-words.tsx';
 export interface PromptHistoryProps {
   readonly prompt: string;
 
+  // Whether the editor of a text is open, whose words an earlier version would replace.
+  readonly isEditing: (part: string | null) => boolean;
+
   // Puts the words of an earlier version into the editor.
   readonly onUse: (change: VersionChange) => void;
 }
@@ -56,6 +59,7 @@ export function PromptHistory(props: PromptHistoryProps): ReactNode {
                 before={
                   readable.findLast((earlier) => earlier.version < version.version)?.version ?? null
                 }
+                isEditing={props.isEditing}
                 onUse={props.onUse}
                 prompt={props.prompt}
                 version={version.version}
@@ -72,6 +76,7 @@ interface VersionDetailsProps {
   readonly prompt: string;
   readonly version: number;
   readonly before: number | null;
+  readonly isEditing: (part: string | null) => boolean;
   readonly onUse: (change: VersionChange) => void;
 }
 
@@ -94,6 +99,7 @@ function VersionDetails(props: VersionDetailsProps): ReactNode {
       {isOpen ? (
         <VersionWords
           before={props.before}
+          isEditing={props.isEditing}
           onUse={props.onUse}
           prompt={props.prompt}
           version={props.version}

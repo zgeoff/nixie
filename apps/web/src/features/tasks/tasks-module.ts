@@ -39,4 +39,5 @@ export const tasksModule: WebModule<'tasks'> = {
   ],
   describeFile: describeTaskFile,
   subjects: { types: ['tasks.task'], name: nameTaskSubject },
+  ruleSubject: 'tasks.task',
 };

@@ -8,7 +8,7 @@ test('it builds a rule in force keyed by its name, with overrides on top', () =>
     version: 2,
     atMs: 0,
     changedSeq: 0,
+    writerID: 'owner',
     body: { name: 'notes', ruling: 'ask' },
-    issues: [],
   });
 });

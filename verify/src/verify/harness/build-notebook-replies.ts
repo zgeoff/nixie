@@ -54,7 +54,7 @@ function buildNoteWrites(
         name: 'notebook_link',
         input: (body: ScriptedBody) => ({
           fromNoteID: getWrittenNoteID(body, notebook.privateTitle, true),
-          to: { kind: 'note', noteID: getWrittenNoteID(body, notebook.title, false) },
+          to: getWrittenNoteID(body, notebook.title, false),
           type: 'cites',
           reason: 'the private note rests on it',
         }),
@@ -92,7 +92,7 @@ function buildNoteForget(noteID: string, when: ReplyCondition): ScriptedReply[] 
   ];
 }
 
-const readSchema = z.looseObject({ note: z.looseObject({ version: z.int() }) });
+const readSchema = z.looseObject({ version: z.int() });
 
 function getReadVersion(body: ScriptedBody, noteID: string): number {
   const read = collectToolResults(body, 'notebook_read').findLast(
@@ -103,5 +103,5 @@ function getReadVersion(body: ScriptedBody, noteID: string): number {
 
   invariant(found !== undefined, `the request holds no read of the note ${noteID}`);
 
-  return found.note.version;
+  return found.version;
 }

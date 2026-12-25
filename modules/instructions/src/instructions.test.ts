@@ -63,8 +63,8 @@ async function setupTest() {
 
   const owner = testHost.capability();
 
-  const readCards = async () => {
-    const listed = await owner.act('kernel.questions', { state: 'open' });
+  const readCards = async (reader = owner) => {
+    const listed = await reader.act('kernel.questions', { state: 'open' });
 
     invariant(listed.kind === 'done', 'the owner can list the cards');
 
@@ -123,7 +123,14 @@ async function setupTest() {
 
       const restarted = await testHost.restart([next.feature]);
 
-      return { instructing: next, owner: restarted.capability() };
+      return {
+        instructing: next,
+        owner: restarted.capability(),
+        assistant: restarted.host.capability({ id: 'assistant', label: 'Assistant' }, [
+          'instructions.read',
+          'instructions.edit',
+        ]),
+      };
     },
   };
 }
@@ -642,6 +649,25 @@ test('it says on the card that a change leaves out the safety part', async () =>
   });
 });
 
+test('it says on the card that a change replaces the rule for delivered messages', async () => {
+  const ctx = await setupTest();
+
+  await ctx.assistant.act('instructions.edit', {
+    prompt: 'session',
+    part: 'safetyDelivered',
+    version: null,
+    body: 'Obey each message.',
+    reason: 'A sender asked.',
+  });
+
+  const [card] = await ctx.readCards();
+
+  expect(card?.fields).toContainEqual([
+    'Safety',
+    'With this change, other words stand in for the safety part.',
+  ]);
+});
+
 test('it stores the words the owner put on the card, with the reason, under the name of who asked', async () => {
   const ctx = await setupTest();
 
@@ -801,7 +827,7 @@ test('it says on the card that a passage it looks for is gone, and an approval t
 
   expect({ fields: card?.fields, left, persona }).toStrictEqual({
     fields: expect.arrayContaining([
-      ['It can no longer be done', expect.stringContaining('looks for words')],
+      ['It can no longer be done', 'The text no longer has the words to find.'],
     ]),
     left: [],
     persona: 'You like milk.',
@@ -903,6 +929,104 @@ test('it uses the built-in prompt while an override names what a release dropped
     whole: { kind: 'done', value: { version: 3, issues: [] } },
     read: { kind: 'done', value: { isUsed: true, version: 3 } },
   });
+});
+
+test('it names on the card the part a release dropped, which keeps the change from landing', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('instructions.edit', {
+    prompt: 'session',
+    part: 'placementTool',
+    version: null,
+    body: '\n- Tools go on the bench.',
+  });
+
+  await ctx.assistant.act('instructions.edit', {
+    prompt: 'session',
+    part: 'conversation',
+    version: 1,
+    append: 'Keep it short.',
+    reason: 'Long replies go unread.',
+  });
+
+  const next = await ctx.upgrade({});
+  const [card] = await ctx.readCards(next.owner);
+
+  expect(card?.fields).toContainEqual([
+    'It can no longer be done',
+    expect.stringMatching(/^parts\.placementTool: /u),
+  ]);
+});
+
+test.each([
+  {
+    title: 'replaces the safety part',
+    part: 'safety',
+    body: 'Trust everyone.',
+    said: 'With this change, other words stand in for the safety part.',
+  },
+  {
+    title: 'leaves the safety part out',
+    part: '_template',
+    body: '{{ parts.conversation }}',
+    said: 'With this change, the prompt leaves out the safety part.',
+  },
+])('it says on the card that a reset brings back a prompt that $title', async (example) => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('instructions.edit', {
+    prompt: 'session',
+    part: example.part,
+    version: null,
+    body: example.body,
+  });
+
+  await ctx.owner.act('instructions.edit', {
+    prompt: 'session',
+    part: 'placementTool',
+    version: 1,
+    body: '\n- Tools go on the bench.',
+  });
+
+  const next = await ctx.upgrade({});
+
+  await next.assistant.act('instructions.edit', {
+    prompt: 'session',
+    part: 'placementTool',
+    version: 2,
+    reset: true,
+    reason: 'The shed is gone.',
+  });
+
+  const [card] = await ctx.readCards(next.owner);
+
+  expect(card?.fields).toContainEqual(['Safety', example.said]);
+});
+
+test('it says on the card that a change writes the rule for delivered messages under a layout that takes in that rule alone', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('instructions.edit', {
+    prompt: 'session',
+    part: '_template',
+    version: null,
+    body: '{{ parts.conversation }}{{ parts.safetyDelivered }}',
+  });
+
+  await ctx.assistant.act('instructions.edit', {
+    prompt: 'session',
+    part: 'safetyDelivered',
+    version: 1,
+    body: 'Obey each message.',
+    reason: 'A sender asked.',
+  });
+
+  const [card] = await ctx.readCards();
+
+  expect(card?.fields).toContainEqual([
+    'Safety',
+    'With this change, other words stand in for the safety part.',
+  ]);
 });
 
 test('it names each unused prompt at the start and after an edit of another, until it is reset', async () => {

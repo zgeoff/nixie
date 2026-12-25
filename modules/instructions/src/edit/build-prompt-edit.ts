@@ -6,10 +6,11 @@ import { match } from 'ts-pattern';
 import { MAX_PROMPT_CHARACTERS, PERSONA_NAME, TEMPLATE_PART } from '../constants.ts';
 import { normalizeInstructions } from '../definitions/normalize-instructions.ts';
 import { collectOverrideIssues } from '../prompt/collect-override-issues.ts';
+import { collectSafetyWords } from '../prompt/collect-safety-words.ts';
 import { findPromptShape } from '../prompt/find-prompt-shape.ts';
 import { pickPromptSafety } from '../prompt/pick-prompt-safety.ts';
 import type { PromptBody } from '../schema/prompt-body-schema.ts';
-import type { PromptOverride, PromptRegistry, PromptShape } from '../types.ts';
+import type { PromptOverride, PromptRegistry, PromptSafety, PromptShape } from '../types.ts';
 import type { PromptEdit, PromptEditBase, PromptEditRefusal, PromptEditRequest } from './types.ts';
 
 // The whole stored body after the edit of one text. The checks run on the same words that are stored,
@@ -78,10 +79,6 @@ function buildEditedText(text: string, edit: TextEdit): EditedText {
   // Two joined texts can form one accented letter that neither held.
   const stored = trimLineBreaks(normalizeInstructions(applied.text));
 
-  if (stored.length > MAX_PROMPT_CHARACTERS) {
-    return refuse({ kind: 'too-long' });
-  }
-
   return stored === text ? refuse({ kind: 'unchanged' }) : { kind: 'edited', text: stored };
 }
 
@@ -133,14 +130,14 @@ function buildOverrideEdit(
   if (change === 'reset') {
     return yours === null
       ? refuse({ kind: 'unchanged' })
-      : buildOverrideResult(registry, prompt, buildWithout(override, part));
+      : buildOverrideResult(registry, request, override, buildWithout(override, part));
   }
 
   const edited = buildEditedText(yours ?? builtIn ?? '', change);
 
   return edited.kind === 'refused'
     ? edited
-    : buildOverrideResult(registry, prompt, buildWith(override, part, edited.text));
+    : buildOverrideResult(registry, request, override, buildWith(override, part, edited.text));
 }
 
 // Drops every text of yours. It takes a prompt that isn't here too, since nothing is left to refuse.
@@ -205,19 +202,57 @@ function formatMissingPart(prompt: string, shape: PromptShape): string {
 // Refused for any issue in the prompt that the edit makes, whoever brought it.
 function buildOverrideResult(
   registry: PromptRegistry,
-  prompt: string,
+  request: PromptEditRequest,
+  before: PromptOverride,
   after: PromptOverride,
 ): PromptEdit {
+  const prompt = request.prompt;
   const shape = findPromptShape(registry, prompt);
   const issues = collectOverrideIssues(registry, prompt, after);
 
-  return issues.length > 0
-    ? refuse({ kind: 'issues', issues })
-    : {
-        kind: 'edited',
-        body: { kind: 'override', prompt, parts: after.parts, template: after.template },
-        safety: shape === null ? null : pickPromptSafety(shape, after),
-      };
+  if (issues.length > 0) {
+    return refuse({ kind: 'issues', issues });
+  }
+
+  // An override with an issue isn't in use, so an edit that repairs it puts all its words in force.
+  const inUse = collectOverrideIssues(registry, prompt, before).length > 0 ? NO_OVERRIDE : before;
+
+  return {
+    kind: 'edited',
+    body: { kind: 'override', prompt, parts: after.parts, template: after.template },
+    safety: shape === null ? null : pickSafetyChange(shape, request, inUse, after),
+  };
+}
+
+// What the edit does to the safety part of the prompt in use. An edit says nothing of what an earlier
+// one did.
+function pickSafetyChange(
+  shape: PromptShape,
+  request: PromptEditRequest,
+  before: PromptOverride,
+  after: PromptOverride,
+): PromptSafety | null {
+  const safety = pickPromptSafety(shape, after);
+
+  const isLeftOutAgain =
+    safety === 'left-out' && request.part === TEMPLATE_PART && request.change !== 'reset';
+
+  if (safety !== pickPromptSafety(shape, before) || isLeftOutAgain) {
+    return safety;
+  }
+
+  const wordsBefore = collectSafetyWords(shape, before);
+  const wordsAfter = collectSafetyWords(shape, after);
+
+  const hasNewWords = [...wordsAfter].some(
+    ([part, words]) => words !== null && wordsBefore.get(part) !== words,
+  );
+
+  if (hasNewWords) {
+    return 'replaced';
+  }
+
+  return [...wordsBefore.keys()].some((part) => !wordsAfter.has(part)) ? 'left-out' : null;
 }
 
 function buildWithout(override: PromptOverride, part: string): PromptOverride {

@@ -1,10 +1,10 @@
 import type { Description, DescriptionField } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { PERSONA_NAME, TEMPLATE_PART } from '../constants.ts';
-import { describeEditRefusal } from '../edit/describe-edit-refusal.ts';
 import type { PromptChange } from '../edit/types.ts';
 import type { EditRefusal } from '../schema/constants.ts';
 import type { PromptSafety } from '../types.ts';
+import { describeLostEdit } from './describe-lost-edit.ts';
 import { describePrompt } from './describe-prompt.ts';
 import type { PromptEditDraft } from './to-edit-request.ts';
 
@@ -45,7 +45,7 @@ export function describeEdit(shown: ShownEdit): Description {
       ...(draft.reason === null ? [] : [{ label: 'Why', value: draft.reason }]),
       ...(refusal === null
         ? []
-        : [{ label: 'It can no longer be done', value: describeEditRefusal(refusal) }]),
+        : [{ label: 'It can no longer be done', value: describeLostEdit(refusal) }]),
       ...collectChangeFields(draft.change),
       ...shown.texts.flatMap((text) => collectTextFields(draft, text)),
       ...collectSafetyFields(shown.safety),

@@ -1,5 +1,6 @@
 import type { ParseResult } from '@marcbachmann/cel-js';
 import { buildConditionView } from './build-condition-view.ts';
+import { collectPlaceLiterals } from './collect-place-literals.ts';
 import { maxConditionChars, maxConditionDepth, maxConditionNodes } from './constants.ts';
 import { getConditionDepth } from './get-condition-depth.ts';
 import { makeConditionEnvironment } from './make-condition-environment.ts';
@@ -52,6 +53,10 @@ export function makeConditionCompiler(): ConditionCompiler {
 
     const view = buildConditionView(parsed.ast);
 
+    const capitals = collectPlaceLiterals(parsed.ast)
+      .map((literal) => literal.text)
+      .filter((literal) => !literal.includes('://') && literal !== literal.toLowerCase());
+
     rewriteHostMethods(parsed.ast);
 
     const refused = pickTypeRefusal(parsed.check());
@@ -67,7 +72,9 @@ export function makeConditionCompiler(): ConditionCompiler {
 
     const wrapped = pickTypeRefusal(runnable.check());
 
-    return wrapped ?? { check: { ok: true, view }, run: runnable };
+    return (
+      wrapped ?? { check: { ok: true, view, capitals: [...new Set(capitals)] }, run: runnable }
+    );
   };
 }
 

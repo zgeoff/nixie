@@ -7,6 +7,7 @@ import { createBrowserLock } from '../lock/create-browser-lock.ts';
 import { subscribeToBrowserEvents } from '../lock/subscribe-to-browser-events.ts';
 import type { SignInReturn } from '../sign-in/types.ts';
 import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
+import { buildMockPasskey } from '../test-utils/build-mock-passkey.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import type { NixieClient } from '../types.ts';
 import { browserTabStorage } from '../unsent/browser-tab-storage.ts';
@@ -122,7 +123,7 @@ test('it shows the cover and none of the page when you go back to it after the d
   ctx.comeBack();
 
   expect(rendered.container.textContent).toBe(
-    'This browser is lockedOpen with your passkeySign out',
+    'This browser is lockedOpen with your passkeySign outLost your passkey? Sign out and enrol this browser again with a new code.',
   );
 
   expect(field).not.toBeInTheDocument();
@@ -174,6 +175,9 @@ test('it asks nothing but its session when it opens in a locked browser', async 
 
 test('it starts the pages afresh once the lock opens', async () => {
   const ctx = setupTest();
+
+  ctx.stub.updateValue('devices.list-passkeys', [buildMockPasskey()]);
+
   const rendered = ctx.show();
 
   const link = await rendered.findByRole('link', { name: 'Garden' });
@@ -239,15 +243,17 @@ test('it tells what a page left running behind a lock that the session ended, on
     reported.mockRestore();
   });
 
+  ctx.stub.updateValue('devices.list-passkeys', [buildMockPasskey()]);
+
   const rendered = ctx.show();
 
-  await rendered.findByRole('link', { name: 'Garden' });
+  const lockNow = await rendered.findByRole('button', { name: 'Lock now' });
 
   const signal = ctx.nixies[0]?.sessionSignal;
 
   ctx.stub.updateLock({ isLocked: true, lockNumber: 1 });
 
-  await ctx.user.click(rendered.getByRole('button', { name: 'Lock now' }));
+  await ctx.user.click(lockNow);
   await rendered.findByRole('button', { name: 'Open with your passkey' });
 
   const isOverAtLock = signal?.aborted;

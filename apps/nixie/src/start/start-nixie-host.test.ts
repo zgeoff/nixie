@@ -438,7 +438,7 @@ test.each(['allow', 'ask', 'deny'] as const)(
     expect(result).toStrictEqual({
       kind: 'done',
       actionID: expect.any(String),
-      value: { kind: 'written', noteID: expect.any(String), version: 1 },
+      value: { noteID: expect.any(String), shortID: expect.any(String), version: 1 },
       sources: [{ type: 'notebook.note', id: expect.any(String) }],
       changed: expect.any(String),
     });

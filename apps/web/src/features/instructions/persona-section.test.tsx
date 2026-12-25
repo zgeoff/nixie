@@ -129,6 +129,39 @@ test('it shows why nixie refused a save, and drops your draft when you cancel', 
   });
 });
 
+test('it offers no earlier words while you write, so your draft stays', async () => {
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'instructions.read': { prompt: 'persona', version: 3, text: 'You are Wren.' },
+    'instructions.versions': {
+      versions: [
+        {
+          version: 1,
+          atMs: 1_800_000_000_000,
+          actorID: 'actor-helper',
+          reason: null,
+          isForgotten: false,
+        },
+      ],
+    },
+  });
+
+  const user = userEvent.setup();
+  const rendered = renderWithRouter(<PersonaSection />, { nixie: stub.nixie });
+
+  const show = await rendered.findByRole('button', { name: 'Show what version 1 changed' });
+
+  await user.click(show);
+  await rendered.findByRole('button', { name: 'Use this text of Persona' });
+  await user.click(rendered.getByRole('button', { name: 'Edit Persona' }));
+
+  expect({
+    use: rendered.queryByRole('button', { name: 'Use this text of Persona' }),
+    note:
+      rendered.queryByText('Save or cancel your edit of this text to use these words.') !== null,
+  }).toStrictEqual({ use: null, note: true });
+});
+
 test('it puts the words of an earlier version into the editor when you press Use this text', async () => {
   const stub = buildStubNixie({
     'kernel.actors': [{ id: 'actor-helper', role: 'assistant', label: 'Assistant' }],

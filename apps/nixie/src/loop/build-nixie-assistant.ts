@@ -7,7 +7,13 @@ import {
   renderOutsideText,
   toSentenceStart,
 } from '@heynixie/agent';
-import type { AgentService, AgentSurface, PricedRequest, SummaryTarget } from '@heynixie/agent';
+import type {
+  AgentService,
+  AgentSurface,
+  PricedRequest,
+  SummaryTarget,
+  ThreadToolUses,
+} from '@heynixie/agent';
 import { CALL_PROMPT, SUMMARY_ROLE, isCallThreadID } from '@heynixie/calls';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
@@ -40,6 +46,7 @@ import { buildCodeFeature } from '../code/build-code-feature.ts';
 import type { CodeWiring } from '../code/build-code-feature.ts';
 import { NIXIE_VERSION } from '../nixie-version.ts';
 import { buildNixieNotebook } from '../notebook/build-nixie-notebook.ts';
+import { makeDescribeRecord } from '../records/make-describe-record.ts';
 import {
   CONTEXT_CALLER,
   CONVERSATION_FEATURE,
@@ -79,7 +86,7 @@ export interface NixieReach {
 export interface NixieAssistantNeeds {
   readonly files: FilesService;
   readonly secretsService: Pick<SecretsService, 'scrubText' | 'scanText'>;
-  readonly ruling: Pick<ReturnType<typeof createRules>, 'readGrantProposal' | 'takeBackGrant'>;
+  readonly ruling: Pick<ReturnType<typeof createRules>, 'offerGrant' | 'takeBackGrant'>;
   readonly modelChoice: ReturnType<typeof createModels<ProviderProfile>>;
 
   // Hears what each model request used as it ends.
@@ -203,7 +210,25 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
         }),
   });
 
-  const keeping = buildNixieNotebook({ assistantActorID: actors.assistant.id });
+  const keeping = buildNixieNotebook({
+    isOwner,
+    ownerName,
+    describeRecord: makeDescribeRecord({
+      isOwner,
+      ownerName,
+      readRecord: threading.readRecord,
+      readTaskName: (wired, threadID): Promise<string | null> =>
+        tasked.readTaskName(wired, threadID),
+      readToolUses: (wired, query): Promise<ThreadToolUses> => running.readToolUses(wired, query),
+      readZone,
+    }),
+    readThreadModel: (wired, threadID): Promise<{ readonly model: string } | null> =>
+      running.readThreadModel(wired, threadID),
+    readZone,
+    maxNotes: parts.maxNotes,
+    noteChars: parts.noteChars,
+  });
+
   const remembering = memory({ isOwner, ownerName });
 
   const telling = createTime({
@@ -224,6 +249,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     threadID: CONVERSATION_THREAD_ID,
     clock: parts.clock,
     onFailure: needs.onCodeFailure,
+    notes: { subjectType: 'notebook.note', read: keeping.readText },
+    readSkill: skilling.readFolder,
   });
 
   const execute = createExecuteSurface({
@@ -275,8 +302,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     prices: needs.modelChoice,
     wakeLimit: WAKE_LIMIT,
     rules: {
-      readProposal: (wired, task, grant) =>
-        needs.ruling.readGrantProposal(wired, task, { ...grant, actorID: actors.assistant.id }),
+      offer: (wired, task, grant, cause) =>
+        needs.ruling.offerGrant(wired, task, { ...grant, actorID: actors.assistant.id }, cause),
       takeBack: needs.ruling.takeBackGrant,
     },
     ...(readCarriedTask === undefined
@@ -363,7 +390,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     features: [
       chatting.feature,
       skilling.feature,
-      keeping,
+      keeping.feature,
       remembering,
       instructing.feature,
       telling.feature,

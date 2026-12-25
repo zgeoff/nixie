@@ -25,7 +25,10 @@ function setupTest() {
     calls: stub.calls,
     nixie: stub.nixie,
     updateValue: stub.updateValue,
+    updateResult: stub.updateResult,
     user: userEvent.setup(),
+    readAnswers: () =>
+      stub.calls.filter((call) => call.operation === 'kernel.answer').map((call) => call.input),
   };
 }
 
@@ -94,7 +97,7 @@ test('it saves the rule as it came, beside the approval', async () => {
   await ctx.user.click(rendered.getByRole('button', { name: 'Always allow' }));
 
   await waitFor(() => {
-    expect(ctx.calls.filter((call) => call.operation !== 'kernel.actors')).toStrictEqual([
+    expect(ctx.calls.filter((call) => call.clientActionID !== undefined)).toStrictEqual([
       {
         operation: 'kernel.answer',
         clientActionID: expect.any(String),
@@ -267,7 +270,7 @@ test('it lists no failed conditions when none failed', () => {
   expect(rendered.queryByRole('list')).not.toBeInTheDocument();
 });
 
-test('it turns every button of the card off while the page catches up, and still takes your note', () => {
+test('it turns every button of the card off while the page catches up', () => {
   const ctx = setupTest();
 
   const rendered = render(
@@ -321,8 +324,6 @@ test('it turns every button of the card off while the page catches up, and still
     'Later',
     'Always allow',
   ]);
-
-  expect(rendered.getByLabelText(/^Note/u)).toBeEnabled();
 });
 
 test('it says why nixie lost track of a send, and what each check found when', () => {
@@ -539,4 +540,240 @@ test('it names the browser in which you answered a card that left the list', asy
   expect(status).toHaveTextContent(
     'It was already answered: approved. You answered it in the browser “porch tablet”. See Activity for how it ended.',
   );
+});
+
+test('it opens a note when you press Reject, sends both on the second press, and goes back on Keep it', async () => {
+  const ctx = setupTest();
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion()}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Reject' }));
+  await ctx.user.click(rendered.getByRole('button', { name: 'Keep it' }));
+
+  const isBack = rendered.queryByRole('button', { name: 'Water' }) !== null;
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Reject' }));
+  await ctx.user.type(rendered.getByLabelText('Note (optional)'), 'It rained.');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Reject' }));
+
+  await waitFor(() => {
+    expect(ctx.readAnswers()).toHaveLength(1);
+  });
+
+  expect({ isBack, answers: ctx.readAnswers() }).toStrictEqual({
+    isBack: true,
+    answers: [
+      {
+        questionID: 'question-1',
+        choice: 'reject',
+        seenDescriptionVersion: 'version-1',
+        note: 'It rained.',
+      },
+    ],
+  });
+});
+
+test('it keeps Reject alone on a card whose details are gone, and says so', () => {
+  const ctx = setupTest();
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
+        description: { kind: 'failed' },
+        choices: [
+          { choice: 'approve', label: 'Water' },
+          { choice: 'reject', label: 'Reject' },
+          { choice: 'later', label: 'Later' },
+        ],
+      })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  expect({
+    buttons: rendered.getAllByRole('button').map((button) => button.textContent),
+    isTold: rendered.queryByText(/The details of this action are gone/u) !== null,
+  }).toStrictEqual({ buttons: ['Reject'], isTold: true });
+});
+
+test('it marks a card that always asks, and says how long it has left by the clock it is given', () => {
+  const ctx = setupTest();
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
+        expiry: { atMs: 1_800_000_000_000 + 3 * 86_400_000, source: 'policy' },
+      })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  expect(rendered.getByRole('region')).toHaveTextContent(
+    /Always asks.*Lapses in 3 days, on Jan 18/u,
+  );
+});
+
+test('it lists each step from the starting message to the task that asked, by name', async () => {
+  const ctx = setupTest();
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled={false}
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
+        cause: [
+          { type: 'garden.message', id: 'message-1' },
+          { type: 'garden.task', id: 'task-1' },
+        ],
+      })}
+    />,
+    {
+      nixie: ctx.nixie,
+      modules: [
+        {
+          name: 'garden',
+          subjects: {
+            types: ['garden.message', 'garden.task'],
+            name: (subject) =>
+              Promise.resolve(`the ${subject.type.replace('garden.', '')} ${subject.id}`),
+          },
+        },
+      ],
+    },
+  );
+
+  await rendered.findByText('the task task-1');
+
+  const steps = rendered.getAllByRole('listitem', { hidden: true }).map((step) => step.textContent);
+
+  expect(steps).toStrictEqual(['the message message-1', 'the task task-1']);
+});
+
+test('it lists no steps for a card with no cause', () => {
+  const ctx = setupTest();
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion()}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  expect(rendered.queryByText('How this came about')).toBeNull();
+});
+
+test('it runs what the card offers beside the action, then approves the card', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('rules.end-mandate', { retired: [], kept: [] });
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
+        reason: {
+          kind: 'ruling',
+          reason: {
+            text: '',
+            credits: [],
+            detail: {
+              offers: [
+                {
+                  label: 'Mark shop.example known',
+                  operation: 'rules.end-mandate',
+                  input: { mandate: 'man_4k2' },
+                },
+              ],
+            },
+          },
+          sendID: null,
+        },
+      })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Mark shop.example known' }));
+
+  await waitFor(() => {
+    expect(ctx.readAnswers()).toHaveLength(1);
+  });
+
+  const presses = ctx.calls.filter((call) => call.clientActionID !== undefined);
+
+  expect(presses.map((call) => [call.operation, call.input])).toStrictEqual([
+    ['rules.end-mandate', { mandate: 'man_4k2' }],
+    [
+      'kernel.answer',
+      { questionID: 'question-1', choice: 'approve', seenDescriptionVersion: 'version-1' },
+    ],
+  ]);
+});
+
+test('it keeps the card open and says why when nixie refuses what the card offers', async () => {
+  const ctx = setupTest();
+
+  ctx.updateResult('rules.end-mandate', {
+    kind: 'refused',
+    actionID: 'action-2',
+    refusal: { code: 'blocked', message: 'the place is on your blocked list' },
+  });
+
+  const rendered = render(
+    <QuestionCard
+      areNamesSettled
+      onSettled={() => {}}
+      outcome={null}
+      question={buildMockQuestion({
+        reason: {
+          kind: 'ruling',
+          reason: {
+            text: '',
+            credits: [],
+            detail: {
+              offers: [
+                { label: 'Mark it known', operation: 'rules.end-mandate', input: { mandate: 'm' } },
+              ],
+            },
+          },
+          sendID: null,
+        },
+      })}
+    />,
+    { nixie: ctx.nixie },
+  );
+
+  await ctx.user.click(rendered.getByRole('button', { name: 'Mark it known' }));
+
+  const alert = await rendered.findByRole('alert');
+
+  expect({
+    text: alert.textContent,
+    answers: ctx.readAnswers(),
+    canApprove: rendered.getByRole('button', { name: 'Water' }).hasAttribute('disabled'),
+  }).toStrictEqual({
+    text: 'That did not happen, so this still waits. nixie refused it: the place is on your blocked list.',
+    answers: [],
+    canApprove: false,
+  });
 });

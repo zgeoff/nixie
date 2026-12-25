@@ -494,7 +494,7 @@ test('it holds the name of an upload in no action or activity row, after you lis
   const device = nixie.youOn(phone.sessionID);
 
   const opened = await device.actByName('files.open', { file: posted.file });
-  const listed = await device.actByName('files.list', { limit: 30 });
+  const listed = await device.actByName('files.list', { file: posted.file, limit: 30 });
 
   await ctx.exportLog(nixie);
 

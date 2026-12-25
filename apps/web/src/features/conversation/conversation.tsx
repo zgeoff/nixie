@@ -11,6 +11,7 @@ import { useActors } from '../../system/actors/use-actors.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useShownThread } from '../../system/live/use-shown-thread.ts';
 import { useWorkingLine } from '../../system/live/use-working-line.ts';
+import { ThreadQuestions } from '../../system/questions/thread-questions.tsx';
 import { HeldCallsNotice } from '../../system/shell/held-calls-notice.tsx';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { useThreadNotes } from '../../system/timeline/use-thread-notes.tsx';
@@ -59,13 +60,13 @@ export function Conversation(): ReactNode {
   const records = useTurnRecords();
   const outbox = useSharedOutbox();
   const actors = useActors();
+  const line = useWorkingLine(CONVERSATION_THREAD_ID);
 
   const notes = useThreadNotes(
     CONVERSATION_THREAD_ID,
     conversation.messages.map((message) => toTimelineMessage(message, actors.youID)),
   );
 
-  const line = useWorkingLine(CONVERSATION_THREAD_ID);
   const [sends, setSends] = useState(0);
 
   useShownThread(CONVERSATION_THREAD_ID);
@@ -177,6 +178,7 @@ export function Conversation(): ReactNode {
       <TurnTroubleNotice retryWait={retryWait} trouble={records.trouble} />
       <NoRoomNotice refusedActionID={records.refusedActionID} />
       <HeldCallsNotice />
+      <ThreadQuestions threadID={CONVERSATION_THREAD_ID} />
       <PressWait press={stopPress} />
       {interrupt.isError ? (
         <p className={notice} role="alert">

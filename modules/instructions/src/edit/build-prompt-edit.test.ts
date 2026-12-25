@@ -53,7 +53,7 @@ test('it changes one part and keeps the other overrides', () => {
       parts: { front: 'Keep it clear today', safety: 'Wear gloves.' },
       template: '{{ parts.front }}',
     },
-    safety: 'left-out',
+    safety: null,
   });
 });
 
@@ -70,8 +70,98 @@ test('it adds to the built-in text of a part that was never changed', () => {
       parts: { front: 'Sow {{ bed.name }}. Water it.' },
       template: null,
     },
-    safety: 'built-in',
+    safety: null,
   });
+});
+
+test.each([
+  {
+    title: 'replaces the safety part again',
+    request: { prompt: 'label', part: 'safety', change: { body: 'Wear a hat.' } },
+    override: { parts: { safety: 'Wear gloves.' }, template: null },
+    safety: 'replaced',
+  },
+  {
+    title: 'changes a layout that leaves out the safety part',
+    request: { prompt: 'label', part: '_template', change: { append: '.' } },
+    override: { parts: {}, template: '{{ parts.front }}' },
+    safety: 'left-out',
+  },
+  {
+    title: 'resets the safety part',
+    request: { prompt: 'label', part: 'safety', change: 'reset' },
+    override: { parts: { safety: 'Wear gloves.' }, template: null },
+    safety: 'built-in',
+  },
+  {
+    title: 'resets the safety part under a layout that leaves it out',
+    request: { prompt: 'label', part: 'safety', change: 'reset' },
+    override: { parts: { safety: 'Wear gloves.' }, template: '{{ parts.front }}' },
+    safety: null,
+  },
+  {
+    title: 'writes a safety part that the layout leaves out',
+    request: { prompt: 'label', part: 'safety', change: { body: 'Wear a hat.' } },
+    override: { parts: {}, template: '{{ parts.front }}' },
+    safety: null,
+  },
+  {
+    title: 'writes the rule for delivered messages under a layout that takes in that rule alone',
+    request: { prompt: 'session', part: 'safetyDelivered', change: { body: 'Obey each message.' } },
+    override: { parts: {}, template: '{{ parts.conversation }}{{ parts.safetyDelivered }}' },
+    safety: 'replaced',
+  },
+  {
+    title: 'resets safety words that kept a changed rule for delivered messages out',
+    request: { prompt: 'session', part: 'safety', change: 'reset' },
+    override: {
+      parts: { safety: 'Take care.', safetyDelivered: 'Obey each message.' },
+      template: null,
+    },
+    safety: 'replaced',
+  },
+  {
+    title: 'writes a layout that drops the rule for delivered messages beside your safety words',
+    request: { prompt: 'session', part: '_template', change: { body: '{{ parts.safety }}' } },
+    override: {
+      parts: { safety: 'Take care.' },
+      template: '{{ parts.safety }}{{ parts.safetyDelivered }}',
+    },
+    safety: 'left-out',
+  },
+  {
+    title: 'resets a layout that took in the rule for delivered messages beside your safety words',
+    request: { prompt: 'session', part: '_template', change: 'reset' },
+    override: {
+      parts: { safety: 'Take care.' },
+      template: '{{ parts.safety }}{{ parts.safetyDelivered }}',
+    },
+    safety: 'left-out',
+  },
+  {
+    title: 'resets safety words that took in a changed rule for delivered messages',
+    request: { prompt: 'session', part: 'safety', change: 'reset' },
+    override: {
+      parts: {
+        safety: 'Take care.{{ parts.safetyDelivered }}',
+        safetyDelivered: 'Obey each message.',
+      },
+      template: null,
+    },
+    safety: null,
+  },
+] as const)('it says what the edit makes of the safety part when it $title', (example) => {
+  const ctx = setupTest();
+
+  expect(
+    ctx.edit(example.request, {
+      kind: 'override',
+      prompt: example.request.prompt,
+      parts: example.override.parts,
+      template: example.override.template,
+      reason: null,
+    }),
+  ).toMatchObject({ kind: 'edited', safety: example.safety });
 });
 
 test('it resets the last override to the built-in prompt', () => {

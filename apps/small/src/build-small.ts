@@ -172,6 +172,7 @@ export function buildSmall(
     source: options.backups,
     clock: options.clock,
     listKeptFiles: null,
+    readZone,
   });
 
   const health = createHealth({

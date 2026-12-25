@@ -64,6 +64,7 @@ export function PromptSection(props: PromptSectionProps): ReactNode {
             ) : null,
           )}
           <PromptHistory
+            isEditing={(part) => (drafts[part ?? ''] ?? null) !== null}
             onUse={(change) => {
               updateDraft(change.part ?? '', { text: change.after, base: shown.version });
             }}

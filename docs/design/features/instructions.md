@@ -52,7 +52,8 @@ await act('instructions.versions', { prompt: 'session' });
   changed, because otherwise your yes to one card would drop the other.
 - **The card and the page say when a change replaces or leaves out the safety part.** The checks of
   the pull request said it in v1, and the card and the page stand in for them. Your own edit has no
-  card, so the page says it for that one. The operator's log says it, as in v1.
+  card, so the page says it for that one. The operator's log says it, as in v1. All three count
+  `safetyDelivered` as the safety part, because the safety part's own text takes it in.
 - **A part that a feature needs says so itself,** through `placements`, `safetyDelivered` and
   `prompts`. A nixie without the notebook has no line about notes.
 

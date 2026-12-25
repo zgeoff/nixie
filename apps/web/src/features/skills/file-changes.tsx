@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
+import { WordDiff } from '../../system/text/word-diff.tsx';
 import { collectFileChanges } from './collect-file-changes.ts';
 import type { SkillFile } from './types.ts';
-import { WordDiff } from './word-diff.tsx';
 
 export interface FileChangesProps {
   readonly label: string;

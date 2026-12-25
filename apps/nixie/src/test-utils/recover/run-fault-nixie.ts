@@ -90,7 +90,7 @@ process.exitCode = await runNixieCommand({
       relayScript: await Bun.file(join(import.meta.dir, 'relay.js')).text(),
 
       // the root and the folders that the code image's VM gives the model's code
-      root: { writablePaths: ['/work', '/opt/nixie'] },
+      root: { writablePaths: ['/work', '/opt/nixie', '/skills'] },
     });
 
     const code: SandboxRuntime = {

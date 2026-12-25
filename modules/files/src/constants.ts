@@ -20,6 +20,9 @@ export const FILE_KINDS = {
   removed: 'files.removed',
 } as const;
 
+// The types of the pictures that nixie shows. A file of any other type is only downloaded.
+export const PICTURE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] as const;
+
 // An uploaded picture's longer side, as the model reads a picture best.
 export const PICTURE_LONG_EDGE = 1568;
 

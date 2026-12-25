@@ -4,10 +4,12 @@ import { userEvent } from '@testing-library/user-event';
 import { Suspense, lazy } from 'react';
 import { LiveProvider } from '../../system/live/live-provider.tsx';
 import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
+import { buildMockQuestion } from '../../system/test-utils/build-mock-question.ts';
 import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { buildStubPage } from '../../system/test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
+import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { render } from '../../system/test-utils/render.tsx';
 import { UnsentProvider } from '../../system/unsent/unsent-provider.tsx';
 import { pickField } from '../../system/utils/pick-field.ts';
@@ -1229,6 +1231,48 @@ test('it stops a later turn under a new ID after a stop that got no answer', asy
       names: 2,
     });
   });
+});
+
+test('it pops up a card that came from the conversation over it, and leaves out one from a task', async () => {
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'agent.transcript': [],
+    'kernel.actors': [],
+    'kernel.questions': [
+      buildMockQuestion({
+        id: 'question-1',
+        cause: [{ type: 'threads.thread', id: 'conversation' }],
+        description: {
+          kind: 'drawn',
+          value: { sentence: 'Water the bean bed', fields: [] },
+          version: 'version-1',
+        },
+      }),
+      buildMockQuestion({
+        id: 'question-2',
+        cause: [{ type: 'threads.thread', id: 'task-thread' }],
+      }),
+    ],
+  });
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
+    </LiveProvider>,
+    { modules: [conversationModule], nixie: stub.nixie },
+  );
+
+  const popup = await rendered.findByRole('complementary', { name: 'Approval' });
+
+  expect(
+    within(popup)
+      .getAllByRole('region', { hidden: true })
+      .map((card) => card.textContent),
+  ).toStrictEqual([expect.stringMatching(/^Water the bean bed/u)]);
 });
 
 test('it tells nixie that you look at the conversation', async () => {

@@ -1,5 +1,7 @@
 import type { WebModule } from '@heynixie/web';
 import {
+  backupsModule,
+  buildNotebookModule,
   callsModule,
   codeModule,
   conversationModule,
@@ -8,7 +10,6 @@ import {
   instructionsModule,
   memoryModule,
   modelsModule,
-  notebookModule,
   notificationsModule,
   remindersModule,
   rulesModule,
@@ -36,7 +37,12 @@ export const webModules: readonly WebModule<string>[] = [
   devicesModule,
   filesModule,
   codeModule,
-  notebookModule,
+  buildNotebookModule({
+    linkedRecords: [
+      { type: 'memory.item', words: 'a memory', to: '/memory' },
+      { type: 'moments.moment', words: 'a moment' },
+    ],
+  }),
   remindersModule,
   tasksModule,
   taskWaits,
@@ -49,4 +55,5 @@ export const webModules: readonly WebModule<string>[] = [
   spendingModule,
   notificationsModule,
   vaultModule,
+  backupsModule,
 ];

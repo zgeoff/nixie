@@ -33,7 +33,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | Package                      | Kind         | Holds                                                                                                                                                                  | Subpaths beside `.`                     |
 | ---------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
 | `modules/agent`              | core         | the agent: the model loop that runs each thread, the tool sets a model works through with the words of their results, and the contracts that a distribution implements | `./import`, `./test-utils`              |
-| `modules/devices`            | core         | the devices service: signed-in devices, their sessions, the codes that sign one in, and the passkeys whose tap proves that you are there                               | `./test-utils`                          |
+| `modules/devices`            | core         | the devices service: signed-in devices, their sessions, the codes that sign one in, and the passkeys whose tap proves that you are there                               | `./import`, `./test-utils`              |
 | `modules/events`             | core         | the event log: sealed events, erasure, projections, short IDs and derived attachments                                                                                  | `./import`, `./test-utils`              |
 | `modules/files`              | core         | the files service: files that features save, uploads and hand to threads, sealed wherever their bytes are stored                                                       | `./import`, `./test-utils`              |
 | `modules/http-surface`       | core         | the web server: answers each request on the capability of the session that sent it, and feeds its pages what happens live                                              |                                         |
@@ -57,7 +57,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `modules/mcp`                | feature      | the MCP servers the user connects, each a feature whose tools are nixie's actions                                                                                      | `./test-utils`                          |
 | `modules/memory`             | feature      | what the assistant remembers, and the context it reads from it                                                                                                         |                                         |
 | `modules/models`             | feature      | the providers the user connects, and the model that the conversation, tasks and small requests run on                                                                  |                                         |
-| `modules/notebook`           | feature      | the assistant's notebook: notes, versions, links, privacy and forgetting                                                                                               | `./import`                              |
+| `modules/notebook`           | feature      | the assistant's notebook: notes, checklists, versions, links, privacy and forgetting                                                                                   | `./import`                              |
 | `modules/notifications`      | feature      | notifications, which tell each browser that you turned on how many things wait, and never what they are                                                                | `./test-utils`                          |
 | `modules/reminders`          | feature      | reminders, which use a timer and deliver to a conversation                                                                                                             |                                         |
 | `modules/rules`              | feature      | the user's rules as versioned items, and the policy built from them, with CEL conditions                                                                               |                                         |
@@ -96,6 +96,7 @@ import extension, and `./guest-main` is the entry that runs inside a sandbox.
 | `migration/v1-comparison`    | migration    | the transcript comparison: v1's recorded half, the list of expected differences, and the commands that check v2 against them and record v1 again                       |                                         |
 | `migration/v1-conversation`  | migration    | the import extension for v1's conversation                                                                                                                             |                                         |
 | `migration/v1-definitions`   | migration    | the import extension for v1's definitions: written skills, and the user's persona, prompt overrides and skills                                                         |                                         |
+| `migration/v1-devices`       | migration    | the import extension for v1's passkeys                                                                                                                                 | `./test-utils`                          |
 | `migration/v1-import`        | migration    | the offline reader of a stopped v1 store, and the import into a new store                                                                                              | `./extension`, `./test-utils`           |
 | `migration/v1-loop`          | migration    | the import extension for v1's model loop                                                                                                                               |                                         |
 | `migration/v1-memory`        | migration    | the import extension for v1's memory                                                                                                                                   | `./test-utils`                          |
@@ -138,6 +139,10 @@ tests included.
 | `verify`        | `verify`                                                                                 | core, lib, adapter, verify                    |
 
 <!-- end generated:edges -->
+
+The table leaves out the edges that only refuse an import. Two of them split product packages:
+`script-surface` never imports `tool-surface`, because a distribution chooses its tool sets, and
+only `adapters/script-process` imports `script-check`.
 
 A file must pass every edge that covers it, so a core package passes `module` and its own tighter
 edge. Each edge in the table lets a package import its own files. Each name under "May import" is a
@@ -194,8 +199,8 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 - `bun:sqlite` outside the SQLite store, storage's test helper and the v1 reader, and the Kysely
   SQLite dialect outside the first two;
 - `node:crypto` and `crypto.subtle` outside the event log, the v1 cipher files, the vault's lock
-  cipher, the web push cipher in `modules/notifications`, and the files of the secrets service that
-  seal a value or make one;
+  cipher in its module and in the web client, and the files of the secrets service that seal a value
+  or make one;
 - `@heynixie/store-sqlite` outside apps and migration;
 - the ONNX runtime and its tokenizer outside `adapters/encoder-onnx`, imp's client outside
   `adapters/sandbox-imp`, the provider package outside `adapters/model-provider/src/guest/`, the CEL
@@ -205,7 +210,18 @@ Run each check from the repo root. CI runs every one of them on each pull reques
 - I/O, the clock and `process` in `modules/` and `libs/`, and the clock, `fetch` and a subprocess in
   `apps/` outside an entry point;
 - a module-level `let`, `var`, `Map` or `Set`, or a `*-schema.ts` file, in a lib's product code;
-- the word v1 in an identifier, a string or a comment of product code outside `migration/`.
+- the word v1 in an identifier, a string or a comment of product code outside `migration/`;
+- a string that is another package's operation, event kind or subject type, such as `'tasks.task'`,
+  or the start of its event kinds, such as `'tasks.'`, in product code whose `package.json` doesn't
+  list that package under `dependencies`. The rule, `nixie/declared-names`, reads the names from the
+  code of the packages under `modules/`. A name inside a longer text passes, and so does a feature's
+  bare name, such as `'tasks'`, so check for that in review.
+
+The web client is one package, so for `nixie/declared-names` each folder under
+`apps/web/src/features/` stands for the package of the same name under `modules/`, and takes its
+dependencies. Every file of the client may name what the core packages declare. The rule also
+refuses a link to a page that another folder under `features/` declares. The rule leaves out the
+distributions, `migration/` and `verify/`, which wire or drive a whole nixie.
 
 Find each exception to a lint rule, with its reason and the change that removes it, in the lint
 config for a whole file, or in a disable comment above a single line.
@@ -216,6 +232,10 @@ config for a whole file, or in a disable comment above a single line.
 - the key of a service, such as `timers` or `search`, in any core package other than the one that
   owns that service. [Record 0077](../decisions/0077-no-bridge-packages.md) says why a service is
   the kernel's one plug-in point.
+
+The check allows the exceptions in
+[`pick-name-leaks.ts`](../../scripts/boundaries/pick-name-leaks.ts), each with its reason. For
+example, the kernel may write `time`, because a time is a kind of field there.
 
 `bun run test` refuses:
 

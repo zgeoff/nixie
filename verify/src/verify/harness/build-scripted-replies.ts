@@ -26,20 +26,40 @@ export function buildScriptedReplies(
   const ruleCondition =
     reply.ruleCondition === undefined ? [] : buildMandateReplies(reply.ruleCondition);
 
+  const ruleWrite =
+    reply.ruleWrite === undefined
+      ? []
+      : [{ toolUse: { name: 'rules_change', input: { kind: 'write', body: reply.ruleWrite } } }];
+
   const notebook = buildNotebookReplies(reply, forConversation);
 
   const promptAppend =
     reply.promptAppend === undefined ? [] : buildPromptReplies(reply.promptAppend);
 
-  const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
+  const backup =
+    reply.backup === true
+      ? ['backups_stage', 'backups_read'].map((name) => ({ toolUse: { name, input: {} } }))
+      : [];
 
-  return addToolSearches([
+  const calls: ScriptedReply[] = [];
+
+  for (const call of reply.toolCalls?.calls ?? []) {
+    calls.push({ toolUse: call, ...forConversation });
+  }
+
+  const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
+  const named = (reply.toolCalls?.calls ?? []).map((call) => call.name);
+
+  return addToolSearches(named, [
     ...memory,
     ...buildReminderReplies(reply, clock),
     ...ruleCondition,
+    ...ruleWrite,
     ...notebook,
+    ...calls,
     ...promptAppend,
     ...buildSkillReplies(reply),
+    ...backup,
     ...codeRun,
     ...buildCallReplies(reply),
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
@@ -77,7 +97,7 @@ function buildTaskTurn(task: TaskScript): ScriptedReply[] {
 }
 
 function isTaskTurn(body: ScriptedBody): boolean {
-  return !isConversationTurn(body);
+  return !isConversationTurn(body) && !isWorkingLineRequest(body);
 }
 
 // The conversation's turn alone lists tasks.
