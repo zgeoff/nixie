@@ -139,9 +139,10 @@ export function buildNixieFeatures(
   const searching = buildNixieSearch(parts.encoder ?? null, parts.ownerName ?? null, log);
   const texts = buildNixieTexts(parts.textsSettings ?? pickTextsSettings({}));
 
-  const google = buildNixieGoogle(parts, (wired, action, read) =>
-    web.tagLinks(wired, action, read),
-  );
+  const google = buildNixieGoogle(parts, {
+    readZone,
+    tagLinks: (wired, action, read) => web.tagLinks(wired, action, read),
+  });
 
   // The browser that the assistant drives could be showing your places page.
   const readIsActing = (): Promise<boolean> => Promise.resolve(computer.readIsActing());

@@ -80,6 +80,7 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
     news: { threadID: 'home' },
     runType: RUN_TYPE,
     ownerName: 'Wren',
+    readZone: () => Promise.resolve('Pacific/Auckland'),
     returnURL: 'https://nixie.example.org/sign-in/return',
     breakNoticeMs: 2 * DAY_MS,
     ...changed,

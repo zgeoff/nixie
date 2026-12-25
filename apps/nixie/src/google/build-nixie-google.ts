@@ -10,7 +10,9 @@ import type { NixieParts } from '../start/types.ts';
 // send your browser back to, so no account can be connected.
 export function buildNixieGoogle(
   parts: Pick<NixieParts, 'google' | 'origin' | 'ownerName' | 'pages' | 'wakes'>,
-  tagLinks: NonNullable<GoogleOptions['tagLinks']>,
+  ports: Pick<GoogleOptions, 'readZone'> & {
+    readonly tagLinks: NonNullable<GoogleOptions['tagLinks']>;
+  },
 ) {
   const times = { ...GOOGLE_SETTINGS, ...parts.google };
   const wakes = { ...WAKE_SETTINGS, ...parts.wakes };
@@ -20,7 +22,7 @@ export function buildNixieGoogle(
     runType: 'tasks.run',
     ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
     returnURL: parts.origin === undefined ? null : buildSignInReturnURL(parts.origin),
-    tagLinks,
+    ...ports,
     reader: parts.pages?.reader ?? null,
     gmailPollIntervalMs: times.gmailPollIntervalMs,
     breakNoticeMs: times.breakNoticeMs,

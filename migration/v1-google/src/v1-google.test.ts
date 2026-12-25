@@ -76,6 +76,7 @@ function setupTest() {
         news: { threadID: 'home' },
         runType: 'bench.job',
         ownerName: 'Wren',
+        readZone: () => Promise.resolve('Pacific/Auckland'),
         returnURL,
         tagLinks: null,
         reader: null,
