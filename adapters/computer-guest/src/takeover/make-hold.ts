@@ -20,7 +20,9 @@ export interface HoldOptions {
 }
 
 export interface Hold {
-  readonly begin: () => Promise<TabReply>;
+  // Starts a new list of sites, unless another page of the person goes on with the same take-over. One
+  // that never had its hand-back here leaves its list behind.
+  readonly begin: (isGoingOn: boolean) => Promise<TabReply>;
   readonly end: () => Promise<TabReply>;
 }
 
@@ -30,11 +32,10 @@ export function makeHold(options: HoldOptions): Hold {
   const held: { browser: BrowserState | null } = { browser: null };
 
   return {
-    begin: async () => {
+    begin: async (isGoingOn) => {
       const browser = await options.keeper.open();
 
-      // Another page of the person goes on with the same take-over.
-      if (held.browser !== null) {
+      if (isGoingOn && held.browser !== null) {
         return { kind: 'done' };
       }
 

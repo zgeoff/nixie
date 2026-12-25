@@ -9,6 +9,7 @@ import { clearCardFields } from '../browser/clear-card-fields.ts';
 import { ACTION_LIMIT_MS } from '../browser/constants.ts';
 import { probeCardHeld } from '../browser/probe-card-held.ts';
 import { readControl } from '../browser/read-control.ts';
+import type { RunAct } from '../browser/settle-by-abort.ts';
 import { settleByAbort } from '../browser/settle-by-abort.ts';
 import type { Tab } from '../browser/types.ts';
 import type { AskContext, FillNews, TypedValue } from '../daemon/types.ts';
@@ -33,7 +34,7 @@ export interface FillOptions extends AskContext {
 // was typed and not sent is taken off the page again.
 export function typeSecrets(tab: Tab, ask: FillAsk, options: FillOptions): Promise<TabReply> {
   return settleByAbort(
-    answerFill(tab, ask, options),
+    (runAct) => answerFill(tab, ask, { ...options, runAct }),
     options.signal,
     buildStop('failed', { mayHaveActed: true }),
   );
@@ -43,7 +44,11 @@ type FillStop = Extract<TabReply, { kind: 'typed-secrets' }>['stoppedAt'];
 
 const QUIET_LIMIT_MS = 3000;
 
-async function answerFill(tab: Tab, ask: FillAsk, options: FillOptions): Promise<TabReply> {
+interface FillWork extends FillOptions {
+  readonly runAct: RunAct;
+}
+
+async function answerFill(tab: Tab, ask: FillAsk, options: FillWork): Promise<TabReply> {
   const progress = { hasFilled: false, hasTypedCard: false, hasPressed: false };
 
   tab.gate.takeRefusal(tab.frameID);
@@ -53,10 +58,8 @@ async function answerFill(tab: Tab, ask: FillAsk, options: FillOptions): Promise
   // a step that failed left the page in another state than the one that was checked
   const stoppedAt: FillStop = ran.status === 'fulfilled' ? ran.value : { kind: 'changed' };
 
-  if (stoppedAt !== null && !progress.hasPressed && tab.holdsCard) {
-    await clearCardFields(tab);
-    await probeCardHeld(tab);
-  }
+  // a fill that typed nothing can still stand on a page that holds an earlier one's card
+  await options.runAct(() => removeCard(tab, progress));
 
   if (progress.hasTypedCard) {
     watchCard(tab, { ...options, page: ask.page });
@@ -79,11 +82,15 @@ async function answerFill(tab: Tab, ask: FillAsk, options: FillOptions): Promise
   return { kind: 'typed-secrets', stoppedAt, hasFilled: progress.hasFilled, text };
 }
 
-interface FillRun extends FillOptions {
-  readonly progress: { hasFilled: boolean; hasTypedCard: boolean; hasPressed: boolean };
+interface FillProgress {
+  hasFilled: boolean;
+  hasTypedCard: boolean;
+  hasPressed: boolean;
 }
 
-const CARD_PART = /(?:^|\s)cc-(?:number|exp|csc)/u;
+interface FillRun extends FillWork {
+  readonly progress: FillProgress;
+}
 
 // Null once the submit was pressed.
 async function runFill(tab: Tab, ask: FillAsk, run: FillRun): Promise<FillStop> {
@@ -121,10 +128,13 @@ async function runFill(tab: Tab, ask: FillAsk, run: FillRun): Promise<FillStop> 
     return { kind: 'site' };
   }
 
-  const check = (withTexts: boolean): Promise<FillStop> =>
-    run.signal.aborted || tab.documents !== documents
-      ? Promise.resolve({ kind: 'changed' })
-      : readChange(plan, withTexts);
+  const isOver = (): boolean => run.signal.aborted || tab.documents !== documents;
+
+  const check = async (withTexts: boolean): Promise<FillStop> => {
+    const change = isOver() ? null : await readChange(plan, withTexts);
+
+    return isOver() ? { kind: 'changed' } : change;
+  };
 
   const before = await check(true);
 
@@ -132,61 +142,17 @@ async function runFill(tab: Tab, ask: FillAsk, run: FillRun): Promise<FillStop> 
     return before;
   }
 
-  for (const typed of values) {
-    const change = await check(false);
-
-    if (change !== null) {
-      return change;
+  // The typing, the press and the removal of the card are one act, because an ask that was given up
+  // between them would leave the card on the page.
+  const typed = await run.runAct(async () => {
+    try {
+      return await typeValues(tab, { plan, values, check }, run);
+    } finally {
+      await removeCard(tab, run.progress);
     }
+  });
 
-    const isCard = CARD_PART.test(typed.guarded.facts.autocomplete);
-
-    if (typed.isSecret) {
-      // from here the value may be on the page, even when the write fails
-      tab.holdsCard ||= isCard;
-
-      watchLeaving(tab, run);
-
-      run.progress.hasTypedCard ||= isCard;
-    }
-
-    const hadFilled = run.progress.hasFilled;
-
-    run.progress.hasFilled = true;
-
-    const isWritten = await writeSecret(typed.guarded, typed.value, typed.isSecret);
-
-    if (!isWritten) {
-      run.progress.hasFilled = hadFilled;
-
-      return { kind: 'changed', control: typed.guarded.control };
-    }
-  }
-
-  // a checkout counts its total again after the card is typed
-  await plan.submit.element.waitForElementState('enabled', { timeout: ACTION_LIMIT_MS });
-
-  await awaitSettledPage(tab, QUIET_LIMIT_MS);
-
-  const after = await check(true);
-
-  if (after !== null) {
-    return after;
-  }
-
-  run.progress.hasPressed = true;
-
-  const outcome = await runGuardedClick({ submit: plan.submit, expected: plan.expected });
-
-  if (outcome === 'clicked') {
-    return null;
-  }
-
-  run.progress.hasPressed = false;
-
-  const cause = await readChange(plan, true);
-
-  return cause ?? { kind: 'submit' };
+  return typed === 'given-up' ? { kind: 'changed' } : typed;
 }
 
 interface FillPlan {
@@ -346,4 +312,83 @@ async function readChange(plan: FillPlan, withTexts: boolean): Promise<FillStop>
   }
 
   return null;
+}
+
+interface CheckedFill {
+  readonly plan: FillPlan;
+  readonly values: readonly PlannedValue[];
+
+  // What is no longer as it was found, or null. The texts of the page count only when asked for.
+  readonly check: (withTexts: boolean) => Promise<FillStop>;
+}
+
+const CARD_PART = /(?:^|\s)cc-(?:number|exp|csc)/u;
+
+// Null once the submit was pressed.
+async function typeValues(tab: Tab, fill: CheckedFill, run: FillRun): Promise<FillStop> {
+  const plan = fill.plan;
+
+  for (const typed of fill.values) {
+    const change = await fill.check(false);
+
+    if (change !== null) {
+      return change;
+    }
+
+    const isCard = CARD_PART.test(typed.guarded.facts.autocomplete);
+
+    if (typed.isSecret) {
+      // from here the value may be on the page, even when the write fails
+      tab.holdsCard ||= isCard;
+
+      watchLeaving(tab, run);
+
+      run.progress.hasTypedCard ||= isCard;
+    }
+
+    const hadFilled = run.progress.hasFilled;
+
+    run.progress.hasFilled = true;
+
+    const isWritten = await writeSecret(typed.guarded, typed.value, typed.isSecret);
+
+    if (!isWritten) {
+      run.progress.hasFilled = hadFilled;
+
+      return { kind: 'changed', control: typed.guarded.control };
+    }
+  }
+
+  // a checkout counts its total again after the card is typed
+  await plan.submit.element.waitForElementState('enabled', { timeout: ACTION_LIMIT_MS });
+
+  await awaitSettledPage(tab, QUIET_LIMIT_MS);
+
+  const after = await fill.check(true);
+
+  if (after !== null) {
+    return after;
+  }
+
+  run.progress.hasPressed = true;
+
+  const outcome = await runGuardedClick({ submit: plan.submit, expected: plan.expected });
+
+  if (outcome === 'clicked') {
+    return null;
+  }
+
+  run.progress.hasPressed = false;
+
+  const cause = await readChange(plan, true);
+
+  return cause ?? { kind: 'submit' };
+}
+
+// Takes a card that was typed and not sent off the page.
+async function removeCard(tab: Tab, progress: FillProgress): Promise<void> {
+  if (!progress.hasPressed && tab.holdsCard) {
+    await clearCardFields(tab);
+    await probeCardHeld(tab);
+  }
 }

@@ -121,7 +121,10 @@ export function buildTakeOver(
           return null;
         }
 
-        const reply = await watch.guest.ask({ kind: 'take-over' }, { signal: context.signal });
+        const reply = await watch.guest.ask(
+          { kind: 'take-over', isGoingOn: isGoingOn(control) },
+          { signal: context.signal },
+        );
 
         if (reply.kind !== 'done') {
           throw new Error(`the desktop answered take-over with ${reply.kind}`);
@@ -174,6 +177,12 @@ function readIsHeld(live: LiveDesk, control: ControlRow | null): boolean {
   return holder !== null && live.watches.has(holder);
 }
 
+// Whether a new take-over is the same one still, which another page of the user goes on with after
+// the page that held the desktop closed.
+function isGoingOn(control: ControlRow | null): boolean {
+  return control !== null && control.held_by !== null;
+}
+
 async function writeTakenOver(
   tx: WriteTx<ComputerScope>,
   plan: ControlPlan,
@@ -182,10 +191,8 @@ async function writeTakenOver(
   const control = await readControl(tx);
 
   const desktop = { type: DESKTOP_SUBJECT_TYPE, id: intent.desktopID } as const;
-
-  // Another page of the user goes on with a take-over whose page closed.
-  const isGoingOn = control !== null && control.held_by !== null;
-  const threadID = (isGoingOn ? control.held_thread : control?.ask_thread) ?? null;
+  const isSame = isGoingOn(control);
+  const threadID = (isSame ? control?.held_thread : control?.ask_thread) ?? null;
 
   const taken = await tx.append({
     kind: COMPUTER_KINDS.takenOver,
@@ -197,7 +204,7 @@ async function writeTakenOver(
     writeHolder(plan.live, intent.connectionID, tx.nowMs);
   });
 
-  if (isGoingOn) {
+  if (isSame) {
     return;
   }
 

@@ -283,6 +283,46 @@ test('it ends a fill on a page that never yields once the ask is given up', asyn
   expect(reply).toStrictEqual({ kind: 'stopped', reason: 'failed', mayHaveActed: true });
 });
 
+test('it answers a fill that was given up under way only once the card is off the page again', async () => {
+  const abort = new AbortController();
+
+  const ctx = await setupTest({
+    pages: {
+      '/stalls': `<form method="post" action="/paid">
+        <input aria-label="Card number" autocomplete="cc-number" onfocus="stall()" oninput="tell(this.value === '' ? '/emptied' : '/typed')">
+        <button>Pay</button></form><script>
+        const tell = (path) => { const call = new XMLHttpRequest(); call.open('POST', path, false); call.send(); };
+        const stall = () => { tell('/begun'); const from = Date.now(); while (Date.now() - from < 4000); };
+      </script>`,
+      '/begun': () => {
+        abort.abort();
+
+        return new Response('');
+      },
+      '/typed': '',
+      '/emptied': '',
+    },
+  });
+
+  const page = await ctx.open('/stalls');
+
+  const reply = await ctx.fill(page, {
+    secrets: { 'Card number': '4242 4242 4242 4242' },
+    submit: 'Pay',
+    signal: abort.signal,
+  });
+
+  expect({ kind: reply.kind, arrived: ctx.site.readLines() }).toStrictEqual({
+    kind: 'stopped',
+    arrived: [
+      'GET shop.example/stalls',
+      'POST shop.example/begun',
+      'POST shop.example/typed',
+      'POST shop.example/emptied',
+    ],
+  });
+});
+
 test('it fills a card into a frame of another origin, and names that origin to nixie', async () => {
   const ctx = await setupTest();
   const page = await ctx.open('/framed');

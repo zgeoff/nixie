@@ -91,6 +91,8 @@ export function openLiveWatch(
       return;
     }
 
+    live.opening.add(run.connectionID);
+
     try {
       const desktop = await readWatchedDesktop(plan, run, expected, state.abort.signal);
 
@@ -145,6 +147,8 @@ export function openLiveWatch(
         tell,
       });
 
+      live.opening.delete(run.connectionID);
+
       tell(buildControlNews(live, run.connectionID));
 
       state.pendingBytes = 0;
@@ -154,6 +158,8 @@ export function openLiveWatch(
       if (!state.abort.signal.aborted) {
         fail();
       }
+    } finally {
+      live.opening.delete(run.connectionID);
     }
   };
 
