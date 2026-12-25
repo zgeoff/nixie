@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
+import { createTestBrowser } from '@heynixie/notifications/test-utils';
 import { startStandInGrok } from '@heynixie/speech-xai/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
@@ -198,17 +199,19 @@ test('it tells the speech model how to talk on a call, and gives it the tools th
   });
 });
 
-test('it carries a call with no price set', async () => {
+test('it starts a call with no price set, and asks nobody because of it', async () => {
   const ctx = await setupTest();
 
   await ctx.desk.act('calls.change', { dollarsPerMinute: null });
 
-  const call = await ctx.startCall();
-  const read = await ctx.desk.act('calls.read', {});
+  const started = await ctx.desk.act('calls.start', { tabID: 'tab-one-1' });
 
-  expect(read).toMatchObject({
+  expect(started).toStrictEqual({
     kind: 'done',
-    value: { call: { callID: call.callID, state: 'live' } },
+    value: { callID: expect.any(String), threadID: expect.any(String) },
+    actionID: expect.any(String),
+    changed: '',
+    sources: expect.any(Array),
   });
 });
 
@@ -408,6 +411,25 @@ test('it marks no screen once the call has ended', async () => {
   const onCall = await ctx.readOnCall();
 
   expect(onCall).toStrictEqual({ Desk: false, Phone: false });
+});
+
+test('it lets the conversation ring you with no price set, and asks nobody because of it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.desk.act('calls.change', { dollarsPerMinute: null });
+
+  await ctx.desk.act('notifications.turn-on', {
+    ...createTestBrowser('https://push.orchard.test').registration,
+    endpoint: 'https://push.orchard.test/takes',
+  });
+
+  const rung = await ctx.nixie.host
+    .capability(ctx.nixie.actors.assistant, ['calls.ring'], {
+      cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    })
+    .act('calls.ring', { reason: 'The frost comes tonight.' });
+
+  expect(rung).toMatchObject({ kind: 'done', value: { callID: expect.any(String) } });
 });
 
 test('it lets the conversation ring you, and says when no browser can', async () => {
