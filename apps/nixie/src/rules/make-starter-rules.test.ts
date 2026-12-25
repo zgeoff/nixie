@@ -243,6 +243,19 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'skills.restore': { name: 'garden', version: '1' },
     'notebook.link': { fromNoteID: 'note-1', to: { noteID: 'note-2' }, reason: 'Same bed.' },
     'notebook.retire': { noteID: 'note-1' },
+    'google.mail-label': { threadIDs: ['thread-1'], add: ['Seeds'] },
+    'google.mail-draft': { to: ['sam@seeds.example'], subject: 'Beans', text: 'Are they in?' },
+    'google.mail-send': { to: ['sam@seeds.example'], subject: 'Beans', text: 'Are they in?' },
+    'google.calendar-create-event': {
+      title: 'Dig the beds',
+      start: '2027-03-14T09:00:00Z',
+      end: '2027-03-14T10:00:00Z',
+      guests: ['sam@seeds.example'],
+    },
+    'google.calendar-change-event': { eventID: 'event-1', title: 'Dig the far beds' },
+    'google.calendar-cancel-event': { eventID: 'event-1' },
+    'google.drive-create': { name: 'Bed plan', text: 'Beans by the wall.', as: 'text' },
+    'google.drive-change': { fileID: 'file-1', text: 'Peas by the wall.' },
   };
 
   const impacts = await ctx.readImpacts(inputs);
@@ -258,12 +271,12 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
 
   expect({
     // The kernel answers for its own two: reading the cards changes nothing, and an answer widens
-    // what its card's action does.
+    // what its card's action does. An invitation is an effect of the calendar's changes above.
     unread: [...named].filter((name) => !(name in inputs)).toSorted(),
     refused: widening.filter((name) => !excepted.includes(name)),
     excepted,
   }).toStrictEqual({
-    unread: ['kernel.answer', 'kernel.questions'],
+    unread: ['google.calendar-invite', 'kernel.answer', 'kernel.questions'],
     refused: [],
     excepted: ['devices.issue-operator-code', 'places.mark', 'kernel.answer'],
   });
