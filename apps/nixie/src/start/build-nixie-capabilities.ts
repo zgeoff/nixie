@@ -226,7 +226,6 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'notifications.push': [],
     'spending.read': ['you', 'host'],
     'spending.list-charges': ['you', 'host'],
-    'spending.set-allowance': ['you'],
     'web.fetch': threads,
     'web.search': threads,
     'web.connection': ['you'],
@@ -252,6 +251,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'memory.notices': ['you'],
     'memory.undo': ['you'],
     'instructions.list': ['you', 'conversation'],
+    'instructions.preview': ['you'],
     'instructions.read': ['you', 'conversation'],
     'instructions.versions': ['you'],
 

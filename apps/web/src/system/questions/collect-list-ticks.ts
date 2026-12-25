@@ -1,5 +1,6 @@
 import { isSameValue } from '../utils/is-same-value.ts';
 import { pickPath } from './pick-path.ts';
+import { toFieldKey } from './to-field-key.ts';
 import type { QuestionField } from './types.ts';
 
 // The items you took out of one list, by their place in it, with the list as it was then.
@@ -25,9 +26,9 @@ export type InputRead =
 
 const NONE_OFF: ReadonlySet<number> = new Set();
 
-// The ticks of each list, by its label. A list whose lines don't match the input one for one gets none,
-// because a tick could stand for another item. What you took out counts until the list changes, also
-// while the input can't be read, so an approval never sends it.
+// The ticks of each list, by its field's key. A list whose lines don't match the input one for one gets
+// none, because a tick could stand for another item. What you took out counts until the list changes,
+// also while the input can't be read, so an approval never sends it.
 export function collectListTicks(
   fields: readonly QuestionField[],
   read: InputRead,
@@ -39,16 +40,17 @@ export function collectListTicks(
         return [];
       }
 
+      const key = toFieldKey(field);
       const path = field.edit.path;
       const lines = field.value.split('\n');
-      const earlier = kept.get(field.label);
+      const earlier = kept.get(key);
 
       if (read.kind !== 'read') {
         const off = earlier?.off ?? NONE_OFF;
 
         return read.kind === 'none' && off.size === 0
           ? []
-          : [[field.label, { path, lines, items: null, off }]];
+          : [[key, { path, lines, items: null, off }]];
       }
 
       const items = pickPath(read.input, path);
@@ -60,7 +62,7 @@ export function collectListTicks(
       const off =
         earlier !== undefined && isSameValue(earlier.items, items) ? earlier.off : NONE_OFF;
 
-      return [[field.label, { path, lines, items, off }]];
+      return [[key, { path, lines, items, off }]];
     }),
   );
 }

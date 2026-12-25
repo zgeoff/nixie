@@ -326,6 +326,30 @@ test("it shows every change in full, an exception on the user's own rule include
       },
       { label: 'Asks you first', value: 'Before it reaches any place outside nixie' },
     ],
+    approveLabel: 'Let the task run without asking',
+  });
+});
+
+test('it says on the card why a tool may still ask', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRule({
+    name: 'ask at night',
+    ruling: 'ask',
+    effects: ['garden.sow'],
+    condition: 'now.getHours("UTC") > 21',
+    note: 'late at night',
+  });
+
+  await ctx.grant({ type: 'tasks.task', id: 'tidy' });
+
+  const [card] = await ctx.readCards();
+
+  invariant(card?.description.kind === 'drawn', 'a card is open');
+
+  expect(card.description.value.fields).toContainEqual({
+    label: 'May still ask',
+    value: 'garden.sow: an ask rule that reads the call can still ask',
   });
 });
 
@@ -792,6 +816,7 @@ test('it lets the runs of a subject that is no task work after one yes, until th
           },
           { label: 'Asks you first', value: 'Before it reaches any place outside nixie' },
         ],
+        approveLabel: 'Let the bed run without asking',
       },
     }),
     granted: 'done',

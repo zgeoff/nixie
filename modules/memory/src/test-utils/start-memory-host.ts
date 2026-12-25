@@ -138,6 +138,13 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
         built.ports.readGist(wired, action, { type, id: itemID }),
       );
     },
+    readIsRetired: (reader: 'may-recall' | 'may-not-recall', itemID: string) => {
+      const mayUse = (name: string) => reader === 'may-recall' && name === 'memory.recall';
+
+      return host.host.readPorts((wired) =>
+        built.ports.readIsRetired(wired, { mayUse }, { type: 'memory.item', id: itemID }),
+      );
+    },
     readChangeIDs: async () => {
       const rows = await host.read(built.memory, (tx) =>
         tx.db.selectFrom('memory_item_changes').select('change_id').orderBy('seq').execute(),

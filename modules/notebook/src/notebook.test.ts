@@ -500,7 +500,7 @@ test.each([
     'notebook.unlink',
     (ctx: Ctx) => ({
       fromNoteID: ctx.open.noteID,
-      to: { type: 'notebook.note', id: ctx.secret.noteID },
+      to: ctx.secret.noteID,
       type: 'related',
     }),
   ],
@@ -609,7 +609,7 @@ test('it rebuilds the same notes and links from the log', async () => {
   await ctx.asAssistant('notebook.edit', { noteID, version: 1, isPrivate: true });
   await ctx.asAssistant('notebook.link', { fromNoteID: noteID, to: letter, type: 'cites' });
   await ctx.asAssistant('notebook.link', { fromNoteID: noteID, to: letter, type: 'disputes' });
-  await ctx.asAssistant('notebook.unlink', { fromNoteID: noteID, to: letter, type: 'cites' });
+  await ctx.asAssistant('notebook.unlink', { fromNoteID: noteID, to: letter.id, type: 'cites' });
   await ctx.asOwner('notebook.open-private', { noteID });
   await ctx.asAssistant('notebook.read', { noteID });
 

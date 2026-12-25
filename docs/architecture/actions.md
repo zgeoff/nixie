@@ -100,9 +100,9 @@ An operation whose impact says that it changes nothing may append only the kinds
 names in `recordsUse`. The rules let reads through on that word, so any other event fails the action
 and takes back what it wrote.
 
-Such a read can also call another feature's port, such as one that charges a paid search to the
-user's budget. The port names the kinds that it may append on a read's behalf, so neither feature
-has to know the other's events.
+Such a read can also call another feature's port, such as one that records what a paid search costs.
+The port names the kinds that it may append on a read's behalf, so neither feature has to know the
+other's events.
 
 ## Hidden operations
 

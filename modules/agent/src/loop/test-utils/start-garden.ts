@@ -75,6 +75,7 @@ export async function startGarden(options: GardenOptions = {}) {
 
   let facts: GardenStart = {
     persona: options.persona ?? 'You tend a garden.',
+    systemRest: options.systemRest ?? '',
     appVersion: options.appVersion ?? '2.0.0',
     outage: options.outage ?? null,
     hasPlanting: options.hasPlanting ?? false,

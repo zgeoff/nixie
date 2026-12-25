@@ -40,16 +40,9 @@ export type AlwaysAllowProposal =
 const UNPINNABLE_PLACE = /[\s*]|^@|^$/u;
 
 // The rule "allow from now on" proposes: this actor, each argument as the operation pins it, the
-// places reached or contacted, the things used, and the price as the most it may cost. A part that
+// places reached or contacted, the things used, and a known price as the most it may cost. A part that
 // can't be pinned gets no rule and a reason, so a yes never allows more than this action shows.
 export function buildAlwaysAllowRule(facts: AlwaysAllowFacts): AlwaysAllowProposal {
-  if (facts.price === null) {
-    return {
-      kind: 'none',
-      reason: 'nobody knows what it costs, so a rule has no price to hold to',
-    };
-  }
-
   const checks = pickChecks(facts);
 
   if (checks.kind === 'none') {
@@ -90,7 +83,7 @@ export function buildAlwaysAllowRule(facts: AlwaysAllowFacts): AlwaysAllowPropos
   }
 
   const impact = {
-    ...(facts.price === undefined ? {} : { price: { atMost: facts.price } }),
+    ...(typeof facts.price === 'number' ? { price: { atMost: facts.price } } : {}),
     ...(places === 'unnamed' ? {} : { destinations: buildDestinations(places) }),
   };
 
