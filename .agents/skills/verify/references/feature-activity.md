@@ -33,7 +33,7 @@ Then hold a turn open. Queue a tool use before the turn's reply, such as the not
 writes:
 
 ```wringer
-bun verify action script-reply --text 'The count is in.' --notebook '{"title":"Heron count","body":"Four herons.","privateTitle":"Fence","privateBody":"It is low."}' --working-line 'Counting the herons…' --hold-seconds 40
+bun verify action script-reply --text 'The count is in.' --notebook '{"title":"Heron count","body":"Four herons.","privateTitle":"Fence","privateBody":"It is low."}' --working-line 'Counting the herons…' --hold-seconds 100
 bun verify browser goto /
 bun verify browser type --label Message --value 'Write down the heron count.'
 bun verify browser click --role button --name Send
