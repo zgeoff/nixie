@@ -1,3 +1,4 @@
+import type { QueryFunctionContext } from '@tanstack/react-query';
 import { useQueries } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -32,6 +33,9 @@ export function ShownMemoryList(props: ShownMemoryListProps): ReactNode {
   // Read once, so that the query stays the same while the turn works.
   const [openedAtMs] = useState(() => nixie.now());
 
+  // Each entry leaves the page while its words are read again, and comes back open if it was.
+  const [opened, setOpened] = useState<Readonly<Record<string, boolean>>>({});
+
   const versions = [
     ...new Map(props.versions.map((shown) => [formatVersionKey(shown), shown])).values(),
   ];
@@ -46,7 +50,18 @@ export function ShownMemoryList(props: ShownMemoryListProps): ReactNode {
 
       return {
         queryKey: [...buildOperationKey('memory.read-versions'), input],
-        queryFn: () => runRead(nixie, 'memory.read-versions', input),
+
+        // Taking the signal before the read starts lets a list that closes cancel it, so the words it
+        // holds don't wait for the read to end.
+        queryFn: async (context: QueryFunctionContext) => {
+          const signal = context.signal;
+
+          const read = await runRead(nixie, 'memory.read-versions', input);
+
+          signal.throwIfAborted();
+
+          return read;
+        },
 
         // A memory you forgot since must not show its words from the last opening.
         gcTime: 0,
@@ -68,8 +83,9 @@ export function ShownMemoryList(props: ShownMemoryListProps): ReactNode {
         const memory = found.get(key);
         const id = memory?.shortID ?? version.itemID;
 
-        // A read that runs again or failed may still hold the words of a memory forgotten since.
-        const isCurrent = read?.isSuccess === true && !read.isFetching;
+        // A read that runs again, waits for the network or failed may still hold the words of a memory
+        // forgotten since.
+        const isCurrent = read?.isSuccess === true && read.fetchStatus === 'idle';
         const text = isCurrent ? (memory?.text ?? null) : null;
         const missing = read?.isError === true ? 'Its text did not load.' : 'Loading…';
 
@@ -80,7 +96,14 @@ export function ShownMemoryList(props: ShownMemoryListProps): ReactNode {
                 <span className={shortID}>{id}</span> {isCurrent ? 'Forgotten' : missing}
               </p>
             ) : (
-              <details>
+              <details
+                onToggle={(event) => {
+                  const isOpen = event.currentTarget.open;
+
+                  setOpened((before) => ({ ...before, [key]: isOpen }));
+                }}
+                open={opened[key] === true}
+              >
                 <summary className={css({ cursor: 'pointer' })}>
                   <span className={shortID}>
                     {id} · {formatScore(memory?.score ?? null)}
