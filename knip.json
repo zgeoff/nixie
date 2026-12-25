@@ -8,7 +8,8 @@
   // the shared oxlint config loads the plugin, the synced start-up stub in .claude/ imports
   // the package, and only the hooks run diet, so knip sees none of them
   "ignoreDependencies": ["@stylistic/eslint-plugin", "@zgeoff/agent-hooks", "@zgeoff/diet"],
-  // GitHub's Ubuntu runner has it, and only the step that installs restic runs it
+  // GitHub's Ubuntu runner has both: only the step that installs restic runs bunzip2, and only the
+  // tests of the computer image run openssl, for a site that they start
   "ignoreBinaries": ["bunzip2", "openssl"],
   // each names the types of the web client's own packages by path
   "ignoreIssues": {
