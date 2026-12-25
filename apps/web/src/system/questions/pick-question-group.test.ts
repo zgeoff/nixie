@@ -1,11 +1,15 @@
 import { expect, test } from 'bun:test';
+import type { WebModule } from '../modules/types.ts';
 import { buildMockQuestion } from '../test-utils/build-mock-question.ts';
 import { pickQuestionGroup } from './pick-question-group.ts';
 
 function setupTest() {
-  const names = { types: ['tasks.task'], name: () => Promise.resolve('the task') };
+  const tasks: WebModule<string> = {
+    name: 'tasks',
+    subjects: { types: ['tasks.task'], name: () => Promise.resolve('the task') },
+  };
 
-  return { modules: [{ name: 'tasks', subjects: names }] };
+  return { modules: [tasks] };
 }
 
 test.each([

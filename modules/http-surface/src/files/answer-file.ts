@@ -80,7 +80,7 @@ async function answerUpload(scope: FileScope, request: Request, url: URL): Promi
   }
 
   // Refused on its type and length before a byte of it is read.
-  const result = await scope.capability.actByName('files.upload', {
+  const result = await scope.capability.actByName(scope.web.operations.upload, {
     mediaType: request.headers.get('content-type') ?? '',
     bytes: length,
   });
@@ -166,7 +166,7 @@ function findDownload(ports: HTTPTransportOptions, web: FilesPort, url: URL): Do
   return name === ''
     ? null
     : {
-        operation: 'files.open',
+        operation: web.operations.open,
         input: { file: name },
         readBytes: () => (isThumbnail ? web.readThumbnail(name) : web.readOpened(name)),
       };

@@ -291,6 +291,10 @@ export interface ToolSpec {
   readonly name: string;
   readonly description: string;
   readonly inputSchema: JsonObject;
+
+  // What the tool can call, which the model reads after the description. A transcript keeps it as it
+  // opened, so a change to it opens no other, and the model hears the names that came and went.
+  readonly catalog?: { readonly text: string; readonly names: readonly string[] };
 }
 
 export interface ToolUse {
@@ -479,6 +483,9 @@ export interface PictureFit {
 
 // What the loop reads of the files that a thread's messages and results name.
 export interface ThreadFiles {
+  // The type of a file's subject, by which its short ID is found.
+  readonly subjectType: string;
+
   // null for a file that the thread may not open. With wired, it reads inside that transaction.
   readonly readInfo: (
     threadID: string,

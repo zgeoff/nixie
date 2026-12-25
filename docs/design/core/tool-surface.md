@@ -58,12 +58,13 @@ words of results. The code and its tests move with no change in behaviour.
 ### What a distribution writes
 
 ```ts
-const words = createModelWords({ readZone: threading.readZone, files }); // files: null shows an ID alone
+const words = createModelWords({ readZone: threading.readZone, files }); // files: null when nixie keeps none
 
 const running = agent.create({
   words, // the scripts package takes the same value
+  startsLoaded: ['memory.recall', 'web.search'], // or 'all'. Every tool set leaves the rest to be found
   surfaces: [
-    createToolSurface({ startsLoaded: ['memory.recall', 'web.search'] }), // the rest wait for a search
+    createToolSurface(),
     execute.surface, // from createExecuteSurface(), whose feature joins the features
   ],
   // The words of tools and messages, the same for every tool set. The agent keeps these options to
@@ -80,13 +81,15 @@ const running = agent.create({
 
 ```ts
 // The tool package.
-function createToolSurface(options: { startsLoaded: readonly string[] | 'all' }): AgentSurface;
+function createToolSurface(): AgentSurface;
 ```
 
 ### What the agent gives and takes
 
 The agent owns the types that every tool set shares. It runs each tool use, asks the instruction
-gate first, and words results and messages. This package owns the search and what starts loaded.
+gate first, and words results and messages. It marks what starts loaded, groups the operations by
+area and finds the ones that match some words, the same for every tool set. This package decides how
+that looks as regular tools.
 
 ```ts
 // The agent module. ModelWords is in the agent design.
@@ -118,12 +121,30 @@ interface SurfaceHost {
 interface SurfaceStep {
   thread: ToolStep['thread'];
   stopped: AbortSignal;
-  listOperations: (wired: WiredRead) => Promise<readonly Listing[]>; // as the kernel lists them
+  listOperations: (wired: WiredRead) => Promise<readonly OfferedOperation[]>; // as the kernel lists them
   readOffered: (wired: WiredRead) => Promise<readonly OfferedOperation[]>; // in the distribution's words
   findListing: (name: string) => Listing | null; // by the name a model uses
   readInstructions: (use: ToolUse, named: readonly NamedOperation[]) => Promise<ToolOutcome | null>;
   runToolUse: (use: ToolUse, options?: ToolRunOptions) => Promise<ToolOutcome>;
 }
+
+interface OfferedOperation {
+  listing: Listing;
+  startsLoaded: boolean; // shown from the start, or left for the model to find
+}
+
+interface OfferedArea {
+  name: string; // the feature, or the server that brought the operations
+  about: string | null; // with your name filled in, unless a server wrote it
+  isFromOutside: boolean;
+  listings: readonly Listing[];
+}
+
+function collectAreas(listings: readonly Listing[], ownerName: string): readonly OfferedArea[];
+function collectFoundListings(
+  listings: readonly Listing[],
+  asked: { query: string; limit?: number },
+): readonly Listing[]; // best first
 
 interface ToolRunOptions {
   check?: () => Promise<ToolOutcome | null>; // after the tool's own instructions, before its action
@@ -148,6 +169,14 @@ interface ToolList {
   groups: readonly ToolGroup[];
 }
 
+interface ToolSpec {
+  name: string;
+  description: string;
+  inputSchema: JsonObject;
+  // What the tool can call, such as the functions of execute. The model reads text after the description
+  catalog?: { text: string; names: readonly string[] };
+}
+
 interface ToolGroup {
   name: string; // the feature, or the server that brought the tools
   about: string | null;
@@ -156,7 +185,7 @@ interface ToolGroup {
 }
 
 interface ToolOutcome {
-  // …existing fields. kind gains 'over-limit'
+  // …existing fields
   loads?: readonly ToolSpec[]; // whole, because the agent keeps them with the result
   pictures?: readonly { fileID: string; region?: PictureRegion }[];
   changed?: { operation: string; text: string };
@@ -232,6 +261,10 @@ already began with input that reads differently, it answers what became of the f
 
 ### The list
 
+- The distribution says once what starts loaded, in `startsLoaded`, and it holds for every tool set.
+  Each tool set decides only how a shown operation looks, and how a model finds the rest. The
+  regular tools show a tool, and `tool_search` finds the rest. `execute` shows a function, and
+  `nixie.scripts.help` gives the rest.
 - A tool shows when the thread may use its operation and `isOffered` answers true.
 - `isOffered` only hides. The operation checks for itself, because a loaded tool stays callable
   after the answer turns false. One that throws counts as true and is reported.
@@ -245,9 +278,10 @@ already began with input that reads differently, it answers what became of the f
 - The assistant reads the name of a time field without its unit, such as `dueAt` for `dueAtMs`, in
   forms, results and refusals, and may write either name. An operation, a rule and a stored event
   keep the field's own name.
-- A tool with a trigger field never starts loaded, and the start refuses a `startsLoaded` that names
-  one. A trigger that comes or goes then opens no transcript. With `canLoadTools: false`, every tool
-  starts loaded, these too, and a trigger that comes or goes opens a transcript at the next turn.
+- An operation with a trigger field never starts loaded, and the start refuses a `startsLoaded` that
+  names one. A trigger that comes or goes then opens no transcript. With `canLoadTools: false`,
+  every tool starts loaded, these too, and a trigger that comes or goes opens a transcript at the
+  next turn.
 - Two tools with one name stop the start when both come from features, and leave the later one out
   when either is brought. The report names both operations.
 - A name in `toolWording` belongs to its operation. Another operation whose tool has that name is
@@ -260,7 +294,10 @@ already began with input that reads differently, it answers what became of the f
 ### On demand
 
 - The digest that opens a new transcript covers the prompt and the tools that start loaded. It
-  leaves out `carried` and `groups`.
+  leaves out `carried`, `groups` and each tool's `catalog`.
+- A transcript keeps each `catalog` it opened with. When a `catalog` gains or loses a name, the
+  turn's news gives that name, as it does for a tool. A fixed list puts the `catalog` in the tool's
+  description, because its runner keeps no transcript.
 - `carried` is what the last transcript opened with as carried and what its results loaded, so a
   tool survives a second compaction too.
 - The opening block gives each group's line, then the waiting names. It sits outside the system
@@ -348,7 +385,6 @@ already began with input that reads differently, it answers what became of the f
 | `sent`, `failed` or `abandoned` with `mayHaveGone`                           | No answer came and it may have happened, so look before you repeat it. This also holds for `failed` after a refusal                                                                                                              |
 | `failed` with `tooLate`, and no `mayHaveGone`                                | It was not sent, because its time had passed, and nothing went out                                                                                                                                                               |
 | `failed`, any other                                                          | the words it has today                                                                                                                                                                                                           |
-| `over-limit`                                                                 | How many such actions this task run may take, and that this one did not happen                                                                                                                                                   |
 | `diverged`                                                                   | never reached, because each caller acts through `actOnce`                                                                                                                                                                        |
 
 ### Messages

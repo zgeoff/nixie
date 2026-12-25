@@ -448,7 +448,7 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
 
 ## Out of scope
 
-- Which storage the job writes to, how to look after its credentials, and the backups page.
+- Which storage the job writes to, how to look after its credentials, and what the web client shows.
 
 ## Build order
 
