@@ -4,8 +4,11 @@ import { buildMockConversionContext } from '../test-utils/build-mock-conversion-
 import { buildMockV1RuleSource } from '../test-utils/build-mock-v1-rule-source.ts';
 import { isV1ShippedNote } from './is-v1-shipped-note.ts';
 
-test('it takes the note of a rule that v1 shipped', () => {
-  expect(isV1ShippedNote('Ask before any other deletion.')).toBeTrue();
+test.each([
+  ['an ask', 'Ask before any other deletion.'],
+  ['an allow, whose ruling you may have changed', 'Reading and fetching change nothing.'],
+])('it takes the note that v1 shipped with %s', (_title, note) => {
+  expect(isV1ShippedNote(note)).toBeTrue();
 });
 
 test("it takes a note that the import's own words end", () => {

@@ -263,7 +263,7 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       invariant(question?.description.kind === 'drawn', 'the held change has a card');
 
       return question.description.value.fields.find(
-        (field) => 'value' in field && field.value === rule.body?.note,
+        (shown) => 'value' in shown && shown.value === rule.body?.note,
       )?.label;
     },
 
