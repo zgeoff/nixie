@@ -20,6 +20,10 @@ test.each([
     'Failing: Google is too busy to renew its sign-in. nixie keeps trying.',
   ],
   [{ state: 'failing', why: 'no-answer' }, "Failing: Google doesn't answer. nixie keeps trying."],
+  [
+    { state: 'failing', why: 'unauthorised' },
+    'Failing: Google refuses its sign-in. nixie keeps trying.',
+  ],
   [{ state: 'failing', why: null }, 'Failing. nixie keeps trying.'],
   [{ isOn: false, state: 'ended' }, 'Off: you turned it off, and nixie keeps its sign-in'],
 ] as const)('it words an account with %p as %s', (overrides, expected) => {

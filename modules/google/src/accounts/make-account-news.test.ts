@@ -50,6 +50,10 @@ test.each([
     'no-answer' as const,
     "Google doesn't answer when nixie renews its sign-in, and nixie keeps trying.",
   ],
+  [
+    'unauthorised' as const,
+    'Google refuses its sign-in, though it still renews, and nixie keeps trying.',
+  ],
   [null, "nixie can't renew its sign-in, and nixie keeps trying."],
 ])('it gives %s as the reason of a break', (why, expected) => {
   const ctx = setupTest();

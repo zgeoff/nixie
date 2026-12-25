@@ -3,7 +3,9 @@ import type { Worker, WorkerContext } from '@heynixie/kernel';
 import { toSettledResult } from '@zgeoff/std';
 import type { CallAccount } from '../accounts/make-account-caller.ts';
 import { toAccountReach } from '../accounts/to-account-reach.ts';
-import type { AccountMemory } from '../accounts/types.ts';
+import type { AccountMemory, BreakParts } from '../accounts/types.ts';
+import { writeRefusedAccounts } from '../accounts/write-refused-accounts.ts';
+import { writeWorksAgain } from '../accounts/write-works-again.ts';
 import {
   ACCOUNT_KINDS,
   ACCOUNT_SUBJECT_TYPE,
@@ -19,9 +21,9 @@ import { classifyProbe } from './classify-probe.ts';
 import { pickRetry } from './pick-retry.ts';
 import { PROBE_REQUESTS } from './probe-requests.ts';
 
-interface CheckParts {
+interface CheckParts extends BreakParts {
   readonly callAccount: CallAccount;
-  readonly memory: Pick<AccountMemory, 'retries'>;
+  readonly memory: Pick<AccountMemory, 'lastWorkedAtMs' | 'refused' | 'retries'>;
 }
 
 // Makes one cheap read for each permission of each account that is on, once a day and right after a
@@ -63,12 +65,14 @@ export function buildCheckAccounts(parts: CheckParts): Worker<GoogleScope> {
           continue;
         }
 
-        const checked = await toSettledResult(checkAccount(context, account, parts.callAccount));
+        const checked = await toSettledResult(checkAccount(context, account, parts));
 
         if (checked.status === 'fulfilled') {
           retries.delete(account.accountID);
           continue;
         }
+
+        await writeRefusedAccounts(context, parts);
 
         const now = await context.read((tx) => readAccount(tx, account.accountID));
 
@@ -106,9 +110,14 @@ export function buildCheckAccounts(parts: CheckParts): Worker<GoogleScope> {
   };
 }
 
-// The sign-in of a broken account is tried again by what keeps it.
+// A sign-in that no longer renews is tried again by what keeps it. One that renews and that Google
+// refuses all the same is tried here.
 function isCheckable(account: Account): boolean {
-  return account.isOn && account.state === 'working';
+  return account.isOn && (account.state === 'working' || isRefused(account));
+}
+
+function isRefused(account: Account): boolean {
+  return account.state === 'failing' && account.why === 'unauthorised';
 }
 
 function pickDueAtMs(account: Account, retries: AccountMemory['retries']): number {
@@ -118,6 +127,10 @@ function pickDueAtMs(account: Account, retries: AccountMemory['retries']): numbe
     return retry.retryAtMs;
   }
 
+  if (isRefused(account)) {
+    return 0;
+  }
+
   return account.checkedAtMs === null ? 0 : account.checkedAtMs + DAY_MS;
 }
 
@@ -125,7 +138,7 @@ function pickDueAtMs(account: Account, retries: AccountMemory['retries']): numbe
 async function checkAccount(
   context: WorkerContext<GoogleScope>,
   account: Account,
-  callAccount: CallAccount,
+  parts: CheckParts,
 ): Promise<void> {
   const found: Partial<Record<Permission, PermissionState>> = {};
 
@@ -136,7 +149,7 @@ async function checkAccount(
       continue;
     }
 
-    const reply = await callAccount(context, account.accountID, PROBE_REQUESTS[permission]);
+    const reply = await parts.callAccount(context, account.accountID, PROBE_REQUESTS[permission]);
 
     const state = classifyProbe(reply);
 
@@ -156,12 +169,26 @@ async function checkAccount(
     const now = await readAccount(tx, account.accountID);
 
     // You signed in again or forgot it while the check was out, so a newer check comes or none.
-    if (now?.signedInSeq === account.signedInSeq) {
+    if (now?.signedInSeq !== account.signedInSeq) {
+      return;
+    }
+
+    const subject = { type: ACCOUNT_SUBJECT_TYPE, id: account.accountID } as const;
+
+    await tx.append({
+      kind: ACCOUNT_KINDS.checked,
+      subject,
+      clear: { permissions: { ...found } },
+    });
+
+    if (isRefused(now)) {
       await tx.append({
-        kind: ACCOUNT_KINDS.checked,
-        subject: { type: ACCOUNT_SUBJECT_TYPE, id: account.accountID },
-        clear: { permissions: { ...found } },
+        kind: ACCOUNT_KINDS.changed,
+        subject,
+        clear: { now: 'working', why: null, lastWorkedAtMs: tx.nowMs },
       });
+
+      await writeWorksAgain(tx, parts.desk, now);
     }
   });
 }

@@ -32,6 +32,10 @@ export function formatAccountState(account: AccountStanding, nowMs: number): str
       { state: 'failing', why: 'no-answer' },
       () => "Failing: Google doesn't answer. nixie keeps trying.",
     )
+    .with(
+      { state: 'failing', why: 'unauthorised' },
+      () => 'Failing: Google refuses its sign-in. nixie keeps trying.',
+    )
     .with({ state: 'failing', why: null }, () => 'Failing. nixie keeps trying.')
     .exhaustive();
 }

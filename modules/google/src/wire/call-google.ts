@@ -40,10 +40,12 @@ export type GoogleReply =
       readonly body: unknown;
     }
   | { readonly kind: 'rate-limited'; readonly retryAfterMs: number | null }
+  | { readonly kind: 'ended' }
   | Exclude<GoogleError, { kind: 'rate-limited' }>;
 
-// One request to Google with an account's sign-in. unauthorised says that only a new sign-in helps. It
-// throws when nobody can tell what became of the request, and a SendRefusedError when none left.
+// One request to Google with an account's sign-in. ended says that only a new sign-in helps, and
+// unauthorised that Google refused a sign-in that had just renewed. It throws when nobody can tell what
+// became of the request, and a SendRefusedError when none left.
 export async function callGoogle(line: GoogleLine, request: GoogleRequest): Promise<GoogleReply> {
   const url = new URL(request.url);
 
@@ -71,7 +73,7 @@ export async function callGoogle(line: GoogleLine, request: GoogleRequest): Prom
     });
   } catch (error) {
     if (error instanceof SecretRefusedError && error.why === 'ended') {
-      return { kind: 'unauthorised' };
+      return { kind: 'ended' };
     }
 
     throw error;

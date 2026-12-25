@@ -3,7 +3,8 @@ import type { Worker, WorkerContext } from '@heynixie/kernel';
 import { toSettledResult } from '@zgeoff/std';
 import type { CallAccount } from '../../accounts/make-account-caller.ts';
 import { toAccountReach } from '../../accounts/to-account-reach.ts';
-import type { AccountMemory } from '../../accounts/types.ts';
+import type { AccountMemory, BreakParts } from '../../accounts/types.ts';
+import { writeRefusedAccounts } from '../../accounts/write-refused-accounts.ts';
 import { pickRetry } from '../../checks/pick-retry.ts';
 import { ACCOUNT_KINDS, GMAIL_ORIGIN } from '../../constants.ts';
 import { readAccount } from '../../state/read-account.ts';
@@ -15,9 +16,9 @@ import { readPollStart } from './read-poll-start.ts';
 import { writePolled } from './write-polled.ts';
 import type { PollTriggers } from './write-polled.ts';
 
-interface PollParts {
+interface PollParts extends BreakParts {
   readonly callAccount: CallAccount;
-  readonly memory: Pick<AccountMemory, 'polls'>;
+  readonly memory: Pick<AccountMemory, 'lastWorkedAtMs' | 'polls' | 'refused'>;
   readonly triggers: PollTriggers;
 
   // How often nixie looks in each account.
@@ -44,6 +45,9 @@ export function buildPollMail(parts: PollParts): Worker<GoogleScope> {
         .map((account) => toAccountReach(account, GMAIL_ORIGIN));
     },
     work: async (context) => {
+      // A call of a tool hears a refusal too, and this worker comes round the most often.
+      await writeRefusedAccounts(context, parts);
+
       const every = await context.read((tx) => readAccounts(tx));
 
       const accounts = every.filter((account) => isPolled(account));
@@ -77,6 +81,8 @@ export function buildPollMail(parts: PollParts): Worker<GoogleScope> {
 
           continue;
         }
+
+        await writeRefusedAccounts(context, parts);
 
         const now = await context.read((tx) => readAccount(tx, account.accountID));
 

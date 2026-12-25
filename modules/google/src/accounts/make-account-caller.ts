@@ -21,7 +21,7 @@ export type CallAccount = (
 
 interface CallerParts {
   readonly signIns: Pick<GoogleSignIns, 'seal'>;
-  readonly memory: Pick<AccountMemory, 'lastWorkedAtMs'>;
+  readonly memory: Pick<AccountMemory, 'lastWorkedAtMs' | 'refused'>;
 }
 
 // Makes the one way in which every request of an account leaves. It reads the account before each one, so
@@ -48,7 +48,7 @@ export function makeAccountCaller(parts: CallerParts): CallAccount {
     }
 
     if (account.state === 'ended') {
-      return { kind: 'unauthorised' };
+      return { kind: 'ended' };
     }
 
     const reply = await callGoogle(
@@ -63,6 +63,10 @@ export function makeAccountCaller(parts: CallerParts): CallAccount {
 
     if (reply.kind === 'ok') {
       parts.memory.lastWorkedAtMs.set(accountID, now.nowMs);
+    }
+
+    if (reply.kind === 'unauthorised' && account.state === 'working') {
+      parts.memory.refused.set(accountID, account.signedInSeq);
     }
 
     return reply;

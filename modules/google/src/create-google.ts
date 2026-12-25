@@ -56,6 +56,7 @@ export function createGoogle(options: GoogleOptions) {
     lastWorkedAtMs: new Map(),
     retries: new Map(),
     polls: new Map(),
+    refused: new Map(),
   };
 
   const accountNews = makeAccountNews(options);
@@ -97,6 +98,8 @@ export function createGoogle(options: GoogleOptions) {
     },
   };
 
+  const breakParts = { breakNoticeMs: options.breakNoticeMs, desk, memory };
+
   const kit = defineFeature<GoogleTables>()({
     name: 'google',
     subjects: {
@@ -119,8 +122,7 @@ export function createGoogle(options: GoogleOptions) {
         onSignedIn: (tx, signedIn): Promise<void> =>
           writeSignedIn(tx, signedIn, { signIns: kit.uses.accounts, desk }),
         onFailed: (tx, failed): Promise<void> => writeSignInFailed(tx, failed.signIn),
-        onChanged: (tx, changed): Promise<void> =>
-          writeChangedSignIn(tx, changed, { breakNoticeMs: options.breakNoticeMs, desk, memory }),
+        onChanged: (tx, changed): Promise<void> => writeChangedSignIn(tx, changed, breakParts),
       }),
       messages: threads.messages.use({ accountNews, mailArrived }),
       triggers: threads.triggers.offer<GoogleScope, typeof MAIL_OFFERS>({
@@ -201,13 +203,13 @@ export function createGoogle(options: GoogleOptions) {
     workers: [
       kit.worker(
         buildPollMail({
+          ...breakParts,
           callAccount,
-          memory,
           triggers: kit.uses.triggers,
           everyMs: options.gmailPollIntervalMs,
         }),
       ),
-      kit.worker(buildCheckAccounts({ callAccount, memory })),
+      kit.worker(buildCheckAccounts({ ...breakParts, callAccount })),
       kit.worker(buildDropOldCopies()),
     ],
   });
