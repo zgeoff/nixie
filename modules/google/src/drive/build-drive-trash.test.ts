@@ -249,8 +249,13 @@ test('it asks when the answer to the move is lost, with no look at the file', as
 
   const cards = await ctx.readCards();
 
+  // The poll for new mail goes on meanwhile.
+  const looks = ctx.google.requests
+    .slice(asked)
+    .filter((request) => request.address.includes('/drive/'));
+
   expect(cards).toHaveLength(1);
-  expect(ctx.google.requests).toHaveLength(asked);
+  expect(looks).toStrictEqual([]);
 });
 
 test('it asks when Google answers the move with another file', async () => {

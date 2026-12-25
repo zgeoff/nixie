@@ -13,8 +13,11 @@ async function setupTest() {
     robin: { subject: '1001', address: 'robin@library.example' },
     kit: { subject: '1002', address: 'kit@example.org' },
 
-    // The addresses of Google's APIs that were asked for an account since the last call, in order.
+    // The addresses that a check asked for an account since the last call, in order. The poll for new
+    // mail asks Gmail for others meanwhile.
     takeAsked: (() => {
+      const checked = new Set<string>(Object.values(PROBE_REQUESTS).map((request) => request.url));
+
       let seen = 0;
 
       return (address: string) => {
@@ -22,7 +25,9 @@ async function setupTest() {
 
         seen = host.google.requests.length;
 
-        return fresh.filter((one) => one.account === address).map((one) => one.address);
+        return fresh
+          .filter((one) => one.account === address && checked.has(one.address))
+          .map((one) => one.address);
       };
     })(),
     readPermissions: async (address: string) => {
