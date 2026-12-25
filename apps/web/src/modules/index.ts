@@ -4,6 +4,7 @@ export { filesModule } from '../features/files/files-module.ts';
 export { memoryModule } from '../features/memory/memory-module.tsx';
 export { modelsModule } from '../features/models/models-module.ts';
 export { notebookModule } from '../features/notebook/notebook-module.tsx';
+export { mailModule } from '../features/mail/mail-module.ts';
 export { placesModule } from '../features/places/places-module.ts';
 export { remindersModule } from '../features/reminders/reminders-module.ts';
 export { rulesModule } from '../features/rules/rules-module.tsx';

@@ -1,5 +1,5 @@
 import { done, field } from '@heynixie/kernel';
-import type { Operation, ReadTx } from '@heynixie/kernel';
+import type { ActionOrigin, Operation, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { isSentBy } from '../arrivals/is-mail-match.ts';
 import { senderFilter } from '../arrivals/mail-match.ts';
@@ -16,6 +16,10 @@ import { describeMailRefusal, mailRefusal, refuseMail } from './refuse-mail.ts';
 import type { MailRefusal } from './refuse-mail.ts';
 
 const listInput = z.strictObject({
+  mailID: field
+    .id(MAIL_SUBJECT_TYPE)
+    .exactOptional()
+    .describe('One mail alone, by its ID. Leave it out to list the mailbox.'),
   box: z
     .enum(['received', 'sent'])
     .exactOptional()
@@ -88,6 +92,14 @@ export function buildListMail(
     impact: () => READS_MAIL,
     describe: () => ({ sentence: 'List the mail in the mailbox', fields: [] }),
     apply: async (tx, input) => {
+      if (input.mailID !== undefined) {
+        const mail = await readOneMail(tx, input.mailID, options.userID);
+
+        return mail === null
+          ? refuseMail('unknown-mail')
+          : done({ mails: [toListed(mail)], next: null });
+      }
+
       const before = input.before === undefined ? null : await readMailRow(tx, input.before);
 
       if (before === undefined) {
@@ -102,6 +114,47 @@ export function buildListMail(
       });
     },
   };
+}
+
+// A mail that went out is listed for you alone.
+async function readOneMail(
+  tx: ReadTx<MailScope> & { readonly action: Pick<ActionOrigin, 'actor'> },
+  mailID: string,
+  userID: string,
+): Promise<OpenedMail | null> {
+  const row = await readMailRow(tx, mailID);
+
+  if (row === undefined || (row.state !== 'received' && tx.action.actor.id !== userID)) {
+    return null;
+  }
+
+  const [mail] = await readMails(tx, [row]);
+
+  return mail ?? null;
+}
+
+function toListed(mail: OpenedMail): z.output<typeof listedMail> {
+  const row = mail.row;
+  const words = mail.words;
+
+  return {
+    mailID: toMailID(row.mail_id),
+    threadID: toThreadID(row.thread_id),
+    from: words === null ? null : toShown(words.from),
+    ...(row.state === 'received' || words === null
+      ? {}
+      : { to: words.to.map((address) => toShown(address)) }),
+    subject: words === null ? null : toShown(words.subject),
+    atMs: row.at_ms,
+    isUnread: row.is_unread === 1,
+    state: row.state,
+  };
+}
+
+const MOST_SHOWN_CHARS = 1000;
+
+function toShown(text: string): string {
+  return escapeLinkTags(text.slice(0, MOST_SHOWN_CHARS));
 }
 
 const DEFAULT_LIMIT = 20;
@@ -160,28 +213,4 @@ function isListed(input: ListInput, mail: OpenedMail): boolean {
     [words.subject, words.text, words.html].some((text) => text.toLowerCase().includes(wanted));
 
   return hasText && (input.from === undefined || isSentBy(input.from, words.from));
-}
-
-function toListed(mail: OpenedMail): z.output<typeof listedMail> {
-  const row = mail.row;
-  const words = mail.words;
-
-  return {
-    mailID: toMailID(row.mail_id),
-    threadID: toThreadID(row.thread_id),
-    from: words === null ? null : toShown(words.from),
-    ...(row.state === 'received' || words === null
-      ? {}
-      : { to: words.to.map((address) => toShown(address)) }),
-    subject: words === null ? null : toShown(words.subject),
-    atMs: row.at_ms,
-    isUnread: row.is_unread === 1,
-    state: row.state,
-  };
-}
-
-const MOST_SHOWN_CHARS = 1000;
-
-function toShown(text: string): string {
-  return escapeLinkTags(text.slice(0, MOST_SHOWN_CHARS));
 }

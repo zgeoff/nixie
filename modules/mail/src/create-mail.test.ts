@@ -1090,3 +1090,38 @@ test.each(['mail.read', 'mail.forget', 'mail.reply'])(
     expect(refused).toMatchObject({ kind: 'refused', refusal: { kind: 'unknown-mail' } });
   },
 );
+
+test('it lists one mail by its ID, and a sent or forgotten one never to the assistant', async () => {
+  const ctx = await startMailHost();
+
+  await ctx.connect();
+
+  const arrived = await ctx.takeIn({ subject: 'Saturday' });
+
+  await ctx.act('mail.send', { to: ['sam@example.org'], subject: 'Sunday', text: 'Hi' });
+
+  const outgoing = await ctx.listMail({ box: 'sent' });
+
+  const [sent] = outgoing.mails;
+
+  invariant(sent !== undefined, 'the mail went out');
+
+  const asked = await Promise.all([
+    ctx.act('mail.list', { mailID: arrived.mailID }),
+    ctx.act('mail.list', { mailID: sent.mailID }),
+    ctx.actInHome('mail.list', { mailID: arrived.mailID }),
+    ctx.actInHome('mail.list', { mailID: sent.mailID }),
+  ]);
+
+  await ctx.act('mail.forget', { mailID: arrived.mailID });
+
+  const forgotten = await ctx.act('mail.list', { mailID: arrived.mailID });
+
+  expect([...asked, forgotten]).toMatchObject([
+    { kind: 'done', value: { mails: [{ subject: 'Saturday' }], next: null } },
+    { kind: 'done', value: { mails: [{ subject: 'Sunday' }], next: null } },
+    { kind: 'done', value: { mails: [{ subject: 'Saturday' }], next: null } },
+    { kind: 'refused', refusal: { kind: 'unknown-mail' } },
+    { kind: 'refused', refusal: { kind: 'unknown-mail' } },
+  ]);
+});

@@ -3,6 +3,7 @@ import {
   conversationModule,
   devicesModule,
   filesModule,
+  mailModule,
   memoryModule,
   modelsModule,
   notebookModule,
@@ -24,6 +25,7 @@ export const webModules: readonly WebModule[] = [
   memoryModule,
   rulesModule,
   placesModule,
+  mailModule,
   modelsModule,
   vaultModule,
 ];

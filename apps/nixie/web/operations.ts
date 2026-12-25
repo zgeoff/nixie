@@ -2399,6 +2399,8 @@ declare module '@heynixie/contract' {
     // effects: mail.list
     readonly 'mail.list': {
       readonly input: {
+        // field: id of mail.mail
+        readonly mailID?: string;
         readonly box?: 'received' | 'sent';
         readonly from?: string;
         readonly text?: string;

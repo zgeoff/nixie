@@ -1,0 +1,26 @@
+import type { AnyRoute } from '@tanstack/react-router';
+import { createRoute } from '@tanstack/react-router';
+import type { WebModule } from '../../system/modules/types.ts';
+import { MAIL_SUBJECT_TYPE } from './constants.ts';
+import { MailboxPage } from './mailbox-page.tsx';
+import { nameMailSubject } from './name-mail-subject.ts';
+
+export const mailModule: WebModule = {
+  name: 'mail',
+  nav: [{ label: 'Mailbox', to: '/mailbox' }],
+
+  // nixie offers nothing that reads mail until a mailbox is connected
+  needs: ['mail.connect'],
+  routes: (root: AnyRoute) => [
+    createRoute({ getParentRoute: () => root, path: '/mailbox', component: MailboxPage }),
+  ],
+  watches: [
+    { eventKindPrefix: 'mail.', operations: ['mail.list', 'mail.read-mailbox'] },
+
+    // a forget erases a mail with no event of its own
+    { eventKindPrefix: 'events.erased', operations: ['mail.list'] },
+  ],
+  subjects: { types: [MAIL_SUBJECT_TYPE], name: nameMailSubject },
+  forgets: (subject) => ({ operation: 'mail.forget', input: { mailID: subject.id } }),
+  erasingOperations: ['mail.forget'],
+};

@@ -119,7 +119,7 @@ async function writeUnanswered(nixie: StoryNixie, text: string): Promise<void> {
 // The question comes once the attempt is given up on and the look for the mail found none.
 function readUnknown(nixie: StoryNixie, text: string): Promise<OpenQuestion> {
   return waitFor(() => {
-    nixie.advance(5000);
+    nixie.advance(30_000);
 
     return readStoryQuestion(nixie, text);
   });
