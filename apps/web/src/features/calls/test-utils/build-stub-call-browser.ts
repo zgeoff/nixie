@@ -1,4 +1,4 @@
-import type { CallAudioHandlers, CallBrowser } from '../types.ts';
+import type { CallAudio, CallAudioHandlers, CallBrowser } from '../types.ts';
 
 interface StubAudio extends CallAudioHandlers {
   readonly played: readonly ArrayBuffer[];
@@ -18,18 +18,29 @@ export interface StubCallBrowser {
 
   // Every sound from now on fails to open, as in a browser with no audio worklet.
   readonly breakAudio: () => void;
+
+  // The next sound opens only once the gate that it returns resolves.
+  readonly holdAudio: () => PromiseWithResolvers<undefined>;
 }
 
 // Stands in for the browser's sound, which only a real browser plays.
 export function buildStubCallBrowser(): StubCallBrowser {
   const audios: StubAudio[] = [];
   const state = { tones: 0, isBroken: false };
+  const held: { gate: Promise<undefined> } = { gate: Promise.resolve(undefined) };
 
   return {
     audios,
     isTonePlaying: () => state.tones > 0,
     breakAudio: () => {
       state.isBroken = true;
+    },
+    holdAudio: () => {
+      const gate = Promise.withResolvers<undefined>();
+
+      held.gate = gate.promise;
+
+      return gate;
     },
     browser: {
       startTone: () => {
@@ -59,7 +70,7 @@ export function buildStubCallBrowser(): StubCallBrowser {
           isClosed: () => audio.isClosed,
         });
 
-        return Promise.resolve({
+        const opened: CallAudio = {
           play: (sound) => {
             played.push(sound);
           },
@@ -75,7 +86,9 @@ export function buildStubCallBrowser(): StubCallBrowser {
           close: () => {
             audio.isClosed = true;
           },
-        });
+        };
+
+        return held.gate.then(() => opened);
       },
     },
   };

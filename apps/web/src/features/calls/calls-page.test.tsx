@@ -301,6 +301,117 @@ test.each([
   expect(rendered.queryAllByRole('button', { name: 'Answer' })).toHaveLength(row.answers);
 });
 
+test('it hangs up a ring that this browser answered and could not connect, when you decline it', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      call: {
+        callID: 'call-7',
+        threadID: 'calls/call-7',
+        state: 'connecting',
+        isHere: true,
+        startedAtMs: null,
+        ringEndsAtMs: null,
+      },
+    }),
+  );
+
+  const rendered = renderWithRouter(
+    <MicrophoneContext value={ctx.microphone.microphone}>
+      <CallBrowserContext value={ctx.sound.browser}>
+        <CallsPage ring="call-7" />
+      </CallBrowserContext>
+    </MicrophoneContext>,
+    { nixie: ctx.nixie },
+  );
+
+  const decline = await rendered.findByRole('button', { name: 'Decline' });
+
+  await ctx.user.click(decline);
+  await rendered.findByText('You hung up.');
+
+  expect([ctx.readInputs('calls.hang-up'), ctx.readInputs('calls.decline')]).toStrictEqual([
+    [{ callID: 'call-7' }],
+    [],
+  ]);
+});
+
+test('it stops ringing here once another device declines the call', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue(
+    'calls.read',
+    buildMockCallsRead({
+      call: {
+        callID: 'call-7',
+        threadID: 'calls/call-7',
+        state: 'ringing',
+        isHere: false,
+        startedAtMs: null,
+        ringEndsAtMs: 50_000,
+      },
+    }),
+  );
+
+  const rendered = renderWithRouter(
+    <MicrophoneContext value={ctx.microphone.microphone}>
+      <CallBrowserContext value={ctx.sound.browser}>
+        <CallsPage ring="call-7" />
+      </CallBrowserContext>
+    </MicrophoneContext>,
+    { nixie: ctx.nixie },
+  );
+
+  await rendered.findByText('nixie is calling you.');
+
+  ctx.stub.updateValue('calls.read', buildMockCallsRead());
+
+  // The page reads again as you come back to it.
+  act(() => {
+    globalThis.dispatchEvent(new Event('visibilitychange'));
+  });
+
+  await rendered.findByRole('button', { name: 'Start a call instead' });
+
+  expect(rendered.queryByRole('button', { name: 'Answer' })).toBeNull();
+});
+
+test('it times the call by the clock while it goes on', async () => {
+  const ctx = setupTest();
+
+  const rendered = renderWithRouter(
+    <MicrophoneContext value={ctx.microphone.microphone}>
+      <CallBrowserContext value={ctx.sound.browser}>
+        <CallsPage ring={null} />
+      </CallBrowserContext>
+    </MicrophoneContext>,
+    { nixie: ctx.nixie },
+  );
+
+  const start = await rendered.findByRole('button', { name: 'Start a call' });
+
+  await ctx.user.click(start);
+
+  await waitFor(() => {
+    expect(ctx.sockets.opened).toHaveLength(1);
+  });
+
+  act(() => {
+    ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
+    ctx.sockets.opened[0]?.push('ready');
+  });
+
+  act(() => {
+    ctx.timer.advance(65_000);
+  });
+
+  const time = await rendered.findByRole('timer', { name: 'Call time' });
+
+  expect(time.textContent).toBe('1:05');
+});
+
 test('it says that a ring is over, and offers a call instead', async () => {
   const ctx = setupTest();
 

@@ -21,9 +21,16 @@ export interface RingingCallProps {
 // The answer screen of a call that nixie started.
 export function RingingCall(props: RingingCallProps): ReactNode {
   const running = props.running;
-  const decline = useCallsChange('calls.decline', props.callID);
-  const change = decline.change;
   const isRunning = running?.callID === props.callID;
+
+  // Until the call connects, a tab of this browser may answer it again.
+  const isWaitingHere = running?.state === 'connecting' && running.isHere;
+  const ring = useCallsChange('calls.decline', props.callID);
+  const answered = useCallsChange('calls.hang-up', props.callID);
+
+  // An answered call is no ring to decline, so it is hung up.
+  const decline = isWaitingHere || !answered.change.isIdle ? answered : ring;
+  const change = decline.change;
 
   if (change.isSuccess) {
     return (
@@ -41,9 +48,6 @@ export function RingingCall(props: RingingCallProps): ReactNode {
   if (!isRunning) {
     return <RingOver onDismiss={props.onDismiss} text={RING_OVER} />;
   }
-
-  // Until the call connects, a tab of this browser may answer it again.
-  const isWaitingHere = running.state === 'connecting' && running.isHere;
 
   if (running.state !== 'ringing' && !isWaitingHere) {
     return <RingOver onDismiss={props.onDismiss} text="Another device answered this call." />;
@@ -65,18 +69,16 @@ export function RingingCall(props: RingingCallProps): ReactNode {
         >
           Answer
         </button>
-        {isWaitingHere ? null : (
-          <button
-            className={pageStyles.button}
-            disabled={change.isPending}
-            onClick={() => {
-              change.mutate({ callID: props.callID });
-            }}
-            type="button"
-          >
-            Decline
-          </button>
-        )}
+        <button
+          className={pageStyles.button}
+          disabled={change.isPending}
+          onClick={() => {
+            change.mutate({ callID: props.callID });
+          }}
+          type="button"
+        >
+          Decline
+        </button>
       </div>
       <PressWait press={decline.press} />
       {change.isError ? <p role="alert">The call was not declined. Try again.</p> : null}

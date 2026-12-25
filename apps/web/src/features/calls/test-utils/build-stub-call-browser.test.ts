@@ -40,6 +40,30 @@ test('it opens no sound once it is broken', async () => {
   ).rejects.toThrow();
 });
 
+test('it holds the sound back until its gate opens', async () => {
+  const stub = buildStubCallBrowser();
+  const other = buildStubCallBrowser();
+  const gate = stub.holdAudio();
+  const order: string[] = [];
+  const handlers = { onFrame: () => {}, onSignal: () => {}, onEvent: () => {}, onFailed: () => {} };
+
+  const open = async (from: typeof stub, name: string) => {
+    await from.browser.openAudio({ getTracks: () => [] }, handlers);
+
+    order.push(name);
+  };
+
+  const held = open(stub, 'held');
+
+  await open(other, 'not held');
+
+  gate.resolve(undefined);
+
+  await held;
+
+  expect(order).toStrictEqual(['not held', 'held']);
+});
+
 test('it says whether a tone plays', () => {
   const stub = buildStubCallBrowser();
   const stop = stub.browser.startTone();

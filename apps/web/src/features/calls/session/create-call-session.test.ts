@@ -580,6 +580,74 @@ test('#hangUp while the call starts stops the microphone, and ends the call that
   });
 });
 
+test('#hangUp while the sound opens closes that sound, and opens no connection', async () => {
+  const ctx = setupTest();
+  const gate = ctx.sound.holdAudio();
+  const starting = ctx.session.start();
+
+  await waitFor(() => {
+    expect(ctx.sound.audios).toHaveLength(1);
+  });
+
+  await ctx.session.hangUp();
+
+  gate.resolve(undefined);
+
+  await starting;
+
+  expect({
+    phase: ctx.readPhase(),
+    isClosed: ctx.sound.audios[0]?.isClosed(),
+    connections: ctx.sockets.opened,
+  }).toStrictEqual({ phase: 'ended', isClosed: true, connections: [] });
+});
+
+test('#hangUp while the call reconnects opens no other connection', async () => {
+  const ctx = setupTest();
+
+  await ctx.session.start();
+
+  ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
+  ctx.sockets.opened[0]?.push('ready');
+  ctx.sockets.opened[0]?.drop(1006);
+
+  await ctx.session.hangUp();
+
+  ctx.timer.advance(60_000);
+
+  expect([ctx.readPhase(), ctx.sockets.opened.length]).toStrictEqual(['ended', 1]);
+});
+
+test('it keeps a call that became ready past the 30 seconds that a call may take to connect', async () => {
+  const ctx = setupTest();
+
+  await ctx.session.start();
+
+  ctx.sockets.opened[0]?.accept({ callID: 'call-1' });
+  ctx.sockets.opened[0]?.push('ready');
+  ctx.timer.advance(60_000);
+
+  expect(ctx.readPhase()).toBe('live');
+});
+
+test('#start opens a new call after an answer that came too late', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateResult('calls.answer', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'over' },
+  });
+
+  await ctx.session.answer('call-7');
+
+  ctx.session.dismiss();
+
+  await ctx.session.start();
+
+  expect(ctx.session.readSnapshot()).toMatchObject({ phase: 'connecting', callID: 'call-1' });
+});
+
 test('#dismiss forgets a call that ended, and never one that goes on', async () => {
   const ctx = setupTest();
 
