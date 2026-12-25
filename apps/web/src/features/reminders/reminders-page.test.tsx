@@ -92,7 +92,7 @@ test('it says that a cancel failed, and keeps the reminder with its button', asy
       reminderID: 'reminder-1',
       name: 'Tomatoes',
       note: 'Water the tomatoes.',
-      timing: 'once on Fri 12 Mar at 08:00 (Europe/Lisbon)',
+      timing: 'once on Fri 12 Mar 2027 at 08:00 (Europe/Lisbon)',
       state: 'scheduled',
       nextAtMs: Date.parse('2027-03-12T08:00:00.000Z'),
       cameAtMs: [],
@@ -120,7 +120,7 @@ test('it says that a one-time reminder came, and offers only to forget it', asyn
       reminderID: 'reminder-1',
       name: 'Kiln',
       note: 'Open the kiln.',
-      timing: 'once on Fri 5 Mar at 08:00 (Europe/Lisbon)',
+      timing: 'once on Fri 5 Mar 2027 at 08:00 (Europe/Lisbon)',
       state: 'delivered',
       nextAtMs: null,
       cameAtMs: [Date.parse('2027-03-05T08:00:07.000Z')],
@@ -129,7 +129,7 @@ test('it says that a one-time reminder came, and offers only to forget it', asyn
 
   const row = await ctx.rendered.findByRole('listitem', { name: 'Kiln' });
 
-  expect(row).toHaveTextContent(/once on Fri 5 Mar at 08:00 \(Europe\/Lisbon\) · came at/u);
+  expect(row).toHaveTextContent(/once on Fri 5 Mar 2027 at 08:00 \(Europe\/Lisbon\) · came at/u);
 
   expect(
     within(row)
@@ -144,7 +144,7 @@ test('it forgets a reminder on the second press, and says when the forget may ha
       reminderID: 'reminder-1',
       name: 'Kiln',
       note: 'Open the kiln.',
-      timing: 'once on Fri 5 Mar at 08:00 (Europe/Lisbon)',
+      timing: 'once on Fri 5 Mar 2027 at 08:00 (Europe/Lisbon)',
       state: 'delivered',
       nextAtMs: null,
       cameAtMs: [Date.parse('2027-03-05T08:00:07.000Z')],
@@ -189,7 +189,7 @@ test('it keeps a reminder when you close the question of a forget', async () => 
       reminderID: 'reminder-1',
       name: 'Kiln',
       note: 'Open the kiln.',
-      timing: 'once on Fri 5 Mar at 08:00 (Europe/Lisbon)',
+      timing: 'once on Fri 5 Mar 2027 at 08:00 (Europe/Lisbon)',
       state: 'delivered',
       nextAtMs: null,
       cameAtMs: [Date.parse('2027-03-05T08:00:07.000Z')],
@@ -229,7 +229,7 @@ test('it offers no press that acts on an old list while the page catches up', as
           reminderID: 'reminder-1',
           name: 'Kiln',
           note: 'Open the kiln.',
-          timing: 'once on Fri 12 Mar at 08:00 (Europe/Lisbon)',
+          timing: 'once on Fri 12 Mar 2027 at 08:00 (Europe/Lisbon)',
           state: 'scheduled',
           nextAtMs: Date.parse('2027-03-12T08:00:00.000Z'),
           cameAtMs: [],

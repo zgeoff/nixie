@@ -9,7 +9,7 @@ function setupTest() {
     reminderID: 'reminder-2',
     name: 'Kiln',
     note: 'Open the kiln',
-    timing: 'once on Fri 12 Mar at 08:00 (Europe/Lisbon)',
+    timing: 'once on Fri 12 Mar 2027 at 08:00 (Europe/Lisbon)',
     state: 'scheduled' as const,
     nextAtMs: null,
     cameAtMs: [],

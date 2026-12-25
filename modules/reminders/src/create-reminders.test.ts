@@ -372,7 +372,7 @@ test('it leaves a reminder whose words cannot be read off the list, and shows th
         reminderID: whole,
         name: 'Cello',
         note: 'Tune the cello',
-        timing: 'once on Wed 16 Dec at 22:00 (Australia/Sydney)',
+        timing: 'once on Wed 16 Dec 2026 at 22:00 (Australia/Sydney)',
         state: 'scheduled',
         nextAtMs: Date.parse('2026-12-16T11:00:00Z'),
         cameAtMs: [],
@@ -1247,7 +1247,7 @@ test('it lets a single time change on the card of a set, which closes at that ti
           { label: 'Note', value: 'Call the vet', edit: { path: ['note'], kind: 'text' } },
           {
             label: 'When',
-            value: 'once on Wed 16 Dec at 21:00 (Australia/Sydney)',
+            value: 'once on Wed 16 Dec 2026 at 21:00 (Australia/Sydney)',
             edit: { path: ['when', 'at'], kind: 'time' },
           },
         ],

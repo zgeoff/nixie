@@ -55,7 +55,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
     invariant(written !== undefined, 'the run wrote one file');
 
-    return written;
+    return written.fileID;
   };
 
   const setReminder = async (text: string, dueAtMs: number) => {
@@ -817,7 +817,7 @@ test('it shows the model what a code run that waited for you printed once you ap
 
   expect({ heard, sent: ctx.requests[3]?.messages.at(-1) }).toStrictEqual({
     heard: expect.stringMatching(
-      /^<system-message type="outcome"[^>]*>\nYour call to code_run \(`act_\w+`\) is done\. Your human approved it at [^\n]+, UTC\.\n\{[\s\S]*\n<tool-result source="untrusted" field="stdout" [^>]+>\n3 beds\n/u,
+      /^<system-message type="outcome"[^>]*>\nYour call to code_run \(`act_\w+`\) is done\. Your human approved it at [^\n]+, UTC\.\n\{[\s\S]*\n<tool-result source="untrusted" field="stdout.text" [^>]+>\n3 beds\n/u,
     ),
     sent: expect.objectContaining({
       role: 'result',
@@ -825,6 +825,38 @@ test('it shows the model what a code run that waited for you printed once you ap
       isError: false,
       text: expect.stringContaining('"kind":"sent"'),
     }),
+  });
+});
+
+test('it shows the model a picture that a program drew, once, beside the table it wrote', async () => {
+  const ctx = await setupTest([
+    {
+      toolUses: [
+        {
+          name: 'code_run',
+          input: {
+            language: 'bash',
+            program: 'write out/beds.csv pea,3\ndraw out/charts/beds.png',
+          },
+        },
+      ],
+      stop: 'tool_uses',
+    },
+    { text: 'The peas lead.' },
+  ]);
+
+  await ctx.post('Chart the beds.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+  });
+
+  expect(ctx.requests[1]?.messages.at(-1)).toMatchObject({
+    role: 'result',
+    name: 'code_run',
+    isError: false,
+    text: expect.stringContaining('out/charts/beds.png'),
+    pictures: [{ mediaType: 'image/png', data: expect.stringMatching(/^iVBORw0KGgo/u) }],
   });
 });
 
@@ -1520,7 +1552,7 @@ test("it lets the conversation's code read a file that a task sent to the conver
 
   const read = await ctx.catCodeFile('conversation', fileID);
 
-  expect(read).toMatchObject({ kind: 'done', value: { kind: 'ran', stdout: 'beet' } });
+  expect(read).toMatchObject({ kind: 'done', value: { kind: 'ran', stdout: { text: 'beet' } } });
 });
 
 test("it lets you open a file that the conversation's code wrote", async () => {
@@ -2384,6 +2416,7 @@ test('it shows you the program of a code run before you approve it, and keeps it
       { label: 'Network', value: 'none' },
       { label: 'Credentials', value: 'none' },
       { label: 'Input files', value: 'none' },
+      { label: 'Skills', value: 'none' },
     ],
   };
 
