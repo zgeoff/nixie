@@ -546,6 +546,33 @@ test('it reads each name of the condition input from the action', () => {
   expect(ctx.evaluate(cel, call)).toStrictEqual({ kind: 'true' });
 });
 
+test.each([
+  'destinations[0] == "Sam@School.example"',
+  '"SAM@school.example" in destinations',
+  'destinations[0] == ["Sam@School.example"][0]',
+  'destinations.exists(place, place.endsWith("@School.example"))',
+  'destinations[0] in ["kim@school.example", "Sam@school.example"]',
+  '!(destinations.all(place, place != "Sam@school.example"))',
+])('it compares the address in %s with the destinations in any capitals', (cel) => {
+  const ctx = setupTest();
+
+  expect(ctx.evaluate(cel, { destinations: ['sam@school.example'] })).toStrictEqual({
+    kind: 'true',
+  });
+});
+
+test('it keeps the capitals of an address that is compared with an argument', () => {
+  const ctx = setupTest();
+
+  expect(
+    ctx.evaluate('args.to == "Sam@School.example" && size(destinations) == 1', {
+      args: { to: 'Sam@School.example' },
+      contentArgs: new Set(),
+      destinations: ['sam@school.example'],
+    }),
+  ).toStrictEqual({ kind: 'true' });
+});
+
 test('it reads a time method with no zone in the configured zone', () => {
   const ctx = setupTest();
   const atMs = Date.parse('2026-07-01T16:30:00Z');
@@ -943,6 +970,41 @@ test('it allows a loop that looks each of the most elements up in the largest li
       args: { tags: Array.from({ length: 1000 }, () => 't49') },
     }),
   ).toStrictEqual({ kind: 'true' });
+});
+
+test.each([
+  '(args.to == "Sam@School.example") == (destinations[0] == "Kim@School.example")',
+  '((args.to == "Sam@School.example") == (destinations[0] == "Kim@School.example")) == true',
+  '(args.to == "Sam@School.example") == destinations[0].endsWith("@School.example")',
+  '((args.to == "Sam@School.example") == (destinations.size() > 0)) in [true]',
+  '(args.to == "Sam@School.example") >= (destinations[0] == "Kim@School.example")',
+  'args.to.startsWith("Sam@S") == destinations.exists(to, to.contains("M@School"))',
+  'args.list.all(to, to == "Sam@School.example") && size(destinations) == 1',
+  'args[destinations[0]] == "Sam@School.example"',
+])('it keeps the capitals of an argument in %s, and compares the destinations in any', (cel) => {
+  const ctx = setupTest();
+
+  expect(
+    ctx.evaluate(cel, {
+      args: {
+        to: 'Sam@School.example',
+        list: ['Sam@School.example'],
+        'kim@school.example': 'Sam@School.example',
+      },
+      destinations: ['kim@school.example'],
+    }),
+  ).toStrictEqual({ kind: 'true' });
+});
+
+test.each([
+  ['destinations.exists(place, place.contains("@163"))', 'kim@163.com', 'true'],
+  ['destinations.all(place, !place.contains("@163"))', 'kim@163.com', 'false'],
+  ['destinations[0].startsWith("Kim@163")', 'kim@163.com', 'true'],
+  ['destinations[0].startsWith("kim@shop.")', 'kim@shopping.example', 'false'],
+] as const)('it reads %s as part of the address %s', (cel, address, kind) => {
+  const ctx = setupTest();
+
+  expect(ctx.evaluate(cel, { destinations: [address] })).toStrictEqual({ kind });
 });
 
 test('it lowercases the receiver of a loop once, not once per element', () => {

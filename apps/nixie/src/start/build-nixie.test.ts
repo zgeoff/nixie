@@ -6,6 +6,7 @@ import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import type { NixieCodeRunner } from '../code/build-code-feature.ts';
+import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixie } from './build-nixie.ts';
 import { LONG_QUESTION_OPERATIONS } from './constants.ts';
 import { systemIDs } from './system-ids.ts';
@@ -114,6 +115,32 @@ function setupTest() {
     },
   };
 }
+
+test('it installs the feature of each name in the lists of what asks, so a misspelled feature is found here', () => {
+  const nixie = setupTest().build();
+  const actors = buildMockActors();
+  const consent = buildNixieConsent(actors, { canTap: true, isPresent: () => true });
+
+  const installed = new Set([
+    ...nixie.plan.features.map((feature) => feature.name),
+    ...nixie.plan.services.flatMap((service) => service.owner?.name ?? []),
+    'kernel',
+  ]);
+
+  const named = [
+    ...consent.alwaysAsk,
+    ...consent.neverStanding,
+    ...consent.neverAsk,
+    ...consent.leftOutOfOfferedRules,
+    ...Object.keys(consent.tapLevels),
+    ...Object.keys(consent.questionLimitByOperationMs ?? {}),
+    ...consent.widenByRule.flatMap((entry) => entry.operations),
+  ];
+
+  const unknown = named.filter((name) => !installed.has(name.slice(0, name.indexOf('.'))));
+
+  expect(unknown).toStrictEqual([]);
+});
 
 test('it builds the distribution with no file, process or network', () => {
   const ctx = setupTest();
@@ -247,7 +274,7 @@ test('it gives the conversation and a task the activity, and only you what a pas
   }).toStrictEqual({ conversation: [true, false], tasks: [true, false], result: ['you'] });
 });
 
-test('it installs every operation the consent config waits 14 days on', () => {
+test('it installs every operation the consent config sets a longer wait for', () => {
   const ctx = setupTest();
   const built = ctx.build();
 

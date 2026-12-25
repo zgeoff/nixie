@@ -685,70 +685,152 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Sets the persona, or the override of one prompt, against the version you read. Leave base null when there is none yet.
-    // effects: instructions.change
-    readonly 'instructions.change': {
-      readonly input:
-        | {
-            readonly kind: 'persona';
-
-            // field: owner-text
-            readonly text: string;
-            readonly base: number | null;
-          }
-        | {
-            readonly kind: 'override';
-            readonly prompt: 'session' | 'task';
-            readonly parts: Readonly<Record<string, string>>;
-            readonly template: string | null;
-            readonly base: number | null;
-          };
+    // Edits one part of a prompt that says how you work, or your persona, and returns the new version. Use it for guidance that a skill or a memory cannot carry. For how you talk with {{ owner.name }}, edit the conversation part of session. Read the text and its version with instructions_read first. The change holds from the next turn on. Each text can hold up to 1,048,576 characters.
+    // effects: instructions.edit
+    readonly 'instructions.edit': {
+      readonly input: {
+        readonly prompt: string;
+        readonly part?: string;
+        readonly version: number | null;
+        readonly body?: string;
+        readonly changes?: readonly {
+          readonly find: string;
+          readonly replace: string;
+          readonly all?: boolean;
+        }[];
+        readonly append?: string;
+        readonly reset?: true;
+        readonly reason?: string;
+      };
       readonly output: {
         readonly version: number;
+        readonly issues: readonly {
+          readonly path: readonly string[];
+          readonly message: string;
+        }[];
       };
       readonly refusal:
         | {
-            readonly code: 'stale';
+            readonly kind: 'stale';
             readonly current: number | null;
           }
         | {
-            readonly code: 'unchanged';
+            readonly kind: 'unchanged';
           }
         | {
-            readonly code: 'damaged';
+            readonly kind: 'no-match';
+            readonly change: number;
+          }
+        | {
+            readonly kind: 'many-matches';
+            readonly change: number;
+            readonly count: number;
+          }
+        | {
+            readonly kind: 'too-long';
+          }
+        | {
+            readonly kind: 'issues';
+            readonly issues: readonly {
+              readonly path: readonly string[];
+              readonly message: string;
+            }[];
+          }
+        | {
+            readonly kind: 'damaged';
             readonly detail: string;
           };
     };
 
-    // Returns the persona and the override of each prompt, each with the version a change names.
-    // effects: instructions.read
-    readonly 'instructions.read': {
+    // Lists the prompts that say how you work, each with its version, whether the words {{ owner.name }} approved are in use, and what became of its safety part. Use it to find the name of a prompt before you read it with instructions_read. The persona is always there, so it is not in the list.
+    // effects: instructions.list
+    readonly 'instructions.list': {
       readonly input: Readonly<Record<string, never>>;
       readonly output: {
-        readonly persona: {
-          readonly text: string;
-          readonly version: number;
-        } | null;
-        readonly session: {
-          readonly parts: Readonly<Record<string, string>>;
-          readonly template: string | null;
-          readonly version: number;
-          readonly issues: readonly {
-            readonly path: readonly string[];
-            readonly message: string;
-          }[];
-        } | null;
-        readonly task: {
-          readonly parts: Readonly<Record<string, string>>;
-          readonly template: string | null;
-          readonly version: number;
-          readonly issues: readonly {
-            readonly path: readonly string[];
-            readonly message: string;
-          }[];
-        } | null;
+        readonly prompts: readonly {
+          readonly prompt: string;
+          readonly version: number | null;
+          readonly isHere: boolean;
+          readonly isUsed: boolean;
+          readonly safety: 'built-in' | 'replaced' | 'left-out' | null;
+        }[];
       };
       readonly refusal: never;
+    };
+
+    // Reads your persona, or one of the prompts that say how you work, and returns its version with each part: the built-in text, the text of {{ owner.name }} in its place, and the values that the part may name. Use it before instructions_edit, or when {{ owner.name }} asks how you are told to behave. A part may name the values listed with it, in double curly braces, and no others.
+    // effects: instructions.read
+    readonly 'instructions.read': {
+      readonly input: {
+        readonly prompt: string;
+        readonly version?: number;
+      };
+      readonly output:
+        | {
+            readonly prompt: 'persona';
+            readonly version: number | null;
+
+            // field: owner-text
+            readonly text: string;
+          }
+        | {
+            readonly prompt: string;
+            readonly version: number | null;
+            readonly isUsed: boolean;
+            readonly issues: readonly {
+              readonly path: readonly string[];
+              readonly message: string;
+            }[];
+            readonly safety: 'built-in' | 'replaced' | 'left-out' | null;
+            readonly parts: readonly {
+              readonly builtIn: string | null;
+              readonly yours: string | null;
+              readonly values: readonly string[];
+              readonly name: string;
+            }[];
+            readonly template: {
+              readonly builtIn: string | null;
+              readonly yours: string | null;
+              readonly values: readonly string[];
+            };
+          };
+      readonly refusal:
+        | {
+            readonly kind: 'no-prompt';
+            readonly prompts: readonly string[];
+          }
+        | {
+            readonly kind: 'no-version';
+            readonly current: number | null;
+          };
+    };
+
+    // Returns every version of the persona or a prompt, oldest first, with who made it, when and why.
+    // effects: instructions.versions
+    readonly 'instructions.versions': {
+      readonly input: {
+        readonly prompt: string;
+      };
+      readonly output: {
+        readonly versions: readonly {
+          readonly version: number;
+
+          // field: time
+          readonly atMs: number;
+          readonly actorID: string;
+          readonly reason: string | null;
+          readonly isForgotten: boolean;
+        }[];
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-prompt';
+            readonly prompts: readonly string[];
+          }
+        | {
+            readonly kind: 'no-version';
+            readonly current: number | null;
+          };
     };
 
     // Lists the actions taken for {{ owner.name }}, a page at a time, each with a summary, who asked, why it was allowed or refused, what it read and how it ended. Use it when {{ owner.name }} asks what was done or why, so you answer from the record and not from what you remember. A summary is null when it was forgotten or is private. What {{ owner.name }} only looked at is left out.
@@ -3805,298 +3887,151 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Writes a rule, or edits, retires or restores one against the version you read. A change that could let more actions through widens access. A rule change can't be undone; change the rule again instead.
+    // Writes a rule for what you may do without asking, or edits, retires or restores one, and returns its short ID and version. Use it for a rule that should last. For more freedom for a while, use rules_propose_mandate. Read the rules with rules_list first, and give the version you read as base. A change that lets you do more always goes on a card for {{ owner.name }}. A rule change can't be undone, so change the rule again instead.
     // effects: rules.change
     readonly 'rules.change': {
-      readonly input:
-        | {
-            readonly kind: 'write';
-            readonly body: {
-              readonly name: string;
-              readonly ruling: 'allow' | 'ask' | 'deny';
-              readonly effects?: readonly string[];
-              readonly impact?: {
-                readonly changesData?: boolean;
-                readonly undoable?: boolean;
-                readonly widensAccess?: boolean;
-                readonly destinations?:
-                  | 'none'
-                  | readonly {
-                      readonly kind: string;
-                      readonly in?: readonly string[];
-                      readonly within?: string;
-                    }[];
-                readonly price?: {
-                  readonly atMost?: number;
-                  readonly over?: number;
-                };
-              };
-              readonly cause?: readonly string[];
-              readonly subjects?: readonly {
-                readonly type: string;
-                readonly id: string;
-              }[];
-              readonly uses?: readonly {
-                readonly type: string;
-                readonly in?: readonly string[];
-              }[];
-              readonly actors?: readonly string[];
-              readonly checks?: readonly (
-                | {
-                    readonly arg: string;
-                    readonly op: 'eq';
-                    readonly value: string | number | boolean;
-                  }
-                | {
-                    readonly arg: string;
-                    readonly op: 'in';
-                    readonly value: readonly (string | number | boolean)[];
-                  }
-                | {
-                    readonly arg: string;
-                    readonly op: 'matches';
-                    readonly value: string;
-                  }
-                | {
-                    readonly arg: string;
-                    readonly op: 'first-words';
-                    readonly value: string;
-                  }
-                | {
-                    readonly arg: string;
-                    readonly op: 'left-out';
-                  }
-                | {
-                    readonly arg: string;
-                    readonly op: 'lt';
-                    readonly value: number;
-                  }
-                | {
-                    readonly arg: string;
-                    readonly op: 'gt';
-                    readonly value: number;
-                  }
-              )[];
-              readonly except?: readonly {
-                readonly effects?: readonly string[];
-                readonly impact?: {
-                  readonly changesData?: boolean;
-                  readonly undoable?: boolean;
-                  readonly widensAccess?: boolean;
-                  readonly destinations?:
-                    | 'none'
-                    | readonly {
-                        readonly kind: string;
-                        readonly in?: readonly string[];
-                        readonly within?: string;
-                      }[];
-                  readonly price?: {
-                    readonly atMost?: number;
-                    readonly over?: number;
-                  };
-                };
-                readonly cause?: readonly string[];
-                readonly subjects?: readonly {
-                  readonly type: string;
-                  readonly id: string;
-                }[];
-                readonly uses?: readonly {
-                  readonly type: string;
+      readonly input: {
+        readonly kind: 'write' | 'edit' | 'retire' | 'restore';
+        readonly rule?: string;
+        readonly base?: number;
+        readonly body?: {
+          readonly name: string;
+          readonly ruling: 'allow' | 'ask' | 'deny';
+          readonly effects?: readonly string[];
+          readonly impact?: {
+            readonly changesData?: boolean;
+            readonly undoable?: boolean;
+            readonly widensAccess?: boolean;
+            readonly destinations?:
+              | 'none'
+              | readonly {
+                  readonly kind: string;
                   readonly in?: readonly string[];
+                  readonly within?: string;
                 }[];
-                readonly actors?: readonly string[];
-                readonly checks?: readonly (
-                  | {
-                      readonly arg: string;
-                      readonly op: 'eq';
-                      readonly value: string | number | boolean;
-                    }
-                  | {
-                      readonly arg: string;
-                      readonly op: 'in';
-                      readonly value: readonly (string | number | boolean)[];
-                    }
-                  | {
-                      readonly arg: string;
-                      readonly op: 'matches';
-                      readonly value: string;
-                    }
-                  | {
-                      readonly arg: string;
-                      readonly op: 'first-words';
-                      readonly value: string;
-                    }
-                  | {
-                      readonly arg: string;
-                      readonly op: 'left-out';
-                    }
-                  | {
-                      readonly arg: string;
-                      readonly op: 'lt';
-                      readonly value: number;
-                    }
-                  | {
-                      readonly arg: string;
-                      readonly op: 'gt';
-                      readonly value: number;
-                    }
-                )[];
-              }[];
-              readonly expiresAtMs?: number;
-              readonly condition?: string;
-              readonly note?: string;
+            readonly price?: {
+              readonly atMost?: number;
+              readonly over?: number;
             };
-          }
-        | {
-            readonly kind: 'edit';
-            readonly rule: string;
-            readonly base: number;
-            readonly body: {
-              readonly name: string;
-              readonly ruling: 'allow' | 'ask' | 'deny';
-              readonly effects?: readonly string[];
-              readonly impact?: {
-                readonly changesData?: boolean;
-                readonly undoable?: boolean;
-                readonly widensAccess?: boolean;
-                readonly destinations?:
-                  | 'none'
-                  | readonly {
-                      readonly kind: string;
-                      readonly in?: readonly string[];
-                      readonly within?: string;
-                    }[];
-                readonly price?: {
-                  readonly atMost?: number;
-                  readonly over?: number;
-                };
-              };
-              readonly cause?: readonly string[];
-              readonly subjects?: readonly {
-                readonly type: string;
-                readonly id: string;
-              }[];
-              readonly uses?: readonly {
-                readonly type: string;
-                readonly in?: readonly string[];
-              }[];
-              readonly actors?: readonly string[];
-              readonly checks?: readonly (
-                | {
-                    readonly arg: string;
-                    readonly op: 'eq';
-                    readonly value: string | number | boolean;
-                  }
-                | {
-                    readonly arg: string;
-                    readonly op: 'in';
-                    readonly value: readonly (string | number | boolean)[];
-                  }
-                | {
-                    readonly arg: string;
-                    readonly op: 'matches';
-                    readonly value: string;
-                  }
-                | {
-                    readonly arg: string;
-                    readonly op: 'first-words';
-                    readonly value: string;
-                  }
-                | {
-                    readonly arg: string;
-                    readonly op: 'left-out';
-                  }
-                | {
-                    readonly arg: string;
-                    readonly op: 'lt';
-                    readonly value: number;
-                  }
-                | {
-                    readonly arg: string;
-                    readonly op: 'gt';
-                    readonly value: number;
-                  }
-              )[];
-              readonly except?: readonly {
-                readonly effects?: readonly string[];
-                readonly impact?: {
-                  readonly changesData?: boolean;
-                  readonly undoable?: boolean;
-                  readonly widensAccess?: boolean;
-                  readonly destinations?:
-                    | 'none'
-                    | readonly {
-                        readonly kind: string;
-                        readonly in?: readonly string[];
-                        readonly within?: string;
-                      }[];
-                  readonly price?: {
-                    readonly atMost?: number;
-                    readonly over?: number;
-                  };
-                };
-                readonly cause?: readonly string[];
-                readonly subjects?: readonly {
-                  readonly type: string;
-                  readonly id: string;
-                }[];
-                readonly uses?: readonly {
-                  readonly type: string;
-                  readonly in?: readonly string[];
-                }[];
-                readonly actors?: readonly string[];
-                readonly checks?: readonly (
-                  | {
-                      readonly arg: string;
-                      readonly op: 'eq';
-                      readonly value: string | number | boolean;
-                    }
-                  | {
-                      readonly arg: string;
-                      readonly op: 'in';
-                      readonly value: readonly (string | number | boolean)[];
-                    }
-                  | {
-                      readonly arg: string;
-                      readonly op: 'matches';
-                      readonly value: string;
-                    }
-                  | {
-                      readonly arg: string;
-                      readonly op: 'first-words';
-                      readonly value: string;
-                    }
-                  | {
-                      readonly arg: string;
-                      readonly op: 'left-out';
-                    }
-                  | {
-                      readonly arg: string;
-                      readonly op: 'lt';
-                      readonly value: number;
-                    }
-                  | {
-                      readonly arg: string;
-                      readonly op: 'gt';
-                      readonly value: number;
-                    }
-                )[];
-              }[];
-              readonly expiresAtMs?: number;
-              readonly condition?: string;
-              readonly note?: string;
-            };
-          }
-        | {
-            readonly kind: 'retire';
-            readonly rule: string;
-            readonly base: number;
-          }
-        | {
-            readonly kind: 'restore';
-            readonly rule: string;
-            readonly base: number;
           };
+          readonly cause?: readonly string[];
+          readonly subjects?: readonly {
+            readonly type: string;
+            readonly id: string;
+          }[];
+          readonly uses?: readonly {
+            readonly type: string;
+            readonly in?: readonly string[];
+          }[];
+          readonly actors?: readonly string[];
+          readonly checks?: readonly (
+            | {
+                readonly arg: string;
+                readonly op: 'eq';
+                readonly value: string | number | boolean;
+              }
+            | {
+                readonly arg: string;
+                readonly op: 'in';
+                readonly value: readonly (string | number | boolean)[];
+              }
+            | {
+                readonly arg: string;
+                readonly op: 'matches';
+                readonly value: string;
+              }
+            | {
+                readonly arg: string;
+                readonly op: 'first-words';
+                readonly value: string;
+              }
+            | {
+                readonly arg: string;
+                readonly op: 'left-out';
+              }
+            | {
+                readonly arg: string;
+                readonly op: 'lt';
+                readonly value: number;
+              }
+            | {
+                readonly arg: string;
+                readonly op: 'gt';
+                readonly value: number;
+              }
+          )[];
+          readonly except?: readonly {
+            readonly effects?: readonly string[];
+            readonly impact?: {
+              readonly changesData?: boolean;
+              readonly undoable?: boolean;
+              readonly widensAccess?: boolean;
+              readonly destinations?:
+                | 'none'
+                | readonly {
+                    readonly kind: string;
+                    readonly in?: readonly string[];
+                    readonly within?: string;
+                  }[];
+              readonly price?: {
+                readonly atMost?: number;
+                readonly over?: number;
+              };
+            };
+            readonly cause?: readonly string[];
+            readonly subjects?: readonly {
+              readonly type: string;
+              readonly id: string;
+            }[];
+            readonly uses?: readonly {
+              readonly type: string;
+              readonly in?: readonly string[];
+            }[];
+            readonly actors?: readonly string[];
+            readonly checks?: readonly (
+              | {
+                  readonly arg: string;
+                  readonly op: 'eq';
+                  readonly value: string | number | boolean;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'in';
+                  readonly value: readonly (string | number | boolean)[];
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'matches';
+                  readonly value: string;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'first-words';
+                  readonly value: string;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'left-out';
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'lt';
+                  readonly value: number;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'gt';
+                  readonly value: number;
+                }
+            )[];
+          }[];
+
+          // field: time
+          readonly expiresAtMs?: number;
+          readonly condition?: string;
+          readonly note?: string;
+        };
+      };
       readonly output: {
         readonly rule: string;
         readonly version: number;
@@ -4130,25 +4065,6 @@ declare module '@heynixie/contract' {
       };
       readonly refusal: {
         readonly code: 'missing' | 'ended';
-      };
-    };
-
-    // Offers {{ owner.name }} one card with the rules that let work you set up run without asking at each run, and returns the IDs of the rules once they are approved. Use it when you set up work and the result lists rule changes. It works only for work that runs more than once and was given its tools by name. A yes writes every rule and a no writes none. The rules cover only that work and end with it, and a rule of {{ owner.name }}'s that denies an action still denies it.
-    // effects: rules.grant
-    readonly 'rules.grant': {
-      readonly input: {
-        // field: subject
-        readonly subject: {
-          readonly type: string;
-          readonly id: string;
-        };
-      };
-      readonly output: {
-        readonly rules: readonly string[];
-      };
-      readonly refusal: {
-        readonly code: 'missing' | 'nothing_to_change';
-        readonly message: string;
       };
     };
 
@@ -4293,6 +4209,8 @@ declare module '@heynixie/contract' {
                 }
             )[];
           }[];
+
+          // field: time
           readonly expiresAtMs?: number;
           readonly condition?: string;
           readonly note?: string;
@@ -4303,7 +4221,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Lists the rules that decide which actions run, ask or are refused, with each rule's version and anything that keeps it from being checked.
+    // Lists the rules that decide which actions run, ask or are refused, with each rule in words, its version and anything that keeps it from being checked.
     // effects: rules.list
     readonly 'rules.list': {
       readonly input: {
@@ -4446,16 +4364,28 @@ declare module '@heynixie/contract' {
                 }
             )[];
           }[];
+
+          // field: time
           readonly expiresAtMs?: number;
           readonly condition?: string;
           readonly note?: string;
         } | null;
         readonly issues: readonly string[];
+        readonly words: {
+          readonly words: string;
+          readonly condition?: {
+            readonly note: string;
+            readonly noteBy: 'you' | 'nixie';
+            readonly words: string;
+            readonly cel: string;
+          };
+        } | null;
+        readonly mandateID: string | null;
       }[];
       readonly refusal: never;
     };
 
-    // Lists what you may do in this conversation without asking, and what you must ask for: the standing allow and ask rules, and your 50 newest mandates, each with its rules in words. Use it before rules_propose_mandate, because a mandate may already cover the calls. A mandate also shows its title, when it ends and its state: pending while it waits for {{ owner.name }}, then active, rejected, lapsed, ended or expired. It gets its ID once it is approved. A rule with a condition shows the condition in words and as written. Rules that deny are left out.
+    // Lists what you may do in this conversation without asking, and what you must ask for: the standing allow and ask rules, and the 50 newest mandates, whoever started them, each with its rules in words. Use it before rules_propose_mandate, because a mandate may already cover the calls. A mandate also shows its title, when it ends and its state: pending while it waits for {{ owner.name }}, then active, rejected, lapsed, ended or expired. It gets its ID once it is approved. A rule with a condition shows the condition in words and as written, and noteBy says who wrote its note: you for {{ owner.name }}, nixie for any other. A standing rule also gives its version and its body, which an edit with rules_change starts from. Rules that deny are left out.
     // effects: rules.list-standing
     readonly 'rules.list-standing': {
       readonly input: Readonly<Record<string, never>>;
@@ -4470,6 +4400,7 @@ declare module '@heynixie/contract' {
             readonly words: string;
             readonly condition?: {
               readonly note: string;
+              readonly noteBy: 'you' | 'nixie';
               readonly words: string;
               readonly cel: string;
             };
@@ -4479,12 +4410,151 @@ declare module '@heynixie/contract' {
           readonly words: string;
           readonly condition?: {
             readonly note: string;
+            readonly noteBy: 'you' | 'nixie';
             readonly words: string;
             readonly cel: string;
           };
           readonly rule: string;
           readonly name: string;
           readonly ruling: 'allow' | 'ask';
+          readonly version: number;
+          readonly body: {
+            readonly name: string;
+            readonly ruling: 'allow' | 'ask' | 'deny';
+            readonly effects?: readonly string[];
+            readonly impact?: {
+              readonly changesData?: boolean;
+              readonly undoable?: boolean;
+              readonly widensAccess?: boolean;
+              readonly destinations?:
+                | 'none'
+                | readonly {
+                    readonly kind: string;
+                    readonly in?: readonly string[];
+                    readonly within?: string;
+                  }[];
+              readonly price?: {
+                readonly atMost?: number;
+                readonly over?: number;
+              };
+            };
+            readonly cause?: readonly string[];
+            readonly subjects?: readonly {
+              readonly type: string;
+              readonly id: string;
+            }[];
+            readonly uses?: readonly {
+              readonly type: string;
+              readonly in?: readonly string[];
+            }[];
+            readonly actors?: readonly string[];
+            readonly checks?: readonly (
+              | {
+                  readonly arg: string;
+                  readonly op: 'eq';
+                  readonly value: string | number | boolean;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'in';
+                  readonly value: readonly (string | number | boolean)[];
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'matches';
+                  readonly value: string;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'first-words';
+                  readonly value: string;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'left-out';
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'lt';
+                  readonly value: number;
+                }
+              | {
+                  readonly arg: string;
+                  readonly op: 'gt';
+                  readonly value: number;
+                }
+            )[];
+            readonly except?: readonly {
+              readonly effects?: readonly string[];
+              readonly impact?: {
+                readonly changesData?: boolean;
+                readonly undoable?: boolean;
+                readonly widensAccess?: boolean;
+                readonly destinations?:
+                  | 'none'
+                  | readonly {
+                      readonly kind: string;
+                      readonly in?: readonly string[];
+                      readonly within?: string;
+                    }[];
+                readonly price?: {
+                  readonly atMost?: number;
+                  readonly over?: number;
+                };
+              };
+              readonly cause?: readonly string[];
+              readonly subjects?: readonly {
+                readonly type: string;
+                readonly id: string;
+              }[];
+              readonly uses?: readonly {
+                readonly type: string;
+                readonly in?: readonly string[];
+              }[];
+              readonly actors?: readonly string[];
+              readonly checks?: readonly (
+                | {
+                    readonly arg: string;
+                    readonly op: 'eq';
+                    readonly value: string | number | boolean;
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'in';
+                    readonly value: readonly (string | number | boolean)[];
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'matches';
+                    readonly value: string;
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'first-words';
+                    readonly value: string;
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'left-out';
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'lt';
+                    readonly value: number;
+                  }
+                | {
+                    readonly arg: string;
+                    readonly op: 'gt';
+                    readonly value: number;
+                  }
+              )[];
+            }[];
+
+            // field: time
+            readonly expiresAtMs?: number;
+            readonly condition?: string;
+            readonly note?: string;
+          };
         }[];
       };
       readonly refusal: never;
@@ -4641,6 +4711,7 @@ declare module '@heynixie/contract' {
           readonly words: string;
           readonly condition?: {
             readonly note: string;
+            readonly noteBy: 'you' | 'nixie';
             readonly words: string;
             readonly cel: string;
           };
@@ -4650,6 +4721,34 @@ declare module '@heynixie/contract' {
       readonly refusal: {
         readonly code: 'invalid_condition' | 'expires_past' | 'expires_beyond_max' | 'zone_unknown';
         readonly message: string;
+      };
+    };
+
+    // Returns the times that a card offers when you put it off.
+    // effects: rules.read-later-times
+    readonly 'rules.read-later-times': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly afterMinutes: number;
+        readonly eveningAt: string;
+        readonly morningAt: string;
+      };
+      readonly refusal: never;
+    };
+
+    // Takes back the rules that one approved card wrote, and returns the rules it changed. A rule that was changed since, so that taking it back is not safe, stays, and is returned as left.
+    // effects: rules.take-back-grant
+    readonly 'rules.take-back-grant': {
+      readonly input: {
+        // field: id of kernel.action
+        readonly grantActionID: string;
+      };
+      readonly output: {
+        readonly takenBack: readonly string[];
+        readonly left: readonly string[];
+      };
+      readonly refusal: {
+        readonly code: 'missing';
       };
     };
 
@@ -4790,6 +4889,8 @@ declare module '@heynixie/contract' {
                   }
               )[];
             }[];
+
+            // field: time
             readonly expiresAtMs?: number;
             readonly condition?: string;
             readonly note?: string;
@@ -4847,6 +4948,15 @@ declare module '@heynixie/contract' {
             readonly version: number;
             readonly isDraft: boolean;
           }[];
+          readonly words: {
+            readonly words: string;
+            readonly condition?: {
+              readonly note: string;
+              readonly noteBy: 'you' | 'nixie';
+              readonly words: string;
+              readonly cel: string;
+            };
+          };
         };
         readonly issues: readonly string[];
       };
@@ -5187,7 +5297,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Creates a task that works on its own from your brief, and returns its taskID. Its report reaches you as a message after this turn. Use it for work that needs its own context or can run in the background, such as research, and for work that repeats, such as a weekly summary. When an open task may already cover the work, check tasks_list and send the work to it with tasks_message. When the result lists rule changes, the task would ask {{ owner.name }} at each run, so call rules_grant with the taskID to offer the rules on one card. To change when an open task starts, create it again with the same name and brief and a new when; nothing else about it changes.
+    // Creates a task that works on its own from your brief, and returns its taskID. Its report reaches you as a message after this turn. Use it for work that needs its own context or can run in the background, such as research, and for work that repeats, such as a weekly summary. When an open task may already cover the work, check tasks_list and send the work to it with tasks_message. When the result lists rule changes, nixie shows {{ owner.name }} one card for all of them, so don't ask for them yourself. To change when an open task starts, create it again with the same name and brief and a new when; nothing else about it changes.
     // effects: tasks.create
     readonly 'tasks.create': {
       readonly input: {
@@ -5223,6 +5333,7 @@ declare module '@heynixie/contract' {
           readonly changes: readonly string[];
           readonly mayStillAsk: readonly string[];
           readonly refused: readonly string[];
+          readonly elsewhere: string;
         } | null;
       };
       readonly refusal:

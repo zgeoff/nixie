@@ -1,15 +1,17 @@
 import {
+  COMPACTION_PROMPT,
   agent,
   createModelWords,
   formatClockText,
   makeFenceSource,
   renderOutsideText,
+  toSentenceStart,
 } from '@heynixie/agent';
-import type { AgentService, AgentSurface } from '@heynixie/agent';
+import type { AgentService, AgentSurface, SummaryTarget } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID, createConversation } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import type { FilesService } from '@heynixie/files';
-import { DEFAULT_OWNER_NAME, instructions } from '@heynixie/instructions';
+import { DEFAULT_OWNER_NAME, collectFeatureNames, instructions } from '@heynixie/instructions';
 import type { Actor, Feature, Log, SubjectRef, WiredRead, WiredTx } from '@heynixie/kernel';
 import { memory } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
@@ -40,9 +42,10 @@ import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
 import { pickTaskTools } from '../tasks/pick-task-tools.ts';
 import { ABILITIES } from './abilities.ts';
 import { buildHostReads } from './build-host-reads.ts';
-import { collectFeatureNames } from './collect-feature-names.ts';
 import { IDLE_WAKE_SENTENCE, SCRIPT_EXAMPLE, STARTS_LOADED } from './constants.ts';
 import type { NixieExecute } from './list-nixie-surfaces.ts';
+import { logPromptsWithoutSafety } from './log-prompts-without-safety.ts';
+import { logUnusedPrompts } from './log-unused-prompts.ts';
 import { makeContextReader } from './make-context-reader.ts';
 import { makeThreadNames } from './make-thread-names.ts';
 import { SESSION_PARTS } from './session-parts.ts';
@@ -66,7 +69,7 @@ export interface NixieReach {
 export interface NixieAssistantNeeds {
   readonly files: FilesService;
   readonly secretsService: Pick<SecretsService, 'scrubText' | 'scanText'>;
-  readonly ruling: Pick<ReturnType<typeof createRules>, 'readGrantProposal' | 'takeBackGrant'>;
+  readonly ruling: Pick<ReturnType<typeof createRules>, 'offerGrant' | 'takeBackGrant'>;
   readonly modelChoice: ReturnType<typeof createModels<ProviderProfile>>;
 
   // The name of the device that a session signed in on, or null for a session nixie does not know.
@@ -122,7 +125,31 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const readZone = threading.readZone;
   const words = createModelWords({ readZone, files: needs.files.readThreadFile });
-  const instructing = instructions(SESSION_PARTS);
+
+  const instructing = instructions({
+    ...SESSION_PARTS,
+    isOwner,
+    onSafetyMissing: (prompts) => {
+      logPromptsWithoutSafety(needs.log, prompts);
+    },
+    onUnused: (prompts) => {
+      logUnusedPrompts(needs.log, prompts);
+    },
+    prompts: { compaction: COMPACTION_PROMPT },
+  });
+
+  const renderCompaction = (
+    _wired: WiredRead,
+    _threadID: string,
+    summary: SummaryTarget,
+  ): Promise<string> =>
+    Promise.resolve(
+      instructing.render('compaction', {
+        'owner.name': ownerName,
+        'owner.nameAtSentenceStart': toSentenceStart(ownerName),
+        'summary.words': String(summary.words),
+      }),
+    );
 
   const skilling = skills({
     isOwner,
@@ -143,6 +170,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
       return Promise.resolve(whole);
     },
+    renderCompaction,
     ownerName,
     readZone,
     ...carrying,
@@ -224,6 +252,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
           hasPersona: task.context.persona,
         }),
       ),
+    renderCompaction,
     listContextOperations,
     time: TIME_OPERATIONS,
     ownerName,
@@ -231,8 +260,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     prices: needs.modelChoice,
     wakeLimit: WAKE_LIMIT,
     rules: {
-      readProposal: (wired, task, grant) =>
-        needs.ruling.readGrantProposal(wired, task, { ...grant, actorID: actors.assistant.id }),
+      offer: (wired, task, grant, cause) =>
+        needs.ruling.offerGrant(wired, task, { ...grant, actorID: actors.assistant.id }, cause),
       takeBack: needs.ruling.takeBackGrant,
     },
     ...(readCarriedTask === undefined
@@ -286,6 +315,12 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     readTaskGrant: tasked.readTaskGrant,
     threads: threading,
     agent: running,
+
+    // What each start logs about the prompts.
+    instructions: {
+      readPromptsWithoutSafety: instructing.readPromptsWithoutSafety,
+      readUnusedPrompts: instructing.readUnusedPrompts,
+    },
 
     // Gives the assistant the reads of the host that started, and opens the conversation's thread when
     // nothing has yet. No tool that a skill covers runs before this.

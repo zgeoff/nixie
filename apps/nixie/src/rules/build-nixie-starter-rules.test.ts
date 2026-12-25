@@ -51,6 +51,13 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         },
       };
     },
+    readRuleBodies: async () => {
+      const listed = await nixie.you.act('rules.list', {});
+
+      invariant(listed.kind === 'done', `the rules list ended ${listed.kind}`);
+
+      return listed.value.map((rule) => rule.body);
+    },
     retireRule: async (name: string) => {
       const listed = await nixie.you.act('rules.list', {});
 
@@ -583,7 +590,7 @@ test('it lets the assistant list its mandates and standing rules in a new nixie 
   });
 });
 
-test('it asks you before the assistant writes a task the rules it needs, under your rule that allows it', async () => {
+test('it gives a task the rules it needs at once under your rule that names it, and opens no card', async () => {
   const ctx = await setupTest();
 
   const rule = await ctx.writeRule({
@@ -594,6 +601,29 @@ test('it asks you before the assistant writes a task the rules it needs, under y
 
   invariant(rule.kind === 'done', `the rule write ended ${rule.kind}`);
 
+  await ctx.createTask({
+    name: 'Tidy the garden notes',
+    brief: 'Forget the notes on old plantings.',
+    ongoing: true,
+    actions: ['notebook_forget'],
+  });
+
+  await waitFor(async () => {
+    const bodies = await ctx.readRuleBodies();
+
+    expect(bodies).toContainEqual(
+      expect.objectContaining({ ruling: 'allow', effects: ['notebook.forget'] }),
+    );
+  });
+
+  const questions = await ctx.readQuestions('open');
+
+  expect(questions).toMatchObject({ kind: 'done', value: [] });
+});
+
+test('it asks you once by itself for the rules that a task needs', async () => {
+  const ctx = await setupTest();
+
   const created = await ctx.createTask({
     name: 'Tidy the garden notes',
     brief: 'Forget the notes on old plantings.',
@@ -601,19 +631,22 @@ test('it asks you before the assistant writes a task the rules it needs, under y
     actions: ['notebook_forget'],
   });
 
-  const granted = await ctx.actAsAssistant('rules.grant', {
-    subject: { type: 'tasks.task', id: created.taskID },
+  const questions = await waitFor(async () => {
+    const open = await ctx.readQuestions('open');
+
+    invariant(open.kind === 'done' && open.value.length > 0, 'no card is open yet');
+
+    return open.value;
   });
 
-  const questions = await ctx.readQuestions('open');
-
-  expect({ rules: created.rules, granted: granted.kind, questions }).toStrictEqual({
-    rules: { changes: [expect.stringContaining('notebook.forget')], mayStillAsk: [], refused: [] },
-    granted: 'asked',
-    questions: expect.objectContaining({
-      kind: 'done',
-      value: [expect.objectContaining({ operation: 'rules.grant' })],
-    }),
+  expect({ rules: created.rules, questions }).toStrictEqual({
+    rules: {
+      changes: [expect.stringContaining('notebook.forget')],
+      mayStillAsk: [],
+      refused: [],
+      elsewhere: expect.stringContaining('a place outside nixie'),
+    },
+    questions: [expect.objectContaining({ operation: 'rules.grant', actorID: 'system/rules' })],
   });
 });
 
@@ -870,7 +903,7 @@ test.each<RulingRow>([
     actionID: expect.any(String),
     value: {
       current: ruling,
-      draft: ruling,
+      draft: { ...ruling, words: { words: '**Deny** `nothing.matches`.' } },
       issues: [
         'it names nothing.matches, which no installed feature has, so that name matches no action until a feature that has it is installed',
       ],
@@ -907,7 +940,7 @@ test.each(['notebook.read', 'memory.recall'])(
       actionID: expect.any(String),
       value: {
         current: ruling,
-        draft: ruling,
+        draft: { ...ruling, words: { words: '**Deny** `nothing.matches`.' } },
         issues: [
           'it names nothing.matches, which no installed feature has, so that name matches no action until a feature that has it is installed',
         ],

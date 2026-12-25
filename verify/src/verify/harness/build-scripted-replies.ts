@@ -5,6 +5,7 @@ import { buildCodeReplies } from './build-code-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
+import { buildPromptReplies } from './build-prompt-replies.ts';
 import { buildReminderReplies } from './build-reminder-replies.ts';
 import { buildSkillReplies } from './build-skill-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
@@ -23,7 +24,15 @@ export function buildScriptedReplies(
   const ruleCondition =
     reply.ruleCondition === undefined ? [] : buildMandateReplies(reply.ruleCondition);
 
+  const ruleWrite =
+    reply.ruleWrite === undefined
+      ? []
+      : [{ toolUse: { name: 'rules_change', input: { kind: 'write', body: reply.ruleWrite } } }];
+
   const notebook = buildNotebookReplies(reply, forConversation);
+
+  const promptAppend =
+    reply.promptAppend === undefined ? [] : buildPromptReplies(reply.promptAppend);
 
   const backup =
     reply.backup === true
@@ -36,7 +45,9 @@ export function buildScriptedReplies(
     ...memory,
     ...buildReminderReplies(reply, clock),
     ...ruleCondition,
+    ...ruleWrite,
     ...notebook,
+    ...promptAppend,
     ...buildSkillReplies(reply),
     ...backup,
     ...codeRun,

@@ -1,26 +1,25 @@
-import type { Operation, ReadTx, SubjectRef, WiredReadPort, WriteTx } from '@heynixie/kernel';
+import type { ApplyTx, Operation, ReadTx, SubjectRef, WiredReadPort } from '@heynixie/kernel';
 import { done, refuse } from '@heynixie/kernel';
 import type { z } from 'zod';
-import type { GrantChange, GrantChanges } from '../propose/collect-grant-changes.ts';
+import { isSiteKind } from '../match/is-site-kind.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
-import type { WrittenRule } from '../types.ts';
+import { collectGrantFields } from './collect-grant-fields.ts';
 import {
   TASK_RULE_WRITTEN_KIND,
   grantInputSchema,
   grantOutputSchema,
   grantRefusalSchema,
 } from './constants.ts';
+import type { GrantOffers } from './create-grant-offers.ts';
+import type { Grants } from './create-grants.ts';
 import { renderGrantChange } from './render-grant-change.ts';
-import type { Grant, GrantWiring } from './types.ts';
+import { toOfferSubject } from './to-offer-subject.ts';
+import { toPlaceEntry } from './to-place-entry.ts';
+import type { Grant, GrantWiring, ReadGrantChanges } from './types.ts';
 
-export interface GrantRulesDeps {
+export interface GrantRulesDeps
+  extends Pick<Grants, 'readChanges' | 'writeChange'>, Pick<GrantOffers, 'writeOffersClosed'> {
   readonly readGrant: GrantWiring['read'];
-  readonly readChanges: (
-    tx: ReadTx<RulesScope>,
-    subject: SubjectRef,
-    grant: Grant,
-  ) => Promise<GrantChanges>;
-  readonly writeChange: (tx: WriteTx<RulesScope>, change: GrantChange) => Promise<WrittenRule>;
   readonly readZone: WiredReadPort<[], string>;
 }
 
@@ -34,11 +33,16 @@ const MISSING: GrantRulesRefusal = {
     'Nothing that is still open and can have rules of its own has that ID, so no rule changed.',
 };
 
-const NO_CHANGES: GrantChanges = { changes: [], mayStillAsk: [], refused: [] };
+const NO_CHANGES: ReadGrantChanges = {
+  changes: [],
+  mayStillAsk: [],
+  refused: [],
+  refusedPlaces: [],
+};
 
 // One card with every rule change that lets a subject's runs go without asking. A yes writes all or
-// none. The card's basis holds the version of each rule it changes, so a yes to a card that a changed
-// rule left behind writes nothing.
+// none. The card's basis holds what the yes would write, and each tool, place and setting of the grant.
+// So a yes to a card that a change left behind writes nothing, even where its words stayed the same.
 export function buildGrantRules(
   deps: GrantRulesDeps,
 ): Operation<RulesScope, GrantRulesInput, z.output<typeof grantOutputSchema>, GrantRulesRefusal> {
@@ -60,8 +64,7 @@ export function buildGrantRules(
 
   return {
     description:
-      "Offers {{ owner.name }} one card with the rules that let work you set up run without asking at each run, and returns the IDs of the rules once they are approved. Use it when you set up work and the result lists rule changes. It works only for work that runs more than once and was given its tools by name. A yes writes every rule and a no writes none. The rules cover only that work and end with it, and a rule of {{ owner.name }}'s that denies an action still denies it.",
-    toolName: 'rules_grant',
+      'Writes the rules that let work which was set up run without asking, all of them or none. They cover only that work and end with it, and a rule that denies an action still denies it.',
     input: grantInputSchema,
     content: [],
     output: grantOutputSchema,
@@ -94,28 +97,40 @@ export function buildGrantRules(
 
       const zone = await deps.readZone(tx.wired);
 
+      const grant = plan.grant;
       const changes = plan.proposed.changes;
-      const mayStillAsk = plan.proposed.mayStillAsk;
-      const refused = plan.proposed.refused;
+
+      const listed = [
+        { label: 'May still ask', value: plan.proposed.mayStillAsk },
+        { label: 'Your rules still deny', value: plan.proposed.refused },
+        { label: 'Places your rules deny', value: plan.proposed.refusedPlaces },
+      ].filter((field) => field.value.length > 0);
 
       return {
-        sentence: `Let ${plan.grant.name} run without asking`,
+        sentence:
+          grant.had === null
+            ? `Let ${grant.name} run without asking`
+            : `Let ${grant.name} do more without asking`,
         fields: [
-          { label: 'Tools', value: plan.grant.operations.join(', ') },
+          ...collectGrantFields(grant),
           ...changes.map((change, index) => ({
             label: `Change ${String(index + 1)}`,
             value: renderGrantChange(change, { subject: input.subject, zone }, 'plain'),
           })),
-          ...(mayStillAsk.length === 0
-            ? []
-            : [{ label: 'May still ask', value: mayStillAsk.join(', ') }]),
-          ...(refused.length === 0
-            ? []
-            : [{ label: 'Your rules still deny', value: refused.join(', ') }]),
+          { label: 'Asks you first', value: renderAsksFirst(grant.places) },
+          ...listed.map((field) => ({ label: field.label, value: field.value.join(', ') })),
         ],
-        basis: JSON.stringify(
-          changes.map((change) => [change.rule?.item.id ?? null, change.rule?.version ?? null]),
-        ),
+        basis: JSON.stringify({
+          operations: grant.operations,
+          places: grant.places,
+          settings: grant.settings,
+          had: grant.had,
+          changes: changes.map((change) => [
+            change.rule?.item.id ?? null,
+            change.rule?.version ?? null,
+            change.body,
+          ]),
+        }),
       };
     },
     apply: async (tx, input) => {
@@ -127,26 +142,9 @@ export function buildGrantRules(
         return refuse(refusal ?? MISSING);
       }
 
-      const rules = [];
+      const rules = await writeChanges(deps, tx, input.subject, plan.proposed);
 
-      for (const change of plan.proposed.changes) {
-        const written = await deps.writeChange(tx, change);
-
-        await tx.append({
-          kind: TASK_RULE_WRITTEN_KIND,
-          subject: { type: 'rules.rule', id: written.item.id },
-          clear: {
-            taskType: input.subject.type,
-            taskID: input.subject.id,
-            change: change.rule === null ? 'added' : 'excepted',
-            version: written.version,
-          },
-        });
-
-        rules.push(written.shortID);
-      }
-
-      await tx.withdrawQuestions(toOfferSubject(input.subject));
+      await deps.writeOffersClosed(tx, input.subject);
 
       return done({ rules });
     },
@@ -155,7 +153,7 @@ export function buildGrantRules(
 
 interface GrantPlan {
   readonly grant: Grant;
-  readonly proposed: GrantChanges;
+  readonly proposed: ReadGrantChanges;
 }
 
 const RUNS_ONCE: GrantRulesRefusal = {
@@ -191,8 +189,51 @@ function findRefusal(plan: GrantPlan | null): GrantRulesRefusal | null {
       };
 }
 
-// What the offers for one subject share, so writing the rules of one closes the others. A feature
-// closes cards by subjects of its own alone, so the ID holds the other subject whole.
-function toOfferSubject(subject: SubjectRef) {
-  return { type: 'rules.rule', id: `${subject.type}/${subject.id}` } as const;
+// A rule for a person says nothing of the sites that a mail passes, so the card says so.
+function renderAsksFirst(places: readonly string[]): string {
+  if (places.length === 0) {
+    return 'Before it reaches any place outside nixie';
+  }
+
+  const words = "Before it reaches any place outside nixie that isn't listed here";
+
+  // an allow leaves payment frames out, so one among the places opens no other site
+  const isHeld = places
+    .map((place) => toPlaceEntry(place).kind)
+    .every((kind) => kind === 'payment-frame' || isSiteKind(kind));
+
+  return isHeld
+    ? words
+    : `${words}. To reach a listed address or room, it may contact any site on the way without asking.`;
+}
+
+async function writeChanges(
+  deps: Pick<GrantRulesDeps, 'writeChange'>,
+  tx: ApplyTx<RulesScope, never>,
+  subject: SubjectRef,
+  proposed: ReadGrantChanges,
+): Promise<string[]> {
+  const rules = [];
+
+  for (const change of proposed.changes) {
+    const written = await deps.writeChange(tx, change);
+
+    await tx.append({
+      kind: TASK_RULE_WRITTEN_KIND,
+      subject: { type: 'rules.rule', id: written.item.id },
+      clear: {
+        taskType: subject.type,
+        taskID: subject.id,
+        actionID: tx.action.id,
+        change: change.rule === null ? 'added' : 'excepted',
+        version: written.version,
+        blocks: change.blocks,
+        leavesSome: false,
+      },
+    });
+
+    rules.push(written.shortID);
+  }
+
+  return rules;
 }

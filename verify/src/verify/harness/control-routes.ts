@@ -25,6 +25,18 @@ const startedTaskSchema = z.strictObject({
 
   // what starts the task each time, such as a schedule; absent, the task starts now
   when: toolInputSchema.optional(),
+
+  // a task that stays open after its report, and the only tools it may use
+  ongoing: z.boolean().optional(),
+  actions: z.array(z.string().min(1)).min(1).optional(),
+});
+
+const effectsSchema = z.array(z.string().min(1)).min(1);
+
+const writtenRuleSchema = z.strictObject({
+  name: z.string().min(1),
+  ruling: z.enum(['allow', 'ask', 'deny']),
+  effects: effectsSchema,
 });
 
 const writtenNotesSchema = z.strictObject({
@@ -57,6 +69,14 @@ const modelSchema = z.enum(['real', 'scripted']);
 // The routes of the program that runs nixie for a check, on this machine or in a preview. The verify
 // CLI sends each one a POST. Each side parses the other's JSON against the one schema here.
 const codeFileSchema = z.strictObject({ path: z.string(), file: z.string() });
+
+// part is left out for the persona
+const promptAppendSchema = z.strictObject({
+  prompt: z.string().min(1),
+  part: z.string().min(1).optional(),
+  text: z.string().min(1),
+  reason: z.string().min(1),
+});
 
 const reminderTimeSchema = z.strictObject({
   // one time, that many minutes after the call on nixie's clock
@@ -151,6 +171,9 @@ export const controlRoutes = {
         .strictObject({ title: z.string().min(1), cel: z.string().min(1), note: z.string().min(1) })
         .optional(),
 
+      // a lasting rule that the model proposes with the rule tool before its reply
+      ruleWrite: writtenRuleSchema.optional(),
+
       // a task the model creates with the task tool before its reply, and the task's first reply
       task: startedTaskSchema.optional(),
 
@@ -199,6 +222,9 @@ export const controlRoutes = {
       // the ID of a note that the model retires, or asks to forget, before its reply
       retireNote: z.string().min(1).optional(),
       forgetNote: z.string().min(1).optional(),
+
+      // words that the model proposes to add to the end of one part of a prompt before its reply
+      promptAppend: promptAppendSchema.optional(),
     }),
     output: z.strictObject({ replies: z.int().positive() }),
   },

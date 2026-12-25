@@ -92,6 +92,10 @@ interface WebModule<Feature extends string> {
 
   // The zone nixie is set to. One module at most. With none, a page uses the browser's.
   readZone?: (read: ReadAct) => Promise<string>;
+
+  // The times that a card offers when you put it off. One module at most: rules, in the standard app.
+  // Until it answers, or with none, a card offers an hour, 18:00 and 08:00.
+  readLaterTimes?: (read: ReadAct) => Promise<LaterSettings>;
 }
 
 // Two more fields of a module, for what it adds to pages it doesn't own.
