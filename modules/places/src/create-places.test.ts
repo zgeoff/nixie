@@ -261,17 +261,45 @@ test.each<[string, (ctx: Awaited<ReturnType<typeof startPlacesHost>>) => Promise
     'to know it',
     (ctx) => ctx.assistant.act('places.propose-contact', { place: 'Sam@orchard.example' }),
   ],
-])('it closes the card that asks %s once you forget the place', async (_title, propose) => {
+])(
+  'it closes and erases the card that asks %s once you forget the place',
+  async (_title, propose) => {
+    const ctx = await startPlacesHost();
+    const placeID = await ctx.mark('sam@orchard.example');
+
+    await propose(ctx);
+
+    const traces = await ctx.readTraces('orchard.example', () =>
+      ctx.you.act('kernel.forget', { subject: { type: 'places.place', id: placeID } }),
+    );
+
+    const open = await ctx.you.act('kernel.questions', { state: 'open' });
+
+    // the kernel keeps the input of an action that only opened what you forget
+    expect({ open, traces: traces.after }).toMatchObject({
+      open: { kind: 'done', value: [] },
+      traces: ['log: kernel.action-started'],
+    });
+  },
+);
+
+test('it keeps a card of several places when you block one of them', async () => {
   const ctx = await startPlacesHost();
-  const placeID = await ctx.mark('sam@orchard.example');
 
-  await propose(ctx);
+  await ctx.mark('shop.example');
 
-  await ctx.you.act('kernel.forget', { subject: { type: 'places.place', id: placeID } });
+  await ctx.assistant.act('places.propose', {
+    places: [
+      { place: 'shop.example', level: 'known', why: 'You order here.' },
+      { place: 'news.example', level: 'known', why: 'You read it.' },
+    ],
+  });
 
-  const open = await ctx.you.act('kernel.questions', { state: 'open' });
+  await ctx.block('shop.example');
 
-  expect(open).toMatchObject({ kind: 'done', value: [] });
+  const card = await ctx.readCard();
+
+  expect(card.drawn.fields.map((field) => field.label)).toStrictEqual(['Places', 'Lifts a block']);
 });
 
 test.each(['known', 'blocked'])(

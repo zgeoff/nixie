@@ -7,10 +7,10 @@ import { writeEntry } from '../state/write-entry.ts';
 import { writeLevel } from '../state/write-level.ts';
 import type { PlacesOptions, PlacesScope } from '../types.ts';
 import { describePlaceRefusal } from './describe-place-refusal.ts';
+import { openHeldEntries } from './open-held-entries.ts';
 import { placeFields } from './place-fields.ts';
 import { placeRefusal } from './place-refusal.ts';
 import type { PlaceRefusal } from './place-refusal.ts';
-import { readEntryImpact } from './read-entry-impact.ts';
 import { readWantedPlace } from './read-wanted-place.ts';
 import type { ReadPlace, WantedPlace } from './read-wanted-place.ts';
 import { renderProposal } from './render-proposal.ts';
@@ -107,13 +107,13 @@ export function buildProposePlaces(
 
       return read.kind === 'refused' ? read : undefined;
     },
-    impact: (input, tx) =>
-      readEntryImpact(
-        tx,
-        WIDENS_PLACES,
-        input.places.map((asked) => asked.place),
-      ),
+    impact: () => WIDENS_PLACES,
     describe: async (input, tx) => {
+      await openHeldEntries(
+        tx,
+        input.places.map((asked) => asked.place),
+      );
+
       const read = await readProposal(tx, input);
 
       const places = read.kind === 'read' ? read.places : [];
