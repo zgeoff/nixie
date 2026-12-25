@@ -439,7 +439,8 @@ sends are built too. The steps left, after [places](places.md):
 6. The page, and the trigger's `formatMatch` once threads takes it.
 
 v1's own parser of raw mail comes along as it is, because it reads hostile bytes and its tests are
-thorough.
+thorough. The code that builds a raw mail and its header words is in `libs/mail-text` (NEW), which
+[Google](google.md) shares.
 
 Port these v1 tests to prove it:
 

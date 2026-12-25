@@ -495,7 +495,9 @@ waits for the known list of [places](places.md), and for the links and the HTML 
 3. **Calendar**, then **Drive**.
 
 The requests to Google live in the package, under `wire/`, as those of the MCP feature do. The
-package has no adapter, because there is no second Google.
+package has no adapter, because there is no second Google. A raw mail and its header words come from
+`libs/mail-text`, which [mail](mail.md) shares, and the form of an address from `libs/place-form`,
+which [places](places.md) shares.
 
 These v1 tests move over with their cases, and with `fake-gmail`, `fake-calendar`, `fake-drive` and
 `start-fake-google-site.ts`:

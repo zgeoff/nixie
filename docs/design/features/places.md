@@ -422,8 +422,11 @@ the three to be built adds the rule, and each later one adds its effects to it.
 Rules has the lists, the card offers and the tap levels built, with tests. The first step of
 [rules](rules.md) makes addresses match in any capitals. Places has two steps:
 
-1. `parsePlace`, the table, the seven operations and the four ports, with the wiring, the grants,
-   the two base rules and the host commands.
+1. The library `libs/place-form` (NEW), which reads a host, an address and a phone number into the
+   one form that nixie compares. [Mail](mail.md), [Google](google.md) and [texts](texts.md) use it
+   too, so a send reads an address the way a block does. Then `parsePlace`, the table, the seven
+   operations and the four ports, with the wiring, the grants, the two base rules and the host
+   commands.
 2. The page, and a change in the web client: a card's field that edits a list shows a tick beside
    each item. Today the client can't edit a list on a card.
 
