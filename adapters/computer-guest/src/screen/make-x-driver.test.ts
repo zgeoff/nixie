@@ -53,7 +53,7 @@ test('it reads the visible windows with their frames from bottom to top and the 
 test('it reads the picture the screenshot tool wrote', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'x-driver-'));
 
-  const shotPath = join(folder, 'shot.png');
+  const shotPath = join(folder, 'shot.jpg');
 
   await writeFile(shotPath, 'picture');
 
@@ -72,7 +72,7 @@ test('it reads the picture the screenshot tool wrote', async () => {
 
   const text = new TextDecoder().decode(bytes);
 
-  expect([text, ran]).toStrictEqual(['picture', [`scrot -o -z ${shotPath}`]]);
+  expect([text, ran]).toStrictEqual(['picture', [`scrot -o -z -q 80 ${shotPath}`]]);
 });
 
 test('it clicks through xdotool', async () => {

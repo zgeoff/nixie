@@ -1,5 +1,6 @@
 import type { Page } from 'playwright-core';
 import { DISPLAY_HEIGHT, DISPLAY_WIDTH } from '../desktop/constants.ts';
+import { PICTURE_QUALITY } from '../page/take-picture.ts';
 import { buildKeyNames } from '../screen/build-key-names.ts';
 import type { DesktopDriver } from '../screen/types.ts';
 
@@ -40,7 +41,7 @@ export function makeStubDriver(listPages: () => readonly Page[]): DesktopDriver 
 
       return `${title} - Chromium`;
     },
-    capture: () => readPage().screenshot({ type: 'png' }),
+    capture: () => readPage().screenshot({ type: 'jpeg', quality: PICTURE_QUALITY }),
     click: (x, y, button) => readPage().mouse.click(x, y, { button }),
     scroll: async (x, y, steps) => {
       const page = readPage();

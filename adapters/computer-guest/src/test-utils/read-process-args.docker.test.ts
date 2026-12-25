@@ -1,4 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
+import { waitFor } from '@zgeoff/testing';
 import { readProcessArgs } from './read-process-args.ts';
 
 test('it returns the arguments of the process whose command line holds every text', async () => {
@@ -8,7 +9,7 @@ test('it returns the arguments of the process whose command line holds every tex
     child.kill();
   });
 
-  const args = await readProcessArgs(['sleep', '30.0123']);
+  const args = await waitFor(() => readProcessArgs(['sleep', '30.0123']));
 
   expect(args).toStrictEqual(['sleep', '30.0123']);
 });
@@ -24,7 +25,7 @@ test('it keeps an argument with spaces in it as one argument', async () => {
     process.kill(-child.pid, 'SIGTERM');
   });
 
-  const args = await readProcessArgs(['unused marker with spaces']);
+  const args = await waitFor(() => readProcessArgs(['unused marker with spaces']));
 
   expect(args).toStrictEqual(['sh', '-c', 'sleep 30; true', 'unused marker with spaces']);
 });

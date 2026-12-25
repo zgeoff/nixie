@@ -43,7 +43,8 @@ const ARM_FUNCTION = `({ submit, identity, expected }) => {
   return {
     end: () => {
       window.removeEventListener('click', listener, true);
-      return state.outcome;
+      // a browser sends no click to a control that went disabled under the press
+      return state.outcome === 'none' && submit.disabled ? 'blocked' : state.outcome;
     },
   };
 }`;

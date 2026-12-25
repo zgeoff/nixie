@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { mkdir, mkdtemp, readlink, rm, symlink } from 'node:fs/promises';
+import { mkdtemp, readlink, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { makeLeavingScan } from '../gate/make-leaving-scan.ts';
@@ -24,7 +24,7 @@ async function setupTest() {
       await browser.open('/');
 
       return {
-        home: browser.home,
+        profile: browser.profile,
         read: (script: string) => browser.state.tabs.get('t1')?.page.evaluate(script),
       };
     },
@@ -41,7 +41,7 @@ async function setupTest() {
       const proxy = await startTestProxy();
 
       const launched = await launchBrowser({
-        home: folder,
+        profile: folder,
         proxyPort: proxy.port,
         account: OWN_ACCOUNT,
         timeZone: 'Pacific/Auckland',
@@ -93,7 +93,7 @@ test("it passes one last feature switch that holds the driver's own list and nix
   const browser = await ctx.openHeadless();
 
   const args = await readProcessArgs([
-    `--user-data-dir=${join(browser.home, 'profile')}`,
+    `--user-data-dir=${browser.profile}`,
     '--remote-debugging-pipe',
   ]);
 
@@ -117,15 +117,12 @@ test("it passes one last feature switch that holds the driver's own list and nix
 test('it opens a page on a profile that another host locked', async () => {
   const ctx = await setupTest();
 
-  const profile = join(ctx.folder, 'profile');
-
-  await mkdir(profile, { recursive: true });
-  await symlink('otherhost-41', join(profile, 'SingletonLock'));
-  await symlink(join(ctx.folder, 'gone'), join(profile, 'SingletonSocket'));
+  await symlink('otherhost-41', join(ctx.folder, 'SingletonLock'));
+  await symlink(join(ctx.folder, 'gone'), join(ctx.folder, 'SingletonSocket'));
 
   const page = await ctx.openOnDisplay();
   const text = await page.textContent('body');
-  const lock = await readlink(join(profile, 'SingletonLock'));
+  const lock = await readlink(join(ctx.folder, 'SingletonLock'));
 
   expect(text).toBe('ready');
   expect(lock).not.toBe('otherhost-41');

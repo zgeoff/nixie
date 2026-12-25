@@ -5,6 +5,9 @@ import { trackHoldPages } from './track-hold-pages.ts';
 import type { BrowserState } from './types.ts';
 
 export interface BrowserKeeperOptions {
+  // the number of the first tab, past every one that nixie knows
+  readonly firstTab: number;
+
   // starts a browser, and is told how to see whether a tab of it holds a value that nixie typed
   readonly launch: (hasTypedValue: () => boolean) => Promise<LaunchedBrowser>;
   readonly originLog: OriginLog;
@@ -26,7 +29,7 @@ export function makeBrowserKeeper(options: BrowserKeeperOptions): BrowserKeeper 
     opening: null,
   };
 
-  const progress = { lastTab: 0, isStopped: false };
+  const progress = { lastTab: options.firstTab - 1, isStopped: false };
 
   const launch = async (): Promise<BrowserState> => {
     const launched = await options.launch(() =>

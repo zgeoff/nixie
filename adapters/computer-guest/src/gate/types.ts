@@ -24,8 +24,17 @@ export interface GateOptions {
   readonly log: (line: string) => void;
 }
 
+export interface FormHold {
+  // whether it kept one in
+  readonly hasKept: () => boolean;
+  readonly release: () => void;
+}
+
 export interface RequestGate {
   // The refusal of the last page load of a frame, given once, or null when it was let go. The ID is
   // Chromium's own.
   readonly takeRefusal: (frameID: string) => GateRefusal | null;
+
+  // Keeps in each page load of a frame that sends a form, until the hold is released.
+  readonly holdForms: (frameID: string) => FormHold;
 }

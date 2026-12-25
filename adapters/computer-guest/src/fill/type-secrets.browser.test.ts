@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { waitFor } from '@zgeoff/testing';
 import { buildShopPages } from '../test-utils/build-shop-pages.ts';
 import { buildTestCard } from '../test-utils/build-test-card.ts';
+import { buildControlAsk } from '../test-utils/find-test-control.ts';
 import type { TestBrowserOptions } from '../test-utils/start-test-browser.ts';
 import { startTestFill } from '../test-utils/start-test-fill.ts';
 
@@ -95,6 +96,7 @@ test.each([
   ["document.querySelector('form').action = 'https://other.example/paid'", 'changed'],
   ["document.querySelector('[name=number]').autocomplete = 'off'", 'changed'],
   ["document.querySelector('[name=code]').remove()", 'changed'],
+  ["document.querySelector('button').remove()", 'changed'],
   ["document.querySelector('[name=number]').type = 'search'", 'changed'],
 ])('it types no card when the page runs %s while nixie opens it', async (script, kind) => {
   const ctx = await setupTest();
@@ -276,4 +278,67 @@ test('it asks nixie about each request while the page holds a typed value', asyn
 
   expect(asked).toStrictEqual(['/leak true']);
   expect(ctx.site.readLines()).toStrictEqual(['GET shop.example/leaky']);
+});
+
+test('it submits nothing when the control goes disabled as the press lands', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/checkout');
+
+  await ctx.runScript(
+    "document.querySelector('button').addEventListener('mouseup', (event) => { event.currentTarget.disabled = true; })",
+  );
+
+  const reply = await ctx.fill(page, { secrets: buildTestCard(), submit: 'Pay', keepsTotal: true });
+
+  expect(reply).toMatchObject({ stoppedAt: { kind: 'submit' }, hasFilled: true });
+  expect(ctx.site.readLines()).toStrictEqual(['GET shop.example/checkout']);
+});
+
+test('it lets a person press the control by hand after it cancelled a press', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/checkout');
+
+  await ctx.runScript(
+    "document.querySelector('button').addEventListener('mousedown', () => { document.querySelector('#total').textContent = 'Total €99.00'; }, { once: true })",
+  );
+
+  await ctx.fill(page, { secrets: buildTestCard(), submit: 'Pay', keepsTotal: true });
+  await ctx.state.tabs.get('t1')?.page.click('button');
+
+  await waitFor(() => {
+    expect(ctx.site.readLines().at(-1)).toBe('POST shop.example/paid');
+  });
+});
+
+test('it gives no picture and takes no act of a tab that holds a card, and still reads it', async () => {
+  const ctx = await setupTest({
+    pages: {
+      '/stays':
+        '<form onsubmit="return false"><input aria-label="Card number" autocomplete="cc-number"><button>Pay</button></form>',
+    },
+  });
+
+  const page = await ctx.open('/stays');
+
+  await ctx.fill(page, { secrets: { 'Card number': '4242 4242 4242 4242' }, submit: 'Pay' });
+
+  const pay = buildControlAsk(page, 'Pay');
+  const picture = { tab: pay.tab, page: pay.page, control: pay.control, expect: pay.expect };
+
+  const read = await ctx.answer({ kind: 'read', tab: 't1', withPicture: true });
+
+  const stopped = [
+    await ctx.answer({ kind: 'click', ...pay }),
+    await ctx.answer({ kind: 'picture-control', ...picture }),
+    await ctx.answer({ kind: 'scroll', tab: 't1', to: 'down', withPicture: false }),
+  ];
+
+  expect(stopped).toMatchObject([
+    { reason: 'card-held' },
+    { reason: 'card-held' },
+    { reason: 'card-held' },
+  ]);
+
+  expect(read).toMatchObject({ kind: 'page', page: { picture: null } });
+  expect(JSON.stringify(read)).not.toInclude('4242');
 });

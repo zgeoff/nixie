@@ -1,3 +1,6 @@
+import { FILES_FOLDER, PROFILE_FOLDER } from '@heynixie/computer-wire';
+import type { DiskFolders } from './types.ts';
+
 // The accounts, paths and numbers of the computer image. The Dockerfile creates the accounts with
 // these ids, and a test checks that the two agree.
 
@@ -23,6 +26,13 @@ export const TERMINAL_ACCOUNT: DesktopAccount = {
   uid: 1002,
   gid: 1002,
   home: '/home/computer',
+};
+
+// the folders of the disk, the last two of which nixie copies to a new version of the desktop
+export const DISK_FOLDERS: DiskFolders = {
+  home: TERMINAL_ACCOUNT.home,
+  profile: PROFILE_FOLDER,
+  files: FILES_FOLDER,
 };
 
 export const SCREEN_ACCOUNT: DesktopAccount = {
@@ -54,6 +64,7 @@ export const TERMINAL_LOG_PATH = `${TERMINAL_LOG_FOLDER}/terminal.log`;
 // the memory that the terminal's processes and every command share, so a heavy command ends itself
 // before it takes Chromium's memory
 export const TERMINAL_MEMORY_LIMIT_BYTES = 512 * 1024 * 1024;
+export const CGROUP_ROOT = '/sys/fs/cgroup';
 export const TERMINAL_CGROUP_NAME = 'nixie-terminal';
 
 // the program that Playwright starts in place of Chromium: it drops to the Chromium account first

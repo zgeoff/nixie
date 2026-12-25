@@ -70,7 +70,13 @@ test('it opens a page and numbers its controls and links', async () => {
     expect.objectContaining({ control: 'E2', role: 'textbox', name: 'Name', value: '' }),
     expect.objectContaining({ control: 'E3', role: 'button', name: 'Create account' }),
     expect.objectContaining({ control: 'E4', role: 'button', name: 'Elsewhere' }),
-    expect.objectContaining({ control: 'E5', role: 'button', name: 'Download', address: null }),
+    expect.objectContaining({
+      control: 'E5',
+      role: 'link',
+      name: 'Download',
+      address: `${ctx.shop}/report.txt`,
+      isPlainLink: true,
+    }),
     expect.objectContaining({ control: 'E6', role: 'button', point: null }),
   ]);
 });
@@ -192,7 +198,7 @@ test('it gives a picture only when it is asked for one', async () => {
   const reply = await ctx.answer({ kind: 'read', tab: 't1', withPicture: true });
 
   expect(readShownPage(reply).picture).toStrictEqual({
-    base64: expect.stringMatching(/^iVBORw0KGgo/u),
+    base64: expect.stringMatching(/^\/9j\//u),
     width: 1280,
     height: 800,
   });
@@ -422,7 +428,7 @@ test('it refuses a submit whose form posts to another origin', async () => {
 test('it says of a link with a handler, and of one in a form, that it is no plain link', async () => {
   const ctx = await setupTest({
     '/links':
-      '<a href="/a">Plain</a><a href="/b" onclick="go()">Handled</a><form><a href="/c">Inside</a></form><a href="/d" role="button">Button</a>',
+      '<a href="/a">Plain</a><a href="/b" onclick="go()">Handled</a><form><a href="/c">Inside</a></form><a href="/d" role="button">Button</a><a href="/e" download>Saved</a><a href="/f" download onclick="go()">Saved by script</a>',
   });
 
   const page = await ctx.open('/links');
@@ -432,6 +438,8 @@ test('it says of a link with a handler, and of one in a form, that it is no plai
     ['Handled', false],
     ['Inside', false],
     ['Button', false],
+    ['Saved', true],
+    ['Saved by script', false],
   ]);
 });
 
@@ -558,7 +566,7 @@ test('it takes the picture of one control as the size of its box', async () => {
 
   expect(reply).toStrictEqual({
     kind: 'picture',
-    picture: { base64: expect.any(String), width: 200, height: 50 },
+    picture: { base64: expect.stringMatching(/^iVBORw0KGgo/u), width: 200, height: 50 },
   });
 });
 
@@ -626,6 +634,53 @@ test('it reloads a tab and reads the page again', async () => {
   const reply = await ctx.answer({ kind: 'reload', tab: 't1', withPicture: false });
 
   expect(readShownPage(reply)).toMatchObject({ page: 2, title: 'Load 2' });
+});
+
+test('it sends no form again when it reloads the page that the form brought', async () => {
+  const ctx = await setupTest({
+    '/order': (request) =>
+      new Response(`<title>${request.method}</title><p>Order placed</p>`, {
+        headers: { 'Content-Type': 'text/html' },
+      }),
+    '/basket':
+      '<form method="post" action="/order#placed"><button name="sku" value="7">Buy</button></form>',
+  });
+
+  const page = await ctx.open('/basket');
+  const placed = await ctx.answer({ kind: 'click', ...buildControlAsk(page, 'Buy') });
+  const first = await ctx.answer({ kind: 'reload', tab: 't1', withPicture: false });
+  const second = await ctx.answer({ kind: 'reload', tab: 't1', withPicture: false });
+
+  expect([placed, first, second].map((reply) => readShownPage(reply).title)).toStrictEqual([
+    'POST',
+    'GET',
+    'GET',
+  ]);
+
+  expect(readShownPage(first).address).toBe(`${ctx.shop}/order#placed`);
+
+  expect(ctx.site.readLines()).toStrictEqual([
+    'GET shop.example/basket',
+    'POST shop.example/order',
+    'GET shop.example/order',
+    'GET shop.example/order',
+  ]);
+});
+
+test('it lets a page that it reloaded send a form afterwards', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open('/');
+
+  const reloaded = await ctx.answer({ kind: 'reload', tab: 't1', withPicture: false });
+
+  const reply = await ctx.answer({
+    kind: 'click',
+    ...buildControlAsk(readShownPage(reloaded), 'Create account'),
+  });
+
+  expect(reply.kind).toBe('page');
+  expect(ctx.site.readLines().filter((line) => line.startsWith('POST'))).toHaveLength(1);
 });
 
 test('it names the blocked reason when an open lands on a challenge page', async () => {

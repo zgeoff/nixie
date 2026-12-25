@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import {
   CHROME_ACCOUNT,
   CHROMIUM_LAUNCHER_PATH,
+  DISK_FOLDERS,
   SCREEN_ACCOUNT,
   TERMINAL_ACCOUNT,
 } from './constants.ts';
@@ -25,6 +26,20 @@ test.each([CHROME_ACCOUNT, TERMINAL_ACCOUNT, SCREEN_ACCOUNT])(
     expect(ctx.dockerfile).toInclude(`-d ${account.home} -s`);
   },
 );
+
+test('it makes the folders that nixie copies in the image, each for its own account', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.dockerfile).toInclude(`-m 0700 -o chrome -g chrome ${DISK_FOLDERS.profile}`);
+  expect(ctx.dockerfile).toInclude(`-m 0700 -o terminal -g terminal ${DISK_FOLDERS.files}`);
+});
+
+test('it keeps both folders right under the home that root holds', () => {
+  expect([dirname(DISK_FOLDERS.profile), dirname(DISK_FOLDERS.files)]).toStrictEqual([
+    DISK_FOLDERS.home,
+    DISK_FOLDERS.home,
+  ]);
+});
 
 test('it installs the launcher that drops Chromium to its own account', async () => {
   const ctx = await setupTest();

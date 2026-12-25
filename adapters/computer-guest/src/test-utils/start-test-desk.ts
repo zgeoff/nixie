@@ -31,7 +31,7 @@ export interface TestDesk {
 }
 
 // The whole desk over a headless browser, whose one window shows the newest page.
-export async function startTestDesk(pages: TestPages): Promise<TestDesk> {
+export async function startTestDesk(pages: TestPages, firstTab = 1): Promise<TestDesk> {
   const home = await mkdtemp(join(tmpdir(), 'test-desk-'));
 
   onTestFinished(() => rm(home, { recursive: true, force: true }));
@@ -48,13 +48,19 @@ export async function startTestDesk(pages: TestPages): Promise<TestDesk> {
 
   const desk = makeDesk({
     start: {
-      hello: { kind: 'hello', nixie: 'one', timeZone: 'Pacific/Auckland', locale: 'en-NZ' },
+      hello: {
+        kind: 'hello',
+        nixie: 'one',
+        timeZone: 'Pacific/Auckland',
+        locale: 'en-NZ',
+        firstTab,
+      },
       checkRequest: () => Promise.resolve(null),
       sendNews: () => {},
     },
     launch: async (hasTypedValue) => {
       const launched = await launchBrowser({
-        home,
+        profile: join(home, 'profile'),
         proxyPort: proxy.port,
         account: OWN_ACCOUNT,
         timeZone: 'Pacific/Auckland',

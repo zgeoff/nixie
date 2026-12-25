@@ -10,7 +10,7 @@ export const ELEMENT_SCRIPT = `
     const style = getComputedStyle(el);
     return style.display === 'none' || style.visibility === 'hidden' || el.hasAttribute('hidden');
   };
-  const isWebLink = (el) => el.tagName === 'A' && !el.hasAttribute('download') && /^https?:/i.test(el.href || '');
+  const isWebLink = (el) => el.tagName === 'A' && /^https?:/i.test(el.href || '');
   const kindOf = (el) => (el.tagName === 'INPUT' ? el.type || 'text' : '').toLowerCase();
   const formOf = (el) => el.form || el.closest('form');
   const nameOf = (el) => {

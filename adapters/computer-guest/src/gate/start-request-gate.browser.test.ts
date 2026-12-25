@@ -18,15 +18,15 @@ interface SetupOptions extends Partial<GateOptions> {
 }
 
 async function setupTest(options: SetupOptions) {
-  const home = await mkdtemp(join(tmpdir(), 'request-gate-'));
+  const profile = await mkdtemp(join(tmpdir(), 'request-gate-'));
 
-  onTestFinished(() => rm(home, { recursive: true, force: true }));
+  onTestFinished(() => rm(profile, { recursive: true, force: true }));
 
   const site = await startTestSite({ '/': '<p>ready', ...options.pages });
   const proxy = await startTestProxy(options.readRule);
 
   const launched = await launchBrowser({
-    home,
+    profile,
     proxyPort: proxy.port,
     account: OWN_ACCOUNT,
     timeZone: 'UTC',
@@ -292,5 +292,34 @@ test('it leaves a plain request to the proxy, which reads it itself', async () =
   expect({ scanned: ctx.proxy.scanned, opened: ctx.proxy.opened.includes(address) }).toStrictEqual({
     scanned: [],
     opened: true,
+  });
+});
+
+test('it scans a request of a hidden frame, with a header that the frame set and its origin', async () => {
+  const ctx = await setupTest({
+    readRule: (request) => (request.headers.includes('known-value') ? 'known-value' : null),
+    pages: {
+      '/post': 'ok',
+      '/': `<iframe style="display: none" srcdoc="<script>
+        fetch('/post', { method: 'POST', body: 'plain' });
+        fetch('/post', { method: 'POST', headers: { 'X-Note': 'known-value' }, body: 'held' });
+      </script>"></iframe>`,
+    },
+  });
+
+  await ctx.page.goto(ctx.shop);
+
+  await waitFor(() => {
+    const posts = ctx.proxy.scanned.filter((request) => request.url.endsWith('/post'));
+
+    expect(posts.map((request) => request.body).toSorted()).toStrictEqual(['held', 'plain']);
+
+    expect(posts).toSatisfyAll((request: ScannedRequest) =>
+      request.headers.toLowerCase().includes(`origin: ${ctx.shop}`),
+    );
+  });
+
+  await waitFor(() => {
+    expect(ctx.site.arrived.map((request) => request.body)).toStrictEqual(['', 'plain']);
   });
 });

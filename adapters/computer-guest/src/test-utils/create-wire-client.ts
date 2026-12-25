@@ -27,7 +27,10 @@ export interface WireClient {
   readonly sendScreen: (bytes: Uint8Array) => void;
 
   // says hello, and resolves with the guest's answer
-  readonly greet: (nixie?: string) => Promise<Extract<FromGuest, { kind: 'ready' }>>;
+  readonly greet: (
+    nixie?: string,
+    firstTab?: number,
+  ) => Promise<Extract<FromGuest, { kind: 'ready' }>>;
   readonly startAsk: (ask: GuestAsk) => number;
   readonly readReply: (id: number) => Promise<GuestReply>;
   readonly ask: (ask: GuestAsk) => Promise<GuestReply>;
@@ -96,8 +99,8 @@ export function createWireClient(
     sendScreen: (bytes) => {
       write(encodeFrame(encodeScreenBytes(bytes)));
     },
-    greet: (nixie = 'nixie-one') => {
-      send({ kind: 'hello', nixie, timeZone: 'Pacific/Auckland', locale: 'en-NZ' });
+    greet: (nixie = 'nixie-one', firstTab = 1) => {
+      send({ kind: 'hello', nixie, timeZone: 'Pacific/Auckland', locale: 'en-NZ', firstTab });
 
       return waitFor(
         () => {

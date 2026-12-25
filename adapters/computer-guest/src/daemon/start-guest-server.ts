@@ -11,7 +11,7 @@ import {
 } from '@heynixie/computer-wire';
 import { encodeFrame, makeFrameDecoder } from '@heynixie/wire';
 import type { Clock } from '@zgeoff/std';
-import { ignoreRejection } from '@zgeoff/std';
+import { ignoreRejection, toSettledResult } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import type { Questions } from './create-questions.ts';
 import { createQuestions } from './create-questions.ts';
@@ -38,8 +38,12 @@ export interface GuestServerOptions {
   // makes the desktop's hands, once the first hello says which nixie this guest works for
   readonly openDesk: (start: DeskStart) => Desk;
 
-  // Called once, after the desk has stopped. The connections close only after it, so that a bridge
-  // knows when the next guest can start.
+  // Called once, after the browser has closed. It stops everything else that can still write to the
+  // disk.
+  readonly stopDesktop: () => Promise<void>;
+
+  // Called once, after all of it. The connections close only then, so that a bridge knows when the
+  // next guest can start.
   readonly onEnded: () => void;
 }
 
@@ -66,6 +70,21 @@ interface OpenedDesk {
   readonly desk: Desk;
 }
 
+interface LastAsk {
+  readonly socket: Socket;
+  readonly id: number;
+}
+
+const LAST_REPLY_LIMIT_MS = 2000;
+
+const FAILED_REPLY: GuestReply = {
+  kind: 'stopped',
+  reason: 'failed',
+  mayHaveActed: true,
+  page: null,
+  front: null,
+};
+
 // Serves the desktop to every bridge that connects. One ask runs at a time, whichever connection it
 // came from, and the screen of each watcher goes on meanwhile.
 export async function startGuestServer(options: GuestServerOptions): Promise<GuestServer> {
@@ -75,7 +94,12 @@ export async function startGuestServer(options: GuestServerOptions): Promise<Gue
 
   const turns = createTurns();
   const state: { opened: OpenedDesk | null } = { opened: null };
-  const ending: { done: Promise<void> | null } = { done: null };
+
+  const ending: { done: Promise<void> | null; lastAsk: LastAsk | null } = {
+    done: null,
+    lastAsk: null,
+  };
+
   const idle = { cancel: (): void => {} };
 
   const stop = (): Promise<void> => {
@@ -96,7 +120,23 @@ export async function startGuestServer(options: GuestServerOptions): Promise<Gue
       connection.watch.close();
     }
 
-    await state.opened?.desk.stop();
+    // each part stops whatever became of the one before it
+    const stops = [
+      await toSettledResult(Promise.resolve(state.opened?.desk.stop())),
+      await toSettledResult(options.stopDesktop()),
+    ];
+
+    const hasFailed = stops.some((stopped) => stopped.status === 'rejected');
+
+    if (hasFailed) {
+      options.log('a part of the desktop did not stop in order');
+    }
+
+    if (ending.lastAsk !== null) {
+      const reply: GuestReply = hasFailed ? FAILED_REPLY : { kind: 'done' };
+
+      await sendLastReply(ending.lastAsk, reply);
+    }
 
     options.onEnded();
 
@@ -175,13 +215,32 @@ export async function startGuestServer(options: GuestServerOptions): Promise<Gue
 
     connection.asks.delete(id);
 
+    // nixie copies the disk or stops the computer once it hears back, so its reply comes last
+    if (asked.ask.kind === 'end') {
+      ending.lastAsk ??= { socket: connection.socket, id };
+
+      await stop();
+
+      return;
+    }
+
     if (reply !== null && !controller.signal.aborted) {
       sendMessage(connection.socket, { kind: 'reply', id, reply });
     }
+  };
 
-    if (asked.ask.kind === 'end') {
-      await stop();
-    }
+  const sendLastReply = async (last: LastAsk, reply: GuestReply): Promise<void> => {
+    const sent = Promise.withResolvers<void>();
+    const frame = encodeFrame(encodeMessage({ kind: 'reply', id: last.id, reply }));
+
+    last.socket.once('close', sent.resolve);
+
+    last.socket.write(frame, () => {
+      sent.resolve();
+    });
+
+    // a bridge that reads nothing any more must not keep the guest
+    await Promise.race([sent.promise, options.clock.sleep(LAST_REPLY_LIMIT_MS)]);
   };
 
   // Null for an ask that nobody waits for by the time its turn comes.
@@ -221,7 +280,7 @@ export async function startGuestServer(options: GuestServerOptions): Promise<Gue
       // The message of a browser error can hold what a page says, so the log gets the name alone.
       options.log(`${asked.ask.kind} failed: ${error instanceof Error ? error.name : 'unknown'}`);
 
-      return { kind: 'stopped', reason: 'failed', mayHaveActed: true, page: null, front: null };
+      return FAILED_REPLY;
     }
   };
 

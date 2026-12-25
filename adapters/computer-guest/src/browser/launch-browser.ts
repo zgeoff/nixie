@@ -1,5 +1,4 @@
 import { mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
 import type { BrowserContext } from 'playwright-core';
 import { chromium } from 'playwright-core';
 import { startRequestGate } from '../gate/start-request-gate.ts';
@@ -10,7 +9,8 @@ import { removeBrowserSingletons } from './remove-browser-singletons.ts';
 import { writeBrowserPreferences } from './write-browser-preferences.ts';
 
 export interface BrowserLaunch extends GateOptions {
-  readonly home: string;
+  // the folder of the browser's profile
+  readonly profile: string;
   readonly proxyPort: number;
 
   // the account that the browser runs as, which owns its profile
@@ -62,13 +62,11 @@ const DISABLED_FEATURES = [
 
 // Starts Chromium on the profile in the home folder, with every request held until it was scanned.
 export async function launchBrowser(launch: BrowserLaunch): Promise<LaunchedBrowser> {
-  const profile = join(launch.home, 'profile');
+  await mkdir(launch.profile, { recursive: true });
+  await removeBrowserSingletons(launch.profile);
+  await writeBrowserPreferences(launch.profile, launch.account);
 
-  await mkdir(profile, { recursive: true });
-  await removeBrowserSingletons(profile);
-  await writeBrowserPreferences(profile, launch.account);
-
-  const context = await chromium.launchPersistentContext(profile, {
+  const context = await chromium.launchPersistentContext(launch.profile, {
     headless: launch.display === null,
     viewport: launch.display === null ? VIEWPORT : null,
     ...(launch.display === null

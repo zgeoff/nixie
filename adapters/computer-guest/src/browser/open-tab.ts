@@ -1,6 +1,8 @@
 import type { Page } from 'playwright-core';
 import type { TabReply } from './build-stop.ts';
 import { buildStop } from './build-stop.ts';
+import { closePage } from './close-page.ts';
+import { createPage } from './create-page.ts';
 import { createTab } from './create-tab.ts';
 import { goTab } from './go-tab.ts';
 import { parseWebAddress } from './parse-web-address.ts';
@@ -30,7 +32,7 @@ export async function openTab(state: BrowserState, request: OpenRequest): Promis
   const reply = await goTab(tab, { address, withPicture: request.withPicture });
 
   if (reply.kind !== 'page') {
-    await page.close();
+    await closePage(state, page);
   }
 
   return reply;
@@ -48,11 +50,5 @@ async function openPage(state: BrowserState): Promise<Page> {
     return first;
   }
 
-  state.isOpening = true;
-
-  try {
-    return await state.context.newPage();
-  } finally {
-    state.isOpening = false;
-  }
+  return createPage(state);
 }
