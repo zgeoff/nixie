@@ -13,6 +13,7 @@ function setupTest() {
           readShortID: (subject) => Promise.resolve(known.get(subject.id) ?? null),
           resolve: () => Promise.resolve(null),
         },
+        fileType: 'files.file',
         readZone: () => Promise.resolve('UTC'),
         times: 'shown',
         names: 'shown',

@@ -209,7 +209,7 @@ async function writeWait(
     cause: tx.action.cause,
     onlyUses: tx.action.onlyUses,
     copies: [subject],
-    ...pickWaitOperations(parseActions(task.actions), input.when.on),
+    ...pickWaitOperations(parseActions(task.actions), input.when.on, parts.options.time),
   });
 
   if (set.kind === 'refused') {

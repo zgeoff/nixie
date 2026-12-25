@@ -5,7 +5,7 @@ import type { ForgetDescription, ReadAct, SubjectRef } from '../../system/module
 export async function describeNoteLinks(
   subject: SubjectRef,
   read: ReadAct,
-): Promise<ForgetDescription | null> {
+): Promise<ForgetDescription<'notebook'> | null> {
   if (subject.type !== 'notebook.note') {
     return null;
   }

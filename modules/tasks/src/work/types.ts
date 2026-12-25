@@ -75,6 +75,10 @@ export interface CreateTasksOptions {
   // stays with it, or null to make one. No task may hold it yet. A running nixie leaves it out.
   readonly readCarriedTaskID?: () => string | null;
 
+  // What every task keeps of the feature that tells the time: all its operations, by their area, and
+  // the triggers that any wait of a task may hear.
+  readonly time: { readonly area: string; readonly triggers: readonly string[] };
+
   // The user's configured name, such as your human.
   readonly ownerName: string;
 

@@ -58,7 +58,7 @@ words of results. The code and its tests move with no change in behaviour.
 ### What a distribution writes
 
 ```ts
-const words = createModelWords({ readZone: threading.readZone, files }); // files: null shows an ID alone
+const words = createModelWords({ readZone: threading.readZone, files }); // files: null when nixie keeps none
 
 const running = agent.create({
   words, // the scripts package takes the same value
