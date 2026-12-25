@@ -5,7 +5,15 @@
 - [sign-in](feature-sign-in.md): Enrol a browser with a code, and sign it in
 - [devices](feature-devices.md): See and sign out browsers, and add or remove a passkey
 - [lock](feature-lock.md): Lock a browser, and open it with a passkey
-- [locked-secrets](feature-locked-secrets.md): Set up locks for secrets, and make a recovery code
+
+## Vault
+
+- [locked-secrets](feature-locked-secrets.md): Lock an entry of the vault, and sign in with it once
+  you tap
+- [sign-in-to-account](feature-sign-in-to-account.md): Add an account to the vault, and have the
+  assistant sign in with it
+- [sign-up-for-account](feature-sign-up-for-account.md): Have the assistant open an account, with a
+  password that nixie makes
 
 ## Conversation
 

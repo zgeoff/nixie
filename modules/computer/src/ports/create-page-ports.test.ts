@@ -16,6 +16,7 @@ async function setupTest() {
         origin: 'https://tide.example',
         depth: 0,
         postsTo: null,
+        form: 0,
         skipped: null,
       },
     ],
@@ -70,6 +71,7 @@ test('it reads the view of a page for a fill, with the fields that the guest pic
     host: 'tide.example',
     desktop: { type: 'computer.desktop', id: expect.any(String) },
     picture: { type: 'files.file', id: expect.any(String) },
+    controls: [],
     fields: [
       {
         control: 'E5',
@@ -77,6 +79,7 @@ test('it reads the view of a page for a fill, with the fields that the guest pic
         origin: 'https://tide.example',
         depth: 0,
         postsTo: null,
+        form: 0,
         skipped: null,
       },
     ],

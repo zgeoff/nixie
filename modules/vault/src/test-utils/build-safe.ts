@@ -2,7 +2,7 @@ import { defineFeature, done } from '@heynixie/kernel';
 import type { StandInFill } from '@heynixie/secrets/test-utils';
 import { z } from 'zod';
 import type { Vault } from '../create-vault.ts';
-import { NEW, REF, REFS, REPLACED } from './constants.ts';
+import { NEW, PAID, REF, REFS, REPLACED } from './constants.ts';
 
 const LABEL = z.object({ label: z.string() });
 const LINE = z.object({ line: z.string().nullable() });
@@ -109,6 +109,49 @@ export function buildSafe(vault: Vault, fill: StandInFill) {
                 control: `E${String(index + 1)}`,
                 secret: passwords.seal(ref),
               })),
+              submit: 'E9',
+            });
+
+            return report.kind;
+          },
+          record: (_tx, _intent, outcome) => {
+            const answer = outcome.kind === 'done' ? done({ line: outcome.sent }) : undefined;
+
+            return Promise.resolve(answer);
+          },
+        },
+      }),
+      'safe.pay': kit.operation({
+        description: 'Types a card into the page in the tab vue_1, at the shop.',
+        input: PAID,
+        output: LINE,
+        impact: (input) => ({
+          ...inside,
+          destinations: [{ kind: 'host', id: input.shop }],
+          uses: [],
+          price: 0,
+        }),
+        describe: () => ({ sentence: 'Pay at the shop', fields: [] }),
+        apply: async (tx, input) => {
+          const card = await vault.readCard(tx.wired, input.entryID);
+
+          return tx.send(REFS.parse(card));
+        },
+        send: {
+          intent: REFS,
+          retry: { kind: 'never' },
+          waitMs: 10_000,
+          attempt: async (intent, context) => {
+            const card = vault.sealCard(intent);
+
+            const report = await fill({
+              attempt: context,
+              tab: 'vue_1',
+              fields: [
+                { control: 'E1', secret: card.number },
+                { control: 'E2', secret: card.expiry },
+                { control: 'E3', secret: card.code },
+              ],
               submit: 'E9',
             });
 

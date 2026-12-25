@@ -4,9 +4,13 @@ import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { runTappedPress } from './run-tapped-press.ts';
 import type { Press } from './types.ts';
 
-// A button whose answer holds a secret. nixie keeps no copy of the answer, so every press runs anew.
-// Keep the value in the state of the part that shows it and nowhere else.
-export function useSecretPress<Name extends OperationName>(name: Name): Press<Name> {
+// A button whose input or answer holds a secret, so every press runs anew. Keep the value in the state
+// of the part that shows it and nowhere else. makeID names a press whose answer nixie may keep, so
+// asking again after a lost answer acts once.
+export function useSecretPress<Name extends OperationName>(
+  name: Name,
+  makeID?: () => string,
+): Press<Name> {
   const nixie = useNixieClient();
   const [state, setState] = useState<Press<Name>['state']>('idle');
   const [openSheet, setOpenSheet] = useState<(() => void) | null>(null);
@@ -20,7 +24,7 @@ export function useSecretPress<Name extends OperationName>(name: Name): Press<Na
 
       try {
         return await runTappedPress(nixie, name, input, {
-          clientActionID: null,
+          clientActionID: makeID?.() ?? null,
           onWait: () => {
             setState('waiting-for-tap');
           },

@@ -29,7 +29,7 @@ export async function runVerifyHarness(): Promise<void> {
 
   // A start with NIXIE_VERIFY_COMPUTER=<image> runs the assistant's computer in a container of it.
   const computerImage = process.env['NIXIE_VERIFY_COMPUTER'] ?? '';
-  const shop = computerImage === '' ? null : startShop();
+  const shop = computerImage === '' ? null : await startShop(folder);
 
   if (shop !== null) {
     stack.defer(shop.stop);
@@ -38,7 +38,7 @@ export async function runVerifyHarness(): Promise<void> {
   const local = await writeLocalNixie({
     folder,
     ...switches,
-    computer: shop === null ? null : { image: computerImage, sitePort: shop.port },
+    computer: shop === null ? null : { image: computerImage, site: shop },
   });
 
   const hasContainers = switches.hasCode || switches.hasDrawing || shop !== null;

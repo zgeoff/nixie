@@ -231,13 +231,18 @@ export const LONG_QUESTIONS = {
 
 export const LONG_QUESTION_OPERATIONS = Object.values(LONG_QUESTIONS).flat();
 
+// What the vault's operations do beside the act that each is named for, as a rule's effects.
+type VaultEffect = 'vault.end-locked' | 'vault.open-locked' | 'vault.widen-group';
+
 // What asks whatever a rule says, beside what widens access: letting a task write facts about the
-// assistant itself. Those of places widen access, so they ask anyway. Here a task's card can name each
-// among what may still ask.
+// assistant itself, a new site for an entry, and an act that opens a locked entry. Those of places
+// widen access, so they ask anyway. Here a task's card can name each among what may still ask.
 export const ALWAYS_ASK: readonly Effect[] = [
   'tasks.give-own-note',
   'places.propose',
   'places.propose-contact',
+  'vault.add-site',
+  'vault.open-locked',
 ];
 
 // Pressing a control of a page, or filling one in. A site can put anything behind a control, so a card
@@ -248,20 +253,31 @@ export const ONE_PRESS_EFFECTS = ['computer.send'] as const;
 export const WEB_TRANSPORT = 'http';
 
 // What takes another tap than the usual one, which is a tap in the last ten minutes for whatever widens
-// access. A code for one more browser takes none. Removing a passkey, and changing when a
-// browser locks itself, each take a tap of their own.
+// access. A code for one more browser takes none. Removing a passkey, changing when a browser locks
+// itself, and opening or replacing what is locked each take a tap of their own.
 export const TAP_LEVELS = {
   'devices.issue-code': 'none',
   'devices.revoke-passkey': 'every-time',
   'devices.set-auto-lock': 'every-time',
+  'vault.open-locked': 'every-time',
+  'vault.unlock': 'every-time',
+  'vault.end-locked': 'every-time',
   'vault.set-up-lock': 'every-time',
   'vault.add-lock-copy': 'every-time',
   'vault.replace-recovery-copy': 'every-time',
   'secrets.reveal': 'every-time',
+  'vault.forget': 'recent',
+  'vault.widen-group': 'recent',
 
   // You can take a mark back at once.
   'places.mark': 'none',
-} as const satisfies Partial<Record<keyof NixieOperations, Tap>>;
+} as const satisfies Partial<Record<VaultEffect | keyof NixieOperations, Tap>>;
+
+// How long a sign-up stays unfinished before you are told.
+export const PENDING_NOTICE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
+
+// How many pages of failed fills nixie keeps.
+export const FAILED_PAGES_KEPT = 50;
 
 // How long nixie keeps what each action returned before it erases it.
 export const RESULTS_KEPT_MS = 365 * 24 * 60 * 60 * 1000;

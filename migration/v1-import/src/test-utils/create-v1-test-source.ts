@@ -14,6 +14,9 @@ export interface V1TestSourceContents {
 
   // A later head time than the last record's, for a feature whose rows outlive the records.
   readonly headAtMs?: number;
+
+  // What v1's vault kept in keys.db, by key ID.
+  readonly kept?: ReadonlyMap<string, { readonly column: string; readonly value: string }>;
 }
 
 export interface V1TestSource {
@@ -22,7 +25,7 @@ export interface V1TestSource {
 }
 
 // A v1 source in memory for a feature importer's tests, with no keys, so every sealed value reads as
-// missing. Leaves no file behind.
+// missing, but for the vault's own. Leaves no file behind.
 export function createV1TestSource(contents: V1TestSourceContents): V1TestSource {
   const folder = mkdtempSync(join(tmpdir(), 'v1-test-source-'));
   let bytes: Uint8Array;
@@ -50,6 +53,19 @@ export function createV1TestSource(contents: V1TestSourceContents): V1TestSource
       all: (text, ...params) => database.all(text, ...params),
       get: (text, ...params) => database.get(text, ...params),
       openSealed: () => Promise.resolve({ kind: 'missing' }),
+      openKept: (keyID, column) => {
+        const kept = contents.kept?.get(keyID);
+
+        if (kept === undefined) {
+          return Promise.resolve({ kind: 'absent' });
+        }
+
+        if (kept.column !== column) {
+          return Promise.resolve({ kind: 'unreadable' });
+        }
+
+        return Promise.resolve({ kind: 'open', bytes: new TextEncoder().encode(kept.value) });
+      },
     },
     close: () => {
       database.close();
