@@ -1421,6 +1421,26 @@ test('it charges no minute that starts after a rule while the browser is away', 
   }).toStrictEqual({ endedBy: 'dropped', charges: [`${live.callID}/1`] });
 });
 
+test('it charges no minute that starts after a rule as the wait for the browser ends', async () => {
+  const ctx = await setupTest();
+  const live = await ctx.startLive();
+
+  await ctx.pass(30_000);
+
+  live.browser.closed();
+
+  await ctx.settle();
+
+  ctx.world.deniesSpeech = true;
+
+  await ctx.pass(30_000);
+
+  expect({
+    endedBy: await ctx.readEndedBy(),
+    charges: [...ctx.paid.charges.keys()],
+  }).toStrictEqual({ endedBy: 'dropped', charges: [`${live.callID}/1`] });
+});
+
 test('it charges a minute that started before a rule, though the browser was away', async () => {
   const ctx = await setupTest();
   const live = await ctx.startLive();

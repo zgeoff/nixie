@@ -405,8 +405,8 @@ type SpeechEvent =
   When the browser drops, the step waits 30 seconds for `calls.listen` from the same tab. Then the
   call ends as `dropped`. A key that the service refuses ends it at once.
 - **A rule that denies the service** ends the call as `dropped` with no wait. The step asks the
-  rules after each drop and before it charges a minute, so it never charges a minute that starts
-  after the rule.
+  rules after each drop, before it charges a minute and before it ends a call as `dropped`. So it
+  never charges a minute that starts after the rule.
 
 ### The browser's sound
 

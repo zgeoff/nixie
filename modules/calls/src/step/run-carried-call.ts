@@ -6,17 +6,13 @@ import { readReason } from '../state/read-reason.ts';
 import type { CallParts, CallRow } from '../types.ts';
 import { openCallTools } from './open-call-tools.ts';
 import { openSpeech } from './open-speech.ts';
+import { readIsRuledOut } from './read-is-ruled-out.ts';
 import { runMinutes } from './run-minutes.ts';
 import { runSession } from './run-session.ts';
 import type { CallStep } from './types.ts';
 
 // A session that lasted this long worked, so the time to reconnect starts anew after it.
 const WORKED_MS = 10_000;
-
-interface Drop {
-  // Whether a rule keeps the call from the speech service, so nothing dropped by itself.
-  readonly isRuledOut: boolean;
-}
 
 // Carries a call from its first browser to its end. When the browser or the speech service drops, it
 // waits for that side to come back. The browser joins first, so no paid session waits for one.
@@ -31,12 +27,14 @@ export async function runCarriedCall(
 
   const work = new Set<Promise<void>>();
 
-  const endAsDropped = async (drop: Drop): Promise<void> => {
+  const endAsDropped = async (): Promise<void> => {
+    const isDenied = await readIsRuledOut(step, parts.options.speech.origin);
+
     await step.commit((tx) =>
       writeCallEnd(tx, parts, {
         callID: call.call_id,
         endedBy: 'dropped',
-        ...(drop.isRuledOut ? { isRuledOut: true } : {}),
+        ...(isDenied ? { isRuledOut: true } : {}),
       }),
     );
   };
@@ -69,7 +67,7 @@ export async function runCarriedCall(
       }
 
       if (browser === null) {
-        await endAsDropped({ isRuledOut: false });
+        await endAsDropped();
 
         return;
       }
@@ -91,7 +89,7 @@ export async function runCarriedCall(
         }
 
         if (!isBrowserGone && !over.aborted) {
-          await endAsDropped({ isRuledOut: opened.kind === 'ruled-out' });
+          await endAsDropped();
 
           return;
         }
@@ -138,7 +136,7 @@ export async function runCarriedCall(
       }
 
       if (ended === 'ruled-out') {
-        await endAsDropped({ isRuledOut: true });
+        await endAsDropped();
 
         return;
       }
