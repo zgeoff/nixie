@@ -802,8 +802,14 @@ test('it runs a lasting timer after a lock took the page down, and no other time
   await rendered.findByText('The beds are dry.');
 
   rendered.unmount();
-  nixies[0]?.startTimer(() => ran.push('page'), 0);
-  nixies[0]?.startLastingTimer(() => ran.push('lasting'), 0);
+
+  nixies[0]?.startTimer(() => {
+    ran.push('page');
+  }, 0);
+
+  nixies[0]?.startLastingTimer(() => {
+    ran.push('lasting');
+  }, 0);
 
   await waitFor(() => {
     expect(ran).toStrictEqual(['lasting']);
