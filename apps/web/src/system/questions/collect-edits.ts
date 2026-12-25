@@ -1,3 +1,4 @@
+import { match } from 'ts-pattern';
 import type { QuestionField } from './types.ts';
 
 export interface FieldChange {
@@ -5,9 +6,15 @@ export interface FieldChange {
   readonly value: unknown;
 }
 
-// What the form of a structured line says now, such as a rule's.
+// What the form of a line that isn't plain words says now, such as a rule's or a time's.
 export type SchemaDraft =
-  | { readonly kind: 'built'; readonly value: unknown }
+  | {
+      readonly kind: 'built';
+      readonly value: unknown;
+
+      // the value as the card says it once you approve, when the form can say it in a few words
+      readonly words?: string;
+    }
   | { readonly kind: 'invalid'; readonly message: string };
 
 // The fields the user wrote in, by the path each edit names. A draft equal to the card's own words is
@@ -22,17 +29,20 @@ export function collectEdits(
       return [];
     }
 
-    if (field.edit.kind === 'schema') {
-      const built = schemaDrafts.get(field.label);
+    const path = [...field.edit.path];
 
-      return built?.kind === 'built' ? [{ path: [...field.edit.path], value: built.value }] : [];
-    }
+    return match(field.edit.kind)
+      .with('schema', 'time', () => {
+        const built = schemaDrafts.get(field.label);
 
-    const draft = drafts.get(field.label);
-    const shown = 'value' in field ? field.value : '';
+        return built?.kind === 'built' ? [{ path, value: built.value }] : [];
+      })
+      .with('text', 'list', () => {
+        const draft = drafts.get(field.label);
+        const shown = 'value' in field ? field.value : '';
 
-    return draft === undefined || draft === shown
-      ? []
-      : [{ path: [...field.edit.path], value: draft }];
+        return draft === undefined || draft === shown ? [] : [{ path, value: draft }];
+      })
+      .exhaustive();
   });
 }

@@ -261,6 +261,7 @@ export function buildNixieFeatures(
     computer,
     screens,
     health,
+    backups,
     features: [
       ruling.feature,
       modelChoice.feature,

@@ -123,6 +123,9 @@ export interface NixieHost {
   readonly hostCommands: Capability<
     Pick<NixieOperations, HostCommandOperation | 'backups.stage' | (typeof HOST_ACTIONS)[number]>
   >;
+
+  // Records what the backup job answered since the worker's last look, ahead of an ask for a backup.
+  readonly recordReceipts: () => Promise<void>;
   readonly stop: Host<NixieOperations>['stop'];
 
   // Cuts every secret the secrets service knows from each line.
@@ -418,6 +421,7 @@ async function startNixie(
         ];
       },
       hostCommands,
+      recordReceipts: () => nixie.built.backups.recordReceipts(host, nixie.built.log),
       stop: async (options) => {
         // The host's stop closes search within its budget, so a stop that throws leaves search to it.
         const stopped = await host.stop(options).catch((error: unknown) => {

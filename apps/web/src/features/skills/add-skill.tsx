@@ -32,6 +32,7 @@ export function AddSkill(props: AddSkillProps): ReactNode {
   const [name, setName] = useState('');
   const [files, setFiles] = useState(NO_FILES);
   const [leftOut, setLeftOut] = useState<readonly string[]>([]);
+  const [dotPaths, setDotPaths] = useState<readonly string[]>([]);
 
   // the version that you were asked about replacing
   const [asked, setAsked] = useState<string | null>(null);
@@ -49,6 +50,7 @@ export function AddSkill(props: AddSkillProps): ReactNode {
       setName('');
       setFiles(NO_FILES);
       setLeftOut([]);
+      setDotPaths([]);
       setAsked(null);
     },
     onError: (error) => {
@@ -76,6 +78,7 @@ export function AddSkill(props: AddSkillProps): ReactNode {
     change();
     setFiles(taken);
     setLeftOut(read.leftOut);
+    setDotPaths(read.dotPaths);
     setName(read.folder ?? name);
   };
 
@@ -114,6 +117,12 @@ export function AddSkill(props: AddSkillProps): ReactNode {
         <p role="status">
           A skill holds only text, so {leftOut.join(', ')} {leftOut.length === 1 ? 'is' : 'are'}{' '}
           left out.
+        </p>
+      )}
+      {dotPaths.length === 0 ? null : (
+        <p role="status">
+          A skill takes no file or folder whose name starts with a dot, so {dotPaths.join(', ')}{' '}
+          {dotPaths.length === 1 ? 'is' : 'are'} left out.
         </p>
       )}
       <div className={pageStyles.form}>

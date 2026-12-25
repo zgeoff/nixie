@@ -3,7 +3,7 @@ import { pickNotice } from './pick-notice.ts';
 import type { BackupsNotice, NoticeFacts } from './pick-notice.ts';
 
 test.each<[string, Partial<NoticeFacts>, BackupsNotice | null]>([
-  ['nothing before the first set', { firstUnanswered: null }, null],
+  ['nothing before the first set', { firstWaiting: null }, null],
   ['nothing for a set that waits less than an interval', { nowMs: 1099 }, null],
   ['a set that has waited an interval', { nowMs: 1100 }, { cause: 'late', sinceMs: 1100 }],
   [
@@ -18,7 +18,7 @@ test.each<[string, Partial<NoticeFacts>, BackupsNotice | null]>([
   ],
   [
     'nothing once a set was published',
-    { firstUnanswered: null, answered: { state: 'published', receivedAtMs: 50 } },
+    { firstWaiting: null, answered: { state: 'published', receivedAtMs: 50 } },
     null,
   ],
 ])('it shows %s', (_name, facts, expected) => {
@@ -26,7 +26,7 @@ test.each<[string, Partial<NoticeFacts>, BackupsNotice | null]>([
     nowMs: 500,
     everyMs: 1000,
     answered: null,
-    firstUnanswered: { stagedAtMs: 100 },
+    firstWaiting: { stagedAtMs: 100 },
     ...facts,
   });
 

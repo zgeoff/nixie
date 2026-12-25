@@ -411,8 +411,9 @@ test('it hides the screen buttons a few seconds after a touch, and shows them af
 test('it enters and leaves full screen from one button', async () => {
   const ctx = await setupTest();
 
-  // the buttons of a screen that is off stay
+  // the buttons of a screen that is off stay, and replace the ones of a screen that is on
   await ctx.clickButton('Switch off screen');
+  await ctx.waitForText('This screen is off');
   await ctx.clickButton('Full screen');
 
   const readFullscreen = (): Promise<unknown> =>

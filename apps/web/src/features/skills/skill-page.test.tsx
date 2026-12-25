@@ -329,6 +329,34 @@ test('it forgets the skill after it says which one then comes back', async () =>
   });
 });
 
+test("it shows each module's line once a skill is forgotten, and not before", async () => {
+  const ctx = setupTest();
+
+  const rendered = renderWithRouter(<SkillPage skillID="skill-kites" />, {
+    nixie: ctx.stub.nixie,
+    modules: [{ name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> }],
+  });
+
+  const ask = await rendered.findByRole('button', { name: 'Forget' });
+
+  await ctx.user.click(ask);
+
+  const forget = rendered.getByRole('button', { name: 'Forget for good' });
+
+  await waitFor(() => {
+    expect(forget).toBeEnabled();
+  });
+
+  const early = rendered.queryByText('The shed keeps a copy for a week.');
+
+  await ctx.user.click(forget);
+
+  const line = await rendered.findByText('The shed keeps a copy for a week.');
+
+  expect(early).toBeNull();
+  expect(line).toBeInTheDocument();
+});
+
 test('it marks the changed words of a version against the one before, or against yours', async () => {
   const ctx = setupTest();
 
