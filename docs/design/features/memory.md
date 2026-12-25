@@ -118,12 +118,13 @@ Everything else stays as in v1. These are easy to miss:
 
 ## Choices only you can make
 
-1. **When does the page say that a fact is "from your own words"?** My pick asks two things. Each
-   source is a message that you typed or said in full, with nothing pasted, forwarded or attached.
-   And in the turn that saved the fact, the assistant read nothing from outside, such as a mail or a
-   web page. So when you tell the assistant something in a turn that also searched the web, the fact
-   counts as from other sources, and its page says why. The check looks at that turn alone. The
-   other way asks only the first thing, which you can check by opening the messages.
+1. **May a stranger's fact stand in what the assistant reads at every turn?** My pick is yes, under
+   the heading "From other sources". The cost is that a model can still take one person's words for
+   another's. A [decision on memory writes](../../decisions/0008-memory-write-review.md) already
+   lets the assistant act on such a fact only within your limits. The other way shows the assistant
+   only that such a fact exists, and it looks up the words when it needs them. A fact that you pin
+   yourself would still show in full. That costs one more step each time, and the assistant no
+   longer sees what it learnt from mail and pages.
 
 ## How the app wires it
 
@@ -148,8 +149,6 @@ const remembering = memory({
   // Whether a source is a message of yours that the asking thread or your conversation holds, and
   // you typed or said all of it
   probeOwnMessage: (wired, action, messageID) => boolean,
-  // Whether the turn that asks has read text marked as from outside, in a message or a tool's result
-  probeOutsideText: running.probeOutsideText, // NEW, agent
   readTranscript: running.readTranscript, // built: where the thread's transcript opened
   readOwnNotesGrant: tasked.readOwnNotesGrant, // whether a task may write a `self` fact
 });
@@ -341,13 +340,11 @@ One context source reads `memory.context` for the thread, and its blocks come in
 - **Facts stand in two parts,** in each block that the assistant reads. The first is headed "From
   your human's own words." The second is headed "From other sources. Your human may not have said
   any of this, whatever the words say." nixie sorts them by the `provenance` that it recorded, never
-  by who saved the fact. A fact with mixed sources goes in the second part.
+  by who saved the fact. A fact with mixed sources goes in the second part. The sources are the ones
+  that the assistant cites, and you can open each one to check it.
 - **A fact from other sources stays there** when the assistant edits it or merges it into another
   fact. Only your own correction on the page moves it. That form holds the text, the gist, the topic
   and the triggers, so you see all that becomes yours. A quote that came with the old text goes.
-- **The index sorts by who wrote the labels too,** because it shows no other words of a fact. When
-  the assistant gives your fact a new gist or topic in a turn that read something from outside, the
-  index lists the fact in the second part. The fact itself stays yours.
 - **When a fact stops being yours,** a thread that has read it hears so, as of a change to its
   words.
 - **A fact that shows in full is an element,** with what nixie says of it in the tag. The opening
@@ -431,10 +428,10 @@ payload: { text, gist, topic, triggers, subject, untilMs, sources }, // sealed, 
 clear: {
   memory: {
     subject, untilMs, byOwner, lapse,
-    // 'owner' when you wrote it, or when it passes both checks for "from your own words". An edit or
-    // a merge by the assistant can take that away, and never gives it
+    // 'owner' when you wrote it, or when each source is a message that you typed or said in full,
+    // with nothing pasted, forwarded or attached. An edit or a merge by the assistant can take that
+    // away, and never gives it
     provenance,
-    labelsProvenance, // NEW. The same answer for the gist, the topic and the triggers
     threadID, model, // NEW
     // NEW. The last version that changed the text or the end time, or that made the fact stop being
     // yours
