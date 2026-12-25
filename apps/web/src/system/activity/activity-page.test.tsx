@@ -1,16 +1,19 @@
 import { expect, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { burstQuietMs } from '../live/create-burst-gatherer.ts';
 import { LiveProvider } from '../live/live-provider.tsx';
 import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
 import { buildMockActionRecord } from '../test-utils/build-mock-action-record.ts';
 import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
+import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../test-utils/render-with-router.tsx';
 import { ActivityPage } from './activity-page.tsx';
 
 function setupTest() {
   const streams = buildLiveStreams();
+  const timer = buildStubTimer();
 
   const stub = buildStubNixie({
     'kernel.actors': [],
@@ -35,7 +38,27 @@ function setupTest() {
 
   return {
     stub,
-    nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+    timer,
+
+    // The page of one program, which stands as its record says.
+    buildPage: (result: 'asked' | 'preparing') => ({
+      records: [
+        buildMockActionRecord({
+          id: 'action-1',
+          summary: { sentence: 'Run a program', fields: [] },
+          result,
+        }),
+      ],
+      nextAfterSeq: 1,
+      nextBeforeSeq: null,
+      hasMore: false,
+      isStoppedEarly: false,
+    }),
+    nixie: {
+      ...stub.nixie,
+      client: { ...stub.nixie.client, follow: streams.clientFollow },
+      startTimer: timer.startTimer,
+    },
     user: userEvent.setup(),
     pushEvent: (eventKind: string, clear: Readonly<Record<string, boolean>> = {}) => {
       streams.opened[0]?.push({ kind: 'event', event: buildMockWireEvent({ eventKind, clear }) });
@@ -223,6 +246,10 @@ test('it says that an open row was forgotten as soon as it is', async () => {
 
   ctx.pushEvent('events.erased');
 
+  await rendered.findByText('Loading…');
+
+  ctx.timer.advance(burstQuietMs);
+
   await rendered.findByText('This was forgotten.');
 
   expect(rendered.getByRole('region', { name: 'Result' })).toHaveTextContent(
@@ -299,8 +326,14 @@ test('it hides what an open row held when nixie fails to read it again after a f
   await ctx.user.click(row);
   await rendered.findByText('nine', { exact: false });
 
-  ctx.stub.hold('kernel.result').reject(new Error('the connection dropped'));
+  const failing = ctx.stub.hold('kernel.result');
+
   ctx.pushEvent('events.erased');
+
+  await rendered.findByText('Loading…');
+
+  ctx.timer.advance(burstQuietMs);
+  failing.reject(new Error('the connection dropped'));
 
   await rendered.findByRole('alert');
 
@@ -332,4 +365,129 @@ test('it reads an open row again when an action ends, and never after its own re
   });
 
   expect(ctx.countReads()).toBe(opened + 1);
+});
+
+test('it says that an open row has not finished once you approve it', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.activity', ctx.buildPage('asked'));
+
+  ctx.stub.updateValue('kernel.result', {
+    result: {
+      kind: 'asked',
+      actionID: 'action-1',
+      questionID: 'question-1',
+      shortID: 'q1',
+      reason: { text: 'the rule ask-first asks', credits: [] },
+    },
+    input: { kind: 'present', value: { program: 'a = 9' } },
+    card: null,
+  });
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <ActivityPage />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  const row = await rendered.findByRole('button', { name: /^Run a program/u });
+
+  await ctx.user.click(row);
+  await rendered.findByText('It waits for your approval. Answer it in Approvals.');
+
+  ctx.stub.updateValue('kernel.activity', ctx.buildPage('preparing'));
+  ctx.pushEvent('kernel.question-answered');
+
+  await waitFor(() => {
+    ctx.timer.advance(1000);
+
+    expect(rendered.getByRole('region', { name: 'Result' })).toHaveTextContent(
+      'ResultThis has not finished.',
+    );
+  });
+});
+
+test('it asks again whether a card waits each time you open a row', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.activity', ctx.buildPage('asked'));
+
+  ctx.stub.updateValue('kernel.result', {
+    result: {
+      kind: 'asked',
+      actionID: 'action-1',
+      questionID: 'question-1',
+      shortID: 'q1',
+      reason: { text: 'the rule ask-first asks', credits: [] },
+    },
+    input: { kind: 'present', value: { program: 'a = 9' } },
+    card: null,
+  });
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <ActivityPage />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  const row = await rendered.findByRole('button', { name: /^Run a program/u });
+
+  await ctx.user.click(row);
+  await rendered.findByText('It waits for your approval. Answer it in Approvals.');
+  await ctx.user.click(row);
+
+  const before = ctx.stub.calls.length;
+  const answer = ctx.stub.hold('kernel.activity');
+
+  await ctx.user.click(row);
+
+  // The result of the action, and its record.
+  await waitFor(() => {
+    expect(ctx.stub.calls).toHaveLength(before + 2);
+  });
+
+  const whileAsking = rendered.queryByText('It waits for your approval.', { exact: false });
+
+  answer.resolve();
+
+  await rendered.findByText('It waits for your approval. Answer it in Approvals.');
+
+  expect(whileAsking).toBeNull();
+});
+
+test('it hides an open row at each erase of a burst, and reads it once after the last', async () => {
+  const ctx = setupTest();
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <ActivityPage />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  const row = await rendered.findByRole('button', { name: /^Run a program/u });
+
+  await ctx.user.click(row);
+  await rendered.findByText('nine', { exact: false });
+
+  const before = ctx.countReads();
+
+  for (let count = 0; count < 20; count += 1) {
+    ctx.pushEvent('events.erased');
+  }
+
+  await rendered.findByText('Loading…');
+
+  const duringBurst = ctx.countReads() - before;
+
+  ctx.timer.advance(burstQuietMs);
+
+  await rendered.findByText('nine', { exact: false });
+
+  expect({ duringBurst, reads: ctx.countReads() - before }).toStrictEqual({
+    duringBurst: 0,
+    reads: 1,
+  });
 });

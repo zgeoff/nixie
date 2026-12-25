@@ -1,4 +1,5 @@
 import type { ReadTx } from '@heynixie/kernel';
+import type { ThreadsTables } from '../schema/types.ts';
 import type { DeliveredState, ThreadsScope } from '../types.ts';
 
 export interface DeliveredQuery {
@@ -21,7 +22,7 @@ export async function readDelivered(
 
   const rows = await tx.db
     .selectFrom('threads_messages')
-    .select(['sender_key', 'is_forgotten'])
+    .select(['sender_key', 'is_forgotten', 'state'])
     .where('thread_id', '=', query.threadID)
     .where('sender', '=', query.sender)
     .where('sender_key', 'in', [...digests.keys()])
@@ -30,8 +31,18 @@ export async function readDelivered(
   const entries = rows.flatMap((row): [string, DeliveredState][] => {
     const key = digests.get(row.sender_key);
 
-    return key === undefined ? [] : [[key, row.is_forgotten === 1 ? 'forgotten' : 'present']];
+    return key === undefined ? [] : [[key, pickDeliveredState(row)]];
   });
 
   return new Map(entries);
+}
+
+function pickDeliveredState(
+  row: Pick<ThreadsTables['threads_messages'], 'is_forgotten' | 'state'>,
+): DeliveredState {
+  if (row.is_forgotten === 1) {
+    return 'forgotten';
+  }
+
+  return row.state === 'taken' || row.state === 'shown' ? 'present' : 'unread';
 }

@@ -14,7 +14,7 @@ export { rulesModule } from '../features/rules/rules-module.tsx';
 export { screensModule } from '../features/screens/screens-module.tsx';
 export { skillsModule } from '../features/skills/skills-module.tsx';
 export { spendingModule } from '../features/spending/spending-module.ts';
-export { tasksModule } from '../features/tasks/tasks-module.ts';
+export { tasksModule } from '../features/tasks/tasks-module.tsx';
 export { timeModule } from '../features/time/time-module.ts';
 export { vaultModule } from '../features/vault/vault-module.ts';
 export { webPagesModule } from '../features/web-pages/web-pages-module.ts';

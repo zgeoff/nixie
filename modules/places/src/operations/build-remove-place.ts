@@ -41,7 +41,7 @@ export function buildRemovePlace(
 
   return {
     description:
-      'Takes a place you know off the list of places, at once. A blocked place is refused, because only {{ owner.name }} lifts a block.',
+      'Takes a known place off the list of places, at once. Use it when {{ owner.name }} no longer wants the place known. A blocked place is refused, because only {{ owner.name }} lifts a block.',
     input,
     output: z.null(),
     refusal: placeRefusal,

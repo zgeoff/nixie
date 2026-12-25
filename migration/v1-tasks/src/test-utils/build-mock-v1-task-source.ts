@@ -12,6 +12,8 @@ export function buildMockV1TaskSource(tables: Partial<V1TaskSource> = {}): V1Tas
     triggers: [],
     changes: [],
     keyDefinitionIDs: [],
+    headAtMs: 0,
+    folderTasks: null,
     ...tables,
   };
 }

@@ -1,16 +1,20 @@
 import { expect, test } from 'bun:test';
-import { notifyManager } from '@tanstack/react-query';
+import { notifyManager, useQueries } from '@tanstack/react-query';
 import { act, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { buildOperationQuery } from '../act/build-operation-query.ts';
 import { QuestionsPage } from '../questions/questions-page.tsx';
 import { CatchUpNotice } from '../shell/catch-up-notice.tsx';
 import { PauseBanner } from '../shell/pause-banner.tsx';
+import { useSubjectNames } from '../subjects/use-subject-names.ts';
 import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
 import { buildMockQuestion } from '../test-utils/build-mock-question.ts';
+import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
 import { buildStubPage } from '../test-utils/build-stub-page.ts';
 import { buildStubTimer } from '../test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../test-utils/render-with-router.tsx';
+import { burstQuietMs } from './create-burst-gatherer.ts';
 import { LiveProvider } from './live-provider.tsx';
 
 test('it still catches up when the end of your last answer replaces the read it waits for, until the new read ends', async () => {
@@ -184,4 +188,100 @@ test('it keeps the buttons of an old approval off while the read of the approval
     isOffAfterFailure,
     line: rendered.queryByText('Catching up…'),
   }).toStrictEqual({ isOffAfterFailure: true, line: null });
+});
+
+test('it reads each watched list, and each name that comes from one, once for a burst of erases', async () => {
+  const streams = buildLiveStreams();
+  const timer = buildStubTimer();
+  const names: string[] = [];
+
+  const stub = buildStubNixie({
+    'files.list': { files: [], next: null },
+    'places.list': { places: [], total: 0, nextAfter: null },
+  });
+
+  const Lists = () => {
+    useQueries({
+      queries: [
+        buildOperationQuery(stub.nixie, 'files.list', { limit: 30 }),
+        buildOperationQuery(stub.nixie, 'places.list', {}),
+      ],
+    });
+
+    return <p>{useSubjectNames([{ type: 'garden.bed', id: 'bed-1' }]).join('')}</p>;
+  };
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <Lists />
+    </LiveProvider>,
+    {
+      nixie: {
+        ...stub.nixie,
+        client: { ...stub.nixie.client, follow: streams.clientFollow },
+        startTimer: timer.startTimer,
+      },
+      modules: [
+        {
+          name: 'garden',
+          watches: [{ eventKindPrefix: 'events.erased', operations: ['files.list'] }],
+          subjects: {
+            types: ['garden.bed'],
+            name: (subject) => {
+              names.push(subject.id);
+
+              return Promise.resolve(`the bed ${String(names.length)}`);
+            },
+          },
+        },
+        {
+          name: 'shed',
+          watches: [
+            { eventKindPrefix: 'events.erased', operations: ['places.list'] },
+            { eventKindPrefix: 'shed.', operations: ['places.list'] },
+          ],
+        },
+      ],
+    },
+  );
+
+  await rendered.findByText('the bed 1');
+
+  await waitFor(() => {
+    expect(stub.calls).toHaveLength(2);
+  });
+
+  for (let count = 0; count < 145; count += 1) {
+    streams.opened[0]?.push({
+      kind: 'event',
+      event: buildMockWireEvent({ eventKind: 'events.erased' }),
+    });
+  }
+
+  // An event that no burst holds back. Its read says that the page has heard the whole burst, and
+  // stands for the read of the places after it.
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'shed.opened' }),
+  });
+
+  await waitFor(() => {
+    expect(stub.calls).toHaveLength(3);
+  });
+
+  const duringBurst = stub.calls.slice(2).map((call) => call.operation);
+
+  timer.advance(burstQuietMs);
+
+  await rendered.findByText('the bed 2');
+
+  expect({
+    duringBurst,
+    afterBurst: stub.calls.slice(3).map((call) => call.operation),
+    names: names.length,
+  }).toStrictEqual({
+    duringBurst: ['places.list'],
+    afterBurst: ['files.list'],
+    names: 2,
+  });
 });
