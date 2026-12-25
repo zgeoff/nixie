@@ -1,7 +1,8 @@
 # calls
 
 The user talks with the assistant out loud from a browser, and the assistant can ring the user. The
-call goes on while the user changes pages. When it ends, a summary goes into the conversation.
+call goes on while the user changes pages. A summary of what was said goes into the conversation
+afterwards.
 
 ## Sub-features
 
@@ -19,7 +20,7 @@ call goes on while the user changes pages. When it ends, a summary goes into the
 - locked: a browser that locks by itself keeps "Mute" and "Hang up" on its cover. "Lock now" asks
   first, because it ends the call.
 - allowance: a call ends when the allowance for calls has no room for its next minute.
-- summary: the conversation hears that the call ended, then what was said on it.
+- summary: the conversation hears that the call ended. When somebody spoke on it, a summary follows.
 - sound: what the user hears. Can't be driven: the test browser's microphone is silent, and nothing
   listens to its speaker.
 
@@ -43,7 +44,8 @@ bun verify browser click --role button --name Save
 ```
 
 Queue the reply for the turn that a call starts in the conversation. Start the call, open another
-page from the main navigation, and speak:
+page from the main navigation, and speak. To raise a card, first save a rule that asks before the
+tool's effect, as the [rules map](feature-rules.md) says:
 
 ```wringer
 bun verify action script-reply --text 'You started a call.'
@@ -53,19 +55,25 @@ bun verify browser click --role link --name Notebook
 bun verify action speak --text 'Note the garlic.' --tool '{"name":"notebook_write","input":{"title":"Garlic","body":"Two beds."}}' --reply 'It is noted.'
 ```
 
-`speech sessions` lists what the speech service was told, and what each tool gave back. To pass a
-brief, queue it and send a message as the [chat map](feature-chat.md) says. To see the call come
-back, take the service away for a few seconds, or restart nixie:
+To pass a brief, queue it and send a message as the [chat map](feature-chat.md) says. Then list what
+the speech service was told and what each tool gave back:
 
 ```wringer
 bun verify action script-reply --call-brief 'The gate is at the back.' --text 'I passed it on.'
-bun verify action speech-service --state off
-bun verify action speech-service --state on
-bun verify action advance-clock --minutes 1 --off
 bun verify speech sessions
 ```
 
-Queue the summary, then a reply for the turn that hears it, and press "Hang up".
+To see the call come back, take the speech service away for a few seconds. Then restart nixie, which
+`advance-clock` does with `--off`:
+
+```wringer
+bun verify action speech-service --state off
+bun verify action speech-service --state on
+bun verify action advance-clock --minutes 1 --off
+```
+
+Before you press "Hang up", queue 3 replies with `action script-reply --text`. The end of the call,
+the summary and the report each take one, and the end and the summary can come in either order.
 
 To be rung, turn notifications on as the [notifications map](feature-notifications.md) says. Queue
 the ring, and send a message. Then open `/calls?ring=<call_id>` with the ID of the newest call:
@@ -75,9 +83,9 @@ bun verify action script-reply --call-ring 'The frost comes tonight.' --text 'I 
 bun verify db query "select call_id, state, ended_by from calls_calls order by opened_seq desc limit 1"
 ```
 
-To miss a ring, run `bun verify action advance-clock --minutes 1`. To use up the allowance, save a
-day's amount for "Calls" on `/spending` that holds one more minute, then let a call run past a
-minute.
+To miss a ring, run `bun verify action advance-clock --minutes 1`. To have one refused, tick "Do not
+disturb" on `/calls` first. To use up the allowance, save a day's amount for "Calls" on `/spending`
+that holds one more minute, then let a call run past a minute.
 
 ## Gotchas
 
@@ -86,6 +94,6 @@ minute.
 - Moving the clock without `--off` drops the browser's connection. To see the cover of a locked
   browser, save 1 in "Minutes without a touch" on `/lock`, and leave the page alone for over a
   minute.
-- A call on which nobody spoke asks for no summary, so a summary that you queued for it answers the
+- A call on which nobody spoke asks for no summary, so a reply that you queued for one answers the
   next turn.
 - Only `local` has the stand-in for the speech service.
