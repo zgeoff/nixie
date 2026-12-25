@@ -57,9 +57,8 @@ and a task does work on a thread of its own.
 | A task that has to go on at 09:00        | `triggers_set`, on a time, for its own thread |
 
 So a note for the conversation at a time is always a reminder, whether it repeats or not. The texts
-of the two tools have to say so, because nothing refuses the other way: a trigger on a time can
-still wake the conversation. The assistant needs the same grant to start a task at a time. The words
-that `reminders_set` and `reminders_list` have today send every repeat to `triggers_set`.
+of the two tools say so, because nothing refuses the other way: a trigger on a time can still wake
+the conversation. The assistant needs the same grant to start a task at a time.
 
 ## What changes from v1, and why
 
@@ -151,15 +150,15 @@ await tx.append({ kind: 'reminders.delivered', subject: reminder, payload: {} })
 const reminding = createReminders({
   threadID: CONVERSATION_THREAD_ID,
   readZone: threading.readZone,
-  minGapMinutes: settings.reminders_min_gap_minutes, // NEW, this feature's: 15 by default
+  minGapMinutes: settings.reminders_min_gap_minutes, // 15 by default
 });
 
 // Who may call what. `threads` is the conversation and the tasks.
 'reminders.set': ['you', ...threads],
 'reminders.list': ['you', ...threads],
-'reminders.edit': ['you', ...threads], // NEW, in place of reminders.reschedule
-'reminders.skip': ['you', ...threads], // NEW
-'reminders.snooze': ['you', ...threads], // NEW
+'reminders.edit': ['you', ...threads],
+'reminders.skip': ['you', ...threads],
+'reminders.snooze': ['you', ...threads],
 'reminders.cancel': ['you', ...threads],
 'reminders.forget': ['you'],
 
@@ -167,7 +166,7 @@ const reminding = createReminders({
 {
   name: 'allow-reminder-cancel',
   ruling: 'allow',
-  effects: ['reminders.cancel', 'reminders.skip', 'reminders.snooze'], // the last two are NEW
+  effects: ['reminders.cancel', 'reminders.skip', 'reminders.snooze'],
   impact: { destinations: 'none' },
 }
 ```
@@ -194,15 +193,15 @@ type Listed = {
 };
 ```
 
-| Operation          | Input                                | Output                                | Undoable |
-| ------------------ | ------------------------------------ | ------------------------------------- | -------- |
-| `reminders.set`    | `name`, `note`, `when`               | `Changed`                             | yes      |
-| `reminders.edit`   | `reminderID`, any of the three above | `Changed`                             | yes      |
-| `reminders.skip`   | `reminderID`                         | `Changed`, and `skipped`              | no       |
-| `reminders.snooze` | `reminderID`, `untilMs`              | `Changed`                             | no       |
-| `reminders.cancel` | `reminderID`                         | `{ reminderID }`                      | no       |
-| `reminders.list`   | `after`, for a later page            | `{ reminders: Listed[], next }`       | a read   |
-| `reminders.forget` | `reminderID`                         | `mayLeaveQuotes`, as it returns today | no       |
+| Operation          | Input                                | Output                          | Undoable |
+| ------------------ | ------------------------------------ | ------------------------------- | -------- |
+| `reminders.set`    | `name`, `note`, `when`               | `Changed`                       | yes      |
+| `reminders.edit`   | `reminderID`, any of the three above | `Changed`                       | yes      |
+| `reminders.skip`   | `reminderID`                         | `Changed`, and `skipped`        | no       |
+| `reminders.snooze` | `reminderID`, `untilMs`              | `Changed`                       | no       |
+| `reminders.cancel` | `reminderID`                         | `{ reminderID }`                | no       |
+| `reminders.list`   | `after`, for a later page            | `{ reminders: Listed[], next }` | a read   |
+| `reminders.forget` | `reminderID`                         | `mayLeaveQuotes`                | no       |
 
 - No operation has a destination. Each one that takes a `reminderID` names it in `uses`.
 - `content` is `name` and `note` for a set and an edit, so no rule reads them, and memory gets their
@@ -214,9 +213,8 @@ type Listed = {
   highest first. `pickPageEntries` from `@heynixie/threads` cuts a page at 20,000 bytes and always
   gives at least one reminder. `next` is the last one's `set_seq`, or null on the last page, and the
   next call passes it as `after`.
-- Every caller sees every reminder. The option `seesAll` and the stored `ownerID` go, because the
-  conversation and the tasks act as one actor, so the two only hide your own reminders from the
-  assistant.
+- Every caller sees every reminder, whoever set it. The conversation and the tasks act as one actor,
+  so a check of who set one could only hide your own reminders from the assistant.
 
 **What is refused.** A wrong field comes back as `invalid` with its path, before any card: a time
 that has passed, an edit that passes none of its three fields, and what `checkSchedule` refuses, in
@@ -272,9 +270,9 @@ interface ReminderItemsTable {
 }
 ```
 
-Only the timers know the next time, so read it with `readNext` and keep no copy. Add one migration
-that drops and makes the table again. No released version has written a store, so no reader of
-today's shape stays.
+Only the timers know the next time, so read it with `readNext` and keep no copy. The last migration
+drops the table and makes it again. No released version has written a store, so no reader of an
+older shape stays.
 
 ### What the assistant is told
 
@@ -309,48 +307,23 @@ with `reminders.` and `timers.repeat-`, because a skip or a change of your zone 
 
 ## How it's built
 
-One-time reminders are built: set, move, cancel, list, forget, the delivery, the page and the import
-of v1's one-time ones. The timers already repeat, skip, snooze and give the next times, and start an
-hourly repeat on its start date. What is left:
+All of it is built: the seven operations, the delivery, the page, the grants and the starter rule in
+both apps, and the import of v1's reminders. One step waits for [deployment](deployment.md), which
+builds the settings file. Until then the start reads the least time between two times from the
+variable `NIXIE_REMINDERS_MIN_GAP_MINUTES`, which the file's `reminders_min_gap_minutes` becomes.
+`apps/small` takes the default, 15 minutes.
 
-1. Store a name, a note and `when`, with the new table. Change `migration/v1-reminders` in the same
-   pull request, because it writes these events. It joins the name and the note into one text today,
-   and has to keep them apart.
-2. Add repeats to the set and the delivery, then `edit` in place of `reschedule`, `skip` and
-   `snooze`.
-3. Import v1's repeats, in `migration/v1-reminders`. Today one that still waits stops
-   [the whole import](import-from-v1.md). Bring over the name, the note, the schedule and the last 3
-   times it came. Then set its timer as you, with one `reminders.edit` that starts from the time v1
-   last handled. The timers never start later than now, so when v1 skipped a time that is still to
-   come, skip each time up to it with `reminders.skip`. Then move a snoozed time with
-   `reminders.snooze`. Your activity shows these actions for each repeat. When a snooze ended after
-   v1 stopped, snooze that time to a moment just after the import, so the reminder comes at the
-   first start. Without the snooze, a repeat that is late by more than half its interval is dropped.
-4. Change the grants, the starter rule and the tools' words in `apps/nixie`, and the grants in
-   `apps/small`. Take `seesAll` out of both.
-5. Finish the page. Take the two entries on reminders out of `expected-differences.json` in
-   `migration/v1-comparison`, apart from the differences that this page names.
+### Bringing v1's repeats over
 
-Port the cases of these tests of v1, on `main`:
+`migration/v1-reminders` writes the name, the note, the schedule and the last 3 times it came as
+events. It then sets the timer as you, so your activity shows these actions for each repeat:
 
-- `modules/reminders/src/tool/*.test.ts`, one file for each operation
-- `modules/reminders/src/reminder/check-reminder-trigger.test.ts`
-- `modules/sessions/src/inbox/render-reminder-notice.test.ts`
-- `modules/sessions/src/inbox/format-reminder-lateness.test.ts`, without the cases of a reminder
-  that waits to be read
-- `apps/web/src/components/reminder-notice.test.tsx`
-- `apps/web/src/routes/reminders.browser.test.ts`
-
-Write these first, each on a real store:
-
-- A daily reminder comes on two days, as two messages.
-- An edit of the note keeps a skipped time skipped, and so does the same schedule with
-  `interval: 1`.
-- A forget between two times of a repeat leaves no timer, and takes the message that came.
-- A list with one damaged reminder shows the others.
-- A list too long for one page gives every reminder once over its pages, the newest first.
-- A one-time reminder that came due while nixie was off for an hour says that it is an hour late.
-- A daily reminder of v1, with its next time skipped, comes over and next comes the day after.
+1. One `reminders.edit` sets the timer, from the time v1 last handled.
+2. The timers never start later than now. So when v1 skipped a time that is still to come,
+   `reminders.skip` skips each time up to it.
+3. `reminders.snooze` moves a snoozed time. When the snooze ended after v1 stopped, it moves the
+   time to a moment just after the import, so the reminder comes at the first start. Without that, a
+   repeat that is late by more than half its interval is dropped.
 
 The `reminders` journey of `bun verify` proves it on the real screens. Its scripted reply takes a
 name and a note, with minutes or a schedule. Set a weekly reminder, see it on the page, move the

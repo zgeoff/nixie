@@ -82,24 +82,23 @@ export function createReminders(options: ReminderOptions) {
   });
 
   const set = kit.operation({
-    description: 'Sets a one-time reminder and returns its ID. …', // what the assistant reads
-    input: setReminderInput,
-    check: refusePastTime, // refuses what can no longer work, so no card shows for it
+    description: 'Sets a reminder that comes once or repeats, and returns …', // what the assistant reads
+    input: setReminderInput, // a name, a note, and one time or a schedule
+    check: findWhenIssue, // refuses what can no longer work, so no card shows for it
     impact: () => CHANGES_REMINDER, // what the rules judge
     describe: describeReminder, // what a card shows, and which parts you can change
-    expiresAtMs: (input) => input.dueAtMs, // when a card about it closes by itself
+    expiresAtMs: (input) => ('at' in input.when ? input.when.at : null), // when its card closes by itself
     apply: async (tx, input) => {
-      if (input.dueAtMs <= tx.action.appliedAtMs) {
-        return refuse(inThePast); // the time may have come since check
+      if ('at' in input.when && input.when.at <= tx.action.appliedAtMs) {
+        return refuse(PAST); // the time may have come since check
       }
 
       const reminder = tx.newSubject('reminders.reminder');
-      const payload = toPayload(tx, reminder, input);
 
-      await tx.append({ kind: 'reminders.set', subject: reminder, payload });
-      await kit.uses.due.at(tx.wired, buildReminderTimer(payload));
+      await tx.append({ kind: 'reminders.set', subject: reminder, payload: input });
+      await writeReminderTimer(tx, reminder.id, input.when); // kit.uses.due.at, or .repeat
 
-      return done({ kind: 'set', reminderID: reminder.id, dueAtMs: input.dueAtMs });
+      return done(await readChanged(tx, reminder.id, input.when)); // its ID and its next times
     },
   });
 
