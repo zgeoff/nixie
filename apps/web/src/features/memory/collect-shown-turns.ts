@@ -8,6 +8,9 @@ export interface ShownVersion {
 export interface ShownTurn {
   readonly turnID: string;
   readonly atMs: number;
+
+  // null while the turn still works.
+  readonly endedAtMs: number | null;
   readonly versions: readonly ShownVersion[];
 }
 
@@ -19,6 +22,7 @@ export function collectShownTurns(turns: OutputOf<'agent.turns'>): readonly Show
     .map((turn) => ({
       turnID: turn.turnID,
       atMs: turn.startedAtMs,
+      endedAtMs: turn.endedAtMs,
       versions: [...new Set(turn.shownItems)].flatMap((shown) => {
         const found = SHOWN_MEMORY.exec(shown);
         const itemID = found?.groups?.['itemID'];

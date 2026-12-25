@@ -57,9 +57,6 @@ export const MEMORY_MIGRATIONS: readonly Migration[] = [
         .addColumn('provenance', 'text', (column) =>
           column.notNull().check(sql`provenance IN ('owner', 'untrusted')`),
         )
-        .addColumn('labels_provenance', 'text', (column) =>
-          column.notNull().check(sql`labels_provenance IN ('owner', 'untrusted')`),
-        )
         .addColumn('until_ms', 'integer')
         .addColumn('words_version', 'integer', (column) => column.notNull())
         .addColumn('is_by_owner', 'integer', (column) => column.notNull())
@@ -140,6 +137,22 @@ export const MEMORY_MIGRATIONS: readonly Migration[] = [
         .execute();
 
       await db.schema.createIndex('memory_held_item').on('memory_held').column('item_id').execute();
+
+      await db.schema
+        .createTable('memory_scores')
+        .addColumn('seq', 'integer', (column) => column.primaryKey())
+        .addColumn('thread_id', 'text', (column) => column.notNull())
+        .addColumn('item_id', 'text', (column) => column.notNull())
+        .addColumn('words_version', 'integer', (column) => column.notNull())
+        .addColumn('at_ms', 'integer', (column) => column.notNull())
+        .addColumn('score', 'real')
+        .execute();
+
+      await db.schema
+        .createIndex('memory_scores_item')
+        .on('memory_scores')
+        .columns(['item_id', 'thread_id'])
+        .execute();
     },
   },
 ];

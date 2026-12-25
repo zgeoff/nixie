@@ -60,6 +60,31 @@ const localOrigins = buildSetting(
   parseLocalOrigins,
 );
 
+const wholeAboveZero = buildSetting('must be a whole number above 0, such as 200', (value) =>
+  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
+// A smaller index has no room for its own headings.
+const LEAST_INDEX_TOKENS = 3000;
+
+const indexTokens = buildSetting(
+  `must be ${LEAST_INDEX_TOKENS} or more, or 0 to leave the memory index out`,
+  (value) =>
+    value === '0' ? 0 : parseWholeNumber(value, LEAST_INDEX_TOKENS, Number.MAX_SAFE_INTEGER),
+);
+
+const triggerItems = buildSetting('must be a whole number from 0 to 20', (value) =>
+  parseWholeNumber(value, 0, 20),
+);
+
+const minScore = buildSetting('must be a number that is 0 or more, such as 6.4', (value) =>
+  parseDecimal(value, 0, Number.MAX_SAFE_INTEGER),
+);
+
+const minSimilarity = buildSetting('must be a number from -1 to 1, such as 0.57', (value) =>
+  parseDecimal(value, -1, 1),
+);
+
 export const nixieEnvSchema = z.object({
   NIXIE_DATA_PATH: text,
   NIXIE_ROOT_KEY_PATH: text,
@@ -93,6 +118,13 @@ export const nixieEnvSchema = z.object({
   NIXIE_HOST_ADDRESSES: ranges,
   NIXIE_EGRESS_DENY: ranges,
   NIXIE_LOCAL_ORIGINS: localOrigins,
+  NIXIE_MEMORY_PINNED_CORE_TOKENS: wholeAboveZero,
+  NIXIE_MEMORY_INDEX_TOKENS: indexTokens,
+  NIXIE_MEMORY_INDEX_OPEN_TOPIC_ITEMS: wholeAboveZero,
+  NIXIE_MEMORY_INDEX_TOPIC_PAGE: wholeAboveZero,
+  NIXIE_MEMORY_TRIGGER_ITEMS: triggerItems,
+  NIXIE_MEMORY_TRIGGER_MIN_SCORE: minScore,
+  NIXIE_MEMORY_TRIGGER_MIN_SIMILARITY: minSimilarity,
 });
 
 // A setting that parse turns into its value, or into null when it can't. The message follows the
@@ -119,4 +151,10 @@ function parseWholeNumber(value: string, min: number, max: number): number | nul
   const parsed = Number(value);
 
   return Number.isSafeInteger(parsed) && parsed >= min && parsed <= max ? parsed : null;
+}
+
+function parseDecimal(value: string, min: number, max: number): number | null {
+  const parsed = /^-?\d+(?:\.\d+)?$/u.test(value) ? Number(value) : null;
+
+  return parsed !== null && parsed >= min && parsed <= max ? parsed : null;
 }

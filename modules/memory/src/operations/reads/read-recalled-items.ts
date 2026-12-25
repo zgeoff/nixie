@@ -1,5 +1,5 @@
 import type { ActionOrigin, ReadTx, SubjectID, SubjectRef } from '@heynixie/kernel';
-import { MEMORY_ITEM_TYPE, PINNED_FLAG } from '../../constants.ts';
+import { ACTION_SOURCE_TYPE, MEMORY_ITEM_TYPE, PINNED_FLAG } from '../../constants.ts';
 import { sourceField } from '../../inputs/content-fields.ts';
 import type { FoundItem, ItemLookup } from '../../items/read-memory-items.ts';
 import { readShownSources } from '../../items/read-shown-sources.ts';
@@ -21,7 +21,8 @@ export interface RecallShape {
   readonly action: ActionOrigin;
   readonly includeHistory: boolean;
 
-  // Whether each source comes with its words. A turn's context needs only what kind it is.
+  // Whether each source comes with its words. A turn's context needs only what kind it is, which for
+  // an action is the name of its tool.
   readonly describesSources: boolean;
 
   // How well each item matched, in the order of the items.
@@ -77,7 +78,9 @@ function makeSourceReader(
       const key = `${source.type}/${source.id}`;
       let read = held.get(key);
 
-      read ??= await readSource(tx, parts, source, shape);
+      if (read === undefined) {
+        read = await readSource(tx, parts, source, shape);
+      }
 
       held.set(key, read);
       shown.push(read);
@@ -93,9 +96,10 @@ async function readSource(
   source: SubjectRef,
   shape: RecallShape,
 ): Promise<ShownSource> {
-  const [described] = shape.describesSources
-    ? await readShownSources(tx, parts, [source], shape.action)
-    : [];
+  const [described] =
+    shape.describesSources || source.type === ACTION_SOURCE_TYPE
+      ? await readShownSources(tx, parts, [source], shape.action)
+      : [];
 
   return (
     described ?? {
@@ -132,7 +136,6 @@ async function readRecalledItem(
     state: item.state,
     subject: body.subject,
     provenance: found.facts.provenance,
-    labelsProvenance: found.facts.labels_provenance,
     text: body.text,
     gist: body.gist,
     topic: body.topic,
@@ -206,10 +209,6 @@ async function readHistory(
       isRemoved: false,
       atMs: head.atMs,
       actorID: head.actorID,
-
-      // a version whose record can't be read never passes for the owner's words
-      provenance: facts?.provenance ?? 'untrusted',
-      labelsProvenance: facts?.labels_provenance ?? 'untrusted',
       text: body?.text ?? null,
       gist: body?.gist ?? null,
       topic: body?.topic ?? null,

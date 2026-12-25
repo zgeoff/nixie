@@ -5,7 +5,6 @@ import { MEMORY_ITEM_TYPE } from '../../constants.ts';
 import { moveTopicInput } from '../../inputs/move-topic-input.ts';
 import type { MoveTopicInput } from '../../inputs/move-topic-input.ts';
 import { pickItemRefusal } from '../../items/pick-item-refusal.ts';
-import { pickTopicSpelling } from '../../items/pick-topic-spelling.ts';
 import { readLabelRows } from '../../items/read-label-rows.ts';
 import { readMemoryItems } from '../../items/read-memory-items.ts';
 import { readOwnNotesRefusal } from '../../items/read-own-notes-refusal.ts';
@@ -35,9 +34,7 @@ export function buildMoveTopic(
     description:
       'Files many memory items under another topic at once, and returns how many moved. Use it to rename a topic, to join two topics, or to gather items that belong together. To change one item, use memory_edit. A pinned item keeps its subject.',
     toolName: 'memory_move_topic',
-
-    // A rule judges each topic as memory files it, whatever its case.
-    input: moveTopicInput.overwrite((input) => spellTopics(input, parts.labels.listTopics())),
+    input: moveTopicInput,
     output: movedOutput,
     refusal: memoryRefusal,
     describeRefusal: describeMemoryRefusal,
@@ -140,14 +137,6 @@ export function buildMoveTopic(
       return done({ kind: 'moved', active: moves.length - retired, retired } as const);
     },
   };
-}
-
-function spellTopics(input: MoveTopicInput, topics: readonly string[]): MoveTopicInput {
-  const to = { ...input.to, topic: pickTopicSpelling(input.to.topic, topics) };
-
-  return input.from === undefined
-    ? { ...input, to }
-    : { ...input, from: { ...input.from, topic: pickTopicSpelling(input.from.topic, topics) }, to };
 }
 
 async function readMovePlan(

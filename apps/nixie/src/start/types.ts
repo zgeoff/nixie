@@ -12,6 +12,7 @@ import type {
   Log,
 } from '@heynixie/kernel';
 import type { LogExportPorts } from '@heynixie/log-export';
+import type { MemoryOptions } from '@heynixie/memory';
 import type { ProviderProfile } from '@heynixie/model-provider';
 import type { ModelsOptions } from '@heynixie/models';
 import type { Network } from '@heynixie/network';
@@ -149,7 +150,12 @@ export interface NixiePlanOptions {
 
   // How long the conversation idles before the clock wakes it. Left out, the clock stays off.
   readonly wakeAfterMs?: number;
+
+  // How much of memory each turn gets. Each one left out takes memory's own default.
+  readonly memory?: NixieMemorySettings;
 }
+
+export type NixieMemorySettings = Pick<MemoryOptions, 'pinnedCoreTokens' | 'index' | 'triggers'>;
 
 export interface NixieParts extends NixiePlanOptions, NixieHostDeps {
   // The one way out of nixie. Left out, no work reaches anything, as install and a plan built only to

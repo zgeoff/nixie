@@ -74,7 +74,6 @@ async function writeVersionFacts(
       version: clear.version,
       subject: clear.subject,
       provenance: clear.provenance,
-      labels_provenance: clear.labelsProvenance,
       until_ms: clear.untilMs,
       words_version: clear.wordsVersion,
       is_by_owner: clear.writer.byOwner ? 1 : 0,

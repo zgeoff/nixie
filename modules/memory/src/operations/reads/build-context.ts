@@ -16,7 +16,6 @@ import { readLabelRows } from '../../items/read-label-rows.ts';
 import { newsOutput } from '../../news/news-output.ts';
 import { readNewsSeq } from '../../news/read-news-seq.ts';
 import { readNews } from '../../news/read-news.ts';
-import type { MemoryNews } from '../../news/read-news.ts';
 import { buildIndex } from '../../topics/build-index.ts';
 import type { MemoryIndex } from '../../topics/build-index.ts';
 import { indexLeftOutOutput } from '../../topics/index-left-out-output.ts';
@@ -31,15 +30,13 @@ import {
 import type { MemoryParts } from '../types.ts';
 import { readHeld } from './read-held.ts';
 import { readHitItems } from './read-hit-items.ts';
-import { readOwnPinIDs } from './read-own-pin-ids.ts';
 import { lostPin, readLostPins, readPinnedItems, unreadPin } from './read-pinned-items.ts';
 import { readVisibleItems } from './read-visible-items.ts';
 
 export const contextOutput = z.object({
   pinned: z.array(recalledItemOutput),
 
-  // The told items that are pinned no more, apart from a forgotten one, which the news names. The
-  // items that the thread pinned and that ended before its next turn join them.
+  // The told items that are pinned no more, apart from a forgotten one, which the news names.
   unpinned: z.array(lostPin),
 
   // The pinned items whose words would not open.
@@ -50,23 +47,16 @@ export const contextOutput = z.object({
   index: z.array(indexTopicOutput),
   indexLeftOut: indexLeftOutOutput,
   news: z.array(newsOutput),
-  newsLeftOut: z.int(),
 
   // What the next turn passes as toldSeq.
   seq: z.int(),
   triggered: z.array(recalledItemOutput),
   related: z.array(recalledItemOutput),
-
-  // What each element of an item carries, the same through a transcript, so a block built again keeps
-  // its bytes.
-  key: z.string(),
   searchMode: searchModeOutput,
   fallback: searchFallbackOutput.optional(),
 });
 
 export type ContextOutput = z.infer<typeof contextOutput>;
-
-const KEY_LENGTH = 12;
 
 interface ContextVectors {
   readonly text: QueryVector;
@@ -98,12 +88,7 @@ export function buildContext(
         input.relatedTo === undefined ? null : await parts.search.encodeQuery(input.relatedTo),
     }),
     apply: async (tx, input, vectors) => {
-      const toldPins = input.told ?? [];
-
-      const told = new Map(toldPins.map((pin) => [pin.itemID, pin]));
-
-      const heldPins = toldPins.filter((pin) => pin.version > 0);
-      const gonePins = toldPins.filter((pin) => pin.version === 0);
+      const told = new Map((input.told ?? []).map((pin) => [pin.itemID, pin]));
 
       const pins = await readPinnedItems(tx, parts, tx.action);
 
@@ -111,54 +96,23 @@ export function buildContext(
         [...pins.pinned, ...pins.unread].map((item) => item.itemID),
       );
 
-      const ownPinIDs =
-        input.toldSeq === undefined
-          ? []
-          : await readOwnPinIDs(tx, { threadID: input.threadID, toldSeq: input.toldSeq });
-
-      const ownPins = await readLostPins(
-        tx,
-        ownPinIDs.filter((itemID) => !told.has(itemID)),
-      );
-
-      const lostPins = [
-        ...(await readLostPins(
-          tx,
-          heldPins.map((pin) => pin.itemID).filter((itemID) => !pinnedIDs.has(itemID)),
-        )),
-
-        // The thread pinned these since it was last told, and they ended before it could be.
-        ...ownPins.filter((pin) => pin.isEnded),
-      ];
-
-      const gone = await readLostPins(
-        tx,
-        gonePins.map((pin) => pin.itemID),
-      );
-
-      // The pinned memory's own block tells of these, or told of them before.
-      const toldPinIDs = new Set([
-        ...pinnedIDs,
-        ...[...lostPins, ...gone].filter((pin) => pin.isEnded).map((pin) => pin.itemID),
-      ]);
-
       const index = input.opens
         ? await readIndex(tx, parts)
         : { topics: [], leftOut: { topics: 0, items: 0 } };
 
-      const news: MemoryNews =
+      const news =
         input.toldSeq === undefined
-          ? { items: [], leftOut: 0 }
+          ? []
           : await readNews(tx, parts, {
               threadID: input.threadID,
               toldSeq: input.toldSeq,
-              pinnedIDs: toldPinIDs,
+              pinnedIDs,
             });
 
       // The thread reads these elsewhere in the same context.
       const shownIDs = new Set([
         ...pinnedIDs,
-        ...news.items.flatMap((item) => (item.text === null ? [] : [item.itemID])),
+        ...news.flatMap((item) => (item.text === null ? [] : [item.itemID])),
       ]);
 
       const matched = await readMatchedItems(tx, parts, { input, vectors, shownIDs });
@@ -167,7 +121,10 @@ export function buildContext(
         pinned: pins.pinned.filter(
           (item) => !isTold(told.get(item.itemID), item.wordsVersion, false),
         ),
-        unpinned: lostPins,
+        unpinned: await readLostPins(
+          tx,
+          [...told.keys()].filter((itemID) => !pinnedIDs.has(itemID)),
+        ),
         unread: pins.unread.filter((item) => !isTold(told.get(item.itemID), item.version, true)),
         core: {
           items: pinnedIDs.size,
@@ -176,11 +133,9 @@ export function buildContext(
         },
         index: [...index.topics],
         indexLeftOut: { ...index.leftOut },
-        news: [...news.items],
-        newsLeftOut: news.leftOut,
+        news: [...news],
         seq: await readNewsSeq(tx),
         ...matched,
-        key: tx.fingerprint(`elements:${input.threadID}:${input.epoch}`).slice(0, KEY_LENGTH),
       });
     },
   };

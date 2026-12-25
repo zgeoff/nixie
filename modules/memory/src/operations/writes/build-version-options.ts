@@ -7,7 +7,6 @@ import type { MemoryClear, Provenance, VersionWriter } from '../../types.ts';
 export interface VersionFacts {
   readonly body: StoredBody;
   readonly provenance: Provenance;
-  readonly labelsProvenance: Provenance;
 
   // Who wrote the words, which a change of the labels alone leaves as they were.
   readonly writer: VersionWriter;
@@ -29,7 +28,6 @@ export function buildVersionOptions(facts: VersionFacts): ChangeOptions {
       [MEMORY_CLEAR_KEY]: {
         subject: body.subject,
         provenance: facts.provenance,
-        labelsProvenance: facts.labelsProvenance,
         untilMs: body.untilMs,
         wordsVersion: facts.wordsVersion,
         writer: { ...facts.writer },

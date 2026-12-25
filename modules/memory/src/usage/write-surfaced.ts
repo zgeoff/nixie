@@ -7,7 +7,7 @@ import type { SurfacedClear } from '../state/parse-surfaced-clear.ts';
 import type { MemoryScope, RecalledItem } from '../types.ts';
 
 export interface Surfaced {
-  readonly items: readonly Pick<RecalledItem, 'itemID' | 'wordsVersion'>[];
+  readonly items: readonly Pick<RecalledItem, 'itemID' | 'wordsVersion' | 'search'>[];
   readonly reason: SurfacedClear['reason'];
   readonly threadID: string | null;
 }
@@ -30,6 +30,7 @@ export async function writeSurfaced(
         reason: surfaced.reason,
         version: item.wordsVersion,
         threadID: surfaced.threadID,
+        score: item.search?.score ?? null,
       } satisfies SurfacedClear,
     });
   }

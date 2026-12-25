@@ -11,10 +11,8 @@ import {
   READS_MEMORY,
   SURFACED_KIND,
 } from '../../constants.ts';
-import { toPlainMarks } from '../../context/to-plain-marks.ts';
 import { recallInput } from '../../inputs/recall-input.ts';
 import type { RecallInput } from '../../inputs/recall-input.ts';
-import { pickTopicSpelling } from '../../items/pick-topic-spelling.ts';
 import { readLabelRows } from '../../items/read-label-rows.ts';
 import type { LabelRow } from '../../items/read-label-rows.ts';
 import { readMemoryItems } from '../../items/read-memory-items.ts';
@@ -23,7 +21,6 @@ import { collectTopicCounts } from '../../topics/collect-topic-counts.ts';
 import { isUnderTopic } from '../../topics/is-under-topic.ts';
 import type { MemoryScope, MemorySubject, RecalledItem } from '../../types.ts';
 import { findReadingThread, writeSurfaced } from '../../usage/write-surfaced.ts';
-import { OUTSIDE_LABELS, OWN_LABELS } from '../constants.ts';
 import {
   recalledItemOutput,
   searchFallbackOutput,
@@ -56,34 +53,29 @@ const subjectOutput = z.enum(['owner', 'shared', 'self']);
 const topicLine = z.object({
   itemID: field.id('memory.item'),
   shortID: z.string(),
+  gist: field.outsideText(),
+  topic: field.outsideText(),
   subject: subjectOutput,
   isPinned: z.boolean(),
   version: z.int(),
 });
 
-const shownTopicLine = z.discriminatedUnion('provenance', [
-  topicLine.extend(OWN_LABELS),
-  topicLine.extend(OUTSIDE_LABELS),
-]);
-
 const topicOutput = z.object({
   kind: z.literal('topic'),
-  lines: z.array(shownTopicLine),
+  lines: z.array(topicLine),
   total: z.int(),
   after: z.string().nullable(),
 });
 
-// A topic's name is from elsewhere when any item under it is.
-const topicCount = z.object({ subject: subjectOutput, count: z.int() });
-
-const shownTopicCount = z.discriminatedUnion('provenance', [
-  topicCount.extend({ provenance: OWN_LABELS.provenance, topic: OWN_LABELS.topic }),
-  topicCount.extend({ provenance: OUTSIDE_LABELS.provenance, topic: OUTSIDE_LABELS.topic }),
-]);
+const topicCount = z.object({
+  topic: field.outsideText(),
+  subject: subjectOutput,
+  count: z.int(),
+});
 
 const topicsOutput = z.object({
   kind: z.literal('topics'),
-  topics: z.array(shownTopicCount),
+  topics: z.array(topicCount),
   total: z.int(),
   after: z.string().nullable(),
 });
@@ -101,13 +93,7 @@ export function buildRecall(
     description:
       "Recalls what you know about a topic, your self-notes included, and returns each item with its text, version, sources and whether it is pinned. Let it inform your answer and how you act. Use it when you half-remember something {{ owner.name }} said, when a detail from before would change your answer, and before you edit, retire or pin an item. Answer from an item's own words, because a gist or an earlier summary leaves details out.",
     toolName: 'memory_recall',
-
-    // A rule judges the topic as memory files it, whatever its case.
-    input: recallInput.overwrite((input) =>
-      input.topic === undefined
-        ? input
-        : { ...input, topic: pickTopicSpelling(input.topic, parts.labels.listTopics()) },
-    ),
+    input: recallInput,
     output: recallOutput,
     content: ['query', 'topic'],
     recordsUse: [SURFACED_KIND],
@@ -163,7 +149,7 @@ async function readTopicPage(
   const rows = await readRows(tx, parts, input.subjects);
 
   const held = rows
-    .filter((row) => row.state === 'active' && isShownUnder(row.topic, topic))
+    .filter((row) => row.state === 'active' && isUnderTopic(row.topic, topic))
     .toSorted(
       (left, right) =>
         MEMORY_SUBJECTS.indexOf(left.subject) - MEMORY_SUBJECTS.indexOf(right.subject),
@@ -182,7 +168,6 @@ async function readTopicPage(
     lines: page.entries.map((row) => ({
       itemID: toItemID(row.itemID),
       shortID: row.shortID,
-      provenance: row.provenance,
       gist: row.gist,
       topic: row.topic,
       subject: row.subject,
@@ -202,11 +187,6 @@ async function readRows(
   const rows = await readLabelRows(tx, parts.labels);
 
   return subjects === undefined ? rows : rows.filter((row) => subjects.includes(row.subject));
-}
-
-// The assistant may name a topic as the index showed it, with its marks replaced.
-function isShownUnder(held: string, topic: string): boolean {
-  return isUnderTopic(toPlainMarks(held), toPlainMarks(topic));
 }
 
 interface Page<Entry> {

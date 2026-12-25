@@ -4,38 +4,27 @@ import type { MemoryParts } from '../operations/types.ts';
 import type { Provenance, VersionWriter } from '../types.ts';
 import type { StoredBody } from './build-memory-items.ts';
 
-interface AskingTx {
+export interface ProvenanceTx {
   readonly wired: WiredRead;
   readonly action: Pick<ActionOrigin, 'cause'>;
 }
 
-type ProvenancePorts = Pick<MemoryParts, 'probeOwnMessage' | 'probeOutsideText'>;
-
-// The owner's words: they wrote them, or every source is a message of theirs and the turn that saved
-// them read nothing from outside.
+// The owner's words: they wrote the version, or every source is a message of theirs and nothing that
+// came in as the asking turn began was anybody else's.
 export async function readProvenance(
-  tx: AskingTx,
-  parts: ProvenancePorts,
-  writer: VersionWriter,
+  tx: ProvenanceTx,
+  parts: Pick<MemoryParts, 'probeOwnMessage' | 'probeOwnTurn'>,
+  writer: Pick<VersionWriter, 'byOwner'>,
   sources: StoredBody['sources'],
 ): Promise<Provenance> {
   if (writer.byOwner) {
     return 'owner';
   }
 
-  const bySources = await readSourcesProvenance(tx, parts, sources);
+  if (sources.length === 0) {
+    return 'untrusted';
+  }
 
-  return bySources === 'owner' && (await parts.probeOutsideText?.(tx.wired, tx.action)) === true
-    ? 'untrusted'
-    : bySources;
-}
-
-// The answer of the sources alone, which the owner can check by opening them.
-export async function readSourcesProvenance(
-  tx: AskingTx,
-  parts: ProvenancePorts,
-  sources: StoredBody['sources'],
-): Promise<Provenance> {
   for (const source of sources) {
     const isOwn =
       source.type === MESSAGE_SOURCE_TYPE
@@ -47,5 +36,7 @@ export async function readSourcesProvenance(
     }
   }
 
-  return sources.length === 0 ? 'untrusted' : 'owner';
+  const isOwnTurn = await parts.probeOwnTurn(tx.wired, tx.action);
+
+  return isOwnTurn ? 'owner' : 'untrusted';
 }

@@ -28,7 +28,6 @@ async function setupTest(options: MemoryHostOptions = {}) {
     ) => {
       const read = await host.assistant.act('memory.context', {
         threadID: 'thread-1',
-        epoch: 'start',
         opens: false,
         text,
         given: [...given],
@@ -57,29 +56,6 @@ test('it brings every pinned item and each item whose phrase matches the turn cl
   });
 });
 
-test('it gives one key for all the elements of a transcript, and another for each transcript', async () => {
-  const ctx = await setupTest();
-
-  const input = { threadID: 'thread-1', epoch: 'start', opens: true, text: '', given: [] };
-
-  const readKey = async (query: typeof input) => {
-    const context = await readDoneValue(ctx.assistant.act('memory.context', query));
-
-    return context.key;
-  };
-
-  const key = await readKey(input);
-  const again = await readKey({ ...input, opens: false });
-  const later = await readKey({ ...input, epoch: 'compaction-1' });
-  const other = await readKey({ ...input, threadID: 'thread-2' });
-
-  expect({ key, again, distinct: new Set([key, later, other]).size }).toStrictEqual({
-    key: expect.stringMatching(/^[\da-f]{12}$/u),
-    again: key,
-    distinct: 3,
-  });
-});
-
 test("it keeps none of the turn's text in the log, though an item matches it", async () => {
   const ctx = await setupTest();
   const train = await ctx.remember('Takes the early train to Leeds', ['early train']);
@@ -99,7 +75,6 @@ test('it answers a repeat of a turn under its key with what the turn got', async
 
   const input = {
     threadID: 'thread-1',
-    epoch: 'start',
     opens: false,
     text: 'Is the early train to Leeds running?',
     given: [],
@@ -121,7 +96,6 @@ test('it answers another text under the key of a turn with what the turn got, si
 
   const input = {
     threadID: 'thread-1',
-    epoch: 'start',
     opens: false,
     text: 'Is the early train to Leeds running?',
     given: [],
@@ -534,7 +508,6 @@ test('it gives the same context after a restart', async () => {
 
   const input = {
     threadID: 'thread-1',
-    epoch: 'start',
     opens: false,
     text: 'Is the early train to Leeds running?',
     given: [],
@@ -568,7 +541,6 @@ test('it never brings an item that the thread wrote or recalled since its transc
   const other = await readDoneValue(
     ctx.assistant.act('memory.context', {
       threadID: 'thread-2',
-      epoch: 'start',
       opens: false,
       text: 'Is the early train running?',
       given: [],
@@ -581,46 +553,36 @@ test('it never brings an item that the thread wrote or recalled since its transc
   ]);
 });
 
-test('it names a forgotten item in the news by its short ID alone, and not when you turned that off', async () => {
+test('it names a forgotten item in the news by its short ID alone', async () => {
   const ctx = await setupTest();
-  const quiet = await setupTest({ tellsForgets: false });
   const written = await ctx.remember('Likes rain', []);
-  const hidden = await quiet.remember('Likes rain', []);
   const before = await ctx.readContext('');
-  const quietBefore = await quiet.readContext('');
 
   await ctx.owner.act('memory.forget', {
     items: [{ itemID: written.itemID, version: 1, state: 'active' }],
   });
 
-  await quiet.owner.act('memory.forget', {
-    items: [{ itemID: hidden.itemID, version: 1, state: 'active' }],
-  });
-
-  const input = { threadID: 'thread-1', epoch: 'start', opens: false, text: '', given: [] };
-
   const told = await readDoneValue(
-    ctx.assistant.act('memory.context', { ...input, toldSeq: before.seq }),
+    ctx.assistant.act('memory.context', {
+      threadID: 'thread-1',
+      opens: false,
+      text: '',
+      given: [],
+      toldSeq: before.seq,
+    }),
   );
 
-  const untold = await readDoneValue(
-    quiet.assistant.act('memory.context', { ...input, toldSeq: quietBefore.seq }),
-  );
-
-  expect([told.news, untold.news]).toStrictEqual([
-    [
-      {
-        itemID: written.itemID,
-        shortID: written.shortID,
-        change: 'forgotten',
-        wordsVersion: null,
-        text: null,
-        provenance: null,
-        by: 'owner',
-        threadID: null,
-      },
-    ],
-    [],
+  expect(told.news).toStrictEqual([
+    {
+      itemID: written.itemID,
+      shortID: written.shortID,
+      change: 'forgotten',
+      wordsVersion: null,
+      text: null,
+      untilMs: null,
+      by: 'owner',
+      threadID: null,
+    },
   ]);
 });
 
@@ -636,7 +598,6 @@ test('it gives no news of a change to labels alone', async () => {
   const after = await readDoneValue(
     ctx.assistant.act('memory.context', {
       threadID: 'thread-1',
-      epoch: 'start',
       opens: false,
       text: '',
       given: [],

@@ -1,5 +1,5 @@
 import { done, field } from '@heynixie/kernel';
-import type { Operation } from '@heynixie/kernel';
+import type { Operation, ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { MEMORY_ITEM_TYPE, READS_MEMORY } from '../../constants.ts';
 import { readVersionsInput } from '../../inputs/read-versions-input.ts';
@@ -15,12 +15,15 @@ const readVersion = z.object({
 
   // null once the item is forgotten, or when its words can't be read
   text: z.string().nullable(),
+
+  // how well the item matched when the turn was shown it, or null for one that no search brought
+  score: z.number().nullable(),
 });
 
 const readVersionsOutput = z.object({ versions: z.array(readVersion) });
 
-// The items that a turn was shown, each with its words as they were then. A name that nixie never knew
-// is left out.
+// The items that a turn was shown, each with its words as they were then and how well it matched. A
+// name that nixie never knew is left out.
 export function buildReadVersions(
   parts: MemoryParts,
 ): Operation<MemoryScope, ReadVersionsInput, z.infer<typeof readVersionsOutput>> {
@@ -43,6 +46,8 @@ export function buildReadVersions(
 
       const shortIDs = new Map(rows.map((row) => [row.item_id, row.short_id]));
 
+      const scores = await readScores(tx, input);
+
       const versions: z.infer<typeof readVersionsOutput>['versions'] = [];
 
       for (const wanted of input.versions) {
@@ -58,6 +63,7 @@ export function buildReadVersions(
             shortID,
             version: wanted.version,
             text: read.kind === 'found' ? read.item.body.text : null,
+            score: scores.get(formatScoreKey(wanted.itemID, wanted.version)) ?? null,
           });
         }
       }
@@ -65,4 +71,30 @@ export function buildReadVersions(
       return done({ versions });
     },
   };
+}
+
+// The score of each version when the thread was last shown it, up to the end of the turn.
+async function readScores(
+  tx: ReadTx<MemoryScope>,
+  input: ReadVersionsInput,
+): Promise<ReadonlyMap<string, number | null>> {
+  const rows = await tx.db
+    .selectFrom('memory_scores')
+    .select(['item_id', 'words_version', 'score'])
+    .where(
+      'item_id',
+      'in',
+      input.versions.map((wanted) => wanted.itemID),
+    )
+    .where('thread_id', '=', input.threadID)
+    .where('at_ms', '<=', input.untilMs)
+    .orderBy('seq')
+    .execute();
+
+  // The last row of a version wins.
+  return new Map(rows.map((row) => [formatScoreKey(row.item_id, row.words_version), row.score]));
+}
+
+function formatScoreKey(itemID: string, version: number): string {
+  return `${itemID}@${String(version)}`;
 }

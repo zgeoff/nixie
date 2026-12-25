@@ -131,12 +131,11 @@ async function writeEditReversal(
     return { kind: 'refused', refusal };
   }
 
-  const wordsVersion = pickWordsVersion(found, body, facts.provenance);
+  const wordsVersion = pickWordsVersion(found, body);
 
   const options = buildVersionOptions({
     body,
     provenance: facts.provenance,
-    labelsProvenance: facts.labels_provenance,
     writer: toWriter(facts),
     wordsVersion,
     maker: await readWriter(tx, parts),

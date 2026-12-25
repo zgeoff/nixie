@@ -358,9 +358,7 @@ test("it gives the model v1's pinned memory and every v1 item through recall on 
   });
 
   expect({
-    pinnedInFirstRequest: (model.requests[0] ?? '').includes(
-      String.raw`>\n${reachable.memory.pinned}`,
-    ),
+    pinnedInFirstRequest: (model.requests[0] ?? '').includes(`] ${reachable.memory.pinned}`),
     isOnPinnedClock: /Wed 16 Dec, 12:\d\d, UTC/u.test(model.requests[0] ?? ''),
     summaryInFirstRequest: (model.requests[0] ?? '').includes(
       'Summary two (latest): tomatoes at seven; the owner asked nixie not to keep one detail.',

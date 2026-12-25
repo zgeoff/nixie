@@ -8,12 +8,8 @@ import type { MemoryScope, RecalledItem } from '../../types.ts';
 import type { MemoryParts } from '../types.ts';
 import { readRecalledItems } from './read-recalled-items.ts';
 
-const pinName = z.object({ itemID: field.id('memory.item'), shortID: z.string() });
-
-export const unreadPin = pinName.extend({ version: z.int() });
-
-// isEnded tells a pin past its end time from one that was unpinned or retired.
-export const lostPin = pinName.extend({ isEnded: z.boolean() });
+export const lostPin = z.object({ itemID: field.id('memory.item'), shortID: z.string() });
+export const unreadPin = lostPin.extend({ version: z.int() });
 
 export interface PinnedItems {
   // Every active pinned item before its end time, oldest first.
@@ -61,28 +57,17 @@ export async function readPinnedItems(
   };
 }
 
-// The told items that are pinned no more, apart from a forgotten one. A pin that ended keeps its flag,
-// also after nixie retired the item, so its end time tells.
+// The told items that are pinned no more, apart from a forgotten one.
 export async function readLostPins(
   tx: ReadTx<MemoryScope>,
   itemIDs: readonly string[],
 ): Promise<z.infer<typeof lostPin>[]> {
   const rows = await tx.db
-    .selectFrom('memory_item_items as item')
-    .innerJoin('memory_facts as facts', (join) =>
-      join.onRef('facts.item_id', '=', 'item.item_id').onRef('facts.version', '=', 'item.version'),
-    )
-    .leftJoin('memory_item_flags as pin', (join) =>
-      join.onRef('pin.item_id', '=', 'item.item_id').on('pin.flag', '=', PINNED_FLAG),
-    )
-    .select(['item.item_id', 'item.short_id', 'facts.until_ms', 'pin.flag'])
-    .where('item.item_id', 'in', itemIDs)
-    .where('item.is_forgotten', '=', 0)
+    .selectFrom('memory_item_items')
+    .select(['item_id', 'short_id'])
+    .where('item_id', 'in', itemIDs)
+    .where('is_forgotten', '=', 0)
     .execute();
 
-  return rows.map((row) => ({
-    itemID: toItemID(row.item_id),
-    shortID: row.short_id,
-    isEnded: row.flag !== null && row.until_ms !== null && row.until_ms <= tx.nowMs,
-  }));
+  return rows.map((row) => ({ itemID: toItemID(row.item_id), shortID: row.short_id }));
 }

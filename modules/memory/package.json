@@ -21,7 +21,6 @@
   },
   "devDependencies": {
     "@heynixie/events": "workspace:*",
-    "@zgeoff/std": "catalog:",
     "@zgeoff/testing": "catalog:"
   }
 }

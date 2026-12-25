@@ -1,4 +1,4 @@
-import type { MemorySubject, Provenance } from './types.ts';
+import type { MemorySubject } from './types.ts';
 
 export const MEMORY_ITEM_TYPE = 'memory.item';
 export const WRITTEN_KIND = 'memory.item-written';
@@ -7,6 +7,9 @@ export const SURFACED_KIND = 'memory.surfaced';
 
 // What a cited subject must be to count as the user's own words.
 export const MESSAGE_SOURCE_TYPE = 'threads.message';
+
+// A cited action, which the assistant reads as the result of its tool.
+export const ACTION_SOURCE_TYPE = 'kernel.action';
 
 // The role of the reference from a version to each subject it cites. Citing copies no text, so
 // forgetting the cited subject leaves the item and shows the source as forgotten.
@@ -32,9 +35,6 @@ export const SHOWN_NEWS_PREFIX = 'memory-news:all@';
 
 // The clear field that holds memory's own envelope fields beside the versions helpers' own.
 export const MEMORY_CLEAR_KEY = 'memory';
-
-// The order in which the assistant reads them.
-export const PROVENANCES = ['owner', 'untrusted'] as const satisfies readonly Provenance[];
 
 export const MEMORY_SUBJECTS = [
   'owner',
@@ -72,7 +72,6 @@ export const DEFAULT_INDEX_SETTINGS = { tokens: 3000, openTopicItems: 25, topicP
 
 // A folded topic shows this many gists, and a topic with no more has nothing to fold.
 export const FOLDED_GISTS = 3;
-export const MAX_NEWS_ITEMS = 10;
 export const MAX_RELATED_ITEMS = 3;
 export const LIST_PAGE = 50;
 export const NEW_ITEM_DAYS = 7;

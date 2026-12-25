@@ -34,7 +34,7 @@ test.each([
   {
     name: 'an item was unpinned last',
     shownItems: ['memory-pinned:all@0', 'memory-pinned:a@1', 'memory-pinned:a@0'],
-    told: [{ itemID: 'a', version: 0 }],
+    told: [],
   },
   {
     name: 'the pins were told again in full',

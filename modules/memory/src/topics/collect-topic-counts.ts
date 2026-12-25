@@ -1,14 +1,11 @@
 import { MEMORY_SUBJECTS } from '../constants.ts';
 import type { LabelRow } from '../items/read-label-rows.ts';
-import type { MemorySubject, Provenance } from '../types.ts';
+import type { MemorySubject } from '../types.ts';
 import { compareFolded } from './collect-topic-rows.ts';
 
 export interface TopicCount {
   readonly topic: string;
   readonly subject: MemorySubject;
-
-  // The user's own only when each item under the topic is.
-  readonly provenance: Provenance;
   readonly count: number;
 }
 
@@ -22,14 +19,7 @@ export function collectTopicCounts(rows: readonly LabelRow[]): readonly TopicCou
     );
 
     return [...groups.values()]
-      .map((group) => ({
-        topic: group[0]?.topic ?? '',
-        subject,
-        provenance: group.some((row) => row.provenance === 'untrusted')
-          ? ('untrusted' as const)
-          : ('owner' as const),
-        count: group.length,
-      }))
+      .map((group) => ({ topic: group[0]?.topic ?? '', subject, count: group.length }))
       .toSorted((left, right) => compareFolded(left.topic, right.topic));
   });
 }

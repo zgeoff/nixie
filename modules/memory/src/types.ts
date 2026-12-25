@@ -4,8 +4,8 @@ import type { VersionsTables } from '@heynixie/versions';
 
 export type MemorySubject = 'owner' | 'shared' | 'self';
 
-// owner: the owner wrote the words, or they come from messages of the owner's alone, in a turn that read
-// nothing from outside. untrusted: anything else.
+// owner: the owner wrote it, or it cites only messages of the owner's and was written in a turn that
+// nobody else's message began. untrusted: anything else.
 export type Provenance = 'owner' | 'untrusted';
 
 // Who wrote the words of a version. threadID and model are null for the owner and for an import that
@@ -22,13 +22,10 @@ export interface VersionWriter {
 export interface MemoryClear {
   readonly subject?: MemorySubject | undefined;
   readonly provenance?: Provenance | undefined;
-
-  // The same answer for the gist, the topic and the triggers.
-  readonly labelsProvenance?: Provenance | undefined;
   readonly untilMs?: number | null | undefined;
   readonly writer?: VersionWriter | undefined;
 
-  // The last version that changed the text or the end time, or that made the fact stop being the owner's.
+  // The last version that changed the text or the end time.
   readonly wordsVersion?: number | undefined;
   readonly byOwner?: boolean | undefined;
   readonly threadID?: string | null | undefined;
@@ -43,7 +40,6 @@ export interface FactsTable {
   readonly version: number;
   readonly subject: MemorySubject;
   readonly provenance: Provenance;
-  readonly labels_provenance: Provenance;
   readonly until_ms: number | null;
   readonly words_version: number;
   readonly is_by_owner: 0 | 1;
@@ -90,7 +86,18 @@ interface HeldTable {
   readonly seq: number;
 }
 
+// How well a fact matched, each time a thread was shown it.
+interface ScoresTable {
+  readonly seq: number;
+  readonly thread_id: string;
+  readonly item_id: string;
+  readonly words_version: number;
+  readonly at_ms: number;
+  readonly score: number | null;
+}
+
 export interface MemoryOwnTables {
+  readonly memory_scores: ScoresTable;
   readonly memory_facts: FactsTable;
   readonly memory_changes: ChangesTable;
   readonly memory_citations: CitationsTable;
@@ -131,12 +138,11 @@ export interface MemoryOptions {
 
   // The user's configured name.
   readonly ownerName: string;
-  readonly pinnedCoreTokens?: number;
-  readonly index?: IndexSettings;
-  readonly triggers?: TriggerSettings;
 
-  // Whether a thread hears which facts the owner forgot. Left out: it does.
-  readonly tellsForgets?: boolean;
+  // Each setting left out takes its default.
+  readonly pinnedCoreTokens?: number;
+  readonly index?: Partial<IndexSettings>;
+  readonly triggers?: Partial<TriggerSettings>;
 
   // The model of a thread, which each version keeps with who wrote it.
   readonly readThreadModel: (
@@ -165,9 +171,8 @@ export interface MemoryOptions {
     messageID: string,
   ) => Promise<boolean>;
 
-  // Whether the turn that asks read text marked as from outside, in a message or a tool's result. Left
-  // out: a fact goes by its sources alone.
-  readonly probeOutsideText?: (
+  // Whether only the owner's messages came in as the asking turn began.
+  readonly probeOwnTurn: (
     wired: WiredRead,
     action: Pick<ActionOrigin, 'cause'>,
   ) => Promise<boolean>;

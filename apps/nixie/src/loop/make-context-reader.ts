@@ -11,6 +11,9 @@ import type { StatusContextOptions } from './make-status-context.ts';
 export interface ContextReaderNeeds extends Omit<StatusContextOptions, 'version'> {
   readonly skillCatalog: ContextSource;
 
+  // A fresh random ID, for the tags around each memory's words.
+  readonly newID: () => string;
+
   // What a task's thread was given to read.
   readonly readTaskContext: (wired: WiredRead, threadID: string) => Promise<TaskContext>;
 }
@@ -27,6 +30,7 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
     relatedAfter: ['reminders.set', 'tasks.create', 'coding.start', 'skills.write', 'skills.edit'],
     conversationThreadID: CONVERSATION_THREAD_ID,
     nowMs: needs.nowMs,
+    newID: needs.newID,
     ownerName: needs.ownerName,
   });
 

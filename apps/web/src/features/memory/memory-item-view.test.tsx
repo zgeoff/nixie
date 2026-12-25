@@ -126,7 +126,7 @@ test('it retires an item under a new ID once the page showed it retired, and you
   expect({ presses: ids.length, names: new Set(ids).size }).toStrictEqual({ presses: 2, names: 2 });
 });
 
-test('it sends a correction with every label, at the version you typed over', async () => {
+test('it sends a correction with the changed fields alone, at the version you typed over', async () => {
   const user = userEvent.setup();
 
   const stub = buildStubNixie({
@@ -159,16 +159,7 @@ test('it sends a correction with every label, at the version you typed over', as
   await waitFor(() => {
     expect(
       stub.calls.filter((call) => call.operation === 'memory.edit').map((call) => call.input),
-    ).toStrictEqual([
-      {
-        itemID: 'item-1',
-        version: 3,
-        text: 'Waters the ferns on Fridays',
-        gist: 'fern watering',
-        topic: 'home/garden',
-        triggers: [],
-      },
-    ]);
+    ).toStrictEqual([{ itemID: 'item-1', version: 3, text: 'Waters the ferns on Fridays' }]);
   });
 });
 

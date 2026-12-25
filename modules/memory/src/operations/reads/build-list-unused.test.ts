@@ -43,7 +43,6 @@ test('it lists what no search brought up in the days asked, and leaves out pinne
         {
           itemID: kettle.itemID,
           shortID: kettle.shortID,
-          provenance: 'owner',
           gist: 'kettle',
           topic: 'Misc',
           subject: 'owner',
@@ -74,7 +73,6 @@ test('it leaves no gist of a forgotten item in the lists that the assistant read
 
   await ctx.assistant.act('memory.context', {
     threadID: 'thread-1',
-    epoch: 'start',
     opens: true,
     text: '',
     given: [],

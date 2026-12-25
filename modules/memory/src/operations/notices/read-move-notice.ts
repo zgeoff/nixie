@@ -1,12 +1,11 @@
 import { field } from '@heynixie/kernel';
 import type { ReadTx } from '@heynixie/kernel';
 import { z } from 'zod';
-import type { MemoryScope, UndoState } from '../../types.ts';
-import { readMoveChanges } from './read-move-changes.ts';
+import type { MemoryScope } from '../../types.ts';
 import type { MoveTopics } from './read-move-topics.ts';
 
 export const movedNotice = z.object({
-  // the ID of the move's action, which memory.undo takes
+  // the ID of the move's action. A move has no undo, so memory.undo refuses it
   noticeID: z.string(),
   seq: z.int(),
   atMs: field.time(),
@@ -16,7 +15,6 @@ export const movedNotice = z.object({
 
   // the topics, or null once the words of the move are gone
   topics: z.object({ from: z.string().nullable(), to: z.string() }).nullable(),
-  undo: z.enum(['available', 'undone', 'changed-since']),
 });
 
 export async function readMoveNotice(
@@ -24,7 +22,13 @@ export async function readMoveNotice(
   moveID: string,
   topics: MoveTopics | null,
 ): Promise<z.infer<typeof movedNotice> | null> {
-  const changes = await readMoveChanges(tx, moveID);
+  const changes = await tx.db
+    .selectFrom('memory_changes as moved')
+    .innerJoin('memory_item_changes as change', 'change.change_id', 'moved.change_id')
+    .select(['change.seq', 'change.at_ms', 'change.actor_id'])
+    .where('moved.move_id', '=', moveID)
+    .orderBy('change.seq')
+    .execute();
 
   const last = changes.at(-1);
 
@@ -33,25 +37,10 @@ export async function readMoveNotice(
     : {
         noticeID: moveID,
         seq: last.seq,
-        atMs: last.atMs,
-        actorID: last.actorID,
+        atMs: last.at_ms,
+        actorID: last.actor_id,
         change: 'moved',
         items: changes.length,
         topics: topics === null ? null : { ...topics },
-        undo: pickMoveUndo(changes),
       };
-}
-
-interface MoveChange {
-  readonly isLatest: boolean;
-  readonly isUndone: boolean;
-}
-
-// A move can be undone while any item is still as it left it.
-function pickMoveUndo(changes: readonly MoveChange[]): UndoState {
-  if (changes.some((change) => change.isLatest)) {
-    return 'available';
-  }
-
-  return changes.some((change) => change.isUndone) ? 'undone' : 'changed-since';
 }

@@ -102,7 +102,6 @@ function toIndexTopic(
   const shown = isFolded ? gists.slice(0, FOLDED_GISTS) : gists;
 
   return {
-    provenance: row.provenance,
     subject: row.subject,
     topic,
     count: gists.length,

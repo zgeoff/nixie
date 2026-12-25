@@ -12,7 +12,7 @@ import { describePressError } from '../../system/errors/describe-press-error.ts'
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { formatMoveSummary, formatNoticeSummary } from './format-notice-summary.ts';
 import type { NoticeStatus } from './pick-notice-status.ts';
-import { pickMoveStatus, pickNoticeStatus } from './pick-notice-status.ts';
+import { pickNoticeStatus } from './pick-notice-status.ts';
 import type { ItemNotice, MemoryNotice as MemoryNoticeData, MovedNotice } from './types.ts';
 import { useRefreshMemory } from './use-refresh-memory.ts';
 
@@ -64,74 +64,27 @@ interface MoveEntryProps {
 
 const entryText = css({ color: 'text', whiteSpace: 'pre-wrap' });
 
+// A move has no undo, because it changes no words: moving the items again puts them back.
+function MoveEntry(props: MoveEntryProps): ReactNode {
+  const summary = formatMoveSummary(props.notice);
+
+  return (
+    <li aria-label={summary}>
+      <p className={entryText}>{summary}</p>
+    </li>
+  );
+}
+
+interface ItemEntryProps {
+  readonly notice: ItemNotice;
+}
+
 const statusLabels: Readonly<Record<Exclude<NoticeStatus, 'open'>, string>> = {
   undone: 'Undone',
   retired: 'Retired',
   changed: 'Changed since',
   gone: 'Forgotten',
 };
-
-function MoveEntry(props: MoveEntryProps): ReactNode {
-  const notice = props.notice;
-  const status = pickMoveStatus(notice);
-  const undo = usePress('memory.undo', notice);
-  const refresh = useRefreshMemory();
-  const [left, setLeft] = useState(0);
-
-  const change = useMutation({
-    mutationFn: () => runOperation(undo, { notice: notice.noticeID }),
-    onSuccess: (done) => {
-      if (done.kind === 'ran' && done.value.kind === 'moved-back') {
-        setLeft(done.value.left);
-      }
-    },
-    onSettled: refresh,
-  });
-
-  return (
-    <li aria-label={formatMoveSummary(notice)}>
-      <p className={entryText}>{formatMoveSummary(notice)}</p>
-      {status === 'open' ? (
-        <button
-          disabled={change.isPending}
-          onClick={() => {
-            change.mutate();
-          }}
-          type="button"
-        >
-          Undo
-        </button>
-      ) : (
-        <p>{statusLabels[status]}</p>
-      )}
-      <PressWait press={undo} />
-      {left === 0 ? null : (
-        <p role="status">{left} changed since, so nixie left them where they are.</p>
-      )}
-      {change.isError ? <p role="alert">{describeRefusal(change.error)}</p> : null}
-    </li>
-  );
-}
-
-const refusals: Readonly<Record<string, string>> = {
-  'not-found': 'Nothing changed: this item is gone.',
-  stale: 'Nothing changed: this item changed after the notice.',
-  'stale-items': 'Nothing changed: every item it moved changed after the notice.',
-  'not-active': 'Nothing changed: this item moved to another state after the notice.',
-  'not-retired': 'Nothing changed: this item moved to another state after the notice.',
-  'pinned-full': 'Nothing changed: the pinned space has no room for the text this brings back.',
-};
-
-function describeRefusal(error: unknown): string {
-  const kind = readRefusalKind(error);
-  const refusal = kind === null ? undefined : refusals[kind];
-
-  return refusal ?? describePressError('The change did not finish.', error);
-}
-
-interface ItemEntryProps {
-  readonly notice: ItemNotice;
-}
 
 function ItemEntry(props: ItemEntryProps): ReactNode {
   const notice = props.notice;
@@ -206,4 +159,19 @@ function EntryChanges(props: EntryChangesProps): ReactNode {
       {change.isError ? <p role="alert">{describeRefusal(change.error)}</p> : null}
     </>
   );
+}
+
+const refusals: Readonly<Record<string, string>> = {
+  'not-found': 'Nothing changed: this item is gone.',
+  stale: 'Nothing changed: this item changed after the notice.',
+  'not-active': 'Nothing changed: this item moved to another state after the notice.',
+  'not-retired': 'Nothing changed: this item moved to another state after the notice.',
+  'pinned-full': 'Nothing changed: the pinned space has no room for the text this brings back.',
+};
+
+function describeRefusal(error: unknown): string {
+  const kind = readRefusalKind(error);
+  const refusal = kind === null ? undefined : refusals[kind];
+
+  return refusal ?? describePressError('The change did not finish.', error);
 }

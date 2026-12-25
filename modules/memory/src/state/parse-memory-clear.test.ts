@@ -10,7 +10,6 @@ test.each(['memory.item-written', 'memory.item-edited'])(
       memory: {
         subject: 'shared',
         provenance: 'untrusted',
-        labelsProvenance: 'owner',
         untilMs: 9000,
         wordsVersion: 1,
         writer: { byOwner: true, threadID: null, model: null },
@@ -27,7 +26,6 @@ test.each(['memory.item-written', 'memory.item-edited'])(
       version: 2,
       subject: 'shared',
       provenance: 'untrusted',
-      labelsProvenance: 'owner',
       untilMs: 9000,
       wordsVersion: 1,
       writer: { byOwner: true, threadID: null, model: null },
@@ -42,7 +40,6 @@ test('it reads a version that has no end, from an import that names nobody who c
     memory: {
       subject: 'owner',
       provenance: 'owner',
-      labelsProvenance: 'owner',
       untilMs: null,
       wordsVersion: 1,
       writer: { byOwner: true, threadID: null, model: null },
@@ -54,7 +51,6 @@ test('it reads a version that has no end, from an import that names nobody who c
     version: 1,
     subject: 'owner',
     provenance: 'owner',
-    labelsProvenance: 'owner',
     untilMs: null,
     wordsVersion: 1,
     writer: { byOwner: true, threadID: null, model: null },
@@ -92,18 +88,13 @@ test.each([
       versions: { change: 'write', version: 1 },
       memory: { subject: 'owner', provenance: 'owner' },
     },
-    'memory.labelsProvenance',
+    'memory.untilMs',
   ],
   [
     'memory.item-edited',
     {
       versions: { change: 'write', version: 1 },
-      memory: {
-        subject: 'owner',
-        provenance: 'owner',
-        labelsProvenance: 'owner',
-        untilMs: 'May',
-      },
+      memory: { subject: 'owner', provenance: 'owner', untilMs: 'May' },
     },
     'memory.untilMs',
   ],
@@ -114,7 +105,6 @@ test.each([
       memory: {
         subject: 'owner',
         provenance: 'owner',
-        labelsProvenance: 'owner',
         untilMs: null,
         wordsVersion: 1,
         writer: { byOwner: true, threadID: null, model: null },

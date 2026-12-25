@@ -35,13 +35,7 @@ export function buildEdit(
     description:
       'Writes a new version of a memory item and keeps the old one in its history. Use it when a fact changed, was wrong or sits under the wrong subject or topic. A field you leave out stays as it is. To drop a fact that no longer holds in any form, use memory_retire. To split an item that holds 2 facts, edit it down to one and remember the other. To file many items at once, use memory_move_topic.',
     toolName: 'memory_edit',
-
-    // A rule judges the topic as memory files it, whatever its case.
-    input: editInput.overwrite((input) =>
-      input.topic === undefined
-        ? input
-        : { ...input, topic: pickTopicSpelling(input.topic, parts.labels.listTopics()) },
-    ),
+    input: editInput,
     output: writtenOutput,
     refusal: memoryRefusal,
     describeRefusal: describeMemoryRefusal,
@@ -119,8 +113,6 @@ export function buildEdit(
 interface Edit {
   readonly found: FoundItem;
   readonly next: StoredBody;
-  readonly setsLabels: boolean;
-  readonly joinsOutside: boolean;
 }
 
 type Editable =
@@ -152,7 +144,11 @@ async function readEditable(
   }
 
   const item = lookup.item;
-  const next = buildEditedBody(item.body, input, merged.sources);
+
+  const next = buildEditedBody(item.body, input, {
+    sources: merged.sources,
+    topics: parts.labels.listTopics(),
+  });
 
   if (isSameBody(next, item.body)) {
     return refuse({
@@ -178,26 +174,11 @@ async function readEditable(
     core: isPinnedCore ? { budgetTokens: parts.pinnedCoreTokens, itemID: item.item.id } : null,
   });
 
-  return refusal === null
-    ? {
-        kind: 'found',
-        found: lookup,
-        next,
-        setsLabels:
-          input.gist !== undefined && input.topic !== undefined && input.triggers !== undefined,
-        joinsOutside: merged.isFromOutside,
-      }
-    : refuse(refusal);
+  return refusal === null ? { kind: 'found', found: lookup, next } : refuse(refusal);
 }
 
 type MergedSources =
-  | {
-      readonly kind: 'read';
-      readonly sources: StoredBody['sources'];
-
-      // Whether any of the items comes from other sources.
-      readonly isFromOutside: boolean;
-    }
+  | { readonly kind: 'read'; readonly sources: StoredBody['sources'] }
   | { readonly kind: 'refused'; readonly refusal: MemoryRefusal };
 
 async function readMergedSources(
@@ -206,13 +187,12 @@ async function readMergedSources(
   itemIDs: readonly string[],
 ): Promise<MergedSources> {
   if (itemIDs.length === 0) {
-    return { kind: 'read', sources: [], isFromOutside: false };
+    return { kind: 'read', sources: [] };
   }
 
   const lookups = await readMemoryItems(tx, parts.items, itemIDs);
 
   const sources: StoredBody['sources'] = [];
-  let isFromOutside = false;
 
   for (const [index, lookup] of lookups.entries()) {
     if (lookup.kind !== 'found') {
@@ -223,30 +203,41 @@ async function readMergedSources(
     }
 
     sources.push(...lookup.item.body.sources);
-
-    isFromOutside ||= lookup.facts.provenance === 'untrusted';
   }
 
-  return { kind: 'read', sources, isFromOutside };
+  return { kind: 'read', sources };
 }
 
+interface HeldMemory {
+  // the sources of the items that the edit merges
+  readonly sources: StoredBody['sources'];
+
+  // the topics that items have, in their own spelling
+  readonly topics: readonly string[];
+}
+
+// A quote says how the old words came up, so it goes when they do.
 function buildEditedBody(
-  current: StoredBody,
+  body: StoredBody,
   input: Omit<EditInput, 'itemID' | 'version'>,
-  mergedSources: StoredBody['sources'],
+  held: HeldMemory,
 ): StoredBody {
+  const text = input.text ?? body.text;
+  const { quote: _quote, ...unquoted } = body;
+  const current = text === body.text ? body : unquoted;
+
   return {
     ...current,
-    text: input.text ?? current.text,
+    text,
     gist: input.gist ?? current.gist,
-    topic: input.topic ?? current.topic,
+    topic: input.topic === undefined ? current.topic : pickTopicSpelling(input.topic, held.topics),
     triggers: input.triggers ?? current.triggers,
     subject: input.subject ?? current.subject,
     untilMs: input.until === undefined ? current.untilMs : input.until,
     sources: collectUniqueSources([
       ...current.sources,
       ...(input.sourceIDs ?? []),
-      ...mergedSources,
+      ...held.sources,
     ]),
   };
 }

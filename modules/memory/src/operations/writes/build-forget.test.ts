@@ -283,7 +283,6 @@ test('it forgets everything in memory, and leaves no words of it anywhere', asyn
 
   await ctx.assistant.act('memory.context', {
     threadID: 'thread-1',
-    epoch: 'start',
     opens: true,
     text: 'hello',
     given: [],

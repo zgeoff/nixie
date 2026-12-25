@@ -1,6 +1,6 @@
 import { field } from '@heynixie/kernel';
 import type { ReadTx } from '@heynixie/kernel';
-import { MAX_NEWS_ITEMS, MEMORY_ITEM_TYPE } from '../constants.ts';
+import { MEMORY_ITEM_TYPE } from '../constants.ts';
 import { readMemoryItems } from '../items/read-memory-items.ts';
 import { toItemID } from '../items/to-item-id.ts';
 import type { MemoryParts } from '../operations/types.ts';
@@ -12,24 +12,19 @@ export interface NewsQuery {
   readonly threadID: string;
   readonly toldSeq: number;
 
-  // the pinned items and the pins that ended, which have a block of their own
+  // the pinned items, which have a block of their own
   readonly pinnedIDs: ReadonlySet<string>;
-}
-
-export interface MemoryNews {
-  readonly items: readonly NewsItem[];
-  readonly leftOut: number;
 }
 
 const threadIDField = field.id('threads.thread');
 
-// What changed in memory since the thread was last told, in any other thread, on the page or by an end
+// Every change to memory since the thread was last told, in any other thread, on the page or by an end
 // time. It opens the words of the items it names alone.
 export async function readNews(
   tx: ReadTx<MemoryScope>,
   parts: MemoryParts,
   query: NewsQuery,
-): Promise<MemoryNews> {
+): Promise<readonly NewsItem[]> {
   const rows = await tx.db
     .selectFrom('memory_changes as made')
     .innerJoin('memory_item_changes as change', 'change.change_id', 'made.change_id')
@@ -45,21 +40,12 @@ export async function readNews(
     (change) => !query.pinnedIDs.has(change.itemID),
   );
 
-  const forgotten = parts.tellsForgets ? await readForgotten(tx, query.toldSeq) : [];
-  const shown = changes.slice(0, MAX_NEWS_ITEMS);
+  const itemIDs = changes.map((change) => change.itemID);
 
-  const lookups = await readMemoryItems(
-    tx,
-    parts.items,
-    shown.map((change) => change.itemID),
-  );
+  const lookups = await readMemoryItems(tx, parts.items, itemIDs);
+  const shortIDs = await readShortIDs(tx, itemIDs);
 
-  const shortIDs = await readShortIDs(
-    tx,
-    shown.map((change) => change.itemID),
-  );
-
-  const items = shown.map((change, index): NewsItem => {
+  const items = changes.map((change, index): NewsItem => {
     const lookup = lookups[index];
     const found = lookup?.kind === 'found' ? lookup : null;
 
@@ -69,18 +55,26 @@ export async function readNews(
       change: change.change,
       wordsVersion: found?.facts.words_version ?? null,
       text: found?.item.body.text ?? null,
-      provenance: found?.facts.provenance ?? null,
+      untilMs: found?.item.body.untilMs ?? null,
       by: change.by,
       threadID: change.threadID === null ? null : threadIDField.parse(change.threadID),
     };
   });
 
-  const all = [...items, ...forgotten];
+  return [...items, ...(await readForgotten(tx, query.toldSeq))];
+}
 
-  return {
-    items: all.slice(0, MAX_NEWS_ITEMS),
-    leftOut: changes.length + forgotten.length - Math.min(all.length, MAX_NEWS_ITEMS),
-  };
+async function readShortIDs(
+  tx: ReadTx<MemoryScope>,
+  itemIDs: readonly string[],
+): Promise<ReadonlyMap<string, string>> {
+  const rows = await tx.db
+    .selectFrom('memory_item_items')
+    .select(['item_id', 'short_id'])
+    .where('item_id', 'in', itemIDs)
+    .execute();
+
+  return new Map(rows.map((row) => [row.item_id, row.short_id]));
 }
 
 // The items that the owner forgot since. Nothing of them is left but their names.
@@ -112,7 +106,7 @@ async function readForgotten(
         change: 'forgotten',
         wordsVersion: null,
         text: null,
-        provenance: null,
+        untilMs: null,
         by: 'owner',
         threadID: null,
       });
@@ -120,17 +114,4 @@ async function readForgotten(
   }
 
   return items;
-}
-
-async function readShortIDs(
-  tx: ReadTx<MemoryScope>,
-  itemIDs: readonly string[],
-): Promise<ReadonlyMap<string, string>> {
-  const rows = await tx.db
-    .selectFrom('memory_item_items')
-    .select(['item_id', 'short_id'])
-    .where('item_id', 'in', itemIDs)
-    .execute();
-
-  return new Map(rows.map((row) => [row.item_id, row.short_id]));
 }

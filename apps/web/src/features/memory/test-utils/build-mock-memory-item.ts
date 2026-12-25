@@ -10,7 +10,6 @@ export function buildMockMemoryItem(overrides: Partial<MemoryItem> = {}): Memory
     state: 'active',
     subject: 'owner',
     provenance: 'owner',
-    labelsProvenance: 'owner',
     text: 'Waters the ferns on Mondays',
     gist: 'fern watering',
     topic: 'home/garden',

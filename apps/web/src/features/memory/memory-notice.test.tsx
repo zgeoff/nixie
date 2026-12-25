@@ -7,31 +7,21 @@ import { MemoryNotice } from './memory-notice.tsx';
 import { buildMockMemoryNotice } from './test-utils/build-mock-memory-notice.ts';
 import { buildMockMovedNotice } from './test-utils/build-mock-moved-notice.ts';
 
-test('it undoes a move in one action, and says how many facts it left', async () => {
+test('it shows a move of many facts, with no undo', async () => {
   const user = userEvent.setup();
 
-  const stub = buildStubNixie({
-    'memory.undo': { kind: 'moved-back', items: 13, left: 2 },
-  });
-
   const rendered = renderWithRouter(<MemoryNotice notices={[buildMockMovedNotice()]} />, {
-    nixie: stub.nixie,
+    nixie: buildStubNixie({}).nixie,
   });
 
   const view = await rendered.findByRole('button', { name: 'View' });
 
   await user.click(view);
-  await user.click(rendered.getByRole('button', { name: 'Undo' }));
 
-  const status = await rendered.findByRole('status');
+  const changes = rendered.getByRole('list', { name: 'Memory changes' });
 
-  expect({
-    status: status.textContent,
-    undone: stub.calls.map((call) => call.input),
-  }).toStrictEqual({
-    status: '2 changed since, so nixie left them where they are.',
-    undone: [{ notice: 'notice-2' }],
-  });
+  expect(changes).toHaveTextContent(/15.*Places.*Town/u);
+  expect(rendered.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
 });
 
 test('it says why an undo changed nothing', async () => {

@@ -24,25 +24,19 @@ export function toMemoryDraft(item: MemoryItem): MemoryDraft {
   };
 }
 
-// The edit that a draft makes of the item, or null when nothing changed. New words go with every label,
-// and a new label with the other labels, so what you saw is all yours once you save it.
+// The edit that a draft makes of the item, with the fields that changed alone, or null when none did.
 export function buildMemoryEdit(
   item: MemoryItem,
   draft: MemoryDraft,
 ): InputOf<'memory.edit'> | null {
   const held = toMemoryDraft(item);
-  const text = draft.text.trim();
-  const gist = draft.gist.trim();
-  const topic = draft.topic.trim();
   const triggers = listTriggers(draft.triggers);
-  const hasNewText = text !== held.text;
-
-  const hasNewLabels =
-    gist !== held.gist || topic !== held.topic || triggers.join('\n') !== held.triggers;
 
   const edit = {
-    ...(hasNewText ? { text } : {}),
-    ...(hasNewText || hasNewLabels ? { gist, topic, triggers } : {}),
+    ...(draft.text.trim() === held.text ? {} : { text: draft.text.trim() }),
+    ...(draft.gist.trim() === held.gist ? {} : { gist: draft.gist.trim() }),
+    ...(draft.topic.trim() === held.topic ? {} : { topic: draft.topic.trim() }),
+    ...(triggers.join('\n') === held.triggers ? {} : { triggers }),
     ...(draft.until === held.until
       ? {}
       : { until: draft.until === '' ? null : new Date(draft.until).getTime() }),

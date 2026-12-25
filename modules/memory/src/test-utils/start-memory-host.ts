@@ -1,16 +1,13 @@
 import { seedDamagedPayload } from '@heynixie/events/test-utils';
-import type { Actor, PolicyInput, Ruling, SubjectRef } from '@heynixie/kernel';
-import {
-  buildSubjectsService,
-  capabilityAllExcept,
-  startTestHost,
-} from '@heynixie/kernel/test-utils';
+import type { Actor, PolicyInput, Ruling, Service, SubjectRef } from '@heynixie/kernel';
+import { capabilityAllExcept, startTestHost } from '@heynixie/kernel/test-utils';
 import { search } from '@heynixie/search';
 import type { Encoder, SearchFailure } from '@heynixie/search';
 import invariant from 'tiny-invariant';
 import { memory } from '../memory.ts';
 import type { IndexSettings } from '../types.ts';
 import { buildLetters } from './build-letters.ts';
+import { buildMessages } from './build-messages.ts';
 import { buildWordIndex } from './build-word-index.ts';
 
 const OWNER: Actor = { id: 'owner', label: 'Owner' };
@@ -39,7 +36,9 @@ export interface MemoryHostOptions {
   readonly wordScores?: Readonly<Record<string, number>>;
   readonly pinnedCoreTokens?: number;
   readonly index?: IndexSettings;
-  readonly tellsForgets?: boolean;
+
+  // whether only the owner's messages came in as the asking turn began. Left out: they did
+  readonly probeOwnTurn?: () => boolean;
 
   // whether tasks may write the assistant's notes about itself. Left out: every thread may.
   readonly allowsOwnNotes?: boolean;
@@ -93,6 +92,16 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
         const subject = tx.newSubject('letters.letter');
 
         await tx.append({ kind: 'letters.letter-sent', subject });
+
+        return subject;
+      }),
+
+    // A message of the owner's, which an item can cite.
+    writeMessage: () =>
+      host.write(built.messages, async (tx) => {
+        const subject = tx.newSubject('threads.message');
+
+        await tx.append({ kind: 'threads.message-sent', subject });
 
         return subject;
       }),
@@ -177,23 +186,28 @@ function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure
       ? {}
       : { pinnedCoreTokens: options.pinnedCoreTokens }),
     ...(options.index === undefined ? {} : { index: options.index }),
-    ...(options.tellsForgets === undefined ? {} : { tellsForgets: options.tellsForgets }),
     readThreadModel: () => Promise.resolve({ model: 'scripted-1' }),
     readTranscript: () => Promise.resolve({ openedSeq: options.readOpenedSeq?.() ?? 0 }),
     describeRecord: (_wired, _action, subject) => Promise.resolve(`the ${subject.type}`),
-    probeOwnMessage: () => Promise.resolve(false),
+
+    // Every message a test sends is the owner's.
+    probeOwnMessage: () => Promise.resolve(true),
+    probeOwnTurn: () => Promise.resolve(options.probeOwnTurn?.() ?? true),
     ...(options.omitsOwnNotesPort === true
       ? {}
       : { readOwnNotesGrant: () => Promise.resolve(options.allowsOwnNotes ?? true) }),
   });
 
   const letters = buildLetters();
+  const messages = buildMessages();
+  const threads: Service = { key: 'threads', owner: messages, start: () => ({}) };
 
   return {
     memory: feature,
     letters,
+    messages,
     features: [feature, letters] as const,
-    services: [searching, buildSubjectsService('threads', ['thread'])] as const,
+    services: [searching, threads] as const,
   };
 }
 

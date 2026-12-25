@@ -18,7 +18,7 @@ test('it opens with the pinned items, how full their space is, and the topics', 
     },
     'memory.recall': {
       kind: 'topics',
-      topics: [{ topic: 'Garden', subject: 'owner', provenance: 'owner', count: 4 }],
+      topics: [{ topic: 'Garden', subject: 'owner', count: 4 }],
       total: 1,
       after: null,
     },
@@ -47,7 +47,6 @@ test('it moves the items you tick in one action', async () => {
       lines: ['item-1', 'item-2', 'item-3'].map((itemID, index) => ({
         itemID,
         shortID: `m-${String(index + 1)}`,
-        provenance: 'owner',
         gist: `bean row ${String(index + 1)}`,
         topic: 'Garden',
         subject: 'owner',
@@ -132,7 +131,6 @@ test('it asks whose the items are before it moves items of more than one kind', 
       lines: (['shared', 'self'] as const).map((subject) => ({
         itemID: `item-${subject}`,
         shortID: `m-${subject}`,
-        provenance: 'owner',
         gist: 'bean row',
         topic: 'Garden',
         subject,
@@ -184,7 +182,6 @@ test('it forgets the versions that the list showed when you opened the confirmat
   const line = {
     itemID: 'item-1',
     shortID: 'm-1',
-    provenance: 'owner' as const,
     gist: 'bean row',
     topic: 'Garden',
     subject: 'owner' as const,
@@ -314,7 +311,6 @@ test('it closes an open confirmation when you untick an item, so the item stays'
       lines: ['item-1', 'item-2'].map((itemID, index) => ({
         itemID,
         shortID: `m-${String(index + 1)}`,
-        provenance: 'owner',
         gist: `bean row ${String(index + 1)}`,
         topic: 'Garden',
         subject: 'owner',

@@ -1,3 +1,4 @@
+import { formatMessageTime, makeFenceSource } from '@heynixie/agent';
 import type { Changed, ContextBlock, ContextSource } from '@heynixie/agent';
 import { MAX_GIVEN_ITEMS, SHOWN_MEMORY_NAMESPACE } from '../constants.ts';
 import { contextOutput } from '../operations/reads/build-context.ts';
@@ -27,13 +28,19 @@ export interface MemoryContextOptions {
 
   // The user's configured name.
   readonly ownerName: string;
+
+  // A fresh random ID, for the tags around each fact's words.
+  readonly newID: () => string;
 }
 
 // The model loop's context reader. It runs memory.context through the query's act, so grants and
 // policy apply. A call that did not run throws with its result's kind, so the loop records the
 // failure instead of a turn that silently lost its memory, and no pin reads as unpinned.
 export function makeMemoryContext(options: MemoryContextOptions): ContextSource {
+  const newFence = makeFenceSource(options.newID);
+
   return async (query) => {
+    const nowMs = options.nowMs();
     const relatedTo = pickRelatedText(query.changed, options.relatedAfter);
 
     // The pins already came with the turn's messages, so a step's changes bring related items alone.
@@ -53,7 +60,6 @@ export function makeMemoryContext(options: MemoryContextOptions): ContextSource 
 
     const result = await query.act('memory.context', {
       threadID: query.threadID,
-      epoch: query.epoch,
       opens,
       text: query.text,
       given: collectGivenItems(query.givenItems),
@@ -75,7 +81,9 @@ export function makeMemoryContext(options: MemoryContextOptions): ContextSource 
       includesNews,
       threadID: query.threadID,
       conversationThreadID: options.conversationThreadID,
-      formatDay: makeDayFormatter(query.zone, options.nowMs()),
+      formatDay: makeDayFormatter(query.zone, nowMs),
+      formatTime: (atMs: number) => formatMessageTime(atMs, query.zone, nowMs),
+      newFence,
       ownerName: options.ownerName,
     };
 

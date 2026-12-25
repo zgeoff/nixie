@@ -10,7 +10,6 @@ test('it builds an active item, with the overrides applied', () => {
     state: 'active',
     subject: 'owner',
     provenance: 'owner',
-    labelsProvenance: 'owner',
     text: 'Waters the ferns on Mondays',
     gist: 'fern watering',
     topic: 'home/garden',

@@ -27,6 +27,7 @@ test('it lists the memories that each turn was shown, and leaves out a turn that
     {
       turnID: 'turn-1',
       atMs: 1_800_000_000_000,
+      endedAtMs: null,
       versions: [{ itemID: 'item-1', version: 2 }],
     },
   ]);

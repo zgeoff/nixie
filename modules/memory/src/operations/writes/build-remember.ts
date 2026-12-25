@@ -37,12 +37,7 @@ export function buildRemember(
     description:
       "Remembers one new fact, so it informs what you say and do later, and returns the item's ID and version. Use it when {{ owner.name }} tells you something worth keeping, or when you learn something about yourself. To change what you already remember, use memory_edit, so check memory_recall first when you may know it already.",
     toolName: 'memory_remember',
-
-    // A rule judges the topic as memory files it, whatever its case.
-    input: rememberInput.overwrite((input) => ({
-      ...input,
-      topic: pickTopicSpelling(input.topic, parts.labels.listTopics()),
-    })),
+    input: rememberInput,
     output: writtenOutput,
     refusal: memoryRefusal,
     describeRefusal: describeMemoryRefusal,
@@ -51,7 +46,12 @@ export function buildRemember(
     content: ['text', 'gist', 'topic', 'triggers', 'sourceIDs'],
     effects: listChangeEffects(NAME),
     check: async (input, tx) => {
-      const refusal = await readRememberRefusal(tx, parts, buildRemembered(input), tx.action);
+      const refusal = await readRememberRefusal(
+        tx,
+        parts,
+        buildRemembered(parts, input),
+        tx.action,
+      );
 
       return refusal === null ? undefined : refuse(refusal);
     },
@@ -68,7 +68,7 @@ export function buildRemember(
     expiresAtMs: (input) => input.until ?? null,
     sources: (output) => [{ type: MEMORY_ITEM_TYPE, id: output.itemID }],
     apply: async (tx, input) => {
-      const remembered = buildRemembered(input);
+      const remembered = buildRemembered(parts, input);
 
       const refusal = await readRememberRefusal(tx, parts, remembered, tx.action);
 
@@ -79,12 +79,10 @@ export function buildRemember(
       const body = remembered.body;
 
       const writer = await readWriter(tx, parts);
-      const provenance = await readProvenance(tx, parts, writer, body.sources);
 
       const options = buildVersionOptions({
         body,
-        provenance,
-        labelsProvenance: provenance,
+        provenance: await readProvenance(tx, parts, writer, body.sources),
         writer,
         wordsVersion: 1,
         maker: writer,
@@ -128,11 +126,11 @@ async function readRememberRefusal(
   );
 }
 
-function buildRemembered(input: RememberInput): Remembered {
+function buildRemembered(parts: MemoryParts, input: RememberInput): Remembered {
   const body = {
     text: input.text,
     gist: input.gist,
-    topic: input.topic,
+    topic: pickTopicSpelling(input.topic, parts.labels.listTopics()),
     triggers: input.triggers ?? [],
     subject: input.subject,
     untilMs: input.until ?? null,

@@ -77,7 +77,6 @@ export const MEMORY_STORY: StoryPart = {
       operation: 'memory.context',
       input: {
         threadID: 'thread-1',
-        epoch: 'start',
         opens: true,
         text: `Is the well safe after the ${STORY_MARK} first frost ${STORY_MARK}?`,
         given: [],

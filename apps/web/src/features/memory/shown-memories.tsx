@@ -10,7 +10,11 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { ShownVersion } from './collect-shown-turns.ts';
 
 export interface ShownMemoriesProps {
+  readonly threadID: string;
   readonly versions: readonly ShownVersion[];
+
+  // When the turn ended, which picks the score each memory had then. null while it still works.
+  readonly untilMs: number | null;
 }
 
 // The most versions one read takes.
@@ -18,7 +22,7 @@ const MAX_VERSIONS = 100;
 const quiet = css({ color: 'textMuted', fontSize: 'sm' });
 
 // One line under a turn that says how many memories nixie had before it, and opens to their words as
-// they were then.
+// they were then, each with how well it matched.
 export function ShownMemories(props: ShownMemoriesProps): ReactNode {
   const [isOpen, setOpen] = useState(false);
   const count = props.versions.length;
@@ -38,7 +42,13 @@ export function ShownMemories(props: ShownMemoriesProps): ReactNode {
       >
         {isOpen ? 'Hide memories' : 'View memories'}
       </button>
-      {isOpen ? <ShownWords versions={props.versions.slice(0, MAX_VERSIONS)} /> : null}
+      {isOpen ? (
+        <ShownWords
+          threadID={props.threadID}
+          untilMs={props.untilMs}
+          versions={props.versions.slice(0, MAX_VERSIONS)}
+        />
+      ) : null}
       {isOpen && count > MAX_VERSIONS ? <p>These are the first {MAX_VERSIONS}.</p> : null}
     </li>
   );
@@ -51,8 +61,15 @@ const shortID = css({ fontVariantNumeric: 'tabular-nums' });
 function ShownWords(props: ShownMemoriesProps): ReactNode {
   const nixie = useNixieClient();
 
+  // Read once, so that the query stays the same while the turn works.
+  const [openedAtMs] = useState(() => nixie.now());
+
   const read = useQuery(
-    buildOperationQuery(nixie, 'memory.read-versions', { versions: props.versions }),
+    buildOperationQuery(nixie, 'memory.read-versions', {
+      threadID: props.threadID,
+      untilMs: props.untilMs ?? openedAtMs,
+      versions: props.versions,
+    }),
   );
 
   if (read.isPending) {
@@ -74,7 +91,10 @@ function ShownWords(props: ShownMemoriesProps): ReactNode {
           ) : (
             <details>
               <summary>
-                <span className={shortID}>{shown.shortID}</span> {pickFirstLine(shown.text)}
+                <span className={shortID}>
+                  {shown.shortID} · {formatScore(shown.score)}
+                </span>{' '}
+                {pickFirstLine(shown.text)}
               </summary>
               <p className={words}>{shown.text}</p>
               <Link className={pageStyles.link} search={{ item: shown.itemID }} to="/memory">
@@ -86,6 +106,11 @@ function ShownWords(props: ShownMemoriesProps): ReactNode {
       ))}
     </ul>
   );
+}
+
+// A memory that no search brought has no score.
+function formatScore(score: number | null): string {
+  return score === null ? '–' : score.toFixed(2);
 }
 
 function pickFirstLine(text: string): string {

@@ -10,7 +10,7 @@ export interface MemoryParts extends Pick<
   | 'readTranscript'
   | 'describeRecord'
   | 'probeOwnMessage'
-  | 'probeOutsideText'
+  | 'probeOwnTurn'
   | 'readOwnNotesGrant'
 > {
   readonly items: MemoryItems;
@@ -25,5 +25,4 @@ export interface MemoryParts extends Pick<
   readonly pinnedCoreTokens: number;
   readonly index: IndexSettings;
   readonly triggers: TriggerSettings;
-  readonly tellsForgets: boolean;
 }

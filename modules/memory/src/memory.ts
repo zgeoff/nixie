@@ -27,6 +27,7 @@ import { MEMORY_TEXTS } from './search/memory-texts.ts';
 import { createMemoryLabels } from './state/create-memory-labels.ts';
 import { memoryFactsProjection } from './state/memory-facts-projection.ts';
 import { memoryHeldProjection } from './state/memory-held-projection.ts';
+import { memoryScoresProjection } from './state/memory-scores-projection.ts';
 import { memoryUsageProjection } from './state/memory-usage-projection.ts';
 import type { MemoryOptions, MemoryTables } from './types.ts';
 import { buildLapseWorker } from './workers/build-lapse-worker.ts';
@@ -51,9 +52,8 @@ export function memory(options: MemoryOptions) {
     search: kit.uses.search,
     phrases: kit.uses.phrases,
     pinnedCoreTokens: options.pinnedCoreTokens ?? DEFAULT_PINNED_CORE_TOKENS,
-    index: options.index ?? DEFAULT_INDEX_SETTINGS,
-    triggers: options.triggers ?? DEFAULT_TRIGGER_SETTINGS,
-    tellsForgets: options.tellsForgets ?? true,
+    index: { ...DEFAULT_INDEX_SETTINGS, ...options.index },
+    triggers: { ...DEFAULT_TRIGGER_SETTINGS, ...options.triggers },
   };
 
   return kit.feature({
@@ -80,6 +80,7 @@ export function memory(options: MemoryOptions) {
       kit.projection(memoryFactsProjection),
       kit.projection(memoryUsageProjection),
       kit.projection(memoryHeldProjection),
+      kit.projection(memoryScoresProjection),
     ],
     inMemory: [labels.projection],
     workers: [kit.worker(buildLapseWorker(items))],

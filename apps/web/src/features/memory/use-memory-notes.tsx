@@ -4,6 +4,7 @@ import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import type { TimelineNote, TimelineNotes } from '../../system/modules/types.ts';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import type { ShownTurn } from './collect-shown-turns.ts';
 import { collectShownTurns } from './collect-shown-turns.ts';
 import { MemoryNotice } from './memory-notice.tsx';
 import { ShownMemories } from './shown-memories.tsx';
@@ -46,21 +47,33 @@ export function useMemoryNotes(threadID: string): TimelineNotes {
       const keys = new Set(notes.map((note) => note.key));
 
       const changes = listed.filter((notice) => keys.has(notice.noticeID));
-
-      const versions = shownTurns
-        .filter((turn) => keys.has(turn.turnID))
-        .flatMap((turn) => turn.versions);
+      const grouped = shownTurns.filter((turn) => keys.has(turn.turnID));
 
       const distinct = new Map(
-        versions.map((shown) => [`${shown.itemID}@${String(shown.version)}`, shown]),
+        grouped
+          .flatMap((turn) => turn.versions)
+          .map((shown) => [`${shown.itemID}@${String(shown.version)}`, shown]),
       );
 
       return (
         <>
           {changes.length === 0 ? null : <MemoryNotice notices={changes} />}
-          {distinct.size === 0 ? null : <ShownMemories versions={[...distinct.values()]} />}
+          {distinct.size === 0 ? null : (
+            <ShownMemories
+              threadID={CONVERSATION_THREAD_ID}
+              untilMs={pickLastEnd(grouped)}
+              versions={[...distinct.values()]}
+            />
+          )}
         </>
       );
     },
   };
+}
+
+// When the last of the turns ended, or null while one still works.
+function pickLastEnd(turns: readonly ShownTurn[]): number | null {
+  const ends = turns.map((turn) => turn.endedAtMs).filter((endedAtMs) => endedAtMs !== null);
+
+  return ends.length === turns.length ? Math.max(...ends) : null;
 }

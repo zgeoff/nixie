@@ -2,6 +2,7 @@ import { pickModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieEnvSettings } from '../types.ts';
 import { isThisMachineAlone } from './is-this-machine-alone.ts';
+import { pickMemorySettings } from './pick-memory-settings.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
 import type { NixiePlanOptions } from './types.ts';
@@ -23,9 +24,12 @@ interface NixieServeSettings {
   readonly origin: string | null;
 }
 
-// The owner name and the idle wake reach the host plan under the plan's own names. Each is left out
-// when unset, and an install leaves both out.
-export interface NixieSettings extends Pick<NixiePlanOptions, 'ownerName' | 'wakeAfterMs'> {
+// The owner name, the idle wake and memory's settings reach the host plan under the plan's own names.
+// Each is left out when unset, and an install leaves all of them out.
+export interface NixieSettings extends Pick<
+  NixiePlanOptions,
+  'ownerName' | 'wakeAfterMs' | 'memory'
+> {
   readonly dataPath: string;
   readonly rootKeyPath: string;
   readonly homeZone: string;
@@ -125,6 +129,7 @@ export function pickNixieSettings(
   const ownerName = settings.NIXIE_OWNER_NAME;
   const requestCopiesDir = settings.NIXIE_REQUEST_COPIES_DIR;
   const filesDir = settings.NIXIE_FILES_DIR ?? null;
+  const memory = pickMemorySettings(settings);
 
   return {
     kind: 'picked',
@@ -142,6 +147,7 @@ export function pickNixieSettings(
       ...(requestCopiesDir === undefined ? {} : { requestCopiesDir }),
       ...(ownerName === undefined ? {} : { ownerName }),
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),
+      ...(memory === null ? {} : { memory }),
     },
   };
 }

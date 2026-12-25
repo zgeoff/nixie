@@ -101,7 +101,7 @@ export function MemoryEditForm(props: MemoryEditFormProps): ReactNode {
         />
       </label>
       <label className={field}>
-        Comes up with (one phrase on each line)
+        Phrases that bring it up, one on each line
         <textarea
           onChange={(event) => {
             setDraft({ ...draft, triggers: event.target.value });

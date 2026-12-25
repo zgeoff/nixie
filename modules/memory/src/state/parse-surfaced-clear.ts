@@ -11,6 +11,9 @@ const surfacedClear = z.object({
 
   // The thread that holds the words now, or null when a script read them.
   threadID: z.string().nullable(),
+
+  // How well the fact matched by words, or null when no search by words brought it.
+  score: z.number().nullable(),
 });
 
 export type SurfacedClear = z.infer<typeof surfacedClear>;

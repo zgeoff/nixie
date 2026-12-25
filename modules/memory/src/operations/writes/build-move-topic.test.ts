@@ -31,13 +31,7 @@ test('it moves a topic with its sub-topics and retired items, and the thread hea
   await ctx.owner.act('memory.retire', { itemID: library.itemID, version: 1 });
 
   const before = await readDoneValue(
-    ctx.assistant.act('memory.context', {
-      threadID: 'thread-1',
-      epoch: 'start',
-      opens: true,
-      text: '',
-      given: [],
-    }),
+    ctx.assistant.act('memory.context', { threadID: 'thread-1', opens: true, text: '', given: [] }),
   );
 
   const moved = await ctx.owner.act('memory.move-topic', {
@@ -48,7 +42,6 @@ test('it moves a topic with its sub-topics and retired items, and the thread hea
   const after = await readDoneValue(
     ctx.assistant.act('memory.context', {
       threadID: 'thread-1',
-      epoch: 'start',
       opens: false,
       text: '',
       given: [],
@@ -68,7 +61,7 @@ test('it moves a topic with its sub-topics and retired items, and the thread hea
   });
 });
 
-test('it gives one notice for a move, whose undo leaves an item that changed since', async () => {
+test('it gives one notice for a move, which has no undo', async () => {
   const ctx = await setupTest();
   const cafe = await ctx.remember('The cafe opens at eight', 'Places');
   const library = await ctx.remember('The library opens at ten', 'Places');
@@ -80,10 +73,6 @@ test('it gives one notice for a move, whose undo leaves an item that changed sin
     }),
   );
 
-  await readDoneValue(
-    ctx.owner.act('memory.edit', { itemID: cafe.itemID, version: 2, text: 'The cafe is shut' }),
-  );
-
   const listed = await readDoneValue(ctx.owner.act('memory.notices', {}));
 
   const noticeID = listed.notices[0]?.noticeID ?? '';
@@ -91,7 +80,7 @@ test('it gives one notice for a move, whose undo leaves an item that changed sin
   const undone = await ctx.owner.act('memory.undo', { notice: noticeID });
   const topics = await ctx.readTopics([cafe.itemID, library.itemID]);
 
-  expect({ notices: listed.notices, undone: readDone(undone), topics }).toStrictEqual({
+  expect({ notices: listed.notices, undone, topics }).toStrictEqual({
     notices: [
       {
         noticeID,
@@ -101,13 +90,15 @@ test('it gives one notice for a move, whose undo leaves an item that changed sin
         change: 'moved',
         items: 2,
         topics: { from: 'Places', to: 'Town' },
-        undo: 'available',
       },
     ],
-    undone: { kind: 'moved-back', items: 1, left: 1 },
+    undone: expect.objectContaining({
+      kind: 'refused',
+      refusal: { kind: 'not-found', message: 'No notice that can be undone has that ID.' },
+    }),
     topics: [
       ['Town', 'owner', 'active'],
-      ['Places', 'owner', 'active'],
+      ['Town', 'owner', 'active'],
     ],
   });
 });

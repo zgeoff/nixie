@@ -1,4 +1,4 @@
-import type { ItemNotice, MovedNotice } from './types.ts';
+import type { ItemNotice } from './types.ts';
 
 export type NoticeStatus = 'open' | 'undone' | 'retired' | 'changed' | 'gone';
 
@@ -12,14 +12,6 @@ export function pickNoticeStatus(
 
   if (notice.undo === 'changed-since') {
     return notice.state === 'retired' && notice.change !== 'retired' ? 'retired' : 'changed';
-  }
-
-  return notice.undo === 'undone' ? 'undone' : 'open';
-}
-
-export function pickMoveStatus(notice: Pick<MovedNotice, 'undo'>): 'open' | 'undone' | 'changed' {
-  if (notice.undo === 'changed-since') {
-    return 'changed';
   }
 
   return notice.undo === 'undone' ? 'undone' : 'open';
