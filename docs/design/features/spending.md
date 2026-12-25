@@ -223,14 +223,13 @@ The page is `/spending`.
 
 The page opens with one read, and reads again after any `spending.` event: a charge, a model request
 or a new rate. It reads again just after midnight in your zone too, because nixie writes no event
-when a new day starts. It then reloads the charges that are open under a tool. When `issues` has a
-sentence, the page shows it above the figures, because a total may then be too low.
+when a new day starts. When `issues` has a sentence, the page shows it above the figures, because a
+total may then be too low.
 
 ## What comes across from v1
 
-Nothing does. Each period starts from nothing, and what v1 charged stays behind. Set each cap at
-your provider, as the import's report tells you. The report has a line for each limit that the
-import drops:
+Nothing does. Each period starts from nothing, and what v1 charged stays behind. The import's report
+says that a cap belongs at the provider. It has a line for each limit that the import drops:
 
 - each budget, for a paid tool or for all model spending, whether you set it or v1 built it in;
 - the limit on searches in a day;
