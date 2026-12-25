@@ -178,30 +178,30 @@ export function buildActOperation<Input extends object, Output, Value>(
       record: async (tx, intent, outcome) => {
         const sent = outcome.kind === 'done' ? outcome.sent : null;
 
-        const writeAnswer = async () => {
-          if (sent?.kind !== 'acted') {
-            return;
+        // An act that failed may have changed some all the same.
+        const noteFiles = async (): Promise<void> => {
+          if (spec.changesFiles === true) {
+            await writeFilesChanged(tx);
           }
+        };
 
+        if (sent?.kind === 'acted') {
           const written = await spec.write(tx, {
             by: intent,
             input: intent.input,
             value: sent.value,
           });
 
+          await noteFiles();
+
           return done(written);
-        };
-
-        const answer = await writeAnswer();
-
-        // An act that failed may have changed some all the same.
-        if (spec.changesFiles === true) {
-          await writeFilesChanged(tx);
         }
+
+        await noteFiles();
 
         return sent?.kind === 'refused'
           ? refuse({ kind: sent.reason, message: sent.message })
-          : answer;
+          : undefined;
       },
     },
   };
