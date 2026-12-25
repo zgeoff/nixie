@@ -1,6 +1,7 @@
 import type { EventLog } from '@heynixie/events';
 import type { ReadTransaction } from '@heynixie/storage';
 import { findFilePath } from '../find-file-path.ts';
+import { findStreamName } from '../find-stream-name.ts';
 import type { StagedFile, V1CodeFile } from '../types.ts';
 import { pickGoneKind } from './pick-gone-kind.ts';
 
@@ -45,6 +46,7 @@ export async function readStagedFiles(
       kind: 'present',
       content: attachment.bytes,
       path: findFilePath(payload.payload['fields'], file.fileID),
+      stream: findStreamName(payload.payload['fields'], file.fileID),
     });
   }
 
