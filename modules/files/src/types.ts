@@ -107,6 +107,11 @@ export interface Files {
     context: Pick<FileReader<S>, 'read'>,
     fileID: string,
   ) => Promise<FileRead>;
+
+  // What the file was made with, which for an upload is the message that brought it. A copy of the file
+  // names it, because a forget takes one step along the copies. Null for a file made with nothing, and
+  // for one that is unknown or forgotten.
+  readonly readMadeWith: WiredReadPort<[fileID: string], SubjectRef | null>;
 }
 
 // Hands files on with a message, in the transaction that delivers it.

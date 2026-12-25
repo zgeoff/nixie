@@ -17,7 +17,7 @@ const input = z.strictObject({
 export function buildSendToPage(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
-      'Sends one message to each open page of an instance, and returns how many were open. Use it for something that happens once, such as a flash. For something that should last, use screens_set_inputs. A page that is not open never hears it.',
+      "Sends one message to each open page of an instance, and returns how many were open. Use it for something that happens once, such as a flash. For something that should last, use screens_set_inputs. A page that is not open never hears it, and the count doesn't confirm that a page did anything with it.",
     input,
     content: ['data'],
     output: z.object({ sent: z.int().nonnegative() }),
