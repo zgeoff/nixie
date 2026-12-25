@@ -929,7 +929,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'reminders_skip',
       'reminders_snooze',
       'results_read',
-      'rules_grant',
+      'rules_change',
       'rules_list',
       'rules_propose_mandate',
       'screens_add_instance',
@@ -2246,5 +2246,33 @@ test("it reports a failed task with the provider's own error fenced as outside t
     heard: expect.stringMatching(
       /^(?![\s\S]*again)[\s\S]*The task "Compare kettles" failed and did no more work\.\n\nnixie could not answer: the model provider refused the request \(invalid_request\)\. The last error:\n<tool-result source="untrusted" fence="(?<fence>[\da-f]{12})">\nthe kettle model refused it\n<\/tool-result fence="\k<fence>">/iu,
     ),
+  });
+});
+
+test('it lists a mandate that waits when the assistant asks for rule changes, as the tool says', async () => {
+  const ctx = await setupTest([
+    {
+      toolUses: [
+        {
+          name: 'rules_propose_mandate',
+          input: { title: 'Water the beds', rules: [{ ruling: 'allow', effects: ['notebook.*'] }] },
+        },
+      ],
+    },
+    { toolUses: [{ name: 'proposals_list', input: { family: 'rule_change' } }] },
+    { text: 'It waits for you.' },
+  ]);
+
+  await ctx.post('May you write notes today?');
+
+  await waitFor(() => {
+    expect(ctx.readConversationRequests()).toHaveLength(3);
+  });
+
+  const waiting = await ctx.readOpenQuestionCount();
+
+  expect({ waiting, listed: ctx.readConversationResults().at(-1) }).toStrictEqual({
+    waiting: 1,
+    listed: expect.stringContaining('Water the beds'),
   });
 });

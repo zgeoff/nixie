@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test';
+import { buildMockStoredRule } from '../test-utils/build-mock-stored-rule.ts';
+import type { RuleBody } from '../types.ts';
 import { pickAlwaysAsk } from './pick-always-ask.ts';
+import type { ConsentOptions } from './types.ts';
 
 interface AskRow {
   readonly title: string;
@@ -57,14 +60,142 @@ test.each<AskRow>([
   },
 ])('it $title', (row) => {
   const reason = pickAlwaysAsk(
-    { alwaysAsk: [], widensAccess: 'ask', widenByRule: [], ...row.consent },
+    { you: 'owner', alwaysAsk: [], widensAccess: 'ask', widenByRule: [], ...row.consent },
     {
       operation: 'vault.add-site',
       effects: ['vault.widen'],
       actorID: 'assistant',
       widensAccess: row.widensAccess,
     },
+    { kind: 'ask', credits: [] },
   );
 
   expect(reason).toBe(row.reason);
+});
+
+interface LiftRow {
+  readonly title: string;
+  readonly rule: Partial<RuleBody>;
+  readonly alwaysAsk: ConsentOptions['alwaysAsk'];
+  readonly widensAccess: boolean;
+  readonly isLifted: boolean;
+}
+
+test.each<LiftRow>([
+  {
+    title: 'names no action',
+    rule: {},
+    alwaysAsk: ['wallet.pay', 'wallet.repeat'],
+    widensAccess: false,
+    isLifted: false,
+  },
+  {
+    title: 'names the feature with a *',
+    rule: { effects: ['wallet.*'] },
+    alwaysAsk: ['wallet.pay', 'wallet.repeat'],
+    widensAccess: false,
+    isLifted: false,
+  },
+  {
+    title: 'names both effects that ask',
+    rule: { effects: ['wallet.pay', 'wallet.repeat'] },
+    alwaysAsk: ['wallet.pay', 'wallet.repeat'],
+    widensAccess: false,
+    isLifted: true,
+  },
+  {
+    title: 'names one of the two effects that ask',
+    rule: { effects: ['wallet.pay', 'wallet.*'] },
+    alwaysAsk: ['wallet.pay', 'wallet.repeat'],
+    widensAccess: false,
+    isLifted: false,
+  },
+  {
+    title: 'names the one effect that asks, and covers the other with a *',
+    rule: { effects: ['wallet.repeat', 'wallet.*'] },
+    alwaysAsk: ['wallet.repeat'],
+    widensAccess: false,
+    isLifted: true,
+  },
+  {
+    title: 'names every effect of an action that widens access',
+    rule: { effects: ['wallet.pay', 'wallet.repeat'] },
+    alwaysAsk: [],
+    widensAccess: true,
+    isLifted: true,
+  },
+  {
+    title: 'names one of the two effects of an action that widens access',
+    rule: { effects: ['wallet.repeat', 'wallet.*'] },
+    alwaysAsk: ['wallet.repeat'],
+    widensAccess: true,
+    isLifted: false,
+  },
+  {
+    title: 'covers what widens access',
+    rule: { impact: { widensAccess: true } },
+    alwaysAsk: ['wallet.repeat'],
+    widensAccess: true,
+    isLifted: true,
+  },
+  {
+    title: 'covers what widens no access',
+    rule: { effects: ['wallet.*'], impact: { widensAccess: false } },
+    alwaysAsk: ['wallet.pay', 'wallet.repeat'],
+    widensAccess: false,
+    isLifted: false,
+  },
+])('it lifts the question for a rule of yours alone that $title: $isLifted', (row) => {
+  const body = { name: 'pay', ruling: 'allow' as const, ...row.rule };
+
+  const pick = (writerID: string) =>
+    pickAlwaysAsk(
+      { you: 'owner', widensAccess: 'ask', widenByRule: [], alwaysAsk: row.alwaysAsk },
+      {
+        operation: 'wallet.pay',
+        effects: ['wallet.pay', 'wallet.repeat'],
+        actorID: 'assistant',
+        widensAccess: row.widensAccess,
+      },
+      { kind: 'allow', credits: [buildMockStoredRule(body, { writerID })] },
+    );
+
+  expect({ yours: pick('owner') === null, other: pick('assistant') === null }).toStrictEqual({
+    yours: row.isLifted,
+    other: false,
+  });
+});
+
+test('it asks when two rules of yours each name one of the effects that ask', () => {
+  const reason = pickAlwaysAsk(
+    {
+      you: 'owner',
+      widensAccess: 'ask',
+      widenByRule: [],
+      alwaysAsk: ['wallet.pay', 'wallet.repeat'],
+    },
+    {
+      operation: 'wallet.pay',
+      effects: ['wallet.pay', 'wallet.repeat'],
+      actorID: 'assistant',
+      widensAccess: false,
+    },
+    {
+      kind: 'allow',
+      credits: [
+        buildMockStoredRule({
+          name: 'one',
+          ruling: 'allow',
+          effects: ['wallet.pay', 'wallet.*'],
+        }),
+        buildMockStoredRule({
+          name: 'other',
+          ruling: 'allow',
+          effects: ['wallet.repeat', 'wallet.*'],
+        }),
+      ],
+    },
+  );
+
+  expect(reason).toBe('wallet.pay always asks');
 });

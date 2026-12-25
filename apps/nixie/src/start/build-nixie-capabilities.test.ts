@@ -110,7 +110,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'reminders_skip',
       'reminders_snooze',
       'results_read',
-      'rules_grant',
+      'rules_change',
       'rules_list',
       'rules_propose_mandate',
       'screens_add_instance',
@@ -275,7 +275,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'reminders_skip',
       'reminders_snooze',
       'results_read',
-      'rules_grant',
+      'rules_change',
       'rules_list',
       'rules_propose_mandate',
       'screens_add_instance',
@@ -557,9 +557,9 @@ test('it gives the conversation and a task their operations in order, the code o
       'kernel.status',
       'backups.stage',
       'backups.read',
+      'rules.change',
       'rules.list-standing',
       'rules.propose-mandate',
-      'rules.grant',
       'agent.read-results',
       'files.look',
     ],
@@ -645,7 +645,7 @@ test('it keeps code runs from the conversation and a task with no code runner, a
   });
 });
 
-test('it keeps from you only what a task, the host command and sign-in do, starting a script, taking back a question, reading back what tools returned, a rule that nixie suggests, the triggers a wait names, and the look at a picture, which only a model needs', () => {
+test('it keeps from you only what a task, the host command and sign-in do, starting a script, taking back a question, reading back what tools returned, the rules that nixie suggests or asks for as a task starts, the triggers a wait names, and the look at a picture, which only a model needs', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -663,6 +663,7 @@ test('it keeps from you only what a task, the host command and sign-in do, start
     'tasks.end',
     'kernel.withdraw',
     'rules.suggest',
+    'rules.grant',
     'agent.read-results',
     'files.look',
     'devices.issue-operator-code',

@@ -141,16 +141,18 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'backups.stage': ['you', 'conversation', 'host'],
     'backups.read': ['you', 'conversation'],
 
-    // Only the conversation proposes a mandate.
-    'rules.list-standing': ['you', 'conversation'],
+    // Only the conversation proposes a mandate or a rule. What lets it do more always asks you.
+    'rules.change': ['you', 'conversation'],
+    'rules.list-standing': ['you', 'conversation', 'host'],
     'rules.propose-mandate': ['you', 'conversation'],
-    'rules.end-mandate': ['you'],
+    'rules.end-mandate': ['you', 'host'],
 
     // Only nixie's own round suggests a rule.
     'rules.suggest': [],
 
-    // The conversation offers the rules of a task it created. The offer always asks you.
-    'rules.grant': ['you', 'conversation'],
+    // Only rules' own worker asks for a task's rules, so your yes is always to a card that you saw.
+    'rules.grant': [],
+    'rules.take-back-grant': ['you'],
 
     // The memory each turn starts with, which no model sees as a tool.
     'memory.context': ['you', 'context'],
@@ -162,9 +164,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'agent.transcript': ['you'],
     'agent.turns': ['you'],
     'agent.read-results': threads,
-    'rules.list': ['you'],
+    'rules.list': ['you', 'host'],
+    'rules.read-later-times': ['you'],
     'rules.history': ['you'],
-    'rules.change': ['you'],
     'rules.test': ['you'],
     'devices.issue-code': ['you'],
     'devices.list': ['you'],
@@ -213,9 +215,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'tasks.raise-limits': ['you'],
     'tasks.limits': ['you'],
     'tasks.set-limits': ['you'],
-    'kernel.answer': ['you'],
+    'kernel.answer': ['you', 'host'],
     'kernel.mark-seen': ['you'],
-    'kernel.questions': ['you'],
+    'kernel.questions': ['you', 'host'],
     'kernel.result': ['you'],
     'kernel.forget': ['you'],
     'kernel.actors': ['you'],

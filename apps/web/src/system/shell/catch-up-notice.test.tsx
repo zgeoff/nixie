@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { act, waitFor } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
 import { LiveProvider } from '../live/live-provider.tsx';
 import { QuestionsPage } from '../questions/questions-page.tsx';
 import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
@@ -30,6 +31,10 @@ test('it says that the page catches up only from a second after you come back, i
       },
     },
   );
+
+  const card = await rendered.findByRole('button', { name: 'Water the tomato bed' });
+
+  await userEvent.click(card);
 
   const water = await rendered.findByRole('button', { name: 'Water' });
 

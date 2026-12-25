@@ -10,6 +10,7 @@ import type { BrowserLock } from '../lock/types.ts';
 import { pickUsableModules } from '../modules/pick-usable-modules.ts';
 import type { WebModule } from '../modules/types.ts';
 import { browserPasskeyPrompts } from '../passkeys/browser-passkey-prompts.ts';
+import type { LaterSettings } from '../questions/build-later-times.ts';
 import { EnrolForm } from '../session/enrol-form.tsx';
 import { SessionWait } from '../session/session-wait.tsx';
 import { useSession } from '../session/use-session.ts';
@@ -26,6 +27,9 @@ export interface WebAppProps {
   readonly client: ContractNixieClient;
   readonly modules: readonly WebModule<string>[];
   readonly lock: BrowserLock;
+
+  // the times to put a card off to, when the app sets its own
+  readonly laterTimes?: LaterSettings;
 
   // the time in epoch milliseconds
   readonly now: () => number;
@@ -117,6 +121,7 @@ export function WebApp(props: WebAppProps): ReactNode {
           isNewlySignedIn={isNewlySignedIn}
           key={signedIn.generation}
           lock={lock}
+          {...(props.laterTimes === undefined ? {} : { laterTimes: props.laterTimes })}
           modules={pickUsableModules(props.modules, signedIn.heldOperations)}
           now={now}
           onSignedOut={endSession}
