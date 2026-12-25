@@ -1770,6 +1770,15 @@ test.each([
     body: { error: { type: 'permission_error', message: 'fern-key-1234 may not use it' } },
     detail: 'the model API answered 403 (model_not_found)',
   },
+  {
+    title: 'a spending limit that a model gateway reached',
+    status: 403,
+    body: {
+      type: 'error',
+      error: { type: 'limit_reached', counter: 'provider_day', message: 'no more today' },
+    },
+    detail: 'the model API answered 403 (quota)',
+  },
 ])('it names the status and the kind of $title, and repeats none of the reply', async (row) => {
   const ctx = setupTest([{ kind: 'error', status: row.status, body: row.body }]);
 

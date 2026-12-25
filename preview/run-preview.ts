@@ -4,7 +4,6 @@
 import type { NixieRunner } from '../verify/src/verify/harness/create-nixie-runner.ts';
 import { runControlProgram } from '../verify/src/verify/harness/run-control-program.ts';
 import { answerPageCheck } from './answer-page-check.ts';
-import { parseServedCommit } from './parse-served-commit.ts';
 
 type SignInNixie = Pick<NixieRunner, 'issueCode' | 'readLocalURL'>;
 
@@ -16,11 +15,8 @@ process.once('SIGTERM', () => {
   stopped.abort();
 });
 
-const headFile = Bun.file('/app/.git/HEAD');
-
-const hasHead = await headFile.exists();
-
-const head = hasHead ? await headFile.text() : null;
+// compose sets it empty when the host names no commit
+const commit = process.env['PREVIEW_COMMIT'];
 
 await runControlProgram({
   cliPath: '/app/apps/nixie/dist/fault-build/run-fault-nixie.js',
@@ -28,7 +24,7 @@ await runControlProgram({
   nixiePort: Number(process.env['NIXIE_PORT']),
   controlPort: 8083,
   realModelURL: process.env['NIXIE_MODEL_BASE_URL'] ?? null,
-  commit: parseServedCommit(head),
+  commit: commit === undefined || commit === '' ? null : commit,
   resetRefusal: null,
   backupJob: null,
   pickRoutes: (nixie) => ({ '/sign-in': (request) => answerSignIn(request, nixie) }),
