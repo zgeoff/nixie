@@ -7,7 +7,7 @@ import type {
 } from '../types.ts';
 
 // v2 draws its short IDs in an order that differs between machines, so each record that a call
-// cites in its `from` list reads as one placeholder.
+// cites in its `sourceIDs` list reads as one placeholder.
 export function maskCitedIDs(transcript: Transcript): Transcript {
   return { steps: transcript.steps, requests: transcript.requests.map(maskRequest) };
 }
@@ -31,15 +31,18 @@ function maskInput(input: unknown): unknown {
     return input;
   }
 
-  return { ...input, from: input.from.map(() => '<id>') };
+  return { ...input, sourceIDs: input.sourceIDs.map(() => '<id>') };
 }
 
 interface CitingInput {
-  readonly from: readonly unknown[];
+  readonly sourceIDs: readonly unknown[];
 }
 
 function isCitingInput(input: unknown): input is CitingInput {
   return (
-    typeof input === 'object' && input !== null && 'from' in input && Array.isArray(input.from)
+    typeof input === 'object' &&
+    input !== null &&
+    'sourceIDs' in input &&
+    Array.isArray(input.sourceIDs)
   );
 }

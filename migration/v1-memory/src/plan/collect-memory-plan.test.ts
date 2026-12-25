@@ -14,6 +14,7 @@ function setupTest() {
     intent_evidence: null,
     origin: 'conversation',
     source: 'owner',
+    model: null,
     sequence: 10,
     recorded_at: 1000,
     until: null,
@@ -44,6 +45,7 @@ function setupTest() {
         sequence: 20,
         recorded_at: 2000,
         source: 'untrusted',
+        model: null,
       }),
     ],
     labels: [
@@ -66,6 +68,7 @@ function setupTest() {
     ],
     openProposals: 0,
     openPurges: 0,
+    bridges: new Set(),
     texts: new Map([
       [
         `${itemID}/1`,
@@ -107,7 +110,8 @@ test('it keeps each version with its number, text, labels, subject, sources and 
             version: 1,
             sequence: 10,
             atMs: 1000,
-            isByOwner: true,
+            madeBy: 'assistant',
+            words: { isByOwner: false, isOwn: true, model: null },
             subject: 'self',
             untilMs: null,
             citedSequences: [4],
@@ -124,7 +128,8 @@ test('it keeps each version with its number, text, labels, subject, sources and 
             version: 2,
             sequence: 20,
             atMs: 2000,
-            isByOwner: false,
+            madeBy: 'assistant',
+            words: { isByOwner: false, isOwn: false, model: null },
             subject: 'self',
             untilMs: null,
             citedSequences: [4],
@@ -164,6 +169,7 @@ test('it cites each record a version quotes, and keeps citing it after an edit, 
         sequence: 20,
         recorded_at: 2000,
         source: 'untrusted',
+        model: null,
       }),
     ],
     texts: new Map([
@@ -221,9 +227,16 @@ test('it keeps a retire as a version of the same text, and a lapse retire as one
   });
 
   expect([
-    plan.items[0]?.versions.map((version) => version.version),
+    plan.items[0]?.versions.map((version) => [version.madeBy, version.words.isOwn]),
     plan.items[0]?.retired,
-  ]).toStrictEqual([[1, 2, 3], { sequence: 40, atMs: 1000, isByOwner: true, isLapse: true }]);
+  ]).toStrictEqual([
+    [
+      ['assistant', true],
+      ['assistant', false],
+      ['system', false],
+    ],
+    { sequence: 40, atMs: 1000, isByOwner: false, isLapse: true },
+  ]);
 });
 
 test('it imports a forgotten item with no content, retire or pin', () => {
@@ -473,4 +486,83 @@ test('it cites the record a version quoted even when the quote itself does not o
     [4],
     [4],
   ]);
+});
+
+test('it keeps who wrote the words, and calls them yours only while v1 did', () => {
+  const ctx = setupTest();
+
+  const plan = collectMemoryPlan({
+    ...ctx.source,
+    items: [{ ...ctx.itemRow, state: 'retired' }],
+    versions: [
+      ctx.version({ origin: 'owner', source: 'owner' }),
+      ctx.version({ version: 2, change: 'retired', state: 'retired', source: 'untrusted' }),
+    ],
+    texts: new Map(
+      [1, 2].map((version) => [
+        `${ctx.itemID}/${String(version)}`,
+        { kind: 'open', value: { text: 'Prefers tea', evidenceQuote: null, intentQuote: null } },
+      ]),
+    ),
+  });
+
+  expect(plan.items[0]?.versions.map((version) => version.words)).toStrictEqual([
+    { isByOwner: true, isOwn: true, model: null },
+    { isByOwner: true, isOwn: false, model: null },
+  ]);
+});
+
+test('it keeps who wrote words that are lost, when the clock retired them', () => {
+  const ctx = setupTest();
+
+  const plan = collectMemoryPlan({
+    ...ctx.source,
+    items: [{ ...ctx.itemRow, state: 'retired' }],
+    versions: [
+      ctx.version({ source: 'untrusted' }),
+      ctx.version({ version: 2, change: 'retired', state: 'retired', origin: 'owner' }),
+    ],
+    texts: new Map([
+      [`${ctx.itemID}/1`, { kind: 'lost' }],
+      [
+        `${ctx.itemID}/2`,
+        {
+          kind: 'open',
+          value: { text: 'Prefers tea', evidenceQuote: null, intentQuote: null },
+        },
+      ],
+    ]),
+  });
+
+  expect(plan.items[0]?.versions.map((version) => version.words)).toStrictEqual([
+    { isByOwner: false, isOwn: false, model: null },
+    { isByOwner: false, isOwn: false, model: null },
+  ]);
+});
+
+test('it keeps who wrote the words that a v1 purge moved to a version of its own', () => {
+  const ctx = setupTest();
+
+  const plan = collectMemoryPlan({
+    ...ctx.source,
+    versions: [
+      ctx.version({}),
+      ctx.version({ version: 2, change: 'edited', origin: 'owner', source: 'owner' }),
+    ],
+    bridges: new Set([`${ctx.itemID}/2`]),
+    texts: new Map([
+      [`${ctx.itemID}/1`, { kind: 'purged' }],
+      [
+        `${ctx.itemID}/2`,
+        {
+          kind: 'open',
+          value: { text: 'Prefers tea', evidenceQuote: null, intentQuote: null },
+        },
+      ],
+    ]),
+  });
+
+  expect(
+    plan.items[0]?.versions.map((version) => [version.version, version.madeBy, version.words]),
+  ).toStrictEqual([[2, 'system', { isByOwner: false, isOwn: true, model: null }]]);
 });

@@ -204,6 +204,34 @@
         "type": "string"
       }
     },
+    "memory_pinned_core_tokens": {
+      "description": "The most tokens that the pinned facts take. 2000 by default.",
+      "type": ["integer", "null"]
+    },
+    "memory_index_tokens": {
+      "description": "The most tokens that the memory index takes: 3000 or more, or 0 to leave it out. 3000 by default.",
+      "type": ["integer", "null"]
+    },
+    "memory_index_open_topic_items": {
+      "description": "How many facts a topic may hold before it opens folded. 25 by default.",
+      "type": ["integer", "null"]
+    },
+    "memory_index_topic_page": {
+      "description": "How many gists one page of a topic holds. 200 by default.",
+      "type": ["integer", "null"]
+    },
+    "memory_trigger_items": {
+      "description": "The most facts that a turn's text brings up, 20 at most. 3 by default.",
+      "type": ["integer", "null"]
+    },
+    "memory_trigger_min_score": {
+      "description": "The least score by words of a fact that a turn's text brings up. 6.4 by default.",
+      "type": ["number", "null"]
+    },
+    "memory_trigger_min_similarity": {
+      "description": "The least likeness by meaning of a fact that a turn's text brings up, from -1 to 1. 0.57 by default.",
+      "type": ["number", "null"]
+    },
     "web_fetch_body_bytes": {
       "description": "The most bytes that nixie reads of a page. 2097152 by default.",
       "type": ["integer", "null"]

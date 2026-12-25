@@ -290,7 +290,9 @@ test('it shows the assistant when a new task starts as a date, in the list of wh
         },
       ],
     },
-    { toolUses: [{ name: 'actions_list', input: { newestFirst: true, limit: 1 } }] },
+
+    // Memory looks for facts that bear on the new task, which is the newest action.
+    { toolUses: [{ name: 'actions_list', input: { newestFirst: true, limit: 2 } }] },
     { text: 'It is planned.' },
   ]);
 

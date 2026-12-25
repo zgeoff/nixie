@@ -418,6 +418,41 @@ test('it reads each skill before the reply', () => {
   ]);
 });
 
+test("it makes any tool calls in order, and puts the ID of the user's newest message where a call names it", () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'I filed both.',
+      toolCalls: {
+        calls: [
+          { name: 'memory_remember', input: { text: 'Keeps bees', sourceIDs: ['$message'] } },
+          { name: 'memory_recall', input: { topics: true } },
+        ],
+      },
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    {
+      name: 'log_read',
+      input: { threadID: 'conversation' },
+      result: '{"entries":[{"messageID":"msg_b2","who":"user"}]}',
+    },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    {
+      name: 'log_read',
+      input: { threadID: 'conversation', include: ['user'], newestFirst: true, limit: 1 },
+    },
+    { name: 'tool_search', input: { query: 'memory_remember', limit: 1 } },
+    { name: 'memory_remember', input: { text: 'Keeps bees', sourceIDs: ['msg_b2'] } },
+    { name: 'tool_search', input: { query: 'memory_recall', limit: 1 } },
+    { name: 'memory_recall', input: { topics: true } },
+    'I filed both.',
+  ]);
+});
+
 test('it writes a skill, edits another at the version it read, and retires a third', () => {
   const replies = buildScriptedReplies(
     {

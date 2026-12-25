@@ -1,6 +1,7 @@
 import type { ThreadToolUses, ToolUseQuery } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { Actor, WiredRead } from '@heynixie/kernel';
+import { MEMORY_ITEM_TYPE } from '@heynixie/memory';
 import type { DescribeRecord } from '@heynixie/notebook';
 import { findAskingThread } from '@heynixie/threads';
 import type { ThreadsService } from '@heynixie/threads';
@@ -11,16 +12,23 @@ export interface RecordNeeds {
   readonly isOwner: (actor: Pick<Actor, 'id'>) => boolean;
   readonly ownerName: string;
   readonly readRecord: ThreadsService['readRecord'];
+
+  // The gist of a memory, or null when it is forgotten or the action may not recall it.
+  readonly readMemoryGist: DescribeRecord;
   readonly readTaskName: (wired: WiredRead, threadID: string) => Promise<string | null>;
   readonly readToolUses: (wired: WiredRead, query: ToolUseQuery) => Promise<ThreadToolUses>;
   readonly readZone: (wired: WiredRead) => Promise<string>;
 }
 
-// The words that one feature shows for another's record: a message, a tool use, or the thread that
-// wrote a version. The user and a card see what the conversation holds, and a task sees its own thread
-// alone.
+// The words that one feature shows for another's record. A caller that may recall memory sees any
+// gist. Of messages, tool uses and threads, the user and a card see what the conversation holds, and
+// a task sees its own thread alone.
 export function makeDescribeRecord(needs: RecordNeeds): DescribeRecord {
   return (wired, action, subject) => {
+    if (subject.type === MEMORY_ITEM_TYPE) {
+      return needs.readMemoryGist(wired, action, subject);
+    }
+
     const isForUser = action === null || needs.isOwner(action.actor);
     const threadID = isForUser ? CONVERSATION_THREAD_ID : findAskingThread(action.cause);
 

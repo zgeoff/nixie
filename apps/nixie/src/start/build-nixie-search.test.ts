@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import type { SubjectID, SubjectRef } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import { memory } from '@heynixie/memory';
+import { buildTestPorts } from '@heynixie/memory/test-utils';
 import { search } from '@heynixie/search';
 import type { Encoder, KeywordIndex, SearchFailure, SearchQueries } from '@heynixie/search';
 import { openKeywordIndex } from '@heynixie/store-sqlite';
@@ -46,7 +47,12 @@ async function setupTest(encoder: Encoder | null) {
   const buildParts = (next: Encoder | null) => {
     const notes = buildSearchNotebook('notes');
     const pins = buildSearchNotebook('pins');
-    const remembering = memory({ isOwner: (actor) => actor.id === 'owner', ownerName: 'Robin' });
+
+    const remembering = memory({
+      ...buildTestPorts(),
+      isOwner: (actor) => actor.id === 'owner',
+      ownerName: 'Robin',
+    }).feature;
 
     const [texts, phrases] = remembering.uses.filter(
       (use): use is typeof use & SearchQueries => 'readHits' in use,
@@ -105,16 +111,27 @@ async function setupTest(encoder: Encoder | null) {
       return scope.readHits({ text, query, limit: 5, minSimilarity: 0.5 });
     },
     remember: async (text: string, triggers: readonly string[]) => {
-      const remembered = await host
-        .capability()
-        .act('memory.remember', { text, subject: 'owner', triggers: [...triggers] });
+      const cited = await host.capability().actByName('notes.write', { text: 'Seen today' });
+
+      invariant(cited.kind === 'done', 'the cited note was written');
+
+      const noteID = z.object({ noteID: z.string() }).parse(cited.value).noteID;
+
+      const remembered = await host.capability().act('memory.remember', {
+        gist: 'a note',
+        topic: 'Misc',
+        sourceIDs: [{ type: 'notes.note', id: noteID }],
+        text,
+        subject: 'owner',
+        triggers: [...triggers],
+      });
 
       invariant(remembered.kind === 'done', `the remember ended ${remembered.kind}`);
 
       return remembered.value.itemID;
     },
     forgetItem: (itemID: SubjectID<'memory.item'>) =>
-      host.capability().act('memory.forget', { itemID, version: 1 }),
+      host.capability().act('memory.forget', { items: [{ itemID, version: 1, state: 'active' }] }),
     runMemoryEncodeWork: async () => {
       await host.runWorker('search.memory-encode-search');
       await host.runWorker('search.memory-encode-search-phrases');
@@ -172,7 +189,7 @@ async function setupTest(encoder: Encoder | null) {
     readContext: async (text: string) => {
       const read = await host
         .capability()
-        .act('memory.context', { threadID: 'thread-1', text, given: [] });
+        .act('memory.context', { threadID: 'thread-1', opens: false, text, given: [] });
 
       invariant(read.kind === 'done', `the context read ended ${read.kind}`);
 
