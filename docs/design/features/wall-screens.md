@@ -508,6 +508,22 @@ kit.worker({
   `bad-package` and keeps nothing.
 - **The same tap arrives twice.** It is one action, under the key that the page made for it.
 
+### What comes along from v1
+
+The importer in `migration/v1-screens` reads v1's widgets, instances, sessions of screens and saved
+layouts. Its report lists everything that stays out.
+
+- A widget keeps its ID and every revision. A revision that v1's key no longer opens arrives erased,
+  and a widget whose newest revision doesn't open stays out.
+- Each published widget is published again by the same operation as any other, under your rules, so
+  one that v2 refuses comes in as a draft.
+- Your screens come in signed out, because an import signs every session out. Each keeps its saved
+  layouts, and its layout of the moment as one more. You sign the tablet in as a new screen, and
+  restore a layout there.
+- A region that showed anything but a widget that stays comes back empty.
+- Packages and declared pictures aren't in v1's database, so the report lists each one to add again.
+- A record of v1 about a tap or a placement copies its widget, so forgetting the widget erases it.
+
 ## How it's built
 
 Sessions, live connections, frame pages, triggers, disposable sandboxes and files are built. The web
