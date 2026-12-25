@@ -99,7 +99,7 @@ const kit = defineFeature<ComputerTables>()({
 });
 
 export interface ComputerOptions {
-  readonly image: string;
+  readonly image: string | null; // null gives no thread these operations, and the page says so
   readonly limits: SandboxLimits;
   readonly clock: Clock; // when the last input of a take-over was
   readonly threadID: string; // hears of the desktop when no other thread asked: the conversation
@@ -123,7 +123,7 @@ export interface ComputerOptions {
 ```ts
 // The distribution. Leave this out, and nixie has no computer, no vault fills and no wallet.
 const computer = createComputer({
-  image,
+  image, // NEW setting NIXIE_COMPUTER_IMAGE, by digest
   limits,
   clock,
   threadID: CONVERSATION_ID,
@@ -131,8 +131,9 @@ const computer = createComputer({
   scanText: secretsService.scanText,
   pageChecks: secretsService.unsealing.pageChecks,
   wasTyped: threads.wasTyped,
-  solver: settings.solver === null ? null : createSolver(settings.solver),
+  solver, // the adapter's createCapsolver, or null when NIXIE_CAPTCHA_SOLVER is unset
   timeZone,
+  locale, // NIXIE_COMPUTER_LOCALE, such as en-AU. Unset keeps Chromium's own, as in v1
 });
 
 connections: [computer.watch], // the web server's live connections
@@ -326,7 +327,9 @@ attempt starts, and an act that never waited for you skips it.
 When a page asks for proof of a person, nixie sends the challenge to the solver before the result
 goes back. The attempt asks `context.checkDestination` for the solver's site, which the
 `allow-solving` rule covers, and an allow opens the network to that one site. The solver is an
-adapter behind this port. It reads its key from a secret that the deployment mounts:
+adapter behind this port. `NIXIE_CAPTCHA_SOLVER` names the service, and `capsolver` is the only one
+it takes, as in v1. `NIXIE_CAPTCHA_SOLVER_KEY_PATH` is the mounted file that holds its key. nixie
+refuses to start with one of the two settings and not the other.
 
 ```ts
 interface Challenge {
