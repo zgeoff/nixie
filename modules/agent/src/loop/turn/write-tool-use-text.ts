@@ -18,6 +18,7 @@ export async function writeToolUseText(
 ): Promise<Moved> {
   await writeLoopEvent(run, LOOP_KINDS.toolUseEnded, {
     clear: { turnID, toolUseID: ref.id, outcome: ended.outcome },
+    copies: [],
     payload: { text: ended.text, isError: true },
   });
 

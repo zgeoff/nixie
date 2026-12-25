@@ -70,6 +70,11 @@ test.each<[string, WordedRule, string]>([
     '**Ask** before `wallet.pay` when it costs over $20.',
   ],
   [
+    'a price of nothing',
+    { ruling: 'allow', effects: ['mail.send'], impact: { price: { atMost: 0 } } },
+    '**Allow** `mail.send` when it costs nothing.',
+  ],
+  [
     'the uses, cause, subjects and actors',
     {
       ruling: 'allow',

@@ -3,6 +3,7 @@ import { buildPlacedRequest } from '../fetch/build-placed-request.ts';
 import type { OutgoingRequest } from '../fetch/find-binding-refusal.ts';
 import type { PickedBinding } from '../fetch/pick-binding.ts';
 import { toCleanError } from '../fetch/to-clean-error.ts';
+import { toUnsentError } from '../fetch/to-unsent-error.ts';
 import { scrubBytes } from '../scrub/scrub-bytes.ts';
 import { scrubText } from '../scrub/scrub-text.ts';
 import type { ValueForm } from '../scrub/types.ts';
@@ -29,6 +30,7 @@ export interface SocketPlan {
 // Opens a socket with the secret in its upgrade. Every message and every error is scrubbed of it.
 export async function openSecretSocket(plan: SocketPlan, url: string): Promise<NetworkSocket> {
   let forms: readonly ValueForm[] = [];
+  let hasLeft = false;
 
   try {
     const target = toWebURL(url);
@@ -59,6 +61,8 @@ export async function openSecretSocket(plan: SocketPlan, url: string): Promise<N
     // the secret may have been removed, or a site of it, while its value was read
     plan.request.signal.throwIfAborted();
 
+    hasLeft = true;
+
     const socket = await plan.out.connect(address, {
       headers: placed.headers,
       signal: plan.request.signal,
@@ -84,7 +88,10 @@ export async function openSecretSocket(plan: SocketPlan, url: string): Promise<N
     };
   } catch (error) {
     plan.request.end();
-    throw toCleanError(error, forms);
+
+    const cleaned = toCleanError(error, forms);
+
+    throw hasLeft ? cleaned : toUnsentError(cleaned);
   }
 }
 

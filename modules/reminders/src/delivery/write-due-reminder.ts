@@ -73,6 +73,7 @@ export async function writeDueReminder(
   await tx.append({
     kind: 'reminders.delivered',
     subject: source,
+    copies: [],
     payload: { occurrenceID: step.row.occurrence_id, receipt: delivered.messageID },
   });
 

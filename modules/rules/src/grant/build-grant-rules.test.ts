@@ -14,7 +14,10 @@ import type { Grant } from './types.ts';
 async function setupTest() {
   const kit = defineFeature<object>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' }, visit: { shortIDPrefix: 'vis' } },
+    subjects: {
+      bed: { shortIDPrefix: 'bed', forget: 'plain' },
+      visit: { shortIDPrefix: 'vis', forget: 'plain' },
+    },
     migrations: [],
   });
 
@@ -39,6 +42,8 @@ async function setupTest() {
       destinations: input.to === '' ? [] : [{ kind: 'address', id: input.to }],
       contacts: ['https://api.post.example'],
       widensAccess: false,
+      uses: [],
+      price: 0,
     }),
     apply: (tx, input) => (input.to === '' ? done(null) : tx.send({ to: input.to })),
     send: {

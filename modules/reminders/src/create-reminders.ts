@@ -20,7 +20,7 @@ import type { ReminderOptions, RemindersScope, RemindersTables } from './types.t
 export function createReminders(options: ReminderOptions) {
   const kit = defineFeature<RemindersTables>()({
     name: 'reminders',
-    subjects: { reminder: { shortIDPrefix: 'rem' } },
+    subjects: { reminder: { shortIDPrefix: 'rem', forget: 'plain' } },
     migrations: REMINDER_MIGRATIONS,
     uses: {
       messages: threads.messages.use({ due: reminderDue }),

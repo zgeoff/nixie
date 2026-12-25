@@ -124,12 +124,11 @@ export async function writeDelivery(
   await tx.append({
     kind: THREAD_KINDS.delivered,
     subject: message,
-    references: [
-      ...delivery.copies.map((target) => ({ role: 'copies', target })),
-      ...(request.actionID === undefined
+    copies: delivery.copies,
+    references:
+      request.actionID === undefined
         ? []
-        : [{ role: 'quotes', target: { type: 'kernel.action', id: request.actionID } }]),
-    ],
+        : [{ role: 'quotes', target: { type: 'kernel.action', id: request.actionID } }],
     clear: {
       threadID: request.threadID,
       type: request.type,

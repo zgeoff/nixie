@@ -33,6 +33,7 @@ export async function writeTurnEnd(run: StepRun, turnID: string, end: TurnEnd): 
         ...(isSilent ? { silent: true } : {}),
         ...(isSilent && isOmittedTurn(run.records, turnID) ? { omitted: true } : {}),
       },
+      copies: [],
       payload: {},
     });
 

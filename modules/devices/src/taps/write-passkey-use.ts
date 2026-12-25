@@ -32,6 +32,7 @@ export async function writePasskeyUse(tx: WriteTx<DeviceScope>, use: PasskeyUse)
   await tx.append({
     kind: 'devices.passkey-used',
     subject: { type: PASSKEY_SUBJECT_TYPE, id: passkey.passkey_id },
+    copies: [],
     payload: { counter: use.counter },
   });
 

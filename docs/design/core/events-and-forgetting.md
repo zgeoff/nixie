@@ -92,14 +92,9 @@ interface Worker<S extends Scope> {
 // One entry of a feature's `subjects`.
 interface SubjectDecl {
   shortIDPrefix: string;
-  neverForgotten?: true; // it must be ended, and only its owner can: a session, a code, a passkey
-}
-
-interface FeatureParts<S extends Scope, Ops> {
-  // …existing parts
-  // Whether forgetting one of the feature's subjects lets nixie do more, as forgetting a deny does.
-  // Left out, it never does. Must not throw
-  forgetWidens?: (tx: ReadTx<S>, subject: SubjectRef) => Promise<boolean>;
+  // 'never': only its owner can end it, and nobody forgets it, such as a session or a passkey.
+  // 'widens': forgetting it lets nixie do more, as forgetting a deny does. 'plain': neither.
+  forget: 'plain' | 'never' | 'widens';
 }
 
 interface FailingWorker {
@@ -128,18 +123,22 @@ interface MemoryProjection {
 await tx.append({
   kind: 'moments.recorded',
   subject: moment,
-  references: [{ role: 'copies', target: { type: 'kernel.action', id: actionID } }],
+  copies: [{ type: 'kernel.action', id: actionID }],
   payload: { words },
 });
 
-// A quote that lives only as long as the result: the same, with the role 'quotes'.
+// A quote that lives only as long as the result: copies: [], with the action in references, in the
+// role 'quotes'.
 // A forget of the action takes both. A forget of an item that the action opened takes the quote.
 ```
 
-Name the item itself in `copies` when an event copies its words, because a forget follows one link.
-Use `quotes` for a line that shows a result or a message to a model or a thread. To check what a
-forget takes, call `forgetAndReadTraces` from `@heynixie/kernel/test-utils` with words that only the
-item, its own copies and the results that opened it hold.
+An event with a payload doesn't compile without `copies`. Write `[]` only when every word is the
+subject's own, a quote, or text that the model wrote, which
+[a forget never chases](../../decisions/0072-forget-is-narrow.md). Name the item itself in `copies`
+when an event copies its words, because a forget follows one link. Use `quotes` for a line that
+shows a result or a message to a model or a thread. To check what a forget takes, call
+`forgetAndReadTraces` from `@heynixie/kernel/test-utils` with words that only the item, its own
+copies and the results that opened it hold.
 
 ## Constraints
 
@@ -167,12 +166,13 @@ item, its own copies and the results that opened it hold.
 - An answer that approved an action holds a copy of its result, so the answer's own result goes with
   that result.
 - `kernel.forget` refuses a subject the log doesn't hold, and a subject of the kernel's own other
-  than an action. It also refuses a subject that is `neverForgotten`, and names the feature that can
-  end it. A start that leaves that feature out doesn't know of the rule, so you can then forget each
-  record that the feature left behind. It checks before it asks and again when it runs, and says the
-  same both times.
-- A forget takes a tap only when it widens access, which the feature that owns the subject says in
-  `forgetWidens`. Only the [rules](rules.md) say so.
+  than an action. It also refuses a subject declared with `forget: 'never'`, and names the feature
+  that can end it. A start that leaves that feature out doesn't know of the rule, so you can then
+  forget each record that the feature left behind. It checks before it asks and again when it runs,
+  and says the same both times.
+- A forget takes a tap only when it widens access, which the feature that owns the subject declares
+  with `forget: 'widens'`. Each [rule](rules.md) is declared so, and so are the task limits, because
+  forgetting the limits leaves each task with none.
 - A thread's wait for something that was forgotten ends within a minute, and
   [threads](threads-and-triggers.md) ends it.
 

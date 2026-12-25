@@ -6,7 +6,7 @@ import type { PolicyInput, Ruling } from '../../types.ts';
 import { buildTestGarden } from '../test-utils/build-test-garden.ts';
 import type { GardenView } from '../test-utils/build-test-garden.ts';
 
-async function setupTest(view: Pick<GardenView, 'isBedEnded'> = {}) {
+async function setupTest(view: Pick<GardenView, 'forget'> = {}) {
   const garden = buildTestGarden({ label: 'a bed', ...view });
   const judged: PolicyInput[] = [];
   const rulings: { forget: Ruling['kind'] } = { forget: 'allow' };
@@ -30,7 +30,7 @@ async function setupTest(view: Pick<GardenView, 'isBedEnded'> = {}) {
     capability,
     actFor: (cause: readonly SubjectRef[]) => host.capability(['garden.plant'], { cause }),
     restartWithEndedBeds: async () => {
-      const restarted = await host.restart([buildTestGarden({ label: 'a bed', isBedEnded: true })]);
+      const restarted = await host.restart([buildTestGarden({ label: 'a bed', forget: 'never' })]);
 
       return restarted.capability();
     },
@@ -40,9 +40,7 @@ async function setupTest(view: Pick<GardenView, 'isBedEnded'> = {}) {
       return restarted.capability();
     },
     restartWithWideningForgets: async () => {
-      const restarted = await host.restart([
-        buildTestGarden({ label: 'a bed', forgetWidens: true }),
-      ]);
+      const restarted = await host.restart([buildTestGarden({ label: 'a bed', forget: 'widens' })]);
 
       return restarted.capability();
     },
@@ -108,7 +106,7 @@ test('#kernel.forget tells the policy it changes data and has no undo', async ()
   ]);
 });
 
-test('#kernel.forget tells the policy that it widens access when the feature of the subject says so', async () => {
+test('#kernel.forget tells the policy that it widens access when the subject is declared so', async () => {
   const ctx = await setupTest();
   const planted = await ctx.plant('herbs');
   const capability = await ctx.restartWithWideningForgets();
@@ -193,7 +191,7 @@ test('#kernel.forget takes a subject that only the cause of an action names', as
 });
 
 test('it forgets a subject that must be ended once its feature is left out, so nobody keeps it for good', async () => {
-  const ctx = await setupTest({ isBedEnded: true });
+  const ctx = await setupTest({ forget: 'never' });
   const planted = await ctx.plant('herbs');
   const without = await ctx.restartWithNoGarden();
 

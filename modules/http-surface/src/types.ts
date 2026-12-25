@@ -543,7 +543,9 @@ export type SignIn =
 
 export interface RequestContext {
   readonly request: Request;
-  readonly signIn: SignIn;
+
+  // As the request came. A handler takes the session that the implementer checked in its place.
+  readonly uncheckedSignIn: SignIn;
 
   // Filled by oRPC's response headers plugin, so a procedure can set or drop the session cookie.
   readonly resHeaders?: Headers;
