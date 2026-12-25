@@ -2,6 +2,7 @@ import { SendRefusedError } from '@heynixie/kernel';
 import type { Worker, WorkerContext } from '@heynixie/kernel';
 import { toSettledResult } from '@zgeoff/std';
 import type { CallAccount } from '../../accounts/make-account-caller.ts';
+import { toAccountReach } from '../../accounts/to-account-reach.ts';
 import type { AccountMemory } from '../../accounts/types.ts';
 import { pickRetry } from '../../checks/pick-retry.ts';
 import { ACCOUNT_KINDS, GMAIL_ORIGIN } from '../../constants.ts';
@@ -40,7 +41,7 @@ export function buildPollMail(parts: PollParts): Worker<GoogleScope> {
 
       return accounts
         .filter((account) => isPolled(account))
-        .map((account) => ({ origin: GMAIL_ORIGIN, coveredBy: account.signedInBy }));
+        .map((account) => toAccountReach(account, GMAIL_ORIGIN));
     },
     work: async (context) => {
       const every = await context.read((tx) => readAccounts(tx));

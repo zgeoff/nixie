@@ -44,7 +44,7 @@ function toAccount(row: AccountRow, address: string): Account {
     accountID: accountIDSchema.parse(row.account_id),
     address,
     signInRef: row.sign_in_ref,
-    signedInBy: toTagged<ActionID>(row.action_id),
+    signedInBy: row.action_id === null ? null : toTagged<ActionID>(row.action_id),
     signedInSeq: row.signed_in_seq,
     sinceSeq: row.since_seq,
     isOn: row.is_off === 0,

@@ -1,4 +1,5 @@
 import type { Impact } from '@heynixie/kernel';
+import type { Sites } from '@heynixie/secrets';
 
 export const CLIENT_SUBJECT_TYPE = 'google.client';
 export const ACCOUNT_SUBJECT_TYPE = 'google.account';
@@ -38,6 +39,17 @@ export const GMAIL_ORIGIN = 'https://gmail.googleapis.com';
 
 // Calendar and Drive.
 export const APIS_ORIGIN = 'https://www.googleapis.com';
+
+// What the sign-in of an account is among the secrets.
+export const SIGN_IN_TYPE = 'account';
+
+// Where the sign-in of an account may go.
+export const SIGN_IN_SITES = {
+  origins: [GMAIL_ORIGIN, APIS_ORIGIN],
+  methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+  placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
+} as const satisfies Sites;
+
 export const PERMISSIONS = ['gmail', 'calendar', 'calendar-list', 'drive'] as const;
 
 // The scope that each permission is, as Google names it.

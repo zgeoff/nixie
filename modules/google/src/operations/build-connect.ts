@@ -5,12 +5,11 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import {
   ACCOUNT_SUBJECT_TYPE,
-  APIS_ORIGIN,
   CLIENT_SUBJECT_TYPE,
-  GMAIL_ORIGIN,
   GOOGLE,
   PERMISSION_SCOPES,
   SIGN_IN_KINDS,
+  SIGN_IN_SITES,
   TOKEN_ORIGIN,
 } from '../constants.ts';
 import { readAccount } from '../state/read-account.ts';
@@ -110,8 +109,10 @@ export function buildConnect(
         destinations: [],
 
         // This action stands in for your answer when a worker goes to Google for the account.
-        contacts: [TOKEN_ORIGIN, GMAIL_ORIGIN, APIS_ORIGIN],
-        widensAccess: account === null,
+        contacts: [TOKEN_ORIGIN, ...SIGN_IN_SITES.origins],
+
+        // An account from an earlier nixie has its sign-in from there, so your client is new to it.
+        widensAccess: account === null || account.signedInBy === null,
         ...uses,
       };
     },
@@ -138,11 +139,7 @@ export function buildConnect(
           client: { id: ready.client.clientID, secret: parts.clients.seal(ready.client.secretRef) },
           scopes: ['openid', 'email', ...Object.values(PERMISSION_SCOPES)],
           params: { access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true' },
-          sites: {
-            origins: [GMAIL_ORIGIN, APIS_ORIGIN],
-            methods: ['GET', 'POST', 'PATCH', 'DELETE'],
-            placement: { kind: 'header', header: 'authorization', scheme: 'bearer' },
-          },
+          sites: SIGN_IN_SITES,
           returnTo: '/google',
           ...(ready.account === null ? {} : { replaces: ready.account.signInRef }),
         });

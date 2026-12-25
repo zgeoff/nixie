@@ -20,7 +20,7 @@ export const GOOGLE_MIGRATIONS: readonly Migration[] = [
         event_id TEXT,
         sign_in_ref TEXT NOT NULL,
         identity_digest TEXT NOT NULL,
-        action_id TEXT NOT NULL,
+        action_id TEXT,
         scopes TEXT NOT NULL,
         ends_at_ms INTEGER,
         since_seq INTEGER NOT NULL,

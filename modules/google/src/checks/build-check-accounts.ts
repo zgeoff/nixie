@@ -2,15 +2,15 @@ import { SendRefusedError } from '@heynixie/kernel';
 import type { Worker, WorkerContext } from '@heynixie/kernel';
 import { toSettledResult } from '@zgeoff/std';
 import type { CallAccount } from '../accounts/make-account-caller.ts';
+import { toAccountReach } from '../accounts/to-account-reach.ts';
 import type { AccountMemory } from '../accounts/types.ts';
 import {
   ACCOUNT_KINDS,
   ACCOUNT_SUBJECT_TYPE,
-  APIS_ORIGIN,
   DAY_MS,
-  GMAIL_ORIGIN,
   PERMISSIONS,
   PERMISSION_SCOPES,
+  SIGN_IN_SITES,
 } from '../constants.ts';
 import { readAccount } from '../state/read-account.ts';
 import { readAccounts } from '../state/read-accounts.ts';
@@ -40,7 +40,7 @@ export function buildCheckAccounts(parts: CheckParts): Worker<GoogleScope> {
       return accounts
         .filter((account) => isCheckable(account))
         .flatMap((account) =>
-          [GMAIL_ORIGIN, APIS_ORIGIN].map((origin) => ({ origin, coveredBy: account.signedInBy })),
+          SIGN_IN_SITES.origins.map((origin) => toAccountReach(account, origin)),
         );
     },
     work: async (context) => {

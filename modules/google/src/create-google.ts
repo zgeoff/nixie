@@ -15,7 +15,12 @@ import { writeSignedIn } from './accounts/write-signed-in.ts';
 import { buildCalendarOperations } from './calendar/build-calendar-operations.ts';
 import { buildCheckAccounts } from './checks/build-check-accounts.ts';
 import { checkRetries } from './checks/check-retries.ts';
-import { ACCOUNT_SUBJECT_TYPE, CLIENT_SUBJECT_TYPE, SIGN_IN_KINDS } from './constants.ts';
+import {
+  ACCOUNT_SUBJECT_TYPE,
+  CLIENT_SUBJECT_TYPE,
+  SIGN_IN_KINDS,
+  SIGN_IN_TYPE,
+} from './constants.ts';
 import { buildDriveOperations } from './drive/build-drive-operations.ts';
 import { formatMailMatch } from './gmail/arrivals/format-mail-match.ts';
 import { MAIL_OFFERS, mailArrived } from './gmail/arrivals/mail-offers.ts';
@@ -109,7 +114,7 @@ export function createGoogle(options: GoogleOptions) {
     uses: {
       clients: secrets.use({ type: 'client' }),
       accounts: secrets.signIns.use<GoogleScope>({
-        type: 'account',
+        type: SIGN_IN_TYPE,
         onSignedIn: (tx, signedIn): Promise<void> =>
           writeSignedIn(tx, signedIn, { signIns: kit.uses.accounts, desk }),
         onFailed: (tx, failed): Promise<void> => writeSignInFailed(tx, failed.signIn),
