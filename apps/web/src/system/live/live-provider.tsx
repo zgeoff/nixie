@@ -123,9 +123,10 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
             void queryClient.invalidateQueries({ queryKey: buildFileMarksKey(name) });
           }
 
-          // So does how an offer on a card stands.
+          // So does how an offer on a card stands. A first read of it in flight may hold the list from
+          // before the change, so it starts over.
           for (const name of collectWatchedCardOffers(modules, operation)) {
-            void queryClient.invalidateQueries({ queryKey: buildOfferStandingKey(name) });
+            void readAgain(queryClient, buildOfferStandingKey(name));
           }
 
           return isCurrent;

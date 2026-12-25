@@ -190,8 +190,8 @@ type Refused =
 - When a proposal would make a blocked place known, its card says that this lifts the block.
 - When you block a proposed place while the card waits, your next press finds the card out of date.
   The card is drawn again, and says that it lifts the block.
-- `places.propose-contact` refuses a contact that it can't read, one that names several places, such
-  as a mail domain, one you blocked and one of your own. For a contact that is known already, it
+- `places.propose-contact` refuses a contact that it can't read, one you blocked, one of your own,
+  and one that names several places, such as a mail domain. For a contact that is known already, it
   changes nothing and gives `isNew: false`.
 - The proposal's card has one field over `['places']`, so you can take a place out before you
   approve. The assistant reads in its result which ones you marked. The kernel adds what you changed
@@ -254,8 +254,8 @@ await places.isBlocked(wired, { kind: 'host', id: 'cdn.ads.example' }); // → {
   never the mail service.
 - A card keeps the choice that nixie gave it when it asked, so the client reads the list again while
   the card waits. Once the place is known, blocked or yours, the choice goes from the card, also
-  from one that is open. Once the place is blocked, the card says "shop.example is blocked now. If
-  you approve this, nixie still goes ahead this once." A card that never had the choice, such as one
+  from an open one. Once the place is blocked, the card says "shop.example is blocked now. If you
+  approve this, nixie still goes ahead this once." A card that never had the choice, such as one
   about several places, doesn't say that a place is blocked.
 
 ### What is stored
@@ -277,9 +277,9 @@ list is short.
 
 "Places" is in the menu, at `/places`.
 
-- A form adds a place: the place, Known or Blocked, and a name. The field shows how to write a site,
-  a site with its subdomains, a mail domain and an address. When the list holds the place already,
-  the page says so.
+- A form adds a place: the place, Known or Blocked, and a name. The place field shows an example of
+  a site, a site with its subdomains, a mail domain and an address. When the list holds the place
+  already, the page says so.
 - The list shows your own places first, then the known ones, then the blocked ones. Each row shows
   the kind, the name and who added it. Each part is sorted by the place. You switch a place between
   Known and Blocked, edit its name, or remove it. Your own rows say "Your own" and have no controls.
@@ -315,8 +315,9 @@ The module also names a place for other pages, such as the place "Sam" on the ac
 
 ### When something comes in the middle
 
-- **You block a place while a card about it waits, then approve the card.** The action goes ahead,
-  because your yes is the later word. It covers that action alone, so the next one is refused.
+- **You block a place while the card of an action that goes there waits, then approve the card.**
+  The action goes ahead, because your yes came after the block. It covers that action alone, so the
+  next one is refused.
 - **You block a person after you approved a mail to them.** The mail's next attempt asks the rules
   again and ends without going. An attempt that is already out finishes, and no other follows.
 - **You block the site of a service**, such as your mail service. nixie's polls and sends through it

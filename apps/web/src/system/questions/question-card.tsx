@@ -33,7 +33,7 @@ import { isApprovedOutcome } from './is-approved-outcome.ts';
 import { isEditableField } from './is-editable-field.ts';
 import { isSettledAnswer } from './is-settled-answer.ts';
 import { NoteField } from './note-field.tsx';
-import { OfferButton } from './offer-button.tsx';
+import { OfferButtons } from './offer-buttons.tsx';
 import { OfferWarnings } from './offer-warnings.tsx';
 import { PermissionOffer } from './permission-offer.tsx';
 import { pickAnsweredField } from './pick-answered-field.ts';
@@ -217,7 +217,8 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
     [...schemaDrafts.values()].some((draft) => draft.kind === 'invalid');
 
   const offer = isUnsendable ? null : findRuleOffer(question, edits);
-  const [offered] = useCardOffers([question]);
+  const waiting = props.outcome === null ? [question] : [];
+  const [offered] = useCardOffers(waiting);
 
   const isProgram = modules.some(
     (module) => module.programOperations?.some((name) => name === question.operation) === true,
@@ -476,20 +477,17 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
               {pickChoiceLabel(choice, description, isSuggestion)}
             </button>
           ))}
-          {offered?.offers.map((cardOffer) => (
-            <OfferButton
-              isDisabled={areChoicesOff || isUnsendable}
-              key={cardOffer.label}
-              offer={cardOffer}
-              onBusy={(isBusy) => {
-                props.onBusy?.(question, isBusy || isEditing || hasTicksOff);
-              }}
-              onDone={() => {
-                answer.mutate({ choice: 'approve' });
-              }}
-              question={question}
-            />
-          ))}
+          <OfferButtons
+            isDisabled={areChoicesOff || isUnsendable}
+            offers={offered?.offers ?? []}
+            onBusy={(isBusy) => {
+              props.onBusy?.(question, isBusy || isEditing || hasTicksOff);
+            }}
+            onDone={() => {
+              answer.mutate({ choice: 'approve' });
+            }}
+            question={question}
+          />
           {fields.some((field) => 'value' in field && isEditableField(field)) ? (
             <button
               disabled={isCatchingUp || answer.isPending}

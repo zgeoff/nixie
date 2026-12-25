@@ -96,7 +96,7 @@ export function buildProposePlaces(
 
   return {
     description:
-      "Proposes up to 20 places for {{ owner.name }} to know or to block, on one card, and returns the ones that {{ owner.name }} marked. Use it when work keeps needing a place that {{ owner.name }} has not marked yet. It always asks. One place that can't be marked refuses the whole list. For one contact to write to, use places_propose_contact. To block a place that is on the list already, use places_block.",
+      "Proposes up to 20 places for {{ owner.name }} to know or to block, on one card, and returns the ones that {{ owner.name }} marked. Use it when work keeps needing a place that {{ owner.name }} has not marked yet. For one contact to write to, use places_propose_contact. To block a place that is on the list already, use places_block. It always asks. One place that can't be marked refuses the whole list.",
     toolName: 'places_propose',
     input: proposeInput,
     output: proposeOutput,

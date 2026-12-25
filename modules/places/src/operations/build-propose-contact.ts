@@ -39,7 +39,7 @@ export function buildProposeContact(
 
   return {
     description:
-      "Asks {{ owner.name }} to mark one address, phone number or site as a known contact, and returns its ID once {{ owner.name }} says yes. Use it when {{ owner.name }} wants you to write to someone regularly, or when a message waited for {{ owner.name }} because the contact wasn't known. A rule that names @known covers a known contact. It always asks. For several places, or to block one, use places_propose.",
+      "Asks {{ owner.name }} to mark one address, phone number or site as a known contact, and returns its ID once {{ owner.name }} says yes. Use it when {{ owner.name }} wants you to write to someone regularly, or when a message waited for {{ owner.name }} because the contact wasn't known. For several places, or to block one, use places_propose. It always asks. A rule that names @known covers a known contact.",
     toolName: 'places_propose_contact',
     input: contactInput,
     output: placeOutput,
