@@ -9,6 +9,12 @@ import { buildMockListedRule } from './test-utils/build-mock-listed-rule.ts';
 function setupTest() {
   const stub = buildStubNixie({
     'kernel.actors': [],
+    'kernel.forget': {
+      erasedEvents: 1,
+      erasedResults: 0,
+      withdrawnQuestions: 0,
+      abandonedSends: 0,
+    },
     'rules.list': [buildMockListedRule()],
     'rules.history': [],
     'rules.change': { rule: 'rul_4k2p', version: 4 },
@@ -21,7 +27,10 @@ function setupTest() {
       stub.calls.filter((call) => call.operation === 'rules.change').map((call) => call.input),
     renderPage: () =>
       renderWithRouter(<RulePage rule="rul_4k2p" />, {
-        modules: [{ name: 'garden', readZone: () => Promise.resolve('Europe/London') }],
+        modules: [
+          { name: 'garden', readZone: () => Promise.resolve('Europe/London') },
+          { name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> },
+        ],
         nixie: stub.nixie,
       }),
   };
@@ -133,6 +142,30 @@ test.each([
   await waitFor(() => {
     expect(ctx.readChanges()).toStrictEqual([{ kind, rule: 'rul_4k2p', base: 3 }]);
   });
+});
+
+test("it shows each module's line once a rule is forgotten, and not before", async () => {
+  const ctx = setupTest();
+  const rendered = ctx.renderPage();
+
+  const ask = await rendered.findByRole('button', { name: 'Forget' });
+
+  await ctx.user.click(ask);
+
+  const forget = rendered.getByRole('button', { name: 'Forget for good' });
+
+  await waitFor(() => {
+    expect(forget).toBeEnabled();
+  });
+
+  const early = rendered.queryByText('The shed keeps a copy for a week.');
+
+  await ctx.user.click(forget);
+
+  const line = await rendered.findByText('The shed keeps a copy for a week.');
+
+  expect(early).toBeNull();
+  expect(line).toBeInTheDocument();
 });
 
 test('it offers no editor for a retired rule', async () => {

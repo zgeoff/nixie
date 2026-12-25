@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -12,10 +13,16 @@ export interface RequestCopiesProps {
 
 const HOURS_IN_DAY = 24;
 
-// Turns the copies of model requests on, for a day or for good, and off.
+// Turns the copies of model requests on, for a day or for good, and off, and deletes the ones there are.
 export function RequestCopies(props: RequestCopiesProps): ReactNode {
   const copies = props.copies;
-  const saving = useModelsChange('models.keep-copies', copies, () => {});
+  const [isOpen, setOpen] = useState(false);
+
+  const saving = useModelsChange('models.keep-copies', copies, () => {
+    setOpen(false);
+  });
+
+  const deletes = copies.isOn ? 'Stop and delete the copies' : 'Delete the copies';
 
   const buttons = [
     { label: 'Keep them for a day', forHours: HOURS_IN_DAY, isShown: true },
@@ -46,23 +53,61 @@ export function RequestCopies(props: RequestCopiesProps): ReactNode {
         )}
         .
       </p>
-      <div className={pageStyles.actions}>
-        {buttons
-          .filter((button) => button.isShown)
-          .map((button) => (
-            <button
-              className={pageStyles.button}
-              disabled={saving.isPending}
-              key={button.label}
-              onClick={() => {
-                saving.mutate({ forHours: button.forHours });
-              }}
-              type="button"
-            >
-              {button.label}
-            </button>
-          ))}
-      </div>
+      {isOpen ? (
+        <div aria-label={deletes} className={pageStyles.confirmation} role="group">
+          <span>
+            Delete every copy that nixie has?{' '}
+            {copies.isOn ? 'It keeps no more until you turn them on again. ' : null}
+            You can't get them back.
+          </span>
+          <button
+            disabled={saving.isPending}
+            onClick={() => {
+              saving.mutate({ forHours: null, drop: true });
+            }}
+            type="button"
+          >
+            Delete them
+          </button>
+          <button
+            disabled={saving.isPending}
+            onClick={() => {
+              setOpen(false);
+            }}
+            type="button"
+          >
+            Keep
+          </button>
+        </div>
+      ) : (
+        <div className={pageStyles.actions}>
+          {buttons
+            .filter((button) => button.isShown)
+            .map((button) => (
+              <button
+                className={pageStyles.button}
+                disabled={saving.isPending}
+                key={button.label}
+                onClick={() => {
+                  saving.mutate({ forHours: button.forHours });
+                }}
+                type="button"
+              >
+                {button.label}
+              </button>
+            ))}
+          <button
+            className={pageStyles.button}
+            disabled={saving.isPending}
+            onClick={() => {
+              setOpen(true);
+            }}
+            type="button"
+          >
+            {deletes}
+          </button>
+        </div>
+      )}
       <PressWait press={saving.press} />
       {saving.isError ? (
         <p role="alert">{describePressError('That was not changed.', saving.error)}</p>

@@ -8,7 +8,7 @@ import { runLogExport } from './run-log-export.ts';
 // The operator's commands on a host that runs, which act as the host commands' own actor. A backup is
 // machine work, so it runs no operation.
 export function openHostCommands(
-  nixie: Pick<NixieHost, 'hostCommands' | 'health'>,
+  nixie: Pick<NixieHost, 'hostCommands' | 'health' | 'recordReceipts'>,
   backup: (folder: string) => Promise<BackupAnswer>,
 ): HostCommands {
   const hostCommands = nixie.hostCommands;
@@ -25,7 +25,7 @@ export function openHostCommands(
     },
     readHealth: nixie.health.readReport,
     backup,
-    stageBackup: () => runStageOperation(hostCommands),
+    stageBackup: () => runStageOperation(nixie),
     exportLog: (path) => runLogExport(hostCommands, path),
     act: (action) => runHostAction(hostCommands, action),
   };

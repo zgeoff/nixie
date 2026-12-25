@@ -2,12 +2,17 @@ import type { StageBackupAnswer } from '@heynixie/contract/host';
 import { P, match } from 'ts-pattern';
 import type { NixieHost } from '../start/open-nixie-host.ts';
 
+export interface StageHost extends Pick<NixieHost, 'recordReceipts'> {
+  readonly hostCommands: Pick<NixieHost['hostCommands'], 'act'>;
+}
+
 // Asks the host for a backup as the host command, so the rules judge it, and says what came of it in
-// the host contract's words.
-export async function runStageOperation(
-  hostCommands: Pick<NixieHost['hostCommands'], 'act'>,
-): Promise<StageBackupAnswer> {
-  const result = await hostCommands.act('backups.stage', {});
+// the host contract's words. The receipts go first, because a set that the job has just sent would
+// still refuse the ask.
+export async function runStageOperation(host: StageHost): Promise<StageBackupAnswer> {
+  await host.recordReceipts();
+
+  const result = await host.hostCommands.act('backups.stage', {});
 
   return match(result)
     .returnType<StageBackupAnswer>()

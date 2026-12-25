@@ -1,5 +1,5 @@
 import type { BackupStaging, CopyMark, Manifest } from '@heynixie/backup-set';
-import type { Clock, SubjectRef, WiredReadPort } from '@heynixie/kernel';
+import type { Clock, SubjectRef, WiredRead, WiredReadPort, WiredTx } from '@heynixie/kernel';
 
 export type OpenedCopy =
   | {
@@ -44,6 +44,12 @@ export interface BackupsOptions {
 
   // The user's time zone, for the line about the last backup in the health report.
   readonly readZone: WiredReadPort<[], string>;
+}
+
+// The part of a started host that records a receipt outside an action.
+export interface BackupsHost {
+  readonly readPorts: <T>(work: (wired: WiredRead) => Promise<T>) => Promise<T>;
+  readonly writePorts: <T>(work: (wired: WiredTx) => Promise<T>) => Promise<T>;
 }
 
 // What a client shows as waiting for the user, in the shape that notifications read.
