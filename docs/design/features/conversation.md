@@ -249,8 +249,9 @@ if (turn !== null && !calls.some(isAtWork)) {
 - The cut turn counts as interrupted. The page says "Your message cut in" there when your message
   came within 5 seconds of the turn's end. Without that limit, the page would mislabel a turn that
   you interrupted after your message had waited for a tool.
-- A tool that the assistant asked for in that same instant, and that hadn't begun, reads as
-  interrupted. The assistant may ask for it again.
+- When your message arrives just before the assistant's request for a tool is stored, the tool
+  doesn't run and reads as interrupted. The assistant may ask for it again. Once the request is
+  stored, your message waits for the tool, even if the tool hasn't begun.
 - A message that comes during a summary makes the summary start over.
 - The [cases below](#how-its-built) prove it.
 
