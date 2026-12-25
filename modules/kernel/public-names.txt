@@ -938,7 +938,7 @@
 @heynixie/kernel ServiceContext
 @heynixie/kernel ServiceContext.capability
 @heynixie/kernel ServiceContext.clock
-@heynixie/kernel ServiceContext.findOperation
+@heynixie/kernel ServiceContext.findListing
 @heynixie/kernel ServiceContext.log
 @heynixie/kernel ServiceContext.newID
 @heynixie/kernel ServiceContext.openNetwork

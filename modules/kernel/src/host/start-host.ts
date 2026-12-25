@@ -401,7 +401,7 @@ async function runStart<
           : readRuledContacts(ktx, opened.context.log, asked.actionID);
       }),
     shortIDs,
-    findOperation: (name) => {
+    findListing: (name) => {
       const entry = opened.context.operations.get(name);
 
       return entry === undefined ? null : buildListing(entry);

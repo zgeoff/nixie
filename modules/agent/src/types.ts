@@ -388,7 +388,7 @@ export interface ToolSurface {
 
   // The operation behind a tool's name, or null when the thread has no such tool, or the tool runs no
   // operation of its own.
-  readonly findOperation: (name: string) => string | null;
+  readonly findOperationName: (name: string) => string | null;
 }
 
 // The model provider. A provider streams deltas, then ends with exactly one answer or failure.

@@ -153,12 +153,12 @@ export function createThreadsService(
   const known: {
     types: ReadonlyMap<string, AnyMessageType>;
     fileTypes: ReadonlyMap<string, GivenFiles['schema']>;
-    findOperation: ServiceContext['findOperation'];
+    findListing: ServiceContext['findListing'];
     triggers: KnownTriggers;
   } = {
     types: new Map(),
     fileTypes: new Map(),
-    findOperation: () => null,
+    findListing: () => null,
     triggers: { offers: new Map(), waiters: new Map() },
   };
 
@@ -171,7 +171,7 @@ export function createThreadsService(
     wakeLimit: options.wakeLimit,
     findFileSchema: (type) => known.fileTypes.get(type) ?? null,
     findOutputSchema: (operation) =>
-      options.giveFiles === undefined ? null : (known.findOperation(operation)?.output ?? null),
+      options.giveFiles === undefined ? null : (known.findListing(operation)?.output ?? null),
     giveFiles: options.giveFiles ?? refuseTextFiles,
   };
 
@@ -395,11 +395,11 @@ export function createThreadsService(
       const releases = uses.map((installed) => pickAttachable(installed)[attachKey].attach(ports));
 
       known.triggers = collectTriggers(uses);
-      known.findOperation = context.findOperation;
+      known.findListing = context.findListing;
 
       // Operations and triggers share the capabilities table, so one name can't be both.
       for (const on of known.triggers.offers.keys()) {
-        if (context.findOperation(on) !== null) {
+        if (context.findListing(on) !== null) {
           throw new Error(`${on} names a trigger and an operation; rename one of them`);
         }
       }

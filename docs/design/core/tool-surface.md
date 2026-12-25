@@ -102,7 +102,7 @@ interface OpenedSurface {
 }
 
 interface SurfaceHost {
-  findOperation: (operation: string) => Listing | null;
+  findListing: (operation: string) => Listing | null;
   shortIDs: ShortIDs;
   clock: Pick<Clock, 'now'>;
   words: ModelWords;
@@ -157,7 +157,7 @@ interface ToolSurface {
     carried: readonly string[]; // the tool names that the last transcript held as loaded
   }) => Promise<ToolList>;
   use: (use: ToolUse) => Promise<ToolOutcome>; // use.loaded: each tool the model had, whole
-  findOperation: (name: string) => string | null; // the operation behind a tool's name
+  findOperationName: (name: string) => string | null; // the operation behind a tool's name
 }
 
 // The model reads loaded, then carried.

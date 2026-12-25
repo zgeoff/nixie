@@ -256,7 +256,7 @@ test('it words a message with the name of an operation that the thread may not r
   ctx.script({ text: 'Hello.' });
 
   ctx.hooks.reading = (reader) => {
-    found.push(reader.findOperation('kernel.questions')?.operation);
+    found.push(reader.findListing('kernel.questions')?.operation);
 
     return Promise.resolve();
   };

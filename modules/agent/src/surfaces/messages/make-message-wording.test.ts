@@ -57,10 +57,10 @@ async function setupTest() {
       ownerName: 'Robin',
     },
     faults: createWordingFaults(() => {}),
-    tools: createToolWords({ findOperation: () => null, log: () => {} }, {}),
+    tools: createToolWords({ findListing: () => null, log: () => {} }, {}),
   });
 
-  const reader = { threadID: 'call', findOperation: () => null };
+  const reader = { threadID: 'call', findListing: () => null };
 
   return {
     readWorded: () =>

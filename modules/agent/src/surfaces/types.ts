@@ -26,7 +26,7 @@ export interface MessageReader {
 
   // The operation behind a late result, whether or not this thread may run it. null once no
   // installed feature has it.
-  readonly findOperation: (operation: string) => Listing | null;
+  readonly findListing: (operation: string) => Listing | null;
 
   // The zone the message's times are shown in. Left out, it is the user's now.
   readonly zone?: string;
@@ -101,7 +101,7 @@ export interface SurfaceOptions extends WordingOptions {
 }
 
 // What the words and the tools read of nixie once it starts.
-export interface WordsHost extends Pick<ServiceContext, 'shortIDs' | 'findOperation'> {
+export interface WordsHost extends Pick<ServiceContext, 'shortIDs' | 'findListing'> {
   readonly clock: Pick<ServiceContext['clock'], 'now'>;
   readonly words: ModelWords;
 

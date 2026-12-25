@@ -122,7 +122,7 @@ export interface ServiceContext {
   readonly shortIDs: ShortIDs;
 
   // An operation as a model has it, to word what became of it, or null for one that has gone.
-  readonly findOperation: (name: string) => Listing | null;
+  readonly findListing: (name: string) => Listing | null;
 }
 
 // An action's input as it stands before the operation's own check.

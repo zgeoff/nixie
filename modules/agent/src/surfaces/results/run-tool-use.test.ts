@@ -46,7 +46,7 @@ function setupTest() {
       const parts: SurfaceParts = {
         host: createSurfaceHost({ host: testHost.host, zone: 'Australia/Sydney' }),
         faults: createWordingFaults(() => {}),
-        tools: createToolWords({ findOperation: () => null, log: () => {} }, {}),
+        tools: createToolWords({ findListing: () => null, log: () => {} }, {}),
         options: {
           readThreadNames: () => Promise.reject(new Error('a tool use names no thread')),
           ownerName: 'your human',

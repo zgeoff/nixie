@@ -110,7 +110,7 @@ export async function startModelWords(listing: Listing) {
       testHost.host.readPorts((wired) =>
         surface.wordMessage(wired, message, {
           threadID: reader.threadID,
-          findOperation: () => reader.listing,
+          findListing: () => reader.listing,
         }),
       ),
   };
