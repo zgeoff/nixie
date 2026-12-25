@@ -1,50 +1,58 @@
 # health
 
-The user opens `/health` to see whether each part of nixie is well. The parts that aren't come
-first, each with its reason.
+The user opens `/health` to read how their plan sign-ins and their backups stand, and which part of
+nixie isn't ready.
 
 ## Sub-features
 
-- parts: each part, such as the disk or the sandbox host, with its reason or its note.
-- last-backup: when storage last took a backup, or that a restore holds the backups back until the
-  user resumes nixie. To ship a backup or restore one, follow the [backups map](feature-backups.md).
-- providers: how each model provider that the user connected stands. To connect one, follow the
-  [models map](feature-models.md).
+- plan sign-ins: under "Models", each plan that the user connected, with "signed in" or "needs a new
+  sign-in". With none, "No plan is signed in."
+- backup: under "Backups", when the last good backup was, or that none has reached storage. With
+  backups off, "Off: this nixie keeps no backups."
+- not ready: each part that isn't ready, with its reason, under the heading "Not ready". The heading
+  is gone while every part is ready. A backup or model part puts its line after its reason.
+- addresses: `/health/ready` answers one word to whatever runs nixie, and never names a part.
 
 ## How a user reaches it
 
 - Press "Health" in the main navigation.
-- Press "What keeps failing" at the part for background work to open the
-  [failures page](feature-failures.md).
 
 ## How to drive it
 
-Make nixie read its disk as nearly full, with no real disk filled, then as it is again:
+Make nixie read its disk as nearly full, with no real disk filled. Then set it back:
 
 ```wringer
-bun verify browser goto /health
 bun verify action disk --state full
-bun verify browser snapshot --wait-ms 90000 --until-text '93% full'
+bun verify browser goto /health
+bun verify browser snapshot --until-text '93% full'
 bun verify action disk --state real
-bun verify browser snapshot --wait-ms 90000 --until-no-text '93% full'
+bun verify browser goto /health
+bun verify browser snapshot --until-text 'No plan is signed in' --until-no-text '93% full'
 ```
 
-To check the sandbox host the same way, turn it off with
-`bun verify action sandbox-host --state off`. The user then sees that the host does not answer. Turn
-it on again with `--state on`.
+Turn the sandbox host off with `action sandbox-host --state off`, and open the page again. It names
+the host and its reason, also while nixie is paused. Set the host back with `--state on`.
 
-To see a late backup, start the test build with `NIXIE_VERIFY_BACKUPS=1`. nixie then makes a copy
-each hour, and nothing takes it. Move the clock past two of those hours:
+To sign a plan in, and end its sign-in, follow the [models map](feature-models.md).
+
+For the backup line, start the test build with `NIXIE_VERIFY_BACKUPS=1`. Read "No backup has reached
+storage yet." Then run `action ship-backup`, as the [backups map](feature-backups.md) says, and open
+the page again for the time of the last good backup.
+
+To see a late backup, ship nothing, and move the clock past two hours:
 
 ```wringer
 bun verify action advance-clock --minutes 125
-bun verify browser snapshot --wait-ms 90000 --until-text 'No backup was received'
+bun verify browser goto /health
+bun verify browser snapshot --until-text 'No backup was received for two intervals'
 ```
 
 ## Gotchas
 
-- The page reads the parts once a minute, on the browser's own clock, which no command moves. Open
-  it again with `browser goto /health` to read them at once.
+- The page reads once, when it opens, and nixie checks each part about twice a minute. After a
+  change, open it again with `browser goto /health` until it shows the change.
+- While nixie is out of reach, the page says "Reading the health…" for at least eight minutes,
+  because the web client tries again. Only then does it say that the health did not load.
 - Each part shows as not checked yet for a moment after nixie starts.
 - Set the disk and the sandbox host back before you check another feature. Both stay as you set them
   when nixie restarts.
