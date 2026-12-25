@@ -182,6 +182,7 @@ export async function startGarden(options: GardenOptions = {}) {
 
         return Promise.resolve();
       },
+      ...(options.loop === undefined ? {} : { loop: options.loop }),
       ...(options.silentAfterMs === undefined ? {} : { silentAfterMs: options.silentAfterMs }),
       openSurfaces: () =>
         buildGardenSurface({
