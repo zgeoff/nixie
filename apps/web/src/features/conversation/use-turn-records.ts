@@ -36,29 +36,32 @@ export function useTurnRecords(): TurnRecords {
   const records = transcript.data ?? [];
   const trouble = findTurnTrouble(records);
   const refusedActionID = findRefusedAction(records);
-  const latest = useRef({ trouble, refusedActionID });
+  const latestTrouble = useRef(trouble);
 
-  latest.current = { trouble, refusedActionID };
+  latestTrouble.current = trouble;
 
-  useEffect(
-    () =>
-      feed.addReader({
-        operation: 'agent.transcript',
-        shouldRead: (event) => {
-          // a read on its way may bring a refusal that the event ends
-          const mayShowRefusal =
-            latest.current.refusedActionID !== null ||
-            queryClient.isFetching({ queryKey: buildOperationKey('agent.transcript') }) > 0;
+  useEffect(() => {
+    const query = buildOperationQuery(nixie, 'agent.transcript', {
+      threadID: conversationThreadID,
+    });
 
-          return (
-            shouldReadTrouble(event, latest.current.trouble) ||
-            shouldReadRefusal(event, mayShowRefusal)
-          );
-        },
-        read: () => readAgain(queryClient, buildOperationKey('agent.transcript')),
-      }),
-    [feed, queryClient],
-  );
+    return feed.addReader({
+      operation: 'agent.transcript',
+      shouldRead: (event) => {
+        // A read on its way may bring a refusal that the event ends, and one that landed may not show
+        // on the page yet.
+        const mayShowRefusal =
+          queryClient.isFetching({ queryKey: query.queryKey }) > 0 ||
+          findRefusedAction(queryClient.getQueryData(query.queryKey) ?? []) !== null;
+
+        return (
+          shouldReadTrouble(event, latestTrouble.current) ||
+          shouldReadRefusal(event, mayShowRefusal)
+        );
+      },
+      read: () => readAgain(queryClient, buildOperationKey('agent.transcript')),
+    });
+  }, [feed, nixie, queryClient]);
 
   return {
     trouble,

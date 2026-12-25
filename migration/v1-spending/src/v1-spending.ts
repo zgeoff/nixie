@@ -93,14 +93,14 @@ async function runConversion(
   }
 
   return {
-    applied: [...applied, ...plan.unused],
+    applied,
     pending,
     unrepresentable,
     accounted: {
       [TABLE]: {
         kind: 'rows',
         imported: applied.length,
-        skipped: plan.unused.length,
+        skipped: 0,
         pending: pending.length,
         unrepresentable: unrepresentable.length,
       },
