@@ -656,6 +656,143 @@ declare module '@heynixie/contract' {
           };
     };
 
+    // Begins a sign-in to a Google account, and returns the address of the page where you finish it.
+    // effects: google.connect
+    readonly 'google.connect': {
+      readonly input: {
+        // field: id of google.account
+        readonly accountID?: string;
+      };
+      readonly output: {
+        readonly authorizeURL: string;
+
+        // field: time
+        readonly expiresAtMs: number;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-web-address';
+          }
+        | {
+            readonly kind: 'no-client';
+          }
+        | {
+            readonly kind: 'no-account';
+          }
+        | {
+            readonly kind: 'not-begun';
+            readonly reason: string;
+          };
+    };
+
+    // Forgets a Google account: ends nixie's sign-in at Google, and erases the account and what nixie saved of its mail, events and files.
+    // effects: google.forget-account
+    readonly 'google.forget-account': {
+      readonly input: {
+        // field: id of google.account
+        readonly accountID: string;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'no-account';
+      };
+    };
+
+    // Lists the Google accounts of {{ owner.name }} that are connected, each with its ID, its address, whether it is on and works, and what it may be used for: Gmail, calendar events, the list of calendars and Drive. Use it to learn which accountID to give another Google tool.
+    // effects: google.list-accounts
+    readonly 'google.list-accounts': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly accounts: readonly {
+          // field: id of google.account
+          readonly accountID: string;
+
+          // field: outside-text
+          readonly address: string;
+          readonly isOn: boolean;
+          readonly state: 'working' | 'failing' | 'ended';
+          readonly why: 'denied' | 'refused' | 'busy' | 'no-answer' | null;
+          readonly brokenSinceMs: number | null;
+          readonly lastWorkedAtMs: number | null;
+          readonly endsAtMs: number | null;
+          readonly permissions: Readonly<Record<string, 'granted' | 'left-out' | 'api-off'>>;
+        }[];
+        readonly forgotten: readonly {
+          readonly googleAnswer: 'confirmed' | 'waiting' | 'refused' | 'unknown' | 'never-asked';
+        }[];
+      };
+      readonly refusal: never;
+    };
+
+    // Reads what a Google client needs to know of nixie, and which client is set.
+    // effects: google.read-setup
+    readonly 'google.read-setup': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly returnURL: string | null;
+        readonly origin: string | null;
+        readonly clientID: string | null;
+      };
+      readonly refusal: never;
+    };
+
+    // Removes the OAuth client of your Google project, and erases its secret.
+    // effects: google.remove-client
+    readonly 'google.remove-client': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: null;
+      readonly refusal:
+        | {
+            readonly kind: 'no-client';
+          }
+        | {
+            readonly kind: 'client-in-use';
+            readonly by: 'account' | 'sign-in' | 'removal';
+          };
+    };
+
+    // Sets the OAuth client of your own Google project, which nixie signs you in to Google with. The client that is set already takes the new secret.
+    // effects: google.set-client
+    readonly 'google.set-client': {
+      readonly input: {
+        readonly clientID: string;
+        readonly clientSecret: string;
+      };
+      readonly output: {
+        readonly clientID: string;
+      };
+      readonly refusal: {
+        readonly kind: 'client-in-use';
+        readonly by: 'account' | 'sign-in' | 'removal';
+      };
+    };
+
+    // Turns a Google account off. nixie sends its next request to none of its services, and keeps the sign-in and the waits.
+    // effects: google.turn-off
+    readonly 'google.turn-off': {
+      readonly input: {
+        // field: id of google.account
+        readonly accountID: string;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'no-account';
+      };
+    };
+
+    // Turns a Google account on again, with the sign-in that nixie kept.
+    // effects: google.turn-on
+    readonly 'google.turn-on': {
+      readonly input: {
+        // field: id of google.account
+        readonly accountID: string;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind: 'no-account';
+      };
+    };
+
     // Returns whether nixie works: one status for the whole, and each part with the reason it is not ready or a note.
     // effects: health.read
     readonly 'health.read': {
