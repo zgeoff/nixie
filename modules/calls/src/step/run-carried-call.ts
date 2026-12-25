@@ -3,9 +3,11 @@ import { writeCallEnd } from '../end/write-call-end.ts';
 import { writeOwedMinutes } from '../end/write-owed-minutes.ts';
 import { readCall } from '../state/read-call.ts';
 import { readReason } from '../state/read-reason.ts';
-import type { CallEnd, CallParts, CallRow } from '../types.ts';
+import type { CallParts, CallRow } from '../types.ts';
 import { openCallTools } from './open-call-tools.ts';
 import { openSpeech } from './open-speech.ts';
+import { readIsRuledOut } from './read-is-ruled-out.ts';
+import { runMinutes } from './run-minutes.ts';
 import { runSession } from './run-session.ts';
 import type { CallStep } from './types.ts';
 
@@ -25,11 +27,29 @@ export async function runCarriedCall(
 
   const work = new Set<Promise<void>>();
 
-  const endAs = async (by: CallEnd): Promise<void> => {
-    await step.commit((tx) => writeCallEnd(tx, parts, { callID: call.call_id, endedBy: by }));
+  const endAsDropped = async (): Promise<void> => {
+    const isDenied = await readIsRuledOut(step, parts.options.speech.origin);
+
+    await step.commit((tx) =>
+      writeCallEnd(tx, parts, {
+        callID: call.call_id,
+        endedBy: 'dropped',
+        ...(isDenied ? { isRuledOut: true } : {}),
+      }),
+    );
+  };
+
+  const done = new AbortController();
+
+  const startMinutes = (): void => {
+    work.add(runMinutes(parts, step, call.call_id, AbortSignal.any([over, done.signal])));
   };
 
   let isLive = call.live_at_ms !== null;
+
+  if (isLive) {
+    startMinutes();
+  }
 
   // When a call gives up on the speech service, or null while nothing is wrong. A call that never
   // connected has one time for both sides.
@@ -47,7 +67,7 @@ export async function runCarriedCall(
       }
 
       if (browser === null) {
-        await endAs('dropped');
+        await endAsDropped();
 
         return;
       }
@@ -69,7 +89,7 @@ export async function runCarriedCall(
         }
 
         if (!isBrowserGone && !over.aborted) {
-          await endAs('dropped');
+          await endAsDropped();
 
           return;
         }
@@ -85,7 +105,11 @@ export async function runCarriedCall(
         return;
       }
 
-      isLive = true;
+      if (!isLive) {
+        isLive = true;
+
+        startMinutes();
+      }
 
       if (opened.context !== null) {
         speech.say(opened.context, 'background');
@@ -111,6 +135,12 @@ export async function runCarriedCall(
         return;
       }
 
+      if (ended === 'ruled-out') {
+        await endAsDropped();
+
+        return;
+      }
+
       if (ended === 'speech-gone') {
         // The browser is still here, and would go on as if you were heard.
         browser.socket.send('reconnecting');
@@ -121,6 +151,7 @@ export async function runCarriedCall(
       }
     }
   } finally {
+    done.abort();
     parts.goodbyes.delete(call.call_id);
 
     await Promise.all(work);

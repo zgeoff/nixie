@@ -3,6 +3,7 @@ import invariant from 'tiny-invariant';
 import { CALL_KINDS, CALL_SUBJECT_TYPE } from '../constants.ts';
 import { readCall } from '../state/read-call.ts';
 import type { CallEnd, CallParts, CallsScope } from '../types.ts';
+import { readHasSummary } from './read-has-summary.ts';
 import { writeNews } from './write-news.ts';
 import { writeOwedMinutes } from './write-owed-minutes.ts';
 
@@ -12,6 +13,9 @@ interface Ending {
 
   // The push of the ring got to no browser.
   readonly isUnreached?: true;
+
+  // A rule keeps the call from its speech service, so no minute that began since is charged.
+  readonly isRuledOut?: true;
 }
 
 // Ends a call in one commit, whoever ends it, and returns who ended it. A second end changes nothing
@@ -32,7 +36,9 @@ export async function writeCallEnd(
     return call.ended_by;
   }
 
-  await writeOwedMinutes(tx, parts, call);
+  if (ending.isRuledOut !== true) {
+    await writeOwedMinutes(tx, parts, call);
+  }
 
   await tx.append({
     kind: CALL_KINDS.ended,
@@ -47,11 +53,12 @@ export async function writeCallEnd(
   });
 
   const ended = await readCall(tx, callID);
+  const hasSummary = await readHasSummary(tx, parts, call);
 
-  // A call that was never live has nothing to sum up.
-  const hasSummary = call.live_at_ms !== null;
-
-  if (hasSummary) {
+  // A call that was never live has nothing to report.
+  if (call.live_at_ms === null) {
+    await parts.threads.finish(tx.wired, call.thread_id, { leave: 'ended' });
+  } else {
     await parts.threads.interrupt(tx.wired, call.thread_id);
 
     await parts.messages.deliver(tx.wired, call.thread_id, 'closing', {
@@ -60,8 +67,6 @@ export async function writeCallEnd(
       copies: [],
       wake: true,
     });
-  } else {
-    await parts.threads.finish(tx.wired, call.thread_id, { leave: 'ended' });
   }
 
   const conversation = parts.options.conversationThreadID;

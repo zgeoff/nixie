@@ -90,7 +90,8 @@ async function writeCall(nixie: StoryNixie, sessionID: string): Promise<void> {
 const CALLS = 'threads.calls-1';
 const page = z.object({ entries: z.array(z.unknown()) });
 
-// The user says one thing and hears one reply. The work then ends the call, which is summed up.
+// The user says one thing, a tool gives its result, and the user hears one reply. The work then ends the
+// call, which is summed up.
 async function runTalk(
   nixie: StoryNixie,
   callID: string,
@@ -118,19 +119,38 @@ async function runTalk(
   socket.emit({ type: 'response.created', response: { id: 'reply-1' } });
 
   socket.emit({
-    type: 'response.output_audio.delta',
+    type: 'response.function_call_arguments.done',
     response_id: 'reply-1',
+    call_id: 'use-1',
+    name: 'calls_list',
+    arguments: '{}',
+  });
+
+  socket.emit({ type: 'response.done', response: { id: 'reply-1', status: 'completed' } });
+
+  await waitFor(() => {
+    invariant(
+      socket.sent.some((event) => JSON.stringify(event).includes('function_call_output')),
+      'the tool has no result yet',
+    );
+  });
+
+  socket.emit({ type: 'response.created', response: { id: 'reply-2' } });
+
+  socket.emit({
+    type: 'response.output_audio.delta',
+    response_id: 'reply-2',
     item_id: 'item-2',
     delta: 'AQI=',
   });
 
   socket.emit({
     type: 'response.output_audio_transcript.done',
-    response_id: 'reply-1',
+    response_id: 'reply-2',
     transcript: `The ${STORY_MARK} shed is locked.`,
   });
 
-  socket.emit({ type: 'response.done', response: { id: 'reply-1', status: 'completed' } });
+  socket.emit({ type: 'response.done', response: { id: 'reply-2', status: 'completed' } });
 
   await waitFor(async () => {
     const read = await nixie.act('threads.read', { threadID: `calls/${callID}` });

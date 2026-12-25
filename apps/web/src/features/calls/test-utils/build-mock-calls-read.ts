@@ -13,6 +13,7 @@ export function buildMockCallsRead(options: MockCallsReadOptions = {}): CallsRea
     voices: ['wren', 'finch'],
     defaultModel: 'speaker-1',
     call: null,
+    asked: null,
     ...options,
     settings: {
       model: 'speaker-1',
