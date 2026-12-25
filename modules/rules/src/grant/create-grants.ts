@@ -2,20 +2,20 @@ import type { ReadTx, SubjectRef, WiredRead, WiredReadPort, WriteTx } from '@hey
 import type { VersionedCore } from '@heynixie/versions';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
-import { collectTaskRuleChanges } from '../propose/collect-task-rule-changes.ts';
+import { collectGrantChanges } from '../propose/collect-grant-changes.ts';
 import type {
-  TaskRuleChange,
-  TaskRuleChanges,
-  TaskRuleInput,
-} from '../propose/collect-task-rule-changes.ts';
+  GrantChange,
+  GrantChangeInput,
+  GrantChanges,
+} from '../propose/collect-grant-changes.ts';
 import type { RulesScope, RulesTables } from '../schema/rules-tables.ts';
 import type { RuleBody, StoredRule, WrittenRule } from '../types.ts';
 import { pickTakenBack } from './pick-taken-back.ts';
-import { renderTaskChange } from './render-task-change.ts';
-import type { RuledTask, TaskProposal } from './types.ts';
+import { renderGrantChange } from './render-grant-change.ts';
+import type { Grant, GrantProposal } from './types.ts';
 
-export interface TaskGrantsDeps {
-  readonly consent: TaskRuleInput['consent'];
+export interface GrantsDeps {
+  readonly consent: GrantChangeInput['consent'];
   readonly items: Pick<
     VersionedCore<'rules', 'rule', RulesTables, RuleBody, never>,
     'edit' | 'list' | 'read' | 'retire'
@@ -26,27 +26,39 @@ export interface TaskGrantsDeps {
   readonly writeRule: (tx: WriteTx<RulesScope>, body: RuleBody) => Promise<WrittenRule>;
 }
 
-export interface TaskGrants {
-  readonly readChanges: (tx: ReadTx<RulesScope>, task: RuledTask) => Promise<TaskRuleChanges>;
-  readonly readProposal: (tx: ReadTx<RulesScope>, task: RuledTask) => Promise<TaskProposal>;
-  readonly writeChange: (tx: WriteTx<RulesScope>, change: TaskRuleChange) => Promise<WrittenRule>;
-  readonly writeTakenBack: (tx: WriteTx<RulesScope>, task: SubjectRef) => Promise<void>;
+export interface Grants {
+  readonly readChanges: (
+    tx: ReadTx<RulesScope>,
+    subject: SubjectRef,
+    grant: Grant,
+  ) => Promise<GrantChanges>;
+  readonly readProposal: (
+    tx: ReadTx<RulesScope>,
+    subject: SubjectRef,
+    grant: Grant,
+  ) => Promise<GrantProposal>;
+  readonly writeChange: (tx: WriteTx<RulesScope>, change: GrantChange) => Promise<WrittenRule>;
+  readonly writeTakenBack: (tx: WriteTx<RulesScope>, subject: SubjectRef) => Promise<void>;
 }
 
-// The rules a task's card writes, and what the end of the task takes back of them.
-export function createTaskGrants(deps: TaskGrantsDeps): TaskGrants {
+// The rules a grant's card writes, and what the end of the grant takes back of them.
+export function createGrants(deps: GrantsDeps): Grants {
   const items = deps.items;
 
-  const readChanges = async (tx: ReadTx<RulesScope>, task: RuledTask): Promise<TaskRuleChanges> => {
+  const readChanges = async (
+    tx: ReadTx<RulesScope>,
+    subject: SubjectRef,
+    grant: Grant,
+  ): Promise<GrantChanges> => {
     const rules = await deps.readActiveRules(tx);
 
-    return collectTaskRuleChanges({
+    return collectGrantChanges({
       consent: deps.consent,
       rules,
-      task: task.task,
-      runType: task.runType,
-      actorID: task.actorID,
-      operations: task.operations.map((operation) => ({
+      subject,
+      runType: grant.runType,
+      actorID: grant.actorID,
+      operations: grant.operations.map((operation) => ({
         operation,
         effects: deps.readEffects(tx.wired, operation),
       })),
@@ -90,14 +102,14 @@ export function createTaskGrants(deps: TaskGrantsDeps): TaskGrants {
 
   return {
     readChanges,
-    readProposal: async (tx, task) => {
-      const proposed = await readChanges(tx, task);
+    readProposal: async (tx, subject, grant) => {
+      const proposed = await readChanges(tx, subject, grant);
       const zone = await deps.readZone(tx.wired);
 
-      const reader = { task: task.task, zone };
+      const reader = { subject, zone };
 
       return {
-        changes: proposed.changes.map((change) => renderTaskChange(change, reader)),
+        changes: proposed.changes.map((change) => renderGrantChange(change, reader)),
         mayStillAsk: proposed.mayStillAsk,
         refused: proposed.refused,
       };
@@ -117,12 +129,12 @@ export function createTaskGrants(deps: TaskGrantsDeps): TaskGrants {
 
       return edited.item;
     },
-    writeTakenBack: async (tx, task) => {
+    writeTakenBack: async (tx, subject) => {
       const rows = await tx.db
         .selectFrom('rules_task_rules')
         .selectAll()
-        .where('task_type', '=', task.type)
-        .where('task_id', '=', task.id)
+        .where('task_type', '=', subject.type)
+        .where('task_id', '=', subject.id)
         .execute();
 
       for (const row of rows) {

@@ -104,7 +104,7 @@ const rules = createRules({
   },
   cardOffers: places.readOffers,
   readZone: threading.readZone,
-  readTask,
+  grants, // { read }, or null when no feature has a grant to offer
   // …and suggest, news and maxMandateHours, for suggested rules and mandates
 });
 
@@ -118,12 +118,31 @@ const plan = {
 ```ts
 // The rules module.
 interface RulesOptions {
-  // …existing readTask
+  grants: GrantWiring | null; // leaving it out is a type error
   consent: ConsentOptions;
   placeLists?: Readonly<Record<`@${string}`, ListKeeper>>;
   cardOffers?: WiredReadPort<[asked: PolicyInput], readonly CardOffer[]>;
   readZone: WiredReadPort<[], string>;
 }
+
+// rules.grant, which the assistant calls with a subject of any type, offers that subject's rules on one
+// card. The distribution asks the feature that owns the subject what it was given.
+interface GrantWiring {
+  // null for a subject with no grant, such as one that is missing or has ended
+  read: WiredReadPort<[subject: SubjectRef], Grant | null>;
+}
+
+// The rules answer for the subject they asked about, so a reader can't name another.
+interface Grant {
+  name: string; // in full words, as a card's sentence holds them: the task "Sort mail"
+  runType: string; // 'tasks.run'
+  actorID: string; // whom its runs act as
+  runsAgain: boolean; // a subject with one run and no more is offered no rules
+  operations: readonly string[]; // each one it was given by name; none when it was given everything
+}
+
+rules.readGrantProposal(wired, subject, grant); // → the changes in words, writing none
+rules.takeBackGrant(wired, subject); // the feature that owns the subject calls it as the subject ends
 
 // The log's place of the event that put the place on the list, or null when it isn't on it.
 type ListKeeper = (wired: WiredRead, place: Destination) => Promise<{ sinceSeq: number } | null>;

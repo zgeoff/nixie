@@ -45,7 +45,7 @@ const DESCRIPTION = [
   'Its report reaches you as a message after this turn.',
   'Use it for work that needs its own context or can run in the background, such as research, and for work that repeats, such as a weekly summary.',
   'When an open task may already cover the work, check tasks_list and send the work to it with tasks_message.',
-  'When the result lists rule changes, the task would ask {{ owner.name }} at each run, so call rules_grant_task to offer the rules on one card.',
+  'When the result lists rule changes, the task would ask {{ owner.name }} at each run, so call rules_grant with the taskID to offer the rules on one card.',
   'To change when an open task starts, create it again with the same name and brief and a new when; nothing else about it changes.',
 ].join(' ');
 
@@ -259,17 +259,19 @@ async function readRules(
 ): Promise<CreateTaskOutput['rules']> {
   const rules = parts.options.rules;
 
-  if (rules === undefined || task.actions === null) {
+  if (rules === null || task.actions === null) {
     return null;
   }
 
-  const grant = await readTaskGrant(tx, parts, task.task_id);
+  const subject = { type: TASK_SUBJECT_TYPE, id: task.task_id } as const;
+
+  const grant = await readTaskGrant(tx, parts, subject);
 
   if (grant?.runsAgain !== true) {
     return null;
   }
 
-  const proposal = await rules.readProposal(tx.wired, grant);
+  const proposal = await rules.readProposal(tx.wired, subject, grant);
 
   return proposal.changes.length === 0
     ? null
