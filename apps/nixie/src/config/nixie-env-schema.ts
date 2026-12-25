@@ -44,8 +44,8 @@ const contextWindow = buildSetting(
   (value) => parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
 );
 
-const gapMinutes = buildSetting('must be a whole number of minutes, 1 or more', (value) =>
-  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+const minutes = buildSetting('must be a whole number of minutes, 1 or more', (value) =>
+  parseWholeNumber(value, 1, MAX_MINUTES),
 );
 
 const yesOrNo = buildSetting('must be yes or no', (value) =>
@@ -114,10 +114,6 @@ const locale = buildSetting('must be a language tag, such as en-AU', (value) =>
   isLocale(value) ? value : null,
 );
 
-const minutes = buildSetting('must be a whole number of minutes from 1, such as 30', (value) =>
-  parseWholeNumber(value, 1, MAX_MINUTES),
-);
-
 const pageCount = buildSetting('must be a whole number from 1, such as 50', (value) =>
   parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
 );
@@ -135,7 +131,7 @@ const approvals = buildSetting('must be a whole number from 1 to 1000', (value) 
   parseWholeNumber(value, 1, 1000),
 );
 
-const days = buildSetting('must be a whole number of days from 1 to 36500', (value) =>
+const wholeDays = buildSetting('must be a whole number of days from 1 to 36500', (value) =>
   parseWholeNumber(value, 1, 36_500),
 );
 
@@ -205,17 +201,17 @@ export const nixieEnvSchema = z.object({
   NIXIE_EGRESS_DENY: ranges,
   NIXIE_LOCAL_ORIGINS: localOrigins,
   NIXIE_PROPOSED_RULES_APPROVALS: approvals,
-  NIXIE_PROPOSED_RULES_WINDOW_DAYS: days,
-  NIXIE_PROPOSED_RULES_QUIET_DAYS: days,
+  NIXIE_PROPOSED_RULES_WINDOW_DAYS: wholeDays,
+  NIXIE_PROPOSED_RULES_QUIET_DAYS: wholeDays,
   NIXIE_MANDATES_MAX_HOURS: hours,
   NIXIE_APPROVALS_DEFER_DEFAULT_MINUTES: laterMinutes,
   NIXIE_APPROVALS_DEFER_EVENING_AT: clockTime,
   NIXIE_APPROVALS_DEFER_MORNING_AT: clockTime,
-  NIXIE_APPROVALS_LAPSE_DAYS_ACTION: days,
-  NIXIE_APPROVALS_LAPSE_DAYS_SKILL: days,
-  NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE: days,
-  NIXIE_APPROVALS_LAPSE_DAYS_PROMPT: days,
-  NIXIE_REMINDERS_MIN_GAP_MINUTES: gapMinutes,
+  NIXIE_APPROVALS_LAPSE_DAYS_ACTION: wholeDays,
+  NIXIE_APPROVALS_LAPSE_DAYS_SKILL: wholeDays,
+  NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE: wholeDays,
+  NIXIE_APPROVALS_LAPSE_DAYS_PROMPT: wholeDays,
+  NIXIE_REMINDERS_MIN_GAP_MINUTES: minutes,
 });
 
 // A setting that parse turns into its value, or into null when it can't. The message follows the

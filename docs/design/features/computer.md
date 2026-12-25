@@ -489,7 +489,7 @@ kit.worker({
     forgets: true, // so a forget of the last opening's conversation lets the desktop go at once
   },
   work: async ({ read }) => {
-    const cards = await read((tx) => tx.readOpenQuestions({ uses: DESKTOP })); // 72 hours at most
+    const cards = await read((tx) => tx.readOpenQuestions({ uses: DESKTOP })); // until each lapses, after 3 days by default
     const live = await read(readLiveUse); // a watch, a take-over or an open ask
 
     // With the last opening, whenMoving: 'refuse', and a connection to the guest.
@@ -596,6 +596,8 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
   `headers` and `body` to `/scan` on its own proxy, and sends only on a `200` whose `rule` is null.
   - It scans the request as the site will get it: after the cookies are added, and again for each
     redirect and the first request of a new tab.
+  - It passes a value that nixie typed on a page to the value's own site, and still refuses any
+    other secret in the same request.
   - The driver can't hold a WebRTC call or a page that Chromium loads ahead, so the browser turns
     both off.
   - It blocks a request it can't read whole, a WebSocket and a service worker.

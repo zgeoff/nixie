@@ -114,7 +114,10 @@ export function buildNixieFeatures(
   const own = buildNixieServices(readZone, {
     runtime: pickSandboxRuntime(parts),
     guestProxies: parts.guestProxies ?? null,
-    scan: makeGuestScan(secretsService.scanText),
+    scan: makeGuestScan(
+      secretsService.scanText,
+      secretsService.unsealing.pageChecks.findRequestRefusal,
+    ),
     onFailure: sandboxLog.logSandboxFailure,
   });
 

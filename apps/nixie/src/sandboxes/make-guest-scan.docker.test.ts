@@ -71,7 +71,7 @@ async function setupTest() {
       sandboxes.create({
         runtime: docker.runtime,
         guestProxies: openTestGuestProxies(),
-        scan: makeGuestScan(secretsService.scanText),
+        scan: makeGuestScan(secretsService.scanText, () => 'no value was typed'),
         onFailure: () => {},
       }),
     ],

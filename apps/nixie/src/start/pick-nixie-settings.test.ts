@@ -690,10 +690,7 @@ test('it reads the solver of page challenges, its key file and the language that
 
   expect(picked).toMatchObject({
     kind: 'picked',
-    settings: {
-      solverKeyPath: '/keys/solver.key',
-      computerLocale: 'en-AU',
-    },
+    settings: { solverKeyPath: '/keys/solver.key', computerLocale: 'en-AU' },
   });
 });
 

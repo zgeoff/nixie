@@ -2,6 +2,7 @@ import type { InputOf, OperationName, OutputOf } from '@heynixie/contract';
 import type { AnyRoute } from '@tanstack/react-router';
 import type { ComponentType, ReactNode } from 'react';
 import type { TapOpener } from '../passkeys/types.ts';
+import type { LaterSettings } from '../questions/build-later-times.ts';
 import type { SchemaDraft } from '../questions/collect-edits.ts';
 import type { OfferedRule, SavedRule } from '../questions/find-rule-offer.ts';
 import type { NixieClient } from '../types.ts';
@@ -199,6 +200,10 @@ export interface WebModule<Feature extends string> {
 
   // The zone nixie is set to. One module at most. With none, a page uses the browser's.
   readonly readZone?: (read: ReadAct) => Promise<string>;
+
+  // The times that a card offers when you put it off. One module at most. Until it answers, or with
+  // none, a card offers the client's own.
+  readonly readLaterTimes?: (read: ReadAct) => Promise<LaterSettings>;
 
   // The operations of this module's feature that erase the user's text for good. The card that asks
   // about one says that backups made before it keep the text.
