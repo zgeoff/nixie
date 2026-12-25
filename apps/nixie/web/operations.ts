@@ -5046,7 +5046,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Returns every screen: your wall screens and the browsers that show a screen page, with whether each is on and online, its size and what it shows. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last. For the instance in one region, use screens_read, and for the saved layouts, screens_list_layouts. To see a screen as a picture, use screens_preview.
+    // Returns every screen: the wall screens of {{ owner.name }} and the browsers that show a screen page, with whether each is on and online, its size and what it shows. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last. For the instance in one region, use screens_read, and for the saved layouts, screens_list_layouts. To see a screen as a picture, use screens_preview.
     // effects: screens.list
     readonly 'screens.list': {
       readonly input: Readonly<Record<string, never>>;
@@ -5360,6 +5360,7 @@ declare module '@heynixie/contract' {
             readonly path: string;
             readonly revision: number;
             readonly text: string | null;
+            readonly copiedText: string | null;
           }
         | {
             readonly kind: 'history';

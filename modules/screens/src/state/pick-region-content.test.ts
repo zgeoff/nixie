@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { formatContents, pickRegionContent } from './pick-region-content.ts';
+import { formatContents } from './format-contents.ts';
+import { pickRegionContent } from './pick-region-content.ts';
 
 function setupTest() {
   const placed = { instanceID: 'wdi-1', actionID: 'act-1' };

@@ -177,11 +177,15 @@ test('it puts each region in its columns and rows, and draws nothing in a blank 
 
   expect({
     columns: grid?.style.gridTemplateColumns,
-    cells: cells.map((cell) => [cell.style.gridColumn, cell.style.color, cell.childElementCount]),
+    cells: cells.map((cell) => [
+      cell.style.gridColumn,
+      cell.style.backgroundColor,
+      cell.childElementCount,
+    ]),
   }).toStrictEqual({
     columns: 'minmax(0, 2fr) minmax(0, 1fr)',
     cells: [
-      ['1 / span 1', 'white', 1],
+      ['1 / span 1', 'navy', 1],
       ['2 / span 1', '', 0],
     ],
   });
@@ -407,6 +411,34 @@ test('it closes a page that opened another address, and keeps one that loaded it
       },
     ],
   });
+});
+
+test('it keeps a page that was ready before its frame had loaded', () => {
+  jest.useFakeTimers();
+
+  onTestFinished(() => {
+    jest.useRealTimers();
+  });
+
+  const ctx = setupTest();
+  const shown = ctx.show(ctx.layout({ page: buildMockScenePage() }));
+
+  shown.post({ type: 'ready' });
+
+  act(() => {
+    shown.getFrame().dispatchEvent(new Event('load'));
+  });
+
+  shown.post({ type: 'status', inputKey: 'key-1', handlers: [] });
+
+  act(() => {
+    jest.advanceTimersByTime(2100);
+  });
+
+  expect({
+    frames: shown.rendered.container.querySelectorAll('iframe').length,
+    errors: ctx.errors,
+  }).toStrictEqual({ frames: 1, errors: [] });
 });
 
 test('it asks a page for a fresh report every 40 seconds, and tells nixie what it listens to', async () => {

@@ -53,7 +53,10 @@ export interface V1ScreensSource {
   readonly savedLayouts: readonly V1SavedLayout[];
   readonly packages: readonly V1Package[];
   readonly erasingProjects: number;
-  readonly blobs: ReadonlyMap<string, Uint8Array>;
+
+  // The sealed bytes of one file. A caller reads them one by one, because all of them may not fit in
+  // memory.
+  readonly readBlob: (blobID: string) => Uint8Array | null;
   readonly rowCounts: ReadonlyMap<string, number>;
 }
 
@@ -97,7 +100,7 @@ export type OpenedPackage = V1Package & PackageRead;
 export type PackageRead =
   | { readonly kind: 'read'; readonly files: readonly PackageFile[] }
 
-  // a file of it is gone
+  // a file of it is gone or can't be read
   | { readonly kind: 'missing' }
 
   // v1's record has an odd path or size, or the folder holds something else than the record says
@@ -117,6 +120,9 @@ export interface PlannedPublish {
 
   // null when v2 holds no such revision
   readonly revision: number | null;
+
+  // the names of its settings that v2 can't keep
+  readonly lost: readonly string[];
   readonly isRetired: boolean;
 }
 

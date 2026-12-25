@@ -603,7 +603,7 @@ skills.skill-edited clear{actionID:string,isAsked:boolean,isNew:boolean,isUserWo
 skills.skill-restored clear{actionID:string,isAsked:boolean,versions:{change:string,version:number}} payload{} references[] attachments[]
 skills.skill-retired clear{actionID:string,isAsked:boolean,versions:{change:string,version:number}} payload{} references[] attachments[]
 skills.skill-written clear{actionID:string,isAsked:boolean,isNew:boolean,isUserWorded:boolean,versions:{change:string,version:number}} payload{body:{files:{*:string},name:string}} references[] attachments[]
-skills.switched clear{included:null,isOn:boolean,skillIDs:[string]} payload{} references[] attachments[]
+skills.switched clear{isOn:boolean,skillIDs:[string]} payload{} references[] attachments[]
 tasks.created clear{actions:[],context:{memory:boolean,persona:boolean},isOngoing:boolean,limits:{dollars:null,turns:null}} payload{brief:string,name:string} references[] attachments[]
 tasks.created clear{actions:[{name:string,source:string}],context:{memory:boolean,persona:boolean},isOngoing:boolean,limits:{dollars:null,turns:null}} payload{brief:string,name:string} references[] attachments[]
 tasks.created clear{actions:null,context:{memory:boolean,persona:boolean},isOngoing:boolean,limits:{dollars:null,turns:null}} payload{brief:string,name:string} references[] attachments[]

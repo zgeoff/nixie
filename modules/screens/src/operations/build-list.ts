@@ -1,4 +1,5 @@
 import { done, field } from '@heynixie/kernel';
+import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { READ_IMPACT, SCREEN_TYPE } from '../constants.ts';
 import type { ScreensKit } from '../define-screens-kit.ts';
@@ -56,7 +57,7 @@ type ListedScreen = z.input<typeof listedScreen>;
 export function buildList(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
-      'Returns every screen: your wall screens and the browsers that show a screen page, with whether each is on and online, its size and what it shows. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last. For the instance in one region, use screens_read, and for the saved layouts, screens_list_layouts. To see a screen as a picture, use screens_preview.',
+      'Returns every screen: the wall screens of {{ owner.name }} and the browsers that show a screen page, with whether each is on and online, its size and what it shows. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last. For the instance in one region, use screens_read, and for the saved layouts, screens_list_layouts. To see a screen as a picture, use screens_preview.',
     input: z.strictObject({}),
     output: z.array(listedScreen),
     impact: () => READ_IMPACT,
@@ -165,13 +166,12 @@ function pickShowing(shown: ShownScreen): Showing | null {
   }
 
   if (shown.show !== null) {
-    const block = shown.show.block;
+    const fileID = match(shown.show.block)
+      .with({ kind: 'markdown' }, () => null)
+      .with({ kind: 'picture' }, (picture) => picture.fileID)
+      .exhaustive();
 
-    return {
-      kind: 'show',
-      fileID: block.kind === 'picture' ? block.fileID : null,
-      until: shown.show.endsAtMs,
-    };
+    return { kind: 'show', fileID, until: shown.show.endsAtMs };
   }
 
   const isLayout = (shown.layout?.regions ?? []).some(

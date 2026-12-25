@@ -93,7 +93,10 @@ export function createHeldSkills(
   const applySwitch = (event: ProjectedEvent) => {
     const clear = parseStored(event.kind, switchedClearSchema, event.clear);
 
-    for (const key of [...clear.skillIDs, ...(clear.included === null ? [] : [clear.included])]) {
+    for (const key of [
+      ...clear.skillIDs,
+      ...(clear.included === undefined ? [] : [clear.included]),
+    ]) {
       if (event.seq > (switches.get(key)?.seq ?? -1)) {
         switches.set(key, { seq: event.seq, isOn: clear.isOn });
       }

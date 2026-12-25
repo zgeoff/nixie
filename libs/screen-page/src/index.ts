@@ -13,6 +13,7 @@ export { type PackageFile, buildPackageBundle } from './draw/build-package-bundl
 
 export {
   DRAWING_ELEMENT_ID,
+  DRAWN_FILE_POLICY,
   DRAWN_PAGE_POLICY,
   DRAW_GUEST,
   DRAW_ORIGIN,

@@ -1,7 +1,6 @@
 import type { Scene, ScenePage } from '@heynixie/screen-page';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
-import { pickRegionTextColor } from './pick-region-text-color.ts';
 
 export interface LayoutGridProps {
   readonly layout: NonNullable<Scene['layout']>;
@@ -39,12 +38,7 @@ export function LayoutGrid(props: LayoutGridProps): ReactNode {
           data-region={region.region}
           key={region.region}
           style={{
-            ...(region.background === null
-              ? {}
-              : {
-                  backgroundColor: region.background,
-                  color: pickRegionTextColor(region.background),
-                }),
+            ...(region.background === null ? {} : { backgroundColor: region.background }),
             gridColumn: `${String(region.column)} / span ${String(region.columnSpan)}`,
             gridRow: `${String(region.row)} / span ${String(region.rowSpan)}`,
           }}

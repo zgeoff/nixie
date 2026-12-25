@@ -11,11 +11,13 @@ import { describeScreensRefusal } from '../operations/describe-screens-refusal.t
 import { buildFramePath } from '../serve/build-frame-path.ts';
 import { readInstanceRows } from '../state/read-instance-rows.ts';
 import type { ScreensParts, ScreensRead, ScreensScope } from '../types.ts';
+import { findTargetIssue } from '../widgets/find-target-issue.ts';
 import { DEFAULT_ENTRY } from '../widgets/read-page-source.ts';
 import { readRevision } from '../widgets/read-revision.ts';
 import type { Revision } from '../widgets/read-revision.ts';
 import { readWidgetProblems } from '../widgets/read-widget-problems.ts';
-import { findTargetIssue, targetInput, toTargetSubject } from '../widgets/target-input.ts';
+import { targetInput } from '../widgets/target-input.ts';
+import { toTargetSubject } from '../widgets/to-target-subject.ts';
 import { previewOutput } from './constants.ts';
 import { listWidgetCopies } from './list-widget-copies.ts';
 import { readPageFiles } from './read-page-files.ts';

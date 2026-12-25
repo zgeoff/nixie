@@ -37,10 +37,14 @@ export function ScreensProvider(props: ScreensProviderProps): ReactNode {
 
     report();
 
+    const theme = new MutationObserver(report);
+
     globalThis.addEventListener('resize', report);
+    theme.observe(globalThis.document.documentElement, { attributeFilter: ['data-theme'] });
 
     return () => {
       globalThis.removeEventListener('resize', report);
+      theme.disconnect();
     };
   }, [feed]);
 

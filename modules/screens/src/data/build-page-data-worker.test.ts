@@ -234,7 +234,7 @@ test('it takes your own placing of a page as your answer, and asks nobody for a 
   ]);
 });
 
-test('it tries a source that failed again after its own minutes, and names the failure', async () => {
+test('it tries a source that failed again after its own minutes, and names its site and the failure', async () => {
   const ctx = await setupTest();
 
   ctx.outside.answers.set('https://tides.example', 'unresolved');
@@ -255,7 +255,7 @@ test('it tries a source that failed again after its own minutes, and names the f
 
   expect([failed.end, read, later.body]).toMatchObject([
     { kind: 'refused', code: 'FAILED' },
-    { errors: [{ message: expect.stringContaining('https://tides.example/a') }] },
+    { errors: [{ message: expect.stringMatching(/^https:\/\/tides\.example: the site gave/u) }] },
     'high',
   ]);
 });

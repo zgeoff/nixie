@@ -1,4 +1,4 @@
-import { listRegionContents } from '../state/pick-region-content.ts';
+import { listRegionContents } from '../state/list-region-contents.ts';
 import type { ScreensRead } from '../types.ts';
 
 interface Placement {

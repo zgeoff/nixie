@@ -14,7 +14,7 @@ export async function writeSwitched(
     clear: {
       isOn: switched.isOn,
       skillIDs: [...(switched.skillIDs ?? [])],
-      included: switched.included ?? null,
+      ...(switched.included === undefined ? {} : { included: switched.included }),
     },
     payload: {},
     copies: [],

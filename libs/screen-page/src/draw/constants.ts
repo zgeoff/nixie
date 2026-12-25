@@ -30,6 +30,9 @@ export const DRAWN_PAGE_POLICY = [
   'sandbox allow-scripts',
 ].join('; ');
 
+// The same for each other file, which a page loads and no frame opens.
+export const DRAWN_FILE_POLICY = "default-src 'none'; sandbox";
+
 // The page that draws the screen holds what it draws in this element.
 export const DRAWING_ELEMENT_ID = 'drawing';
 export const PACKAGE_LIMITS = { bytes: 5 * 1024 * 1024, files: 4000, pathChars: 200 } as const;

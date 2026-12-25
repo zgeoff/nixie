@@ -25,9 +25,9 @@ test('it leaves out each screen and each saved layout, and names them', () => {
 test.each([
   ['does not open', null, "its newest revision doesn't open"],
   [
-    'has settings of another shape',
-    { manifest: { name: 'Tide board', inputs: 7 }, manifestBlobID: 'settings-2', files: [] },
-    'settings that nixie can',
+    'has no name',
+    { manifest: { entry: 'index.html' }, manifestBlobID: 'settings-2', files: [] },
+    'or has no name',
   ],
 ])('it leaves out a widget whose newest revision %s', (_what, body, reason) => {
   const plan = collectScreensPlan(
@@ -61,7 +61,7 @@ test('it keeps the place of an older revision that does not open, says so, and p
     leftOut: plan.leftOut,
   }).toStrictEqual({
     bodies: [undefined, 'Tide board'],
-    publishes: [{ widgetID: 'tide', revision: 2, isRetired: false }],
+    publishes: [{ widgetID: 'tide', revision: 2, lost: [], isRetired: false }],
     leftOut: [
       {
         what: 'the widget tide',
@@ -71,10 +71,37 @@ test('it keeps the place of an older revision that does not open, says so, and p
   });
 });
 
+test('it brings in a widget without the settings that nixie cannot keep, and names them', () => {
+  const manifest = { name: 'Tide board', entry: 'index.html', inputs: 7 };
+
+  const revision = buildMockOpenedRevision({
+    body: { manifest, manifestBlobID: 'settings-1', files: [] },
+  });
+
+  const plan = collectScreensPlan(
+    buildMockPlanInputs({
+      widget: { revisions: [revision, revision], publishedRevision: 'rev-1' },
+    }),
+  );
+
+  expect({
+    bodies: plan.data.widgets[0]?.revisions.map((one) => one.body?.manifest),
+    publishes: plan.publishes,
+    leftOut: plan.leftOut,
+  }).toStrictEqual({
+    bodies: [{ entry: 'index.html' }, { entry: 'index.html' }],
+    publishes: [{ widgetID: 'tide', revision: 1, lost: ['inputs'], isRetired: false }],
+    leftOut: [
+      { what: 'the widget tide', detail: expect.stringContaining('had them: inputs.') },
+      { what: 'the widget tide', detail: expect.stringContaining('1 of its older revisions') },
+    ],
+  });
+});
+
 test('it counts the bytes of a revision that came in empty as left out', () => {
   const damaged = buildMockOpenedRevision({
     body: {
-      manifest: { name: 'Tide board', inputs: 7 },
+      manifest: { entry: 'index.html' },
       manifestBlobID: 'settings-0',
       files: [{ path: 'index.html', mediaType: 'text/html', blobID: 'blob-0' }],
     },
@@ -168,7 +195,7 @@ test('it brings in a package whose files are there, and names each other one to 
     ],
     count: 1,
     leftOut: [
-      { what: 'the package ink@1.0.0', detail: expect.stringContaining('lacks a file') },
+      { what: 'the package ink@1.0.0', detail: expect.stringContaining('is gone') },
       { what: 'the package reef@2.0.0', detail: expect.stringContaining('its size') },
     ],
   });

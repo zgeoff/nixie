@@ -4,10 +4,9 @@ import { z } from 'zod';
 import { READ_IMPACT, SCREEN_KINDS, SCREEN_TYPE } from '../constants.ts';
 import type { ScreensKit } from '../define-screens-kit.ts';
 import type { ScreensParts } from '../types.ts';
+import { viewOutput } from './constants.ts';
 import { readOwnScreen } from './read-own-screen.ts';
 import { writeOnline } from './write-online.ts';
-
-export const viewOutput = z.object({ screenID: field.id(SCREEN_TYPE) });
 
 // Opens the connection of the page that asks, and makes the screen of a session that never had one.
 export function buildView(kit: ScreensKit, parts: ScreensParts) {

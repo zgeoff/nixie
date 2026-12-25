@@ -5,8 +5,8 @@ export const switchedClearSchema = z.object({
   isOn: z.boolean(),
   skillIDs: z.array(z.string()),
 
-  // the name of a skill that a feature brings, which has no ID, or null
-  included: z.string().nullable(),
+  // The name of a skill that a feature brings, which has no ID. Absent for a skill that has one.
+  included: z.string().optional(),
 });
 
 export type SwitchedClear = z.infer<typeof switchedClearSchema>;

@@ -6,7 +6,7 @@ import type { V1Package, V1ScreensSource, V1Widget } from './types.ts';
 const screenRow = z.object({ name: z.string() });
 const layoutRow = z.object({ name: z.string(), deviceName: z.string() });
 const bytes = z.instanceof(Uint8Array);
-const blobRow = z.object({ blob_id: z.string(), sealed: bytes });
+const blobRow = z.object({ sealed: bytes });
 const countRow = z.object({ count: z.int() });
 
 // Reads the tables of v1's screens and widgets. It throws for a source that lacks one, or that holds a
@@ -28,12 +28,11 @@ export function readV1ScreensSource(source: V1Source): V1ScreensSource {
     erasingProjects: countRow.parse(
       source.get("SELECT count(*) AS count FROM projects WHERE state = 'erasing'"),
     ).count,
-    blobs: new Map(
-      z
-        .array(blobRow)
-        .parse(source.all('SELECT blob_id, sealed FROM project_blobs'))
-        .map((row) => [row.blob_id, row.sealed]),
-    ),
+    readBlob: (blobID) => {
+      const row = source.get('SELECT sealed FROM project_blobs WHERE blob_id = ?', blobID);
+
+      return blobRow.nullish().parse(row)?.sealed ?? null;
+    },
     rowCounts: new Map(
       Object.keys(V1_SCREEN_TABLES).map((table) => [
         table,

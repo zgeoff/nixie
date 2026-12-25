@@ -3,7 +3,7 @@ import type { Scene, ScreenMessage } from '@heynixie/screen-page';
 import { pageMessage } from '@heynixie/screen-page';
 import { match } from 'ts-pattern';
 import type { LiveTab } from '../live/types.ts';
-import { viewOutput } from '../operations/build-view.ts';
+import { viewOutput } from '../operations/constants.ts';
 import { readScreenRow } from '../state/read-screen-row.ts';
 import { readScene } from './read-scene.ts';
 import type { BuiltScene } from './read-scene.ts';

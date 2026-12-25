@@ -1,5 +1,6 @@
 import type { ActionID, WorkerContext } from '@heynixie/kernel';
 import { toTagged } from '@zgeoff/std';
+import { match } from 'ts-pattern';
 import { MINUTE_MS, PUBLISHED_KIND, SCREEN_KINDS } from '../constants.ts';
 import type { ScreensKit } from '../define-screens-kit.ts';
 import type { ScreensParts, ScreensScope } from '../types.ts';
@@ -155,45 +156,54 @@ interface FinishedRun {
 // Keeps what came back for the page, and tells the page and its errors.
 function writeRun(parts: ScreensParts, schedules: Schedules, finished: FinishedRun): void {
   const target = finished.target;
-  const run = finished.run;
   const nowMs = finished.nowMs;
 
-  if (run.kind === 'cut') {
+  const site = new URL(target.url).origin;
+
+  if (finished.run.kind === 'cut') {
     return;
   }
 
   const refreshAtMs =
     target.refreshMinutes === null ? null : nowMs + target.refreshMinutes * MINUTE_MS;
 
-  const dueAtMs = run.kind === 'refused' ? null : refreshAtMs;
+  // The rest of an address may be private, so an error names the site alone.
+  const writeError = (code: 'REFUSED' | 'FAILED', reason: string): void => {
+    parts.data.write(target.shownID, target.url, { kind: 'refused', code });
+    parts.live.addError(target.shownID, { atMs: nowMs, message: `${site}: ${reason}` });
+  };
+
+  const dueAtMs = match(finished.run)
+    .with({ kind: 'whole' }, (run) => {
+      const pauseMs = pickPauseMs(run.status, run.retryAfter, nowMs);
+
+      if (pauseMs !== null) {
+        schedules.pausedUntilMs.set(site, nowMs + pauseMs);
+      }
+
+      parts.data.write(target.shownID, target.url, {
+        kind: 'whole',
+        status: run.status,
+        type: run.type,
+        body: run.body,
+        fetchedAtMs: nowMs,
+      });
+
+      return refreshAtMs;
+    })
+    .with({ kind: 'failed' }, (run) => {
+      writeError('FAILED', run.reason);
+
+      return refreshAtMs;
+    })
+    .with({ kind: 'refused' }, (run) => {
+      writeError('REFUSED', run.reason);
+
+      return null;
+    })
+    .exhaustive();
 
   schedules.dueAtMs.set(buildKey(target), dueAtMs);
-
-  if (run.kind === 'whole') {
-    const pauseMs = pickPauseMs(run.status, run.retryAfter, nowMs);
-
-    if (pauseMs !== null) {
-      schedules.pausedUntilMs.set(new URL(target.url).origin, nowMs + pauseMs);
-    }
-
-    parts.data.write(target.shownID, target.url, {
-      kind: 'whole',
-      status: run.status,
-      type: run.type,
-      body: run.body,
-      fetchedAtMs: nowMs,
-    });
-  } else {
-    parts.data.write(target.shownID, target.url, {
-      kind: 'refused',
-      code: run.kind === 'refused' ? 'REFUSED' : 'FAILED',
-    });
-
-    parts.live.addError(target.shownID, {
-      atMs: nowMs,
-      message: `${target.url}: ${run.reason}`,
-    });
-  }
 
   for (const tab of parts.live.listTabs(target.screenID)) {
     tab.send({ kind: 'source-changed', shownID: target.shownID, url: target.url });

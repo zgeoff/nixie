@@ -16,8 +16,8 @@ function setupTest() {
   const listed = buildListedNixie();
 
   return {
-    build: (hasCode: boolean, hasScripts = false) =>
-      buildNixieCapabilities({ hasCode, hasScripts, features: listed.plan.features }),
+    build: (hasCode: boolean, hasScripts = false, hasRenderer = true) =>
+      buildNixieCapabilities({ hasCode, hasScripts, hasRenderer, features: listed.plan.features }),
     readTaskToolNames: () => listed.built.assistant.listTaskTools().map((tool) => tool.name),
     readTaskToolNamesWith: (rows: Readonly<Record<string, readonly string[]>>) =>
       buildTestNixie(
@@ -722,6 +722,20 @@ test('it gives the conversation and a task each some rows of the table', () => {
     conversation: capabilities.forKind('conversation').length > 0,
     tasks: capabilities.forKind('tasks').length > 0,
   }).toStrictEqual({ conversation: true, tasks: true });
+});
+
+test('it lets the conversation and a task add a package only when a renderer can unpack it', () => {
+  const ctx = setupTest();
+
+  const listAdders = (hasRenderer: boolean) =>
+    ['conversation', 'tasks', 'you'].filter((kind) =>
+      ctx.build(false, false, hasRenderer).forKind(kind).includes('screens.add-package'),
+    );
+
+  expect({ on: listAdders(true), off: listAdders(false) }).toStrictEqual({
+    on: ['conversation', 'tasks', 'you'],
+    off: ['you'],
+  });
 });
 
 test('it gives the conversation and a task scripts only when scripts have a place to run', () => {

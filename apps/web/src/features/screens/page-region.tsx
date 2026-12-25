@@ -17,7 +17,7 @@ export interface PageRegionProps {
   readonly onTouch: () => void;
 }
 
-// How long after a load the script of a page has to say that it is ready.
+// How long after a load the script of a page has to say anything.
 const LEFT_AFTER_MS = 2000;
 const frameStyle = css({ border: '0', display: 'block', height: '100%', width: '100%' });
 
@@ -40,9 +40,10 @@ export function PageRegion(props: PageRegionProps): ReactNode {
   const inputKey = props.page.inputKey;
 
   const handleMessage = (message: FrameMessage): void => {
+    clearTimeout(leaving.current);
+
     match(message)
       .with({ type: 'ready' }, () => {
-        clearTimeout(leaving.current);
         setReadyCount((count) => count + 1);
       })
       .with({ type: 'touch' }, props.onTouch)
@@ -149,9 +150,11 @@ export function PageRegion(props: PageRegionProps): ReactNode {
   }, [feed, viewID]);
 
   // The policy of this page refuses each other address, so the frame then holds an error of the
-  // browser, which loads too. A page of ours says that it is ready just after each load.
+  // browser, which loads too and answers nothing. A page of ours answers, or says that it is ready. Its
+  // ready message can come before the load of its frame, because the two may run in processes apart.
   const handleLoad = (): void => {
     clearTimeout(leaving.current);
+    post(frame.current?.contentWindow, { type: 'inspect' });
 
     leaving.current = setTimeout(() => {
       setHasLeft(true);

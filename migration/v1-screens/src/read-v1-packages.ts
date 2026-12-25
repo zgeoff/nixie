@@ -61,7 +61,8 @@ async function readPackage(folder: string, found: V1Package): Promise<PackageRea
 
     return { kind: 'read', files };
   } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+    // The file system gives each of its refusals a code.
+    if (error instanceof Error && 'code' in error) {
       return { kind: 'missing' };
     }
 

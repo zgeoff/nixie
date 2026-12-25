@@ -16,8 +16,9 @@ import {
   wokeTimes,
 } from '../events/constants.ts';
 import type { ScreensTables } from '../types.ts';
-import { formatContents, listRegionContents } from './pick-region-content.ts';
-import type { RegionContent } from './pick-region-content.ts';
+import { formatContents } from './format-contents.ts';
+import { listRegionContents } from './list-region-contents.ts';
+import type { RegionContent } from './list-region-contents.ts';
 
 // Reads only the clear part of each event, which a forget keeps. So a forgotten show or grid leaves the
 // row that names its event, and whoever opens the event finds no words.
@@ -227,9 +228,6 @@ async function writePlaced(db: ScreensDb, event: EventEnvelope): Promise<void> {
   }
 }
 
-// How many things a region remembers below what it shows.
-const MAX_COVERED = 15;
-
 function toPlaced(
   clear: z.infer<typeof placedClear>,
   seq: number,
@@ -247,7 +245,7 @@ function toPlaced(
     seq,
   };
 
-  return [placed, ...(clear.atEnd === 'previous' ? before.slice(0, MAX_COVERED) : [])];
+  return [placed, ...(clear.atEnd === 'previous' ? before : [])];
 }
 
 // Keeps the times of the newest taps that woke the assistant, as many as its limit counts.

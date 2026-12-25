@@ -1,5 +1,11 @@
 import type { FrameAnswer } from '@heynixie/http-surface';
-import { DRAWN_PAGE_POLICY, DRAW_GUEST, SCREEN_FILES_PATH, drawReply } from '@heynixie/screen-page';
+import {
+  DRAWN_FILE_POLICY,
+  DRAWN_PAGE_POLICY,
+  DRAW_GUEST,
+  SCREEN_FILES_PATH,
+  drawReply,
+} from '@heynixie/screen-page';
 import type { DrawRequest, Drawing, DrawnPageError } from '@heynixie/screen-page';
 import { MIB } from '../constants.ts';
 import type { PageData } from '../data/create-page-data.ts';
@@ -40,10 +46,10 @@ export async function drawScene(
   };
 
   const files = [
-    toSentFile('/index.html', { mediaType: 'text/html', body: buildDrawingDocument(shown) }),
-    toSentFile('/drawing.js', { mediaType: 'text/javascript', body: page.script }),
-    toSentFile('/drawing.css', { mediaType: 'text/css', body: page.styles }),
-    ...toDraw.files.map((file) => toSentFile(`${SCREEN_FILES_PATH}${file.path}`, file.answer)),
+    toOwnFile('/index.html', 'text/html', buildDrawingDocument(shown)),
+    toOwnFile('/drawing.js', 'text/javascript', page.script),
+    toOwnFile('/drawing.css', 'text/css', page.styles),
+    ...toDraw.files.map((file) => toShownFile(`${SCREEN_FILES_PATH}${file.path}`, file.answer)),
   ];
 
   if (files.reduce((sum, file) => sum + file.bytes.byteLength, 0) > MAX_BYTES) {
@@ -123,18 +129,22 @@ interface SentFile {
   readonly bytes: Uint8Array<ArrayBuffer>;
 }
 
-// Only a page in a frame has a policy.
-function toSentFile(address: string, answer: FrameAnswer): SentFile {
-  return {
-    address,
-    mediaType: answer.mediaType,
-    policy: answer.policy === undefined ? null : DRAWN_PAGE_POLICY,
-    bytes: toBytes(answer.body),
-  };
+function toOwnFile(address: string, mediaType: string, text: string): SentFile {
+  return { address, mediaType, policy: null, bytes: toBytes(text) };
 }
 
 function toBytes(body: string | Uint8Array): Uint8Array<ArrayBuffer> {
   return typeof body === 'string' ? new TextEncoder().encode(body) : new Uint8Array(body);
+}
+
+// A file that the screen shows. Only the page of a widget may do anything when a frame opens it.
+function toShownFile(address: string, answer: FrameAnswer): SentFile {
+  return {
+    address,
+    mediaType: answer.mediaType,
+    policy: answer.policy === undefined ? DRAWN_FILE_POLICY : DRAWN_PAGE_POLICY,
+    bytes: toBytes(answer.body),
+  };
 }
 
 const PNG_START = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];

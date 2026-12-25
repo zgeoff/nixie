@@ -90,23 +90,26 @@ export function buildSetIdle(kit: ScreensKit, parts: ScreensParts) {
         return refuse({ kind: 'no-screen' });
       }
 
-      const refused = prepared.find((entry) => 'kind' in entry && entry.kind === 'refused');
+      const ready: Exclude<PreparedBlock, { readonly kind: 'refused' }>[] = [];
 
-      if (refused !== undefined && 'kind' in refused && refused.kind === 'refused') {
-        return refuse(refused.refusal);
+      for (const entry of prepared) {
+        if ('kind' in entry && entry.kind === 'refused') {
+          return refuse(entry.refusal);
+        }
+
+        ready.push(entry);
       }
 
       const screen = { type: SCREEN_TYPE, id: found.row.screen_id } as const;
       const blocks: Block[] = [];
 
-      for (const entry of prepared) {
-        if ('markdown' in entry) {
-          blocks.push({ kind: 'markdown', text: entry.markdown });
-        } else if (entry.kind === 'staged') {
-          const kept = await writePicture(tx, parts, screen, { ...entry, fit: 'whole' });
+      for (const entry of ready) {
+        const block: Block =
+          'markdown' in entry
+            ? { kind: 'markdown', text: entry.markdown }
+            : await writePicture(tx, parts, screen, { ...entry, fit: 'whole' });
 
-          blocks.push(kept);
-        }
+        blocks.push(block);
       }
 
       await tx.append({

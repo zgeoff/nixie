@@ -1,6 +1,6 @@
 import { readSavedLayouts } from '../layout/read-saved-layouts.ts';
 import { readScreenName } from '../operations/read-screen-name.ts';
-import { listRegionContents } from '../state/pick-region-content.ts';
+import { listRegionContents } from '../state/list-region-contents.ts';
 import { readScreenRow } from '../state/read-screen-row.ts';
 import type { ScreensParts, ScreensRead } from '../types.ts';
 

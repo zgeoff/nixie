@@ -190,6 +190,27 @@ test('it drops what the screen showed when nixie refuses it', () => {
   expect(ctx.feed.readState()).toStrictEqual({ connection: 'refused', scene: null });
 });
 
+test('it keeps what the screen showed and connects again when nixie failed to open it', async () => {
+  const ctx = setupTest();
+  const scene = buildMockScene();
+
+  ctx.open();
+  ctx.pushScene(scene);
+  ctx.getSocket().drop(1006);
+  ctx.timer.advance(60_000);
+  ctx.getSocket().answer({ kind: 'failed', actionID: 'act-1', reason: 'the store was busy' });
+
+  const opened = ctx.sockets.opened.length;
+
+  ctx.timer.advance(5000);
+
+  await waitFor(() => {
+    expect(ctx.sockets.opened).toHaveLength(opened + 1);
+  });
+
+  expect(ctx.feed.readState()).toStrictEqual({ connection: 'connecting', scene });
+});
+
 test('it says that the session ended', () => {
   const ctx = setupTest();
 

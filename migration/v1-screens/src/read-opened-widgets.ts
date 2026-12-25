@@ -20,7 +20,7 @@ type OpenSealed = V1Source['openSealed'];
 // Opens each widget's revisions, files and instances. A part that doesn't open comes back as null, and
 // so does a revision that lacks one of its files.
 export async function readOpenedWidgets(
-  source: Pick<V1ScreensSource, 'widgets' | 'blobs'>,
+  source: Pick<V1ScreensSource, 'widgets' | 'readBlob'>,
   openSealed: OpenSealed,
 ): Promise<OpenedWidget[]> {
   const widgets: OpenedWidget[] = [];
@@ -32,7 +32,11 @@ export async function readOpenedWidgets(
     const instances: OpenedInstance[] = [];
 
     for (const revision of widget.revisions) {
-      const opened = await readRevision(source.blobs, openSealed, { widget, revision, contents });
+      const opened = await readRevision(source.readBlob, openSealed, {
+        widget,
+        revision,
+        contents,
+      });
 
       revisions.push(opened);
     }
@@ -76,7 +80,7 @@ interface RevisionRead {
 }
 
 async function readRevision(
-  blobs: V1ScreensSource['blobs'],
+  readBlob: V1ScreensSource['readBlob'],
   openSealed: OpenSealed,
   read: RevisionRead,
 ): Promise<OpenedRevision> {
@@ -105,7 +109,7 @@ async function readRevision(
   for (const file of listed.data.files) {
     let content = read.contents.get(file.blob) ?? null;
 
-    content ??= await readContent(blobs, openSealed, keyID, file.blob);
+    content ??= await readContent(readBlob, openSealed, keyID, file.blob);
 
     if (content === null) {
       return lost;
@@ -133,14 +137,14 @@ function parseText(bytes: Uint8Array): unknown {
 }
 
 async function readContent(
-  blobs: V1ScreensSource['blobs'],
+  readBlob: V1ScreensSource['readBlob'],
   openSealed: OpenSealed,
   keyID: string,
   blobID: string,
 ): Promise<Uint8Array | null> {
-  const blob = blobs.get(blobID);
+  const blob = readBlob(blobID);
 
-  if (blob === undefined) {
+  if (blob === null) {
     return null;
   }
 

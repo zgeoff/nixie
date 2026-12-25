@@ -88,6 +88,23 @@ export const PAGE_BRIDGE_SCRIPT = `(function () {
     return apply(createDocument, this, [namespace, name === null ? '' : pickName(name), doctype]);
   };
 
+  // An element of the page's own may build on a built-in one, whose constructor then makes it by no
+  // name.
+  if (window.CustomElementRegistry) {
+    var define = CustomElementRegistry.prototype.define;
+    CustomElementRegistry.prototype.define = function (name, constructor, options) {
+      var base = options ? options.extends : undefined;
+      if (base === undefined) {
+        return apply(define, this, [name, constructor]);
+      }
+      var text = '' + base;
+      if (isBlockedName(text)) {
+        throw new TypeErrorType('a page cannot define an element that builds on ' + text);
+      }
+      return apply(define, this, [name, constructor, { extends: text }]);
+    };
+  }
+
   // A page could split a start tag across two writes, which no cleaning of each write sees, so a
   // page can't write into its document.
   function refuseWrite() {

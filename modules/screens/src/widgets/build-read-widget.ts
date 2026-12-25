@@ -33,12 +33,17 @@ const filesRead = z.object({
   files: z.array(listedFile),
 });
 
-// A text is null for a file that holds none, such as a picture.
+// Both texts are null for a file that holds none, such as a picture.
 const fileRead = z.object({
   kind: z.literal('file'),
   path: z.string(),
   revision: z.int(),
+
+  // what the assistant wrote
   text: field.modelText().nullable(),
+
+  // the text of a file that was copied in, whose words may be anybody's
+  copiedText: field.outsideText().nullable(),
 });
 
 const historyEntry = z.object({ revision: z.int(), atMs: field.time(), isPublished: z.boolean() });
@@ -96,9 +101,16 @@ export function buildReadWidget(kit: ScreensKit, parts: ScreensParts) {
         path,
       });
 
-      return read.kind === 'read'
-        ? { revision: found.revision, text: parseText(read.bytes) }
-        : null;
+      if (read.kind !== 'read') {
+        return null;
+      }
+
+      const file = found.body.files.find((one) => one.path === path);
+      const text = parseText(read.bytes);
+
+      return (file?.originalID ?? null) === null
+        ? { revision: found.revision, text, copiedText: null }
+        : { revision: found.revision, text: null, copiedText: text };
     },
     apply: async (tx, given, file) => {
       if (given.instanceID !== undefined) {

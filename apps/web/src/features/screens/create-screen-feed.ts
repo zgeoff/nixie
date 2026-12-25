@@ -121,6 +121,14 @@ export function createScreenFeed(
   const connect = (): (() => void) => {
     const state = { stopTimer: () => {} };
 
+    const connectAgain = (): void => {
+      updateState({ connection: 'connecting' });
+
+      state.stopTimer = nixie.startLastingTimer(() => {
+        state.stopTimer = connect();
+      }, AGAIN_MS);
+    };
+
     const connection = startConnection(nixie, {
       operation: 'screens.view',
       input: {},
@@ -131,19 +139,19 @@ export function createScreenFeed(
             updateState({ connection: 'connecting' });
           })
           .with({ kind: 'ended', end: { kind: 'signed-out' } }, options.onSignedOut)
+
+          // a failure may pass, and nobody may be there to load a wall screen again
+          .with(
+            { kind: 'ended', end: { kind: 'refused', result: { kind: 'failed' } } },
+            connectAgain,
+          )
           .with({ kind: 'ended', end: { kind: 'refused' } }, () => {
             updateState({ connection: 'refused', scene: null });
           })
 
           // the page that locks takes this down
           .with({ kind: 'ended', end: { kind: 'locked' } }, () => {})
-          .with({ kind: 'ended' }, () => {
-            updateState({ connection: 'connecting' });
-
-            state.stopTimer = nixie.startLastingTimer(() => {
-              state.stopTimer = connect();
-            }, AGAIN_MS);
-          })
+          .with({ kind: 'ended' }, connectAgain)
           .exhaustive();
       },
       onMessage: (data) => {

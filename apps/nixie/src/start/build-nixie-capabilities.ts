@@ -14,6 +14,9 @@ export interface NixieCapabilitiesOptions {
   // Whether scripts have a place to run. Without one, no thread may start one.
   readonly hasScripts: boolean;
 
+  // Whether a renderer is set, which unpacks a package. Without one, no thread may add one.
+  readonly hasRenderer: boolean;
+
   // The features built before the table, whose usableBy says who may use what each one brings.
   readonly features: readonly Feature[];
 }
@@ -27,6 +30,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
   const threads = ['conversation', 'tasks'] as const;
   const coders = options.hasCode ? threads : [];
   const scripters = options.hasScripts ? threads : [];
+  const packers = options.hasRenderer ? threads : [];
 
   return defineCapabilities<NixieOperations & Readonly<Record<NixieTrigger, unknown>>>(
     options.features,
@@ -86,7 +90,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'screens.read-widget': ['you', ...threads],
     'screens.preview': ['you', ...threads],
     'screens.preview-widget': ['you', ...threads],
-    'screens.add-package': ['you', ...threads],
+    'screens.add-package': ['you', ...packers],
     'screens.retire': ['you', ...threads],
     'screens.restore': ['you', ...threads],
     'screens.changed': threads,

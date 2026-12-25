@@ -6,10 +6,12 @@ import { refusals } from '../operations/constants.ts';
 import { describeScreensRefusal } from '../operations/describe-screens-refusal.ts';
 import { readInstanceRows } from '../state/read-instance-rows.ts';
 import type { ScreensParts, ScreensRead } from '../types.ts';
+import { findTargetIssue } from './find-target-issue.ts';
 import { readPlaces } from './read-places.ts';
 import { readRevision } from './read-revision.ts';
-import { findTargetIssue, targetInput, toTargetSubject } from './target-input.ts';
+import { targetInput } from './target-input.ts';
 import type { Target } from './target-input.ts';
+import { toTargetSubject } from './to-target-subject.ts';
 
 const input = z.strictObject(targetInput);
 

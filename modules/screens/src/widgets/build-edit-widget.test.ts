@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import invariant from 'tiny-invariant';
 import { startScreensHost } from '../test-utils/start-screens-host.ts';
 import type { ScreensHostOptions } from '../test-utils/start-screens-host.ts';
 
@@ -157,6 +158,26 @@ test('it copies a file that you can open, and loses the copy when you forget the
     { kind: 'done' },
     { kind: 'done', value: { text: '<p>High tide</p>' } },
     { kind: 'refused', refusal: { kind: 'missing' } },
+  ]);
+});
+
+test('it reads the text of a copied file apart from what the assistant wrote, after a change of it too', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.readText('index.html');
+
+  invariant(written.kind === 'done', 'the page has a text');
+
+  const fileID = written.sources?.find((source) => source.type === 'files.file')?.id;
+
+  await ctx.edit(
+    1,
+    { put: { path: 'pond.txt', fileID } },
+    { replace: { path: 'pond.txt', find: 'High', replace: 'Low' } },
+  );
+
+  expect([written, await ctx.readText('pond.txt')]).toMatchObject([
+    { kind: 'done', value: { text: '<p>High tide</p>', copiedText: null } },
+    { kind: 'done', value: { text: null, copiedText: '<p>Low tide</p>' } },
   ]);
 });
 

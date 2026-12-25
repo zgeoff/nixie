@@ -19,7 +19,7 @@ import { z } from 'zod';
 import { MIB } from '../constants.ts';
 import { createScreens } from '../create-screens.ts';
 import type { DrawingOptions } from '../draw/types.ts';
-import { viewOutput } from '../operations/build-view.ts';
+import { viewOutput } from '../operations/constants.ts';
 import type { ScreensLimits, ScreensRead, SessionEnd } from '../types.ts';
 import { createFakeRenderer } from './create-fake-renderer.ts';
 

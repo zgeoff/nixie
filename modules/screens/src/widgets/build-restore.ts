@@ -15,10 +15,12 @@ import { refusals } from '../operations/constants.ts';
 import { describeScreensRefusal } from '../operations/describe-screens-refusal.ts';
 import { readInstanceRows } from '../state/read-instance-rows.ts';
 import type { ScreensParts, ScreensWrite } from '../types.ts';
+import { findTargetIssue } from './find-target-issue.ts';
 import { readPublished } from './read-published.ts';
 import { readRevision } from './read-revision.ts';
 import { readWidgetNames } from './read-widget-names.ts';
-import { findTargetIssue, targetInput, toTargetSubject } from './target-input.ts';
+import { targetInput } from './target-input.ts';
+import { toTargetSubject } from './to-target-subject.ts';
 
 const input = z.strictObject({
   ...targetInput,

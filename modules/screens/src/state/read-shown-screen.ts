@@ -1,8 +1,8 @@
 import { gridPayload, idlePayload, pictureKeptPayload, shownPayload } from '../events/constants.ts';
 import type { Block, GridPayload, GridRegion } from '../events/constants.ts';
 import type { ScreensRead } from '../types.ts';
+import type { RegionContent } from './list-region-contents.ts';
 import { pickRegionContent } from './pick-region-content.ts';
-import type { RegionContent } from './pick-region-content.ts';
 import { readInstances } from './read-instances.ts';
 import type { Instance } from './read-instances.ts';
 import type { ScreenRow } from './read-screen-row.ts';

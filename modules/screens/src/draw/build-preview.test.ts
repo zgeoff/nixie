@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { DRAWN_FILE_POLICY, DRAWN_PAGE_POLICY } from '@heynixie/screen-page';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { startScreensHost } from '../test-utils/start-screens-host.ts';
@@ -201,6 +202,32 @@ test('it draws a covering text alone, without the pages under it', async () => {
   });
 });
 
+test('it lets the page of a widget alone do anything in a frame of the drawing', async () => {
+  const ctx = await setupTest();
+  const tab = await ctx.openTab('ses-desk');
+
+  ctx.reportSize(tab);
+
+  const widget = await ctx.addWidget();
+
+  const widgetID = widget.widgetID;
+  const put = { path: 'draw.js', text: 'let depth = 1;' };
+
+  await ctx.conversation.run('screens.edit-widget', { widgetID, revision: 1, changes: [{ put }] });
+  await ctx.conversation.run('screens.publish-widget', { widgetID, revision: 2 });
+  await ctx.fillScreen(tab.screenID, widget.instanceID);
+  await ctx.conversation.run('screens.preview', { screenID: tab.screenID });
+
+  const files = ctx.renderer.sent[0]?.request.files ?? [];
+
+  const policies = new Map(files.map((file) => [file.address.split('/').at(-1), file.policy]));
+
+  expect([policies.get('index.html'), policies.get('draw.js')]).toStrictEqual([
+    DRAWN_PAGE_POLICY,
+    DRAWN_FILE_POLICY,
+  ]);
+});
+
 test('it keeps no picture of a widget that was forgotten while it was drawn', async () => {
   const ctx = await setupTest();
   const tab = await ctx.openTab('ses-desk');
@@ -213,6 +240,30 @@ test('it keeps no picture of a widget that was forgotten while it was drawn', as
 
   ctx.renderer.draw = async () => {
     await ctx.forgetWidget(tab.screenID, widget);
+
+    return { kind: 'drawn', errors: [] };
+  };
+
+  const drawn = await ctx.conversation.act('screens.preview', { screenID: tab.screenID });
+
+  expect(drawn).toMatchObject({
+    kind: 'failed',
+    reason: 'A forget came during this action, so nixie kept nothing from it.',
+  });
+});
+
+test('it keeps no picture of a screen when the original of a picture on it was forgotten meanwhile', async () => {
+  const ctx = await setupTest();
+  const tab = await ctx.openTab('ses-desk');
+
+  ctx.reportSize(tab);
+
+  const pondID = await ctx.paint();
+
+  await ctx.conversation.run('screens.show', { screenID: tab.screenID, fileID: pondID });
+
+  ctx.renderer.draw = async () => {
+    await ctx.forgetFile(pondID);
 
     return { kind: 'drawn', errors: [] };
   };

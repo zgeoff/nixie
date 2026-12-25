@@ -275,7 +275,13 @@ function pickPublishIssue(publish: PlannedPublish): string | null {
     return 'it is retired, so publish it once you bring it back';
   }
 
-  return publish.revision === null ? "the revision that v1 published didn't come in" : null;
+  if (publish.revision === null) {
+    return "the revision that v1 published didn't come in";
+  }
+
+  return publish.lost.length === 0
+    ? null
+    : `nixie can't keep these settings of it as v1 had them: ${publish.lost.join(', ')}. Ask the assistant to write them again and publish it`;
 }
 
 async function readMismatches(

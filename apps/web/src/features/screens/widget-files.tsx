@@ -114,9 +114,11 @@ function WidgetText(props: WidgetFileProps): ReactNode {
     return <p role="alert">The text did not load. {describeRequestError(read.error)}</p>;
   }
 
+  const file = read.data.kind === 'file' ? read.data : null;
+
   return (
     <pre aria-label={`Text of ${props.path}`} className={code}>
-      {read.data.kind === 'file' ? (read.data.text ?? 'This file is no text.') : null}
+      {file?.text ?? file?.copiedText ?? 'This file is no text.'}
     </pre>
   );
 }

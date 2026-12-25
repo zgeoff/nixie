@@ -38,7 +38,7 @@ export function buildSwitchSkill(kit: SkillsKit, parts: SkillsParts) {
         await writeSwitched(tx, {
           isOn: input.isOn,
           skillIDs: named.flatMap((skill) => skill.item?.id ?? []),
-          included: named.find((skill) => skill.layer === 'included')?.name ?? null,
+          included: named.find((skill) => skill.layer === 'included')?.name,
         });
       }
 

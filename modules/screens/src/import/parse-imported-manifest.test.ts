@@ -2,25 +2,44 @@ import { expect, test } from 'bun:test';
 import { parseImportedManifest } from './parse-imported-manifest.ts';
 
 test('it keeps the settings and drops the pictures', () => {
-  const manifest = parseImportedManifest({
+  const imported = parseImportedManifest({
     entry: 'index.html',
     images: ['img-1'],
     sources: [{ url: 'https://tides.example/a', refreshMinutes: 15 }],
   });
 
-  expect(manifest).toStrictEqual({
-    entry: 'index.html',
-    sources: [{ url: 'https://tides.example/a', refreshMinutes: 15 }],
+  expect(imported).toStrictEqual({
+    manifest: {
+      entry: 'index.html',
+      sources: [{ url: 'https://tides.example/a', refreshMinutes: 15 }],
+    },
+    lost: [],
   });
 });
 
 test.each([
-  ['a source that is not https', { sources: [{ url: 'http://tides.example/a' }] }],
-  ['a source with a sign-in', { sources: [{ url: 'https://me:pw@tides.example/a' }] }],
-  ['a source with a #', { sources: [{ url: 'https://tides.example/a#top' }] }],
-  ['an entry outside the widget', { entry: '../index.html' }],
-  ['a package without an exact version', { packages: ['chart.js@latest'] }],
-  ['no settings at all', null],
-])('it is null for %s', (_what, value) => {
-  expect(parseImportedManifest(value)).toBeNull();
+  ['a source that is not https', { sources: [{ url: 'http://tides.example/a' }] }, 'sources'],
+  ['a source with a sign-in', { sources: [{ url: 'https://me:pw@tides.example/a' }] }, 'sources'],
+  ['a source with a #', { sources: [{ url: 'https://tides.example/a#top' }] }, 'sources'],
+  ['an entry outside the widget', { entry: '../index.html' }, 'entry'],
+  ['a package without an exact version', { packages: ['chart.js@latest'] }, 'packages'],
+  ['inputs of another shape', { inputs: 7 }, 'inputs'],
+])('it drops %s, names the setting, and keeps the others', (_what, setting, name) => {
+  expect(parseImportedManifest({ description: 'Tides', ...setting })).toStrictEqual({
+    manifest: { description: 'Tides' },
+    lost: [name],
+  });
+});
+
+test('it repeats no name of a setting that nixie does not know', () => {
+  const imported = parseImportedManifest({ 'pond-code': 1, 'reef-code': 2 });
+
+  expect(imported).toStrictEqual({ manifest: {}, lost: ['one that nixie has no name for'] });
+});
+
+test('it drops every setting when together they are longer than nixie takes', () => {
+  const long = { type: 'object', description: 'x'.repeat(20 * 1024) };
+  const imported = parseImportedManifest({ inputs: long, events: { tide: long } });
+
+  expect(imported).toStrictEqual({ manifest: {}, lost: ['inputs', 'events'] });
 });

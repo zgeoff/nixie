@@ -60,6 +60,7 @@ test('it reads the files of a package that match what v1 recorded', async () => 
 test.each([
   ['a file is gone', { paths: ['dist/map.js', 'dist/map.css'] }],
   ['the folder is gone', { spec: 'leaflet@1.9.5' }],
+  ['a file stands where a folder should', { paths: ['dist/map.js/map.css'] }],
 ])('it says that a package is missing when %s', async (_what, recorded) => {
   const ctx = setupTest();
 

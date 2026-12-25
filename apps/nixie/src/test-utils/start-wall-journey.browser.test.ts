@@ -227,6 +227,44 @@ test('it cleans what a page makes with an editing command, an entity or a stray 
   });
 });
 
+test('it lets a page define elements of its own, and none that builds on a frame or a link', async () => {
+  const ctx = await setupTest();
+
+  await ctx.fill(`<script>
+    const results = {};
+
+    function define(name, base, tag) {
+      try {
+        class Own extends base {}
+        customElements.define(name, Own, tag === null ? undefined : { extends: tag });
+        const made = new Own();
+        document.body.append(made);
+        results[name] = made.localName;
+      } catch (error) {
+        results[name] = error.name;
+      }
+    }
+
+    addEventListener('load', () => {
+      define('x-tide', HTMLElement, null);
+      define('x-press', HTMLButtonElement, 'button');
+      define('x-pond', HTMLIFrameElement, 'iframe');
+      define('x-moss', HTMLLinkElement, 'link');
+      nixie.send('defined', { ...results, frames: window.length });
+    });
+  </script>`);
+
+  const defined = await ctx.waitForSent('defined');
+
+  expect(defined).toStrictEqual({
+    'x-tide': 'x-tide',
+    'x-press': 'button',
+    'x-pond': 'TypeError',
+    'x-moss': 'TypeError',
+    frames: 0,
+  });
+});
+
 test('it keeps a page in its own document when the page opens a script as an address', async () => {
   const ctx = await setupTest();
 
