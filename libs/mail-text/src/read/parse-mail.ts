@@ -40,6 +40,7 @@ export function parseMail(raw: Uint8Array): ParsedMail {
     text: text.slice(0, MOST_WORDS_CHARS),
     html: html.slice(0, MOST_WORDS_CHARS),
     isCut:
+      parts.isCut ||
       subject.length > MOST_SUBJECT_CHARS ||
       text.length > MOST_WORDS_CHARS ||
       html.length > MOST_WORDS_CHARS,

@@ -14,6 +14,37 @@ export interface MailParts {
   // the HTML of each HTML part as it came, which a sandbox reads
   readonly htmls: readonly string[];
   readonly attachments: readonly ParsedAttachment[];
+
+  // Whether the mail holds parts that are left out.
+  readonly isCut: boolean;
+}
+
+// What the walk found so far, and how many parts it may still read.
+interface Walk {
+  readonly texts: string[];
+  readonly htmls: string[];
+  readonly attachments: ParsedAttachment[];
+  isCut: boolean;
+  partsLeft: number;
+}
+
+// A mail can hold a million empty parts, so it is read up to this many, counted at every level together.
+const MOST_PARTS = 1000;
+
+// Walks a message, and gathers its plain texts, its HTML texts and its attachments. The input is the
+// latin1 reading of the raw bytes.
+export function collectParts(raw: string): MailParts {
+  const walk: Walk = {
+    texts: [],
+    htmls: [],
+    attachments: [],
+    isCut: false,
+    partsLeft: MOST_PARTS,
+  };
+
+  addPart(walk, raw, 0);
+
+  return walk;
 }
 
 // Parts nest at most this deep. A part inside the deepest one is left out.
@@ -22,9 +53,7 @@ const MOST_DEPTH = 20;
 // RFC 2046 allows no longer one, and a huge boundary makes a pattern that no engine takes.
 const MOST_BOUNDARY_CHARS = 70;
 
-// Walks a message or a part of one, and gathers its plain texts, its HTML texts and its
-// attachments. The input is the latin1 reading of the raw bytes.
-export function collectParts(raw: string, depth = 0): MailParts {
+function addPart(walk: Walk, raw: string, depth: number): void {
   const split = splitMessage(raw);
   const headers = parseHeaders(split.head);
   const contentType = parseContentType(headers.get('content-type')?.[0]);
@@ -35,9 +64,13 @@ export function collectParts(raw: string, depth = 0): MailParts {
     boundary !== undefined &&
     boundary.length <= MOST_BOUNDARY_CHARS
   ) {
-    return depth < MOST_DEPTH
-      ? collectMultipart(split.body, boundary, depth + 1)
-      : { texts: [], htmls: [], attachments: [] };
+    if (depth < MOST_DEPTH) {
+      addMultipart(walk, { body: split.body, boundary, depth: depth + 1 });
+    } else {
+      walk.isCut = true;
+    }
+
+    return;
   }
 
   const disposition = parseContentType(headers.get('content-disposition')?.[0]);
@@ -46,61 +79,51 @@ export function collectParts(raw: string, depth = 0): MailParts {
   const isWords = ['', 'text/plain', 'text/html'].includes(contentType.type);
 
   if (name !== null || disposition.type === 'attachment' || !isWords) {
-    const content = new Uint8Array(decodeBodyBytes(split.body, encoding));
+    walk.attachments.push({
+      name: cleanAttachmentName(decodeHeaderWords(name ?? '')),
+      mediaType: toMediaType(contentType.type),
+      content: new Uint8Array(decodeBodyBytes(split.body, encoding)),
+    });
 
-    return {
-      texts: [],
-      htmls: [],
-      attachments: [
-        {
-          name: cleanAttachmentName(decodeHeaderWords(name ?? '')),
-          mediaType: toMediaType(contentType.type),
-          content,
-        },
-      ],
-    };
+    return;
   }
 
   const charset = contentType.parameters.get('charset') ?? 'utf8';
-  const text = decodeBodyText(split.body, encoding, charset);
+  const texts = contentType.type === 'text/html' ? walk.htmls : walk.texts;
 
-  return contentType.type === 'text/html'
-    ? { texts: [], htmls: [text], attachments: [] }
-    : { texts: [text], htmls: [], attachments: [] };
+  texts.push(decodeBodyText(split.body, encoding, charset));
 }
 
-// The parts after these are left out, because a mail can hold a million empty ones.
-const MOST_PARTS = 1000;
+interface Multipart {
+  readonly body: string;
+  readonly boundary: string;
+  readonly depth: number;
+}
 
-function collectMultipart(body: string, boundary: string, depth: number): MailParts {
-  const escaped = boundary.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
+function addMultipart(walk: Walk, multipart: Multipart): void {
+  const escaped = multipart.boundary.replaceAll(/[.*+?^${}()|[\]\\]/gu, String.raw`\$&`);
 
   // the capture holds the closing mark of a boundary line, so the text after the closing boundary,
   // which is no part, is told apart from a part
-  const pieces = body.split(
+  const pieces = multipart.body.split(
     new RegExp(`(?:^|\\r?\\n)--${escaped}(--)?[ \\t]*(?:\\r?\\n|$)`, 'u'),
-    2 * MOST_PARTS + 1,
+    2 * (walk.partsLeft + 1) + 1,
   );
 
-  const parts: MailParts[] = [];
-  let count = 0;
-
   // the first piece is the preamble, and each boundary line gives a closing mark and a piece
-  for (let index = 1; index < pieces.length && count < MOST_PARTS; index += 2) {
+  for (let index = 1; index < pieces.length; index += 2) {
     if (pieces[index] === '--') {
-      break;
+      return;
     }
 
-    const part = collectParts(pieces[index + 1] ?? '', depth);
+    if (walk.partsLeft === 0) {
+      walk.isCut = true;
 
-    parts.push(part);
+      return;
+    }
 
-    count += part.texts.length + part.htmls.length + part.attachments.length;
+    walk.partsLeft -= 1;
+
+    addPart(walk, pieces[index + 1] ?? '', multipart.depth);
   }
-
-  return {
-    texts: parts.flatMap((part) => part.texts),
-    htmls: parts.flatMap((part) => part.htmls),
-    attachments: parts.flatMap((part) => part.attachments),
-  };
 }
