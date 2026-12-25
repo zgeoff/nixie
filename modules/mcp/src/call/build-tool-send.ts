@@ -227,7 +227,7 @@ interface OutgoingCall extends Callable {
   readonly signal: AbortSignal;
 
   // Throws when the call may leave no more. It runs last before the call leaves.
-  readonly checkAgain?: () => void;
+  readonly checkAgain: () => void;
 }
 
 function sendCall(parts: CallParts, call: OutgoingCall): Promise<DoneReply> {
@@ -241,7 +241,7 @@ function sendCall(parts: CallParts, call: OutgoingCall): Promise<DoneReply> {
     data: tool.outputSchema === null ? null : toOutputSchema(tool.outputSchema),
     textChars: parts.textChars,
     signal: call.signal,
-    ...(call.checkAgain === undefined ? {} : { checkAgain: call.checkAgain }),
+    checkAgain: call.checkAgain,
   });
 }
 
@@ -309,28 +309,49 @@ async function probeCall(parts: CallParts, asked: AskedCheck): Promise<ProbeResu
 
   const isListed = await parts.waitForListing(server.id, asked.signal);
 
-  const current = findCallable(parts, server.id, asked.tool);
-  const reader = findCallable(parts, server.id, asked.check.slice(server.name.length + 1));
+  const found = isListed ? findCheck(parts, asked) : null;
 
-  // What the check would say of a tool that changed since proves nothing.
-  if (
-    !isListed ||
-    current === null ||
-    reader === null ||
-    !isAllowed(parts, asked.intent, toVersion(current)) ||
-    parts.findTrouble(server.id) !== null
-  ) {
+  if (found === null) {
     return { kind: 'unknown' };
   }
 
   const reply = await sendCall(parts, {
-    ...reader,
+    ...found.reader,
     input: asked.intent.input,
     network: asked.network,
     signal: asked.signal,
+
+    // The tool that checks may change things by now, and nobody said yes to that.
+    checkAgain: () => {
+      const latest = findCheck(parts, asked);
+
+      if (latest === null || toVersion(latest.reader) !== toVersion(found.reader)) {
+        throw buildUnsentError(`${asked.check} changed as the check was leaving`);
+      }
+    },
   });
 
-  return pickCheckResult(reply, current.tool.outputSchema !== null);
+  return pickCheckResult(reply, found.current.tool.outputSchema !== null);
+}
+
+interface FoundCheck {
+  readonly current: Callable;
+  readonly reader: Callable;
+}
+
+// The tool that was called and the one that checks, or null when the check would prove nothing, such as
+// of a tool that changed since.
+function findCheck(parts: CallParts, asked: AskedCheck): FoundCheck | null {
+  const server = asked.server;
+  const current = findCallable(parts, server.id, asked.tool);
+  const reader = findCallable(parts, server.id, asked.check.slice(server.name.length + 1));
+
+  return current !== null &&
+    reader !== null &&
+    isAllowed(parts, asked.intent, toVersion(current)) &&
+    parts.findTrouble(server.id) === null
+    ? { current, reader }
+    : null;
 }
 
 function isAllowed(

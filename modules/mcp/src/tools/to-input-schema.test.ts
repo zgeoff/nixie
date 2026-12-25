@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { JsonObject } from '@heynixie/kernel';
 import { z } from 'zod';
 import { toInputSchema } from './to-input-schema.ts';
 
@@ -89,6 +90,85 @@ test.each([
     expect([parsed?.success, parsed?.data]).toStrictEqual([fits, fits ? input : undefined]);
   },
 );
+
+test('it checks a deep form whose required arguments fall under the form of the rest', () => {
+  const form = Array.from({ length: 30 }).reduce<JsonObject>(
+    (inner) => ({ type: 'object', required: ['row', 'bed'], additionalProperties: inner }),
+    { type: 'object' },
+  );
+
+  const schema = toInputSchema(form);
+
+  expect([
+    schema?.safeParse({ row: { row: {}, bed: {} } }).success,
+    schema?.safeParse({ row: 1, bed: 2 }).success,
+  ]).toStrictEqual([false, false]);
+});
+
+test('it checks a deep form that names a type twice at each step', () => {
+  const lists = Array.from({ length: 40 }).reduce<JsonObject>(
+    (inner) => ({ type: ['array', 'array'], items: inner }),
+    { type: 'object' },
+  );
+
+  const schema = toInputSchema({ type: 'object', properties: { beds: lists } });
+
+  expect([
+    schema?.safeParse({ beds: [[[]]] }).success,
+    schema?.safeParse({ beds: [[7]] }).success,
+  ]).toStrictEqual([true, false]);
+});
+
+test.each(['anyOf', 'oneOf', 'allOf'])(
+  'it refuses an argument that the form forbids beside %s',
+  (keyword) => {
+    const schema = toInputSchema({
+      type: 'object',
+      properties: { row: {}, bed: {} },
+      additionalProperties: false,
+      [keyword]: [{ required: ['row'] }],
+    });
+
+    expect([
+      schema?.safeParse({ row: 1 }).success,
+      schema?.safeParse({ row: 1, force: true }).success,
+    ]).toStrictEqual([true, false]);
+  },
+);
+
+test.each([
+  ['the keywords beside a reference', { row: 1 }, false],
+  ['the reference', { row: 'one', bed: 'roses' }, false],
+  ['nothing', { row: 1, bed: 'roses' }, true],
+])(
+  'it checks a reference and what stands beside it, for a call that breaks %s',
+  (_name, spot, fits) => {
+    const schema = toInputSchema({
+      type: 'object',
+      properties: {
+        spot: {
+          $ref: '#/$defs/spot',
+          properties: { bed: { type: 'string' } },
+          required: ['bed'],
+          anyOf: [{ type: 'object' }],
+        },
+      },
+      $defs: { spot: { type: 'object', properties: { row: { type: 'integer' } } } },
+    });
+
+    expect(schema?.safeParse({ spot }).success).toBe(fits);
+  },
+);
+
+test('it checks the reference beside a choice that names no type', () => {
+  const schema = toInputSchema({
+    type: 'object',
+    properties: { row: { $ref: '#/$defs/row', anyOf: [{ minimum: 1 }] } },
+    $defs: { row: { type: 'integer' } },
+  });
+
+  expect(schema?.safeParse({ row: 'one' }).success).toBe(false);
+});
 
 test.each([
   ['fits', { row: 2, note: 'pear' }, true],

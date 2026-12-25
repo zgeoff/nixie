@@ -736,6 +736,62 @@ test.each([
   },
 );
 
+test('it never calls a check that stopped being one that only reads during the handshake', async () => {
+  const listing = {
+    name: 'history',
+    inputSchema: { type: 'object' },
+    annotations: { readOnlyHint: true },
+  };
+
+  const history = {
+    listing,
+    answer: () => ({ content: [{ type: 'text', text: 'Pruned the pear tree.' }] }),
+  };
+
+  const ctx = await setupTest({
+    tools: [buildTool(), history],
+    speaks: 'older',
+    corrections: { 'orchard.prune': { changes_data: true, check: 'orchard.history' } },
+  });
+
+  ctx.outside.answer = () => Promise.resolve(new Response('no', { status: 502 }));
+  void ctx.you().actByName('orchard.prune', { tree: 'pear' });
+
+  await waitForQuiet();
+
+  const handshake = Promise.withResolvers<null>();
+
+  ctx.outside.gate = handshake.promise;
+
+  // The check comes due, and its handshake waits.
+  await ctx.advance(60_000);
+
+  // The next listing gets its answer meanwhile.
+  ctx.outside.gate = Promise.resolve();
+
+  ctx.server.setTools([
+    buildTool(),
+    { ...history, listing: { ...listing, annotations: { readOnlyHint: false } } },
+  ]);
+
+  await ctx.openThread('later');
+
+  await waitForQuiet();
+
+  ctx.outside.answer = null;
+
+  handshake.resolve(null);
+
+  await waitForQuiet();
+
+  const asked = await ctx.readAsked();
+
+  expect({
+    asked: asked.length,
+    calls: ctx.server.requests.filter((request) => request.method === 'tools/call'),
+  }).toStrictEqual({ asked: 1, calls: [] });
+});
+
 test('it asks about a call that was lost before a restart when its tool changed since, and never the check', async () => {
   const history = {
     listing: {

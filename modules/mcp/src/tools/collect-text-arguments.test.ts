@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { JsonObject } from '@heynixie/kernel';
 import { collectTextArguments } from './collect-text-arguments.ts';
 
 test.each([
@@ -59,6 +60,15 @@ test('it finds an argument that another part of the form names', () => {
   };
 
   expect(collectTextArguments(form)).toStrictEqual(['row', 'note']);
+});
+
+test('it reads a deep list of numbers that names its type twice at each step', () => {
+  const beds = Array.from({ length: 40 }).reduce<JsonObject>(
+    (inner) => ({ type: ['array', 'array'], items: inner }),
+    { type: 'integer' },
+  );
+
+  expect(collectTextArguments({ type: 'object', properties: { beds } })).toStrictEqual([]);
 });
 
 test('it finds nothing in a form with no arguments', () => {

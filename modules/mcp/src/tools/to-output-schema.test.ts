@@ -1,9 +1,23 @@
 import { expect, test } from 'bun:test';
+import type { JsonObject } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { toOutputSchema } from './to-output-schema.ts';
 
-test('it checks data against the form, and shows the form with its references filled in, as text from outside', () => {
+test('it checks data against a deep form that would grow at each step', () => {
+  const form = Array.from({ length: 30 }).reduce<JsonObject>(
+    (inner) => ({
+      type: ['object', 'object'],
+      required: ['row', 'bed'],
+      additionalProperties: inner,
+    }),
+    { type: 'object' },
+  );
+
+  expect(toOutputSchema(form)?.safeParse({ row: 1, bed: 2 }).success).toBe(false);
+});
+
+test('it checks data against a form, and shows the form with its references filled in, as text from outside', () => {
   const schema = toOutputSchema({
     type: 'object',
     properties: { tree: { $ref: '#/$defs/tree' } },

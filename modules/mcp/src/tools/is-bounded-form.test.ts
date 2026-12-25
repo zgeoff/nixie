@@ -12,6 +12,51 @@ test('it takes a form that uses one part twice', () => {
   expect(isBoundedForm(form)).toBe(true);
 });
 
+test.each<[string, (deep: JsonObject) => JsonObject]>([
+  ['holds one part in another', (deep) => ({ type: 'object', properties: { row: deep } })],
+  ['keeps them in a part that nothing names', (deep) => ({ type: 'object', $defs: { row: deep } })],
+])('it refuses a form that is a thousand steps deep, when it %s', (_name, build) => {
+  const deep = Array.from({ length: 1000 }).reduce<JsonObject>((inner) => ({ items: inner }), {});
+
+  expect(isBoundedForm(build(deep))).toBe(false);
+});
+
+test('it refuses a form whose parts name one another a thousand steps deep', () => {
+  const parts = Array.from({ length: 1000 }, (_, index) => [
+    `bed${index}`,
+    index === 999 ? {} : { $ref: `#/$defs/bed${index + 1}` },
+  ]);
+
+  const form = { type: 'object', allOf: [{ $ref: '#/$defs/bed0' }] };
+
+  expect(isBoundedForm({ ...form, $defs: Object.fromEntries(parts) })).toBe(false);
+});
+
+test('it refuses a form that repeats one long text over and over', () => {
+  const beds = Array.from({ length: 900 }, (_, index) => [`bed${index}`, { $ref: '#/$defs/bed' }]);
+
+  const form = {
+    type: 'object',
+    properties: Object.fromEntries(beds),
+    $defs: { bed: { type: 'string', description: 'a'.repeat(20_000) } },
+  };
+
+  expect(isBoundedForm(form)).toBe(false);
+});
+
+test.each([
+  ['named like a property of every object', '#/$defs/constructor'],
+  ['that stands under the other word for parts', '#/definitions/row'],
+])('it refuses a form that points at a missing part %s', (_name, $ref) => {
+  const form = {
+    type: 'object',
+    properties: { bed: { $ref } },
+    $defs: { row: { type: 'integer' } },
+  };
+
+  expect(isBoundedForm(form)).toBe(false);
+});
+
 test.each([
   ['a part that is itself', { bed: { $ref: '#/$defs/bed' } }],
   [
