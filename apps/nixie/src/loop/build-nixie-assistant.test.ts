@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ModelRequest } from '@heynixie/agent';
@@ -348,7 +348,8 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       );
 
       invariant(started.kind === 'started', `the restart was refused: ${JSON.stringify(started)}`);
-      onTestFinished(() => started.nixie.stop({ graceMs: 0 }));
+
+      testHost.replaceHost(started.nixie);
 
       nixie = started.nixie;
     },
