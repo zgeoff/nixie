@@ -3,6 +3,7 @@ import { forgetAndReadTraces, startTestHost, waitForQuiet } from '@heynixie/kern
 import { secrets } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
 import { buildChores } from '@heynixie/threads/test-utils';
+import { pick } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createTexts } from '../create-texts.ts';
@@ -29,7 +30,7 @@ export async function startTextsHost() {
   const policy: Policy = (_wired, input) => {
     judged.push({
       operation: input.operation,
-      impact: { uses: input.impact.uses ?? [], price: input.impact.price ?? null },
+      impact: pick(input.impact, ['uses', 'price']),
     });
 
     return Promise.resolve({

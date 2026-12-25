@@ -364,7 +364,7 @@ test('it finds a lost text again once a forgotten one with the same words has en
   });
 });
 
-test('it names the connected number as what a text uses, and a price of nothing', async () => {
+test('it names the connected number as what a text uses, and says that its price is unknown', async () => {
   const ctx = await startTextsHost();
 
   await ctx.connect();
@@ -374,7 +374,7 @@ test('it names the connected number as what a text uses, and a price of nothing'
 
   expect(sending?.impact).toStrictEqual({
     uses: [{ type: 'texts.number', id: expect.any(String) }],
-    price: 0,
+    price: null,
   });
 });
 

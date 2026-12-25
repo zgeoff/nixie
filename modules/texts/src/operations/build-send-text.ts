@@ -99,8 +99,8 @@ export function buildSendText(
         widensAccess: false,
         uses: number === null ? [] : [{ type: NUMBER_SUBJECT_TYPE, id: number.numberID }],
 
-        // The provider bills the account that you connected, outside what nixie counts.
-        price: 0,
+        // The provider bills the account that you connected, and nixie doesn't learn how much.
+        price: null,
       };
     },
     describe: (input) => ({
