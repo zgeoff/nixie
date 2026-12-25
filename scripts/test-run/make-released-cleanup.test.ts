@@ -11,8 +11,8 @@ test('it runs the cleanup once', async () => {
   expect(cleanup).toHaveBeenCalledTimes(1);
 });
 
-test('it fails as the cleanup does', () => {
+test('it fails as the cleanup does', async () => {
   const released = makeReleasedCleanup(() => Promise.reject(new Error('the kettle is stuck')));
 
-  expect(released()).rejects.toThrowWithMessage(Error, 'the kettle is stuck');
+  await expect(released()).rejects.toThrow('the kettle is stuck');
 });
