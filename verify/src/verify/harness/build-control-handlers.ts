@@ -15,6 +15,7 @@ import { runDatabaseClient } from './run-database-client.ts';
 import type { ControlHandlers } from './serve-control.ts';
 import type { CodingAPI } from './start-coding-api.ts';
 import type { GoogleAPI } from './start-google-api.ts';
+import type { MailAPI } from './start-mail-api.ts';
 import type { ModelAPI } from './start-model-api.ts';
 import type { SignInAPI } from './start-sign-in-api.ts';
 import type { ModelKind } from './types.ts';
@@ -38,6 +39,9 @@ export interface ControlParts {
 
   // The stand-in for the coding service that the user connects.
   readonly coding: CodingAPI;
+
+  // The stand-in for the mail service, or null where the real one answers.
+  readonly mail: MailAPI | null;
 
   // The stand-in for Google, or null where nixie reaches the real one.
   readonly google: GoogleAPI | null;
@@ -195,6 +199,13 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
       return { sessions: [...parts.coding.list()] };
     },
     codingSessions: () => ({ sessions: [...parts.coding.list()] }),
+    deliverMail: (mail) => ({ messageID: requireMailAPI(parts).deliver(mail) }),
+    answerSends: (answer) => {
+      requireMailAPI(parts).update(answer.as);
+
+      return answer;
+    },
+    mailService: () => requireMailAPI(parts).read(),
     speak: (spoken) => {
       const speech = parts.speech;
 
@@ -273,6 +284,14 @@ function requireBackupJob(parts: Pick<ControlParts, 'backupJob'>): BackupJob {
   }
 
   return parts.backupJob;
+}
+
+function requireMailAPI(parts: Pick<ControlParts, 'mail'>): MailAPI {
+  if (parts.mail === null) {
+    throw new Error('this target reaches the real mail service');
+  }
+
+  return parts.mail;
 }
 
 // how long a check waits for the model to receive text

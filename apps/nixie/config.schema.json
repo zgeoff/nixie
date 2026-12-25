@@ -324,6 +324,14 @@
       "description": "The https address of the search service. https://kagi.com/api/v1 by default.",
       "type": ["string", "null"]
     },
+    "mail_host_poll_interval": {
+      "description": "How often nixie asks the mail service for new mail, such as 1m. 30s by default.",
+      "type": ["string", "null"]
+    },
+    "mail_session_url": {
+      "description": "The https address where the mail service starts. Fastmail's by default.",
+      "type": ["string", "null"]
+    },
     "google_gmail_poll_interval": {
       "description": "How often nixie looks for new mail in each Google account, such as 5m. 2m by default.",
       "type": ["string", "null"]

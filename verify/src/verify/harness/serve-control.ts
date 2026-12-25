@@ -68,6 +68,9 @@ export function serveControl(
         routes.codingSessions,
         handlers.codingSessions,
       ),
+      [routes.deliverMail.path]: makeRouteHandler(routes.deliverMail, handlers.deliverMail),
+      [routes.answerSends.path]: makeRouteHandler(routes.answerSends, handlers.answerSends),
+      [routes.mailService.path]: makeRouteHandler(routes.mailService, handlers.mailService),
       [routes.deliverGmail.path]: makeRouteHandler(routes.deliverGmail, handlers.deliverGmail),
       [routes.gmailSent.path]: makeRouteHandler(routes.gmailSent, handlers.gmailSent),
       [routes.calendarWritten.path]: makeRouteHandler(

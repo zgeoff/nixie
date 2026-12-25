@@ -29,6 +29,7 @@ import type { NixieCodeRunner } from '../code/build-code-feature.ts';
 import type { NixieComputer, NixieComputerSettings } from '../computer/build-computer-feature.ts';
 import type { NixieRuntime } from '../types.ts';
 import type { NIXIE_ROLES } from './constants.ts';
+import type { NixieMailSettings } from './pick-mail-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
 import type { TextsSettings } from './pick-texts-settings.ts';
 import type { NixieWebSettings } from './pick-web-settings.ts';
@@ -238,6 +239,9 @@ export interface NixiePlanOptions {
 
   // What web search and fetch run with. Left out, each limit keeps its usual value.
   readonly web?: NixieWebSettings;
+
+  // What the mailbox runs with. Left out, each setting keeps its usual value.
+  readonly mail?: NixieMailSettings;
 
   // How long one passkey tap covers what widens access in the same browser. Left out, 10 minutes.
   readonly passkeyWindowMinutes?: number;

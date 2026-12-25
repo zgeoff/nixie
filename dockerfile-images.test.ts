@@ -10,3 +10,20 @@ test("it runs the model's guest from the Bun image that nixie's own image is bui
 
   expect({ base, guest }).toStrictEqual({ base: expect.any(String), guest: base });
 });
+
+// A preview's host then pulls one Bun image, and an update of one line must bring the other.
+test("it builds the preview's model gateway on the Bun image of the preview", async () => {
+  const preview = await Bun.file(join(import.meta.dir, 'preview', 'Dockerfile')).text();
+
+  const gateway = await Bun.file(
+    join(import.meta.dir, 'preview', 'model-gateway', 'Dockerfile'),
+  ).text();
+
+  const image = /^FROM (?<image>oven\/bun:\S+@sha256:[\da-f]{64})$/mu;
+  const base = image.exec(preview)?.groups?.['image'];
+
+  expect({ base, gateway: image.exec(gateway)?.groups?.['image'] }).toStrictEqual({
+    base: expect.any(String),
+    gateway: base,
+  });
+});

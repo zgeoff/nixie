@@ -1623,6 +1623,7 @@ declare module '@heynixie/contract' {
         readonly images: readonly {
           // field: id of images.image
           readonly imageID: string;
+          readonly shortID: string;
           readonly fileID: string | null;
           readonly fromImageID: string | null;
           readonly origin: 'drawn' | 'file' | 'photo';
@@ -1661,6 +1662,7 @@ declare module '@heynixie/contract' {
       readonly output: {
         // field: id of images.image
         readonly imageID: string;
+        readonly shortID: string;
         readonly fromImageID: string | null;
         readonly origin: 'drawn' | 'file' | 'photo';
         readonly size: string;
@@ -3544,6 +3546,133 @@ declare module '@heynixie/contract' {
           readonly sinceMs: number;
         }[];
       };
+      readonly refusal: never;
+    };
+
+    // Connects the assistant's own mailbox with a token of its mail service, so the assistant can send and read mail. The mailbox that is connected already takes the new token.
+    // effects: mail.connect
+    readonly 'mail.connect': {
+      readonly input: {
+        readonly address: string;
+        readonly token: string;
+      };
+      readonly output: {
+        // field: id of mail.mailbox
+        readonly mailboxID: string;
+      };
+      readonly refusal: {
+        readonly kind: 'other-mailbox';
+        readonly address: string;
+      };
+    };
+
+    // Disconnects the assistant's mailbox, and erases its token. The mail that nixie holds stays, and a mail that waits to go out waits until you connect the same address again.
+    // effects: mail.disconnect
+    readonly 'mail.disconnect': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: null;
+      readonly refusal: {
+        readonly kind:
+          | 'no-mailbox'
+          | 'unknown-mail'
+          | 'only-received'
+          | 'no-part'
+          | 'unreadable'
+          | 'no-conversation'
+          | 'no-attachment'
+          | 'not-kept'
+          | 'no-file'
+          | 'too-many-bytes'
+          | 'no-reply-address';
+      };
+    };
+
+    // Erases one mail of the assistant's mailbox for good: its people, its words and its files, with each message that told of it. The mail service keeps its own copy.
+    // effects: mail.forget
+    readonly 'mail.forget': {
+      readonly input: {
+        // field: id of mail.mail
+        readonly mailID: string;
+      };
+      readonly output: null;
+      readonly refusal: {
+        readonly kind:
+          | 'no-mailbox'
+          | 'unknown-mail'
+          | 'only-received'
+          | 'no-part'
+          | 'unreadable'
+          | 'no-conversation'
+          | 'no-attachment'
+          | 'not-kept'
+          | 'no-file'
+          | 'too-many-bytes'
+          | 'no-reply-address';
+      };
+    };
+
+    // Lists the mail that arrived in your own mailbox, newest first, each with its ID, thread, sender, subject and time. Use it to find a mail, then open it with mail_read. To hear of mail as it comes, set a wait for mail.arrived with triggers_set. When next is not null, older mail is left.
+    // effects: mail.list
+    readonly 'mail.list': {
+      readonly input: {
+        // field: id of mail.mail
+        readonly mailID?: string;
+        readonly box?: 'received' | 'sent';
+        readonly from?: string;
+        readonly text?: string;
+        readonly isUnread?: true;
+        readonly limit?: number;
+
+        // field: id of mail.mail
+        readonly before?: string;
+      };
+      readonly output: {
+        readonly mails: readonly {
+          // field: id of mail.mail
+          readonly mailID: string;
+
+          // field: id of mail.thread
+          readonly threadID: string;
+          readonly from: string | null;
+          readonly to?: readonly string[];
+          readonly subject: string | null;
+
+          // field: time
+          readonly atMs: number;
+          readonly isUnread: boolean;
+          readonly state?: 'queued' | 'sent' | 'failed' | 'unsure';
+        }[];
+        readonly next: string | null;
+      };
+      readonly refusal: {
+        readonly kind:
+          | 'no-mailbox'
+          | 'unknown-mail'
+          | 'only-received'
+          | 'no-part'
+          | 'unreadable'
+          | 'no-conversation'
+          | 'no-attachment'
+          | 'not-kept'
+          | 'no-file'
+          | 'too-many-bytes'
+          | 'no-reply-address';
+      };
+    };
+
+    // Returns the address of the assistant's own mailbox, when it was connected and the fingerprint of its token, or null while none is connected.
+    // effects: mail.read-mailbox
+    readonly 'mail.read-mailbox': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        // field: id of mail.mailbox
+        readonly mailboxID: string;
+        readonly address: string;
+
+        // field: time
+        readonly connectedAtMs: number;
+        readonly tokenFingerprint: string | null;
+      } | null;
       readonly refusal: never;
     };
 
@@ -8392,6 +8521,7 @@ declare module '@heynixie/contract' {
       readonly input: Readonly<Record<string, never>>;
       readonly output: {
         readonly day: string;
+        readonly dayEndsInMs: number;
         readonly tools: readonly {
           readonly tool: string;
           readonly label: string;

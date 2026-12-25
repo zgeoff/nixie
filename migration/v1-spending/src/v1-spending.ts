@@ -4,8 +4,8 @@ import { z } from 'zod';
 const BUDGETS = 'budgets_in_force';
 const SEARCH_CALLS = 'search_calls';
 
-// Drops each budget that v1 held to and its limit on searches in a day, and names them in the report.
-// What v1 charged and counted stays behind too, so each period starts from nothing.
+// Drops each budget that v1 held to and its limits on searches and on turns, and names them in the
+// report. What v1 charged and counted stays behind too, so each period starts from nothing.
 export function v1Spending(): FeatureImporter {
   return {
     name: 'spending',
@@ -37,15 +37,44 @@ function readSearchDayCount(source: V1Source): number {
 
 const DROPPED = 'dropped, because nixie shows costs and caps none: set a cap at the provider';
 
-// The report always names the limit on searches: v1 kept it in its settings file, which the import
-// doesn't read, and held to 200 a day when the file named none.
+const CALLS_DROPPED =
+  'dropped if v1 had voice on, because nixie shows costs and caps none: set a cap at the provider';
+
+const TURNS_DROPPED =
+  'dropped if v1 had its spending stop on, because nixie limits no turns: a cap at the provider limits what they cost';
+
+// The budgets that v1 held each paid tool and each call to when its definitions named no budget with
+// the same ID. They were in v1's code, so no table holds them.
+const BUILT_IN_BUDGETS: readonly (readonly [budgetID: string, detail: string])[] = [
+  ['audio.listen-day', DROPPED],
+  ['audio.listen-month', DROPPED],
+  ['call-day', CALLS_DROPPED],
+  ['call-month', CALLS_DROPPED],
+  ['image.draw-day', DROPPED],
+  ['image.draw-month', DROPPED],
+  ['web.search-day', DROPPED],
+  ['web.search-month', DROPPED],
+];
+
+// The report always names the limits on searches and on turns: v1 kept them in its settings file,
+// which the import doesn't read, and had a number of its own for each one that the file left out. The
+// same file turned calls and the limits on turns on, so their lines say what they depend on.
 function buildReport(budgetIDs: readonly string[], searchDays: number): ConversionReport {
+  const dropped = new Map([
+    ...BUILT_IN_BUDGETS,
+    ...budgetIDs.map((budgetID) => [budgetID, DROPPED] as const),
+  ]);
+
   return {
     applied: [],
     pending: [],
     unrepresentable: [
-      ...budgetIDs.map((budgetID) => ({ what: `budgets.${budgetID}`, detail: DROPPED })),
+      ...[...dropped]
+        .toSorted(([left], [right]) => (left < right ? -1 : 1))
+        .map(([budgetID, detail]) => ({ what: `budgets.${budgetID}`, detail })),
       { what: 'search.daily_call_cap', detail: DROPPED },
+      { what: 'models.limits.day.turns', detail: TURNS_DROPPED },
+      { what: 'models.limits.month.turns', detail: TURNS_DROPPED },
     ],
     accounted: {
       [BUDGETS]: {

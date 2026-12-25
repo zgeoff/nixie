@@ -144,6 +144,7 @@ const exceptions = [
       'coding',
       'computer',
       'google',
+      'mail',
       'memory',
       'notebook',
       'search',

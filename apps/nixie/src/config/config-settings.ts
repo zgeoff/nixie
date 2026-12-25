@@ -290,6 +290,14 @@ export const CONFIG_SETTINGS = {
     shape: 'text',
     about: 'The https address of the search service. https://kagi.com/api/v1 by default.',
   },
+  NIXIE_MAIL_HOST_POLL_INTERVAL: {
+    shape: 'text',
+    about: 'How often nixie asks the mail service for new mail, such as 1m. 30s by default.',
+  },
+  NIXIE_MAIL_SESSION_URL: {
+    shape: 'text',
+    about: "The https address where the mail service starts. Fastmail's by default.",
+  },
   NIXIE_GOOGLE_GMAIL_POLL_INTERVAL: {
     shape: 'text',
     about: 'How often nixie looks for new mail in each Google account, such as 5m. 2m by default.',

@@ -8,6 +8,7 @@ import { createFakeDesktop } from '@heynixie/computer/test-utils';
 import type { Log } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { createLog } from '@heynixie/logger';
+import { createFastmailMailbox } from '@heynixie/mailhost-fastmail/test-utils';
 import { createGrokStandIn } from '@heynixie/speech-xai/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
@@ -72,6 +73,7 @@ export async function writeStory(
 
   const coding = createStandInService({ now: clock.now });
   const staging = createTestStaging();
+  const mailbox = createFastmailMailbox(clock.now);
   const speech = createGrokStandIn();
 
   const start = async () => {
@@ -82,6 +84,7 @@ export async function writeStory(
       runtime: desktop.runtime,
       codingService: coding.service,
       staging,
+      mailbox,
       speech,
       ...(part.origin === undefined ? {} : { origin: part.origin }),
       log,
@@ -151,6 +154,7 @@ export async function writeStory(
         },
         finishWrites: () => nixie.finishWrites(),
         coding,
+        mailbox,
         backupJob: staging,
         restoreBackup: async () => {
           await finishRunning();

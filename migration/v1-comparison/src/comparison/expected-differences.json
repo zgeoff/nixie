@@ -73,16 +73,16 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool web_fetch",
-          "digest": "1a17f8bcd078",
+          "digest": "de1de2ccd70a",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
     },
     {
-      "what": "v1's code_run and file_send name the image, computer and mail tools, and v2 has none of those tools. Both name skills and images in a result, each in its own words. For good, v2's files_send also tells a task to name the file in its report",
+      "what": "v1's code_run and file_send name the image, computer and mail tools, and v2 has no mail tools. Both name skills and images in a result, each in its own words. For good, v2's code_run and files_send name no image or computer tool, because files_send takes any file by its file ID, and files_send also tells a task to name the file in its report",
       "why": {
         "kind": "feature",
-        "feature": "images, the computer and mail, until their ports"
+        "feature": "mail, until its port"
       },
       "parts": [
         {
@@ -271,7 +271,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool images_import",
-          "digest": "9dcf5e0d440a",
+          "digest": "0fe7d340c4a7",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -327,7 +327,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool images_import",
-          "digest": "9dcf5e0d440a",
+          "digest": "0fe7d340c4a7",
           "steps": [6]
         },
         {
@@ -1590,7 +1590,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool web_fetch",
-          "digest": "1a17f8bcd078",
+          "digest": "de1de2ccd70a",
           "steps": [6]
         },
         {
@@ -1788,7 +1788,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_create",
-          "digest": "b96bbd642e0c",
+          "digest": "624ef3e072b7",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1809,7 +1809,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_change",
-          "digest": "9de64134c86f",
+          "digest": "2a271a91a3de",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1846,7 +1846,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool triggers_set",
-          "digest": "04bdb6aec955",
+          "digest": "5e14179e0ab4",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1867,7 +1867,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool triggers_set",
-          "digest": "bb8f23be6da1",
+          "digest": "eaf292018264",
           "steps": [6]
         },
         {
@@ -2064,7 +2064,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "8a634cc981a3",
+          "digest": "342e7f31a54d",
           "steps": [6]
         },
         {

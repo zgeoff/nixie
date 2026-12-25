@@ -37,7 +37,7 @@ export function buildDraw(
 > {
   return {
     description:
-      "Draws a new picture or changes one of the library, keeps it, and returns its ID. You see the picture at once, and {{ owner.name }} sees it in the chat only when you send its file with files_send. Use it when {{ owner.name }} asks for a picture or a change to one. To change a picture, name it in fromImageID, because each change starts from the kept picture and never from your memory of it. To bring in a photo or a code run's picture first, use images_import. When a provider refuses, the result lists the profiles, and you decide whether to try another.",
+      "Draws a new picture or changes one of the library, keeps it, and returns its ID. You see the picture at once, and {{ owner.name }} sees it in the chat only when you send its file with files_send. Use it when {{ owner.name }} asks for a picture or a change to one. To change a picture, name it in fromImageID, because each change starts from the kept picture and never from your memory of it. To bring in a photo or a code run's picture first, use images_import. When a provider refuses, the result lists the profiles, and you decide whether to try another. A draw from a photo of {{ owner.name }}'s sends it to the provider.",
     input: drawInput,
     content: ['prompt'],
     output: drawnImage,

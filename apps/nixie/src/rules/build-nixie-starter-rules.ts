@@ -101,7 +101,7 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       ruling: 'allow',
       actors: [actors.host.id],
       effects: [...HOST_TASK_ACTIONS],
-      note: "Stopping a task from a command on nixie's own machine never asks, because it may run when no browser can sign in.",
+      note: "Interrupting or stopping a task from a command on nixie's own machine never asks, because it may run when no browser can sign in.",
     },
     {
       name: 'allow-log-export',
@@ -234,6 +234,13 @@ export function buildNixieStarterRules(actors: Actors, solverHost: string): read
       effects: [...SCREEN_CHANGES],
       impact: { destinations: 'none' },
       note: 'Changing what your screens show never asks.',
+    },
+    {
+      name: 'allow-sends-to-known',
+      ruling: 'allow',
+      effects: ['mail.send'],
+      impact: { destinations: [{ kind: 'address', in: ['@known', '@owner', '@assistant'] }] },
+      note: 'A send goes at once when you know everyone it goes to. Any other asks, a reply included.',
     },
     {
       name: 'allow-text-forget',

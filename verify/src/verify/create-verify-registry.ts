@@ -7,11 +7,15 @@ import { http } from '@wringer/http';
 import { stream } from '@wringer/stream';
 import { z } from 'zod';
 import { checkNixie } from './check-nixie.ts';
+import { codingServiceAction } from './coding/coding-service-action.ts';
+import { codingSessionAction } from './coding/coding-session-action.ts';
+import { codingSessionsCommand } from './coding/coding-sessions-command.ts';
 import { conversationRecordSchema } from './collect-conversation-records.ts';
 import { refusalHint } from './constants.ts';
 import { enrolCodeCommand } from './enrol-code-command.ts';
 import { standInAccounts } from './harness/constants.ts';
 import { controlRoutes } from './harness/control-routes.ts';
+import { pickStartSwitches } from './harness/pick-start-switches.ts';
 import { addStandInMicrophone } from './microphone/add-stand-in-microphone.ts';
 import { modelInputCommand } from './model-input-command.ts';
 import { postControl } from './post-control.ts';
@@ -20,6 +24,7 @@ import { previewHost } from './preview/preview-host.ts';
 import { readPreviewEndpoints } from './preview/read-preview-endpoints.ts';
 import { readServedCommit } from './preview/read-served-commit.ts';
 import { buildProdEndpoints } from './prod/build-prod-endpoints.ts';
+import { buildProdMailCommand } from './prod/build-prod-mail-command.ts';
 import { readProdCount } from './prod/read-prod-count.ts';
 import { readProdErrors } from './prod/read-prod-errors.ts';
 import { readProdHealth } from './prod/read-prod-health.ts';
@@ -76,8 +81,9 @@ export function createVerifyRegistry(env: Env): Wringer {
       refusalHint,
       host: local(),
 
-      // `up` may first install the browser build, and the builds take longer on a loaded machine.
-      readyTimeoutMs: 240_000,
+      // `up` may first install the browser build, and the builds take longer on a loaded machine. The
+      // first build of the drawing image downloads a browser and its fonts.
+      readyTimeoutMs: pickStartSwitches(env).hasDrawing ? 1_800_000 : 240_000,
       launch: () => ({ command: [process.execPath, harnessPath], ready: readHarnessReady }),
       drivers: {
         browser: () => ({}),
@@ -289,32 +295,35 @@ export function createVerifyRegistry(env: Env): Wringer {
       data: controlRoutes.updatePlanSignIn.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updatePlanSignIn, input),
     })
+    .action(codingServiceAction)
+    .action(codingSessionAction)
+    .command(codingSessionsCommand)
     .action({
-      name: 'coding-service',
+      name: 'deliver-mail',
       summary:
-        'Say how the stand-in for the coding service treats nixie, and return the address to connect it at. With --key refused it refuses the key until --key taken, and with --hold-start it makes the session of the next start and never answers, so the start stays out',
+        "Bring a mail from --from with --subject, and --text or --html, to the assistant's mailbox at the stand-in for the mail service. With --attachment it carries a file of that name with those words, and with --reply it answers the newest mail that nixie sent. nixie reads it within 30 seconds. Only `local` has the stand-in",
       effect: 'write',
-      input: controlRoutes.updateCodingService.input,
-      data: controlRoutes.updateCodingService.output,
-      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateCodingService, input),
+      input: controlRoutes.deliverMail.input,
+      data: controlRoutes.deliverMail.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.deliverMail, input),
     })
     .action({
-      name: 'coding-session',
+      name: 'answer-sends',
       summary:
-        'Say what the session named --name does next in the coding service. --add puts one there that nixie did not start, --state changes its state, with the --question it waits on or the last --reply it gave, --note writes a note of its own, and --answer answers the newest message that reached it',
+        'Say how the stand-in for the mail service answers each send from now on: with --as taken it takes the mail, with taken-in-silence it takes the mail and never answers, and with lost-in-silence it loses the mail and never answers. Only `local` has the stand-in',
       effect: 'write',
-      input: controlRoutes.updateCodingSession.input,
-      data: controlRoutes.updateCodingSession.output,
-      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateCodingSession, input),
+      input: controlRoutes.answerSends.input,
+      data: controlRoutes.answerSends.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.answerSends, input),
     })
     .command({
-      path: ['coding', 'sessions'],
+      path: ['mail', 'service'],
       summary:
-        'List the sessions in the coding service, each with its state and every text that nixie sent it',
+        'Read the address and the token that connect the mailbox of the stand-in for the mail service, and each mail that nixie sent there, with how often it was taken for delivery',
       effect: 'read',
       args: z.strictObject({}),
-      data: controlRoutes.codingSessions.output,
-      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.codingSessions, {}),
+      data: controlRoutes.mailService.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.mailService, {}),
     })
     .action({
       name: 'connect-google',
@@ -456,6 +465,7 @@ export function createVerifyRegistry(env: Env): Wringer {
         };
       },
     })
+    .command(buildProdMailCommand(env))
     .command({
       path: ['prod', 'tasks'],
       summary: "Read prod's open tasks with the read-only token, and count them",

@@ -243,6 +243,9 @@ test.each<{ from: string; specifier: string; names: string[] }>([
     specifier: '@simplewebauthn/browser',
     names: ['passkey-browser'],
   },
+  { from: 'apps/web/src/features/computer/a.ts', specifier: '@novnc/novnc', names: [] },
+  { from: 'modules/computer/src/watch/a.ts', specifier: '@novnc/novnc', names: ['screen-viewer'] },
+  { from: 'adapters/computer-guest/src/a.ts', specifier: '@novnc/novnc', names: ['screen-viewer'] },
   { from: 'libs/script-replay/src/a.ts', specifier: 'quickjs-wasi', names: [] },
   {
     from: 'modules/script-surface/src/a.ts',

@@ -1,4 +1,3 @@
-import { onTestFinished } from 'bun:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,6 +21,7 @@ import { startTestNixie } from '../../start/test-utils/start-test-nixie.ts';
 import type { PickedSurfaces } from '../../start/test-utils/start-test-nixie.ts';
 import { buildJourneyClock } from '../../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../../test-utils/build-scripted-models.ts';
+import { createTestStack } from '../../test-utils/create-test-stack.ts';
 import { setupProcessSandboxes } from '../../test-utils/setup-process-sandboxes.ts';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
 import { createPostOffice } from './create-post-office.ts';
@@ -33,10 +33,7 @@ export async function startScriptJourney(
   replies: readonly ScriptedReply[],
   surfaces?: PickedSurfaces,
 ) {
-  const stack = new AsyncDisposableStack();
-
-  onTestFinished(() => stack.disposeAsync());
-
+  const stack = createTestStack();
   const folder = mkdtempSync(join(tmpdir(), 'nixie-script-'));
 
   stack.defer(() => {

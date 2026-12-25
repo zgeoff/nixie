@@ -21,7 +21,7 @@ export function buildStubViewer(): StubViewers {
 
   return {
     started,
-    startViewer: (_canvas, events) => {
+    startViewer: (_target, events) => {
       const received: number[][] = [];
       const inputs: boolean[] = [];
       const pasted: string[] = [];

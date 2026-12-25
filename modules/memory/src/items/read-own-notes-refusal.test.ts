@@ -21,6 +21,11 @@ async function setupTest(options: Pick<MemoryHostOptions, 'asksBeforeAssistantCh
       readDoneValue(
         ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Answers too long', subject }),
       ),
+    readLastChangeID: async () => {
+      const changeIDs = await ctx.readChangeIDs();
+
+      return changeIDs.at(-1) ?? '';
+    },
   };
 }
 
@@ -114,6 +119,74 @@ test.each([
       await ctx.assistant.act('memory.remember', ctx.note);
 
       const [notice = ''] = await ctx.readChangeIDs();
+
+      return () => ctx.task.act('memory.undo', { notice });
+    },
+  },
+  {
+    title: 'undoes the move of a fact to you',
+    prepare: async (ctx: TestContext) => {
+      const fact = await ctx.writeFact('self');
+
+      await ctx.assistant.act('memory.edit', { itemID: fact.itemID, version: 1, subject: 'owner' });
+
+      const notice = await ctx.readLastChangeID();
+
+      return () => ctx.task.act('memory.undo', { notice });
+    },
+  },
+  {
+    title: 'undoes the move of a fact to itself',
+    prepare: async (ctx: TestContext) => {
+      const fact = await ctx.writeFact('owner');
+
+      await ctx.assistant.act('memory.edit', { itemID: fact.itemID, version: 1, subject: 'self' });
+
+      const notice = await ctx.readLastChangeID();
+
+      return () => ctx.task.act('memory.undo', { notice });
+    },
+  },
+  {
+    title: 'undoes a retire of a fact',
+    prepare: async (ctx: TestContext) => {
+      const fact = await ctx.writeFact('self');
+
+      await ctx.assistant.act('memory.retire', { itemID: fact.itemID, version: 1 });
+
+      const notice = await ctx.readLastChangeID();
+
+      return () => ctx.task.act('memory.undo', { notice });
+    },
+  },
+  {
+    title: 'undoes a restore of a fact',
+    prepare: async (ctx: TestContext) => {
+      const fact = await ctx.writeFact('self');
+
+      await ctx.owner.act('memory.retire', { itemID: fact.itemID, version: 1 });
+      await ctx.assistant.act('memory.restore', { itemID: fact.itemID, version: 1 });
+
+      const notice = await ctx.readLastChangeID();
+
+      return () => ctx.task.act('memory.undo', { notice });
+    },
+  },
+  {
+    title: 'undoes a merge that moved a fact to you',
+    prepare: async (ctx: TestContext) => {
+      const fact = await ctx.writeFact('self');
+      const merged = await ctx.writeFact('owner');
+
+      await ctx.assistant.act('memory.edit', {
+        itemID: fact.itemID,
+        version: 1,
+        subject: 'owner',
+        text: 'Both like short answers',
+        mergedItemIDs: [merged.itemID],
+      });
+
+      const notice = await ctx.readLastChangeID();
 
       return () => ctx.task.act('memory.undo', { notice });
     },

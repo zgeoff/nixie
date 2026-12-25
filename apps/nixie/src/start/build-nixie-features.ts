@@ -38,6 +38,7 @@ import { makeTranscriptRead } from '../web-pages/make-transcript-read.ts';
 import { buildNixieCalls } from './build-nixie-calls.ts';
 import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieImages } from './build-nixie-images.ts';
+import { buildNixieMail } from './build-nixie-mail.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
@@ -156,7 +157,10 @@ export function buildNixieFeatures(
 
   const ruling = createRules({
     maxMandateHours: ruleSettings.maxMandateHours,
-    placeLists: places.lists,
+    placeLists: {
+      ...places.lists,
+      '@assistant': (wired, place) => mail.isOwnAddress(wired, place),
+    },
     cardOffers: places.readOffers,
     suggest: ruleSettings.suggest,
     laterTimes: ruleSettings.laterTimes,
@@ -243,6 +247,8 @@ export function buildNixieFeatures(
     isOwner: assistant.isOwner,
     isCodeFile: assistant.isCodeFile,
     paid: spending.paidFor('images.draw'),
+    readShortID: assistant.readShortID,
+    resolveShortID: assistant.resolveShortID,
     clock: parts.clock,
   });
 
@@ -255,6 +261,11 @@ export function buildNixieFeatures(
       agent: assistant.agent,
       readAskingCall: (wired, action) => calls.readAskingCall(wired, action),
     }),
+  });
+
+  const mail = buildNixieMail(actors, parts, {
+    isYours: places.lists['@owner'],
+    tagLinks: web.tagLinks,
   });
 
   const screens: ReturnType<typeof createScreens> = createScreens({
@@ -376,6 +387,7 @@ export function buildNixieFeatures(
       spending.feature,
       imaging.feature,
       web.feature,
+      mail.feature,
       google.feature,
       logExport,
       health.feature,

@@ -7,11 +7,17 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatDate } from './format-date.ts';
 import { ModelCosts } from './model-costs.tsx';
 import { PaidTool } from './paid-tool.tsx';
+import { pickDayReadInterval } from './pick-day-read-interval.ts';
 
 // What nixie spent: each paid tool, then each model.
 export function SpendingPage(): ReactNode {
   const nixie = useNixieClient();
-  const read = useQuery(buildOperationQuery(nixie, 'spending.read', {}));
+
+  const read = useQuery({
+    ...buildOperationQuery(nixie, 'spending.read', {}),
+    refetchInterval: (query) => pickDayReadInterval(query.state),
+  });
+
   const spending = read.data;
   const rate = spending?.shown?.rate ?? null;
 
@@ -57,7 +63,7 @@ export function SpendingPage(): ReactNode {
               </p>
               <ul className={pageStyles.list}>
                 {spending.tools.map((tool) => (
-                  <PaidTool key={tool.tool} shown={spending.shown} tool={tool} />
+                  <PaidTool day={spending.day} key={tool.tool} shown={spending.shown} tool={tool} />
                 ))}
               </ul>
             </section>

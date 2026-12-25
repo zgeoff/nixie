@@ -104,6 +104,7 @@ interface Charge {
 ```ts
 {
   day: '2026-11-03',
+  dayEndsInMs: 50400000, // how long the day still lasts in your zone
   tools: [
     {
       tool: 'web.search',
@@ -166,7 +167,8 @@ They take the place of v1's `budgets list` and `budgets ledger`, and use the sam
 - A paid read stays a read, because `charge` and `settle` name the events they write with
   `recordsUse`.
 - A call charges each minute as the minute starts.
-- A total that holds an unknown price reads "at least".
+- A total that holds an unknown price reads "at least". When the prices that nixie knows come to
+  zero, it reads "unknown".
 - The app picks the tool's name, and the compiler refuses one that isn't in its list. So no paid
   feature can charge under the wrong name.
 
@@ -181,7 +183,8 @@ count model requests alone.
   On a plan you pay up front, the figure is what the same work would have cost.
 - A request that models marks with `isFree` costs 0, such as one that the provider refused before it
   began. One that reported no use, or whose model has no price, counts as unpriced.
-- A total with unpriced requests reads "at least".
+- A total with unpriced requests reads "at least", or "unknown" when the other requests cost
+  nothing.
 - When `recordRequest` throws, models catches it and logs it. The turn goes on, the figure misses
   that request, and what models wrote about a refused key stands.
 
@@ -219,14 +222,18 @@ The page is `/spending`.
   of the rate. With no rate yet, it shows dollars alone.
 
 The page opens with one read, and reads again after any `spending.` event: a charge, a model request
-or a new rate. When `issues` has a sentence, the page shows it above the figures, because a total
-may then be too low.
+or a new rate. It reads again just after midnight in your zone too, because nixie writes no event
+when a new day starts. When `issues` has a sentence, the page shows it above the figures, because a
+total may then be too low.
 
 ## What comes across from v1
 
 Nothing does. Each period starts from nothing, and what v1 charged stays behind. The import's report
-gives one line to each v1 budget that it drops, for a paid tool or for all model spending, and to
-v1's limit on searches in a day. It says that a cap belongs at the provider.
+says that a cap belongs at the provider. It has a line for each limit that the import drops:
+
+- each budget, for a paid tool or for all model spending, whether you set it or v1 built it in;
+- the limit on searches in a day;
+- the limits on turns, in a day and in a month.
 
 ## When something arrives in the middle
 

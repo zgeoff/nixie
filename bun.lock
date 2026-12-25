@@ -121,6 +121,18 @@
         "tiny-invariant": "catalog:",
       },
     },
+    "adapters/mailhost-fastmail": {
+      "name": "@heynixie/mailhost-fastmail",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+      },
+    },
     "adapters/model-provider": {
       "name": "@heynixie/model-provider",
       "version": "0.0.0",
@@ -337,6 +349,8 @@
         "@heynixie/local-server": "workspace:*",
         "@heynixie/log-export": "workspace:*",
         "@heynixie/logger": "workspace:*",
+        "@heynixie/mail": "workspace:*",
+        "@heynixie/mailhost-fastmail": "workspace:*",
         "@heynixie/memory": "workspace:*",
         "@heynixie/model-provider": "workspace:*",
         "@heynixie/models": "workspace:*",
@@ -384,6 +398,7 @@
       },
       "devDependencies": {
         "@heynixie/backup-set": "workspace:*",
+        "@heynixie/mail-text": "workspace:*",
         "@heynixie/mcp": "workspace:*",
         "@heynixie/sandbox-docker": "workspace:*",
         "@heynixie/screen-page": "workspace:*",
@@ -439,6 +454,7 @@
       "dependencies": {
         "@heynixie/contract": "workspace:*",
         "@heynixie/screen-page": "workspace:*",
+        "@novnc/novnc": "catalog:",
         "@orpc/client": "catalog:",
         "@simplewebauthn/browser": "catalog:",
         "@tanstack/react-query": "catalog:",
@@ -619,6 +635,7 @@
         "@heynixie/v1-images": "workspace:*",
         "@heynixie/v1-import": "workspace:*",
         "@heynixie/v1-loop": "workspace:*",
+        "@heynixie/v1-mail": "workspace:*",
         "@heynixie/v1-memory": "workspace:*",
         "@heynixie/v1-models": "workspace:*",
         "@heynixie/v1-notebook": "workspace:*",
@@ -810,6 +827,28 @@
         "@heynixie/v1-conversation": "workspace:*",
         "@zgeoff/testing": "catalog:",
         "tiny-invariant": "catalog:",
+      },
+    },
+    "migration/v1-mail": {
+      "name": "@heynixie/v1-mail",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/files": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/mail": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+        "@heynixie/v1-import": "workspace:*",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/mail-text": "workspace:*",
+        "@heynixie/sandboxes": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "migration/v1-memory": {
@@ -1262,6 +1301,26 @@
       },
       "devDependencies": {
         "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
+      },
+    },
+    "modules/mail": {
+      "name": "@heynixie/mail",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/files": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/mail-text": "workspace:*",
+        "@heynixie/page-text": "workspace:*",
+        "@heynixie/place-form": "workspace:*",
+        "@heynixie/sandboxes": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
         "tiny-invariant": "catalog:",
       },
     },
@@ -1730,6 +1789,7 @@
         "@heynixie/contract": "workspace:*",
         "@heynixie/google": "workspace:*",
         "@heynixie/mail-text": "workspace:*",
+        "@heynixie/mailhost-fastmail": "workspace:*",
         "@heynixie/model-provider": "workspace:*",
         "@heynixie/sandbox-docker": "workspace:*",
         "@heynixie/speech-xai": "workspace:*",
@@ -1762,6 +1822,7 @@
     "@impz/client": "9.0.0-rc.4",
     "@impz/testing": "9.0.0-rc.6",
     "@marcbachmann/cel-js": "8.0.0",
+    "@novnc/novnc": "1.7.0",
     "@orpc/client": "2.0.0-beta.55",
     "@orpc/contract": "2.0.0-beta.55",
     "@orpc/server": "2.0.0-beta.55",
@@ -2057,7 +2118,11 @@
 
     "@heynixie/logger": ["@heynixie/logger@workspace:libs/logger"],
 
+    "@heynixie/mail": ["@heynixie/mail@workspace:modules/mail"],
+
     "@heynixie/mail-text": ["@heynixie/mail-text@workspace:libs/mail-text"],
+
+    "@heynixie/mailhost-fastmail": ["@heynixie/mailhost-fastmail@workspace:adapters/mailhost-fastmail"],
 
     "@heynixie/mcp": ["@heynixie/mcp@workspace:modules/mcp"],
 
@@ -2171,6 +2236,8 @@
 
     "@heynixie/v1-loop": ["@heynixie/v1-loop@workspace:migration/v1-loop"],
 
+    "@heynixie/v1-mail": ["@heynixie/v1-mail@workspace:migration/v1-mail"],
+
     "@heynixie/v1-memory": ["@heynixie/v1-memory@workspace:migration/v1-memory"],
 
     "@heynixie/v1-models": ["@heynixie/v1-models@workspace:migration/v1-models"],
@@ -2266,6 +2333,8 @@
     "@noble/ciphers": ["@noble/ciphers@2.5.0", "", {}, "sha512-8GB6VZwFrAex77/Mu3UBHhoTKxod8lc0yXxoGyhhyp9uXDLBVE4LoIQCJyOcQInmU7s7GcT0jqa3Vm7aTu7Xww=="],
 
     "@noble/hashes": ["@noble/hashes@2.5.0", "", {}, "sha512-SJV8dKyHXdSX3YveupF9LGoP5fzCZVsB0uC9m30zc0b3/K6yElQq4VKAaCnw06yr2/sznoE7FrBBFRVtiUi7nA=="],
+
+    "@novnc/novnc": ["@novnc/novnc@1.7.0", "", {}, "sha512-ucEJOx4T2avIRCleodk7YobZj5O2Ga2AeLfQ69A/yjG9HHba2+PDgwSkN3FttrmG+70ZGx21sElNFouK13RzyA=="],
 
     "@openapi-spec/downgrader": ["@openapi-spec/downgrader@0.11.0", "", { "dependencies": { "@openapi-spec/types": "^0.11.0" } }, "sha512-ISqeVO+KNbZdWsSslSUygs6NHCgc0BzJsaOpKdjZpW6q2FmXmcQrxtLBVBp0kwowkXPq5TEG0P/ppLkgGoDxdA=="],
 

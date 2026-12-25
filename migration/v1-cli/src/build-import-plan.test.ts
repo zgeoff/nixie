@@ -472,7 +472,7 @@ test('it writes the starter rules first, then converts the models and the defini
   ]);
 });
 
-test("it drops v1's budgets of calls and web search and its limit on searches in a day, and names each in the report", async () => {
+test("it drops v1's budgets and its limits on searches and turns, and names each one in the report", async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture.budgets).toStrictEqual([
@@ -486,19 +486,18 @@ test("it drops v1's budgets of calls and web search and its limit on searches in
     applied: [],
     pending: [],
     unrepresentable: [
-      {
-        what: 'budgets.call-day',
-        detail: 'dropped, because nixie shows costs and caps none: set a cap at the provider',
-      },
-      {
-        what: 'budgets.web.search-day',
-        detail: 'dropped, because nixie shows costs and caps none: set a cap at the provider',
-      },
-      {
-        what: 'search.daily_call_cap',
-        detail: 'dropped, because nixie shows costs and caps none: set a cap at the provider',
-      },
-    ],
+      'budgets.audio.listen-day',
+      'budgets.audio.listen-month',
+      'budgets.call-day',
+      'budgets.call-month',
+      'budgets.image.draw-day',
+      'budgets.image.draw-month',
+      'budgets.web.search-day',
+      'budgets.web.search-month',
+      'search.daily_call_cap',
+      'models.limits.day.turns',
+      'models.limits.month.turns',
+    ].map((what) => ({ what, detail: expect.stringMatching(/^dropped.* because /u) })),
   });
 });
 
@@ -1465,10 +1464,10 @@ test.each([
     ['screens.restore-layout', 'screens.place', 'images.draw', 'screens.publish-widget'],
   ],
   [
-    'a deny on sends holds a drawing, which can send a photo',
+    'a deny on sends holds a mail, and a drawing, which can send a photo',
     'deny' as const,
     'send',
-    ['images.draw'],
+    ['images.draw', 'mail.send'],
   ],
   [
     'a deny on writes holds a task message from a task too',
@@ -1530,6 +1529,10 @@ test.each([
       'images.read',
       'threads.read',
       'files.look',
+      'mail.list',
+      'mail.read',
+      'mail.save-attachment',
+      'threads.list-waits',
       'memory.list-unused',
       'memory.recall',
       'notebook.list-broken-links',
@@ -1565,6 +1568,9 @@ test.each([
       'images.read',
       'threads.read',
       'files.look',
+      'mail.list',
+      'mail.read',
+      'mail.save-attachment',
       'memory.list-unused',
       'memory.recall',
       'notebook.list-broken-links',
@@ -2047,6 +2053,11 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'kernel.resume',
     'kernel.status',
     'log.export',
+    'mail.connect',
+    'mail.disconnect',
+    'mail.forget',
+    'mail.read-mailbox',
+    'mail.reply',
     'memory.context',
     'memory.forget',
     'memory.list',
@@ -2113,10 +2124,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'texts.read',
     'texts.read-number',
     'texts.send',
-    'threads.list-waits',
     'threads.read-restored',
-    'threads.stop-wait',
-    'threads.wait',
     'vault.add-lock-copy',
     'vault.read-lock',
     'vault.replace-recovery-copy',

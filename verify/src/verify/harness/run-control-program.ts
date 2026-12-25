@@ -14,7 +14,9 @@ import { serveControl } from './serve-control.ts';
 import { startCodingAPI } from './start-coding-api.ts';
 import { startGoogleAPI } from './start-google-api.ts';
 import { startImageAPI } from './start-image-api.ts';
+import { startMailAPI } from './start-mail-api.ts';
 import { startModelAPI } from './start-model-api.ts';
+import { startPackageRegistry } from './start-package-registry.ts';
 import { startSignInAPI } from './start-sign-in-api.ts';
 import { startSpeechAPI } from './start-speech-api.ts';
 import { startWebAPI } from './start-web-api.ts';
@@ -151,6 +153,17 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(() => webAPI?.stop());
 
+  // The real model gets it too, so no test build asks the real registry.
+  const packages = await startPackageRegistry();
+
+  stack.defer(packages.stop);
+
+  // Where the real model answers, a person may connect a mailbox of their own.
+  const mail =
+    options.realModelURL === null ? startMailAPI(() => Date.now() + time.readSkippedMs()) : null;
+
+  stack.defer(() => mail?.stop());
+
   // A mail that comes carries the time on nixie's clock.
   const google =
     options.realModelURL === null ? startGoogleAPI(() => Date.now() + nixie.readSkippedMs()) : null;
@@ -166,6 +179,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
     },
     standIns: {
       [CODING_SERVICE_ORIGIN]: coding.url,
+      'https://registry.npmjs.org': packages.url,
       ...(texts === null ? {} : { 'https://api.twilio.com': texts.origin }),
       ...(signIn === null || images === null || speech === null
         ? {}
@@ -177,6 +191,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
             'https://openrouter.ai': model.url,
             'https://api.grok.com': speech.url,
             ...webAPI?.standIns,
+            ...mail?.standIns,
             ...google?.standIns,
           }),
     },
@@ -289,6 +304,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
         model.reset(kind);
         signIn?.update('waiting');
         coding.reset();
+        mail?.reset();
         texts?.messages.splice(0);
       },
       afterStart: async () => {
@@ -331,6 +347,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       texts,
       signIn,
       coding,
+      mail,
       google,
       speech,
       log,

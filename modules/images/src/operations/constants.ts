@@ -50,6 +50,9 @@ export const drawnImage = z.object({
 export const imageFacts = z.object({
   imageID,
 
+  // the ID that the assistant reads for it, which the page shows for a picture with no name
+  shortID: z.string(),
+
   // null for a forgotten one
   fileID: field.file().nullable(),
 
