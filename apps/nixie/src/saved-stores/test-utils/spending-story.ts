@@ -18,7 +18,11 @@ export const SPENDING_STORY: StoryPart = {
 
     await nixie.act('conversation.post', { text: 'And the soil?' });
 
-    nixie.queueAnswers({ text: 'Nine dollars.' });
+    // An answer has a price only when it says what it used.
+    nixie.queueAnswers({
+      text: 'Nine dollars.',
+      usage: { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 100, outputTokens: 20 },
+    });
 
     await nixie.runWorker(CONVERSATION);
   },

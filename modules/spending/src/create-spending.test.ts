@@ -137,16 +137,29 @@ test('it charges the day, the week and the month at once', async () => {
   ]);
 });
 
-test('it lets each paid read through, whatever the tool has cost so far', async () => {
+test('it lets a paid read through, whatever the tool has cost so far', async () => {
   const ctx = await setupTest();
-  const first = await ctx.you.act('orchard.search', { dollars: 90_000 });
-  const second = await ctx.you.act('orchard.search', { dollars: 90_000 });
+
+  await ctx.charge({ key: 'call-1', dollars: 90_000 });
+
+  const result = await ctx.you.act('orchard.search', { dollars: 90_000 });
+
+  expect(result).toStrictEqual({
+    kind: 'done',
+    actionID: expect.any(String),
+    value: null,
+    sources: [{ type: 'spending.charge', id: expect.any(String) }],
+  });
+});
+
+test('it charges a paid read', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('orchard.search', { dollars: 4 });
+
   const read = await ctx.read();
 
-  expect({ kinds: [first.kind, second.kind], day: read.tools[0]?.used.day }).toStrictEqual({
-    kinds: ['done', 'done'],
-    day: 180_000,
-  });
+  expect(read.tools[0]?.used).toStrictEqual({ day: 4, week: 4, month: 4 });
 });
 
 test('it counts a charge of an unknown price apart, in each period it was made in', async () => {

@@ -101,7 +101,7 @@ const priceSchema = z
     error: 'a price needs atMost, over or both',
   })
   .describe(
-    "What the action costs, in dollars. An action with no price doesn't match. A price that nixie doesn't know matches an ask or a deny rule, and never an allow rule.",
+    "What the action costs, in dollars. An action with no price doesn't match. A price that nixie doesn't know matches an ask or a deny rule, and never an allow rule. Inside except, it matches in an allow rule alone.",
   );
 
 const impactSchema = z

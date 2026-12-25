@@ -37,15 +37,15 @@ function readSearchDayCount(source: V1Source): number {
 
 const DROPPED = 'dropped, because nixie shows costs and caps none: set a cap at the provider';
 
-// v1 kept the limit in its settings file, which the import doesn't read, so its count of a day stands
-// for it.
+// The report always names the limit on searches: v1 kept it in its settings file, which the import
+// doesn't read, and held to 200 a day when the file named none.
 function buildReport(budgetIDs: readonly string[], searchDays: number): ConversionReport {
   return {
     applied: [],
     pending: [],
     unrepresentable: [
       ...budgetIDs.map((budgetID) => ({ what: `budgets.${budgetID}`, detail: DROPPED })),
-      ...(searchDays === 0 ? [] : [{ what: 'search.daily_call_cap', detail: DROPPED }]),
+      { what: 'search.daily_call_cap', detail: DROPPED },
     ],
     accounted: {
       [BUDGETS]: {

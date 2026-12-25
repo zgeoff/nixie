@@ -51,6 +51,7 @@ test('it sets nothing, and names each v1 budget that it dropped with the reason'
       unrepresentable: [
         { what: 'budgets.all-models', detail },
         { what: 'budgets.search-day', detail },
+        { what: 'search.daily_call_cap', detail },
       ],
       accounted: {
         budgets_in_force: {
@@ -72,7 +73,7 @@ test('it sets nothing, and names each v1 budget that it dropped with the reason'
   });
 });
 
-test('it names the limit on searches in a day that it dropped, once v1 counted one', async () => {
+test('it names the limit on searches in a day that it dropped, and accounts for the days v1 counted', async () => {
   const ctx = setupTest([], ['2026-11-02', '2026-11-03']);
 
   const report = await ctx.convert();

@@ -2148,7 +2148,12 @@ test('it lets a payment with an unknown price through under a rule that allows e
   const page = await ctx.addPage('5.00', 'XTS');
   const result = await ctx.assistant.act('wallet.pay', { page, card });
 
-  expect(result.kind).toBe('sending');
+  expect(result).toStrictEqual({
+    kind: 'sending',
+    actionID: expect.any(String),
+    sendID: expect.any(String),
+    sources: [],
+  });
 });
 
 test('it asks about a payment with an unknown price under a rule that asks above 50 dollars', async () => {
@@ -2173,11 +2178,15 @@ test('it asks about a payment with an unknown price under a rule that asks above
   const page = await ctx.addPage('5.00', 'XTS');
   const result = await ctx.assistant.act('wallet.pay', { page, card });
 
-  expect(result).toMatchObject({
+  expect(result).toStrictEqual({
     kind: 'asked',
+    actionID: expect.any(String),
+    questionID: expect.any(String),
+    shortID: expect.any(String),
     reason: {
       text: 'the rule big payments asks before wallet.pay',
-      detail: { held: { by: 'ask-rule', rule: 'big payments' } },
+      credits: [{ item: { type: 'rules.rule', id: expect.any(String) }, version: 1 }],
+      detail: { answerTakes: 'none', held: { by: 'ask-rule', rule: 'big payments' } },
     },
   });
 });
