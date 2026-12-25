@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { buildTrimmedMessage } from './build-trimmed-message.ts';
-import type { MarkedText } from './types.ts';
+import type { SpanState } from './types.ts';
 
-test.each<[string, MarkedText, MarkedText]>([
+test.each<[string, SpanState, SpanState]>([
   [
     'typed text with blank lines and spaces around it',
     { spans: [{ end: 12, source: 'typed', start: 0 }], text: '\n\n  hello  \n' },

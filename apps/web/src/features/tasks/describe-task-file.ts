@@ -1,18 +1,13 @@
 import type { FileOrigin, ListedFile, ReadAct } from '../../system/modules/types.ts';
-import { nameTaskSubject } from './name-task-subject.ts';
+import { describeTaskThread } from './describe-task-thread.ts';
 
 // The task whose thread the file is in. null for a file of any other thread.
 export async function describeTaskFile(
   file: ListedFile,
   read: ReadAct,
 ): Promise<FileOrigin | null> {
-  const [area, taskID] = file.threadID?.split('/') ?? [];
+  const thread =
+    file.threadID === null ? null : await describeTaskThread({ threadID: file.threadID }, read);
 
-  if (area !== 'tasks' || taskID === undefined) {
-    return null;
-  }
-
-  const name = await nameTaskSubject({ type: 'tasks.task', id: taskID }, read);
-
-  return { label: `From ${name}`, to: '/tasks' };
+  return thread === null ? null : { label: `From ${thread.label}`, to: thread.to };
 }

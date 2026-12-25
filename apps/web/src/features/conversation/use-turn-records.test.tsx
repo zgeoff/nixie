@@ -1,0 +1,98 @@
+import { expect, test } from 'bun:test';
+import { waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { LiveProvider } from '../../system/live/live-provider.tsx';
+import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
+import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
+import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { render } from '../../system/test-utils/render.tsx';
+import { pickField } from '../../system/utils/pick-field.ts';
+import { buildMockTranscriptRecord } from './test-utils/build-mock-transcript-record.ts';
+import { useTurnRecords } from './use-turn-records.ts';
+
+interface RecordsProps {
+  readonly pageStarts: readonly number[];
+}
+
+function setupTest() {
+  const streams = buildLiveStreams();
+  const stub = buildStubNixie({});
+
+  // the newest 200 records are of this second, and the context was rebuilt long before them
+  const rebuilt = buildMockTranscriptRecord({ eventID: 'rebuilt', kind: 'renewed', atMs: 1000 });
+
+  const later = Array.from({ length: 200 }, (_, index) =>
+    buildMockTranscriptRecord({ eventID: `later-${index}`, atMs: 9000 + index }),
+  );
+
+  stub.updateValueByInput('agent.transcript', (input) =>
+    [rebuilt, ...later].slice(-Number(pickField(input, 'limit'))),
+  );
+
+  const Records = (props: RecordsProps): ReactNode => {
+    const view = useTurnRecords(false, props.pageStarts);
+    const hasRebuilt = view.records.some((record) => record.eventID === rebuilt.eventID);
+
+    return <p>{hasRebuilt ? 'rebuilt' : 'none'}</p>;
+  };
+
+  return {
+    streams,
+    collectLimits: () =>
+      stub.calls
+        .filter((call) => call.operation === 'agent.transcript')
+        .map((call) => pickField(call.input, 'limit')),
+    render: (pageStarts: readonly number[]) =>
+      render(
+        <LiveProvider onRefused={() => {}}>
+          <Records pageStarts={pageStarts} />
+        </LiveProvider>,
+        {
+          nixie: {
+            ...stub.nixie,
+            client: { ...stub.nixie.client, follow: streams.clientFollow },
+          },
+        },
+      ),
+  };
+}
+
+test('it reads back to the oldest message shown, so a rebuilt context shows however far back it was', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.render([500, 9100]);
+
+  const line = await rendered.findByText('rebuilt');
+
+  expect(line).toBeVisible();
+  expect(ctx.collectLimits()).toStrictEqual([200, 400]);
+});
+
+test('it reads once when the newest records reach past the oldest message shown', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.render([9100]);
+
+  await waitFor(() => {
+    expect(ctx.collectLimits()).toStrictEqual([200]);
+  });
+
+  expect(rendered.getByText('none')).toBeVisible();
+});
+
+test('it reads the records again after a forget, which may take the words of a summary', async () => {
+  const ctx = setupTest();
+
+  ctx.render([9100]);
+
+  await waitFor(() => {
+    expect([ctx.streams.countOpen(), ctx.collectLimits()]).toStrictEqual([1, [200]]);
+  });
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'events.erased' }),
+  });
+
+  await waitFor(() => {
+    expect(ctx.collectLimits()).toStrictEqual([200, 200]);
+  });
+});

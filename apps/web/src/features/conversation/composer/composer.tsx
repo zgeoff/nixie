@@ -4,12 +4,12 @@ import { css } from '../../../styled-system/css';
 import { useConversationCatchingUp } from '../use-conversation-catching-up.ts';
 import { AttachedFiles } from './attached-files.tsx';
 import { buildSpanState } from './build-span-state.ts';
-import { EMPTY_DRAFT } from './constants.ts';
+import { EMPTY_DRAFT, PICTURE_LIMITS, RECORDING_LIMITS } from './constants.ts';
 import { FilePickers } from './file-pickers.tsx';
 import { readAttachedFiles } from './read-attached-files.ts';
 import { readPicture as readInBrowser } from './read-picture.ts';
 import { toComposedMessage } from './to-composed-message.ts';
-import type { ComposedMessage, Draft } from './types.ts';
+import type { AttachedFile, ComposedMessage, Draft } from './types.ts';
 import { usePendingInput } from './use-pending-input.ts';
 
 export interface ComposerProps {
@@ -20,8 +20,8 @@ export interface ComposerProps {
   // whether anything can listen to a recording, which offers a picker for one
   readonly canListen: boolean;
 
-  // set while a turn runs, which the owner may stop
-  readonly onStop?: (() => void) | undefined;
+  // set while a turn runs, which you may interrupt
+  readonly onInterrupt?: (() => void) | undefined;
 
   // opens a picture as this browser can, when left out
   readonly readPicture?: (file: File) => Promise<File>;
@@ -74,7 +74,10 @@ export function Composer(props: ComposerProps): ReactNode {
     setOpening((count) => count - 1);
     setNotices(read.notices);
 
-    props.onDraftChange((draft) => ({ ...draft, files: [...draft.files, ...read.files] }));
+    props.onDraftChange((draft) => ({
+      ...draft,
+      files: buildAttachedFiles(draft.files, read.files),
+    }));
   };
 
   const startAttach = (picked: readonly File[]): void => {
@@ -99,9 +102,7 @@ export function Composer(props: ComposerProps): ReactNode {
         }
 
         props.onSend(message);
-
-        // the browser's undo reaches back past a send
-        props.onDraftChange((draft) => ({ ...EMPTY_DRAFT, hadOthersWords: draft.hadOthersWords }));
+        props.onDraftChange(() => EMPTY_DRAFT);
 
         setNotices([]);
       }}
@@ -145,9 +146,14 @@ export function Composer(props: ComposerProps): ReactNode {
           rows={3}
           value={props.draft.text}
         />
-        {props.onStop === undefined ? null : (
-          <button className={button} disabled={isCatchingUp} onClick={props.onStop} type="button">
-            Stop
+        {props.onInterrupt === undefined ? null : (
+          <button
+            className={button}
+            disabled={isCatchingUp}
+            onClick={props.onInterrupt}
+            type="button"
+          >
+            Interrupt
           </button>
         )}
         <button className={button} disabled={isOpening} type="submit">
@@ -156,6 +162,20 @@ export function Composer(props: ComposerProps): ReactNode {
       </div>
       <FilePickers canListen={props.canListen} onPick={startAttach} />
     </form>
+  );
+}
+
+const fileLimits = { picture: PICTURE_LIMITS.count, recording: RECORDING_LIMITS.count } as const;
+
+// The files with each new one that still has room. Two picks that open at once can fill it together.
+function buildAttachedFiles(
+  attached: Draft['files'],
+  opened: readonly AttachedFile[],
+): Draft['files'] {
+  return [...attached, ...opened].filter(
+    (file, index, files) =>
+      files.slice(0, index).filter((earlier) => earlier.kind === file.kind).length <
+      fileLimits[file.kind],
   );
 }
 

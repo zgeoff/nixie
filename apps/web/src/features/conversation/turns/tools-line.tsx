@@ -9,9 +9,6 @@ import type { TurnEntry } from './types.ts';
 
 export interface ToolsLineProps {
   readonly entry: Extract<TurnEntry, { kind: 'tools' }>;
-
-  // the actions whose queued sends you stopped
-  readonly stoppedActionIDs: ReadonlySet<string>;
 }
 
 const list = css({ display: 'flex', flexDirection: 'column', gap: '1', paddingInlineStart: '4' });
@@ -47,11 +44,7 @@ export function ToolsLine(props: ToolsLineProps): ReactNode {
           {entry.tools.length === 0 ? null : (
             <ul aria-label="Tools" className={list}>
               {entry.tools.map((tool, index) => (
-                <ToolItem
-                  isStopped={props.stoppedActionIDs.has(tool.actionID ?? '')}
-                  key={index}
-                  tool={tool}
-                />
+                <ToolItem key={index} tool={tool} />
               ))}
             </ul>
           )}

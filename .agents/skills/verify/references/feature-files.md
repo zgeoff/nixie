@@ -15,7 +15,7 @@ user opens an image there, and downloads any other file. The Files page lists th
 ## How a user reaches it
 
 - Ask in the conversation for a file, such as a table or a chart. It comes in a message of its own,
-  above the reply.
+  under the reply.
 - Open the "Files" page, at `/files`. Press "Open" on a file to see an image, or a button that
   downloads any other file. Press "Forget", then "Forget for good", to forget it.
 

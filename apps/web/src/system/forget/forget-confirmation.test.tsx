@@ -68,16 +68,17 @@ test('it says what goes and what stays before you can forget, then runs one acti
   });
 });
 
-test('it says which feature it could not check, and still offers the forget', async () => {
+test('it keeps the forget off when a feature could not say what goes', async () => {
   const ctx = setupTest([
     { name: 'seeds', describeForget: () => Promise.reject(new Error('the shed is locked')) },
   ]);
 
   const rendered = ctx.open();
 
-  await rendered.findByText(/nixie couldn't check seeds/u);
+  const alert = await rendered.findByRole('alert');
 
-  expect(rendered.getByRole('button', { name: 'Forget for good' })).toBeEnabled();
+  expect(alert).toHaveTextContent('The forget could not read what it removes.');
+  expect(rendered.getByRole('button', { name: 'Forget for good' })).toBeDisabled();
 });
 
 test('it asks each module again when you open it again', async () => {

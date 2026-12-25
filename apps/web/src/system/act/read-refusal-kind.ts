@@ -1,7 +1,7 @@
-import { ActionFailureError } from '../../system/act/action-failure-error.ts';
-import { pickField } from '../../system/utils/pick-field.ts';
+import { pickField } from '../utils/pick-field.ts';
+import { ActionFailureError } from './action-failure-error.ts';
 
-// The kind that a skills operation refused with, such as not-found; null for any other failure.
+// The kind that an operation refused with, such as not-found; null for any other failure.
 export function readRefusalKind(error: unknown): string | null {
   if (!(error instanceof ActionFailureError) || error.result.kind !== 'refused') {
     return null;

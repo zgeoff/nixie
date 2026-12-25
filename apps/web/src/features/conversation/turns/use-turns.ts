@@ -3,9 +3,9 @@ import { useEffect, useRef } from 'react';
 import { buildOperationKey } from '../../../system/act/build-operation-query.ts';
 import { readAgain } from '../../../system/act/read-again.ts';
 import type { ActionRecord } from '../../../system/activity/types.ts';
+import { ERASED_EVENT_KIND } from '../../../system/live/constants.ts';
 import { useLiveFeed } from '../../../system/live/use-live-feed.ts';
 import { useNixieClient } from '../../../system/utils/use-nixie-client.ts';
-import { erasedEventKind } from '../constants.ts';
 import { isTurnEvent } from './is-turn-event.ts';
 import { pickActionRange } from './pick-action-range.ts';
 import { readThreadActions } from './read-thread-actions.ts';
@@ -73,7 +73,7 @@ export function useTurns(windows: readonly TurnWindow[], isReady: boolean): Turn
       }),
       feed.addReader({
         operation: 'kernel.activity',
-        shouldRead: (event) => event.eventKind === erasedEventKind,
+        shouldRead: (event) => event.eventKind === ERASED_EVENT_KIND,
         read: () => readAgain(queryClient, earlierActionsKey),
       }),
     ];

@@ -9,7 +9,7 @@ export interface ModuleShownItems {
 // item reads as <namespace>:<id>@<version>.
 export function collectShownItems(
   shownItems: readonly string[],
-  modules: readonly Pick<WebModule, 'shownItems'>[],
+  modules: readonly Pick<WebModule<string>, 'shownItems'>[],
 ): readonly ModuleShownItems[] {
   return modules.flatMap((module) => {
     const view = module.shownItems;

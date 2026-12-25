@@ -315,7 +315,7 @@ test('it stops showing nixie working on a message once nixie took it, when the s
   });
 });
 
-test('it shows Stop after a reconnect only while the stream tells of a turn', async () => {
+test('it shows Interrupt after a reconnect only while the stream tells of a turn', async () => {
   const streams = buildLiveStreams();
   const timer = buildStubTimer();
 
@@ -353,7 +353,7 @@ test('it shows Stop after a reconnect only while the stream tells of a turn', as
   streams.opened[0]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
   streams.opened[0]?.push(started);
 
-  await rendered.findByRole('button', { name: 'Stop' });
+  await rendered.findByRole('button', { name: 'Interrupt' });
 
   streams.opened[0]?.fail(new Error('nixie was killed'));
 
@@ -368,12 +368,12 @@ test('it shows Stop after a reconnect only while the stream tells of a turn', as
   streams.opened[1]?.push({ kind: 'opened', headSeq: 9, feedID: 'feed-1' });
 
   await waitFor(() => {
-    expect(rendered.queryByRole('button', { name: 'Stop' })).toBeNull();
+    expect(rendered.queryByRole('button', { name: 'Interrupt' })).toBeNull();
   });
 
   streams.opened[1]?.push(started);
 
-  await expect(rendered.findByRole('button', { name: 'Stop' })).resolves.toBeInTheDocument();
+  await expect(rendered.findByRole('button', { name: 'Interrupt' })).resolves.toBeInTheDocument();
 });
 
 test('it stops showing nixie working on a message whose turn ended with no reply while the stream was away', async () => {
@@ -418,7 +418,7 @@ test('it stops showing nixie working on a message whose turn ended with no reply
     preview: { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' },
   });
 
-  await rendered.findByRole('button', { name: 'Stop' });
+  await rendered.findByRole('button', { name: 'Interrupt' });
   await rendered.findByRole('progressbar', { name: 'nixie is working' });
 
   streams.opened[0]?.fail(new Error('the network went away'));
@@ -432,13 +432,13 @@ test('it stops showing nixie working on a message whose turn ended with no reply
   streams.opened[1]?.push({ kind: 'opened', headSeq: 9, feedID: 'feed-1' });
 
   await waitFor(() => {
-    expect(rendered.queryByRole('button', { name: 'Stop' })).toBeNull();
+    expect(rendered.queryByRole('button', { name: 'Interrupt' })).toBeNull();
   });
 
   expect(rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
 });
 
-test('it shows Stop on a page that opens after the stream told of the turn', async () => {
+test('it shows Interrupt on a page that opens after the stream told of the turn', async () => {
   const streams = buildLiveStreams();
   const page = Promise.withResolvers<{ default: typeof Conversation }>();
   const Page = lazy(() => page.promise);
@@ -485,7 +485,7 @@ test('it shows Stop on a page that opens after the stream told of the turn', asy
 
   page.resolve({ default: Conversation });
 
-  await expect(rendered.findByRole('button', { name: 'Stop' })).resolves.toBeInTheDocument();
+  await expect(rendered.findByRole('button', { name: 'Interrupt' })).resolves.toBeInTheDocument();
 });
 
 test('it keeps its buttons off from a hide until it has read the new and the forgotten messages, trying again when a read fails', async () => {
@@ -522,7 +522,7 @@ test('it keeps its buttons off from a hide until it has read the new and the for
     },
   );
 
-  const buttons = ['Start fresh', 'Forget', 'Retry', 'Stop'];
+  const buttons = ['Start fresh', 'Forget', 'Retry', 'Interrupt'];
 
   const readOff = () =>
     buttons.filter(
@@ -537,7 +537,7 @@ test('it keeps its buttons off from a hide until it has read the new and the for
     preview: { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-2' },
   });
 
-  await rendered.findByRole('button', { name: 'Stop' });
+  await rendered.findByRole('button', { name: 'Interrupt' });
 
   act(page.hide);
 
@@ -553,7 +553,7 @@ test('it keeps its buttons off from a hide until it has read the new and the for
   streams.opened[1]?.push({ kind: 'opened', headSeq: 9, feedID: 'feed-1' });
 
   await waitFor(() => {
-    expect(rendered.queryByRole('button', { name: 'Stop' })).toBeNull();
+    expect(rendered.queryByRole('button', { name: 'Interrupt' })).toBeNull();
   });
 
   failing.reject(new TypeError('Failed to fetch'));
@@ -581,7 +581,7 @@ test('it keeps its buttons off from a hide until it has read the new and the for
   });
 
   expect({ offAtOnce, offAfterFailure }).toStrictEqual({
-    offAtOnce: ['Start fresh', 'Forget', 'Retry', 'Stop'],
+    offAtOnce: ['Start fresh', 'Forget', 'Retry', 'Interrupt'],
     offAfterFailure: ['Start fresh', 'Forget', 'Retry'],
   });
 
@@ -952,7 +952,7 @@ test('it keeps its buttons off while the read of what another tab forgot fails, 
   }).toStrictEqual({ isOffAfterFailure: true, words: null });
 });
 
-test('it offers Start fresh and no Stop once it reads that a turn ended while the page was hidden, with live updates blocked', async () => {
+test('it offers Start fresh and no Interrupt once it reads that a turn ended while the page was hidden, with live updates blocked', async () => {
   const page = buildStubPage();
   const streams = buildLiveStreams();
   const timer = buildStubTimer();
@@ -990,7 +990,7 @@ test('it offers Start fresh and no Stop once it reads that a turn ended while th
     preview: { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' },
   });
 
-  await rendered.findByRole('button', { name: 'Stop' });
+  await rendered.findByRole('button', { name: 'Interrupt' });
 
   act(page.hide);
 
@@ -1007,7 +1007,7 @@ test('it offers Start fresh and no Stop once it reads that a turn ended while th
     expect(rendered.getByRole('button', { name: 'Start fresh' })).toBeEnabled();
   });
 
-  expect(rendered.queryByRole('button', { name: 'Stop' })).toBeNull();
+  expect(rendered.queryByRole('button', { name: 'Interrupt' })).toBeNull();
 });
 
 test('it sends a message again under the client action ID it went out with first', async () => {
@@ -1100,7 +1100,7 @@ test('it shows a message that nixie posted before its answer was lost, and waits
   expect(rendered.queryByRole('progressbar', { name: 'nixie is working' })).toBeNull();
 });
 
-test('it stops a later turn under a new ID after a stop that got no answer', async () => {
+test('it interrupts a later turn under a new ID after an interrupt that got no answer', async () => {
   const user = userEvent.setup();
   const streams = buildLiveStreams();
 
@@ -1111,7 +1111,7 @@ test('it stops a later turn under a new ID after a stop that got no answer', asy
       'kernel.actors': [],
       'kernel.questions': [],
     },
-    { 'conversation.stop': { kind: 'stopped', hasBegun: false } },
+    { 'agent.interrupt': { kind: 'stopped', hasBegun: false } },
   );
 
   const rendered = render(
@@ -1137,10 +1137,10 @@ test('it stops a later turn under a new ID after a stop that got no answer', asy
     preview: { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-1' },
   });
 
-  const first = await rendered.findByRole('button', { name: 'Stop' });
+  const first = await rendered.findByRole('button', { name: 'Interrupt' });
 
   await user.click(first);
-  await rendered.findByText(/^The stop did not go through\./u);
+  await rendered.findByText(/^The interrupt did not finish\./u);
 
   streams.opened[0]?.push({
     kind: 'preview',
@@ -1153,7 +1153,7 @@ test('it stops a later turn under a new ID after a stop that got no answer', asy
   });
 
   await waitFor(() => {
-    expect(rendered.queryByRole('button', { name: 'Stop' })).toBeNull();
+    expect(rendered.queryByRole('button', { name: 'Interrupt' })).toBeNull();
   });
 
   streams.opened[0]?.push({
@@ -1161,13 +1161,13 @@ test('it stops a later turn under a new ID after a stop that got no answer', asy
     preview: { kind: 'turn-started', threadID: 'conversation', turnID: 'turn-2' },
   });
 
-  const second = await rendered.findByRole('button', { name: 'Stop' });
+  const second = await rendered.findByRole('button', { name: 'Interrupt' });
 
   await user.click(second);
 
   await waitFor(() => {
     const ids = stub.calls
-      .filter((call) => call.operation === 'conversation.stop')
+      .filter((call) => call.operation === 'agent.interrupt')
       .map((call) => call.clientActionID);
 
     expect({ presses: ids.length, names: new Set(ids).size }).toStrictEqual({

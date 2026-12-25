@@ -7,9 +7,6 @@ import type { PlacedTool } from './types.ts';
 
 export interface ToolItemProps {
   readonly tool: PlacedTool;
-
-  // you pressed Stop while the tool had something queued
-  readonly isStopped: boolean;
 }
 
 const opener = css({
@@ -25,7 +22,7 @@ const opener = css({
 export function ToolItem(props: ToolItemProps): ReactNode {
   const [isOpen, setOpen] = useState(false);
   const actionID = props.tool.actionID;
-  const words = formatToolOutcome(props.tool, props.isStopped);
+  const words = formatToolOutcome(props.tool);
 
   if (actionID === null) {
     return <li>{words}</li>;

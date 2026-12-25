@@ -32,8 +32,8 @@ export interface ForgetConfirmationProps {
   readonly onForgotten: (mayLeaveQuotes: boolean) => void;
 }
 
-// Says what a forget takes and leaves, then forgets on a second press. The button waits for the
-// answers, so you read them first, and a module that can't answer never keeps it off.
+// Says what a forget takes and leaves, then forgets on a second press. The button waits until
+// each module answered, so you read every answer first.
 export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
   const plan = useForgetPlan(props.subject).data;
   const press = usePress(plan?.call.operation ?? 'kernel.forget', props.subject.id);
@@ -57,7 +57,9 @@ export function ForgetConfirmation(props: ForgetConfirmationProps): ReactNode {
       </span>
       <ForgetLines plan={plan} />
       <button
-        disabled={plan === undefined || isCatchingUp || forget.isPending}
+        disabled={
+          plan === undefined || plan.unchecked.length > 0 || isCatchingUp || forget.isPending
+        }
         onClick={() => {
           if (plan !== undefined) {
             forget.mutate(plan.call);

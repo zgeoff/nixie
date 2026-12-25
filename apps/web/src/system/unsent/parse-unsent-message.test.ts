@@ -58,9 +58,15 @@ test('it reads a copy with only the fields every message needs', () => {
 });
 
 test.each([
-  ['a span that it cannot read', [{ start: 0, end: 5, source: 'copied' }]],
+  [
+    'a span that it cannot read beside one that it can',
+    [
+      { start: 0, end: 5, source: 'pasted' },
+      { start: 6, end: 9, source: 'copied' },
+    ],
+  ],
   ['no list of spans', 'all'],
-])('it counts the whole text as pasted when a copy holds %s', (_case, pasted) => {
+])('it counts all of the text as typed when a copy holds %s', (_case, pasted) => {
   const text = JSON.stringify({
     clientActionID: 'press-1',
     operation: 'conversation.post',
@@ -70,7 +76,7 @@ test.each([
     writtenAtMs: 1_800_000_000_000,
   });
 
-  expect(parseUnsentMessage(text)?.pasted).toStrictEqual([{ start: 0, end: 16, source: 'pasted' }]);
+  expect(parseUnsentMessage(text)?.pasted).toStrictEqual([]);
 });
 
 test.each(['', 'not JSON', '[]'])('it reads no message from %j', (text) => {

@@ -87,6 +87,40 @@ test('it shows a tool between the words around it on a page that opens after the
   ]);
 });
 
+test('it shows a file that a turn sent under the reply, though it came first', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('conversation.read', [
+    buildMockMessage({ messageID: 'msg-1', atMs: ctx.startMs, text: 'Show me the ferns.' }),
+    buildMockMessage({
+      messageID: 'msg-2',
+      atMs: ctx.startMs + 2500,
+      author: { kind: 'actor', actorID: 'actor-assistant' },
+      text: '',
+      files: ['file-1'],
+    }),
+    buildMockMessage({
+      messageID: 'msg-3',
+      atMs: ctx.startMs + 3000,
+      author: { kind: 'actor', actorID: 'actor-assistant' },
+      text: 'They are dry.',
+    }),
+  ]);
+
+  const page = renderConversation(ctx.stub, {
+    modules: [{ name: 'files', FileView: () => <p>fern.png</p> }],
+  });
+
+  await page.rendered.findByText('Test the soil of the ferns · 3.0s');
+
+  expect(ctx.readList(page.rendered.getByRole('list', { name: 'Conversation' }))).toStrictEqual([
+    expect.stringContaining('Show me the ferns.'),
+    'Test the soil of the ferns · 3.0s',
+    expect.stringContaining('They are dry.'),
+    expect.stringContaining('fern.png'),
+  ]);
+});
+
 test('it opens a tool in place to what it was given and what came back', async () => {
   const ctx = setupTest();
   const page = renderConversation(ctx.stub);
@@ -240,7 +274,7 @@ test('it keeps the words of a cut reply on the page, marked as unfinished', asyn
   const cut = await page.rendered.findByRole('listitem', { name: 'unfinished reply' });
 
   expect(cut).toHaveTextContent('nixie · unfinishedAnd the');
-  expect(page.rendered.getByText('You stopped this turn.')).toBeVisible();
+  expect(page.rendered.getByText('You interrupted this turn.')).toBeVisible();
 });
 
 test('it shows what the model was sent only with the switch on, and keeps the switch on this device', async () => {

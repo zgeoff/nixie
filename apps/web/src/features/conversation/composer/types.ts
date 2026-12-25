@@ -10,29 +10,15 @@ export interface Span {
 }
 
 // A text with how each part of it came in.
-export interface MarkedText {
+export interface SpanState {
   readonly text: string;
   readonly spans: readonly Span[];
 }
 
-// The text in the box.
-export interface SpanState extends MarkedText {
-  // Whether pasted or dropped text was ever in the box. An undo can bring it back, also after a send.
-  readonly hadOthersWords: boolean;
-
-  // Set while an input method has a marked part out of the box, which it puts back changed.
-  readonly hasTakenOthersWords?: true;
-}
-
 // What the browser said it is about to do, just before the text changed.
 export interface PendingInput {
-  // restored for an undo or a redo, which brings back typed and pasted text alike
-  readonly source: SpanSource | 'restored';
-
+  readonly source: SpanSource;
   readonly selection: InputSelection;
-
-  // whether an input method or a spelling fix gives back a word that may stand in the box, changed
-  readonly isRewrite: boolean;
 }
 
 export interface InputSelection {

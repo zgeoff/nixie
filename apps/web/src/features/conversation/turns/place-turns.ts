@@ -1,6 +1,7 @@
 import type { ActionRecord } from '../../../system/activity/types.ts';
 import type { Message, TranscriptRecord } from '../types.ts';
 import { formatTurnEnd } from './format-turn-end.ts';
+import { pickSummaryText } from './pick-summary-text.ts';
 import type { PlacedTool, Turn, TurnEntry } from './types.ts';
 
 export interface PlaceTurnsInput {
@@ -11,8 +12,8 @@ export interface PlaceTurnsInput {
   // what nixie recorded of each action the turns' tools began, by its ID
   readonly actions: ReadonlyMap<string, ActionRecord>;
 
-  // The transcript's records. One that renewed the context always shows, and the rest only with the
-  // switch on.
+  // The transcript's records. One that renewed the context always shows, a summary gives its line its
+  // words, and all of them show with the switch on.
   readonly records: readonly TranscriptRecord[];
   readonly showsRecords: boolean;
 
@@ -75,6 +76,7 @@ function placeTurn(turn: Turn, input: PlaceTurnsInput): readonly Placed[] {
               atMs: turn.startedAtMs,
               kind: 'summary' as const,
               compaction: turn.compaction,
+              text: pickSummaryText(input.records, turn.turnID),
             },
           },
         ]),

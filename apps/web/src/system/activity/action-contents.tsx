@@ -6,6 +6,7 @@ import { runRead } from '../act/run-read.ts';
 import { describeRequestError } from '../errors/describe-request-error.ts';
 import { PrivateWordsControl } from '../private-words/private-words-control.tsx';
 import { usePrivateWords } from '../private-words/use-private-words.ts';
+import { ClippedText } from '../text/clipped-text.tsx';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import type { Contents } from './format-action-contents.ts';
 import { formatActionContents } from './format-action-contents.ts';
@@ -85,18 +86,6 @@ interface ContentsSectionProps {
 
 const title = css({ fontWeight: 'semibold' });
 
-const value = css({
-  backgroundColor: 'surface',
-  borderRadius: 'md',
-  fontFamily: 'mono',
-  fontSize: 'xs',
-  maxHeight: '96',
-  overflow: 'auto',
-  overflowWrap: 'anywhere',
-  padding: '2',
-  whiteSpace: 'pre-wrap',
-});
-
 function ContentsSection(props: ContentsSectionProps): ReactNode {
   return (
     <section aria-label={props.title}>
@@ -107,11 +96,7 @@ function ContentsSection(props: ContentsSectionProps): ReactNode {
         props.contents.parts.map((part) => (
           <div key={part.label ?? ''}>
             {part.label === null ? null : <p className={muted}>{part.label}</p>}
-            {part.text === '' ? (
-              <p className={muted}>empty</p>
-            ) : (
-              <pre className={value}>{part.text}</pre>
-            )}
+            {part.text === '' ? <p className={muted}>empty</p> : <ClippedText text={part.text} />}
           </div>
         ))
       )}

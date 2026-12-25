@@ -10,7 +10,7 @@ export interface ForgetLinesProps {
 const block = css({ flexBasis: 'full' });
 const items = css({ listStyleType: 'disc', paddingInlineStart: '5' });
 
-// What else a forget takes and what it leaves, in each module's words, and which module could not say.
+// What else a forget takes and what it leaves, in each module's words, or that a module could not say.
 export function ForgetLines(props: ForgetLinesProps): ReactNode {
   if (props.plan === undefined) {
     return (
@@ -19,8 +19,6 @@ export function ForgetLines(props: ForgetLinesProps): ReactNode {
       </p>
     );
   }
-
-  const unchecked = props.plan.unchecked;
 
   return (
     <>
@@ -36,10 +34,9 @@ export function ForgetLines(props: ForgetLinesProps): ReactNode {
           )}
         </div>
       ))}
-      {unchecked.length === 0 ? null : (
-        <p className={block} role="status">
-          nixie couldn't check {unchecked.join(' or ')} for what else this touches. You can still
-          forget it.
+      {props.plan.unchecked.length === 0 ? null : (
+        <p className={block} role="alert">
+          The forget could not read what it removes. Reload the page to try again.
         </p>
       )}
     </>

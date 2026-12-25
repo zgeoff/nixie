@@ -15,15 +15,15 @@ import type { Message, TurnPreview } from './types.ts';
 export interface ConversationListProps {
   readonly messages: readonly Message[];
 
+  // the files the assistant sent, by the reply they stand under
+  readonly filesAfter: ReadonlyMap<string, readonly Message[]>;
+
   // what nixie changed during the turn that ends at the message
   readonly renderNotesAfter: (messageID: string) => ReactNode;
   readonly actors: Actors;
 
   // the lines of the turns, by the message they stand after, or null for those before them all
   readonly lines: ReadonlyMap<string | null, readonly TurnEntry[]>;
-
-  // the actions whose queued sends you stopped
-  readonly stoppedActionIDs: ReadonlySet<string>;
   readonly turn: TurnPreview | null;
   readonly entries: readonly UnsentEntry[];
   readonly isWorking: boolean;
@@ -81,7 +81,6 @@ export function ConversationList(props: ConversationListProps): ReactNode {
         entry={entry}
         key={entry.key}
         messages={props.messages}
-        stoppedActionIDs={props.stoppedActionIDs}
         youID={props.actors.youID}
       />
     ));
@@ -93,6 +92,14 @@ export function ConversationList(props: ConversationListProps): ReactNode {
         {props.messages.map((message) => (
           <Fragment key={message.messageID}>
             <MessageItem actors={props.actors} message={message} onForgotten={props.onForgotten} />
+            {(props.filesAfter.get(message.messageID) ?? []).map((sentFile) => (
+              <MessageItem
+                actors={props.actors}
+                key={sentFile.messageID}
+                message={sentFile}
+                onForgotten={props.onForgotten}
+              />
+            ))}
             {renderLines(message.messageID)}
             {props.renderNotesAfter(message.messageID)}
           </Fragment>

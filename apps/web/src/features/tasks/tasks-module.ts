@@ -3,6 +3,7 @@ import { createRoute } from '@tanstack/react-router';
 import type { WebModule } from '../../system/modules/types.ts';
 import { buildMessageSend } from '../../system/unsent/build-message-send.ts';
 import { describeTaskFile } from './describe-task-file.ts';
+import { describeTaskThread } from './describe-task-thread.ts';
 import { nameTaskSubject } from './name-task-subject.ts';
 import { TasksPage } from './tasks-page.tsx';
 
@@ -38,5 +39,6 @@ export const tasksModule: WebModule<'tasks'> = {
     })),
   ],
   describeFile: describeTaskFile,
+  describeThread: describeTaskThread,
   subjects: { types: ['tasks.task'], name: nameTaskSubject },
 };

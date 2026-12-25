@@ -10,6 +10,7 @@ import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import { FreshStartLine } from './fresh-start-line.tsx';
 import { MessageForgetControl } from './message-forget-control.tsx';
+import { ThreadMessageItem } from './thread-message-item.tsx';
 import { toMessageAnchor } from './to-message-anchor.ts';
 import type { Message } from './types.ts';
 
@@ -19,11 +20,24 @@ export interface MessageItemProps {
   readonly onForgotten: (messageID: string) => void;
 }
 
+export function MessageItem(props: MessageItemProps): ReactNode {
+  const message = props.message;
+  const threadID = message.author.kind === 'sender' ? message.author.threadID : undefined;
+
+  return threadID === undefined ? (
+    <WholeMessageItem {...props} />
+  ) : (
+    <ThreadMessageItem atMs={message.atMs} messageID={message.messageID} threadID={threadID}>
+      <WholeMessageItem {...props} />
+    </ThreadMessageItem>
+  );
+}
+
 const speaker = css({ display: 'block', fontWeight: 'semibold' });
 const muted = css({ color: 'textMuted' });
 const ownerText = css({ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' });
 
-export function MessageItem(props: MessageItemProps): ReactNode {
+function WholeMessageItem(props: MessageItemProps): ReactNode {
   const message = props.message;
   const modules = useWebModules();
   const isYours = message.author.kind === 'actor' && message.author.actorID === props.actors.youID;

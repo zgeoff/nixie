@@ -11,7 +11,7 @@ import { OutboxProvider } from '../outbox-provider.tsx';
 
 export interface RenderConversationOptions {
   readonly linkedMessageID?: string;
-  readonly modules?: readonly WebModule[];
+  readonly modules?: readonly WebModule<string>[];
 }
 
 // Renders the conversation's page on the stub, with a live stream that has opened.
