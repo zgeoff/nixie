@@ -25,14 +25,8 @@ export function pickTurnsReport(
     (record) => record.kind === 'turn-ended' && record.outcome === 'failed',
   );
 
-  // The turn goes on after a restart or without a summary, so neither counts as a failed try.
-  const failures = sinceAnswer.filter(
-    (record) =>
-      record.kind === 'request-ended' && record.error !== null && !isFailedCompaction(record),
-  );
-
-  if (!hasGivenUp && !errors.includes('auth') && failures.length < failureLimit) {
-    return { isReady: true };
+  if (!hasGivenUp && !errors.includes('auth')) {
+    return pickTryingReport(sinceAnswer, failureLimit);
   }
 
   const lastError = errors.at(-1);
@@ -44,6 +38,26 @@ export function pickTurnsReport(
         ? 'A turn of the conversation failed.'
         : `${formatCount(errors.length)}, ${formatCause(lastError)}.`,
   };
+}
+
+// The report of a turn that still tries again. The turn goes on after a restart or without a summary,
+// so neither counts as a failed try, and a summary shows that the provider answers.
+function pickTryingReport(sinceAnswer: readonly LoopRecord[], failureLimit: number): PartReport {
+  const summarizedAt = sinceAnswer.findLastIndex((record) => record.kind === 'compacted');
+
+  const failures = sinceAnswer
+    .slice(summarizedAt + 1)
+    .flatMap((record) =>
+      record.kind === 'request-ended' && record.error !== null && !isFailedCompaction(record)
+        ? [record.error]
+        : [],
+    );
+
+  const lastFailure = failures.at(-1);
+
+  return lastFailure === undefined || failures.length < failureLimit
+    ? { isReady: true }
+    : { isReady: false, reason: `${formatCount(failures.length)}, ${formatCause(lastFailure)}.` };
 }
 
 function formatCount(count: number): string {

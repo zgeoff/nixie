@@ -3079,13 +3079,14 @@ test('it answers health with each part and its line within seconds of a start', 
 
 test('it starts on a store with a damaged page, and health says so and is unready', async () => {
   const ctx = setupTest();
+  const port = claimFreePorts(1).take();
 
   await ctx.writeInstalledStore();
 
   // A start reads nothing through this index.
   writeDamagedPage(ctx.dataPath, 'notebook_links_to');
 
-  await ctx.startRunning();
+  await ctx.startRunning({ NIXIE_PORT: String(port) });
 
   await waitFor(async () => {
     const printed: string[] = [];
@@ -3110,6 +3111,14 @@ test('it starts on a store with a damaged page, and health says so and is unread
         },
       ]),
     });
+  });
+
+  const ready = await fetch(`http://localhost:${String(port)}/health/ready`);
+  const word = await ready.json();
+
+  expect({ status: ready.status, word }).toStrictEqual({
+    status: 503,
+    word: { status: 'unready' },
   });
 });
 

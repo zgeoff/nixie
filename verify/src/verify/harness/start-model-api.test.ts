@@ -105,13 +105,18 @@ test('it refuses each request as overloaded while it is down, and keeps the repl
   ctx.model.setDown(true);
 
   const refused = await ctx.ask();
+  const refusal = await refused.json();
 
   ctx.model.setDown(false);
 
   const answer = await ctx.ask();
   const text = await answer.text();
 
-  expect(refused.status).toBe(529);
+  expect({ status: refused.status, refusal }).toStrictEqual({
+    status: 529,
+    refusal: { type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } },
+  });
+
   expect(text).toContain('Pick them on Friday.');
 });
 

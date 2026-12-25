@@ -16,6 +16,13 @@ function setupTest() {
       outcome: error === null ? 'interrupted' : 'failed',
       error,
     }),
+    summarized: (): LoopRecord => ({
+      ...base,
+      kind: 'compacted',
+      turnID: 't-1',
+      requestID: 'r-1',
+      zone: null,
+    }),
     ended: (outcome: 'failed' | 'interrupted'): LoopRecord => ({
       ...base,
       kind: 'turn-ended',
@@ -90,6 +97,28 @@ test('it counts no failed summary and no restart towards the limit', () => {
       3,
     ),
   ).toStrictEqual({ isReady: true });
+});
+
+test('it names only the failures it counts, once they reach the limit', () => {
+  const ctx = setupTest();
+  const cut = { ...ctx.failed(null), cutBy: 'restart' } as const;
+  const failed = ctx.failed('overloaded');
+
+  expect(
+    pickTurnsReport([failed, cut, ctx.failed('quota', 'compaction'), failed, failed, cut], 3),
+  ).toStrictEqual({
+    isReady: false,
+    reason: "The conversation's last 3 model requests failed, the last with overloaded.",
+  });
+});
+
+test('it counts from the start again after the model answered with a summary', () => {
+  const ctx = setupTest();
+  const failed = ctx.failed('overloaded');
+
+  expect(pickTurnsReport([failed, failed, ctx.summarized(), failed], 3)).toStrictEqual({
+    isReady: true,
+  });
 });
 
 test('it says that restarts cut the requests of a turn that gave up', () => {
