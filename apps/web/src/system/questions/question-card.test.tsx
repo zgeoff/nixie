@@ -4,6 +4,7 @@ import { userEvent } from '@testing-library/user-event';
 import { waitFor } from '@zgeoff/testing';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import invariant from 'tiny-invariant';
 import { CatchUpContext } from '../live/catch-up-context.ts';
 import { LiveProvider } from '../live/live-provider.tsx';
 import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
@@ -541,6 +542,88 @@ test('it keeps a private line closed until you press, then lets you change it', 
     ],
   });
 });
+
+test.each(['instructions.edit', 'skills.edit'])(
+  'it keeps what you type in each box of a %s card with two passages to that box',
+  async (operation) => {
+    const ctx = setupTest();
+
+    const question = buildMockQuestion({
+      operation,
+      choices: [{ choice: 'approve', label: 'Approve', takesEdits: true }],
+      description: {
+        kind: 'drawn',
+        value: {
+          sentence: 'Replace 2 passages in the text',
+          fields: [
+            { label: 'Find', value: 'rain' },
+            {
+              label: 'Replace it with',
+              value: 'mist',
+              edit: { path: ['changes', 0, 'replace'], kind: 'text' },
+            },
+            { label: 'Find', value: 'sun' },
+            {
+              label: 'Replace it with',
+              value: 'shade',
+              edit: { path: ['changes', 1, 'replace'], kind: 'text' },
+            },
+          ],
+        },
+        version: 'version-1',
+      },
+    });
+
+    const Card = (): ReactNode => {
+      const [outcome, setOutcome] = useState<CardOutcome | null>(null);
+
+      return (
+        <QuestionCard
+          areNamesSettled
+          onSettled={(_question, answer) => {
+            if (answer.kind === 'answered') {
+              setOutcome(answer);
+            }
+          }}
+          outcome={outcome}
+          question={question}
+        />
+      );
+    };
+
+    const rendered = render(<Card />, { nixie: ctx.nixie });
+
+    await ctx.user.click(rendered.getByRole('button', { name: 'Edit' }));
+
+    const [first] = rendered.getAllByRole('textbox', { name: 'Replace it with' });
+
+    invariant(first, 'the card has a box for each passage');
+
+    await ctx.user.type(first, 'y dew');
+
+    const boxes = rendered
+      .getAllByRole('textbox', { name: 'Replace it with' })
+      .map((box) => box.textContent);
+
+    await ctx.user.click(rendered.getByRole('button', { name: 'Approve' }));
+    await rendered.findByText('Approved. nixie ran it.');
+
+    const shown = rendered.getAllByRole('definition').map((line) => line.textContent);
+
+    expect({ boxes, answers: ctx.readAnswers(), shown }).toStrictEqual({
+      boxes: ['misty dew', 'shade'],
+      answers: [
+        {
+          questionID: 'question-1',
+          choice: 'approve',
+          seenDescriptionVersion: 'version-1',
+          edits: [{ path: ['changes', 0, 'replace'], value: 'misty dew' }],
+        },
+      ],
+      shown: ['rain', 'misty dew', 'sun', 'shade'],
+    });
+  },
+);
 
 test('it lets you change a single time in the zone nixie is set to, sends it, and then shows it', async () => {
   const ctx = setupTest();
