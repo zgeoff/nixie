@@ -1,0 +1,30 @@
+import { z } from 'zod';
+
+// Far above what a picture costs, so a price typed without its point is refused.
+const MOST_DOLLARS = 100;
+const MOST_PROFILES = 20;
+
+const dollars = z
+  .number()
+  .positive('a price is above 0')
+  .max(MOST_DOLLARS)
+  .nullable()
+  .describe('What one picture of this size costs, in dollars, such as 0.04, or null when unknown.');
+
+const profileSchema = z.strictObject({
+  provider: z
+    .string()
+    .min(1)
+    .max(64)
+    .describe("The provider's ID, as images.read-settings gives it."),
+  model: z.string().trim().min(1).max(200).describe("The model's name, as the provider spells it."),
+  dollars: z.strictObject({ '1024x1024': dollars, '1536x1024': dollars, '1024x1536': dollars }),
+});
+
+export const defaultProfileField = z.string().trim().min(1).max(64);
+
+export const profilesField = z
+  .record(z.string().trim().min(1).max(64), profileSchema)
+  .refine((profiles) => Object.keys(profiles).length <= MOST_PROFILES, {
+    error: `keep at most ${String(MOST_PROFILES)} profiles`,
+  });

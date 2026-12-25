@@ -49,6 +49,7 @@ import type {
   ModelWait,
   OpenedTranscript,
   SentCopy,
+  TurnState,
   WriteUpdate,
 } from '../types.ts';
 import type { AgentReads } from './create-agent-reads.ts';
@@ -60,7 +61,7 @@ export interface ChosenModel<Profile> extends Pick<
 > {
   readonly profile: Profile;
 
-  // Whether nixie knows what the model costs, so a dollar limit can hold on it.
+  // Whether nixie knows what the model costs.
   readonly isPriced: boolean;
 
   // The most pictures one request takes, and their bytes in all. Left out, the agent's own limits.
@@ -318,7 +319,7 @@ export interface ModelThreads extends OwnThreads {
   // forget still erases it.
   readonly startFresh: (wired: WiredTx, threadID: string) => Promise<void>;
 
-  // Whether the thread's last turn was interrupted, and none has opened since. A message that waits
-  // opens the next one.
-  readonly probeInterrupted: (wired: WiredRead, threadID: string) => Promise<boolean>;
+  // Where the thread's newest turn stands, or null before its first. A message that waits opens the
+  // next one.
+  readonly readTurnState: (wired: WiredRead, threadID: string) => Promise<TurnState | null>;
 }

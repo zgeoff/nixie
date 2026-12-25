@@ -38,7 +38,7 @@ its own titles, except the two named under [Not built yet](#not-built-yet).
 | A deny or an ask on a site also catches its subdomains, and never a lookalike                                               | kept      | `it names a typed domain with its subdomains`, `#isPlaceCovered covers every subdomain with subdomains and never a lookalike`                                                                                                                                                                       |
 | `@known`, `@owner` and `@assistant` stand for places nixie looks up                                                         | kept      | `it lets @known in an ask rule ask for a call to a place you know, past an allow rule`. Built in part: `placeLists` is ready, and nothing fills it                                                                                                                                                  |
 | `@task` stands for the places that a job's definition lists                                                                 | changed   | A rule names the task and the place, so one page shows every grant                                                                                                                                                                                                                                  |
-| Widening a rule, raising a budget and adding a site to a saved password always ask                                          | changed   | `it asks at stage 4 for a spend call with another always-ask effect`. Built in part: widening asks. `alwaysAsk` is empty until a feature has such an effect, such as adding a site to a saved password. nixie has no budget to raise                                                                |
+| Widening a rule, raising a budget and adding a site to a saved password always ask                                          | changed   | `it asks at stage 4 for a spend call with another always-ask effect`. Built in part: widening asks, and no feature adds a site to a saved password yet. nixie has no budget to raise                                                                                                                |
 | Approving one of those takes a tap, and a tap in the last 10 minutes will do                                                | kept      | `tapLevels` can ask for a new one                                                                                                                                                                                                                                                                   |
 | (new)                                                                                                                       | new       | A batch takes only routine cards, so you look at each of the others                                                                                                                                                                                                                                 |
 | Asks again when an approved routine action has since come to always ask                                                     | changed   | Your answer stands against all but a deny                                                                                                                                                                                                                                                           |
@@ -112,9 +112,9 @@ const rules = createRules({
   // …and suggest, news and maxMandateHours, for suggested rules and mandates
 });
 
-// The standard distribution has alwaysAsk: [], neverStanding: [] and
-// leftOutOfOfferedRules: ['tasks.run'], and passes no placeLists and no cardOffers, until the
-// features that they name exist.
+// The standard distribution has alwaysAsk: ['tasks.give-own-note', 'places.propose',
+// 'places.propose-contact'], neverStanding: [] and leftOutOfOfferedRules: ['tasks.run'], until the
+// other features that they name exist.
 
 const plan = {
   features: [rules.feature],
@@ -146,7 +146,7 @@ interface Grant {
   runType: string; // 'tasks.run'
   actorID: string; // whom its runs act as
   runsAgain: boolean; // a subject with one run and no more is offered no rules
-  operations: readonly string[]; // each one it was given by name; none when it was given everything
+  operations: readonly string[]; // each one it was given, all of them when it was given no list
   places: readonly string[]; // what its tools may reach outside nixie, as parseGrantPlaces gives them
   settings: readonly GrantSetting[]; // each limit, skill and account that its card shows
   had: { operations; places } | null; // before a change that gives it more. null: its first card
@@ -271,7 +271,7 @@ allows it from the host. A feature's page owns the starter rules of that feature
 | `allow-undoable-changes`                                                                                      | a change happen inside nixie that you can undo                                                                       |
 | `allow-reminder-cancel`                                                                                       | a reminder be cancelled, or one of its times skipped                                                                 |
 | `allow-sign-in`, `allow-host-codes`, `allow-host-approvals`, `allow-log-export`, `allow-host-passkey-removal` | a device sign in, and the host make a code, read and answer what the rules hold, export the log and remove a passkey |
-| `allow-tasks`                                                                                                 | a task be created, messaged, stopped or ended, and its time skipped or moved                                         |
+| `allow-tasks`                                                                                                 | a task be created, changed, messaged, stopped or ended, and its time skipped or moved                                |
 | `allow-skills`                                                                                                | a skill be written, edited or retired                                                                                |
 | of [mail](../features/mail.md)                                                                                | a mail go to `@known`, `@owner` or `@assistant`                                                                      |
 | of [places](../features/places.md)                                                                            | a place be blocked or removed. Another rule denies `@blocked`                                                        |
@@ -332,8 +332,7 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 - `price.atMost` and `price.over` judge one action. No rule adds amounts up.
 - An unknown price is `price: null`, and never raises a question by itself. A rule that names no
   price is judged without it. An allow rule that names a price doesn't match an unknown one, and an
-  ask or a deny rule that names a price does (NEW: today null asks ahead of every allow, and no rule
-  that names a price matches it).
+  ask or a deny rule that names a price does.
 - The policy reads only the store. It never calls a model or the network.
 - An update of the CEL library gets its own pull request, and `renovate.json` keeps it from merging
   by itself, because a new version can change what a condition answers.
@@ -478,11 +477,7 @@ standing rule. You answer with a tap from two minutes ago, and the policy refuse
 - **The lists of places and the offers on a card.** No feature fills `placeLists` or `cardOffers`,
   so no rule can use `@known`, `@blocked`, `@owner` or `@assistant`, and no card offers "Mark
   known".
-- **The effects that need `alwaysAsk`, `neverStanding` or a tap for a locked secret.** No feature
-  has one yet.
-- **The rest of a task's card.** [Tasks](../features/tasks.md) passes only the task's tools, so its
-  card shows no places, skills or accounts. It passes no earlier grant either, so a change that
-  gives a task more opens no card.
+- **The effects that need `neverStanding` or a tap for a locked secret.** No feature has one yet.
 - Two of v1's tests have no v2 test: a screen click on another host is left to ask, and a card
   offers to mark one place known and offers none for two places.
 

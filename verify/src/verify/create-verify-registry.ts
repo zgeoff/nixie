@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { browser } from '@wringer/browser';
 import { createHostUploader, createWringer, local } from '@wringer/core';
 import type { Wringer } from '@wringer/core';
@@ -137,11 +137,33 @@ export function createVerifyRegistry(env: Env): Wringer {
     .action({
       name: 'script-reply',
       summary:
-        'Queue the scripted model\'s next reply. With --memory it first reads the log and saves that memory, citing the user\'s newest message, with --reminder it first sets that reminder, due in that many minutes or on that schedule, with --edit-reminder it first changes the reminder with that ID, with --skip-reminder it first skips the next time of the repeat with that ID, with --snooze-reminder it first moves the next time of the repeat with that ID to that many minutes from now, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --rule-write it first proposes that lasting rule, with --place-proposal it first proposes those places, with --contact-proposal it first proposes to know that one contact, with --block-place it first blocks that place, which has to be on the list, with --remove-place it first takes the place with that ID off the list, with --task it first creates that task, whose first turn saves the JSON\'s memory when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON\'s send is true, with --web-search it first makes that search, with --web-fetches it then fetches each page of the JSON\'s list, by its url, its linkID or lastPage for the page before, with --skill-read it first reads each of those skills, with --skill-write it first writes that skill, with --skill-edit it first reads that skill and replaces a passage of it, with --skill-retire it first retires the skill with that name, with --backup it first asks for a backup and reads how the backups are, with --notebook it first writes 2 notes, one private, and links them, with --tool-calls it first calls each tool that the JSON\'s calls name, with its input, where {"from":"<tool>","where":{"name":"<name>"},"field":"<field>"} stands for a value that an earlier result holds and $message stands for the ID of the user\'s newest message, with --retire-note it first retires the note with that ID, with --forget-note it first asks to forget the note with that ID, and with --prompt-append it first reads that prompt, and proposes to add the text to the end of its part. With --hold-seconds the reply waits that long, so the turn stays open, and with --working-line the small model answers with that line when nixie asks what the turn is doing',
+        'Queue the scripted model\'s next reply. With --memory it first reads the log and saves that memory, citing the user\'s newest message, with --reminder it first sets that reminder, due in that many minutes or on that schedule, with --edit-reminder it first changes the reminder with that ID, with --skip-reminder it first skips the next time of the repeat with that ID, with --snooze-reminder it first moves the next time of the repeat with that ID to that many minutes from now, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --rule-write it first proposes that lasting rule, with --place-proposal it first proposes those places, with --contact-proposal it first proposes to know that one contact, with --block-place it first blocks that place, which has to be on the list, with --remove-place it first takes the place with that ID off the list, with --task it first creates that task, whose first turn saves the JSON\'s memory when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON\'s send is true, with --draw it first draws the JSON\'s prompt, or imports its file, then edits, names and pins that picture as the JSON\'s edit and pinAs say, with --web-search it first makes that search, with --web-fetches it then fetches each page of the JSON\'s list, by its url, its linkID or lastPage for the page before, with --skill-read it first reads each of those skills, with --skill-write it first writes that skill, with --skill-edit it first reads that skill and replaces a passage of it, with --skill-retire it first retires the skill with that name, with --backup it first asks for a backup and reads how the backups are, with --notebook it first writes 2 notes, one private, and links them, with --tool-calls it first calls each tool that the JSON\'s calls name, with its input, where {"from":"<tool>","where":{"name":"<name>"},"field":"<field>"} stands for a value that an earlier result holds and $message stands for the ID of the user\'s newest message, with --retire-note it first retires the note with that ID, with --forget-note it first asks to forget the note with that ID, and with --prompt-append it first reads that prompt, and proposes to add the text to the end of its part. With --as only the turns of the task with that name take the reply, with --hold-seconds the reply waits that long, so the turn stays open, and with --working-line the small model answers with that line when nixie asks what the turn is doing',
       effect: 'write',
       input: controlRoutes.addReply.input,
       data: controlRoutes.addReply.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.addReply, input),
+    })
+    .action({
+      name: 'send-upload',
+      summary:
+        "Send the conversation a message with --text and the file at --path, as a user's client does, because the web client can't attach a file. Queue a reply first",
+      effect: 'write',
+      input: z.strictObject({ path: z.string().min(1), text: z.string().min(1) }),
+      data: controlRoutes.sendUpload.output,
+      run: async (input, ctx) => {
+        const file = Bun.file(input.path);
+
+        const bytes = await file.bytes();
+
+        const upload = {
+          name: basename(input.path),
+          mediaType: file.type,
+          bytes: bytes.toBase64(),
+          text: input.text,
+        };
+
+        return postControl(ctx.drivers.http, controlRoutes.sendUpload, upload);
+      },
     })
     .action({
       name: 'post-message',

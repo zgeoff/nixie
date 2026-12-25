@@ -32,11 +32,10 @@ const TASKS = 'threads.tasks-1';
 // An ongoing task misses its only time while the user holds it. A new time puts that right, then a
 // message does, and the task tells the conversation something and ends itself.
 async function writeMissed(nixie: StoryNixie): Promise<void> {
-  const shed = { name: 'Keep the shed', brief: 'Keep the shed tidy.', ongoing: true };
+  const shed = { name: 'Keep the shed', brief: 'Keep the shed tidy.', ongoing: true, actions: [] };
 
   const taskID = await writeStoryTask(nixie, {
     ...shed,
-    actions: ['time_now', 'notebook'],
     when: { on: 'time.at', match: { at: STORY_START_MS + HOUR_MS } },
   });
 
@@ -82,6 +81,7 @@ async function writeOnlyTimeMissed(nixie: StoryNixie): Promise<void> {
   const taskID = await writeStoryTask(nixie, {
     name: 'Open the vents',
     brief: 'Open them at noon.',
+    actions: [],
     when: { on: 'time.at', match: { at: STORY_START_MS + 3 * HOUR_MS } },
   });
 
@@ -93,6 +93,7 @@ async function writeLeftWaiting(nixie: StoryNixie): Promise<void> {
   const taskID = await writeStoryTask(nixie, {
     name: 'Mind the frost',
     brief: 'Cover the beans before a frost.',
+    actions: [],
     ongoing: true,
     when: { on: 'time.at', match: { at: STORY_START_MS + 4 * HOUR_MS } },
   });

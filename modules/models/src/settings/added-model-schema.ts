@@ -44,7 +44,7 @@ export const addedModelSchema = z.strictObject({
     .describe('The efforts that the model takes, the usual one first.'),
   prices: prices
     .exactOptional()
-    .describe("What the model costs. With none, a dollar limit can't hold it."),
+    .describe('What the model costs. With none, its cost shows as unknown.'),
   pictures: pictures
     .nullable()
     .exactOptional()

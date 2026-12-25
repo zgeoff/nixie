@@ -7,11 +7,9 @@ import { makeNotePriced } from './make-note-priced.ts';
 import type { NotePorts, NotePricedOptions } from './make-note-priced.ts';
 
 export interface AgentModelOptions extends NotePricedOptions {
-  // The feature whose threads run on the tasks' model, and whether one of them may run only on a model
-  // whose price nixie knows.
+  // The feature whose threads run on the tasks' model.
   readonly tasks: {
     readonly feature: string;
-    readonly needsPrice: (wired: WiredRead, threadID: string) => Promise<boolean>;
 
     // The name of the task model that a thread's task asked for, or null for the usual one. Left out,
     // each task runs on the usual one.
@@ -36,9 +34,6 @@ interface ModelPorts<Profile> extends NotePorts {
   readonly wakesOn: readonly string[];
   readonly onRequestSent: AgentModel<Profile>['onRequestSent'] | null;
 }
-
-const UNPRICED_TEXT =
-  "The task has a dollar limit, and nixie doesn't know what its model costs. Choose a model with a known price to let it go on.";
 
 // All that the agent needs of the models that the user chose: the one each thread runs on, the one for
 // small requests, and who hears how a request ended.
@@ -74,17 +69,7 @@ export function buildAgentModel<Profile>(
           provider: waiting.provider,
           text: waiting.text,
         }))
-        .with({ kind: 'ready' }, async (chosen) => {
-          if (!isTask || chosen.isPriced) {
-            return chosen;
-          }
-
-          const needsPrice = await options.tasks.needsPrice(wired, asked.threadID);
-
-          return needsPrice
-            ? { kind: 'model' as const, provider: chosen.provider, text: UNPRICED_TEXT }
-            : chosen;
-        })
+        .with({ kind: 'ready' }, (chosen) => chosen)
         .exhaustive();
     },
     wakesOn: [...ports.wakesOn, ...options.alsoWakesOn],

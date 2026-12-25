@@ -36,7 +36,7 @@ const startedTaskSchema = z.strictObject({
 
   // a task that stays open after its report, and the only tools it may use
   ongoing: z.boolean().optional(),
-  actions: z.array(z.string().min(1)).min(1).optional(),
+  actions: z.array(z.string().min(1)).optional(),
 });
 
 const effectsSchema = z.array(z.string().min(1)).min(1);
@@ -87,6 +87,15 @@ const sentTextSchema = z.strictObject({ to: z.string(), body: z.string() });
 // The routes of the program that runs nixie for a check, on this machine or in a preview. The verify
 // CLI sends each one a POST. Each side parses the other's JSON against the one schema here.
 const codeFileSchema = z.strictObject({ path: z.string(), file: z.string() });
+
+const drawSteps = {
+  edit: z.string().min(1).optional(),
+  pinAs: z.string().min(1).optional(),
+  profile: z.string().min(1).optional(),
+};
+
+const drawnSchema = z.strictObject({ prompt: z.string().min(1), ...drawSteps });
+const importedSchema = z.strictObject({ file: z.string().min(1), ...drawSteps });
 
 const webFetchSchema = z.strictObject({
   url: z.string().min(1).optional(),
@@ -153,6 +162,9 @@ export const controlRoutes = {
     path: '/control/add-reply',
     input: z.strictObject({
       text: z.string().min(1),
+
+      // the open task whose turn this answers; absent, any turn takes it
+      as: z.string().min(1).optional(),
 
       // how long the reply waits in real time, which keeps its turn open
       holdSeconds: z.int().min(1).max(300).optional(),
@@ -261,6 +273,10 @@ export const controlRoutes = {
         })
         .optional(),
 
+      // a picture the model draws, or brings in from a file, before its reply; it then edits, names and
+      // pins it as asked, with the default profile unless the script names one
+      draw: z.union([drawnSchema, importedSchema]).optional(),
+
       // a search the model makes with the web search tool before its reply
       webSearch: z.strictObject({ query: z.string().min(1) }).optional(),
 
@@ -282,6 +298,18 @@ export const controlRoutes = {
       promptAppend: promptAppendSchema.optional(),
     }),
     output: z.strictObject({ replies: z.int().positive() }),
+  },
+  sendUpload: {
+    path: '/control/send-upload',
+
+    // a file the user sends with a message, as its bytes in base64
+    input: z.strictObject({
+      name: z.string().min(1),
+      mediaType: z.string().min(1),
+      bytes: z.base64(),
+      text: z.string().min(1),
+    }),
+    output: z.strictObject({ file: z.string() }),
   },
   postMessage: {
     path: '/control/post-message',

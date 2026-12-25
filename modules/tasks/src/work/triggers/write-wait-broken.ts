@@ -1,8 +1,9 @@
 import type { WriteTx } from '@heynixie/kernel';
 import type { BrokenWait } from '@heynixie/threads';
-import { CONVERSATION_ID, TASK_SUBJECT_TYPE } from '../../constants.ts';
+import { TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TasksScope } from '../../types.ts';
 import { TASK_KINDS } from '../constants.ts';
+import { pickToldThreadID } from '../state/pick-told-thread-id.ts';
 import { readTaskName } from '../state/read-task-name.ts';
 import { readTask } from '../state/read-task.ts';
 import type { TaskParts } from '../types.ts';
@@ -11,7 +12,7 @@ import { renderWaitBreak } from './render-wait-break.ts';
 // Tells the conversation once for each time a task's wait breaks, and keeps why for the task's page.
 export async function writeWaitBroken(
   tx: WriteTx<TasksScope>,
-  parts: Pick<TaskParts, 'messages'>,
+  parts: Pick<TaskParts, 'messages' | 'options'>,
   broken: BrokenWait,
 ): Promise<void> {
   const task = await readTask(tx, broken.key);
@@ -28,10 +29,11 @@ export async function writeWaitBroken(
     clear: { reason: broken.reason },
   });
 
-  await parts.messages.deliver(tx.wired, CONVERSATION_ID, 'waitBroken', {
+  await parts.messages.deliver(tx.wired, parts.options.threadID, 'waitBroken', {
     key: `wait-broken/${kept.eventID}`,
     value: { name: await readTaskName(tx, task), reason: renderWaitBreak(broken.reason) },
     copies: [subject],
     wake: true,
+    about: pickToldThreadID(task, null),
   });
 }

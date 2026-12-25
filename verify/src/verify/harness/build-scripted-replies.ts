@@ -3,6 +3,7 @@ import type { WaitClock } from '../types.ts';
 import { addToolSearches } from './add-tool-searches.ts';
 import { buildCallReplies } from './build-call-replies.ts';
 import { buildCodeReplies } from './build-code-replies.ts';
+import { buildImageReplies } from './build-image-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
@@ -12,17 +13,17 @@ import { buildReminderReplies } from './build-reminder-replies.ts';
 import { buildSkillReplies } from './build-skill-replies.ts';
 import { buildWebReplies } from './build-web-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
+import { hasText } from './has-text.ts';
 import { isWorkingLineRequest } from './is-working-line-request.ts';
 import type { ScriptedBody, ScriptedReply } from './types.ts';
 
 // The replies one `script-reply` queues. A started task's first turn asks the same model while the
-// conversation's next turn does, so each reply names the thread it answers: only the conversation
-// lists tasks.
+// conversation's next turn does, so each reply names the thread it answers.
 export function buildScriptedReplies(
   reply: z.output<typeof controlRoutes.addReply.input>,
   clock: Pick<WaitClock, 'nowMs'>,
 ): ScriptedReply[] {
-  const forConversation = reply.task === undefined ? {} : { when: isConversationTurn };
+  const forConversation = pickMatch(reply);
   const memory = reply.memory === undefined ? [] : buildMemoryReplies(reply.memory);
 
   const ruleCondition =
@@ -48,6 +49,7 @@ export function buildScriptedReplies(
     reply.toolCalls === undefined ? [] : buildCallReplies(reply.toolCalls, forConversation);
 
   const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
+  const draw = reply.draw === undefined ? [] : buildImageReplies(reply.draw);
   const named = (reply.toolCalls?.calls ?? []).map((call) => call.name);
 
   return addToolSearches(named, [
@@ -62,6 +64,7 @@ export function buildScriptedReplies(
     ...buildSkillReplies(reply),
     ...backup,
     ...codeRun,
+    ...draw,
     ...buildWebReplies(reply),
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
     {
@@ -74,6 +77,20 @@ export function buildScriptedReplies(
       : [{ text: reply.workingLine, when: isWorkingLineRequest }]),
     ...(reply.task === undefined ? [] : buildTaskTurn(reply.task)),
   ]);
+}
+
+// A reply as a task answers that task alone. One that starts a task answers the conversation, and any
+// other answers whoever asks first.
+function pickMatch(
+  reply: z.output<typeof controlRoutes.addReply.input>,
+): Pick<ScriptedReply, 'when'> {
+  const name = reply.as;
+
+  if (name !== undefined) {
+    return { when: (body) => hasText(body.system, `You are "${name}", a task`) };
+  }
+
+  return reply.task === undefined ? {} : { when: isConversationTurn };
 }
 
 type TaskScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['task']>;
@@ -101,7 +118,7 @@ function isTaskTurn(body: ScriptedBody): boolean {
   return !isConversationTurn(body) && !isWorkingLineRequest(body);
 }
 
-// The conversation's turn alone lists tasks.
+// Only the prompt of a task says that it is one. The ask for a working line is no turn.
 export function isConversationTurn(body: ScriptedBody): boolean {
-  return (body.tools ?? []).some((tool) => tool.name === 'tasks_list');
+  return !hasText(body.system, ', a task working for ') && !isWorkingLineRequest(body);
 }

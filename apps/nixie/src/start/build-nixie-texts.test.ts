@@ -35,7 +35,7 @@ async function setupTest() {
     connect: () => Promise.reject(new Error('a socket opened')),
   };
 
-  const scripted = buildScriptedProvider([{ text: 'The gate code is 5521.' }]);
+  const scripted = buildScriptedProvider();
 
   const started = await startTestNixie({
     config: { ...installed, homeZone: 'UTC' },
@@ -72,7 +72,15 @@ async function setupTest() {
 
   return {
     twilio,
+    script: scripted.push,
     modelRequests: scripted.requests,
+    readTask: async (name: string) => {
+      const listed = await nixie.you.act('tasks.list', { include: 'all' });
+
+      invariant(listed.kind === 'done', `the task list ended ${listed.kind}`);
+
+      return listed.value.tasks.find((task) => task.name === name);
+    },
     assistant,
     connect,
     you: nixie.you,
@@ -228,8 +236,83 @@ test('it gives a new wait the matching texts that came in a moment ago', async (
   });
 });
 
+test('it keeps a one-off task open while it waits for a text that its list names, and goes on in the same run', async () => {
+  const ctx = await setupTest();
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'triggers_set',
+          input: { when: { on: 'texts.arrived', match: { body: 'gate code' } } },
+        },
+      ],
+    },
+    { text: 'I wait for the code.' },
+  );
+
+  await ctx.you.act('tasks.create', {
+    name: 'Open the gate',
+    brief: 'Open the gate with the code that comes by text.',
+    actions: ['texts.arrived', 'triggers_set', 'triggers_stop'],
+    report: 'none',
+  });
+
+  const waiting = await waitFor(async () => {
+    const task = await ctx.readTask('Open the gate');
+
+    invariant(task?.state === 'waiting', 'the task waits');
+
+    return task;
+  });
+
+  const [triggerID] = /wai_\w+/u.exec(JSON.stringify(ctx.modelRequests.at(-1)?.messages)) ?? [];
+
+  invariant(triggerID !== undefined, 'the task read the ID of its trigger');
+
+  ctx.script(
+    { toolUses: [{ name: 'triggers_stop', input: { triggerID } }] },
+    { text: 'The gate is open.' },
+  );
+
+  ctx.twilio.deliver({ from: '+15550100001', body: 'Lunch?' });
+  ctx.twilio.deliver({ from: '+15550100001', body: 'The gate code is 5521' });
+
+  await ctx.connect();
+
+  const ended = await waitFor(async () => {
+    const task = await ctx.readTask('Open the gate');
+
+    invariant(task?.state === 'done', 'the task ends');
+
+    return task;
+  });
+
+  const heard = JSON.stringify(ctx.modelRequests.at(-1)?.messages);
+
+  expect({
+    waitsFor: waiting.waitsFor.map((one) => one.kind),
+    reportBefore: waiting.report,
+    reportAfter: ended.report,
+    requests: ctx.modelRequests.length,
+    hasText: heard.includes('The gate code is 5521'),
+    hasOther: heard.includes('Lunch?'),
+    isSameRun: heard.includes('I wait for the code.'),
+  }).toStrictEqual({
+    waitsFor: ['trigger'],
+    reportBefore: null,
+    reportAfter: 'The gate is open.',
+    requests: 4,
+    hasText: true,
+    hasOther: false,
+    isSameRun: true,
+  });
+});
+
 test('it wakes the assistant for a text that it waits for, whose words the model reads as outside text', async () => {
   const ctx = await setupTest();
+
+  ctx.script({ text: 'The gate code is 5521.' });
 
   await ctx.assistant.act('threads.wait', {
     when: { on: 'texts.arrived', match: { body: 'gate code' } },

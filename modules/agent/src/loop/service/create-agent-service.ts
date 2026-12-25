@@ -474,7 +474,7 @@ export function createAgentService<Profile>(options: LoopServiceOptions<Profile>
           }
         },
         startFresh: loop.startFresh,
-        probeInterrupted: loop.probeInterrupted,
+        readTurnState: loop.readTurnState,
       };
 
       interrupts.length = 0;

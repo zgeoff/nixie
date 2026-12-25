@@ -24,6 +24,14 @@ export type WorkerRequest =
     }
   | { readonly id: number; readonly kind: 'close' };
 
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+
+// What holds one connection and answers its requests, in the order they come.
+export interface SqliteWorker {
+  readonly send: (request: DistributiveOmit<WorkerRequest, 'id'>) => Promise<WorkerQueryResult>;
+  readonly stop: () => Promise<void>;
+}
+
 export interface WorkerQueryResult {
   readonly rows: readonly unknown[];
   readonly changes?: number;

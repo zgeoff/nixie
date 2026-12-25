@@ -344,6 +344,10 @@
       "description": "How many days a card for a change of the prompt waits for you before it lapses.",
       "type": ["integer", "null"]
     },
+    "tasks_runners": {
+      "description": "How many tasks work at once, up to 1000. 3 by default.",
+      "type": ["integer", "null"]
+    },
     "outage_notice_minutes": {
       "description": "How many minutes nixie must have been off before it tells the assistant, when something came due meanwhile. 10 by default.",
       "type": ["integer", "null"]

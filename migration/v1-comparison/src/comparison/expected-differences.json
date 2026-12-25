@@ -156,7 +156,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool actions_list",
-          "digest": "15b5d85028da",
+          "digest": "9b0e7259a7f4",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -220,6 +220,127 @@
           "part": "the tool backups_read",
           "digest": "b4410364b486",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
+      "what": "v2 offers the tools of the image library, which v1 kept out of the recording because no provider that draws was set up there",
+      "why": {
+        "kind": "choice",
+        "choice": "The images design offers every tool but images_draw before a provider is connected"
+      },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool images_forget",
+          "digest": "da25b27d8dfc",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool images_import",
+          "digest": "9dcf5e0d440a",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool images_list",
+          "digest": "b3e3e8494873",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool images_name",
+          "digest": "d00f3da5829b",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool images_pin",
+          "digest": "4e8856ce5415",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool images_profiles",
+          "digest": "ff5316aa4a4d",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool images_read",
+          "digest": "fc49cfa0bcf2",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool images_unpin",
+          "digest": "357f12ffc272",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool images_forget",
+          "digest": "da25b27d8dfc",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool images_import",
+          "digest": "9dcf5e0d440a",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool images_list",
+          "digest": "b3e3e8494873",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool images_name",
+          "digest": "d00f3da5829b",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool images_pin",
+          "digest": "4e8856ce5415",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool images_profiles",
+          "digest": "ff5316aa4a4d",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool images_read",
+          "digest": "fc49cfa0bcf2",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool images_unpin",
+          "digest": "357f12ffc272",
+          "steps": [6]
         }
       ]
     },
@@ -894,70 +1015,70 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool places_block",
-          "digest": "37544ec5db11",
+          "digest": "8200340d0e28",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool places_list",
-          "digest": "b13bacde8235",
+          "digest": "41704b1f4732",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool places_propose",
-          "digest": "2c544d3f8679",
+          "digest": "32eea10f6a4e",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool places_propose_contact",
-          "digest": "f45b4492af88",
+          "digest": "c5a998705d6d",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool places_remove",
-          "digest": "f9ce36af6992",
+          "digest": "ce615e312f32",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool places_block",
-          "digest": "37544ec5db11",
+          "digest": "8200340d0e28",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool places_list",
-          "digest": "b13bacde8235",
+          "digest": "41704b1f4732",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool places_propose",
-          "digest": "2c544d3f8679",
+          "digest": "6ef73f903f97",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool places_propose_contact",
-          "digest": "f45b4492af88",
+          "digest": "c5a998705d6d",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool places_remove",
-          "digest": "f9ce36af6992",
+          "digest": "ce615e312f32",
           "steps": [6]
         }
       ]
@@ -1347,13 +1468,6 @@
         {
           "side": "v2",
           "thread": "task",
-          "part": "the tool skills_read",
-          "digest": "3caf2fdc776f",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
           "part": "the tool time_now",
           "digest": "72e0742da061",
           "steps": [6]
@@ -1467,7 +1581,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool actions_list",
-          "digest": "15b5d85028da",
+          "digest": "9b0e7259a7f4",
           "steps": [6]
         },
         {
@@ -1508,8 +1622,15 @@
         {
           "side": "v2",
           "thread": "task",
+          "part": "the tool tasks_list",
+          "digest": "9589036a8e2f",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
           "part": "the tool tasks_message",
-          "digest": "fa8f68d25dcd",
+          "digest": "f3f0a712ff44",
           "steps": [6]
         },
         {
@@ -1536,7 +1657,7 @@
       ]
     },
     {
-      "what": "v2 creates every task with tasks_create, now or on a trigger, one-off or ongoing, where v1 starts, defines and closes one with a tool for each. Its task and time tools have names and words of their own, nixie asks for a task's rules on one card by itself, and v2 has no task_report, because a task's final answer is its report",
+      "what": "v2 creates every task with tasks_create, now or on a trigger, one-off or ongoing, where v1 starts, defines and closes one with a tool for each, and v2 changes one with tasks_change, and reads it and its past runs with tasks_read and tasks_runs. Its task and time tools have names and words of their own, nixie asks for a task's rules on one card by itself, and v2 has no task_report, because a task's final answer is its report",
       "why": {
         "kind": "decision",
         "decision": "One operation, tasks.create, makes every task, one-off or ongoing, with a wait that starts it. tasks.stop is v1's task.close"
@@ -1637,28 +1758,49 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_create",
-          "digest": "4d1d4d32bb9d",
+          "digest": "e8380ca773e8",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_list",
-          "digest": "5cf92166d684",
+          "digest": "f8c4d8471505",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_stop",
-          "digest": "18cbca8c97cd",
+          "digest": "4c48654fa7e3",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool tasks_change",
+          "digest": "51424b9191b2",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool tasks_read",
+          "digest": "c7dacbc0798c",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool tasks_runs",
+          "digest": "98c13129fb22",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_message",
-          "digest": "1182a96509b6",
+          "digest": "4c944dea1787",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -1702,7 +1844,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool triggers_list",
-          "digest": "25bf9b79fc1d",
+          "digest": "a7f0708b209a",
           "steps": [6]
         },
         {
@@ -1869,7 +2011,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "3f761f954b46",
+          "digest": "4164b3a1283c",
           "steps": [6]
         },
         {
@@ -2236,7 +2378,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool proposals_list",
-          "digest": "6e4269c6fd3c",
+          "digest": "51d4aa7628f6",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -2387,14 +2529,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_preview",
-          "digest": "b1238f03370e",
+          "digest": "15573aaa80db",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_preview",
-          "digest": "b1238f03370e",
+          "digest": "15573aaa80db",
           "steps": [6]
         },
         {

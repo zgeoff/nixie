@@ -70,3 +70,17 @@ test.each<[string, string, object]>([
     questions: { kind: 'done', value: [] },
   });
 });
+
+test.each([
+  ['a whole mail domain', '@orchard.example'],
+  ['a site with its subdomains', '*.orchard.example'],
+  ['text it cannot read', 'Robin at the orchard'],
+])('it says that a contact is one place when it refuses %s', async (_title, place) => {
+  const ctx = await startPlacesHost();
+  const proposed = await ctx.assistant.act('places.propose-contact', { place });
+
+  expect(proposed).toMatchObject({
+    kind: 'refused',
+    sentence: `"${place}" doesn't name one address, phone number or site, so it can't be a contact. Write an address alone, with no name around it, and a number with its country, such as +44 7700 900123. For a whole mail domain, or a site with its subdomains, use places_propose.`,
+  });
+});

@@ -6,7 +6,6 @@ import { EVENTS_OWNER } from '@heynixie/events';
 import { seedDamagedClear } from '@heynixie/events/test-utils';
 import { files } from '@heynixie/files';
 import { createOutsideStorage, createShed, encodeTestPicture } from '@heynixie/files/test-utils';
-import { defineFeature, field, toBroughtReach } from '@heynixie/kernel';
 import type { Actor, OperationsOf, Policy, SubjectRef } from '@heynixie/kernel';
 import {
   buildMarket,
@@ -19,9 +18,10 @@ import type { Grant } from '@heynixie/rules';
 import { search } from '@heynixie/search';
 import { buildFakeEncoderSession, buildFakeKeywordIndex } from '@heynixie/search/test-utils';
 import { createTasks } from '@heynixie/tasks';
+import type { NamedModel, TaskAccount } from '@heynixie/tasks';
 import { threads } from '@heynixie/threads';
 import type { PastedSpan, Recent } from '@heynixie/threads';
-import { buildChores, buildYard } from '@heynixie/threads/test-utils';
+import { buildChores, buildPost, buildYard } from '@heynixie/threads/test-utils';
 import { TIME_OPERATIONS, createTime } from '@heynixie/time';
 import { timers } from '@heynixie/timers';
 import { createToolSurface } from '@heynixie/tool-surface';
@@ -29,8 +29,12 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { TOOL_WORDING } from '../../loop/tool-wording.ts';
 import { buildNixieConsent } from '../../start/build-nixie-consent.ts';
-import { RESULTS_KEPT_MS } from '../../start/constants.ts';
+import { RESULTS_KEPT_MS, TASK_SETTING_TOOLS } from '../../start/constants.ts';
 import type { Actors } from '../../start/types.ts';
+import { buildDevices } from './build-devices.ts';
+import { buildScriptedModel } from './build-scripted-model.ts';
+import { COLUMNS, TRIGGERS, WORK } from './constants.ts';
+import { listTestTaskTools } from './list-test-task-tools.ts';
 import { pickLastInput } from './pick-last-input.ts';
 
 const USER: Actor = { id: 'user', label: 'User' };
@@ -51,44 +55,6 @@ const ZONE = 'Europe/London';
 // A Tuesday, when London's clocks read UTC.
 const START_MS = Date.parse('2027-03-02T18:00:00Z');
 
-const WORK = [
-  'files.look',
-  'yard.plant',
-  'shed.order',
-  'shed.paint',
-  'threads.read',
-  'time.now',
-  'conversation.quiet',
-];
-
-const DEFAULT_WAKE_LIMIT = 20;
-
-const TASK_TOOLS = new Set(WORK.filter((name) => name !== 'conversation.quiet'));
-
-const TRIGGERS = ['time.at', 'time.repeats'];
-
-const STEERS_TASKS = [
-  'tasks.create',
-  'tasks.stop',
-  'tasks.list',
-  'tasks.message',
-  'tasks.questions',
-];
-
-const WAITS = ['threads.wait', 'threads.list-waits', 'threads.stop-wait'];
-
-// What the servers that the user opens bring.
-const SERVERS = toBroughtReach('market');
-
-// What each kind of thread may do, as the app's capabilities table says it.
-const COLUMNS = new Map([
-  ['conversation', [...WORK, ...TRIGGERS, ...WAITS, ...STEERS_TASKS]],
-  [
-    'tasks',
-    [...WORK, SERVERS, ...TRIGGERS, ...WAITS, 'tasks.send', 'tasks.end', 'kernel.withdraw'],
-  ],
-]);
-
 export interface AssistantHostOptions {
   // The operations the user is asked about first.
   readonly asks?: readonly string[];
@@ -96,7 +62,7 @@ export interface AssistantHostOptions {
   // The user's own rules decide in place of asks, with the app's own settings of consent.
   readonly isRuled?: boolean;
 
-  // How many wakes in a row threads may give each other.
+  // How many wakes in a row the user lets threads give each other. Left out, the user sets none.
   readonly wakeLimit?: number;
 
   // The operations whose tools the model holds from the start, for a model that loads the rest. Left
@@ -118,7 +84,6 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
   const scripted = buildScriptedProvider();
   const storage = createOutsideStorage().storage;
   const model = { contextWindow: 200_000 };
-  const wakeLimit = options.wakeLimit ?? DEFAULT_WAKE_LIMIT;
 
   // A test holds the pictures that come by post until this resolves.
   const post = { arrives: Promise.resolve() };
@@ -132,8 +97,17 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
   // The user's zone, which a test changes as the user would.
   const zone = { name: ZONE };
 
+  // The models that the user marked for tasks, which a test sets.
+  const taskModels: NamedModel[] = [];
+
+  // The accounts that are on, which a test sets.
+  const accounts: TaskAccount[] = [];
+
   // What each request of a task costs, or null while its model has no price.
   const prices: { dollarsEach: number | null } = { dollarsEach: 0 };
+
+  // The ID that the task created next brings over from an earlier system, or null outside an import.
+  const carried: { taskID: string | null } = { taskID: null };
   let facts: Facts = { outage: null };
   const readZone = () => Promise.resolve(zone.name);
 
@@ -164,7 +138,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     const time = createTime({
       readZone,
       readZoneSource: () => Promise.resolve('settings'),
-    }).feature;
+    });
 
     const shed = createShed({
       at: (moment) => (moment === 'posted' ? post.arrives : Promise.resolve()),
@@ -172,6 +146,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
     const devices = buildDevices();
     const market = buildMarket();
+    const letters = buildPost();
     const chores = buildChores({ workOn: () => 'over' });
 
     const yard = buildYard({
@@ -194,35 +169,28 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     });
 
     const tasks = createTasks({
-      listTools: () => [
-        ...(columns.get('tasks') ?? [])
-          .filter((name) => TASK_TOOLS.has(name))
-          .map((operation) => ({
-            name: operation.replace('.', '_'),
-            operation,
-            broughtBy: null,
-            canRun: true,
-          })),
-        ...(market.features?.() ?? [])
-          .flatMap((stall) => Object.keys(stall.operations))
-          .map((operation) => ({
-            name: operation.replace('.', '_'),
-            operation,
-            broughtBy: market.name,
-            canRun: true,
-          })),
-      ],
+      threadID: 'conversation',
+      toToolName: (operation) => operation.replace('.', '_'),
+      listTriggers: () =>
+        [...TRIGGERS, 'conversation.quiet'].map((name) => ({ name, description: `${name} comes` })),
+      settingTools: TASK_SETTING_TOOLS,
+      listModels: () => Promise.resolve(taskModels),
+      accounts: { types: ['mail.account'], list: () => Promise.resolve(accounts) },
+      readPassed: time.readPassed,
+      readCarriedTaskID: () => carried.taskID,
+      listTools: () => listTestTaskTools(columns.get('tasks') ?? [], market),
       renderSystem: (_wired, task) => Promise.resolve(`You are the task "${task.name}".`),
       time: TIME_OPERATIONS,
       ownerName: 'your human',
       isOwner: (actor) => actor.id === USER.id,
       findPrice: () => Promise.resolve(prices.dollarsEach),
-      hasPrices: () => Promise.resolve(prices.dollarsEach !== null),
-      wakeLimit,
       rules: {
         offer: (wired, task, grant, cause) =>
           rules.offerGrant(wired, task, { ...grant, actorID: ASSISTANT.id }, cause),
         takeBack: rules.takeBackGrant,
+        trim: rules.trimGrant,
+        parsePlaces: rules.parseGrantPlaces,
+        collectWiderPlaces: rules.collectWiderPlaces,
       },
     });
 
@@ -231,7 +199,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       userID: USER.id,
       operationsFor: (kind) => columns.get(kind) ?? WORK,
       isKindNamed: () => true,
-      wakeLimit: { times: wakeLimit, tells: 'conversation' },
+      wakeLimit: { times: (wired) => tasks.readWakeLimit(wired), tells: 'conversation' },
       isRecordSearchable: true,
       giveFiles: filing.give,
     });
@@ -242,19 +210,15 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       files: filing.readThreadFile,
       scrubber: { scrubText: (text) => text, scanText: () => null },
       model: {
-        readModel: () =>
-          Promise.resolve({
-            kind: 'ready',
-            provider: 'orchard',
-            choice: { provider: 'orchard', model: 'orchard-large', effort: 'medium' },
-            isPriced: true,
-            profile: null,
-            model: 'orchard-large',
-            contextWindow: model.contextWindow,
-            canLoadTools: options.startsLoaded !== undefined,
-            reaches: [{ origin: 'https://models.orchard.test' }],
-            send: () => Promise.reject(new Error('the scripted model sends nothing')),
-          }),
+        readModel: async (wired, asked) => {
+          const named =
+            asked.feature === 'tasks' ? await tasks.readTaskModel(wired, asked.threadID) : null;
+
+          // The turn of a task waits while the model that the task names is gone.
+          return named === null || taskModels.some((one) => one.name === named)
+            ? buildScriptedModel({ ...model, canLoadTools: options.startsLoaded !== undefined })
+            : { kind: 'model', provider: 'orchard', text: `${named} is gone.` };
+        },
       },
       startsLoaded: options.startsLoaded ?? 'all',
       surfaces: [createToolSurface()],
@@ -304,12 +268,13 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       chores,
       devices,
       filing,
+      letters,
       outbox: service.outbox,
       rules,
       running,
       features: [
         chat.feature,
-        time,
+        time.feature,
         shed.feature,
         yard,
         devices.feature,
@@ -317,6 +282,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
         tasks.feature,
         rules.feature,
         market,
+        letters.feature,
       ] as const,
       services: [filing, timers.create({ readZone }), searching, service, running] as const,
     };
@@ -345,6 +311,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     policy,
     resultsKeptMs: RESULTS_KEPT_MS,
     outbox: (wired, notice) => parts.outbox(wired, notice),
+    onAnswered: (wired, answered) => parts.rules.recordAnswer(wired, answered),
   });
 
   const clock = testHost.clock;
@@ -380,6 +347,10 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     return result.value;
   };
 
+  if (options.wakeLimit !== undefined) {
+    await act('tasks.set-wake-limit', { times: options.wakeLimit });
+  }
+
   const readQuestions = async () => {
     const reader = testHost.host.capability(USER, ['kernel.questions']);
 
@@ -410,6 +381,9 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     requests: scripted.requests,
     model,
     prices,
+    carried,
+    taskModels,
+    accounts,
     parcels: post,
     fileReads,
     columns,
@@ -418,6 +392,15 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
     act,
     attempt,
     settle: () => waitForQuiet(),
+
+    // Takes in a letter as a source of outside news would, now.
+    takeInLetter: async (box: string, sender: string) => {
+      await testHost.write(parts.letters.feature, (tx) =>
+        parts.letters.takeIn(tx, { box, sender, subject: 'The tiles', takenAtMs: clock.now() }),
+      );
+
+      await waitForQuiet();
+    },
 
     // Every byte of the store, as text.
     readStoredText: () => Buffer.from(testHost.store.readBytes()).toString('latin1'),
@@ -583,23 +566,4 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       await waitForQuiet();
     },
   };
-}
-
-// Declares the session a user's action comes from, whose ID here is the device's name, and sends the
-// conversation words of its own, as a reminder does.
-function buildDevices() {
-  const nudge = threads.messages.type({
-    value: z.object({ atMs: field.time(), about: field.outsideText() }),
-    pickShownAs: () => 'reminder',
-    formatWords: (shown) => `It is ${String(shown.atMs)}. Remember: ${shown.about}`,
-  });
-
-  const kit = defineFeature<object>()({
-    name: 'devices',
-    subjects: { session: { shortIDPrefix: 'ses', forget: 'plain' } },
-    migrations: [],
-    uses: { messages: threads.messages.use({ nudge }) },
-  });
-
-  return { feature: kit.feature({ operations: {} }), messages: kit.uses.messages };
 }

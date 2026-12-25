@@ -7,6 +7,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'agent.ask-ended': 'no feature of the story asks a model a question yet',
   'agent.ask-started': 'no feature of the story asks a model a question yet',
   'agent.cursor': 'only the one-time import writes it, and the story starts from a new install',
+  'agent.limited':
+    'only a request that ends after the run of its task is over writes it, and no part of the story ends a run while a request is under way',
   'code.run-imported':
     'only the one-time import writes it, straight into the log, and no operation or worker of a running nixie does',
   'instructions.prompt-flagged': 'no operation, worker or import of instructions flags a prompt',
@@ -48,6 +50,8 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'secrets.trouble-changed': NO_BROWSER_SIGN_IN,
   'skills.skill-flagged': 'no operation, worker or import of skills flags a skill',
   'spending.rate-read': 'the settings of the story name no second currency, so nixie reads no rate',
+  'tasks.model-taken':
+    'only a run whose model has gone writes it, and the story takes no model away',
   'tasks.tool-gone':
     'a task has to lose a tool it was given. The standard distribution installs no feature whose tools come and go while it runs, so only a release that drops a tool does that, and the story runs one release',
   'threads.action-counted':
