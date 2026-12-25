@@ -13,6 +13,7 @@ import { buildDesktopProcesses } from '../desktop/build-desktop-processes.ts';
 import { buildDiskEntries } from '../desktop/build-disk-entries.ts';
 import { collectDesktopPIDs } from '../desktop/collect-desktop-pids.ts';
 import {
+  CGROUP_ROOT,
   CHROME_ACCOUNT,
   CHROMIUM_LAUNCHER_PATH,
   DISK_FOLDERS,
@@ -29,6 +30,7 @@ import {
   VNC_SOCKET_PATH,
 } from '../desktop/constants.ts';
 import { createTerminalCgroup } from '../desktop/create-terminal-cgroup.ts';
+import { enableMemoryControl } from '../desktop/enable-memory-control.ts';
 import { prepareDisk } from '../desktop/prepare-disk.ts';
 import { prepareFolders } from '../desktop/prepare-folders.ts';
 import { removeProcesses } from '../desktop/remove-processes.ts';
@@ -100,9 +102,10 @@ export async function startGuest(start: GuestStart): Promise<void> {
   // Before the terminal's cgroup, because an earlier guest that still runs starts its terminal again.
   await endEarlierGuests(start.clock);
   await removeDesktop(start.clock);
+  await enableMemoryControl(CGROUP_ROOT);
 
   const cgroup = await createTerminalCgroup(
-    '/sys/fs/cgroup',
+    CGROUP_ROOT,
     TERMINAL_CGROUP_NAME,
     TERMINAL_MEMORY_LIMIT_BYTES,
   );

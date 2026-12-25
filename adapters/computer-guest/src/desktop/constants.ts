@@ -64,6 +64,7 @@ export const TERMINAL_LOG_PATH = `${TERMINAL_LOG_FOLDER}/terminal.log`;
 // the memory that the terminal's processes and every command share, so a heavy command ends itself
 // before it takes Chromium's memory
 export const TERMINAL_MEMORY_LIMIT_BYTES = 512 * 1024 * 1024;
+export const CGROUP_ROOT = '/sys/fs/cgroup';
 export const TERMINAL_CGROUP_NAME = 'nixie-terminal';
 
 // the program that Playwright starts in place of Chromium: it drops to the Chromium account first

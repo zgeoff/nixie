@@ -181,6 +181,32 @@ test.skipIf(COMPUTER_IMAGE === undefined)(
 );
 
 test.skipIf(COMPUTER_IMAGE === undefined)(
+  'it holds the commands to 512 MiB of memory in a container that limits no group yet',
+  async () => {
+    const ctx = await startTestComputer();
+    const before = await ctx.run('cat /sys/fs/cgroup/cgroup.subtree_control');
+
+    const bridge = ctx.openBridge();
+
+    await bridge.greet();
+
+    const heavy = await bridge.ask({
+      kind: 'run',
+      command: 'python3 -c "print(len(b\'x\' * 700_000_000))"',
+      timeLimitMs: 9000,
+      maxOutputBytes: 1000,
+    });
+
+    const limit = await ctx.run('cat /sys/fs/cgroup/nixie-terminal/memory.max');
+    const next = await bridge.ask({ kind: 'read-file', path: 'none.txt', maxBytes: 10 });
+
+    expect([before, limit]).toStrictEqual(['', String(512 * 1024 * 1024)]);
+    expect(heavy).not.toMatchObject({ kind: 'ran', exitCode: 0 });
+    expect(next).toMatchObject({ kind: 'stopped', reason: 'missing' });
+  },
+);
+
+test.skipIf(COMPUTER_IMAGE === undefined)(
   'it types and clicks on the screen, and refuses the terminal',
   async () => {
     const ctx = await startTestComputer();

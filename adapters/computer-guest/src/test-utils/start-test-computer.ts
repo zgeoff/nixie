@@ -29,13 +29,6 @@ export interface TestComputer {
   readonly readGuestLog: () => Promise<string>;
 }
 
-// A cgroup gives its children a memory limit only once it holds no process itself.
-const MEMORY_CONTROLLER_COMMAND = [
-  'mkdir --parents /sys/fs/cgroup/rest',
-  'for pid in $(cat /sys/fs/cgroup/cgroup.procs); do echo $pid > /sys/fs/cgroup/rest/cgroup.procs; done',
-  'echo +memory > /sys/fs/cgroup/cgroup.subtree_control',
-].join('; ');
-
 // A container of the computer image with no network but a proxy and one site of its own.
 export async function startTestComputer(): Promise<TestComputer> {
   const started =
@@ -55,8 +48,6 @@ export async function startTestComputer(): Promise<TestComputer> {
 
     return `${ran.stdout.toString()}${ran.stderr.toString()}`.trim();
   };
-
-  await run(MEMORY_CONTROLLER_COMMAND);
 
   await waitFor(async () => {
     const answer = await run('curl --silent http://127.0.0.1:8902/');
