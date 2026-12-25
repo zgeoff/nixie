@@ -199,9 +199,11 @@ send: {
 - A send holds the ID of the number that was connected when you or the assistant asked. When that
   number is gone, the text ends unsent, also when you connected another.
 - The provider can't mark a text with nixie's own key. So the probe looks for a text to the same
-  number with the same words, sent since the attempt began. It answers `unknown` for none or
-  several, while another open send has the same number and words, and always in a restored store. It
-  never answers `missing`, because nixie would then send the text again.
+  number with the same words, stamped with the second that the attempt began in or a later one,
+  because the provider counts whole seconds. An earlier text of that second has a send of its own,
+  and `foundID` lets no other send claim it. The probe answers `unknown` for none or several, while
+  another open send has the same number and words, and always in a restored store. It never answers
+  `missing`, because nixie would then send the text again.
 - The provider's own refusal ends the send with its words. A rate limit is one too, because Twilio
   [sends no text that it answers with 429](https://www.twilio.com/docs/api/errors/20429). A server
   error or silence is an unknown outcome.
@@ -223,8 +225,8 @@ const arrivedTrigger = {
 };
 
 await kit.uses.triggers.fire(tx.wired, 'arrived', {
-  fromMs: text.receivedAtMs, // the provider's clock counts whole seconds
-  atMs: text.receivedAtMs + 999, // so a wait set in the same second still hears it
+  fromMs: text.receivedAtMs, // a wait that ended before the text came doesn't hear it
+  atMs: tx.nowMs, // one set after the text came, and before this read, does
   uses: [number],
   isMatch: (match) => isTextMatch(match, text),
   message: {
@@ -239,6 +241,12 @@ await kit.uses.triggers.fire(tx.wired, 'arrived', {
   so.
 - `checkWait` refuses a wait while no number is connected. A wait names a sender and words, never a
   text, so forgetting a text ends none.
+- The poll reads a text up to 20 seconds after it came. A wait set in between finds the text missing
+  from `recent`, so it hears the text at that read. Otherwise the text would reach nobody.
+- `recent` holds the texts of the connected number alone, and none from a number that you
+  disconnected.
+- nixie compares a sender that is a number by its plus and digits, so `+1 555-010-0001` finds
+  `+15550100001`. It compares a name whole, in any case.
 - A task needs no tool to read the text that woke it, because the message holds the words.
 - **The poll** is a worker that asks every `options.pollEveryMs`. After a failure it waits a minute,
   then twice as long each time, up to an hour. The poll keeps that wait itself and hands the kernel
