@@ -7,10 +7,28 @@ import {
 } from 'kysely';
 import type { DeclaredRevision, Migration } from '../types.ts';
 
-// Runs up twice with no database and checksums the SQL and parameters it compiles to. Throws when
-// the runs differ, such as with a fresh random ID. It can miss the time, which may not change
-// between the runs; no-domain-io refuses a clock read in a module instead.
+// What each migration compiled to, kept for the life of the process, because a check and a run of the
+// migrations each read every one.
+const revisions = new WeakMap<Migration, DeclaredRevision>();
+
+// Checksums the SQL and parameters that up compiles to. The first read of a migration runs up twice
+// with no database, and throws when the runs differ, such as with a fresh random ID. It can miss the
+// time, which may not change between the runs; no-domain-io refuses a clock read in a module instead.
 export async function readDeclaredRevision(migration: Migration): Promise<DeclaredRevision> {
+  const known = revisions.get(migration);
+
+  if (known !== undefined) {
+    return known;
+  }
+
+  const revision = await compileRevision(migration);
+
+  revisions.set(migration, revision);
+
+  return revision;
+}
+
+async function compileRevision(migration: Migration): Promise<DeclaredRevision> {
   const first = await readCompiledQueries(migration);
   const second = await readCompiledQueries(migration);
 

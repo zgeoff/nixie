@@ -237,9 +237,9 @@ export async function startScriptJourney(
     readTools: () =>
       (scripted.requests.at(-1)?.tools ?? []).filter((tool) => tool.name !== 'turn_end_silently'),
 
-    // Every result in the last request, in order.
-    readResults: () =>
-      (scripted.requests.at(-1)?.messages ?? []).flatMap((message) =>
+    // Every result in this request, the last one when left out, in order.
+    readResults: (count: number = scripted.requests.length) =>
+      (scripted.requests[count - 1]?.messages ?? []).flatMap((message) =>
         message.role === 'result' ? [message.text] : [],
       ),
 

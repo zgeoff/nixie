@@ -15,8 +15,8 @@ import { z } from 'zod';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import { writeTestNote } from '../notebook/test-utils/write-test-note.ts';
 import type { NixieOperations } from '../start/build-nixie-features.ts';
-import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
+import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 
 async function setupTest(replies: readonly ScriptedReply[]) {
   const fake = createFakeCodeRuntime(runFakeLines);
@@ -304,7 +304,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       testHost.advanceClock(atMs - testHost.clock.now());
 
-      const started = await startNixieHost(
+      const started = await startInlineNixie(
         {
           dataPath: join(testHost.folder, 'nixie.db'),
           rootKeyPath: join(testHost.folder, 'root.key'),

@@ -29,9 +29,9 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { SCREEN_KIND } from '../start/constants.ts';
 import type { NixieHost } from '../start/open-nixie-host.ts';
-import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { signInDevice } from '../start/test-utils/sign-in-device.ts';
+import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { serveWeb } from './serve-web.ts';
 
@@ -303,7 +303,7 @@ async function setupTest() {
 
     // Starts nixie on the test's installed store, as a start does once every service is ready.
     startHost: async () => {
-      const started = await startNixieHost(
+      const started = await startInlineNixie(
         { ...installed, homeZone: 'UTC' },
         {
           clock,
