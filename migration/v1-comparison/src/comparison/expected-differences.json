@@ -116,6 +116,36 @@
       ]
     },
     {
+      "what": "v2 offers calls_brief and calls_list, for the calls you have with the assistant. The recording ran with calls off",
+      "why": {
+        "kind": "choice",
+        "choice": "The assistant can look up an earlier call before you connect a speech service, too"
+      },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool calls_brief",
+          "digest": "af7d40e3368b",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool calls_list",
+          "digest": "c2ee9f1e4084",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool calls_list",
+          "digest": "c2ee9f1e4084",
+          "steps": [6]
+        }
+      ]
+    },
+    {
       "what": "v1's log_read_image takes a message and the number of a picture in it, where v2's files_look takes the file's ID, which each marker shows",
       "why": {
         "kind": "decision",
@@ -408,7 +438,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool instructions_edit",
-          "digest": "17272b62b026",
+          "digest": "a63573ddfeaf",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -422,7 +452,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool instructions_read",
-          "digest": "51a35766b8d6",
+          "digest": "621db810d407",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -2027,7 +2057,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "7f881942ccee",
+          "digest": "726e23915a40",
           "steps": [6]
         },
         {
@@ -2503,14 +2533,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_list",
-          "digest": "cecc7e17d2dc",
+          "digest": "b1e16678ab4b",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_list",
-          "digest": "cecc7e17d2dc",
+          "digest": "b1e16678ab4b",
           "steps": [6]
         },
         {

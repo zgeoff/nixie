@@ -64,6 +64,9 @@ type NotYoursOperation =
   | 'tasks.message'
   | 'tasks.send'
   | 'tasks.end'
+  | 'calls.ring'
+  | 'calls.brief'
+  | 'calls.goodbye'
   | 'rules.suggest'
   | 'notifications.push'
   | 'kernel.withdraw';
@@ -98,6 +101,9 @@ export interface NixieHost {
 
   // The bytes of the files a client uploads and opens.
   readonly files: FilesWeb;
+
+  // The live connections that a page of a feature opens, such as the sound of a call.
+  readonly connections: HTTPTransportOptions['connections'];
 
   // The connection of each wall screen, and the pages in its frames.
   readonly screens: ServedScreens;
@@ -396,6 +402,7 @@ async function startNixie(
       },
       finishSignIn: nixie.built.secretsService.finishSignIn,
       files: nixie.built.files.web,
+      connections: [nixie.built.calls.sound],
       screens: nixie.built.screens.serve({ read: host.readPorts, clock: deps.clock }),
       origin: deps.origin ?? null,
       downloads:

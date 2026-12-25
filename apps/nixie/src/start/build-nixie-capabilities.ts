@@ -28,6 +28,10 @@ export type NixieCapabilities = ReturnType<typeof buildNixieCapabilities>;
 // begins.
 export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
   const threads = ['conversation', 'tasks'] as const;
+
+  // A call has a fixed list: what the conversation has from the start, the record of a thread, what
+  // starts a task, and the goodbye.
+  const callers = [...threads, 'calls'] as const;
   const coders = options.hasCode ? threads : [];
   const scripters = options.hasScripts ? threads : [];
   const packers = options.hasRenderer ? threads : [];
@@ -35,40 +39,40 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
   return defineCapabilities<NixieOperations & Readonly<Record<NixieTrigger, unknown>>>(
     options.features,
   )({
-    'notebook.read': ['you', ...threads],
+    'notebook.read': ['you', ...callers],
     'notebook.list': ['you', ...threads],
-    'notebook.find': ['you', ...threads],
+    'notebook.find': ['you', ...callers],
     'notebook.versions': ['you', ...threads],
     'notebook.list-broken-links': ['you', ...threads],
     'notebook.forget': ['you', ...threads],
-    'notebook.write': threads,
-    'notebook.edit': threads,
+    'notebook.write': callers,
+    'notebook.edit': callers,
     'notebook.edit-checklist': threads,
     'notebook.link': threads,
     'notebook.unlink': threads,
     'notebook.retire': threads,
     'notebook.restore': threads,
     'notebook.walk': threads,
-    'skills.read': ['you', ...threads],
+    'skills.read': ['you', ...callers],
     'skills.write': ['you', 'conversation'],
     'skills.edit': ['you', 'conversation'],
     'skills.retire': ['you', 'conversation'],
     'skills.restore': ['you', 'conversation'],
-    'time.now': ['you', ...threads],
+    'time.now': ['you', ...callers],
     'time.skip': ['you', 'conversation'],
     'time.postpone': ['you', 'conversation'],
     'time.at': threads,
     'time.repeats': threads,
     'conversation.quiet': threads,
-    'reminders.set': ['you', ...threads],
-    'reminders.list': ['you', ...threads],
+    'reminders.set': ['you', ...callers],
+    'reminders.list': ['you', ...callers],
     'reminders.edit': ['you', ...threads],
     'reminders.skip': ['you', ...threads],
     'reminders.snooze': ['you', ...threads],
     'reminders.cancel': ['you', ...threads],
-    'memory.remember': ['you', ...threads],
-    'memory.edit': ['you', ...threads, 'host'],
-    'memory.recall': ['you', ...threads, 'host'],
+    'memory.remember': ['you', ...callers],
+    'memory.edit': ['you', ...callers, 'host'],
+    'memory.recall': ['you', ...callers, 'host'],
     'memory.retire': ['you', ...threads, 'host'],
     'memory.restore': ['you', ...threads, 'host'],
     'memory.pin': ['you', ...threads, 'host'],
@@ -118,16 +122,16 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'scripts.run': scripters,
     'scripts.result': ['you', ...scripters],
     'scripts.stop': ['you', ...scripters],
-    'tasks.create': ['you', 'conversation', 'tasks'],
+    'tasks.create': ['you', ...callers],
     'tasks.change': ['you', 'conversation'],
-    'tasks.list': ['you', 'conversation', 'reader', 'tasks'],
+    'tasks.list': ['you', ...callers, 'reader'],
     'tasks.read': ['you', 'conversation', 'host'],
     'tasks.runs': ['you', 'conversation'],
     'tasks.stop': ['you', 'conversation', 'tasks', 'host'],
 
     // Only what starts a task picks its model, so a task gets it with tasks.create alone.
     'models.list-for-tasks': threads,
-    'tasks.message': ['conversation'],
+    'tasks.message': ['conversation', 'calls'],
     'tasks.questions': ['you', 'conversation'],
 
     // Each shares its tool name with tasks.message, so only one of the three goes to each caller.
@@ -142,7 +146,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'tasks.end': ['tasks'],
 
     // The record of every thread, with what was said on it.
-    'threads.read': ['you', ...threads],
+    'threads.read': ['you', ...callers],
 
     // What a thread waits for, itself or for another, and every wait of every thread.
     'threads.wait': ['you', ...threads],
@@ -246,8 +250,22 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'notifications.push': [],
     'spending.read': ['you', 'host'],
     'spending.list-charges': ['you', 'host'],
-    'web.fetch': threads,
-    'web.search': threads,
+    'calls.start': ['you'],
+    'calls.answer': ['you'],
+    'calls.decline': ['you'],
+    'calls.hang-up': ['you'],
+    'calls.listen': ['you'],
+    'calls.read': ['you'],
+    'calls.change': ['you'],
+    'calls.connect': ['you'],
+    'calls.disconnect': ['you'],
+
+    'calls.ring': threads,
+    'calls.brief': ['conversation'],
+    'calls.list': callers,
+    'calls.goodbye': ['calls'],
+    'web.fetch': callers,
+    'web.search': callers,
     'web.connection': ['you'],
     'web.connect': ['you'],
     'web.disconnect': ['you'],

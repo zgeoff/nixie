@@ -81,6 +81,28 @@ test("it reads the user's newest message, then saves the memory and cites that m
   ]);
 });
 
+test('it rings, and passes words to the call that the request names last', () => {
+  const replies = buildScriptedReplies(
+    { text: 'Done.', callRing: 'The hens are out.', callBrief: 'The gate is open.' },
+    { nowMs: () => 0 },
+  );
+
+  const body = {
+    messages: [
+      { role: 'user', content: 'You started a call, cal_7m2k.' },
+      { role: 'user', content: 'You started a call, cal_9x4p. It runs on thr_b1ee.' },
+    ],
+  };
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'calls_ring' } },
+    { name: 'calls_ring', input: { reason: 'The hens are out.' } },
+    { name: 'tool_search', input: { query: 'calls_brief' } },
+    { name: 'calls_brief', input: { callID: 'cal_9x4p', text: 'The gate is open.' } },
+    'Done.',
+  ]);
+});
+
 test('it sets a reminder due that many minutes after the call', () => {
   let nowMs = Date.parse('2026-03-04T09:00:00.000Z');
 

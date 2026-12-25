@@ -153,6 +153,13 @@ export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
       note: 'Keeping skills never asks, and every version stays.',
     },
     {
+      name: 'allow-calls',
+      ruling: 'allow',
+      effects: ['calls.ring', 'calls.brief'],
+      impact: { destinations: 'none' },
+      note: 'Ringing you, and passing words to your call, never asks. Do not disturb and quiet hours still hold.',
+    },
+    {
       name: 'allow-screens',
       ruling: 'allow',
       effects: [...SCREEN_CHANGES],
