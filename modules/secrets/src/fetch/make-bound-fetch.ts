@@ -7,6 +7,7 @@ import { buildScrubbedReply } from './build-scrubbed-reply.ts';
 import type { OutgoingRequest } from './find-binding-refusal.ts';
 import type { PickedBinding } from './pick-binding.ts';
 import { toCleanError } from './to-clean-error.ts';
+import { toUnsentError } from './to-unsent-error.ts';
 
 export interface BoundFetchPlan {
   // The binding that the request goes out by, or why it may not carry the secret.
@@ -22,6 +23,7 @@ export interface BoundFetchPlan {
 export function makeBoundFetch(plan: BoundFetchPlan): BoundFetch {
   return async (url, init = {}) => {
     const forms: ValueForm[] = [];
+    const progress = { hasLeft: false };
 
     try {
       const request = new Request(url, init);
@@ -56,6 +58,8 @@ export function makeBoundFetch(plan: BoundFetchPlan): BoundFetch {
         // the secret may have been removed, or a site of it, while its value was read
         request.signal.throwIfAborted();
 
+        progress.hasLeft = true;
+
         return plan.send(placed.url.href, {
           method: request.method,
           headers: placed.headers,
@@ -80,7 +84,9 @@ export function makeBoundFetch(plan: BoundFetchPlan): BoundFetch {
 
       return buildScrubbedReply(second, forms, request.method);
     } catch (error) {
-      throw toCleanError(error, forms);
+      const cleaned = toCleanError(error, forms);
+
+      throw progress.hasLeft ? cleaned : toUnsentError(cleaned);
     }
   };
 }

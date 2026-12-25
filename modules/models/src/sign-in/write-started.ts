@@ -32,7 +32,7 @@ export async function writeStarted(
   await tx.append({
     kind: SIGN_IN_KINDS.started,
     subject: { type: SIGN_IN_SUBJECT_TYPE, id: asked.subjectID },
-    references: [{ role: 'copies', target: { type: 'kernel.action', id: asked.actionID } }],
+    copies: [{ type: 'kernel.action', id: asked.actionID }],
     clear: {
       provider,
       actionID: asked.actionID,

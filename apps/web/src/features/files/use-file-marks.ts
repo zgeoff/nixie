@@ -1,5 +1,6 @@
 import { useQueries } from '@tanstack/react-query';
 import { useReadAct } from '../../system/act/use-read-act.ts';
+import { buildFileMarksKey } from '../../system/modules/build-file-marks-key.ts';
 import type { ListedFile } from '../../system/modules/types.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 
@@ -23,7 +24,7 @@ export function useFileMarks(
 
   return useQueries({
     queries: asked.map((one) => ({
-      queryKey: ['file-marks', one.name, ...one.files.map((file) => file.file)],
+      queryKey: [...buildFileMarksKey(one.name), ...one.files.map((file) => file.file)],
       queryFn: () => one.mark(one.files, read),
     })),
     combine: (answers) => new Map(answers.flatMap((answer) => [...(answer.data ?? [])])),

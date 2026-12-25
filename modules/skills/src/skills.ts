@@ -65,7 +65,7 @@ export function skills(options: SkillsOptions) {
 
   const kit = defineFeature<SkillsTables>()({
     name: 'skills',
-    subjects: { skill: { shortIDPrefix: SKILL_SHORT_ID_PREFIX } },
+    subjects: { skill: { shortIDPrefix: SKILL_SHORT_ID_PREFIX, forget: 'plain' } },
     migrations: [...versions.migrations],
   });
 

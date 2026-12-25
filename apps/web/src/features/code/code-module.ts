@@ -8,6 +8,7 @@ import { markCodeFiles } from './mark-code-files.ts';
 // Files page lists what each wrote.
 export const codeModule: WebModule<'code'> = {
   name: 'code',
+  watches: [{ eventKindPrefix: 'code.file-sent', operations: ['code.read-sent'] }],
 
   // nixie keeps no name for a run, so a page shows its ID
   subjects: { types: [CODE_RUN_SUBJECT_TYPE], name: () => Promise.resolve(null) },

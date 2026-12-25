@@ -10,8 +10,8 @@ const callInput = z.object({ files: z.array(inputEntry).default([]) });
 const callFields = z.object({ input: callInput });
 const callPayload = z.object({ fields: callFields });
 
-// What each v1 program that wrote a file had read, by the sequence of its tool result, from the
-// record of the call. A program whose record is gone or can't be read has no entry.
+// What each v1 program had read, by the sequence of its tool result, from the record of the call. A
+// program whose record is gone or can't be read has no entry.
 export async function readStagedInputs(
   tx: ReadTransaction,
   log: EventLog,
@@ -20,7 +20,12 @@ export async function readStagedInputs(
 ): Promise<ReadonlyMap<number, StagedInputs>> {
   const staged = new Map<number, StagedInputs>();
 
-  for (const sequence of new Set(source.files.map((file) => file.sequence))) {
+  const sequences = new Set([
+    ...source.files.map((file) => file.sequence),
+    ...source.resultsWithoutFiles,
+  ]);
+
+  for (const sequence of sequences) {
     const call = source.records.get(sequence)?.parent ?? null;
 
     if (call === null) {

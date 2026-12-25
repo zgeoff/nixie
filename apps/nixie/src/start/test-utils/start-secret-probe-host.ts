@@ -150,6 +150,8 @@ function buildProbeFeature(origin: string) {
       destinations: [],
       contacts: [origin],
       widensAccess: false,
+      uses: [],
+      price: 0,
     }),
     describe: () => ({ sentence: 'Read the shed.', fields: [] }),
     apply: (tx, input) => tx.send(input),

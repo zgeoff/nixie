@@ -110,7 +110,12 @@ async function setupTest(contents: V1Contents) {
         }),
       ),
       ...calls.map((call) =>
-        buildV1Record({ sequence: call.sequence, kind: 'tool_called', thread: 'conversation' }),
+        buildV1Record({
+          sequence: call.sequence,
+          kind: 'tool_called',
+          thread: 'conversation',
+          payload: '{"tool":"code.run"}',
+        }),
       ),
       ...contents.sends.map((send) =>
         buildV1Record({ sequence: send.sequence, kind: 'model.reply', thread: send.thread }),
@@ -723,6 +728,45 @@ test('it counts each code run that read a file and kept no stream, and none that
   const report = await ctx.runImport();
 
   expect(report.counts['runsWithoutInputs']).toBe(1);
+});
+
+test('it counts a code run that wrote no file when it read one or its call is gone, and none that read nothing or was forgotten', async () => {
+  const input = { path: 'beds.csv', file: 'k3x9m2p7qa' };
+
+  const ctx = await setupTest({
+    tasks: [],
+    results: [
+      {
+        sequence: 12,
+        thread: 'conversation',
+        call: { sequence: 11, files: [] },
+        files: [{ fileID: 'k3x9m2p7qa', path: 'out/beds.csv', text: 'bed', mediaType: 'text/csv' }],
+      },
+      { sequence: 14, thread: 'conversation', call: { sequence: 13, files: [input] }, files: [] },
+      {
+        sequence: 16,
+        thread: 'conversation',
+        call: { sequence: 15, files: [], content: { kind: 'erased', erasedAtMs: null } },
+        files: [],
+      },
+      { sequence: 18, thread: 'conversation', call: { sequence: 17, files: [] }, files: [] },
+      {
+        sequence: 20,
+        thread: 'conversation',
+        call: { sequence: 19, files: [input] },
+        files: [],
+        fate: 'forgotten',
+      },
+    ],
+    sends: [],
+  });
+
+  const report = await ctx.runImport();
+
+  expect({
+    runs: report.counts['runs'],
+    runsWithoutInputs: report.counts['runsWithoutInputs'],
+  }).toStrictEqual({ runs: 1, runsWithoutInputs: 2 });
 });
 
 test("it keeps a task's imported file to that task's thread", async () => {

@@ -21,7 +21,10 @@ const CODE = z.object({ code: z.string() });
 export function buildYard(outside: YardOutside) {
   const kit = defineFeature<object>()({
     name: 'yard',
-    subjects: { page: { shortIDPrefix: 'pge' }, seed: { shortIDPrefix: 'sed' } },
+    subjects: {
+      page: { shortIDPrefix: 'pge', forget: 'plain' },
+      seed: { shortIDPrefix: 'sed', forget: 'plain' },
+    },
     migrations: [],
   });
 
@@ -42,7 +45,12 @@ export function buildYard(outside: YardOutside) {
         description: 'Fetches a page.',
         input: PAGE,
         output: z.string(),
-        impact: () => ({ ...impact, destinations: [{ kind: 'host', id: 'garden.test' }] }),
+        impact: () => ({
+          ...impact,
+          destinations: [{ kind: 'host', id: 'garden.test' }],
+          uses: [],
+          price: 0,
+        }),
         describe: (input) => ({ sentence: `Fetch ${input.page}`, fields: [] }),
         apply: (tx, input) => tx.send({ page: input.page }),
         send: {
@@ -57,6 +65,7 @@ export function buildYard(outside: YardOutside) {
               await tx.append({
                 kind: 'yard.fetched',
                 subject: { type: 'yard.page', id: intent.page },
+                copies: [],
                 payload: { text },
               });
             }

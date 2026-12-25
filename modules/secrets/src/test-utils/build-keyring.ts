@@ -24,7 +24,10 @@ const INSIDE: Impact = { changesData: true, undoable: true, destinations: [], wi
 export function buildKeyring(fill: StandInFill) {
   const kit = defineFeature<object>()({
     name: 'keyring',
-    subjects: { leak: { shortIDPrefix: 'lea' }, server: { shortIDPrefix: 'srv' } },
+    subjects: {
+      leak: { shortIDPrefix: 'lea', forget: 'plain' },
+      server: { shortIDPrefix: 'srv', forget: 'plain' },
+    },
     migrations: [],
     uses: {
       passwords: secrets.use({ type: 'password' }),
@@ -91,6 +94,7 @@ export function buildKeyring(fill: StandInFill) {
               await tx.append({
                 kind: 'keyring.leaked',
                 subject: tx.newSubject('keyring.leak'),
+                copies: [],
                 payload: toPayload(sealed),
               });
             }
@@ -138,6 +142,8 @@ export function buildKeyring(fill: StandInFill) {
           impact: (input) => ({
             ...INSIDE,
             destinations: [{ kind: 'host', id: new URL(input.site).host }],
+            uses: [],
+            price: 0,
           }),
           describe: () => ({ sentence: 'Call a server', fields: [] }),
           apply: (tx, input) => tx.send(input),
@@ -170,6 +176,8 @@ export function buildKeyring(fill: StandInFill) {
             ...INSIDE,
             undoable: false,
             destinations: [{ kind: 'host', id: `${input.tab}.test` }],
+            uses: [],
+            price: 0,
           }),
           describe: () => ({ sentence: 'Sign in at a page', fields: [] }),
           apply: (tx, input) => tx.send(input),

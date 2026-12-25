@@ -41,17 +41,17 @@ bun verify browser click --role button --name 'Open dot.png full size'
 bun verify browser snapshot
 ```
 
-To forget the code run that wrote a file, find the file's "Forget" on the Files page. Read the code
-runs before and after:
+To forget the code run that wrote a file, find the file's "Forget" on the Files page. Read the
+events of the code run and its file before and after, and see `erased` go from 0 to 1:
 
 ```wringer
-bun verify db query "select run_id from code_runs"
+bun verify db query "select kind, erased from events_log where subject_type in ('code.run', 'files.file')"
 bun verify browser goto /files
 bun verify browser click --role button --name Forget
 bun verify browser snapshot --until-text 'forgets the whole code run'
 bun verify browser click --role button --name 'Forget for good'
 bun verify browser snapshot --until-text 'nixie keeps no files'
-bun verify db query "select run_id from code_runs"
+bun verify db query "select kind, erased from events_log where subject_type in ('code.run', 'files.file')"
 ```
 
 To have a second code run read a file that nixie holds, queue this. The program finds the file in

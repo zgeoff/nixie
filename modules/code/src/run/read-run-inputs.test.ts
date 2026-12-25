@@ -79,6 +79,7 @@ async function setupTest(options: SetupOptions = {}) {
   const you = testHost.host.capability(user, [
     'kernel.forget',
     'kernel.questions',
+    'kernel.answer',
     'kernel.result',
     'files.open',
   ]);
@@ -104,6 +105,23 @@ async function setupTest(options: SetupOptions = {}) {
       invariant(listed.kind === 'done', `the questions read ended ${listed.kind}`);
 
       return listed.value.map((question) => question.description);
+    },
+    rewriteNote: (noteID: string, text: string) =>
+      testHost.host.writePorts((wired) => desk.rewrite(wired, noteID, text)),
+    approveOpenCard: async () => {
+      const listed = await you.act('kernel.questions', { state: 'open' });
+
+      invariant(listed.kind === 'done', `the questions read ended ${listed.kind}`);
+
+      const [question] = listed.value;
+
+      invariant(question?.description.kind === 'drawn', 'a card is open');
+
+      return you.act('kernel.answer', {
+        questionID: question.id,
+        choice: 'approve',
+        seenDescriptionVersion: question.description.version,
+      });
     },
     readActionPayloads: (actionID: ActionID) => testHost.readActionPayloads(actionID),
     readResult: (actionID: ActionID) => you.act('kernel.result', { actionID }),
@@ -211,8 +229,58 @@ test('it refuses a page that the session does not hold, before it creates a sand
   });
 });
 
+test('it gives an approved program the body a note has at the approval', async () => {
+  const ctx = await setupTest({ asksBeforeCode: true });
+  const noteID = await ctx.write('desk.note', 'frost on Friday', {});
+
+  await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'cat plan.md',
+    files: [{ path: 'plan.md', noteID }],
+  });
+
+  await ctx.rewriteNote(noteID, 'frost on Sunday');
+
+  const answered = await ctx.approveOpenCard();
+
+  expect(answered).toMatchObject({
+    kind: 'done',
+    value: { result: { kind: 'done', value: { stdout: { text: 'frost on Sunday' } } } },
+  });
+});
+
+test('it names the first input that cannot be read, in the order given', async () => {
+  const ctx = await setupTest();
+
+  const result = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'cat plan.md',
+    files: [
+      { path: 'frost.txt', pageID: 'no-such-page' },
+      { path: 'plan.md', noteID: 'no-such-note' },
+    ],
+  });
+
+  expect(result).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      message: 'No page stored for you has the ID given for frost.txt. Fetch the page again.',
+    },
+  });
+});
+
 test('it copies each input to the work folder and each skill to /skills', async () => {
   const ctx = await setupTest();
+
+  const wrote = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'write out/beds.csv pea,3',
+  });
+
+  invariant(wrote.kind === 'done', `the run ended ${wrote.kind}`);
+
+  const fileID = wrote.value.files[0]?.fileID ?? '';
+
   const skillID = await ctx.write('desk.skill', 'charts', {});
   const noteID = await ctx.write('desk.note', 'beds', {});
 
@@ -236,17 +304,21 @@ test('it copies each input to the work folder and each skill to /skills', async 
     language: 'bash',
     program: [
       'cat plan.md',
+      'cat beds.csv',
       'cat /skills/garden-charts/SKILL.md',
       'cat /skills/garden-charts/colours/green.txt',
       'cat /skills/screens:widgets/SKILL.md',
     ].join('\n'),
-    files: [{ path: 'plan.md', noteID }],
+    files: [
+      { path: 'plan.md', noteID },
+      { path: 'beds.csv', fileID },
+    ],
     skills: ['garden-charts', 'screens:widgets'],
   });
 
   expect(result).toMatchObject({
     kind: 'done',
-    value: { stdout: { text: 'bedsDraw beds.mossSmall screens.' } },
+    value: { stdout: { text: 'bedspea,3Draw beds.mossSmall screens.' } },
   });
 });
 

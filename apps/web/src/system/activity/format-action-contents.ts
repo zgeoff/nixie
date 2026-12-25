@@ -58,12 +58,12 @@ function formatValue(value: unknown): Contents {
       return [{ label, text: field }];
     }
 
-    return hasLines(field) ? [{ label, text: field.text }] : [];
+    return hasText(field) ? [{ label, text: field.text }] : [];
   });
 
   const rest = entries
     .filter(([, field]) => typeof field !== 'string')
-    .map(([label, field]) => [label, hasLines(field) ? omitText(field) : field] as const);
+    .map(([label, field]) => [label, hasText(field) ? omitText(field) : field] as const);
 
   return rest.length === 0 && texts.length > 0
     ? { kind: 'parts', parts: texts }
@@ -91,8 +91,8 @@ interface TextInField {
   readonly text: string;
 }
 
-function hasLines(field: unknown): field is TextInField {
-  return isMatching({ text: P.string.includes('\n') }, field);
+function hasText(field: unknown): field is TextInField {
+  return isMatching({ text: P.string.minLength(1) }, field);
 }
 
 function omitText(field: TextInField): Record<string, unknown> {

@@ -1151,7 +1151,7 @@ test('it returns a stream past 32 KiB as a file that counts toward neither files
   });
 });
 
-test('it refuses to send a kept stream of a code run, after a rebuild of its tables too', async () => {
+test('it refuses to send a kept stream of a code run', async () => {
   const ctx = await setupTest();
 
   const result = await ctx.conversation.act('code.run', {
@@ -1163,19 +1163,40 @@ test('it refuses to send a kept stream of a code run, after a rebuild of its tab
 
   const stream = ctx.readKeptStream(result.value);
 
-  const before = await ctx.conversation.act('code.send-file', { fileID: stream });
-  const shown = await ctx.readShown();
-  const rebuilt = await ctx.rebuildForUser();
-  const after = await rebuilt.actByName('code.send-file', { fileID: stream });
+  const sent = await ctx.conversation.act('code.send-file', { fileID: stream });
 
-  const refused = {
+  expect({ sent, shown: await ctx.readShown() }).toMatchObject({
+    sent: {
+      kind: 'refused',
+      refusal: {
+        message: `The file ${stream} is the output of a code run, not a file it wrote. Send a file from its files list.`,
+      },
+    },
+    shown: [],
+  });
+});
+
+test('it refuses to send a kept stream after a rebuild of its tables', async () => {
+  const ctx = await setupTest();
+
+  const result = await ctx.conversation.act('code.run', {
+    language: 'bash',
+    program: 'fill 40000',
+  });
+
+  invariant(result.kind === 'done', 'the run ended');
+
+  const stream = ctx.readKeptStream(result.value);
+
+  const rebuilt = await ctx.rebuildForUser();
+  const sent = await rebuilt.actByName('code.send-file', { fileID: stream });
+
+  expect(sent).toMatchObject({
     kind: 'refused',
     refusal: {
       message: `The file ${stream} is the output of a code run, not a file it wrote. Send a file from its files list.`,
     },
-  };
-
-  expect({ before, after, shown }).toMatchObject({ before: refused, after: refused, shown: [] });
+  });
 });
 
 test('it shows the first four pictures by path, past the tables beside them, and stores all five', async () => {

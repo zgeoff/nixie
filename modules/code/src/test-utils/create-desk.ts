@@ -19,9 +19,9 @@ export function createDesk() {
   const kit = defineFeature<object>()({
     name: 'desk',
     subjects: {
-      note: { shortIDPrefix: 'dsn' },
-      page: { shortIDPrefix: 'dsp' },
-      skill: { shortIDPrefix: 'dss' },
+      note: { shortIDPrefix: 'dsn', forget: 'plain' },
+      page: { shortIDPrefix: 'dsp', forget: 'plain' },
+      skill: { shortIDPrefix: 'dss', forget: 'plain' },
     },
     migrations: [],
   });
@@ -37,13 +37,29 @@ export function createDesk() {
     ) => {
       const subject = tx.newSubject(type);
 
-      const event = await tx.append({ kind: 'desk.written', subject, payload: { text } });
+      const event = await tx.append({
+        kind: 'desk.written',
+        subject,
+        copies: [],
+        payload: { text },
+      });
 
       kept.set(subject.id, { eventID: event.eventID, threadID: null, ...marks });
 
       return subject.id;
     },
   );
+
+  const rewrite = kit.port(async (tx, noteID: string, text: string) => {
+    const event = await tx.append({
+      kind: 'desk.written',
+      subject: { type: 'desk.note', id: noteID },
+      copies: [],
+      payload: { text },
+    });
+
+    kept.set(noteID, { eventID: event.eventID, threadID: null });
+  });
 
   const notes = kit.readPort(
     async (tx, action: ActionOrigin, id: string): Promise<CodeText | 'not-allowed' | null> => {
@@ -126,6 +142,7 @@ export function createDesk() {
   return {
     feature,
     write,
+    rewrite,
     skills,
     ports: {
       notes: { subjectType: 'desk.note', read: notes },

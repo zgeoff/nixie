@@ -71,7 +71,7 @@ export interface Line {
 export function buildTestWire(line: Line) {
   const kit = defineFeature<object>()({
     name: 'wire',
-    subjects: { job: { shortIDPrefix: 'job' } },
+    subjects: { job: { shortIDPrefix: 'job', forget: 'plain' } },
     migrations: [],
   });
 
@@ -95,6 +95,8 @@ export function buildTestWire(line: Line) {
       undoable: false,
       destinations: [{ kind: 'service', id: input.office }],
       widensAccess: false,
+      uses: [],
+      price: 0,
     }),
     describe: (input) => ({ sentence: `Wire ${input.text}`, fields: [] }),
     apply: (tx, input) => tx.send(input),

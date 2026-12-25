@@ -114,14 +114,10 @@ export function buildRunCode(
           { label: 'Credentials', value: 'none' },
           ...(files.length === 0 ? [{ label: 'Input files', value: 'none' }] : []),
           ...files.map((entry) => describeFile(entry)),
-          ...(ports.readSkill === undefined
-            ? []
-            : [
-                {
-                  label: 'Skills',
-                  value: skills.length === 0 ? 'none' : `${skills.join(', ')}, read-only`,
-                },
-              ]),
+          {
+            label: 'Skills',
+            value: skills.length === 0 ? 'none' : `${skills.join(', ')}, read-only`,
+          },
         ],
         approveLabel: 'Run program',
       };
@@ -149,12 +145,16 @@ export function buildRunCode(
 
         // The action's result holds what the program printed. A forget of the action would leave a
         // copy here, which no page shows.
+        copies: [],
         payload: {},
       });
 
+      const hasStream = prepared.staged.some((file) => file.stream !== null);
+      const writers = hasStream ? await readWriters(tx.db, prepared.inputs) : [];
+
       // A kept stream repeats the inputs as the output does, and a forget never goes on from the run
       // to it, so it copies them itself, with the code run that wrote each one.
-      const sources = [run, ...prepared.inputs, ...(await readWriters(tx.db, prepared.inputs))];
+      const sources = [run, ...prepared.inputs, ...writers];
 
       // The Files page puts the last file saved first, so the last path is saved first.
       for (const file of prepared.staged.toReversed()) {

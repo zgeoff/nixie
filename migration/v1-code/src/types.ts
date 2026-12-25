@@ -34,7 +34,10 @@ export interface V1CodeSource {
   readonly files: readonly V1CodeFile[];
   readonly sends: readonly V1CodeSend[];
 
-  // the record behind each file and send, by sequence
+  // the sequence of the tool result of each program that wrote no file, which no code table lists
+  readonly resultsWithoutFiles: readonly number[];
+
+  // the record behind each file, each send and each of those results, by sequence
   readonly records: ReadonlyMap<number, V1CodeRecord>;
 
   // the ID of each v1 task, whose thread v1 named by that ID

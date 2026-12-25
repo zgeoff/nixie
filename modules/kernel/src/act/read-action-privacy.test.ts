@@ -66,6 +66,8 @@ async function setupTest() {
           undoable: false,
           destinations: [{ kind: 'service', id: 'seedhouse' }],
           widensAccess: false,
+          uses: [],
+          price: 0,
         };
       },
       describe: (input) => {
@@ -105,7 +107,9 @@ async function setupTest() {
         },
         attempt: (intent) =>
           outside.failing === 'attempt'
-            ? Promise.reject(new SendRefusedError(`no room for ${intent.text}`))
+            ? Promise.reject(
+                new SendRefusedError(`no room for ${intent.text}`, { changed: 'nothing' }),
+              )
             : Promise.resolve('sent'),
         record: () => Promise.resolve(),
       },
