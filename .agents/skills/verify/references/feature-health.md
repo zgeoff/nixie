@@ -67,11 +67,11 @@ To see each part as not checked yet, restart nixie on the same store with
 
 To see a damaged store, find the `rootpage` of an index that nixie doesn't read as it starts, such
 as `notebook_links_to`, in the table `sqlite_schema`. Then damage it with a script of your own, in
-the file that `up` prints as `db`. Run `pragma wal_checkpoint(truncate)` first, because a copy of
-the page in the write-ahead log would undo the damage. Then write one page of `0xff` over the index,
-and restart nixie the same way. Look for "Store" on the page, and for `unready` from
-`/health/ready`. Run `up --restart` or `action reset-data` afterwards, because no other command
-gives a whole store again.
+the file that `up` prints as `db`. Run `pragma wal_checkpoint(truncate)` first, until its `busy` is
+0, because a copy of the page in the write-ahead log would undo the damage. Then write one page of
+`0xff` over the index, and restart nixie the same way. Look for "Store" on the page, and for
+`unready` from `/health/ready`. Run `up --restart` or `action reset-data` afterwards, because no
+other command gives a whole store again.
 
 ## Gotchas
 

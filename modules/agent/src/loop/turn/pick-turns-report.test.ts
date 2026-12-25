@@ -112,6 +112,14 @@ test('it names only the failures it counts, once they reach the limit', () => {
   });
 });
 
+test('it is ready again once the model answers with a summary after a refused credential', () => {
+  const ctx = setupTest();
+
+  expect(pickTurnsReport([ctx.failed('auth', 'compaction'), ctx.summarized()], 3)).toStrictEqual({
+    isReady: true,
+  });
+});
+
 test('it counts from the start again after the model answered with a summary', () => {
   const ctx = setupTest();
   const failed = ctx.failed('overloaded');

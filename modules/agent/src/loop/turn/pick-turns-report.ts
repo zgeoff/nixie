@@ -4,13 +4,16 @@ import type { FailureKind } from '../../types.ts';
 import type { LoopRecord } from '../state/types.ts';
 import { isFailedCompaction } from './is-failed-compaction.ts';
 
-// Whether the thread's turns get their answers, from its records since the model last answered. A few
+// Whether the thread's turns get their answers, from its records since the model's last message. A few
 // failures are no news, because the turn tries again, and as many in a row as the limit are. A refused
-// credential is news at once, because only the user can put it right.
+// credential is news at once, because only the user can put it right. A summary is an answer too.
 export function pickTurnsReport(
-  sinceAnswer: readonly LoopRecord[],
+  sinceMessage: readonly LoopRecord[],
   failureLimit: number,
 ): PartReport {
+  const summarizedAt = sinceMessage.findLastIndex((record) => record.kind === 'compacted');
+  const sinceAnswer = sinceMessage.slice(summarizedAt + 1);
+
   const errors = sinceAnswer.flatMap((record) => {
     if (record.kind !== 'request-ended') {
       return [];
@@ -41,17 +44,13 @@ export function pickTurnsReport(
 }
 
 // The report of a turn that still tries again. The turn goes on after a restart or without a summary,
-// so neither counts as a failed try, and a summary shows that the provider answers.
+// so neither counts as a failed try.
 function pickTryingReport(sinceAnswer: readonly LoopRecord[], failureLimit: number): PartReport {
-  const summarizedAt = sinceAnswer.findLastIndex((record) => record.kind === 'compacted');
-
-  const failures = sinceAnswer
-    .slice(summarizedAt + 1)
-    .flatMap((record) =>
-      record.kind === 'request-ended' && record.error !== null && !isFailedCompaction(record)
-        ? [record.error]
-        : [],
-    );
+  const failures = sinceAnswer.flatMap((record) =>
+    record.kind === 'request-ended' && record.error !== null && !isFailedCompaction(record)
+      ? [record.error]
+      : [],
+  );
 
   const lastFailure = failures.at(-1);
 
