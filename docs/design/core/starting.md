@@ -2,7 +2,7 @@
 
 - **Decision records:** [0079](../../decisions/0079-a-restored-store-starts-held.md)
 
-`nixie start` reads its settings, refuses what it doesn't know, opens the store and serves. Health
+`nixie start` reads its settings, warns of what it doesn't know, opens the store and serves. Health
 answers from the first moment, and nothing else answers until the start has finished. A stop lets
 work under way finish. Each step is one call into a package, so another distribution starts the same
 way.
@@ -93,12 +93,12 @@ const read = readSettings({
 ```
 
 ```text
-refused unknown-setting: nixie reads no setting named NIXIE_LISEN. Did you mean NIXIE_LISTEN?
-refused unknown-setting: nixie reads no setting named NIXIE_SERVICE_HOST. Kubernetes adds it: set enableServiceLinks: false on the pod
+warning unknown-setting: nixie reads no setting named NIXIE_LISEN. Did you mean NIXIE_LISTEN?
+warning unknown-setting: nixie reads no setting named NIXIE_SERVICE_HOST. Kubernetes adds it: set enableServiceLinks: false on the pod
 refused bad-setting: NIXIE_PORT must be a port from 1 to 65535, or 0 for any free port
 ```
 
-These settings join the ones built. A deployment changes nothing else from outside.
+These settings join the ones built. Each feature adds its own, on its page.
 
 | Setting                      | Holds                                                                                   | Left out                                                                                  |
 | ---------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -119,10 +119,10 @@ These settings join the ones built. A deployment changes nothing else from outsi
 
 ### Settings
 
-- A command refuses before it opens the store when any non-empty `NIXIE_*` name is unknown. It
-  prints every such name, sorted, and never a value.
-- A command refuses a value nixie can't read the same way. It prints those lines after the unknown
-  names, and never the value.
+- A command warns of each non-empty `NIXIE_*` name that it doesn't know, sorted and with no value,
+  and goes on.
+- A command refuses a value nixie can't read before it opens the store. It prints those lines after
+  the warnings, and never the value.
 - The schema requires no setting, so a command can go on with what was read. Each command checks for
   the settings it needs, and `start` alone checks that the model's settings fit together.
 - `install`, `start`, `backup`, `stage-backup`, `restore` and `export` refuse. `enrol-code`,
@@ -187,8 +187,6 @@ On SIGTERM, in this order:
 
 ## Designer's calls and assumptions
 
-- **The start refuses an unknown name.** When you go back to an older release, it refuses a setting
-  that only the newer one knows, and says which one to unset.
 - **The server opens its port before the store,** so a long upgrade reads as live and not ready. A
   start that is refused later closes the port again.
 - **Assumes the kernel closes each service that started when a later one fails,** as its start does
@@ -198,7 +196,8 @@ On SIGTERM, in this order:
 
 ## Accepted risks
 
-- **A setting that Kubernetes adds stops the start once.** The line says what to change.
+- **A `NIXIE_PORT` that Kubernetes adds stops the start,** because nixie can't read its value. The
+  line says what to change.
 
 ## Builder decides
 
@@ -224,12 +223,12 @@ On SIGTERM, in this order:
 
 **Write these tests first:**
 
-- `it refuses a misspelt setting before it opens the store, and prints no value`
+- `it warns of a misspelt setting and starts, and prints no value`
 - `it lets a step under way commit on a stop, and starts no other`
 
 ## Done when
 
-- [ ] Each setting in use today still works under its name, and one misspelt name stops the start.
+- [ ] Each setting in use today still works under its name, and one misspelt name brings a warning.
 - [ ] A start that fails at each step leaves no lock, port, socket or process behind.
 - [ ] A stop in the middle of a model's answer keeps the answer.
 - [ ] A second nixie on the same data refuses, and the first keeps its socket.

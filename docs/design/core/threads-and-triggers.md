@@ -44,7 +44,7 @@ flowchart LR
 | A forgotten account ends its waits and erases what they delivered                                                        | kept, built                                                                                                                                 | `#eraseConnectionMailbox ends the rules of the connection and erases the text of its wakes`                                             |
 | A source that is off keeps its waits, and they go on when it returns                                                     | kept, built                                                                                                                                 | `#runWakeFlush keeps the held texts of a source that is off, and wakes with them once it is on`                                         |
 | A sent mail sets a wait for its reply, for whoever sent it, for 7 days                                                   | kept, `setForAsker` below                                                                                                                   | The sent-mail store's tests                                                                                                             |
-| Mail and texts arrive during a pause and wake nobody until you resume                                                    | kept. The poll has `runsWhileHeld: true`, and the conversation has `'user'`. See [thread steps](./thread-steps.md)                          | `it delivers a mail arrival while nixie is paused`, and a new one for the step that waits                                               |
+| Mail and texts arrive during a pause and wake nobody until you resume                                                    | kept. The poll has `runsWhileHeld: true`. See [thread steps](./thread-steps.md)                                                             | `it delivers a mail arrival while nixie is paused`, and a new one for the step that waits                                               |
 
 ## Contracts
 
@@ -239,9 +239,9 @@ Hearing:
 - A thread that hears a wait of its own is never busy, whatever `whileRunning` says. The message
   waits in its inbox until its step reads it.
 - A field that takes a trigger lists every trigger the thread may use, with when it fires and the
-  fields of its match. nixie writes the list from the installed features. The full set has 8 so far:
-  `time.at`, `time.repeats`, `conversation.quiet`, `mail.arrived`, `texts.arrived`, `mcp.event`,
-  `screens.tapped` and `screens.changed`.
+  fields of its match. nixie writes the list from the installed features. The full set has 7 so far:
+  `time.at`, `time.repeats`, `conversation.quiet`, `mail.arrived`, `texts.arrived`, `mcp.event` and
+  `screens.changed`.
 
 Setting and ending:
 
@@ -320,9 +320,8 @@ Setting and ending:
 
 ## Accepted risks
 
-- **A text sent just before a wait was set, and polled just after, wakes nobody.** v1 does the same.
-  The window is one poll, and longer while a source fails. `recent` can't show it, because nixie
-  hasn't read it yet.
+- **A text sent just before a wait was set, and polled just after, wakes nobody.** The window is one
+  poll, and longer while a source fails. `recent` can't show it, because nixie hasn't read it yet.
 - **An ended wait costs a row for 7 days.**
 - **A wait that a task set for another thread stays when you pause or stop the task.** You see that
   thread wake, and `threads.stop-wait` ends the wait.

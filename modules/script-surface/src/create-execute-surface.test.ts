@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { agent, createModelWords } from '@heynixie/agent';
-import type { GateDecision, ToolOutcome, ToolStep, ToolUse } from '@heynixie/agent';
+import type { GateDecision, ToolOutcome, ToolSpec, ToolStep, ToolUse } from '@heynixie/agent';
 import { createSurfaceHost, openSurfaces } from '@heynixie/agent/test-utils';
 import type { Actor } from '@heynixie/kernel';
 import {
@@ -65,7 +65,11 @@ async function setupTest() {
 
     // Another tool that the turn uses, and what it then saw.
     other: string | null;
-    seen: { readonly tools: readonly string[]; readonly other: ToolOutcome } | null;
+    seen: {
+      readonly tools: readonly string[];
+      readonly catalog: ToolSpec['catalog'];
+      readonly other: ToolOutcome;
+    } | null;
   } = {
     uses: [],
     signal: new AbortController().signal,
@@ -141,6 +145,13 @@ async function setupTest() {
         { ...host, clock: running.host.clock },
         {
           ownerName: 'your human',
+          startsLoaded: ['shed.look'],
+          toolWording: {
+            'shed.look': {
+              description: 'Says when the shed was open. To plant a seed, use seeds_sow.',
+            },
+            'yard.plant': { name: 'seeds_sow' },
+          },
           gate: (query) => Promise.resolve(gate.decide(query.operation)),
         },
         [execute.surface],
@@ -177,6 +188,7 @@ async function setupTest() {
 
           turns.seen = {
             tools: list.loaded.map((tool) => tool.name),
+            catalog: list.loaded.find((tool) => tool.name === 'execute')?.catalog,
             other: await surface.use(buildUse(turns.other, 'other', {})),
           };
         }
@@ -231,6 +243,7 @@ async function setupTest() {
       model: { readModel: () => Promise.reject(new Error('no thread here has a model')) },
       scrubber: { scrubText: (text) => text, scanText: () => null },
       watchedThreadID: 'home',
+      startsLoaded: ['shed.look'],
       surfaces: [execute.surface],
       readContext: () => Promise.resolve([]),
       words,
@@ -1768,10 +1781,42 @@ test('it gives the model execute and the two tools for what it starts, and point
 
   expect(seen).toStrictEqual({
     tools: ['execute', 'execute_result', 'execute_stop'],
+    catalog: expect.any(Object),
     other: expect.objectContaining({
       kind: 'invalid',
       text: 'You have no tool named shed_look. Call it from a script, with execute.',
     }),
+  });
+});
+
+test('it shows what starts loaded with the names a script passes and the words of its regular tool, names the rest, and leaves out what the thread may not use', async () => {
+  const ctx = await setupTest();
+
+  ctx.table.bench = ['yard.plant', 'yard.dig', 'shed.look', 'shed.open-door', 'scripts.run'];
+  ctx.turns.other = 'shed_look';
+
+  await ctx.run([]);
+
+  const seen = await waitFor(() => {
+    invariant(ctx.turns.seen !== null, 'the turn has not run yet');
+
+    return ctx.turns.seen;
+  });
+
+  expect(seen.catalog).toStrictEqual({
+    names: ['nixie.shed.look', 'nixie.shed.openDoor', 'nixie.yard.plant'],
+    text: [
+      'You may call these functions, by area, each with its input and what it returns.',
+      '',
+      'await nixie.scripts.help({ area }) gives every function of an area, with each field and what it returns.',
+      '',
+      'shed:',
+      'nixie.shed.look({ at?: string }): { openedAt: string } — Says when the shed was open. To plant a seed, use nixie.yard.plant.',
+      'Help has more: nixie.shed.openDoor.',
+      '',
+      'These areas have functions too. Call nixie.scripts.help for an area before you call one of its functions:',
+      'yard:',
+    ].join('\n'),
   });
 });
 

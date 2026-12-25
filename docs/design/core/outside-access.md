@@ -6,11 +6,9 @@
 - **Read with:** [sends](sends.md), which owns how an attempt starts, repeats and ends, and
   [a sandbox's network](../../architecture/sandbox-network.md)
 
-nixie promises that your rules decide what it does. Today a feature that is handed the network can
-contact a place the rules never saw, and nixie records that it went nowhere. This design gives a
-feature no network of its own. The kernel hands one to a piece of work, for as long as it runs, and
-only for the places the rules allowed that work. The network adapter refuses every other request
-before it connects.
+nixie promises that your rules decide what it does. This design gives a feature no network of its
+own. The kernel hands one to a piece of work, for as long as it runs, and only for the places the
+rules allowed that work. The network adapter refuses every other request before it connects.
 
 It guards against a feature's mistake. Code that sets out to get round it runs in the same process
 and could, so lint keeps raw network calls out of features, and you choose which features you run.

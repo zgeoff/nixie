@@ -38,8 +38,8 @@ export async function startTimeSurface() {
 
   const surface = openSurfaces(
     createSurfaceHost({ host: testHost.host, zone }),
-    { ownerName: 'your human', triggers: service.readTriggers },
-    [createToolSurface({ startsLoaded: 'all' })],
+    { ownerName: 'your human', startsLoaded: 'all', triggers: service.readTriggers },
+    [createToolSurface()],
   );
 
   const tools = surface.forStep(
