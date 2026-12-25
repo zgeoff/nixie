@@ -132,7 +132,7 @@ export interface TriggerSettings {
   readonly minSimilarity: number;
 }
 
-export interface LinkedNotes {
+interface LinkedNotes {
   // The first of them, each with its checklist item, when the link starts from one, and how it links.
   readonly notes: readonly {
     readonly note: SubjectRef;
