@@ -14,6 +14,9 @@ import type { NixieOperations } from '../start/build-nixie-features.ts';
 
 interface RulingRow {
   readonly operation: string;
+
+  // What this call of it does, for an operation that declares more than one.
+  readonly effects?: readonly string[];
   readonly changesData: boolean;
   readonly undoable: boolean;
   readonly kind: 'allow' | 'ask';
@@ -159,7 +162,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
 
     // How the rules in force decide one action of the assistant's in the conversation.
     testRuling: (
-      row: Pick<RulingRow, 'operation' | 'changesData' | 'undoable'> & {
+      row: Pick<RulingRow, 'operation' | 'effects' | 'changesData' | 'undoable'> & {
         readonly destinations?: { kind: string; id: string }[];
       },
     ) =>
@@ -176,6 +179,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
             widensAccess: false,
             destinations: row.destinations ?? [],
             contacts: (row.destinations ?? []).map((place) => `https://${place.id}`),
+            ...(row.effects === undefined ? {} : { effects: [...row.effects] }),
           },
         },
       }),
@@ -899,6 +903,7 @@ test.each<RulingRow>([
   },
   {
     operation: 'google.calendar-create-event',
+    effects: ['google.calendar-create-event'],
     changesData: true,
     undoable: false,
     kind: 'allow',
@@ -907,6 +912,7 @@ test.each<RulingRow>([
   },
   {
     operation: 'google.calendar-change-event',
+    effects: ['google.calendar-change-event'],
     changesData: true,
     undoable: false,
     kind: 'allow',
@@ -915,6 +921,7 @@ test.each<RulingRow>([
   },
   {
     operation: 'google.calendar-cancel-event',
+    effects: ['google.calendar-cancel-event'],
     changesData: true,
     undoable: false,
     kind: 'allow',
@@ -938,11 +945,12 @@ test.each<RulingRow>([
     credits: ['allow-google-changes'],
   },
   {
-    operation: 'google.calendar-invite',
+    operation: 'google.calendar-create-event',
+    effects: ['google.calendar-invite'],
     changesData: true,
     undoable: false,
     kind: 'ask',
-    text: 'no rule allows google.calendar-invite',
+    text: 'no rule allows google.calendar-create-event',
     credits: [],
   },
   {

@@ -41,7 +41,7 @@ export const mailMatch = z.strictObject({
   answersID: field
     .id(MESSAGE_SUBJECT_TYPE)
     .optional()
-    .describe('A message that gmail_send or gmail_reply sent, to wait for an answer to it.'),
+    .describe('A message that you sent from Gmail, such as gms_4k2p, to wait for an answer to it.'),
 });
 
 export type MailMatch = z.output<typeof mailMatch>;
