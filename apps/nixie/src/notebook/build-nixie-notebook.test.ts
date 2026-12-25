@@ -494,19 +494,14 @@ test.each([
     await ctx.forget(written.noteID);
     await ctx.postAndWait('What else?', 'Nothing else.');
 
-    expect({
-      late,
-      kindsBefore,
-      transcript: await ctx.readTranscriptText(),
-      nextRequest: JSON.stringify(ctx.requests.at(-1)?.messages),
-      kindsAfter: await ctx.listKindsHolding(/Locker|quokka|numbat/u),
-    }).toStrictEqual({
-      late: expect.stringContaining(row.told),
-      kindsBefore: expect.arrayContaining(['threads.delivered']),
-      transcript: expect.not.stringMatching(/Locker|quokka|numbat/u),
-      nextRequest: expect.not.stringMatching(/Locker|quokka|numbat/u),
-      kindsAfter: [],
-    });
+    const transcript = await ctx.readTranscriptText();
+    const kindsAfter = await ctx.listKindsHolding(/Locker|quokka|numbat/u);
+
+    expect(late).toContain(row.told);
+    expect(kindsBefore).toContain('threads.delivered');
+    expect(transcript).not.toMatch(/Locker|quokka|numbat/u);
+    expect(JSON.stringify(ctx.requests.at(-1)?.messages)).not.toMatch(/Locker|quokka|numbat/u);
+    expect(kindsAfter).toStrictEqual([]);
   },
 );
 
@@ -558,21 +553,16 @@ test.each([
     await ctx.forget(written.noteID);
     await ctx.postAndWait('What else?', 'Nothing else.');
 
-    expect({
-      told,
-      resultBefore,
-      resultAfter: await ctx.readScriptResult(script.id),
-      transcript: await ctx.readTranscriptText(),
-      nextRequest: JSON.stringify(ctx.requests.at(-1)?.messages),
-      kindsAfter: await ctx.listKindsHolding(/Locker|quokka/u),
-    }).toStrictEqual({
-      told: expect.stringContaining('quokka'),
-      resultBefore: expect.stringContaining('quokka'),
-      resultAfter: expect.not.stringMatching(/Locker|quokka/u),
-      transcript: expect.not.stringMatching(/Locker|quokka/u),
-      nextRequest: expect.not.stringMatching(/Locker|quokka/u),
-      kindsAfter: [],
-    });
+    const resultAfter = await ctx.readScriptResult(script.id);
+    const transcript = await ctx.readTranscriptText();
+    const kindsAfter = await ctx.listKindsHolding(/Locker|quokka/u);
+
+    expect(told).toContain('quokka');
+    expect(resultBefore).toContain('quokka');
+    expect(resultAfter).not.toMatch(/Locker|quokka/u);
+    expect(transcript).not.toMatch(/Locker|quokka/u);
+    expect(JSON.stringify(ctx.requests.at(-1)?.messages)).not.toMatch(/Locker|quokka/u);
+    expect(kindsAfter).toStrictEqual([]);
   },
 );
 
