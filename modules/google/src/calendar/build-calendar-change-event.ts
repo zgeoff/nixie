@@ -1,0 +1,323 @@
+import { SendRefusedError } from '@heynixie/kernel';
+import type { DescriptionField } from '@heynixie/kernel';
+import { toMailAddress } from '@heynixie/mail-text';
+import { z } from 'zod';
+import { accountIDInput } from '../sends/account-id-input.ts';
+import { addMark } from '../sends/add-mark.ts';
+import { buildGoogleChange } from '../sends/build-google-change.ts';
+import type { AskedChange } from '../sends/build-google-change.ts';
+import { MARKS_KEY } from '../sends/constants.ts';
+import { hasMark } from '../sends/has-mark.ts';
+import type { ServiceDeps } from '../sends/types.ts';
+import { buildEventsURL } from './build-events-url.ts';
+import { changedOutput } from './changed-output.ts';
+import { checkReached } from './check-reached.ts';
+import { collectReached } from './collect-reached.ts';
+import { CHANGE_EFFECT, EVENT_GONE, INVITE_EFFECT, MOST_MARKS_CHARS } from './constants.ts';
+import type { EventFacts } from './event-facts.ts';
+import { EVENT_FIELD_INPUTS } from './event-field-inputs.ts';
+import { eventIDInput } from './event-id-input.ts';
+import { findTimeFault } from './find-time-fault.ts';
+import { formatEventTime } from './format-event-time.ts';
+import { parseChangedEvent } from './parse-changed-event.ts';
+import { parseEventFacts } from './parse-event-facts.ts';
+import { parseGuestInput } from './parse-guest-input.ts';
+import { readIsOurs } from './read-is-ours.ts';
+import { runOnLatestEvent } from './run-on-latest-event.ts';
+import { toChangedEvent } from './to-changed-event.ts';
+import type { ChangedEvent } from './to-changed-event.ts';
+import { toGoogleTime } from './to-google-time.ts';
+import { toSentEntry } from './to-sent-entry.ts';
+import type { CalendarEvent } from './types.ts';
+import { writeChangedEvent } from './write-changed-event.ts';
+
+const changeInput = z
+  .strictObject({
+    accountID: accountIDInput,
+    eventID: eventIDInput,
+    title: EVENT_FIELD_INPUTS.title
+      .exactOptional()
+      .describe('The new title, such as Dentist. Leave it out to keep the title.'),
+    start: EVENT_FIELD_INPUTS.start.exactOptional(),
+    end: EVENT_FIELD_INPUTS.end.exactOptional(),
+    location: EVENT_FIELD_INPUTS.location
+      .exactOptional()
+      .describe(
+        'The new place, such as 12 High Street, or an empty text to take the place out. Leave it out to keep it.',
+      ),
+    description: EVENT_FIELD_INPUTS.description
+      .exactOptional()
+      .describe(
+        'The new notes, which replace all of the old ones, or an empty text to take them out. Leave it out to keep them.',
+      ),
+    addGuests: EVENT_FIELD_INPUTS.guests
+      .exactOptional()
+      .describe('The address of each person to invite too, such as sam@example.org.'),
+    removeGuests: EVENT_FIELD_INPUTS.guests
+      .exactOptional()
+      .describe('The address of each guest to take off the event, such as sam@example.org.'),
+  })
+  .refine((input) => (input.start === undefined) === (input.end === undefined), {
+    path: ['end'],
+    error: 'give start and end together',
+  });
+
+// Each field that stays is left out.
+const changePlan = z.object({
+  title: z.string().exactOptional(),
+  start: z.string().exactOptional(),
+  end: z.string().exactOptional(),
+  location: z.string().exactOptional(),
+  description: z.string().exactOptional(),
+  addGuests: z.array(z.string()),
+  removeGuests: z.array(z.string()),
+  calendarID: z.string(),
+  eventID: z.string(),
+});
+
+export function buildCalendarChangeEvent(deps: ServiceDeps) {
+  return buildGoogleChange(deps, {
+    toolName: 'calendar_change_event',
+    description:
+      "Changes an event in {{ owner.name }}'s Google calendar: its title, times, place, notes or guests. Use it to move an event, edit it, or add and remove guests. Google emails every guest about the change. To call an event off, use calendar_cancel_event, and to answer someone else's invitation, use calendar_respond. It changes only events that this account organizes. When the event repeats, it changes the one time that you name.",
+    input: changeInput,
+    content: ['title', 'location', 'description'],
+    output: changedOutput,
+    effects: [CHANGE_EFFECT, INVITE_EFFECT],
+    permission: 'calendar',
+    pickItemID: (input) => input.eventID,
+    planSchema: changePlan,
+    sentence: 'Change a calendar event',
+    planChange,
+    describe: (asked, planned) => {
+      const facts = parseEventFacts(asked.item);
+
+      return {
+        sentence: `Change the event ${facts.title}`,
+        fields: listChangedFields(facts, planned.plan),
+      };
+    },
+    attempt: (plan, line): Promise<ChangedEvent> =>
+      runOnLatestEvent(line, plan, async (event) => {
+        if (event === null) {
+          throw new SendRefusedError(EVENT_GONE);
+        }
+
+        // An earlier try of this send went through.
+        if (hasMark(event.marks, line.mark)) {
+          return { kind: 'end', end: toChangedEvent(event, true) };
+        }
+
+        if (event.status === 'cancelled') {
+          throw new SendRefusedError('The event was cancelled since, so nixie changed nothing.');
+        }
+
+        const isOurs = await readIsOurs(line, event);
+
+        if (!isOurs) {
+          throw new SendRefusedError('Another account organizes the event now.');
+        }
+
+        const sendUpdates = checkReached(event, plan.addGuests, line);
+
+        return {
+          kind: 'write',
+          write: () =>
+            line.ask({
+              url: buildEventsURL(plan.calendarID, plan.eventID),
+              method: 'PATCH',
+              query: { sendUpdates },
+              headers: { 'if-match': event.etag },
+              json: buildPatch(event, plan, line.mark),
+            }),
+          finish: (reply) =>
+            parseChangedEvent(
+              reply.body,
+              { calendarID: plan.calendarID, address: line.address },
+              true,
+            ),
+        };
+      }),
+    record: (tx, asked, changed) => writeChangedEvent(tx, asked.accountID, changed),
+  });
+}
+
+type ChangeInput = z.infer<typeof changeInput>;
+
+type EventChangePlan = z.infer<typeof changePlan>;
+
+function planChange(asked: AskedChange<ChangeInput>) {
+  const input = asked.input;
+  const ownAddress = asked.account.address;
+  const facts = parseEventFacts(asked.item);
+  const added = parseGuestInput('addGuests', input.addGuests, ownAddress);
+  const removed = parseGuestInput('removeGuests', input.removeGuests, ownAddress);
+
+  if (facts.isCancelled) {
+    return { kind: 'refused', refusal: { kind: 'cancelled' } } as const;
+  }
+
+  if (!facts.isOurs) {
+    return { kind: 'refused', refusal: { kind: 'not-organizer' } } as const;
+  }
+
+  if (added.kind === 'invalid') {
+    return added;
+  }
+
+  if (removed.kind === 'invalid') {
+    return removed;
+  }
+
+  const fault =
+    input.start === undefined || input.end === undefined
+      ? null
+      : findTimeFault(input.start, input.end);
+
+  if (fault !== null) {
+    return fault;
+  }
+
+  const known = new Set(facts.guests);
+
+  const plan: EventChangePlan = {
+    calendarID: facts.calendarID,
+    eventID: facts.eventID,
+    ...pickChanged(input, facts),
+    addGuests: added.guests.filter((address) => !known.has(address)),
+    removeGuests: removed.guests.filter((address) => known.has(address)),
+  };
+
+  const changes = [plan.title, plan.start, plan.location, plan.description];
+
+  if (
+    changes.every((change) => change === undefined) &&
+    plan.addGuests.length === 0 &&
+    plan.removeGuests.length === 0
+  ) {
+    return { kind: 'refused', refusal: { kind: 'nothing-to-change' } } as const;
+  }
+
+  if (facts.hasUnreadGuest) {
+    return { kind: 'refused', refusal: { kind: 'unwritable-guest' } } as const;
+  }
+
+  const destinations = collectReached(facts.guests, plan.addGuests);
+  const isEmailing = destinations.length > 0;
+
+  return {
+    kind: 'planned',
+    plan,
+    destinations,
+    effect: isEmailing ? INVITE_EFFECT : CHANGE_EFFECT,
+    undoable: !isEmailing,
+  } as const;
+}
+
+// The fields whose new value differs from what nixie last saw.
+function pickChanged(
+  input: ChangeInput,
+  facts: EventFacts,
+): Partial<Pick<EventChangePlan, 'description' | 'end' | 'location' | 'start' | 'title'>> {
+  const title = input.title;
+  const start = input.start;
+  const end = input.end;
+  const location = input.location;
+  const description = input.description;
+
+  const isMoved =
+    start !== undefined &&
+    end !== undefined &&
+    !(isSameTime(start, facts.start) && isSameTime(end, facts.end));
+
+  return {
+    ...(title === undefined || title === facts.title ? {} : { title }),
+    ...(isMoved ? { start, end } : {}),
+    ...(location === undefined || location === facts.location ? {} : { location }),
+    ...(description === undefined || description === facts.notes ? {} : { description }),
+  };
+}
+
+// The same moment on two clocks is the same time, and a whole day is never the same as a time.
+function isSameTime(left: string, right: string): boolean {
+  return left.includes('T') === right.includes('T') && Date.parse(left) === Date.parse(right);
+}
+
+function listChangedFields(facts: EventFacts, plan: EventChangePlan): DescriptionField[] {
+  const kept = collectReached(facts.guests, []).filter(
+    (address) => !plan.removeGuests.includes(address),
+  );
+
+  return [
+    ...(plan.title === undefined
+      ? []
+      : [{ label: 'Title', value: formatChange(facts.title, plan.title) }]),
+    ...(plan.start === undefined || plan.end === undefined
+      ? [{ label: 'Starts', value: formatEventTime(facts.start, 'start') }]
+      : [
+          {
+            label: 'Starts',
+            value: formatChange(
+              formatEventTime(facts.start, 'start'),
+              formatEventTime(plan.start, 'start'),
+            ),
+          },
+          {
+            label: 'Ends',
+            value: formatChange(
+              formatEventTime(facts.end, 'end'),
+              formatEventTime(plan.end, 'end'),
+            ),
+          },
+        ]),
+    ...(plan.location === undefined
+      ? []
+      : [{ label: 'Place', value: formatChange(facts.location, plan.location) }]),
+    ...(plan.description === undefined
+      ? []
+      : [
+          { label: 'Notes before', value: facts.notes === '' ? 'none' : facts.notes },
+          { label: 'Notes after', value: plan.description === '' ? 'none' : plan.description },
+        ]),
+    ...(plan.addGuests.length === 0
+      ? []
+      : [{ label: 'New guests', value: plan.addGuests.join(', ') }]),
+    ...(plan.removeGuests.length === 0
+      ? []
+      : [{ label: 'Guests taken off', value: plan.removeGuests.join(', ') }]),
+    ...(kept.length === 0 ? [] : [{ label: 'Guests', value: kept.join(', ') }]),
+  ];
+}
+
+function formatChange(before: string, after: string): string {
+  return `${before === '' ? 'none' : before} → ${after === '' ? 'none' : after}`;
+}
+
+// Google takes a list of guests whole, so each entry that stays goes back as it came.
+function buildPatch(
+  event: CalendarEvent,
+  plan: EventChangePlan,
+  mark: string,
+): Record<string, unknown> {
+  const removed = new Set(plan.removeGuests);
+  const known = new Set(event.attendees.map((entry) => toMailAddress(entry.email)));
+
+  const attendees = [
+    ...event.attendees
+      .filter((entry) => !removed.has(toMailAddress(entry.email) ?? ''))
+      .map((entry) => toSentEntry(entry)),
+    ...plan.addGuests.filter((address) => !known.has(address)).map((email) => ({ email })),
+  ];
+
+  return {
+    ...(plan.title === undefined ? {} : { summary: plan.title }),
+    ...(plan.start === undefined ? {} : { start: toGoogleTime(plan.start) }),
+    ...(plan.end === undefined ? {} : { end: toGoogleTime(plan.end) }),
+    ...(plan.location === undefined ? {} : { location: plan.location }),
+    ...(plan.description === undefined ? {} : { description: plan.description }),
+    ...(plan.addGuests.length + plan.removeGuests.length === 0 ? {} : { attendees }),
+    extendedProperties: {
+      private: { [MARKS_KEY]: addMark(event.marks, mark, MOST_MARKS_CHARS) },
+    },
+  };
+}

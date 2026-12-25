@@ -1,0 +1,203 @@
+import { done, field, refuse } from '@heynixie/kernel';
+import type { Description, Operation, WriteTx } from '@heynixie/kernel';
+import { z } from 'zod';
+import { accountRefusal } from '../accounts/account-refusal.ts';
+import type { AccountRefusal } from '../accounts/account-refusal.ts';
+import { describeAccountRefusal } from '../accounts/describe-account-refusal.ts';
+import { readIsOffered } from '../accounts/read-is-offered.ts';
+import { writeFailedCall } from '../accounts/write-failed-call.ts';
+import {
+  ACCOUNT_KINDS,
+  ACCOUNT_SUBJECT_TYPE,
+  APIS_ORIGIN,
+  READS_ACCOUNTS,
+  SEEN_KIND,
+} from '../constants.ts';
+import type { AccountID, GoogleScope, Permission } from '../types.ts';
+import { makeAskGoogle } from '../wire/make-ask-google.ts';
+import { SignInEndedError } from '../wire/sign-in-ended-error.ts';
+import { REQUEST_LIMIT_MS, TRIES, WAIT_MS } from './constants.ts';
+import { readSettled } from './read-settled.ts';
+import type { SettledAsk } from './read-settled.ts';
+import { settledItem } from './settled-item.ts';
+import type { SettledItem } from './settled-item.ts';
+import type { GoogleLine, ServiceDeps } from './types.ts';
+
+interface ReadInput {
+  readonly accountID?: string | undefined;
+}
+
+interface AskedRead<Input> {
+  readonly input: Input;
+
+  // The saved copy of the item that the call names, or null for a call that names none.
+  readonly item: SettledItem | null;
+}
+
+interface RecordedRead<Input> extends AskedRead<Input> {
+  readonly accountID: AccountID;
+  readonly actionID: string;
+}
+
+interface GoogleRead<Input extends ReadInput, Output, Found> {
+  readonly toolName: string;
+  readonly description: string;
+  readonly input: z.ZodType<Input>;
+  readonly output: z.ZodType<Output>;
+  readonly permission: Permission;
+
+  // The item that the call names. Left out, a call names none.
+  readonly pickItemID?: (input: Input) => string;
+  readonly describe: (input: Input, item: SettledItem | null) => Description;
+  readonly read: (asked: AskedRead<Input>, line: GoogleLine) => Promise<Found>;
+
+  // Keeps what the assistant now sees, and gives the result.
+  readonly record: (
+    tx: WriteTx<GoogleScope>,
+    asked: RecordedRead<Input>,
+    found: Found,
+  ) => Promise<Output>;
+}
+
+type ReadEnd<Found> =
+  | { readonly kind: 'found'; readonly found: Found }
+  | { readonly kind: 'sign-in-ended' };
+
+interface ReadIntent<Input> {
+  readonly accountID: AccountID;
+  readonly address: string;
+  readonly actionID: string;
+  readonly input: Input;
+  readonly item: SettledItem | null;
+}
+
+// A read of one of the account's services. When Google stays silent, the caller hears that no answer
+// came.
+export function buildGoogleRead<Input extends ReadInput, Output, Found>(
+  deps: ServiceDeps,
+  spec: GoogleRead<Input, Output, Found>,
+): Operation<
+  GoogleScope,
+  Input,
+  Output,
+  AccountRefusal,
+  undefined,
+  ReadIntent<Input>,
+  ReadEnd<Found>
+> {
+  const toAsk = (input: Input, onlyUses: SettledAsk['onlyUses']): SettledAsk => ({
+    accountID: input.accountID,
+    itemID: spec.pickItemID?.(input) ?? null,
+    permission: spec.permission,
+    isChange: false,
+    onlyUses,
+  });
+
+  const probeOffered = (tx: Parameters<typeof readIsOffered>[0]): Promise<boolean> =>
+    readIsOffered(tx, spec.permission);
+
+  return {
+    toolName: spec.toolName,
+    description: spec.description,
+    input: spec.input,
+    output: spec.output,
+    content: [],
+    refusal: accountRefusal,
+    describeRefusal: (refusal) => describeAccountRefusal(refusal, deps.ownerName),
+    recordsUse: [SEEN_KIND, ACCOUNT_KINDS.callFailed],
+    isOffered: probeOffered,
+    check: async (input, tx) => {
+      const settled = await readSettled(tx, toAsk(input, tx.action.onlyUses));
+
+      return settled.kind === 'refused' ? settled : undefined;
+    },
+    impact: async (input, tx) => {
+      const settled = await readSettled(tx, toAsk(input, tx.action.onlyUses));
+
+      return settled.kind === 'refused'
+        ? READS_ACCOUNTS
+        : {
+            ...READS_ACCOUNTS,
+            contacts: [APIS_ORIGIN],
+            uses: [{ type: ACCOUNT_SUBJECT_TYPE, id: settled.account.accountID }],
+          };
+    },
+    describe: async (input, tx) => {
+      const settled = await readSettled(tx, toAsk(input, []));
+
+      if (settled.kind === 'refused') {
+        return spec.describe(input, null);
+      }
+
+      const description = spec.describe(input, settled.item);
+
+      return {
+        ...description,
+        fields: [...description.fields, { label: 'Account', value: settled.account.address }],
+      };
+    },
+    apply: async (tx, input) => {
+      const settled = await readSettled(tx, toAsk(input, tx.action.onlyUses));
+
+      return settled.kind === 'refused'
+        ? settled
+        : tx.send({
+            accountID: settled.account.accountID,
+            address: settled.account.address,
+            actionID: tx.action.id,
+            input,
+            item: settled.item,
+          });
+    },
+    send: {
+      intent: z.object({
+        accountID: field.id(ACCOUNT_SUBJECT_TYPE),
+        address: z.string(),
+        actionID: z.string(),
+        input: spec.input,
+        item: settledItem.nullable(),
+      }),
+      retry: { kind: 'repeatable' },
+      whenUnknown: 'fail',
+      timeLimitMs: REQUEST_LIMIT_MS,
+      tries: () => TRIES,
+      waitMs: WAIT_MS,
+      attempt: async (intent, context) => {
+        const ask = makeAskGoogle(deps.callAccount, context, intent.accountID);
+
+        try {
+          const found = await spec.read(intent, {
+            accountID: intent.accountID,
+            address: intent.address,
+            ask,
+            read: context.read,
+            signal: context.signal,
+          });
+
+          return { kind: 'found', found };
+        } catch (error) {
+          if (error instanceof SignInEndedError) {
+            return { kind: 'sign-in-ended' };
+          }
+
+          throw error;
+        }
+      },
+      record: async (tx, intent, outcome) => {
+        const end = outcome.kind === 'done' ? outcome.sent : null;
+
+        if (end?.kind === 'found') {
+          const output = await spec.record(tx, intent, end.found);
+
+          return done(output);
+        }
+
+        await writeFailedCall(tx, intent.accountID);
+
+        return end === null
+          ? undefined
+          : refuse({ kind: 'sign-in-again' as const, accountID: intent.accountID });
+      },
+    },
+  };
+}

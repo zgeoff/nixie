@@ -1,0 +1,274 @@
+import { field } from '@heynixie/kernel';
+import type {
+  Description,
+  Effect,
+  InvalidInput,
+  Operation,
+  ProbeResult,
+  WriteTx,
+} from '@heynixie/kernel';
+import { z } from 'zod';
+import { readIsOffered } from '../accounts/read-is-offered.ts';
+import { writeFailedCall } from '../accounts/write-failed-call.ts';
+import { ACCOUNT_SUBJECT_TYPE, APIS_ORIGIN } from '../constants.ts';
+import type { Account, AccountID, GoogleScope, Permission } from '../types.ts';
+import { makeAskGoogle } from '../wire/make-ask-google.ts';
+import { buildMark } from './build-mark.ts';
+import { changeRefusal } from './change-refusal.ts';
+import type { ChangeRefusal, ItemRefusal } from './change-refusal.ts';
+import { REQUEST_LIMIT_MS, RETRY_WINDOW_MS, TRIES, WAIT_MS } from './constants.ts';
+import { describeChangeRefusal } from './describe-change-refusal.ts';
+import { readSettled } from './read-settled.ts';
+import type { SettledAsk } from './read-settled.ts';
+import { settledItem } from './settled-item.ts';
+import type { SettledItem } from './settled-item.ts';
+import type { GoogleLine, ServiceDeps } from './types.ts';
+
+const ADDRESS_KIND = 'address';
+
+interface ChangeInput {
+  readonly accountID?: string | undefined;
+}
+
+export interface AskedChange<Input> {
+  readonly input: Input;
+  readonly account: Pick<Account, 'address'>;
+
+  // The saved copy of the item that the call names, or null for a call that names none.
+  readonly item: SettledItem | null;
+}
+
+// What a change will do, once it is known that it can.
+interface PlannedChange<Plan> {
+  readonly kind: 'planned';
+  readonly plan: Plan;
+
+  // Whom Google emails about it, each in its one form.
+  readonly destinations: readonly string[];
+  readonly effect: Effect;
+  readonly undoable: boolean;
+}
+
+type ChangePlan<Plan> =
+  | PlannedChange<Plan>
+  | InvalidInput
+  | { readonly kind: 'refused'; readonly refusal: ItemRefusal };
+
+export interface ChangeLine extends GoogleLine {
+  // What this change leaves on the item, the same for each attempt.
+  readonly mark: string;
+
+  // Whom the rules let the attempt reach.
+  readonly destinations: readonly string[];
+}
+
+interface RecordedChange<Plan> {
+  readonly accountID: AccountID;
+  readonly item: SettledItem | null;
+  readonly plan: Plan;
+}
+
+// How a send that Google never answered is settled: another attempt finds the mark on its own, or a look
+// finds it first.
+interface LostAnswer<Plan, Sent> {
+  readonly settlesWithinMs: number;
+  readonly timeLimitMs: number;
+  readonly waitMs: number;
+  readonly probe: (
+    plan: Plan,
+    line: Omit<ChangeLine, 'destinations'>,
+  ) => Promise<ProbeResult<Sent>>;
+}
+
+interface GoogleChange<Input extends ChangeInput, Output, Plan, Sent> {
+  readonly toolName: string;
+  readonly description: string;
+  readonly input: z.ZodType<Input>;
+  readonly content: readonly (keyof Input & string)[];
+  readonly output: z.ZodType<Output>;
+  readonly effects: readonly Effect[];
+  readonly permission: Permission;
+
+  // The item that the call names. Left out, a call names none.
+  readonly pickItemID?: (input: Input) => string;
+  readonly planChange: (asked: AskedChange<Input>) => ChangePlan<Plan>;
+  readonly planSchema: z.ZodType<Plan>;
+  readonly describe: (asked: AskedChange<Input>, planned: PlannedChange<Plan>) => Description;
+
+  // The words of a card that can't be drawn, because the item or the account went.
+  readonly sentence: string;
+  readonly attempt: (plan: Plan, line: ChangeLine) => Promise<Sent>;
+
+  // Left out, another attempt of the same send does no harm.
+  readonly lostAnswer?: LostAnswer<Plan, Sent>;
+  readonly record: (
+    tx: WriteTx<GoogleScope>,
+    asked: RecordedChange<Plan>,
+    sent: Sent,
+  ) => Promise<Output>;
+}
+
+interface ChangeIntent<Plan> extends RecordedChange<Plan> {
+  readonly address: string;
+}
+
+// A change in one of the account's services. check, impact, the card and apply all work from one plan,
+// so what is judged is what goes out.
+export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>(
+  deps: ServiceDeps,
+  spec: GoogleChange<Input, Output, Plan, Sent>,
+): Operation<GoogleScope, Input, Output, ChangeRefusal, undefined, ChangeIntent<Plan>, Sent> {
+  const readPlan = async (
+    tx: Parameters<typeof readSettled>[0],
+    input: Input,
+    onlyUses: SettledAsk['onlyUses'],
+  ) => {
+    const settled = await readSettled(tx, {
+      accountID: input.accountID,
+      itemID: spec.pickItemID?.(input) ?? null,
+      permission: spec.permission,
+      isChange: true,
+      onlyUses,
+    });
+
+    if (settled.kind === 'refused') {
+      return settled;
+    }
+
+    const asked: AskedChange<Input> = { input, account: settled.account, item: settled.item };
+    const planned = spec.planChange(asked);
+
+    return planned.kind === 'planned'
+      ? { kind: 'planned' as const, account: settled.account, asked, planned }
+      : planned;
+  };
+
+  const lostAnswer = spec.lostAnswer;
+
+  const probeOffered = (tx: Parameters<typeof readIsOffered>[0]): Promise<boolean> =>
+    readIsOffered(tx, spec.permission);
+
+  return {
+    toolName: spec.toolName,
+    description: spec.description,
+    input: spec.input,
+    content: spec.content,
+    output: spec.output,
+    effects: spec.effects,
+    refusal: changeRefusal,
+    describeRefusal: (refusal) => describeChangeRefusal(refusal, deps.ownerName),
+    isOffered: probeOffered,
+    check: async (input, tx) => {
+      const read = await readPlan(tx, input, tx.action.onlyUses);
+
+      return read.kind === 'planned' ? undefined : read;
+    },
+    impact: async (input, tx) => {
+      const read = await readPlan(tx, input, tx.action.onlyUses);
+
+      if (read.kind !== 'planned') {
+        return { changesData: true, undoable: false, destinations: [], widensAccess: false };
+      }
+
+      return {
+        changesData: true,
+        undoable: read.planned.undoable,
+        destinations: read.planned.destinations.map((id) => ({ kind: ADDRESS_KIND, id })),
+        widensAccess: false,
+        contacts: [APIS_ORIGIN],
+        uses: [{ type: ACCOUNT_SUBJECT_TYPE, id: read.account.accountID }],
+        effects: [read.planned.effect],
+      };
+    },
+    describe: async (input, tx) => {
+      const read = await readPlan(tx, input, []);
+
+      if (read.kind !== 'planned') {
+        return { sentence: spec.sentence, fields: [] };
+      }
+
+      const description = spec.describe(read.asked, read.planned);
+      const version = read.asked.item?.version;
+
+      return {
+        ...description,
+        fields: [...description.fields, { label: 'Account', value: read.account.address }],
+        ...(version === undefined ? {} : { basis: version }),
+      };
+    },
+    apply: async (tx, input) => {
+      const read = await readPlan(tx, input, tx.action.onlyUses);
+
+      if (read.kind === 'invalid') {
+        throw new Error(
+          `the input of ${spec.toolName} went wrong after its check: ${read.message}`,
+        );
+      }
+
+      return read.kind === 'refused'
+        ? read
+        : tx.send({
+            accountID: read.account.accountID,
+            address: read.account.address,
+            item: read.asked.item,
+            plan: read.planned.plan,
+          });
+    },
+    send: {
+      intent: z.object({
+        accountID: field.id(ACCOUNT_SUBJECT_TYPE),
+        address: z.string(),
+        item: settledItem.nullable(),
+        plan: spec.planSchema,
+      }),
+      retry:
+        lostAnswer === undefined
+          ? { kind: 'with-key', windowMs: RETRY_WINDOW_MS }
+          : { kind: 'never' },
+      timeLimitMs: lostAnswer?.timeLimitMs ?? REQUEST_LIMIT_MS,
+      tries: () => TRIES,
+      waitMs: lostAnswer?.waitMs ?? WAIT_MS,
+      attempt: async (intent, context) =>
+        spec.attempt(intent.plan, {
+          accountID: intent.accountID,
+          address: intent.address,
+          ask: makeAskGoogle(deps.callAccount, context, intent.accountID),
+          read: context.read,
+          signal: context.signal,
+          mark: await context.read((tx) => Promise.resolve(buildMark(tx, context.key))),
+
+          // The rest are the sites that the attempt may contact.
+          destinations: context.destinations
+            .filter((destination) => destination.kind === ADDRESS_KIND)
+            .map((destination) => destination.id),
+        }),
+      ...(lostAnswer === undefined
+        ? {}
+        : {
+            settlesWithinMs: lostAnswer.settlesWithinMs,
+            probe: async (intent, context) =>
+              context.isRestored
+                ? { kind: 'unknown' }
+                : lostAnswer.probe(intent.plan, {
+                    accountID: intent.accountID,
+                    address: intent.address,
+                    ask: makeAskGoogle(deps.callAccount, context, intent.accountID),
+                    read: context.read,
+                    signal: context.signal,
+                    mark: await context.read((tx) => Promise.resolve(buildMark(tx, context.key))),
+                  }),
+          }),
+      record: async (tx, intent, outcome) => {
+        const sent = outcome.kind === 'done' ? outcome.sent : null;
+
+        if (outcome.kind !== 'done') {
+          await writeFailedCall(tx, intent.accountID);
+        }
+
+        return sent === null
+          ? undefined
+          : { kind: 'done', value: await spec.record(tx, intent, sent) };
+      },
+    },
+  };
+}

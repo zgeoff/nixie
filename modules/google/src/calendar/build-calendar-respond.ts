@@ -1,0 +1,131 @@
+import { SendRefusedError } from '@heynixie/kernel';
+import { z } from 'zod';
+import { accountIDInput } from '../sends/account-id-input.ts';
+import { buildGoogleChange } from '../sends/build-google-change.ts';
+import type { ServiceDeps } from '../sends/types.ts';
+import { buildAnswer } from './build-answer.ts';
+import { buildEventsURL } from './build-events-url.ts';
+import { changedOutput } from './changed-output.ts';
+import { EVENT_GONE, INVITE_EFFECT } from './constants.ts';
+import { eventIDInput } from './event-id-input.ts';
+import { formatEventTime } from './format-event-time.ts';
+import { isSamePeople } from './is-same-people.ts';
+import { parseChangedEvent } from './parse-changed-event.ts';
+import { parseEventFacts } from './parse-event-facts.ts';
+import { runOnLatestEvent } from './run-on-latest-event.ts';
+import { toChangedEvent } from './to-changed-event.ts';
+import type { ChangedEvent } from './to-changed-event.ts';
+import { writeChangedEvent } from './write-changed-event.ts';
+
+const answer = z.enum(['accepted', 'declined', 'tentative']);
+
+const respondInput = z.strictObject({
+  accountID: accountIDInput,
+  eventID: eventIDInput,
+  answer: answer.describe('The answer to give, where tentative means maybe.'),
+});
+
+const respondPlan = z.object({ calendarID: z.string(), eventID: z.string(), answer });
+
+const ANSWER_WORDS = {
+  accepted: 'Accept',
+  declined: 'Decline',
+  tentative: 'Say maybe to',
+} as const;
+
+export function buildCalendarRespond(deps: ServiceDeps) {
+  return buildGoogleChange(deps, {
+    toolName: 'calendar_respond',
+    description:
+      "Answers an invitation in {{ owner.name }}'s Google calendar, and Google emails the answer to the organizer. Use it when {{ owner.name }} says whether they are coming. To call off an event that this account organizes, use calendar_cancel_event.",
+    input: respondInput,
+    content: [],
+    output: changedOutput,
+    effects: [INVITE_EFFECT],
+    permission: 'calendar',
+    pickItemID: (input) => input.eventID,
+    planSchema: respondPlan,
+    sentence: 'Answer an invitation',
+    planChange: (asked) => {
+      const facts = parseEventFacts(asked.item);
+
+      if (facts.isCancelled) {
+        return { kind: 'refused', refusal: { kind: 'cancelled' } };
+      }
+
+      if (!facts.isInvited || facts.isOurs || facts.organizer === asked.account.address) {
+        return { kind: 'refused', refusal: { kind: 'not-invited' } };
+      }
+
+      return facts.organizer === null
+        ? { kind: 'refused', refusal: { kind: 'no-organizer' } }
+        : {
+            kind: 'planned',
+            plan: {
+              calendarID: facts.calendarID,
+              eventID: facts.eventID,
+              answer: asked.input.answer,
+            },
+            destinations: [facts.organizer],
+            effect: INVITE_EFFECT,
+            undoable: false,
+          };
+    },
+    describe: (asked, planned) => {
+      const facts = parseEventFacts(asked.item);
+
+      return {
+        sentence: `${ANSWER_WORDS[planned.plan.answer]} the invitation to ${facts.title}`,
+        fields: [
+          { label: 'Organizer', value: planned.destinations.join(', ') },
+          { label: 'Starts', value: formatEventTime(facts.start, 'start') },
+          { label: 'Ends', value: formatEventTime(facts.end, 'end') },
+        ],
+        approveLabel: 'Send the answer',
+      };
+    },
+    attempt: (plan, line): Promise<ChangedEvent> =>
+      runOnLatestEvent(line, plan, (event) => {
+        if (event === null) {
+          throw new SendRefusedError(EVENT_GONE);
+        }
+
+        if (event.ownAnswer === plan.answer) {
+          return { kind: 'end', end: toChangedEvent(event, false) };
+        }
+
+        if (event.status === 'cancelled') {
+          throw new SendRefusedError('The event was cancelled since, so nixie sent no answer.');
+        }
+
+        if (event.ownAnswer === null) {
+          throw new SendRefusedError('This account is no guest of the event any more.');
+        }
+
+        if (event.organizer === null || !isSamePeople([event.organizer], line.destinations)) {
+          throw new SendRefusedError(
+            'Another person organizes the event now, so nixie sent no answer. Read the event again with calendar_read_event, then ask again.',
+          );
+        }
+
+        return {
+          kind: 'write',
+          write: () =>
+            line.ask({
+              url: buildEventsURL(plan.calendarID, plan.eventID),
+              method: 'PATCH',
+              query: { sendUpdates: 'all' },
+              headers: { 'if-match': event.etag },
+              json: buildAnswer(event, line.address, plan.answer),
+            }),
+          finish: (reply) =>
+            parseChangedEvent(
+              reply.body,
+              { calendarID: plan.calendarID, address: line.address },
+              false,
+            ),
+        };
+      }),
+    record: (tx, asked, changed) => writeChangedEvent(tx, asked.accountID, changed),
+  });
+}

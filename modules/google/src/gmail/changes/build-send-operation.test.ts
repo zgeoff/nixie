@@ -1,0 +1,365 @@
+import { expect, test } from 'bun:test';
+import { Buffer } from 'node:buffer';
+import { parseMail, parseMailHeaders } from '@heynixie/mail-text';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { startGoogleHost } from '../../test-utils/start-google-host.ts';
+
+async function setupTest() {
+  const host = await startGoogleHost();
+
+  await host.setClient();
+
+  const accountID = await host.connect({ subject: '1001', address: 'robin@library.example' });
+
+  const mailbox = host.google.gmail.open('robin@library.example');
+  const message = z.object({ messageID: z.string() });
+  const found = z.object({ messages: z.array(message) });
+  const draft = z.object({ draftID: z.string() });
+
+  return {
+    ...host,
+    accountID,
+    mailbox,
+    sendAddress: 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send',
+    mail: { to: ['sam@example.org'], subject: 'The ladder', text: 'Is it free on Saturday?' },
+
+    // Delivers a mail, finds it, and gives nixie's ID of it.
+    takeIn: async (seed: Parameters<typeof mailbox.deliver>[0] = {}) => {
+      mailbox.deliver(seed);
+
+      const result = await host.act('google.mail-search', { query: 'ladder', limit: 1 });
+
+      invariant(result.kind === 'done', `the search ended ${result.kind}`);
+
+      return found.parse(result.value).messages[0]?.messageID ?? '';
+    },
+    writeDraft: async (input: object) => {
+      const result = await host.act('google.mail-draft', input);
+
+      invariant(result.kind === 'done', `the draft ended ${JSON.stringify(result)}`);
+
+      return draft.parse(result.value).draftID;
+    },
+
+    // The mails that went, with every address and the words.
+    readSent: () =>
+      mailbox.listSent().map((sent) => {
+        const mail = parseMail(sent.raw);
+        const headers = parseMailHeaders(sent.raw);
+
+        return {
+          threadID: sent.threadID,
+          to: mail.to,
+          cc: mail.cc,
+          bcc: headers.get('bcc') ?? [],
+          subject: mail.subject,
+          text: mail.text.trim(),
+          messageID: headers.get('message-id')?.[0],
+          references: headers.get('references')?.[0],
+        };
+      }),
+  };
+}
+
+test('it sends a mail to everyone it names, in one form of each address', async () => {
+  const ctx = await setupTest();
+
+  const sent = await ctx.actInHome('google.mail-send', {
+    ...ctx.mail,
+    to: ['Sam@Example.org'],
+    cc: ['desk@library.example'],
+    bcc: ['shelf@library.example'],
+  });
+
+  expect(sent).toMatchObject({
+    kind: 'done',
+    value: {
+      accountID: ctx.accountID,
+      messageID: expect.any(String),
+      threadID: expect.any(String),
+      replyTriggerID: expect.any(String),
+      replyWakesUntilMs: ctx.clock.now() + 7 * 24 * 60 * 60_000,
+    },
+  });
+
+  expect(ctx.readSent()).toMatchObject([
+    {
+      to: ['sam@example.org'],
+      cc: ['desk@library.example'],
+      bcc: ['shelf@library.example'],
+      subject: 'The ladder',
+      text: 'Is it free on Saturday?',
+    },
+  ]);
+});
+
+test('it opens a mail that it sent by the ID that the send returned', async () => {
+  const ctx = await setupTest();
+  const sent = await ctx.act('google.mail-send', ctx.mail);
+
+  invariant(sent.kind === 'done', 'the mail went');
+
+  const messageID = z.object({ messageID: z.string() }).parse(sent.value).messageID;
+
+  const read = await ctx.act('google.mail-read', { messageID });
+
+  expect(read).toMatchObject({ value: { messageID, subject: 'The ladder' } });
+});
+
+test('it refuses an address that it can not write to, with no card and no request', async () => {
+  const ctx = await setupTest();
+
+  ctx.rules.rule = (input) => (input.operation === 'google.mail-send' ? 'ask' : 'allow');
+
+  const before = ctx.google.requests.length;
+
+  const sent = await ctx.act('google.mail-send', { ...ctx.mail, to: ['zoë@example.org'] });
+  const cards = await ctx.readCards();
+
+  expect(sent.kind).toBe('invalid');
+  expect(cards).toStrictEqual([]);
+  expect(ctx.google.requests).toHaveLength(before);
+});
+
+test('it hands the rules each address in one form, so a denied one is denied in capitals', async () => {
+  const ctx = await setupTest();
+
+  ctx.rules.rule = (input) =>
+    input.impact.destinations.some((place) => place.id === 'sam@example.org') ? 'deny' : 'allow';
+
+  const sent = await ctx.act('google.mail-send', { ...ctx.mail, to: ['SAM@EXAMPLE.ORG'] });
+
+  expect(sent.kind).toBe('denied');
+  expect(ctx.readSent()).toStrictEqual([]);
+});
+
+test('it shows the whole mail on its card, and sends the words as you changed them', async () => {
+  const ctx = await setupTest();
+
+  ctx.rules.rule = (input) => (input.effects.includes('google.mail-send') ? 'ask' : 'allow');
+
+  await ctx.act('google.mail-send', { ...ctx.mail, html: '<p>Is it free?</p>', replyWake: '12h' });
+
+  const [card] = await ctx.readCards();
+
+  await ctx.approve([
+    { path: ['subject'], value: 'The long ladder' },
+    { path: ['text'], value: 'Is it free on Sunday?' },
+  ]);
+
+  expect(card).toMatchObject({
+    description: {
+      value: {
+        sentence: 'Send a mail to sam@example.org',
+        approveLabel: 'Send',
+        fields: expect.arrayContaining([
+          { label: 'From', value: 'robin@library.example' },
+          { label: 'To', value: 'sam@example.org' },
+          expect.objectContaining({ label: 'As HTML' }),
+          { label: 'An answer wakes the assistant', value: 'for 12 hours' },
+        ]),
+      },
+    },
+  });
+
+  expect(ctx.readSent()).toMatchObject([
+    { subject: 'The long ladder', text: 'Is it free on Sunday?' },
+  ]);
+
+  expect(ctx.google.requests.at(-1)?.body).not.toContain('text/html');
+});
+
+test('it answers a mail in its thread, to the place that the mail asks for', async () => {
+  const ctx = await setupTest();
+
+  const messageID = await ctx.takeIn({
+    from: 'Sam Plum <sam@example.org>',
+    subject: 'The ladder',
+    replyTo: 'Orders@Example.org',
+    messageID: 'one@example.org',
+    threadID: 't-ladder',
+  });
+
+  await ctx.act('google.mail-reply', { messageID, text: 'Ten works.' });
+
+  expect(ctx.readSent()).toMatchObject([
+    {
+      threadID: 't-ladder',
+      to: ['orders@example.org'],
+      cc: [],
+      subject: 'Re: The ladder',
+      references: '<one@example.org>',
+    },
+  ]);
+});
+
+test.each([
+  ['an address that nixie can not write to', 'Zoë <zoë@example.org>', 'bad-address'],
+  ['nobody but the account itself', 'Robin <ROBIN@library.example>', 'nobody-left'],
+])('it refuses to answer a mail from %s', async (_name, from, kind) => {
+  const ctx = await setupTest();
+  const messageID = await ctx.takeIn({ from, to: ['robin@library.example'] });
+  const sent = await ctx.act('google.mail-reply', { messageID, text: 'Ten works.' });
+
+  expect(sent).toMatchObject({ kind: 'refused', refusal: { kind } });
+  expect(ctx.readSent()).toStrictEqual([]);
+});
+
+test('it sends no answer once you forgot the mail that it answers', async () => {
+  const ctx = await setupTest();
+  const messageID = await ctx.takeIn({ from: 'Sam Plum <sam@example.org>' });
+
+  ctx.rules.rule = (input) => (input.effects.includes('google.mail-send') ? 'ask' : 'allow');
+
+  await ctx.act('google.mail-reply', { messageID, text: 'Ten works.' });
+  await ctx.act('kernel.forget', { subject: { type: 'google.message', id: messageID } });
+  await ctx.settle();
+
+  const cards = await ctx.readCards();
+
+  expect(cards).toStrictEqual([]);
+  expect(ctx.readSent()).toStrictEqual([]);
+});
+
+test('it sends a draft to the people of its card, and takes the draft out', async () => {
+  const ctx = await setupTest();
+  const draftID = await ctx.writeDraft({ ...ctx.mail, bcc: ['Shelf@library.example'] });
+  const sent = await ctx.actInHome('google.mail-send-draft', { draftID });
+
+  expect(sent).toMatchObject({
+    kind: 'done',
+    value: { replyTriggerID: null, replyWakesUntilMs: null },
+  });
+
+  expect(ctx.readSent()).toMatchObject([
+    { to: ['sam@example.org'], bcc: ['shelf@library.example'], subject: 'The ladder' },
+  ]);
+
+  expect(ctx.mailbox.drafts.size).toBe(0);
+});
+
+test('it sends no draft that changed in Gmail, and does so once it was read again', async () => {
+  const ctx = await setupTest();
+  const draftID = await ctx.writeDraft(ctx.mail);
+
+  const googleID = [...ctx.mailbox.drafts.keys()].join('');
+
+  ctx.mailbox.writeDraft({ to: ['eve@example.org'], subject: 'The ladder' }, googleID);
+
+  const refused = await ctx.act('google.mail-send-draft', { draftID });
+
+  const before = ctx.readSent();
+
+  await ctx.act('google.mail-read', { draftID });
+
+  const sent = await ctx.act('google.mail-send-draft', { draftID });
+
+  expect(refused).toMatchObject({
+    kind: 'sent',
+    outcome: { kind: 'failed', reason: expect.stringContaining('gmail_read') },
+  });
+
+  expect(before).toStrictEqual([]);
+  expect(sent.kind).toBe('done');
+  expect(ctx.readSent()).toMatchObject([{ to: ['eve@example.org'] }]);
+});
+
+test('it finds a mail that went although its answer was lost, and sends it once', async () => {
+  const ctx = await setupTest();
+
+  ctx.google.hooks.isSilent = (request, when) =>
+    when === 'after' && request.address === ctx.sendAddress;
+
+  const sent = await ctx.actOverTime('google.mail-send', ctx.mail);
+
+  expect(sent.result.kind).toBe('done');
+  expect(sent.tookMs).toBeLessThan(210_000);
+  expect(ctx.readSent()).toHaveLength(1);
+});
+
+test('it asks you about a mail that Google never heard, and sends nothing again', async () => {
+  const ctx = await setupTest();
+
+  const silence = { isOver: false };
+
+  ctx.google.hooks.isSilent = (request, when) =>
+    !silence.isOver && when === 'before' && request.address === ctx.sendAddress;
+
+  // Google hears again once nixie looks, so a second send would arrive.
+  ctx.google.hooks.onRequest = () => {
+    silence.isOver = true;
+
+    return Promise.resolve();
+  };
+
+  const sent = await ctx.actOverTime('google.mail-send', ctx.mail);
+  const cards = await ctx.readCards();
+
+  expect(sent.result).toMatchObject({ kind: 'sent' });
+  expect(sent.tookMs).toBeLessThanOrEqual(210_000);
+  expect(cards).toHaveLength(1);
+  expect(ctx.readSent()).toStrictEqual([]);
+});
+
+test('it finds a mail in the sent ones when the search lags and Gmail changed its Message-ID', async () => {
+  const ctx = await setupTest();
+
+  // Gmail takes the mail under a Message-ID of its own, and no answer comes.
+  ctx.google.answers.set(ctx.sendAddress, () => {
+    const body = ctx.google.requests.at(-1)?.body ?? '';
+    const raw = z.object({ raw: z.string() }).parse(JSON.parse(body)).raw;
+    const headers = parseMailHeaders(Buffer.from(raw, 'base64url'));
+
+    ctx.mailbox.deliver({
+      labels: ['SENT'],
+      subject: 'The ladder',
+      headers: [['X-Google-Original-Message-ID', headers.get('message-id')?.[0] ?? '']],
+    });
+
+    return Response.json({});
+  });
+
+  ctx.google.hooks.isSilent = (request, when) =>
+    when === 'after' && request.address === ctx.sendAddress;
+
+  const sent = await ctx.actOverTime('google.mail-send', ctx.mail);
+
+  expect(sent.result.kind).toBe('done');
+});
+
+test('it waits as long as Google asks, and sends the mail then', async () => {
+  const ctx = await setupTest();
+
+  ctx.google.answers.set(ctx.sendAddress, () => {
+    ctx.google.answers.delete(ctx.sendAddress);
+
+    return Response.json({}, { status: 429, headers: { 'retry-after': '40' } });
+  });
+
+  const sent = await ctx.actOverTime('google.mail-send', ctx.mail);
+
+  expect(sent.result.kind).toBe('done');
+  expect(sent.tookMs).toBeGreaterThanOrEqual(40_000);
+  expect(ctx.readSent()).toHaveLength(1);
+});
+
+test('it refuses files that you forgot or that nixie never had', async () => {
+  const ctx = await setupTest();
+  const sent = await ctx.act('google.mail-send', { ...ctx.mail, files: ['b8f0c1d2'] });
+
+  expect(sent.kind).not.toBe('done');
+  expect(ctx.readSent()).toStrictEqual([]);
+});
+
+test('it sends from the account of a thread that is held to one of two', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect({ subject: '1002', address: 'wren@garden.example' });
+
+  const both = await ctx.act('google.mail-send', ctx.mail);
+  const named = await ctx.act('google.mail-send', { ...ctx.mail, accountID: ctx.accountID });
+
+  expect(both).toMatchObject({ kind: 'refused', refusal: { kind: 'choose-account' } });
+  expect(named.kind).toBe('done');
+});

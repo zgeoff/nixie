@@ -1,0 +1,30 @@
+import type { WriteTx } from '@heynixie/kernel';
+import type { GoogleScope } from '../types.ts';
+import type { AccountNews } from './make-account-news.ts';
+
+export interface NewsTimer {
+  readonly key: string;
+  readonly dueAtMs: number;
+  readonly accountID: string;
+}
+
+// What the feature tells the thread in news, and when it looks again.
+export interface NewsDesk {
+  // key names the moment, so the same news never comes twice.
+  readonly tell: (tx: WriteTx<GoogleScope>, key: string, news: AccountNews) => Promise<void>;
+  readonly setTimer: (tx: WriteTx<GoogleScope>, timer: NewsTimer) => Promise<void>;
+  readonly cancelTimer: (tx: WriteTx<GoogleScope>, key: string) => Promise<void>;
+}
+
+// What is known of each account since nixie started, by its ID.
+export interface AccountMemory {
+  readonly lastWorkedAtMs: Map<string, number>;
+  readonly retries: Map<string, AccountRetry>;
+}
+
+// An account that Google's servers failed, which waits alone.
+export interface AccountRetry {
+  readonly signedInSeq: number;
+  readonly tries: number;
+  readonly retryAtMs: number;
+}

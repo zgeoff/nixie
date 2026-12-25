@@ -1,0 +1,31 @@
+{
+  "name": "@heynixie/google",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the user's Google accounts: the sign-ins, which account an action uses, the news of one that breaks, and the tools for Gmail and Google Calendar",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/agent": "workspace:*",
+    "@heynixie/files": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/mail-text": "workspace:*",
+    "@heynixie/page-text": "workspace:*",
+    "@heynixie/place-form": "workspace:*",
+    "@heynixie/sandboxes": "workspace:*",
+    "@heynixie/secrets": "workspace:*",
+    "@heynixie/threads": "workspace:*",
+    "@heynixie/timers": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/storage": "workspace:*"
+  }
+}
