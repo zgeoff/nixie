@@ -1,8 +1,8 @@
 import { field, parseContact } from '@heynixie/kernel';
 import type { Contact } from '@heynixie/kernel';
 import { z } from 'zod';
+import { NAME_MAX_CHARS } from '../constants.ts';
 
-const NAME_MAX_CHARS = 120;
 const NOTE_MAX_CHARS = 1000;
 
 const effectPatternSchema = z

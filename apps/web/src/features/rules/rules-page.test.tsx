@@ -9,14 +9,6 @@ import { buildMockListedRule } from './test-utils/build-mock-listed-rule.ts';
 
 function setupTest() {
   const stub = buildStubNixie({
-    'time.now': {
-      nowMs: 1_800_000_000_000,
-      utc: '2027-01-15T08:00:00Z',
-      local: '2027-01-15T08:00:00',
-      weekday: 'Friday',
-      timeZone: 'Europe/London',
-      timeZoneFrom: 'settings',
-    },
     'rules.list': [],
     'rules.list-standing': { mandates: [], rules: [] },
   });
@@ -24,7 +16,11 @@ function setupTest() {
   return {
     ...stub,
     user: userEvent.setup(),
-    renderPage: () => renderWithRouter(<RulesPage />, { nixie: stub.nixie }),
+    renderPage: () =>
+      renderWithRouter(<RulesPage />, {
+        modules: [{ name: 'garden', readZone: () => Promise.resolve('Europe/London') }],
+        nixie: stub.nixie,
+      }),
   };
 }
 

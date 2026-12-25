@@ -1,24 +1,66 @@
-import type { Worker } from '@heynixie/kernel';
-import type { ConsentOptions } from '../policy/types.ts';
-import type { RulesScope } from '../schema/rules-tables.ts';
-import { GRANT_TASK_OPERATION, TASK_OFFERED_KIND } from './constants.ts';
-import type { TaskOffers } from './create-task-offers.ts';
-import { runOfferRound } from './run-offer-round.ts';
+import type { Worker, WorkerContext } from '@heynixie/kernel';
+import type { RulesScope, RulesTables } from '../schema/rules-tables.ts';
+import { GRANT_OFFERED_KIND, GRANT_OFFER_CLOSED_KIND, GRANT_OPERATION } from './constants.ts';
+import { toOfferSubject } from './to-offer-subject.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// Opens each task's card, and opens it again when it lapses.
-export function buildOfferWorker(
-  offers: TaskOffers,
-  consent: Pick<ConsentOptions, 'questionLimitByOperationMs' | 'questionLimitMs'>,
-): Worker<RulesScope> {
-  const limitMs =
-    consent.questionLimitByOperationMs?.[GRANT_TASK_OPERATION] ?? consent.questionLimitMs;
-
+// Opens the card of each subject whose rules are due. The operation reads the subject and the rules
+// again, so it opens none for a subject that ended or that the rules let run by now.
+export function buildOfferWorker(): Worker<RulesScope> {
   return {
-    name: 'task-offers',
+    name: 'grant-offers',
     everyMs: DAY_MS,
-    wakesOn: { kinds: [TASK_OFFERED_KIND] },
-    work: (context) => runOfferRound({ ...offers, limitMs }, context),
+    wakesOn: { kinds: [GRANT_OFFERED_KIND] },
+    work: async (context) => {
+      const due = await context.read((tx) =>
+        tx.db.selectFrom('rules_grant_offers').selectAll().orderBy('offer_id').execute(),
+      );
+
+      for (const offer of due) {
+        if (context.closing.aborted) {
+          break;
+        }
+
+        await runOffer(context, offer);
+      }
+
+      return { nextAtMs: null };
+    },
   };
+}
+
+// The same offer asks once, so a round that nixie stopped in leaves the card to the next.
+async function runOffer(
+  context: WorkerContext<RulesScope>,
+  offer: RulesTables['rules_grant_offers'],
+): Promise<void> {
+  const subject = { type: offer.subject_type, id: offer.subject_id };
+
+  const result = await context.act(GRANT_OPERATION, { subject }, { once: offer.offer_id });
+
+  if (result.kind === 'stopped') {
+    return;
+  }
+
+  await context.write(async (tx) => {
+    const isDue = await tx.db
+      .selectFrom('rules_grant_offers')
+      .select('offer_id')
+      .where('offer_id', '=', offer.offer_id)
+      .executeTakeFirst();
+
+    // The subject changed or ended as the card opened. What is due now has an offer of its own.
+    if (isDue === undefined) {
+      await tx.withdrawQuestions(toOfferSubject(subject));
+
+      return;
+    }
+
+    await tx.append({
+      kind: GRANT_OFFER_CLOSED_KIND,
+      subject: { type: 'rules.grant-offer', id: offer.offer_id },
+      clear: {},
+    });
+  });
 }

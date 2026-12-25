@@ -7,7 +7,7 @@ import { ComputerProvider } from './computer-provider.tsx';
 import { HandOverNotice } from './hand-over-notice.tsx';
 import { startScreenViewer } from './start-screen-viewer.ts';
 
-export const computerModule: WebModule = {
+export const computerModule: WebModule<'computer'> = {
   name: 'computer',
   nav: [{ label: 'Computer', to: '/computer' }],
   needs: ['computer.watch'],

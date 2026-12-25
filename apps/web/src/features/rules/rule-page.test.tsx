@@ -9,14 +9,6 @@ import { buildMockListedRule } from './test-utils/build-mock-listed-rule.ts';
 function setupTest() {
   const stub = buildStubNixie({
     'kernel.actors': [],
-    'time.now': {
-      nowMs: 1_800_000_000_000,
-      utc: '2027-01-15T08:00:00Z',
-      local: '2027-01-15T08:00:00',
-      weekday: 'Friday',
-      timeZone: 'Europe/London',
-      timeZoneFrom: 'settings',
-    },
     'rules.list': [buildMockListedRule()],
     'rules.history': [],
     'rules.change': { rule: 'rul_4k2p', version: 4 },
@@ -27,7 +19,11 @@ function setupTest() {
     user: userEvent.setup(),
     readChanges: () =>
       stub.calls.filter((call) => call.operation === 'rules.change').map((call) => call.input),
-    renderPage: () => renderWithRouter(<RulePage rule="rul_4k2p" />, { nixie: stub.nixie }),
+    renderPage: () =>
+      renderWithRouter(<RulePage rule="rul_4k2p" />, {
+        modules: [{ name: 'garden', readZone: () => Promise.resolve('Europe/London') }],
+        nixie: stub.nixie,
+      }),
   };
 }
 

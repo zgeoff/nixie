@@ -136,7 +136,24 @@ async function readEndWords(
   const count = counts.get(scriptID) ?? 0;
   const open = `. ${String(count)} of its calls had not ended: an open question closes, and what was going out may still arrive`;
 
-  return { why: `${end.why}${count === 0 ? '' : open}` };
+  const hasActed = await readHasActed(tx, scriptID);
+
+  const mayHaveActed = end.isUnsure === true && (count > 0 || hasActed);
+
+  const check = mayHaveActed
+    ? '. Part of this may have happened. Check before you do it again'
+    : '';
+
+  return { why: `${end.why}${count === 0 ? '' : open}${check}` };
+}
+
+const MAY_HAVE_ACTED: ReadonlySet<string> = new Set(['done', 'sent', 'failed']);
+
+// An action that a rule or the user refused never happened.
+async function readHasActed(tx: WriteTx<ScriptsScope>, scriptID: string): Promise<boolean> {
+  const ended = await tx.readEndedActions({ type: SCRIPT_SUBJECT_TYPE, id: scriptID });
+
+  return ended.some((action) => MAY_HAVE_ACTED.has(action.state));
 }
 
 // A script that ends by itself has heard from every call. One that is stopped may have missed an action

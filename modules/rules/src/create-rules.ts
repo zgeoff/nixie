@@ -4,7 +4,6 @@ import type {
   PolicyInput,
   ReadTx,
   SubjectRef,
-  WiredPort,
   WiredRead,
   WiredReadPort,
   WriteTx,
@@ -19,15 +18,15 @@ import { createRuleItems } from './change/create-rule-items.ts';
 import { readForgetWidens } from './change/read-forget-widens.ts';
 import { READ_IMPACT } from './constants.ts';
 import { buildTestRules } from './draft/build-test-rules.ts';
-import { buildGrantTask } from './grant/build-grant-task.ts';
+import { buildGrantRules } from './grant/build-grant-rules.ts';
 import { buildOfferWorker } from './grant/build-offer-worker.ts';
-import { buildTakeBackTask } from './grant/build-take-back-task.ts';
+import { buildTakeBackGrant } from './grant/build-take-back-grant.ts';
 import { collectWiderPlaces } from './grant/collect-wider-places.ts';
 import { PLACE_KINDS } from './grant/constants.ts';
-import { createTaskGrants } from './grant/create-task-grants.ts';
-import { createTaskOffers } from './grant/create-task-offers.ts';
-import { parseTaskPlaces } from './grant/parse-task-places.ts';
-import type { RuledTask, TaskAnswer } from './grant/types.ts';
+import { createGrantOffers } from './grant/create-grant-offers.ts';
+import { createGrants } from './grant/create-grants.ts';
+import { parseGrantPlaces } from './grant/parse-grant-places.ts';
+import type { GrantWiring } from './grant/types.ts';
 import { buildLapseWorker } from './lapse/build-lapse-worker.ts';
 import { buildEndMandate } from './mandate/build-end-mandate.ts';
 import { buildListStanding } from './mandate/build-list-standing.ts';
@@ -57,6 +56,8 @@ import type { CardOffer, ConsentOptions, ListKeeper } from './policy/types.ts';
 import { collectArgumentNames } from './propose/collect-argument-names.ts';
 import { collectNamedUses } from './propose/collect-named-uses.ts';
 import { buildAnswersProjection } from './schema/build-answers-projection.ts';
+import { buildGrantOffersMigration } from './schema/build-grant-offers-migration.ts';
+import { buildGrantOffersProjection } from './schema/build-grant-offers-projection.ts';
 import { buildLapsesMigration } from './schema/build-lapses-migration.ts';
 import { buildLapsesProjection } from './schema/build-lapses-projection.ts';
 import { buildMandateRulesMigration } from './schema/build-mandate-rules-migration.ts';
@@ -65,8 +66,6 @@ import { buildMandatesMigration } from './schema/build-mandates-migration.ts';
 import { buildMandatesProjection } from './schema/build-mandates-projection.ts';
 import { buildSuggestionsMigration } from './schema/build-suggestions-migration.ts';
 import { buildSuggestionsProjection } from './schema/build-suggestions-projection.ts';
-import { buildTaskOffersMigration } from './schema/build-task-offers-migration.ts';
-import { buildTaskOffersProjection } from './schema/build-task-offers-projection.ts';
 import { buildTaskRuleCardsMigration } from './schema/build-task-rule-cards-migration.ts';
 import { buildTaskRulesMigration } from './schema/build-task-rules-migration.ts';
 import { buildTaskRulesProjection } from './schema/build-task-rules-projection.ts';
@@ -103,13 +102,9 @@ export interface RulesOptions {
   // the longest a mandate may last
   readonly maxMandateHours: number;
 
-  // The task whose rules a card offers, by its ID, or null for no such task or one that has ended.
-  // Left out, no task has rules of its own.
-  readonly readTask?: WiredReadPort<[taskID: string], RuledTask | null>;
-
-  // Hears what became of a task's card, in the commit that settles it: your yes with its rules written,
-  // your no, or that your rules allow all of it by now.
-  readonly onTaskAnswered?: WiredPort<[TaskAnswer], void>;
+  // What reads the grant a card offers rules for, or null in an app that offers none. An app says so
+  // itself, because every card would otherwise answer that nothing has that ID.
+  readonly grants: GrantWiring | null;
   readonly consent: ConsentOptions;
 
   // the keeper of each list of places a rule can name, such as @known for the places the user knows
@@ -163,7 +158,7 @@ export function createRules(options: RulesOptions) {
       answer: { shortIDPrefix: 'ans' },
       suggestion: { shortIDPrefix: 'sug' },
       mandate: { shortIDPrefix: 'man' },
-      'task-offer': { shortIDPrefix: 'ofr' },
+      'grant-offer': { shortIDPrefix: 'ofr' },
     },
     migrations: [
       ...core.migrations,
@@ -173,7 +168,7 @@ export function createRules(options: RulesOptions) {
       buildSuggestionsMigration(),
       buildMandatesMigration(),
       buildTaskRuleCardsMigration(),
-      buildTaskOffersMigration(),
+      buildGrantOffersMigration(),
     ],
     uses: news === null ? {} : { messages: threads.messages.use({ 'mandate-news': mandateNews }) },
   });
@@ -253,7 +248,7 @@ export function createRules(options: RulesOptions) {
     return written.item;
   };
 
-  const grants = createTaskGrants({
+  const grants = createGrants({
     consent,
     items,
     placeLists,
@@ -263,11 +258,7 @@ export function createRules(options: RulesOptions) {
     writeRule,
   });
 
-  const taskOffers = createTaskOffers({
-    readProposal: grants.readProposal,
-    onAnswered: options.onTaskAnswered ?? (() => Promise.resolve()),
-  });
-
+  const offers = createGrantOffers({ readProposal: grants.readProposal });
   const messages = 'messages' in kit.uses ? kit.uses.messages : null;
 
   const mandates = createMandates({
@@ -400,18 +391,18 @@ export function createRules(options: RulesOptions) {
       buildChangeRule({ items, writeEmptyEnded: mandates.writeEmptyEnded, readZone }),
     ),
 
-    'rules.grant-task': kit.operation(
-      buildGrantTask({
-        readTask: options.readTask ?? (() => Promise.resolve(null)),
+    'rules.grant': kit.operation(
+      buildGrantRules({
+        readGrant: options.grants?.read ?? (() => Promise.resolve(null)),
         readChanges: grants.readChanges,
         writeChange: grants.writeChange,
-        writeAgreed: (tx, task) => taskOffers.writeOffersSettled(tx, { task, answer: 'yes' }),
+        writeOffersClosed: offers.writeOffersClosed,
         readZone,
       }),
     ),
 
-    'rules.take-back-task': kit.operation(
-      buildTakeBackTask({ writeTakenBack: grants.writeTakenBack }),
+    'rules.take-back-grant': kit.operation(
+      buildTakeBackGrant({ writeTakenBack: grants.writeTakenBack }),
     ),
 
     'rules.test': kit.operation(
@@ -448,7 +439,7 @@ export function createRules(options: RulesOptions) {
       wakesOn: { kinds: [ANSWER_KEPT_KIND] },
       work: (context) => runSuggestRound(suggesting, context),
     }),
-    kit.worker(buildOfferWorker(taskOffers, consent)),
+    kit.worker(buildOfferWorker()),
   ];
 
   const feature = kit.feature({
@@ -462,7 +453,7 @@ export function createRules(options: RulesOptions) {
       buildAnswersProjection(),
       buildSuggestionsProjection(),
       buildMandatesProjection(),
-      buildTaskOffersProjection(),
+      buildGrantOffersProjection(),
     ],
     workers,
     forgetWidens: (tx, subject) => readForgetWidens(items, tx, subject),
@@ -500,9 +491,9 @@ export function createRules(options: RulesOptions) {
       return ruling;
     }
 
-    const offers = await readCardOffers(options.cardOffers, tx.wired, input);
+    const cardOffers = await readCardOffers(options.cardOffers, tx.wired, input);
 
-    return buildOfferedAsk(ruling, offers);
+    return buildOfferedAsk(ruling, cardOffers);
   });
 
   return {
@@ -547,34 +538,31 @@ export function createRules(options: RulesOptions) {
 
     // Hears each answer to a card that the rules raised, in the commit that takes it, and keeps what
     // may suggest a rule.
-    recordAnswer: kit.port(async (tx, answered: AnsweredAsk) => {
-      await taskOffers.writeOffersAnswered(tx, answered);
+    recordAnswer: kit.port((tx, answered: AnsweredAsk) => writeAnswer(suggesting, tx, answered)),
 
-      await writeAnswer(suggesting, tx, answered);
+    // Has nixie open a card with the rules that would let the subject run without asking, and gives them
+    // in words, or null when no rule is due. It writes none of the rules. A later offer for the same
+    // subject closes the card of the one before it.
+    offerGrant: kit.port(offers.writeOffer),
+
+    // Takes back what a yes to the subject's card added, once the subject has ended, and closes a card
+    // that still waits.
+    takeBackGrant: kit.port(async (tx, subject: SubjectRef) => {
+      await offers.writeOffersClosed(tx, subject);
+      await grants.writeTakenBack(tx, { subject });
     }),
 
-    // Has nixie open a card with the rules that would let the task run without asking, and gives them in
-    // words, or null when no rule is due. It writes none of the rules.
-    offerTaskRules: kit.port(taskOffers.writeOffer),
+    // Takes out of the subject's rules each tool and place that it no longer has, and adds nothing.
+    trimGrant: kit.port(grants.writeTrimmed),
 
-    // Takes back what a yes to the task's card added, once the task ended or was given more, and closes a
-    // card that still waits.
-    takeBackTask: kit.port(async (tx, task: SubjectRef) => {
-      await taskOffers.writeOffersClosed(tx, task);
-      await grants.writeTakenBack(tx, { task });
-    }),
-
-    // Takes out of the task's rules each tool and place that it no longer has, and adds nothing.
-    trimTaskRules: kit.port(grants.writeTrimmed),
-
-    // Each place that a task asks for, in the one form that rules compare, or why one is no place.
-    parseTaskPlaces: (lines: readonly string[]) =>
-      parseTaskPlaces(lines, {
+    // Each place that a grant asks for, in the one form that rules compare, or why one is no place.
+    parseGrantPlaces: (lines: readonly string[]) =>
+      parseGrantPlaces(lines, {
         placeLists: new Set(Object.keys(placeLists)),
         kinds: new Set(options.placeKinds ?? PLACE_KINDS),
       }),
 
-    // The places asked for that a starter's own places don't cover, both as parseTaskPlaces gives them.
+    // The places asked for that other places don't cover, both as parseGrantPlaces gives them.
     collectWiderPlaces,
   };
 }

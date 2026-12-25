@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
-import { MESSAGE_SUBJECT_TYPE } from './constants.ts';
+import { MESSAGE_SUBJECT_TYPE } from '../../system/subjects/constants.ts';
 
 export interface MessageForgetControlProps {
   readonly messageID: string;

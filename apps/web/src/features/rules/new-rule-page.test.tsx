@@ -8,14 +8,6 @@ import { NewRulePage } from './new-rule-page.tsx';
 function setupTest() {
   const stub = buildStubNixie({
     'kernel.actors': [{ id: 'actor-assistant', role: 'assistant', label: 'the assistant' }],
-    'time.now': {
-      nowMs: 1_800_000_000_000,
-      utc: '2027-01-15T08:00:00Z',
-      local: '2027-01-15T08:00:00',
-      weekday: 'Friday',
-      timeZone: 'Europe/London',
-      timeZoneFrom: 'settings',
-    },
     'rules.list': [],
     'rules.change': { rule: 'rul_9m3x', version: 1 },
   });
@@ -23,7 +15,10 @@ function setupTest() {
   return {
     ...stub,
     user: userEvent.setup(),
-    rendered: renderWithRouter(<NewRulePage />, { nixie: stub.nixie }),
+    rendered: renderWithRouter(<NewRulePage />, {
+      modules: [{ name: 'garden', readZone: () => Promise.resolve('Europe/London') }],
+      nixie: stub.nixie,
+    }),
     readChanges: () => stub.calls.filter((call) => call.operation === 'rules.change'),
   };
 }

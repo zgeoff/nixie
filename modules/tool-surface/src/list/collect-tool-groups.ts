@@ -1,38 +1,19 @@
-import { fillOwnerText } from '@heynixie/agent';
+import { collectAreas } from '@heynixie/agent';
 import type { ToolGroup } from '@heynixie/agent';
 import type { Listing } from '@heynixie/kernel';
 
-// A group for each feature or server with a tool among the listings, by name, with the names of those
-// that the model doesn't hold.
+// A group for each area of the listings, with the names of the tools that the model doesn't hold.
 export function collectToolGroups(
   listings: readonly Listing[],
   held: ReadonlySet<string>,
   ownerName: string,
 ): readonly ToolGroup[] {
-  const names = [...new Set(listings.map((listing) => listing.group.name))].toSorted();
-
-  return names.flatMap((name) => {
-    const members = listings.filter((listing) => listing.group.name === name);
-    const [first] = members;
-
-    return first === undefined
-      ? []
-      : [
-          {
-            name,
-            about: pickAbout(first, ownerName),
-            isFromOutside: first.isFromOutside,
-            waiting: members
-              .map((listing) => listing.toolName)
-              .filter((toolName) => !held.has(toolName)),
-          },
-        ];
-  });
-}
-
-// Words from outside stay as they came, so nothing in them reads as nixie's.
-function pickAbout(listing: Listing, ownerName: string): string | null {
-  const about = listing.group.about;
-
-  return about === null || listing.isFromOutside ? about : fillOwnerText(about, ownerName);
+  return collectAreas(listings, ownerName).map((area) => ({
+    name: area.name,
+    about: area.about,
+    isFromOutside: area.isFromOutside,
+    waiting: area.listings
+      .map((listing) => listing.toolName)
+      .filter((toolName) => !held.has(toolName)),
+  }));
 }
