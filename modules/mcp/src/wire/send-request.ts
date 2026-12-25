@@ -76,7 +76,7 @@ function buildStatusError(status: number): Error {
     return new Error(`the server answered with status ${status}`);
   }
 
-  return new SendRefusedError(pickRefusal(status), { mayHaveChanged: true });
+  return new SendRefusedError(pickRefusal(status), { changed: 'unknown' });
 }
 
 function pickRefusal(status: number): string {

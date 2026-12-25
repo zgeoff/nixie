@@ -29,7 +29,7 @@ await you.act('reminders.forget', { reminderID });
 export function createReminders(options: ReminderOptions) {
   const kit = defineFeature<RemindersTables>()({
     name: 'reminders',
-    subjects: { reminder: { shortIDPrefix: 'rem' } },
+    subjects: { reminder: { shortIDPrefix: 'rem', forget: 'plain' } },
     migrations: REMINDER_MIGRATIONS,
     uses: {
       messages: threads.messages.use({ due: reminderDue }),
@@ -125,7 +125,12 @@ Everything else stays as in v1. These are easy to overlook:
 const reminder = tx.newSubject('reminders.reminder');
 const timer = { key: reminder.id, payload: {}, copies: [reminder] };
 
-await tx.append({ kind: 'reminders.set', subject: reminder, payload: { name, note, when } });
+await tx.append({
+  kind: 'reminders.set',
+  subject: reminder,
+  copies: [],
+  payload: { name, note, when },
+});
 
 await ('at' in when
   ? kit.uses.due.at(tx.wired, { ...timer, dueAtMs: when.at })
@@ -140,7 +145,7 @@ await kit.uses.messages.deliver(tx.wired, options.threadID, 'due', {
   dueAtMs: due.dueAtMs,
 });
 
-await tx.append({ kind: 'reminders.delivered', subject: reminder, payload: {} });
+await tx.append({ kind: 'reminders.delivered', subject: reminder, copies: [], payload: {} });
 ```
 
 ### Wiring

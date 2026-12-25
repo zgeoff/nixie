@@ -26,7 +26,7 @@ export async function writeAsked(
   await tx.append({
     kind: SIGN_IN_KINDS.asked,
     subject: tx.newSubject(SIGN_IN_SUBJECT_TYPE),
-    references: [{ role: 'copies', target: { type: 'kernel.action', id: actionID } }],
+    copies: [{ type: 'kernel.action', id: actionID }],
     clear: { provider, actionID, expiresAtMs: tx.nowMs + ASKING_LASTS_MS },
   });
 }

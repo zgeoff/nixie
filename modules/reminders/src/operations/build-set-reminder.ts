@@ -65,6 +65,7 @@ export function buildSetReminder(
       await tx.append({
         kind: 'reminders.set',
         subject: reminder,
+        copies: [],
         payload: toStoredContent(input),
       });
 

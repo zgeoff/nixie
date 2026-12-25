@@ -53,7 +53,7 @@ export async function writeDueReminder(
     () => `the thread ${ports.threadID} took no reminder: ${delivered.kind}`,
   );
 
-  await tx.append({ kind: 'reminders.delivered', subject: reminder, payload: {} });
+  await tx.append({ kind: 'reminders.delivered', subject: reminder, copies: [], payload: {} });
 
   if (row.repeats === 0) {
     await tx.withdrawQuestions(reminder);

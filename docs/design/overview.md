@@ -74,7 +74,7 @@ uses and what it does. It knows nothing of the conversation, the rules or the pa
 export function createReminders(options: ReminderOptions) {
   const kit = defineFeature<RemindersTables>()({
     name: 'reminders',
-    subjects: { reminder: { shortIDPrefix: 'rem' } },
+    subjects: { reminder: { shortIDPrefix: 'rem', forget: 'plain' } },
     uses: {
       messages: threads.messages.use({ due: reminderDue }),
       due: timers.use<RemindersScope>({ onDue: (tx, due) => ring(tx, due) }), // delivers a message
@@ -95,7 +95,8 @@ export function createReminders(options: ReminderOptions) {
 
       const reminder = tx.newSubject('reminders.reminder');
 
-      await tx.append({ kind: 'reminders.set', subject: reminder, payload: input });
+      // An event names each subject whose words it copies. These words are the reminder's own.
+      await tx.append({ kind: 'reminders.set', subject: reminder, copies: [], payload: input });
       await writeReminderTimer(tx, reminder.id, input.when); // kit.uses.due.at, or .repeat
 
       return done(await readChanged(tx, reminder.id, input.when)); // its ID and its next times
