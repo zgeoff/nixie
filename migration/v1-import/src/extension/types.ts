@@ -172,7 +172,7 @@ export interface FeatureImporter {
   ) => Promise<ReadonlyMap<number, readonly Reference[]>>;
 
   // Before history is written: what a v1 record's history event keeps in place of v1's own payload,
-  // by v1 sequence. Use it for a payload that copies what a forget of a v2 item must reach and can't.
+  // by v1 sequence. Use it for words that a v2 item alone should keep, so a forget of the item reaches them.
   readonly historyPayloads?: (source: V1Source) => Promise<ReadonlyMap<number, JsonObject>>;
 
   // Writes the feature's state as events through `importEvents`, in the staged store.

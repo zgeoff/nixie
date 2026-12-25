@@ -211,10 +211,12 @@ type Refused =
 - Your own places have no `placeID`, because nothing stores them.
 - `isYou` tells a change of yours from the assistant's. The assistant blocks only what is on the
   list, and gets `already` for a place that is blocked. You and the host commands may add a place.
-- While the assistant acts in a browser, each change you make on the page is refused, because the
-  browser it drives could be showing this page. Without `readIsActing`, nothing is refused.
+- While the assistant acts in a browser, nixie refuses each change you make on the page but a
+  forget, because the browser it drives could be showing this page. The page turns its Forget button
+  off then too. Without `readIsActing`, nothing is refused.
 - "Mark known" on a card works then too, as in v1. The card's choice sends `onCard: true`, which the
-  page never sends. The entry then says that a card added it.
+  page never sends. The entry then says that a card added it. `act` passes on whatever a host
+  command sends, so places ignores `onCard` from the host.
 
 ### The lists that rules read
 

@@ -264,3 +264,36 @@ test('it says that a change may have been made, and exits with 1, when nixie sto
     lines: ['{"kind":"unfinished","detail":"Part of it may have run."}'],
   });
 });
+
+test('it prints a name that would steer the terminal with its marks escaped, and the same value', async () => {
+  const lines: string[] = [];
+
+  const place = {
+    placeID: 'plc-1',
+    place: 'shop.example',
+    kind: 'site',
+    level: 'known',
+    name: `shop${String.fromCodePoint(0x9b)}2J${String.fromCodePoint(0x20_2e)}`,
+    addedBy: 'proposal',
+    addedAtMs: 0,
+  };
+
+  await runPlaceCommand({
+    socketPath: '/run/host.sock',
+    command: { kind: 'list' },
+    requestAction: () =>
+      Promise.resolve({
+        kind: 'answered',
+        answer: { kind: 'done', value: { places: [place], nextAfter: null } },
+      }),
+    print: (line) => {
+      lines.push(line);
+    },
+  });
+
+  expect(lines.join('')).not.toMatch(/[\p{Cc}\p{Bidi_Control}]/u);
+
+  expect(lines.map((line): unknown => JSON.parse(line))).toStrictEqual([
+    { kind: 'listed', places: [place] },
+  ]);
+});
