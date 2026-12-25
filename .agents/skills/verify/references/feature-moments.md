@@ -13,10 +13,13 @@ note to it, and a model can add a reflection.
 - moment-page: a moment's page shows the title, the regions "Your note", "Reflections", "Linked
   memories" and "The conversation", and the buttons "Move the edges" and "Forget this moment". A
   tool use opens to the words that the moment kept.
-- retired: "Show retired moments" lists the moments that the assistant retired. Can't be driven: no
-  scripted reply retires a moment.
+- linked-memories: "Link a memory" searches the memories by their words and links the one that the
+  user picks. Each linked memory shows its words, a link to its page and "Remove the link".
+- retired: a moment that the assistant retired leaves the list. "Show retired moments" brings it
+  back.
 - forget: when the user forgets a message from the page, the moment shows a gap there. "Forget this
-  moment" removes the moment, and the conversation stays.
+  moment" lists what goes and asks the user to confirm. Afterwards the page says what the backups
+  still keep, and the conversation stays.
 
 ## How a user reaches it
 
@@ -25,9 +28,9 @@ note to it, and a model can add a reflection.
 
 ## How to drive it
 
-Send a first message whose reply uses a tool, as the [memory map](feature-memory.md) says, so the
-moment has a tool use to keep. Then queue a reply that keeps the 3 newest messages, and send a
-second message as the [chat map](feature-chat.md) says:
+Send a first message whose reply saves a memory, as the [memory map](feature-memory.md) says, so the
+moment has a tool use to keep and a memory to link. Then queue a reply that keeps the 3 newest
+messages, and send a second message as the [chat map](feature-chat.md) says:
 
 ```wringer
 bun verify action script-reply --keep-moment '{"title":"How the garden gets watered","messages":3}' --text 'Kept it.'
@@ -36,10 +39,21 @@ bun verify browser click --role link --name 'Open'
 bun verify browser snapshot --until-text 'Forget this moment'
 ```
 
+On the moment's page, link the memory:
+
+```wringer
+bun verify browser click --role button --name 'Link a memory'
+bun verify browser type --role textbox --name 'Words in the memory' --value bees
+bun verify browser click --role button --name Search
+bun verify browser click --role button --name 'Link this memory'
+bun verify browser snapshot --until-text 'Remove the link'
+```
+
 To add a reflection, read the moment's ID, such as `mom_4k2p`, from
 `db query "select short_id from events_short_ids where subject_type = 'moments.moment'"`. Queue
-`action script-reply --reflect-moment '{"moment":"<moment ID>","text":"<reflection>"}' --text '<reply>'`,
-and send a message.
+`action script-reply --tool-calls '{"calls":[{"name":"moments_read","input":{"momentID":"<moment ID>"}},{"name":"moments_reflect","input":{"momentID":"<moment ID>","version":{"from":"moments_read","field":"version"},"text":"<reflection>"}}]}' --text '<reply>'`,
+and send a message. To retire the moment, queue the same calls with `moments_retire` in place of
+`moments_reflect`, and leave `text` out of its input.
 
 To see a moment outlive its tool results, run `action advance-clock --minutes 1440` until more than
 a year has passed. The browser's session lapses on the way, so run `sign-in` again. Open the tool
@@ -50,3 +64,5 @@ use on the moment's page, then press "See it in the activity", which shows that 
 - The page shows the assistant's own messages as "nixie", and a message from another thread as
   "nixie · another task".
 - A search goes by words alone on the test build, and the page says so.
+- The line about backups comes a moment after the page says that the moment is forgotten, so wait
+  for its text, "Key backups".
