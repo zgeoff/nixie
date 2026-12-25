@@ -59,6 +59,7 @@ export function createMail(options: MailOptions) {
       'mail.save-attachment': kit.operation(buildSaveAttachment()),
       'mail.send': kit.operation(buildSendMail(options)),
       'mail.reply': kit.operation(buildReplyToMail(options)), // the same send, with the same effect
+      'mail.forget': kit.operation(buildForgetMail()),
       'mail.connect': kit.operation(buildConnectMailbox(options)),
       'mail.disconnect': kit.operation(buildDisconnectMailbox()),
       'mail.read-mailbox': kit.operation(buildReadMailbox()),
@@ -159,6 +160,8 @@ has no mail page.
 
 'mail.reply': { mailID; text; files?; replyWake? } → as mail.send
 
+'mail.forget': { mailID } → null // for you alone, from the page
+
 'mail.connect': { address; token } → { mailboxID } // secret: { input: ['token'] }, so no log keeps it
 'mail.disconnect': {} → null
 'mail.read-mailbox': {} → { mailboxID; address; connectedAtMs; tokenFingerprint } | null
@@ -170,6 +173,7 @@ has no mail page.
 | `mail.read`               | a read. `recordsUse` names `mail.opened`  | unknown, forgotten, no such part, unreadable HTML with no text                    |
 | `mail.save-attachment`    | an undoable change inside nixie           | unknown, forgotten, no such number, one past the first 25 MiB                     |
 | `mail.send`, `mail.reply` | can't be undone, and goes to each address | a bad address, a file the caller can't open, too many bytes, a forgotten original |
+| `mail.forget`             | can't be undone                           | unknown, or already forgotten                                                     |
 | `mail.connect`            | widens access, so it takes a tap          | a bad address, or another address while one is connected                          |
 | `mail.disconnect`         | a change inside nixie                     | nothing is connected                                                              |
 
