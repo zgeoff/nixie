@@ -4,18 +4,23 @@ import { FORMS, FORM_MAPS, MAX_DEPTH } from './constants.ts';
 import { findFormPart } from './find-form-part.ts';
 import { isShallow } from './is-shallow.ts';
 
-// Whether the form stays small with each reference filled in, as whoever shows it does. A form whose
-// parts name others over and over could keep nixie busy for good. A part that leads back to itself is
-// filled in once.
+// Whether the form is small, both as the server gave it and with each reference filled in, as whoever
+// shows it does. A form whose parts name others over and over could keep nixie busy for good. A part
+// that leads back to itself is filled in once.
 export function isBoundedForm(form: JsonObject): boolean {
   const { $defs: _parts, definitions: _olderParts, ...root } = form;
 
-  // No reference may lead to a part, and nixie still reads it at each start.
-  return isShallow(form) && isWalkable(root, 0, { form, open: new Set(['#']), size: 0 });
+  // No reference may lead to a part, and nixie still reads each one at every start.
+  return isShallow(form) && isSmall(form, null) && isSmall(root, form);
+}
+
+// Counts what each reference leads to as well, when it gets the form that holds the parts.
+function isSmall(value: JsonObject, form: JsonObject | null): boolean {
+  return isWalkable(value, 0, { form, open: new Set(['#']), size: 0 });
 }
 
 interface Walk {
-  readonly form: JsonObject;
+  readonly form: JsonObject | null;
 
   // The references that lead to where the walk is.
   readonly open: Set<string>;
@@ -81,7 +86,7 @@ function getWeight(value: unknown): number {
 }
 
 function isRefWalkable(ref: string, depth: number, walk: Walk): boolean {
-  const part = walk.open.has(ref) ? undefined : findFormPart(walk.form, ref);
+  const part = walk.form === null || walk.open.has(ref) ? undefined : findFormPart(walk.form, ref);
 
   if (part === undefined) {
     return true;

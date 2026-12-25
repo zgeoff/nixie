@@ -12,6 +12,31 @@ test('it takes a form that uses one part twice', () => {
   expect(isBoundedForm(form)).toBe(true);
 });
 
+test('it takes a form with many parts of its own that name one another', () => {
+  const parts = Array.from({ length: 200 }, (_, index): [string, JsonObject] => [
+    `bed${index}`,
+    {
+      type: 'object',
+      properties: { name: { type: 'string' }, next: { $ref: `#/$defs/bed${(index + 1) % 200}` } },
+    },
+  ]);
+
+  const properties = { bed: { $ref: '#/$defs/bed199' }, row: { type: 'integer' } };
+
+  expect(isBoundedForm({ properties, $defs: { ...Object.fromEntries(parts), bed199: {} } })).toBe(
+    true,
+  );
+});
+
+test.each(['$defs', 'definitions'])(
+  'it refuses a form with a large part under %s that nothing names',
+  (keyword) => {
+    const large = { prefixItems: Array.from({ length: 6000 }, () => ({})) };
+
+    expect(isBoundedForm({ type: 'object', [keyword]: { bed: large } })).toBe(false);
+  },
+);
+
 test('it takes a value to choose from that looks like a reference', () => {
   const properties = {
     row: { enum: ['pear', { $ref: '#/$defs/no' }] },

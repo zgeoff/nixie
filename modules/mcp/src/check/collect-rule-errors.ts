@@ -2,13 +2,14 @@ import type { OutputUnit } from '@cfworker/json-schema';
 import invariant from 'tiny-invariant';
 
 // Reduces the errors that cfworker lists to the ones that say what is wrong with the value. An
-// extra property that the schema refuses outright keeps one line, on the object that holds it.
-export function collectRuleErrors(errors: readonly OutputUnit[]): OutputUnit[] {
+// extra property that the schema refuses outright keeps one line, on the object that holds it. It
+// returns an error whenever it gets one, because a value with none passes for one that fits.
+export function collectRuleErrors(errors: readonly OutputUnit[]): readonly OutputUnit[] {
   const collected: OutputUnit[] = [];
 
   collectRange(errors, 0, '', collected);
 
-  return collected;
+  return collected.length === 0 ? errors : collected;
 }
 
 // These keywords say what failed in one line, and the errors of the schema they ran on, which
@@ -139,9 +140,10 @@ const containerKeywords: ReadonlySet<string> = new Set([
   'unevaluatedItems',
 ]);
 
+// The words of a line about a field can be the form's own, and such a line ends with a quote mark.
 function isContainer(error: OutputUnit): boolean {
   return (
     containerKeywords.has(error.keyword) ||
-    (error.keyword === 'dependencies' && error.error.includes('dependant schema'))
+    (error.keyword === 'dependencies' && error.error.endsWith(' does not match dependant schema.'))
   );
 }

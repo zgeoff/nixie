@@ -126,6 +126,15 @@ test.each<[string, JsonObject, JsonValue, JsonValue]>([
     { bed: { bed: { row: 1 } } },
   ],
   [
+    'a part inside the form for any other field',
+    {
+      properties: { bed: { $ref: '#/additionalProperties/properties/row' } },
+      additionalProperties: { properties: { row: { type: 'integer' } } },
+    },
+    { bed: 3, shed: { row: 3 } },
+    { bed: 'plum', shed: { row: 3 } },
+  ],
+  [
     'a form that holds itself by a dynamic name',
     { type: 'object', $dynamicAnchor: 'node', properties: { bed: { $dynamicRef: '#node' } } },
     { bed: { bed: {} } },
@@ -209,16 +218,34 @@ test.each<[string, JsonObject]>([
   expect(buildFormChecker(form)).toBeNull();
 });
 
+test('it returns null for a form whose long name would stand in the address of each of many parts', () => {
+  const bed = { prefixItems: Array.from({ length: 1000 }, () => ({})) };
+
+  expect(buildFormChecker({ $defs: { ['^'.repeat(3000)]: bed } })).toBeNull();
+});
+
+// Each part counts again for each part around it that has an address of its own.
 test.each([
-  [50, false],
-  [51, true],
-])('it returns null for more than 50 parts with an address of their own: %d', (count, isNull) => {
+  ['checks a form with a long name', 0, true],
+  ['returns null when that name is inside many parts with an address of their own', 20, false],
+])('it %s', (_name, count, isChecked) => {
+  const beds: JsonObject = {
+    $defs: { ['^'.repeat(1000)]: { prefixItems: Array.from({ length: 100 }, () => true) } },
+  };
+
   const form = Array.from({ length: count }).reduce<JsonObject>(
     (inner, _, index) => ({ $id: `bed${index}`, items: inner }),
-    {},
+    beds,
   );
 
-  expect(buildFormChecker(form) === null).toBe(isNull);
+  expect(buildFormChecker(form) !== null).toBe(isChecked);
+});
+
+test('it returns null for a form that repeats the long address of a part with its references', () => {
+  const rows = Array.from({ length: 100 }, () => ({ $ref: '#' }));
+  const form = { $id: `https://garden.example/${'a'.repeat(10_000)}`, prefixItems: rows };
+
+  expect(buildFormChecker(form)).toBeNull();
 });
 
 test('it returns null for a form whose parts double the work at each step', () => {
@@ -238,8 +265,79 @@ test('it finds a value too deep to check, and throws nothing', () => {
 
   expect([checker?.isFitting(deep), checker?.collectFaults(deep)]).toStrictEqual([
     false,
-    [{ path: [], message: 'is too deep to check' }],
+    [{ path: [], message: 'is too large or too deep to check' }],
   ]);
+});
+
+test.each<[string, JsonObject, JsonValue]>([
+  [
+    'many parts for each of many entries',
+    { items: { allOf: Array.from({ length: 4900 }, () => ({})) } },
+    Array.from({ length: 5000 }, () => 0),
+  ],
+  [
+    'a part that holds itself twice, and a deep value',
+    { items: { allOf: [{ $ref: '#' }, { $ref: '#' }] } },
+    Array.from({ length: 24 }).reduce<JsonValue>((inner) => [inner], 0),
+  ],
+  [
+    'many patterns for each of many fields',
+    {
+      patternProperties: Object.fromEntries(
+        Array.from({ length: 2000 }, (_, index) => [`^bed${index}`, {}]),
+      ),
+    },
+    Object.fromEntries(Array.from({ length: 12_000 }, (_, index) => [`bed${index}`, 0])),
+  ],
+  [
+    'a part that each of very many entries breaks',
+    { contains: { type: 'string' } },
+    Array.from({ length: 300_000 }, () => 0),
+  ],
+  [
+    'a long list whose entries must all differ',
+    { uniqueItems: true },
+    Array.from({ length: 30_000 }, (_, index) => index),
+  ],
+])('it finds a value too large to check against %s', (_name, form, value) => {
+  const checker = buildFormChecker(form);
+
+  expect([checker?.isFitting(value), checker?.collectFaults(value)]).toStrictEqual([
+    false,
+    [{ path: [], message: 'is too large or too deep to check' }],
+  ]);
+});
+
+test('it checks a large value against an ordinary form', () => {
+  const person = { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] };
+  const orNobody = { anyOf: [{ $ref: '#/$defs/person' }, { type: 'null' }] };
+
+  const checker = buildFormChecker({
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: {
+        id: { type: 'integer' },
+        state: { enum: ['open', 'closed'] },
+        author: orNobody,
+        keepers: { type: 'array', items: orNobody },
+      },
+      required: ['id', 'state'],
+    },
+    $defs: { person },
+  });
+
+  const beds = Array.from({ length: 5000 }, (_, id) => ({
+    id,
+    state: 'open',
+    author: { name: 'Rose' },
+    keepers: [{ name: 'Robin' }, null, { name: 'Ada' }],
+  }));
+
+  expect([
+    checker?.isFitting(beds),
+    checker?.isFitting([...beds, { id: 'one', state: 'open' }]),
+  ]).toStrictEqual([true, false]);
 });
 
 test.each<[string, JsonObject, JsonValue, { path: (string | number)[]; message: string }[]]>([
@@ -315,6 +413,18 @@ test.each<[string, JsonObject, JsonValue, { path: (string | number)[]; message: 
     { dependentRequired: { row: ['bed'] } },
     { row: 1 },
     [{ path: [], message: 'must have property bed when property row is present' }],
+  ],
+  [
+    'a field that needs one whose name reads like an error',
+    { dependencies: { row: ['dependant schema'] } },
+    { row: 1 },
+    [{ path: [], message: 'must have property dependant schema when property row is present' }],
+  ],
+  [
+    'a field that needs a form of the whole',
+    { dependencies: { row: { required: ['bed'] } } },
+    { row: 1 },
+    [{ path: [], message: "must have required property 'bed'" }],
   ],
   [
     'the branch that a value takes',

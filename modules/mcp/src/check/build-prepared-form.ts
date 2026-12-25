@@ -8,6 +8,7 @@ import {
 import type { Schema } from '@cfworker/json-schema';
 import type { JsonObject } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
+import { countAddressChars } from './count-address-chars.ts';
 import { installStringFormats } from './install-string-formats.ts';
 import { mapSubschemas } from './map-subschemas.ts';
 
@@ -18,8 +19,8 @@ export interface PreparedForm {
   readonly nodes: readonly Schema[];
 }
 
-// cfworker walks a part with an address of its own once for each such part around it.
-const MAX_ADDRESSES = 50;
+// The characters that the addresses of a form may take. The largest ordinary form takes about half.
+const MAX_ADDRESS_CHARS = 500_000;
 
 // Copies a form into what cfworker checks as a caller expects, sharing no node with it, so a second
 // copy never meets the addresses that the first left on its nodes. It throws on a form that can't
@@ -30,8 +31,8 @@ export function buildPreparedForm(form: JsonObject): PreparedForm {
   const nodes: Schema[] = [];
   const schema = prepareNode(form, nodes);
 
-  if (nodes.filter((node) => node.$id !== undefined).length > MAX_ADDRESSES) {
-    throw new Error(`A form can have ${MAX_ADDRESSES} parts with an address at most`);
+  if (countAddressChars(schema) > MAX_ADDRESS_CHARS) {
+    throw new Error('The addresses of the parts of a form take too much room');
   }
 
   return { schema, nodes };

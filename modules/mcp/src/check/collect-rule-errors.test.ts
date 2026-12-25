@@ -2,6 +2,17 @@ import { expect, test } from 'bun:test';
 import type { OutputUnit } from '@cfworker/json-schema';
 import { collectRuleErrors } from './collect-rule-errors.ts';
 
+test('it keeps the errors as they are when it would drop every one', () => {
+  const wrapper: OutputUnit = {
+    keyword: 'allOf',
+    keywordLocation: '#/allOf',
+    instanceLocation: '#',
+    error: 'Instance does not match every subschema.',
+  };
+
+  expect(collectRuleErrors([wrapper])).toStrictEqual([wrapper]);
+});
+
 test('it reads each error of a long list a few times at most', () => {
   const reads = { count: 0 };
 
