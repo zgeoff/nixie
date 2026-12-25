@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { optionalAccountID } from '../reads/optional-account-id.ts';
+import { accountIDInput } from '../../sends/account-id-input.ts';
 import { buildSendOperation } from './build-send-operation.ts';
 import type { SendDeps } from './build-send-operation.ts';
 import { MOST_PEOPLE, mailFields } from './mail-fields.ts';
@@ -11,7 +11,7 @@ const sendInput = z
     subject: mailFields.subject,
     ...mailFields.words,
     replyWake: mailFields.replyWake,
-    accountID: optionalAccountID,
+    accountID: accountIDInput,
   })
   .refine((input) => [input.to, input.cc ?? [], input.bcc ?? []].flat().length <= MOST_PEOPLE, {
     error: 'name up to 20 addresses in to, cc and bcc together',

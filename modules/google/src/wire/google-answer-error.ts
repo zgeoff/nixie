@@ -1,46 +1,17 @@
-import { SendRefusedError } from '@heynixie/kernel';
-import type { GoogleReply } from './call-google.ts';
+import type { RefusedReply } from './make-ask-google.ts';
 
-type BadAnswer = Exclude<GoogleReply, { kind: 'ok' | 'rate-limited' }>;
-
-// An answer of Google's that a caller may plan for, such as one for an item that is gone.
+// A refusal of Google's that a caller may plan for, such as one for an item that is gone.
 export class GoogleAnswerError extends Error {
-  readonly answer: BadAnswer;
+  readonly reply: RefusedReply;
 
-  constructor(answer: BadAnswer) {
-    super(`Google answered ${answer.kind}${'status' in answer ? ` ${String(answer.status)}` : ''}`);
+  constructor(reply: RefusedReply) {
+    super(`Google answered ${String(reply.status)}`);
 
     this.name = 'GoogleAnswerError';
-    this.answer = answer;
+    this.reply = reply;
   }
 
   get isMissing(): boolean {
-    return (
-      this.answer.kind === 'refused' && (this.answer.status === 404 || this.answer.status === 410)
-    );
+    return this.reply.status === 404 || this.reply.status === 410;
   }
-}
-
-// The answer of a request that went well. Any other throws, and one about a limit throws the refusal
-// that carries how long Google asks to wait.
-export function getOkReply(reply: GoogleReply): Extract<GoogleReply, { kind: 'ok' }> {
-  if (reply.kind === 'ok') {
-    return reply;
-  }
-
-  if (reply.kind !== 'rate-limited') {
-    throw new GoogleAnswerError(reply);
-  }
-
-  const waitMs = reply.retryAfterMs;
-
-  const words =
-    waitMs === null
-      ? 'Google takes no more requests from this account for now.'
-      : `Google asks to wait ${String(Math.ceil(waitMs / 1000))} seconds before the next request.`;
-
-  throw new SendRefusedError(words, {
-    canClear: true,
-    ...(waitMs === null ? {} : { retryAfterMs: waitMs }),
-  });
 }

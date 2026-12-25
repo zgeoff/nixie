@@ -2,7 +2,8 @@ import { z } from 'zod';
 import type { CallAccount, CallContext } from '../../accounts/make-account-caller.ts';
 import { GMAIL_ORIGIN } from '../../constants.ts';
 import type { GoogleRequest } from '../call-google.ts';
-import { getOkReply } from '../google-answer-error.ts';
+import { GoogleAnswerError } from '../google-answer-error.ts';
+import { makeAskGoogle } from '../make-ask-google.ts';
 import { parseGmailMessage } from './parse-gmail-message.ts';
 import type { GmailMessage } from './parse-gmail-message.ts';
 
@@ -56,7 +57,7 @@ interface AddedPage extends ListedPage {
 }
 
 // The Gmail of one account, whose requests leave with its sign-in. Each method throws a
-// GoogleAnswerError for an answer that is no good.
+// GoogleAnswerError when Google refuses.
 export interface Gmail {
   readonly readList: (ask: ListAsk) => Promise<ListedPage>;
 
@@ -123,10 +124,16 @@ export function createGmail(
   context: CallContext,
   accountID: string,
 ): Gmail {
-  const ask = async (path: string, request: Omit<GoogleRequest, 'url'> = {}): Promise<unknown> => {
-    const reply = await callAccount(context, accountID, { ...request, url: `${USERS}/${path}` });
+  const askGoogle = makeAskGoogle(callAccount, context, accountID);
 
-    return getOkReply(reply).body;
+  const ask = async (path: string, request: Omit<GoogleRequest, 'url'> = {}): Promise<unknown> => {
+    const reply = await askGoogle({ ...request, url: `${USERS}/${path}` });
+
+    if (reply.kind === 'refused') {
+      throw new GoogleAnswerError(reply);
+    }
+
+    return reply.body;
   };
 
   return {

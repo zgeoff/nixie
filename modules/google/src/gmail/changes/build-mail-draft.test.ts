@@ -21,7 +21,7 @@ async function setupTest() {
   };
 }
 
-test('it writes a draft that reaches nobody, and opens it by its ID', async () => {
+test('it writes a draft that reaches nobody, and returns its ID', async () => {
   const ctx = await setupTest();
   const written = await ctx.act('google.mail-draft', ctx.mail);
 
@@ -30,14 +30,27 @@ test('it writes a draft that reaches nobody, and opens it by its ID', async () =
     value: { accountID: ctx.accountID, draftID: expect.any(String) },
   });
 
+  expect(ctx.impacts.at(-1)).toStrictEqual({
+    effects: ['google.mail-draft'],
+    reaches: [],
+    undoable: true,
+  });
+
   expect(ctx.readDrafts()).toMatchObject([{ to: ['sam@example.org'], subject: 'The ladder' }]);
   expect(ctx.mailbox.listSent()).toStrictEqual([]);
 });
 
 test.each([
   ['no people', { subject: 'The ladder' }],
-  ['a new mail that answers one', { to: ['sam@example.org'], messageID: 'b8f0c1d2' }],
-  ['the others of no mail', { to: ['sam@example.org'], subject: 'A', replyAll: true }],
+  ['no subject', { to: ['sam@example.org'] }],
+  [
+    'a mail to answer',
+    {
+      to: ['sam@example.org'],
+      subject: 'The ladder',
+      messageID: '00000000-0000-4000-8000-000000000001',
+    },
+  ],
 ])('it refuses a draft with %s', async (_name, input) => {
   const ctx = await setupTest();
   const written = await ctx.act('google.mail-draft', { text: 'Is it free?', ...input });
@@ -51,9 +64,13 @@ test('it finds a draft whose answer was lost, and writes it once', async () => {
   ctx.google.hooks.isSilent = (request, when) =>
     when === 'after' && request.method === 'POST' && request.address === ctx.draftsAddress;
 
-  const written = await ctx.actOverTime('google.mail-draft', ctx.mail);
+  await ctx.actOverTime('google.mail-draft', ctx.mail);
+  await ctx.advance(300_000);
 
-  expect(written.result.kind).toBe('done');
+  expect(ctx.listNotices()).toMatchObject([
+    { kind: 'done', value: { draftID: expect.any(String) } },
+  ]);
+
   expect(ctx.readDrafts()).toHaveLength(1);
 });
 
@@ -72,8 +89,15 @@ test('it writes a draft again that Google never heard of', async () => {
     return Promise.resolve();
   };
 
-  const written = await ctx.actOverTime('google.mail-draft', ctx.mail);
+  await ctx.actOverTime('google.mail-draft', ctx.mail);
 
-  expect(written.result.kind).toBe('done');
+  // Once for the look, and once for the attempt after it.
+  await ctx.advance(300_000);
+  await ctx.advance(60_000);
+
+  expect(ctx.listNotices()).toMatchObject([
+    { kind: 'done', value: { draftID: expect.any(String) } },
+  ]);
+
   expect(ctx.readDrafts()).toHaveLength(1);
 });

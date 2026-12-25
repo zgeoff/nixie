@@ -1,9 +1,9 @@
 import { SendRefusedError, field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { accountIDInput } from '../sends/account-id-input.ts';
-import { accountIDOutput } from '../sends/account-id-output.ts';
 import { buildGoogleRead } from '../sends/build-google-read.ts';
 import type { ServiceDeps } from '../sends/types.ts';
+import { accountIDSchema } from '../state/account-id-schema.ts';
 import { EVENT_GONE } from './constants.ts';
 import { eventIDInput } from './event-id-input.ts';
 import { parseEventFacts } from './parse-event-facts.ts';
@@ -17,7 +17,7 @@ const MOST_NOTES = 20_000;
 const readInput = z.strictObject({ accountID: accountIDInput, eventID: eventIDInput });
 
 const readOutput = z.object({
-  accountID: accountIDOutput,
+  accountID: accountIDSchema,
   eventID,
   ...shownEvent.shape,
   notes: field.outsideText(),

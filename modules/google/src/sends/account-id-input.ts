@@ -6,5 +6,5 @@ export const accountIDInput = field
   .id(ACCOUNT_SUBJECT_TYPE)
   .exactOptional()
   .describe(
-    'The Google account to use, as the accountID that google_list_accounts returns. Leave it out while only one account fits.',
+    'The ID of the account to use, such as gac_7k2d. Leave it out while only one account fits. google_list_accounts lists them.',
   );

@@ -1,6 +1,7 @@
 import { done, field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { ACCOUNT_SUBJECT_TYPE } from '../../constants.ts';
+import { accountIDInput } from '../../sends/account-id-input.ts';
 import { accountIDSchema } from '../../state/account-id-schema.ts';
 import type { Gmail } from '../../wire/gmail/create-gmail.ts';
 import type { GmailMessage } from '../../wire/gmail/parse-gmail-message.ts';
@@ -11,7 +12,6 @@ import { writeSeenMail } from '../mail/write-seen-mail.ts';
 import { toShown } from '../words/to-shown.ts';
 import { buildGmailRead } from './build-gmail-read.ts';
 import type { GmailReadDeps } from './build-gmail-read.ts';
-import { optionalAccountID } from './optional-account-id.ts';
 
 const searchInput = z.strictObject({
   query: z
@@ -34,7 +34,7 @@ const searchInput = z.strictObject({
     .describe(
       'The next value of the page before, to read the page after it. Give the accountID of that page too. Leave it out for the first page.',
     ),
-  accountID: optionalAccountID,
+  accountID: accountIDInput,
 });
 
 const foundMessage = z.object({

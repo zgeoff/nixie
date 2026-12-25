@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { optionalAccountID } from '../reads/optional-account-id.ts';
+import { accountIDInput } from '../../sends/account-id-input.ts';
 import { buildSendOperation } from './build-send-operation.ts';
 import type { SendDeps } from './build-send-operation.ts';
 import { mailFields } from './mail-fields.ts';
@@ -9,7 +9,7 @@ const replyInput = z.strictObject({
   ...mailFields.answered,
   ...mailFields.words,
   replyWake: mailFields.replyWake,
-  accountID: optionalAccountID,
+  accountID: accountIDInput,
 });
 
 export function buildMailReply(deps: SendDeps) {

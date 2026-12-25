@@ -25,10 +25,11 @@ export const MOST_FILE_BYTES = 25 * 1024 * 1024;
 // it.
 export const CHANGE_LIMIT_MS = 60_000;
 
-// Gmail shows a mail that it took at once. A look that comes too soon asks you, and sends nothing again.
-export const SETTLES_WITHIN_MS = 10_000;
+// How long Gmail has to show a mail that it took before nixie looks for it. A look that comes too soon
+// asks you, and sends nothing again.
+export const SETTLES_WITHIN_MS = 300_000;
 export const CHANGE_TRIES = 2;
 
-// Past a try that Google failed, the wait after it, a silent attempt, the wait before the look and a
-// silent look, so the caller hears how it ended.
+// Past a try that Google failed, the wait after it and a whole attempt. The caller hears later how a
+// mail ended that nixie had to look for.
 export const CHANGE_WAIT_MS = 210_000;

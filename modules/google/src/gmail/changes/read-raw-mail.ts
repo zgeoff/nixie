@@ -2,10 +2,13 @@ import type { Files } from '@heynixie/files';
 import { SendRefusedError } from '@heynixie/kernel';
 import type { AttemptContext } from '@heynixie/kernel';
 import { buildOutgoingMail, isMessageIDText } from '@heynixie/mail-text';
+import { getSentAddress } from '../../addresses/get-sent-address.ts';
 import { readSeen } from '../../items/read-seen.ts';
+import { toChangeError } from '../../sends/to-change-error.ts';
 import type { GoogleScope } from '../../types.ts';
 import type { Gmail } from '../../wire/gmail/create-gmail.ts';
 import { GoogleAnswerError } from '../../wire/google-answer-error.ts';
+import { SignInEndedError } from '../../wire/sign-in-ended-error.ts';
 import { buildDraftDigest } from '../mail/build-draft-digest.ts';
 import { buildDraftFacts } from '../mail/build-draft-facts.ts';
 import { buildMailFacts } from '../mail/build-mail-facts.ts';
@@ -14,7 +17,6 @@ import { collectPeople } from './collect-people.ts';
 import type { Outgoing } from './outgoing.ts';
 import { pickReplyPeople } from './pick-reply-people.ts';
 import { toDraftPeople } from './read-outgoing.ts';
-import { toChangeError } from './to-change-error.ts';
 
 export interface MailToWrite extends Outgoing {
   // The Message-ID that nixie made, without angle brackets.
@@ -36,9 +38,7 @@ export async function readRawMail(parts: RawParts, mail: MailToWrite): Promise<U
   try {
     return await (mail.draft === null ? readNewMail(parts, mail) : readDraftMail(parts, mail));
   } catch (error) {
-    const isSignedOut = error instanceof GoogleAnswerError && error.answer.kind === 'unauthorised';
-
-    throw isSignedOut
+    throw error instanceof SignInEndedError
       ? toChangeError(error, mail.accountID, parts.ownerName)
       : toRefusal(error, parts.context.signal);
   }
@@ -61,10 +61,10 @@ async function readNewMail(parts: RawParts, mail: MailToWrite): Promise<Uint8Arr
 
   const raw = buildOutgoingMail({
     messageID: mail.headerID,
-    from: mail.from,
-    to: mail.to,
-    cc: mail.cc,
-    bcc: mail.bcc,
+    from: getSentAddress(mail.from),
+    to: mail.to.map((address) => getSentAddress(address)),
+    cc: mail.cc.map((address) => getSentAddress(address)),
+    bcc: mail.bcc.map((address) => getSentAddress(address)),
     subject: mail.subject,
     text: mail.text,
     ...(mail.html === null ? {} : { html: mail.html }),
@@ -145,7 +145,12 @@ async function readDraftMail(parts: RawParts, mail: MailToWrite): Promise<Uint8A
     throw new SendRefusedError(DRAFT_CHANGED);
   }
 
-  return buildDraftRaw(draft.raw, { messageID: mail.headerID, ...people });
+  return buildDraftRaw(draft.raw, {
+    messageID: mail.headerID,
+    to: people.to.map((address) => getSentAddress(address)),
+    cc: people.cc.map((address) => getSentAddress(address)),
+    bcc: people.bcc.map((address) => getSentAddress(address)),
+  });
 }
 
 function toRefusal(error: unknown, signal: AbortSignal): SendRefusedError {
@@ -154,12 +159,7 @@ function toRefusal(error: unknown, signal: AbortSignal): SendRefusedError {
   }
 
   if (error instanceof SendRefusedError) {
-    const retryAfterMs = error.retryAfterMs;
-
-    return new SendRefusedError(error.message, {
-      canClear: error.canClear,
-      ...(retryAfterMs === null ? {} : { retryAfterMs }),
-    });
+    return error;
   }
 
   if (error instanceof GoogleAnswerError && error.isMissing) {
@@ -169,7 +169,7 @@ function toRefusal(error: unknown, signal: AbortSignal): SendRefusedError {
   return new SendRefusedError(
     "nixie couldn't read what it needs from Gmail, so nothing was sent.",
     {
-      canClear: !(error instanceof GoogleAnswerError) || error.answer.kind === 'server-error',
+      canClear: !(error instanceof GoogleAnswerError),
     },
   );
 }

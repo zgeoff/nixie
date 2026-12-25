@@ -1,8 +1,8 @@
 import type { Files } from '@heynixie/files';
 import type { ActionOrigin, ReadTx } from '@heynixie/kernel';
-import { toMailAddress } from '@heynixie/mail-text';
 import type { AccountRefusal } from '../../accounts/account-refusal.ts';
 import { readAccountChoice } from '../../accounts/read-account-choice.ts';
+import { toReachedAddress } from '../../addresses/to-reached-address.ts';
 import { readSeen } from '../../items/read-seen.ts';
 import type { GoogleScope } from '../../types.ts';
 import { MOST_FILE_BYTES } from '../constants.ts';
@@ -61,7 +61,7 @@ export async function readOutgoing(
     return refuseWith(choice.refusal);
   }
 
-  const from = toMailAddress(choice.account.address);
+  const from = toReachedAddress(choice.account.address);
 
   if (from === null) {
     return refuseWith({ kind: 'bad-address' });
@@ -187,9 +187,9 @@ type DraftPeople = Pick<Outgoing, 'bcc' | 'cc' | 'to'>;
 
 // The people of a draft, each address in its one form, or null when nixie can write no mail to one.
 export function toDraftPeople(facts: DraftPeople): DraftPeople | null {
-  const to = facts.to.map((address) => toMailAddress(address));
-  const cc = facts.cc.map((address) => toMailAddress(address));
-  const bcc = facts.bcc.map((address) => toMailAddress(address));
+  const to = facts.to.map((address) => toReachedAddress(address));
+  const cc = facts.cc.map((address) => toReachedAddress(address));
+  const bcc = facts.bcc.map((address) => toReachedAddress(address));
 
   return isWritable(to) && isWritable(cc) && isWritable(bcc)
     ? { to: [...to], cc: [...cc], bcc: [...bcc] }

@@ -11,13 +11,8 @@ export async function readWaitCopies(
 ): Promise<readonly SubjectRef[]> {
   const subjects = await readWaitSubjects(tx, match);
 
-  const accountIDs = new Set([
-    ...subjects.flatMap((subject) => subject.accountID ?? []),
-    ...(match.accountID === undefined ? [] : [match.accountID]),
-  ]);
-
   return [
-    ...[...accountIDs].map((id) => ({ type: ACCOUNT_SUBJECT_TYPE, id })),
+    { type: ACCOUNT_SUBJECT_TYPE, id: match.accountID },
     ...subjects.map((subject) => ({ type: subject.type, id: subject.id })),
   ];
 }

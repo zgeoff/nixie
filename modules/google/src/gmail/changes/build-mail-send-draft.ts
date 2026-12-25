@@ -1,7 +1,7 @@
 import { field } from '@heynixie/kernel';
 import { z } from 'zod';
+import { accountIDInput } from '../../sends/account-id-input.ts';
 import { DRAFT_SUBJECT_TYPE } from '../constants.ts';
-import { optionalAccountID } from '../reads/optional-account-id.ts';
 import { buildSendOperation } from './build-send-operation.ts';
 import type { SendDeps } from './build-send-operation.ts';
 
@@ -9,7 +9,7 @@ const sendDraftInput = z.strictObject({
   draftID: field
     .id(DRAFT_SUBJECT_TYPE)
     .describe('The ID of the draft, as gmail_draft returned it, such as gdr_8s1d.'),
-  accountID: optionalAccountID,
+  accountID: accountIDInput,
 });
 
 export function buildMailSendDraft(deps: SendDeps) {

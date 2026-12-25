@@ -3,6 +3,7 @@ import { decodeCharset, parseContentType } from '@heynixie/mail-text';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { ACCOUNT_SUBJECT_TYPE } from '../../constants.ts';
+import { accountIDInput } from '../../sends/account-id-input.ts';
 import { accountIDSchema } from '../../state/account-id-schema.ts';
 import type { GoogleOptions } from '../../types.ts';
 import type { Gmail, GmailDraft } from '../../wire/gmail/create-gmail.ts';
@@ -22,7 +23,6 @@ import { renderLinkAddresses } from '../words/render-link-addresses.ts';
 import { toShown } from '../words/to-shown.ts';
 import { buildGmailRead } from './build-gmail-read.ts';
 import type { GmailReadDeps } from './build-gmail-read.ts';
-import { optionalAccountID } from './optional-account-id.ts';
 
 const part = z
   .int()
@@ -41,7 +41,7 @@ const readInput = z
       .exactOptional()
       .describe('The ID of a draft that gmail_draft made, such as gdr_8s1d.'),
     part,
-    accountID: optionalAccountID,
+    accountID: accountIDInput,
   })
   .refine((input) => (input.messageID === undefined) !== (input.draftID === undefined), {
     error: 'give either messageID or draftID',

@@ -1,6 +1,7 @@
 import { field } from '@heynixie/kernel';
-import { MOST_ADDRESS_CHARS, toMailAddress } from '@heynixie/mail-text';
+import { MOST_ADDRESS_CHARS } from '@heynixie/mail-text';
 import { z } from 'zod';
+import { toReachedAddress } from '../../addresses/to-reached-address.ts';
 import { MESSAGE_SUBJECT_TYPE } from '../constants.ts';
 import { parseReplyWake } from '../words/parse-reply-wake.ts';
 
@@ -11,9 +12,10 @@ const MOST_HTML_CHARS = 500_000;
 const mailAddress = z
   .string()
   .max(MOST_ADDRESS_CHARS)
-  .toLowerCase()
-  .refine((text) => toMailAddress(text) === text, {
-    error: 'write one address such as sam@example.org, in plain letters and with no name',
+  .overwrite((text) => toReachedAddress(text) ?? text)
+  .refine((text) => toReachedAddress(text) === text, {
+    error:
+      'write one address such as sam@example.org, with no name and with plain letters before the @',
   });
 
 export const MOST_PEOPLE = 20;
@@ -71,7 +73,7 @@ const replyWake = z
   })
   .exactOptional()
   .describe(
-    'How long an answer to this mail wakes you, from 1m to 3650d, such as 12h, or off for not at all. Leave it out for 7 days.',
+    'How long an answer to this mail wakes you, from 1m to 3650d, such as 12h, or off for not at all. Leave it out for the usual length.',
   );
 
 // The fields that the tools which write a mail share.

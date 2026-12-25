@@ -122,16 +122,43 @@ test('it refuses an address that it can not write to, with no card and no reques
   expect(ctx.google.requests).toHaveLength(before);
 });
 
-test('it hands the rules each address in one form, so a denied one is denied in capitals', async () => {
+test.each(['SAM@BÜCHER.EXAMPLE', 'sam@bücher.example.', 'Sam@xn--bcher-kva.example'])(
+  'it sends, answers and sends a draft to nobody that you blocked, written as %j',
+  async (address) => {
+    const ctx = await setupTest();
+    const messageID = await ctx.takeIn({ from: address, subject: 'The ladder' });
+    const draftID = await ctx.writeDraft({ ...ctx.mail, to: [address] });
+
+    ctx.rules.rule = (input) =>
+      input.impact.destinations.some((place) => place.id === 'sam@bücher.example')
+        ? 'deny'
+        : 'allow';
+
+    const ends = [
+      await ctx.act('google.mail-send', { ...ctx.mail, to: [address] }),
+      await ctx.act('google.mail-send', { ...ctx.mail, bcc: [address] }),
+      await ctx.act('google.mail-reply', { messageID, text: 'Ten works.' }),
+      await ctx.act('google.mail-send-draft', { draftID }),
+    ];
+
+    expect(ends.map((end) => end.kind)).toStrictEqual(['denied', 'denied', 'denied', 'denied']);
+    expect(ctx.readSent()).toStrictEqual([]);
+  },
+);
+
+test('it writes the domain of an address in its ASCII form, in a mail and in a draft', async () => {
   const ctx = await setupTest();
 
-  ctx.rules.rule = (input) =>
-    input.impact.destinations.some((place) => place.id === 'sam@example.org') ? 'deny' : 'allow';
+  const mail = { ...ctx.mail, to: ['Sam@Bücher.example'], cc: ['kim@bücher.example'] };
 
-  const sent = await ctx.act('google.mail-send', { ...ctx.mail, to: ['SAM@EXAMPLE.ORG'] });
+  const draftID = await ctx.writeDraft(mail);
 
-  expect(sent.kind).toBe('denied');
-  expect(ctx.readSent()).toStrictEqual([]);
+  await ctx.act('google.mail-send', mail);
+  await ctx.act('google.mail-send-draft', { draftID });
+
+  const people = { to: ['sam@xn--bcher-kva.example'], cc: ['kim@xn--bcher-kva.example'] };
+
+  expect(ctx.readSent()).toMatchObject([people, people]);
 });
 
 test('it shows the whole mail on its card, and sends the words as you changed them', async () => {
@@ -271,10 +298,21 @@ test('it finds a mail that went although its answer was lost, and sends it once'
   ctx.google.hooks.isSilent = (request, when) =>
     when === 'after' && request.address === ctx.sendAddress;
 
-  const sent = await ctx.actOverTime('google.mail-send', ctx.mail);
+  const startedAtMs = ctx.clock.now();
 
-  expect(sent.result.kind).toBe('done');
-  expect(sent.tookMs).toBeLessThan(210_000);
+  const sent = await ctx.actOverTime('google.mail-send', ctx.mail, [
+    { type: 'threads.thread', id: 'home' },
+  ]);
+
+  await ctx.advance(300_000);
+
+  expect(sent.result.kind).toBe('sending');
+
+  // An answer wakes for 7 days from the attempt, however late nixie finds the mail.
+  expect(ctx.listNotices()).toMatchObject([
+    { kind: 'done', value: { replyWakesUntilMs: startedAtMs + 7 * 24 * 60 * 60_000 } },
+  ]);
+
   expect(ctx.readSent()).toHaveLength(1);
 });
 
@@ -293,11 +331,11 @@ test('it asks you about a mail that Google never heard, and sends nothing again'
     return Promise.resolve();
   };
 
-  const sent = await ctx.actOverTime('google.mail-send', ctx.mail);
+  await ctx.actOverTime('google.mail-send', ctx.mail);
+  await ctx.advance(300_000);
+
   const cards = await ctx.readCards();
 
-  expect(sent.result).toMatchObject({ kind: 'sent' });
-  expect(sent.tookMs).toBeLessThanOrEqual(210_000);
   expect(cards).toHaveLength(1);
   expect(ctx.readSent()).toStrictEqual([]);
 });
@@ -323,9 +361,10 @@ test('it finds a mail in the sent ones when the search lags and Gmail changed it
   ctx.google.hooks.isSilent = (request, when) =>
     when === 'after' && request.address === ctx.sendAddress;
 
-  const sent = await ctx.actOverTime('google.mail-send', ctx.mail);
+  await ctx.actOverTime('google.mail-send', ctx.mail);
+  await ctx.advance(300_000);
 
-  expect(sent.result.kind).toBe('done');
+  expect(ctx.listNotices()).toMatchObject([{ kind: 'done' }]);
 });
 
 test('it waits as long as Google asks, and sends the mail then', async () => {

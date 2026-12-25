@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { accountIDInput } from '../sends/account-id-input.ts';
-import { accountIDOutput } from '../sends/account-id-output.ts';
 import { buildGoogleRead } from '../sends/build-google-read.ts';
 import { pageToken } from '../sends/page-token.ts';
 import type { ServiceDeps } from '../sends/types.ts';
+import { accountIDSchema } from '../state/account-id-schema.ts';
 import { toRefusedError } from '../wire/to-refused-error.ts';
 import { buildEventsURL } from './build-events-url.ts';
 import { calendarID } from './calendar-id.ts';
@@ -61,7 +61,7 @@ const listInput = z.strictObject({
 });
 
 const listOutput = z.object({
-  accountID: accountIDOutput,
+  accountID: accountIDSchema,
   events: z.array(z.object({ eventID, ...shownEvent.shape })),
   next: pageToken.nullable(),
 });

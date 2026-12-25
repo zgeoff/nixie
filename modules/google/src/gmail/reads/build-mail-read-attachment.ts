@@ -3,6 +3,7 @@ import { done, field, refuse } from '@heynixie/kernel';
 import { decodeCharset, parseContentType } from '@heynixie/mail-text';
 import { z } from 'zod';
 import { ACCOUNT_SUBJECT_TYPE } from '../../constants.ts';
+import { accountIDInput } from '../../sends/account-id-input.ts';
 import { accountIDSchema } from '../../state/account-id-schema.ts';
 import { MESSAGE_SUBJECT_TYPE, MOST_FILE_BYTES } from '../constants.ts';
 import type { GmailRefusal } from '../gmail-refusal.ts';
@@ -16,7 +17,6 @@ import { escapeLinkTags } from '../words/escape-link-tags.ts';
 import { toShown } from '../words/to-shown.ts';
 import { buildGmailRead } from './build-gmail-read.ts';
 import type { GmailReadDeps } from './build-gmail-read.ts';
-import { optionalAccountID } from './optional-account-id.ts';
 
 const attachmentInput = z.strictObject({
   messageID: field
@@ -31,7 +31,7 @@ const attachmentInput = z.strictObject({
     .min(1)
     .exactOptional()
     .describe('The part of a long text to read, from 1 to parts. Leave it out for the first.'),
-  accountID: optionalAccountID,
+  accountID: accountIDInput,
 });
 
 const PICTURE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const;

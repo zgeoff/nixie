@@ -16,6 +16,7 @@ import { z } from 'zod';
 import { makeAccountNews } from '../accounts/make-account-news.ts';
 import { DAY_MS } from '../constants.ts';
 import { createGoogle } from '../create-google.ts';
+import type { mailMatch } from '../gmail/arrivals/mail-match.ts';
 import { mailArrived } from '../gmail/arrivals/mail-offers.ts';
 import { toAccountAddress } from '../state/to-account-address.ts';
 import type { GoogleOptions, Permission } from '../types.ts';
@@ -211,12 +212,16 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
 
   // Acts while the clock runs a second at a time, for an answer that comes only later, and says how long
   // it took. It gives up after 10 minutes.
-  const actOverTime = async (operation: string, input: object = {}) => {
+  const actOverTime = async (
+    operation: string,
+    input: object = {},
+    cause: readonly SubjectRef[] = [],
+  ) => {
     const startMs = testHost.clock.now();
     const ended: { atMs: number | null } = { atMs: null };
 
     const actAndNote = async () => {
-      const result = await act(operation, input);
+      const result = await act(operation, input, cause);
 
       ended.atMs = testHost.clock.now();
 
@@ -364,7 +369,7 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
     readOwnPlaces: () => now.host.host.readPorts((wired) => now.parts.feature.readOwnPlaces(wired)),
 
     // Sets a chore to wait for mail, and answers how that ended.
-    waitForMail: (match: object = {}) =>
+    waitForMail: (match: z.input<typeof mailMatch>) =>
       act('chores.create', {
         brief: 'Read the mail.',
         when: { on: 'google.mail-arrived', match },

@@ -6,11 +6,14 @@ import type { AccountChoice } from '../../accounts/read-account-choice.ts';
 import { writeFailedCall } from '../../accounts/write-failed-call.ts';
 import { ACCOUNT_SUBJECT_TYPE, GMAIL_ORIGIN } from '../../constants.ts';
 import { readSeen } from '../../items/read-seen.ts';
+import { accountIDInput } from '../../sends/account-id-input.ts';
+import { toChangeError } from '../../sends/to-change-error.ts';
 import { accountIDSchema } from '../../state/account-id-schema.ts';
 import type { GoogleScope } from '../../types.ts';
 import { createGmail } from '../../wire/gmail/create-gmail.ts';
 import type { Gmail } from '../../wire/gmail/create-gmail.ts';
 import { GoogleAnswerError } from '../../wire/google-answer-error.ts';
+import { pickEarlierChange } from '../../wire/pick-earlier-change.ts';
 import {
   CHANGE_LIMIT_MS,
   CHANGE_TRIES,
@@ -21,9 +24,7 @@ import {
 import { describeGmailRefusal, gmailRefusal } from '../gmail-refusal.ts';
 import type { GmailRefusal } from '../gmail-refusal.ts';
 import { readHasGmail } from '../read-has-gmail.ts';
-import { optionalAccountID } from '../reads/optional-account-id.ts';
 import type { SendDeps } from './build-send-operation.ts';
-import { toChangeError } from './to-change-error.ts';
 
 // Gmail's own labels that this tool leaves alone, because they send, hide or delete a mail.
 const CLOSED_NAMES: ReadonlySet<string> = new Set(['TRASH', 'SPAM', 'SENT', 'DRAFT', 'DRAFTS']);
@@ -53,7 +54,7 @@ const labelInput = z
     remove: labels.describe(
       'The labels to take off. INBOX takes a thread out of the inbox, and UNREAD marks it as read.',
     ),
-    accountID: optionalAccountID,
+    accountID: accountIDInput,
   })
   .refine((input) => input.add !== undefined || input.remove !== undefined, {
     error: 'give labels to add or to remove',
@@ -192,9 +193,10 @@ export function buildMailLabel(
           return await writeLabels(gmail, intent);
         } catch (error) {
           throw error instanceof GoogleAnswerError && error.isMissing
-            ? new SendRefusedError('Gmail no longer has one of these threads.', {
-                mayHaveChanged: true,
-              })
+            ? new SendRefusedError(
+                'Gmail no longer has one of these threads.',
+                pickEarlierChange(error.reply.hasChanged),
+              )
             : toChangeError(error, intent.accountID, options.ownerName);
         }
       },

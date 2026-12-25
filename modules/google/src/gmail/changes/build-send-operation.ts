@@ -8,6 +8,7 @@ import { writeFailedCall } from '../../accounts/write-failed-call.ts';
 import { ACCOUNT_SUBJECT_TYPE, GMAIL_ORIGIN } from '../../constants.ts';
 import { buildItemDigest } from '../../items/build-item-digest.ts';
 import { readSeen } from '../../items/read-seen.ts';
+import { toChangeError } from '../../sends/to-change-error.ts';
 import { accountIDSchema } from '../../state/account-id-schema.ts';
 import type { GoogleOptions, GoogleScope } from '../../types.ts';
 import { createGmail } from '../../wire/gmail/create-gmail.ts';
@@ -36,11 +37,11 @@ import type { CardParts } from './build-mail-card.ts';
 import { collectPeople } from './collect-people.ts';
 import { outgoing } from './outgoing.ts';
 import type { Outgoing } from './outgoing.ts';
+import { readHeaderID } from './read-header-id.ts';
 import { buildNewMail, readFilesRefusal, readOutgoing } from './read-outgoing.ts';
 import type { OutgoingAsk, OutgoingRead } from './read-outgoing.ts';
 import { readRawMail } from './read-raw-mail.ts';
 import { readSentMail } from './read-sent-mail.ts';
-import { toChangeError } from './to-change-error.ts';
 
 export interface SendDeps {
   readonly options: Pick<GoogleOptions, 'ownerName' | 'replyExpiryMs' | 'wakeWindowMs'>;
@@ -81,7 +82,6 @@ type SendOutput = z.output<typeof sendOutput>;
 // Everything that an attempt needs, so each one writes the same mail.
 const sendIntent = outgoing.extend({
   messageID: z.string(),
-  headerID: z.string(),
   writtenAtMs: z.int(),
   waitID: z.string().nullable(),
   replyWakeMs: z.int().nullable(),
@@ -89,11 +89,18 @@ const sendIntent = outgoing.extend({
 
 type SendIntent = z.output<typeof sendIntent>;
 
+interface Sent extends SentRef {
+  readonly headerID: string;
+
+  // When the attempt that sent it began.
+  readonly startedAtMs: number;
+}
+
 // The three tools that send a mail, which differ in what they take it from. One rule covers them all.
 export function buildSendOperation<Input>(
   deps: SendDeps,
   shape: SendShape<Input>,
-): Operation<GoogleScope, Input, SendOutput, GmailRefusal, undefined, SendIntent, SentRef> {
+): Operation<GoogleScope, Input, SendOutput, GmailRefusal, undefined, SendIntent, Sent> {
   const options = deps.options;
 
   const read = async (
@@ -217,9 +224,6 @@ export function buildSendOperation<Input>(
       return tx.send({
         ...mail,
         messageID: subject.id,
-
-        // The mail's own ID makes it, so every attempt writes the same one and a look finds it.
-        headerID: `${subject.id}${mail.from.slice(mail.from.lastIndexOf('@'))}`,
         writtenAtMs: tx.nowMs,
         waitID,
         replyWakeMs: waitID === null ? null : replyWakeMs,
@@ -246,9 +250,11 @@ export function buildSendOperation<Input>(
 
         const gmail = createGmail(deps.callAccount, context, intent.accountID);
 
+        const headerID = await readHeaderID(context, intent.from);
+
         const raw = await readRawMail(
           { gmail, files: deps.files, context, ownerName: options.ownerName },
-          intent,
+          { ...intent, headerID },
         );
 
         try {
@@ -258,22 +264,28 @@ export function buildSendOperation<Input>(
             await removeSentDraft(gmail, intent.draft.googleID);
           }
 
-          return sent;
+          return {
+            ...sent,
+            headerID,
+            startedAtMs: context.times.startedAtMs ?? intent.writtenAtMs,
+          };
         } catch (error) {
           throw toChangeError(error, intent.accountID, options.ownerName);
         }
       },
-      probe: async (intent, context): Promise<ProbeResult<SentRef>> => {
+      probe: async (intent, context): Promise<ProbeResult<Sent>> => {
         const gmail = createGmail(deps.callAccount, context, intent.accountID);
 
-        const sent = await readSentMail(
-          gmail,
-          intent.headerID,
-          context.times.startedAtMs ?? intent.writtenAtMs,
-        );
+        const headerID = await readHeaderID(context, intent.from);
+
+        const startedAtMs = context.times.startedAtMs ?? intent.writtenAtMs;
+
+        const sent = await readSentMail(gmail, headerID, startedAtMs);
 
         // A mail that Gmail doesn't show may be on its way, so nothing here proves that it is missing.
-        return sent === null ? { kind: 'unknown' } : { kind: 'landed', sent };
+        return sent === null
+          ? { kind: 'unknown' }
+          : { kind: 'landed', sent: { ...sent, headerID, startedAtMs } };
       },
       foundID: (sent) => sent.googleID,
       record: async (tx, intent, outcome) => {
@@ -288,7 +300,7 @@ export function buildSendOperation<Input>(
         const untilMs =
           intent.replyWakeMs === null || threadGoogleID === null || !mayHaveGone
             ? null
-            : tx.nowMs + intent.replyWakeMs;
+            : (sent?.startedAtMs ?? tx.nowMs) + intent.replyWakeMs;
 
         await (untilMs === null
           ? deps.triggers.stopForAsker(tx.wired, subject.id)
@@ -325,7 +337,7 @@ export function buildSendOperation<Input>(
                 messageID: intent.messageID,
                 facts: {
                   threadGoogleID: sent.threadGoogleID,
-                  headerID: intent.headerID,
+                  headerID: sent.headerID,
                   references: [],
                   from: intent.from,
                   fromAddress: intent.from,

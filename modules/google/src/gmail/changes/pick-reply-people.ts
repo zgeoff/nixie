@@ -1,4 +1,4 @@
-import { toMailAddress } from '@heynixie/mail-text';
+import { toReachedAddress } from '../../addresses/to-reached-address.ts';
 import type { MailFacts } from '../mail/mail-facts.ts';
 
 export type ReplyPeople =
@@ -13,7 +13,7 @@ export function pickReplyPeople(
   own: string,
   isReplyAll: boolean,
 ): ReplyPeople {
-  const isOwn = toMailAddress(mail.fromAddress) === own;
+  const isOwn = toReachedAddress(mail.fromAddress) === own;
   const answered = mail.replyTo.length > 0 ? mail.replyTo : [mail.fromAddress];
   const main = isOwn ? mail.to : answered;
   const others = isOwn ? mail.cc : [...mail.to, ...mail.cc];
@@ -38,7 +38,7 @@ function toPeople(addresses: readonly string[], leftOut: readonly string[]): str
   const people = new Set<string>();
 
   for (const address of addresses.filter((one) => one !== '')) {
-    const person = toMailAddress(address);
+    const person = toReachedAddress(address);
 
     if (person === null) {
       return null;

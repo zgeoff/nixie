@@ -1,26 +1,24 @@
 import { field } from '@heynixie/kernel';
-import { MOST_ADDRESS_CHARS, toMailAddress } from '@heynixie/mail-text';
+import { MOST_ADDRESS_CHARS } from '@heynixie/mail-text';
 import { z } from 'zod';
+import { toReachedAddress } from '../../addresses/to-reached-address.ts';
 import { ACCOUNT_SUBJECT_TYPE } from '../../constants.ts';
 import { MESSAGE_SUBJECT_TYPE, THREAD_SUBJECT_TYPE } from '../constants.ts';
 
-const DOMAIN = /^@[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63})+$/u;
-
-// An address in its one form, or a whole domain.
+// An address in its one form, or a whole domain in the form that an address has it.
 const sender = z
   .string()
   .max(MOST_ADDRESS_CHARS)
-  .toLowerCase()
-  .refine((text) => toMailAddress(text) === text || DOMAIN.test(text), {
+  .overwrite((text) => toSender(text) ?? text)
+  .refine((text) => toSender(text) === text, {
     error: 'write one address such as sam@example.org, or a domain such as @example.org',
   });
 
 export const mailMatch = z.strictObject({
   accountID: field
     .id(ACCOUNT_SUBJECT_TYPE)
-    .optional()
     .describe(
-      'The account that the mail comes to, such as gac_7k2d. Leave it out while only one account fits. google_list_accounts lists them.',
+      'The account that the mail comes to, such as gac_7k2d. google_list_accounts lists them.',
     ),
   from: sender
     .array()
@@ -47,3 +45,15 @@ export const mailMatch = z.strictObject({
 });
 
 export type MailMatch = z.output<typeof mailMatch>;
+
+function toSender(text: string): string | null {
+  const trimmed = text.trim();
+
+  if (!trimmed.startsWith('@')) {
+    return toReachedAddress(trimmed);
+  }
+
+  const address = toReachedAddress(`any${trimmed}`);
+
+  return address === null ? null : address.slice(address.lastIndexOf('@'));
+}

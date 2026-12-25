@@ -1,11 +1,11 @@
 import { field } from '@heynixie/kernel';
 import { z } from 'zod';
-import { accountIDOutput } from '../sends/account-id-output.ts';
+import { accountIDSchema } from '../state/account-id-schema.ts';
 import { eventID } from './shown-event.ts';
 
 // What the assistant gets of an event that it made, changed, cancelled or answered.
 export const changedOutput = z.object({
-  accountID: accountIDOutput,
+  accountID: accountIDSchema,
   eventID,
   link: field.outsideText().nullable(),
 });

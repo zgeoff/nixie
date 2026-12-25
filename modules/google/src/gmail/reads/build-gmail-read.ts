@@ -17,6 +17,8 @@ import type { GoogleOptions, GoogleScope } from '../../types.ts';
 import { createGmail } from '../../wire/gmail/create-gmail.ts';
 import type { Gmail } from '../../wire/gmail/create-gmail.ts';
 import { GoogleAnswerError } from '../../wire/google-answer-error.ts';
+import { SignInEndedError } from '../../wire/sign-in-ended-error.ts';
+import { toRefusedError } from '../../wire/to-refused-error.ts';
 import { describeGmailRefusal, gmailRefusal } from '../gmail-refusal.ts';
 import type { GmailRefusal } from '../gmail-refusal.ts';
 import { readHasGmail } from '../read-has-gmail.ts';
@@ -204,6 +206,10 @@ const LONGEST_WAIT_MS = 30_000;
 
 // Throws for what a caller can only hear as a failure.
 function toReadEnd(error: unknown): Exclude<ReadEnd<never>, { kind: 'found' }> {
+  if (error instanceof SignInEndedError) {
+    return { kind: 'signed-out' };
+  }
+
   if (error instanceof SendRefusedError && (error.retryAfterMs ?? 0) > LONGEST_WAIT_MS) {
     throw new SendRefusedError(error.message, { retryAfterMs: error.retryAfterMs ?? 0 });
   }
@@ -212,15 +218,9 @@ function toReadEnd(error: unknown): Exclude<ReadEnd<never>, { kind: 'found' }> {
     throw error;
   }
 
-  if (error.answer.kind === 'unauthorised') {
-    return { kind: 'signed-out' };
-  }
-
   if (error.isMissing) {
     return { kind: 'refused', refusal: { kind: 'gone' } };
   }
 
-  throw new SendRefusedError(`Gmail didn't do it: ${error.message}.`, {
-    canClear: error.answer.kind === 'server-error',
-  });
+  throw toRefusedError(error.reply);
 }

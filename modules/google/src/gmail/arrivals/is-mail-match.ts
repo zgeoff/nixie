@@ -1,9 +1,10 @@
+import { parseAddress } from '@heynixie/place-form';
 import type { MailMatch } from './mail-match.ts';
 
 export interface MatchedMail {
   readonly accountID: string;
 
-  // The address of the sender alone, in lower case.
+  // The address of the sender alone, as the mail names it.
   readonly fromAddress: string;
   readonly subject: string;
 
@@ -16,8 +17,11 @@ export interface MatchedMail {
 
 // Whether the mail is what a wait asks for. Every field that the wait gives has to fit.
 export function isMailMatch(match: MailMatch, mail: MatchedMail): boolean {
+  const from = parseAddress(mail.fromAddress);
+
   const isSender =
-    match.from === undefined || match.from.some((sender) => isSentBy(sender, mail.fromAddress));
+    match.from === undefined ||
+    (from !== null && match.from.some((sender) => isSentBy(sender, from)));
 
   const hasSubject =
     match.subject === undefined || mail.subject.toLowerCase().includes(match.subject.toLowerCase());
@@ -25,7 +29,7 @@ export function isMailMatch(match: MailMatch, mail: MatchedMail): boolean {
   return (
     isSender &&
     hasSubject &&
-    (match.accountID === undefined || match.accountID === mail.accountID) &&
+    match.accountID === mail.accountID &&
     (match.threadID === undefined || match.threadID === mail.threadID) &&
     (match.answersID === undefined || mail.answers.has(match.answersID))
   );

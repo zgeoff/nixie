@@ -2,9 +2,9 @@ import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { APIS_ORIGIN } from '../constants.ts';
 import { accountIDInput } from '../sends/account-id-input.ts';
-import { accountIDOutput } from '../sends/account-id-output.ts';
 import { buildGoogleRead } from '../sends/build-google-read.ts';
 import type { ServiceDeps } from '../sends/types.ts';
+import { accountIDSchema } from '../state/account-id-schema.ts';
 import { toRefusedError } from '../wire/to-refused-error.ts';
 import { calendarID } from './calendar-id.ts';
 import { toCalendarID } from './to-calendar-id.ts';
@@ -20,7 +20,7 @@ const listedCalendar = z.object({
 });
 
 const listOutput = z.object({
-  accountID: accountIDOutput,
+  accountID: accountIDSchema,
   calendars: z.array(listedCalendar),
   hasMore: z.boolean(),
 });

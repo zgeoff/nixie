@@ -15,19 +15,19 @@ function setupTest() {
 }
 
 test.each([
-  ['nothing', {}],
+  ['the account alone', {}],
   ['the sender in other capitals', { from: ['Orders@Seeds.example'] }],
   ['the domain of the sender in other capitals', { from: ['@Seeds.example'] }],
+  ['the domain with a dot at its end', { from: ['@seeds.example.'] }],
   ['one of several senders', { from: ['sam@example.org', '@seeds.example'] }],
   ['a part of the subject', { subject: 'order' }],
-  ['the account', { accountID: 'account-1' }],
   ['the thread', { threadID: 'thread-1' }],
   ['an answer to a mail in its thread', { answersID: 'sent-1' }],
   ['several of them', { from: ['@seeds.example'], subject: 'shipped', threadID: 'thread-1' }],
 ])('it hears a mail when the wait asks for %s', (_name, asked) => {
   const ctx = setupTest();
 
-  expect(isMailMatch(mailMatch.parse(asked), ctx.mail)).toBe(true);
+  expect(isMailMatch(mailMatch.parse({ accountID: 'account-1', ...asked }), ctx.mail)).toBe(true);
 });
 
 test.each([
@@ -41,12 +41,27 @@ test.each([
 ])('it leaves a mail alone when the wait asks for %s', (_name, asked) => {
   const ctx = setupTest();
 
-  expect(isMailMatch(mailMatch.parse(asked), ctx.mail)).toBe(false);
+  expect(isMailMatch(mailMatch.parse({ accountID: 'account-1', ...asked }), ctx.mail)).toBe(false);
 });
 
-test.each(['@seeds', 'seeds.example', '@seeds.example.', 'Sam <sam@example.org>', '@owner'])(
+test.each([
+  ['orders@xn--bcher-kva.example', 'orders@bücher.example'],
+  ['orders@Bücher.example', 'orders@xn--bcher-kva.example'],
+  ['orders@Bücher.example', '@xn--bcher-kva.example'],
+])('it hears a mail from %j when the wait asks for %j', (fromAddress, sender) => {
+  const ctx = setupTest();
+  const match = mailMatch.parse({ accountID: 'account-1', from: [sender] });
+
+  expect(isMailMatch(match, { ...ctx.mail, fromAddress })).toBe(true);
+});
+
+test.each(['@seeds', 'seeds.example', 'Sam <sam@example.org>', '@owner', '@a@seeds.example'])(
   'it refuses the sender %j',
   (sender) => {
-    expect(mailMatch.safeParse({ from: [sender] }).success).toBe(false);
+    expect(mailMatch.safeParse({ accountID: 'account-1', from: [sender] }).success).toBe(false);
   },
 );
+
+test('it refuses a wait that names no account', () => {
+  expect(mailMatch.safeParse({ subject: 'order' }).success).toBe(false);
+});
