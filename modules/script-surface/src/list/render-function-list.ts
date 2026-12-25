@@ -1,7 +1,6 @@
 import { collectAreas, fillOwnerText, renderOutsideLine } from '@heynixie/agent';
 import type { OfferedArea } from '@heynixie/agent';
 import type { Listing } from '@heynixie/kernel';
-import { INPUT_LIMIT_CHARACTERS, RESULT_LIMIT_CHARACTERS } from '../constants.ts';
 import { getArea } from '../functions/get-area.ts';
 import type { PickedFunctions } from '../functions/pick-functions.ts';
 import type { HelpWords } from '../help/render-help.ts';
@@ -78,29 +77,11 @@ function renderFunction(
   picked: PickedFunctions,
   view: HelpWords,
 ): string {
-  const input = renderInput(listing, view);
-  const output = renderResult(listing, view);
+  const input = renderType(view.words.buildSchema(listing.input), false);
+  const output = renderType(toRoughSchema(view.words.buildSchema(listing.output)), false);
 
   // The names of the fields come from outside too.
   return listing.isFromOutside
     ? `nixie.${path}(input) — ${renderOutsideLine(`(${input}): ${output} ${listing.description}`)}`
     : `nixie.${path}(${input}): ${output} — ${renderToolsAsFunctions(fillOwnerText(listing.description, view.ownerName), picked)}`;
-}
-
-function renderInput(listing: Listing, view: HelpWords): string {
-  const input = renderType(view.words.buildSchema(listing.input), false);
-
-  return pickSketch(input, listing, INPUT_LIMIT_CHARACTERS);
-}
-
-function pickSketch(sketch: string, listing: Listing, limit: number): string {
-  const shown = listing.isFromOutside ? renderOutsideLine(sketch) : sketch;
-
-  return shown.length > limit ? 'see help' : sketch;
-}
-
-function renderResult(listing: Listing, view: HelpWords): string {
-  const result = renderType(toRoughSchema(view.words.buildSchema(listing.output)), false);
-
-  return pickSketch(result, listing, RESULT_LIMIT_CHARACTERS);
 }
