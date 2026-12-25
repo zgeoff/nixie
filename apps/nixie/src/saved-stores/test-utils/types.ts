@@ -91,6 +91,10 @@ export interface StoryNixie {
   // no answer, and when a part ends with an answer that nothing asked for.
   readonly queueAnswers: (...answers: readonly ScriptedReply[]) => void;
 
+  // What the model read last, such as the result of its tool, for a part that needs the ID there. A
+  // model has a short ID for each thing, which no other read gives.
+  readonly readLastSeen: () => string;
+
   // Stops nixie, which cuts a model request still open, and starts it again on the same store.
   readonly restart: () => Promise<void>;
 

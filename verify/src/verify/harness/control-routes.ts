@@ -93,6 +93,15 @@ const computerStepSchema = z.strictObject({
   control: z.string().min(1).optional(),
 });
 
+const drawSteps = {
+  edit: z.string().min(1).optional(),
+  pinAs: z.string().min(1).optional(),
+  profile: z.string().min(1).optional(),
+};
+
+const drawnSchema = z.strictObject({ prompt: z.string().min(1), ...drawSteps });
+const importedSchema = z.strictObject({ file: z.string().min(1), ...drawSteps });
+
 const webFetchSchema = z.strictObject({
   url: z.string().min(1).optional(),
   linkID: z.string().min(1).optional(),
@@ -273,6 +282,10 @@ export const controlRoutes = {
       // step on a page names the control, and the harness adds the IDs that the computer last showed.
       computer: z.array(computerStepSchema).min(1).optional(),
 
+      // a picture the model draws, or brings in from a file, before its reply; it then edits, names and
+      // pins it as asked, with the default profile unless the script names one
+      draw: z.union([drawnSchema, importedSchema]).optional(),
+
       // a search the model makes with the web search tool before its reply
       webSearch: z.strictObject({ query: z.string().min(1) }).optional(),
 
@@ -294,6 +307,18 @@ export const controlRoutes = {
       promptAppend: promptAppendSchema.optional(),
     }),
     output: z.strictObject({ replies: z.int().positive() }),
+  },
+  sendUpload: {
+    path: '/control/send-upload',
+
+    // a file the user sends with a message, as its bytes in base64
+    input: z.strictObject({
+      name: z.string().min(1),
+      mediaType: z.string().min(1),
+      bytes: z.base64(),
+      text: z.string().min(1),
+    }),
+    output: z.strictObject({ file: z.string() }),
   },
   postMessage: {
     path: '/control/post-message',

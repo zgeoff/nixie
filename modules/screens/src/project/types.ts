@@ -47,6 +47,9 @@ export interface EditRequest {
 // A file whose bytes wait for the write that keeps them, and what it was copied from.
 export interface StagedCopy extends Omit<AddedFile, 'isPhoto'> {
   readonly originalID: string | null;
+
+  // the widget's file whose text was changed to make this one, or null
+  readonly changedID: string | null;
 }
 
 export interface StagedEdit {
@@ -74,6 +77,9 @@ export interface NewFile {
   readonly mediaType: string;
   readonly data: Uint8Array;
   readonly originalID: string | null;
+
+  // the widget's file whose text was changed to make this one
+  readonly changedID?: string | null;
 }
 
 export type EditFile = ProjectFile | NewFile;

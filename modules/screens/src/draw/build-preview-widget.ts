@@ -19,8 +19,8 @@ import { readWidgetProblems } from '../widgets/read-widget-problems.ts';
 import { targetInput } from '../widgets/target-input.ts';
 import { toTargetSubject } from '../widgets/to-target-subject.ts';
 import { previewOutput } from './constants.ts';
-import { listWidgetCopies } from './list-widget-copies.ts';
 import { readPageFiles } from './read-page-files.ts';
+import { readWidgetCopies } from './read-widget-copies.ts';
 import { stagePreview } from './stage-preview.ts';
 import type { StagedPreview } from './stage-preview.ts';
 import { writePreview } from './write-preview.ts';
@@ -194,6 +194,7 @@ async function stageWidget(
     files,
     size,
     errors: problems.map((message) => ({ region: null, message })),
-    copies: listWidgetCopies(revision),
+    copies: await context.read((tx) => readWidgetCopies(tx, parts.options.library, revision)),
+    library: null,
   });
 }

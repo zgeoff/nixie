@@ -4,6 +4,7 @@ import { addToolSearches } from './add-tool-searches.ts';
 import { buildCallReplies } from './build-call-replies.ts';
 import { buildCodeReplies } from './build-code-replies.ts';
 import { buildComputerReplies } from './build-computer-replies.ts';
+import { buildImageReplies } from './build-image-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
@@ -50,6 +51,7 @@ export function buildScriptedReplies(
 
   const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
   const computer = reply.computer === undefined ? [] : buildComputerReplies(reply.computer);
+  const draw = reply.draw === undefined ? [] : buildImageReplies(reply.draw);
   const named = (reply.toolCalls?.calls ?? []).map((call) => call.name);
 
   return addToolSearches(named, [
@@ -65,6 +67,7 @@ export function buildScriptedReplies(
     ...backup,
     ...codeRun,
     ...computer,
+    ...draw,
     ...buildWebReplies(reply),
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
     {

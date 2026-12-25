@@ -95,8 +95,12 @@ async function readStart(
 
   const from = request.from;
 
+  // The pictures stay at hand for a manifest that declares them again, under the names that the page
+  // calls them by.
   if (from === null) {
-    return { kind: 'start', body: { ...EMPTY, name: current.item.body.name } };
+    const held = current.item.body;
+
+    return { kind: 'start', body: { ...EMPTY, name: held.name, images: held.images } };
   }
 
   const start = await context.read((tx) => parts.versions.read(tx, item, from));

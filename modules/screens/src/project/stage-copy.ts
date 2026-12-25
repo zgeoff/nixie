@@ -20,5 +20,6 @@ export async function stageCopy(
     digest,
     bytes: file.data.byteLength,
     originalID: file.originalID,
+    changedID: file.changedID ?? null,
   };
 }
