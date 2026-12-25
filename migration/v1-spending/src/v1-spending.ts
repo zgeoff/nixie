@@ -1,109 +1,75 @@
-import type {
-  ConversionItem,
-  ConversionReport,
-  ConversionSession,
-  FeatureImporter,
-  V1Source,
-} from '@heynixie/v1-import/extension';
-import { match } from 'ts-pattern';
+import type { ConversionReport, FeatureImporter, V1Source } from '@heynixie/v1-import/extension';
 import { z } from 'zod';
-import { collectAllowances } from './collect-allowances.ts';
-import type { V1Budget } from './types.ts';
 
-const TABLE = 'budgets_in_force';
+const BUDGETS = 'budgets_in_force';
+const SEARCH_CALLS = 'search_calls';
 
-// Sets each allowance that a v1 budget of a paid tool held to, as the owner. What v1 charged stays
-// behind, so each period starts from nothing.
+// Drops each budget that v1 held to and its limit on searches in a day, and names them in the report.
+// What v1 charged and counted stays behind too, so each period starts from nothing.
 export function v1Spending(): FeatureImporter {
   return {
     name: 'spending',
-    tables: [TABLE],
-    check: (source) => {
-      const refusals =
-        readBudgets(source) === null
-          ? [
-              {
-                code: 'v1-budgets-unreadable',
-                detail:
-                  'v1 holds a budget that the import cannot read. Restore the v1 data from a backup taken by v1, and import again.',
-              },
-            ]
-          : [];
-
-      return Promise.resolve(refusals);
-    },
-    run: () => Promise.resolve({ counts: {}, accounted: {}, excluded: [] }),
-    convert: (source, session) => runConversion(readBudgets(source) ?? [], session),
+    tables: [BUDGETS, SEARCH_CALLS],
+    check: () => Promise.resolve([]),
+    run: (source) =>
+      Promise.resolve({
+        counts: {},
+        accounted: {},
+        excluded: [
+          {
+            table: SEARCH_CALLS,
+            rows: readSearchDayCount(source),
+            reason: 'v1 counts of searches; nixie limits none',
+          },
+        ],
+      }),
+    convert: (source) =>
+      Promise.resolve(buildReport(readBudgetIDs(source), readSearchDayCount(source))),
     verify: () => Promise.resolve([]),
   };
 }
 
-const rows = z.array(
-  z.object({
-    budget_id: z.string(),
-    counts: z.string(),
-    limit_micros: z.int().nonnegative(),
-    period: z.enum(['day', 'week', 'month']),
-  }),
-);
+const countRow = z.object({ days: z.int() });
 
-function readBudgets(source: V1Source): readonly V1Budget[] | null {
-  const read = rows.safeParse(
-    source.all('select budget_id, counts, limit_micros, period from budgets_in_force order by 1'),
-  );
-
-  return read.success
-    ? read.data.map((row) => ({
-        budgetID: row.budget_id,
-        counts: row.counts,
-        limitMicros: row.limit_micros,
-        period: row.period,
-      }))
-    : null;
+function readSearchDayCount(source: V1Source): number {
+  return countRow.parse(source.get('select count(*) as days from search_calls')).days;
 }
 
-async function runConversion(
-  budgets: readonly V1Budget[],
-  session: ConversionSession,
-): Promise<ConversionReport> {
-  const plan = collectAllowances(budgets);
-  const applied: ConversionItem[] = [];
-  const pending: ConversionItem[] = [];
-  const unrepresentable: ConversionItem[] = [...plan.unrepresentable];
+const DROPPED = 'dropped, because nixie shows costs and caps none: set a cap at the provider';
 
-  for (const change of plan.changes) {
-    const what = `budgets.${change.budgetID}`;
-
-    const result = await session.act('owner', 'spending.set-allowance', change.input);
-
-    match(result)
-      .with({ kind: 'done' }, () => {
-        applied.push({
-          what,
-          detail: `the allowance of ${change.input.tool} for a ${change.input.period}`,
-        });
-      })
-      .with({ kind: 'asked' }, () => {
-        pending.push({ what, detail: 'waits for the owner to approve it' });
-      })
-      .with({ kind: 'refused' }, { kind: 'denied' }, { kind: 'invalid' }, (failed) => {
-        unrepresentable.push({ what, detail: failed.detail });
-      })
-      .exhaustive();
-  }
-
+// v1 kept the limit in its settings file, which the import doesn't read, so its count of a day stands
+// for it.
+function buildReport(budgetIDs: readonly string[], searchDays: number): ConversionReport {
   return {
-    applied,
-    pending,
-    unrepresentable,
+    applied: [],
+    pending: [],
+    unrepresentable: [
+      ...budgetIDs.map((budgetID) => ({ what: `budgets.${budgetID}`, detail: DROPPED })),
+      ...(searchDays === 0 ? [] : [{ what: 'search.daily_call_cap', detail: DROPPED }]),
+    ],
     accounted: {
-      [TABLE]: {
+      [BUDGETS]: {
         kind: 'rows',
-        imported: applied.length,
+        imported: 0,
         skipped: 0,
-        pending: pending.length,
-        unrepresentable: unrepresentable.length,
+        pending: 0,
+        unrepresentable: budgetIDs.length,
+      },
+      [SEARCH_CALLS]: {
+        kind: 'rows',
+        imported: 0,
+        skipped: searchDays,
+        pending: 0,
+        unrepresentable: 0,
       },
     },
   };
+}
+
+const budgetRows = z.array(z.object({ budget_id: z.string() }));
+
+function readBudgetIDs(source: V1Source): readonly string[] {
+  return budgetRows
+    .parse(source.all('select budget_id from budgets_in_force order by 1'))
+    .map((row) => row.budget_id);
 }
