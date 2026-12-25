@@ -110,7 +110,7 @@ clear part of each event, each field optional but zone
   agent.request-ended    cutBy 'restart' | 'forget' | 'user', retryAtMs
   agent.compacted        zone, null only in an import, cause, only 'threshold' so far, and tokensBefore. A read derives what the summary left
 sealed part
-  agent.opened           tools, as built: the whole form of each tool that started loaded or was carried in
+  agent.opened           tools, as built: the whole form of each tool that started loaded or was carried in, with its catalog
   agent.opened           groups, each with its name, about, isFromOutside and waiting
   agent.tool-use-ended   changed, loads (the whole form of each tool it loaded)
   agent.input            changed, from a late result
@@ -124,7 +124,7 @@ const outcome = await surface.use(use);
 //     actionID: '71aa…', changed: { operation: 'reminders.set', text: 'Return the library books' } }
 
 interface ToolOutcome {
-  // …existing fields. kind gains 'over-limit', as does the outcome in agent.tool-use-ended
+  // …existing fields
   pictures?: readonly FileRef[]; // the model sees them with the words
   loads?: readonly ToolSpec[]; // whole forms, kept with the result
   changed?: Changed;
@@ -184,6 +184,7 @@ const words = createModelWords({ readZone: threading.readZone, files }); // file
 // holds the contract of AgentSurface, and of the step it gets.
 interface AgentOptions<Profile> {
   // …existing fields
+  startsLoaded: 'all' | readonly string[]; // what every tool set shows from the start, by operation
   surfaces: readonly AgentSurface[];
 }
 
@@ -263,10 +264,10 @@ sent with.
 
 ### Tools on demand
 
-- The digest that opens a new transcript covers the prompt and `loaded`, never `carried` or
-  `groups`.
+- The digest that opens a new transcript covers the prompt and `loaded`, never `carried`, `groups`
+  or the `catalog` of a tool, which lists what the tool can call.
 - The groups follow the opening's status lines. Later, the turn's news names the tools that came and
-  went.
+  went, and the names that a `catalog` gained or lost.
 - A result's `loads` are sent as it first held them, byte for byte, until its record goes. Their
   names outlive the words, so `readTools` gets them as `carried`. They carry over whenever a
   compaction, a changed prompt or model, an expiry or a forget opens a transcript. A fresh start
@@ -348,15 +349,13 @@ sent with.
   into a separate request.
 - A request too long for the model rebuilds the transcript once. The second time, the turn stops and
   says why.
-- `over-limit` from `step.act` goes through `actOnce` to the tool package, which words it. The turn
-  goes on.
 
 ### News
 
 - The agent keeps the idle clock, because it knows when a turn ends. No feature or distribution
   keeps one of its own.
 - The first turn after a resume says from when to when nixie was held, when that held back a message
-  other than yours. A conversation that you talked to in the pause hears it too.
+  other than yours.
 - After a restore, each lasting thread's next turn says once when nixie was restored, when the copy
   was made, and that nothing after the copy is known. It says so even when you resumed before that
   turn. It comes from the hold, writes no message and wakes nobody. A thread that opened after the
@@ -403,12 +402,12 @@ sent with.
 | Contract                                                                   | Owner                      | Who else must keep to it                 |
 | -------------------------------------------------------------------------- | -------------------------- | ---------------------------------------- |
 | `ToolOutcome`, `ModelRequest`, `ModelWords`, `AgentSurface`, `SurfaceStep` | agent                      | tool package, scripts, provider adapters |
-| the search, and what starts loaded                                         | tool package               | agent                                    |
+| the search by words, the areas, and the mark of what starts loaded         | agent                      | tool package, scripts                    |
 | `ChosenModel`, its `reaches`, `send`, and the wait's text                  | model providers            | agent                                    |
 | `cutBy`, `retryAtMs`, `ModelWait`                                          | agent                      | model providers                          |
 | `readZone`                                                                 | threads                    | agent, through `ModelWords`              |
 | `HealthCheck`, `Host.restoredFrom`, the walk of a value                    | the kernel                 | agent                                    |
-| `Step`, `StepEnd`, `OverLimit`, `endsBatch`                                | [threads](thread-steps.md) | agent                                    |
+| `Step`, `StepEnd`, `endsBatch`                                             | [threads](thread-steps.md) | agent                                    |
 
 ## Designer's calls and assumptions
 
@@ -462,7 +461,7 @@ sent with.
    goes on each record in the same change.
 2. `cutBy`, `retryAtMs`, the waits, `inTurn` and `silentAfterMs`, with model providers and once
    threads has `step.forgotten`.
-3. The 64 messages, `over-limit` and the news, once [thread steps](thread-steps.md) has its parts.
+3. The 64 messages and the news, once [thread steps](thread-steps.md) has its parts.
 4. [What a message shows the model](agent-pictures.md).
 5. The check of each API with two requests, then tools on demand.
 6. Context after a change.

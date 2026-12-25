@@ -48,6 +48,7 @@ export async function startLendingHost() {
 
   const rules = createRules({
     maxMandateHours: 24,
+    grants: null,
     consent: {
       you: 'owner',
       widensAccess: 'ask',

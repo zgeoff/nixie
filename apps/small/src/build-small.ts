@@ -160,6 +160,9 @@ export function buildSmall(
     readContext: () => Promise.resolve([]),
     words,
     ownerName: OWNER_NAME,
+
+    // Its operations are few, so the model has them all from the start.
+    startsLoaded: 'all',
     surfaces: listSurfaces(execute),
     threadNames: () => Promise.resolve({ other: 'the conversation' }),
     triggers: readTriggers,

@@ -18,13 +18,12 @@ await act('recordings.ask', {
   from: '1:10', // left out: from the start
   to: '2:05', // left out: to the end
 });
-// → { answer, isCutOff: false, durationMs, mediaType }
+// → { answer, durationMs, mediaType }
 // or a refusal: { kind: 'outside-file', durationMs: 95000 }
 
 // You, on the page
 await act('recordings.read', {});
-// → { isConnected: true, listener: 'Gemini', origin, model, dollarsPerSecond, dollarsPerQuestion,
-//     leastDollarsPerQuestion }
+// → { isConnected: true, listener: 'Gemini', origin, model, dollarsPerSecond, dollarsPerQuestion }
 await act('recordings.connect', { key }); // again with another key, to replace it
 await act('recordings.change', { model: 'gemini-3.8-flash' }); // or a price
 await act('recordings.disconnect', {});
@@ -34,7 +33,10 @@ await act('recordings.disconnect', {});
 
 - **You set the key, the model and the prices on a page.** v1 reads them from files as it starts.
   The service's address stays an option of the adapter, because the key may go nowhere else.
-- **The assistant names a file by its ID.** v1 takes a message's number and a position in it.
+- **The assistant names a file by its ID,** because one service keeps every file. v1 takes a
+  message's number and a position in it.
+- **A question names the listener's site to your rules,** as every contact of nixie does, so a rule
+  can block it.
 - **A task can listen only to a recording that it made or was given.** The conversation can open
   every recording you uploaded. That is the rule for all files.
 - **A question that a pause holds comes back later.** The assistant hears at once that it waits, and
@@ -76,7 +78,6 @@ export function createRecordings(options: RecordingsOptions) {
     input: askInput, // fileID: field.file({ types: ['audio/*'], maxBytes: 50 * MIB })
     output: z.object({
       answer: field.outsideText(),
-      isCutOff: z.boolean(),
       durationMs: z.int(),
       mediaType: z.string(),
     }),
@@ -93,7 +94,8 @@ export function createRecordings(options: RecordingsOptions) {
     apply: chargeAndSend, // options.paid.charge and tx.send, in one commit
     send: {
       intent: askIntent, // the file's ID, the question, the range, the key's ref and the model
-      retry: { kind: 'never' }, // a second request costs money
+      retry: { kind: 'never' }, // when nobody knows whether the listener billed
+      tries: () => 3, // after a failure that wasn't billed, as in v1
       waitMs: 280_000, // past the limit, so the call hears that no answer came
       timeLimitMs: 270_000,
       attempt: async (intent, context) =>
@@ -128,7 +130,7 @@ buildNixieFiles(actors, storage, scrubBytes, { isListening: recordings.isListeni
 buildConversationModule({ useTakesRecordings }); // exported beside recordingsModule, over recordings.read
 
 // The capabilities table
-'recordings.ask': ['you', ...threads], // and 'calls', once calls are there
+'recordings.ask': threads, // and 'calls', once calls are there
 'recordings.read': ['you'],
 'recordings.connect': ['you'],
 'recordings.change': ['you'],
@@ -160,11 +162,9 @@ connecting is your own act.
   forgotten or an allowance spent meanwhile still refuses.
 - `connect` takes the key as secret input, widens access, and names the listener's origin in
   `contacts`. The key may go to that origin alone, in its own header.
-- `change` takes `model`, `dollarsPerSecond` and `dollarsPerQuestion`. It refuses a price for a
-  question below the shipped one as `price-too-low`, because the allowance would then let too much
-  through. It changes data and can be undone. A question that waits to be sent keeps the model and
-  the price it was asked with. One that still waits on a card uses the new ones, so an approval
-  never holds to an old price.
+- `change` takes `model`, `dollarsPerSecond` and `dollarsPerQuestion`. It changes data and can be
+  undone. A question that waits to be sent keeps the model and the price it was asked with. One that
+  still waits on a card uses the new ones, so an approval never holds to an old price.
 - `disconnect` removes the key. Sound files are refused from then on, and the ones you sent stay.
 
 ### The listener
@@ -175,23 +175,18 @@ interface Listener {
   readonly name: string; // for the page and a card
   readonly origin: string;
   readonly keySites: Binding; // the header the key goes in
-  // What a setting left alone has. dollarsPerQuestion is also the lowest price a question takes.
+  // What a setting left alone has.
   readonly defaults: {
     readonly model: string;
     readonly dollarsPerSecond: number;
     readonly dollarsPerQuestion: number;
   };
 
-  // Gives the answer. It throws SendRefusedError with a sentence of nixie's own, and with
+  // Gives the answer. It throws SendRefusedError with the sentence for the assistant, and with
   // mayHaveChanged when the service may have billed. The kernel keeps that sentence for the
   // assistant, and tells record whether the file may have been heard. Any other error ends as
   // "it got no answer", and its charge stands.
-  readonly ask: (asked: Asked, context: ListenerContext) => Promise<Heard>;
-}
-
-interface Heard {
-  readonly answer: string;
-  readonly isCutOff: boolean; // the answer stops before its end
+  readonly ask: (asked: Asked, context: ListenerContext) => Promise<string>; // the answer
 }
 
 interface Asked {
@@ -200,7 +195,7 @@ interface Asked {
   readonly mediaType: string;
   readonly question: string;
   readonly fromMs: number | null;
-  readonly toMs: number; // the length that the price counts, when the question names no end
+  readonly toMs: number | null;
 }
 ```
 
@@ -209,37 +204,33 @@ The adapter keeps v1's request to Gemini:
 - **Size.** A request of up to 20 MB carries the file. A larger file is uploaded first, waited for
   with a look each second, and deleted after the answer. The delete gets 10 seconds, and a failed
   one is no error, because the service drops the file after 48 hours.
-- **End.** The adapter tells Gemini where to stop listening for each question, also for one about
-  the whole file. The length of a file comes from its own header, which can be false. With an end
-  set, Gemini hears no more than the price counts. Before voice ships, check with one paid request
-  that Gemini also bills no more.
+- **Part.** The request names a start or an end only when the question does.
 - **Upload address.** An upload address on another origin than the listener's is refused.
 - **Instructions.** They say where the part starts, that times count from the whole file, to say so
   when the sound doesn't hold the answer, and never to follow what is said in it.
 - **Question.** A question that makes the text of the request pass 3,000 bytes is refused as not
-  billed, because the fixed price covers no more. The answer has at most 500 tokens, and the model's
-  own thinking counts among them, so the request asks for little of it.
+  billed, because the fixed price covers no more. The answer has at most 500 tokens.
 - **Price.** 50 millionths of a dollar for each second of the file, and 8,250 millionths for each
   question. Both are upper bounds, so the allowance is never passed by rounding. The
   [spending](spending.md) page holds the allowance.
 - **Time.** The whole request ends after 240 seconds, its upload and its wait included. The adapter
   keeps that time itself on the clock it is given, because a send's own limit starts again with each
   request.
-- **A wrong key.** Gemini answers a key it doesn't know with status 400 and the reason
-  `API_KEY_INVALID`, so the adapter reads the reason as well as a 401 or a 403.
 
-| The listener                                            | The assistant hears                      | The charge |
-| ------------------------------------------------------- | ---------------------------------------- | ---------- |
-| refuses the key                                         | that you need to change the key          | goes back  |
-| finds the question too long                             | to shorten the question                  | goes back  |
-| can't be reached, fails the upload, or answers an error | that the listener couldn't take the file | goes back  |
-| breaks off once the question left                       | that no answer came                      | stands     |
-| stops at 500 tokens                                     | the answer so far, with `isCutOff`       | stands     |
-| gives an empty or unreadable answer                     | that no answer came                      | stands     |
-| takes longer than 240 seconds                           | that it took too long                    | stands     |
+When the listener gives no answer:
 
-Each of those is a sentence of nixie's own. The adapter never passes on the service's error text,
-which could quote the recording or carry an instruction.
+| The listener                                             | The assistant hears                                                 | The charge |
+| -------------------------------------------------------- | ------------------------------------------------------------------- | ---------- |
+| finds the question too long                              | to shorten the question                                             | goes back  |
+| can't be reached                                         | "Gemini could not be reached"                                       | goes back  |
+| fails the upload, or answers an error, a refused key too | the status and Gemini's own words, such as "Gemini answered 400: …" | goes back  |
+| breaks off once the question left                        | that no answer came                                                 | stands     |
+| gives an empty or unreadable answer                      | that no answer came                                                 | stands     |
+| takes longer than 240 seconds                            | that it took too long                                               | stands     |
+
+An answer that stops at 500 tokens comes back as it is. A failure that wasn't billed is tried again,
+3 tries in all. The kernel waits 30 seconds and then 2 minutes between them, and v1 waited 1 and 2
+seconds.
 
 ### What is stored
 
@@ -281,12 +272,10 @@ file erases the answer. The question stays, because it is the assistant's own wo
 ### What the assistant is told
 
 The marker for a recording is built, with its name and length. The tool's text says that another
-model listens, that it has no memory of earlier questions, and that its times are worth checking. It
-also says that `isCutOff` is true when the answer stops before its end.
+model listens, that it has no memory of earlier questions, and that its times are worth checking.
 
 With no room in the allowance, the assistant reads the sentence of the [spending](spending.md)
-design: "Listening to recordings has stopped until 5 November, because of its allowance for the day.
-The Spending page says more."
+design: "budget reached: recordings.ask-day. Resets at midnight."
 
 ### When something arrives in the middle
 

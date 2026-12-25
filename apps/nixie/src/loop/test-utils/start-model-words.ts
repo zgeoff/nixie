@@ -74,7 +74,7 @@ export async function startModelWords(listing: Listing) {
       ]),
   };
 
-  const surface = openSurfaces(host, wording, [createToolSurface({ startsLoaded: 'all' })]);
+  const surface = openSurfaces(host, { ...wording, startsLoaded: 'all' }, [createToolSurface()]);
 
   const openTools = (result: ActionResult) =>
     surface.forStep({
