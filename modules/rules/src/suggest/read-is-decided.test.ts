@@ -31,6 +31,31 @@ async function setupTest() {
           },
         ),
       ),
+
+    // Whether the rule decides an approval of a shelf move whose price nobody knew.
+    readIsUnpricedDecided: (rule: Pick<RuleBody, 'ruling' | 'impact'>) =>
+      desk.testHost.read(desk.rules.feature, (tx) =>
+        readIsDecided(
+          { placeLists: {}, readZone: () => Promise.resolve('UTC') },
+          tx,
+          [buildMockStoredRule({ name: 'shelves', ...rule })],
+          {
+            kept: {
+              operation: 'shelf.move',
+              effects: ['shelf.move'],
+              actor: { id: 'assistant', label: 'the assistant' },
+              causeTypes: [],
+              change: { changesData: true, undoable: false, widensAccess: false },
+              destinations: [],
+              contacts: [],
+              uses: [],
+              price: null,
+              args: {},
+            },
+            taken: { contentArgs: [], pins: {}, argumentNames: [], isBrought: false },
+          },
+        ),
+      ),
   };
 }
 
@@ -54,6 +79,18 @@ test('it counts no rule on an argument of a connected tool that marks no free te
   );
 
   expect(isAsked).toBe(false);
+});
+
+test.each<[string, Pick<RuleBody, 'ruling' | 'impact'>, boolean]>([
+  ['an allow rule with no price', { ruling: 'allow' }, true],
+  ['an allow rule with a price', { ruling: 'allow', impact: { price: { atMost: 5 } } }, false],
+  ['an ask rule with a price', { ruling: 'ask', impact: { price: { over: 50 } } }, true],
+  ['a deny rule with a price', { ruling: 'deny', impact: { price: { over: 50 } } }, true],
+])('it reads whether %s decides an action with an unknown price', async (_title, rule, result) => {
+  const ctx = await setupTest();
+  const isDecided = await ctx.readIsUnpricedDecided(rule);
+
+  expect(isDecided).toBe(result);
 });
 
 test('it counts a rule on an argument that the action left out', async () => {

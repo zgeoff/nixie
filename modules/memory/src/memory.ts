@@ -24,6 +24,7 @@ import { buildMoveTopic } from './operations/writes/build-move-topic.ts';
 import { buildPin } from './operations/writes/build-pin.ts';
 import { buildRemember } from './operations/writes/build-remember.ts';
 import { readFoundItems } from './ports/read-found-items.ts';
+import { readIsItemRetired } from './ports/read-is-item-retired.ts';
 import { readItemGist } from './ports/read-item-gist.ts';
 import { readItemText } from './ports/read-item-text.ts';
 import { MEMORY_MIGRATIONS } from './schema/memory-migrations.ts';
@@ -111,6 +112,9 @@ export function memory(options: MemoryOptions) {
     // The one line that stands for an item, for a feature that names it.
     readGist: kit.readPort((tx, action: Pick<ActionOrigin, 'mayUse'> | null, item: SubjectRef) =>
       readItemGist(tx, parts, action, item),
+    ),
+    readIsRetired: kit.readPort((tx, action: Pick<ActionOrigin, 'mayUse'>, item: SubjectRef) =>
+      readIsItemRetired(tx, parts, action, item),
     ),
   };
 }

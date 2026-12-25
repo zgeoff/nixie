@@ -6,7 +6,7 @@ import { seedSkippedEvent } from './seed-skipped-event.ts';
 
 function setupTest() {
   const spending = createSpending({
-    allowances: {},
+    tools: {},
     findPrice: () => Promise.resolve(null),
     readZone: () => Promise.resolve('UTC'),
     show: null,

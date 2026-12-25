@@ -67,7 +67,10 @@ export function ToolCharges(props: ToolChargesProps): ReactNode {
           <ol className={pageStyles.list}>
             {read.data.charges.map((charge) => (
               <li key={charge.key}>
-                <ShownTime atMs={charge.atMs} />: {formatAmount(charge.dollars, props.shown)}
+                <ShownTime atMs={charge.atMs} />:{' '}
+                {charge.dollars === null
+                  ? 'unknown price'
+                  : formatAmount(charge.dollars, props.shown)}
                 {charge.isCredited ? ', given back' : ''}
               </li>
             ))}

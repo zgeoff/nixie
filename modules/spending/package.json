@@ -2,17 +2,15 @@
   "name": "@heynixie/spending",
   "version": "0.0.0",
   "private": true,
-  "description": "the allowance of each tool that costs money for every use, and what each model has cost",
+  "description": "what each model and each tool that costs money for every use has cost",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./test-utils": "./src/test-utils/index.ts"
+    ".": "./src/index.ts"
   },
   "dependencies": {
     "@heynixie/agent": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@heynixie/logger": "workspace:*",
-    "@heynixie/settings": "workspace:*",
     "kysely": "catalog:",
     "tiny-invariant": "catalog:",
     "ts-pattern": "catalog:",
