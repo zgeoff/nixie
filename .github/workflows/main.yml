@@ -37,12 +37,12 @@ jobs:
     permissions:
       contents: read
       actions: read # reads past runs to find the base
-    uses: zgeoff/tools/.github/workflows/pick-tests.yml@5ccac1f3e2ccff28491ed672b3e330d64843d8b0 # main
+    uses: zgeoff/tools/.github/workflows/pick-tests.yml@b59f52d169a45155b7f427638420355ffc5f9cf7 # main
     with:
       only: ${{ inputs.tests }}
 
   checks:
-    uses: zgeoff/tools/.github/workflows/checks.yml@5ccac1f3e2ccff28491ed672b3e330d64843d8b0 # main
+    uses: zgeoff/tools/.github/workflows/checks.yml@b59f52d169a45155b7f427638420355ffc5f9cf7 # main
 
   # the unit tests that start a server, spawn a process, run Docker or drive a browser
   test-heavy:
@@ -762,7 +762,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: zgeoff/tools/.github/workflows/release-please.yml@5ccac1f3e2ccff28491ed672b3e330d64843d8b0 # main
+    uses: zgeoff/tools/.github/workflows/release-please.yml@b59f52d169a45155b7f427638420355ffc5f9cf7 # main
     with:
       app-id: ${{ vars.RELEASE_APP_ID }}
       # below 1.0 a breaking change bumps the minor version, so no release waits to batch several
@@ -786,7 +786,7 @@ jobs:
       contents: write
       id-token: write
       attestations: write
-    uses: zgeoff/tools/.github/workflows/release-assets.yml@5ccac1f3e2ccff28491ed672b3e330d64843d8b0 # main
+    uses: zgeoff/tools/.github/workflows/release-assets.yml@b59f52d169a45155b7f427638420355ffc5f9cf7 # main
     with:
       artifact: model-gateway-${{ github.sha }}
       sums-sha256: ${{ needs.model-gateway.outputs.sums-sha256 }}
@@ -892,7 +892,7 @@ jobs:
       contents: read
       # npm's trusted publishing takes the job's OIDC token
       id-token: write
-    uses: zgeoff/tools/.github/workflows/npm-publish.yml@5ccac1f3e2ccff28491ed672b3e330d64843d8b0 # main
+    uses: zgeoff/tools/.github/workflows/npm-publish.yml@b59f52d169a45155b7f427638420355ffc5f9cf7 # main
     with:
       artifact: npm-tarballs
       packed: ${{ needs.pack.outputs.packed }}
