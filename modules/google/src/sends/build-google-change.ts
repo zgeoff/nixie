@@ -18,13 +18,14 @@ import { buildMark } from './build-mark.ts';
 import { changeRefusal } from './change-refusal.ts';
 import type { ChangeRefusal, ItemRefusal } from './change-refusal.ts';
 import {
+  CHANGE_TRIES,
   ONLY_ACCOUNT_WORDS,
   REQUEST_LIMIT_MS,
   SETTLES_WITHIN_MS,
-  TRIES,
   WAIT_MS,
 } from './constants.ts';
 import { describeChangeRefusal } from './describe-change-refusal.ts';
+import { makeAddSilence } from './make-add-silence.ts';
 import { readSettled } from './read-settled.ts';
 import type { SettledAsk } from './read-settled.ts';
 import { settledItem } from './settled-item.ts';
@@ -128,6 +129,7 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
   spec: GoogleChange<Input, Output, Plan, Sent>,
 ): Operation<GoogleScope, Input, Output, ChangeRefusal, undefined, ChangeIntent<Plan>, Sent> {
   const readLanded = spec.readLanded;
+  const addSilence = makeAddSilence();
 
   const plan = (asked: AskedChange<Input>) => {
     const planned = spec.planChange(asked);
@@ -263,7 +265,7 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
       retry: { kind: 'never' },
       timeLimitMs: spec.timeLimitMs ?? REQUEST_LIMIT_MS,
       settlesWithinMs: spec.settlesWithinMs ?? SETTLES_WITHIN_MS,
-      tries: () => TRIES,
+      tries: () => CHANGE_TRIES,
       waitMs: WAIT_MS,
       whenUnknown: 'ask',
       attempt: async (intent, context) => {
@@ -296,7 +298,9 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
               }
 
               // An email may be out although the change doesn't show, so only you can say.
-              return { kind: intent.isEmailing ? 'unknown' : 'missing' };
+              return intent.isEmailing
+                ? { kind: 'unknown' }
+                : { kind: addSilence(context.key, context.attempt) };
             },
           }),
       record: async (tx, intent, outcome) => {

@@ -91,6 +91,25 @@ test('it asks you about a draft while Google stays silent', async () => {
   expect(cards).toHaveLength(1);
 });
 
+test('it asks you about a draft that Gmail never took and never showed, after two tries', async () => {
+  const ctx = await setupTest();
+
+  ctx.google.hooks.isSilent = (request, when) => when === 'before' && request.method === 'POST';
+
+  await ctx.actOverTime('google.mail-draft', ctx.mail);
+
+  // Each of the two tries gives up, and its look comes 5 minutes later.
+  await ctx.advance(300_000);
+  await ctx.advance(60_000);
+  await ctx.advance(60_000);
+  await ctx.advance(60_000);
+  await ctx.advance(300_000);
+
+  const cards = await ctx.readCards();
+
+  expect(cards).toHaveLength(1);
+});
+
 test('it writes a draft again that Google never heard of', async () => {
   const ctx = await setupTest();
 

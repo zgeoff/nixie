@@ -1,3 +1,4 @@
+export { CHANGE_TRIES } from '../sends/constants.ts';
 export const MESSAGE_SUBJECT_TYPE = 'google.message';
 export const THREAD_SUBJECT_TYPE = 'google.thread';
 export const DRAFT_SUBJECT_TYPE = 'google.draft';
@@ -28,7 +29,6 @@ export const CHANGE_LIMIT_MS = 60_000;
 // How long Gmail has to show a mail that it took before nixie looks for it. A look that comes too soon
 // asks you, and sends nothing again.
 export const SETTLES_WITHIN_MS = 300_000;
-export const CHANGE_TRIES = 2;
 
 // Past a try that Google failed, the wait after it and a whole attempt. The caller hears later how a
 // mail ended that nixie had to look for.
