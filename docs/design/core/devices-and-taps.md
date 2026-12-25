@@ -271,7 +271,7 @@ Sessions:
   passkey, and only a session of the first kind can make one.
 - Two browsers that send `devices.issue-code` the same ID get two codes.
 - Signing a browser out, there or from another one, also ends every session made from its codes, and
-  from theirs. The page names them first. A session that lapses ends no other.
+  from theirs. A page that signs one out names them first. A session that lapses ends no other.
 - Every end of a session runs `onSessionEnd` in its write, and says how it ended. A worker ends
   lapsed ones hourly, as `lapsed`. `devices.sign-out-all` ends them as `restored`.
 - `devices.sign-out-all` ends every live session and every code, whoever made it and whether or not

@@ -180,10 +180,11 @@ do it again.
 
 An interrupt of the turn while it waits stops the script too: a step under way starts no further
 call, nixie calls off an action that the rules still judge, and open cards close. No message
-follows, because it would start another turn. When nixie dies in the moment before it stores that
-stop, the script goes on. A stop of nixie looks the same to a turn and leaves the script to go on,
-so only an interrupt by the user is told to the script. Once the turn has gone on, interrupting it
-leaves the script alone.
+follows, because it would start another turn. The call to `execute` ends once that stop is stored,
+or after a few seconds when nixie can't store it. When nixie dies while the call is open, it stops
+the script after it starts again, before it ends the call. A stop of nixie looks the same to a turn
+and leaves the script to go on, so only an interrupt by the user is told to the script. Once the
+turn has gone on, interrupting it leaves the script alone.
 
 A program can show the model up to 4 pictures that its starter may open. They go with the outcome,
 in the turn or in the message. When the user has forgotten one before the message goes, the message

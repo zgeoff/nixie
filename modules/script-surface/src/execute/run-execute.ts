@@ -114,6 +114,10 @@ function refuse(why: string): ToolOutcome {
 // How long a turn waits for a script before it goes on.
 const WAIT_MS = 30_000;
 
+// How long an interrupted turn waits for its script's stop to be stored, which takes a second at most
+// while nixie can write.
+const STOP_WAIT_MS = 5000;
+
 interface BegunScript {
   readonly scriptID: string;
 
@@ -121,8 +125,8 @@ interface BegunScript {
   readonly starting: { readonly close: () => void };
 }
 
-// Returns once the script has ended or waits for the user, once 30 seconds are over, or once the turn
-// was interrupted, which stops the script. A stop of nixie leaves the script to go on.
+// Returns once the script has ended or waits for the user, once 30 seconds are over, or once the script
+// of an interrupted turn has stopped. A stop of nixie leaves the script to go on.
 async function waitForScript(
   parts: ExecuteParts,
   step: SurfaceStep,
@@ -139,27 +143,34 @@ async function waitForScript(
   const read = () => parts.host.read((wired) => parts.readOutcome(wired, scriptID));
 
   try {
-    const first = await read();
+    let now = await read();
 
-    if (first.outcome.state !== 'running') {
-      return first;
+    if (now.outcome.state === 'running') {
+      await Promise.race([
+        wait.settled(use.signal),
+        parts.clock.sleep(WAIT_MS, AbortSignal.any([over.signal, use.signal])),
+      ]);
+
+      // A commit under way may count on this turn to tell of the end.
+      await wait.settled(AbortSignal.abort());
+
+      now = await read();
     }
 
-    await Promise.race([
-      wait.settled(use.signal),
-      parts.clock.sleep(WAIT_MS, AbortSignal.any([over.signal, use.signal])),
-    ]);
+    const isOpen = now.outcome.state === 'running' || now.outcome.state === 'waits';
 
-    // A commit under way may count on this turn to tell of the end.
-    await wait.settled(AbortSignal.abort());
-
-    if (use.signal.aborted && !step.stopped.aborted) {
-      parts.watch.addStop(scriptID);
+    if (isOpen && use.signal.aborted && !step.stopped.aborted) {
+      // Until the stop is stored, the use stays open, so a restart finds it cut and stops the script. A
+      // stop that nixie can't store never holds the turn open.
+      await Promise.race([
+        parts.watch.addStop(scriptID, step.stopped),
+        parts.clock.sleep(STOP_WAIT_MS, over.signal),
+      ]);
 
       return 'interrupted';
     }
 
-    return await read();
+    return now;
   } finally {
     over.abort();
     wait.close();
