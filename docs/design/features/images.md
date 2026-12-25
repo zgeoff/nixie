@@ -279,6 +279,9 @@ const draw = kit.operation({
 - **Tried again:** a rate limit, or a failure that cost nothing, up to 3 tries in all. nixie waits
   the time that the provider names, or else 1 second and then 2, and starts no wait that would end
   more than 15 seconds after the call began. nixie never tries again after a charge or a refusal.
+  Google bills no request that it answers with an error. OpenAI doesn't say whether it does, so
+  nixie counts a server error from OpenAI as billed. A 503 counts as unbilled, because OpenAI
+  answers it before it draws.
 - **The card** shows the provider, the prompt, the size and each picture that would go. "Always
   allow" on it lets later draws from any photo go to that provider, at up to the same price.
 - **A picture counts as your photo** when it was imported from a file that no code run wrote, when
@@ -349,14 +352,12 @@ is forgotten.
 | `images.disconnected`              | provider                                                                     | none       |
 
 `images_images` holds the clear facts, the pin, and the IDs of the events that hold the prompt and
-the name. `images_sources` holds the file that each import came from, and the files behind a picture
-that another feature kept. `images_keys` holds each provider's ref. None of them holds your words.
-The profiles, their prices and the default are kept with `settingsFor`.
+the name. `images_sources` holds the source of each import, usually a file, and the sources of a
+picture that another feature kept. `images_keys` holds each provider's ref. None of them holds your
+words. The profiles, their prices and the default are kept with `settingsFor`.
 
 nixie saves each picture's file with `isShared: true` and `isListed: false`, and names the picture
-in `copies`. Every thread can then show it, and the [Files page](files.md) leaves it out. The import
-from v1 gives each picture of v1's library the same two marks, so the files service lets an import
-set `isShared: true` too (NEW, in files).
+in `copies`. Every thread can then show it, and the [Files page](files.md) leaves it out.
 
 ### Forgetting what an import came from
 
@@ -373,13 +374,32 @@ kit.worker({
   everyMs: HOUR_MS,
   runsWhileHeld: true,
   wakesOn: { forgets: true },
-  work: forgetOrphans, // each row of images_sources whose file reads as erased: tx.forget(image)
+  work: forgetOrphans, // each row of images_sources whose source reads as erased: tx.forget(image)
 });
 ```
 
-The worker reads `tx.readIsErased` for each file in `images_sources`. It works through what is left
-after a restart, and a picture that has already gone is skipped. A drawing made from a forgotten
-picture always stays.
+The worker reads `tx.readIsErased` for each source in `images_sources`. It works through what is
+left after a restart, and a picture that has already gone is skipped. A drawing made from a
+forgotten picture always stays.
+
+### What comes from v1
+
+[The import from v1](import-from-v1.md) copies each picture that v1 still holds into the library:
+
+- The picture keeps the ID that v1 gave it, so an old message still names it. It also keeps its
+  prompt, its newest name, its pin, its profile and model, its time, and the picture it was edited
+  from.
+- A picture that v1 had forgotten stays out, and so does one that can't be decrypted. The report
+  counts both. An edit of such a picture comes in without the link back.
+- nixie asks before a picture that counts as your photo leaves. A picture from v1 counts as your
+  photo when:
+  - it came from a photo, or was drawn from a picture that counts as one;
+  - a code run made it from a file that the code run was given; or
+  - v1 doesn't say what it was made from.
+- Every thread can show an imported picture, and the Files page leaves it out, as for a new one. So
+  the files service lets an import set `isShared: true` too (NEW, in files).
+- Forgetting an imported picture erases the v1 records of its call, its result and its names.
+- No key, profile or setting comes over. You connect each provider again.
 
 ### The page
 
@@ -397,7 +417,8 @@ picture always stays.
   assistant draws or imports one."
 - A closed part holds the settings: each provider with a field for its key, **Save** and
   **Disconnect**, and each profile with its provider, its model, a price for each size and whether
-  it is the default. It is open while no provider is connected.
+  it is the default. It opens by itself while no provider is connected, and your first key leaves it
+  open for a second one.
 - A picture that the assistant draws, names or pins shows by itself. The web module, `imagesModule`,
   has the entry Images in the navigation, needs `images.list` and `images.read`, and watches
   `images.` and `events.erased`.
