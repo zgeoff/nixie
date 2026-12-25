@@ -29,6 +29,9 @@ function isBroadID(id: string | undefined): boolean {
   return id === undefined || id.includes('*') || PLACE_LIST_NAME.test(id);
 }
 
+// Text on both sides of each dot, so a word with a stray dot is none.
+const WHOLE_NAME = /^[^.]+(?:\.[^.]+)+$/u;
+
 function renderExactID(id: string): string {
-  return id.includes('.') ? renderPlainValue(id) : renderQuoted(id);
+  return WHOLE_NAME.test(id) ? renderPlainValue(id) : renderQuoted(id);
 }

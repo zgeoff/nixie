@@ -127,9 +127,9 @@ const DOMAIN = /^[a-z\d*_-]+(?:\.[a-z\d*_-]+)*$/u;
 
 // A card shows the ASCII form of a domain beside the address, so it holds nothing but a domain.
 function isAddress(id: string): boolean {
-  const domain = id.slice(id.lastIndexOf('@') + 1);
+  const at = id.lastIndexOf('@');
 
-  return DOMAIN.test(normalizeHost(domain));
+  return at !== -1 && DOMAIN.test(normalizeHost(id.slice(at + 1)));
 }
 
 // The places without each one that another of them covers, which could read as a limit on it.
