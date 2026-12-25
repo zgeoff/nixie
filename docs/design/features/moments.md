@@ -195,7 +195,7 @@ is `stale` with the current version. An unknown or forgotten moment is `not-foun
   the reason. The conversation has no such limit.
 - `moments.list-holding` lists the moments whose stretch has the subject, the retired ones too,
   because they still open. `hasToolUses` says whether any moment keeps a tool use, since nixie can't
-  tell what those words quote.
+  tell what its result quotes.
 - `moments.link` checks the item with `tx.readSubjectState`, so a retired memory can be linked and a
   forgotten one can't.
 - With a query, `moments.find` returns one page, best match first. Without one, it lists the newest
