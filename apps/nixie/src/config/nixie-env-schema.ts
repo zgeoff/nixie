@@ -223,6 +223,10 @@ export const nixieEnvSchema = z.object({
   NIXIE_SEARCH_DAILY_CALL_CAP: count,
   NIXIE_SEARCH_PRICE_MICROS: count,
   NIXIE_SEARCH_API_URL: searchURL,
+  NIXIE_GOOGLE_GMAIL_POLL_INTERVAL: duration,
+  NIXIE_GOOGLE_BREAK_NOTICE: duration,
+  NIXIE_WAKE_RULES_WINDOW: duration,
+  NIXIE_WAKE_RULES_REPLY_EXPIRY: duration,
   NIXIE_DISPLAY_CURRENCY: displayCurrency,
   NIXIE_RATES_URL: ratesURL,
 });

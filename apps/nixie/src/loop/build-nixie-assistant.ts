@@ -73,6 +73,9 @@ export interface NixieAssistantNeeds {
   // Hears of each transcript that a thread opens, with the one that ended.
   readonly onTranscriptOpened: NonNullable<AgentOptions<ProviderProfile>['onTranscriptOpened']>;
 
+  // The status lines of the Google accounts.
+  readonly googleStatus: ContextSource;
+
   // The name of the device that a session signed in on, or null for a session nixie does not know.
   readonly readDeviceName: (wired: WiredRead, sessionID: string) => Promise<string | null>;
 
@@ -256,6 +259,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       nowMs: () => parts.clock.now(),
       ownerName,
       skillCatalog: skilling.catalog,
+      googleStatus: needs.googleStatus,
       readTaskContext: tasked.readTaskContext,
     }),
     listContextOperations,

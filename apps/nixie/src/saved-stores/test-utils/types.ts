@@ -2,6 +2,7 @@ import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import type { TestStaging } from '@heynixie/backups/test-utils';
 import type { DevicesService } from '@heynixie/devices';
 import type { Feature, JsonValue, Presence } from '@heynixie/kernel';
+import type { FinishSignIn } from '@heynixie/secrets';
 
 // What one feature adds to the story that every saved store holds.
 export interface StoryPart {
@@ -61,6 +62,9 @@ export interface StoryNixie {
   // Adds passkeys, checks taps, and takes an input or an unlock, as the web server does for a
   // signed-in browser.
   readonly devices: () => Pick<DevicesService, 'passkeys' | 'taps' | 'recordInput' | 'unlock'>;
+
+  // Finishes a sign-in to an outside service, as the web server does when your browser comes back.
+  readonly finishSignIn: FinishSignIn;
 
   // Does one round of a worker's work, such as timers.due-timers.
   readonly runWorker: (name: string) => Promise<void>;

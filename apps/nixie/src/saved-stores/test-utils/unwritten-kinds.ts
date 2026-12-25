@@ -3,7 +3,8 @@ import type { UnwrittenKinds } from './types.ts';
 const NO_SEND =
   'only a send that ends badly, or that a restart or a restored backup finds under way, writes it, and each send of the story ends well at once';
 
-const NO_BROWSER_SIGN_IN = 'no feature of the standard distribution signs in through your browser';
+const ENDED_SIGN_IN =
+  'nixie drops the words of a sign-in in your browser as it ends, and the story leaves none open';
 
 // Remove a kind from here when a story part starts to write it.
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
@@ -39,10 +40,9 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'notebook.note-flagged': 'no operation, worker or import of the notebook flags a note',
   'notebook.note-restored': 'no operation, worker or import of the notebook restores a note',
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
-  'secrets.sign-in-asked': NO_BROWSER_SIGN_IN,
-  'secrets.sign-in-ended': NO_BROWSER_SIGN_IN,
-  'secrets.sign-in-sent': NO_BROWSER_SIGN_IN,
-  'secrets.trouble-changed': NO_BROWSER_SIGN_IN,
+  'secrets.sign-in-asked': ENDED_SIGN_IN,
+  'secrets.sign-in-ended': ENDED_SIGN_IN,
+  'secrets.sign-in-sent': ENDED_SIGN_IN,
   'skills.skill-flagged': 'no operation, worker or import of skills flags a skill',
   'spending.rate-read': 'the settings of the story name no second currency, so nixie reads no rate',
   'tasks.tool-gone':

@@ -20,6 +20,7 @@ import { createVault } from '@heynixie/vault';
 import type { Vault } from '@heynixie/vault';
 import invariant from 'tiny-invariant';
 import { buildNixieFiles } from '../files/build-nixie-files.ts';
+import { buildNixieGoogle } from '../google/build-nixie-google.ts';
 import { buildNixieAssistant } from '../loop/build-nixie-assistant.ts';
 import type { NixieAssistantNeeds, NixieReach } from '../loop/build-nixie-assistant.ts';
 import { buildNixiePlaces } from '../places/build-nixie-places.ts';
@@ -106,7 +107,12 @@ export function buildNixieFeatures(
   });
 
   const searching = buildNixieSearch(parts.encoder ?? null, parts.ownerName ?? null, log);
-  const places = buildNixiePlaces(actors);
+
+  const google = buildNixieGoogle(parts, (wired, action, read) =>
+    web.tagLinks(wired, action, read),
+  );
+
+  const places = buildNixiePlaces(actors, [google.readOwnPlaces]);
   const ruleSettings = parts.ruleSettings ?? RULE_SETTINGS;
 
   const ruling = createRules({
@@ -167,6 +173,7 @@ export function buildNixieFeatures(
         await web.endTranscript(wired, opened.endedID);
       }
     },
+    googleStatus: google.statusContext,
     readDeviceName: devices.readDeviceName,
     readSandboxHost: own.readHost,
     log,
@@ -198,6 +205,7 @@ export function buildNixieFeatures(
       backups.check,
       assistant.agent.healthCheck,
       modelChoice.check,
+      google.check,
       createWorkCheck(ports.readStatus),
     ],
     clock: parts.clock,
@@ -230,6 +238,7 @@ export function buildNixieFeatures(
       modelChoice.feature,
       spending.feature,
       web.feature,
+      google.feature,
       logExport,
       health.feature,
       backups.feature,

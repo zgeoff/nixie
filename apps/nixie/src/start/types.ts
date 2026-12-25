@@ -168,9 +168,28 @@ export interface RuleSettings {
   readonly lapseDays: Readonly<Record<'action' | 'skill' | 'ruleChange' | 'prompt', number>>;
 }
 
+export interface GoogleSettings {
+  // how often nixie looks for new mail in each account
+  readonly gmailPollIntervalMs: number;
+
+  // how long an account stays broken before the assistant hears of it again
+  readonly breakNoticeMs: number;
+}
+
+// How the waits for news from outside behave, whichever feature the news comes from.
+export interface WakeSettings {
+  // the longest that a wait collects news before it wakes
+  readonly windowMs: number;
+
+  // how long an answer still wakes whoever sent the mail
+  readonly replyExpiryMs: number;
+}
+
 export interface NixiePlanOptions {
   // Left out, each setting is at its default.
   readonly ruleSettings?: RuleSettings;
+  readonly google?: GoogleSettings;
+  readonly wakes?: WakeSettings;
 
   // The IANA zone each time is in until a message of the user's carries one, such as
   // Australia/Sydney.

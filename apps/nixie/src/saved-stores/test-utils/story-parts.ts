@@ -5,6 +5,7 @@ import { CODE_STORY } from './code-story.ts';
 import { CONVERSATION_STORY } from './conversation-story.ts';
 import { DEVICES_STORY } from './devices-story.ts';
 import { FILES_STORY } from './files-story.ts';
+import { GOOGLE_STORY } from './google-story.ts';
 import { INSTRUCTIONS_STORY } from './instructions-story.ts';
 import { KERNEL_HOST_STORY } from './kernel-host-story.ts';
 import { KERNEL_STORY } from './kernel-story.ts';
@@ -60,4 +61,5 @@ export const STORY_PARTS: readonly StoryPart[] = [
   KERNEL_HOST_STORY,
   BACKUPS_STORY,
   WEB_STORY,
+  GOOGLE_STORY,
 ];
