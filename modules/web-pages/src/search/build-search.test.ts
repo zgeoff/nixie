@@ -155,7 +155,7 @@ test('it charges nothing for a search of no thread', async () => {
   const found = await ctx.askIndex({ query: 'tides' });
 
   expect([found, ctx.charges, ctx.requests]).toMatchObject([
-    { refusal: { kind: 'started-afresh' } },
+    { refusal: { kind: 'session-ended' } },
     [],
     [],
   ]);
@@ -427,7 +427,7 @@ test('it keeps no link when the conversation started afresh while the search was
   const found = await searching;
   const tables = await ctx.readTables();
 
-  expect([found, tables.links]).toMatchObject([{ refusal: { kind: 'started-afresh' } }, []]);
+  expect([found, tables.links]).toMatchObject([{ refusal: { kind: 'session-ended' } }, []]);
 });
 
 test('it takes the bracket of a link tag that a hit wrote', async () => {

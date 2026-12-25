@@ -808,10 +808,16 @@ test('it opens no page of another conversation', async () => {
       refusal: {
         kind: 'unknown-id',
         reason:
-          'nixie can open no page with that ID here, because a page ID works only in the conversation, call or task that fetched the page, and only for a while, so fetch the page again by its URL',
+          'that is no page of this session. A page ID works only in the session that fetched the page, so fetch the page again by its URL',
       },
     },
-    { refusal: { kind: 'unknown-id' } },
+    {
+      refusal: {
+        kind: 'unknown-id',
+        reason:
+          'L1 is no link of this session. A link ID works only in the session that showed the link, so fetch the page that showed it again by its URL',
+      },
+    },
     1,
   ]);
 });
@@ -911,10 +917,16 @@ test('it opens no page or link of a transcript that ended', async () => {
       refusal: {
         kind: 'unknown-id',
         reason:
-          'nixie can open no page with that ID here, because a page ID works only in the conversation, call or task that fetched the page, and only for a while, so fetch the page again by its URL',
+          'that is no page of this session. A page ID works only in the session that fetched the page, so fetch the page again by its URL',
       },
     },
-    { refusal: { kind: 'unknown-id' } },
+    {
+      refusal: {
+        kind: 'unknown-id',
+        reason:
+          'L1 is no link of this session. A link ID works only in the session that showed the link, so fetch the page that showed it again by its URL',
+      },
+    },
   ]);
 });
 
@@ -936,7 +948,12 @@ test('it stores nothing when the conversation started afresh while the page was 
   const pageID = await ctx.readNewestPageID();
 
   expect([result, pageID]).toMatchObject([
-    { refusal: { kind: 'failed', reason: expect.stringContaining('started afresh') } },
+    {
+      refusal: {
+        kind: 'failed',
+        reason: 'the session ended while the page was fetched, so fetch the page again by its URL',
+      },
+    },
     null,
   ]);
 });
@@ -959,7 +976,10 @@ test('it keeps no picture when the conversation started afresh while the picture
   const result = await fetching;
 
   expect(result).toMatchObject({
-    refusal: { kind: 'failed', reason: expect.stringContaining('started afresh') },
+    refusal: {
+      kind: 'failed',
+      reason: 'the session ended while the page was fetched, so fetch the page again by its URL',
+    },
   });
 });
 
@@ -1330,4 +1350,12 @@ test('it takes 15 seconds at most for a page and its raw form together', async (
       reason: expect.stringContaining('did not answer within 15 seconds'),
     },
   });
+});
+
+test('it tells the assistant that link and page IDs last for the session', async () => {
+  const ctx = await startWebHost();
+
+  expect(ctx.web.feature.operations['web.fetch'].description).toInclude(
+    'Link and page IDs last for this session only.',
+  );
 });

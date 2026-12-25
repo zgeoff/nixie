@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { buildKey } from '@heynixie/secrets/test-utils';
 import { pickWebSettings } from '../start/pick-web-settings.ts';
 import { startWebJourney } from './test-utils/start-web-journey.ts';
 
@@ -157,7 +158,7 @@ test('it tells the assistant why the ID of a page opens nothing', async () => {
   const forgotten = await ctx.waitForResultWith('it was forgotten or damaged, or the ID is wrong');
 
   expect({ before, forgotten }).toStrictEqual({
-    before: expect.stringContaining('a page ID works only in the conversation'),
+    before: expect.stringContaining('A page ID works only in the session'),
     forgotten: expect.stringContaining('nixie can open no page with that ID'),
   });
 });
@@ -184,10 +185,10 @@ test('it says to fetch a page again once you forget a message of its conversatio
 
   await ctx.ask('Read that page again.');
 
-  const result = await ctx.waitForResultWith('nixie can open no page with that ID');
+  const result = await ctx.waitForResultWith('that is no page of this session');
 
   expect(result).toInclude(
-    'nixie can open no page with that ID here, because a page ID works only in the conversation, call or task that fetched the page, and only for a while, so fetch the page again by its URL',
+    'that is no page of this session. A page ID works only in the session that fetched the page, so fetch the page again by its URL',
   );
 });
 
@@ -217,6 +218,54 @@ test('it opens no address with the saved search key as its login, asked for or r
     requests: ['tides.test/spring'],
   });
 });
+
+test('it refuses an address whose login has the shape of a key that nixie does not hold, asked for or redirected to', async () => {
+  const ctx = await startWebJourney();
+
+  const key = `ghp_${buildKey('alphanumeric', 36)}`;
+
+  const toKeyURL = (address: string) =>
+    ctx.toURL(address).replace('http://', `http://gate:${key}@`);
+
+  ctx.script(
+    { toolUses: [{ name: 'web_fetch', input: { url: toKeyURL('quay.test/in') } }] },
+    { toolUses: [{ name: 'web_fetch', input: { url: ctx.toURL('tides.test/spring') } }] },
+    { text: 'Both addresses hold a secret.' },
+  );
+
+  ctx.writeRedirect('tides.test/spring', toKeyURL('quay.test/in'));
+
+  await ctx.ask('Read the page of the quay.');
+
+  const asked = await ctx.waitForResult(2);
+  const redirected = await ctx.waitForResult(3);
+
+  expect({ asked, redirected, requests: ctx.requests }).toStrictEqual({
+    asked: expect.stringContaining('the address holds a secret (github-pat)'),
+    redirected: expect.stringContaining(
+      'redirected to an address that holds a secret (github-pat)',
+    ),
+    requests: ['tides.test/spring'],
+  });
+});
+
+test.each(['gate@', 'gate:marrow@'])(
+  'it opens an address with the ordinary login %s',
+  async (login) => {
+    const ctx = await startWebJourney();
+
+    const url = ctx.toURL('tides.test/spring').replace('http://', `http://${login}`);
+
+    ctx.script({ toolUses: [{ name: 'web_fetch', input: { url } }] }, { text: 'High at 6.' });
+    ctx.writePage('tides.test/spring', '<article><p>High water at 6.</p></article>');
+
+    await ctx.ask('When is high water?');
+
+    const result = await ctx.waitForResult(2);
+
+    expect(result).toInclude('High water at 6.');
+  },
+);
 
 test('it opens no address whose login you saved as the search key before you approved the fetch', async () => {
   const ctx = await startWebJourney();
@@ -368,7 +417,7 @@ test('it opens no link that a page showed before the conversation started afresh
   );
 
   await ctx.ask('Open the link of that page.');
-  await ctx.waitForResultWith('L1 is no link of this conversation');
+  await ctx.waitForResultWith('L1 is no link of this session');
 
   expect(ctx.requests).toStrictEqual(['tides.test/spring']);
 });

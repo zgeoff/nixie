@@ -278,9 +278,10 @@ type FetchRefusal =
   URL, without a send, even while its host is paused. Only a 2xx page counts.
 - **Secrets:** `check` scans with `scanText(url, { shapes: true, isAddress: true })`, unless
   `wasTyped` says that you typed the URL. A user name and a password in the URL count only when they
-  hold a secret that nixie keeps, and nixie sends neither. `apply` scans again, because you can save
-  a key while a card waits. The refusal names the rule and never the URL. `scrubText` cuts known
-  secrets from the text, the URL and the links before nixie splits the page into parts.
+  hold a secret that nixie keeps or a key of a known shape, and nixie sends neither. `apply` scans
+  again, because you can save a key while a card waits. The refusal names the rule and never the
+  URL. `scrubText` cuts known secrets from the text, the URL and the links before nixie splits the
+  page into parts.
 - **https first:** the network throws `PlaceRefusedError` when no connection opened, and only then
   does the attempt try http.
 - **Size:** the attempt reads a body as a stream, stops at the limit and sets `isTruncated`. It
@@ -322,7 +323,7 @@ interface SearchProvider {
 - **Impact:** a search changes nothing, names the provider's host, has `uses: []`, and carries the
   price. `content` is `[]`, so a rule can read the query. The charge names its own event in
   `recordsUse`, so a call that changes nothing may write it.
-- **Refusals:** `check` refuses with no key. `record` refuses with `started-afresh` when the thread
+- **Refusals:** `check` refuses with no key. `record` refuses with `session-ended` when the thread
   opened a new transcript, or the call ended, during the search. The others are the provider's
   `rate-limited`, `refused`, `failed` and `no-answer`. The provider's own words are marked as
   outside text.

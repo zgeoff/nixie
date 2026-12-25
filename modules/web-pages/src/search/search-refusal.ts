@@ -5,7 +5,7 @@ const detail = field.outsideText().nullable().describe("The provider's own words
 
 export const searchRefusal = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('no-key') }),
-  z.object({ kind: z.literal('started-afresh') }),
+  z.object({ kind: z.literal('session-ended') }),
   z.object({
     kind: z.literal('rate-limited'),
 
