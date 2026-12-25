@@ -54,10 +54,10 @@ export function createSpending<const Tool extends string>(options: SpendingOptio
 
     // None holds a word of the user, and a forgotten setting would raise an allowance.
     subjects: {
-      settings: { shortIDPrefix: 'spd', neverForgotten: true },
-      charge: { shortIDPrefix: 'chg', neverForgotten: true },
-      model: { shortIDPrefix: 'spm', neverForgotten: true },
-      rate: { shortIDPrefix: 'spr', neverForgotten: true },
+      settings: { shortIDPrefix: 'spd', forget: 'never' },
+      charge: { shortIDPrefix: 'chg', forget: 'never' },
+      model: { shortIDPrefix: 'spm', forget: 'never' },
+      rate: { shortIDPrefix: 'spr', forget: 'never' },
     },
     migrations: SPENDING_MIGRATIONS,
   });
