@@ -31,7 +31,8 @@ const listedPlace = z.object({
 // isNew is false for a place that the list held already.
 const markedPlace = z.object({ placeID: z.string(), isNew: z.boolean() });
 
-// A rule of yours asks first, nothing came of it, or nixie stopped once it had begun.
+// A rule of yours asks first, nothing came of it, or nixie had the command and gave no answer, so it may
+// have made the change.
 type Undone =
   | { readonly kind: 'asked' }
   | { readonly kind: 'refused' | 'unfinished'; readonly detail: string };
@@ -124,11 +125,11 @@ async function act(
       detail: `nixie answered ${failed.detail}`,
     }))
     .with({ kind: 'cut-off' }, (cut) => ({
-      kind: 'refused',
+      kind: 'unfinished',
       detail: `nixie stopped answering, and may have made the change: ${cut.detail}`,
     }))
     .with({ kind: 'unfinished' }, () => ({
-      kind: 'refused',
+      kind: 'unfinished',
       detail: 'nixie took the command, and has not answered it yet',
     }))
     .exhaustive();

@@ -251,27 +251,45 @@ test('it says to run the list again when a later page is refused', async () => {
   });
 });
 
-test('it says that a change may have been made, and exits with 1, when nixie stopped part way', async () => {
-  const lines: string[] = [];
-
-  const code = await runPlaceCommand({
-    socketPath: '/run/host.sock',
-    command: { kind: 'unmark', placeID: 'plc-1' },
-    requestAction: () =>
-      Promise.resolve({
-        kind: 'answered',
-        answer: { kind: 'unfinished', detail: 'Part of it may have run.' },
-      }),
-    print: (line) => {
-      lines.push(line);
+test.each([
+  [
+    'stopped part way',
+    {
+      kind: 'answered',
+      answer: { kind: 'unfinished', detail: 'Part of it may have run.' },
     },
-  });
+    'Part of it may have run.',
+  ],
+  [
+    'stopped answering',
+    { kind: 'cut-off', detail: 'the socket closed' },
+    'nixie stopped answering, and may have made the change: the socket closed',
+  ],
+  [
+    'has not answered yet',
+    { kind: 'unfinished' },
+    'nixie took the command, and has not answered it yet',
+  ],
+] as const)(
+  'it says that a change may have been made, and exits with 1, when nixie %s',
+  async (_title, answer, detail) => {
+    const lines: string[] = [];
 
-  expect({ code, lines }).toStrictEqual({
-    code: 1,
-    lines: ['{"kind":"unfinished","detail":"Part of it may have run."}'],
-  });
-});
+    const code = await runPlaceCommand({
+      socketPath: '/run/host.sock',
+      command: { kind: 'unmark', placeID: 'plc-1' },
+      requestAction: () => Promise.resolve(answer),
+      print: (line) => {
+        lines.push(line);
+      },
+    });
+
+    expect({ code, lines }).toStrictEqual({
+      code: 1,
+      lines: [JSON.stringify({ kind: 'unfinished', detail })],
+    });
+  },
+);
 
 test('it prints a name that would steer the terminal with its marks escaped, and the same value', async () => {
   const lines: string[] = [];
