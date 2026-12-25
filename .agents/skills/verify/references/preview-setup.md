@@ -9,8 +9,8 @@ preview. You share its data with whoever else uses this pull request's preview.
 
 ## Set it up
 
-Every `bun verify` command needs these two variables. A sandboxed session that is set up for
-previews already holds both, so check first with
+Set `STICKYBEAK_URL` and `STICKYBEAK_TOKEN` for every `bun verify` command. A sandboxed session that
+is set up for previews already holds both, so check first with
 `test -n "$STICKYBEAK_URL" && test -n "$STICKYBEAK_TOKEN"`.
 
 Otherwise ask your caller for the address, and for the command that reads the token from their
@@ -54,12 +54,12 @@ Without both variables, report the preview check as blocked.
 
 ## The model's spend
 
-Each preview has $2 to spend on the real model, counted for the day and for the month in UTC.
+You can spend $2 on the real model in each preview, counted for the day and for the month in UTC.
 Deploying a pushed commit empties the preview's data and starts a new $2.
 
-Once the $2 is spent, a turn fails with no reply, and the conversation says that the model
-provider's quota is reached. "Retry" meets the same limit, and `action reset-data` keeps the spend.
-To go on, push a commit and run `bun verify attach --restart`.
+Once the $2 is spent, a turn fails with no reply, and you see in the conversation that the model
+provider's quota is reached. You meet the same limit when you press "Retry", and `action reset-data`
+keeps the spend. To go on, push a commit and run `bun verify attach --restart`.
 
 ## Empty the data
 
