@@ -64,10 +64,11 @@ export function createFakePages(
         controls: [
           ...page.fields.map((field) => ({
             control: field.control,
+            depth: field.depth,
             form: field.form,
             point: null,
           })),
-          { control: 'E9', form: 0, point: { x: 0.5, y: 0.75 } },
+          { control: 'E9', depth: 0, form: 0, point: { x: 0.5, y: 0.75 } },
         ],
         fields: page.fields,
       });

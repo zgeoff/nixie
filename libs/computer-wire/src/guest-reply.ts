@@ -24,6 +24,9 @@ const controlSchema = z.strictObject({
   frame: z.string(),
   takesPassword: z.boolean(),
 
+  // 0 in the page itself, and 1 in a frame directly in it
+  depth: z.number().int().nonnegative(),
+
   // the place of its form among the forms of that page or frame, or -1 in none
   form: z.number().int(),
 

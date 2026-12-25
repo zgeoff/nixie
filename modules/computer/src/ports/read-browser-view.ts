@@ -47,6 +47,7 @@ export async function readBrowserView(
     picture: view.pictureID === null ? null : { type: 'files.file', id: view.pictureID },
     controls: view.controls.map((one) => ({
       control: one.control,
+      depth: one.depth,
       form: one.form,
       point: one.point,
     })),

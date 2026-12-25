@@ -50,7 +50,7 @@ test.each<{
     { purpose: row.purpose, hasUsername: true, submit: 'E9' },
     {
       origin: 'https://tide.example',
-      controls: [{ control: 'E9', form: 0, point: null }],
+      controls: [{ control: 'E9', depth: 0, form: 0, point: null }],
       fields: row.roles.map((role, place) =>
         buildPageField({ control: `E${String(place)}`, role }),
       ),
@@ -68,7 +68,7 @@ test('it types no username for an entry that has none', () => {
     { purpose: 'sign-in', hasUsername: false, submit: 'E9' },
     {
       origin: 'https://tide.example',
-      controls: [{ control: 'E9', form: 0, point: null }],
+      controls: [{ control: 'E9', depth: 0, form: 0, point: null }],
       fields: [
         buildPageField({ control: 'E1', role: 'username' }),
         buildPageField({ control: 'E2', role: 'password' }),
@@ -88,8 +88,8 @@ test('it picks fields of the form that the control submits, and of a frame, alon
     {
       origin: 'https://tide.example',
       controls: [
-        { control: 'E8', form: 0, point: null },
-        { control: 'E9', form: 1, point: null },
+        { control: 'E8', depth: 0, form: 0, point: null },
+        { control: 'E9', depth: 0, form: 1, point: null },
       ],
       fields: [
         buildPageField({ control: 'E1', role: 'username', form: 0 }),
@@ -107,6 +107,25 @@ test('it picks fields of the form that the control submits, and of a frame, alon
   });
 });
 
+test('it picks no field of the page for a control in a frame', () => {
+  const picked = pickFillControls(
+    { purpose: 'sign-in', hasUsername: true, submit: 'E9' },
+    {
+      origin: 'https://tide.example',
+      controls: [{ control: 'E9', depth: 1, form: 0, point: null }],
+      fields: [
+        buildPageField({ control: 'E1', role: 'password', form: 0 }),
+        buildPageField({ control: 'E2', role: 'password', form: 0, depth: 1 }),
+      ],
+    },
+  );
+
+  expect(picked).toStrictEqual({
+    kind: 'picked',
+    controls: { username: [], password: ['E2'], newPassword: [] },
+  });
+});
+
 test.each<{ readonly purpose: FillPurpose; readonly role: string }>([
   { purpose: 'sign-in', role: 'new-password' },
   { purpose: 'sign-up', role: 'username' },
@@ -116,7 +135,7 @@ test.each<{ readonly purpose: FillPurpose; readonly role: string }>([
     { purpose: row.purpose, hasUsername: true, submit: 'E9' },
     {
       origin: 'https://tide.example',
-      controls: [{ control: 'E9', form: 0, point: null }],
+      controls: [{ control: 'E9', depth: 0, form: 0, point: null }],
       fields: [buildPageField({ control: 'E1', role: row.role })],
     },
   );
@@ -129,7 +148,7 @@ test('it never types into a change of a password on a page that signs in', () =>
     { purpose: 'change-password', hasUsername: true, submit: 'E9' },
     {
       origin: 'https://tide.example',
-      controls: [{ control: 'E9', form: 0, point: null }],
+      controls: [{ control: 'E9', depth: 0, form: 0, point: null }],
       fields: [
         buildPageField({ control: 'E1', role: 'username' }),
         buildPageField({ control: 'E2', role: 'password' }),
@@ -145,7 +164,7 @@ test('it leaves out a field that the page skips', () => {
     { purpose: 'sign-in', hasUsername: true, submit: 'E9' },
     {
       origin: 'https://tide.example',
-      controls: [{ control: 'E9', form: 0, point: null }],
+      controls: [{ control: 'E9', depth: 0, form: 0, point: null }],
       fields: [
         buildPageField({ control: 'E1', role: 'username', skipped: 'hidden' }),
         buildPageField({ control: 'E2', role: 'password' }),
@@ -164,7 +183,7 @@ test('it says so when the form sends to another site', () => {
     { purpose: 'sign-in', hasUsername: true, submit: 'E9' },
     {
       origin: 'https://tide.example',
-      controls: [{ control: 'E9', form: 0, point: null }],
+      controls: [{ control: 'E9', depth: 0, form: 0, point: null }],
       fields: [
         buildPageField({
           control: 'E2',
