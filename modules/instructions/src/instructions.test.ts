@@ -63,8 +63,8 @@ async function setupTest() {
 
   const owner = testHost.capability();
 
-  const readCards = async () => {
-    const listed = await owner.act('kernel.questions', { state: 'open' });
+  const readCards = async (reader = owner) => {
+    const listed = await reader.act('kernel.questions', { state: 'open' });
 
     invariant(listed.kind === 'done', 'the owner can list the cards');
 
@@ -922,6 +922,33 @@ test('it uses the built-in prompt while an override names what a release dropped
     whole: { kind: 'done', value: { version: 3, issues: [] } },
     read: { kind: 'done', value: { isUsed: true, version: 3 } },
   });
+});
+
+test('it names on the card the part a release dropped, which keeps the change from landing', async () => {
+  const ctx = await setupTest();
+
+  await ctx.owner.act('instructions.edit', {
+    prompt: 'session',
+    part: 'placementTool',
+    version: null,
+    body: '\n- Tools go on the bench.',
+  });
+
+  await ctx.assistant.act('instructions.edit', {
+    prompt: 'session',
+    part: 'conversation',
+    version: 1,
+    append: 'Keep it short.',
+    reason: 'Long replies go unread.',
+  });
+
+  const next = await ctx.upgrade({});
+  const [card] = await ctx.readCards(next.owner);
+
+  expect(card?.fields).toContainEqual([
+    'It can no longer be done',
+    expect.stringMatching(/^parts\.placementTool: /u),
+  ]);
 });
 
 test('it names each unused prompt at the start and after an edit of another, until it is reset', async () => {

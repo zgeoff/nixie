@@ -93,6 +93,12 @@ test.each([
     override: { parts: { safety: 'Wear gloves.' }, template: null },
     safety: 'built-in',
   },
+  {
+    title: 'resets the safety part under a layout that leaves it out',
+    request: { prompt: 'label', part: 'safety', change: 'reset' },
+    override: { parts: { safety: 'Wear gloves.' }, template: '{{ parts.front }}' },
+    safety: null,
+  },
 ] as const)('it says what the edit makes of the safety part when it $title', (example) => {
   const ctx = setupTest();
 

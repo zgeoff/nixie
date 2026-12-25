@@ -215,25 +215,31 @@ function buildOverrideResult(
     : {
         kind: 'edited',
         body: { kind: 'override', prompt, parts: after.parts, template: after.template },
-        safety: shape === null ? null : pickSafetyChange(shape, request.part, before, after),
+        safety: shape === null ? null : pickSafetyChange(shape, request, before, after),
       };
 }
 
-// An edit of another part says nothing of a safety part that was replaced before it.
+// An edit says nothing of what an earlier one did to the safety part: an edit of another part, or a
+// reset that leaves the rest as it was.
 function pickSafetyChange(
   shape: PromptShape,
-  part: string | null,
+  request: PromptEditRequest,
   before: PromptOverride,
   after: PromptOverride,
 ): PromptSafety | null {
+  const part = request.part;
   const safety = pickPromptSafety(shape, after);
 
-  const isEdited =
-    part === TEMPLATE_PART
-      ? safety === 'left-out'
-      : part !== null && listSafetyParts(shape).includes(part);
+  if (safety !== pickPromptSafety(shape, before)) {
+    return safety;
+  }
 
-  return isEdited || safety !== pickPromptSafety(shape, before) ? safety : null;
+  const isWrittenAgain =
+    request.change !== 'reset' &&
+    ((safety === 'left-out' && part === TEMPLATE_PART) ||
+      (safety === 'replaced' && part !== null && listSafetyParts(shape).includes(part)));
+
+  return isWrittenAgain ? safety : null;
 }
 
 function buildWithout(override: PromptOverride, part: string): PromptOverride {

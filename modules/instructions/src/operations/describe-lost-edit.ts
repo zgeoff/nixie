@@ -13,7 +13,9 @@ export function describeLostEdit(refusal: EditRefusal): string {
       (failed) => `The text now has the words to find ${String(failed.count)} times.`,
     )
     .with({ kind: 'too-long' }, () => 'The text would pass 1,048,576 characters.')
-    .with({ kind: 'issues' }, (failed) => failed.issues.map((issue) => issue.message).join('\n'))
+    .with({ kind: 'issues' }, (failed) =>
+      failed.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('\n'),
+    )
     .with({ kind: 'damaged' }, (failed) => `The stored text would not open (${failed.detail}).`)
     .exhaustive();
 }

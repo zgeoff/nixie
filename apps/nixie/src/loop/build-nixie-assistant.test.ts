@@ -2441,6 +2441,22 @@ test('it reads at most 64 of the messages you sent as it answered, and the rest 
   expect(newest).toStrictEqual([0, 64, 66]);
 });
 
+test('it lists a change that waits for you among the proposals about a prompt', async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.callTool('instructions_edit', {
+    prompt: 'session',
+    part: 'conversation',
+    version: null,
+    append: 'Name each plant in Latin.',
+    reason: 'Two plants share the name bluebell.',
+  });
+
+  const listed = await ctx.callTool('proposals_list', { family: 'prompt' });
+
+  expect(listed).toContain('in the prompt of the conversation');
+});
+
 test('it asks you about a change that the assistant proposes to its prompt, and sends the next turn the words you approved', async () => {
   const ctx = await setupTest([]);
 
