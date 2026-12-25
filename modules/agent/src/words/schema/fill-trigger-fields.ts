@@ -168,6 +168,8 @@ function buildMarkedMatch(node: SchemaNode, triggers: readonly TriggerListing[])
 
   return {
     ...rest,
+
+    // Under allOf, because a form shows a choice in place of the fields beside it.
     allOf: [
       {
         anyOf: triggers.map((trigger) => ({

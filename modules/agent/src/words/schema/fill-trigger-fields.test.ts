@@ -123,4 +123,7 @@ test.each([
   const slots = collectFieldSlots(filled, { on: row.on, match: { at: 7 }, setAtMs: 5 }, 'time');
 
   expect(slots.map((slot) => slot.path)).toIncludeSameMembers(row.paths);
+
+  // A form shows a choice at this level in place of the fields.
+  expect(filled).not.toHaveProperty('anyOf');
 });
