@@ -90,6 +90,38 @@ async function setupTest() {
 
       return path;
     },
+
+    // Writes a tenth of a second of silence as a WAV, and returns its path.
+    writeSilence: async (name: string): Promise<string> => {
+      const path = join(folder, name);
+      const bytes = Buffer.alloc(844, 128);
+
+      bytes.write('RIFF');
+      bytes.writeUInt32LE(836, 4);
+      bytes.write('WAVEfmt ', 8);
+      bytes.writeUInt32LE(16, 16);
+      bytes.writeUInt16LE(1, 20);
+      bytes.writeUInt16LE(1, 22);
+      bytes.writeUInt32LE(8000, 24);
+      bytes.writeUInt32LE(8000, 28);
+      bytes.writeUInt16LE(1, 32);
+      bytes.writeUInt16LE(8, 34);
+      bytes.write('data', 36);
+      bytes.writeUInt32LE(800, 40);
+
+      await writeFile(path, bytes);
+
+      return path;
+    },
+
+    // Writes bytes that no player can decode, and returns their path.
+    writeNoise: async (name: string): Promise<string> => {
+      const path = join(folder, name);
+
+      await writeFile(path, 'this holds no sound');
+
+      return path;
+    },
     writeNote: (note: TestNote) => writeStoredNote(store, clock, note),
     readTexts: readModelRequestTexts,
 
@@ -1467,6 +1499,89 @@ test('it shows the pages a second distribution lists, and none that the session 
     ),
     isOrchardShown: orchard.includes('Every tree'),
   }).toStrictEqual({ bar: ['Garden', 'Shed', 'Weather'], isOrchardShown: false });
+});
+
+test('it leaves out a recording that the browser cannot decode, and attaches one that it can', async () => {
+  const ctx = await setupTest();
+  const served = await ctx.start(null, undefined, 'test-utils/start-garden-web.tsx');
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const broken = await ctx.writeNoise('broken.wav');
+  const robin = await ctx.writeSilence('robin.wav');
+
+  await page.signIn();
+  await page.updateFileField('input[accept^="audio/"]', broken);
+
+  const refused = await page.waitForText(
+    'This browser could not open a recording, so it was left out.',
+  );
+
+  await page.updateFileField('input[accept^="audio/"]', robin);
+
+  const attached = await page.waitForText('robin.wav');
+
+  expect({
+    isBrokenAttached: refused.includes('broken.wav'),
+    isNoticeGone: !attached.includes('could not open a recording'),
+  }).toStrictEqual({ isBrokenAttached: false, isNoticeGone: true });
+});
+
+test('it ends the wait for a quiet conversation when you stop the conversation', async () => {
+  const ctx = await setupTest();
+
+  const model = await ctx.writeModel([
+    buildSearchTurn(['triggers_set']),
+    () => ({
+      blocks: [
+        {
+          type: 'tool_use',
+          id: 'toolu_quiet',
+          name: 'triggers_set',
+          input: {
+            when: {
+              on: 'conversation.quiet',
+              match: { from: '01:00', to: '05:00', quietMinutes: 30 },
+            },
+          },
+        },
+      ],
+      stopReason: 'tool_use',
+    }),
+    () => ({
+      blocks: [{ type: 'text', text: 'I will look once you sleep.' }],
+      stopReason: 'end_turn',
+    }),
+  ]);
+
+  const served = await ctx.start(model);
+  const page = await openBrowserPage(served.url, served.issueCode);
+  const enrolled = await served.enrol('Laptop');
+
+  const laptop = served.client(enrolled.token);
+
+  const readWaits = async () => {
+    const read = await laptop.act('threads.list-waits', {});
+
+    return read.kind === 'done' ? read.value.map((wait) => wait.on) : [];
+  };
+
+  await page.signIn();
+  await page.send('Look at the beds once I sleep.');
+  await page.waitForText('I will look once you sleep.');
+
+  const before = await readWaits();
+
+  await page.clickButton('Stop');
+  await page.waitForButton('Stop the conversation');
+  await page.clickButton('Stop the conversation');
+  await page.waitForText('Restart');
+
+  await waitFor(async () => {
+    const after = await readWaits();
+
+    expect(after).toStrictEqual([]);
+  });
+
+  expect(before).toStrictEqual(['conversation.quiet']);
 });
 
 test('it posts once a message whose answer was lost, after nixie restarted and the page reloaded', async () => {
