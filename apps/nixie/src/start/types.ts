@@ -30,6 +30,7 @@ import type { NixieComputer, NixieComputerSettings } from '../computer/build-com
 import type { NixieRuntime } from '../types.ts';
 import type { NIXIE_ROLES } from './constants.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
+import type { TextsSettings } from './pick-texts-settings.ts';
 import type { NixieWebSettings } from './pick-web-settings.ts';
 
 export type NixieRole = keyof typeof NIXIE_ROLES;
@@ -169,6 +170,9 @@ export interface NixieHostDeps {
 
   // What the network a start opens may reach. Left out, it reaches every public address and no other.
   readonly networkSettings?: NetworkSettings;
+
+  // How nixie reaches the phone provider. Left out, each setting has its default.
+  readonly textsSettings?: TextsSettings;
 
   // Makes that network. Left out, it is the one that finds each address as the machine does.
   readonly openNetwork?: (settings: NetworkSettings) => Network;

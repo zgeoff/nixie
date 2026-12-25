@@ -60,6 +60,7 @@ export const NIXIE_TRIGGERS = [
   'time.at',
   'time.repeats',
   'conversation.quiet',
+  'texts.arrived',
   'google.mail-arrived',
   'screens.changed',
 ] as const;
@@ -69,6 +70,7 @@ export const TRIGGER_DESCRIPTIONS = {
   'time.at': 'One time comes.',
   'time.repeats': 'A time comes again and again.',
   'conversation.quiet': 'The conversation has been quiet for a while.',
+  'texts.arrived': "A text arrives at the assistant's phone number.",
   'google.mail-arrived': 'A mail arrives in one of the Google accounts.',
   'screens.changed': 'A wall screen goes online or offline.',
 } as const satisfies Record<(typeof NIXIE_TRIGGERS)[number], string>;

@@ -188,6 +188,14 @@ export const CONFIG_SETTINGS = {
     about:
       'The origins of servers on the host that nixie may call, such as http://localhost:11434.',
   },
+  NIXIE_TEXTS_POLL_INTERVAL: {
+    shape: 'text',
+    about: 'How often nixie asks the phone provider for new texts, such as 1m. 20s by default.',
+  },
+  NIXIE_TEXTS_PROVIDER_URL: {
+    shape: 'text',
+    about: 'The https address of the phone provider. https://api.twilio.com by default.',
+  },
   NIXIE_MEMORY_PINNED_CORE_TOKENS: {
     shape: 'integer',
     about: 'The most tokens that the pinned facts take. 2000 by default.',

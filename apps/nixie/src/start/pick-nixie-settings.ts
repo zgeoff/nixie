@@ -8,6 +8,8 @@ import { pickMemorySettings } from './pick-memory-settings.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
 import { pickRuleSettings } from './pick-rule-settings.ts';
+import { pickTextsSettings } from './pick-texts-settings.ts';
+import type { TextsSettings } from './pick-texts-settings.ts';
 import { pickWakeSettings } from './pick-wake-settings.ts';
 import { pickWebSettings } from './pick-web-settings.ts';
 import type { NixieWebSettings } from './pick-web-settings.ts';
@@ -117,6 +119,9 @@ export interface NixieSettings extends PlanSettings {
   // What nixie's network may reach. Install reaches nothing, so it reads none of it.
   readonly network: NetworkSettings;
 
+  // Install never asks the phone provider for texts, so it reads none of it.
+  readonly texts: TextsSettings;
+
   // What web search and fetch run with. Install reads none of it.
   readonly web: NixieWebSettings;
 }
@@ -158,6 +163,7 @@ export function pickNixieSettings(
         filesDir: null,
         backup: null,
         network: pickNetworkSettings({}),
+        texts: pickTextsSettings({}),
         web: pickWebSettings({}),
         ruleSettings: pickRuleSettings(settings),
       },
@@ -258,6 +264,7 @@ export function pickNixieSettings(
       backup: pickBackupSettings(settings),
       ...pickRequestCopies(settings),
       network: pickNetworkSettings(settings),
+      texts: pickTextsSettings(settings),
       ...(outageNoticeMinutes === undefined ? {} : { outageNoticeMinutes }),
       web: pickWebSettings(settings),
       ...(passkeyWindowMinutes === undefined ? {} : { passkeyWindowMinutes }),

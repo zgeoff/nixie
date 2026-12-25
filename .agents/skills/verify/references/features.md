@@ -18,6 +18,7 @@
 - [calls](feature-calls.md): Talk with the assistant on a call, and answer when it rings
 - [screens](feature-screens.md): Sign a screen in with a code, and show something on it
 - [widgets](feature-widgets.md): Put widgets on a screen, tap one, and forget one
+- [texts](feature-texts.md): Connect a phone number, send a text, and wake on one
 
 ## Approvals
 

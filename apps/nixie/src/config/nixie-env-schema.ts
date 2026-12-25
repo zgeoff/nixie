@@ -10,6 +10,7 @@ import { parseLocalOrigins } from '../start/parse-local-origins.ts';
 import { isLocale } from './is-locale.ts';
 import { parseDuration } from './parse-duration.ts';
 import { parseHomeModels } from './parse-home-models.ts';
+import { parseHTTPSOrigin } from './parse-https-origin.ts';
 import { parseOrigin } from './parse-origin.ts';
 import { parseWakes } from './parse-wakes.ts';
 
@@ -39,6 +40,11 @@ const listen = buildSetting(
 const origin = buildSetting(
   'must be the address your browser opens, such as https://nixie.example, with no path. It is https, or http on localhost',
   parseOrigin,
+);
+
+const httpsOrigin = buildSetting(
+  'must be an https address with no path, such as https://api.twilio.com',
+  parseHTTPSOrigin,
 );
 
 const contextWindow = buildSetting(
@@ -278,6 +284,8 @@ export const nixieEnvSchema = z.object({
   NIXIE_HOST_ADDRESSES: ranges,
   NIXIE_EGRESS_DENY: ranges,
   NIXIE_LOCAL_ORIGINS: localOrigins,
+  NIXIE_TEXTS_POLL_INTERVAL: duration,
+  NIXIE_TEXTS_PROVIDER_URL: httpsOrigin,
   NIXIE_MEMORY_PINNED_CORE_TOKENS: wholeAboveZero,
   NIXIE_MEMORY_INDEX_TOKENS: indexTokens,
   NIXIE_MEMORY_INDEX_OPEN_TOPIC_ITEMS: wholeAboveZero,

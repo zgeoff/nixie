@@ -228,6 +228,14 @@
         "type": "string"
       }
     },
+    "texts_poll_interval": {
+      "description": "How often nixie asks the phone provider for new texts, such as 1m. 20s by default.",
+      "type": ["string", "null"]
+    },
+    "texts_provider_url": {
+      "description": "The https address of the phone provider. https://api.twilio.com by default.",
+      "type": ["string", "null"]
+    },
     "memory_pinned_core_tokens": {
       "description": "The most tokens that the pinned facts take. 2000 by default.",
       "type": ["integer", "null"]
