@@ -2610,14 +2610,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_read_widget",
-          "digest": "09143aa85e85",
+          "digest": "34ed1820ea64",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_read_widget",
-          "digest": "09143aa85e85",
+          "digest": "34ed1820ea64",
           "steps": [6]
         },
         {

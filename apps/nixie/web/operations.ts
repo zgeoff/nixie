@@ -7670,7 +7670,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Reads a widget. Give a widgetID for its manifest and its list of files, with path for the text of one, or with history for its revisions. Give an instanceID for its inputs, the last errors of its pages, and each open page with its revision, the inputs that it last received and its handlers. A null there means that nixie does not know it yet. Use it before screens_edit_widget, which needs the newest revision, and after a publish, to see whether the page works.
+    // Reads a widget. Give a widgetID for its manifest and its list of files, with path for the text of one, or with history for its revisions. Give an instanceID for its inputs, the last errors of its pages, and each open page with its revision, the inputs that it last received and its handlers. A revision of null, or null in place of the inputs, means that nixie does not know them yet. Use it before screens_edit_widget, which needs the newest revision, and after a publish, to see whether the page works.
     // effects: screens.read-widget
     readonly 'screens.read-widget': {
       readonly input: {

@@ -71,9 +71,12 @@ test('it keeps the inputs of an open page that has not taken newer ones', async 
 
   const read = await ctx.readInstance();
 
-  expect(read).toMatchObject({
+  expect(read).toStrictEqual({
+    kind: 'instance',
+    name: 'Tides one',
     inputs: { port: 'South' },
-    pages: [{ isCurrent: false, revision: 1, inputs: { port: 'North' } }],
+    pages: [{ isCurrent: false, revision: 1, inputs: { port: 'North' }, handlers: ['onData'] }],
+    errors: [],
   });
 });
 
@@ -93,7 +96,13 @@ test('it keeps the revision of an open page that has not loaded a newer one', as
 
   const read = await ctx.readInstance();
 
-  expect(read).toMatchObject({ pages: [{ revision: 1, inputs: { port: 'North' } }] });
+  expect(read).toStrictEqual({
+    kind: 'instance',
+    name: 'Tides one',
+    inputs: { port: 'North' },
+    pages: [{ isCurrent: true, revision: 1, inputs: { port: 'North' }, handlers: ['onData'] }],
+    errors: [],
+  });
 });
 
 test('it lists a page that connects again with older inputs, and knows neither them nor its revision', async () => {
@@ -114,7 +123,11 @@ test('it lists a page that connects again with older inputs, and knows neither t
 
   const read = await ctx.readInstance();
 
-  expect(read).toMatchObject({
+  expect(read).toStrictEqual({
+    kind: 'instance',
+    name: 'Tides one',
+    inputs: { port: 'South' },
     pages: [{ isCurrent: false, revision: null, inputs: null, handlers: ['onData'] }],
+    errors: [],
   });
 });
