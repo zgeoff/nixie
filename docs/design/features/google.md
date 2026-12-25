@@ -299,9 +299,13 @@ const mailArrivedTrigger = {
     answersID: field.id('google.message').optional(), // a mail that nixie sent, for the reply wake
   }),
   whileRunning: 'count',
-  formatMatch, // threads' new option: "mail from library.example", for the lists and the cards
   message: mailArrived, // { messageID, from, subject }, both texts as outside text
 };
+
+threads.triggers.offer({
+  offers: { 'mail-arrived': mailArrivedTrigger },
+  readMatchWords, // "mail from library.example", for the lists and the cards
+});
 
 // In the poll, for each new mail and in one write with the account's place in Gmail's history
 let isHeard = false;
@@ -493,8 +497,8 @@ failing.
 
 ## How it's built
 
-Nothing is built yet. The core has what the feature needs, apart from a trigger's `formatMatch`. It
-waits for the known list of [places](places.md), and for the links and the HTML reader of
+Nothing is built yet. The core has what the feature needs. The feature waits for the known list of
+[places](places.md), and for the links and the HTML reader of
 [web search and fetch](web-search-and-fetch.md). Build it in this order, each step working alone:
 
 1. **Accounts:** the client, the sign-in, the page, the news, the status lines and the two checks.

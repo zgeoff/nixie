@@ -105,6 +105,10 @@ interface OfferOptions<S extends Scope, Offers extends TriggerMap> {
 
   // What the match is about, such as an account or a mail thread. A forget of any ends the wait.
   readCopies?(tx: ReadTx<S>, asked: AskedWait<Offers>): Promise<readonly SubjectRef[]>;
+
+  // What a wait asks for, in words the user reads, such as 'every Monday at 09:00'. zone is the
+  // user's. Left out, or null, the trigger's description stands for it.
+  readMatchWords?(tx: ReadTx<S>, asked: AskedWait<Offers>, zone: string): Promise<string | null>;
 }
 
 type AskedRecent<Offers> = AskedWait<Offers> & {
@@ -184,6 +188,10 @@ type SetWait =
 // Each Recent also carries its message type, so the agent can word it. Only threads can set the key
 // that holds the type.
 type Recent = { atMs: number; type: string; value: JsonValue; copies: readonly SubjectRef[] };
+
+// What a wait asks for, in words for a card or a page. null when nothing offers the trigger, or the
+// match no longer fits it.
+await kit.uses.waits.describe(tx.wired, when); // → 'every Monday at 09:00 (Europe/Paris)'
 
 // The message that tells a thread that its own wait broke. The words say that it goes on when the
 // trigger returns.

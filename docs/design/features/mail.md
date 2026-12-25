@@ -294,9 +294,8 @@ await triggers.fire(tx.wired, 'arrived', {
   alone. nixie keeps attachments up to the first 25 MiB of a mail.
 - A mail joins the thread of the newest stored mail that its reply headers name.
 - An idle round writes nothing.
-- The trigger's `formatMatch` says in words what a wait asks for, such as
-  `mail from @seeds.example, subject "order"`, for the lists of waits and a task's card. It is an
-  optional function, NEW on a trigger in threads.
+- `readMatchWords`, an option of `threads.triggers.offer`, says in words what a wait asks for, such
+  as `mail from @seeds.example, subject "order"`, for the lists of waits and a task's card.
 - After a failure, the poll waits a minute, then twice as long each time, up to an hour, and never
   less than the service asks. It keeps that wait itself and hands the kernel its `failures`, because
   a worker's `backOffMs` holds it asleep also when you connect the mailbox again. The health page
@@ -479,7 +478,7 @@ sends are built too. The steps left, after [places](places.md):
 3. `mail.send` and `mail.reply`, with their part of the shared starter rule and the reply wait.
 4. HTML and links, once the web feature has built its page reader and `tagLinks`.
 5. The Fastmail adapter, ported from v1 onto `network.fetch` and the sealed token.
-6. The page, and the trigger's `formatMatch` once threads takes it.
+6. The page, and `readMatchWords` for the trigger.
 
 v1's own parser of raw mail comes along as it is, because it reads hostile bytes and its tests are
 thorough. The code that builds a raw mail and its header words is in `libs/mail-text` (NEW), which

@@ -2,7 +2,7 @@ import { defineFeature } from '@heynixie/kernel';
 import type { ReadTx, WriteTx } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import type { NewlySetWait, StoppedWait, Wait } from '@heynixie/threads';
-import { timers } from '@heynixie/timers';
+import { formatTiming, timers } from '@heynixie/timers';
 import type { DueResult, DueTime } from '@heynixie/timers';
 import { TIMER_KINDS, TIMER_SUBJECT_TYPE } from './constants.ts';
 import { buildPostponeTime } from './moves/build-postpone-time.ts';
@@ -47,6 +47,7 @@ export function createTime(options: CreateTimeOptions) {
             zone: await options.readZone(tx.wired),
           }),
         pickTooLateAtMs: (asked) => (asked.name === 'at' ? asked.match.at : null),
+        readMatchWords: (_tx, asked, zone) => Promise.resolve(formatTiming(asked.match, zone)),
         onWaitSet: (tx, wait) =>
           wait.on === 'time.at' ? writeAtArmed(tx, wait) : writeRepeatsArmed(tx, wait),
         readNextAtMs: (tx, wait) => readNextAtMs(tx, wait),
