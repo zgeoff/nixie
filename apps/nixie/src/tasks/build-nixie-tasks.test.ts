@@ -1749,6 +1749,44 @@ test('it keeps a task whose call waits for you across a restart, and tells it on
   }).toStrictEqual({ waiting: ['running', 1], noticesPerRequest: [0, 0, 1] });
 });
 
+test('it keeps the run of an ongoing task open while its call waits for you, and tells that run once you approve', async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.writeRule({ name: 'ask before a message', ruling: 'ask', effects: ['tasks.send'] });
+
+  const taskID = await ctx.createOngoing('Compare kettles', 'Compare three kettles.');
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_message', input: { to: 'conversation', text: 'Which budget?' } }],
+      when: ctx.isTaskRequest,
+    },
+    { text: 'Asked about the budget.', when: ctx.isTaskRequest },
+    { text: 'The green kettle fits.', when: ctx.isTaskRequest },
+    { text: 'Noted.', when: (request) => !ctx.isTaskRequest(request) },
+    { text: 'Noted.', when: (request) => !ctx.isTaskRequest(request) },
+  );
+
+  await ctx.postToTask(taskID, 'Compare them now.');
+
+  await waitFor(async () => {
+    const openQuestions = await ctx.readOpenQuestionCount();
+
+    expect([ctx.readTaskRequests().length, openQuestions]).toStrictEqual([2, 1]);
+  });
+
+  // The end of a run withdraws its open questions, so this answer lands only while the run is open.
+  await ctx.answerOpenQuestion('approve');
+
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(3);
+  });
+
+  expect(JSON.stringify(ctx.readTaskRequests()[2]?.messages)).toContain(
+    'Your human approved it at',
+  );
+});
+
 test('it asks you nothing more in a task run for the call you declined in it, and tells the task so', async () => {
   const ctx = await setupTest([]);
 
