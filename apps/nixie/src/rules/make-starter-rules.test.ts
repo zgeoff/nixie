@@ -9,7 +9,6 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock, toTagged } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { buildListedNixie } from '../start/build-listed-nixie.ts';
 import { buildNixieConsent } from '../start/build-nixie-consent.ts';
 import { ALWAYS_ASK } from '../start/constants.ts';
 import { installNixieHost } from '../start/install-nixie-host.ts';
@@ -80,14 +79,7 @@ function setupTest() {
     // What each named operation says it would do, asked of the installed operation itself in a
     // transaction of a nixie that runs. The kernel's own operations are in no feature.
     readImpacts: async (inputs: Readonly<Record<string, unknown>>) => {
-      const plan = buildListedNixie().plan;
-
-      const owners: readonly Feature[] = [
-        ...plan.features,
-        ...plan.services.flatMap((service: Service) => service.owner ?? []),
-      ];
-
-      const declared = new Map(owners.flatMap((owner) => Object.entries(owner.operations)));
+      const declared = new Map<string, Feature['operations'][string]>();
 
       const impactSchema = z.object({ widensAccess: z.boolean() });
       const impacts: Record<string, boolean> = {};
@@ -133,6 +125,20 @@ function setupTest() {
         config: { ...store, homeZone: 'UTC' },
         deps,
         add: () => ({ features: [probe], rows: { 'probe.read': ['you'] } }),
+
+        // An impact may call a port of another feature, which runs only in the nixie that started.
+        onBuilt: (nixie) => {
+          const owners: readonly Feature[] = [
+            ...nixie.plan.features,
+            ...nixie.plan.services.flatMap((service: Service) => service.owner ?? []),
+          ];
+
+          for (const [name, operation] of owners.flatMap((owner) =>
+            Object.entries(owner.operations),
+          )) {
+            declared.set(name, operation);
+          }
+        },
       });
 
       invariant(started.kind === 'started', `the host did not start: ${JSON.stringify(started)}`);
@@ -230,6 +236,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'rules.end-mandate': { mandate: 'man_4k2' },
     'log.export': { path: '/orchard.db' },
     'tasks.create': { name: 'Tidy the notes', brief: 'Tidy the garden notes.' },
+    'tasks.change': { taskID: 'task-1', actions: ['notebook_write'] },
     'tasks.message': { to: 'task-1', text: 'Start with the beans.' },
     'tasks.send': { to: 'task-1', text: 'Start with the beans.' },
     'tasks.stop': { taskID: 'task-1' },
