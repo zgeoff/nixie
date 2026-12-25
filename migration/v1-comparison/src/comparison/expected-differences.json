@@ -949,7 +949,7 @@
       ]
     },
     {
-      "what": "v1's rule_propose_mandate and v2's rules_propose_mandate read differently: v2 leaves out vault groups, place.propose and the memory tools' arguments. For good, v2 also takes a place as an origin with the private network it must be in, checks on the first words of a command, on a number above or below a limit and on an argument that is left out, and says that the mandate's ID comes once it is approved",
+      "what": "v1's rule_propose_mandate and v2's rules_propose_mandate read differently: v2 leaves out vault groups, place.propose and the memory tools' arguments. For good, v2 also takes a place as an origin with the private network it must be in, checks on the first words of a command, on a number above or below a limit and on an argument that is left out, and says which rules a price that nixie doesn't know matches, and that the mandate's ID comes once it is approved",
       "why": {
         "kind": "feature",
         "feature": "places, the vault and memory, until their ports"
@@ -966,7 +966,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool rules_propose_mandate",
-          "digest": "6233c77840e4",
+          "digest": "b1052df64529",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -2599,7 +2599,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool rules_change",
-          "digest": "8dfed74361ee",
+          "digest": "000aa0a28bea",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
