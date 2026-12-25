@@ -891,7 +891,6 @@
         "zod": "catalog:",
       },
       "devDependencies": {
-        "@heynixie/storage": "workspace:*",
         "tiny-invariant": "catalog:",
       },
     },

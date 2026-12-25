@@ -40,7 +40,7 @@ export interface MailOptions {
   readonly sendWithinMs: number;
 }
 
-export interface MailPlace {
+interface MailPlace {
   readonly kind: string;
   readonly id: string;
 }

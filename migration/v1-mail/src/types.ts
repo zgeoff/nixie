@@ -1,5 +1,5 @@
 // An attachment of a v1 mail. v1 kept the bytes of the first ones of a received mail, up to a limit.
-export interface V1Attachment {
+interface V1Attachment {
   readonly name: string;
   readonly bytes: number;
   readonly isStored: boolean;
