@@ -45,6 +45,25 @@ test('it keeps one copy of a message that a page and a catch-up both hold, in it
   ]);
 });
 
+test('it shows a message as forgotten once any copy says so, though a caught-up copy still has its words', () => {
+  const forgotten = {
+    messageID: 'msg-1',
+    atMs: 1_800_000_000_000,
+    author: { kind: 'actor', actorID: 'actor-owner' },
+    state: 'forgotten',
+  } as const;
+
+  const merged = mergeMessages(
+    [forgotten],
+    [buildMockMessage({ messageID: 'msg-1', text: 'The key is under the pot.' })],
+    [],
+  );
+
+  expect(merged).toStrictEqual([
+    expect.objectContaining({ messageID: 'msg-1', state: 'forgotten' }),
+  ]);
+});
+
 test('it shows a message nixie reported forgotten with no text, in its place', () => {
   const merged = mergeMessages(
     [

@@ -20,6 +20,7 @@ import { OpenTurnContext } from './open-turn-context.ts';
 import { OutboxProvider } from './outbox-provider.tsx';
 import { buildMockMessage } from './test-utils/build-mock-message.ts';
 import { buildMockTranscriptRecord } from './test-utils/build-mock-transcript-record.ts';
+import { renderConversation } from './test-utils/render-conversation.tsx';
 
 test('it shows a message that nixie gave up on, but may have sent, as maybe sent with no retry', async () => {
   const user = userEvent.setup();
@@ -834,6 +835,81 @@ test('it reads the newest page no more when a read fails after the page hides', 
   });
 
   expect(countReads()).toBe(before + 2);
+});
+
+test('it drops the words of a message forgotten while the first page was on its way', async () => {
+  const message = buildMockMessage({ messageID: 'msg-1', text: 'The key is under the pot.' });
+  const stub = buildStubNixie({ 'kernel.actors': [], 'kernel.questions': [] });
+
+  // the page was read before the forget, and what was forgotten after it
+  stub.updateValueByInput('conversation.read', (input) => [
+    pickField(input, 'forgotten') === true
+      ? {
+          messageID: message.messageID,
+          atMs: message.atMs,
+          author: message.author,
+          state: 'forgotten',
+        }
+      : message,
+  ]);
+
+  const first = stub.hold('conversation.read');
+  const page = renderConversation(stub);
+
+  await waitFor(() => {
+    expect(stub.calls.map((call) => call.operation)).toContain('conversation.read');
+  });
+
+  stub.release('conversation.read');
+  page.tell(buildMockWireEvent({ eventKind: 'events.erased' }));
+  first.resolve();
+
+  await waitFor(() => {
+    expect(page.rendered.getByRole('list', { name: 'Conversation' })).toHaveTextContent(
+      'forgotten',
+    );
+  });
+
+  expect(page.rendered.queryByText('The key is under the pot.')).toBeNull();
+});
+
+test('it reads the first page anew when it can not read what was forgotten meanwhile', async () => {
+  const stub = buildStubNixie({
+    'conversation.read': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+  });
+
+  stub.hold('conversation.read');
+
+  const page = renderConversation(stub);
+
+  const countReads = (field: 'afterMessageID' | 'forgotten' | null) =>
+    stub.calls.filter(
+      (call) =>
+        call.operation === 'conversation.read' &&
+        (field === null
+          ? pickField(call.input, 'forgotten') === undefined
+          : pickField(call.input, field) !== undefined),
+    ).length;
+
+  await waitFor(() => {
+    expect(countReads(null)).toBe(1);
+  });
+
+  const failing = stub.hold('conversation.read');
+
+  page.tell(buildMockWireEvent({ eventKind: 'events.erased' }));
+
+  await waitFor(() => {
+    expect(countReads('forgotten')).toBe(1);
+  });
+
+  failing.reject(new TypeError('Failed to fetch'));
+
+  await waitFor(() => {
+    expect(countReads(null)).toBe(2);
+  });
 });
 
 test('it keeps Retry off while the read of how the last turn ended fails, and turns it on once a later try works', async () => {
