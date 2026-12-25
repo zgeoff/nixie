@@ -30,7 +30,7 @@ export async function readFetchFault(
   }
 
   if (target.kind === 'page') {
-    const shown = pickPageView(target.page, target.view, true);
+    const shown = pickPageView(target.page, target.view, false);
 
     return shown.kind === 'refused' ? shown : undefined;
   }

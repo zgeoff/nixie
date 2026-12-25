@@ -3,7 +3,12 @@ import { defineFeature } from '@heynixie/kernel';
 import type { ActionOrigin, SealedSecret, WiredRead } from '@heynixie/kernel';
 import { sandboxes } from '@heynixie/sandboxes';
 import { secrets } from '@heynixie/secrets';
-import { DEFAULT_WEB_SETTINGS, PAGE_SUBJECT_TYPE, WEB_KINDS } from './constants.ts';
+import {
+  DEFAULT_WEB_SETTINGS,
+  PAGE_SHORT_ID_PREFIX,
+  PAGE_SUBJECT_TYPE,
+  WEB_KINDS,
+} from './constants.ts';
 import { buildFetchPage } from './fetch/build-fetch-page.ts';
 import { createSitePauses } from './fetch/create-site-pauses.ts';
 import { buildConnect } from './key/build-connect.ts';
@@ -44,7 +49,7 @@ export function createWebPages(options: WebOptions) {
   const kit = defineFeature<WebTables>()({
     name: 'web',
     subjects: {
-      page: { shortIDPrefix: 'pag', forget: 'plain' },
+      page: { shortIDPrefix: PAGE_SHORT_ID_PREFIX, forget: 'plain' },
       links: { shortIDPrefix: 'lnk', forget: 'plain' },
     },
     migrations: WEB_MIGRATIONS,

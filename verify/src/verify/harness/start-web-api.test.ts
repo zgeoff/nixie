@@ -39,6 +39,7 @@ test('it says each address that a request reached', async () => {
 test.each([
   ['a-key', 200],
   ['refused-key', 401],
+  ['limited-key', 429],
 ])('it answers a search under the key %s with the status %i', async (key, status) => {
   const ctx = setupTest();
 

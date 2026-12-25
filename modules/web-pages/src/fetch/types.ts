@@ -5,6 +5,7 @@ import type { PageAddress } from '../address/parse-page-address.ts';
 import type { ReadPage } from '../pages/types.ts';
 import type { WebOptions, WebScope, WebSettings } from '../types.ts';
 import type { SitePauses } from './create-site-pauses.ts';
+import type { FetchIntent } from './fetch-intent.ts';
 
 // What of a page a call shows.
 export type PageView =
@@ -30,6 +31,9 @@ export interface FetchDeps extends Pick<
   // Null when nixie has no sandbox to read a page in.
   readonly readers: PageSandboxes | null;
 }
+
+// What tells whether the user typed the address that a fetch started from.
+export type AskedAddress = Pick<FetchIntent, 'asked' | 'wasTypedWithLogin'>;
 
 export interface Hop {
   readonly address: PageAddress;
