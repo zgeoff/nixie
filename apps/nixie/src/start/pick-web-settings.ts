@@ -4,7 +4,7 @@ import { toExactOptional } from '@zgeoff/std';
 import type { NixieEnvSettings } from '../types.ts';
 
 export interface NixieWebSettings {
-  // The limits of a fetch, a stored page and a day of searches.
+  // The limits of a fetch and of a stored page.
   readonly limits: Partial<WebSettings>;
 
   // Where a search goes and what it costs.
@@ -39,7 +39,6 @@ export function pickWebSettings(
       mostPauseMs: settings.NIXIE_WEB_FETCH_BACKOFF_CAP_MS,
       pauseWaitMs: settings.NIXIE_WEB_FETCH_BACKOFF_WAIT_MS,
       typedAddressCovers: covers === 'named_url' ? ('address' as const) : covers,
-      searchesADay: settings.NIXIE_SEARCH_DAILY_CALL_CAP,
     }),
     search: toExactOptional({
       dollars: priceMicros === undefined ? undefined : priceMicros / MICROS_PER_DOLLAR,

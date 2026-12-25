@@ -25,7 +25,7 @@ import {
 } from '@heynixie/v1-rules/test-utils';
 import { createV1ScreensContents, writeV1Package } from '@heynixie/v1-screens/test-utils';
 import type { V1ScreensFixture } from '@heynixie/v1-screens/test-utils';
-import { buildV1BudgetSQL } from '@heynixie/v1-spending/test-utils';
+import { buildV1BudgetSQL, buildV1SearchCallsSQL } from '@heynixie/v1-spending/test-utils';
 import type { V1BudgetRow } from '@heynixie/v1-spending/test-utils';
 import {
   buildMockV1TaskRow,
@@ -277,6 +277,7 @@ async function writeCombinedImport(
       ...passkeys.extraSQL,
       ...meterFiles.sql,
       ...buildV1BudgetSQL(fixture.budgets),
+      ...buildV1SearchCallsSQL(['2026-11-02']),
       ...buildV1MemorySQL({ items: [], versions: [], labels: [], keys: [] }),
       ...buildV1MomentSQL({
         moments: [

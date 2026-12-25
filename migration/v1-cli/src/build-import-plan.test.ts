@@ -129,13 +129,6 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       nixie.host.capability(nixie.actors.owner, ['places.list']).act('places.list', {}),
     markPlace: (place: string) =>
       nixie.host.capability(nixie.actors.owner, ['places.mark']).act('places.mark', { place }),
-    readSearchAllowances: async () => {
-      const read = await nixie.you.act('spending.read', {});
-
-      invariant(read.kind === 'done', `the read ended ${read.kind}`);
-
-      return read.value.tools.find((tool) => tool.tool === 'web.search')?.allowances;
-    },
     readLimits: () =>
       nixie.host.capability(nixie.actors.owner, ['tasks.limits']).act('tasks.limits', {}),
     listTasks: () =>
@@ -418,7 +411,7 @@ test('it writes the starter rules first, then converts the models, the task sche
   ]);
 });
 
-test("it keeps v1's limit on web search as its allowance, and names it in the report", async () => {
+test("it drops v1's budget of web search and its limit on searches in a day, and names both in the report", async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture.budgets).toStrictEqual([
@@ -427,12 +420,19 @@ test("it keeps v1's limit on web search as its allowance, and names it in the re
 
   invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
 
-  expect({
-    allowances: await ctx.readSearchAllowances(),
-    applied: ctx.outcome.manifest.conversions['spending']?.applied,
-  }).toStrictEqual({
-    allowances: { day: 2.5, week: null, month: 50 },
-    applied: [{ what: 'budgets.web.search-day', detail: 'the allowance of web.search for a day' }],
+  expect(ctx.outcome.manifest.conversions['spending']).toStrictEqual({
+    applied: [],
+    pending: [],
+    unrepresentable: [
+      {
+        what: 'budgets.web.search-day',
+        detail: 'dropped, because nixie shows costs and caps none: set a cap at the provider',
+      },
+      {
+        what: 'search.daily_call_cap',
+        detail: 'dropped, because nixie shows costs and caps none: set a cap at the provider',
+      },
+    ],
   });
 });
 
@@ -1970,7 +1970,6 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'skills.switch',
     'spending.list-charges',
     'spending.read',
-    'spending.set-allowance',
     'tasks.end',
     'tasks.forget',
     'tasks.limits',

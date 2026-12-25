@@ -30,8 +30,8 @@ export interface RulesRuling {
 }
 
 // The fixed order, whatever the rules' names or read order: a matching deny refuses; then a rule
-// that can't be checked, a matching ask, or a price with no rate asks; then a matching allow allows;
-// else ask. Every rule of the deciding kind is credited. An unreadable rule might match anything.
+// that can't be checked or a matching ask asks; then a matching allow allows; else ask. Every rule of
+// the deciding kind is credited. An unreadable rule might match anything.
 export function pickRuling(
   rules: readonly StoredRule[],
   action: RuledAction,
@@ -57,8 +57,6 @@ interface Matched {
   readonly result: RuleMatch;
 }
 
-const MISSING_RATE_TEXT = 'nixie has no exchange rate today, so it does not know what it costs';
-
 function pickDecision(matched: readonly Matched[], action: RuledAction): RulesRuling {
   const denied = matched.filter(
     (entry) => entry.rule.body?.ruling === 'deny' && entry.result === 'match',
@@ -83,10 +81,6 @@ function pickDecision(matched: readonly Matched[], action: RuledAction): RulesRu
       ...buildRuling('ask', asked, action.operation),
       ...(held === null ? {} : { held }),
     };
-  }
-
-  if (action.impact.price === null) {
-    return { kind: 'ask', text: MISSING_RATE_TEXT, credits: [] };
   }
 
   const allowed = matched.filter(
