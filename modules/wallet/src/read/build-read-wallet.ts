@@ -28,6 +28,11 @@ const before = z
     'The next of the page before, to read older purchases. Leave it out to start at the newest.',
   );
 
+const month = z
+  .string()
+  .regex(/^\d{4}-(?:0[1-9]|1[0-2])$/u)
+  .exactOptional();
+
 export function buildReadWallet(
   kit: WalletKit,
   plan: Pick<WalletOptions, 'cards' | 'isOwner' | 'ownerName'>,
@@ -44,11 +49,9 @@ export function buildReadWallet(
     input: z.strictObject({
       limit,
       before,
-      month: z
-        .string()
-        .regex(/^\d{4}-(?:0[1-9]|1[0-2])$/u)
-        .exactOptional()
-        .describe(`Leave it out: only ${plan.ownerName} picks a month, on the Wallet page.`),
+      month: month.describe(
+        `Leave it out: only ${plan.ownerName} picks a month, on the Wallet page.`,
+      ),
     }),
     output: buildWalletOutput(plan.cards),
     check: (input, tx) =>
@@ -58,10 +61,10 @@ export function buildReadWallet(
     impact: () => READS_WALLET,
     describe: () => ({ sentence: 'Read the wallet', fields: [] }),
     apply: async (tx, input) => {
-      const month = input.month ?? new Date(tx.nowMs).toISOString().slice(0, 7);
+      const shown = input.month ?? new Date(tx.nowMs).toISOString().slice(0, 7);
 
       const cards = await plan.cards.listCards(tx.wired);
-      const bought = await readMonthPurchases(tx, month);
+      const bought = await readMonthPurchases(tx, shown);
 
       const held = new Set(cards.map((one) => one.entry.id));
 
@@ -81,7 +84,7 @@ export function buildReadWallet(
       );
 
       return done({
-        month,
+        month: shown,
         cards: cards.map((one) => ({
           entryID: one.entry.id,
           label: one.label,

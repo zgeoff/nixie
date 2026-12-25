@@ -7,6 +7,7 @@ import type { TasksScope } from '../types.ts';
 import { limitSettingsView } from './limit-settings-view.ts';
 
 const readLimitsOutput = z.object({ limits: limitSettingsView, version: z.int() });
+const inputSchema = z.strictObject({});
 
 // The owner's limits for task runs, with the settings version a change is made from. The
 // distribution gives it to the owner's own client and to no model surface.
@@ -19,7 +20,7 @@ export function buildReadLimits(): Operation<
     description:
       'Returns the default and the most each task run may use, in turns and in dollars, and the ' +
       'version of these limits. A null limit is no limit.',
-    input: z.strictObject({}),
+    input: inputSchema,
     output: readLimitsOutput,
     impact: () => READS_TASKS,
     describe: () => ({

@@ -6,11 +6,13 @@ import type { AnySkill, SkillsParts } from '../types.ts';
 import { READ_IMPACT } from './constants.ts';
 import { toListedView } from './to-listed-view.ts';
 
+const inputSchema = z.strictObject({});
+
 export function buildListSkills(kit: SkillsKit, parts: SkillsParts) {
   return kit.operation({
     description:
       'Returns every skill, retired ones too, each with its version, its files and whether it is on.',
-    input: z.strictObject({}),
+    input: inputSchema,
     output: listOutputSchema,
     impact: () => READ_IMPACT,
     describe: () => ({ sentence: 'List the skills', fields: [] }),

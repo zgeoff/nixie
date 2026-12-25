@@ -33,26 +33,28 @@ const repeats = z
   .exactOptional()
   .describe('Set it when the purchase is a subscription that charges again.');
 
+const viewText = z.string().min(1).max(200);
+const entryText = z.string();
+
 export function buildPayInput(types: PayInputTypes) {
   return z.strictObject({
-    viewID: z
-      .string()
-      .min(1)
-      .max(200)
-      .meta({ field: 'id', subjectType: types.view })
-      .describe(
+    viewID: viewText.meta({
+      field: 'id',
+      subjectType: types.view,
+      description:
         'The ID of the view that shows the checkout, such as vue_3k9a, as reading the page gave it.',
-      ),
+    }),
     submit,
     amount,
     item,
-    entryID: z
-      .string()
-      .meta({ field: 'id', subjectType: types.entry })
-      .exactOptional()
-      .describe(
-        'The ID of the card, such as acc_5c2w, as wallet_read lists it. Needed when the vault holds more than one card.',
-      ),
+    entryID: entryText
+      .meta({
+        field: 'id',
+        subjectType: types.entry,
+        description:
+          'The ID of the card, such as acc_5c2w, as wallet_read lists it. Needed when the vault holds more than one card.',
+      })
+      .exactOptional(),
     repeats,
   });
 }

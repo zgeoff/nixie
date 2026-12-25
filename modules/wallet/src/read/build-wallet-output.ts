@@ -59,13 +59,15 @@ const fixedOutput = z.object({
   page: page.exactOptional(),
 });
 
-const fixedCard = z.object({ label: z.string(), isLocked: z.boolean(), spent: z.string() });
+const anyID = z.string();
+const cardFields = { label: z.string(), isLocked: z.boolean(), spent: z.string() };
 
 // What reading the wallet gives.
 export function buildWalletOutput(types: Pick<Cards, 'entryType' | 'groupType'>) {
-  const card = fixedCard.extend({
-    entryID: z.string().meta({ field: 'id', subjectType: types.entryType }),
-    groupID: z.string().meta({ field: 'id', subjectType: types.groupType }),
+  const card = z.object({
+    ...cardFields,
+    entryID: anyID.meta({ field: 'id', subjectType: types.entryType }),
+    groupID: anyID.meta({ field: 'id', subjectType: types.groupType }),
   });
 
   return fixedOutput.extend({ cards: z.array(card).readonly() });
