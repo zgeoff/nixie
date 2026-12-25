@@ -79,7 +79,11 @@ async function tryOpenSpeech(
         tools: read.tools.loaded,
         signal: options.signal,
       },
-      { connect: step.network.connect, secret: parts.keys.seal(read.key.ref) },
+      {
+        connect: step.network.connect,
+        fetch: step.network.fetch,
+        secret: parts.keys.seal(read.key.ref),
+      },
     );
 
     if (opened.kind === 'key-refused') {

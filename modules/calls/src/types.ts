@@ -41,6 +41,9 @@ export interface Opening {
 export interface SpeechContext {
   readonly connect: FeatureNetwork['connect'];
 
+  // To ask the service about the key, since a socket that fails to open doesn't say why.
+  readonly fetch: FeatureNetwork['fetch'];
+
   // The user's key, which only the service's own origin may get.
   readonly secret: SealedSecret;
 }

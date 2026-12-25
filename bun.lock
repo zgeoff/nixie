@@ -136,6 +136,20 @@
         "tiny-invariant": "catalog:",
       },
     },
+    "adapters/speech-xai": {
+      "name": "@heynixie/speech-xai",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@zgeoff/testing": "catalog:",
+        "tiny-invariant": "catalog:",
+      },
+    },
     "adapters/store-sqlite": {
       "name": "@heynixie/store-sqlite",
       "version": "0.0.0",
@@ -1543,6 +1557,8 @@
     "@heynixie/skills": ["@heynixie/skills@workspace:modules/skills"],
 
     "@heynixie/small": ["@heynixie/small@workspace:apps/small"],
+
+    "@heynixie/speech-xai": ["@heynixie/speech-xai@workspace:adapters/speech-xai"],
 
     "@heynixie/spending": ["@heynixie/spending@workspace:modules/spending"],
 
