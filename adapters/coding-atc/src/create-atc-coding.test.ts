@@ -497,7 +497,7 @@ test('it gives no page when the key is refused while a note is read', async () =
 
 test('it takes the end of the trail as the newest place, past the events that one page left out', async () => {
   const ctx = setupTest();
-  const asked: string[] = [];
+  const asked: unknown[] = [];
   const rest = { events: [], unavailable: [], started: [], truncated: [] };
 
   const pages = [
@@ -509,7 +509,7 @@ test('it takes the end of the trail as the newest place, past the events that on
     ...ctx.line,
     network: {
       fetch: (_url, init) => {
-        asked.push(String(init?.body));
+        asked.push(init?.body);
 
         return Promise.resolve(Response.json({ json: pages[asked.length - 1] }));
       },
@@ -518,9 +518,9 @@ test('it takes the end of the trail as the newest place, past the events that on
 
   const reply = await ctx.service.readCursor(line);
 
-  expect({ reply, asked: asked.map((body): unknown => JSON.parse(body)) }).toStrictEqual({
+  expect({ reply, asked }).toStrictEqual({
     reply: { kind: 'ok', value: 'newest' },
-    asked: [{ json: { limit: 200 } }, { json: { cursor: 'behind', limit: 200 } }],
+    asked: ['{"json":{"limit":200}}', '{"json":{"cursor":"behind","limit":200}}'],
   });
 });
 

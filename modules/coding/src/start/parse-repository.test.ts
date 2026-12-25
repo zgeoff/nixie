@@ -41,8 +41,21 @@ test.each([
   'https://cödé.example/gate.git',
   'https://code.example/gate.git\n',
   'git@code.example:garden gate.git',
+  'ssh://git@bloc\u{212A}ed.example/gate.git',
+  'http\u{17F}://code.example/gate.git',
+  'ssh://git@code.example:70000/gate.git',
+  'ssh://git@0x/gate.git',
+  'git@1.0x:gate.git',
+  'https://0x.1/gate.git',
 ])('it takes no repository at %s', (url) => {
   expect(parseRepository(url)).toStrictEqual({ kind: 'invalid' });
+});
+
+test('it gives a host of numbers as the IP address that it means', () => {
+  expect(parseRepository('git@2130706433:gate.git')).toStrictEqual({
+    kind: 'parsed',
+    host: '127.0.0.1',
+  });
 });
 
 test('it keeps the www of a host, because a rule names the host as it is written', () => {

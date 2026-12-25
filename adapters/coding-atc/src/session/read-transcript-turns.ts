@@ -17,7 +17,7 @@ export async function readTranscriptTurns(
     return { kind: 'ok', value: [] };
   }
 
-  const rows: TranscriptRow[] = [];
+  let rows: readonly TranscriptRow[] = [];
   let cursor: string | null = null;
 
   for (;;) {
@@ -36,7 +36,7 @@ export async function readTranscriptTurns(
       return page;
     }
 
-    rows.push(...page.value.rows);
+    rows = pickNewestRows([...rows, ...page.value.rows], count);
 
     if (!page.value.more) {
       return { kind: 'ok', value: collectTranscriptTurns(rows, count) };
@@ -44,4 +44,12 @@ export async function readTranscriptTurns(
 
     cursor = page.value.cursor;
   }
+}
+
+// The rows of the newest turns alone, so a long transcript is never held whole. A user row begins a
+// turn.
+function pickNewestRows(rows: readonly TranscriptRow[], count: number): readonly TranscriptRow[] {
+  const starts = rows.flatMap((row, index) => (row.role === 'user' ? [index] : []));
+
+  return rows.slice(starts.at(-count) ?? 0);
 }
