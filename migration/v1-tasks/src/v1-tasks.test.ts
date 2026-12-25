@@ -73,7 +73,7 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
       { name: 'time.repeats', description: 'Times that repeat.' },
       { name: 'conversation.quiet', description: 'A quiet conversation.' },
     ],
-    settingTools: { memoryReads: [], memoryWrites: [], skillReads: [] },
+    settingTools: { memoryReads: [], memoryWrites: [], skillReads: [], starterReads: [] },
     listModels: () => Promise.resolve([{ name: 'heron', about: 'A quick one.' }]),
     pickSkills: (_wired, _action, names) => {
       const skills = ['tides', 'screens:widgets'];

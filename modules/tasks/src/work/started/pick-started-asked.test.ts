@@ -5,19 +5,26 @@ import { pickStartedAsked } from './pick-started-asked.ts';
 
 function setupTest() {
   const facts: SettingFacts = {
-    tools: ['shed.dig', 'shed.sow', 'diary.find', 'diary.keep', 'manual.open', 'tasks.create'].map(
-      (operation) => ({
-        name: operation.replace('.', '_'),
-        operation,
-        broughtBy: null,
-        canRun: true,
-      }),
-    ),
+    tools: [
+      'shed.dig',
+      'shed.sow',
+      'diary.find',
+      'diary.keep',
+      'manual.open',
+      'names.list',
+      'tasks.create',
+    ].map((operation) => ({
+      name: operation.replace('.', '_'),
+      operation,
+      broughtBy: null,
+      canRun: true,
+    })),
     triggers: ['mail.arrived'],
     settingTools: {
       memoryReads: ['diary.find'],
       memoryWrites: ['diary.keep'],
       skillReads: ['manual.open'],
+      starterReads: ['names.list'],
     },
     models: [],
     accounts: [

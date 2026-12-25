@@ -41,7 +41,6 @@ import {
 } from '../start/constants.ts';
 import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
-import { makeTaskModelReader } from '../tasks/make-task-model-reader.ts';
 import { ABILITIES } from './abilities.ts';
 import { buildHostReads } from './build-host-reads.ts';
 import { collectFeatureNames } from './collect-feature-names.ts';
@@ -277,26 +276,23 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
   const guest = parts.model?.sandboxes?.kind;
 
-  const agentModel = needs.modelChoice.buildAgentModel({
-    tasks: { feature: TASKS_FEATURE, needsPrice: tasked.needsPrice },
-    readSandboxHost: needs.readSandboxHost,
-    alsoWakesOn: ['rules.rule'],
-  });
-
   // With no model the service still owns the transcript and agent.thread, which install and import
   // need, and each turn waits for a model.
   const running: AgentService = agent.create<ProviderProfile>({
     harness: parts.model?.harness ?? null,
     ...(guest === undefined ? {} : { guest: sandboxes.persistent(guest) }),
-    model: {
-      ...agentModel,
-      readModel: makeTaskModelReader(agentModel.readModel, {
-        readTaskModel: tasked.readTaskModel,
+    model: needs.modelChoice.buildAgentModel({
+      tasks: {
+        feature: TASKS_FEATURE,
         needsPrice: tasked.needsPrice,
-        readModel: needs.modelChoice.readModel,
-      }),
-    },
+        readTaskModel: tasked.readTaskModel,
+      },
+      readSandboxHost: needs.readSandboxHost,
+      alsoWakesOn: ['rules.rule'],
+      log: needs.log,
+    }),
     scrubber: needs.secretsService,
+    ...(parts.loop === undefined ? {} : { loop: parts.loop }),
     watchedThreadID: CONVERSATION_THREAD_ID,
     readContext: makeContextReader({
       nowMs: () => parts.clock.now(),

@@ -44,10 +44,11 @@ export const KEPT_AREAS = ['time', ...KEPT_OPERATIONS] as const;
 
 // The operation that finds the ID of another task to message.
 export const LIST_TASKS_OPERATION = 'tasks.list';
+export const CREATE_TASK_OPERATION = 'tasks.create';
 
 // The operations of tasks that a task gets only when its list has them written out in full, because each
 // lets it act on other tasks. No area holds them, and neither does everything a task may use.
-export const NAMED_ONLY_OPERATIONS = ['tasks.create', 'tasks.stop'] as const;
+export const NAMED_ONLY_OPERATIONS = [CREATE_TASK_OPERATION, 'tasks.stop'] as const;
 
 // What always asks: a task that writes the assistant's own notes.
 export const OWN_NOTES_EFFECT = 'tasks.give-own-note';

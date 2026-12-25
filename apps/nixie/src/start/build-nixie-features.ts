@@ -25,13 +25,7 @@ import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
-import {
-  READER_KIND,
-  REQUEST_COPY_BYTES,
-  REQUEST_COPY_DAYS,
-  RULE_SETTINGS,
-  WEB_TRANSPORT,
-} from './constants.ts';
+import { READER_KIND, RULE_SETTINGS, WEB_TRANSPORT } from './constants.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
 import { makeSandboxLog } from './make-sandbox-log.ts';
 import type { Actors, NixieParts } from './types.ts';
@@ -127,16 +121,11 @@ export function buildNixieFeatures(
   });
 
   const requestCopies =
-    parts.requestCopyStorage === undefined
+    parts.requestCopies === undefined
       ? null
-      : createRequestCopies({
-          storage: parts.requestCopyStorage,
-          days: REQUEST_COPY_DAYS,
-          bytes: REQUEST_COPY_BYTES,
-          scrubText: secretsService.scrubText,
-        });
+      : createRequestCopies({ ...parts.requestCopies, scrubText: secretsService.scrubText });
 
-  const modelChoice = buildNixieModels(parts.model ?? null, requestCopies);
+  const modelChoice = buildNixieModels(parts.model ?? null, requestCopies, parts.keyWarnDays);
 
   const assistant = buildNixieAssistant(actors, parts, {
     files,
@@ -157,6 +146,7 @@ export function buildNixieFeatures(
 
     // Files in the store are in every copy of it.
     listKeptFiles: parts.fileStorage?.isInStore === false ? files.listKept : null,
+    readZone,
   });
 
   const health = createHealth({

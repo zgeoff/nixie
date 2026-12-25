@@ -1,34 +1,61 @@
 import type { ModelChoice } from '@heynixie/agent';
 import { done } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
+import { isRecord } from '@zgeoff/std';
 import { P, match } from 'ts-pattern';
 import { z } from 'zod';
+import { listOffered } from '../choices/list-offered.ts';
+import type { ShownModel } from '../choices/list-offered.ts';
+import { pickEffort } from '../choices/pick-effort.ts';
 import { readChoices } from '../choices/read-choices.ts';
+import type { ReadChoices } from '../choices/read-choices.ts';
 import { readChosenModel } from '../choices/read-chosen-model.ts';
 import { READS_MODELS } from '../constants.ts';
+import type { RequestCopies } from '../copies/create-request-copies.ts';
+import { isKeepingCopies } from '../copies/is-keeping-copies.ts';
+import type { CopiesKept } from '../copies/types.ts';
 import { isPlainHTTP } from '../providers/is-plain-http.ts';
+import { parseConnectedPayload } from '../providers/parse-connected-payload.ts';
 import { readConnection } from '../providers/read-connection.ts';
 import { pickOverReason } from '../sign-in/pick-over-reason.ts';
 import { readSignIn } from '../sign-in/read-sign-in.ts';
-import type {
-  AskedFor,
-  ModelsDeps,
-  ModelsScope,
-  OfferedModel,
-  Provider,
-  ProviderRow,
-} from '../types.ts';
+import type { AskedFor, ModelsDeps, ModelsScope, Provider, ProviderRow } from '../types.ts';
+
+const rates = {
+  input: z.number(),
+  output: z.number(),
+  cachedInput: z
+    .number()
+    .optional()
+    .describe('The input rate when left out, as for the two below.'),
+  cacheWrite: z.number().optional(),
+  cacheWrite1h: z.number().optional(),
+};
+
+const pricesOutput = z.object({
+  ...rates,
+  longPrompt: z
+    .object({ ...rates, overTokens: z.int() })
+    .optional()
+    .describe('The rates of a whole request once its prompt is longer.'),
+});
 
 const modelOutput = z.object({
   id: z.string(),
   name: z.string(),
   contextWindow: z.int(),
   efforts: z.array(z.string()).describe('The usual one first.'),
-  prices: z
-    .object({ input: z.number(), output: z.number() })
+  prices: pricesOutput
     .nullable()
     .describe('Dollars for each million tokens, or null when nixie knows no price.'),
   canPinUpstream: z.boolean(),
+  pictures: z
+    .object({ count: z.int(), bytes: z.int() })
+    .nullable()
+    .optional()
+    .describe("What it takes of pictures, null when it sees none. Left out, nixie's own limits."),
+  canLoadTools: z.boolean().describe('Whether it can load a tool in mid-conversation.'),
+  isYours: z.boolean().describe('Whether you typed it in.'),
 });
 
 const signInOutput = z.object({
@@ -76,7 +103,6 @@ const roleOutput = z.object({ choice: choiceOutput.nullable(), waiting });
 const taskModelOutput = z.object({
   choice: choiceOutput,
   about: z.string(),
-  asksFirst: z.boolean(),
   waiting,
 });
 
@@ -86,6 +112,13 @@ const readModelsOutput = z.object({
   task: roleOutput.describe("With no choice, tasks run on the conversation's model."),
   small: roleOutput.nullable(),
   taskModels: z.record(z.string(), taskModelOutput),
+  contextWindows: z
+    .object({ conversation: z.int().nullable(), task: z.int().nullable() })
+    .describe('The most tokens that a request of each may hold, or null for all its model can.'),
+  copies: z
+    .object({ isOn: z.boolean(), untilMs: z.int().nullable() })
+    .nullable()
+    .describe('Whether nixie keeps a copy of each request, or null when it can keep none.'),
   issues: z.array(z.string()).describe("Stored choices that nixie can't read, so it ignores them."),
 });
 
@@ -95,6 +128,7 @@ const readModelsInput = z.strictObject({});
 export function buildReadModels<Profile>(
   deps: ModelsDeps<Profile>,
   findBlock: (subjectID: string) => string | null,
+  copies: Pick<RequestCopies, 'startsOn'> | null,
 ): Operation<ModelsScope, z.infer<typeof readModelsInput>, z.infer<typeof readModelsOutput>> {
   return {
     description:
@@ -119,7 +153,7 @@ export function buildReadModels<Profile>(
       };
 
       const readRole = async (role: 'conversation' | 'task' | 'small') => ({
-        choice: toChoiceOutput(choices[role]),
+        choice: choices[role] === null ? null : toRunningChoice(deps, read, choices[role]),
         waiting: await readWait({ role }),
       });
 
@@ -128,24 +162,39 @@ export function buildReadModels<Profile>(
       for (const [name, model] of Object.entries(choices.taskModels)) {
         taskModels.push([
           name,
-          { ...model, choice: { ...model.choice }, waiting: await readWait({ taskModel: name }) },
+          {
+            ...model,
+            choice: toRunningChoice(deps, read, model.choice),
+            waiting: await readWait({ taskModel: name }),
+          },
         ] as const);
       }
 
       return done({
-        providers: await readProviders(tx, deps, findBlock),
+        providers: await readProviders(tx, deps, read, findBlock),
         conversation: await readRole('conversation'),
         task: await readRole('task'),
         small: choices.small === null ? null : await readRole('small'),
         taskModels: Object.fromEntries(taskModels),
+        contextWindows: { ...read.contextWindows },
+        copies: copies === null ? null : toCopiesOutput(read.keepCopies, copies.startsOn, tx.nowMs),
         issues: read.issues.map((issue) => issue.message),
       });
     },
   };
 }
 
-function toChoiceOutput(choice: ModelChoice | null) {
-  return choice === null ? null : { ...choice };
+// The choice with the effort that it runs at, so the page sends back one that models.choose takes.
+function toRunningChoice<Profile>(
+  deps: Pick<ModelsDeps<Profile>, 'providers'>,
+  read: Pick<ReadChoices, 'added'>,
+  choice: ModelChoice,
+): z.infer<typeof choiceOutput> {
+  const provider = deps.providers.find((candidate) => candidate.id === choice.provider);
+  const offered = provider === undefined ? [] : listOffered(provider, read.added);
+  const model = offered.find((candidate) => candidate.id === choice.model);
+
+  return { ...choice, effort: pickEffort(choice, model) };
 }
 
 type ProviderOutput = z.infer<typeof providerOutput>;
@@ -153,6 +202,7 @@ type ProviderOutput = z.infer<typeof providerOutput>;
 async function readProviders<Profile>(
   tx: ReadTx<ModelsScope>,
   deps: ModelsDeps<Profile>,
+  read: Pick<ReadChoices, 'added'>,
   findBlock: (subjectID: string) => string | null,
 ): Promise<ProviderOutput[]> {
   const shown: ProviderOutput[] = [];
@@ -174,7 +224,7 @@ async function readProviders<Profile>(
       lastDay: isConnected ? (connection.row?.last_day ?? null) : null,
       asks: pickAsks(provider),
       pricesFrom: provider.pricesFrom ?? null,
-      models: provider.models.map(toModelOutput),
+      models: listOffered(provider, read.added).map((model) => toModelOutput(provider, model)),
     });
   }
 
@@ -216,8 +266,6 @@ function pickConnect<Profile>(provider: Provider<Profile>): ProviderOutput['conn
     .exhaustive();
 }
 
-const accountPayload = z.object({ account: z.string().optional() });
-
 async function readAccount(
   tx: ReadTx<ModelsScope>,
   row: ProviderRow | null,
@@ -228,7 +276,7 @@ async function readAccount(
 
   const opened = await tx.readPayload(row.account_event_id);
 
-  return opened.kind === 'present' ? (accountPayload.parse(opened.payload).account ?? null) : null;
+  return opened.kind === 'present' ? (parseConnectedPayload(opened.payload).account ?? null) : null;
 }
 
 async function readShownSignIn(
@@ -261,13 +309,25 @@ function pickAsks<Profile>(provider: Provider<Profile>): string | null {
   return provider.connect.kind === 'paste' ? provider.connect.asks : null;
 }
 
-function toModelOutput(model: OfferedModel): z.infer<typeof modelOutput> {
+function toModelOutput(
+  provider: Pick<Provider<never>, 'canPinUpstream'>,
+  model: ShownModel,
+): z.infer<typeof modelOutput> {
   return {
     id: model.id,
     name: model.name,
     contextWindow: model.contextWindow,
     efforts: [...model.efforts],
     prices: model.prices,
-    canPinUpstream: model.canPinUpstream === true,
+    canPinUpstream: provider.canPinUpstream === true,
+    ...(model.pictures === undefined ? {} : { pictures: model.pictures }),
+    canLoadTools: model.canLoadTools !== false,
+    isYours: model.isYours,
   };
+}
+
+function toCopiesOutput(kept: CopiesKept, startsOn: boolean, nowMs: number) {
+  const isOn = isKeepingCopies(kept, startsOn, nowMs);
+
+  return { isOn, untilMs: isOn && isRecord(kept) ? kept.untilMs : null };
 }

@@ -101,11 +101,10 @@ export async function startGarden(options: GardenOptions = {}) {
       wakeLimit: { times: 20, tells: 'bed' },
     });
 
-    const provider = options.provider ?? scripted.provider;
     const guests = options.guests;
 
     const running = createAgentService<unknown>({
-      harness: pickGardenHarness(options, provider),
+      harness: pickGardenHarness(options, options.provider ?? scripted.provider),
       ...(guests === undefined ? {} : { guest: guests.guest }),
       model: {
         readModel: async (_wired, asked) => {
@@ -182,6 +181,7 @@ export async function startGarden(options: GardenOptions = {}) {
 
         return Promise.resolve();
       },
+      ...(options.loop === undefined ? {} : { loop: options.loop }),
       ...(options.silentAfterMs === undefined ? {} : { silentAfterMs: options.silentAfterMs }),
       openSurfaces: () =>
         buildGardenSurface({

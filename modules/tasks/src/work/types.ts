@@ -159,6 +159,10 @@ export interface SettingTools {
 
   // A task gets these with its skills, and never by name.
   readonly skillReads: readonly string[];
+
+  // What helps to start a task. One that may start others gets these with that tool, and no other task
+  // gets them.
+  readonly starterReads: readonly string[];
 }
 
 // Other work that the list of tasks shows, under its own label.

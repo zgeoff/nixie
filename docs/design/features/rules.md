@@ -166,8 +166,8 @@ rules.waiting; // { wakesOn: ['kernel.question'], read }
 'rules.list-standing': ['you', 'conversation', 'host'],
 'rules.propose-mandate': ['you', 'conversation'],
 'rules.end-mandate': ['you', 'host'],
-'rules.grant': [], // only rules' own worker
-'rules.take-back-grant': ['you'],
+'rules.grant': [], // CHANGED: only rules' own worker. Today you and the conversation may call it
+'rules.take-back-grant': ['you'], // NEW
 'rules.suggest': [], // only the feature's own worker
 ```
 
@@ -341,10 +341,10 @@ The card lists the task's places. It adds one rule for what has no destination a
 today, one for the sites among the places, and one for the rest. A list with a site in it holds each
 contact to the list, so an address in the same rule would make every mail ask. An allow with a list
 of places covers only an action that has a destination, or one that contacts nothing but sites on
-the list, such as a read of a page there. At the task's places, the rule covers an effect in
-`neverStanding` too, such as a click, as in v1. That holds for a place given as a pattern or a list,
-such as `*.shop.example` or `@known`. The rule never holds an effect in `alwaysAsk`, so such an
-action still asks.
+the list, such as a read of a page there. This needs a change in how rules match (NEW). At the
+task's places, the rule covers an effect in `neverStanding` too, such as a click, as in v1. That
+holds for a place given as a pattern or a list, such as `*.shop.example` or `@known`. The rule never
+holds an effect in `alwaysAsk`, so such an action still asks.
 
 A change that gives a task more opens a card of its own, which shows each limit, skill and account
 before and after. The change itself applies at once. When the task changes while a card waits, nixie
@@ -360,12 +360,13 @@ exception stays until the task ends, because the allow would then cover the task
 page names the rule:
 
 ```ts
-await you.act('rules.take-back-grant', { grantActionID }); // the action of the approved card
+await you.act('rules.take-back-grant', { grantActionID }); // NEW. The action of the approved card
 // → { takenBack: ['rul_3k9a'], left: ['rul_8d2c'] }
 ```
 
-It goes by the card's action ID, which each stored `rules.task-rule-written` event holds. When a
-task ends, tasks calls `takeBackGrant`, which takes back what every card of that task wrote.
+It uses `takeBackGrant`, which takes a task's rules back when the task ends. That returns nothing
+and goes by the task alone today, so it has to return the rules. The stored event
+`rules.task-rule-written` keeps its name, and it and its table have to hold the card's action ID.
 
 ## What the assistant is told
 

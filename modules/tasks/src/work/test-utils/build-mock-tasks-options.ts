@@ -9,7 +9,7 @@ export function buildMockTasksOptions(
     listTools: () => [],
     toToolName: (operation) => operation,
     listTriggers: () => [],
-    settingTools: { memoryReads: [], memoryWrites: [], skillReads: [] },
+    settingTools: { memoryReads: [], memoryWrites: [], skillReads: [], starterReads: [] },
     listModels: () => Promise.resolve([]),
     renderSystem: () => Promise.resolve(''),
     time: { area: 'time', triggers: ['time.at'] },

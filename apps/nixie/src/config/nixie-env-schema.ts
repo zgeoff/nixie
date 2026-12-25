@@ -7,6 +7,7 @@ import { parseIPRanges } from '../start/parse-ip-ranges.ts';
 import { parseListenAddress } from '../start/parse-listen-address.ts';
 import { parseLocalOrigins } from '../start/parse-local-origins.ts';
 import { parseDuration } from './parse-duration.ts';
+import { parseHomeModels } from './parse-home-models.ts';
 import { parseOrigin } from './parse-origin.ts';
 
 const text = z.string().optional();
@@ -48,6 +49,53 @@ const yesOrNo = buildSetting('must be yes or no', (value) =>
   value === 'yes' || value === 'no' ? value : null,
 );
 
+const share = buildSetting('must be a share above 0 and up to 1, such as 0.8', (value) =>
+  parseDecimal(value, (parsed) => parsed > 0 && parsed <= 1),
+);
+
+const summaryTokens = buildSetting('must be a whole number of tokens from 100 up', (value) =>
+  parseWholeNumber(value, 100, Number.MAX_SAFE_INTEGER),
+);
+
+const tokens = buildSetting('must be a whole number of tokens, or 0', (value) =>
+  parseWholeNumber(value, 0, Number.MAX_SAFE_INTEGER),
+);
+
+const count = buildSetting('must be a whole number above 0', (value) =>
+  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
+const days = buildSetting('must be a number of days, or 0', (value) =>
+  parseDecimal(value, (parsed) => parsed >= 0 && parsed <= Number.MAX_SAFE_INTEGER),
+);
+
+const alwaysOrOff = buildSetting('must be always or off', (value) =>
+  value === 'always' || value === 'off' ? value : null,
+);
+
+const copiesDays = buildSetting('must be 3, 7 or 30', (value) =>
+  value === '3' || value === '7' || value === '30' ? Number(value) : null,
+);
+
+const bytes = buildSetting('must be a whole number of bytes above 0', (value) =>
+  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
+const homeModels = z
+  .string()
+  .transform((value, ctx) => {
+    const parsed = parseHomeModels(value);
+
+    if (parsed.kind === 'invalid') {
+      ctx.issues.push({ code: 'custom', input: value, message: parsed.issue });
+
+      return z.NEVER;
+    }
+
+    return parsed.models;
+  })
+  .optional();
+
 const logLevel = buildSetting('must be debug, info, warn or error', (value) =>
   isOneOf(value, LOG_LEVELS) ? value : null,
 );
@@ -64,11 +112,11 @@ const localOrigins = buildSetting(
   parseLocalOrigins,
 );
 
-const count = buildSetting('must be a whole number from 1 to 1000', (value) =>
+const upToThousand = buildSetting('must be a whole number from 1 to 1000', (value) =>
   parseWholeNumber(value, 1, 1000),
 );
 
-const days = buildSetting('must be a whole number of days from 1 to 36500', (value) =>
+const wholeDays = buildSetting('must be a whole number of days from 1 to 36500', (value) =>
   parseWholeNumber(value, 1, 36_500),
 );
 
@@ -91,8 +139,8 @@ export const nixieEnvSchema = z.object({
   NIXIE_OWNER_ZONE: zone.default('UTC'),
   NIXIE_OWNER_NAME: text,
   NIXIE_WAKE_AFTER: duration,
-  NIXIE_TASKS_RUNNERS: count,
-  NIXIE_TASKS_MESSAGING_HOP_LIMIT: count,
+  NIXIE_TASKS_RUNNERS: upToThousand,
+  NIXIE_TASKS_MESSAGING_HOP_LIMIT: upToThousand,
   NIXIE_LOG_LEVEL: logLevel,
   NIXIE_PORT: port,
   NIXIE_LISTEN: listen,
@@ -103,6 +151,9 @@ export const nixieEnvSchema = z.object({
   NIXIE_FILES_DIR: text,
   NIXIE_BACKUP_DIR: text,
   NIXIE_BACKUP_EVERY: durationOrOff,
+  NIXIE_REQUEST_COPIES: alwaysOrOff,
+  NIXIE_REQUEST_COPIES_DAYS: copiesDays,
+  NIXIE_REQUEST_COPIES_BYTES: bytes,
   NIXIE_REQUEST_COPIES_DIR: text,
   NIXIE_MODEL_API: text,
   NIXIE_MODEL: text,
@@ -113,6 +164,14 @@ export const nixieEnvSchema = z.object({
   NIXIE_MODEL_CONTEXT_WINDOW: contextWindow,
   NIXIE_MODEL_WITHIN: network,
   NIXIE_MODEL_SEES_PICTURES: yesOrNo,
+  NIXIE_HOME_MODELS: homeModels,
+  NIXIE_KEY_WARN_DAYS: days,
+  NIXIE_COMPACTION_THRESHOLD: share,
+  NIXIE_COMPACTION_HEADS_UP: share,
+  NIXIE_COMPACTION_SUMMARY_TOKENS: summaryTokens,
+  NIXIE_COMPACTION_RECENT_TOKENS: tokens,
+  NIXIE_MODEL_CALLS_PER_TURN: count,
+  NIXIE_UNANSWERED_REQUESTS: count,
   NIXIE_IMPD_URL: text,
   NIXIE_IMPD_TOKEN_PATH: text,
   NIXIE_MODEL_IMAGE: text,
@@ -120,17 +179,17 @@ export const nixieEnvSchema = z.object({
   NIXIE_HOST_ADDRESSES: ranges,
   NIXIE_EGRESS_DENY: ranges,
   NIXIE_LOCAL_ORIGINS: localOrigins,
-  NIXIE_PROPOSED_RULES_APPROVALS: count,
-  NIXIE_PROPOSED_RULES_WINDOW_DAYS: days,
-  NIXIE_PROPOSED_RULES_QUIET_DAYS: days,
+  NIXIE_PROPOSED_RULES_APPROVALS: upToThousand,
+  NIXIE_PROPOSED_RULES_WINDOW_DAYS: wholeDays,
+  NIXIE_PROPOSED_RULES_QUIET_DAYS: wholeDays,
   NIXIE_MANDATES_MAX_HOURS: hours,
   NIXIE_APPROVALS_DEFER_DEFAULT_MINUTES: laterMinutes,
   NIXIE_APPROVALS_DEFER_EVENING_AT: clockTime,
   NIXIE_APPROVALS_DEFER_MORNING_AT: clockTime,
-  NIXIE_APPROVALS_LAPSE_DAYS_ACTION: days,
-  NIXIE_APPROVALS_LAPSE_DAYS_SKILL: days,
-  NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE: days,
-  NIXIE_APPROVALS_LAPSE_DAYS_PROMPT: days,
+  NIXIE_APPROVALS_LAPSE_DAYS_ACTION: wholeDays,
+  NIXIE_APPROVALS_LAPSE_DAYS_SKILL: wholeDays,
+  NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE: wholeDays,
+  NIXIE_APPROVALS_LAPSE_DAYS_PROMPT: wholeDays,
   NIXIE_REMINDERS_MIN_GAP_MINUTES: minutes,
 });
 
@@ -158,4 +217,11 @@ function parseWholeNumber(value: string, min: number, max: number): number | nul
   const parsed = Number(value);
 
   return Number.isSafeInteger(parsed) && parsed >= min && parsed <= max ? parsed : null;
+}
+
+// Digits with at most one point, because Number() reads hex and exponents too.
+function parseDecimal(value: string, isInRange: (parsed: number) => boolean): number | null {
+  const parsed = /^\d+(?:\.\d+)?$/u.test(value) ? Number(value) : Number.NaN;
+
+  return isInRange(parsed) ? parsed : null;
 }

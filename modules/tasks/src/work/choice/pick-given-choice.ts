@@ -1,3 +1,4 @@
+import { CREATE_TASK_OPERATION } from '../constants.ts';
 import type { TaskDefinition } from '../state/stored-definition.ts';
 import type { SettingTools } from '../types.ts';
 import { pickActionNames } from './pick-action-names.ts';
@@ -11,8 +12,9 @@ export interface GivenChoice {
   readonly without: readonly string[];
 }
 
-// The names a task was given, with the tools that its memory and its skills bring, and without those of
-// the memory or the skills that it lacks. An empty list is a choice of none, so memory adds nothing to it.
+// The names a task was given, with the tools that its memory, its skills and the right to start a task
+// bring, and without those of what it lacks. An empty list is a choice of none, so memory adds nothing to
+// it.
 export function pickGivenChoice(
   definition: Pick<TaskDefinition, 'actions' | 'context' | 'skills'>,
   tools: SettingTools,
@@ -20,6 +22,7 @@ export function pickGivenChoice(
   const names = pickActionNames(definition);
   const hasMemory = definition.context.memory;
   const hasSkills = definition.skills.length > 0;
+  const startsTasks = names?.includes(CREATE_TASK_OPERATION) === true;
 
   return {
     names:
@@ -30,11 +33,13 @@ export function pickGivenChoice(
               ...names,
               ...(hasMemory && names.length > 0 ? tools.memoryReads : []),
               ...(hasSkills ? tools.skillReads : []),
+              ...(startsTasks ? tools.starterReads : []),
             ]),
           ],
     without: [
       ...(hasMemory ? [] : [...tools.memoryReads, ...tools.memoryWrites]),
       ...(hasSkills ? [] : tools.skillReads),
+      ...(startsTasks ? [] : tools.starterReads),
     ],
   };
 }

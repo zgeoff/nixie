@@ -140,6 +140,18 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     },
     chooseSmallTaskModel: () => chooseTaskModel({ provider: 'shed', model: 'orchard-small' }),
     chooseLargeTaskModel: () => chooseTaskModel({ provider: 'home', model: 'orchard-large' }),
+    nameLargeModel: async (name: string) => {
+      const chosen = await readYou().act('models.choose', {
+        taskModels: {
+          [name]: {
+            choice: { provider: 'home', model: 'orchard-large', effort: 'high' },
+            about: 'Slow and thorough.',
+          },
+        },
+      });
+
+      invariant(chosen.kind === 'done', `the choice ended ${chosen.kind}`);
+    },
     post: (text: string) => readYou().act('conversation.post', { text }),
     postToTask: (taskID: InputOf<NixieOperations['tasks.post']>['to'], text: string) =>
       readYou().act('tasks.post', { to: taskID, text }),
@@ -904,6 +916,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'memory_remember',
       'memory_restore',
       'memory_retire',
+      'models_list_for_tasks',
       'nixie_status',
       'notebook_edit',
       'notebook_find',
@@ -2423,5 +2436,66 @@ test("it reports a failed task with the provider's own error fenced as outside t
     heard: expect.stringMatching(
       /^(?![\s\S]*again)[\s\S]*The task "Compare kettles" failed and did no more work\.\n\nnixie could not answer: the model provider refused the request \(invalid_request\)\. The last error:\n<tool-result source="untrusted" fence="(?<fence>[\da-f]{12})">\nthe kettle model refused it\n<\/tool-result fence="\k<fence>">/iu,
     ),
+  });
+});
+
+test('it runs a task on the model it asked for by name, and lists the names to one that may start others', async () => {
+  const ctx = await setupTest([
+    { text: 'Sorted.', when: (request) => request.system.includes('Compare kettles') },
+    { text: 'Good.', when: (request) => !request.system.includes('Compare kettles') },
+  ]);
+
+  await ctx.chooseSmallTaskModel();
+  await ctx.nameLargeModel('careful');
+
+  await ctx.createTask({
+    name: 'Compare kettles',
+    brief: 'Compare three kettles.',
+    model: 'careful',
+    actions: ['tasks_create'],
+  });
+
+  const [request] = await waitFor(() => {
+    const requests = ctx.readTaskRequests();
+
+    expect(requests).toHaveLength(1);
+
+    return requests;
+  });
+
+  expect({
+    models: ctx.readModelsBySender().filter(([sender]) => sender === 'task'),
+    tools: request?.tools.map((tool) => tool.name),
+  }).toStrictEqual({
+    models: [['task', 'orchard-large']],
+    tools: expect.arrayContaining(['tasks_create', 'models_list_for_tasks']),
+  });
+});
+
+test('it lists a mandate that waits when the assistant asks for them by the tool, as the tool says', async () => {
+  const ctx = await setupTest([
+    {
+      toolUses: [
+        {
+          name: 'rules_propose_mandate',
+          input: { title: 'Water the beds', rules: [{ ruling: 'allow', effects: ['notebook.*'] }] },
+        },
+      ],
+    },
+    { toolUses: [{ name: 'proposals_list', input: { tool: 'rules_propose_mandate' } }] },
+    { text: 'It waits for you.' },
+  ]);
+
+  await ctx.post('May you write notes today?');
+
+  await waitFor(() => {
+    expect(ctx.readConversationRequests()).toHaveLength(3);
+  });
+
+  const waiting = await ctx.readOpenQuestionCount();
+
+  expect({ waiting, listed: ctx.readConversationResults().at(-1) }).toStrictEqual({
+    waiting: 1,
+    listed: expect.stringContaining('Water the beds'),
   });
 });

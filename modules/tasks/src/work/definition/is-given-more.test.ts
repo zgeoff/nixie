@@ -11,7 +11,12 @@ function setupTest() {
       broughtBy: null,
       canRun: true,
     })),
-    settingTools: { memoryReads: ['diary.find'], memoryWrites: [], skillReads: [] },
+    settingTools: {
+      memoryReads: ['diary.find'],
+      memoryWrites: [],
+      skillReads: [],
+      starterReads: [],
+    },
     collectWiderPlaces: (asked: readonly string[], had: readonly string[]) =>
       asked.filter((place) => !had.includes(place)),
   };

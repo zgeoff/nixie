@@ -4942,7 +4942,7 @@ test('it lets a one-off that asked go on, and starts it anew only once it has re
   });
 });
 
-test('it words the times of a task with its start date only when it skips days', async () => {
+test("it shows the trigger's description for times whose words would leave out a start date", async () => {
   const ctx = await startTaskHost();
 
   const repeat = { frequency: 'daily', at: ['09:00'], starts: '2027-04-05' };
@@ -4967,7 +4967,7 @@ test('it words the times of a task with its start date only when it skips days',
   const shown = [await ctx.readTask(plain), await ctx.readTask(skipping)];
 
   expect(shown.map((task) => task.startsWhen)).toStrictEqual([
-    'every day at 09:00 (UTC)',
+    'time.repeats comes',
     'every 2 days at 09:00 from Mon 5 Apr 2027 (UTC)',
   ]);
 });

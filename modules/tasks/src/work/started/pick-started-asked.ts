@@ -119,15 +119,17 @@ function collectWiderAccounts(
 }
 
 // The starter's tools and triggers that are there now, less those that a list has to name and those that
-// go with a setting which the new task lacks.
+// go with a setting or a tool which the new task lacks.
 function pickInherited(
   facts: SettingFacts,
   holds: Holdings,
   context: TaskContext,
 ): readonly string[] {
-  const choice = pickGivenChoice({ ...holds, context, skills: [] }, facts.settingTools);
+  const settingTools = facts.settingTools;
+  const choice = pickGivenChoice({ ...holds, context, skills: [] }, settingTools);
 
   return [...facts.tools.map((tool) => tool.operation), ...facts.triggers].filter(
-    (name) => isGiven(choice, name) && !isNamedOnly(name),
+    (name) =>
+      isGiven(choice, name) && !isNamedOnly(name) && !settingTools.starterReads.includes(name),
   );
 }

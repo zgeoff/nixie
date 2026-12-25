@@ -17,6 +17,7 @@ function setupTest() {
       memoryReads: ['diary.find'],
       memoryWrites: ['diary.keep'],
       skillReads: ['manual.open'],
+      starterReads: [],
     },
     models: [{ name: 'heron', about: 'Quick.' }],
     accounts: [{ type: 'mail.account', id: 'account-1', name: 'harbour', connectedAtMs: 0 }],

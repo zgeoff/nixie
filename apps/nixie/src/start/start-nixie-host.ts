@@ -21,7 +21,10 @@ export function startNixieHost(
   config: NixieStartConfig,
   deps: NixieStartDeps,
 ): Promise<OpenedHost> {
-  return startWiredHost(config, deps, { openNetwork: openPublicNetwork, buildNixie });
+  return startWiredHost(config, deps, {
+    openNetwork: deps.openNetwork ?? openPublicNetwork,
+    buildNixie,
+  });
 }
 
 // The same start, on the network and the plan that the caller's functions make.
