@@ -7,7 +7,7 @@ import { buildToolStep } from '../loop/test-utils/build-tool-step.ts';
 import { createSurfaceHost } from '../loop/test-utils/create-surface-host.ts';
 import type { InstructionGate, ToolStep, ToolSurface, ToolUse } from '../types.ts';
 import { openSurfaces } from './open-surfaces.ts';
-import type { AgentSurface } from './types.ts';
+import type { AgentSurface, ToolListOptions } from './types.ts';
 
 async function setupTest() {
   const kit = defineFeature()({ name: 'garden', subjects: {}, migrations: [] });
@@ -58,12 +58,16 @@ async function setupTest() {
     }),
     spade: buildMenuSurface({ operation: 'garden.spade', toolName: 'garden_spade', input: {} }),
     fork: buildMenuSurface({ operation: 'garden.fork', toolName: 'garden_fork', input: {} }),
-    open: (surfaces: readonly AgentSurface[], gate?: InstructionGate) =>
+    open: (
+      surfaces: readonly AgentSurface[],
+      gate?: InstructionGate,
+      listOptions?: ToolListOptions,
+    ) =>
       openSurfaces(
-        createSurfaceHost({ host: testHost.host, findOperation: capability.findListing }),
-        { ownerName: 'Robin', ...(gate === undefined ? {} : { gate }) },
+        createSurfaceHost({ host: testHost.host, findListing: capability.findListing }),
+        { ownerName: 'Robin', startsLoaded: 'all', ...(gate === undefined ? {} : { gate }) },
         surfaces,
-      ).forStep(step),
+      ).forStep(step, listOptions),
   };
 }
 
@@ -97,6 +101,41 @@ test('it gives a name that two surfaces use to the first of them', async () => {
   await tools.use(ctx.buildUse('menu_pick'));
 
   expect({ count: listed.loaded.length, dug: ctx.dug }).toStrictEqual({ count: 1, dug: ['spade'] });
+});
+
+test('it puts what a tool can call in its description for a runner whose tools stay fixed', async () => {
+  const ctx = await setupTest();
+
+  const run = {
+    name: 'shed_run',
+    description: 'Runs a program.',
+    inputSchema: {},
+    catalog: { text: 'It can call garden.spade.', names: ['garden.spade'] },
+  };
+
+  const refuseUse = () => Promise.reject(new Error(`nothing calls ${run.name}`));
+
+  const program: AgentSurface = {
+    operations: [],
+    open: () => ({
+      forStep: () => ({
+        has: () => true,
+        readTools: () => Promise.resolve({ loaded: [run], carried: [], groups: [] }),
+        use: refuseUse,
+        findOperationName: () => null,
+      }),
+    }),
+  };
+
+  const listed = await ctx.readTools(ctx.open([program], undefined, { list: 'fixed' }));
+
+  expect(listed.loaded).toStrictEqual([
+    {
+      name: 'shed_run',
+      description: 'Runs a program.\n\nIt can call garden.spade.',
+      inputSchema: {},
+    },
+  ]);
 });
 
 test('it says that a model with no surface has no such tool', async () => {

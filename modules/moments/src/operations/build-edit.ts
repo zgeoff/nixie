@@ -1,4 +1,4 @@
-import type { ThreadCall } from '@heynixie/agent';
+import type { ThreadToolUse } from '@heynixie/agent';
 import { done, invalid, refuse } from '@heynixie/kernel';
 import type { ActionOrigin, ReadTx } from '@heynixie/kernel';
 import { findAskingThread } from '@heynixie/threads';
@@ -92,7 +92,7 @@ type PlannedEdit =
       readonly body: MomentBody;
 
       // The tool uses that the moved stretch holds.
-      readonly calls: readonly ThreadCall[];
+      readonly calls: readonly ThreadToolUse[];
     }
   | Refused;
 

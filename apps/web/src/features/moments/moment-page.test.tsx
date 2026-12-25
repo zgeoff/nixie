@@ -7,9 +7,9 @@ import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts'
 import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
+import { buildMomentsModule } from './build-moments-module.tsx';
 import { formatDay } from './format-day.ts';
 import { MomentPage } from './moment-page.tsx';
-import { momentsModule } from './moments-module.tsx';
 import { buildMockMomentRead } from './test-utils/build-mock-moment-read.ts';
 
 function setupTest() {
@@ -33,15 +33,24 @@ function setupTest() {
     },
   });
 
-  const memory: WebModule = { name: 'memory', needs: ['memory.recall'] };
+  const linked = { module: 'memory', type: 'memory.item', to: '/memory' };
+  const moments = buildMomentsModule({ memory: linked });
+  const memory: WebModule<'memory'> = { name: 'memory' };
+
+  // stands for the module that says what the backups keep
+  const backups: WebModule<'backups'> = {
+    name: 'backups',
+    AfterForget: () => <p>Key backups: pending.</p>,
+  };
 
   return {
     stub,
+    moments,
     user: userEvent.setup(),
-    open: (modules: readonly WebModule[] = [momentsModule, memory]) =>
+    open: (modules: readonly WebModule<string>[] = [moments, memory, backups]) =>
       renderWithRouter(
         <LiveProvider onRefused={() => {}}>
-          <MomentPage momentID="moment-1" />
+          <MomentPage memory={linked} momentID="moment-1" />
         </LiveProvider>,
         {
           modules,
@@ -453,33 +462,18 @@ test('it removes a reflection', async () => {
 test('it links a memory that you pick from a search, and leaves out one already linked', async () => {
   const ctx = setupTest();
 
-  const item = {
-    itemID: 'item-1',
-    shortID: 'mem_1',
-    version: 1,
-    state: 'active',
-    subject: 'owner',
-    provenance: 'owner',
-    text: 'Waters the ferns first',
-    gist: 'fern watering',
-    topic: 'garden',
-    triggers: [],
-    isPinned: false,
-    untilMs: null,
-    createdAtMs: 1,
-    editedAtMs: 1,
-    sources: [],
+  const linked = {
+    subject: { type: 'memory.item', id: 'item-1' },
+    words: 'Waters the ferns first',
   } as const;
 
-  ctx.stub.updateValue(
-    'moments.read',
-    buildMockMomentRead({ items: [{ type: 'memory.item', id: 'item-1' }] }),
-  );
+  ctx.stub.updateValue('moments.read', buildMockMomentRead({ items: [linked] }));
 
-  ctx.stub.updateValue('memory.recall', {
-    kind: 'recalled',
-    items: [item, { ...item, itemID: 'item-2', shortID: 'mem_2', text: 'The roses need shade' }],
-    missing: [],
+  ctx.stub.updateValue('moments.find-items', {
+    items: [
+      linked,
+      { subject: { type: 'memory.item', id: 'item-2' }, words: 'The roses need shade' },
+    ],
   });
 
   const rendered = ctx.open();
@@ -502,7 +496,8 @@ test('it links a memory that you pick from a search, and leaves out one already 
   await ctx.user.click(within(found).getByRole('button', { name: 'Link this memory' }));
   await rendered.findByRole('button', { name: 'Link a memory' });
 
-  expect(names).toStrictEqual(['mem_2']);
+  expect(names).toStrictEqual(['The roses need shade']);
+  expect(ctx.listInputs('moments.find-items')).toStrictEqual([{ query: 'garden' }]);
 
   expect(ctx.listInputs('moments.link')).toStrictEqual([
     { momentID: 'moment-1', itemID: { type: 'memory.item', id: 'item-2' } },
@@ -514,38 +509,20 @@ test('it shows a linked memory with its words and a link to it, and removes the 
 
   ctx.stub.updateValue(
     'moments.read',
-    buildMockMomentRead({ items: [{ type: 'memory.item', id: 'item-1' }] }),
+    buildMockMomentRead({
+      items: [
+        { subject: { type: 'memory.item', id: 'item-1' }, words: 'Waters the ferns first' },
+        { subject: { type: 'memory.item', id: 'item-2' }, words: null },
+      ],
+    }),
   );
-
-  ctx.stub.updateValue('memory.recall', {
-    kind: 'recalled',
-    items: [
-      {
-        itemID: 'item-1',
-        shortID: 'mem_1',
-        version: 1,
-        state: 'active',
-        subject: 'owner',
-        provenance: 'owner',
-        text: 'Waters the ferns first',
-        gist: 'fern watering',
-        topic: 'garden',
-        triggers: [],
-        isPinned: false,
-        untilMs: null,
-        createdAtMs: 1,
-        editedAtMs: 1,
-        sources: [],
-      },
-    ],
-    missing: [],
-  });
 
   const rendered = ctx.open();
 
-  const linked = await rendered.findByRole('listitem', { name: 'mem_1' });
+  const linked = await rendered.findByRole('listitem', { name: 'item-1' });
 
-  const href = within(linked).getByRole('link', { name: 'mem_1' }).getAttribute('href');
+  const damaged = rendered.getByRole('listitem', { name: 'item-2' }).textContent;
+  const href = within(linked).getByRole('link', { name: 'item-1' }).getAttribute('href');
 
   ctx.stub.updateValue('moments.read', buildMockMomentRead());
 
@@ -553,6 +530,7 @@ test('it shows a linked memory with its words and a link to it, and removes the 
   await rendered.findByText('No memory links to this moment.');
 
   expect(linked).toHaveTextContent('Waters the ferns first');
+  expect(damaged).toContain('nixie cannot read this memory.');
   expect(href).toBe('/memory?item=item-1');
 
   expect(ctx.listInputs('moments.unlink')).toStrictEqual([
@@ -562,12 +540,11 @@ test('it shows a linked memory with its words and a link to it, and removes the 
 
 test('it leaves the linked memories out of a page whose session has no memory', async () => {
   const ctx = setupTest();
-  const rendered = ctx.open([momentsModule]);
+  const rendered = ctx.open([ctx.moments]);
 
   await rendered.findByRole('heading', { name: 'How the garden gets watered' });
 
   expect(rendered.queryByRole('region', { name: 'Linked memories' })).toBeNull();
-  expect(ctx.listInputs('memory.recall')).toStrictEqual([]);
 });
 
 test('it moves the edges to the messages that you mark', async () => {
@@ -796,6 +773,8 @@ test('it shows what a forget of the moment takes, forgets the version it showed,
     'The moment is forgotten.',
   );
 
+  expect(rendered.getByText('Key backups: pending.')).toBeInTheDocument();
+
   expect(rendered.getByRole('link', { name: 'Back to the moments' })).toHaveAttribute(
     'href',
     '/moments',
@@ -868,23 +847,4 @@ test('it still offers to forget a moment that nixie cannot read', async () => {
   await expect(
     rendered.findByRole('button', { name: 'Forget this moment' }),
   ).resolves.toBeInTheDocument();
-});
-
-test('it reads the memories of a moment with more links than memory looks up at once', async () => {
-  const ctx = setupTest();
-  const ids = Array.from({ length: 130 }, (_, index) => `item-${String(index)}`);
-
-  ctx.stub.updateValue(
-    'moments.read',
-    buildMockMomentRead({ items: ids.map((id) => ({ type: 'memory.item', id })) }),
-  );
-
-  ctx.open();
-
-  await waitFor(() => {
-    expect(ctx.listInputs('memory.recall')).toMatchObject([
-      { itemIDs: ids.slice(0, 100) },
-      { itemIDs: ids.slice(100) },
-    ]);
-  });
 });

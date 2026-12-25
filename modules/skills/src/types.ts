@@ -1,4 +1,6 @@
-import type { SubjectRef } from '@heynixie/kernel';
+import type { ActionOrigin, Actor, SubjectRef, WiredRead, WiredReadPort } from '@heynixie/kernel';
+import type { HeldSkills } from './state/create-held-skills.ts';
+import type { SkillVersions } from './state/create-skill-versions.ts';
 
 // One skill, checked: its instructions, its files and the content hash that names its version.
 export interface Skill {
@@ -16,9 +18,15 @@ export interface Skill {
   readonly coveredTools: readonly string[];
 }
 
-// The owner's skills, and the skills the assistant writes. An active skill of the assistant's
-// layer stands in for the owner's skill of the same name, so retiring it brings the owner's back.
-export type SkillLayer = 'owner' | 'assistant';
+export interface SkillFile {
+  // inside the skill's folder
+  readonly path: string;
+  readonly text: string;
+}
+
+// The user's skills, and the skills the assistant writes. An active skill of the assistant's layer
+// stands in for the user's of the same name, so retiring it brings the user's back.
+export type SkillLayer = 'yours' | 'assistant';
 
 // A skill as the gate, the catalog and the list see it: its instructions and the paths of its
 // other files, never their text.
@@ -37,6 +45,109 @@ export interface ListedSkill {
 
   // every file but SKILL.md, sorted
   readonly files: readonly string[];
+
+  // false once the user switched the name off for the conversation
+  readonly isOn: boolean;
+
+  // Whether the user changed the words of it on a card. The assistant can't retire such a skill, until
+  // it writes the skill anew under the retired name.
+  readonly isUserWorded: boolean;
+
+  // whether the user made its last retirement, which the assistant can't reverse
+  readonly isRetiredByYou: boolean;
+}
+
+// A skill that a feature brings, such as screens:widgets. It comes from code at each start, so it has no
+// item, and nobody can change it or forget it.
+export interface IncludedSkill extends Pick<
+  ListedSkill,
+  'name' | 'description' | 'version' | 'coveredTools' | 'body' | 'files' | 'isOn'
+> {
+  readonly item: null;
+  readonly layer: 'included';
+  readonly state: 'active';
+
+  // the text of every file, SKILL.md too, by its path
+  readonly texts: ReadonlyMap<string, string>;
+}
+
+// A skill of any layer.
+export type AnySkill = ListedSkill | IncludedSkill;
+
+// What a feature brings: the text of each file by its path, SKILL.md too. The name has the feature's in
+// front, such as screens:widgets, and the header of SKILL.md holds the part behind the colon.
+export interface SkillToInclude {
+  readonly name: string;
+  readonly files: Readonly<Record<string, string>>;
+}
+
+// One change of a skill, as its history and the notices read it.
+export interface SkillChange {
+  readonly changeID: string;
+  readonly seq: number;
+  readonly atMs: number;
+  readonly actorID: string;
+  readonly kind: 'write' | 'edit' | 'retire' | 'restore';
+
+  // the version it wrote or kept: its number and its content hash
+  readonly number: number;
+  readonly version: string;
+
+  // the action that made it, or null for a change that an import carried over
+  readonly actionID: string | null;
+
+  // whether the user approved it on a card
+  readonly isAsked: boolean;
+
+  // whether no skill had the name before it
+  readonly isNew: boolean;
+}
+
+export interface SkillWithChanges {
+  readonly skill: ListedSkill;
+
+  // oldest first
+  readonly changes: readonly SkillChange[];
+}
+
+// Which skills a thread has: every skill that is in force and on, the names of a list of its own, or
+// none.
+export type ThreadSkills = 'all' | readonly string[] | null;
+
+// Who asks for a skill operation, with the skills of the thread that it works for. The user has every
+// skill.
+export interface SkillAsker {
+  readonly isYou: boolean;
+  readonly listed: ThreadSkills;
+}
+
+export interface SkillsParts {
+  readonly versions: SkillVersions;
+  readonly held: HeldSkills;
+  readonly isOwner: SkillsOptions['isOwner'];
+  readonly readAsker: (tx: AskingTx) => Promise<SkillAsker>;
+}
+
+export interface AskingTx {
+  readonly wired: WiredRead;
+  readonly action: Pick<ActionOrigin, 'actor' | 'cause'>;
+}
+
+// What a caller that names skills gets back, such as a new task: the names nobody can give, beside
+// those that the caller could have given.
+export type NamedSkills =
+  | { readonly kind: 'found' }
+  | {
+      readonly kind: 'unknown';
+      readonly unknown: readonly string[];
+      readonly skills: readonly string[];
+    };
+
+// Every file of one skill, SKILL.md too, for a program that reads them.
+export interface SkillFolderRead {
+  // null for a skill that a feature brings
+  readonly subject: SubjectRef | null;
+  readonly files: ReadonlyMap<string, string>;
 }
 
 // retired false asks to restore the skill
@@ -46,16 +157,18 @@ export interface RetirementRequest {
 }
 
 export interface SkillsOptions {
-  // The assistant's actor ID. A change the assistant asks for lands in the assistant's layer, and
-  // every other actor's in the owner's.
-  readonly assistantActorID: string;
+  // Whether the actor is the user. What anyone else writes is the assistant's.
+  readonly isOwner: (actor: Pick<Actor, 'id'>) => boolean;
 
   // Fences a skill the gate shows, as the tool surface fences text from outside nixie, with the
   // surface's tag and a fresh fence each call.
   readonly renderOutsideText: (text: string) => string;
 
-  // Only this thread's model gets the skills.
-  readonly conversationThreadID: string;
+  // Which skills a thread has.
+  readonly readListed: WiredReadPort<[threadID: string], ThreadSkills>;
+
+  // The skills that features bring. Left out, none does.
+  readonly included?: readonly SkillToInclude[];
 }
 
 // What the model loop asks the catalog, and the blocks it gives back.
@@ -67,6 +180,11 @@ export interface CatalogQuery {
 
   // the shown items of every block the model's next request still carries
   readonly givenItems: readonly string[];
+}
+
+// The query once the skills of its thread are read.
+export interface ListedCatalogQuery extends Omit<CatalogQuery, 'threadID'> {
+  readonly listed: ThreadSkills;
 }
 
 export interface CatalogBlock {
@@ -89,6 +207,14 @@ export interface GateQuery {
   // the shown items of every result the model's next request still carries
   readonly seenItems: readonly string[];
 }
+
+// The query once the skills of its thread are read.
+export interface ListedGateQuery extends Omit<GateQuery, 'threadID'> {
+  readonly listed: ThreadSkills;
+}
+
+// Reads a thread's skills through the host, for a caller that holds no read of its own.
+export type HostRead = (work: (wired: WiredRead) => Promise<ThreadSkills>) => Promise<ThreadSkills>;
 
 export type GateDecision =
   | { readonly kind: 'run' }

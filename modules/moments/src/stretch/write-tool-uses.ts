@@ -1,4 +1,4 @@
-import type { ThreadCall } from '@heynixie/agent';
+import type { ThreadToolUse } from '@heynixie/agent';
 import type { SubjectRef, WriteTx } from '@heynixie/kernel';
 import { ACTION_TYPE, TOOL_USE_KEPT_KIND, TOOL_USE_TYPE } from '../constants.ts';
 import type { MomentScope } from '../types.ts';
@@ -9,7 +9,7 @@ import type { MomentScope } from '../types.ts';
 export async function writeToolUses(
   tx: WriteTx<MomentScope>,
   moment: SubjectRef,
-  calls: readonly ThreadCall[],
+  calls: readonly ThreadToolUse[],
 ): Promise<void> {
   const kept = await tx.db
     .selectFrom('moments_tool_uses')
@@ -36,11 +36,9 @@ export async function writeToolUses(
         call.outcome === null
           ? { input: null, result: null }
           : { input: call.input, result: call.result },
-      references: [
-        { role: 'copies', target: moment },
-        ...(call.actionID === null
-          ? []
-          : [{ role: 'copies', target: { type: ACTION_TYPE, id: call.actionID } } as const]),
+      copies: [
+        moment,
+        ...(call.actionID === null ? [] : [{ type: ACTION_TYPE, id: call.actionID }]),
       ],
     });
   }

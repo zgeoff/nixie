@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { MomentNoteForm } from './moment-note-form.tsx';
@@ -100,7 +100,7 @@ function NoteWriter(props: NoteWriterProps): ReactNode {
   const read = useQuery(buildOperationQuery(nixie, 'moments.read', { momentID: props.momentID }));
 
   if (read.isError) {
-    return <p role="alert">The moment did not load. {describeCallError(read.error)}</p>;
+    return <p role="alert">The moment did not load. {describeRequestError(read.error)}</p>;
   }
 
   // a form that opened before the moment loads would start from no note, and replace one it has

@@ -54,7 +54,7 @@ export const DEVICES_STORY: StoryPart = {
     await nixie.actOn(laptop.sessionID, 'devices.sign-out', {});
     await nixie.act('devices.revoke', { sessionID: phone.sessionID });
 
-    await nixie.act('devices.rename', {
+    await nixie.actAs('host', 'devices.rename', {
       sessionID: tablet.sessionID,
       deviceName: 'Cold frame tablet',
     });
@@ -151,13 +151,13 @@ async function writeLocks(
   const lockNumber = lockView.parse(read).lockNumber;
 
   const evidence = await answerStoryTap(nixie, sessionID, passkey, { kind: 'unlock', lockNumber });
-  const opened = await nixie.signedIn().unlock({ sessionID, lockNumber, evidence });
+  const opened = await nixie.devices().unlock({ sessionID, lockNumber, evidence });
 
   invariant(opened.kind === 'open', () => `the lock stayed shut: ${JSON.stringify(opened)}`);
 
   nixie.advance(HOUR_MS / 12);
 
-  const touched = await nixie.signedIn().recordInput(sessionID, opened.lock.lockNumber);
+  const touched = await nixie.devices().recordInput(sessionID, opened.lock.lockNumber);
 
   invariant(touched !== null, 'the input named the current lock');
 }

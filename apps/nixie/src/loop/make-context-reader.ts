@@ -2,6 +2,7 @@ import type { AgentOptions, ContextSource } from '@heynixie/agent';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import type { WiredRead } from '@heynixie/kernel';
 import { makeMemoryContext } from '@heynixie/memory';
+import { makeModelsContext } from '@heynixie/models';
 import type { TaskContext } from '@heynixie/tasks';
 import { NIXIE_VERSION } from '../nixie-version.ts';
 import { TASKS_FEATURE } from '../start/constants.ts';
@@ -9,7 +10,7 @@ import { makeStatusContext } from './make-status-context.ts';
 import type { StatusContextOptions } from './make-status-context.ts';
 
 export interface ContextReaderNeeds extends Omit<StatusContextOptions, 'version'> {
-  readonly skillCatalog: ContextSource;
+  readonly readSkills: ContextSource;
 
   // How many moments the week has, for the conversation.
   readonly readWeekLine: (wired: WiredRead) => Promise<string>;
@@ -18,8 +19,7 @@ export interface ContextReaderNeeds extends Omit<StatusContextOptions, 'version'
   readonly readTaskContext: (wired: WiredRead, threadID: string) => Promise<TaskContext>;
 }
 
-// Reads the context sources of a thread: its status lines, then the skills for the conversation, then
-// memory, then the week's count of moments. A task reads memory only when it was given it, and no count.
+// Reads the context sources of a thread: its status lines, then the skills it has, then memory, then the week's count of moments. A task reads memory only when it was given it, and no count.
 export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never>['readContext'] {
   const status = { nowMs: needs.nowMs, ownerName: needs.ownerName };
 
@@ -30,13 +30,16 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
     ownerName: needs.ownerName,
   });
 
+  const warnOfKey = makeModelsContext({ ownerName: needs.ownerName });
+
   return async (wired, feature, threadID) => {
     if (feature !== TASKS_FEATURE) {
       const weekLine = await needs.readWeekLine(wired);
 
       return [
         makeStatusContext({ ...status, version: NIXIE_VERSION }),
-        needs.skillCatalog,
+        warnOfKey,
+        needs.readSkills,
         remember,
         makeWeekSource(weekLine),
       ];
@@ -46,7 +49,7 @@ export function makeContextReader(needs: ContextReaderNeeds): AgentOptions<never
 
     const opening = makeStatusContext({ ...status, version: null });
 
-    return context.memory ? [opening, remember] : [opening];
+    return context.memory ? [opening, needs.readSkills, remember] : [opening, needs.readSkills];
   };
 }
 

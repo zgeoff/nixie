@@ -95,7 +95,7 @@ export function buildLink(parts: MomentParts, change: keyof typeof CHANGES) {
         kind: facts.kind,
         subject: { type: MOMENT_TYPE, id: named.momentID },
         clear: { itemType: named.itemID.type, itemID: named.itemID.id },
-        references: [{ role: 'copies', target: named.itemID }],
+        copies: [named.itemID],
       });
 
       await tx.withdrawQuestions({ type: MOMENT_TYPE, id: named.momentID });

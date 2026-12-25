@@ -4,21 +4,11 @@ import { collectToolResults } from './collect-tool-results.ts';
 import type { controlRoutes } from './control-routes.ts';
 import type { ScriptedBody, ScriptedReply } from './types.ts';
 
-type MomentScript = Pick<
-  z.output<typeof controlRoutes.addReply.input>,
-  'keepMoment' | 'reflectMoment'
->;
-
-export function buildMomentReplies(script: MomentScript): ScriptedReply[] {
-  return [
-    ...(script.keepMoment === undefined ? [] : buildKeep(script.keepMoment)),
-    ...(script.reflectMoment === undefined ? [] : buildReflection(script.reflectMoment)),
-  ];
-}
+type KeepScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['keepMoment']>;
 
 // The model reads the newest messages from the conversation's log, then keeps all from the oldest of
 // them to the newest, with the tool uses between.
-function buildKeep(script: NonNullable<MomentScript['keepMoment']>): ScriptedReply[] {
+export function buildMomentReplies(script: KeepScript): ScriptedReply[] {
   return [
     {
       toolUse: {
@@ -55,37 +45,4 @@ function getMessageIDs(body: ScriptedBody): string[] {
   invariant(read !== undefined, 'the result of the log read holds no message');
 
   return read.entries.map((entry) => entry.messageID);
-}
-
-// A reflection names the version that the model read, so the model reads the moment first.
-function buildReflection(script: NonNullable<MomentScript['reflectMoment']>): ScriptedReply[] {
-  const momentID = script.moment;
-
-  return [
-    { toolUse: { name: 'moments_read', input: { momentID } } },
-    {
-      toolUse: {
-        name: 'moments_reflect',
-        input: (body: ScriptedBody) => ({
-          momentID,
-          version: getReadVersion(body, momentID),
-          text: script.text,
-        }),
-      },
-    },
-  ];
-}
-
-const readSchema = z.looseObject({ version: z.int() });
-
-function getReadVersion(body: ScriptedBody, momentID: string): number {
-  const read = collectToolResults(body, 'moments_read').findLast(
-    (result) => result.input['momentID'] === momentID,
-  );
-
-  const found = readSchema.safeParse(read?.value).data;
-
-  invariant(found !== undefined, `the request holds no read of the moment ${momentID}`);
-
-  return found.version;
 }

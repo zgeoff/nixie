@@ -7,7 +7,7 @@ import type { MomentOptions, Stretch } from '../types.ts';
 
 export type ResolvedStretch = { readonly kind: 'stretch'; readonly stretch: Stretch } | Refused;
 
-type EdgeReads = Pick<MomentOptions, 'readRecord' | 'readCalls'>;
+type EdgeReads = Pick<MomentOptions, 'readRecord' | 'readToolUses'>;
 
 export interface NamedStretch {
   readonly threadID: string;
@@ -47,7 +47,7 @@ export async function readEdgeSeq(
     return message?.seq ?? null;
   }
 
-  const read = await reads.readCalls(wired, { threadID, limit: 1, actionID: edge.id });
+  const read = await reads.readToolUses(wired, { threadID, limit: 1, actionID: edge.id });
 
   return read.calls[0]?.seq ?? null;
 }

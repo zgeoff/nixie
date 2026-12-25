@@ -1,4 +1,4 @@
-import type { ThreadCall } from '@heynixie/agent';
+import type { ThreadToolUse } from '@heynixie/agent';
 import { seedDamagedPayload, seedStaleProjections } from '@heynixie/events/test-utils';
 import type { ActionResult, Actor, Policy, SubjectRef } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
@@ -23,7 +23,6 @@ type StepWork = (step: Step<BenchScope>) => Promise<unknown>;
 export interface MomentHostOptions {
   readonly startMs?: number;
   readonly resultsKeptMs?: number;
-  readonly tellsForgets?: boolean;
 }
 
 export type StepResult = ActionResult | OverLimit;
@@ -55,7 +54,7 @@ interface ReadMore {
 // Moments on the real kernel, threads and search. home is the conversation and plan is a task's
 // thread, both run by the bench. What the agent would read back of a tool use comes from calls.
 export async function startMomentHost(options: MomentHostOptions = {}) {
-  const calls: { threadID: string; call: ThreadCall }[] = [];
+  const calls: { threadID: string; call: ThreadToolUse }[] = [];
 
   const taskNames = new Map([['plan', 'Garden plan']]);
 
@@ -73,7 +72,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
     return Promise.resolve({ kind, reason: { text: 'the test policy', credits: [] } });
   };
 
-  const readCalls: MomentOptions['readCalls'] = (_wired, query) => {
+  const readToolUses: MomentOptions['readToolUses'] = (_wired, query) => {
     const own = calls.filter((one) => one.threadID === query.threadID).map((one) => one.call);
 
     const found = own.filter((call) => {
@@ -118,9 +117,24 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
       conversationThreadID: 'home',
       linksTo: ['garden.plant'],
       ownerName: 'robin',
-      tellsForgets: options.tellsForgets ?? true,
+
+      // Stands for the feature that owns the plants. Every plant is a fern.
+      linked: {
+        describe: (_wired, action) => {
+          const words = action.actor.id === USER.id ? 'A shady fern' : null;
+
+          return Promise.resolve(words);
+        },
+        search: {
+          encode: () => Promise.resolve({ kind: 'none', reason: 'no-encoder' }),
+          read: (_wired, query) =>
+            Promise.resolve([
+              { subject: garden.toPlant('fern'), words: `A shady fern, found by ${query}` },
+            ]),
+        },
+      },
       readRecord: service.readRecord,
-      readCalls,
+      readToolUses,
       readThreadModel: (_wired, threadID) => Promise.resolve(models.get(threadID) ?? null),
       readTaskName: (_wired, threadID) => Promise.resolve(taskNames.get(threadID) ?? null),
       wordForUser: (_wired, message) => Promise.resolve(formatMessage(message)),
@@ -351,7 +365,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
     },
 
     // The thread looks at a bed. What it read back is the result unless the test says more.
-    look: async (bed: string, threadID = 'home', more: Partial<ThreadCall> = {}) => {
+    look: async (bed: string, threadID = 'home', more: Partial<ThreadToolUse> = {}) => {
       const result = await actAs(threadID, 'garden.look', { bed });
 
       invariant(result.kind === 'done', 'the look is done');
@@ -398,6 +412,7 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
               outcome: 'done',
             },
             payload: { input: null, result: 'dry '.repeat(200) },
+            copies: [{ type: 'moments.moment', id: momentID }],
           });
         }
       });
@@ -414,6 +429,10 @@ export async function startMomentHost(options: MomentHostOptions = {}) {
     readWeekLine: () =>
       current.host.read(current.parts.bench.feature, (tx) =>
         current.parts.moments.readWeekLine(tx.wired),
+      ),
+    readLinksTo: (items: readonly SubjectRef[]) =>
+      current.host.read(current.parts.bench.feature, (tx) =>
+        current.parts.moments.readLinksTo(tx.wired, items),
       ),
 
     // Damages the words of a moment as the log keeps them, so they no longer open.

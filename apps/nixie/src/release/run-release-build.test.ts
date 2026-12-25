@@ -39,3 +39,20 @@ test.each([
     holdsMessage: text.includes(`"${row.message}"`),
   }).toStrictEqual({ throwsMessages: true, holdsMessage: true });
 });
+
+test('it refuses to release a command that reaches the entry of the test build', async () => {
+  const folder = createTempDir('nixie-bundle');
+  const entry = join(import.meta.dir, '..', 'test-utils', 'recover', 'run-fault-nixie.ts');
+
+  const result = await run([process.execPath, join(import.meta.dir, 'run-release-build.ts')], {
+    args: [join(folder.path, 'out'), entry],
+  });
+
+  expect(result).toStrictEqual({
+    exitCode: 1,
+    stdout: '',
+    stderr: expect.stringMatching(
+      /^the release bundle holds test-only sources: .*test-utils\/recover\/run-fault-nixie\.ts/u,
+    ),
+  });
+});

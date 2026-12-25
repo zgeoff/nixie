@@ -16,6 +16,7 @@ async function setupTest() {
   const words = createModelWords({
     readZone: () => Promise.resolve('UTC'),
     files: {
+      subjectType: 'files.file',
       readInfo: (threadID, fileID) => {
         const mediaType = threadID === 'home' ? types.get(fileID) : undefined;
         const info = mediaType === undefined ? null : { name: fileID, mediaType, bytes: 5 };

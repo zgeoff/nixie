@@ -11,7 +11,7 @@ import type { MomentRead } from './types.ts';
 export async function describeMomentForget(
   subject: SubjectRef,
   read: ReadAct,
-): Promise<ForgetDescription | null> {
+): Promise<ForgetDescription<'moments'> | null> {
   if (subject.type === MOMENT_SUBJECT_TYPE) {
     return describeWholeMoment(subject.id, read);
   }
@@ -36,7 +36,10 @@ export async function describeMomentForget(
   return { lines: [{ sentence, items: [] }] };
 }
 
-async function describeWholeMoment(momentID: string, read: ReadAct): Promise<ForgetDescription> {
+async function describeWholeMoment(
+  momentID: string,
+  read: ReadAct,
+): Promise<ForgetDescription<'moments'>> {
   const words = await toSettledResult(readMomentWords(momentID, read));
 
   if (words.status === 'fulfilled') {
@@ -61,7 +64,7 @@ async function describeWholeMoment(momentID: string, read: ReadAct): Promise<For
   };
 }
 
-function buildDescription(momentID: string, moment: MomentRead): ForgetDescription {
+function buildDescription(momentID: string, moment: MomentRead): ForgetDescription<'moments'> {
   const links = moment.items.length;
   const records = moment.recordCount;
 

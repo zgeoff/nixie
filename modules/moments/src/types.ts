@@ -1,6 +1,6 @@
 import type { AgentReads } from '@heynixie/agent';
-import type { FeatureKit, SubjectID, WiredRead } from '@heynixie/kernel';
-import type { SearchQueries } from '@heynixie/search';
+import type { ActionOrigin, FeatureKit, SubjectID, SubjectRef, WiredRead } from '@heynixie/kernel';
+import type { QueryVector, SearchQueries } from '@heynixie/search';
 import type { Message, ReadRecord, Threads } from '@heynixie/threads';
 import type { VersionsTables } from '@heynixie/versions';
 import type { MOMENT_MESSAGE_TYPES } from './messages/moment-message-types.ts';
@@ -9,6 +9,36 @@ import type { MomentItems } from './state/build-moment-items.ts';
 export type SubjectType = `${string}.${string}`;
 
 export type MomentID = SubjectID<'moments.moment'>;
+
+interface LinkedItem {
+  readonly subject: SubjectRef;
+  readonly words: string;
+}
+
+export interface LinkedItems {
+  // The item's words, or null when they can't be read or the user isn't the one that asks.
+  readonly describe: (
+    wired: WiredRead,
+    action: ActionOrigin,
+    item: SubjectRef,
+  ) => Promise<string | null>;
+
+  // The best matches of a query that was encoded before the transaction, up to 10.
+  readonly search: {
+    readonly encode: (query: string) => Promise<QueryVector>;
+    readonly read: (
+      wired: WiredRead,
+      query: string,
+      encoded: QueryVector,
+    ) => Promise<readonly LinkedItem[]>;
+  };
+}
+
+// An active moment that links to an item. title is null when the moment can't be read.
+export interface LinkingMoment {
+  readonly momentID: MomentID;
+  readonly title: string | null;
+}
 
 export interface MomentOptions {
   readonly conversationThreadID: string;
@@ -19,12 +49,13 @@ export interface MomentOptions {
   // The user's configured name.
   readonly ownerName: string;
 
-  // false keeps a forget of a moment from the assistant.
-  readonly tellsForgets: boolean;
+  // The words of what a moment links to, and a search of it. null in an app that has none of it,
+  // which then has no links.
+  readonly linked: LinkedItems | null;
 
   // The record and the tool uses of any thread, and the model that runs it.
   readonly readRecord: ReadRecord;
-  readonly readCalls: AgentReads['readCalls'];
+  readonly readToolUses: AgentReads['readToolUses'];
   readonly readThreadModel: AgentReads['readThreadModel'];
 
   // The name of the task whose thread it is, or null for any other thread.

@@ -50,18 +50,6 @@ test('it erases what the conversation was told of a moment that a task kept, and
   expect(told).toStrictEqual([null, `Robin forgot moment ${kept.momentID}`]);
 });
 
-test('it keeps a forget from the conversation when nixie is set not to tell', async () => {
-  const ctx = await startMomentHost({ tellsForgets: false });
-  const message = await ctx.post('How is the bean bed?');
-  const kept = await ctx.keep(message, message);
-
-  await ctx.you('moments.forget', { momentID: kept.momentID, version: 1 });
-
-  const told = await ctx.readTold();
-
-  expect(told).toStrictEqual([]);
-});
-
 test('it refuses a forget made from an older version', async () => {
   const ctx = await startMomentHost();
   const message = await ctx.post('How is the bean bed?');

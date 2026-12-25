@@ -28,9 +28,10 @@ makes nixie ask the user.
 ## The card the user saw
 
 An answer names the version of the card it was given for, and the kernel draws the card again before
-it takes the answer. A card that reads differently now gets `stale`, so the user never approves
-words they didn't see. The version covers private words too, though the card shows only that they
-are there. An approval that leaves them closed is still refused when they changed.
+it takes the answer. When the card reads differently now, an answer that lets something run gets
+`stale`, so the user never approves words they didn't see. An answer that a send happened gets
+`stale` then too. The version covers private words too, though the card shows only that they are
+there. An approval that leaves them closed is still refused when they changed.
 
 An answer to a card whose action can no longer do anything is wasted, so a feature keeps such a card
 off the page in two places:
@@ -59,7 +60,8 @@ takes no tap.
 The edited input and the list of edits commit with the claim, before `prepare`. An action that then
 fails, crashes or is denied for good in its commit still tells whoever asked what the user approved.
 An answer that the rules deny and leave the user to give again, such as one that needs a better tap,
-takes back its claim. The card stays open, and no edits are kept.
+takes back its claim. The card stays open, and no edits are kept. An action with a `prepare` is the
+exception: its claim commits first, so such a denial in its commit closes the card.
 
 The edits live in the event that holds the edited input, and the kernel adds them to a result as
 somebody reads it. No result keeps a copy, so a forget of the input takes the edits everywhere. The

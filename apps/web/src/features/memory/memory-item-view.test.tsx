@@ -98,6 +98,34 @@ test('it says a message that quotes the forgotten item may stay when a record of
   );
 });
 
+test("it shows each module's line once an item is forgotten, and not before", async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'memory.recall': { kind: 'recalled', items: [buildMockMemoryItem()], missing: [] },
+    'memory.forget': { kind: 'forgotten', itemID: 'item-1' },
+  });
+
+  const rendered = render(<MemoryItemView itemID="item-1" onClosed={() => {}} />, {
+    nixie: stub.nixie,
+    modules: [{ name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> }],
+  });
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
+
+  await user.click(forget);
+
+  const early = rendered.queryByText('The shed keeps a copy for a week.');
+
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  const line = await rendered.findByText('The shed keeps a copy for a week.');
+
+  expect(early).toBeNull();
+  expect(line).toBeInTheDocument();
+});
+
 test('it retires an item under a new ID once the page showed it retired, and you restored it', async () => {
   const user = userEvent.setup();
 

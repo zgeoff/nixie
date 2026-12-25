@@ -1,4 +1,4 @@
-import type { ThreadCall } from '@heynixie/agent';
+import type { ThreadToolUse } from '@heynixie/agent';
 import type { WiredRead } from '@heynixie/kernel';
 import type { MomentOptions, Stretch } from '../types.ts';
 
@@ -9,14 +9,14 @@ const BATCH = 200;
 // before it and were still running, which it leaves out.
 export async function readStretchCalls(
   wired: WiredRead,
-  options: Pick<MomentOptions, 'readCalls'>,
+  options: Pick<MomentOptions, 'readToolUses'>,
   stretch: Stretch,
-): Promise<readonly ThreadCall[]> {
-  const calls: ThreadCall[] = [];
+): Promise<readonly ThreadToolUse[]> {
+  const calls: ThreadToolUse[] = [];
   let fromSeq = stretch.firstSeq;
 
   while (fromSeq <= stretch.lastSeq) {
-    const read = await options.readCalls(wired, {
+    const read = await options.readToolUses(wired, {
       threadID: stretch.threadID,
       limit: BATCH,
       fromSeq,

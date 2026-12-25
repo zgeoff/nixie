@@ -1,15 +1,30 @@
+import { toExactOptional } from '@zgeoff/std';
 import { pickModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieEnvSettings } from '../types.ts';
 import { isThisMachineAlone } from './is-this-machine-alone.ts';
+import { pickLoopSettings } from './pick-loop-settings.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
-import type { NixiePlanOptions } from './types.ts';
+import { pickRuleSettings } from './pick-rule-settings.ts';
+import type { NixiePlanOptions, RuleSettings } from './types.ts';
 
 interface BackupSettings {
   // The folder nixie shares with the backup job.
   readonly folder: string;
   readonly everyMs: number;
+}
+
+interface RequestCopiesSettings {
+  // The folder that the copies of model requests go in, sealed.
+  readonly folder: string;
+
+  // Whether nixie keeps copies until the user turns them on or off.
+  readonly startsOn: boolean;
+
+  // How long a copy stays, and the room that all of them may take.
+  readonly days: number;
+  readonly bytes: number;
 }
 
 interface NixieServeSettings {
@@ -23,9 +38,25 @@ interface NixieServeSettings {
   readonly origin: string | null;
 }
 
-// The owner name and the idle wake reach the host plan under the plan's own names. Each is left out
-// when unset, and an install leaves both out.
-export interface NixieSettings extends Pick<NixiePlanOptions, 'ownerName' | 'wakeAfterMs'> {
+// These reach the host plan under the plan's own names. Each is left out when unset, and an install
+// leaves them all out.
+type PlanSettings = Pick<
+  NixiePlanOptions,
+  | 'ownerName'
+  | 'wakeAfterMs'
+  | 'loop'
+  | 'keyWarnDays'
+  | 'maxNotes'
+  | 'noteChars'
+  | 'remindersMinGapMinutes'
+  | 'displayCurrency'
+  | 'ratesURL'
+  | 'screensPackageRegistry'
+  | 'projectsProjectBytes'
+  | 'projectsTotalBytes'
+>;
+
+export interface NixieSettings extends PlanSettings {
   readonly dataPath: string;
   readonly rootKeyPath: string;
   readonly homeZone: string;
@@ -51,8 +82,11 @@ export interface NixieSettings extends Pick<NixiePlanOptions, 'ownerName' | 'wak
   // Null makes no backups. Install never reads it.
   readonly backup: BackupSettings | null;
 
-  // The folder the copies of model requests go in, sealed. Left out, nixie offers to keep none.
-  readonly requestCopiesDir?: string;
+  // Left out, nixie offers to keep no copies of model requests.
+  readonly requestCopies?: RequestCopiesSettings;
+
+  // How nixie suggests rules, and how long mandates and cards last.
+  readonly ruleSettings: RuleSettings;
 
   // What nixie's network may reach. Install reaches nothing, so it reads none of it.
   readonly network: NetworkSettings;
@@ -93,6 +127,7 @@ export function pickNixieSettings(
         filesDir: null,
         backup: null,
         network: pickNetworkSettings({}),
+        ruleSettings: pickRuleSettings(settings),
       },
     };
   }
@@ -122,8 +157,20 @@ export function pickNixieSettings(
     };
   }
 
+  const loop = pickLoopSettings(settings);
+
+  if (loop.kind === 'invalid') {
+    return { kind: 'usage', issue: loop.issue };
+  }
+
   const ownerName = settings.NIXIE_OWNER_NAME;
-  const requestCopiesDir = settings.NIXIE_REQUEST_COPIES_DIR;
+  const passkeyWindowMinutes = settings.NIXIE_PASSKEY_WINDOW_MINUTES;
+  const keyWarnDays = settings.NIXIE_KEY_WARN_DAYS;
+  const maxNotes = settings.NIXIE_NOTEBOOK_MAX_NOTES;
+  const noteChars = settings.NIXIE_NOTEBOOK_NOTE_CHARS;
+  const remindersMinGapMinutes = settings.NIXIE_REMINDERS_MIN_GAP_MINUTES;
+  const displayCurrency = settings.NIXIE_DISPLAY_CURRENCY;
+  const ratesURL = settings.NIXIE_RATES_URL;
   const filesDir = settings.NIXIE_FILES_DIR ?? null;
 
   return {
@@ -138,10 +185,24 @@ export function pickNixieSettings(
       encoderDir: settings.NIXIE_ENCODER_DIR ?? null,
       filesDir,
       backup: pickBackupSettings(settings),
+      ...pickRequestCopies(settings),
       network: pickNetworkSettings(settings),
-      ...(requestCopiesDir === undefined ? {} : { requestCopiesDir }),
+      ...(passkeyWindowMinutes === undefined ? {} : { passkeyWindowMinutes }),
+      ruleSettings: pickRuleSettings(settings),
+      ...(Object.keys(loop.loop).length === 0 ? {} : { loop: loop.loop }),
+      ...(keyWarnDays === undefined ? {} : { keyWarnDays }),
       ...(ownerName === undefined ? {} : { ownerName }),
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),
+      ...(maxNotes === undefined ? {} : { maxNotes }),
+      ...(noteChars === undefined ? {} : { noteChars }),
+      ...(remindersMinGapMinutes === undefined ? {} : { remindersMinGapMinutes }),
+      ...(displayCurrency === undefined ? {} : { displayCurrency }),
+      ...(ratesURL === undefined ? {} : { ratesURL }),
+      ...toExactOptional({
+        screensPackageRegistry: settings.NIXIE_SCREENS_PACKAGE_REGISTRY,
+        projectsProjectBytes: settings.NIXIE_PROJECTS_PROJECT_BYTES,
+        projectsTotalBytes: settings.NIXIE_PROJECTS_TOTAL_BYTES,
+      }),
     },
   };
 }
@@ -165,4 +226,23 @@ function pickBackupSettings(settings: NixieEnvSettings): BackupSettings | null {
   const everyMs = settings.NIXIE_BACKUP_EVERY ?? DEFAULT_BACKUP_EVERY_MS;
 
   return folder === undefined || everyMs === 'off' ? null : { folder, everyMs };
+}
+
+const DEFAULT_COPY_DAYS = 7;
+const DEFAULT_COPY_BYTES = 2 * 1024 ** 3;
+
+function pickRequestCopies(settings: NixieEnvSettings): Pick<NixieSettings, 'requestCopies'> {
+  const folder = settings.NIXIE_REQUEST_COPIES_DIR;
+  const kept = settings.NIXIE_REQUEST_COPIES;
+
+  return folder === undefined || kept === undefined
+    ? {}
+    : {
+        requestCopies: {
+          folder,
+          startsOn: kept === 'always',
+          days: settings.NIXIE_REQUEST_COPIES_DAYS ?? DEFAULT_COPY_DAYS,
+          bytes: settings.NIXIE_REQUEST_COPIES_BYTES ?? DEFAULT_COPY_BYTES,
+        },
+      };
 }

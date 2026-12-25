@@ -11,6 +11,10 @@ export function toCleanError(error: unknown, forms: readonly ValueForm[]): Error
     return toCleanRefusal(error, forms);
   }
 
+  if (error instanceof SendRefusedError && error.changed === 'unknown') {
+    return new SendRefusedError(scrubText(error.message, forms), { changed: 'unknown' });
+  }
+
   if (error instanceof SendRefusedError) {
     return new SecretRefusedError(scrubText(error.message, forms), {
       canClear: error.canClear,

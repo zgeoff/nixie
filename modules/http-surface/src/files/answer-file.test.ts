@@ -23,6 +23,7 @@ function setupTest() {
   const expected = new Map<string, number>();
 
   const web: FilesPort = {
+    operations: { upload: 'files.upload', open: 'files.open' },
     writeUpload: (fileID, upload) => {
       const isWhole = expected.get(fileID) === upload.bytes.length;
 
@@ -134,7 +135,7 @@ function setupTest() {
       };
     },
     live: createLiveFeeds({ clock, ids: { uuid: () => 'feed-1' }, log: () => {} }),
-    signedIn: sessions,
+    signIn: sessions,
     readHeadSeq: you.readHeadSeq,
     readCurrentPreviews: () => Promise.resolve([]),
     clock,

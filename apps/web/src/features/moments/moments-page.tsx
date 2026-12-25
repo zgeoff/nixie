@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -61,7 +61,7 @@ export function MomentsPage(props: MomentsPageProps): ReactNode {
       {found.isPending ? <p className={pageStyles.muted}>Loading the moments…</p> : null}
       {found.isError ? (
         <p role="alert">
-          The moments did not load. {describeCallError(found.error)}{' '}
+          The moments did not load. {describeRequestError(found.error)}{' '}
           <button
             className={pageStyles.button}
             onClick={() => {

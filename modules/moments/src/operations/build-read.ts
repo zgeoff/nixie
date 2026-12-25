@@ -49,6 +49,9 @@ const reflection = z.strictObject({
   atMs: field.time(),
 });
 
+// What the moment links to. words is null for anyone but the user, and when it can't be read.
+const linkedItem = z.strictObject({ subject: field.subject(), words: z.string().nullable() });
+
 const readOutput = z.strictObject({
   momentID: momentIDOutput,
   title: z.string(),
@@ -69,7 +72,7 @@ const readOutput = z.strictObject({
   // The user's own, on the first page alone.
   note: z.strictObject({ text: field.ownerText(), atMs: field.time() }).nullable(),
   reflections: z.array(reflection),
-  items: z.array(field.subject()),
+  items: z.array(linkedItem),
   entries: z.array(entryOutput),
   next: z.string().nullable(),
 });
@@ -94,7 +97,7 @@ export function buildRead(parts: MomentParts) {
       const page = await readPage(tx, parts, found.moment, {
         after: input.after,
         includesToolUses: input.include === 'all',
-        cause: tx.action.cause,
+        action: tx.action,
         momentID: input.momentID,
       });
 
@@ -109,7 +112,7 @@ interface PageRequest {
   readonly momentID: MomentPage['momentID'];
   readonly after: string | undefined;
   readonly includesToolUses: boolean;
-  readonly cause: ActionOrigin['cause'];
+  readonly action: ActionOrigin;
 }
 
 // The longest cursor that a page carries.
@@ -124,7 +127,7 @@ async function readPage(
   const body = moment.body;
   const cursor = pickMomentCursor(request.after);
 
-  const head = await readHead(tx, parts, moment, request.momentID);
+  const head = await readHead(tx, parts, moment, request);
 
   const note = cursor.kind === 'start' ? body.note : null;
   const shell = { ...head, note, reflections: [], entries: [], next: LONGEST_NEXT };
@@ -158,7 +161,7 @@ async function readPage(
     // A cursor names only where to go on, and never reads outside the stretch.
     after: cursor.kind === 'entry' && cursor.after.seq >= body.firstSeq ? cursor.after : null,
     includesToolUses: request.includesToolUses,
-    readerID: findAskingThread(request.cause),
+    readerID: findAskingThread(request.action.cause),
     maxBytes: room - picked.usedBytes,
     isFirstForced: note === null && picked.shown.length === 0,
   });
@@ -178,7 +181,7 @@ async function readHead(
   tx: ReadTx<MomentScope>,
   parts: MomentParts,
   moment: KeptMoment,
-  momentID: MomentPage['momentID'],
+  request: PageRequest,
 ): Promise<PageHead> {
   const body = moment.body;
 
@@ -195,10 +198,8 @@ async function readHead(
     .orderBy('item_id')
     .execute();
 
-  const itemID = field.subject(parts.options.linksTo);
-
   return {
-    momentID,
+    momentID: request.momentID,
     title: body.title,
     isTitleYours: body.isTitleYours,
     version: moment.version,
@@ -209,7 +210,7 @@ async function readHead(
     first: await readEdge(tx, parts, moment, body.firstSeq),
     last: await readEdge(tx, parts, moment, body.lastSeq),
     recordCount: body.recordCount,
-    items: links.map((link) => itemID.parse({ type: link.item_type, id: link.item_id })),
+    items: await readItems(tx, parts, request.action, links),
   };
 }
 
@@ -245,4 +246,30 @@ async function readEdge(
     subject: actionID === null ? null : { type: ACTION_TYPE, id: actionID },
     atMs: toolUse?.at_ms ?? null,
   };
+}
+
+interface LinkRow {
+  readonly item_type: string;
+  readonly item_id: string;
+}
+
+// The linked items in the order given, each with its words for the user alone.
+async function readItems(
+  tx: ReadTx<MomentScope>,
+  parts: MomentParts,
+  action: ActionOrigin,
+  links: readonly LinkRow[],
+): Promise<MomentPage['items']> {
+  const itemID = field.subject(parts.options.linksTo);
+  const linked = parts.options.linked;
+  const items: MomentPage['items'] = [];
+
+  for (const link of links) {
+    const subject = itemID.parse({ type: link.item_type, id: link.item_id });
+    const words = linked === null ? null : await linked.describe(tx.wired, action, subject);
+
+    items.push({ subject, words });
+  }
+
+  return items;
 }

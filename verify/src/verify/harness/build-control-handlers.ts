@@ -1,6 +1,7 @@
 import type { AppClient } from './app-client.ts';
 import { buildScriptedReplies } from './build-scripted-replies.ts';
 import { collectListedTasks } from './collect-listed-tasks.ts';
+import type { BackupJob } from './create-backup-job.ts';
 import type { Log } from './create-log.ts';
 import type { NixieRunner } from './create-nixie-runner.ts';
 import { hasText } from './has-text.ts';
@@ -9,6 +10,7 @@ import { readLastModelInput, readLastSystemPrompt } from './read-last-model-inpu
 import { runDatabaseClient } from './run-database-client.ts';
 import type { ControlHandlers } from './serve-control.ts';
 import type { ModelAPI } from './start-model-api.ts';
+import type { SignInAPI } from './start-sign-in-api.ts';
 import type { ModelKind } from './types.ts';
 import type { SeenRecords } from './write-record-lines.ts';
 
@@ -21,11 +23,25 @@ export interface AppSession {
 export interface ControlParts {
   readonly nixie: NixieRunner;
   readonly model: ModelAPI;
+
+  // The stand-in for the provider that a code signs in to, or null where the real one answers.
+  readonly signIn: SignInAPI | null;
   readonly log: Log;
   readonly commit: string | null;
   readonly isNixieRunning: () => boolean;
   readonly readSession: () => AppSession;
+
+  // stops nixie, and starts it on the same store once its clock has moved
+  readonly runOff: (skipMs: number) => Promise<void>;
   readonly runReset: (model: ModelKind | undefined) => Promise<ModelKind>;
+
+  // null where nixie makes no backup
+  readonly backupJob: BackupJob | null;
+  readonly runRestore: (
+    job: BackupJob,
+    snapshotID: string,
+    setsStoreAside: boolean,
+  ) => Promise<void>;
 }
 
 // What each control route does. The verify CLI and this program share the routes, so one command
@@ -57,8 +73,17 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return { replies: replies.length };
     },
-    advanceClock: (advance) => {
-      nixie.advanceClock(advance.minutes * 60_000);
+    postMessage: async (message) => ({
+      messageID: await parts.readSession().app.writeMessage(message.text),
+    }),
+    advanceClock: async (advance) => {
+      const skipMs = advance.minutes * 60_000;
+
+      if (advance.off === true) {
+        await parts.runOff(skipMs);
+      } else {
+        nixie.advanceClock(skipMs);
+      }
 
       return { minutes: advance.minutes };
     },
@@ -82,6 +107,31 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
       nixie.advanceClock(60_000);
 
       return host;
+    },
+    shipBackup: async (ship) => {
+      const shipped = await requireBackupJob(parts).ship(ship.storage ?? 'works');
+
+      // nixie looks for the job's answer once a minute, so this makes it look now
+      nixie.advanceClock(60_000);
+
+      return { published: [...shipped.published], failed: [...shipped.failed] };
+    },
+    backups: async () => ({ backups: await requireBackupJob(parts).list() }),
+    restoreBackup: async (restore) => {
+      const job = requireBackupJob(parts);
+
+      await parts.runRestore(job, restore.snapshot, restore.setStoreAside ?? false);
+
+      return { restored: restore.snapshot };
+    },
+    updatePlanSignIn: (signIn) => {
+      if (parts.signIn === null) {
+        throw new Error('this target signs in at the real provider');
+      }
+
+      parts.signIn.update(signIn.state);
+
+      return signIn;
     },
     modelReceived: async (received) => ({
       requests: await countModelRequests(model, received.text),
@@ -110,6 +160,14 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
       return { devices: names.map((name) => ({ name })) };
     },
   };
+}
+
+function requireBackupJob(parts: Pick<ControlParts, 'backupJob'>): BackupJob {
+  if (parts.backupJob === null) {
+    throw new Error('this nixie makes no backup: start `local` with NIXIE_VERIFY_BACKUPS=1');
+  }
+
+  return parts.backupJob;
 }
 
 // how long a check waits for the model to receive text

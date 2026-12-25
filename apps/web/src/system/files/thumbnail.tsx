@@ -7,10 +7,13 @@ import { useIsSeen } from '../utils/use-is-seen.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 
 export interface ThumbnailProps {
-  readonly file: string;
+  readonly fileID: string;
 
   // the name of the picture, for whoever can't see it
   readonly alt: string;
+
+  // puts the picture in something, such as a button, once there is a picture
+  readonly wrapPicture?: (picture: ReactNode) => ReactNode;
 }
 
 const frame = css({
@@ -34,8 +37,8 @@ export function Thumbnail(props: ThumbnailProps): ReactNode {
   const isSeen = useIsSeen(ref);
 
   const read = useQuery({
-    queryKey: ['file', props.file, 'thumbnail'],
-    queryFn: () => nixie.client.openFile(props.file, { size: 'thumbnail' }),
+    queryKey: ['file', props.fileID, 'thumbnail'],
+    queryFn: () => nixie.client.openFile(props.fileID, { size: 'thumbnail' }),
     enabled: isSeen,
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
@@ -44,15 +47,16 @@ export function Thumbnail(props: ThumbnailProps): ReactNode {
   const picked = read.data?.kind === 'opened' ? read.data.file : undefined;
   const url = useBlobURL(picked);
 
-  if (read.data !== undefined && read.data.kind !== 'opened') {
+  if (read.data?.kind === 'missing') {
     return null;
   }
 
-  const waiting = read.isError ? 'Unavailable' : 'Loading…';
+  const waiting = read.isError || read.data?.kind === 'refused' ? 'Unavailable' : 'Loading…';
+  const shown = url === null ? null : <img alt={props.alt} className={picture} src={url} />;
 
   return (
     <span className={frame} ref={ref}>
-      {url === null ? waiting : <img alt={props.alt} className={picture} src={url} />}
+      {shown === null ? waiting : (props.wrapPicture?.(shown) ?? shown)}
     </span>
   );
 }

@@ -14,7 +14,7 @@ async function setupTest() {
 
   const kit = defineFeature<object>()({
     name: 'orchard',
-    subjects: { tree: { shortIDPrefix: 'tre' } },
+    subjects: { tree: { shortIDPrefix: 'tre', forget: 'plain' } },
     migrations: [],
   });
 
@@ -77,7 +77,7 @@ async function setupTest() {
     description: 'Reads the page of an orchard, and changes nothing.',
     input: z.object({ page: z.string() }),
     output: z.string(),
-    impact: () => ({ ...impact, changesData: false, destinations }),
+    impact: () => ({ ...impact, changesData: false, destinations, uses: [], price: 0 }),
     describe: () => ({ sentence: 'Visit an orchard.', fields: [] }),
     apply: (tx, input) => tx.send({ page: input.page }),
     send: {
@@ -92,7 +92,7 @@ async function setupTest() {
     description: 'Orders a tree, and answers once the orchard has.',
     input: z.object({ name: z.string() }),
     output: z.string(),
-    impact: () => ({ ...impact, destinations }),
+    impact: () => ({ ...impact, destinations, uses: [], price: 0 }),
     describe: () => ({ sentence: 'Order a tree.', fields: [] }),
     apply: (tx, input) => tx.send({ name: input.name }),
     send: {

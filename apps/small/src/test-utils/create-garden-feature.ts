@@ -31,7 +31,7 @@ interface Ticket {
 
 // A made-up feature that watches a bed over a live connection, shows a page of it in a frame, and
 // signs in to a garden service in your browser.
-export function createGardenFeature(signedIn: Pick<DevicesService, 'isSessionOpen'>) {
+export function createGardenFeature(devices: Pick<DevicesService, 'isSessionOpen'>) {
   // what it heard of each sign-in
   const signIns: { kept: number; readonly failed: FailedSignIn['reason'][] } = {
     kept: 0,
@@ -137,7 +137,7 @@ export function createGardenFeature(signedIn: Pick<DevicesService, 'isSessionOpe
       return false;
     }
 
-    const isOpen = await signedIn.isSessionOpen(tx.wired, found.sessionID);
+    const isOpen = await devices.isSessionOpen(tx.wired, found.sessionID);
 
     tx.afterCommit(() => {
       tickets.delete(ticket);

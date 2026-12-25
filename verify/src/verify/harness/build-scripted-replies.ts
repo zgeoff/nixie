@@ -1,12 +1,17 @@
 import type { z } from 'zod';
 import type { WaitClock } from '../types.ts';
 import { addToolSearches } from './add-tool-searches.ts';
+import { buildCallReplies } from './build-call-replies.ts';
 import { buildCodeReplies } from './build-code-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
 import { buildMomentReplies } from './build-moment-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
+import { buildPromptReplies } from './build-prompt-replies.ts';
+import { buildReminderReplies } from './build-reminder-replies.ts';
+import { buildSkillReplies } from './build-skill-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
+import { isWorkingLineRequest } from './is-working-line-request.ts';
 import type { ScriptedBody, ScriptedReply } from './types.ts';
 
 // The replies one `script-reply` queues. A started task's first turn asks the same model while the
@@ -19,52 +24,53 @@ export function buildScriptedReplies(
   const forConversation = reply.task === undefined ? {} : { when: isConversationTurn };
   const memory = reply.memory === undefined ? [] : buildMemoryReplies(reply.memory);
 
-  const reminder =
-    reply.reminder === undefined
-      ? []
-      : [
-          {
-            toolUse: {
-              name: 'reminders_set',
-              input: buildReminderInput(reply.reminder, clock),
-            },
-          },
-        ];
-
   const ruleCondition =
     reply.ruleCondition === undefined ? [] : buildMandateReplies(reply.ruleCondition);
 
-  const notebook = buildNotebookReplies(reply, forConversation);
-  const moments = buildMomentReplies(reply);
+  const ruleWrite =
+    reply.ruleWrite === undefined
+      ? []
+      : [{ toolUse: { name: 'rules_change', input: { kind: 'write', body: reply.ruleWrite } } }];
 
-  const skillRead = (reply.skillRead?.names ?? []).map((name) => ({
-    toolUse: { name: 'skills_read', input: { name } },
-  }));
+  const notebook = buildNotebookReplies(reply, forConversation);
+
+  const promptAppend =
+    reply.promptAppend === undefined ? [] : buildPromptReplies(reply.promptAppend);
+
+  const backup =
+    reply.backup === true
+      ? ['backups_stage', 'backups_read'].map((name) => ({ toolUse: { name, input: {} } }))
+      : [];
+
+  const calls =
+    reply.toolCalls === undefined ? [] : buildCallReplies(reply.toolCalls, forConversation);
 
   const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
+  const named = (reply.toolCalls?.calls ?? []).map((call) => call.name);
 
-  return addToolSearches([
+  return addToolSearches(named, [
     ...memory,
-    ...reminder,
+    ...buildReminderReplies(reply, clock),
     ...ruleCondition,
+    ...ruleWrite,
     ...notebook,
-    ...moments,
-    ...skillRead,
+    ...(reply.keepMoment === undefined ? [] : buildMomentReplies(reply.keepMoment)),
+    ...calls,
+    ...promptAppend,
+    ...buildSkillReplies(reply),
+    ...backup,
     ...codeRun,
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
-    { text: reply.text, ...forConversation },
+    {
+      text: reply.text,
+      ...forConversation,
+      ...(reply.holdSeconds === undefined ? {} : { holdMs: reply.holdSeconds * 1000 }),
+    },
+    ...(reply.workingLine === undefined
+      ? []
+      : [{ text: reply.workingLine, when: isWorkingLineRequest }]),
     ...(reply.task === undefined ? [] : buildTaskTurn(reply.task)),
   ]);
-}
-
-type ReminderScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['reminder']>;
-
-// The due time counts from the call, because the clock can move while the reply waits in the queue.
-function buildReminderInput(reminder: ReminderScript, clock: Pick<WaitClock, 'nowMs'>) {
-  return () => ({
-    text: reminder.text,
-    dueAt: new Date(clock.nowMs() + reminder.inMinutes * 60_000).toISOString(),
-  });
 }
 
 type TaskScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['task']>;
@@ -89,7 +95,7 @@ function buildTaskTurn(task: TaskScript): ScriptedReply[] {
 }
 
 function isTaskTurn(body: ScriptedBody): boolean {
-  return !isConversationTurn(body);
+  return !isConversationTurn(body) && !isWorkingLineRequest(body);
 }
 
 // The conversation's turn alone lists tasks.

@@ -129,7 +129,7 @@ export async function startV1MemoryImport() {
       capabilities: buildTestCapabilities(features, services),
       policy: allowAll,
       policyTimeoutMs: 5000,
-      you: OWNER.id,
+      yourActorID: OWNER.id,
       whenUnknown: { read: 'fail' as const, change: 'ask' as const },
       scrubText: (text: string) => text,
       scrubPayload: (event: Parameters<ScrubPayload>[0]) => event.payload,
@@ -319,7 +319,11 @@ export async function startV1MemoryImport() {
 
 function buildParts() {
   const conversing = createTestConversation({ ownerID: OWNER.id, assistantID: ASSISTANT.id });
-  const memoryFeature = memory({ isOwner: (actor) => actor.id === OWNER.id, ownerName: 'Robin' });
+
+  const memoryFeature = memory({
+    isOwner: (actor) => actor.id === OWNER.id,
+    ownerName: 'Robin',
+  }).feature;
 
   return {
     features: [...conversing.features, memoryFeature] as const,

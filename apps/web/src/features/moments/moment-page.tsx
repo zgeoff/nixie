@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
+import { AfterForgetLines } from '../../system/forget/after-forget-lines.tsx';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -17,10 +18,11 @@ import { MomentNote } from './moment-note.tsx';
 import { MomentReflections } from './moment-reflections.tsx';
 import { MomentTitle } from './moment-title.tsx';
 import { pickRefusalKind } from './pick-refusal-kind.ts';
-import type { MomentPartProps } from './types.ts';
+import type { LinkedMemory, MomentPartProps } from './types.ts';
 
 export interface MomentPageProps {
   readonly momentID: string;
+  readonly memory: LinkedMemory | null;
 }
 
 const firstPage: string | null = null;
@@ -51,6 +53,7 @@ export function MomentPage(props: MomentPageProps): ReactNode {
           The moment is forgotten.
           {forgotten.mayLeaveQuotes ? ` ${DAMAGED_MAY_LEAVE_QUOTES_TEXT}` : null}
         </p>
+        <AfterForgetLines />
         <Link className={pageStyles.link} to="/moments">
           Back to the moments
         </Link>
@@ -79,7 +82,7 @@ export function MomentPage(props: MomentPageProps): ReactNode {
       </Link>
       {read.isPending ? <p className={pageStyles.muted}>Loading the moment…</p> : null}
       {read.isError ? (
-        <p role="alert">The moment did not load. {describeCallError(read.error)}</p>
+        <p role="alert">The moment did not load. {describeRequestError(read.error)}</p>
       ) : null}
       {refusal === 'damaged' ? forget : null}
       {moment === undefined ? null : (
@@ -91,7 +94,7 @@ export function MomentPage(props: MomentPageProps): ReactNode {
             moment={moment}
             reflections={pages.flatMap((page) => page.reflections)}
           />
-          <MomentLinks moment={moment} />
+          <MomentLinks memory={props.memory} moment={moment} />
           <section aria-label="The conversation" className={pageStyles.stack}>
             <h2 className={pageStyles.subheading}>The conversation</h2>
             <MomentEntries

@@ -34,6 +34,7 @@ const definitionColumns = [
   'definition_hash',
   'target',
   'trigger',
+  'after',
   'hold_slot',
   'hold_until',
 ];
@@ -70,6 +71,7 @@ export function buildV1ReminderContents(data: V1ReminderSource): V1TestSourceCon
         row.definition_hash,
         row.target,
         row.trigger,
+        row.after,
         row.hold_slot,
         row.hold_until,
       ]),

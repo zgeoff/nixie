@@ -354,7 +354,7 @@ export type {
   OfferOptions,
   Recent,
   RecentOf,
-  SetForAsker,
+  SetWaitForAsker,
   SetWait,
   NewlySetWait,
   StoppedWait,

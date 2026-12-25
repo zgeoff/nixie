@@ -82,6 +82,26 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
 
       await seedDamagedPayload(host.store, row.event_id);
     },
+
+    // What another feature's page reads of an item when the actor asks.
+    describeItem: (actor: 'owner' | 'assistant', itemID: string) =>
+      host.read(built.letters, (tx) =>
+        built.describeItem(
+          tx.wired,
+          {
+            actor: actor === 'owner' ? OWNER : ASSISTANT,
+            cause: [],
+            onlyUses: [],
+            mayUse: () => true,
+          },
+          { type: 'memory.item', id: itemID },
+        ),
+      ),
+    readMatchingItems: async (query: string) => {
+      const encoded = await built.itemSearch.encode(query);
+
+      return host.read(built.letters, (tx) => built.itemSearch.read(tx.wired, query, encoded));
+    },
     readStoreText: () => new TextDecoder().decode(host.store.readBytes()),
     approve: async (actionID: string) => {
       const owner = host.capability();
@@ -127,7 +147,7 @@ function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure
     },
   });
 
-  const feature = memory({
+  const remembering = memory({
     isOwner: (actor) => actor.id === OWNER.id,
     ownerName: 'Robin',
     ...(options.pinnedCoreTokens === undefined
@@ -138,9 +158,11 @@ function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure
   const letters = buildLetters();
 
   return {
-    memory: feature,
+    memory: remembering.feature,
+    describeItem: remembering.describeItem,
+    itemSearch: remembering.itemSearch,
     letters,
-    features: [feature, letters] as const,
+    features: [remembering.feature, letters] as const,
     services: [searching] as const,
   };
 }

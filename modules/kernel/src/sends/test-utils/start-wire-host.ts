@@ -157,7 +157,7 @@ export async function startWireHost(line: Line, options: WireHostOptions = {}) {
     restartWithoutWire: async () => {
       const kit = defineFeature<object>()({
         name: 'wire',
-        subjects: { job: { shortIDPrefix: 'job' } },
+        subjects: { job: { shortIDPrefix: 'job', forget: 'plain' } },
         migrations: [],
       });
 

@@ -35,7 +35,7 @@ const PULL = z.object({ plant: field.subject(['garden.plant']) });
 export function buildGarden() {
   const kit = defineFeature<GardenTables>()({
     name: 'garden',
-    subjects: { plant: { shortIDPrefix: 'pla' } },
+    subjects: { plant: { shortIDPrefix: 'pla', forget: 'plain' } },
     migrations: [
       {
         name: 'create-plants',

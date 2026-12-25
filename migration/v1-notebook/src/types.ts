@@ -1,5 +1,5 @@
 import type { JsonValue } from '@heynixie/events';
-import type { NoteContent } from '@heynixie/notebook';
+import type { NoteContent } from '@heynixie/notebook/import';
 
 // The v1 rows the notebook importer reads, as the pinned v1 schema stores them.
 export interface V1NoteRow {
@@ -19,6 +19,7 @@ export interface V1VersionRow {
   readonly note_id: string;
   readonly version: number;
   readonly seq: number;
+  readonly model: string;
 }
 
 export interface V1LinkRow {
@@ -74,6 +75,9 @@ export interface ImportedVersion {
   readonly isByOwner: boolean;
   readonly isPrivate: boolean;
 
+  // the model that wrote it
+  readonly model: string;
+
   // null for a forgotten note, and before the staged history is read
   readonly content: NoteContent | null;
 }
@@ -91,6 +95,10 @@ export interface ImportedNote {
   readonly versions: readonly ImportedVersion[];
   readonly retirement: ImportedRetirement | null;
 
+  // when the assistant last read the note, and when the owner last opened it as a private one
+  readonly readAtMs: number | null;
+  readonly openedAtMs: number | null;
+
   // notebook.linked records of the note's links this release leaves out, which forgetting the note
   // erases with it
   readonly excludedLinkSequences: readonly number[];
@@ -102,16 +110,14 @@ export interface ImportedNote {
 
 export type ImportedLinkTarget =
   | { readonly kind: 'note'; readonly noteID: string }
-  | {
-      readonly kind: 'event';
-      readonly sequence: number;
-
-      // the v1 note whose version, retirement or link the record is; null for any other record
-      readonly noteID: string | null;
-    };
+  | { readonly kind: 'memory'; readonly itemID: string }
+  | { readonly kind: 'record'; readonly sequence: number };
 
 export interface ImportedLink {
   readonly fromNoteID: string;
+
+  // the number of the checklist item it starts from, or null for the whole note
+  readonly item: number | null;
   readonly to: ImportedLinkTarget;
   readonly type: string;
 
@@ -146,10 +152,4 @@ export interface NotebookPlan {
 
   // rows read and left out on purpose, each with its table and reason, so none is dropped silently
   readonly excluded: readonly Excluded[];
-
-  // v1 read marks left out: note rows' read times and notebook.note_read and private_opened records
-  readonly readMarksDropped: number;
-
-  // history records of links to notes v1 later forgot, which v2's forget of that note would erase
-  readonly historyToErase: readonly number[];
 }

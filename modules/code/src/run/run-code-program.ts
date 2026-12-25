@@ -1,6 +1,6 @@
 import type { Clock } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
-import { CODE_RUN_LIMITS, CODE_USER_ID, WORK_DIRECTORY } from '../constants.ts';
+import { CODE_RUN_LIMITS, CODE_USER_ID, SKILLS_DIRECTORY, WORK_DIRECTORY } from '../constants.ts';
 import type {
   CodeExecResult,
   CodeFile,
@@ -17,11 +17,16 @@ export interface ProgramRun {
 
   // nixie stopped the program at its wall time
   readonly didStop: boolean;
+
+  // from the program's start to its end
+  readonly durationMs: number;
   readonly before: MemoryKillRead;
   readonly after: MemoryKillRead;
 
-  // every regular file under out/, in path order, and whether the listing hit the exec cap
+  // every regular file under out/ that a text can name, in path order, how many others there are,
+  // and whether the listing hit the exec cap
   readonly listed: readonly OutFile[];
+  readonly filesLeftOut: number;
   readonly isListingCut: boolean;
 
   // the bytes of each listed file in listing order, or none when out/ passed a files limit
@@ -34,7 +39,7 @@ export interface ProgramTarget {
   readonly language: CodeLanguage;
   readonly program: string;
 
-  // each input file at its path in the work folder
+  // each input at its path in the guest, those under /skills too
   readonly files: readonly CodeFile[];
 
   // aborting it stops the program, and the call's own timeout aborts it too
@@ -71,12 +76,21 @@ export async function runCodeProgram(target: ProgramTarget): Promise<ProgramRun>
 
   target.onStep('set-up');
 
-  await requireSetup(target.sandbox);
+  await requireSetup(
+    target.sandbox,
+    target.files.some((file) => file.path.startsWith(`${SKILLS_DIRECTORY}/`)),
+  );
 
   target.onStep('run');
 
   const before = await target.sandbox.readMemoryKills();
+
+  const startedAtMs = target.clock.now();
+
   const ran = await runProgramWithinWallTime(target, [...command.argv, programPath]);
+
+  const durationMs = target.clock.now() - startedAtMs;
+
   const after = await target.sandbox.readMemoryKills();
 
   target.onStep('copy-out');
@@ -88,29 +102,31 @@ export async function runCodeProgram(target: ProgramTarget): Promise<ProgramRun>
   const isListingCut = listing.stdout.isCut;
   const found = collectOutListing(listing.stdout.bytes);
 
-  const out = isFilesLimitPassed(found, isListingCut)
-    ? { listed: found, copied: [] }
-    : await copyOutFiles(target.sandbox, found);
+  const out = isFilesLimitPassed(found.files, isListingCut)
+    ? { listed: found.files, copied: [] }
+    : await copyOutFiles(target.sandbox, found.files);
 
   return {
     exit: ran.exit,
     didStop: ran.didStop,
+    durationMs,
     before,
     after,
     listed: out.listed,
+    filesLeftOut: found.leftOut,
     isListingCut,
     copied: out.copied,
   };
 }
 
-// The work folder belongs to the code user.
-async function requireSetup(sandbox: CodeSandbox): Promise<void> {
+const WORK_SETUP = `mkdir -p ${WORK_DIRECTORY}/out && chown -R ${CODE_USER_ID}:${CODE_USER_ID} ${WORK_DIRECTORY}`;
+const SKILLS_SETUP = `chmod -R u=rwX,go=rX ${SKILLS_DIRECTORY}`;
+
+// The work folder belongs to the code user. The skills stay root's, for the program to read and never
+// change, whatever mode the copy gave them.
+async function requireSetup(sandbox: CodeSandbox, hasSkills: boolean): Promise<void> {
   const setup = await sandbox.exec({
-    argv: [
-      'sh',
-      '-c',
-      `mkdir -p ${WORK_DIRECTORY}/out && chown -R ${CODE_USER_ID}:${CODE_USER_ID} ${WORK_DIRECTORY}`,
-    ],
+    argv: ['sh', '-c', hasSkills ? `${WORK_SETUP} && ${SKILLS_SETUP}` : WORK_SETUP],
   });
 
   if (setup.code !== 0) {

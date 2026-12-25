@@ -1,21 +1,32 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createTestAuthenticator } from '@heynixie/devices/test-utils';
+import type { TestAuthenticator } from '@heynixie/devices/test-utils';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { systemIDs } from '@heynixie/nixie';
 import { buildV1TaskCodeFiles } from '@heynixie/v1-code/test-utils';
+import { buildMockV1Passkey, buildV1PasskeyContents } from '@heynixie/v1-devices/test-utils';
 import { runImport } from '@heynixie/v1-import';
 import type { ImportOutcome } from '@heynixie/v1-import';
 import { buildV1Record, createV1Source } from '@heynixie/v1-import/test-utils';
-import type { V1SealedRecord } from '@heynixie/v1-import/test-utils';
 import { buildV1MemorySQL } from '@heynixie/v1-memory/test-utils';
 import { buildV1MomentSQL } from '@heynixie/v1-moments/test-utils';
-import { buildV1ReminderContents, buildV1ReminderSource } from '@heynixie/v1-reminders/test-utils';
+import {
+  buildV1ReminderContents,
+  buildV1ReminderSource,
+  buildV1RepeatSource,
+} from '@heynixie/v1-reminders/test-utils';
+import type { MockRepeat } from '@heynixie/v1-reminders/test-utils';
 import {
   buildMockV1RuleSource,
   buildV1RuleSQL,
   buildV1SnapshotSQL,
 } from '@heynixie/v1-rules/test-utils';
+import { createV1ScreensContents, writeV1Package } from '@heynixie/v1-screens/test-utils';
+import type { V1ScreensFixture } from '@heynixie/v1-screens/test-utils';
+import { buildV1BudgetSQL } from '@heynixie/v1-spending/test-utils';
+import type { V1BudgetRow } from '@heynixie/v1-spending/test-utils';
 import {
   buildMockV1TaskRow,
   buildMockV1TaskSource,
@@ -25,6 +36,8 @@ import {
 } from '@heynixie/v1-tasks/test-utils';
 import invariant from 'tiny-invariant';
 import { buildImportPlan } from '../build-import-plan.ts';
+import { buildCombinedMomentRecords } from './build-combined-moment-records.ts';
+import type { CombinedV1Moment } from './build-combined-moment-records.ts';
 
 // The v1 data the combined source holds, which a test names when its assertion depends on it.
 interface CombinedV1Fixture {
@@ -33,6 +46,7 @@ interface CombinedV1Fixture {
   readonly ownerZone: string;
   readonly limits: { readonly turns: number; readonly dollars: number };
   readonly rules: readonly Readonly<{ id: string } & Record<string, unknown>>[];
+  readonly budgets: readonly V1BudgetRow[];
   readonly reminders: readonly {
     readonly reminderID: string;
     readonly name: string;
@@ -52,25 +66,8 @@ interface CombinedV1Fixture {
     readonly text: string;
     readonly sentTo: string | null;
   }[];
-
-  // The moment that v1 kept of its conversation, from the user's first message to the reply that
-  // sends a file, with a message that v1 lost and a tool use between them.
-  readonly moment: {
-    readonly momentID: string;
-    readonly shortID: string;
-    readonly title: string;
-    readonly note: string;
-    readonly reflection: {
-      readonly reflectionID: string;
-      readonly model: string;
-      readonly text: string;
-    };
-    readonly toolUse: {
-      readonly tool: string;
-      readonly input: Readonly<Record<string, unknown>>;
-      readonly result: Readonly<Record<string, unknown>>;
-    };
-  };
+  readonly screens: Pick<V1ScreensFixture, 'widget' | 'instance' | 'device' | 'added'>;
+  readonly moment: CombinedV1Moment;
 }
 
 // What a test's own v1 held in place of the combined source's rules.
@@ -79,6 +76,9 @@ export interface CombinedV1Rules {
 
   // the effects v1's snapshot in force held for each tool, or null for a v1 that seeded none
   readonly toolEffects: ReadonlyMap<string, readonly string[]> | null;
+
+  // repeating reminders beside the combined source's own
+  readonly repeats?: readonly MockRepeat[];
 }
 
 export interface CombinedImportCopy {
@@ -87,6 +87,9 @@ export interface CombinedImportCopy {
 
   // the test's own copy of the import's outcome, which it may change
   readonly outcome: ImportOutcome;
+
+  // what holds the source's one passkey, which it made at https://nixie.example
+  readonly authenticator: TestAuthenticator;
 
   // the test's own copy of the imported store and its root key
   readonly dataPath: string;
@@ -112,6 +115,7 @@ export async function copyCombinedV1Import(
   return {
     fixture: structuredClone(combined.fixture),
     outcome: structuredClone(combined.outcome),
+    authenticator: combined.authenticator,
     dataPath,
     rootKeyPath,
   };
@@ -120,6 +124,7 @@ export async function copyCombinedV1Import(
 interface CombinedImport {
   readonly fixture: CombinedV1Fixture;
   readonly outcome: ImportOutcome;
+  readonly authenticator: TestAuthenticator;
   readonly data: Uint8Array;
   readonly rootKey: Uint8Array;
 }
@@ -204,7 +209,18 @@ async function writeCombinedImport(
     11,
   );
 
-  const reminders = buildV1ReminderContents(reminderSource);
+  const lastSequence = reminderSource.records.at(-1)?.sequence ?? 11;
+  const repeatSource = buildV1RepeatSource(v1Rules?.repeats ?? [], lastSequence);
+
+  const reminders = buildV1ReminderContents({
+    ...reminderSource,
+    reminders: [...reminderSource.reminders, ...repeatSource.reminders],
+    versions: [...reminderSource.versions, ...repeatSource.versions],
+    definitions: [...reminderSource.definitions, ...repeatSource.definitions],
+    sourceKeys: [...reminderSource.sourceKeys, ...repeatSource.sourceKeys],
+    records: [...reminderSource.records, ...repeatSource.records],
+  });
+
   const sentReply = buildV1Record({ sequence: 11, kind: 'model.reply', thread: 'conversation' });
 
   const sends = fixture.files.flatMap((file) =>
@@ -213,10 +229,32 @@ async function writeCombinedImport(
       : [`insert into code_file_sends values (11, '${file.fileID}', '${file.sentTo}')`],
   );
 
+  const deploymentKeyText = Buffer.from(new Uint8Array(32).fill(7)).toString('base64');
+
+  const screens = await createV1ScreensContents({
+    ...fixture.screens,
+    deploymentKeyText,
+    fromSequence: 200,
+  });
+
+  const authenticator = await createTestAuthenticator();
+
+  const passkeys = buildV1PasskeyContents([
+    buildMockV1Passkey({
+      credentialID: authenticator.credentialID,
+      publicKey: authenticator.publicKey,
+      origin: 'https://nixie.example',
+      label: 'Shed laptop',
+      registeredAtMs: nowMs - 86_400_000,
+      lastUsedAtMs: nowMs - 3_600_000,
+    }),
+  ]);
+
   const files = await createV1Source(folder, {
-    deploymentKeyText: Buffer.from(new Uint8Array(32).fill(7)).toString('base64'),
+    deploymentKeyText,
     withErasure: false,
-    extraRecords: reminders.records,
+    extraRecords: [...reminders.records, ...screens.records],
+    extraKeys: screens.keys,
     extraSealedRecords: [
       {
         record: meterFiles.record,
@@ -229,14 +267,16 @@ async function writeCombinedImport(
         keyID: 'c0de0000-0000-4000-8000-000000000002',
         content: '{"text":"Here is the meter log."}',
       },
-      ...buildMomentRecords(fixture.moment),
+      ...buildCombinedMomentRecords(fixture.moment),
     ],
     extraSQL: [
       ...buildV1RuleSQL(buildMockV1RuleSource(fixture.rules)),
       ...(toolEffects === null ? [] : buildV1SnapshotSQL(toolEffects, EMPTY_DEFINITIONS_HASH)),
       ...buildV1TaskContents(meterTasks).extraSQL,
       ...reminders.extraSQL,
+      ...passkeys.extraSQL,
       ...meterFiles.sql,
+      ...buildV1BudgetSQL(fixture.budgets),
       ...buildV1MemorySQL({ items: [], versions: [], labels: [], keys: [] }),
       ...buildV1MomentSQL({
         moments: [
@@ -259,8 +299,11 @@ async function writeCombinedImport(
         links: [],
       }),
       ...sends,
+      ...screens.sql,
     ],
   });
+
+  writeV1Package(files.sourceDir, fixture.screens.added);
 
   const v1ConfigFile = join(folder, 'config.yaml');
   const limits = `{ turns: ${fixture.limits.turns}, dollars: ${fixture.limits.dollars} }`;
@@ -287,7 +330,12 @@ async function writeCombinedImport(
 
   const outcome = await runImport(
     { ...files, targetPath: dataPath, targetKeyFile: rootKeyPath },
-    plan.buildImporters({ ownerZone: fixture.ownerZone, definitionsDir, v1ConfigFile }),
+    plan.buildImporters({
+      sourceDir: files.sourceDir,
+      ownerZone: fixture.ownerZone,
+      definitionsDir,
+      v1ConfigFile,
+    }),
     plan.target,
   );
 
@@ -297,6 +345,7 @@ async function writeCombinedImport(
   return {
     fixture: freezeDeep(fixture),
     outcome: freezeDeep(outcome),
+    authenticator,
     data: readFileSync(dataPath),
     rootKey: readFileSync(rootKeyPath),
   };
@@ -320,6 +369,9 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
         tools: ['memory.retire'],
         checks: [{ arg: 'itemID', op: 'eq', value: 'kfern' }],
       },
+    ],
+    budgets: [
+      { id: 'web.search-day', counts: 'tool:web.search', micros: 2_500_000, period: 'day' },
     ],
     reminders: [
       {
@@ -365,6 +417,31 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
         sentTo: null,
       },
     ],
+    screens: {
+      widget: {
+        widgetID: 'tidewidget',
+        revisions: [
+          {
+            revision: 'tiderev001',
+            manifest: { name: 'Tide board' },
+            files: { 'index.html': '<p>Low tide</p>' },
+          },
+          {
+            revision: 'tiderev002',
+            manifest: {
+              name: 'Tide board',
+              description: 'The next high tide.',
+              packages: ['leaflet@1.9.4'],
+            },
+            files: { 'index.html': '<p>High tide</p>' },
+          },
+        ],
+        published: 'tiderev002',
+      },
+      instance: { instanceID: 'tidejetty1', name: 'Jetty', inputs: { level: 2 } },
+      device: { deviceID: 'halldevice', name: 'Hallway tablet', savedAs: 'Evening' },
+      added: { spec: 'leaflet@1.9.4', files: { 'dist/map.js': 'L={}', 'dist/map.css': 'p{}' } },
+    },
     moment: {
       momentID: 'aaaaaaaa-0000-4000-8000-000000000081',
       shortID: 'meterplan1',
@@ -377,83 +454,6 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
         result: { body: 'Read it by hand.' },
       },
     },
-  };
-}
-
-// The sealed records of the moment, and of the tool use inside it.
-function buildMomentRecords(moment: CombinedV1Fixture['moment']): readonly V1SealedRecord[] {
-  const use = moment.toolUse;
-  const written = moment.reflection;
-
-  const buildEdit = (editedBy: string, change: unknown) => ({
-    kind: 'moment_edited',
-    thread: editedBy === 'model' ? 'conversation' : null,
-    payload: { momentID: moment.momentID, editedBy, change },
-  });
-
-  return [
-    buildSealedRecord(
-      6,
-      {
-        kind: 'tool_called',
-        thread: 'conversation',
-        payload: { callID: 'call-1', tool: use.tool },
-      },
-      { input: use.input },
-    ),
-    buildSealedRecord(
-      7,
-      {
-        kind: 'tool_result',
-        thread: 'conversation',
-        parent: 6,
-        payload: { callID: 'call-1', outcome: 'result' },
-      },
-      { result: use.result },
-    ),
-    buildSealedRecord(
-      900,
-      {
-        kind: 'moment_kept',
-        thread: 'conversation',
-        payload: {
-          momentID: moment.momentID,
-          firstSequence: 2,
-          lastSequence: 11,
-          keptBy: 'model',
-        },
-      },
-      { title: moment.title },
-    ),
-    buildSealedRecord(901, buildEdit('owner', { kind: 'note' }), { note: moment.note }),
-    buildSealedRecord(
-      902,
-      buildEdit('model', {
-        kind: 'reflection',
-        reflectionID: written.reflectionID,
-        model: written.model,
-      }),
-      { reflection: written.text },
-    ),
-  ];
-}
-
-interface WordedRecord {
-  readonly kind: string;
-  readonly thread: string | null;
-  readonly parent?: number;
-  readonly payload: unknown;
-}
-
-function buildSealedRecord(
-  sequence: number,
-  record: WordedRecord,
-  content: unknown,
-): V1SealedRecord {
-  return {
-    record: buildV1Record({ ...record, sequence, payload: JSON.stringify(record.payload) }),
-    keyID: `c0de0000-0000-4000-8000-${String(sequence).padStart(12, '0')}`,
-    content: JSON.stringify(content),
   };
 }
 

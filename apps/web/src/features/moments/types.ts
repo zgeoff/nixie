@@ -15,6 +15,16 @@ export interface MomentsSearch {
   readonly retired?: boolean;
 }
 
+// The feature whose items a moment can link to.
+export interface LinkedMemory {
+  // the web module that shows them, which a session that may not read them lacks
+  readonly module: string;
+  readonly type: string;
+
+  // the page that opens an item that its address names
+  readonly to: string;
+}
+
 // What a part of the moment's page needs to change it.
 export interface MomentPartProps {
   readonly moment: MomentRead;

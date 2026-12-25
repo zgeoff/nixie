@@ -174,7 +174,10 @@ export function createFilesService(options: FilesOptions): FilesService {
 
   const kit = defineFeature<FilesTables>()({
     name: FILES_SERVICE,
-    subjects: { file: { shortIDPrefix: 'fle' }, bytes: { shortIDPrefix: 'fby' } },
+    subjects: {
+      file: { shortIDPrefix: 'fle', forget: 'plain' },
+      bytes: { shortIDPrefix: 'fby', forget: 'plain' },
+    },
     migrations: FILES_MIGRATIONS,
   });
 
@@ -391,6 +394,7 @@ export function createFilesService(options: FilesOptions): FilesService {
   });
 
   const readThreadFile: ThreadFiles = {
+    subjectType: FILE_SUBJECT_TYPE,
     readInfo: async (threadID, fileID, wired) => {
       const saved =
         wired === undefined
@@ -419,6 +423,7 @@ export function createFilesService(options: FilesOptions): FilesService {
   };
 
   const web: FilesWeb = {
+    operations: { upload: 'files.upload', open: 'files.open' },
     writeUpload: async (fileID, upload) => {
       const held = heldFiles.get(fileID);
 

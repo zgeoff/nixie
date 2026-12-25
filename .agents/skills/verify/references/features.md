@@ -3,6 +3,7 @@
 ## Access
 
 - [sign-in](feature-sign-in.md): Enrol a browser with a code, and sign it in
+- [devices](feature-devices.md): See and sign out browsers, and add or remove a passkey
 - [lock](feature-lock.md): Lock a browser, and open it with a passkey
 - [locked-secrets](feature-locked-secrets.md): Set up locks for secrets, and make a recovery code
 
@@ -10,9 +11,13 @@
 
 - [chat](feature-chat.md): Send a message, and read the reply
 - [memory](feature-memory.md): Read what memory cites, and browse memory
-- [notebook](feature-notebook.md): Browse, retire and forget notes
+- [instructions](feature-instructions.md): Write the persona, and change a prompt part by part
+- [skills](feature-skills.md): Read, change, switch off and undo a skill
+- [notebook](feature-notebook.md): Read notes, open a private one, and forget one
+- [reminders](feature-reminders.md): Set, change and forget a reminder, and see it come
+- [screens](feature-screens.md): Sign a screen in with a code, and show something on it
+- [widgets](feature-widgets.md): Put widgets on a screen, tap one, and forget one
 - [moments](feature-moments.md): Keep a stretch, read it back, and forget it
-- [reminders](feature-reminders.md): Set a reminder, and see it come due
 
 ## Approvals
 
@@ -23,8 +28,12 @@
 
 - [tasks](feature-tasks.md): Create a task, read its report, and stop it
 - [triggers](feature-triggers.md): Start a task at a time, on a schedule or when it is quiet
+- [activity](feature-activity.md): Read why an action ran, forget it, and see what a long turn is
+  doing
 - [models](feature-models.md): Connect a model provider, and choose a model
+- [spending](feature-spending.md): Read what tools and models cost, and set an allowance
 - [pause](feature-pause.md): Pause nixie from any page, and resume it
+- [backups](feature-backups.md): Hear when a backup fails or is late, and go back to an earlier hour
 - [failures](feature-failures.md): See what keeps failing, and that it recovered
 - [code](feature-code.md): Run a program in a sandbox, and see its card
-- [files](feature-files.md): Open a file that a code run made, and forget it
+- [files](feature-files.md): Find, open, save and forget the files nixie keeps

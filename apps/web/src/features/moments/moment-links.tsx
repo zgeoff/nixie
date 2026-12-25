@@ -1,83 +1,67 @@
 import type { OutputOf } from '@heynixie/contract';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import { MEMORY_SUBJECT_TYPE } from './constants.ts';
-import type { MomentPartProps } from './types.ts';
+import type { LinkedMemory, MomentPartProps } from './types.ts';
 import { useMomentChange } from './use-moment-change.ts';
+
+interface MomentLinksProps extends MomentPartProps {
+  // null in an app without memory
+  readonly memory: LinkedMemory | null;
+}
 
 // The memories that the moment explains. An app without memory, or a session that may not read it, has
 // none to show.
-export function MomentLinks(props: MomentPartProps): ReactNode {
+export function MomentLinks(props: MomentLinksProps): ReactNode {
+  const memory = props.memory;
   const modules = useWebModules();
-  const hasMemory = modules.some((module) => module.needs?.includes('memory.recall') === true);
 
-  return hasMemory ? <LinkedMemories moment={props.moment} /> : null;
+  return memory !== null && modules.some((module) => module.name === memory.module) ? (
+    <LinkedMemories memory={memory} moment={props.moment} />
+  ) : null;
 }
 
-// The most that memory looks up by ID in one read.
-const RECALLED_AT_ONCE = 100;
+interface LinkedMemoriesProps extends MomentPartProps {
+  readonly memory: LinkedMemory;
+}
 
-function LinkedMemories(props: MomentPartProps): ReactNode {
-  const nixie = useNixieClient();
+function LinkedMemories(props: LinkedMemoriesProps): ReactNode {
+  const memory = props.memory;
   const moment = props.moment;
   const [isPicking, setPicking] = useState(false);
   const change = useMomentChange('moments.unlink', moment);
-
-  const itemIDs = moment.items
-    .filter((item) => item.type === MEMORY_SUBJECT_TYPE)
-    .map((item) => item.id);
-
-  const batchCount = Math.ceil(itemIDs.length / RECALLED_AT_ONCE);
-
-  const linked = useQueries({
-    queries: Array.from({ length: batchCount }, (_, batch) =>
-      buildOperationQuery(nixie, 'memory.recall', {
-        itemIDs: itemIDs.slice(batch * RECALLED_AT_ONCE, (batch + 1) * RECALLED_AT_ONCE),
-        includeRetired: true,
-      }),
-    ),
-    combine: (batches) => ({
-      items: batches.flatMap((batch) => batch.data?.items ?? []),
-      error: batches.find((batch) => batch.isError)?.error ?? null,
-    }),
-  });
-
-  const items = linked.items;
+  const items = moment.items.filter((item) => item.subject.type === memory.type);
 
   return (
     <section aria-label="Linked memories" className={pageStyles.stack}>
       <h2 className={pageStyles.subheading}>Linked memories</h2>
-      {itemIDs.length === 0 ? (
+      {items.length === 0 ? (
         <p className={pageStyles.muted}>No memory links to this moment.</p>
-      ) : null}
-      {linked.error === null ? null : (
-        <p role="alert">The memories did not load. {describeCallError(linked.error)}</p>
-      )}
-      {items.length === 0 ? null : (
+      ) : (
         <ul className={pageStyles.list}>
           {items.map((item) => (
-            <li aria-label={item.shortID} className={pageStyles.row} key={item.itemID}>
-              <Link className={pageStyles.link} search={{ item: item.itemID }} to="/memory">
-                {item.shortID}
+            <li aria-label={item.subject.id} className={pageStyles.row} key={item.subject.id}>
+              <Link className={pageStyles.link} search={{ item: item.subject.id }} to={memory.to}>
+                {item.subject.id}
               </Link>
-              <span>{item.text}</span>
+              {item.words === null ? (
+                <span className={pageStyles.muted}>nixie cannot read this memory.</span>
+              ) : (
+                <span>{item.words}</span>
+              )}
               <div className={pageStyles.actions}>
                 <button
                   className={pageStyles.button}
                   disabled={change.isOff}
                   onClick={() => {
-                    change.send({
-                      momentID: moment.momentID,
-                      itemID: { type: MEMORY_SUBJECT_TYPE, id: item.itemID },
-                    });
+                    change.send({ momentID: moment.momentID, itemID: item.subject });
                   }}
                   type="button"
                 >
@@ -92,7 +76,7 @@ function LinkedMemories(props: MomentPartProps): ReactNode {
       <PressWait press={change.press} />
       {isPicking ? (
         <MemoryPicker
-          linkedIDs={itemIDs}
+          linkedIDs={items.map((item) => item.subject.id)}
           moment={moment}
           onClosed={() => {
             setPicking(false);
@@ -118,15 +102,13 @@ interface MemoryPickerProps extends MomentPartProps {
   readonly onClosed: () => void;
 }
 
-const foundMemories = 10;
-
 function MemoryPicker(props: MemoryPickerProps): ReactNode {
   const nixie = useNixieClient();
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
 
   const found = useQuery({
-    ...buildOperationQuery(nixie, 'memory.recall', { query, limit: foundMemories }),
+    ...buildOperationQuery(nixie, 'moments.find-items', { query }),
     enabled: query !== '',
   });
 
@@ -144,6 +126,7 @@ function MemoryPicker(props: MemoryPickerProps): ReactNode {
       >
         <input
           aria-label="Words in the memory"
+          maxLength={500}
           onChange={(event) => {
             setText(event.target.value);
           }}
@@ -158,11 +141,11 @@ function MemoryPicker(props: MemoryPickerProps): ReactNode {
       </form>
       {query !== '' && found.isPending ? <p className={pageStyles.muted}>Searching…</p> : null}
       {found.isError ? (
-        <p role="alert">The search did not finish. {describeCallError(found.error)}</p>
+        <p role="alert">The search did not finish. {describeRequestError(found.error)}</p>
       ) : null}
       {found.data === undefined ? null : (
         <FoundMemories
-          items={found.data.items.filter((item) => !props.linkedIDs.includes(item.itemID))}
+          items={found.data.items.filter((item) => !props.linkedIDs.includes(item.subject.id))}
           moment={props.moment}
           onLinked={props.onClosed}
         />
@@ -172,7 +155,7 @@ function MemoryPicker(props: MemoryPickerProps): ReactNode {
 }
 
 interface FoundMemoriesProps extends MomentPartProps {
-  readonly items: OutputOf<'memory.recall'>['items'];
+  readonly items: OutputOf<'moments.find-items'>['items'];
   readonly onLinked: () => void;
 }
 
@@ -187,17 +170,14 @@ function FoundMemories(props: FoundMemoriesProps): ReactNode {
       ) : (
         <ul aria-label="Memories found" className={pageStyles.list}>
           {props.items.map((item) => (
-            <li aria-label={item.shortID} className={pageStyles.row} key={item.itemID}>
-              <span>{item.text}</span>
+            <li aria-label={item.words} className={pageStyles.row} key={item.subject.id}>
+              <span>{item.words}</span>
               <div className={pageStyles.actions}>
                 <button
                   className={pageStyles.button}
                   disabled={change.isOff}
                   onClick={() => {
-                    change.send({
-                      momentID: moment.momentID,
-                      itemID: { type: MEMORY_SUBJECT_TYPE, id: item.itemID },
-                    });
+                    change.send({ momentID: moment.momentID, itemID: item.subject });
                   }}
                   type="button"
                 >

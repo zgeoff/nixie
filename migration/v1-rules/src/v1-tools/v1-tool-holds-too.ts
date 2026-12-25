@@ -1,6 +1,6 @@
 // The v2 operations a v1 ask or deny holds besides the ones its v1 tools became, where v2 split a
-// tool's work off or gave its effect's work a new operation. Only a hold takes them: an allow keeps
-// what it named, so it never reaches further than v1's did.
+// tool's work off or gave its effect's work a new operation. Only a hold takes them. An allow takes
+// those of V1_TOOL_ALLOWS_TOO alone.
 export interface HeldToo {
   readonly operations: readonly string[];
   readonly reason: string;
@@ -8,6 +8,13 @@ export interface HeldToo {
 
 // by the v2 operation a v1 tool became, once the rule's tools and effects matched it
 export const V1_TOOL_HOLDS_TOO: ReadonlyMap<string, HeldToo> = new Map([
+  [
+    'threads.read',
+    {
+      operations: ['agent.read-results'],
+      reason: "v1's log.read showed what tools returned too",
+    },
+  ],
   [
     'moments.edit',
     { operations: ['moments.reflect'], reason: "v1's moment.edit wrote a reflection too" },
@@ -24,6 +31,21 @@ export const V1_TOOL_HOLDS_TOO: ReadonlyMap<string, HeldToo> = new Map([
     'skills.retire',
     { operations: ['skills.restore'], reason: "v1's skill.retire restored a retired skill too" },
   ],
+  [
+    'screens.retire',
+    { operations: ['screens.restore'], reason: "v1's widget.retire restored a retired one too" },
+  ],
+]);
+
+// The v2 operations a v1 allow has to name besides the ones its v1 tools became, by what a tool became.
+// v2 counts each change to a skill as a write too, and an allow has to name every effect of a call, so
+// these allow a plain write as well, which v1's didn't. v1's skill.retire restored a skill too.
+export const V1_TOOL_ALLOWS_TOO: ReadonlyMap<string, readonly string[]> = new Map([
+  ['moments.edit', ['moments.reflect']],
+  ['moments.retire', ['moments.restore']],
+  ['skills.edit', ['skills.write']],
+  ['skills.retire', ['skills.restore', 'skills.write']],
+  ['screens.retire', ['screens.restore']],
 ]);
 
 // by the v1 effect an effects-only hold lists

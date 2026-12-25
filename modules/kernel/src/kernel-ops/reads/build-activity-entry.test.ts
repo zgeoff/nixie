@@ -16,7 +16,10 @@ interface ShelfTables {
 async function setupTest() {
   const kit = defineFeature<ShelfTables>()({
     name: 'shelf',
-    subjects: { book: { shortIDPrefix: 'bok' }, reader: { shortIDPrefix: 'rdr' } },
+    subjects: {
+      book: { shortIDPrefix: 'bok', forget: 'plain' },
+      reader: { shortIDPrefix: 'rdr', forget: 'plain' },
+    },
     migrations: [
       {
         name: 'create-books',
@@ -41,7 +44,12 @@ async function setupTest() {
     apply: async (tx, input) => {
       const book = tx.newSubject('shelf.book');
 
-      await tx.append({ kind: 'shelf.book-lent', subject: book, payload: { title: input.title } });
+      await tx.append({
+        kind: 'shelf.book-lent',
+        subject: book,
+        copies: [],
+        payload: { title: input.title },
+      });
 
       return done({ bookID: book.id });
     },
@@ -57,6 +65,7 @@ async function setupTest() {
       await tx.append({
         kind: 'shelf.book-returned',
         subject: { type: 'shelf.book', id: input.bookID },
+        copies: [],
         payload: {},
       });
 

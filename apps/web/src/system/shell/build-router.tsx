@@ -4,14 +4,18 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  useParams,
+  useRouterState,
   useSearch,
 } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { ActivityPage } from '../activity/activity-page.tsx';
+import { LinkedActionPage } from '../activity/linked-action-page.tsx';
 import { readActivitySearch } from '../activity/read-activity-search.ts';
 import { FailuresPage } from '../failures/failures-page.tsx';
-import { LockPage } from '../lock/lock-page.tsx';
 import type { WebModule } from '../modules/types.ts';
+import { useWebModules } from '../modules/use-web-modules.ts';
+import { QuestionPage } from '../questions/question-page.tsx';
 import { QuestionsPage } from '../questions/questions-page.tsx';
 import { FINISH_PATH } from '../sign-in/constants.ts';
 import { FinishSignInPage } from '../sign-in/finish-sign-in-page.tsx';
@@ -32,6 +36,12 @@ const questionsRoute = createRoute({
   component: QuestionsPage,
 });
 
+const questionRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/approvals/$question',
+  component: QuestionRoute,
+});
+
 const activityRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/activity',
@@ -42,12 +52,6 @@ const failuresRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/failures',
   component: FailuresPage,
-});
-
-const lockRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/lock',
-  component: LockPage,
 });
 
 const finishSignInRoute = createRoute({
@@ -64,7 +68,7 @@ const homeRoute = createRoute({
 });
 
 // The system's own pages, then each module's, in the order the build lists the modules.
-export function buildRouter(context: RouterContext, modules: readonly WebModule[]) {
+export function buildRouter(context: RouterContext, modules: readonly WebModule<string>[]) {
   const moduleRoutes: AnyRoute[] = modules.flatMap((module) => [
     ...(module.routes?.(rootRoute) ?? []),
   ]);
@@ -73,9 +77,9 @@ export function buildRouter(context: RouterContext, modules: readonly WebModule[
 
   const routeTree = rootRoute.addChildren([
     questionsRoute,
+    questionRoute,
     activityRoute,
     failuresRoute,
-    lockRoute,
     finishSignInRoute,
     ...(ownsHome ? [] : [homeRoute]),
     ...moduleRoutes,
@@ -91,9 +95,16 @@ export function buildRouter(context: RouterContext, modules: readonly WebModule[
 }
 
 function Root(): ReactNode {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const modules = useWebModules();
+
   const signOut = rootRoute.useRouteContext({
     select: (context: RouterContext) => context.signOut,
   });
+
+  if (modules.some((module) => module.fullWindow?.includes(pathname) === true)) {
+    return <Outlet />;
+  }
 
   return (
     <AppShell signOut={signOut}>
@@ -102,8 +113,19 @@ function Root(): ReactNode {
   );
 }
 
+function QuestionRoute(): ReactNode {
+  const params: Record<string, string | undefined> = useParams({ strict: false });
+  const questionID = params['question'] ?? '';
+
+  return <QuestionPage key={questionID} questionID={questionID} />;
+}
+
 function ActivityRoute(): ReactNode {
-  return (
-    <ActivityPage actionID={readActivitySearch(useSearch({ strict: false })).action ?? null} />
+  const search = readActivitySearch(useSearch({ strict: false }));
+
+  return search.action === undefined ? (
+    <ActivityPage />
+  ) : (
+    <LinkedActionPage actionID={search.action} key={search.action} />
   );
 }

@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { useBrowserLock } from '../../system/lock/use-browser-lock.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -63,7 +63,7 @@ export function MomentsExport(): ReactNode {
       ) : null}
       {save.isError ? (
         <p role="alert">
-          The export did not finish, so nothing was saved. {describeCallError(save.error)}
+          The export did not finish, so nothing was saved. {describeRequestError(save.error)}
         </p>
       ) : null}
     </div>

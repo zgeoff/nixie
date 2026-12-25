@@ -18,8 +18,27 @@ test('it links an item to a moment and takes the link away, and neither counts a
   const unlinked = await ctx.read(kept.momentID);
 
   expect([linked, unlinked]).toMatchObject([
-    { version: 1, editedAtMs: null, items: [plant] },
+    { version: 1, editedAtMs: null, items: [{ subject: plant }] },
     { version: 1, editedAtMs: null, items: [] },
+  ]);
+});
+
+test('it gives the words of a linked item to you alone', async () => {
+  const ctx = await startMomentHost();
+  const message = await ctx.post('How is the bean bed?');
+  const kept = await ctx.keep(message, message);
+  const plant = await ctx.plant();
+
+  await ctx.actAs('home', 'moments.link', { momentID: kept.momentID, itemID: plant });
+
+  const yours = await ctx.read(kept.momentID, { reader: 'you' });
+  const own = await ctx.read(kept.momentID, { reader: 'home' });
+  const tasks = await ctx.read(kept.momentID, { reader: 'plan' });
+
+  expect([yours.items, own.items, tasks.items]).toStrictEqual([
+    [{ subject: plant, words: 'A shady fern' }],
+    [{ subject: plant, words: null }],
+    [{ subject: plant, words: null }],
   ]);
 });
 

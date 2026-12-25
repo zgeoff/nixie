@@ -254,6 +254,30 @@ jobs:
           NIXIE_CODE_IMAGE: localhost:5000/nixie-code@${{ steps.code.outputs.digest }}
         run: bun run --silent ci:images:check-code-image
 
+      - name: Build the image that draws previews
+        id: draw
+        uses: ./.github/actions/build-image
+        with:
+          repository: localhost:5000/nixie-draw
+          dockerfile: guests/draw/Dockerfile
+          cache-scope: draw
+
+      # within its budget in scripts/images/image-size-budgets.ts
+      - name: Check the size of the image that draws previews
+        env:
+          IMAGE: localhost:5000/nixie-draw@${{ steps.draw.outputs.digest }}
+        run: bun run --silent ci:images:check-image-size draw
+
+      - name: Pull the image that draws previews
+        env:
+          NIXIE_RENDER_IMAGE: localhost:5000/nixie-draw@${{ steps.draw.outputs.digest }}
+        run: docker pull "$NIXIE_RENDER_IMAGE"
+
+      - name: Draw a preview in the image that ships
+        env:
+          NIXIE_RENDER_IMAGE: localhost:5000/nixie-draw@${{ steps.draw.outputs.digest }}
+        run: bun run --silent ci:images:check-draw-image
+
   # Starts the preview recipe as a preview's host starts it, waits until each service is healthy,
   # then checks nixie through the preview's one origin: its health, its client's page, a sign-in and
   # the operations it lists. The preview has no model credential here, and the check asks for no turn.

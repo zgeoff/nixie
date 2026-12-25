@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
-import { describeCallError } from '../errors/describe-call-error.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
 import { FailureNotice } from '../failures/failure-notice.tsx';
 import { LockNotice } from '../lock/lock-notice.tsx';
 import { LockNow } from '../lock/lock-now.tsx';
@@ -253,7 +253,7 @@ export function AppShell(props: AppShellProps): ReactNode {
         {signOut.isError ? (
           <p className={alert} role="alert">
             Sign-out did not finish, so this browser stays signed in.{' '}
-            {describeCallError(signOut.error)}
+            {describeRequestError(signOut.error)}
           </p>
         ) : null}
       </div>

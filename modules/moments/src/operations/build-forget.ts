@@ -54,9 +54,7 @@ export function buildForget(parts: MomentParts) {
 
       const erased = await tx.forget({ type: MOMENT_TYPE, id: input.momentID });
 
-      if (parts.options.tellsForgets) {
-        await tellConversation(tx, parts, input.momentID);
-      }
+      await tellConversation(tx, parts, input.momentID);
 
       const left = erased.mayLeaveQuotes === true ? ({ mayLeaveQuotes: true } as const) : {};
 

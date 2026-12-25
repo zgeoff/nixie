@@ -6,7 +6,7 @@ import { css } from '../../styled-system/css';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runRead } from '../../system/act/run-read.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import type { SubjectRef } from '../../system/modules/types.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -218,7 +218,7 @@ function useMessagesAround(moment: MomentRead): MessagesAround {
           void later.fetchNextPage();
         }
       : null,
-    failure: error === null ? null : describeCallError(error),
+    failure: error === null ? null : describeRequestError(error),
   };
 }
 

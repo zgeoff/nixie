@@ -7,7 +7,10 @@ import {
   pickProviderID,
 } from '@heynixie/model-provider';
 import type { FirstModel } from '@heynixie/models';
+import { isOneOf } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
+import { pickHomeModels } from '../start/pick-home-models.ts';
+import type { ListedHomeModel } from '../start/pick-home-models.ts';
 import type { NixieEnvSettings } from '../types.ts';
 
 interface HomeModel {
@@ -28,6 +31,9 @@ export interface NixieModelSettings {
   // the model at home, or null when the settings name a provider that nixie ships with
   readonly home: HomeModel | null;
 
+  // the model servers that the settings list, beside home
+  readonly homeModels: readonly ListedHomeModel[];
+
   // the file holding the provider's key, or null for a model at home that takes none
   readonly keyPath: string | null;
   readonly impdURL: string;
@@ -41,6 +47,10 @@ export interface NixieModelSettings {
   // the sandbox image the model's code runs in, pinned by its digest; null offers the model no code
   // tools
   readonly codeImage: string | null;
+
+  // the sandbox image that draws previews of a screen and unpacks a widget's packages, pinned by its
+  // digest; null draws none and takes none
+  readonly renderImage: string | null;
 }
 
 export type PickedModelSettings =
@@ -49,6 +59,13 @@ export type PickedModelSettings =
   | { readonly kind: 'set'; readonly settings: NixieModelSettings };
 
 const SANDBOX_REQUIRED = ['NIXIE_IMPD_URL', 'NIXIE_IMPD_TOKEN_PATH', 'NIXIE_MODEL_IMAGE'] as const;
+
+// The images that need the sandboxes, and what each does.
+const IMAGES_IN_SANDBOXES = [
+  { name: 'NIXIE_CODE_IMAGE', does: "runs the model's code" },
+  { name: 'NIXIE_RENDER_IMAGE', does: 'draws previews of your screens' },
+] as const;
+
 const REQUIRED = ['NIXIE_MODEL', 'NIXIE_MODEL_EFFORT', ...SANDBOX_REQUIRED] as const;
 
 // What nixie holds itself about each provider that it knows.
@@ -68,26 +85,40 @@ const HOME_ONLY = [
 export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettings {
   const api = settings.NIXIE_MODEL_API;
   const codeImage = settings.NIXIE_CODE_IMAGE ?? null;
+  const renderImage = settings.NIXIE_RENDER_IMAGE ?? null;
+  const picked = pickHomeModels(settings);
+
+  if (picked.kind === 'invalid') {
+    return picked;
+  }
+
+  const homeModels = picked.models;
 
   const sandbox = {
     impdURL: String(settings.NIXIE_IMPD_URL),
     impdTokenPath: String(settings.NIXIE_IMPD_TOKEN_PATH),
     image: String(settings.NIXIE_MODEL_IMAGE),
     codeImage,
+    renderImage,
   };
 
   if (api === undefined) {
     const canRun = SANDBOX_REQUIRED.every((name) => settings[name] !== undefined);
 
     if (canRun) {
-      return { kind: 'set', settings: { choice: null, home: null, keyPath: null, ...sandbox } };
+      return {
+        kind: 'set',
+        settings: { choice: null, home: null, homeModels, keyPath: null, ...sandbox },
+      };
     }
 
-    return codeImage === null
+    const unusable = IMAGES_IN_SANDBOXES.find((image) => settings[image.name] !== undefined);
+
+    return unusable === undefined
       ? { kind: 'none' }
       : {
           kind: 'invalid',
-          issue: `NIXIE_CODE_IMAGE runs the model's code, so set ${SANDBOX_REQUIRED.join(', ')} too, or unset NIXIE_CODE_IMAGE`,
+          issue: `${unusable.name} ${unusable.does}, so set ${SANDBOX_REQUIRED.join(', ')} too, or unset ${unusable.name}`,
         };
   }
 
@@ -109,6 +140,36 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
     model,
     credential: settings.NIXIE_MODEL_CREDENTIAL,
   });
+
+  const named = collectNamedHomes(homeModels, settings);
+  const hasAddress = settings.NIXIE_MODEL_BASE_URL !== undefined;
+
+  // A known provider may take either API, so a listed server counts beside it whatever its API.
+  const isKnownToo =
+    listedAddress !== null && homeModels.some((home) => home.profile.model === model);
+
+  // The key of one server would go to another.
+  if (!hasAddress && (named.length > 1 || isKnownToo)) {
+    return {
+      kind: 'invalid',
+      issue:
+        'more than one server has the model that NIXIE_MODEL names, one of them in NIXIE_HOME_MODELS, so set NIXIE_MODEL_BASE_URL to the address of the one to use',
+    };
+  }
+
+  if (named.length > 1) {
+    return {
+      kind: 'invalid',
+      issue:
+        'NIXIE_HOME_MODELS lists the server and model that NIXIE_MODEL names more than once, so leave only one of them',
+    };
+  }
+
+  const [listedHome] = named;
+
+  if (listedHome !== undefined) {
+    return pickFromListedHome(listedHome, settings, { homeModels, ...sandbox });
+  }
 
   const baseURL = settings.NIXIE_MODEL_BASE_URL ?? listedAddress;
 
@@ -205,7 +266,7 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
   const choice = { provider, model: profile.model, effort: profile.effort };
 
   if (provider !== 'home') {
-    return { kind: 'set', settings: { choice, home: null, keyPath, ...sandbox } };
+    return { kind: 'set', settings: { choice, home: null, homeModels, keyPath, ...sandbox } };
   }
 
   // Without this, a mistyped address of a known provider would get its key.
@@ -218,5 +279,63 @@ export function pickModelSettings(settings: NixieEnvSettings): PickedModelSettin
 
   const home = { profile, contextWindow, ...(within === undefined ? {} : { within }), ...seen };
 
-  return { kind: 'set', settings: { choice, home, keyPath, ...sandbox } };
+  return { kind: 'set', settings: { choice, home, homeModels, keyPath, ...sandbox } };
+}
+
+// The listed servers that NIXIE_MODEL may name: by its API and model, and by its address when one is
+// set.
+function collectNamedHomes(
+  homeModels: readonly ListedHomeModel[],
+  settings: NixieEnvSettings,
+): readonly ListedHomeModel[] {
+  const baseURL = settings.NIXIE_MODEL_BASE_URL;
+
+  return homeModels.filter(
+    (home) =>
+      home.profile.api === settings.NIXIE_MODEL_API &&
+      home.profile.model === settings.NIXIE_MODEL &&
+      (baseURL === undefined || toPlainAddress(home.profile.baseURL) === toPlainAddress(baseURL)),
+  );
+}
+
+// One spelling for every way to write the same address.
+function toPlainAddress(baseURL: string): string {
+  return (URL.parse(baseURL)?.href ?? baseURL).replace(/\/+$/u, '');
+}
+
+const LISTED_ALREADY = ['NIXIE_MODEL_CREDENTIAL', 'NIXIE_MODEL_KEY_PATH', ...HOME_ONLY] as const;
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+
+function pickFromListedHome(
+  home: ListedHomeModel,
+  settings: NixieEnvSettings,
+  rest: Omit<NixieModelSettings, 'choice' | 'home' | 'keyPath'>,
+): PickedModelSettings {
+  const unwanted = LISTED_ALREADY.find((name) => settings[name] !== undefined);
+
+  if (unwanted !== undefined) {
+    return {
+      kind: 'invalid',
+      issue: `NIXIE_HOME_MODELS lists the server that NIXIE_MODEL names, so unset ${unwanted} and set it there`,
+    };
+  }
+
+  const effort = settings.NIXIE_MODEL_EFFORT;
+
+  if (effort === undefined || !isOneOf(effort, EFFORTS)) {
+    return {
+      kind: 'invalid',
+      issue: 'set NIXIE_MODEL_EFFORT to low, medium, high, xhigh or max',
+    };
+  }
+
+  return {
+    kind: 'set',
+    settings: {
+      choice: { provider: home.id, model: home.profile.model, effort },
+      home: null,
+      keyPath: null,
+      ...rest,
+    },
+  };
 }
