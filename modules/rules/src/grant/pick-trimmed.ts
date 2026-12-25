@@ -8,7 +8,7 @@ import { toPlaceEntry } from './to-place-entry.ts';
 
 export interface TrimmedRule extends Pick<
   GrantedRule,
-  'change' | 'blocks' | 'granted' | 'current' | 'isUnchanged' | 'leavesSome'
+  'change' | 'blocks' | 'granted' | 'current' | 'isUnchanged' | 'leftFor'
 > {
   // what the task has now: the effects of its tools, and its places
   readonly effects: ReadonlySet<string>;
@@ -113,6 +113,10 @@ function trimFields<Fields extends MatchFields>(fields: Fields, rule: TrimmedRul
   const wider = new Set(collectWiderPlaces(rule.places, had));
 
   const left = rule.places.filter((place) => !wider.has(place));
+
+  if (left.length === had.length && left.every((place) => had.includes(place))) {
+    return { ...fields, effects };
+  }
 
   return left.length === 0
     ? null

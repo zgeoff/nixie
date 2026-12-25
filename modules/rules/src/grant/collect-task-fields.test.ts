@@ -29,9 +29,9 @@ test('it lists the tools, the places and each setting of a first card', () => {
 
   expect(fields).toStrictEqual([
     { label: 'Tools', value: 'garden.water, garden.dig' },
-    { label: 'Places', value: 'host seeds.test, any address' },
+    { label: 'Places', value: 'host "seeds.test", any address' },
     { label: 'Cap for each task run', value: '$2.50' },
-    { label: 'Skills', value: 'pruning, "soil care"' },
+    { label: 'Skills', value: '"pruning", "soil care"' },
   ]);
 });
 
@@ -54,8 +54,8 @@ test('it shows each part that a change moves before and after', () => {
     { label: 'Tools', value: 'from garden.water to garden.water, garden.dig' },
     { label: 'Places', value: 'from none to host seeds.test' },
     { label: 'Turns', value: 'from 40 to 60' },
-    { label: 'Accounts', value: 'from none to shed' },
-    { label: 'Skills', value: 'pruning' },
+    { label: 'Accounts', value: 'from none to "shed"' },
+    { label: 'Skills', value: '"pruning"' },
   ]);
 });
 
@@ -74,6 +74,6 @@ test('it quotes a setting whose words would read as more of the card', () => {
 
   expect(fields).toStrictEqual([
     { label: 'Skills', value: 'from none to "pruning, soil to none"' },
-    { label: 'Accounts', value: 'from shed to "None"' },
+    { label: 'Accounts', value: 'from "shed" to "None"' },
   ]);
 });
