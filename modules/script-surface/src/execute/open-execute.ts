@@ -1,6 +1,7 @@
 import { buildInvalidOutcome } from '@heynixie/agent';
 import type { OpenedSurface, SurfaceStep, ToolOutcome, ToolUse } from '@heynixie/agent';
 import { EXECUTE_TOOL, RUN_OPERATION, SURFACE_OPERATIONS } from '../constants.ts';
+import { buildCatalog } from './build-catalog.ts';
 import { runExecute } from './run-execute.ts';
 import type { ExecuteParts } from './types.ts';
 
@@ -32,10 +33,21 @@ export function openExecute(parts: ExecuteParts): OpenedSurface {
             .map((one) => one.listing)
             .filter((listing) => SURFACE_OPERATIONS.includes(listing.operation));
 
-          // The other two say nothing to a thread that can't start a script.
-          const canRun = own.some((listing) => listing.operation === RUN_OPERATION);
+          const others = own.filter((listing) => listing.operation !== RUN_OPERATION);
+          const running = own.filter((listing) => listing.operation === RUN_OPERATION);
+          const [run] = parts.host.buildSpecs(running);
 
-          return { loaded: canRun ? parts.host.buildSpecs(own) : [], carried: [], groups: [] };
+          // The other two say nothing to a thread that can't start a script.
+          if (run === undefined) {
+            return { loaded: [], carried: [], groups: [] };
+          }
+
+          const callable = await step.listOperations(asked.wired);
+
+          const catalog = buildCatalog(parts, callable, offered);
+          const loaded = [{ ...run, ...catalog }, ...parts.host.buildSpecs(others)];
+
+          return { loaded, carried: [], groups: [] };
         },
         use: useTool,
         findOperation: (name) => findOwn(step, name),

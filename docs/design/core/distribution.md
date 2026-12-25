@@ -218,7 +218,8 @@ says.
 const execute = createExecuteSurface({ process, words, ownerName, readZone, clock, … });
 
 agent.create({
-  surfaces: [createToolSurface({ startsLoaded: STARTS_LOADED }), execute.surface],
+  startsLoaded: STARTS_LOADED, // for every tool set. Each finds the rest in its own way
+  surfaces: [createToolSurface(), execute.surface],
   // …
 });
 ```

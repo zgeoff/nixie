@@ -46,6 +46,18 @@ test('it leaves out what only a context source runs, and the operations of scrip
   expect(picked).toStrictEqual({ functions: new Map(), clashes: [] });
 });
 
+test('it leaves out an operation whose name no script can write', () => {
+  const ctx = setupTest();
+  const rake = ctx.listing('shed.Rake.All');
+
+  expect(
+    pickFunctions([rake, ctx.listing('shed.2fa'), ctx.listing('shed.a..b')], []),
+  ).toStrictEqual({
+    functions: new Map([['shed.RakeAll', rake]]),
+    clashes: [],
+  });
+});
+
 test('it gives neither of two operations that a script would find under one name', () => {
   const ctx = setupTest();
 

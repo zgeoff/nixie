@@ -254,7 +254,8 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
             send: () => Promise.reject(new Error('the scripted model sends nothing')),
           }),
       },
-      surfaces: [createToolSurface({ startsLoaded: options.startsLoaded ?? 'all' })],
+      startsLoaded: options.startsLoaded ?? 'all',
+      surfaces: [createToolSurface()],
       toolWording: TOOL_WORDING,
       threadNames: async (wired, threadID) => {
         const taskName = await tasks.readTaskName(wired, threadID);
