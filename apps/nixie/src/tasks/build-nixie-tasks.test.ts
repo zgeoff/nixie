@@ -5,6 +5,7 @@ import type { ScriptedReply, ScriptedToolUse } from '@heynixie/agent/test-utils'
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
 import { waitForQuiet } from '@heynixie/kernel/test-utils';
 import type { InputOf } from '@heynixie/kernel/test-utils';
+import { readRecalled } from '@heynixie/memory/test-utils';
 import { ruleBodySchema } from '@heynixie/rules';
 import type { RuleBody } from '@heynixie/rules';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
@@ -12,6 +13,7 @@ import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import { writeTestNote } from '../notebook/test-utils/write-test-note.ts';
 import type { NixieOperations } from '../start/build-nixie-features.ts';
 import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
@@ -471,6 +473,9 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       }),
     pin: async (text: string) => {
       const remembered = await readYou().act('memory.remember', {
+        gist: 'a note',
+        topic: 'Misc',
+        sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
         text,
         subject: 'owner',
         isPinned: true,
@@ -483,9 +488,25 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     readFacts: async () => {
       const recalled = await readYou().act('memory.recall', {});
 
-      invariant(recalled.kind === 'done', `the recall ended ${recalled.kind}`);
+      return readRecalled(recalled).items.map((item) => [item.subject, item.text]);
+    },
 
-      return recalled.value.items.map((item) => [item.subject, item.text]);
+    // A call that writes a fact about the assistant, from a note that is there.
+    writeOwnNoteCall: async (): Promise<ScriptedToolUse> => {
+      const written = await writeTestNote(nixie, { title: 'Talk', body: 'Keep answers short.' });
+
+      invariant(written.kind === 'done', `the note write ended ${written.kind}`);
+
+      return {
+        name: 'memory_remember',
+        input: {
+          text: 'I answer too long',
+          subject: 'self',
+          gist: 'the length of answers',
+          topic: 'Talk',
+          sourceIDs: [written.value.shortID],
+        },
+      };
     },
 
     // The context messages of a model request, by the system-message type the loop gives them.
@@ -787,6 +808,8 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'files_send',
       'log_read',
       'memory_edit',
+      'memory_list_unused',
+      'memory_move_topic',
       'memory_pin',
       'memory_recall',
       'memory_remember',
@@ -854,6 +877,8 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'files_send',
       'log_read',
       'memory_edit',
+      'memory_list_unused',
+      'memory_move_topic',
       'memory_pin',
       'memory_recall',
       'memory_remember',
@@ -929,6 +954,8 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'instructions_read',
       'log_read',
       'memory_edit',
+      'memory_list_unused',
+      'memory_move_topic',
       'memory_pin',
       'memory_recall',
       'memory_remember',
@@ -2587,16 +2614,17 @@ test('it runs a task on the model it asked for by name, and lists the names to o
 });
 
 test('it refuses a task without ownNotes a fact about the assistant', async () => {
-  const ctx = await setupTest([
+  const ctx = await setupTest([]);
+  const ownNote = await ctx.writeOwnNoteCall();
+
+  ctx.pushReplies(
     {
-      toolUses: [
-        { name: 'memory_remember', input: { text: 'I answer too long', subject: 'self' } },
-      ],
+      toolUses: [ownNote],
       when: (request) => request.system.includes('Compare kettles'),
     },
     { text: 'Compared.', when: (request) => request.system.includes('Compare kettles') },
     { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
-  ]);
+  );
 
   await ctx.startTask('Compare kettles', 'Compare three kettles.', ['memory_remember']);
 
@@ -2613,7 +2641,10 @@ test('it refuses a task without ownNotes a fact about the assistant', async () =
 });
 
 test('it lets a task write a fact about the assistant once you approve its ownNotes', async () => {
-  const ctx = await setupTest([
+  const ctx = await setupTest([]);
+  const ownNote = await ctx.writeOwnNoteCall();
+
+  ctx.pushReplies(
     {
       toolUses: [
         {
@@ -2630,15 +2661,13 @@ test('it lets a task write a fact about the assistant once you approve its ownNo
       when: (request) => !request.system.includes('Compare kettles'),
     },
     {
-      toolUses: [
-        { name: 'memory_remember', input: { text: 'I answer too long', subject: 'self' } },
-      ],
+      toolUses: [ownNote],
       when: (request) => request.system.includes('Compare kettles'),
     },
     { text: 'Compared.', when: (request) => request.system.includes('Compare kettles') },
     { text: 'I asked you.', when: (request) => !request.system.includes('Compare kettles') },
     { text: 'It is set.', when: (request) => !request.system.includes('Compare kettles') },
-  ]);
+  );
 
   await ctx.post('Compare kettles each hour, and note how you do.');
 
@@ -2659,14 +2688,10 @@ test('it lets a task write a fact about the assistant once you approve its ownNo
 });
 
 test('it lets the conversation write a fact about the assistant', async () => {
-  const ctx = await setupTest([
-    {
-      toolUses: [
-        { name: 'memory_remember', input: { text: 'I answer too long', subject: 'self' } },
-      ],
-    },
-    { text: 'I will be brief.' },
-  ]);
+  const ctx = await setupTest([]);
+  const ownNote = await ctx.writeOwnNoteCall();
+
+  ctx.pushReplies({ toolUses: [ownNote] }, { text: 'I will be brief.' });
 
   await ctx.post('You answer too long.');
 

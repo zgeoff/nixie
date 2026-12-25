@@ -6,22 +6,31 @@ export const writtenOutput = z.object({
   itemID: field.id('memory.item'),
   shortID: z.string(),
   version: z.int(),
+
+  // The last version that changed the text or the end time.
+  wordsVersion: z.int(),
 });
 
 export const memoryRefusal = z.object({
-  code: z.enum([
-    'NOT_FOUND',
-    'STALE_VERSION',
-    'UNKNOWN_SOURCE',
-    'TEXT_TOO_LONG',
-    'INVISIBLE_CHARACTER',
-    'UNTIL_PASSED',
-    'PINNED_CORE_FULL',
-    'NOT_ACTIVE',
-    'NOT_RETIRED',
-    'UNCHANGED',
-    'DAMAGED',
-    'OWN_NOTES_NOT_ALLOWED',
+  kind: z.enum([
+    'not-found',
+    'stale',
+    'unknown-source',
+    'text-too-long',
+    'invisible-character',
+    'until-passed',
+    'pinned-full',
+    'not-active',
+    'not-retired',
+    'unchanged',
+    'damaged',
+    'own-notes-not-allowed',
+    'empty-move',
+    'same-topic',
+    'topic-too-long',
+    'pinned-subject-move',
+    'stale-items',
   ]),
   message: z.string(),
+  items: z.array(field.id('memory.item')).optional(),
 });

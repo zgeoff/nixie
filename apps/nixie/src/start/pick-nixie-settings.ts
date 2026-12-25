@@ -4,6 +4,7 @@ import type { NixieModelSettings } from '../model-guest/pick-model-settings.ts';
 import type { NixieEnvSettings } from '../types.ts';
 import { isThisMachineAlone } from './is-this-machine-alone.ts';
 import { pickLoopSettings } from './pick-loop-settings.ts';
+import { pickMemorySettings } from './pick-memory-settings.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
 import { pickRuleSettings } from './pick-rule-settings.ts';
@@ -49,6 +50,7 @@ type PlanSettings = Pick<
   | 'loop'
   | 'keyWarnDays'
   | 'taskRunners'
+  | 'memory'
   | 'maxNotes'
   | 'noteChars'
   | 'remindersMinGapMinutes'
@@ -184,6 +186,7 @@ export function pickNixieSettings(
   const displayCurrency = settings.NIXIE_DISPLAY_CURRENCY;
   const ratesURL = settings.NIXIE_RATES_URL;
   const filesDir = settings.NIXIE_FILES_DIR ?? null;
+  const memory = pickMemorySettings(settings);
 
   return {
     kind: 'picked',
@@ -208,6 +211,7 @@ export function pickNixieSettings(
       ...(ownerName === undefined ? {} : { ownerName }),
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),
       ...(taskRunners === undefined ? {} : { taskRunners }),
+      ...(memory === null ? {} : { memory }),
       ...(maxNotes === undefined ? {} : { maxNotes }),
       ...(noteChars === undefined ? {} : { noteChars }),
       ...(remindersMinGapMinutes === undefined ? {} : { remindersMinGapMinutes }),

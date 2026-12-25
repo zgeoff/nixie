@@ -121,6 +121,31 @@ const localOrigins = buildSetting(
   parseLocalOrigins,
 );
 
+const wholeAboveZero = buildSetting('must be a whole number above 0, such as 200', (value) =>
+  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
+// A smaller index has no room for its own headings.
+const LEAST_INDEX_TOKENS = 3000;
+
+const indexTokens = buildSetting(
+  `must be ${LEAST_INDEX_TOKENS} or more, or 0 to leave the memory index out`,
+  (value) =>
+    value === '0' ? 0 : parseWholeNumber(value, LEAST_INDEX_TOKENS, Number.MAX_SAFE_INTEGER),
+);
+
+const triggerItems = buildSetting('must be a whole number from 0 to 20', (value) =>
+  parseWholeNumber(value, 0, 20),
+);
+
+const minScore = buildSetting('must be a number that is 0 or more, such as 6.4', (value) =>
+  parseDecimal(value, (parsed) => parsed >= 0 && parsed <= Number.MAX_SAFE_INTEGER),
+);
+
+const minSimilarity = buildSetting('must be a number from -1 to 1, such as 0.57', (value) =>
+  parseDecimal(value, (parsed) => parsed >= -1 && parsed <= 1),
+);
+
 const countOrZero = buildSetting('must be a whole number, 0 or more', (value) =>
   parseWholeNumber(value, 0, Number.MAX_SAFE_INTEGER),
 );
@@ -221,6 +246,13 @@ export const nixieEnvSchema = z.object({
   NIXIE_HOST_ADDRESSES: ranges,
   NIXIE_EGRESS_DENY: ranges,
   NIXIE_LOCAL_ORIGINS: localOrigins,
+  NIXIE_MEMORY_PINNED_CORE_TOKENS: wholeAboveZero,
+  NIXIE_MEMORY_INDEX_TOKENS: indexTokens,
+  NIXIE_MEMORY_INDEX_OPEN_TOPIC_ITEMS: wholeAboveZero,
+  NIXIE_MEMORY_INDEX_TOPIC_PAGE: wholeAboveZero,
+  NIXIE_MEMORY_TRIGGER_ITEMS: triggerItems,
+  NIXIE_MEMORY_TRIGGER_MIN_SCORE: minScore,
+  NIXIE_MEMORY_TRIGGER_MIN_SIMILARITY: minSimilarity,
   NIXIE_WEB_FETCH_BODY_BYTES: count,
   NIXIE_WEB_FETCH_IMAGE_BYTES: count,
   NIXIE_WEB_FETCH_IMAGE_LONG_EDGE: count,
@@ -284,7 +316,7 @@ function parseWholeNumber(value: string, min: number, max: number): number | nul
 
 // Digits with at most one point, because Number() reads hex and exponents too.
 function parseDecimal(value: string, isInRange: (parsed: number) => boolean): number | null {
-  const parsed = /^\d+(?:\.\d+)?$/u.test(value) ? Number(value) : Number.NaN;
+  const parsed = /^-?\d+(?:\.\d+)?$/u.test(value) ? Number(value) : Number.NaN;
 
   return isInRange(parsed) ? parsed : null;
 }

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { waitFor } from '@zgeoff/testing';
+import { z } from 'zod';
 import { SCRIPT_EXAMPLE } from '../../loop/constants.ts';
 import { startScriptJourney } from './start-script-journey.ts';
 
@@ -590,12 +591,29 @@ test("it reads the task's own thread when a script that a task started leaves ou
 });
 
 test('it refuses a script of a task without ownNotes a fact about the assistant', async () => {
-  const code = "return nixie.memory.remember({ text: 'I answer too long', subject: 'self' })";
+  const ctx = await setupTest([]);
 
-  const ctx = await setupTest([
-    { toolUses: [{ name: 'execute', input: { code } }] },
-    { text: 'Done.' },
-  ]);
+  const source = await ctx.act('memory.remember', {
+    text: 'The shed is painted green',
+    subject: 'owner',
+    gist: 'the colour of the shed',
+    topic: 'Garden',
+    sourceIDs: [{ type: 'threads.thread', id: 'conversation' }],
+  });
+
+  const shortID = z.object({ shortID: z.string() }).parse(source).shortID;
+
+  const input = {
+    text: 'I answer too long',
+    subject: 'self',
+    gist: 'the length of answers',
+    topic: 'Talk',
+    sourceIDs: [shortID],
+  };
+
+  const code = `return nixie.memory.remember(${JSON.stringify(input)})`;
+
+  ctx.script({ toolUses: [{ name: 'execute', input: { code } }] }, { text: 'Done.' });
 
   await ctx.act('tasks.create', { name: 'Peas', brief: 'Say when to sow peas.' });
 
@@ -604,7 +622,7 @@ test('it refuses a script of a task without ownNotes a fact about the assistant'
 
   expect({ read, recalled }).toStrictEqual({
     read: expect.stringContaining('This task may not write notes about'),
-    recalled: expect.objectContaining({ items: [] }),
+    recalled: expect.objectContaining({ items: [expect.objectContaining({ shortID })] }),
   });
 });
 

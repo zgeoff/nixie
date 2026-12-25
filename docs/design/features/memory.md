@@ -32,7 +32,7 @@ export function memory(options: MemoryOptions) {
     uses: { search: search.use(MEMORY_TEXTS), phrases: search.use(MEMORY_PHRASES) },
   });
 
-  return kit.feature({
+  const feature = kit.feature({
     about: 'store, change and retire the facts you keep in memory.',
     operations: {
       'memory.remember': …, 'memory.edit': …, 'memory.retire': …, 'memory.restore': …,
@@ -48,6 +48,8 @@ export function memory(options: MemoryOptions) {
     inMemory: [labels /* NEW, memory: each gist and topic, for the index */],
     workers: [lapse],
   });
+
+  return { feature, describeItem, itemSearch, readGist }; // the ports other features read, below
 }
 ```
 
@@ -143,7 +145,7 @@ const remembering = memory({
   describeRecord, // (wired, action, subject) => words or null. action is null on a card
   // Whether a source is a message of yours that the asking thread or your conversation holds
   probeOwnMessage: (wired, action, messageID) => boolean,
-  // Whether only messages of yours came in as the asking turn began, as below
+  // Whether a message of yours began the asking turn, with nobody else's beside it, as below
   probeOwnTurn: (wired, action) => boolean,
   readTranscript: running.readTranscript, // built: where the thread's transcript opened
   // built: whether a thread may write a `self` fact. The conversation always may
@@ -164,6 +166,9 @@ const remember = makeMemoryContext({
 // NEW, memory: what moments takes. Neither records that a fact was surfaced
 remembering.describeItem; // (wired, action, item) => the fact's text, or null unless you ask
 remembering.itemSearch; // { encode(query), read(wired, query, encoded) } => up to 10 facts, by words and by meaning
+
+// NEW, memory: what the app's describeRecord takes, for a note that links to a fact
+remembering.readGist; // (wired, action or null, item) => its gist, or null when the action may not recall it
 
 // Who may call what
 const threads = ['conversation', 'tasks'];
@@ -187,9 +192,17 @@ const threads = ['conversation', 'tasks'];
 For `probeOwnTurn`, the app reads two things that are built. `readToolUses` gives the place in the
 log where the open turn began, as `turn.startedSeq`. The thread's record gives each message with its
 place and its speaker. The app reads the record from the assistant's last own message before
-`turn.startedSeq` up to now. When every message in that stretch is yours, the answer is yes. A
-message of somebody else's that arrived while the turn before was still working, and that waited for
-this one, is missed.
+`turn.startedSeq` up to now. The answer is yes when every message in that stretch is yours, and at
+least one of them came before the turn began.
+
+An action that began before the open turn gets no, because an earlier turn asked for it. So a fact
+whose card you approve after its turn ended doesn't count as your own words. A fact that a script
+saves never does, because a script can outlive its turn, and no read says when it began.
+
+Two things that a turn can take in beside a message of yours are missed:
+
+- a message of somebody else's that arrived while the turn before was still working;
+- a late result or the end of a script, because the record leaves both out.
 
 ### The settings
 
@@ -300,7 +313,8 @@ interface Recall {
 // memory.read-versions, NEW
 { versions: [{ itemID, version: 4 }], threadID, untilMs } // 100 at most. untilMs: the turn's end
 // => { versions: [{ itemID, shortID, version, text, score }] } // text is null once forgotten. score is
-//    how well the fact matched when that turn was shown it, or null for one that no search brought
+//    how well the fact matched by words when that turn was shown it, or null when no search by words
+//    brought it
 
 // memory.context, beside the threadID, text, given and told of today
 {
@@ -311,10 +325,12 @@ interface Recall {
 // => beside what it gives today
 {
   // NEW. A folded topic gives the gists of its 3 newest facts alone
-  // and, when it is folded whole, its sub-topics with their counts
+  // and, when it is folded whole, its sub-topics. Each has its count and its newest fact's itemID,
+  // so a forget finds each copy of the name
   index: { subject, topic, count, isFolded, gists: { itemID, shortID, gist }[], subTopics? }[];
   indexLeftOut: { topics: number; items: number }; // NEW
-  news: { itemID, shortID, change, wordsVersion, text: string | null, by, threadID }[]; // NEW
+  // NEW. untilMs is the fact's end time, which the line of a lapsed fact names
+  news: { itemID, shortID, change, wordsVersion, text: string | null, untilMs, by, threadID }[];
   seq: number; // NEW. The next toldSeq: the place of the last change to memory, or the last forget
   related: RecalledItem[]; // NEW
 }
@@ -496,6 +512,15 @@ interface MemoryUsageRow { // memory_usage, NEW
   first_at_ms: number; // gives memory.list-unused its sinceMs
   last_at_ms: number | null; // by any reason but named
 }
+
+interface MemoryScoreRow { // memory_scores, NEW: gives memory.read-versions its score
+  seq: number; // the place of the memory.surfaced event
+  thread_id: string;
+  item_id: string;
+  words_version: number;
+  at_ms: number;
+  score: number | null; // null when no search by words brought the fact
+}
 ```
 
 - `memory.recall` and `memory.context` declare `recordsUse: ['memory.surfaced']`, so they stay
@@ -531,11 +556,13 @@ this week, and the topics with their counts. The topics come from `memory.recall
   browser. Locking the browser stops it, and a half-read export saves nothing.
 - Under a turn, a notice such as "Remembered 2 things" opens to each fact's text and end time, with
   "Undo", "Retire" and "Open in memory". Undoing a new fact retires it. An entry already dealt with
-  says so, such as "Undone" or "Changed since".
-- A turn lists the memories it was shown, each with its short ID and its first line, its score with
-  two decimals, or "–" for a fact that no search brought, and each opens to the whole text as it was
-  then. `agent.turns` gives the IDs and the versions, and `memory.read-versions` gives the words and
-  the score.
+  says so, such as "Undone" or "Changed since". The conversation and a task's page each show the
+  changes of their own thread, as in v1, because `memory.notices` takes a `threadID` and names the
+  thread of each change.
+- A turn lists the memories it was shown, each with its short ID, its first line and its score by
+  words, with two decimals. "–" stands for a fact that no search by words brought, such as a pinned
+  fact or one found by meaning alone. Each opens to the whole text as it was then. `agent.turns`
+  gives the IDs and the versions, and `memory.read-versions` gives the words and the score.
 - When you forget something that facts cite, `describeForget` says "2 memories cite it, and stay:"
   and gives their gists.
 

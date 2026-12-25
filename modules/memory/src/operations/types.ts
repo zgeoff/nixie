@@ -1,9 +1,21 @@
 import type { MemoryItems } from '../items/build-memory-items.ts';
-import type { MemoryOptions, MemorySearch } from '../types.ts';
+import type { MemoryLabels } from '../state/create-memory-labels.ts';
+import type { IndexSettings, MemoryOptions, MemorySearch, TriggerSettings } from '../types.ts';
 
 // What every memory operation shares, built once per feature.
-export interface MemoryParts extends Pick<MemoryOptions, 'isOwner' | 'readOwnNotesGrant'> {
+export interface MemoryParts extends Pick<
+  MemoryOptions,
+  | 'isOwner'
+  | 'readThreadModel'
+  | 'readTranscript'
+  | 'describeRecord'
+  | 'readLinksTo'
+  | 'probeOwnMessage'
+  | 'probeOwnTurn'
+  | 'readOwnNotesGrant'
+> {
   readonly items: MemoryItems;
+  readonly labels: MemoryLabels;
 
   // Recall searches an item's text and labels; a turn's context searches its phrases alone.
   readonly search: MemorySearch;
@@ -12,4 +24,6 @@ export interface MemoryParts extends Pick<MemoryOptions, 'isOwner' | 'readOwnNot
   // The user's configured name.
   readonly ownerName: string;
   readonly pinnedCoreTokens: number;
+  readonly index: IndexSettings;
+  readonly triggers: TriggerSettings;
 }

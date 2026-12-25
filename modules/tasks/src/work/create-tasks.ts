@@ -199,8 +199,12 @@ export function createTasks(options: CreateTasksOptions) {
       return task?.definition.skills ?? [];
     }),
 
-    // Whether the task of a thread may write the assistant's own notes.
+    // Whether the task of a thread may write the assistant's own notes. False for any other thread.
     readOwnNotesGrant: kit.readPort(async (tx, threadID: string): Promise<boolean> => {
+      if (!threadID.startsWith(toThreadID(''))) {
+        return false;
+      }
+
       const task = await readThreadTask(tx, threadID);
 
       return task?.definition.ownNotes === true;
