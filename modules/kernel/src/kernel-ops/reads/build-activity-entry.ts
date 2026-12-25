@@ -7,7 +7,7 @@ import { readActivityPage } from './read-activity-page.ts';
 const DESCRIPTION = [
   'Lists the actions taken for {{ owner.name }}, a page at a time, each with a summary, who asked, why it was allowed or refused, what it read and how it ended.',
   'Use it when {{ owner.name }} asks what was done or why, so you answer from the record and not from what you remember.',
-  'A summary is null when it was forgotten or is private.',
+  'A summary can be null: when the action was denied or stopped, only read something or was forgotten, or when it is private and someone else asked for it.',
   'What {{ owner.name }} only looked at is left out.',
 ].join(' ');
 
