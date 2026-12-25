@@ -79,8 +79,9 @@ The line is off until you pick the small model on [the models page](./models.md)
 
 - **One page lists every action.** v1 shows what the assistant did in the thread where it did it. In
   v2 every action goes through one record in the kernel, so one list can show them all.
-- **The words of every note, even a private one, show here and in a tool's details.** v1 leaves the
-  words of every note out of a tool's details.
+- **You can open the words of every note here, even a private one, and in a tool's details.** The
+  row of an action on a note says only what it did, and you open the row to see the words. v1 leaves
+  the words of every note out of a tool's details.
 - **You can forget an action that hasn't happened yet.** The forget withdraws its card and drops a
   send that hasn't left. This was asked for. In v1 you cancel the action first.
 - **One page, "What keeps failing", lists the work in the background that fails again and again.**
@@ -181,8 +182,7 @@ await nixie.live.show({ feedID, threadID: null }); // on a page with no thread
 - The prompt holds the turn's last 4 calls, oldest first, each cut to 510 bytes of input and 510 of
   result. Make the cut after `readToolUses` has taken out known secrets.
 - A call that still runs shows its name alone. A call that was refused or failed shows its name and
-  how it ended. Neither shows its input, because the agent records it as the model gave it, with no
-  mark on a secret field, and nixie knows a secret only once the call has kept it.
+  how it ended. Neither shows its input, which may hold a secret that nixie doesn't know yet.
 - The working line asks nothing before the turn's first call.
 - A request runs beside the worker's rounds. A round that waited for it would leave an old line up
   for as long as 10 seconds after a card or a forget, on every thread.
