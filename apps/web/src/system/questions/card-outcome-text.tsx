@@ -7,20 +7,19 @@ import { formatAnswer } from './format-answer.ts';
 import { formatReleased } from './format-released.ts';
 import { GoneOutcome } from './gone-outcome.tsx';
 import type { CardOutcome } from './pick-question-cards.ts';
+import { useFollowedSend } from './use-followed-send.ts';
 
 export interface CardOutcomeTextProps {
   readonly outcome: CardOutcome;
+  readonly actionID: string;
   readonly questionID: string;
 }
 
-// How a card's question ended, in place of its buttons.
+// How a card's question ended, in place of its buttons, and then how the send it approved ends.
 export function CardOutcomeText(props: CardOutcomeTextProps): ReactNode {
   return match(props.outcome)
-    .with({ kind: 'answered' }, (answered) => (
-      <p role="status">
-        {formatAnswer(answered.answer, answered.choice)}
-        {answered.answer.kind === 'closed' ? <AnsweredFrom state={answered.answer.state} /> : null}
-      </p>
+    .with({ kind: 'answered' }, (outcome) => (
+      <AnsweredOutcome actionID={props.actionID} outcome={outcome} />
     ))
     .with({ kind: 'unknown' }, () => (
       <p role="status">
@@ -31,13 +30,68 @@ export function CardOutcomeText(props: CardOutcomeTextProps): ReactNode {
       </p>
     ))
     .with({ kind: 'released' }, (released) => (
-      <p role="status">
-        {formatReleased(released.choice)}{' '}
-        <Link className={pageStyles.link} to="/activity">
-          See Activity for how it ended.
-        </Link>
-      </p>
+      <ReleasedOutcome actionID={props.actionID} choice={released.choice} />
     ))
-    .with({ kind: 'gone' }, () => <GoneOutcome questionID={props.questionID} />)
+    .with({ kind: 'gone' }, () => (
+      <GoneOutcome actionID={props.actionID} questionID={props.questionID} />
+    ))
     .exhaustive();
+}
+
+interface AnsweredOutcomeProps {
+  readonly outcome: Extract<CardOutcome, { kind: 'answered' }>;
+  readonly actionID: string;
+}
+
+function AnsweredOutcome(props: AnsweredOutcomeProps): ReactNode {
+  const answer = props.outcome.answer;
+  const choice = props.outcome.choice;
+  const first = answer.kind === 'answered' || answer.kind === 'closed' ? answer.result : null;
+
+  const isApproved =
+    answer.kind === 'closed'
+      ? answer.state.kind === 'answered' && answer.state.choice === 'approve'
+      : answer.kind === 'answered' && choice === 'approve';
+
+  const followed = useFollowedSend({
+    actionID: props.actionID,
+    first,
+    isFollowing: isApproved && (first === null || first.kind === 'sending'),
+  });
+
+  const shown =
+    followed !== null && (answer.kind === 'answered' || answer.kind === 'closed')
+      ? { ...answer, result: followed }
+      : answer;
+
+  return (
+    <p role="status">
+      {formatAnswer(shown, choice)}
+      {answer.kind === 'closed' ? <AnsweredFrom state={answer.state} /> : null}
+    </p>
+  );
+}
+
+interface ReleasedOutcomeProps {
+  readonly choice: string;
+  readonly actionID: string;
+}
+
+function ReleasedOutcome(props: ReleasedOutcomeProps): ReactNode {
+  const followed = useFollowedSend({
+    actionID: props.actionID,
+    first: null,
+    isFollowing: props.choice === 'approve',
+  });
+
+  return followed === null ? (
+    <p role="status">
+      {formatReleased(props.choice)}{' '}
+      <Link className={pageStyles.link} to="/activity">
+        See Activity for how it ended.
+      </Link>
+    </p>
+  ) : (
+    <p role="status">{formatAnswer({ kind: 'answered', result: followed }, props.choice)}</p>
+  );
 }

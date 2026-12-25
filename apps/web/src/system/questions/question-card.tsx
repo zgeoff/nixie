@@ -408,7 +408,9 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
           ) : null}
         </>
       ) : null}
-      {outcome === null ? null : <CardOutcomeText outcome={outcome} questionID={question.id} />}
+      {outcome === null ? null : (
+        <CardOutcomeText actionID={question.actionID} outcome={outcome} questionID={question.id} />
+      )}
       {ruleError === null ? null : <p role="alert">{ruleError}</p>}
       {ruleParts === null || savedRule === null ? null : <ruleParts.RuleAdded saved={savedRule} />}
       {question.operation === ruleParts?.grantOperation ? (
