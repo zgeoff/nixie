@@ -338,6 +338,10 @@ function setupTest() {
       writeDamagedPage(join(folder, file), name);
     },
 
+    clearFile: (file: string) => {
+      writeFileSync(join(folder, file), '');
+    },
+
     // Each copy an upgrade took beside the data path, with its files, in name order.
     readUpgradeCopies: () =>
       readdirSync(folder)
@@ -1440,6 +1444,32 @@ test.each([
     });
   },
 );
+
+test('it refuses a backup whose keys were cut to an empty file, and leaves the store in place as it was', async () => {
+  const ctx = setupTest();
+
+  await ctx.writeBackupThenForget();
+
+  ctx.clearFile(join('saved', 'keys.db'));
+
+  const before = ctx.readDataFile();
+
+  const ended = await ctx.restore('saved');
+
+  expect({
+    ended,
+    line: ctx.lines.at(-1),
+    isKept: ctx.readDataFile().equals(before),
+    leftovers: ctx.readLeftovers(),
+  }).toStrictEqual({
+    ended: 'refused',
+    line: expect.stringMatching(
+      /^refused backup-damaged: the keys\.db in .*saved is damaged: the file is empty; nothing/u,
+    ),
+    isKept: true,
+    leftovers: [],
+  });
+});
 
 test('it refuses a backup with damaged keys when there is no store, and makes none', async () => {
   const ctx = setupTest();

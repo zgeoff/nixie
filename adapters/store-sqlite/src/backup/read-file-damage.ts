@@ -1,3 +1,4 @@
+import { stat } from 'node:fs/promises';
 import { Kysely, sql } from 'kysely';
 import { z } from 'zod';
 import { buildSqliteWorkerDialect } from '../sqlite/build-sqlite-worker-dialect.ts';
@@ -9,6 +10,13 @@ const checkedRows = z.array(checkedRow);
 // What is wrong with the database in the file, or null when SQLite reads it whole. It stops at the
 // first problem, because one is enough to refuse the file.
 export async function readFileDamage(path: string): Promise<string | null> {
+  // SQLite reads an empty file as a whole database with no tables.
+  const info = await stat(path);
+
+  if (info.size === 0) {
+    return 'the file is empty';
+  }
+
   const db = new Kysely<unknown>({ dialect: buildSqliteWorkerDialect(path, { readonly: true }) });
 
   try {
