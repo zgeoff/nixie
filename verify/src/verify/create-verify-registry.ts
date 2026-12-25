@@ -11,6 +11,7 @@ import { conversationRecordSchema } from './collect-conversation-records.ts';
 import { refusalHint } from './constants.ts';
 import { enrolCodeCommand } from './enrol-code-command.ts';
 import { controlRoutes } from './harness/control-routes.ts';
+import { pickStartSwitches } from './harness/pick-start-switches.ts';
 import { modelInputCommand } from './model-input-command.ts';
 import { addSoftwarePasskeys } from './passkeys/add-software-passkeys.ts';
 import { postControl } from './post-control.ts';
@@ -66,8 +67,9 @@ export function createVerifyRegistry(env: Env): Wringer {
       refusalHint,
       host: local(),
 
-      // `up` may first install the browser build, and the builds take longer on a loaded machine.
-      readyTimeoutMs: 240_000,
+      // `up` may first install the browser build, and the builds take longer on a loaded machine. The
+      // first build of the drawing image downloads a browser and its fonts.
+      readyTimeoutMs: pickStartSwitches(env).hasDrawing ? 1_800_000 : 240_000,
       launch: () => ({ command: [process.execPath, harnessPath], ready: readHarnessReady }),
       drivers: {
         browser: () => ({}),

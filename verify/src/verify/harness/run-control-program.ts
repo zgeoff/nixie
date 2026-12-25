@@ -11,6 +11,7 @@ import type { NixieRunner } from './create-nixie-runner.ts';
 import { serveControl } from './serve-control.ts';
 import { startImageAPI } from './start-image-api.ts';
 import { startModelAPI } from './start-model-api.ts';
+import { startPackageRegistry } from './start-package-registry.ts';
 import { startSignInAPI } from './start-sign-in-api.ts';
 import { startWebAPI } from './start-web-api.ts';
 import { superviseNixie } from './supervise-nixie.ts';
@@ -125,6 +126,11 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(() => webAPI?.stop());
 
+  // The real model gets it too, so no test build asks the real registry.
+  const packages = await startPackageRegistry();
+
+  stack.defer(packages.stop);
+
   const nixie = await createNixieRunner({
     cliPath: options.cliPath,
     env: {
@@ -132,8 +138,9 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       NIXIE_MODEL_BASE_URL: model.url,
       NIXIE_LOCAL_ORIGINS: new URL(model.url).origin,
     },
-    standIns:
-      signIn === null || images === null
+    standIns: {
+      'https://registry.npmjs.org': packages.url,
+      ...(signIn === null || images === null
         ? {}
         : {
             'https://api.openai.com': images.url,
@@ -142,7 +149,8 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
             'https://chatgpt.com': signIn.url,
             'https://openrouter.ai': model.url,
             ...webAPI?.standIns,
-          },
+          }),
+    },
     port: options.nixiePort,
     model: firstModel,
     onLine: writeLine,

@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pickStartSwitches } from './pick-start-switches.ts';
 import { runControlProgram } from './run-control-program.ts';
 import { startContainerRemoval } from './start-container-removal.ts';
 import { writeLocalNixie } from './write-local-nixie.ts';
@@ -23,16 +24,14 @@ export async function runVerifyHarness(): Promise<void> {
 
   stack.defer(() => cleanup.run());
 
-  // A start with NIXIE_VERIFY_CODE=1 runs the model's code in Docker containers.
-  const hasCode = process.env['NIXIE_VERIFY_CODE'] === '1';
+  const switches = pickStartSwitches(process.env);
+  const hasContainers = switches.hasCode || switches.hasDrawing;
 
-  // A start with NIXIE_VERIFY_BACKUPS=1 turns backups on.
-  const hasBackups = process.env['NIXIE_VERIFY_BACKUPS'] === '1';
+  const local = await writeLocalNixie({ folder, ...switches });
 
-  const local = await writeLocalNixie({ folder, hasCode, hasBackups });
-
-  // A stop in the middle of a code run can end nixie, and this harness, before the container goes.
-  if (hasCode) {
+  // A stop in the middle of a code run or a drawing can end nixie, and this harness, before the
+  // container goes.
+  if (hasContainers) {
     cleanup.run = startContainerRemoval({
       folder,
       dataPath: local.env.NIXIE_DATA_PATH,
@@ -49,8 +48,8 @@ export async function runVerifyHarness(): Promise<void> {
     commit: 'worktree',
 
     // the store names the containers that the stop removes
-    resetRefusal: hasCode
-      ? 'a nixie that runs code keeps its store: run `up --restart` for a fresh one'
+    resetRefusal: hasContainers
+      ? 'a nixie that uses Docker keeps its store: run `up --restart` for a fresh one'
       : null,
     backupJob: local.backupJob,
     pickRoutes: () => ({}),

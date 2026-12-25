@@ -1,6 +1,6 @@
 // The entry of the test build that rig.config.ts declares. It starts what main.ts starts, and kills
 // it at the fault point in NIXIE_FAULT_POINT, such as before-commit:threads.delivered. The model's
-// requests run as processes of this host and the model's code in Docker, because the tests have no impd.
+// requests run as processes of this host, its code and the drawing in Docker: the tests have no impd.
 import { writeSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -81,7 +81,7 @@ process.exitCode = await runNixieCommand({
     // beside the store, so whoever removes the store removes them
     const processes = startProcessSandboxes(dirname(env['NIXIE_DATA_PATH'] ?? tmpdir()));
 
-    if (images.code === null) {
+    if (images.code === null && images.render === null) {
       return buildSwitchedRuntime(processes, sandboxHostOffPath);
     }
 
@@ -93,7 +93,7 @@ process.exitCode = await runNixieCommand({
       root: { writablePaths: ['/work', '/opt/nixie', '/skills'] },
     });
 
-    const code: SandboxRuntime = {
+    const containers: SandboxRuntime = {
       ...docker,
       create: async (id, spec, answer) => {
         // printed first, so a test can find and remove a container this process leaves behind
@@ -110,7 +110,10 @@ process.exitCode = await runNixieCommand({
       },
     };
 
-    return buildSwitchedRuntime(buildSplitRuntime({ processes, code, images }), sandboxHostOffPath);
+    return buildSwitchedRuntime(
+      buildSplitRuntime({ processes, containers, images }),
+      sandboxHostOffPath,
+    );
   },
   readText: (path) => readFile(path, 'utf8'),
   readGuestScript: (program) => readFile(join(import.meta.dir, `${program}.js`)),
