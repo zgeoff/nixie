@@ -409,7 +409,7 @@ test('it shows a time that the user changed on a card as a date', async () => {
 
   const request = await journey.waitForRequest(3);
 
-  expect(request).toContain(String.raw`\"2027-01-09T09:00:00+11:00 (Saturday)\"`);
+  expect(request).toContain(String.raw`- When: \"2027-01-09T09:00:00+11:00 (Saturday)\"`);
 });
 
 test('it tells a script of a time that the user changed on a card as a date', async () => {
