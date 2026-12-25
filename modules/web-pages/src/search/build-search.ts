@@ -4,6 +4,7 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { parsePageAddress } from '../address/parse-page-address.ts';
 import { NOTHING_REACHED, SEARCH_SUBJECT_TYPE, WEB_KINDS } from '../constants.ts';
+import { escapeLinkTags } from '../links/escape-link-tags.ts';
 import { writeLinkNumbers } from '../links/write-link-numbers.ts';
 import type { FoundHit, WebOptions, WebScope, WebSettings } from '../types.ts';
 import { describeSearchRefusal } from './describe-search-refusal.ts';
@@ -34,6 +35,9 @@ export interface SearchOperationDeps extends Pick<
 }
 
 const USUAL_HITS = 10;
+
+// longer than the time limit of the search itself, whose end then reaches the caller
+const SEARCH_WAIT_MS = 20_000;
 
 export function buildSearch(
   deps: SearchOperationDeps,
@@ -138,7 +142,7 @@ export function buildSearch(
     send: {
       intent: searchIntent,
       retry: { kind: 'repeatable' },
-      waitMs: 15_000,
+      waitMs: SEARCH_WAIT_MS,
       attempt: (intent, context) =>
         readSearchHits(
           {
@@ -187,6 +191,7 @@ async function writeSearchEnd(
       match(reply)
         .returnType<SearchRefusal>()
         .with({ kind: 'rate-limited' }, (told) => ({ kind: told.kind, detail: told.detail }))
+        .with({ kind: 'unreadable' }, (told) => ({ kind: 'failed', detail: told.detail }))
         .otherwise((told) => told),
     );
   }
@@ -216,9 +221,9 @@ function buildHit(hit: FoundHit, number: number | undefined): SearchOutput['hits
     : [
         {
           linkID: `L${String(number)}`,
-          title: hit.title,
+          title: escapeLinkTags(hit.title),
           url: hit.url,
-          snippet: hit.snippet,
+          snippet: hit.snippet === null ? null : escapeLinkTags(hit.snippet),
           ...(date.success ? { date: date.data } : {}),
         },
       ];

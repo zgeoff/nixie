@@ -5,10 +5,7 @@ import type { SearchRefusal } from './search-refusal.ts';
 // The conversation shows the words of no-room to the user as they are.
 export function describeSearchRefusal(refusal: SearchRefusal): string {
   return match(refusal)
-    .with(
-      { kind: 'no-key' },
-      () => 'Web search has no key. The user sets one on the Web search page.',
-    )
+    .with({ kind: 'no-key' }, () => 'Web search has no key. One can be set on the Web search page.')
     .with(
       { kind: 'day-used' },
       (told) =>

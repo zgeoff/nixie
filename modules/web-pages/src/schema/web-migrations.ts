@@ -37,8 +37,8 @@ async function createPagesTable(db: Kysely<unknown>): Promise<void> {
     .execute();
 }
 
-// One row for each URL that a transcript showed. No two rows share a number, so a number names one
-// URL whoever asks.
+// One row for each URL that a transcript showed. No two links ever share a number, so a number names
+// one URL whoever asks, and none once its transcript ended.
 async function createLinksTable(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable('web_links')
@@ -53,6 +53,13 @@ async function createLinksTable(db: Kysely<unknown>): Promise<void> {
     .execute();
 
   await db.schema.createIndex('web_links_subject').on('web_links').column('links_id').execute();
+
+  await db.schema
+    .createTable('web_last_link')
+    .addColumn('id', 'integer', (column) => column.primaryKey().check(sql`id = 1`))
+    .addColumn('number', 'integer', (column) => column.notNull())
+    .modifyEnd(sql`strict`)
+    .execute();
 }
 
 async function createSearchDaysTable(db: Kysely<unknown>): Promise<void> {

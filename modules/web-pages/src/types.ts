@@ -86,7 +86,10 @@ export type SearchReply =
       readonly detail: string | null;
     }
   | { readonly kind: 'refused'; readonly detail: string | null }
-  | { readonly kind: 'failed'; readonly detail: string | null };
+  | { readonly kind: 'failed'; readonly detail: string | null }
+
+  // an answer that the search got, and may be billed for, in a form that nixie can't read
+  | { readonly kind: 'unreadable'; readonly detail: string };
 
 export interface SearchReach {
   readonly network: Pick<FeatureNetwork, 'fetch'>;
@@ -203,6 +206,9 @@ export interface WebTables {
     place: number;
     url_key: string;
   };
+
+  // one row, with the highest number that any link had
+  web_last_link: { id: number; number: number };
   web_search_days: { date: string; count: number };
 }
 

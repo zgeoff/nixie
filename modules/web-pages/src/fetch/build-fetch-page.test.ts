@@ -777,3 +777,114 @@ test('it fetches nothing for work of no conversation', async () => {
 
   expect([result, ctx.requests]).toMatchObject([{ refusal: { kind: 'failed' } }, []]);
 });
+
+test('it names the bot protection that failed a page, and asks once', async () => {
+  const ctx = await startWebHost();
+
+  ctx.writePage('https://tides.test/spring', 'Just a moment...', {
+    status: 503,
+    headers: { 'content-type': 'text/html', 'cf-mitigated': 'challenge' },
+  });
+
+  const result = await ctx.fetch({ url: 'https://tides.test/spring' });
+
+  expect([result, ctx.requests.length]).toMatchObject([
+    {
+      refusal: {
+        kind: 'failed',
+        reason:
+          "https://tides.test/spring answered 503, blocked by the site's bot protection (Cloudflare challenge)",
+      },
+    },
+    1,
+  ]);
+});
+
+test('it never falls back to http once https connected and then failed', async () => {
+  const ctx = await startWebHost();
+
+  ctx.writeSite('https://tides.test/spring', () => Promise.reject(new Error('the line dropped')));
+  ctx.writePage('http://tides.test/spring', 'High at 6.');
+
+  const fetching = ctx.fetch({ url: 'http://tides.test/spring' });
+
+  await ctx.advance(10_000, 500);
+
+  const result = await fetching;
+
+  expect([result, new Set(ctx.requests)]).toMatchObject([
+    { refusal: { kind: 'failed', reason: 'tides.test gave no answer' } },
+    new Set(['https://tides.test/spring']),
+  ]);
+});
+
+test('it covers only the URL that the user typed when the setting says so', async () => {
+  const ctx = await startWebHost({ settings: { typedAddressCovers: 'address' } });
+
+  ctx.state.typed.add('https://tides.test/?key=hush');
+  ctx.writeRedirect('https://tides.test/?key=hush', 'https://quay.test/?key=hush');
+
+  const result = await ctx.fetch({ url: 'https://tides.test/?key=hush' });
+
+  expect([result, ctx.requests]).toMatchObject([
+    { refusal: { kind: 'refused', reason: expect.stringContaining('holds a secret') } },
+    ['https://tides.test/?key=hush'],
+  ]);
+});
+
+test('it shows no picture past the limit, and says that it was cut', async () => {
+  const ctx = await startWebHost({ settings: { pictureBytes: 10 } });
+  const picture = await encodeTestPicture({ width: 30, height: 20 }, 'png');
+
+  ctx.writeSite(
+    'https://tides.test/chart.png',
+    () => new Response(new Uint8Array(picture), { headers: { 'content-type': 'image/png' } }),
+  );
+
+  const result = await ctx.fetch({ url: 'https://tides.test/chart.png' });
+
+  expect(result).toMatchObject({
+    value: { isTruncated: true, pageID: null, contentType: 'image/png' },
+  });
+});
+
+test('it refuses a link ID that reads like none', async () => {
+  const ctx = await startWebHost();
+  const result = await ctx.fetch({ linkID: 'twelve' });
+
+  expect(result).toMatchObject({
+    refusal: { kind: 'unknown-id', reason: 'that is no link ID; one reads like L12' },
+  });
+});
+
+test('it takes 15 seconds at most for a page and its raw form together', async () => {
+  const ctx = await startWebHost();
+
+  ctx.writePage('https://raw.githubusercontent.com/quay/tides/main/spring.md', 'Slow down.', {
+    status: 429,
+    headers: { 'content-type': 'text/plain', 'retry-after': '4' },
+  });
+
+  ctx.writeSite(
+    'https://github.com/quay/tides/blob/main/spring.md',
+    (request) =>
+      new Promise((_resolve, reject) => {
+        request.signal?.addEventListener('abort', () => {
+          reject(new Error('stopped'));
+        });
+      }),
+  );
+
+  const fetching = ctx.fetch({ url: 'https://github.com/quay/tides/blob/main/spring.md' });
+
+  await ctx.advance(16_000, 500);
+
+  const result = await fetching;
+
+  expect(result).toMatchObject({
+    refusal: {
+      kind: 'failed',
+      reason: expect.stringContaining('did not answer within 15 seconds'),
+    },
+  });
+});

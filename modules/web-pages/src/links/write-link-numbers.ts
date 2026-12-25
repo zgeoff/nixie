@@ -4,23 +4,21 @@ import type { WebScope } from '../types.ts';
 import { splitChunks } from '../utils/split-chunks.ts';
 
 // Gives each URL that the transcript has not shown the next number, and returns every URL's number.
-// No two transcripts that still have their links share a number, so a number names one URL.
+// Two ways to write one URL share a number, and no number ever comes back.
 export async function writeLinkNumbers(
   tx: WriteTx<WebScope>,
   transcriptID: string,
   urls: readonly string[],
 ): Promise<ReadonlyMap<string, number>> {
-  const keys = new Map(urls.map((url) => [url, tx.fingerprint(url)]));
+  const hrefs = new Map(urls.map((url) => [url, URL.parse(url)?.href ?? url]));
+  const keys = new Map([...hrefs.values()].map((href) => [href, tx.fingerprint(href)]));
 
   const known = await readKnownNumbers(tx, transcriptID, [...keys.values()]);
 
   const newLinks = [...keys].filter(([, key]) => !known.has(key));
 
   if (newLinks.length > 0) {
-    const last = await tx.db
-      .selectFrom('web_links')
-      .select((builder) => builder.fn.max('number').as('number'))
-      .executeTakeFirst();
+    const last = await tx.db.selectFrom('web_last_link').select('number').executeTakeFirst();
 
     const firstNumber = (last?.number ?? 0) + 1;
 
@@ -28,7 +26,7 @@ export async function writeLinkNumbers(
       kind: WEB_KINDS.linked,
       subject: await readLinksSubject(tx, transcriptID),
       clear: { transcriptID, firstNumber, urlKeys: newLinks.map(([, key]) => key) },
-      payload: { urls: newLinks.map(([url]) => url) },
+      payload: { urls: newLinks.map(([href]) => href) },
     });
 
     for (const [index, [, key]] of newLinks.entries()) {
@@ -37,8 +35,8 @@ export async function writeLinkNumbers(
   }
 
   return new Map(
-    [...keys].flatMap(([url, key]) => {
-      const number = known.get(key);
+    [...hrefs].flatMap(([url, href]) => {
+      const number = known.get(keys.get(href) ?? '');
 
       return number === undefined ? [] : [[url, number] as const];
     }),

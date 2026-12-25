@@ -65,7 +65,7 @@ function parseReply(response: Response, body: unknown): KagiReply {
   const reply = kagiReplySchema.safeParse(body);
 
   if (!reply.success) {
-    return { kind: 'failed', detail: 'Kagi answered with results that nixie cannot read' };
+    return { kind: 'unreadable', detail: 'Kagi answered with results that nixie cannot read' };
   }
 
   return {

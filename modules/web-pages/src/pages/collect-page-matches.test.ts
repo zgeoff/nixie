@@ -55,3 +55,9 @@ test('it reads the text to find as plain text, not as a pattern', () => {
 test('it returns no match for text the page does not hold', () => {
   expect(collectPageMatches(['The harbour opens at six.'], 'Grok')).toStrictEqual([]);
 });
+
+test('it never cuts a link tag at the edge of the text around a match', () => {
+  const text = `[L1234 · quay.test/hire] ${'a'.repeat(45)} neap ${'b'.repeat(45)} [L56 · tides.test]`;
+
+  expect(collectPageMatches([text], 'neap')).toStrictEqual([{ part: 1, snippet: text }]);
+});

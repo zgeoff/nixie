@@ -201,6 +201,7 @@ export async function startWebHost(changed: Partial<WebOptions> = {}) {
     from.read(web.feature, async (tx) => ({
       pages: await tx.db.selectFrom('web_pages').selectAll().orderBy('seq').execute(),
       links: await tx.db.selectFrom('web_links').selectAll().orderBy('number').execute(),
+      lastLink: await tx.db.selectFrom('web_last_link').select('number').executeTakeFirst(),
       days: await tx.db.selectFrom('web_search_days').selectAll().orderBy('date').execute(),
     }));
 

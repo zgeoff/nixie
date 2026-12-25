@@ -179,3 +179,35 @@ test('it builds the same tables again from the log, with a forgotten page and on
     1,
   ]);
 });
+
+test('it never gives a number of a transcript that ended to another link', async () => {
+  const ctx = await startWebHost();
+
+  ctx.writePage('https://tides.test/spring', '[neap](https://tides.test/neap)');
+
+  await ctx.fetch({ url: 'https://tides.test/spring' });
+  await ctx.startAfresh('second');
+
+  const text = await ctx.writeTags({ text: 'https://quay.test/hire', links: [] });
+
+  await ctx.startAfresh('third');
+
+  const rebuilt = await ctx.readRebuiltTables();
+
+  expect([text, rebuilt.links, rebuilt.lastLink]).toStrictEqual([
+    '[L2 · quay.test/hire]',
+    [],
+    { number: 2 },
+  ]);
+});
+
+test('it gives every way to write a URL one ID', async () => {
+  const ctx = await startWebHost();
+
+  const text = await ctx.writeTags({
+    text: 'https://tides.test then HTTPS://Tides.test/ then \u{E000}0\u{E001}',
+    links: ['https://tides.test/'],
+  });
+
+  expect(text?.match(/L\d+/gu)).toStrictEqual(['L1', 'L1', 'L1']);
+});

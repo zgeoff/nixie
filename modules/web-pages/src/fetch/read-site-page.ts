@@ -1,43 +1,39 @@
-import { parsePageAddress } from '../address/parse-page-address.ts';
 import type { PageAddress } from '../address/parse-page-address.ts';
-import { rewritePageURL } from '../address/rewrite-page-url.ts';
 import { MOST_TRIES } from '../constants.ts';
 import { startTimeLimit } from '../utils/start-time-limit.ts';
+import type { TimeLimit } from '../utils/start-time-limit.ts';
+import type { FetchIntent } from './fetch-intent.ts';
 import { readPageReply } from './read-page-reply.ts';
 import { requestPage } from './request-page.ts';
 import type { RequestEnd } from './request-page.ts';
 import type { FetchContext, FetchDeps, FetchEnd, FetchFault, SiteReply } from './types.ts';
 
-// Fetches a page. A known site's address is tried in its raw or JSON form first, and then as given when
-// the site has no such form or wants to be left alone there.
+// Fetches a page within the time limit. A known site's address is tried in its raw or JSON form first,
+// and then as given when the site has no such form or wants to be left alone there.
 export async function readSitePage(
   deps: FetchDeps,
-  asked: string,
+  intent: Pick<FetchIntent, 'addresses' | 'asked'>,
   context: FetchContext,
 ): Promise<FetchEnd> {
-  const given = parsePageAddress(asked);
+  using limit = startTimeLimit(deps.clock, deps.settings.timeLimitMs, context.signal);
 
-  if (given.kind === 'invalid') {
-    return { kind: 'refused', reason: given.reason };
-  }
+  for (const [index, address] of intent.addresses.entries()) {
+    const reply = await readAddress(deps, address, intent.asked, { context, limit });
 
-  const rewritten = rewritePageURL(asked);
-  const clean = rewritten === null ? null : parsePageAddress(rewritten);
-
-  if (clean?.kind === 'address') {
-    const reply = await readAddress(deps, clean.address, asked, context);
-
-    if (!shouldTryAsGiven(reply)) {
-      return finishFetch(deps, clean.address, reply, context);
+    if (index === intent.addresses.length - 1 || !shouldTryAsGiven(reply)) {
+      return finishFetch(deps, address, reply, context);
     }
   }
 
-  const reply = await readAddress(deps, given.address, asked, context);
-
-  return finishFetch(deps, given.address, reply, context);
+  throw new Error('a fetch names at least one address');
 }
 
 type AddressEnd = SiteReply | FetchFault;
+
+interface LimitedWork {
+  readonly context: FetchContext;
+  readonly limit: TimeLimit;
+}
 
 const RETRY_WAIT_MS = 1000;
 
@@ -46,19 +42,19 @@ async function readAddress(
   deps: FetchDeps,
   address: PageAddress,
   asked: string,
-  context: FetchContext,
+  within: LimitedWork,
 ): Promise<AddressEnd> {
-  const paused = await waitOutPause(deps, address, context.signal);
-
-  if (paused !== null) {
-    return paused;
-  }
-
-  using limit = startTimeLimit(deps.clock, deps.settings.timeLimitMs, context.signal);
-
+  const context = within.context;
+  const limit = within.limit;
   const limited = { ...context, signal: limit.signal };
 
   try {
+    const paused = await waitOutPause(deps, address, limit.signal);
+
+    if (paused !== null) {
+      return paused;
+    }
+
     for (let tried = 1; ; tried += 1) {
       const end = await requestPage(deps, address, asked, limited);
 
@@ -98,21 +94,24 @@ async function waitOutPause(
   address: PageAddress,
   signal: AbortSignal,
 ): Promise<FetchFault | null> {
-  const untilMs = deps.pauses.readEndMs(address.site);
+  const waitEndMs = deps.clock.now() + deps.settings.pauseWaitMs;
 
-  if (untilMs === null) {
-    return null;
+  // Another fetch can lengthen the pause during the wait.
+  for (;;) {
+    const untilMs = deps.pauses.readEndMs(address.site);
+
+    if (untilMs === null) {
+      return null;
+    }
+
+    if (untilMs > waitEndMs) {
+      return { kind: 'paused', host: address.site, untilMs };
+    }
+
+    await deps.clock.sleep(untilMs - deps.clock.now(), signal);
+
+    signal.throwIfAborted();
   }
-
-  const leftMs = untilMs - deps.clock.now();
-
-  if (leftMs > deps.settings.pauseWaitMs) {
-    return { kind: 'paused', host: address.site, untilMs };
-  }
-
-  await deps.clock.sleep(leftMs, signal);
-
-  return null;
 }
 
 // A site that wants to be left alone is, and so is the one that redirected there. An answer from bot
