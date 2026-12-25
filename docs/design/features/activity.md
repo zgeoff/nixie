@@ -146,8 +146,8 @@ No rule or grant names the working line, because nobody calls it.
   confirmation says "The result of this run is private, so nixie forgets only its record of the run.
   Any file the run wrote stays, and so does the full copy of a long output. To take those too,
   choose Keep, press Show private, and then forget it." Once you open the result, the forget takes
-  the whole code run. The page then hands each module the words you opened when it reads that
-  result, so nixie notes one opening.
+  the whole code run. When a module reads that result, the page gives the module the words you
+  opened, so nixie notes one opening.
 - Once the result of a code run is gone, the page can't tell which code run it was. The forget then
   takes the action alone. The confirmation says "The result of this run is gone already, so nixie
   forgets only its record of the run. Any file the run wrote stays, and so does the full copy of a
@@ -230,8 +230,8 @@ The instructions to the model:
 
 ## How it's built
 
-All of it is built but the working line on a task's page. The [tasks](./tasks.md) feature draws that
-line, and says that a task's page is on screen.
+Everything is built except the working line on a task's page. The [tasks](./tasks.md) feature draws
+that line, and tells nixie when a task's page is on screen.
 
 These v1 tests say what must still hold:
 

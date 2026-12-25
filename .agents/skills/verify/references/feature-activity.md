@@ -57,8 +57,9 @@ bun verify db query "select seq, kind, erased, payload is null as is_empty from 
 - The conversation lists only the tools of a turn that ended while the page was open. A reload drops
   the list, so open the tool before you leave the page.
 - When you forget something in the middle of a turn, nixie starts the turn's model request again.
-  Queue a second reply before you forget, or the turn fails for want of one.
-- A line that the turn never asked for stays in the queue, and answers the next turn's request.
+  Queue a second reply before you forget, or the turn fails.
+- When a turn never asks for its queued working line, the line stays in the queue and answers the
+  next turn's request.
 - When you leave the conversation and come back in the same turn, the same line shows again within a
   few seconds.
 - The clock that counts the 6 seconds runs at real speed, so wait for the line's text.
