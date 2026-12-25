@@ -129,7 +129,7 @@ async function writeForgotten(nixie: StoryNixie): Promise<void> {
 }
 
 // A start comes before the user answers the task's card, and works on the brief that a change gave it
-// since. A change that gives the task more waits for a yes, until the next change takes its place.
+// since. A change that gives the task more opens another card, until the next change takes that away.
 async function writeAgreed(nixie: StoryNixie): Promise<void> {
   await nixie.act('rules.change', {
     kind: 'write',
@@ -150,7 +150,7 @@ async function writeAgreed(nixie: StoryNixie): Promise<void> {
 
   await nixie.runWorker('timers.due-timers');
   await nixie.act('tasks.change', { taskID, brief: 'Forget the notes on dried petals.' });
-  await nixie.runWorker('rules.task-offers');
+  await nixie.runWorker('rules.grant-offers');
 
   const card = await readStoryQuestion(nixie, 'Press the petals');
 

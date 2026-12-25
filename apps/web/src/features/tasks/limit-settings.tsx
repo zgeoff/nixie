@@ -6,8 +6,8 @@ import { buildOperationKey, buildOperationQuery } from '../../system/act/build-o
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -27,7 +27,7 @@ export function LimitSettings(): ReactNode {
         A run that reaches its limit pauses until you raise it. An empty field is no limit.
       </p>
       {read.isError ? (
-        <p role="alert">The limits did not load. {describeCallError(read.error)}</p>
+        <p role="alert">The limits did not load. {describeRequestError(read.error)}</p>
       ) : null}
       {read.data === undefined ? null : (
         <LimitForm

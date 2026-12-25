@@ -55,6 +55,29 @@ test('it answers with the new value of an operation after a change', async () =>
   });
 });
 
+test('it answers each input with the value built from it, until the test gives one value', async () => {
+  const stub = buildStubNixie({});
+
+  stub.updateValueByInput('kernel.actors', (input) => [
+    { id: JSON.stringify(input), role: 'assistant', label: 'the gardener' },
+  ]);
+
+  const built = await stub.nixie.client.act('kernel.actors', {});
+
+  stub.updateValue('kernel.actors', []);
+
+  const given = await stub.nixie.client.act('kernel.actors', {});
+
+  expect({ built, given }).toStrictEqual({
+    built: {
+      kind: 'done',
+      actionID: 'action-stub',
+      value: [{ id: '{}', role: 'assistant', label: 'the gardener' }],
+    },
+    given: { kind: 'done', actionID: 'action-stub', value: [] },
+  });
+});
+
 test('it answers a held operation once the test resolves its gate', async () => {
   const stub = buildStubNixie({ 'kernel.actors': [], 'kernel.questions': [] });
   const gate = stub.hold('kernel.actors');
@@ -258,7 +281,7 @@ test('it answers a new passkey with the refusals the test gives', async () => {
 });
 
 test('it keeps the text of each request that carried input', async () => {
-  const stub = buildStubNixie({ 'reminders.cancel': { kind: 'cancelled' } });
+  const stub = buildStubNixie({ 'reminders.cancel': { reminderID: 'reminder-1' } });
 
   await stub.nixie.client.act('reminders.cancel', { reminderID: 'reminder-1' });
 

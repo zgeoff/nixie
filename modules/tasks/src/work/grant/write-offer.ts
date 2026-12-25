@@ -1,5 +1,5 @@
-import type { WriteTx } from '@heynixie/kernel';
-import { TASK_SUBJECT_TYPE } from '../../constants.ts';
+import type { SubjectRef, WriteTx } from '@heynixie/kernel';
+import { RUN_SUBJECT_TYPE, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TasksScope } from '../../types.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
 import { readOpenGrant } from './read-task-grant.ts';
@@ -13,6 +13,9 @@ export async function writeOffer(
   tx: WriteTx<TasksScope>,
   parts: Pick<TaskParts, 'options'>,
   task: TaskItem,
+
+  // that of the action which made the offer due
+  cause: readonly SubjectRef[],
 ): Promise<OfferedRules | null> {
   const rules = parts.options.rules;
 
@@ -26,6 +29,9 @@ export async function writeOffer(
     tx.wired,
     { type: TASK_SUBJECT_TYPE, id: task.task_id },
     grant,
+
+    // The task outlives the task run that asked, so stopping that run must not close the card.
+    cause.filter((one) => one.type !== RUN_SUBJECT_TYPE),
   );
 
   return toOfferedRules(proposal);

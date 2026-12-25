@@ -31,7 +31,7 @@ import { pickMissedTimes } from './schedule/pick-missed-times';
 import type { MissedTimes } from './schedule/pick-missed-times';
 import { pickWaitInput } from './schedule/pick-wait-input';
 import type { TaskWait } from './schedule/pick-wait-input';
-import { toEpochOffsetMinutes } from './schedule/to-epoch-offset-minutes';
+import { readEpochOffsetMinutes } from './schedule/read-epoch-offset-minutes';
 import type { ConversionOutcome, Excluded, PlannedTask, TaskPlan, V1TaskSource } from './types';
 import { writeTaskHeld } from './write-task-held';
 
@@ -237,7 +237,7 @@ async function runConversion(
         ? NO_WAIT
         : pickWaitInput(task.trigger, {
             userZone,
-            epochOffsetMinutes: toEpochOffsetMinutes(task, options.ownerZone),
+            epochOffsetMinutes: readEpochOffsetMinutes(task.trigger, options.ownerZone),
           });
 
     const issue = picked.kind === 'unrepresentable' ? picked.reason : pickTextRangeIssue(task);

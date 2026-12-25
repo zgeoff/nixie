@@ -4,15 +4,15 @@ import { HOUR_MS, STORY_START_MS } from './constants.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
 import { writeStoryTask } from './write-story-task.ts';
 
-// Tasks that ask each other, keep a message for their next start, come to the most uses of a tool, and
-// are changed and put back.
+// Tasks that ask each other, keep a message for their next start, leave a word that wakes nobody, and are
+// changed and put back.
 export const TASK_WORK_STORY: StoryPart = {
   feature: 'tasks',
   name: 'task-work',
   write: async (nixie) => {
     await writeAsked(nixie);
     await writeKept(nixie);
-    await writeUsedUp(nixie);
+    await writeWordLeft(nixie);
     await writeChanged(nixie);
   },
   reads: [
@@ -20,9 +20,6 @@ export const TASK_WORK_STORY: StoryPart = {
     { operation: 'tasks.runs', input: {} },
     { operation: 'tasks.notices', input: {} },
   ],
-
-  // The most uses of each tool, by its name.
-  dataKeys: ['clear.definition.limits.uses', 'input.limits.uses'],
 };
 
 const TASKS = 'threads.tasks-1';
@@ -111,26 +108,23 @@ async function writeKept(nixie: StoryNixie): Promise<void> {
   await nixie.act('tasks.stop', { taskID });
 }
 
-// A task may read the clock once, and tries twice. It leaves a word that wakes nobody.
-async function writeUsedUp(nixie: StoryNixie): Promise<void> {
+// A task leaves the conversation a word that wakes nobody.
+async function writeWordLeft(nixie: StoryNixie): Promise<void> {
   await writeStoryTask(nixie, {
     name: 'Time the sprinkler',
     brief: 'Say how long it ran.',
-    limits: { uses: { time_now: 1 } },
   });
 
   nixie.queueAnswers(
-    { toolUses: [{ name: 'time_now', input: {} }] },
     {
       toolUses: [
-        { name: 'time_now', input: {} },
         {
           name: 'tasks_message',
           input: { to: 'conversation', text: 'The sprinkler is off.', wake: false },
         },
       ],
     },
-    { text: 'I could read the clock only once.' },
+    { text: 'It ran for an hour.' },
   );
 
   await nixie.runWorker(TASKS);
@@ -159,7 +153,7 @@ async function writeChanged(nixie: StoryNixie): Promise<void> {
           input: {
             taskID,
             brief: 'Open three vents.',
-            limits: { turns: 5, uses: { time_now: 2 } },
+            limits: { turns: 5 },
             when: null,
           },
         },

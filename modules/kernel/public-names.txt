@@ -2,7 +2,7 @@
 @heynixie/kernel ActionOrigin
 @heynixie/kernel ActionOrigin.actor
 @heynixie/kernel ActionOrigin.cause
-@heynixie/kernel ActionOrigin.holds
+@heynixie/kernel ActionOrigin.mayUse
 @heynixie/kernel ActionOrigin.onlyUses
 @heynixie/kernel ActionResult
 @heynixie/kernel ActionResult.actionID
@@ -89,12 +89,6 @@
 @heynixie/kernel AskedFrom
 @heynixie/kernel AskedFrom.actionID
 @heynixie/kernel AskedFrom.questionID
-@heynixie/kernel AskedNetwork
-@heynixie/kernel AskedNetwork.close
-@heynixie/kernel AskedNetwork.network
-@heynixie/kernel AskedNetwork.refused
-@heynixie/kernel AskedNetwork.refused.origin
-@heynixie/kernel AskedNetwork.refused.reason
 @heynixie/kernel AttemptContext
 @heynixie/kernel AttemptContext.action
 @heynixie/kernel AttemptContext.attempt
@@ -293,7 +287,7 @@
 @heynixie/kernel HostPlan.whenUnknown
 @heynixie/kernel HostPlan.whenUnknown.change
 @heynixie/kernel HostPlan.whenUnknown.read
-@heynixie/kernel HostPlan.you
+@heynixie/kernel HostPlan.yourActorID
 @heynixie/kernel IDSource
 @heynixie/kernel IDSource.bytes
 @heynixie/kernel IDSource.uuid
@@ -938,7 +932,7 @@
 @heynixie/kernel ServiceContext
 @heynixie/kernel ServiceContext.capability
 @heynixie/kernel ServiceContext.clock
-@heynixie/kernel ServiceContext.findOperation
+@heynixie/kernel ServiceContext.findListing
 @heynixie/kernel ServiceContext.log
 @heynixie/kernel ServiceContext.newID
 @heynixie/kernel ServiceContext.openNetwork
@@ -1018,6 +1012,12 @@
 @heynixie/kernel WiredReadPort
 @heynixie/kernel WiredTx
 @heynixie/kernel WiredTx.readInstalled
+@heynixie/kernel WorkNetwork
+@heynixie/kernel WorkNetwork.close
+@heynixie/kernel WorkNetwork.network
+@heynixie/kernel WorkNetwork.refused
+@heynixie/kernel WorkNetwork.refused.origin
+@heynixie/kernel WorkNetwork.refused.reason
 @heynixie/kernel Worker
 @heynixie/kernel Worker.backOffMs
 @heynixie/kernel Worker.backOffMs.first
@@ -1201,6 +1201,7 @@
 @heynixie/kernel scrubJSON
 @heynixie/kernel scrubJSONObject
 @heynixie/kernel sealedSecretMark
+@heynixie/kernel serviceUseMark
 @heynixie/kernel startHost
 @heynixie/kernel startHost.detail
 @heynixie/kernel startHost.host
@@ -1208,7 +1209,6 @@
 @heynixie/kernel startHost.reason
 @heynixie/kernel startHost.stopTimeoutMs
 @heynixie/kernel toBroughtReach
-@heynixie/kernel useKey
 @heynixie/kernel/import ImportInto
 @heynixie/kernel/import ImportInto.act
 @heynixie/kernel/import ImportInto.write

@@ -125,7 +125,11 @@ async function setupTest(
       return created.value.taskID;
     },
     setReminder: async (text: string, at: string) => {
-      const set = await you.act('reminders.set', { text, dueAtMs: Date.parse(at) });
+      const set = await you.act('reminders.set', {
+        name: 'Errand',
+        note: text,
+        when: { at: Date.parse(at) },
+      });
 
       invariant(set.kind === 'done', `the reminder ended ${set.kind}`);
     },
@@ -219,7 +223,7 @@ test('it passes over a daily time that a day off held too long, and brings a rem
     const texts = await ctx.readTexts();
 
     expect(texts).toContain(
-      'Call the plumber\n\nIt was set for Tue 1 Jun, 12:00, Sydney, and came 8 h late.',
+      'Reminder: Call the plumber\nName: Errand\nIt was set for Tue 1 Jun, 12:00, Sydney, and came 8 h late.',
     );
   });
 
@@ -271,7 +275,9 @@ test('it brings a reminder while the conversation alone is paused', async () => 
   await waitFor(async () => {
     const texts = await ctx.readTexts();
 
-    expect(texts).toStrictEqual(['Call the plumber']);
+    expect(texts).toStrictEqual([
+      'Reminder: Call the plumber\nName: Errand\nIt was set for Tue 1 Jun, 02:00, Sydney.',
+    ]);
   });
 });
 

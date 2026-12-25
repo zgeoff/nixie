@@ -6,6 +6,8 @@ import { buildCodeReplies } from './build-code-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
+import { buildReminderReplies } from './build-reminder-replies.ts';
+import { buildSkillReplies } from './build-skill-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
 import { hasText } from './has-text.ts';
 import type { ScriptedBody, ScriptedReply } from './types.ts';
@@ -24,18 +26,6 @@ export function buildScriptedReplies(
 
   const memory = reply.memory === undefined ? [] : buildMemoryReplies(reply.memory);
 
-  const reminder =
-    reply.reminder === undefined
-      ? []
-      : [
-          {
-            toolUse: {
-              name: 'reminders_set',
-              input: buildReminderInput(reply.reminder, clock),
-            },
-          },
-        ];
-
   const ruleCondition =
     reply.ruleCondition === undefined ? [] : buildMandateReplies(reply.ruleCondition);
 
@@ -45,20 +35,15 @@ export function buildScriptedReplies(
       : [{ toolUse: { name: 'rules_change', input: { kind: 'write', body: reply.ruleWrite } } }];
 
   const notebook = buildNotebookReplies(reply, forConversation);
-
-  const skillRead = (reply.skillRead?.names ?? []).map((name) => ({
-    toolUse: { name: 'skills_read', input: { name } },
-  }));
-
   const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
 
   return addToolSearches([
     ...memory,
-    ...reminder,
+    ...buildReminderReplies(reply, clock),
     ...ruleCondition,
     ...ruleWrite,
     ...notebook,
-    ...skillRead,
+    ...buildSkillReplies(reply),
     ...codeRun,
     ...calls,
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
@@ -79,16 +64,6 @@ function pickMatch(
   }
 
   return reply.task === undefined ? {} : { when: isConversationTurn };
-}
-
-type ReminderScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['reminder']>;
-
-// The due time counts from the call, because the clock can move while the reply waits in the queue.
-function buildReminderInput(reminder: ReminderScript, clock: Pick<WaitClock, 'nowMs'>) {
-  return () => ({
-    text: reminder.text,
-    dueAt: new Date(clock.nowMs() + reminder.inMinutes * 60_000).toISOString(),
-  });
 }
 
 type TaskScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['task']>;

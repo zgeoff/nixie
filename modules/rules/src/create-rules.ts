@@ -304,7 +304,7 @@ export function createRules(options: RulesOptions) {
     readShownUses: kit.policyPort(async (tx, shown: readonly SubjectRef[]) => {
       const uses = await readUses(shown, tx.readShortID);
 
-      return collectNamedUses(uses, consent.neverNamed);
+      return collectNamedUses(uses, consent.leftOutOfOfferedRules);
     }),
     readActiveRules: (tx) => readStoredRules(tx, 'active'),
     writeRule,
@@ -314,6 +314,7 @@ export function createRules(options: RulesOptions) {
     'rules.propose-mandate': kit.operation(
       buildProposeMandate({
         maxHours: maxMandateHours,
+        you: consent.you,
         readZone,
         writeRule,
         writeOpened: mandates.writeOpened,
@@ -326,6 +327,7 @@ export function createRules(options: RulesOptions) {
 
     'rules.list-standing': kit.operation(
       buildListStanding({
+        you: consent.you,
         readZone,
         readActiveRules: (tx) => readStoredRules(tx, 'active'),
       }),
@@ -360,7 +362,10 @@ export function createRules(options: RulesOptions) {
               rule.body === null
                 ? [`it can't be read (${rule.damage ?? 'damaged'}), so every action asks`]
                 : [...collectRuleIssues(rule.body, names)],
-            words: rule.body === null ? null : toRuleWords(rule.body, zone),
+            words:
+              rule.body === null
+                ? null
+                : toRuleWords(rule.body, { zone, writerID: rule.writerID, you: consent.you }),
             mandateID: mandateIDs.get(rule.item.id) ?? null,
           })),
         );
@@ -489,7 +494,7 @@ export function createRules(options: RulesOptions) {
         pickRuling(collectRulesSince(stored, action, latestAfterSeq), action, () => ({
           condition,
         })),
-      uses: collectNamedUses(uses, consent.neverNamed),
+      uses: collectNamedUses(uses, consent.leftOutOfOfferedRules),
       pins: listed?.pins ?? {},
       argumentNames: listed === undefined ? [] : collectArgumentNames(listed.input),
       isBrought: listed?.broughtBy !== undefined,

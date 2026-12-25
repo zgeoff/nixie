@@ -73,7 +73,7 @@ export function buildChangeTask(
     expiresAtMs: (input) =>
       input.when === undefined || input.when === null
         ? null
-        : parts.waits.pickTooLateAtMs(input.when),
+        : parts.waits.pickExpiresAtMs(input.when),
     apply: async (tx, input) => {
       const plan = await readChangePlan(tx, parts, input, tx.action);
 

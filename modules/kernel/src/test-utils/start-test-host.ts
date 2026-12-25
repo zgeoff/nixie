@@ -267,7 +267,7 @@ async function startOnStore<
     capabilities: options.capabilities ?? buildTestCapabilities(options.features, options.services),
     policy: options.policy ?? allowAll,
     policyTimeoutMs: 5000,
-    you: OWNER.id,
+    yourActorID: OWNER.id,
     ...(options.network === undefined ? {} : { network: options.network }),
     whenUnknown: options.whenUnknown ?? { read: 'ask', change: 'ask' },
     ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),

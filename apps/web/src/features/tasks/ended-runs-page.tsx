@@ -28,10 +28,7 @@ export function EndedRunsPage(): ReactNode {
   });
 
   const passed = pages.data?.pages[0]?.passed;
-
-  const runs = (pages.data?.pages ?? [])
-    .flatMap((page) => page.runs)
-    .filter((run) => run.outcome !== 'open');
+  const runs = (pages.data?.pages ?? []).flatMap((page) => page.runs);
 
   return (
     <main className={pageStyles.page}>

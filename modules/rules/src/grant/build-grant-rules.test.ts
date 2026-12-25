@@ -60,6 +60,18 @@ async function setupTest() {
       'garden.sow': kit.operation(work),
       'garden.dig': kit.operation(work),
       'garden.write-to': writeTo,
+      'garden.open-gate': kit.operation({
+        ...work,
+        impact: () => ({ ...work.impact(), widensAccess: true }),
+      }),
+      'garden.stop': kit.operation({
+        ...work,
+        apply: async (tx, input) => {
+          await rules.takeBackGrant(tx.wired, { type: 'garden.bed', id: input.bed });
+
+          return done({ ok: true });
+        },
+      }),
     },
   });
 
@@ -121,7 +133,7 @@ async function setupTest() {
       alwaysAsk: [],
       neverAsk: [],
       neverStanding: [],
-      neverNamed: [],
+      leftOutOfOfferedRules: [],
       tapLevels: 'none',
       isPresent: () => false,
       latestWordWins: true,
@@ -145,6 +157,7 @@ async function setupTest() {
   });
 
   const owner = testHost.host.capability({ id: 'owner', label: 'you' }, [
+    'garden.stop',
     'kernel.answer',
     'kernel.questions',
     'rules.change',
@@ -153,6 +166,7 @@ async function setupTest() {
   ]);
 
   const assistant = testHost.host.capability({ id: 'assistant', label: 'the assistant' }, [
+    'garden.open-gate',
     'rules.change',
     'rules.grant',
   ]);
@@ -169,6 +183,18 @@ async function setupTest() {
     open,
     grant: (subject: SubjectRef) => assistant.actByName('rules.grant', { subject }),
     proposeRule: (body: RuleBody) => assistant.act('rules.change', { kind: 'write', body }),
+    proposeEdit: (rule: string, base: number, body: RuleBody) =>
+      assistant.act('rules.change', { kind: 'edit', rule, base, body }),
+    openGate: async () => {
+      const result = await assistant.act('garden.open-gate', { bed: 'north' });
+
+      return result.kind;
+    },
+    stopBed: (bed: string) => owner.act('garden.stop', { bed }),
+    trim: (subject: SubjectRef, operations: readonly string[]) =>
+      testHost.host.writePorts((wired) =>
+        rules.trimGrant(wired, subject, { operations, places: [] }),
+      ),
     writeRule: async (body: RuleBody) => {
       const written = await owner.act('rules.change', { kind: 'write', body });
 
@@ -481,6 +507,123 @@ test('it takes back what the card added, and nothing else, once the task ends', 
       except: [{ effects: ['garden.dig'] }],
     },
   ]);
+});
+
+test("it still asks under the assistant's edit of your rule once you stop the work it excepted", async () => {
+  const ctx = await setupTest();
+  const rule = await ctx.writeRule({ name: 'visits', ruling: 'ask', cause: ['garden.visit'] });
+
+  await ctx.grant({ type: 'garden.bed', id: 'north' });
+
+  const [card] = await ctx.readCards();
+
+  await ctx.approve(card);
+
+  const granted = await ctx.readRules();
+
+  const except = granted.find((one) => one.rule === rule)?.body?.except ?? [];
+
+  await ctx.proposeEdit(rule, 2, {
+    name: 'gate',
+    ruling: 'allow',
+    effects: ['garden.open-gate'],
+    except,
+  });
+
+  const [edit] = await ctx.readCards();
+
+  await ctx.approve(edit);
+
+  const before = await ctx.openGate();
+
+  await ctx.stopBed('north');
+
+  const left = await ctx.readRules();
+  const after = await ctx.openGate();
+
+  expect({ before, bodies: left.map((one) => one.body), after }).toStrictEqual({
+    before: 'asked',
+    bodies: [{ name: 'gate', ruling: 'allow', effects: ['garden.open-gate'] }],
+    after: 'asked',
+  });
+});
+
+test('it goes on under your own allow, asking nothing, once nixie ends the work it excepted', async () => {
+  const ctx = await setupTest();
+
+  const bed = { type: 'garden.bed', id: 'north' };
+
+  const rule = await ctx.writeRule({ name: 'visits', ruling: 'ask', cause: ['garden.visit'] });
+
+  await ctx.grant(bed);
+
+  const [card] = await ctx.readCards();
+
+  await ctx.approve(card);
+
+  const granted = await ctx.readRules();
+
+  const except = granted.find((one) => one.rule === rule)?.body?.except ?? [];
+
+  await ctx.editRule(rule, 2, {
+    name: 'gate',
+    ruling: 'allow',
+    effects: ['garden.open-gate'],
+    except,
+  });
+
+  const before = await ctx.openGate();
+
+  await ctx.takeBack(bed);
+
+  const left = await ctx.readRules();
+  const after = await ctx.openGate();
+
+  expect({ before, bodies: left.map((one) => one.body), after }).toStrictEqual({
+    before: 'done',
+    bodies: [{ name: 'gate', ruling: 'allow', effects: ['garden.open-gate'] }],
+    after: 'done',
+  });
+});
+
+test('it still says that you wrote the note of your rule once the work it excepted loses a tool', async () => {
+  const ctx = await setupTest();
+
+  const bed = { type: 'garden.bed', id: 'north' };
+
+  ctx.open.set('garden.bed north', ['garden.sow', 'garden.dig']);
+
+  const rule = await ctx.writeRule({ name: 'visits', ruling: 'ask', cause: ['garden.visit'] });
+
+  await ctx.grant(bed);
+
+  const [card] = await ctx.readCards();
+
+  await ctx.approve(card);
+
+  const granted = await ctx.readRules();
+
+  const except = granted.find((one) => one.rule === rule)?.body?.except ?? [];
+
+  await ctx.editRule(rule, 2, {
+    name: 'late visits',
+    ruling: 'ask',
+    cause: ['garden.visit'],
+    condition: 'now.getHours("UTC") > 21',
+    note: 'late in the day',
+    except,
+  });
+
+  await ctx.trim(bed, ['garden.dig']);
+
+  const trimmed = await ctx.readRules();
+
+  const left = trimmed.find((one) => one.rule === rule);
+
+  expect({
+    kept: left?.body?.except?.map((one) => one.effects),
+    noteBy: left?.words?.condition?.noteBy,
+  }).toStrictEqual({ kept: [['garden.dig']], noteBy: 'you' });
 });
 
 test('it leaves an added rule that you changed since', async () => {

@@ -30,9 +30,9 @@ async function writeSingleTimes(nixie: StoryNixie): Promise<void> {
   const cancelled = await writeReminder(nixie, 'Sharpen the shears', 200);
   const forgotten = await writeReminder(nixie, 'Hide the birthday trowel', 200);
 
-  await nixie.act('reminders.reschedule', {
+  await nixie.act('reminders.edit', {
     reminderID: moved,
-    dueAtMs: STORY_START_MS + 300 * HOUR_MS,
+    when: { at: STORY_START_MS + 300 * HOUR_MS },
   });
 
   await nixie.act('reminders.cancel', { reminderID: cancelled });
@@ -45,10 +45,11 @@ async function writeSingleTimes(nixie: StoryNixie): Promise<void> {
 
 const setReminder = z.object({ reminderID: z.string() });
 
-async function writeReminder(nixie: StoryNixie, text: string, hours: number): Promise<string> {
+async function writeReminder(nixie: StoryNixie, note: string, hours: number): Promise<string> {
   const set = await nixie.act('reminders.set', {
-    text,
-    dueAtMs: STORY_START_MS + hours * HOUR_MS,
+    name: 'Garden',
+    note,
+    when: { at: STORY_START_MS + hours * HOUR_MS },
   });
 
   return setReminder.parse(set).reminderID;

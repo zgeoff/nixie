@@ -13,10 +13,7 @@ import { buildMockRun } from './test-utils/build-mock-run.ts';
 test('it lists the runs that ended, each with a link to its own thread, and the times that were skipped', async () => {
   const stub = buildStubNixie({
     'tasks.runs': {
-      runs: [
-        buildMockRun({ runID: 'run-2', outcome: 'open', endedAtMs: null, report: null }),
-        buildMockRun(),
-      ],
+      runs: [buildMockRun()],
       passed: [
         {
           taskID: 'task-1',

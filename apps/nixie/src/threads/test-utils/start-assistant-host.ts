@@ -190,8 +190,8 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
         ),
       wakeLimit,
       rules: {
-        offer: (wired, task, grant) =>
-          rules.offerGrant(wired, task, { ...grant, actorID: ASSISTANT.id }),
+        offer: (wired, task, grant, cause) =>
+          rules.offerGrant(wired, task, { ...grant, actorID: ASSISTANT.id }, cause),
         takeBack: rules.takeBackGrant,
         trim: rules.trimGrant,
         parsePlaces: rules.parseGrantPlaces,
@@ -228,7 +228,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       startsLoaded: options.startsLoaded ?? 'all',
       surfaces: [createToolSurface()],
       toolWording: TOOL_WORDING,
-      threadNames: async (wired, threadID) => {
+      readThreadNames: async (wired, threadID) => {
         const taskName = await tasks.readTaskName(wired, threadID);
 
         return { other: taskName === null ? `the ${threadID}` : `"${taskName}"` };

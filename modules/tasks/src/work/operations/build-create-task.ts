@@ -91,7 +91,7 @@ export function buildCreateTask(
       fields: await readCardFields(tx, parts, input),
     }),
     expiresAtMs: (input) =>
-      input.when === undefined ? null : parts.waits.pickTooLateAtMs(input.when),
+      input.when === undefined ? null : parts.waits.pickExpiresAtMs(input.when),
     apply: async (tx, input) => {
       const plan = await readCreatePlan(tx, parts, input, tx.action);
 
@@ -214,7 +214,7 @@ async function writePlanned(
   await writeFirstThread(tx, parts, task);
 
   // An import brings the rules of a task over with it, so nixie asks for none.
-  const rules = carriedID === null ? await writeOffer(tx, parts, task) : null;
+  const rules = carriedID === null ? await writeOffer(tx, parts, task, cause) : null;
 
   return { kind: 'written', task, rules };
 }

@@ -9,12 +9,21 @@ each file that the model sends, as the [files map](feature-files.md) says.
 - run: the model's call returns the program's exit code, its output and its files.
 - failing-run: a program that fails returns its exit code and its error output, and the turn goes
   on.
+- picture: the model sees the first pictures that a program drew, with no call of its own to look.
+- names: a file whose name is in a broken encoding is left out and counted, and the rest of the
+  result stays.
 - card: when a rule asks before a code run, the card names its sandbox, network, credentials and
   input files. The closed part "What nixie will run" opens to show the program.
 - activity: the code run's row on the "Activity" page opens to show the program, then what it
   printed.
 - forget: the user forgets a code run that wrote a file on the Files page, as the
   [files map](feature-files.md) says.
+- forgotten-input: the user forgets a file that a program read. What the program printed goes, and
+  the files it wrote stay.
+- inputs: a program reads a note, a fetched page or a skill. Can't be driven: the app can't give a
+  program any of them yet.
+- script: the model runs the same program from a script. Can't be driven: `action script-reply`
+  can't queue a script.
 
 ## How a user reaches it
 
@@ -31,6 +40,24 @@ bun verify action script-reply --code-run '{"language":"bash","program":"echo $(
 bun verify browser snapshot --until-text 'I counted the herons.'
 bun verify conversation turn
 bun verify model received --text '42 herons'
+```
+
+To check that the model sees a picture, queue the image of the [files map](feature-files.md) without
+its `send`. Then find the picture beside the result in the input of the turn's next model request:
+
+```wringer
+bun verify model input
+```
+
+To check a forgotten input, have a first program write and send a file, and a second one read it and
+write a file of its own, as the [files map](feature-files.md) says. Forget the first file on the
+Files page, and see that the second program's file stays. Then open the second program's row on the
+activity page, and see that its result is forgotten:
+
+```wringer
+bun verify browser goto /activity
+bun verify browser click --role button --name '▸ Run a bash program in a sandbox with no network → done'
+bun verify browser snapshot --until-text 'was forgotten'
 ```
 
 To check a program that fails, end it with `exit 3`, and read the exit code with

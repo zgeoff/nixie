@@ -41,7 +41,6 @@ export function RunRow(props: RunRowProps): ReactNode {
           </>
         ) : null}
         {match(run.outcome)
-          .with('open', () => 'open now')
           .with('done', () => 'done')
           .with('failed', () => 'failed')
           .with('stopped', () => 'stopped')

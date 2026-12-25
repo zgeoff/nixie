@@ -152,7 +152,7 @@ adds the session.
 - A connection opened with a cookie must come from `origin`, or from the request's own host when no
   `origin` is set. A request with no `Origin`, or from elsewhere, gets 403, and one with no session
   gets 401. Neither opens a socket.
-- The server waits on `signedIn.waitForClose` first, checks the session again, and then runs the
+- The server waits on `signIn.waitForClose` first, checks the session again, and then runs the
   operation. It checks the session once more, accepts the socket, sends the result as the first
   message, and closes with 4403 after any result but `done`.
 - A close that comes before the socket is accepted ends the attempt with its own code. The server

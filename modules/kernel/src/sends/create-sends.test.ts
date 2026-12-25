@@ -148,7 +148,7 @@ async function setupTest() {
       ids,
       policy: () => Promise.reject(new Error('these tests ask no policy')),
       policyTimeoutMs: 1000,
-      you: 'owner',
+      yourActorID: 'owner',
       refusedPlaces: createRefusedPlaces({ now: clock.now, scrubText: (text) => text }),
       startedAt: { seq: 0 },
       network: null,

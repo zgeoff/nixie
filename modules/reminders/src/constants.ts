@@ -3,7 +3,7 @@ import type { ReminderEventKind } from './types.ts';
 
 export const REMINDER_EVENT_KINDS = [
   'reminders.set',
-  'reminders.rescheduled',
+  'reminders.edited',
   'reminders.delivered',
   'reminders.cancelled',
 ] as const satisfies readonly ReminderEventKind[];
@@ -14,6 +14,12 @@ export const REMINDER_SUBJECT_TYPE = 'reminders.reminder';
 // the same key.
 export const REMINDER_TIMER_TOPIC = 'reminders';
 
+// The least time between two times of a repeat, in minutes, for an app that sets no other.
+export const DEFAULT_MIN_GAP_MINUTES = 15;
+
+// How many of the next times a result reads back, and how many of the last ones a reminder keeps.
+export const SHOWN_TIMES = 3;
+
 // Reminders stay inside nixie: a delivery goes into the conversation, never out.
 export const CHANGES_REMINDER: Impact = {
   changesData: true,
@@ -23,8 +29,6 @@ export const CHANGES_REMINDER: Impact = {
 };
 
 export const READS_REMINDERS: Impact = { ...CHANGES_REMINDER, changesData: false };
-export const CANCELS_REMINDER: Impact = { ...CHANGES_REMINDER, undoable: false };
-export const ERASES_REMINDER: Impact = { ...CHANGES_REMINDER, undoable: false };
 
-// The refusal holds the time now beside it.
-export const IN_THE_PAST_TEXT = 'That time has already passed. Pick a time in the future.';
+// No operation brings back a cancelled reminder, a time that was dropped or moved, or a forgotten one.
+export const ENDS_REMINDER: Impact = { ...CHANGES_REMINDER, undoable: false };

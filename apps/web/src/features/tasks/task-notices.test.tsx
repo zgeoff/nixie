@@ -27,6 +27,7 @@ test('it warns before the undo of a stop, and offers the rules that the undo too
           changeID: 'change-1',
           taskID: 'task-1',
           name: 'Water the ferns',
+          isUnreadable: false,
           isOngoing: true,
           atMs: 1_800_000_000_000,
           kind: 'removed',

@@ -17,6 +17,8 @@ import { pickMandateState } from './pick-mandate-state.ts';
 import { toRuleWords } from './to-rule-words.ts';
 
 export interface ListStandingDeps {
+  // your actor's ID, which tells your notes from nixie's
+  readonly you: string;
   readonly readZone: WiredReadPort<[], string>;
   readonly readActiveRules: (tx: ReadTx<RulesScope>) => Promise<readonly StoredRule[]>;
 }
@@ -31,7 +33,7 @@ export function buildListStanding(
 ): Operation<RulesScope, Record<string, never>, ListStandingOutput> {
   return {
     description:
-      'Lists what you may do in this conversation without asking, and what you must ask for: the standing allow and ask rules, and the 50 newest mandates, whoever started them, each with its rules in words. Use it before rules_propose_mandate, because a mandate may already cover the calls. A mandate also shows its title, when it ends and its state: pending while it waits for {{ owner.name }}, then active, rejected, lapsed, ended or expired. It gets its ID once it is approved. A rule with a condition shows the condition in words and as written. A standing rule also gives its version and its body, which an edit with rules_change starts from. Rules that deny are left out.',
+      'Lists what you may do in this conversation without asking, and what you must ask for: the standing allow and ask rules, and the 50 newest mandates, whoever started them, each with its rules in words. Use it before rules_propose_mandate, because a mandate may already cover the calls. A mandate also shows its title, when it ends and its state: pending while it waits for {{ owner.name }}, then active, rejected, lapsed, ended or expired. It gets its ID once it is approved. A rule with a condition shows the condition in words and as written, and noteBy says who wrote its note: you for {{ owner.name }}, nixie for any other. A standing rule also gives its version and its body, which an edit with rules_change starts from. Rules that deny are left out.',
     toolName: 'rules_list',
     input: z.strictObject({}),
     output: listStandingOutputSchema,
@@ -71,7 +73,9 @@ export function buildListStanding(
       }));
 
       const mandates = proposed
-        .flatMap((proposal) => collectMandate(proposal, { nowMs: tx.nowMs, zone, heldIDs }))
+        .flatMap((proposal) =>
+          collectMandate(proposal, { nowMs: tx.nowMs, zone, you: deps.you, heldIDs }),
+        )
         .slice(0, MANDATE_LIST_LIMIT);
 
       // A rule lists under its mandate while the mandate holds it and its proposal still says what it
@@ -104,7 +108,7 @@ export function buildListStanding(
             ruling: body.ruling,
             version: rule.version,
             body,
-            ...toRuleWords(body, zone),
+            ...toRuleWords(body, { zone, writerID: rule.writerID, you: deps.you }),
           },
         ];
       });
@@ -125,6 +129,7 @@ interface Proposal {
 interface MandateContext {
   readonly nowMs: number;
   readonly zone: string;
+  readonly you: string;
   readonly heldIDs: ReadonlySet<string>;
 }
 
@@ -166,7 +171,9 @@ function collectMandate(
       title: input?.title ?? null,
       state,
       expiresAtMs,
-      rules: rules.map((rule) => toRuleWords(rule, context.zone)),
+      rules: rules.map((rule) =>
+        toRuleWords(rule, { zone: context.zone, writerID: action.actorID, you: context.you }),
+      ),
     },
   ];
 }

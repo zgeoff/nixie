@@ -8,7 +8,7 @@ export interface StopQuery {
   // The feature that offers the trigger, which the service knows from the use.
   readonly feature: string;
   readonly waitID: string;
-  readonly by: Pick<ActionOrigin, 'actor' | 'cause' | 'holds'>;
+  readonly by: Pick<ActionOrigin, 'actor' | 'cause' | 'mayUse'>;
 }
 
 // Whether whoever acts may stop a wait for one of the feature's triggers. A feature's own waiter
@@ -29,7 +29,7 @@ export async function readMayStop(
   }
 
   if (row.owner !== 'waiter') {
-    return query.by.holds(STOP_WAIT_OPERATION);
+    return query.by.mayUse(STOP_WAIT_OPERATION);
   }
 
   const waiting = known.waiters.get(row.feature)?.waiting;

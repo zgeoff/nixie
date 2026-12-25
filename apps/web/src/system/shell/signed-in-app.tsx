@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { YouContext } from '../actors/you-context.ts';
 import { openBrowserSocket } from '../connections/open-browser-socket.ts';
-import { describeCallError } from '../errors/describe-call-error.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
 import { browserPageView } from '../live/browser-page-view.ts';
 import { LiveProvider } from '../live/live-provider.tsx';
 import { BrowserLockContext } from '../lock/browser-lock-context.ts';
@@ -80,7 +80,7 @@ export function SignedInApp(props: SignedInAppProps): ReactNode {
       page.hasEnded = true;
 
       if (!page.isSigningOut) {
-        clearPage(describeCallError(new ORPCError('UNAUTHORIZED')));
+        clearPage(describeRequestError(new ORPCError('UNAUTHORIZED')));
       }
     };
 

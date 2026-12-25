@@ -12,6 +12,9 @@ export interface GrantOffers {
     tx: WriteTx<RulesScope>,
     subject: SubjectRef,
     grant: Grant,
+
+    // what led to the offer, which its card names; left out, nothing did
+    cause?: readonly SubjectRef[],
   ) => Promise<GrantProposal | null>;
 
   // Ends what is due for the subject, and closes its card.
@@ -23,7 +26,7 @@ export interface GrantOffers {
 export function createGrantOffers(deps: Pick<Grants, 'readProposal'>): GrantOffers {
   return {
     writeOffersClosed,
-    writeOffer: async (tx, subject, grant) => {
+    writeOffer: async (tx, subject, grant, cause = []) => {
       await writeOffersClosed(tx, subject);
 
       if (!grant.runsAgain || grant.operations.length === 0) {
@@ -39,7 +42,11 @@ export function createGrantOffers(deps: Pick<Grants, 'readProposal'>): GrantOffe
       await tx.append({
         kind: GRANT_OFFERED_KIND,
         subject: tx.newSubject('rules.grant-offer'),
-        clear: { subjectType: subject.type, subjectID: subject.id },
+        clear: {
+          subjectType: subject.type,
+          subjectID: subject.id,
+          cause: cause.map((one) => ({ type: one.type, id: one.id })),
+        },
       });
 
       return proposal;

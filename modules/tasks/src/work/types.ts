@@ -84,8 +84,12 @@ export interface TaskSetting {
 // The rules feature, as far as tasks needs it. The distribution passes its ports.
 export interface TaskRules {
   // Has nixie ask the user for the rules that let the task run without asking, on one card in place of any
-  // that waits, and says what it asks. Null when none are due.
-  readonly offer: WiredPort<[task: SubjectRef, grant: TaskGrant], RuleProposal | null>;
+  // that waits, and says what it asks. Null when none are due. The cause is what led to the offer, which
+  // the card names.
+  readonly offer: WiredPort<
+    [task: SubjectRef, grant: TaskGrant, cause: readonly SubjectRef[]],
+    RuleProposal | null
+  >;
 
   // Each place in the one form that rules compare, or why one of them is no place.
   readonly parsePlaces: (

@@ -316,9 +316,9 @@ test('it reads a time in the zone that the script started in, after nixie moves 
         {
           name: 'execute',
           input: {
-            code: `await nixie.reminders.set({ text: 'Sow', dueAtMs: '2027-01-06T09:00' });
+            code: `await nixie.reminders.set({ name: 'Peas', note: 'Sow', when: { at: '2027-01-06T09:00' } });
               await nixie.notebook.write({ title: 'Peas', body: 'Sow peas in March.' });
-              await nixie.reminders.set({ text: 'Water', dueAtMs: '2027-01-06T09:00' });`,
+              await nixie.reminders.set({ name: 'Peas', note: 'Water', when: { at: '2027-01-06T09:00' } });`,
           },
         },
       ],
@@ -336,10 +336,12 @@ test('it reads a time in the zone that the script started in, after nixie moves 
 
   const reminders = await ctx.act('reminders.list', {});
 
-  expect(reminders).toMatchObject([
-    { text: 'Sow', dueAtMs: Date.parse('2027-01-05T22:00:00Z') },
-    { text: 'Water', dueAtMs: Date.parse('2027-01-05T22:00:00Z') },
-  ]);
+  expect(reminders).toMatchObject({
+    reminders: [
+      { note: 'Water', nextAtMs: Date.parse('2027-01-05T22:00:00Z') },
+      { note: 'Sow', nextAtMs: Date.parse('2027-01-05T22:00:00Z') },
+    ],
+  });
 });
 
 test('it shows the model a picture that a script asks to show, with its result', async () => {

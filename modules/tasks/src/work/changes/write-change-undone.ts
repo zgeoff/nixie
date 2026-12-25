@@ -143,9 +143,9 @@ function isWhenSpent(
   task: TaskItem,
   when: DefinitionWords['when'],
 ): boolean {
-  const tooLateAtMs = when === null ? null : parts.waits.pickTooLateAtMs(when);
+  const expiresAtMs = when === null ? null : parts.waits.pickExpiresAtMs(when);
 
-  return task.is_ongoing === 1 && tooLateAtMs !== null && tooLateAtMs <= tx.nowMs;
+  return task.is_ongoing === 1 && expiresAtMs !== null && expiresAtMs <= tx.nowMs;
 }
 
 interface Reopened {
@@ -195,5 +195,5 @@ async function writeReopened(
 
   await writeFirstThread(tx, parts, reopened);
 
-  return { kind: 'undone', rules: await writeOffer(tx, parts, reopened) };
+  return { kind: 'undone', rules: await writeOffer(tx, parts, reopened, tx.action.cause) };
 }
