@@ -5,6 +5,9 @@ import type { ForgetPlan } from './types.ts';
 export interface ForgetLinesProps {
   // undefined until every module answered or ran out of time
   readonly plan: ForgetPlan | undefined;
+
+  // the module whose program made what you forget, if any
+  readonly ranBy?: string | null;
 }
 
 const block = css({ flexBasis: 'full' });
@@ -20,6 +23,9 @@ export function ForgetLines(props: ForgetLinesProps): ReactNode {
     );
   }
 
+  const unchecked = props.plan.unchecked.filter((name) => name !== props.ranBy);
+  const isRunUnchecked = unchecked.length < props.plan.unchecked.length;
+
   return (
     <>
       {props.plan.lines.map((line) => (
@@ -34,7 +40,13 @@ export function ForgetLines(props: ForgetLinesProps): ReactNode {
           )}
         </div>
       ))}
-      {props.plan.unchecked.length === 0 ? null : (
+      {isRunUnchecked ? (
+        <p className={block} role="status">
+          nixie couldn't check what this run wrote, so its files may stay. You can forget them on
+          the Files page.
+        </p>
+      ) : null}
+      {unchecked.length === 0 ? null : (
         <p className={block} role="alert">
           The forget could not read what it removes. Reload the page to try again.
         </p>

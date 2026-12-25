@@ -1092,15 +1092,19 @@ test('it shows a v1 picture in the message that brought it', async () => {
   const read = await host.owner.act('conversation.read', {});
   const fileIDs = await host.readMessageFiles('9e3c1fab-7d5a-4bc2-8cba-af06eb8d9e01');
   const shown = await Promise.all(fileIDs.map((fileID) => host.readFile(fileID)));
-  const listed = await host.owner.act('files.list', { limit: 10 });
 
-  invariant(listed.kind === 'done', 'the owner lists the files');
+  // The list leaves out uploads, so it names each file.
+  const listed = await Promise.all(
+    fileIDs.map((id) =>
+      host.owner.act('files.list', { file: field.id('files.file').parse(id), limit: 1 }),
+    ),
+  );
 
   expect({
     mismatches: imported.mismatches,
     value: read.kind === 'done' ? read.value : null,
     files: shown,
-    listed: listed.value.files,
+    listed: listed.flatMap((page) => (page.kind === 'done' ? page.value.files : [])),
   }).toStrictEqual({
     mismatches: [],
     value: [

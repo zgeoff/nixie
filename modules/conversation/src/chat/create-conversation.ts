@@ -56,10 +56,13 @@ export function createConversation(options: CreateConversationOptions) {
   const chat = agent.modelThreads.use<ChatScope>({
     slots: 1,
     renderSystem: (tx) => options.renderSystem(tx.wired),
-    ...(options.idleWake === undefined ? {} : { idleWake: options.idleWake }),
     ...(renderCompaction === undefined
       ? {}
-      : { renderCompaction: (tx, _threadID, summary) => renderCompaction(tx.wired, summary) }),
+      : {
+          renderCompaction: (tx, threadID, summary) =>
+            renderCompaction(tx.wired, threadID, summary),
+        }),
+    ...(options.idleWake === undefined ? {} : { idleWake: options.idleWake }),
     onTurnEnded: (tx, end) => writeFailure(tx, end),
   });
 

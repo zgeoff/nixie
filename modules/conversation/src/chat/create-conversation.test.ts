@@ -21,7 +21,7 @@ test('it names no particular sender or feature in its source', () => {
 
 test('it asks for a summary in the words that the distribution gives', async () => {
   const ctx = await startTalkHost({
-    renderCompaction: (_wired, summary) =>
+    renderCompaction: (_wired, _threadID, summary) =>
       Promise.resolve(`Sum up the garden in ${String(summary.words)} words.`),
   });
 

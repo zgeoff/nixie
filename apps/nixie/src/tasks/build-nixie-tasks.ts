@@ -22,6 +22,7 @@ const QUESTION_FAMILY: Readonly<Record<string, QuestionFamily>> = {
   'rules.change': 'rule_change',
   'rules.grant': 'rule_change',
   'rules.propose-mandate': 'rule_change',
+  'instructions.edit': 'prompt',
 };
 
 // The tasks feature as the standard distribution wires it, on the model chosen for tasks.

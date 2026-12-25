@@ -15,6 +15,7 @@ import { ActionForgetControl } from './action-forget-control.tsx';
 import type { Contents } from './format-action-contents.ts';
 import { formatActionContents } from './format-action-contents.ts';
 import { hasPrivateContents } from './has-private-contents.ts';
+import { pickCurrentOpening } from './pick-current-opening.ts';
 
 export interface ActionContentsProps {
   readonly actionID: string;
@@ -77,12 +78,12 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
   }
 
   const isPrivate = hasPrivateContents(read.data);
-  const opened = isPrivate ? words.opened : null;
+  const opened = isPrivate ? pickCurrentOpening(words.opened, read.data) : null;
   const shown = formatActionContents(opened ?? read.data, opened !== null);
 
   return (
     <div className={contents}>
-      {isPrivate ? <PrivateWordsControl words={words} /> : null}
+      {isPrivate ? <PrivateWordsControl words={{ ...words, opened }} /> : null}
       <ContentsSection contents={shown.input} title="Input" />
       {props.shows === 'input' ? null : <ContentsSection contents={shown.result} title="Result" />}
       {props.offersForget === true && read.data.input.kind !== 'forgotten' ? (
@@ -91,6 +92,7 @@ export function ActionContents(props: ActionContentsProps): ReactNode {
           onForgotten={(mayLeaveQuotes) => {
             setForgotten({ mayLeaveQuotes });
           }}
+          opened={opened}
         />
       ) : null}
       {forgotten?.mayLeaveQuotes === true ? (

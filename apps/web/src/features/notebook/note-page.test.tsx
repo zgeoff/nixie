@@ -1,142 +1,479 @@
 import { expect, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
-import { userEvent } from '@testing-library/user-event';
+import userEvent from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { NotePage } from './note-page.tsx';
+import { buildMockReadNote } from './test-utils/build-mock-read-note.ts';
 
-test('it says that older backups keep the text when you ask to forget a note, before you confirm', async () => {
-  const user = userEvent.setup();
-
-  const stub = buildStubNixie({
-    'kernel.actors': [],
-    'notebook.read': {
-      kind: 'found',
-      note: {
-        noteID: 'note-1',
-        shortID: 'n1',
-        title: 'Spare key',
-        body: 'It is under the blue pot.',
-        tags: [],
-        state: 'active',
-        version: 1,
-        isPrivate: false,
-        createdAtMs: 1_800_000_000_000,
-        editedAtMs: 1_800_000_000_000,
-        retiredAtMs: null,
-        links: [],
-        linkedFrom: [],
-      },
+function setupTest() {
+  return buildStubNixie({
+    'kernel.actors': [{ id: 'actor-nixie', label: 'nixie', role: 'assistant' }],
+    'notebook.read': buildMockReadNote(),
+    'notebook.versions': {
+      kind: 'versions',
+      noteID: 'note-1',
+      isPrivate: false,
+      versions: [
+        {
+          version: 1,
+          atMs: 1_800_000_000_000,
+          actorID: 'actor-nixie',
+          writer: 'the conversation',
+          model: 'garden-model',
+          characters: 25,
+        },
+      ],
+      next: null,
     },
-    'notebook.versions': { kind: 'found', versions: [] },
+    'notebook.list-linking': { notes: [] },
   });
+}
 
-  const rendered = renderWithRouter(<NotePage noteID="note-1" />, { nixie: stub.nixie });
+test('it groups the links by type, with each reason, item and record that is gone', async () => {
+  const stub = setupTest();
 
-  const forget = await rendered.findByRole('button', { name: 'Forget this note' });
-
-  await user.click(forget);
-
-  const asked = rendered.getByRole('group', { name: 'Forget this note' });
-
-  await waitFor(() => {
-    expect(within(asked).getByRole('button', { name: 'Forget for good' })).toBeEnabled();
-  });
-
-  expect(asked.textContent).toBe(
-    "Forget this note for good at version 1? It goes with all its versions and links. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Backups you've already made keep it until you delete them.Forget for goodKeep",
+  stub.updateValue(
+    'notebook.read',
+    buildMockReadNote({
+      links: [
+        {
+          type: 'cites',
+          item: 2,
+          reason: 'the size',
+          to: { type: 'notebook.note', id: 'note-2' },
+          title: 'Shed plan',
+          isGone: false,
+          isPrivate: false,
+        },
+        {
+          type: 'related',
+          item: null,
+          reason: null,
+          to: { type: 'threads.message', id: 'message-1' },
+          title: 'you, 3 May 2031 14:02: "Where is the key?"',
+          isGone: false,
+          isPrivate: false,
+        },
+        {
+          type: 'related',
+          item: null,
+          reason: null,
+          isReasonDamaged: true,
+          to: { type: 'memory.item', id: 'memory-1' },
+          title: null,
+          isGone: true,
+          isPrivate: false,
+        },
+      ],
+      linkedFrom: [
+        {
+          type: 'part-of',
+          item: null,
+          reason: null,
+          isReasonHidden: true,
+          fromNoteID: 'note-3',
+          title: 'Garden plan',
+          isPrivate: false,
+        },
+      ],
+    }),
   );
 
-  expect(stub.calls.map((call) => call.operation)).not.toContain('notebook.forget');
+  const rendered = renderWithRouter(
+    <NotePage
+      linkedRecords={[{ type: 'memory.item', words: 'a memory', to: '/memory' }]}
+      noteID="note-1"
+      onShowPrivate={() => {}}
+      search={{}}
+    />,
+    { nixie: stub.nixie },
+  );
+
+  const cites = await rendered.findByRole('list', { name: 'Cites' });
+
+  const related = rendered.getByRole('list', { name: 'Related to' });
+  const linkedFrom = rendered.getByRole('region', { name: 'Linked from' });
+
+  expect({
+    cites: within(cites)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+    target: within(cites).getByRole('link').getAttribute('href'),
+    related: within(related)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+    linkedFrom: within(linkedFrom).getByRole('listitem').textContent,
+  }).toStrictEqual({
+    cites: ['Item 2 · Shed plan — the size'],
+    target: '/notebook/note-2',
+    related: [
+      'you, 3 May 2031 14:02: "Where is the key?"',
+      "Gone (a memory) — its reason can't be read",
+    ],
+    linkedFrom: 'Garden plan · Part of this — turn on “Show private” to read its reason',
+  });
 });
 
-test('it says why a note that changed was not forgotten, and reads it again', async () => {
+test('it opens a linked record from its title when the record has a page, and shows any other as text', async () => {
+  const stub = setupTest();
+
+  stub.updateValue(
+    'notebook.read',
+    buildMockReadNote({
+      links: [
+        {
+          type: 'related',
+          item: null,
+          reason: null,
+          to: { type: 'memory.item', id: 'memory-1' },
+          title: 'The frost comes in October',
+          isGone: false,
+          isPrivate: false,
+        },
+        {
+          type: 'related',
+          item: null,
+          reason: null,
+          to: { type: 'moments.moment', id: 'moment-1' },
+          title: 'The first tomato',
+          isGone: false,
+          isPrivate: false,
+        },
+      ],
+    }),
+  );
+
+  const rendered = renderWithRouter(
+    <NotePage
+      linkedRecords={[
+        { type: 'memory.item', words: 'a memory', to: '/memory' },
+        { type: 'moments.moment', words: 'a moment' },
+      ]}
+      noteID="note-1"
+      onShowPrivate={() => {}}
+      search={{}}
+    />,
+    { nixie: stub.nixie },
+  );
+
+  const related = await rendered.findByRole('list', { name: 'Related to' });
+
+  expect({
+    items: within(related)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+    pages: within(related)
+      .getAllByRole('link')
+      .map((link) => [link.textContent, link.getAttribute('href')]),
+  }).toStrictEqual({
+    items: ['The frost comes in October', 'The first tomato'],
+    pages: [['The frost comes in October', '/memory']],
+  });
+});
+
+test('it calls a linked note with no title "A note"', async () => {
+  const stub = setupTest();
+
+  stub.updateValue(
+    'notebook.read',
+    buildMockReadNote({
+      links: [
+        {
+          type: 'cites',
+          item: null,
+          reason: null,
+          to: { type: 'notebook.note', id: 'note-2' },
+          title: null,
+          isGone: false,
+          isPrivate: false,
+        },
+      ],
+      linkedFrom: [
+        {
+          type: 'part-of',
+          item: null,
+          reason: null,
+          fromNoteID: 'note-3',
+          title: null,
+          isPrivate: false,
+        },
+      ],
+    }),
+  );
+
+  const rendered = renderWithRouter(
+    <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />,
+    { nixie: stub.nixie },
+  );
+
+  const links = await rendered.findAllByRole('link', { name: 'A note' });
+
+  expect(links.map((link) => link.getAttribute('href'))).toStrictEqual([
+    '/notebook/note-2',
+    '/notebook/note-3',
+  ]);
+});
+
+test('it lists each version with its writer, model and length, at an address of its own', async () => {
+  const rendered = renderWithRouter(
+    <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />,
+    { nixie: setupTest().nixie },
+  );
+
+  const version = await rendered.findByRole('link', { name: 'Version 1' });
+
+  await rendered.findByText(/nixie · from the conversation · garden-model · 25 characters/u);
+
+  expect(version).toHaveAttribute('href', '/notebook/note-1?version=1');
+});
+
+test('it reads the checked items of a checklist once you ask for them', async () => {
   const user = userEvent.setup();
+  const stub = setupTest();
 
-  const stub = buildStubNixie({
-    'kernel.actors': [],
-    'notebook.read': {
-      kind: 'found',
-      note: {
-        noteID: 'note-1',
-        shortID: 'n1',
-        title: 'Spare key',
-        body: 'It is under the blue pot.',
-        tags: [],
-        state: 'active',
-        version: 1,
-        isPrivate: false,
-        createdAtMs: 1_800_000_000_000,
-        editedAtMs: 1_800_000_000_000,
-        retiredAtMs: null,
-        links: [],
-        linkedFrom: [],
-      },
-    },
-    'notebook.versions': { kind: 'found', versions: [] },
+  stub.updateValue(
+    'notebook.read',
+    buildMockReadNote({ isChecklist: true, checkedCount: 1, body: '- [ ] 2. Sand the frame' }),
+  );
+
+  const rendered = renderWithRouter(
+    <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />,
+    { nixie: stub.nixie },
+  );
+
+  const show = await rendered.findByRole('checkbox', { name: 'Show checked' });
+
+  stub.updateValue(
+    'notebook.read',
+    buildMockReadNote({
+      isChecklist: true,
+      checkedCount: 1,
+      body: '- [x] 1. Cut the wood\n- [ ] 2. Sand the frame',
+    }),
+  );
+
+  await user.click(show);
+
+  await expect(rendered.findByText(/Cut the wood/u)).resolves.toBeVisible();
+
+  expect(stub.calls.findLast((call) => call.operation === 'notebook.read')?.input).toStrictEqual({
+    noteID: 'note-1',
+    version: 1,
+    part: 'all',
+    includeChecked: true,
+  });
+});
+
+test('it says only that a private note is private until you turn on "Show private"', async () => {
+  const user = userEvent.setup();
+  const stub = setupTest();
+  const asked: string[] = [];
+
+  stub.updateValue('notebook.read', { kind: 'private', noteID: 'note-1' });
+
+  const rendered = renderWithRouter(
+    <NotePage
+      linkedRecords={[]}
+      noteID="note-1"
+      onShowPrivate={() => {
+        asked.push('private');
+      }}
+      search={{}}
+    />,
+    { nixie: stub.nixie },
+  );
+
+  await rendered.findByRole('heading', { name: 'This note is private' });
+
+  const shown = rendered.getByRole('main').textContent;
+
+  await user.click(rendered.getByRole('button', { name: 'Show private' }));
+
+  expect({
+    shown,
+    asked,
+    operations: [...new Set(stub.calls.map((call) => call.operation))],
+  }).toStrictEqual({
+    shown: 'NotebookThis note is privateShow privateForget this note',
+    asked: ['private'],
+    operations: ['notebook.read'],
+  });
+});
+
+test('it forgets a private note you have not opened, with no title and no count', async () => {
+  const user = userEvent.setup();
+  const stub = setupTest();
+
+  stub.updateValue('notebook.read', { kind: 'private', noteID: 'note-1' });
+  stub.updateValue('notebook.forget', { kind: 'forgotten' });
+
+  const rendered = renderWithRouter(
+    <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />,
+    { nixie: stub.nixie },
+  );
+
+  const ask = await rendered.findByRole('button', { name: 'Forget this note' });
+
+  await user.click(ask);
+
+  const question = rendered.getByRole('group', { name: 'Forget this note' });
+
+  await waitFor(() => {
+    expect(within(question).getByRole('button', { name: 'Forget for good' })).toBeEnabled();
   });
 
-  stub.updateResult('notebook.forget', {
-    kind: 'refused',
-    actionID: 'action-1',
-    refusal: { kind: 'stale', version: 2 },
-    sentence: 'The note changed to version 2 since it was read, so nothing was forgotten.',
-  });
+  const asked = question.textContent;
 
-  const rendered = renderWithRouter(<NotePage noteID="note-1" />, { nixie: stub.nixie });
-
-  const forget = await rendered.findByRole('button', { name: 'Forget this note' });
-
-  await user.click(forget);
   await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
 
-  const alert = await rendered.findByRole('alert');
+  await expect(rendered.findByRole('status')).resolves.toHaveTextContent('The note is forgotten.');
 
-  const reads = stub.calls.filter((call) => call.operation === 'notebook.read');
+  expect(asked).toStartWith('Forget this note for good? It goes with all its versions and links.');
 
-  expect(alert).toHaveTextContent(/The note changed to version 2/u);
-  expect(reads.length).toBeGreaterThan(1);
+  expect(stub.calls.find((call) => call.operation === 'notebook.forget')?.input).toStrictEqual({
+    noteID: 'note-1',
+  });
+});
+
+test('it keeps the text and the history of a private note closed until you press Open', async () => {
+  const user = userEvent.setup();
+  const stub = setupTest();
+
+  stub.updateValue(
+    'notebook.read',
+    buildMockReadNote({
+      isPrivate: true,
+      version: 2,
+      newestVersion: 2,
+      versionCount: 2,
+      body: null,
+    }),
+  );
+
+  stub.updateValue('notebook.open-private', {
+    kind: 'opened',
+    body: 'It is under the red pot.',
+    openItems: null,
+    previousBody: 'It is under the blue pot.',
+    openedBeforeAtMs: null,
+  });
+
+  const rendered = renderWithRouter(
+    <NotePage
+      linkedRecords={[]}
+      noteID="note-1"
+      onShowPrivate={() => {}}
+      search={{ private: true }}
+    />,
+    { nixie: stub.nixie },
+  );
+
+  const open = await rendered.findByRole('button', { name: 'Open' });
+
+  const before = {
+    text: rendered.queryByText(/under the/u),
+    history: rendered.queryByRole('region', { name: 'History' }),
+    operations: stub.calls.map((call) => call.operation).filter((name) => name !== 'kernel.actors'),
+  };
+
+  await user.click(open);
+
+  const changes = await rendered.findByRole('region', { name: 'Changes since the version before' });
+
+  await rendered.findByRole('link', { name: 'Version 1' });
+
+  expect({
+    before,
+    removed: within(changes).getByRole('deletion').textContent,
+    added: within(changes).getByRole('insertion').textContent,
+    opened: stub.calls.find((call) => call.operation === 'notebook.open-private')?.input,
+  }).toStrictEqual({
+    before: { text: null, history: null, operations: ['notebook.read'] },
+    removed: 'blue',
+    added: 'red',
+    opened: { noteID: 'note-1', version: 2 },
+  });
+});
+
+test('it asks what a forget takes, then forgets the version you were asked about', async () => {
+  const user = userEvent.setup();
+  const stub = setupTest();
+
+  stub.updateValue(
+    'notebook.read',
+    buildMockReadNote({ newestVersion: 3, versionCount: 3, version: 1, linkCount: 1 }),
+  );
+
+  stub.updateValue('notebook.forget', { kind: 'forgotten', mayLeaveQuotes: true });
+
+  const rendered = renderWithRouter(
+    <NotePage
+      linkedRecords={[]}
+      noteID="note-1"
+      onShowPrivate={() => {}}
+      search={{ version: 1 }}
+    />,
+    { nixie: stub.nixie },
+  );
+
+  const ask = await rendered.findByRole('button', { name: 'Forget this note' });
+
+  await user.click(ask);
+
+  const question = rendered.getByRole('group', { name: 'Forget this note' });
+  const forget = within(question).getByRole('button', { name: 'Forget for good' });
+
+  await waitFor(() => {
+    expect(forget).toBeEnabled();
+  });
+
+  const asked = question.textContent;
+
+  await user.click(forget);
+
+  const status = await rendered.findByRole('status');
+
+  expect({
+    asked,
+    status: status.textContent,
+    forgot: stub.calls.find((call) => call.operation === 'notebook.forget')?.input,
+  }).toStrictEqual({
+    asked:
+      "Forget “Spare key” for good? It goes with its 3 versions and its 1 link. You are looking at version 1, and every version goes. Other text that repeats it stays, such as replies, memories, notes and summaries. The model provider keeps anything nixie already sent it. Backups you've already made keep it until you delete them.Forget for goodKeep",
+    status:
+      'The note is forgotten. One of its records was damaged, so a message that quotes it may stay.',
+    forgot: { noteID: 'note-1', version: 3 },
+  });
 });
 
 test("it shows each module's line once a note is forgotten, and not before", async () => {
   const user = userEvent.setup();
+  const stub = setupTest();
 
-  const stub = buildStubNixie({
-    'kernel.actors': [],
-    'notebook.read': {
-      kind: 'found',
-      note: {
-        noteID: 'note-1',
-        shortID: 'n1',
-        title: 'Spare key',
-        body: 'It is under the blue pot.',
-        tags: [],
-        state: 'active',
-        version: 1,
-        isPrivate: false,
-        createdAtMs: 1_800_000_000_000,
-        editedAtMs: 1_800_000_000_000,
-        retiredAtMs: null,
-        links: [],
-        linkedFrom: [],
-      },
+  stub.updateValue('notebook.forget', { kind: 'forgotten' });
+
+  const rendered = renderWithRouter(
+    <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />,
+    {
+      nixie: stub.nixie,
+      modules: [{ name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> }],
     },
-    'notebook.versions': { kind: 'found', versions: [] },
-    'notebook.forget': { kind: 'forgotten' },
+  );
+
+  const ask = await rendered.findByRole('button', { name: 'Forget this note' });
+
+  await user.click(ask);
+
+  const forget = rendered.getByRole('button', { name: 'Forget for good' });
+
+  await waitFor(() => {
+    expect(forget).toBeEnabled();
   });
-
-  const rendered = renderWithRouter(<NotePage noteID="note-1" />, {
-    nixie: stub.nixie,
-    modules: [{ name: 'shed', AfterForget: () => <p>The shed keeps a copy for a week.</p> }],
-  });
-
-  const forget = await rendered.findByRole('button', { name: 'Forget this note' });
-
-  await user.click(forget);
 
   const early = rendered.queryByText('The shed keeps a copy for a week.');
 
-  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+  await user.click(forget);
 
   const line = await rendered.findByText('The shed keeps a copy for a week.');
 
@@ -144,43 +481,75 @@ test("it shows each module's line once a note is forgotten, and not before", asy
   expect(line).toBeInTheDocument();
 });
 
-test('it says a message that quotes the forgotten note may stay when a record of it was damaged', async () => {
+test('it asks you to read a note again when it changed after you pressed Forget', async () => {
   const user = userEvent.setup();
+  const stub = setupTest();
 
-  const stub = buildStubNixie({
-    'kernel.actors': [],
-    'notebook.read': {
-      kind: 'found',
-      note: {
-        noteID: 'note-1',
-        shortID: 'n1',
-        title: 'Spare key',
-        body: 'It is under the blue pot.',
-        tags: [],
-        state: 'active',
-        version: 1,
-        isPrivate: false,
-        createdAtMs: 1_800_000_000_000,
-        editedAtMs: 1_800_000_000_000,
-        retiredAtMs: null,
-        links: [],
-        linkedFrom: [],
-      },
-    },
-    'notebook.versions': { kind: 'found', versions: [] },
-    'notebook.forget': { kind: 'forgotten', mayLeaveQuotes: true },
+  stub.updateResult('notebook.forget', {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: { kind: 'stale', version: 2 },
+    sentence: 'The note is at version 2 now, so nothing was forgotten.',
   });
 
-  const rendered = renderWithRouter(<NotePage noteID="note-1" />, { nixie: stub.nixie });
+  const rendered = renderWithRouter(
+    <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />,
+    { nixie: stub.nixie },
+  );
 
-  const forget = await rendered.findByRole('button', { name: 'Forget this note' });
+  const ask = await rendered.findByRole('button', { name: 'Forget this note' });
+
+  await user.click(ask);
+
+  const forget = rendered.getByRole('button', { name: 'Forget for good' });
+
+  await waitFor(() => {
+    expect(forget).toBeEnabled();
+  });
+
+  stub.updateValue(
+    'notebook.read',
+    buildMockReadNote({ version: 2, newestVersion: 2, versionCount: 2 }),
+  );
 
   await user.click(forget);
-  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+  await rendered.findByText(/The note changed since you pressed Forget/u);
 
-  const status = await rendered.findByRole('status');
+  expect(rendered.queryByRole('button', { name: 'Forget for good' })).toBeNull();
+});
 
-  expect(status).toHaveTextContent(
-    'The note is forgotten. One of its records was damaged, so a message that quotes it may stay.',
+test('it takes a note off the page once a later read finds it forgotten', async () => {
+  const user = userEvent.setup();
+  const stub = setupTest();
+  const gone = { kind: 'not-found' };
+
+  const rendered = renderWithRouter(
+    <NotePage linkedRecords={[]} noteID="note-1" onShowPrivate={() => {}} search={{}} />,
+    { nixie: stub.nixie },
   );
+
+  const ask = await rendered.findByRole('button', { name: 'Forget this note' });
+
+  await user.click(ask);
+
+  const forget = rendered.getByRole('button', { name: 'Forget for good' });
+
+  await waitFor(() => {
+    expect(forget).toBeEnabled();
+  });
+
+  const refused = {
+    kind: 'refused',
+    actionID: 'action-1',
+    refusal: gone,
+    sentence: 'There is no note with that ID.',
+  } as const;
+
+  stub.updateResult('notebook.forget', refused);
+  stub.updateResult('notebook.read', refused);
+
+  await user.click(forget);
+  await rendered.findByText('No note has this ID. It may be forgotten.');
+
+  expect(rendered.queryByText(/blue pot|Spare key/u)).toBeNull();
 });

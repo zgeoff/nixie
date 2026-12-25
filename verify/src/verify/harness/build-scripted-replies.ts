@@ -5,9 +5,11 @@ import { buildCodeReplies } from './build-code-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
+import { buildPromptReplies } from './build-prompt-replies.ts';
 import { buildReminderReplies } from './build-reminder-replies.ts';
 import { buildSkillReplies } from './build-skill-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
+import { isWorkingLineRequest } from './is-working-line-request.ts';
 import type { ScriptedBody, ScriptedReply } from './types.ts';
 
 // The replies one `script-reply` queues. A started task's first turn asks the same model while the
@@ -30,19 +32,31 @@ export function buildScriptedReplies(
 
   const notebook = buildNotebookReplies(reply, forConversation);
 
+  const promptAppend =
+    reply.promptAppend === undefined ? [] : buildPromptReplies(reply.promptAppend);
+
   const backup =
     reply.backup === true
       ? ['backups_stage', 'backups_read'].map((name) => ({ toolUse: { name, input: {} } }))
       : [];
 
-  const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
+  const calls: ScriptedReply[] = [];
 
-  const replies = addToolSearches([
+  for (const call of reply.toolCalls?.calls ?? []) {
+    calls.push({ toolUse: call, ...forConversation });
+  }
+
+  const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
+  const named = (reply.toolCalls?.calls ?? []).map((call) => call.name);
+
+  const replies = addToolSearches(named, [
     ...memory,
     ...buildReminderReplies(reply, clock),
     ...ruleCondition,
     ...ruleWrite,
     ...notebook,
+    ...calls,
+    ...promptAppend,
     ...buildSkillReplies(reply),
     ...backup,
     ...codeRun,
@@ -52,9 +66,12 @@ export function buildScriptedReplies(
       : [{ toolUse: { name: 'conversation_forget', input: reply.forget } }]),
     {
       text: reply.text,
-      ...(reply.holdSeconds === undefined ? {} : { holdMs: reply.holdSeconds * 1000 }),
       ...forConversation,
+      ...(reply.holdSeconds === undefined ? {} : { holdMs: reply.holdSeconds * 1000 }),
     },
+    ...(reply.workingLine === undefined
+      ? []
+      : [{ text: reply.workingLine, when: isWorkingLineRequest }]),
     ...(reply.task === undefined ? [] : buildTaskTurn(reply.task)),
   ]);
 
@@ -88,7 +105,7 @@ function buildTaskTurn(task: TaskScript): ScriptedReply[] {
 }
 
 function isTaskTurn(body: ScriptedBody): boolean {
-  return !isConversationTurn(body);
+  return !isConversationTurn(body) && !isWorkingLineRequest(body);
 }
 
 // The conversation's turn alone lists tasks.

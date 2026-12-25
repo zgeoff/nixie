@@ -3,7 +3,7 @@ import { ASSISTANT_SENDER } from '../../constants.ts';
 import type { MessageAuthor } from '../schema/message-schema.ts';
 
 // Who wrote a message of the conversation: an actor, the assistant, or a feature, with the thread it
-// came from when that is another one, such as a task's.
+// came from when that is another one.
 export function pickMessageAuthor(
   message: Pick<RecordedMessage, 'from' | 'sender' | 'threadID'>,
 ): MessageAuthor {

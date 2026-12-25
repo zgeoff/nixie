@@ -38,6 +38,7 @@ function setupTest() {
 
   return {
     streams,
+    holdRecords: () => stub.hold('agent.transcript'),
     collectLimits: () =>
       stub.calls
         .filter((call) => call.operation === 'agent.transcript')
@@ -73,6 +74,30 @@ test('it reads once when the newest records reach past the oldest message shown'
 
   await waitFor(() => {
     expect(ctx.collectLimits()).toStrictEqual([200]);
+  });
+
+  expect(rendered.getByText('none')).toBeVisible();
+});
+
+test('it drops the records as a forget lands, though the read after it fails', async () => {
+  const ctx = setupTest();
+  const rendered = ctx.render([500]);
+
+  await rendered.findByText('rebuilt');
+
+  const failing = ctx.holdRecords();
+
+  ctx.streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'events.erased' }),
+  });
+
+  await rendered.findByText('none');
+
+  failing.reject(new TypeError('Failed to fetch'));
+
+  await waitFor(() => {
+    expect(ctx.collectLimits()).toStrictEqual([200, 400, 400]);
   });
 
   expect(rendered.getByText('none')).toBeVisible();

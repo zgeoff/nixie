@@ -1,15 +1,18 @@
-import type { AgentReads, IdleWake } from '@heynixie/agent';
+import type { AgentReads, IdleWake, SummaryTarget } from '@heynixie/agent';
 import type { FeatureKit, Scope, SubjectRef, WiredRead } from '@heynixie/kernel';
 import type { Message } from '@heynixie/threads';
 import type { ReadZone } from '@heynixie/timers';
 
-interface SummarySize {
-  readonly words: number;
-}
-
 export interface CreateConversationOptions {
   // The system prompt, read as each step begins.
   readonly renderSystem: (wired: WiredRead) => Promise<string>;
+
+  // The words that ask the model for a summary. Left out, the agent's own.
+  readonly renderCompaction?: (
+    wired: WiredRead,
+    threadID: string,
+    summary: SummaryTarget,
+  ) => Promise<string>;
 
   // The user's configured name, such as your human.
   readonly ownerName: string;
@@ -34,9 +37,6 @@ export interface CreateConversationOptions {
 
   // What the assistant did on a thread, past its summaries and fresh starts.
   readonly readToolUses: AgentReads['readToolUses'];
-
-  // The words that ask for a summary of about so many words. Left out, the agent's own.
-  readonly renderCompaction?: (wired: WiredRead, summary: SummarySize) => Promise<string>;
 
   // Wakes a conversation that sat idle, whose turn may then end with nothing said.
   readonly idleWake?: IdleWake;

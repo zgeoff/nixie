@@ -96,6 +96,24 @@ test('it writes the words of a reply before the call it makes', async () => {
   expect(text).toContain('Let me look at the plums.');
 });
 
+test('it never answers a request for the working line with the reply of a turn', async () => {
+  const ctx = setupTest();
+
+  ctx.model.reset('scripted');
+  ctx.model.addReplies({ text: 'Pick them on Friday.' });
+
+  const line = await fetch(`${ctx.model.url}/v1/messages`, {
+    method: 'POST',
+    body: '{"system":"Write one short status phrase for a spinner."}',
+  });
+
+  const turn = await ctx.ask();
+  const text = await turn.text();
+
+  expect(line.status).toBe(400);
+  expect(text).toContain('Pick them on Friday.');
+});
+
 test('it forgets the requests and the waiting replies at a reset', async () => {
   const ctx = setupTest();
 

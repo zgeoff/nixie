@@ -41,6 +41,15 @@ const contextWindow = buildSetting(
   (value) => parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
 );
 
+const maxNotes = buildSetting('must be how many notes the notebook holds, such as 250', (value) =>
+  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
+const noteChars = buildSetting(
+  'must be the most characters one note holds, such as 50000',
+  (value) => parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
 const minutes = buildSetting('must be a whole number of minutes, 1 or more', (value) =>
   parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
 );
@@ -112,6 +121,16 @@ const localOrigins = buildSetting(
   parseLocalOrigins,
 );
 
+const displayCurrency = buildSetting(
+  'must be the code of a currency other than US dollars, such as EUR. nixie shows dollars without it',
+  (value) => (/^[A-Z]{3}$/u.test(value) && value !== 'USD' ? value : null),
+);
+
+const ratesURL = buildSetting(
+  'must be the http or https address of the exchange rates, such as https://api.frankfurter.dev/v1',
+  (value) => (z.url({ protocol: /^https?$/u }).safeParse(value).success ? value : null),
+);
+
 const approvalCount = buildSetting('must be a whole number from 1 to 1000', (value) =>
   parseWholeNumber(value, 1, 1000),
 );
@@ -139,6 +158,9 @@ export const nixieEnvSchema = z.object({
   NIXIE_OWNER_ZONE: zone.default('UTC'),
   NIXIE_OWNER_NAME: text,
   NIXIE_WAKE_AFTER: duration,
+  NIXIE_PASSKEY_WINDOW_MINUTES: minutes,
+  NIXIE_NOTEBOOK_MAX_NOTES: maxNotes,
+  NIXIE_NOTEBOOK_NOTE_CHARS: noteChars,
   NIXIE_LOG_LEVEL: logLevel,
   NIXIE_PORT: port,
   NIXIE_LISTEN: listen,
@@ -189,6 +211,8 @@ export const nixieEnvSchema = z.object({
   NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE: wholeDays,
   NIXIE_APPROVALS_LAPSE_DAYS_PROMPT: wholeDays,
   NIXIE_REMINDERS_MIN_GAP_MINUTES: minutes,
+  NIXIE_DISPLAY_CURRENCY: displayCurrency,
+  NIXIE_RATES_URL: ratesURL,
 });
 
 // A setting that parse turns into its value, or into null when it can't. The message follows the

@@ -88,7 +88,7 @@ test('it shows a reminder as plain text, with its name and its time on lines of 
   expect(rendered.getByText(/^Reminder:/u).textContent).toBe(text);
 });
 
-test("it puts a message's forget above its files, which can grow as they load", () => {
+test('it shows the caption of a file that nixie sent under the file, and the forget above both', () => {
   const stub = buildStubNixie({});
 
   const rendered = render(
@@ -98,6 +98,28 @@ test("it puts a message's forget above its files, which can grow as they load", 
         messageID: 'msg-1',
         atMs: 1_800_000_000_000,
         author: { kind: 'sender', sender: 'assistant' },
+        state: 'present',
+        text: 'The bed plan.',
+        files: ['file-1'],
+      }}
+      onForgotten={() => {}}
+    />,
+    { nixie: stub.nixie, modules: [{ name: 'files', FileView: () => <p>plan.png</p> }] },
+  );
+
+  expect(rendered.getByRole('listitem')).toHaveTextContent(/Forget\s*plan\.png\s*The bed plan\.$/u);
+});
+
+test("it puts your message's forget above its files, which can grow as they load", () => {
+  const stub = buildStubNixie({});
+
+  const rendered = render(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map() }}
+      message={{
+        messageID: 'msg-1',
+        atMs: 1_800_000_000_000,
+        author: { kind: 'actor', actorID: 'actor-you' },
         state: 'present',
         text: 'The bed plan.',
         files: ['file-1'],

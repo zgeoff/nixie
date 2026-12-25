@@ -1,0 +1,16 @@
+{
+  "name": "@heynixie/v1-spending",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the import extension for v1's budgets of paid tools",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/v1-import": "workspace:*",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  }
+}

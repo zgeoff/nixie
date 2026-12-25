@@ -14,5 +14,5 @@ export async function describeTaskThread(
 
   const label = await nameTaskSubject({ type: 'tasks.task', id: taskID }, read);
 
-  return { label, to: '/tasks' };
+  return { label, to: `/tasks/${encodeURIComponent(taskID)}` };
 }

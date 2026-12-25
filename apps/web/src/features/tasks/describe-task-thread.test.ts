@@ -4,9 +4,9 @@ import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { describeTaskThread } from './describe-task-thread.ts';
 
 test.each([
-  ['tasks/task-1', { label: 'the task “Seed order”', to: '/tasks' }],
-  ['tasks/task-1/run-4', { label: 'the task “Seed order”', to: '/tasks' }],
-  ['tasks/task-2', { label: 'a task that was since forgotten', to: '/tasks' }],
+  ['tasks/task-1', { label: 'the task “Seed order”', to: '/tasks/task-1' }],
+  ['tasks/task-1/run-4', { label: 'the task “Seed order”', to: '/tasks/task-1' }],
+  ['tasks/task-2', { label: 'a task that was since forgotten', to: '/tasks/task-2' }],
   ['conversation', null],
 ])('it names the task that the thread %s works for, with its page', async (threadID, origin) => {
   const stub = buildStubNixie({

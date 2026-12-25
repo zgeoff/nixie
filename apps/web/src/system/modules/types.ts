@@ -72,6 +72,14 @@ export interface ShownItemsView {
   readonly View: ComponentType<{ readonly items: readonly ShownItem[] }>;
 }
 
+export interface ModelRequestProps {
+  readonly threadID: string;
+  readonly requestID: string;
+
+  // when it went to the model
+  readonly atMs: number;
+}
+
 export type OperationCall = {
   readonly [Name in OperationName]: { readonly operation: Name; readonly input: InputOf<Name> };
 }[OperationName];
@@ -116,6 +124,9 @@ export interface ListedFile {
 export interface FileOrigin {
   readonly label: string;
   readonly to?: string;
+
+  // What a forget of the file takes with it, which the page shows before you press anything.
+  readonly forgetNote?: string;
 }
 
 export interface AskedThread {
@@ -289,6 +300,10 @@ export interface WebModule<Feature extends string> {
   // attach. Left out: it can't.
   readonly canListen?: boolean;
   readonly shownItems?: ShownItemsView;
+
+  // Opens what this module kept of a request to a model. It draws nothing for a request of which it
+  // kept nothing.
+  readonly ModelRequest?: ComponentType<ModelRequestProps>;
 
   // What this module adds to the timeline of the thread on show. A task's page shows a thread too, so
   // a module whose notes belong to the conversation gives none for any other.

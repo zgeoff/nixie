@@ -8,6 +8,7 @@ import { readAgain } from '../../system/act/read-again.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { useShownThread } from '../../system/live/use-shown-thread.ts';
+import { useWorkingLine } from '../../system/live/use-working-line.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { ThreadQuestions } from '../../system/questions/thread-questions.tsx';
 import { HeldCallsNotice } from '../../system/shell/held-calls-notice.tsx';
@@ -19,6 +20,7 @@ import { useInterrupt } from './controls/use-interrupt.ts';
 import { ConversationList } from './conversation-list.tsx';
 import { ConversationScroller } from './conversation-scroller.tsx';
 import { isWorking } from './is-working.ts';
+import { NoRoomNotice } from './no-room-notice.tsx';
 import { pickWaitIdentity } from './pick-wait-identity.ts';
 import { RetryWaitContext } from './retry-wait-context.ts';
 import { StartFreshControl } from './start-fresh-control.tsx';
@@ -74,6 +76,7 @@ export function Conversation(props: ConversationProps): ReactNode {
   const records = useTurnRecords(transcript.isOn, conversation.pageStarts);
   const outbox = useSharedOutbox();
   const actors = useActors();
+  const line = useWorkingLine(CONVERSATION_THREAD_ID);
   const modules = useWebModules();
 
   const turns = useTurns(
@@ -151,7 +154,17 @@ export function Conversation(props: ConversationProps): ReactNode {
         messages={conversation.messages}
         onStarted={readFreshStart}
       >
-        <TranscriptSwitch isOn={transcript.isOn} onChange={transcript.setOn} />
+        <TranscriptSwitch
+          isOn={transcript.isOn}
+          onChange={(isOn) => {
+            transcript.setOn(isOn);
+
+            // While the switch is off, the page doesn't read the records as a turn writes them.
+            if (isOn) {
+              void readAgain(queryClient, buildOperationKey('agent.transcript'));
+            }
+          }}
+        />
       </StartFreshControl>
       <ConversationControls hasTurn={hasTurn} />
       {conversation.status === 'pending' ? (
@@ -223,7 +236,7 @@ export function Conversation(props: ConversationProps): ReactNode {
           entries={outbox.entries}
           filesAfter={placed.filesAfter}
           isWorking={working}
-          isWaiting={retryWait !== null}
+          line={retryWait === null ? line : null}
           lines={conversation.hasEarlier ? dropEarliest(lines) : lines}
           messages={placed.messages}
           onDiscard={outbox.discard}
@@ -234,6 +247,7 @@ export function Conversation(props: ConversationProps): ReactNode {
         />
       </ConversationScroller>
       <TurnTroubleNotice retryWait={retryWait} trouble={records.trouble} />
+      <NoRoomNotice refusedActionID={records.refusedActionID} />
       <HeldCallsNotice />
       <ThreadQuestions threadID={CONVERSATION_THREAD_ID} />
       <PressWait press={interrupt.press} />

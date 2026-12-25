@@ -1,13 +1,16 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { isReadCurrent } from '../../system/act/is-read-current.ts';
 import { readAgain } from '../../system/act/read-again.ts';
 import { ERASED_EVENT_KIND } from '../../system/live/constants.ts';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import type { WireEvent } from '../../system/types.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { findRefusedAction } from './find-refused-action.ts';
 import { findTurnTrouble } from './find-turn-trouble.ts';
+import { shouldReadRefusal } from './should-read-refusal.ts';
 import { shouldReadTrouble } from './should-read-trouble.ts';
 import { isTranscriptShort } from './turns/is-transcript-short.ts';
 import { isTurnEvent } from './turns/is-turn-event.ts';
@@ -19,6 +22,9 @@ export interface TurnRecords {
 
   // what went wrong with the conversation's last turns
   readonly trouble: TurnTrouble;
+
+  // the action of the last call, when it was refused
+  readonly refusedActionID: string | null;
 
   // the turns that ended, which the live updates may not have told the page
   readonly endedTurnIDs: readonly string[];
@@ -55,27 +61,53 @@ export function useTurnRecords(showsRecords: boolean, pageStarts: readonly numbe
   }, [isShort, limit]);
 
   const trouble = findTurnTrouble(records);
-  const latest = useRef(trouble);
+  const refusedActionID = findRefusedAction(records);
+  const latestTrouble = useRef(trouble);
 
-  latest.current = trouble;
+  latestTrouble.current = trouble;
 
-  useEffect(
-    () =>
-      feed.addReader({
-        operation: 'agent.transcript',
-        shouldRead: (event) =>
-          shouldReadTrouble(event, latest.current) ||
+  useEffect(() => {
+    const query = buildOperationQuery(nixie, 'agent.transcript', {
+      threadID: CONVERSATION_THREAD_ID,
+      limit,
+    });
+
+    return feed.addReader({
+      operation: 'agent.transcript',
+      shouldRead: (event) => {
+        // A read on its way may bring a refusal that the event ends, and one that landed may not show
+        // on the page yet.
+        const mayShowRefusal =
+          queryClient.isFetching({ queryKey: query.queryKey }) > 0 ||
+          findRefusedAction(queryClient.getQueryData(query.queryKey) ?? []) !== null;
+
+        return (
+          shouldReadTrouble(event, latestTrouble.current) ||
+          shouldReadRefusal(event, mayShowRefusal) ||
           isRenewal(event) ||
           event.eventKind === ERASED_EVENT_KIND ||
-          (showsRecords && isTurnEvent(event)),
-        read: () => readAgain(queryClient, buildOperationKey('agent.transcript')),
-      }),
-    [feed, queryClient, showsRecords],
-  );
+          (showsRecords && isTurnEvent(event))
+        );
+      },
+      read: async (event) => {
+        const queryKey = buildOperationKey('agent.transcript');
+
+        if (event?.eventKind !== ERASED_EVENT_KIND) {
+          return readAgain(queryClient, queryKey);
+        }
+
+        // A forget may have erased words of the records held here, so they go before the read lands.
+        await queryClient.resetQueries({ queryKey });
+
+        return isReadCurrent(queryClient, queryKey);
+      },
+    });
+  }, [feed, limit, nixie, queryClient, showsRecords]);
 
   return {
     records,
     trouble,
+    refusedActionID,
     endedTurnIDs: records.flatMap((record) =>
       record.kind === 'turn-ended' && record.turnID !== null ? [record.turnID] : [],
     ),

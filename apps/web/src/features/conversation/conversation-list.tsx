@@ -5,7 +5,6 @@ import type { Actors } from '../../system/actors/use-actors.ts';
 import { ReplyText } from '../../system/text/reply-text.tsx';
 import type { UnsentEntry } from '../../system/unsent/types.ts';
 import { UnsentItem } from '../../system/unsent/unsent-item.tsx';
-import { formatTurnActivity } from './format-turn-activity.ts';
 import { MessageItem } from './message-item.tsx';
 import { pickPostedMessageID } from './pick-posted-message-id.ts';
 import { TurnLine } from './turns/turn-line.tsx';
@@ -28,8 +27,8 @@ export interface ConversationListProps {
   readonly entries: readonly UnsentEntry[];
   readonly isWorking: boolean;
 
-  // the turn waits to try its model again, which a notice below says
-  readonly isWaiting: boolean;
+  // what the assistant is doing now in a long turn, or null for the spinner alone
+  readonly line: string | null;
   readonly onSend: (clientActionID: string) => void;
   readonly onDiscard: (clientActionID: string) => void;
   readonly onForgotten: (messageID: string) => void;
@@ -72,8 +71,6 @@ export function ConversationList(props: ConversationListProps): ReactNode {
 
     return messageID === null || !shown.has(messageID);
   });
-
-  const activity = props.isWaiting ? null : formatTurnActivity(props.turn);
 
   const renderLines = (messageID: string | null): ReactNode =>
     (props.lines.get(messageID) ?? []).map((entry) => (
@@ -130,7 +127,7 @@ export function ConversationList(props: ConversationListProps): ReactNode {
               aria-live="polite"
               className={css({ color: 'textMuted', fontSize: 'sm', truncate: true })}
             >
-              {activity}
+              {props.line}
             </span>
           </>
         ) : null}
