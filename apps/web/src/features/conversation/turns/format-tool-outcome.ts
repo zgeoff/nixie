@@ -12,7 +12,7 @@ export function formatToolOutcome(tool: PlacedTool): string {
   const outcome = match(tool.outcome)
     .with(null, () => 'running')
     .with('done', () => 'done')
-    .with('asked', () => 'waits for your approval')
+    .with('asked', () => 'asked for your approval')
     .with('denied', () => 'refused by a rule')
     .with('refused', () => 'refused')
     .with('rejected', () => 'you rejected it')

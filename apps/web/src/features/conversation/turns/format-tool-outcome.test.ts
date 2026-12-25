@@ -14,13 +14,27 @@ test.each([
   expect(formatToolOutcome(tool)).toBe(expected);
 });
 
-test('it says how a tool ended since its turn, such as once you answered its card', () => {
-  const record = buildMockActionRecord({
-    summary: { sentence: 'Water the beans', fields: [] },
-    result: 'done',
-  });
+test.each(['done', 'failed', 'rejected'] as const)(
+  'it says that a tool whose card you answered since its turn ended as %p',
+  (result) => {
+    const record = buildMockActionRecord({
+      summary: { sentence: 'Run a bash program', fields: [] },
+      result,
+    });
 
-  const tool = { name: 'garden_water', outcome: 'asked', actionID: record.id, record } as const;
+    const tool = { name: 'code_run', outcome: 'asked', actionID: record.id, record } as const;
 
-  expect(formatToolOutcome(tool)).toBe('Water the beans → done');
+    expect(formatToolOutcome(tool)).toBe(`Run a bash program → ${result}`);
+  },
+);
+
+test('it never says that a card still waits before the record of its tool loads', () => {
+  const tool = {
+    name: 'code_run',
+    outcome: 'asked',
+    actionID: 'action-1',
+    record: null,
+  } as const;
+
+  expect(formatToolOutcome(tool)).toBe('code_run → asked for your approval');
 });
