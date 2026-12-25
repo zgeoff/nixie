@@ -434,7 +434,7 @@ test('it accepts a distribution whose part names one made further down inside a 
   const reports = ctx.collectReports('assemble-once', {
     file: 'apps/nixie/src/start/build-nixie.ts',
     source:
-      'export function buildNixie(createRules, createTasks) {\n  const rules = createRules({ readTask: () => tasks.read() });\n  const tasks = createTasks({ rules });\n\n  return { rules, tasks };\n}\n',
+      'export function buildNixie(createRules, createTasks) {\n  const rules = createRules({ grants: { read: () => tasks.read() } });\n  const tasks = createTasks({ rules });\n\n  return { rules, tasks };\n}\n',
   });
 
   expect(reports).toStrictEqual([]);

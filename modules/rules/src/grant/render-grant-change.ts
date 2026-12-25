@@ -3,21 +3,24 @@ import { renderCodeSpan } from '../mandate/render-code-span.ts';
 import { renderPlainValue } from '../mandate/render-plain-value.ts';
 import { renderRuleWords } from '../mandate/render-rule-words.ts';
 import type { RuleWording } from '../mandate/render-rule-words.ts';
-import type { TaskRuleChange } from '../propose/collect-task-rule-changes.ts';
+import type { GrantChange } from '../propose/collect-grant-changes.ts';
+import { toSubjectNoun } from './to-subject-noun.ts';
 
-export interface TaskChangeReader {
-  readonly task: SubjectRef;
+export interface GrantChangeReader {
+  readonly subject: SubjectRef;
   readonly zone: string;
 }
 
-// One change of a task's card in full: a rule it adds, or one of the user's rules before and after.
-// The card already names the task, so its raw ID reads as this task.
-export function renderTaskChange(
-  change: TaskRuleChange,
-  reader: TaskChangeReader,
+// One change of a grant's card in full: a rule it adds, or one of the user's rules before and after.
+// The card already names the subject, so its raw ID reads as this task, or this and whatever noun its
+// type ends in.
+export function renderGrantChange(
+  change: GrantChange,
+  reader: GrantChangeReader,
   wording: RuleWording = 'marked',
 ): string {
-  const task = reader.task;
+  const subject = reader.subject;
+  const noun = toSubjectNoun(subject.type);
   const zone = reader.zone;
 
   const name =
@@ -33,9 +36,11 @@ export function renderTaskChange(
 
   // Only plain wording quotes the ID itself. In marked wording, quotes around it are part of a value.
   const unquoted =
-    wording === 'plain' ? words.replaceAll(`"${task.type} ${task.id}"`, 'this task') : words;
+    wording === 'plain'
+      ? words.replaceAll(`"${subject.type} ${subject.id}"`, `this ${noun}`)
+      : words;
 
   return unquoted
-    .replaceAll(`${task.type} ${task.id}`, 'this task')
-    .replaceAll(`the task ${task.id}`, 'this task');
+    .replaceAll(`${subject.type} ${subject.id}`, `this ${noun}`)
+    .replaceAll(`the ${noun} ${subject.id}`, `this ${noun}`);
 }

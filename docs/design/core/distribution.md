@@ -100,15 +100,23 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     maxMandateHours: 24,
 
     // tasks is made below. Nobody calls a port before the host runs, so this is safe.
-    readTask: async (wired, taskID): Promise<RuledTask | null> => {
-      const grant = await tasks.readTaskGrant(wired, taskID);
+    // It is asked about any subject. In an app that offers no rules, grants is null.
+    grants: {
+      read: async (wired, subject): Promise<Grant | null> => {
+        const grant = await tasks.readTaskGrant(wired, subject);
 
-      return grant === null ? null : { ...grant, actorID: actors.assistant.id };
+        return grant === null ? null : { ...grant, actorID: actors.assistant.id };
+      },
     },
   });
   const tasks = createTasks({
     listTools: (): readonly TaskTool[] => pickTaskTools(capabilities, features, surfaces),
-    rules: { readProposal: rules.readTaskProposal, takeBack: rules.takeBackTask },
+    // null in an app whose tasks propose no rules
+    rules: {
+      readProposal: (wired, task, grant) =>
+        rules.readGrantProposal(wired, task, { ...grant, actorID: actors.assistant.id }),
+      takeBack: rules.takeBackGrant,
+    },
   });
   const running = agent.create({ surfaces /* …, below */ });
 
@@ -160,7 +168,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
 }
 ```
 
-A part that needs one made further down names it inside a function, as `readTask` does. That
+A part that needs one made further down names it inside a function, as `grants.read` does. That
 function states its return type, or the compiler goes round in a circle and says so.
 
 ```ts
@@ -372,10 +380,10 @@ program in `src/main.ts` passes neither, so each turn there waits for a model.
 
 ## Designer's calls and assumptions
 
-- **A port may name a part made further down.** Rules read a task and tasks propose rules, so one of
-  them must come first. A type check of the real rules, tasks, threads and capabilities table passes
-  written this way. Turned down: splitting the operation that grants a task its rules into a third
-  feature, which adds a part to hide an order that nothing sees.
+- **A port may name a part made further down.** Rules read what a task was given and tasks propose
+  rules, so one of them must come first. A type check of the real rules, tasks, threads and
+  capabilities table passes written this way. Turned down: splitting the operation that grants a
+  subject its rules into a third feature, which adds a part to hide an order that nothing sees.
 - **The files beside the store stay in the store's adapter.** They exist for that one store, and no
   import rule changes. Turned down: a package for backups that does its own I/O, which needs two
   rules loosened.

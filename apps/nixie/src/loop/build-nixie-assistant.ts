@@ -63,7 +63,7 @@ export interface NixieReach {
 export interface NixieAssistantNeeds {
   readonly files: FilesService;
   readonly secretsService: Pick<SecretsService, 'scrubText' | 'scanText'>;
-  readonly ruling: Pick<ReturnType<typeof createRules>, 'readTaskProposal' | 'takeBackTask'>;
+  readonly ruling: Pick<ReturnType<typeof createRules>, 'readGrantProposal' | 'takeBackGrant'>;
   readonly modelChoice: ReturnType<typeof createModels<ProviderProfile>>;
 
   // The name of the device that a session signed in on, or null for a session nixie does not know.
@@ -216,9 +216,9 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     prices: needs.modelChoice,
     wakeLimit: WAKE_LIMIT,
     rules: {
-      readProposal: (wired, grant) =>
-        needs.ruling.readTaskProposal(wired, { ...grant, actorID: actors.assistant.id }),
-      takeBack: needs.ruling.takeBackTask,
+      readProposal: (wired, task, grant) =>
+        needs.ruling.readGrantProposal(wired, task, { ...grant, actorID: actors.assistant.id }),
+      takeBack: needs.ruling.takeBackGrant,
     },
     ...(readCarriedTask === undefined
       ? {}
