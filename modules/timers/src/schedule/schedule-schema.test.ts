@@ -15,7 +15,22 @@ test('it describes each field that a caller may set', () => {
         properties: {
           frequency: { description: expect.any(String) },
           interval: { description: expect.any(String) },
-          byDay: { description: expect.any(String) },
+          byDay: {
+            description: expect.any(String),
+            items: {
+              anyOf: [
+                {},
+                {
+                  properties: {
+                    nth: {
+                      description:
+                        'Which one of the month, or of the year in a yearly repeat with no byMonth: 1 is the first, -1 the last. Leave it out for every one.',
+                    },
+                  },
+                },
+              ],
+            },
+          },
           byMonthDay: { description: expect.any(String) },
           byMonth: { description: expect.any(String) },
           at: { description: expect.any(String) },
