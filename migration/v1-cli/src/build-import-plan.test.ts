@@ -302,6 +302,12 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
           cause: [{ type: 'threads.thread', id: 'conversation' }],
         })
         .act('tasks.create', { name, brief: `${name}.` }),
+    readRecordAsAssistant: () =>
+      nixie.host
+        .capability(nixie.actors.assistant, ['threads.read'], {
+          cause: [{ type: 'threads.thread', id: 'conversation' }],
+        })
+        .act('threads.read', {}),
     revokeAsAssistant: (sessionID: string) =>
       nixie.host
         .capability(nixie.actors.assistant, ['devices.revoke'])
@@ -824,6 +830,22 @@ test.each([
   },
 );
 
+test('it refuses the assistant the read of earlier messages that an imported v1 deny names', async () => {
+  const ctx = await setupTest({
+    rules: [{ id: 'no-log', outcome: 'deny', tools: ['log.read'] }],
+    toolEffects: null,
+  });
+
+  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
+
+  const read = await ctx.readRecordAsAssistant();
+
+  expect({ report: ctx.outcome.manifest.conversions['rules'], read }).toMatchObject({
+    report: { applied: [{ what: 'v1 rule no-log' }] },
+    read: { kind: 'denied' },
+  });
+});
+
 test('it refuses the assistant the forget of a note that an imported v1 deny names', async () => {
   const ctx = await setupTest({
     rules: [{ id: 'keep-notes', outcome: 'deny', tools: ['notebook.forget'] }],
@@ -1278,8 +1300,11 @@ test.each([
     [
       'code.send-file',
       'notebook.edit',
+      'notebook.edit-checklist',
       'notebook.link',
       'notebook.retire',
+      'notebook.unlink',
+      'notebook.restore',
       'notebook.write',
       'kernel.withdraw',
       'rules.propose-mandate',
@@ -1298,17 +1323,21 @@ test.each([
     'deny' as const,
     'read',
     [
+      'threads.read',
       'files.look',
       'memory.recall',
+      'notebook.list-broken-links',
       'notebook.find',
       'notebook.read',
       'notebook.versions',
+      'notebook.walk',
       'tasks.questions',
       'reminders.list',
       'rules.list-standing',
       'skills.read',
       'tasks.list',
       'time.now',
+      'agent.read-results',
       'notebook.list',
     ],
   ],
@@ -1317,11 +1346,14 @@ test.each([
     'allow' as const,
     'read',
     [
+      'threads.read',
       'files.look',
       'memory.recall',
+      'notebook.list-broken-links',
       'notebook.find',
       'notebook.read',
       'notebook.versions',
+      'notebook.walk',
       'tasks.questions',
       'reminders.list',
       'rules.list-standing',
@@ -1624,7 +1656,6 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     [...installed.keys()].filter((operation) => !held.has(operation)).toSorted(),
   ).toStrictEqual([
     'agent.interrupt',
-    'agent.read-results',
     'agent.transcript',
     'agent.turns',
     'backups.read',
@@ -1653,8 +1684,10 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'files.open',
     'files.upload',
     'health.read',
-    'instructions.change',
+    'instructions.edit',
+    'instructions.list',
     'instructions.read',
+    'instructions.versions',
     'kernel.activity',
     'kernel.actors',
     'kernel.answer',
@@ -1681,13 +1714,17 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'models.read-copy',
     'models.read-sign-in',
     'models.set-model',
+    'notebook.list-linking',
+    'notebook.open-private',
     'reminders.forget',
     'rules.change',
     'rules.end-mandate',
     'rules.grant',
     'rules.history',
     'rules.list',
+    'rules.read-later-times',
     'rules.suggest',
+    'rules.take-back-grant',
     'rules.test',
     'scripts.result',
     'scripts.run',
@@ -1707,7 +1744,6 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'tasks.raise-limits',
     'tasks.set-limits',
     'threads.list-waits',
-    'threads.read',
     'threads.read-restored',
     'threads.stop-wait',
     'threads.wait',

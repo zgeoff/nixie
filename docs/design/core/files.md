@@ -179,7 +179,7 @@ await act('files.list', { kind: 'image', limit: 30 });
 
 ```ts
 interface FilesList {
-  kind?: 'image' | 'other'; // left out, every file
+  kind?: 'image' | 'other'; // image is PNG, JPEG, GIF and WebP. Left out, both
   feature?: string;
   file?: string; // this one file alone
   madeWith?: SubjectRef; // the files made with this one thing, such as a code run
@@ -309,8 +309,9 @@ holds the photo, so it uploads again and sends the same message.
 
 - The distribution offers `files.list` to you alone.
 - No table holds a file name. The list opens the sealed records of one page, in one read.
-- A list leaves out a file whose record is damaged, and the rest of the page still loads. A read
-  that names a `file` or `madeWith` gives it with no name.
+- A list leaves out what you uploaded, and a file whose record is damaged. The rest of the page
+  still loads, and can hold fewer files than its limit. A read that names a `file` or `madeWith`
+  gives your uploads and damaged files too, with no name on a damaged one.
 - A forgotten file leaves the list in the same transaction, and a page that ends at one still has a
   valid `next`.
 - The projection's version goes from 1 to 2, so the first start after the upgrade fills the columns
@@ -392,8 +393,6 @@ No part of this service calls an outside service.
 
 ## Not built yet
 
-- **A list without damaged files.** Today `files.list` gives each one with no name, whatever the
-  read names. [Files](../features/files.md) is to leave them out.
 - **The switch for recordings.** The standard distribution sets no `isOn`, so nixie takes a
   recording that nothing can listen to. [Voice](../features/voice.md) is to set it.
 - **A picture library.** No feature draws a picture, so the drawn picture in the sketches and in the

@@ -29,10 +29,9 @@ import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import {
   DEFAULT_RATES_URL,
-  MAX_MANDATE_HOURS,
   PAID_TOOLS,
   READER_KIND,
-  SUGGEST_RULES,
+  RULE_SETTINGS,
   WEB_TRANSPORT,
 } from './constants.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
@@ -104,15 +103,21 @@ export function buildNixieFeatures(
   });
 
   const searching = buildNixieSearch(parts.encoder ?? null, parts.ownerName ?? null, log);
+  const ruleSettings = parts.ruleSettings ?? RULE_SETTINGS;
 
   const ruling = createRules({
-    maxMandateHours: MAX_MANDATE_HOURS,
-    suggest: SUGGEST_RULES,
+    maxMandateHours: ruleSettings.maxMandateHours,
+    suggest: ruleSettings.suggest,
+    laterTimes: ruleSettings.laterTimes,
     news: { threadID: CONVERSATION_THREAD_ID },
-    consent: buildNixieConsent(actors, {
-      canTap: origin !== null,
-      isPresent: devices.isPresent,
-    }),
+
+    // A card about a push would otherwise send the next push.
+    waiting: { readQuestions: ports.readWaitingQuestions, leavesOut: ['notifications.push'] },
+    consent: buildNixieConsent(
+      actors,
+      { canTap: origin !== null, isPresent: devices.isPresent },
+      ruleSettings.lapseDays,
+    ),
     readZone,
     grants: {
       read: async (wired, subject): Promise<Grant | null> => {
@@ -150,6 +155,7 @@ export function buildNixieFeatures(
     modelChoice,
     onRequestPriced: spending.recordRequest,
     readDeviceName: devices.readDeviceName,
+    readWaitingQuestions: ports.readWaitingQuestions,
     readSandboxHost: own.readHost,
     log,
     onCodeFailure: sandboxLog.logCodeFailure,
@@ -163,6 +169,7 @@ export function buildNixieFeatures(
 
     // Files in the store are in every copy of it.
     listKeptFiles: parts.fileStorage?.isInStore === false ? files.listKept : null,
+    readZone,
   });
 
   const health = createHealth({

@@ -6,11 +6,8 @@ shows where it came from, and you open it, download it or forget it there.
 
 ## The whole feature in code
 
-The files service is built, and so is a plain page over it. The rest is work in the web client, and
-in the code feature for the mark.
-
 ```ts
-// The page reads one operation, and only you hold it. Built.
+// The page reads one operation, and only you hold it.
 await act('files.list', { kind: 'image', limit: 30 }); // kind: 'image', 'other', or left out for all
 // → {
 //   files: [{
@@ -23,20 +20,20 @@ await act('files.list', { kind: 'image', limit: 30 }); // kind: 'image', 'other'
 ```
 
 ```ts
-// The API client. The route already serves the thumbnail.
-await openFile(options, 'fle_8d1c'); // built: the whole file
-await openFile(options, 'fle_8d1c', { size: 'thumbnail' }); // NEW, in the web client
+// The API client
+await openFile(options, 'fle_8d1c'); // the whole file
+await openFile(options, 'fle_8d1c', { size: 'thumbnail' });
 ```
 
 ```tsx
 // apps/web/src/features/files/files-page.tsx. The filter lives in the address: /files?kind=image
-<FileFilter kind={kind} /> {/* NEW: All, Images, Other files */}
-<ul>{files.map((file) => <FileTile file={file} key={file.file} />)}</ul> {/* NEW, in place of FileRow */}
-<OlderFiles query={listed} /> {/* NEW: loads once when its end scrolls into view, and on a press */}
+<FileFilter kind={kind} … /> {/* All, Images, Other files */}
+<ul>{files.map((file) => <FileTile file={file} key={file.file} … />)}</ul>
+<OlderFiles … /> {/* loads once when its end scrolls into view, and on a press */}
 ```
 
 ```ts
-// The "Sent to you" mark. NEW, from the code feature's web module, through markFiles. Its
+// The "Sent to you" mark, from the code feature's web module, through markFiles. Its
 // code.send-file is the one way to send a file.
 await act('code.read-sent', { fileIDs: ['fle_8d1c', 'fle_2m5n'] }); // → { sent: ['fle_8d1c'] }
 ```
@@ -71,9 +68,9 @@ Everything else stays as in v1. These behaviours are easy to miss:
 
 ```ts
 // apps/nixie/src/start/build-nixie-capabilities.ts. The starter rule for reads covers all three.
-'files.open': ['you'], // built
-'files.list': ['you'], // built
-'code.read-sent': ['you'], // NEW
+'files.open': ['you'],
+'files.list': ['you'],
+'code.read-sent': ['you'],
 ```
 
 The page is wired by `filesModule`, which `apps/web/src/modules/index.ts` already exports.
@@ -91,10 +88,10 @@ The page is wired by `filesModule`, which `apps/web/src/modules/index.ts` alread
 | Empty lists | "No files yet. Files appear here when nixie runs code that writes them, copies one off the computer or saves an attachment.", "No images match." or "No other files match.", by the filter            |
 
 Where a file came from is a line from each web module's `describeFile`, and its mark comes from
-`markFiles` (NEW, in the [web client](../core/web-client.md#the-list-of-pages)). So the files module
-names no other feature. The code module gives the mark, and the forget of a whole code run. Tasks
-says "From the task “Seed order”". Its link goes to that task's page in [tasks](tasks.md),
-`/tasks/$taskID`.
+`markFiles`, both in the [web client](../core/web-client.md#the-list-of-pages). So the files module
+names no other feature. The code module gives the mark, the forget of a whole code run, and the
+tile's line about that forget. Tasks says "From the task “Seed order”". Its link goes to that task's
+page in [tasks](tasks.md), `/tasks/$taskID`.
 
 `files.list` leaves out a file whose record is damaged, as in v1, so a page can hold fewer than 30
 files and still have a next one. It leaves out what you uploaded. An image that doesn't decode shows
@@ -128,22 +125,11 @@ The assistant has no tool for this list. It reaches a file by the ID that it rea
 
 ## How it's built
 
-The service, its operations, the file route with thumbnails, the plain list, the origins and the
-forget are built. The page waits for the web client's
-[thumbnails](../core/web-client.md#thumbnails). The [Images](images.md) page uses both too. These
-steps are left:
+All of it is built, except the page that a task's file links to, which [tasks](tasks.md) is to add.
+A read of `files.list` that names a `file` or a `madeWith` also gets your uploads and damaged files,
+because the forget of a message and the names on cards look single files up.
 
-1. In `modules/code`: record each sent file, add `code.read-sent`, and save a code run's files from
-   last to first. Do the same in its `src/import/build-code-import-events.ts`.
-   [Code runs](scripts.md) holds the detail.
-2. In `modules/files`: change `files.list`, which is built. It leaves out your uploads and damaged
-   files, unless the read names a `file` or `madeWith`, because the forget of a message and the
-   names on cards look single files up. `kind: 'image'` means PNG, JPEG, GIF and WebP alone.
-3. In the code feature's web module: add `markFiles`.
-4. Replace the row with the tile, and add Download, the filter, its empty texts and the load on
-   scroll.
-
-Carry these v1 tests across:
+These v1 tests hold the behaviour that v2 carries over:
 
 - `apps/web/src/routes/files.browser.test.ts`: the filter in the address, the download, the next
   page on scroll and on a press, and every tile of a forgotten code run going at once.
@@ -153,8 +139,8 @@ Carry these v1 tests across:
 `bun verify` proves it on the local build with these journeys, added to the
 [files map](../../../.agents/skills/verify/references/feature-files.md):
 
-1. One code run writes `tides.csv` and `dot.png`. Open `/files`, choose Images, reload, and see only
-   `dot.png` with its thumbnail.
+1. One code run writes `tides.csv` and `wave.png`. Open `/files`, choose Images, reload, and see
+   only `wave.png` with its thumbnail.
 2. Have the assistant send `tides.csv`. Choose Other files, see "Sent to you" on it, and download
    it.
-3. Forget `dot.png`. The page names both files first, and then both are gone.
+3. Forget `wave.png`. The page names both files first, and then both are gone.

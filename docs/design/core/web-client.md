@@ -80,10 +80,11 @@ interface WebModule<Feature extends string> {
 
   // What this module can say of where a file came from. The page asks every module, and shows each
   // line. So one names the task whose thread the file is in, and another says that a code run sent it.
+  // forgetNote says what a forget of the file takes with it, which the page shows before you press.
   describeFile?: (
     file: ListedFile,
     read: ReadAct,
-  ) => Promise<{ label: string; to?: string } | null>;
+  ) => Promise<{ label: string; to?: string; forgetNote?: string } | null>;
 
   // A mark on files that this module knows, such as "Sent to you", by the file's ID. The files page
   // asks once for each page of its list.
@@ -91,6 +92,10 @@ interface WebModule<Feature extends string> {
 
   // The zone nixie is set to. One module at most. With none, a page uses the browser's.
   readZone?: (read: ReadAct) => Promise<string>;
+
+  // The times that a card offers when you put it off. One module at most: rules, in the standard app.
+  // Until it answers, or with none, a card offers an hour, 18:00 and 08:00.
+  readLaterTimes?: (read: ReadAct) => Promise<LaterSettings>;
 }
 
 // Two more fields of a module, for what it adds to pages it doesn't own.
@@ -419,13 +424,11 @@ The vault's module does all of this. The system half of the client knows nothing
 
 - **`AfterForget`.** It is to be an optional part of a module: one line under a forget that is done.
   [Backups](../features/backups.md) needs it.
-- **A feature that uses `Notice`, `Thumbnail` or the microphone.** [Backups](../features/backups.md)
-  needs the first, [files](../features/files.md) and [images](../features/images.md) the second, and
-  [calls](../features/calls.md), [voice](../features/voice.md) and
-  [wall screens](../features/wall-screens.md) the third.
+- **A feature that uses `Notice` or the microphone.** [Backups](../features/backups.md) needs the
+  first, and [calls](../features/calls.md), [voice](../features/voice.md) and
+  [wall screens](../features/wall-screens.md) the second.
 - **The `forget` of an action.** The page takes a described `forget` only from the owner of the
   subject or of `madeWith`. So for an action it runs `kernel.forget`, whatever a module describes.
-- **`markFiles`.** [Files](../features/files.md) and [images](../features/images.md) need it.
 - **A message that waits in a pause.** The conversation answers you while nixie is paused, and is to
   wait until you resume.
 - **Notes in a task's timeline.** Only the conversation draws what `useTimelineNotes` gives.

@@ -26,7 +26,7 @@ async function setupTest() {
 
       invariant(notes.kind === 'done', `nixie listed no notes: ${JSON.stringify(notes)}`);
 
-      return notes.value.length;
+      return notes.value.notes.length;
     },
 
     // The model of these tests has no price, so each request that nixie counts is one more.

@@ -4,12 +4,14 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  useParams,
 } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { ActivityPage } from '../activity/activity-page.tsx';
 import { FailuresPage } from '../failures/failures-page.tsx';
 import { LockPage } from '../lock/lock-page.tsx';
 import type { WebModule } from '../modules/types.ts';
+import { QuestionPage } from '../questions/question-page.tsx';
 import { QuestionsPage } from '../questions/questions-page.tsx';
 import { FINISH_PATH } from '../sign-in/constants.ts';
 import { FinishSignInPage } from '../sign-in/finish-sign-in-page.tsx';
@@ -28,6 +30,12 @@ const questionsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/approvals',
   component: QuestionsPage,
+});
+
+const questionRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/approvals/$question',
+  component: QuestionRoute,
 });
 
 const activityRoute = createRoute({
@@ -71,6 +79,7 @@ export function buildRouter(context: RouterContext, modules: readonly WebModule<
 
   const routeTree = rootRoute.addChildren([
     questionsRoute,
+    questionRoute,
     activityRoute,
     failuresRoute,
     lockRoute,
@@ -98,4 +107,11 @@ function Root(): ReactNode {
       <Outlet />
     </AppShell>
   );
+}
+
+function QuestionRoute(): ReactNode {
+  const params: Record<string, string | undefined> = useParams({ strict: false });
+  const questionID = params['question'] ?? '';
+
+  return <QuestionPage key={questionID} questionID={questionID} />;
 }

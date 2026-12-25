@@ -31,15 +31,20 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
   return defineCapabilities<NixieOperations & Readonly<Record<NixieTrigger, unknown>>>(
     options.features,
   )({
-    'notebook.write': ['you', ...threads],
-    'notebook.edit': ['you', ...threads],
     'notebook.read': ['you', ...threads],
-    'notebook.versions': ['you', ...threads],
     'notebook.list': ['you', ...threads],
     'notebook.find': ['you', ...threads],
-    'notebook.link': ['you', ...threads],
-    'notebook.retire': ['you', ...threads],
+    'notebook.versions': ['you', ...threads],
+    'notebook.list-broken-links': ['you', ...threads],
     'notebook.forget': ['you', ...threads],
+    'notebook.write': threads,
+    'notebook.edit': threads,
+    'notebook.edit-checklist': threads,
+    'notebook.link': threads,
+    'notebook.unlink': threads,
+    'notebook.retire': threads,
+    'notebook.restore': threads,
+    'notebook.walk': threads,
     'skills.read': ['you', ...threads],
     'skills.write': ['you', 'conversation'],
     'skills.edit': ['you', 'conversation'],
@@ -110,16 +115,18 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'backups.stage': ['you', 'conversation', 'host'],
     'backups.read': ['you', 'conversation'],
 
-    // Only the conversation proposes a mandate.
-    'rules.list-standing': ['you', 'conversation'],
+    // Only the conversation proposes a mandate or a rule. What lets it do more always asks you.
+    'rules.change': ['you', 'conversation'],
+    'rules.list-standing': ['you', 'conversation', 'host'],
     'rules.propose-mandate': ['you', 'conversation'],
-    'rules.end-mandate': ['you'],
+    'rules.end-mandate': ['you', 'host'],
 
     // Only nixie's own round suggests a rule.
     'rules.suggest': [],
 
-    // The conversation offers the rules of a task it created. The offer always asks you.
-    'rules.grant': ['you', 'conversation'],
+    // Only rules' own worker asks for a task's rules, so your yes is always to a card that you saw.
+    'rules.grant': [],
+    'rules.take-back-grant': ['you'],
 
     // The memory each turn starts with, which no model sees as a tool.
     'memory.context': ['you', 'context'],
@@ -131,9 +138,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'agent.transcript': ['you'],
     'agent.turns': ['you'],
     'agent.read-results': threads,
-    'rules.list': ['you'],
+    'rules.list': ['you', 'host'],
+    'rules.read-later-times': ['you'],
     'rules.history': ['you'],
-    'rules.change': ['you'],
     'rules.test': ['you'],
     'devices.issue-code': ['you'],
     'devices.list': ['you'],
@@ -172,10 +179,16 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'skills.switch': ['you'],
     'skills.notices': ['you'],
     'memory.forget': ['you'],
+    'notebook.open-private': ['you'],
+    'notebook.list-linking': ['you'],
     'memory.notices': ['you'],
     'memory.undo': ['you'],
-    'instructions.read': ['you'],
-    'instructions.change': ['you'],
+    'instructions.list': ['you', 'conversation'],
+    'instructions.read': ['you', 'conversation'],
+    'instructions.versions': ['you'],
+
+    // No starter rule allows it, so a change that the conversation proposes asks you.
+    'instructions.edit': ['you', 'conversation'],
     'reminders.forget': ['you'],
     'code.forget': ['you'],
     'code.read-sent': ['you'],
@@ -183,9 +196,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'tasks.raise-limits': ['you'],
     'tasks.limits': ['you'],
     'tasks.set-limits': ['you'],
-    'kernel.answer': ['you'],
+    'kernel.answer': ['you', 'host'],
     'kernel.mark-seen': ['you'],
-    'kernel.questions': ['you'],
+    'kernel.questions': ['you', 'host'],
     'kernel.result': ['you'],
     'kernel.forget': ['you'],
     'kernel.actors': ['you'],

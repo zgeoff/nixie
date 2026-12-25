@@ -5,7 +5,8 @@ import { isThisMachineAlone } from './is-this-machine-alone.ts';
 import { pickLoopSettings } from './pick-loop-settings.ts';
 import { pickNetworkSettings } from './pick-network-settings.ts';
 import type { NetworkSettings } from './pick-network-settings.ts';
-import type { NixiePlanOptions } from './types.ts';
+import { pickRuleSettings } from './pick-rule-settings.ts';
+import type { NixiePlanOptions, RuleSettings } from './types.ts';
 
 interface BackupSettings {
   // The folder nixie shares with the backup job.
@@ -44,6 +45,8 @@ type PlanSettings = Pick<
   | 'wakeAfterMs'
   | 'loop'
   | 'keyWarnDays'
+  | 'maxNotes'
+  | 'noteChars'
   | 'remindersMinGapMinutes'
   | 'displayCurrency'
   | 'ratesURL'
@@ -77,6 +80,9 @@ export interface NixieSettings extends PlanSettings {
 
   // Left out, nixie offers to keep no copies of model requests.
   readonly requestCopies?: RequestCopiesSettings;
+
+  // How nixie suggests rules, and how long mandates and cards last.
+  readonly ruleSettings: RuleSettings;
 
   // What nixie's network may reach. Install reaches nothing, so it reads none of it.
   readonly network: NetworkSettings;
@@ -117,6 +123,7 @@ export function pickNixieSettings(
         filesDir: null,
         backup: null,
         network: pickNetworkSettings({}),
+        ruleSettings: pickRuleSettings(settings),
       },
     };
   }
@@ -154,6 +161,8 @@ export function pickNixieSettings(
 
   const ownerName = settings.NIXIE_OWNER_NAME;
   const keyWarnDays = settings.NIXIE_KEY_WARN_DAYS;
+  const maxNotes = settings.NIXIE_NOTEBOOK_MAX_NOTES;
+  const noteChars = settings.NIXIE_NOTEBOOK_NOTE_CHARS;
   const remindersMinGapMinutes = settings.NIXIE_REMINDERS_MIN_GAP_MINUTES;
   const displayCurrency = settings.NIXIE_DISPLAY_CURRENCY;
   const ratesURL = settings.NIXIE_RATES_URL;
@@ -173,10 +182,13 @@ export function pickNixieSettings(
       backup: pickBackupSettings(settings),
       ...pickRequestCopies(settings),
       network: pickNetworkSettings(settings),
+      ruleSettings: pickRuleSettings(settings),
       ...(Object.keys(loop.loop).length === 0 ? {} : { loop: loop.loop }),
       ...(keyWarnDays === undefined ? {} : { keyWarnDays }),
       ...(ownerName === undefined ? {} : { ownerName }),
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),
+      ...(maxNotes === undefined ? {} : { maxNotes }),
+      ...(noteChars === undefined ? {} : { noteChars }),
       ...(remindersMinGapMinutes === undefined ? {} : { remindersMinGapMinutes }),
       ...(displayCurrency === undefined ? {} : { displayCurrency }),
       ...(ratesURL === undefined ? {} : { ratesURL }),
