@@ -235,9 +235,13 @@ async function setupTest() {
           .map((event) =>
             [
               event.kind.replace('kernel.action-', ''),
-              ...['position', 'check', 'phase', 'ruling', 'state'].flatMap((key) =>
-                event.clear[key] === undefined ? [] : [String(event.clear[key])],
-              ),
+              ...['position', 'check', 'phase', 'ruling', 'state'].flatMap((key) => {
+                const value = event.clear[key];
+
+                return typeof value === 'string' || typeof value === 'number'
+                  ? [String(value)]
+                  : [];
+              }),
             ].join(' '),
           ),
         row: row?.rulings.map(

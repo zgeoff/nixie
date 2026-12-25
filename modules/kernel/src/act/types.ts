@@ -30,7 +30,8 @@ export interface CardContacts {
   readonly reads: readonly SubjectRef[];
 }
 
-// What the rules said of an action before its prepare, which the log holds before the prepare begins.
+// What the rules said of an action before its prepare, which goes into the log with its start or with
+// the claim of its approval.
 export interface FirstRuling {
   readonly ruling: Ruling;
   readonly cardContacts: CardContacts;
