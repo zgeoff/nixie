@@ -5,6 +5,7 @@ import { EVENTS_OWNER, openLocalKeyRing } from '@heynixie/events';
 import { seedLostKey } from '@heynixie/events/test-utils';
 import { createTempDir } from '@zgeoff/testing/fs';
 import { BARN_ROOT_KEY, startBarnHost } from '../test-utils/start-barn-host.ts';
+import { writeDamagedPage } from '../test-utils/write-damaged-page.ts';
 import { checkStoreCopy } from './check-store-copy.ts';
 import { copyStore } from './copy-store.ts';
 
@@ -106,6 +107,24 @@ test('it finds a copy broken when a sealed value has lost its key', async () => 
   expect(checked).toStrictEqual({
     kind: 'broken',
     reason: expect.stringMatching(/^1 of \d+ sealed values don't open$/u),
+  });
+});
+
+test.each([
+  { name: 'an index of the data', file: 'nixie.db', damaged: 'events_log_subject' },
+  { name: 'the keys', file: 'keys.db', damaged: 'events_keys' },
+])('it finds a copy broken when a page of $name is damaged', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.copy('saved');
+
+  writeDamagedPage(join(ctx.folder, 'saved', row.file), row.damaged);
+
+  const checked = await ctx.check('saved');
+
+  expect(checked).toStrictEqual({
+    kind: 'broken',
+    reason: expect.stringMatching(new RegExp(`^the ${row.file} is damaged: `, 'u')),
   });
 });
 
