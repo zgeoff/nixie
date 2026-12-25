@@ -12,7 +12,21 @@ import { readPurchasePage } from './read-purchase-page.ts';
 import { readRepeatingPurchases } from './read-repeating-purchases.ts';
 
 const DEFAULT_LIMIT = 20;
-const purchaseID = z.string().meta({ field: 'id', subjectType: 'wallet.purchase' });
+
+const limit = z
+  .int()
+  .min(1)
+  .max(50)
+  .exactOptional()
+  .describe('The most purchases to return, from 1 to 50. Leave it out for 20.');
+
+const before = z
+  .string()
+  .meta({ field: 'id', subjectType: 'wallet.purchase' })
+  .exactOptional()
+  .describe(
+    'The next of the page before, to read older purchases. Leave it out to start at the newest.',
+  );
 
 export function buildReadWallet(
   kit: WalletKit,
@@ -28,17 +42,8 @@ export function buildReadWallet(
       "To mark a repeating purchase as cancelled after you cancelled it on the shop's site, use wallet_cancel.",
     ].join(' '),
     input: z.strictObject({
-      limit: z
-        .int()
-        .min(1)
-        .max(50)
-        .exactOptional()
-        .describe('The most purchases to return, from 1 to 50. Leave it out for 20.'),
-      before: purchaseID
-        .exactOptional()
-        .describe(
-          'The next of the page before, to read older purchases. Leave it out to start at the newest.',
-        ),
+      limit,
+      before,
       month: z
         .string()
         .regex(/^\d{4}-(?:0[1-9]|1[0-2])$/u)
@@ -61,9 +66,13 @@ export function buildReadWallet(
       const held = new Set(cards.map((one) => one.entry.id));
 
       const spending = collectSpending(bought, held);
-      const before = input.before === undefined ? null : await readPurchase(tx, input.before);
+      const last = input.before === undefined ? null : await readPurchase(tx, input.before);
 
-      const listed = await readPurchasePage(tx, { limit: input.limit ?? DEFAULT_LIMIT, before });
+      const listed = await readPurchasePage(tx, {
+        limit: input.limit ?? DEFAULT_LIMIT,
+        before: last,
+      });
+
       const repeating = await readRepeatingPurchases(tx);
 
       const items = await readItems(

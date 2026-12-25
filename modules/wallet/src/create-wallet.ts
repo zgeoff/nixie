@@ -45,6 +45,7 @@ export function createWallet<View extends CheckoutView>(options: WalletOptions<V
     about: 'pay at a checkout with a card of the vault, and see what was bought.',
     operations: {
       'wallet.pay': buildPay(kit, {
+        input: payInput,
         cards: options.cards,
         checkout: options.checkout,
         conversionMargin: options.conversionMargin,

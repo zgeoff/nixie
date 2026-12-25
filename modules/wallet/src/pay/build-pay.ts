@@ -5,8 +5,7 @@ import { ITEM_KINDS, ITEM_SUBJECT_TYPE, MICROS, PURCHASE_SUBJECT_TYPE } from '..
 import type { CheckoutView, PayPlan, WalletApplyTx, WalletKit } from '../types.ts';
 import { buildPayDescription } from './build-pay-description.ts';
 import { buildPayImpact } from './build-pay-impact.ts';
-import { buildPayInput } from './build-pay-input.ts';
-import type { PayInput } from './build-pay-input.ts';
+import type { PayInput, buildPayInput } from './build-pay-input.ts';
 import { payIntent } from './pay-intent.ts';
 import type { PayIntent } from './pay-intent.ts';
 import { buildPayOutput, payOutput } from './pay-output.ts';
@@ -27,11 +26,13 @@ import type { UnconfirmedPlan } from './write-unconfirmed-end.ts';
 const TIME_LIMIT_MS = 6 * 60_000;
 const SECRET_SUBJECT_TYPE = 'secrets.secret';
 
+interface PayOptions<View extends CheckoutView>
+  extends PayPlan<View>, Pick<UnconfirmedPlan, 'deliver'> {
+  readonly input: ReturnType<typeof buildPayInput>;
+}
+
 // Pays at a checkout with one of your cards. The assistant never sees the card.
-export function buildPay<View extends CheckoutView>(
-  kit: WalletKit,
-  plan: PayPlan<View> & Pick<UnconfirmedPlan, 'deliver'>,
-) {
+export function buildPay<View extends CheckoutView>(kit: WalletKit, plan: PayOptions<View>) {
   return kit.operation<PayInput, PayOutput, WalletRefusal, undefined, PayIntent, PayAttempt>({
     description: [
       'Pays at a checkout that you have read, with one of the cards in the vault.',
@@ -41,7 +42,7 @@ export function buildPay<View extends CheckoutView>(
       `unconfirmed means that the payment may have gone through: never pay again, and ask ${plan.ownerName} to look at the bank's app.`,
       'wallet_read lists the cards, and wallet_cancel marks a subscription as cancelled once you cancelled it on the site.',
     ].join(' '),
-    input: buildPayInput({ view: plan.checkout.viewType, entry: plan.cards.entryType }),
+    input: plan.input,
     content: ['item'],
     output: payOutput,
     refusal: walletRefusal,
