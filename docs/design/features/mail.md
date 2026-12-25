@@ -304,10 +304,13 @@ interface MailHost {
   begin: (out: Outside) => Promise<HostCursor>;
   readChanges: (out: Outside, cursor: HostCursor) => Promise<HostChanges>;
   send: (out: Outside, mail: OutgoingMail) => Promise<{ hostID: string }>;
-  findSent: (out: Outside, messageID: string) => Promise<{ hostID: string } | null>;
+  readSent: (out: Outside, messageID: string) => Promise<{ hostID: string } | null>;
 }
 
-type Outside = Pick<AttemptContext, 'network' | 'signal'> & { secret: SealedSecret };
+type Outside = Pick<AttemptContext, 'network' | 'signal'> & {
+  secret: SealedSecret;
+  address: string; // the mailbox's own, which picks the sender and whose mail is read
+};
 ```
 
 The service can name a regional host only once nixie talks to it. The network refuses that host with
