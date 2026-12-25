@@ -63,6 +63,7 @@ export const NIXIE_TRIGGERS = [
   'texts.arrived',
   'google.mail-arrived',
   'screens.changed',
+  'mail.arrived',
 ] as const;
 
 // What starts a task by each trigger, for a wait that has no words of its own.
@@ -73,6 +74,7 @@ export const TRIGGER_DESCRIPTIONS = {
   'texts.arrived': "A text arrives at the assistant's phone number.",
   'google.mail-arrived': 'A mail arrives in one of the Google accounts.',
   'screens.changed': 'A wall screen goes online or offline.',
+  'mail.arrived': "A mail arrives in the assistant's own mailbox.",
 } as const satisfies Record<(typeof NIXIE_TRIGGERS)[number], string>;
 
 // The memory and skill operations that a task has by a setting of its own, and what comes with the tool

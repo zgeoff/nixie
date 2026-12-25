@@ -275,6 +275,7 @@ test('it ships no rule that names an action which lets nixie do more, but for wh
     'screens.restore': { widgetID: 'widget-1' },
     'notebook.link': { fromNoteID: 'note-1', to: { noteID: 'note-2' }, reason: 'Same bed.' },
     'notebook.retire': { noteID: 'note-1' },
+    'mail.send': { to: ['sam@example.org'], subject: 'Saturday', text: 'Does 10 suit you?' },
     'texts.forget': { textID: 'text-1' },
     'texts.send': { to: '+15550100001', body: 'The beans are in.' },
     'google.mail-label': { threadIDs: ['thread-1'], add: ['Seeds'] },
