@@ -191,7 +191,13 @@ export function collectV2Fields(
       isHeld = true;
       isBroadened = true;
 
-      attention.push('in v2 a site in a rule holds each of its subdomains too');
+      attention.push('in v2 a site in a rule holds the site itself and each of its subdomains');
+
+      if (operations === null) {
+        attention.push(
+          "a tool of a connected server is held only when the server is on that site, and no longer when a call's input names the site",
+        );
+      }
     } else if (role === 'grant') {
       return { kind: 'unrepresentable', reason: `it reads ${name}, ${NOT_PORTED}` };
     } else {

@@ -1105,29 +1105,55 @@ test('it allows creating a task for a v1 rule that allowed both starting and sch
   ]);
 });
 
-test.each([
-  ['with an effect', { effects: ['read'] }, { effects: ['notebook.read', 'mail.read'] }],
-  ['alone', {}, {}],
-])('it keeps a deny on a site to that site, named %s', (_, match, effects) => {
+test('it keeps a deny on a site to that site', () => {
   const source = buildMockV1RuleSource([
-    { id: 'no-shop', outcome: 'deny', destinations: ['shop.example'], ...match },
+    { id: 'no-shop', outcome: 'deny', effects: ['read'], destinations: ['shop.example'] },
   ]);
 
-  const conversion = convertV1Rules(source, buildMockConversionContext());
-
-  expect([conversion.refusals, conversion.changes]).toMatchObject([
-    [],
-    [
-      {
-        input: {
-          body: { ...effects, impact: { destinations: [{ kind: 'host', in: ['shop.example'] }] } },
+  expect(convertV1Rules(source, buildMockConversionContext()).changes).toMatchObject([
+    {
+      input: {
+        body: {
+          effects: ['notebook.read', 'mail.read'],
+          impact: { destinations: [{ kind: 'host', in: ['shop.example'] }] },
         },
-        attention: expect.arrayContaining([
-          'in v2 a site in a rule holds each of its subdomains too',
-        ]),
+      },
+      attention: [
+        "v1's coarse effects become the v1 tools that declared them",
+        'in v2 a site in a rule holds the site itself and each of its subdomains',
+      ],
+    },
+  ]);
+});
+
+test('it keeps a deny on a site alone, and says which calls of a connected server it no longer holds', () => {
+  const source = buildMockV1RuleSource([
+    { id: 'no-shop', outcome: 'deny', destinations: ['shop.example'] },
+  ]);
+
+  expect(convertV1Rules(source, buildMockConversionContext())).toMatchObject({
+    refusals: [],
+    changes: [
+      {
+        input: { body: { impact: { destinations: [{ kind: 'host', in: ['shop.example'] }] } } },
+        attention: [
+          'in v2 a site in a rule holds the site itself and each of its subdomains',
+          "a tool of a connected server is held only when the server is on that site, and no longer when a call's input names the site",
+        ],
       },
     ],
+  });
+});
+
+test('it leaves out an allow whose block names a site and no tool', () => {
+  const source = buildMockV1RuleSource([
+    { id: 'most', outcome: 'allow', except: [{ destinations: ['shop.example'] }] },
   ]);
+
+  expect(convertV1Rules(source, buildMockConversionContext())).toMatchObject({
+    changes: [],
+    unrepresentable: [{ v1RuleID: 'most' }],
+  });
 });
 
 test('it holds every place for a deny on a site and on a place that v2 has no form for, and says so', () => {

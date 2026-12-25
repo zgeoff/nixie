@@ -38,6 +38,7 @@ test.each([
   ['a phone number', ['+61400000000']],
   ['a chat handle', ['signal:1234']],
   ['a wildcard inside', ['shop.*']],
+  ['www. before a name with no dot', ['www.localhost']],
   ['no text', [7]],
   ['no entry', []],
   ['no list', 'shop.example'],
