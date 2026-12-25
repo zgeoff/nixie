@@ -89,6 +89,12 @@ Then switch the skill off on `/skills`. Queue the same program with other words 
 send another message. Expect `No skill kites is on your skill list.` in the result that
 `model input` prints.
 
+To check a note, have the assistant write one, as the [notebook map](feature-notebook.md) says. Take
+the note's short ID from its page, queue a program that reads the note, and send a message. Then
+read what the program printed with `bun verify model input`:
+
+`bun verify action script-reply --tool-calls '{"calls":[{"name":"code_run","input":{"language":"bash","program":"cat note.md","files":[{"path":"note.md","noteID":"<note ID>"}]}}]}' --text 'I read the note.'`
+
 To check a program that fails, end it with `exit 3`, and read the exit code with
 `bun verify model input`.
 

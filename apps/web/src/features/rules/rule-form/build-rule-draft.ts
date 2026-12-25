@@ -1,7 +1,7 @@
+import { formatLocalTime } from '../../../system/questions/format-local-time.ts';
 import { parseLocalTime } from '../../../system/questions/parse-local-time.ts';
 import { isSameValue } from '../../../system/utils/is-same-value.ts';
 import { formatCheckValue } from './format-check-value.ts';
-import { formatLocalTime } from './format-local-time.ts';
 import { parseLines } from './parse-lines.ts';
 import { parsePartOfLines } from './parse-part-of-lines.ts';
 import { parsePlaceLines } from './parse-place-lines.ts';
