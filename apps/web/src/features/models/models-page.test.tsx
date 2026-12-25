@@ -519,14 +519,14 @@ test('it adds a model that the list lacks, with the usual effort first', async (
           contextWindow: 256_000,
           efforts: ['high', 'medium'],
           prices: { input: 1.5, output: 6 },
-          canLoadTools: false,
+          canLoadTools: true,
         },
       },
     },
   ]);
 });
 
-test('it adds a price for long prompts, the pictures and the tools of a model', async () => {
+test('it adds a price for long prompts and the pictures of a model that can’t load tools', async () => {
   const ctx = setupTest({});
 
   const add = await ctx.page.findByText('Add a model');
@@ -562,7 +562,7 @@ test('it adds a price for long prompts, the pictures and the tools of a model', 
           longPrompt: { input: 3, output: 12, overTokens: 200_000 },
         },
         pictures: { count: 4, bytes: 8 * 1024 * 1024 },
-        canLoadTools: true,
+        canLoadTools: false,
       },
     },
   ]);

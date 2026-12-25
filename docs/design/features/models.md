@@ -241,7 +241,7 @@ model: {
   efforts: Effort[];
   prices?: Rates & { longPrompt?: Rates & { overTokens: number } };
   pictures?: { count; bytes } | null; // null for a model that sees none
-  canLoadTools?: boolean; // false for one that can't load a tool in mid-conversation
+  canLoadTools?: boolean; // true when left out: it can load a tool in mid-conversation
 }
 
 // Dollars for a million tokens. A cache rate left out counts as the input rate.
