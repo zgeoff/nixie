@@ -357,7 +357,7 @@ async function setupTest() {
   });
 
   const surfaceOptions: WordingOptions = {
-    threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+    readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
     ownerName: 'your human',
     listShownItems: (operation, value) => {
       const made = z.object({ bedID: z.string() }).safeParse(value);
@@ -1193,7 +1193,7 @@ test('it names a sender as its distribution does, and words a ruling and a file 
   const surface = openSurfaces(
     ctx.surfaceHost,
     {
-      threadNames: (_wired, threadID) => Promise.resolve({ other: `plot ${threadID}` }),
+      readThreadNames: (_wired, threadID) => Promise.resolve({ other: `plot ${threadID}` }),
       ownerName: 'Robin',
       startsLoaded: 'all',
     },
@@ -1245,7 +1245,7 @@ test('it says at once that a read failed to a reader who asks once, and still ho
   const surface = openSurfaces(
     surfaceHost,
     {
-      threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+      readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName: 'your human',
       startsLoaded: 'all',
     },
@@ -1282,7 +1282,7 @@ test('it words a message for the page of the user with the words its type has fo
   const surface = openSurfaces(
     ctx.surfaceHost,
     {
-      threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+      readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName: 'your human',
       startsLoaded: 'all',
     },
@@ -1323,7 +1323,7 @@ test('it puts each text a model wrote in a block that the text cannot close, and
   const surface = openSurfaces(
     ctx.surfaceHost,
     {
-      threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+      readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName: 'your human',
       startsLoaded: 'all',
     },

@@ -63,7 +63,7 @@ export async function startModelWords(listing: Listing) {
   });
 
   const wording: WordingOptions = {
-    threadNames: (_wired, threadID) =>
+    readThreadNames: (_wired, threadID) =>
       Promise.resolve({ other: THREAD_NAMES[threadID] ?? threadID }),
     wordRuling: renderHeld,
     ownerName: 'your human',

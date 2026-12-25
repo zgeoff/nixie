@@ -68,7 +68,7 @@ async function setupTest() {
     },
     {
       toolWording: { 'garden.dig': { name: 'spade', description: 'Turns the garden over.' } },
-      threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+      readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName: 'your human',
       startsLoaded: ['garden.sow'],
     },

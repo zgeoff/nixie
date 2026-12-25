@@ -62,7 +62,7 @@ async function setupTest() {
         faults,
         tools: createToolWords({ findOperation: () => null, log: () => {} }, {}),
         options: {
-          threadNames: () => Promise.reject(new Error('a result names no thread')),
+          readThreadNames: () => Promise.reject(new Error('a result names no thread')),
           ownerName: 'your human',
         },
       },

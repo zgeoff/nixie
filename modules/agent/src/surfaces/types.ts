@@ -73,7 +73,7 @@ export interface WordingOptions {
   readonly gate?: InstructionGate;
 
   // Left out, or null for a thread, its short ID names it.
-  readonly threadNames?: (wired: WiredRead, threadID: string) => Promise<ThreadNames | null>;
+  readonly readThreadNames?: (wired: WiredRead, threadID: string) => Promise<ThreadNames | null>;
 
   // Why an action waits or was refused, for whoever knows who ruled on it. null, or left out, gives
   // the reason's own text. ownerAtStart is the user's configured name as it opens a sentence.

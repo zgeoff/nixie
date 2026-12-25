@@ -55,7 +55,7 @@ async function setupTest() {
             faults: createWordingFaults(() => {}),
             tools: createToolWords({ findOperation: () => null, log: () => {} }, {}),
             options: {
-              threadNames: () => Promise.reject(new Error('a late result names no thread')),
+              readThreadNames: () => Promise.reject(new Error('a late result names no thread')),
               ownerName: 'Robin',
             },
           },
