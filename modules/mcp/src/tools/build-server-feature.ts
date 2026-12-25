@@ -39,6 +39,7 @@ export function buildServerFeature(server: ConnectedServer, keys: Pick<Keys, 'se
             return Promise.reject(
               new SendRefusedError(
                 `${server.name} was connected again since this call was made, so make it again`,
+                { changed: 'nothing' },
               ),
             );
           }

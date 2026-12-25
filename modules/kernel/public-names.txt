@@ -443,8 +443,8 @@
 @heynixie/kernel Migration.name
 @heynixie/kernel Migration.up
 @heynixie/kernel NeedsUserError
+@heynixie/kernel NeedsUserError.changed
 @heynixie/kernel NeedsUserError.fields
-@heynixie/kernel NeedsUserError.mayHaveChanged
 @heynixie/kernel NetworkPass
 @heynixie/kernel NetworkRequest
 @heynixie/kernel NetworkRequest.maxBytes
@@ -910,7 +910,7 @@
 @heynixie/kernel SealedSecret
 @heynixie/kernel SendRefusedError
 @heynixie/kernel SendRefusedError.canClear
-@heynixie/kernel SendRefusedError.mayHaveChanged
+@heynixie/kernel SendRefusedError.changed
 @heynixie/kernel SendRefusedError.retryAfterMs
 @heynixie/kernel Service
 @heynixie/kernel Service.access

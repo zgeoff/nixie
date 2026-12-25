@@ -76,7 +76,10 @@ async function setupTest() {
       intent: z.object({ eventID: z.string() }),
       retry: { kind: 'never' },
       waitMs: 0,
-      attempt: () => Promise.reject(new SendRefusedError('the pier is shut', { canClear: true })),
+      attempt: () =>
+        Promise.reject(
+          new SendRefusedError('the pier is shut', { changed: 'nothing', canClear: true }),
+        ),
       record: () => Promise.resolve(),
     },
   });

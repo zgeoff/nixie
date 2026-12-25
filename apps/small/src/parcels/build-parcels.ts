@@ -266,7 +266,9 @@ function describeRefusal(): string {
 // A carrier that says no did nothing. After any other failure nobody knows, so nixie looks first.
 function requireAnswer(reply: Response): void {
   if (reply.status >= 400 && reply.status < 500) {
-    throw new SendRefusedError(`the carrier answered ${String(reply.status)}`);
+    throw new SendRefusedError(`the carrier answered ${String(reply.status)}`, {
+      changed: 'nothing',
+    });
   }
 
   if (!reply.ok) {

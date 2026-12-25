@@ -57,7 +57,8 @@ async function setupTest() {
       send: {
         intent: z.object({}),
         retry: { kind: 'with-key', windowMs: 60_000 },
-        attempt: () => Promise.reject(new SendRefusedError('the shop is closed')),
+        attempt: () =>
+          Promise.reject(new SendRefusedError('the shop is closed', { changed: 'nothing' })),
         record: () => Promise.resolve(),
       },
     });

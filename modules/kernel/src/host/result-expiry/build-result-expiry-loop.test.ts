@@ -50,7 +50,8 @@ async function setupTest() {
     send: {
       intent: z.object({ refusal: z.string() }),
       retry: { kind: 'with-key', windowMs: 60_000 },
-      attempt: (intent) => Promise.reject(new SendRefusedError(intent.refusal)),
+      attempt: (intent) =>
+        Promise.reject(new SendRefusedError(intent.refusal, { changed: 'nothing' })),
       record: () => Promise.resolve(),
     },
   });

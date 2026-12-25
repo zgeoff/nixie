@@ -173,6 +173,30 @@ test('it keeps the values known when a fill fails part way, and scrubs them from
   expect(ctx.scrub.scrubText('code 123')).toBe('code [secret removed]');
 });
 
+test.each([
+  { when: 'before the browser gets a value', opensFirst: false, changed: 'nothing' },
+  { when: 'once the browser has the values', opensFirst: true, changed: 'unknown' },
+] as const)('it says that $changed changed when a secret is removed $when', async (row) => {
+  const ctx = setupTest();
+  const field = { control: 'E1', value: 'shop-only-beetroot', origins: ['https://shop.test'] };
+
+  const filled = ctx.fillPage([field], {}, async (fill) => {
+    const opening = row.opensFirst ? [fill.open(buildFoundPage('https://shop.test', 'E1'))] : [];
+
+    await Promise.all(opening);
+
+    ctx.door.cut(buildTypedField(field).held.ref);
+    fill.signal.throwIfAborted();
+
+    return { kind: 'filled', hasFilled: true, page: { text: 'Thanks' } };
+  });
+
+  await expect(filled).rejects.toMatchObject({
+    message: 'nixie may no longer use this secret',
+    changed: row.changed,
+  });
+});
+
 test('it keeps a saved card code known after the tab leaves the page it typed it into', async () => {
   const ctx = setupTest();
 

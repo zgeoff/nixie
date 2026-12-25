@@ -69,7 +69,8 @@ async function setupTest() {
     send: {
       intent: z.object({ refusal: z.string() }),
       retry: { kind: 'with-key', windowMs: 60_000 },
-      attempt: (intent) => Promise.reject(new SendRefusedError(intent.refusal)),
+      attempt: (intent) =>
+        Promise.reject(new SendRefusedError(intent.refusal, { changed: 'nothing' })),
       record: () => Promise.resolve(),
     },
   });
@@ -331,7 +332,9 @@ test('it records a send that fails after a forget erased its action, with none o
   await ctx.forgetBoard(board.subject.id);
 
   ctx.answerAttempt(() =>
-    Promise.reject(new SendRefusedError('the service refused marker-late-6620')),
+    Promise.reject(
+      new SendRefusedError('the service refused marker-late-6620', { changed: 'nothing' }),
+    ),
   );
 
   await ctx.settlesAgain(actionID);
@@ -392,7 +395,9 @@ test('it forgets an action whose send waits even when its feature cannot record 
   const actionID = await ctx.holdLate(board.eventID);
 
   ctx.answerAttempt(() =>
-    Promise.reject(new SendRefusedError('the service is busy', { canClear: true })),
+    Promise.reject(
+      new SendRefusedError('the service is busy', { changed: 'nothing', canClear: true }),
+    ),
   );
 
   await ctx.waitForRetry();
@@ -410,7 +415,9 @@ test('it fails a forget, and keeps the send, when the store fails as its feature
   const actionID = await ctx.holdLate(board.eventID);
 
   ctx.answerAttempt(() =>
-    Promise.reject(new SendRefusedError('the service is busy', { canClear: true })),
+    Promise.reject(
+      new SendRefusedError('the service is busy', { changed: 'nothing', canClear: true }),
+    ),
   );
 
   await ctx.waitForRetry();

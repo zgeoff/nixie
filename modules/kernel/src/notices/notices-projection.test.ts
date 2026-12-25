@@ -40,7 +40,8 @@ async function setupTest() {
     send: {
       intent: z.object({ board: z.string() }),
       retry: { kind: 'with-key', windowMs: 60_000 },
-      attempt: () => Promise.reject(new SendRefusedError('the service says no')),
+      attempt: () =>
+        Promise.reject(new SendRefusedError('the service says no', { changed: 'nothing' })),
       record: () => Promise.resolve(),
     },
   });

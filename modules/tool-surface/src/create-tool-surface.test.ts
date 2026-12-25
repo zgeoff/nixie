@@ -229,7 +229,7 @@ async function setupTest() {
       intent: z.strictObject({ text: z.string() }),
       attempt: (intent) =>
         intent.text === 'Too long'
-          ? Promise.reject(new SendRefusedError('the club board is full'))
+          ? Promise.reject(new SendRefusedError('the club board is full', { changed: 'nothing' }))
           : Promise.resolve({ receipt: 'r-1' }),
       retry: { kind: 'never' },
       record: () => Promise.resolve(),

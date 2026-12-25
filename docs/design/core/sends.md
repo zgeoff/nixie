@@ -99,12 +99,16 @@ and says so, and whoever asked can read again.
 // In an attempt. The server has the work and answers later.
 throw new StillWorkingError({ lookAtMs: reply.pollAtMs });
 
-// The server wants you, and may already have changed something. Without the option nothing has.
-// With the option, the next attempt goes on with the same work and never starts it anew.
-throw new NeedsUserError('garden asks: how deep?', { fields, mayHaveChanged: true });
+// The server wants you. Each question and each refusal says whether anything changed: 'nothing' or
+// 'unknown'. After 'unknown', the next attempt goes on with the same work and never starts it anew.
+throw new NeedsUserError('garden asks: how deep?', { changed: 'unknown', fields });
 
-// The server failed in words of its own, and may have changed something first.
-throw new SendRefusedError('garden: the hose came off', { mayHaveChanged: true });
+// The server's answer proves that it did nothing, and trying again later may work.
+throw new SendRefusedError('garden: no water now', { changed: 'nothing', canClear: true });
+
+// The server failed in words of its own, and may have changed something first. It takes no canClear,
+// because nothing tries it again.
+throw new SendRefusedError('garden: the hose came off', { changed: 'unknown' });
 
 type ProbeResult<Sent> =
   | { kind: 'landed'; sent: Sent | null }
@@ -243,10 +247,10 @@ send: {
   the attempt is recorded, so a probe sees it. A late answer is dropped.
 - Inside one attempt, code repeats a request only when nothing left, when the send is repeatable, or
   when the request carries the key and the service still holds it.
-- An attempt that ends in a refusal sent nothing, unless the refusal says `mayHaveChanged`. That one
-  ends the send as `failed` with its words and `mayHaveGone`. nixie doesn't probe it, ask you or try
-  it again. A refusal by the network counts as unknown when an earlier request of the same attempt
-  had left.
+- Every refusal says what it changed. One with `changed: 'nothing'` sent nothing. One with
+  `changed: 'unknown'` ends the send as `failed` with its words and `mayHaveGone`. nixie doesn't
+  probe it, ask you or try it again. A refusal by the network counts as unknown when an earlier
+  request of the same attempt had left.
 
 ### When nobody knows whether it went
 
@@ -270,10 +274,11 @@ send: {
   send whose earlier attempt may have gone. `fail` ends it as `failed` with `mayHaveGone`. `ask`
   asks you.
 - Every ending but `done` carries `mayHaveGone` when an attempt was neither refused nor proven
-  missing, or was refused with `mayHaveChanged`. A forget, a restart and activity all keep the mark.
+  missing, or was refused with `changed: 'unknown'`. A forget, a restart and activity all keep the
+  mark.
 - The kernel works `whenUnknown` out when it queues the send, and never again.
-- An attempt that asked you with `mayHaveChanged` counts as one that may have gone. Your answer to
-  it never approves the action.
+- An attempt that asked you with `changed: 'unknown'` counts as one that may have gone. Your answer
+  to it never approves the action.
 - After that answer, the probe still goes first. Unless it finds the send `landed` or `working`, one
   attempt goes at once with your answer, under any `retry`, and also with no probe or no try left.
   The attempt goes on with the same work, so nothing goes twice. When it is refused, or asks before
@@ -379,7 +384,7 @@ Build this before [outside access](outside-access.md). It needs no network.
 
 1. Correct what exists: the approval's time, the wait before a probe, the probe first, `missing`,
    `mayHaveGone` on every ending, a forget, a stop, a restore, and a `lane` that throws.
-2. Add `whenUnknown`, `tries`, `startBeforeMs` and `mayHaveChanged`, with a new version of the sends
+2. Add `whenUnknown`, `tries`, `startBeforeMs` and `changed`, with a new version of the sends
    projection, the contract snapshot and activity.
 3. Add the time limit and the lanes, then everything that refuses once an attempt has ended. Until
    outside access adds `contacts`, a send that names no lane uses its feature's own. That change
@@ -408,8 +413,8 @@ Each line is a test on a real store and the manual clock.
   was waiting for the store.
 - Two alike texts, one of which arrived, end as one done and one unknown.
 - The card of an unknown outcome gives why nixie can't tell, and each check with its time.
-- A refusal with `mayHaveChanged` ends the send at once, with its words and `mayHaveGone`.
-- After the probe, your answer to a question asked with `mayHaveChanged` lets one attempt go, under
-  each kind of `retry`.
+- A refusal with `changed: 'unknown'` ends the send at once, with its words and `mayHaveGone`.
+- After the probe, your answer to a question asked with `changed: 'unknown'` lets one attempt go,
+  under each kind of `retry`.
 - A send queued before its feature was left out goes, or ends as too late, once the feature is back.
 - A store from before this change opens, and its sends end as the older-store row says.

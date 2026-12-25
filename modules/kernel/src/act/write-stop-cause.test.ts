@@ -82,7 +82,10 @@ async function setupTest() {
     send: {
       intent: z.object({}),
       retry: { kind: 'with-key', windowMs: 60_000 },
-      attempt: () => Promise.reject(new SendRefusedError('the shop is busy', { canClear: true })),
+      attempt: () =>
+        Promise.reject(
+          new SendRefusedError('the shop is busy', { changed: 'nothing', canClear: true }),
+        ),
       record: () => Promise.resolve(),
     },
   });

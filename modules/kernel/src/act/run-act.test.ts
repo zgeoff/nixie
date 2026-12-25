@@ -166,7 +166,8 @@ test('it refuses with the fields the far side gave', async () => {
 test('it reports a send the service refused as failed, with the reason', async () => {
   const ctx = await setupTest();
 
-  ctx.outside.answer = () => Promise.reject(new SendRefusedError('the page is gone'));
+  ctx.outside.answer = () =>
+    Promise.reject(new SendRefusedError('the page is gone', { changed: 'nothing' }));
 
   const result = await ctx.you.act('post.fetch', { url: 'https://garden.test/peas' });
 
@@ -179,7 +180,8 @@ test('it reports a send the service refused as failed, with the reason', async (
 test('it fails a send after five refusals that could clear, asks nobody, and tells the caller', async () => {
   const ctx = await setupTest();
 
-  ctx.outside.answer = () => Promise.reject(new SendRefusedError('busy', { canClear: true }));
+  ctx.outside.answer = () =>
+    Promise.reject(new SendRefusedError('busy', { changed: 'nothing', canClear: true }));
 
   const acting = ctx.you.act(
     'post.fetch',

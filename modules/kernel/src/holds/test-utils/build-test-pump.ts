@@ -84,7 +84,7 @@ export function buildTestPump(outside: PumpOutside) {
             try {
               return await outside.water(intent.bed, context.attempt);
             } catch {
-              throw new SendRefusedError('busy', { canClear: true });
+              throw new SendRefusedError('busy', { changed: 'nothing', canClear: true });
             }
           },
           record: (_tx, _intent, outcome) => {

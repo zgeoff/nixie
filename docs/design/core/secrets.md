@@ -134,7 +134,9 @@ const { refs } = await secrets.importKept(tx, log, {
 ### When a secret can't go
 
 ```ts
-class SecretRefusedError extends Error {
+// Nothing left, so its changed is always 'nothing'. A secret that is removed once its request may have
+// left ends the use with a plain SendRefusedError that says { changed: 'unknown' }.
+class SecretRefusedError extends SendRefusedError {
   // …existing: canClear
   why: 'ended' | 'missing' | 'renewal-failed' | 'not-allowed'; // the sign-in ended, there is no value, no answer to a renewal, any other refusal
 }

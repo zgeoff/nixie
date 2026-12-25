@@ -208,7 +208,9 @@ test('it waits the hour that a service named after a failed round', async () => 
   const ctx = await setupTest({ workers: 'running' });
 
   ctx.poll.work = () =>
-    Promise.reject(new SendRefusedError('busy', { canClear: true, retryAfterMs: 3_600_000 }));
+    Promise.reject(
+      new SendRefusedError('busy', { changed: 'nothing', canClear: true, retryAfterMs: 3_600_000 }),
+    );
 
   await waitForQuiet();
 

@@ -90,12 +90,16 @@ async function setupTest() {
       testHost.write(courier, (tx) => tx.stopCause({ type: 'courier.note', id: runID })),
 
     // The service turns the mail down with a refusal that could clear, so nothing went out.
-    refuseBusy: () => Promise.reject(new SendRefusedError('mail.test is busy', { canClear: true })),
+    refuseBusy: () =>
+      Promise.reject(
+        new SendRefusedError('mail.test is busy', { changed: 'nothing', canClear: true }),
+      ),
 
     // The service wants a code before it takes the mail, and says where to put it.
     askForCode: () =>
       Promise.reject(
         new NeedsUserError('mail.test asks: What is the sign-in code?', {
+          changed: 'nothing',
           fields: [{ label: 'Code', edit: { path: ['code'], kind: 'text' } }],
         }),
       ),
@@ -180,6 +184,7 @@ test("it scrubs the service's question before the log keeps it", async () => {
   ctx.mailbox.deliver = () =>
     Promise.reject(
       new NeedsUserError('mail.test asks you to confirm hose-key-77', {
+        changed: 'nothing',
         fields: [
           { label: 'Code for hose-key-77', edit: { path: ['code'], kind: 'text' } },
           { label: 'Hint', value: 'It starts with hose-key-77' },

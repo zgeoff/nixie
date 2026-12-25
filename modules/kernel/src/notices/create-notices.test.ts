@@ -48,7 +48,10 @@ async function setupTest() {
     send: {
       intent: z.object({ to: z.string() }),
       retry: { kind: 'never' },
-      attempt: () => Promise.reject(new SendRefusedError('the van is full', { canClear: true })),
+      attempt: () =>
+        Promise.reject(
+          new SendRefusedError('the van is full', { changed: 'nothing', canClear: true }),
+        ),
       record: () => Promise.resolve(),
     },
   });

@@ -275,7 +275,7 @@ async function setupTest() {
         attempt: () => {
           const failure = isShopSilent
             ? new Error('the shop never answered')
-            : new SendRefusedError('the shop is busy', { canClear: true });
+            : new SendRefusedError('the shop is busy', { changed: 'nothing', canClear: true });
 
           return Promise.reject(failure);
         },

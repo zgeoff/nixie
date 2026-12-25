@@ -53,6 +53,9 @@ function setupTest() {
 
   return {
     sent,
+    cut: () => {
+      door.cut(use.ref);
+    },
     fetch: (send: HttpSend) => door.fetch(held, 'https://model.test/v1', {}, { ...work, send }),
     readReply: (url: string, init: RequestInit = {}, answer = new Response('')) =>
       door.fetch(held, url, init, {
@@ -103,6 +106,33 @@ function setupTest() {
       ),
   };
 }
+
+test('it says that something may have changed when a secret is removed after its request left', async () => {
+  const ctx = setupTest();
+
+  const reply = ctx.fetch((_url, init) => {
+    ctx.cut();
+
+    return Promise.reject(init.signal?.reason);
+  });
+
+  await expect(reply).rejects.toMatchObject({
+    message: 'nixie may no longer use this secret',
+    changed: 'unknown',
+  });
+});
+
+test('it says that nothing changed when a secret is removed before its request leaves', async () => {
+  const ctx = setupTest();
+  const reply = ctx.readReply('https://model.test/v1');
+
+  ctx.cut();
+
+  await expect(reply).rejects.toMatchObject({
+    message: 'nixie may no longer use this secret',
+    changed: 'nothing',
+  });
+});
 
 // Each form a reply can carry the secret back in, read the way a feature reads it.
 test.each([

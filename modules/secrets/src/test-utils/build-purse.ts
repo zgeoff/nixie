@@ -93,7 +93,9 @@ export function buildPurse(fill: StandInFill) {
             });
 
             if (!report.hasFilled) {
-              throw new SendRefusedError(`the page stopped the payment at its ${report.at.kind}`);
+              throw new SendRefusedError(`the page stopped the payment at its ${report.at.kind}`, {
+                changed: 'nothing',
+              });
             }
 
             if (report.kind === 'stopped') {

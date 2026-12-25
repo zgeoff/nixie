@@ -57,7 +57,11 @@ async function setupTest() {
 
             return isRefusing
               ? Promise.reject(
-                  new SendRefusedError('busy', { canClear: true, retryAfterMs: 60_000 }),
+                  new SendRefusedError('busy', {
+                    changed: 'nothing',
+                    canClear: true,
+                    retryAfterMs: 60_000,
+                  }),
                 )
               : Promise.resolve(null);
           },

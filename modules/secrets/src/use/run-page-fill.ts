@@ -1,8 +1,10 @@
+import { SendRefusedError } from '@heynixie/kernel';
 import type { ActionID } from '@heynixie/kernel';
 import { toSettledResult } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { isTyped } from '../binding/is-typed.ts';
 import { toCleanError } from '../fetch/to-clean-error.ts';
+import { toUnsentError } from '../fetch/to-unsent-error.ts';
 import { scrubText } from '../scrub/scrub-text.ts';
 import type { ValueForm } from '../scrub/types.ts';
 import { SecretRefusedError } from '../secret-refused-error.ts';
@@ -248,7 +250,7 @@ async function readReport(
     report = await run();
   } catch (error) {
     if (state.end?.kind === 'failed') {
-      throw state.end.error;
+      throw toUnsentError(state.end.error);
     }
 
     if (state.end !== null) {
@@ -256,16 +258,16 @@ async function readReport(
     }
 
     if (state.opened === null) {
-      throw toCleanError(error, earlier);
+      throw toUnsentError(toCleanError(error, earlier));
     }
 
     // Nobody knows what is on the page, so the values stay known until the tab leaves it.
     void releaseWhenGone(state.opened);
-    throw toCleanError(error, [...earlier, ...state.opened.forms]);
+    throw toOpenedError(toCleanError(error, [...earlier, ...state.opened.forms]));
   }
 
   if (state.end?.kind === 'failed') {
-    throw state.end.error;
+    throw toUnsentError(state.end.error);
   }
 
   if (state.end !== null) {
@@ -309,6 +311,13 @@ async function endCardWhenGone(opened: OpenedPage): Promise<void> {
   }
 
   opened.hold.endCard();
+}
+
+// The browser had the values, so a refusal can't tell what it did with them.
+function toOpenedError(error: Error): Error {
+  return error instanceof SendRefusedError
+    ? new SendRefusedError(error.message, { changed: 'unknown' })
+    : error;
 }
 
 function scrubReport(report: FillReport, forms: readonly ValueForm[]): FillReport {
