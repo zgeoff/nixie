@@ -41,7 +41,8 @@ snapshot with any https address. When nixie holds no passkey, "Connect it" opens
 To use a tool, queue a reply that calls it, and send a message. `read_beds` and `draw_plan` only
 read, and `draw_plan` answers with a picture. `water_bed` waits for approval. It takes `bed` and
 `flood`, and its form allows other arguments, which the card shows too. Queue another reply for the
-turn that the approval starts, then approve the call on "Approvals":
+turn that the approval starts. On "Approvals", press "Run water_bed on greenhouse" to open the card,
+then "Approve":
 
 ```wringer
 bun verify action script-reply --text Watered. --server-tool '{"server":"greenhouse","tool":"water_bed"}'

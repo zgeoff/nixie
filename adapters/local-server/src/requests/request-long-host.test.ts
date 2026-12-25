@@ -22,6 +22,7 @@ function setupTest() {
           backup: implementer.backup.handler(() => ({ kind: 'written', copyID: '', copyMs: 0 })),
           stageBackup: implementer.stageBackup.handler(() => ({ kind: 'staging' })),
           exportLog: implementer.exportLog.handler(answerExport),
+          act: implementer.act.handler(() => ({ kind: 'asked' })),
         }),
       );
 

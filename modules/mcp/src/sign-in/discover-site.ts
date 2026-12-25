@@ -58,6 +58,9 @@ export async function discoverSite(
   return discoverEndpoints(parseAddress(issuer), fetchFrom);
 }
 
+// nixie keeps the addresses, so a site can't fill the log with long ones.
+const MAX_ADDRESS_CHARS = 2048;
+
 // Every request and every later step uses the address that this returns.
 function parseAddress(text: string): URL {
   const url = URL.parse(text);
@@ -77,9 +80,6 @@ function parseAddress(text: string): URL {
 function buildRefusal(reason: string): SendRefusedError {
   return new SendRefusedError(reason, { changed: 'nothing' });
 }
-
-// nixie keeps the addresses, so a site can't fill the log with long ones.
-const MAX_ADDRESS_CHARS = 2048;
 
 function buildWellKnown(url: URL, name: string): string {
   const path = url.pathname === '/' ? '' : url.pathname;

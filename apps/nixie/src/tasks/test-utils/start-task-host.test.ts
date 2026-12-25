@@ -1338,7 +1338,7 @@ test('it brings the conversation a picture that came after the run ended, which 
   });
 });
 
-test('it offers one card for the rules of a task, and takes them back once the task ends', async () => {
+test('it opens one card by itself for the rules of a task, and takes them back once the task ends', async () => {
   const ctx = await startTaskHost({ isRuled: true });
 
   const own = { name: 'work', ruling: 'allow', effects: ['tasks.*', 'rules.*'] };
@@ -1367,16 +1367,6 @@ test('it offers one card for the rules of a task, and takes them back once the t
   const created = ctx.requests.at(-1)?.messages.at(-1);
 
   const [task] = await ctx.readTasks();
-  const shortID = await ctx.readShortID({ type: 'tasks.task', id: task?.taskID ?? '' });
-
-  ctx.script(
-    { toolUses: [{ name: 'rules_grant', input: { subject: shortID } }] },
-    { text: 'I offered them.' },
-    { text: 'Thanks.' },
-  );
-
-  await ctx.post({ text: 'Let it.' });
-
   const cards = await ctx.readQuestions();
 
   await ctx.answer('approve');
@@ -1392,10 +1382,6 @@ test('it offers one card for the rules of a task, and takes them back once the t
   const asked = await ctx.readQuestions();
   const granted = await ctx.act('rules.list', {});
 
-  const again = await ctx.attempt('rules.grant', {
-    subject: { type: 'tasks.task', id: task?.taskID },
-  });
-
   await ctx.act('tasks.stop', { taskID: task?.taskID });
 
   const left = await ctx.act('rules.list', {});
@@ -1404,17 +1390,20 @@ test('it offers one card for the rules of a task, and takes them back once the t
   const value = expect.objectContaining({ sentence: 'Let the task "Sow" run without asking' });
   const drawn = expect.objectContaining({ value });
 
-  expect({ created, cards, asked, granted, again, left }).toStrictEqual({
+  expect({ created, cards, asked, granted, left }).toStrictEqual({
     created: expect.objectContaining({
       text: expect.stringContaining(
-        'Add the rule `tools of this task`: **Allow** `yard.plant` or `shed.paint` when it reaches no place outside nixie',
+        "Add the rule `tools of this task`: **Allow** `yard.plant` or `shed.paint` when it doesn't let nixie do more, it reaches no place outside nixie",
       ),
     }),
     cards: [
       expect.objectContaining({
         operation: 'rules.grant',
-        actorID: 'assistant',
+        actorID: 'system/rules',
         description: drawn,
+
+        // the conversation that asked for the task
+        cause: [{ type: 'threads.thread', id: expect.any(String) }],
       }),
     ],
     asked: [],
@@ -1422,45 +1411,24 @@ test('it offers one card for the rules of a task, and takes them back once the t
       expect.objectContaining({ body: own }),
       expect.objectContaining({ body: added }),
     ]),
-    again: expect.objectContaining({
-      kind: 'refused',
-      refusal: expect.objectContaining({ code: 'nothing_to_change' }),
-    }),
     left: [expect.objectContaining({ body: own })],
   });
 });
 
-test('it closes the other card for the rules of a task once one of two is approved', async () => {
+test("it leaves the task run that made a task out of what led to its card, so the run's end can't close the card", async () => {
   const ctx = await startTaskHost({ isRuled: true });
 
-  const taskID = await ctx.createTask({
-    name: 'Sow',
-    brief: 'Sow peas.',
-    when: ctx.daily,
-    actions: ['yard_plant'],
-  });
+  const maker = { type: 'tasks.task', id: 'task-1' };
 
-  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+  await ctx.act(
+    'tasks.create',
+    { name: 'Sow', brief: 'Sow peas.', when: ctx.daily, actions: ['yard_plant'] },
+    [maker, { type: 'tasks.run', id: 'run-1' }],
+  );
 
-  const offer = { toolUses: [{ name: 'rules_grant', input: { subject: shortID } }] };
+  const cards = await ctx.readQuestions();
 
-  ctx.script(offer, { text: 'I offered them.' }, offer, { text: 'I offered them again.' });
-
-  await ctx.post({ text: 'Let it.' });
-  await ctx.post({ text: 'Let it.' });
-
-  const before = await ctx.readQuestions();
-
-  ctx.script({ text: 'Thanks.' });
-
-  await ctx.answer('approve');
-
-  const after = await ctx.readQuestions();
-
-  expect({ before: before.map((card) => card.operation), after }).toStrictEqual({
-    before: ['rules.grant', 'rules.grant'],
-    after: [],
-  });
+  expect(cards.map((card) => card.cause)).toStrictEqual([[maker]]);
 });
 
 test('it finds no rules to offer for a subject that is no task, whatever its ID', async () => {
@@ -1490,16 +1458,6 @@ test('it gives the card for the rules of a task 14 days to wait for an answer', 
     actions: ['yard_plant'],
   });
 
-  const [task] = await ctx.readTasks();
-  const shortID = await ctx.readShortID({ type: 'tasks.task', id: task?.taskID ?? '' });
-
-  ctx.script(
-    { toolUses: [{ name: 'rules_grant', input: { subject: shortID } }] },
-    { text: 'I offered them.' },
-  );
-
-  await ctx.post({ text: 'Let it.' });
-
   const [question] = await ctx.readQuestions();
 
   expect(question?.expiry).toStrictEqual({
@@ -1517,29 +1475,14 @@ test('it offers no rules for a task that was given everything a task may use', a
 
   const sow = { name: 'Sow', brief: 'Sow peas.', when: ctx.daily };
 
-  const taskID = await ctx.createTask(sow);
+  await ctx.createTask(sow);
+
   const again = await ctx.act('tasks.create', sow);
-  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+  const asked = await ctx.readQuestions();
 
-  ctx.script(
-    { toolUses: [{ name: 'rules_grant', input: { subject: shortID } }] },
-    { text: 'There is none to offer.' },
-  );
-
-  await ctx.post({ text: 'Let it.' });
-
-  expect({
-    again,
-    asked: await ctx.readQuestions(),
-    told: ctx.requests.at(-1)?.messages.at(-1),
-  }).toStrictEqual({
+  expect({ again, asked }).toStrictEqual({
     again: expect.objectContaining({ rules: null }),
     asked: [],
-    told: expect.objectContaining({
-      text: expect.stringContaining(
-        'No tool was named for that work that it can use now, so there is no rule to offer.',
-      ),
-    }),
   });
 });
 
