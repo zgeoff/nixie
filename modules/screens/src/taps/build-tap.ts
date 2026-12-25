@@ -30,7 +30,7 @@ const input = z.strictObject({
   wantsWake: z.boolean(),
 });
 
-// Records one event of a page, and gives it to the thread that hears them and to whoever waits for it.
+// Records one event of a page, and gives it to the thread that hears them.
 export function buildTap(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description: 'Passes on what a page on the screen of this session sent.',
@@ -153,22 +153,13 @@ interface Tap {
 }
 
 async function writeTap(tx: ScreensWrite, parts: ScreensParts, tap: Tap): Promise<void> {
-  const message = { key: tap.eventID, value: tap.value, copies: tap.copies };
-
   // On a browser of yours the session is yours, so the message says only that a page sent it. It never
   // reads as something that you wrote.
   await parts.deliver(tx.wired, parts.options.threadID, 'tapped', {
-    ...message,
+    key: tap.eventID,
+    value: tap.value,
+    copies: tap.copies,
     wake: tap.hasWoken,
     ...(tap.isWall ? { from: { action: tap.action } } : {}),
-  });
-
-  await parts.fire(tx.wired, 'tapped', {
-    atMs: tx.nowMs,
-    isMatch: (match) =>
-      (match.screenID === undefined || match.screenID === tap.value.screenID) &&
-      (match.instanceID === undefined || match.instanceID === tap.value.instanceID) &&
-      (match.name === undefined || match.name === tap.value.name),
-    message,
   });
 }

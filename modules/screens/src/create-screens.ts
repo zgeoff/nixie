@@ -7,6 +7,7 @@ import { createDrawSandboxes } from './draw/create-draw-sandboxes.ts';
 import { buildAddInstance } from './instances/build-add-instance.ts';
 import { buildSendToPage } from './instances/build-send-to-page.ts';
 import { buildSetInputs } from './instances/build-set-inputs.ts';
+import { buildListLayouts } from './layout/build-list-layouts.ts';
 import { buildPlace } from './layout/build-place.ts';
 import { buildRemoveLayout } from './layout/build-remove-layout.ts';
 import { buildRestoreLayout } from './layout/build-restore-layout.ts';
@@ -15,6 +16,7 @@ import { buildSetLayout } from './layout/build-set-layout.ts';
 import { createLiveScreens } from './live/create-live-screens.ts';
 import { buildDisconnectWorker } from './operations/build-disconnect-worker.ts';
 import { buildList } from './operations/build-list.ts';
+import { buildRead } from './operations/build-read.ts';
 import { buildRemove } from './operations/build-remove.ts';
 import { buildSetIdle } from './operations/build-set-idle.ts';
 import { buildShow } from './operations/build-show.ts';
@@ -82,12 +84,14 @@ export function createScreens(options: ScreensOptions) {
         'screens.switch': buildSwitch(kit, parts),
         'screens.tap': buildTap(kit, parts),
         'screens.list': buildList(kit, parts),
+        'screens.read': buildRead(kit, parts),
         'screens.show': buildShow(kit, parts),
         'screens.set-idle': buildSetIdle(kit, parts),
         'screens.set-layout': buildSetLayout(kit, parts),
         'screens.place': buildPlace(kit, parts),
         'screens.save-layout': buildSaveLayout(kit, parts),
         'screens.restore-layout': buildRestoreLayout(kit, parts),
+        'screens.list-layouts': buildListLayouts(kit, parts),
         'screens.remove-layout': buildRemoveLayout(kit),
         'screens.remove': buildRemove(kit, parts),
         'screens.preview': buildPreview(kit, parts),

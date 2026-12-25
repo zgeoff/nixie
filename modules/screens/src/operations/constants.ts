@@ -6,7 +6,7 @@ export const screenIDField = field.id(SCREEN_TYPE).describe('A screen from scree
 
 export const layoutIDField = field
   .id(LAYOUT_TYPE)
-  .describe('A saved layout from screens_list. It may come from another screen.');
+  .describe('A saved layout from screens_list_layouts.');
 
 export const widgetIDField = field.id(WIDGET_TYPE).describe('A widget from screens_list_widgets.');
 
@@ -44,7 +44,6 @@ export const refusals = {
   retired: z.object({ kind: z.literal('retired') }),
   hasSecret: z.object({ kind: z.literal('has-secret'), url: z.string() }),
   stale: z.object({ kind: z.literal('stale'), revision: z.int() }),
-  unchanged: z.object({ kind: z.literal('unchanged') }),
   nameTaken: z.object({ kind: z.literal('name-taken'), name: z.string() }),
   badWidget: z.object({ kind: z.literal('bad-widget'), problems: words }),
   invalidPath: z.object({ kind: z.literal('invalid-path'), path: z.string() }),

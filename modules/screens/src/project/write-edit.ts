@@ -19,7 +19,8 @@ export type WrittenEdit =
   | { readonly kind: 'written'; readonly widget: SubjectRef; readonly revision: number }
   | { readonly kind: 'refused'; readonly refusal: EditRefusal };
 
-// Writes one new revision with its files, or a refusal and nothing.
+// Writes one new revision with its files, or a refusal and nothing. An edit that changes nothing gives
+// the revision that is there.
 export async function writeEdit(
   tx: ScreensWrite,
   parts: EditWriteParts,
@@ -48,6 +49,10 @@ export async function writeEdit(
           { base: widget.base, body: staged.body },
           options,
         );
+
+  if (result.kind === 'unchanged') {
+    return { kind: 'written', widget: result.item.item, revision: result.item.version };
+  }
 
   if (result.kind !== 'applied') {
     return { kind: 'refused', refusal: toEditRefusal(result) };
@@ -120,12 +125,14 @@ async function readAdded(
   return added;
 }
 
-type NotApplied = Exclude<Awaited<ReturnType<WidgetVersions['edit']>>, { kind: 'applied' }>;
+type NotApplied = Exclude<
+  Awaited<ReturnType<WidgetVersions['edit']>>,
+  { kind: 'applied' | 'unchanged' }
+>;
 
 function toEditRefusal(result: NotApplied): EditRefusal {
   return match(result)
     .returnType<EditRefusal>()
-    .with({ kind: 'unchanged' }, () => ({ kind: 'unchanged' }))
     .with({ kind: 'stale' }, (stale) => ({ kind: 'stale', revision: stale.current }))
     .with({ kind: 'missing' }, { kind: 'damaged' }, () => ({ kind: 'missing' }))
     .with({ kind: 'refused' }, (refused) => ({ kind: 'bad-widget', problems: [refused.message] }))

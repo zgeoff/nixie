@@ -4,7 +4,6 @@ import { refusals } from '../operations/constants.ts';
 export const editRefusal = z.discriminatedUnion('kind', [
   refusals.stale,
   refusals.missing,
-  refusals.unchanged,
   refusals.nameTaken,
   refusals.badWidget,
   refusals.invalidPath,

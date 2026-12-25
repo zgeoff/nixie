@@ -4731,9 +4731,6 @@ declare module '@heynixie/contract' {
             readonly kind: 'missing';
           }
         | {
-            readonly kind: 'unchanged';
-          }
-        | {
             readonly kind: 'name-taken';
             readonly name: string;
           }
@@ -4790,7 +4787,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Returns every screen: your wall screens and the browsers that show a screen page, with whether each is on and online, its size, what it shows and its saved layouts. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last. To see a screen as a picture, use screens_preview.
+    // Returns every screen: your wall screens and the browsers that show a screen page, with whether each is on and online, its size and what it shows. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last. For the instance in one region, use screens_read, and for the saved layouts, screens_list_layouts. To see a screen as a picture, use screens_preview.
     // effects: screens.list
     readonly 'screens.list': {
       readonly input: Readonly<Record<string, never>>;
@@ -4835,24 +4832,35 @@ declare module '@heynixie/contract' {
             readonly columnSpan: number;
             readonly rowSpan: number;
             readonly background: string | null;
-            readonly instanceID: string | null;
             readonly until: number | null;
             readonly packages: readonly string[];
             readonly fetches: readonly string[];
           }[];
         } | null;
-        readonly savedLayouts: readonly {
-          // field: id of screens.layout
-          readonly layoutID: string;
-
-          // field: model-text
-          readonly name: string;
-
-          // field: time
-          readonly savedAt: number;
-        }[];
       }[];
       readonly refusal: never;
+    };
+
+    // Returns the layouts saved for one screen, each with its name and the time it was saved. Use it to find the layoutID for screens_restore_layout or screens_remove_layout. It leaves out the layout that the screen holds now, which screens_list shows.
+    // effects: screens.list-layouts
+    readonly 'screens.list-layouts': {
+      readonly input: {
+        // field: id of screens.screen
+        readonly screenID: string;
+      };
+      readonly output: readonly {
+        // field: id of screens.layout
+        readonly layoutID: string;
+
+        // field: model-text
+        readonly name: string;
+
+        // field: time
+        readonly savedAt: number;
+      }[];
+      readonly refusal: {
+        readonly kind: 'no-screen';
+      };
     };
 
     // Returns every widget, with its newest and its published revision, its instances, their inputs and the screens they are on. Use it to find a widgetID or an instanceID. To read the files of a widget, use screens_read_widget.
@@ -5029,6 +5037,27 @@ declare module '@heynixie/contract' {
           };
     };
 
+    // Reads which instance of a widget one region of a screen shows, offline too. It is null for a blank region. For the inputs and the errors of the instance, use screens_read_widget.
+    // effects: screens.read
+    readonly 'screens.read': {
+      readonly input: {
+        // field: id of screens.screen
+        readonly screenID: string;
+        readonly region: string;
+      };
+      readonly output: {
+        readonly instanceID: string | null;
+      };
+      readonly refusal:
+        | {
+            readonly kind: 'no-screen';
+          }
+        | {
+            readonly kind: 'no-region';
+            readonly regions: readonly string[];
+          };
+    };
+
     // Reads a widget. Give a widgetID for its manifest and its list of files, with path for the text of one, or with history for its revisions. Give an instanceID for its inputs, its open pages and the last errors that they reported. Use it before screens_edit_widget, which needs the newest revision, and after a publish, to see whether the page works.
     // effects: screens.read-widget
     readonly 'screens.read-widget': {
@@ -5168,7 +5197,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Puts a saved layout back on a screen, on the one it was saved on or any other, and returns the regions that came back blank. A region is blank when its widget or its instance was retired or forgotten. Each page shows its inputs and its published revision of today. It refuses a screen that is offline or off.
+    // Puts a saved layout back on the screen it was saved on, and returns the regions that came back blank. A region is blank when its widget or its instance was retired or forgotten. Each page shows its inputs and its published revision of today. It refuses a screen that is offline or off.
     // effects: screens.restore-layout
     readonly 'screens.restore-layout': {
       readonly input: {
@@ -5478,9 +5507,6 @@ declare module '@heynixie/contract' {
           }
         | {
             readonly kind: 'missing';
-          }
-        | {
-            readonly kind: 'unchanged';
           }
         | {
             readonly kind: 'name-taken';

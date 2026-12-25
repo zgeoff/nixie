@@ -6,15 +6,17 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { AddScreen } from './add-screen.tsx';
 import { ScreenRow } from './screen-row.tsx';
-import { useScreenFeed } from './use-screen-feed.ts';
 import { WidgetRow } from './widget-row.tsx';
 
-// Every screen with what it shows, the code that signs another one in, and every widget down to its
-// files.
+// Every screen by its name, the code that signs another one in, and every widget down to its files.
 export function ScreensPage(): ReactNode {
   const nixie = useNixieClient();
-  const own = useScreenFeed().state.scene?.screenID ?? null;
   const listed = useQuery(buildOperationQuery(nixie, 'screens.list', {}));
+
+  const current = useQuery({
+    queryKey: ['session', 'current'],
+    queryFn: () => nixie.client.session.current({}),
+  });
 
   const widgets = useQuery(
     buildOperationQuery(nixie, 'screens.list-widgets', { includeRetired: true }),
@@ -48,10 +50,9 @@ export function ScreensPage(): ReactNode {
         {screens.map((screen) => (
           <ScreenRow
             hasTwin={screens.some((other) => other !== screen && other.name === screen.name)}
-            isOwn={screen.screenID === own}
+            isOwn={current.data === undefined ? null : screen.sessionID === current.data.sessionID}
             key={screen.screenID}
             screen={screen}
-            widgets={widgets.data ?? []}
           />
         ))}
       </ul>

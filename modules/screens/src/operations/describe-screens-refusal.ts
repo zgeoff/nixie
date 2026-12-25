@@ -27,7 +27,6 @@ export function describeScreensRefusal(refusal: ScreensRefusal): string {
       { kind: 'stale' },
       (it) => `It has changed since. Its newest revision is ${String(it.revision)}.`,
     )
-    .with({ kind: 'unchanged' }, () => 'That changes nothing.')
     .with({ kind: 'name-taken' }, (it) => `The name ${it.name} is taken.`)
     .with({ kind: 'bad-widget' }, (it) => it.problems.join('\n'))
     .with({ kind: 'invalid-path' }, (it) => `The path ${it.path} leaves the widget.`)

@@ -32,7 +32,7 @@ export function buildRestoreLayout(kit: ScreensKit, parts: ScreensParts) {
       return refuse(found.refusal);
     }
 
-    const restored = await readRestoredLayout(tx, parts, given.layoutID);
+    const restored = await readRestoredLayout(tx, parts, given);
 
     if (restored === null) {
       return refuse({ kind: 'missing' });
@@ -48,7 +48,7 @@ export function buildRestoreLayout(kit: ScreensKit, parts: ScreensParts) {
 
   return kit.operation({
     description:
-      'Puts a saved layout back on a screen, on the one it was saved on or any other, and returns the regions that came back blank. A region is blank when its widget or its instance was retired or forgotten. Each page shows its inputs and its published revision of today. It refuses a screen that is offline or off.',
+      'Puts a saved layout back on the screen it was saved on, and returns the regions that came back blank. A region is blank when its widget or its instance was retired or forgotten. Each page shows its inputs and its published revision of today. It refuses a screen that is offline or off.',
     input,
     output,
     refusal: restoreRefusal,
@@ -59,7 +59,7 @@ export function buildRestoreLayout(kit: ScreensKit, parts: ScreensParts) {
       return step.kind === 'refused' ? step : undefined;
     },
     impact: async (given, tx) => {
-      const restored = await readRestoredLayout(tx, parts, given.layoutID);
+      const restored = await readRestoredLayout(tx, parts, given);
 
       return {
         ...CHANGE_IMPACT,
@@ -71,7 +71,7 @@ export function buildRestoreLayout(kit: ScreensKit, parts: ScreensParts) {
       };
     },
     describe: async (given, tx) => {
-      const restored = await readRestoredLayout(tx, parts, given.layoutID);
+      const restored = await readRestoredLayout(tx, parts, given);
       const row = await readScreenRow(tx, { screenID: given.screenID });
 
       const screen =

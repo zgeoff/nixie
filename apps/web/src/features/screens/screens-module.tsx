@@ -9,7 +9,13 @@ import { ScreensPage } from './screens-page.tsx';
 import { ScreensProvider } from './screens-provider.tsx';
 import { WallScreen } from './wall-screen.tsx';
 
-const LISTS = ['screens.list', 'screens.list-widgets', 'screens.read-widget'] as const;
+const LISTS = [
+  'screens.list',
+  'screens.list-layouts',
+  'screens.list-widgets',
+  'screens.read-widget',
+] as const;
+
 const FULL_PATH = '/screen';
 
 export const screensModule: WebModule = {

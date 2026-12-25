@@ -1492,7 +1492,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool triggers_set",
-          "digest": "06c435d2fdea",
+          "digest": "1a9f49126919",
           "steps": [6]
         },
         {
@@ -1666,7 +1666,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "8a6b7d210156",
+          "digest": "92b427dda138",
           "steps": [6]
         },
         {
@@ -2149,14 +2149,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_list",
-          "digest": "e5693ef4a191",
+          "digest": "7b6dd42dfda6",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_list",
-          "digest": "e5693ef4a191",
+          "digest": "7b6dd42dfda6",
           "steps": [6]
         },
         {
@@ -2233,28 +2233,28 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_remove_layout",
-          "digest": "12570c47864e",
+          "digest": "0bc6011e33ed",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_remove_layout",
-          "digest": "12570c47864e",
+          "digest": "0bc6011e33ed",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_restore_layout",
-          "digest": "a74b64604a98",
+          "digest": "a264486ded39",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_restore_layout",
-          "digest": "a74b64604a98",
+          "digest": "a264486ded39",
           "steps": [6]
         },
         {
@@ -2381,6 +2381,34 @@
           "thread": "task",
           "part": "the tool screens_write_widget",
           "digest": "ccb228dc84d5",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool screens_list_layouts",
+          "digest": "c47c50ee9788",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool screens_read",
+          "digest": "52cfefffa9fc",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool screens_list_layouts",
+          "digest": "c47c50ee9788",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool screens_read",
+          "digest": "52cfefffa9fc",
           "steps": [6]
         }
       ]

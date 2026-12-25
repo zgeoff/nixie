@@ -3,24 +3,22 @@ import { waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
-import { ScreenFeedContext } from './screen-feed-context.ts';
 import { ScreensPage } from './screens-page.tsx';
 import {
   buildMockListedScreen,
   buildMockListedWidget,
 } from './test-utils/build-mock-listed-screen.ts';
-import { buildMockScene } from './test-utils/build-mock-scene.ts';
-import { buildStubScreenFeed } from './test-utils/build-stub-screen-feed.ts';
 import type { ListedScreen, ListedWidget } from './types.ts';
 
 function setupTest() {
   return {
     user: userEvent.setup(),
 
-    // Shows the page in a browser that is itself the screen scn_desk.
+    // Shows the page in a browser whose session is session-1.
     show: (screens: readonly ListedScreen[], widgets: readonly ListedWidget[]) => {
       const stub = buildStubNixie({
         'screens.list': screens,
+        'screens.list-layouts': [{ layoutID: 'lay_1', name: 'Morning', savedAt: 1 }],
         'screens.list-widgets': widgets,
         'screens.remove': null,
         'screens.forget-widget': null,
@@ -38,58 +36,59 @@ function setupTest() {
         },
       });
 
-      const screen = buildStubScreenFeed(
-        { connection: 'open', scene: buildMockScene({ screenID: 'scn_desk' }) },
-        { kind: 'refused', code: 'unavailable' },
-      );
-
-      const rendered = renderWithRouter(
-        <ScreenFeedContext value={screen.feed}>
-          <ScreensPage />
-        </ScreenFeedContext>,
-        { nixie: stub.nixie },
-      );
+      const rendered = renderWithRouter(<ScreensPage />, { nixie: stub.nixie });
 
       return { stub, rendered };
     },
   };
 }
 
-test('it lists each screen with what it is and shows, and offers to remove every other one', async () => {
+test('it lists each screen by its name and what it is, and offers to remove every other one', async () => {
   const ctx = setupTest();
 
   const shown = ctx.show(
     [
-      buildMockListedScreen({ screenID: 'scn_desk', name: 'Desk', kind: 'browser' }),
+      buildMockListedScreen({
+        screenID: 'scn_desk',
+        name: 'Desk',
+        kind: 'browser',
+        sessionID: 'session-1',
+      }),
+      buildMockListedScreen({ screenID: 'scn_lap', name: 'Laptop', kind: 'browser' }),
       buildMockListedScreen({ isOn: false }),
     ],
     [],
   );
 
-  await shown.rendered.findByText('Hall tablet');
+  await shown.rendered.findByText('This browser');
+
+  const list = shown.rendered.getByRole('list', { name: 'Screens' });
 
   expect({
-    rows: shown.rendered.getAllByText(/ · /u, { selector: 'span' }).map((line) => line.textContent),
+    rows: [...list.children].map((row) =>
+      [...row.children].slice(0, 2).map((part) => part.textContent),
+    ),
     removals: shown.rendered
       .getAllByRole('button', { name: /^Remove/u })
       .map((button) => button.getAttribute('aria-label')),
   }).toStrictEqual({
-    rows: ['This browser · Shows nothing', 'Wall screen · Off'],
-    removals: ['Remove Hall tablet'],
+    rows: [
+      ['Desk', 'This browser'],
+      ['Laptop', 'Browser'],
+      ['Hall tablet', 'Screen'],
+    ],
+    removals: ['Remove Laptop', 'Remove Hall tablet'],
   });
 });
 
 test('it signs a screen out once you saw which layouts go with it', async () => {
   const ctx = setupTest();
-
-  const shown = ctx.show(
-    [buildMockListedScreen({ savedLayouts: [{ layoutID: 'lay_1', name: 'Morning', savedAt: 1 }] })],
-    [],
-  );
+  const shown = ctx.show([buildMockListedScreen()], []);
 
   const remove = await shown.rendered.findByRole('button', { name: 'Remove Hall tablet' });
 
   await ctx.user.click(remove);
+  await shown.rendered.findByText(/Morning/u);
 
   const asked = shown.rendered.getByRole('group').textContent;
 
@@ -114,6 +113,7 @@ test('it takes a screen off the list whose sign-in has ended', async () => {
   const remove = await shown.rendered.findByRole('button', { name: 'Remove Hall tablet' });
 
   await ctx.user.click(remove);
+  await shown.rendered.findByText(/Morning/u);
   await ctx.user.click(shown.rendered.getByRole('button', { name: 'Remove it' }));
 
   await waitFor(() => {

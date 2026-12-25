@@ -30,7 +30,6 @@ test('it makes the screen of a session once, over two tabs of one browser', asyn
         size: null,
         showing: null,
         layout: null,
-        savedLayouts: [],
       },
     ],
   });

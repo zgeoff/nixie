@@ -1,61 +1,39 @@
-import { useMutation } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
+import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
-import { ShownTime } from '../../system/shell/shown-time.tsx';
-import { formatShowing } from './format-showing.ts';
-import { ScreenSwitch } from './screen-switch.tsx';
-import type { ListedScreen, ListedWidget } from './types.ts';
+import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import type { ListedScreen } from './types.ts';
 
 export interface ScreenRowProps {
   readonly screen: ListedScreen;
-  readonly widgets: readonly ListedWidget[];
 
-  // whether it is the screen of this browser
-  readonly isOwn: boolean;
+  // whether it is the screen of this browser, or null while nobody knows yet
+  readonly isOwn: boolean | null;
 
   // whether another screen has the same name
   readonly hasTwin: boolean;
 }
 
-// One screen, with what it shows and the way to take it away. Only a screen itself switches on or off.
+// One screen by its name, and the way to take it away.
 export function ScreenRow(props: ScreenRowProps): ReactNode {
   const screen = props.screen;
   const [isRemoving, setRemoving] = useState(false);
   const label = props.hasTwin ? `${screen.name} (${screen.screenID})` : screen.name;
+  const kind = screen.kind === 'screen' ? 'Screen' : 'Browser';
 
   return (
     <li className={pageStyles.row}>
       <strong>{label}</strong>
-      <span className={pageStyles.muted}>
-        {props.isOwn ? 'This browser' : formatKind(screen)} · {formatShowing(screen, props.widgets)}
-        {screen.isOnline ? null : (
-          <>
-            {' · offline'}
-            {screen.offlineSince === null ? null : (
-              <>
-                {' since '}
-                <ShownTime atMs={screen.offlineSince} />
-              </>
-            )}
-          </>
-        )}
-      </span>
-      <div className={pageStyles.actions}>
-        {props.isOwn ? (
-          <>
-            <Link className={pageStyles.link} to="/screen">
-              Fill the window
-            </Link>
-            <ScreenSwitch isOn={screen.isOn} />
-          </>
-        ) : null}
-        {props.isOwn || isRemoving ? null : (
+      <span className={pageStyles.muted}>{props.isOwn === true ? 'This browser' : kind}</span>
+      {props.isOwn === false && !isRemoving ? (
+        <div className={pageStyles.actions}>
           <button
             aria-label={`Remove ${label}`}
             className={pageStyles.button}
@@ -66,8 +44,8 @@ export function ScreenRow(props: ScreenRowProps): ReactNode {
           >
             Remove
           </button>
-        )}
-      </div>
+        </div>
+      ) : null}
       {isRemoving ? (
         <ScreenRemoval
           label={label}
@@ -81,24 +59,23 @@ export function ScreenRow(props: ScreenRowProps): ReactNode {
   );
 }
 
-function formatKind(screen: ListedScreen): string {
-  const kind = screen.kind === 'screen' ? 'Wall screen' : 'Browser';
-
-  return screen.isSignedIn ? kind : `${kind} · signed out`;
-}
-
 interface ScreenRemovalProps {
   readonly screen: ListedScreen;
   readonly label: string;
   readonly onKeep: () => void;
 }
 
-// Signs the screen out, which takes it off the list, or takes one off that is signed out already.
+// Signs the screen out, which takes it off the list, or takes one off that is signed out already. It
+// waits for the saved layouts, so you see what goes before you press.
 function ScreenRemoval(props: ScreenRemovalProps): ReactNode {
   const screen = props.screen;
+  const nixie = useNixieClient();
   const revoke = usePress('devices.revoke', screen);
   const remove = usePress('screens.remove', screen);
-  const layouts = screen.savedLayouts.map((layout) => layout.name);
+
+  const layouts = useQuery(
+    buildOperationQuery(nixie, 'screens.list-layouts', { screenID: screen.screenID }),
+  );
 
   const removal = useMutation({
     mutationFn: async () => {
@@ -112,12 +89,15 @@ function ScreenRemoval(props: ScreenRemovalProps): ReactNode {
     <div aria-label={`Remove ${props.label}`} className={pageStyles.confirmation} role="group">
       <span>
         {screen.isSignedIn ? `This signs ${props.label} out. ` : null}
-        {layouts.length === 0
-          ? 'It has no saved layout.'
-          : `Its saved layouts go for good: ${layouts.join(', ')}.`}
+        {layouts.data === undefined
+          ? null
+          : formatLayouts(layouts.data.map((layout) => layout.name))}
       </span>
+      {layouts.isError ? (
+        <p role="alert">The saved layouts did not load. {describeCallError(layouts.error)}</p>
+      ) : null}
       <button
-        disabled={removal.isPending}
+        disabled={removal.isPending || layouts.data === undefined}
         onClick={() => {
           removal.mutate();
         }}
@@ -134,4 +114,10 @@ function ScreenRemoval(props: ScreenRemovalProps): ReactNode {
       ) : null}
     </div>
   );
+}
+
+function formatLayouts(names: readonly string[]): string {
+  return names.length === 0
+    ? 'It has no saved layout.'
+    : `Its saved layouts go for good: ${names.join(', ')}.`;
 }

@@ -25,7 +25,6 @@ export type EditRefusal =
   | PathRefusal
   | { readonly kind: 'stale'; readonly revision: number }
   | { readonly kind: 'missing' }
-  | { readonly kind: 'unchanged' }
 
   // the file that a change copies in can't be opened
   | { readonly kind: 'no-original'; readonly fileID: string }

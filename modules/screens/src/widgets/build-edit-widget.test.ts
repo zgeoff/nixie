@@ -54,6 +54,21 @@ test('it refuses an edit made from an older revision, and names the newest', asy
   expect(result).toMatchObject({ kind: 'refused', refusal: { kind: 'stale', revision: 2 } });
 });
 
+test('it answers an edit that changes nothing with the revision that is there', async () => {
+  const ctx = await setupTest();
+  const edited = await ctx.edit(1, { put: { path: 'index.html', text: '<p>High tide</p>' } });
+
+  const history = await ctx.conversation.run('screens.read-widget', {
+    widgetID: ctx.widgetID,
+    history: true,
+  });
+
+  expect([edited, history]).toMatchObject([
+    { kind: 'done', value: { revision: 1 } },
+    { revisions: [{ revision: 1 }] },
+  ]);
+});
+
 test('it keeps each older revision as it was, and brings one back with a write', async () => {
   const ctx = await setupTest();
 

@@ -15,7 +15,6 @@ export function buildMockListedScreen(changes: Partial<ListedScreen> = {}): List
     size: null,
     showing: null,
     layout: null,
-    savedLayouts: [],
     ...changes,
   };
 }

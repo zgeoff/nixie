@@ -1,8 +1,7 @@
 import { done, field } from '@heynixie/kernel';
 import { z } from 'zod';
-import { INSTANCE_TYPE, LAYOUT_TYPE, READ_IMPACT, SCREEN_TYPE } from '../constants.ts';
+import { READ_IMPACT, SCREEN_TYPE } from '../constants.ts';
 import type { ScreensKit } from '../define-screens-kit.ts';
-import { readSavedLayouts } from '../layout/read-saved-layouts.ts';
 import type { ScreenRow } from '../state/read-screen-row.ts';
 import { readShownScreen } from '../state/read-shown-screen.ts';
 import type { ShownRegion, ShownScreen } from '../state/read-shown-screen.ts';
@@ -20,19 +19,12 @@ const listedRegion = z.object({
   columnSpan: z.int(),
   rowSpan: z.int(),
   background: z.string().nullable(),
-  instanceID: field.id(INSTANCE_TYPE).nullable(),
   until,
   packages: words,
   fetches: words,
 });
 
 const listedLayout = z.object({ columns: words, rows: words, regions: z.array(listedRegion) });
-
-const savedLayout = z.object({
-  layoutID: field.id(LAYOUT_TYPE),
-  name: field.modelText(),
-  savedAt: field.time(),
-});
 
 const showing = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('show'), fileID: z.string().nullable(), until }),
@@ -57,7 +49,6 @@ const listedScreen = z.object({
   size: size.nullable(),
   showing: showing.nullable(),
   layout: listedLayout.nullable(),
-  savedLayouts: z.array(savedLayout),
 });
 
 type ListedScreen = z.input<typeof listedScreen>;
@@ -65,7 +56,7 @@ type ListedScreen = z.input<typeof listedScreen>;
 export function buildList(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
-      'Returns every screen: your wall screens and the browsers that show a screen page, with whether each is on and online, its size, what it shows and its saved layouts. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last. To see a screen as a picture, use screens_preview.',
+      'Returns every screen: your wall screens and the browsers that show a screen page, with whether each is on and online, its size and what it shows. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last. For the instance in one region, use screens_read, and for the saved layouts, screens_list_layouts. To see a screen as a picture, use screens_preview.',
     input: z.strictObject({}),
     output: z.array(listedScreen),
     impact: () => READ_IMPACT,
@@ -96,7 +87,6 @@ async function readListed(
   lastWriter: string | null,
 ): Promise<ListedScreen> {
   const shown = await readShownScreen(tx, row, tx.nowMs);
-  const saved = await readSavedLayouts(tx, row.screen_id);
 
   const isOnline = parts.live.isOnline(row.screen_id, tx.nowMs);
   const reported = isOnline ? parts.live.pickSize(row.screen_id) : null;
@@ -128,16 +118,11 @@ async function readListed(
             height: reported.height,
             pixelRatio: reported.pixelRatio,
           },
-    showing: pickShowing(shown),
+    showing: isOnline ? pickShowing(shown) : null,
     layout:
       shown.layout === null
         ? null
         : { columns: shown.layout.columns, rows: shown.layout.rows, regions },
-    savedLayouts: saved.map((layout) => ({
-      layoutID: layout.layoutID,
-      name: layout.name,
-      savedAt: layout.savedAtMs,
-    })),
   };
 }
 
@@ -160,7 +145,6 @@ async function readListedRegion(
     columnSpan: region.columnSpan,
     rowSpan: region.rowSpan,
     background: region.background,
-    instanceID: instance?.instanceID ?? null,
     until: region.page?.endsAtMs ?? null,
     packages: [...(revision?.body.manifest.packages ?? [])],
     fetches: (revision?.body.manifest.sources ?? []).map((source) => source.url),

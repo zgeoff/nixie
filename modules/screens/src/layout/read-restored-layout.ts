@@ -14,15 +14,20 @@ export interface RestoredLayout {
   readonly manifests: readonly WidgetManifest[];
 }
 
-// A saved layout with what of it can come back now, or null when there is no such layout.
+interface WantedLayout {
+  readonly screenID: string;
+  readonly layoutID: string;
+}
+
+// A saved layout with what of it can come back now, or null when that screen has no such layout.
 export async function readRestoredLayout(
   tx: ScreensRead,
   parts: Pick<ScreensParts, 'versions'>,
-  layoutID: string,
+  wanted: WantedLayout,
 ): Promise<RestoredLayout | null> {
-  const layouts = await readSavedLayouts(tx);
+  const layouts = await readSavedLayouts(tx, wanted.screenID);
 
-  const layout = layouts.find((one) => one.layoutID === layoutID);
+  const layout = layouts.find((one) => one.layoutID === wanted.layoutID);
 
   if (layout === undefined) {
     return null;

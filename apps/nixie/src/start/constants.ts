@@ -54,7 +54,6 @@ export const NIXIE_TRIGGERS = [
   'time.at',
   'time.repeats',
   'conversation.quiet',
-  'screens.tapped',
   'screens.changed',
 ] as const;
 
