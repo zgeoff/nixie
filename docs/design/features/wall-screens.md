@@ -163,6 +163,7 @@ const screens = createScreens({
   readCallSession, // NEW, from calls. Left out until calls lands
   packageRegistry: settings.screensPackageRegistry, // where add-package reads. The public npm registry by default
   scanText: secretsService.scanText, // with { shapes: true, isAddress: true }, refuses a secret
+  isPublicSite, // false for a private address, a name with no dot, and an origin on this machine
 });
 
 createDevices({
@@ -428,8 +429,6 @@ await kit.uses.messages.deliver(tx.wired, threadID, 'tapped', {
 });
 ```
 
-- The message names the page, its screen and its region. For the assistant it also has the
-  instance's ID and the revision.
 - A tap in your own browser runs as you, because the session is yours. Its message leaves `from`
   out, and reads as the page's text.
 - The web page around the frame lets up to 1 tap a second and 30 a minute through from a region, and
@@ -469,7 +468,7 @@ kit.worker({
 | `connected`, `disconnected`, `switched`, `removed`                       | the session, on or off                                 | nothing                                                 |
 | `shown`, `idle-set`                                                      | how long it lasts, and whether it waits for the screen | the markdown, and the file of a picture                 |
 | `picture-kept`, for each picture copied to a screen                      | the copy's file                                        | the original's ID, and whether it counts as a photo     |
-| `layout-set`, `layout-saved`, `layout-restored`, `layout-removed`        | the instance in each region                            | the grid, and the names of the regions and the layout   |
+| `layout-set`, `layout-saved`, `layout-restored`, `layout-removed`        | what each region shows and covers, and when it ends    | the grid, and the names of the regions and the layout   |
 | `placed`, `tapped`                                                       | the instance, the revision, the end, whether it woke   | the region, the event's name and its data               |
 | `instance-changed`, `instance-retired`, `instance-restored`, `published` | the widget and the revision                            | the name, the inputs, and the addresses that it fetches |
 | `package-added`                                                          | the hash, the size and the files                       | the name, the version and the publisher                 |
@@ -490,9 +489,9 @@ kit.worker({
 - **`/screen`** fills the window, for either kind of session. It shows "Full screen", "Switch off
   screen" and "Sign out" for 4 seconds after a touch or a pointer move, and "Close" in your own
   browser. A wall screen shows this page at every address, so it has nothing to close to. A screen
-  that is off shows "Switch on screen". Signed out, the page is the enrolment form, which says where
-  a wall screen gets its code. It keeps the display awake while it is connected. A call goes on when
-  you open or leave it, and its bar shows here too.
+  that is off shows "Switch on screen". Signed out, the page is the enrolment form. It keeps the
+  display awake while it is connected. A call goes on when you open or leave it, and its bar shows
+  here too.
 - **Screen**, in the menu at `/my-screen`, draws this browser's own screen inside the app, and
   leaves room for the call bar. No badge says that something is new on it.
 - **Screens**, in the menu at `/screens`, lists each screen by its name, with "This browser",

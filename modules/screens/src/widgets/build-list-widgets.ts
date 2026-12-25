@@ -39,7 +39,7 @@ const input = z.strictObject({
 export function buildListWidgets(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
-      'Returns every widget, with its newest and its published revision, its instances and their inputs. placements gives the screen and the region of each instance, and the name of the layout when only a saved one puts it there. Use it to find a widgetID or an instanceID. To read the files of a widget, use screens_read_widget.',
+      'Returns every widget, with its newest and its published revision, its instances and their inputs. placements gives the screen and the region of each place an instance has. layout is null for a place on the screen itself, and the name of the saved layout for a place in one. Use it to find a widgetID or an instanceID. To read the files of a widget, use screens_read_widget.',
     input,
     output: z.array(listedWidget),
     impact: () => READ_IMPACT,

@@ -29,7 +29,7 @@ export const minutesField = z
 export const fitField = z
   .enum(['whole', 'fill'])
   .describe(
-    'whole shows all of the picture, and fill covers the screen with it. whole when left out.',
+    'whole shows all of the picture, and fill covers its part of the screen and cuts off what is over. whole when left out.',
   )
   .optional();
 

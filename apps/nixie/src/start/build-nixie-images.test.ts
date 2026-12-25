@@ -500,6 +500,42 @@ test("it takes a widget's copy of an imported picture with the photo that you fo
   });
 });
 
+test("it takes a widget's copy of an imported picture with the message that brought its photo", async () => {
+  const ctx = await setupTest();
+  const photo = await ctx.sendPhoto();
+
+  await ctx.runTool('images_import', { fileID: photo.shortID });
+
+  const [fence] = await ctx.readImages();
+
+  const written = await ctx.act('screens.write-widget', {
+    name: 'Fence',
+    manifest: { images: [fence?.fileID ?? ''] },
+    put: [{ path: 'index.html', text: '<p>Fence</p>' }],
+  });
+
+  await ctx.act('kernel.forget', { subject: { type: 'threads.message', id: photo.messageID } });
+
+  // The library drops the picture once what it was imported from is gone.
+  await waitFor(async () => {
+    const images = await ctx.readImages();
+
+    expect(images).toStrictEqual([]);
+  });
+
+  const widgetID = z.object({ widgetID: z.string() }).parse(written).widgetID;
+
+  const published = await ctx.actByName('screens.publish-widget', { widgetID, revision: 1 });
+
+  expect(published).toMatchObject({
+    kind: 'refused',
+    refusal: {
+      kind: 'bad-widget',
+      problems: ['A picture of the widget is gone. Take it out of images.'],
+    },
+  });
+});
+
 test("it takes a widget's copy of a photo that you sent with the message that you forget", async () => {
   const ctx = await setupTest();
   const photo = await ctx.sendPhoto();

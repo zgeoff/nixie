@@ -62,10 +62,17 @@ export async function readPlaces(
     for (const entry of kept) {
       const region = pickRegionName(layout.grid, entry.regionID);
 
-      if (entry.instanceID !== null && region !== null) {
-        const instanceID = entry.instanceID;
+      // What it covers comes back once it has ended.
+      const waiting = entry.covered.filter(
+        (covered) => covered.endsAtMs === null || covered.endsAtMs > tx.nowMs,
+      );
 
-        places.push({ instanceID, screenID, region, layout: layout.name, words });
+      const ids = new Set([entry, ...waiting].flatMap((one) => one.instanceID ?? []));
+
+      if (region !== null) {
+        for (const instanceID of ids) {
+          places.push({ instanceID, screenID, region, layout: layout.name, words });
+        }
       }
     }
   }

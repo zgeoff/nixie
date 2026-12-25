@@ -82,7 +82,7 @@ type ProjectChange =
   // Adds the file or replaces it. With no media type, the path's ending gives it, or else text/plain.
   | { put: { path: string; text: string; mediaType?: string } }
 
-  // Copies in a file that the asker may open, such as a picture. It keeps its own media type.
+  // Copies in a file that the asker may open, such as a picture.
   | { put: { path: string; fileID: string; mediaType?: string } }
 
   // find has to be in the file exactly once. libs/text-edit, shared with the notebook, does it.
