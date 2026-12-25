@@ -141,7 +141,7 @@ connections: [computer.watch], // the web server's live connections
 
 // Consent. A card for a click, a fill or a download never offers to allow every one. A task's card
 // covers them at the sites it names.
-neverStanding: ['computer.browser-click', 'computer.browser-fill', 'computer.browser-download'],
+neverStanding: ['computer.send'], // the effect that each of the three has. A plain link has only computer.fetch
 
 // Starter rules. Reads are covered by allow-reads.
 { name: 'allow-acting-on-known-sites', ruling: 'allow', effects: ['computer.fetch', 'computer.send', 'computer.screen-act'], impact: { destinations: [{ kind: 'host', in: ['@known', '@owner', '@assistant'] }] } },

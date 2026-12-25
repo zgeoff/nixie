@@ -81,7 +81,7 @@ const rules = createRules({
     widenByRule: [{ actorID: actors.host.id, operations: ['devices.issue-operator-code'] }],
     alwaysAsk: ['vault.add-site', 'vault.open-locked', 'tasks.give-own-note'],
     neverAsk: ['memory.context'],
-    neverStanding: ['computer.click', 'computer.fill'],
+    neverStanding: ['computer.send'],
     tapLevels: {
       'devices.issue-code': 'none',
       'devices.revoke-passkey': 'fresh',
