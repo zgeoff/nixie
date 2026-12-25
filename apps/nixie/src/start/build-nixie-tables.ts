@@ -11,12 +11,13 @@ export interface NixieTables {
   // What each caller reaches now.
   readonly capabilities: NixieCapabilities;
 
-  // The same with a code runner and scripts, whose tasks column is every tool a task may be given.
+  // The same with a code runner, scripts and a renderer, whose tasks column is every tool a task may be
+  // given.
   readonly grantable: NixieCapabilities;
 }
 
 export function buildNixieTables(
-  parts: Pick<NixieParts, 'code' | 'scripts'>,
+  parts: Pick<NixieParts, 'code' | 'scripts' | 'render'>,
   features: NixieTables['features'],
 ): NixieTables {
   return {
@@ -24,8 +25,14 @@ export function buildNixieTables(
     capabilities: buildNixieCapabilities({
       hasCode: parts.code !== undefined,
       hasScripts: parts.scripts !== undefined,
+      hasRenderer: parts.render !== undefined,
       features,
     }),
-    grantable: buildNixieCapabilities({ hasCode: true, hasScripts: true, features }),
+    grantable: buildNixieCapabilities({
+      hasCode: true,
+      hasScripts: true,
+      hasRenderer: true,
+      features,
+    }),
   };
 }

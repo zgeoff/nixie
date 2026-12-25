@@ -1,12 +1,12 @@
 import { isListed } from '../lists/is-listed.ts';
 import { pickInForce } from '../lists/pick-in-force.ts';
 import { buildShownSkill } from '../state/build-shown-skill.ts';
-import type { GateDecision, ListedGateQuery, ListedSkill } from '../types.ts';
+import type { AnySkill, GateDecision, ListedGateQuery } from '../types.ts';
 import { renderSkillShownText } from './render-skill-shown-text.ts';
 
 export interface SkillsGateOptions {
-  // every skill of both layers, retired ones too, from the committed state
-  readonly list: () => readonly ListedSkill[];
+  // every skill of every layer, retired ones too, from the committed state
+  readonly list: () => readonly AnySkill[];
 
   // fences a skill's text as text from outside nixie, as the tool surface fences a result
   readonly renderOutsideText: (text: string) => string;
@@ -23,14 +23,14 @@ export function skillsGate(
 function pickGateDecision(options: SkillsGateOptions, query: ListedGateQuery): GateDecision {
   const skills = options.list();
 
-  const shownIDs = new Set(
-    query.seenItems.map((shownItem) => shownItem.slice(0, shownItem.lastIndexOf('@'))),
-  );
+  const shownParts = new Set(query.seenItems.map(pickSkillPart));
 
   // Yours and the assistant's version of one name are two skills with an ID each, so what the model
   // holds counts by the name.
   const heldNames = new Set(
-    skills.filter((skill) => shownIDs.has(`skills:${skill.item.id}`)).map((skill) => skill.name),
+    skills
+      .filter((skill) => shownParts.has(pickSkillPart(buildShownSkill(skill))))
+      .map((skill) => skill.name),
   );
 
   const covering = pickInForce(skills).filter(
@@ -49,7 +49,12 @@ function pickGateDecision(options: SkillsGateOptions, query: ListedGateQuery): G
   return {
     kind: 'stop',
     text: shown.text,
-    sources: shown.shown.map((skill) => skill.item),
+    sources: shown.shown.flatMap((skill) => skill.item ?? []),
     shownItems: shown.shown.map((skill) => buildShownSkill(skill)),
   };
+}
+
+// A shown item without its version.
+function pickSkillPart(shownItem: string): string {
+  return shownItem.slice(0, shownItem.lastIndexOf('@'));
 }

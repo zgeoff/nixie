@@ -8,7 +8,7 @@ import { readInputSchema, readOutputSchema } from '../schema/constants.ts';
 import type { ReadInput, ReadOutput } from '../schema/constants.ts';
 import type { SkillVersions, SkillsScope } from '../state/create-skill-versions.ts';
 import { readWholeSkill } from '../state/read-whole-skill.ts';
-import type { ListedSkill, SkillsParts } from '../types.ts';
+import type { AnySkill, SkillsParts } from '../types.ts';
 import { READ_IMPACT } from './constants.ts';
 
 export function buildReadSkill(kit: SkillsKit, parts: SkillsParts) {
@@ -30,7 +30,7 @@ export function buildReadSkill(kit: SkillsKit, parts: SkillsParts) {
     apply: async (tx, input) => {
       const asker = await parts.readAsker(tx);
 
-      const listed = pickAskedSkills(parts.held.list(), asker);
+      const listed = pickAskedSkills(parts.held.listAll(), asker);
 
       const output = await readSkill(tx, parts.versions, listed, input);
 
@@ -57,7 +57,7 @@ function isInsideFolder(path: string): boolean {
 async function readSkill(
   tx: ReadTx<SkillsScope>,
   versions: SkillVersions,
-  listed: readonly ListedSkill[],
+  listed: readonly AnySkill[],
   input: ReadInput,
 ): Promise<ReadOutput> {
   const found = listed.find((skill) => skill.name === input.name);

@@ -31,12 +31,12 @@ import type {
   SkillsOptions,
 } from './types.ts';
 
-// The skills of both layers: the user's, and the assistant's own, which stand in for the user's of the
-// same name. A name means the skill in force, for everyone. Policy decides whether a change of the
+// The skills of every layer: the user's, and the assistant's own, which stand in for the user's of the
+// same name, and the ones that features bring. A name means the skill in force, for everyone. Policy decides whether a change of the
 // assistant's waits for the user. The gate and the catalog read the committed state.
 export function skills(options: SkillsOptions) {
   const versions = createSkillVersions();
-  const held = createHeldSkills(options.isOwner);
+  const held = createHeldSkills(options.isOwner, options.included);
   const kit = defineSkillsKit(versions);
   const readAsker = makeAskerRead(options);
   const parts = { versions, held, isOwner: options.isOwner, readAsker };
@@ -70,11 +70,11 @@ export function skills(options: SkillsOptions) {
     inMemory: [held.projection],
   });
 
-  const listInForce = () => pickInForce(held.list());
+  const listInForce = () => pickInForce(held.listAll());
   const pickCatalog = skillsContext({ list: listInForce });
 
   const pickDecision = skillsGate({
-    list: held.list,
+    list: held.listAll,
     renderOutsideText: options.renderOutsideText,
   });
 
@@ -124,7 +124,7 @@ export function skills(options: SkillsOptions) {
       async (tx, action: AskingTx['action'], names: readonly string[]): Promise<NamedSkills> => {
         const asker = await readAsker({ wired: tx.wired, action });
 
-        return pickNamedSkills(held.list(), asker, names);
+        return pickNamedSkills(held.listAll(), asker, names);
       },
     ),
 
@@ -133,7 +133,7 @@ export function skills(options: SkillsOptions) {
       async (tx, action: AskingTx['action'], name: string): Promise<SkillFolderRead | null> => {
         const asker = await readAsker({ wired: tx.wired, action });
 
-        const listed = pickAskedSkills(held.list(), asker).find((skill) => skill.name === name);
+        const listed = pickAskedSkills(held.listAll(), asker).find((skill) => skill.name === name);
 
         if (listed === undefined) {
           return null;
