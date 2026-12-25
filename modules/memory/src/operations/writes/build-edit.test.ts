@@ -582,7 +582,95 @@ test('it stops calling a fact the words of the user once an edit adds a source t
   const joined = await ctx.owner.act('memory.recall', { itemIDs: [written.itemID] });
 
   expect([...readRecalled(kept).items, ...readRecalled(joined).items]).toMatchObject([
-    { writtenBy: 'owner', provenance: 'owner' },
-    { writtenBy: 'owner', provenance: 'untrusted' },
+    { writtenBy: 'owner', provenance: 'owner', wordsVersion: 1 },
+    { writtenBy: 'owner', provenance: 'untrusted', wordsVersion: 3 },
+  ]);
+});
+
+test('it makes a fact from elsewhere the words of the user once they correct it with all its labels', async () => {
+  const ctx = await setupTest();
+
+  const labels = { gist: 'rain', topic: 'Weather', triggers: [] };
+
+  const written = await readDoneValue(
+    ctx.assistant.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
+  );
+
+  const readItem = async () => {
+    const recalled = await ctx.owner.act('memory.recall', { itemIDs: [written.itemID] });
+
+    return readRecalled(recalled).items[0];
+  };
+
+  await readDoneValue(
+    ctx.owner.act('memory.edit', { itemID: written.itemID, version: 1, text: 'Likes snow' }),
+  );
+
+  const alone = await readItem();
+
+  await readDoneValue(
+    ctx.owner.act('memory.edit', {
+      itemID: written.itemID,
+      version: 2,
+      text: 'Likes hail',
+      ...labels,
+    }),
+  );
+
+  const whole = await readItem();
+
+  expect([alone, whole]).toMatchObject([
+    { text: 'Likes snow', provenance: 'untrusted', labelsProvenance: 'untrusted' },
+    { text: 'Likes hail', provenance: 'owner', labelsProvenance: 'owner' },
+  ]);
+});
+
+test('it keeps a fact the words of the user when the assistant files it, and lists it under other sources', async () => {
+  const ctx = await setupTest();
+
+  const written = await readDoneValue(
+    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
+  );
+
+  await readDoneValue(
+    ctx.assistant.act('memory.edit', { itemID: written.itemID, version: 1, topic: 'Weather' }),
+  );
+
+  const recalled = await ctx.owner.act('memory.recall', { itemIDs: [written.itemID] });
+  const listed = await ctx.owner.act('memory.recall', { topic: 'Weather' });
+
+  expect({
+    item: readRecalled(recalled).items[0],
+    listed: readDone(listed),
+  }).toMatchObject({
+    item: { provenance: 'owner', labelsProvenance: 'untrusted' },
+    listed: { lines: [{ itemID: written.itemID, provenance: 'untrusted' }] },
+  });
+});
+
+test('it takes the words of the user away from a fact that a fact from elsewhere joins', async () => {
+  const ctx = await setupTest();
+
+  const kept = await readDoneValue(
+    ctx.owner.act('memory.remember', { ...ctx.labels, text: 'Likes rain', subject: 'owner' }),
+  );
+
+  const joined = await readDoneValue(
+    ctx.assistant.act('memory.remember', { ...ctx.labels, text: 'Likes fog', subject: 'owner' }),
+  );
+
+  await readDoneValue(
+    ctx.owner.act('memory.edit', {
+      itemID: kept.itemID,
+      version: 1,
+      text: 'Likes rain and fog',
+      mergedItemIDs: [joined.itemID],
+    }),
+  );
+
+  const recalled = await ctx.owner.act('memory.recall', { itemIDs: [kept.itemID] });
+
+  expect(readRecalled(recalled).items).toMatchObject([
+    { text: 'Likes rain and fog', provenance: 'untrusted' },
   ]);
 });

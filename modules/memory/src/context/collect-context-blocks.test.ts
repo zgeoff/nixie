@@ -17,6 +17,7 @@ function setupTest() {
     state: 'active',
     subject: 'owner',
     provenance: 'owner',
+    labelsProvenance: 'owner',
     text: 'Name is Robin',
     gist: '',
     topic: '',

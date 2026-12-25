@@ -49,6 +49,7 @@ test('it recalls an item by the words of a query, with its sources, labels and s
         state: 'active',
         subject: 'owner',
         provenance: 'owner',
+        labelsProvenance: 'owner',
         text: 'The Elm Street library closes at six on Sundays',
         gist: 'library hours',
         topic: 'town/library',

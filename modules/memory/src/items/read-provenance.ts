@@ -1,14 +1,21 @@
-import type { ApplyTx, NoIntent } from '@heynixie/kernel';
+import type { ActionOrigin, WiredRead } from '@heynixie/kernel';
 import { MESSAGE_SOURCE_TYPE } from '../constants.ts';
 import type { MemoryParts } from '../operations/types.ts';
-import type { MemoryScope, Provenance, VersionWriter } from '../types.ts';
+import type { Provenance, VersionWriter } from '../types.ts';
 import type { StoredBody } from './build-memory-items.ts';
 
-// The owner's words: they wrote the version, or every source is a message of theirs, which they can
-// check by opening it.
+interface AskingTx {
+  readonly wired: WiredRead;
+  readonly action: Pick<ActionOrigin, 'cause'>;
+}
+
+type ProvenancePorts = Pick<MemoryParts, 'probeOwnMessage' | 'probeOutsideText'>;
+
+// The owner's words: they wrote them, or every source is a message of theirs and the turn that saved
+// them read nothing from outside.
 export async function readProvenance(
-  tx: ApplyTx<MemoryScope, NoIntent>,
-  parts: MemoryParts,
+  tx: AskingTx,
+  parts: ProvenancePorts,
   writer: VersionWriter,
   sources: StoredBody['sources'],
 ): Promise<Provenance> {
@@ -16,6 +23,19 @@ export async function readProvenance(
     return 'owner';
   }
 
+  const bySources = await readSourcesProvenance(tx, parts, sources);
+
+  return bySources === 'owner' && (await parts.probeOutsideText?.(tx.wired, tx.action)) === true
+    ? 'untrusted'
+    : bySources;
+}
+
+// The answer of the sources alone, which the owner can check by opening them.
+export async function readSourcesProvenance(
+  tx: AskingTx,
+  parts: ProvenancePorts,
+  sources: StoredBody['sources'],
+): Promise<Provenance> {
   for (const source of sources) {
     const isOwn =
       source.type === MESSAGE_SOURCE_TYPE

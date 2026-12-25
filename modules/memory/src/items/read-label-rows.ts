@@ -9,6 +9,8 @@ export interface LabelRow {
   readonly version: number;
   readonly wordsVersion: number;
   readonly subject: MemorySubject;
+
+  // The owner's own only when both the fact and its labels are, because a reader sees the labels alone.
   readonly provenance: Provenance;
 
   // An item whose end time passed reads as retired before the lapse worker gets to it.
@@ -47,6 +49,7 @@ export async function readLabelRows(
       'item.created_at_ms',
       'facts.subject',
       'facts.provenance',
+      'facts.labels_provenance',
       'facts.until_ms',
       'facts.words_version',
       'created.seq',
@@ -74,7 +77,7 @@ export async function readLabelRows(
         version: row.version,
         wordsVersion: row.words_version,
         subject: row.subject,
-        provenance: row.provenance,
+        provenance: row.provenance === 'owner' ? row.labels_provenance : 'untrusted',
         state: row.is_retired === 1 || hasEnded ? 'retired' : 'active',
         isPinned: row.flag !== null,
         gist: held.gist,

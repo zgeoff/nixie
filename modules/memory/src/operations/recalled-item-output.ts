@@ -1,6 +1,5 @@
 import { field } from '@heynixie/kernel';
 import { z } from 'zod';
-import { OUTSIDE_LABELS, OWN_LABELS } from './constants.ts';
 
 export const shownSourceOutput = z.object({
   source: field.subject(),
@@ -13,22 +12,34 @@ export const shownSourceOutput = z.object({
 // The words of a source of an item from elsewhere, which may be a message that the user pasted.
 const outsideSource = shownSourceOutput.extend({ words: field.outsideText().nullable() });
 const writtenBy = z.enum(['owner', 'assistant']);
+const provenance = z.enum(['owner', 'untrusted']);
 
-// The words of an item from other sources reach the assistant marked as text from outside nixie.
-const ownVersionWords = {
+// The words of an item from other sources reach the assistant marked as text from outside nixie. So do
+// the labels alone of one whose labels the assistant wrote from such words.
+const ownVersionText = {
   provenance: z.literal('owner'),
   text: z.string().nullable(),
-  gist: z.string().nullable(),
-  topic: z.string().nullable(),
   quote: z.string().optional(),
   sources: z.array(shownSourceOutput),
+};
+
+const ownVersionLabels = {
+  labelsProvenance: z.literal('owner'),
+  gist: z.string().nullable(),
+  topic: z.string().nullable(),
+};
+
+const outsideVersionLabels = {
+  labelsProvenance: z.literal('untrusted'),
+  gist: field.outsideText().nullable(),
+  topic: field.outsideText().nullable(),
 };
 
 const outsideVersionWords = {
   provenance: z.literal('untrusted'),
   text: field.outsideText().nullable(),
-  gist: field.outsideText().nullable(),
-  topic: field.outsideText().nullable(),
+  ...outsideVersionLabels,
+  labelsProvenance: provenance,
   quote: field.outsideText().optional(),
   sources: z.array(outsideSource),
 };
@@ -52,7 +63,8 @@ const itemSearch = z.object({ score: z.number().optional(), similarity: z.number
 
 const historyOutput = z.array(
   z.union([
-    keptVersion.extend(ownVersionWords),
+    keptVersion.extend({ ...ownVersionText, ...ownVersionLabels }),
+    keptVersion.extend({ ...ownVersionText, ...outsideVersionLabels }),
     keptVersion.extend(outsideVersionWords),
     removedVersion,
   ]),
@@ -86,26 +98,38 @@ const recalledItem = z.object({
   historyLeftOut: z.int().optional(),
 });
 
-const ownTriggers = z.array(z.string());
-const outsideTriggers = z.array(field.outsideText());
-const ownSources = z.array(shownSourceOutput);
-const outsideSources = z.array(outsideSource);
+const ownText = {
+  provenance: z.literal('owner'),
+  text: z.string(),
+  sources: z.array(shownSourceOutput),
 
-export const recalledItemOutput = z.discriminatedUnion('provenance', [
-  recalledItem.extend({
-    ...OWN_LABELS,
-    text: z.string(),
-    triggers: ownTriggers,
-    sources: ownSources,
+  // what was said when an older item came up
+  quote: z.string().optional(),
+};
 
-    // what was said when an older item came up
-    quote: z.string().optional(),
-  }),
+const ownLabels = {
+  labelsProvenance: z.literal('owner'),
+  gist: z.string(),
+  topic: z.string(),
+  triggers: z.array(z.string()),
+};
+
+const outsideLabels = {
+  labelsProvenance: z.literal('untrusted'),
+  gist: field.outsideText(),
+  topic: field.outsideText(),
+  triggers: z.array(field.outsideText()),
+};
+
+export const recalledItemOutput = z.union([
+  recalledItem.extend({ ...ownText, ...ownLabels }),
+  recalledItem.extend({ ...ownText, ...outsideLabels }),
   recalledItem.extend({
-    ...OUTSIDE_LABELS,
+    provenance: z.literal('untrusted'),
     text: field.outsideText(),
-    triggers: outsideTriggers,
-    sources: outsideSources,
+    ...outsideLabels,
+    labelsProvenance: provenance,
+    sources: z.array(outsideSource),
     quote: field.outsideText().optional(),
   }),
 ]);

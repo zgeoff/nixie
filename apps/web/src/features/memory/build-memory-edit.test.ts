@@ -11,8 +11,22 @@ test.each([
     {
       itemID: 'item-1',
       version: 2,
+      gist: 'fern watering',
       topic: 'Balcony',
+      triggers: [],
       until: new Date('2027-05-08T09:30').getTime(),
+    },
+  ],
+  [
+    'new words, with every label',
+    { text: 'Waters the ferns on Fridays', triggers: ' ferns \n\nwatering' },
+    {
+      itemID: 'item-1',
+      version: 2,
+      text: 'Waters the ferns on Fridays',
+      gist: 'fern watering',
+      topic: 'home/garden',
+      triggers: ['ferns', 'watering'],
     },
   ],
 ])('it builds an edit from %s', (_case, typed, expected) => {

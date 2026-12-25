@@ -268,6 +268,7 @@ test('it marks the words of a recalled fact as text from outside for each versio
     text: 'Ola has both keys',
     gist: 'both keys',
     topic: 'Keys',
+    triggers: [],
   });
 
   ctx.reply(
