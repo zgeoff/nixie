@@ -21,3 +21,14 @@ test('it refuses a path that the story gives no answer for', async () => {
     "the story's network has no answer for https://accounts.orchard.test/other",
   );
 });
+
+test.each([
+  ['marrows', 200],
+  ['leeks', 401],
+])('it answers a search for %s with the status %i', async (query, status) => {
+  const sent = new TextEncoder().encode(JSON.stringify({ query })).buffer;
+
+  const answer = await answerStoryRequest('https://kagi.com/api/v1/search', sent);
+
+  expect(answer.status).toBe(status);
+});

@@ -109,6 +109,11 @@ test("it offers the conversation's model and a task's model their tools by name,
       'notebook_versions',
       'notebook_walk',
       'notebook_write',
+      'places_block',
+      'places_list',
+      'places_propose',
+      'places_propose_contact',
+      'places_remove',
       'proposals_list',
       'proposals_withdraw',
       'reminders_cancel',
@@ -161,6 +166,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'triggers_set',
       'triggers_skip',
       'triggers_stop',
+      'web_fetch',
       'turn_end_silently',
     ],
     task: [
@@ -189,6 +195,11 @@ test("it offers the conversation's model and a task's model their tools by name,
       'notebook_versions',
       'notebook_walk',
       'notebook_write',
+      'places_block',
+      'places_list',
+      'places_propose',
+      'places_propose_contact',
+      'places_remove',
       'proposals_withdraw',
       'reminders_cancel',
       'reminders_edit',
@@ -225,6 +236,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'triggers_list',
       'triggers_set',
       'triggers_stop',
+      'web_fetch',
       'turn_end_silently',
     ],
   });
@@ -290,6 +302,11 @@ test("it offers the conversation's model and a task's model their tools by name,
       'notebook_versions',
       'notebook_walk',
       'notebook_write',
+      'places_block',
+      'places_list',
+      'places_propose',
+      'places_propose_contact',
+      'places_remove',
       'proposals_list',
       'proposals_withdraw',
       'reminders_cancel',
@@ -342,6 +359,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'triggers_set',
       'triggers_skip',
       'triggers_stop',
+      'web_fetch',
       'turn_end_silently',
     ],
     task: [
@@ -369,6 +387,11 @@ test("it offers the conversation's model and a task's model their tools by name,
       'notebook_versions',
       'notebook_walk',
       'notebook_write',
+      'places_block',
+      'places_list',
+      'places_propose',
+      'places_propose_contact',
+      'places_remove',
       'proposals_withdraw',
       'reminders_cancel',
       'reminders_edit',
@@ -405,6 +428,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'triggers_list',
       'triggers_set',
       'triggers_stop',
+      'web_fetch',
       'turn_end_silently',
     ],
   });
@@ -477,6 +501,13 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'triggers_list',
     'triggers_stop',
     'actions_list',
+    'places_list',
+    'places_block',
+    'places_remove',
+    'places_propose',
+    'places_propose_contact',
+    'web_fetch',
+    'web_search',
     'files_look',
   ]);
 });
@@ -609,7 +640,14 @@ test('it gives the conversation and a task their operations in order, the code o
       'rules.change',
       'rules.list-standing',
       'rules.propose-mandate',
+      'places.list',
+      'places.block',
+      'places.remove',
+      'places.propose',
+      'places.propose-contact',
       'agent.read-results',
+      'web.fetch',
+      'web.search',
       'instructions.list',
       'instructions.read',
       'instructions.edit',
@@ -685,7 +723,14 @@ test('it gives the conversation and a task their operations in order, the code o
       'threads.stop-wait',
       'kernel.withdraw',
       'kernel.activity',
+      'places.list',
+      'places.block',
+      'places.remove',
+      'places.propose',
+      'places.propose-contact',
       'agent.read-results',
+      'web.fetch',
+      'web.search',
       'files.look',
     ],
   });
@@ -706,7 +751,7 @@ test('it keeps code runs from the conversation and a task with no code runner, a
   });
 });
 
-test('it keeps from you only a change of the notebook, what a task, the host command and sign-in do, starting a script, taking back a question, reading back what tools returned, the rules that nixie suggests or asks for as a task starts, the triggers a wait names, and the look at a picture, which only a model needs', () => {
+test('it keeps from you only a change of the notebook, what a task, the host command and sign-in do, starting a script, taking back a question, proposing a place, reading back what tools returned, a fetch and a search of the web, the rules that nixie suggests or asks for as a task starts, the triggers a wait names, and the look at a picture, which only a model needs', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -731,10 +776,14 @@ test('it keeps from you only a change of the notebook, what a task, the host com
     'tasks.send',
     'tasks.end',
     'kernel.withdraw',
+    'places.propose',
+    'places.propose-contact',
     'rules.suggest',
     'rules.grant',
     'agent.read-results',
     'devices.rename',
+    'web.fetch',
+    'web.search',
     'files.look',
     'devices.issue-operator-code',
     'devices.sign-out-all',
@@ -755,6 +804,23 @@ test('it lets the conversation and a task create and stop a task, and the conver
     conversation: ['tasks.create', 'tasks.stop', 'tasks.change'],
     tasks: ['tasks.create', 'tasks.stop'],
   });
+});
+
+test('it keeps lifting a block, marking a place known and naming one from the assistant', () => {
+  const ctx = setupTest();
+  const capabilities = ctx.build(true);
+
+  const assistant = new Set([
+    ...capabilities.forKind('conversation'),
+    ...capabilities.forKind('tasks'),
+  ]);
+
+  expect({
+    assistant: ['places.lift-block', 'places.mark', 'places.rename'].filter((name) =>
+      assistant.has(name),
+    ),
+    host: capabilities.forKind('host').filter((name) => name.startsWith('places.')),
+  }).toStrictEqual({ assistant: [], host: ['places.list', 'places.remove', 'places.mark'] });
 });
 
 test('it keeps forgetting, the notices and their undo from the assistant, and gives each read of the turn context only to it', () => {

@@ -15,6 +15,9 @@ export interface TestStaging extends BackupStaging {
   readonly answerFetch: (fetched: Fetched) => void;
   readonly setIsJobRunning: (isRunning: boolean) => void;
   readonly setFailure: (failure: Error | null) => void;
+
+  // Runs once, as nixie next raises the floor.
+  readonly setFloorHook: (hook: () => Promise<void>) => void;
 }
 
 // The folder that nixie shares with the backup job, in memory. It outlives each host of a test, as
@@ -28,7 +31,15 @@ export function createTestStaging(): TestStaging {
     fetched: Fetched | null;
     isJobRunning: boolean;
     failure: Error | null;
-  } = { floor: 0, askedAtMs: null, fetched: null, isJobRunning: false, failure: null };
+    floorHook: () => Promise<void>;
+  } = {
+    floor: 0,
+    askedAtMs: null,
+    fetched: null,
+    isJobRunning: false,
+    failure: null,
+    floorHook: () => Promise.resolve(),
+  };
 
   return {
     sets,
@@ -52,6 +63,9 @@ export function createTestStaging(): TestStaging {
     },
     setFailure: (failure) => {
       held.failure = failure;
+    },
+    setFloorHook: (hook) => {
+      held.floorHook = hook;
     },
     listSets: () =>
       held.failure === null
@@ -80,10 +94,13 @@ export function createTestStaging(): TestStaging {
       return Promise.resolve('removed');
     },
     readFloor: () => Promise.resolve(held.floor),
-    writeFloor: (set) => {
-      held.floor = set;
+    writeFloor: async (set) => {
+      const hook = held.floorHook;
 
-      return Promise.resolve();
+      held.floor = set;
+      held.floorHook = () => Promise.resolve();
+
+      await hook();
     },
     askForFetch: (atMs) => {
       held.askedAtMs = atMs;

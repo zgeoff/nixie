@@ -139,6 +139,12 @@ export async function startBackupsHost(options: BackupsHostOptions = {}) {
         seenDescriptionVersion: question.description.version,
       });
     },
+
+    // What the host does before it passes on an ask for a backup.
+    recordReceipts: () =>
+      running.backups.recordReceipts(running.host.host, (event, fields) => {
+        logged.push([event, fields]);
+      }),
     pause: () => running.host.capability().act('kernel.pause', {}),
     resume: () => running.host.capability().act('kernel.resume', {}),
     round: () => running.host.runWorker('backups.stage'),

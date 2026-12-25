@@ -91,8 +91,8 @@ The line is off until you pick the small model on [the models page](./models.md)
 - **The line knows only the name of a tool that still runs.** v1's line also reads what the call was
   given, so it can say more about a long one. nixie learns whether a call is private only when it
   ends.
-- **No spending stop silences the line,** because nixie has
-  [no overall stop](../../decisions/0012-spending-stop.md).
+- **No spending stop silences the line,** because nixie
+  [stops nothing because of a price](../../decisions/0012-spending-stop.md).
 
 Everything else stays as in v1. These behaviours are easy to miss:
 

@@ -44,6 +44,9 @@ separate program, `nixie-backup`, encrypts the copies with [restic](https://rest
 them to storage. It keeps the store's keys in a repository apart from the data, and only the newest
 keys, so no backup in storage opens what you forgot.
 
+The [Compose](../guides/compose.md) and [Kubernetes](../guides/kubernetes.md) installs run both for
+you, so do only steps 2 and 4 here, and give the job its settings as those guides say.
+
 1. Build the job in a checkout of this repository, on a machine with Bun and restic. Where this
    runbook says `nixie-backup`, run `bun <checkout>/apps/backup-job/dist/main.js`.
 
@@ -134,8 +137,8 @@ days.
    The list holds every snapshot, also one that the job never finished and one that the newest keys
    don't open. The fetch refuses both, so choose another when it does.
 
-3. Fetch the newest backup into a folder that doesn't exist yet, outside `NIXIE_BACKUP_DIR` and
-   `NIXIE_FILES_DIR`:
+3. Fetch the newest backup into an empty folder, or one that doesn't exist yet, outside
+   `NIXIE_BACKUP_DIR` and `NIXIE_FILES_DIR`:
 
    ```bash
    nixie-backup fetch --to <backup_folder>
@@ -150,8 +153,9 @@ days.
 5. Delete `<backup_folder>` once nixie runs on the restored store. It holds the keys beside the
    data.
 
-When a fetch is cut short, it leaves `<backup_folder>.partial`, and the next one refuses with
-`unfinished`. Delete that folder, then fetch again.
+When a fetch is cut short, the next one into the same folder refuses with `unfinished`. Delete
+`<backup_folder>.partial`, or what the fetch left in a `<backup_folder>` that you made for it. Then
+fetch again.
 
 ## Restore
 
@@ -190,7 +194,8 @@ Before you confirm, copy out any set in the warning that you want to keep.
    again. To go to one of those, [go forward to it](#go-forward-to-a-later-backup) before you
    resume.
 7. To run the held work again, press **Resume nixie** in the banner the web client shows on every
-   page.
+   page, or run `nixie resume` on the host. To read what the restore cut first, run
+   `nixie recovery`.
 
 With a store at the data path, the restore keeps that store's newer keys, so what you forgot since
 the backup stays forgotten. Without one, it uses the keys in the backup, and anything you forgot
@@ -209,7 +214,7 @@ these steps:
 3. Delete the files that you moved aside once nixie runs on the backup you wanted. They hold the
    keys beside the data.
 
-## Go back after a failed upgrade
+## Go back after an upgrade
 
 When `nixie start` refuses a store because of the release you changed to, read how to go back in the
 `wayBack` of its `nixie.start_refused` log line.
@@ -224,6 +229,20 @@ When `nixie start` refuses a store because of the release you changed to, read h
 
   2. Start the release you had. Unless you had paused nixie, it runs its work again at once, and a
      send that waited goes out once.
+
+When the new release started, and turned out bad later, the copy from before the upgrade is still
+there. Going back to it loses everything nixie wrote since the upgrade:
+
+1. Stop nixie. With the new release, restore the copy, whose folder ends in the highest number:
+
+   ```bash
+   nixie restore --from <data_path>.schema-<n> --yes
+   ```
+
+   Expect: `restored <data_path> from <data_path>.schema-<n>`.
+
+2. Start the release you had, sign in again, then check the time and resume nixie, as steps 6 and 7
+   of [Restore](#restore) say.
 
 When the restore says that nixie starts held, nixie ran or was restored after it took the copy, or
 had not started since an earlier restore. Start the release you had, then check the time and resume

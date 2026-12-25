@@ -658,6 +658,22 @@ test('it asks you once by itself for the rules that a task needs', async () => {
   });
 });
 
+test('it says that a task may still ask before it proposes places', async () => {
+  const ctx = await setupTest();
+
+  const created = await ctx.createTask({
+    name: 'Tidy the garden notes',
+    brief: 'Forget old notes, and propose the garden shops that the others name.',
+    ongoing: true,
+    actions: ['notebook_forget', 'places_propose'],
+  });
+
+  expect(created.rules).toMatchObject({
+    changes: [expect.not.stringContaining('places.propose')],
+    mayStillAsk: ['places.propose'],
+  });
+});
+
 test('it lets the assistant create a task, write a skill and retire a note in a new nixie without asking', async () => {
   const ctx = await setupTest();
   const note = await ctx.writeNote('Garlic');

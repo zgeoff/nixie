@@ -80,6 +80,9 @@ export const TASK_SETTING_TOOLS = {
 // nobody can.
 export const HOST_CODE_OPERATIONS = ['devices.issue-operator-code'] as const;
 
+// What a host command does to the places you know, as a rule's effects.
+export const HOST_PLACE_OPERATIONS = ['places.mark', 'places.remove'] as const;
+
 // What the host's commands do with rules, cards and mandates, which a starter rule allows.
 export const HOST_APPROVAL_ACTIONS = [
   'rules.list',
@@ -89,10 +92,21 @@ export const HOST_APPROVAL_ACTIONS = [
   'kernel.answer',
 ] as const satisfies readonly (keyof NixieOperations)[];
 
+// What the host's commands do to a task that can't be undone, which a starter rule allows.
+export const HOST_TASK_ACTIONS = [
+  'tasks.stop',
+] as const satisfies readonly (keyof NixieOperations)[];
+
 // Every operation that a host command runs by name, for when no browser can sign in. The host socket
 // runs no other by name.
 export const HOST_ACTIONS = [
   ...HOST_APPROVAL_ACTIONS,
+  ...HOST_TASK_ACTIONS,
+  'kernel.pause',
+  'kernel.resume',
+  'threads.read-restored',
+  'places.list',
+  ...HOST_PLACE_OPERATIONS,
   'spending.read',
   'spending.list-charges',
   'devices.list',
@@ -175,8 +189,13 @@ export const LONG_QUESTIONS = {
 export const LONG_QUESTION_OPERATIONS = Object.values(LONG_QUESTIONS).flat();
 
 // What asks whatever a rule says, beside what widens access: letting a task write facts about the
-// assistant itself.
-export const ALWAYS_ASK: readonly Effect[] = ['tasks.give-own-note'];
+// assistant itself. Those of places widen access, so they ask anyway. Here a task's card can name each
+// among what may still ask.
+export const ALWAYS_ASK: readonly Effect[] = [
+  'tasks.give-own-note',
+  'places.propose',
+  'places.propose-contact',
+];
 
 // The transport that your own client's capability takes, and that every passkey tap names.
 export const WEB_TRANSPORT = 'http';
@@ -192,6 +211,9 @@ export const TAP_LEVELS = {
   'vault.add-lock-copy': 'every-time',
   'vault.replace-recovery-copy': 'every-time',
   'secrets.reveal': 'every-time',
+
+  // You can take a mark back at once.
+  'places.mark': 'none',
 } as const satisfies Partial<Record<keyof NixieOperations, Tap>>;
 
 // How long nixie keeps what each action returned before it erases it.

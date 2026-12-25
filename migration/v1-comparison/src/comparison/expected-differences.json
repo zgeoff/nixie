@@ -56,10 +56,10 @@
       ]
     },
     {
-      "what": "v1 offers the web fetch tool",
+      "what": "v1 and v2 describe the web fetch tool differently. v2's takes a link's ID or a page's ID beside a URL, and gives a long page in parts",
       "why": {
-        "kind": "feature",
-        "feature": "the web"
+        "kind": "choice",
+        "choice": "The design of web search and fetch words the tool"
       },
       "parts": [
         {
@@ -67,6 +67,13 @@
           "thread": "conversation",
           "part": "the tool web_fetch",
           "digest": "29af7fe87133",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool web_fetch",
+          "digest": "1a17f8bcd078",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -96,7 +103,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool code_run",
-          "digest": "eb60db2e59c5",
+          "digest": "db01b38965a5",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -211,7 +218,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool backups_read",
-          "digest": "9f5c6c8b3688",
+          "digest": "b4410364b486",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -835,10 +842,10 @@
       ]
     },
     {
-      "what": "v1 offers the contact tool",
+      "what": "v2 blocks a place and takes one off with a tool each, where v1 has one tool for both, and gives the tools for places to a task too",
       "why": {
-        "kind": "feature",
-        "feature": "contacts"
+        "kind": "decision",
+        "decision": "A block is an entry in the list, so blocking a place and taking one off are two operations"
       },
       "parts": [
         {
@@ -847,16 +854,7 @@
           "part": "the tool contact_mark_known",
           "digest": "c671bec425cf",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        }
-      ]
-    },
-    {
-      "what": "v1 offers the place tools",
-      "why": {
-        "kind": "feature",
-        "feature": "places"
-      },
-      "parts": [
+        },
         {
           "side": "v1",
           "thread": "conversation",
@@ -877,6 +875,76 @@
           "part": "the tool place_list",
           "digest": "9cdfd3bb0388",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool places_block",
+          "digest": "37544ec5db11",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool places_list",
+          "digest": "b13bacde8235",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool places_propose",
+          "digest": "2c544d3f8679",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool places_propose_contact",
+          "digest": "f45b4492af88",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool places_remove",
+          "digest": "f9ce36af6992",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool places_block",
+          "digest": "37544ec5db11",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool places_list",
+          "digest": "b13bacde8235",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool places_propose",
+          "digest": "2c544d3f8679",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool places_propose_contact",
+          "digest": "f45b4492af88",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool places_remove",
+          "digest": "f9ce36af6992",
+          "steps": [6]
         }
       ]
     },
@@ -1356,8 +1424,15 @@
         {
           "side": "v2",
           "thread": "task",
+          "part": "the tool web_fetch",
+          "digest": "1a17f8bcd078",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
           "part": "the tool code_run",
-          "digest": "eb60db2e59c5",
+          "digest": "db01b38965a5",
           "steps": [6]
         },
         {
@@ -1787,7 +1862,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "53d1a4e14d40",
+          "digest": "c10297d2246b",
           "steps": [6]
         },
         {

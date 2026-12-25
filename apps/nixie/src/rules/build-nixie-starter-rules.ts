@@ -2,6 +2,8 @@ import type { RuleBody } from '@heynixie/rules';
 import {
   HOST_APPROVAL_ACTIONS,
   HOST_CODE_OPERATIONS,
+  HOST_PLACE_OPERATIONS,
+  HOST_TASK_ACTIONS,
   SCREEN_CHANGES,
   SIGN_IN_OPERATIONS,
   WALL_SCREEN_OPERATIONS,
@@ -31,6 +33,25 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       effects: ['reminders.cancel', 'reminders.skip', 'reminders.snooze'],
       impact: { destinations: 'none' },
       note: "Cancelling, skipping or snoozing a reminder never asks, though it can't be undone.",
+    },
+    {
+      name: 'deny-blocked',
+      ruling: 'deny',
+      impact: {
+        destinations: [
+          { kind: 'host', in: ['@blocked'] },
+          { kind: 'address', in: ['@blocked'] },
+          { kind: 'phone-number', in: ['@blocked'] },
+        ],
+      },
+      note: 'nixie never reaches a place you blocked. Without this rule, a block does nothing.',
+    },
+    {
+      name: 'allow-host-places',
+      ruling: 'allow',
+      actors: [actors.host.id],
+      effects: [...HOST_PLACE_OPERATIONS],
+      note: "Marking a place known, or unmarking it, never asks when you type it on nixie's own machine.",
     },
     {
       name: 'allow-sign-in',
@@ -66,6 +87,13 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       actors: [actors.host.id],
       effects: [...HOST_APPROVAL_ACTIONS],
       note: "Reading the rules, answering a card and ending a mandate never ask on nixie's own machine, because you typed the command.",
+    },
+    {
+      name: 'allow-host-tasks',
+      ruling: 'allow',
+      actors: [actors.host.id],
+      effects: [...HOST_TASK_ACTIONS],
+      note: "Stopping a task from a command on nixie's own machine never asks, because it may run when no browser can sign in.",
     },
     {
       name: 'allow-log-export',

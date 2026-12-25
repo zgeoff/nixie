@@ -6,9 +6,11 @@ import { buildCodeReplies } from './build-code-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
+import { buildPlaceReplies } from './build-place-replies.ts';
 import { buildPromptReplies } from './build-prompt-replies.ts';
 import { buildReminderReplies } from './build-reminder-replies.ts';
 import { buildSkillReplies } from './build-skill-replies.ts';
+import { buildWebReplies } from './build-web-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
 import { hasText } from './has-text.ts';
 import { isWorkingLineRequest } from './is-working-line-request.ts';
@@ -31,6 +33,7 @@ export function buildScriptedReplies(
       ? []
       : [{ toolUse: { name: 'rules_change', input: { kind: 'write', body: reply.ruleWrite } } }];
 
+  const places = buildPlaceReplies(reply);
   const notebook = buildNotebookReplies(reply, forConversation);
 
   const promptAppend =
@@ -52,12 +55,14 @@ export function buildScriptedReplies(
     ...buildReminderReplies(reply, clock),
     ...ruleCondition,
     ...ruleWrite,
+    ...places,
     ...notebook,
     ...calls,
     ...promptAppend,
     ...buildSkillReplies(reply),
     ...backup,
     ...codeRun,
+    ...buildWebReplies(reply),
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
     {
       text: reply.text,

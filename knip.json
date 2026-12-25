@@ -9,7 +9,8 @@
   // the package, and only the hooks run diet, so knip sees none of them
   "ignoreDependencies": ["@stylistic/eslint-plugin", "@zgeoff/agent-hooks", "@zgeoff/diet"],
   // GitHub's Ubuntu runner has it, and only the step that installs restic runs it
-  "ignoreBinaries": ["bunzip2"],
+  // The prod target of the verify CLI reads a cluster with the kubectl on the caller's PATH.
+  "ignoreBinaries": ["bunzip2", "kubectl"],
   // each names the types of the web client's own packages by path
   "ignoreIssues": {
     "tsconfig.web.json": ["unlisted"],

@@ -201,7 +201,7 @@ test('it runs the conversation, tasks and a named task model each on the model c
       { url: 'https://orchard.test/v1', authorization: 'Bearer orchard-key-1111' },
       { url: 'https://meadow.test/v1', authorization: 'Bearer meadow-key-2222' },
     ],
-    taskModels: [{ name: 'careful', about: 'For long research.', isPriced: true }],
+    taskModels: [{ name: 'careful', about: 'For long research.' }],
   });
 });
 
@@ -786,9 +786,7 @@ test('it reads the selectable models and the task run limits that the config set
 
   const taskModels = await ctx.listTaskModels();
 
-  expect(taskModels).toStrictEqual([
-    { name: 'careful', about: 'For long research.', isPriced: true },
-  ]);
+  expect(taskModels).toStrictEqual([{ name: 'careful', about: 'For long research.' }]);
 });
 
 test("it holds a request to the smaller of the window you set and the model's own, tasks and named task models on theirs", async () => {
