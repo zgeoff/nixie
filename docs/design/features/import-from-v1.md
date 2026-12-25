@@ -111,7 +111,7 @@ interface FeatureImporter {
   readonly historyReferences?: (
     source: V1Source,
   ) => Promise<ReadonlyMap<number, readonly Reference[]>>; // ties an old record to its copy
-  // what an old record keeps, for one whose words would outlive a forget
+  // what the history keeps of each old record whose words a later forget couldn't reach
   readonly historyPayloads?: (source: V1Source) => Promise<ReadonlyMap<number, JsonObject>>;
   readonly run: (source: V1Source, target: StagedStore) => Promise<ImportReport>; // old events
   readonly convert?: (source: V1Source, session: ConversionSession) => Promise<ConversionReport>;

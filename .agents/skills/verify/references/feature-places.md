@@ -70,17 +70,21 @@ bun verify action script-reply --contact-proposal '{"place":"ana@garden.example"
 bun verify action script-reply --block-place 'news.example' --text 'It is blocked.'
 ```
 
-`--remove-place` takes the ID of a known place. Read it with
-`bun verify db query "select place_id, kind, level from places_places"`.
+To have it take a known place off, queue a reply with `--remove-place` and the place's ID. Read the
+ID with `bun verify db query "select place_id, kind, level from places_places"`.
 
 Run the host commands on the test build with
 `bun verify exec -- env NIXIE_DATA_PATH=<db> NIXIE_ROOT_KEY_PATH=<root key> bun <cli> places list`.
 Read `<db>` and `<cli>` from `data.endpoints` of `bun verify status`. The root key is `root.key` in
-the folder of the store.
+the folder of the store. Run the other two the same way, with these words in place of `list`:
+
+- `mark-known ana@garden.example --name Ana` marks a place known.
+- `unmark <place_id>` takes a known place off. Read `<place_id>` from the output of `places list`.
 
 ## Gotchas
 
 - Add a passkey, as the [sign-in map](feature-sign-in.md) says, before you lift a block or approve a
   proposal.
 - A block of a site covers its subdomains, and a known site covers itself alone.
-- The tables hold no address. Read a place on the page, never with `db query`.
+- Read the address, number or host of a place on the page. `db query` gives only its ID, kind and
+  level, because the tables hold no address.
