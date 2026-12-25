@@ -78,7 +78,7 @@ const bar = css({
 const held = css({ minWidth: '0' });
 
 // The cards that came from the thread on the page, and those that pop up above every page, one at a time.
-// Every card stays in it, so what you typed in one stays while another is in front, and as you change
+// What you typed in a card stays while another is in front, and a card for every page stays as you change
 // pages. The one in front stays there while it waits, so a newer one never lands under your finger.
 export function QuestionPopup(props: QuestionPopupProps): ReactNode {
   const threads = use(PopupThreadsContext);
