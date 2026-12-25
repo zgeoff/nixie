@@ -112,6 +112,23 @@ test('it answers nobody when another person organizes the event by now', async (
   expect(ctx.calendar.emails).toStrictEqual([]);
 });
 
+test('it answers nobody about an event that is gone', async () => {
+  const ctx = await setupTest();
+  const eventID = await ctx.showEvent(ctx.invitation);
+
+  ctx.google.answers.set(
+    'https://www.googleapis.com/calendar/v3/calendars/primary/events/pears',
+    () => Response.json({ error: { errors: [{ reason: 'notFound' }] } }, { status: 404 }),
+  );
+
+  const refused = await ctx.respond(eventID);
+
+  expect(refused).toMatchObject({
+    kind: 'sent',
+    outcome: { kind: 'failed', reason: 'Google no longer has this event.' },
+  });
+});
+
 test('it answers an organizer whose address Google now writes in another form', async () => {
   const ctx = await setupTest();
   const eventID = await ctx.showEvent(ctx.invitation);

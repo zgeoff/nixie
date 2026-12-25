@@ -128,6 +128,29 @@ test.each([
   expect(ctx.getPears().status).toBe('confirmed');
 });
 
+test('it starts again from the read when the event changes between the read and the write', async () => {
+  const ctx = await setupTest();
+  const eventID = await ctx.showEvent();
+
+  const moved = { count: 0 };
+
+  ctx.google.hooks.onRequest = (request) => {
+    if (request.method === 'DELETE' && moved.count === 0) {
+      moved.count += 1;
+
+      ctx.calendar.change(ctx.address, 'pears', { location: 'The far row' });
+    }
+
+    return Promise.resolve();
+  };
+
+  const cancelled = await ctx.cancel(eventID);
+
+  expect(cancelled.kind).toBe('done');
+  expect(ctx.listWrites()).toHaveLength(2);
+  expect(ctx.getPears().status).toBe('cancelled');
+});
+
 test('it emails the guests once when the answer to the cancellation is lost', async () => {
   const ctx = await setupTest();
   const eventID = await ctx.showEvent({ attendees: [{ email: 'sam@example.org' }] });

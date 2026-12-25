@@ -32,7 +32,7 @@ export interface OutgoingDraft {
 }
 
 // Every part travels in base64, which holds no hyphen, so no part can end another.
-const BOUNDARY = 'nixie-mail-part';
+const BOUNDARY = '=_mail-part';
 
 // A line of a header may hold 998 characters, so a long value goes on over folded lines.
 const FOLD = '\r\n ';
@@ -111,7 +111,7 @@ function buildSubjectHeader(subject: string): string {
     .join(FOLD);
 }
 
-const WORDS_BOUNDARY = 'nixie-words-part';
+const WORDS_BOUNDARY = '=_words-part';
 
 // The text alone, or the text and its HTML, of which a reader shows the last that it can.
 function buildWords(draft: Pick<OutgoingDraft, 'text' | 'html'>): string[] {

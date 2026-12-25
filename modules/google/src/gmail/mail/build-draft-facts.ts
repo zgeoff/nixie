@@ -8,9 +8,9 @@ export function buildDraftFacts(draft: GmailDraft): DraftFacts {
 
   return {
     threadGoogleID: draft.message.threadID,
-    to: [...mail.to],
-    cc: [...mail.cc],
-    bcc: collectAddresses(headers.get('bcc') ?? []),
+    to: [...new Set(mail.to)],
+    cc: [...new Set(mail.cc)],
+    bcc: [...new Set(collectAddresses(headers.get('bcc') ?? []))],
     subject: mail.subject,
     text: mail.text,
     html: mail.html,

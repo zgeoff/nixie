@@ -367,6 +367,96 @@ test('it finds a mail in the sent ones when the search lags and Gmail changed it
   expect(ctx.listNotices()).toMatchObject([{ kind: 'done' }]);
 });
 
+test.each([
+  ['fails', {}],
+  ['fails and names a limit', { error: { errors: [{ reason: 'rateLimitExceeded' }] } }],
+])('it looks for a mail that Gmail took before it %s, and sends it once', async (_name, body) => {
+  const ctx = await setupTest();
+
+  ctx.google.answers.set(ctx.sendAddress, () => {
+    const asked = z.object({ raw: z.string() });
+    const raw = asked.parse(JSON.parse(ctx.google.requests.at(-1)?.body ?? '')).raw;
+    const headers = parseMailHeaders(Buffer.from(raw, 'base64url'));
+    const messageID = headers.get('message-id')?.[0]?.slice(1, -1) ?? '';
+
+    ctx.mailbox.deliver({ labels: ['SENT'], subject: 'The ladder', messageID });
+
+    return Response.json(body, { status: 500 });
+  });
+
+  await ctx.actOverTime('google.mail-send', ctx.mail);
+  await ctx.advance(300_000);
+
+  const tries = ctx.google.requests.filter((request) => request.address === ctx.sendAddress);
+
+  expect(ctx.listNotices()).toMatchObject([{ kind: 'done' }]);
+  expect(tries).toHaveLength(1);
+});
+
+test('it says that Gmail refused a mail, and asks you nothing', async () => {
+  const ctx = await setupTest();
+
+  ctx.google.answers.set(ctx.sendAddress, () =>
+    Response.json({ error: { errors: [{ reason: 'invalidArgument' }] } }, { status: 400 }),
+  );
+
+  const sent = await ctx.act('google.mail-send', ctx.mail);
+  const cards = await ctx.readCards();
+
+  expect(sent).toMatchObject({
+    kind: 'sent',
+    outcome: { kind: 'failed', reason: 'Google refused it (400, invalidArgument).' },
+  });
+
+  expect(cards).toStrictEqual([]);
+});
+
+test('it sends no mail more than 24 hours after its yes', async () => {
+  const ctx = await setupTest();
+
+  ctx.google.answers.set(ctx.sendAddress, () => {
+    ctx.google.answers.delete(ctx.sendAddress);
+
+    return Response.json({}, { status: 429, headers: { 'retry-after': '90000' } });
+  });
+
+  await ctx.actOverTime('google.mail-send', ctx.mail);
+  await ctx.advance(25 * 60 * 60_000);
+
+  expect(ctx.listNotices()).toMatchObject([
+    { kind: 'sent', outcome: { kind: 'failed', tooLate: true } },
+  ]);
+
+  expect(ctx.readSent()).toStrictEqual([]);
+});
+
+test('it keeps the HTML of a mail whose subject alone you changed', async () => {
+  const ctx = await setupTest();
+
+  ctx.rules.rule = (input) => (input.effects.includes('google.mail-send') ? 'ask' : 'allow');
+
+  await ctx.act('google.mail-send', { ...ctx.mail, html: '<p>Is it free?</p>' });
+  await ctx.approve([{ path: ['subject'], value: 'The long ladder' }]);
+
+  const [sent] = ctx.mailbox.listSent();
+  const raw = Buffer.from(sent?.raw ?? []).toString('latin1');
+
+  expect(ctx.readSent()).toMatchObject([{ subject: 'The long ladder' }]);
+  expect(raw).toContain('text/html');
+});
+
+test('it names itself nowhere in a mail with a layout', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('google.mail-send', { ...ctx.mail, html: '<p>Is it free?</p>' });
+
+  const [sent] = ctx.mailbox.listSent();
+  const raw = Buffer.from(sent?.raw ?? []).toString('latin1');
+
+  expect(raw).toContain('multipart/alternative');
+  expect(raw.toLowerCase()).not.toContain('nixie');
+});
+
 test('it waits as long as Google asks, and sends the mail then', async () => {
   const ctx = await setupTest();
 

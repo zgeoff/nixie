@@ -7,7 +7,11 @@ const MOST_FROM_CHARS = 1000;
 
 export function buildMailFacts(message: GmailMessage): MailFacts {
   const headers: MailHeaders = message.payload?.headers ?? new Map();
-  const collect = (name: string): string[] => collectAddresses(headers.get(name) ?? []);
+
+  const collect = (name: string): string[] => [
+    ...new Set(collectAddresses(headers.get(name) ?? [])),
+  ];
+
   const pick = (name: string): string => decodeHeaderWords(headers.get(name)?.[0] ?? '');
 
   return {
