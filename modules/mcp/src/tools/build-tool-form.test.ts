@@ -33,8 +33,30 @@ test('it keeps null where a keyword can hold it', () => {
   expect(buildToolForm(form)).toStrictEqual(form);
 });
 
+test('it keeps each keyword that says something about the input', () => {
+  const form = {
+    $id: 'https://garden.example/bed',
+    type: 'object',
+    not: { required: ['force'] },
+    if: { required: ['row'] },
+    // oxlint-disable-next-line unicorn/no-thenable -- a form names this keyword so
+    then: { required: ['bed'] },
+    else: false,
+    patternProperties: { '^x': { type: 'string' } },
+    propertyNames: { maxLength: 9 },
+    dependentRequired: { row: ['bed'] },
+    dependencies: { row: ['bed'], bed: { type: 'object' } },
+    unevaluatedProperties: false,
+  };
+
+  expect(buildToolForm(form)).toStrictEqual(form);
+});
+
 test.each([
-  ['a keyword that nixie cannot check', { not: { type: 'string' } }],
+  ['a field for a pattern that is no pattern', { patternProperties: { '[': {} } }],
+  ['a field that needs what is no name', { dependencies: { row: [7] } }],
+  ['a field that needs one name with no list', { dependentRequired: { row: 'bed' } }],
+  ['an address that is no text', { $anchor: 5 }],
   ['an argument that must go in a header', { type: 'string', 'x-mcp-header': 'Row' }],
   ['a form that is no form', 'string'],
   ['a type that is no type', { type: 'tree' }],

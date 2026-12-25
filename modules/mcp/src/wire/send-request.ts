@@ -24,7 +24,7 @@ export interface ServerRequest {
 }
 
 export type Answer =
-  | { readonly kind: 'result'; readonly result: JsonObject }
+  | { readonly kind: 'result'; readonly result: Readonly<Record<string, unknown>> }
   | { readonly kind: 'error'; readonly error: ReplyError }
 
   // The status was no success. The body may still hold an error of the protocol.

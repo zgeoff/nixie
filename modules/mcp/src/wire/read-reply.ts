@@ -12,7 +12,9 @@ export type ReplyError = z.infer<typeof replyErrorSchema>;
 const replySchema = z.object({
   jsonrpc: z.literal('2.0'),
   id: z.number(),
-  result: z.record(z.string(), z.json()).optional(),
+
+  // Whoever asked reads the parts, because one that is too deep to read should cost only itself.
+  result: z.record(z.string(), z.unknown()).optional(),
   error: replyErrorSchema.optional(),
 });
 

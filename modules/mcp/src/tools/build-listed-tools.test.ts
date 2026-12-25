@@ -97,7 +97,7 @@ test('it leaves out each tool that it cannot offer with the reason, and keeps th
     { name: 'a'.repeat(56), inputSchema: { type: 'object' } },
     { name: 'dig-bed', inputSchema: { type: 'object' } },
     { name: 'Dig.Bed', inputSchema: { type: 'object' } },
-    { name: 'water', inputSchema: { type: 'object', not: {} } },
+    { name: 'water', inputSchema: { type: 'object', minProperties: '1' } },
     { name: 'graft', inputSchema: { type: 'object' }, outputSchema: badPart },
   ]);
 
@@ -125,6 +125,36 @@ test('it leaves out each tool that it cannot offer with the reason, and keeps th
     ],
   });
 });
+
+test.each([1000, 4000, 8000])(
+  'it leaves out the tool alone whose form is %d steps deep, and keeps the rest',
+  (steps) => {
+    const deep: unknown = JSON.parse(
+      `{"type":"object","not":${'{"not":'.repeat(steps)}{}${'}'.repeat(steps)}}`,
+    );
+
+    const listed = buildListedTools('orchard', [
+      { name: 'prune', inputSchema: { type: 'object' } },
+      { name: 'water', inputSchema: deep },
+      { name: 'graft', inputSchema: { type: 'object' }, outputSchema: deep },
+      { name: 'dig', inputSchema: { type: 'object' }, annotations: deep },
+    ]);
+
+    expect({
+      tools: listed.tools.map((tool) => [tool.name, tool.hasOddHints]),
+      leftOut: listed.leftOut,
+    }).toStrictEqual({
+      tools: [
+        ['prune', false],
+        ['dig', true],
+      ],
+      leftOut: [
+        { name: 'water', reason: "nixie can't check its input against the form that it gives" },
+        { name: 'graft', reason: "nixie can't check its answer against the form that it gives" },
+      ],
+    });
+  },
+);
 
 test.each([
   ['two tools with one name', [{ name: 'dig' }, { name: 'dig' }]],

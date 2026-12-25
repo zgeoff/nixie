@@ -21,10 +21,17 @@ test('it takes a value to choose from that looks like a reference', () => {
   expect(isBoundedForm({ type: 'object', properties })).toBe(true);
 });
 
-test('it refuses a reference to nothing in an argument that is named like a keyword', () => {
-  const properties = { enum: { $ref: '#/$defs/no' } };
+test.each([
+  ['itself', { bed: { type: 'object', properties: { next: { $ref: '#/$defs/bed' } } } }],
+  [
+    'another that leads back',
+    { bed: { items: { $ref: '#/$defs/row' } }, row: { items: { $ref: '#/$defs/bed' } } },
+  ],
+  ['the whole form', { bed: { $ref: '#' } }],
+])('it takes a form with a part that leads to %s', (_name, $defs) => {
+  const properties = { bed: { $ref: '#/$defs/bed' } };
 
-  expect(isBoundedForm({ type: 'object', properties })).toBe(false);
+  expect(isBoundedForm({ type: 'object', properties, $defs })).toBe(true);
 });
 
 test.each<[string, (deep: JsonObject) => JsonObject]>([
@@ -37,7 +44,7 @@ test.each<[string, (deep: JsonObject) => JsonObject]>([
 });
 
 test('it refuses a form whose parts name one another a thousand steps deep', () => {
-  const parts = Array.from({ length: 1000 }, (_, index) => [
+  const parts = Array.from({ length: 1000 }, (_, index): [string, JsonObject] => [
     `bed${index}`,
     index === 999 ? {} : { $ref: `#/$defs/bed${index + 1}` },
   ]);
@@ -48,7 +55,10 @@ test('it refuses a form whose parts name one another a thousand steps deep', () 
 });
 
 test('it refuses a form that repeats one long text over and over', () => {
-  const beds = Array.from({ length: 900 }, (_, index) => [`bed${index}`, { $ref: '#/$defs/bed' }]);
+  const beds = Array.from({ length: 900 }, (_, index): [string, JsonObject] => [
+    `bed${index}`,
+    { $ref: '#/$defs/bed' },
+  ]);
 
   const form = {
     type: 'object',
@@ -59,41 +69,24 @@ test('it refuses a form that repeats one long text over and over', () => {
   expect(isBoundedForm(form)).toBe(false);
 });
 
-test.each([
-  ['named like a property of every object', '#/$defs/constructor'],
-  ['that stands under the other word for parts', '#/definitions/row'],
-])('it refuses a form that points at a missing part %s', (_name, $ref) => {
-  const form = {
-    type: 'object',
-    properties: { bed: { $ref } },
-    $defs: { row: { type: 'integer' } },
-  };
+test.each(['anyOf', 'dependentSchemas'])(
+  'it refuses a form whose parts double at each step through %s',
+  (keyword) => {
+    const parts = Array.from({ length: 30 }, (_, step): [string, JsonObject] => {
+      const next = { $ref: `#/$defs/step${step + 1}` };
 
-  expect(isBoundedForm(form)).toBe(false);
-});
+      return [
+        `step${step}`,
+        { [keyword]: keyword === 'anyOf' ? [next, next] : { row: next, bed: next } },
+      ];
+    });
 
-test.each([
-  ['a part that is itself', { bed: { $ref: '#/$defs/bed' } }],
-  [
-    'two parts that lead to each other',
-    { bed: { anyOf: [{ $ref: '#/$defs/row' }] }, row: { $ref: '#/$defs/bed' } },
-  ],
-  ['a part that leads to the whole form', { bed: { $ref: '#' } }],
-  [
-    'parts that double at each step',
-    {
-      ...Object.fromEntries(
-        Array.from({ length: 30 }, (_, step): [string, JsonObject] => [
-          `step${step}`,
-          { anyOf: [{ $ref: `#/$defs/step${step + 1}` }, { $ref: `#/$defs/step${step + 1}` }] },
-        ]),
-      ),
-      bed: { $ref: '#/$defs/step0' },
-      step30: { type: 'string' },
-    },
-  ],
-])('it refuses a form with %s, whose check would not end', (_name, parts) => {
-  const form = { type: 'object', properties: { bed: { $ref: '#/$defs/bed' } }, $defs: parts };
+    const form = {
+      type: 'object',
+      properties: { bed: { $ref: '#/$defs/step0' } },
+      $defs: { ...Object.fromEntries(parts), step30: { type: 'string' } },
+    };
 
-  expect(isBoundedForm(form)).toBe(false);
-});
+    expect(isBoundedForm(form)).toBe(false);
+  },
+);

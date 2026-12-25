@@ -4,47 +4,72 @@ import { collectArgumentForms } from './collect-argument-forms.ts';
 import { findFormPart } from './find-form-part.ts';
 
 // Each argument that can hold free text, at any depth. A rule may read every other, such as a number
-// or one of a few words that the form lists. An argument with no type counts as text. The form's
-// references end, because nixie can check it.
+// or one of a few words that the form lists. An argument with no type counts as text.
 export function collectTextArguments(form: JsonObject): readonly string[] {
   return [...collectArgumentForms(form)].flatMap(([name, forms]) =>
-    forms.some((one) => canHoldText(one, form)) ? [name] : [],
+    canAnyHoldText(forms, form) ? [name] : [],
   );
 }
 
-function canHoldText(part: unknown, form: JsonObject): boolean {
-  if (!isRecord(part)) {
-    return part !== false;
+// Goes over each part once, because a part can lead to others many times, and back to itself.
+function canAnyHoldText(forms: readonly unknown[], root: JsonObject): boolean {
+  const seen = new Set<unknown>();
+
+  const queue = [...forms];
+
+  for (const part of queue) {
+    if (!isRecord(part)) {
+      if (part !== false) {
+        return true;
+      }
+    } else if (!seen.has(part)) {
+      seen.add(part);
+
+      const inner = collectInner(part, root);
+
+      if (inner === 'text') {
+        return true;
+      }
+
+      queue.push(...inner);
+    }
   }
 
+  return false;
+}
+
+type Part = Readonly<Record<string, unknown>>;
+
+// The parts that hold text when this one does, or text for one that takes it itself.
+function collectInner(part: Part, root: JsonObject): readonly unknown[] | 'text' {
   if (typeof part['$ref'] === 'string') {
-    return canHoldText(findFormPart(form, part['$ref']), form);
+    return [findFormPart(root, part['$ref'])];
   }
 
   if (Array.isArray(part['enum'])) {
-    return part['enum'].some((value) => isNested(value));
+    return part['enum'].some((value) => isNested(value)) ? 'text' : [];
   }
 
   if ('const' in part) {
-    return isNested(part['const']);
+    return isNested(part['const']) ? 'text' : [];
   }
 
-  // A type that is named twice would double the work at each level.
-  const types = [...new Set([part['type']].flat())];
+  const types: readonly unknown[] = [part['type']].flat();
 
   if (types.every((type) => type === undefined)) {
-    const branches = collectBranches(part);
+    const branches = ['anyOf', 'oneOf', 'allOf'].flatMap((key) => toList(part[key]));
 
-    return branches.length === 0 || branches.some((branch) => canHoldText(branch, form));
+    return branches.length === 0 ? 'text' : branches;
   }
 
-  return types.some((type) => {
-    if (type === 'array') {
-      return canListHoldText(part, form);
-    }
+  if (types.includes('string')) {
+    return 'text';
+  }
 
-    return type === 'string' || (type === 'object' && canObjectHoldText(part, form));
-  });
+  return [
+    ...(types.includes('array') ? collectEntryForms(part) : []),
+    ...(types.includes('object') ? collectFieldForms(part) : []),
+  ];
 }
 
 // A list or an object that the form spells out. No rule can compare one.
@@ -52,25 +77,22 @@ function isNested(value: unknown): boolean {
   return typeof value === 'object' && value !== null;
 }
 
-type Part = Readonly<Record<string, unknown>>;
-
-function collectBranches(part: Part): readonly unknown[] {
-  return ['anyOf', 'oneOf', 'allOf'].flatMap((key) => toList(part[key]));
-}
-
 function toList(value: unknown): readonly unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
-function canListHoldText(part: Part, form: JsonObject): boolean {
-  return [...toList(part['prefixItems']), part['items'] ?? true].some((item) =>
-    [item].flat().some((one) => canHoldText(one, form)),
-  );
+function collectEntryForms(part: Part): readonly unknown[] {
+  // An older form lists the forms of the first entries under items, and gives the rest their own.
+  const rest = Array.isArray(part['items']) ? part['additionalItems'] : part['items'];
+
+  return [...toList(part['prefixItems']), ...toList(part['items']), rest ?? true];
 }
 
-function canObjectHoldText(part: Part, form: JsonObject): boolean {
-  const named = isRecord(part['properties']) ? Object.values(part['properties']) : [];
+function collectFieldForms(part: Part): readonly unknown[] {
+  const named = ['properties', 'patternProperties'].flatMap((key) =>
+    isRecord(part[key]) ? Object.values(part[key]) : [],
+  );
 
   // An object takes any other key too, unless its form says no.
-  return [...named, part['additionalProperties'] ?? true].some((one) => canHoldText(one, form));
+  return [...named, part['additionalProperties'] ?? true];
 }

@@ -2,32 +2,23 @@ import type { JsonObject, JsonValue } from '@heynixie/kernel';
 import { z } from 'zod';
 import { FORMS, FORM_MAPS } from './constants.ts';
 
-// Keywords that nixie can't check an input against, and the one that asks for an argument to be
-// sent in a header too, which nixie doesn't do.
-const REFUSED: ReadonlySet<string> = new Set([
-  'not',
-  'if',
-  'then',
-  'else',
-  'patternProperties',
-  'propertyNames',
-  'contains',
-  'additionalItems',
-  'dependencies',
-  'dependentRequired',
-  'dependentSchemas',
-  'unevaluatedItems',
-  'unevaluatedProperties',
-  'x-mcp-header',
-]);
-
+// The keyword that asks for an argument to be sent in a header too, which nixie doesn't do.
+const REFUSED = 'x-mcp-header';
 const typeName = z.enum(['array', 'boolean', 'integer', 'null', 'number', 'object', 'string']);
+const names = z.array(z.string());
 
 // The other keywords that nixie knows, with what each may hold. A value of another type would make the
 // model's provider refuse every tool of the turn.
 const KEPT: Readonly<Record<string, z.ZodType>> = {
   $schema: z.unknown(),
+  $id: z.string(),
   $ref: z.string(),
+  $anchor: z.string(),
+  $dynamicRef: z.string(),
+  $dynamicAnchor: z.string(),
+  $recursiveRef: z.string(),
+  $recursiveAnchor: z.boolean(),
+  nullable: z.boolean(),
   type: z.union([typeName, z.array(typeName).min(1)]),
   title: z.unknown(),
   description: z.unknown(),
@@ -37,7 +28,10 @@ const KEPT: Readonly<Record<string, z.ZodType>> = {
   examples: z.unknown(),
   format: z.string(),
   pattern: z.string().refine(isPattern),
-  required: z.array(z.string()),
+  required: names,
+  dependentRequired: z.record(z.string(), names),
+  minContains: z.number(),
+  maxContains: z.number(),
   minLength: z.number(),
   maxLength: z.number(),
   minItems: z.number(),
@@ -62,7 +56,7 @@ export function buildToolForm(
   const entries: [string, JsonValue][] = [];
 
   for (const [key, value] of Object.entries(form)) {
-    if (REFUSED.has(key)) {
+    if (key === REFUSED) {
       return null;
     }
 
@@ -114,7 +108,7 @@ const FORM_LISTS: ReadonlySet<string> = new Set(['prefixItems', 'anyOf', 'oneOf'
 
 function buildForms(key: string, value: JsonValue, omitted: ReadonlySet<string>): JsonValue | null {
   if (FORM_MAPS.has(key)) {
-    return isObject(value) ? buildFormMap(value, omitted) : null;
+    return isObject(value) ? buildFormMap(key, value, omitted) : null;
   }
 
   // An older form lists the forms of the first entries under items.
@@ -133,13 +127,19 @@ function isList(value: JsonValue): value is readonly JsonValue[] {
   return Array.isArray(value);
 }
 
-function buildFormMap(map: JsonObject, omitted: ReadonlySet<string>): JsonObject | null {
+function buildFormMap(
+  key: string,
+  map: JsonObject,
+  omitted: ReadonlySet<string>,
+): JsonObject | null {
   const entries: [string, JsonValue][] = [];
 
   for (const [name, form] of Object.entries(map)) {
-    const kept = buildForm(form, omitted);
+    // An older form may list the names that a field needs beside it.
+    const isNameList = key === 'dependencies' && names.safeParse(form).success;
+    const kept = isNameList ? form : buildForm(form, omitted);
 
-    if (kept === null) {
+    if (kept === null || (key === 'patternProperties' && !isPattern(name))) {
       return null;
     }
 

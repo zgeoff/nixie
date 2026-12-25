@@ -80,3 +80,19 @@ test('it shows a form whose example or default points at a part over and over, w
 
   expect(z.toJSONSchema(schema)).toMatchObject({ properties: { tree: { type: 'string' } } });
 });
+
+test('it shows what stands beside a reference, and a part inside itself as any value', () => {
+  const schema = toOutputSchema({
+    type: 'object',
+    properties: { tree: { $ref: '#/$defs/tree', maxProperties: 2 } },
+    $defs: { tree: { type: 'object', properties: { graft: { $ref: '#/$defs/tree' } } } },
+  });
+
+  invariant(schema);
+
+  expect(z.toJSONSchema(schema)).toMatchObject({
+    properties: {
+      tree: { maxProperties: 2, allOf: [{ type: 'object', properties: { graft: {} } }] },
+    },
+  });
+});

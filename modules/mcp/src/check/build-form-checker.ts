@@ -1,0 +1,104 @@
+import { dereference, validate } from '@cfworker/json-schema';
+import type { OutputUnit, Schema } from '@cfworker/json-schema';
+import type { JsonObject, JsonValue } from '@heynixie/kernel';
+import { buildPreparedForm } from './build-prepared-form.ts';
+import { buildRuleText } from './build-rule-text.ts';
+import { collectRuleErrors } from './collect-rule-errors.ts';
+import { collectSchemaNames } from './collect-schema-names.ts';
+import { decodePointerSegment } from './decode-pointer-segment.ts';
+import { findRuleSchema } from './find-rule-schema.ts';
+import { findSize } from './find-size.ts';
+import { findUnresolvedRef } from './find-unresolved-ref.ts';
+import { isQuickForm } from './is-quick-form.ts';
+import { toFaultPath } from './to-fault-path.ts';
+
+interface FormFault {
+  // Where the value breaks the form, such as ['beds', 2].
+  readonly path: readonly (string | number)[];
+  readonly message: string;
+}
+
+export interface FormChecker {
+  // It stops at the first fault.
+  readonly isFitting: (value: JsonValue) => boolean;
+
+  // Each fault of the value. The words hold no key and no value that only the value holds.
+  readonly collectFaults: (value: JsonValue) => readonly FormFault[];
+}
+
+// Checks values against a server's form, or null for a form that can't work, such as one that refers to
+// a part it lacks or to itself with nothing in between.
+export function buildFormChecker(form: JsonObject): FormChecker | null {
+  const checked = buildCheckedForm(form);
+
+  if (checked === null) {
+    return null;
+  }
+
+  const names = collectSchemaNames(form);
+
+  return {
+    isFitting: (value) => checkValue(checked, value, true)?.valid === true,
+    collectFaults: (value) => {
+      const result = checkValue(checked, value, false);
+
+      return result === null
+        ? [{ path: [], message: 'is too deep to check' }]
+        : collectRuleErrors(result.errors).map((error) => toFault(error, value, checked, names));
+    },
+  };
+}
+
+interface CheckedForm {
+  readonly root: Schema;
+  readonly lookup: Record<string, Schema | boolean>;
+}
+
+function buildCheckedForm(form: JsonObject): CheckedForm | null {
+  // cfworker throws on an address that is none, and on one that two parts share.
+  try {
+    const prepared = buildPreparedForm(form);
+    const checked = { root: prepared.schema, lookup: dereference(prepared.schema) };
+
+    const isWorking =
+      findUnresolvedRef(prepared.nodes, checked.lookup) === null &&
+      isQuickForm({ ...checked, nodes: prepared.nodes });
+
+    return isWorking ? checked : null;
+  } catch {
+    return null;
+  }
+}
+
+// Null for a value so deep that the check runs out of room on the stack.
+function checkValue(
+  form: CheckedForm,
+  value: JsonValue,
+  isShort: boolean,
+): ReturnType<typeof validate> | null {
+  try {
+    return validate(value, form.root, '2020-12', form.lookup, isShort);
+  } catch {
+    return null;
+  }
+}
+
+function toFault(
+  error: OutputUnit,
+  value: JsonValue,
+  form: CheckedForm,
+  names: ReadonlySet<string>,
+): FormFault {
+  const segments = error.instanceLocation
+    .replace(/^#/u, '')
+    .split('/')
+    .filter((segment) => segment !== '')
+    .map((segment) => decodePointerSegment(segment));
+
+  const context = {
+    size: findSize(value, segments),
+    schema: findRuleSchema(form.root, form.lookup, error.keywordLocation),
+  };
+
+  return { path: toFaultPath(segments, names), message: buildRuleText(error, context) };
+}

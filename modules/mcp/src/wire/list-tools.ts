@@ -1,6 +1,4 @@
-import type { JsonObject } from '@heynixie/kernel';
 import { z } from 'zod';
-import { jsonObjectSchema } from '../schema/json-object-schema.ts';
 import { ServerFaultError } from '../server-fault-error.ts';
 import { buildListedTools } from '../tools/build-listed-tools.ts';
 import type { Listing, ServerLine } from '../types.ts';
@@ -22,7 +20,7 @@ export async function listTools(
   serverName: string,
   signal: AbortSignal,
 ): Promise<Listing> {
-  const tools: JsonObject[] = [];
+  const tools: Readonly<Record<string, unknown>>[] = [];
   let bytes = 0;
   let cursor: string | undefined;
   let session: OlderSession | null = null;
@@ -68,10 +66,13 @@ export async function listTools(
   throw new ServerFaultError(`the server lists its tools on more than ${MAX_PAGES} pages`);
 }
 
+// What a tool holds is read tool by tool, because one that is too deep to read costs only itself.
+const toolSchema = z.record(z.string(), z.unknown());
+
 const pageSchema = z.object({
   // A server that asks for more first hasn't listed its tools yet.
   resultType: z.literal('complete').optional(),
-  tools: z.array(jsonObjectSchema),
+  tools: z.array(toolSchema),
   nextCursor: z.string().optional(),
 });
 

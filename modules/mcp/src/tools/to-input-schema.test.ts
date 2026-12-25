@@ -65,8 +65,64 @@ test.each([
     'a form with a pattern that does not work',
     { type: 'object', properties: { row: { type: 'string', pattern: '(' } } },
   ],
+  [
+    'a form that points at a part named like one of every object',
+    {
+      type: 'object',
+      properties: { row: { $ref: '#/$defs/constructor' } },
+      $defs: { row: {} },
+    },
+  ],
+  [
+    'a form that points at a missing part in an argument named like a keyword',
+    { type: 'object', properties: { enum: { $ref: '#/$defs/no' } } },
+  ],
+  [
+    'a form with a part that is only itself',
+    {
+      type: 'object',
+      properties: { row: { $ref: '#/$defs/row' } },
+      $defs: { row: { $ref: '#/$defs/row' } },
+    },
+  ],
 ])('it returns null for %s', (_name, form) => {
   expect(toInputSchema(form)).toBeNull();
+});
+
+test('it checks a call against a form that holds itself', () => {
+  const schema = toInputSchema({
+    type: 'object',
+    properties: { row: { type: 'integer' }, next: { $ref: '#' } },
+  });
+
+  expect([
+    schema?.safeParse({ next: { next: { row: 1 } } }).success,
+    schema?.safeParse({ next: { next: { row: 'one' } } }).success,
+  ]).toStrictEqual([true, false]);
+});
+
+test.each<[string, JsonObject, JsonObject]>([
+  ['not', { not: { required: ['row', 'bed'] } }, { row: 1, bed: 2 }],
+  ['if', { if: { required: ['row'] }, else: { required: ['bed'] } }, {}],
+  ['patternProperties', { patternProperties: { '^x-': { type: 'string' } } }, { 'x-row': 1 }],
+])('it checks a call against a form that uses %s', (_name, rest, breaks) => {
+  const schema = toInputSchema({ type: 'object', ...rest });
+
+  expect([schema?.safeParse({ bed: 2 }).success, schema?.safeParse(breaks).success]).toStrictEqual([
+    true,
+    false,
+  ]);
+});
+
+test('it says where a call breaks the form, and what the form wants there', () => {
+  const schema = toInputSchema({
+    type: 'object',
+    properties: { beds: { type: 'array', items: { type: 'integer' } } },
+  });
+
+  expect(schema?.safeParse({ beds: [1, 'two'] }).error?.issues).toStrictEqual([
+    { code: 'custom', path: ['beds', 1], message: 'must be integer' },
+  ]);
 });
 
 test.each([

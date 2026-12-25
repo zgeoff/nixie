@@ -10,6 +10,7 @@
     "./test-utils": "./src/test-utils/index.ts"
   },
   "dependencies": {
+    "@cfworker/json-schema": "catalog:",
     "@heynixie/events": "workspace:*",
     "@heynixie/files": "workspace:*",
     "@heynixie/kernel": "workspace:*",

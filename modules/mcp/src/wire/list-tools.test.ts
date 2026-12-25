@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { JsonObject } from '@heynixie/kernel';
 import { buildServerLine } from '../test-utils/build-server-line.ts';
 import { listTools } from './list-tools.ts';
 
@@ -17,6 +18,24 @@ test('it reads each page of a listing', async () => {
       expect.objectContaining({ params: { cursor: 'p2', _meta: expect.any(Object) } }),
     ],
   });
+});
+
+test('it leaves out a tool whose form is thousands of steps deep, and keeps the rest', async () => {
+  const deep = Array.from({ length: 4000 }).reduce<JsonObject>((inner) => ({ allOf: [inner] }), {});
+
+  const tools = [
+    { name: 'dig', inputSchema: { type: 'object' } },
+    { name: 'rake', inputSchema: deep },
+  ];
+
+  const server = buildServerLine([{ result: { tools } }]);
+
+  const listed = await listTools(server.line, 'orchard', new AbortController().signal);
+
+  expect([
+    listed.tools.map((tool) => tool.name),
+    listed.leftOut.map((tool) => tool.name),
+  ]).toStrictEqual([['dig'], ['rake']]);
 });
 
 test('it gives each page of an older session a request ID of its own', async () => {

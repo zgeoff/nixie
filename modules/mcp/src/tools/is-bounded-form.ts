@@ -1,26 +1,17 @@
 import type { JsonObject } from '@heynixie/kernel';
 import { isRecord } from '@zgeoff/std';
-import { FORMS, FORM_MAPS } from './constants.ts';
+import { FORMS, FORM_MAPS, MAX_DEPTH } from './constants.ts';
 import { findFormPart } from './find-form-part.ts';
+import { isShallow } from './is-shallow.ts';
 
-// Whether a check against the form ends soon, and the form stays small with each reference filled in. A
-// form that refers to itself, or to other parts over and over, could keep nixie busy for good on a
-// small input. One that is too deep could end nixie's start, because each step takes room on the stack.
+// Whether the form stays small with each reference filled in, as whoever shows it does. A form whose
+// parts name others over and over could keep nixie busy for good. A part that leads back to itself is
+// filled in once.
 export function isBoundedForm(form: JsonObject): boolean {
   const { $defs: _parts, definitions: _olderParts, ...root } = form;
 
   // No reference may lead to a part, and nixie still reads it at each start.
-  return isShallow(form, 0) && isWalkable(root, 0, { form, open: new Set(), size: 0 });
-}
-
-const MAX_DEPTH = 200;
-
-function isShallow(value: unknown, depth: number): boolean {
-  if (typeof value !== 'object' || value === null) {
-    return true;
-  }
-
-  return depth < MAX_DEPTH && Object.values(value).every((item) => isShallow(item, depth + 1));
+  return isShallow(form) && isWalkable(root, 0, { form, open: new Set(['#']), size: 0 });
 }
 
 interface Walk {
@@ -90,10 +81,10 @@ function getWeight(value: unknown): number {
 }
 
 function isRefWalkable(ref: string, depth: number, walk: Walk): boolean {
-  const part = findFormPart(walk.form, ref);
+  const part = walk.open.has(ref) ? undefined : findFormPart(walk.form, ref);
 
-  if (part === undefined || walk.open.has(ref)) {
-    return false;
+  if (part === undefined) {
+    return true;
   }
 
   walk.open.add(ref);

@@ -5,6 +5,7 @@ import { jsonObjectSchema } from '../schema/json-object-schema.ts';
 import { ServerFaultError } from '../server-fault-error.ts';
 import type { LeftOutTool, ListedTool, Listing } from '../types.ts';
 import { buildToolForm } from './build-tool-form.ts';
+import { isShallow } from './is-shallow.ts';
 import { toInputSchema } from './to-input-schema.ts';
 import { toOutputSchema } from './to-output-schema.ts';
 import { toToolName } from './to-tool-name.ts';
@@ -19,7 +20,7 @@ const TOOL_NAME = /^[A-Za-z0-9._-]{1,128}$/u;
 // listing that is wrong as a whole.
 export function buildListedTools(
   serverName: string,
-  listing: readonly JsonObject[],
+  listing: readonly Readonly<Record<string, unknown>>[],
 ): Pick<Listing, 'tools' | 'leftOut'> {
   if (listing.length > MAX_TOOLS) {
     throw new ServerFaultError(`the server lists more than ${MAX_TOOLS} tools`);
@@ -77,7 +78,11 @@ const hintsSchema = z.object({
   openWorldHint: z.boolean().optional(),
 });
 
-function parseTool(serverName: string, listed: JsonObject, taken: ReadonlySet<string>): ParsedTool {
+function parseTool(
+  serverName: string,
+  listed: Readonly<Record<string, unknown>>,
+  taken: ReadonlySet<string>,
+): ParsedTool {
   const name = listed['name'];
 
   if (typeof name !== 'string' || !TOOL_NAME.test(name)) {
@@ -98,19 +103,17 @@ function parseTool(serverName: string, listed: JsonObject, taken: ReadonlySet<st
     );
   }
 
-  const input = jsonObjectSchema.safeParse(listed['inputSchema']).data;
-  const inputForm = input === undefined ? null : buildToolForm(input);
+  const inputForm = parseForm(listed['inputSchema']);
 
   if (inputForm === null || toInputSchema(inputForm) === null) {
     return leaveOut("nixie can't check its input against the form that it gives");
   }
 
-  const output = z.optional(jsonObjectSchema).safeParse(listed['outputSchema']);
-  const outputForm = output.data === undefined ? null : buildToolForm(output.data);
+  const outputForm = parseForm(listed['outputSchema']);
 
   const isOutputUnread =
-    !output.success ||
-    (output.data !== undefined && (outputForm === null || toOutputSchema(outputForm) === null));
+    listed['outputSchema'] !== undefined &&
+    (outputForm === null || toOutputSchema(outputForm) === null);
 
   if (isOutputUnread) {
     return leaveOut("nixie can't check its answer against the form that it gives");
@@ -118,7 +121,9 @@ function parseTool(serverName: string, listed: JsonObject, taken: ReadonlySet<st
 
   const description = listed['description'];
   const words = typeof description === 'string' ? description.trim() : '';
-  const hints = hintsSchema.optional().safeParse(listed['annotations']);
+  const annotations = listed['annotations'];
+  const said = isShallow(annotations) ? z.json().safeParse(annotations).data : undefined;
+  const hints = hintsSchema.optional().safeParse(said);
   const isReadOnly = hints.data?.readOnlyHint === true;
 
   return {
@@ -128,18 +133,28 @@ function parseTool(serverName: string, listed: JsonObject, taken: ReadonlySet<st
       description: words === '' ? 'The server says nothing about this tool.' : words,
       inputSchema: inputForm,
       outputSchema: outputForm,
-      hints: listed['annotations'] ?? null,
+      hints: said ?? null,
 
       // A tool with no hint counts as one that changes things and can't be undone.
       isReadOnly,
       isUndoable: isReadOnly || hints.data?.destructiveHint === false,
-      hasOddHints: !hints.success,
+
+      // Hints that are too deep to read count as odd too.
+      hasOddHints: !hints.success || (annotations !== undefined && said === undefined),
     },
   };
 }
 
 function leaveOut(reason: string): ParsedTool {
   return { kind: 'left-out', reason };
+}
+
+// A form without the keywords that nixie doesn't know, or null for one that it can't read. Each step
+// of a form takes room on the stack, so one that is too deep is read no further.
+function parseForm(form: unknown): JsonObject | null {
+  const read = isShallow(form) ? jsonObjectSchema.safeParse(form).data : undefined;
+
+  return read === undefined ? null : buildToolForm(read);
 }
 
 const MAX_SHOWN_NAME_CHARS = 128;

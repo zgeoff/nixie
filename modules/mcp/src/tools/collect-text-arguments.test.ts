@@ -62,6 +62,41 @@ test('it finds an argument that another part of the form names', () => {
   expect(collectTextArguments(form)).toStrictEqual(['row', 'note']);
 });
 
+test.each<[string, JsonObject]>([
+  ['the branch of an if', { if: {}, else: { properties: { note: { type: 'string' } } } }],
+  [
+    'a part that counts beside another argument',
+    { dependentSchemas: { row: { properties: { note: { type: 'string' } } } } },
+  ],
+])('it finds an argument that only %s names', (_name, rest) => {
+  expect(collectTextArguments({ type: 'object', ...rest })).toStrictEqual(['note']);
+});
+
+test.each<[string, JsonObject, readonly string[]]>([
+  [
+    'texts under the fields that a pattern names',
+    {
+      type: 'object',
+      patternProperties: { '^x': { type: 'string' } },
+      additionalProperties: false,
+    },
+    ['bed'],
+  ],
+  [
+    'a text past the first entries of an older list',
+    { type: 'array', items: [{ type: 'integer' }], additionalItems: { type: 'string' } },
+    ['bed'],
+  ],
+  [
+    'numbers alone in an older list',
+    { type: 'array', items: [{ type: 'integer' }], additionalItems: false },
+    [],
+  ],
+  ['itself and a number', { type: 'array', items: { $ref: '#/properties/bed' } }, []],
+])('it reads an argument that holds %s', (_name, bed, names) => {
+  expect(collectTextArguments({ type: 'object', properties: { bed } })).toStrictEqual(names);
+});
+
 test('it reads a deep list of numbers that names its type twice at each step', () => {
   const beds = Array.from({ length: 40 }).reduce<JsonObject>(
     (inner) => ({ type: ['array', 'array'], items: inner }),
