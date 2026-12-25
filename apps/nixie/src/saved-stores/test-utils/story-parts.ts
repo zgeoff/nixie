@@ -7,6 +7,7 @@ import { COMPUTER_STORY } from './computer-story.ts';
 import { CONVERSATION_STORY } from './conversation-story.ts';
 import { DEVICES_STORY } from './devices-story.ts';
 import { FILES_STORY } from './files-story.ts';
+import { GOOGLE_STORY } from './google-story.ts';
 import { IMAGES_LIBRARY_STORY } from './images-library-story.ts';
 import { IMAGES_STORY } from './images-story.ts';
 import { INSTRUCTIONS_STORY } from './instructions-story.ts';
@@ -30,6 +31,7 @@ import { TASK_CARDS_STORY } from './task-cards-story.ts';
 import { TASK_TIMES_STORY } from './task-times-story.ts';
 import { TASK_WORK_STORY } from './task-work-story.ts';
 import { TASKS_STORY } from './tasks-story.ts';
+import { TEXTS_STORY } from './texts-story.ts';
 import { THREAD_TASKS_STORY } from './thread-tasks-story.ts';
 import { THREADS_STORY } from './threads-story.ts';
 import { TIME_STORY } from './time-story.ts';
@@ -52,6 +54,7 @@ export const STORY_PARTS: readonly StoryPart[] = [
   AGENT_TRANSCRIPT_STORY,
   NOTEBOOK_STORY,
   PLACES_STORY,
+  TEXTS_STORY,
   SKILLS_STORY,
   INSTRUCTIONS_STORY,
   MEMORY_STORY,
@@ -76,4 +79,5 @@ export const STORY_PARTS: readonly StoryPart[] = [
   KERNEL_HOST_STORY,
   BACKUPS_STORY,
   WEB_STORY,
+  GOOGLE_STORY,
 ];

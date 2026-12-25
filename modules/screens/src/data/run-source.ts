@@ -22,16 +22,20 @@ export type SourceRun =
 // Asks for one declared address, and follows it on the same site.
 export async function runSource(
   context: Pick<WorkerContext<ScreensScope>, 'closing' | 'network'>,
-  scanText: ScreensOptions['scanText'],
+  options: Pick<ScreensOptions, 'scanText' | 'isPublicSite'>,
   url: string,
 ): Promise<SourceRun> {
   // The rules changed or a secret was added since the page was published.
-  if (scanText(url, { shapes: true, isAddress: true }) !== null) {
+  if (options.scanText(url, { shapes: true, isAddress: true }) !== null) {
     return { kind: 'refused', reason: 'the address holds a secret' };
   }
 
+  if (!options.isPublicSite(new URL(url).origin)) {
+    return { kind: 'refused', reason: 'it is no site on the internet' };
+  }
+
   try {
-    return await runHops(context, scanText, url);
+    return await runHops(context, options.scanText, url);
   } catch (error) {
     if (context.closing.aborted) {
       return { kind: 'cut' };

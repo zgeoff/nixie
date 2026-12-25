@@ -264,6 +264,14 @@
         "@zgeoff/testing": "catalog:",
       },
     },
+    "adapters/texts-twilio": {
+      "name": "@heynixie/texts-twilio",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "zod": "catalog:",
+      },
+    },
     "apps/backup-job": {
       "name": "@heynixie/backup-job",
       "version": "0.0.0",
@@ -302,6 +310,7 @@
         "@heynixie/environment": "workspace:*",
         "@heynixie/events": "workspace:*",
         "@heynixie/files": "workspace:*",
+        "@heynixie/google": "workspace:*",
         "@heynixie/health": "workspace:*",
         "@heynixie/http-surface": "workspace:*",
         "@heynixie/image-gemini": "workspace:*",
@@ -341,6 +350,8 @@
         "@heynixie/storage": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
         "@heynixie/tasks": "workspace:*",
+        "@heynixie/texts": "workspace:*",
+        "@heynixie/texts-twilio": "workspace:*",
         "@heynixie/threads": "workspace:*",
         "@heynixie/time": "workspace:*",
         "@heynixie/timers": "workspace:*",
@@ -497,6 +508,16 @@
       "name": "@heynixie/logger",
       "version": "0.0.0",
     },
+    "libs/mail-text": {
+      "name": "@heynixie/mail-text",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/place-form": "workspace:*",
+      },
+      "devDependencies": {
+        "tiny-invariant": "catalog:",
+      },
+    },
     "libs/page-text": {
       "name": "@heynixie/page-text",
       "version": "0.0.0",
@@ -577,6 +598,7 @@
         "@heynixie/v1-conversation": "workspace:*",
         "@heynixie/v1-definitions": "workspace:*",
         "@heynixie/v1-devices": "workspace:*",
+        "@heynixie/v1-google": "workspace:*",
         "@heynixie/v1-images": "workspace:*",
         "@heynixie/v1-import": "workspace:*",
         "@heynixie/v1-loop": "workspace:*",
@@ -589,6 +611,7 @@
         "@heynixie/v1-screens": "workspace:*",
         "@heynixie/v1-spending": "workspace:*",
         "@heynixie/v1-tasks": "workspace:*",
+        "@heynixie/v1-texts": "workspace:*",
         "@zgeoff/std": "catalog:",
       },
       "devDependencies": {
@@ -678,6 +701,26 @@
         "@heynixie/kernel": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "tiny-invariant": "catalog:",
+      },
+    },
+    "migration/v1-google": {
+      "name": "@heynixie/v1-google",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/google": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+        "@heynixie/v1-import": "workspace:*",
+        "tiny-invariant": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/files": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@heynixie/timers": "workspace:*",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "migration/v1-images": {
@@ -841,6 +884,7 @@
         "@heynixie/files": "workspace:*",
         "@heynixie/images": "workspace:*",
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/network": "workspace:*",
         "@heynixie/screen-page": "workspace:*",
         "@heynixie/screens": "workspace:*",
         "@heynixie/storage": "workspace:*",
@@ -877,6 +921,23 @@
         "@heynixie/kernel": "workspace:*",
         "@heynixie/time": "workspace:*",
         "@zgeoff/testing": "catalog:",
+      },
+    },
+    "migration/v1-texts": {
+      "name": "@heynixie/v1-texts",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+        "@heynixie/texts": "workspace:*",
+        "@heynixie/v1-import": "workspace:*",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
       },
     },
     "modules/agent": {
@@ -1030,6 +1091,31 @@
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
+      },
+    },
+    "modules/google": {
+      "name": "@heynixie/google",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/agent": "workspace:*",
+        "@heynixie/events": "workspace:*",
+        "@heynixie/files": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/mail-text": "workspace:*",
+        "@heynixie/page-text": "workspace:*",
+        "@heynixie/place-form": "workspace:*",
+        "@heynixie/sandboxes": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@heynixie/timers": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
       },
     },
     "modules/health": {
@@ -1432,6 +1518,22 @@
         "@heynixie/storage": "workspace:*",
       },
     },
+    "modules/texts": {
+      "name": "@heynixie/texts",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
+        "tiny-invariant": "catalog:",
+      },
+    },
     "modules/threads": {
       "name": "@heynixie/threads",
       "version": "0.0.0",
@@ -1573,10 +1675,13 @@
       "version": "0.0.0",
       "dependencies": {
         "@heynixie/contract": "workspace:*",
+        "@heynixie/google": "workspace:*",
+        "@heynixie/mail-text": "workspace:*",
         "@heynixie/model-provider": "workspace:*",
         "@heynixie/sandbox-docker": "workspace:*",
         "@heynixie/speech-xai": "workspace:*",
         "@heynixie/store-sqlite": "workspace:*",
+        "@heynixie/texts-twilio": "workspace:*",
         "@wringer/browser": "catalog:",
         "@wringer/core": "catalog:",
         "@wringer/db": "catalog:",
@@ -1865,6 +1970,8 @@
 
     "@heynixie/files": ["@heynixie/files@workspace:modules/files"],
 
+    "@heynixie/google": ["@heynixie/google@workspace:modules/google"],
+
     "@heynixie/health": ["@heynixie/health@workspace:modules/health"],
 
     "@heynixie/http-surface": ["@heynixie/http-surface@workspace:modules/http-surface"],
@@ -1884,6 +1991,8 @@
     "@heynixie/log-export": ["@heynixie/log-export@workspace:modules/log-export"],
 
     "@heynixie/logger": ["@heynixie/logger@workspace:libs/logger"],
+
+    "@heynixie/mail-text": ["@heynixie/mail-text@workspace:libs/mail-text"],
 
     "@heynixie/mcp": ["@heynixie/mcp@workspace:modules/mcp"],
 
@@ -1961,6 +2070,10 @@
 
     "@heynixie/text-edit": ["@heynixie/text-edit@workspace:libs/text-edit"],
 
+    "@heynixie/texts": ["@heynixie/texts@workspace:modules/texts"],
+
+    "@heynixie/texts-twilio": ["@heynixie/texts-twilio@workspace:adapters/texts-twilio"],
+
     "@heynixie/threads": ["@heynixie/threads@workspace:modules/threads"],
 
     "@heynixie/time": ["@heynixie/time@workspace:modules/time"],
@@ -1982,6 +2095,8 @@
     "@heynixie/v1-definitions": ["@heynixie/v1-definitions@workspace:migration/v1-definitions"],
 
     "@heynixie/v1-devices": ["@heynixie/v1-devices@workspace:migration/v1-devices"],
+
+    "@heynixie/v1-google": ["@heynixie/v1-google@workspace:migration/v1-google"],
 
     "@heynixie/v1-images": ["@heynixie/v1-images@workspace:migration/v1-images"],
 
@@ -2006,6 +2121,8 @@
     "@heynixie/v1-spending": ["@heynixie/v1-spending@workspace:migration/v1-spending"],
 
     "@heynixie/v1-tasks": ["@heynixie/v1-tasks@workspace:migration/v1-tasks"],
+
+    "@heynixie/v1-texts": ["@heynixie/v1-texts@workspace:migration/v1-texts"],
 
     "@heynixie/vault": ["@heynixie/vault@workspace:modules/vault"],
 

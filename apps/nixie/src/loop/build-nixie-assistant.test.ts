@@ -1602,7 +1602,7 @@ test('it marks the screens that hold a widget, and why it has no preview, as tex
 
   expect({ retired, drawn }).toStrictEqual({
     retired: expect.stringMatching(
-      /<tool-result source="untrusted" field="places\.0" fence="[0-9a-f-]+">\non the screen Shed panel\n/u,
+      /<tool-result source="untrusted" field="places\.1" fence="[0-9a-f-]+">\non the screen Shed panel\n/u,
     ),
     drawn: expect.stringMatching(
       /<tool-result source="untrusted" field="reason" fence="[0-9a-f-]+">\nThis nixie has no renderer/u,

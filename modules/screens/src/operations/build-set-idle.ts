@@ -14,7 +14,7 @@ import { stagePicture } from '../pictures/stage-picture.ts';
 import type { StagedPicture } from '../pictures/stage-picture.ts';
 import { writePicture } from '../pictures/write-picture.ts';
 import type { ScreensParts } from '../types.ts';
-import { refusals, screenIDField } from './constants.ts';
+import { fitField, refusals, screenIDField } from './constants.ts';
 import { describeScreensRefusal } from './describe-screens-refusal.ts';
 import { readScreen } from './read-screen.ts';
 
@@ -22,6 +22,7 @@ const idleBlock = z.union([
   z.strictObject({ markdown: z.string().min(1).describe('Text, such as "# Home".') }),
   z.strictObject({
     fileID: field.file({ types: ['image/*'] }).describe('A picture that you can open.'),
+    fit: fitField,
   }),
 ]);
 
@@ -35,12 +36,14 @@ const input = z.strictObject({
     ),
 });
 
-type PreparedBlock = { readonly markdown: string } | StagedPicture;
+type PreparedBlock =
+  | { readonly markdown: string }
+  | { readonly picture: StagedPicture; readonly fit: 'whole' | 'fill' };
 
 export function buildSetIdle(kit: ScreensKit, parts: ScreensParts) {
   return kit.operation({
     description:
-      'Sets what a screen shows when no layout and no show is on it. Use it for something that should stay up, such as a picture. To show something for a while, use screens_show. It works on a screen that is offline or off too.',
+      'Sets what a screen shows while no show covers it and no region of its layout has a widget or a background. Use it for something that should stay up, such as a picture. To show something for a while, use screens_show. It works on a screen that is offline or off too.',
     input,
     content: ['blocks'],
     output: z.null(),
@@ -75,8 +78,13 @@ export function buildSetIdle(kit: ScreensKit, parts: ScreensParts) {
       const prepared: PreparedBlock[] = [];
 
       for (const entry of given.blocks) {
-        const block =
-          'markdown' in entry ? entry : await stagePicture(context, parts.files, entry.fileID);
+        const block: PreparedBlock =
+          'markdown' in entry
+            ? entry
+            : {
+                picture: await stagePicture(context, parts.files, entry.fileID),
+                fit: entry.fit ?? 'whole',
+              };
 
         prepared.push(block);
       }
@@ -90,26 +98,19 @@ export function buildSetIdle(kit: ScreensKit, parts: ScreensParts) {
         return refuse({ kind: 'no-screen' });
       }
 
-      const ready: Exclude<PreparedBlock, { readonly kind: 'refused' }>[] = [];
-
-      for (const entry of prepared) {
-        if ('kind' in entry && entry.kind === 'refused') {
-          return refuse(entry.refusal);
-        }
-
-        ready.push(entry);
-      }
-
       const screen = { type: SCREEN_TYPE, id: found.row.screen_id } as const;
       const blocks: Block[] = [];
 
-      for (const entry of ready) {
-        const block: Block =
-          'markdown' in entry
-            ? { kind: 'markdown', text: entry.markdown }
-            : await writePicture(tx, parts, screen, { ...entry, fit: 'whole' });
+      for (const entry of prepared) {
+        if ('markdown' in entry) {
+          blocks.push({ kind: 'markdown', text: entry.markdown });
+        } else if (entry.picture.kind === 'refused') {
+          return refuse(entry.picture.refusal);
+        } else {
+          const block = await writePicture(tx, parts, screen, { ...entry.picture, fit: entry.fit });
 
-        blocks.push(block);
+          blocks.push(block);
+        }
       }
 
       await tx.append({

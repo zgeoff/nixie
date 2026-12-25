@@ -35,7 +35,7 @@ export function buildMockListedWidget(changes: Partial<ListedWidget> = {}): List
         name: 'Tides at the pier',
         inputs: { port: 'North' },
         isRetired: false,
-        screenIDs: [],
+        placements: [],
       },
     ],
     ...changes,

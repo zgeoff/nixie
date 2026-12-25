@@ -55,6 +55,11 @@ export const verifyFeatures = [
     area: 'Conversation',
   },
   {
+    name: 'texts',
+    summary: 'Connect a phone number, send a text, and wake on one',
+    area: 'Conversation',
+  },
+  {
     name: 'approvals',
     summary: 'Approve a call that no rule allows, or see that nothing waits',
     area: 'Approvals',
@@ -94,6 +99,11 @@ export const verifyFeatures = [
   {
     name: 'web',
     summary: 'Set the search key, search the web and read a page',
+    area: 'Work',
+  },
+  {
+    name: 'google',
+    summary: 'Connect a Google account, and use its mail, calendar and files',
     area: 'Work',
   },
   { name: 'pause', summary: 'Pause nixie from any page, and resume it', area: 'Work' },

@@ -105,7 +105,8 @@ export function EnrolForm(props: EnrolFormProps): ReactNode {
           />
         </label>
         <p className={hint}>
-          Run nixie enrol-code on the host for a code. It works once, for 15 minutes.
+          Run nixie enrol-code on the host for a code. It works once, for 15 minutes. For a screen
+          on a wall, press Get a code on the Screens page of a browser that is signed in to nixie.
         </p>
         <button disabled={isPending} type="submit">
           Enrol
