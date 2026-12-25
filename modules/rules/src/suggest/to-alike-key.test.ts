@@ -74,6 +74,7 @@ test.each<[string, Partial<KeptAnswer>]>([
   ['can contact any site', { contacts: 'any' }],
   ['contacts nothing', { contacts: [] }],
   ['uses another thing', { uses: [{ type: 'desk.account', id: 'acc_1' }] }],
+  ['has an unknown price', { price: null }],
   ['starts with other words', { args: { command: 'git push', tone: 'warm' } }],
 ])('it gives another key to an action that %s', (_title, changed) => {
   const ctx = setupTest();

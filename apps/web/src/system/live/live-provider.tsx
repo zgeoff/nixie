@@ -54,7 +54,7 @@ const batchedOperations: ReadonlySet<OperationName> = new Set(['kernel.activity'
 const batchDelayMs = 1000;
 
 // The reads that show words a forget may have just erased. Each drops them as the erase arrives, so
-// none stays on the page while the new read is on its way.
+// none stays on the page until the new read, which comes after the last erase of the forget.
 const erasableOperations: ReadonlySet<OperationName> = new Set(['kernel.result']);
 
 // Holds the tab's one live stream above every page, so a route change keeps it open.
@@ -76,20 +76,11 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
     const watches = [...systemWatches, ...modules.flatMap((module) => module.watches ?? [])];
 
     // Answers whether the page now shows what nixie holds.
-    const readOperation = async (operation: OperationName, event: WireEvent | null) => {
+    const readOperation = (operation: OperationName, event: WireEvent | null): Promise<boolean> => {
       if (event !== null && batchedOperations.has(operation)) {
         batcher.schedule(operation);
 
-        return true;
-      }
-
-      if (event?.eventKind === ERASED_EVENT_KIND && erasableOperations.has(operation)) {
-        await Promise.all([
-          queryClient.resetQueries({ queryKey: buildOperationKey(operation) }),
-          queryClient.resetQueries({ queryKey: PRIVATE_WORDS_KEY }),
-        ]);
-
-        return true;
+        return Promise.resolve(true);
       }
 
       return readAgain(queryClient, buildOperationKey(operation));
@@ -108,6 +99,12 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
         operation,
         shouldRead: (event) =>
           collectWatchedOperations(watches, event.eventKind).includes(operation),
+        dropErased: () => {
+          if (erasableOperations.has(operation)) {
+            dropWords(queryClient, buildOperationKey(operation));
+            dropWords(queryClient, PRIVATE_WORDS_KEY);
+          }
+        },
         read: async (event) => {
           const isCurrent = await readOperation(operation, event);
 
@@ -149,4 +146,11 @@ function readWhenIdle(queryClient: QueryClient, queryKey: QueryKey): boolean {
   void queryClient.invalidateQueries({ queryKey });
 
   return true;
+}
+
+// Empties each read under the key, and cancels one in flight, without reading again.
+function dropWords(queryClient: QueryClient, queryKey: QueryKey): void {
+  for (const query of queryClient.getQueryCache().findAll({ queryKey })) {
+    query.reset();
+  }
 }

@@ -198,7 +198,7 @@ const renewed = z.object({
 const news = z.object({
   turnID: z.string(),
   version: z.string(),
-  persona: z.string(),
+  personaFingerprint: z.string().nullable().default(null),
   outageToMs: z.number().nullable().default(null),
   zone,
   restoredCopyID: z.string().nullable().default(null),

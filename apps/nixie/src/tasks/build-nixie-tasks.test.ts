@@ -13,8 +13,8 @@ import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
 import type { NixieOperations } from '../start/build-nixie-features.ts';
-import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
+import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 
 interface RunLimits {
   readonly turns?: number;
@@ -254,7 +254,7 @@ async function setupTest(replies: readonly ScriptedReply[]) {
 
       testHost.advanceClock(atMs - testHost.clock.now());
 
-      const started = await startNixieHost(
+      const started = await startInlineNixie(
         {
           dataPath: join(testHost.folder, 'nixie.db'),
           rootKeyPath: join(testHost.folder, 'root.key'),
@@ -2319,6 +2319,6 @@ test('it lists a mandate that waits when the assistant asks for rule changes, as
 
   expect({ waiting, listed: ctx.readConversationResults().at(-1) }).toStrictEqual({
     waiting: 1,
-    listed: expect.stringContaining('Water the beds'),
+    listed: expect.stringContaining('Allow notebook.*'),
   });
 });

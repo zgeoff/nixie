@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import { manualClock } from '@heynixie/kernel/test-utils';
-import { buildListedNixie, startNixieHost, systemIDs } from '@heynixie/nixie';
-import { buildScriptedModels } from '@heynixie/nixie/test-utils';
+import { buildListedNixie, systemIDs } from '@heynixie/nixie';
+import { buildScriptedModels, startInlineNixie } from '@heynixie/nixie/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, convertV1Rules } from '@heynixie/v1-rules';
 import { buildMockV1RuleSource } from '@heynixie/v1-rules/test-utils';
@@ -16,7 +16,7 @@ import { collectToolRenames } from './collect-tool-renames.ts';
 import { copyCombinedV1Import } from './test-utils/copy-combined-v1-import.ts';
 import type { CombinedV1Rules } from './test-utils/copy-combined-v1-import.ts';
 
-type NixieModel = NonNullable<Parameters<typeof startNixieHost>[1]['model']>;
+type NixieModel = NonNullable<Parameters<typeof startInlineNixie>[1]['model']>;
 
 // Copies the combined v1 import, or runs one with the test's own v1 rules, then starts it as nixie
 // start does, on the test's own clock from the import's time, with a scripted model and no prices.
@@ -41,9 +41,9 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
     harness: () => scripted.provider,
   };
 
-  // Starts the imported store as nixie start does.
+  // Starts the imported store as nixie start does, with its queries on the test's own thread.
   const startNixie = async (parts: { readonly origin?: string } = {}) => {
-    const started = await startNixieHost(
+    const started = await startInlineNixie(
       { dataPath, rootKeyPath, homeZone: copy.fixture.ownerZone },
       {
         ...parts,
@@ -129,13 +129,6 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       nixie.host.capability(nixie.actors.owner, ['places.list']).act('places.list', {}),
     markPlace: (place: string) =>
       nixie.host.capability(nixie.actors.owner, ['places.mark']).act('places.mark', { place }),
-    readSearchAllowances: async () => {
-      const read = await nixie.you.act('spending.read', {});
-
-      invariant(read.kind === 'done', `the read ended ${read.kind}`);
-
-      return read.value.tools.find((tool) => tool.tool === 'web.search')?.allowances;
-    },
     readLimits: () =>
       nixie.host.capability(nixie.actors.owner, ['tasks.limits']).act('tasks.limits', {}),
     listTasks: () =>
@@ -409,7 +402,7 @@ test('it writes the starter rules first, then converts the models, the task sche
   ]);
 });
 
-test("it keeps v1's limit on web search as its allowance, and names it in the report", async () => {
+test("it drops v1's budget of web search and its limit on searches in a day, and names both in the report", async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture.budgets).toStrictEqual([
@@ -418,12 +411,19 @@ test("it keeps v1's limit on web search as its allowance, and names it in the re
 
   invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
 
-  expect({
-    allowances: await ctx.readSearchAllowances(),
-    applied: ctx.outcome.manifest.conversions['spending']?.applied,
-  }).toStrictEqual({
-    allowances: { day: 2.5, week: null, month: 50 },
-    applied: [{ what: 'budgets.web.search-day', detail: 'the allowance of web.search for a day' }],
+  expect(ctx.outcome.manifest.conversions['spending']).toStrictEqual({
+    applied: [],
+    pending: [],
+    unrepresentable: [
+      {
+        what: 'budgets.web.search-day',
+        detail: 'dropped, because nixie shows costs and caps none: set a cap at the provider',
+      },
+      {
+        what: 'search.daily_call_cap',
+        detail: 'dropped, because nixie shows costs and caps none: set a cap at the provider',
+      },
+    ],
   });
 });
 
@@ -1844,6 +1844,7 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'health.read',
     'instructions.edit',
     'instructions.list',
+    'instructions.preview',
     'instructions.read',
     'instructions.versions',
     'kernel.activity',
@@ -1877,6 +1878,10 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'models.set-model',
     'notebook.list-linking',
     'notebook.open-private',
+    'notifications.change-settings',
+    'notifications.push',
+    'notifications.read',
+    'notifications.turn-on',
     'places.lift-block',
     'places.mark',
     'places.rename',
@@ -1905,7 +1910,6 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'skills.switch',
     'spending.list-charges',
     'spending.read',
-    'spending.set-allowance',
     'tasks.end',
     'tasks.forget',
     'tasks.limits',

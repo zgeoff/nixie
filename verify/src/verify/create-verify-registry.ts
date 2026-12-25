@@ -25,6 +25,7 @@ import { readProdHealth } from './prod/read-prod-health.ts';
 import { readProdVersion } from './prod/read-prod-version.ts';
 import { refuseOffProd } from './prod/refuse-off-prod.ts';
 import type { Env } from './prod/types.ts';
+import { addStandInPush } from './push/add-stand-in-push.ts';
 import { readConversationTurn } from './read-conversation-turn.ts';
 import { readHarnessReady } from './read-harness-ready.ts';
 import { readModelReceived } from './read-model-received.ts';
@@ -51,8 +52,10 @@ const harnessPath = join(import.meta.dir, 'harness', 'run-verify-harness.ts');
 // The registry's name is not `nixie`: gunshi reads a command group named like the program as the
 // program itself.
 export function createVerifyRegistry(env: Env): Wringer {
+  const withPasskeys = addSoftwarePasskeys(browser({}));
+
   return createWringer({ name: 'nixie-verify' })
-    .use(addSoftwarePasskeys(browser({})))
+    .use(addStandInPush(withPasskeys))
     .use(http({ transport: sendControlRequest, timeoutMs: 120_000 }))
     .use(stream({}))
     .use(db({}))

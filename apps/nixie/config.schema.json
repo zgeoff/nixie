@@ -284,10 +284,6 @@
       "description": "What an address that you typed with a secret in it allows: redirects for its redirects too, or named_url for that address alone. redirects by default.",
       "type": ["string", "null"]
     },
-    "search_daily_call_cap": {
-      "description": "How many web searches nixie makes in one day. 200 by default.",
-      "type": ["integer", "null"]
-    },
     "search_price_micros": {
       "description": "What one web search costs, in millionths of a dollar. 12000 by default.",
       "type": ["integer", "null"]
@@ -366,6 +362,14 @@
     },
     "reminders_min_gap_minutes": {
       "description": "The fewest minutes between two reminders of one series. 15 by default.",
+      "type": ["integer", "null"]
+    },
+    "notice_presence_seconds": {
+      "description": "How many seconds after a page was last on screen an alert waits. 120 by default.",
+      "type": ["integer", "null"]
+    },
+    "notice_batch_seconds": {
+      "description": "How many seconds nixie waits for more before it tells your browsers. 30 by default.",
       "type": ["integer", "null"]
     }
   }

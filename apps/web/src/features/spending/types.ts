@@ -8,4 +8,4 @@ export type ShownModelCost = SpendingRead['models'][number];
 
 export type Shown = SpendingRead['shown'];
 
-export type Period = InputOf<'spending.set-allowance'>['period'];
+export type Period = InputOf<'spending.list-charges'>['period'];

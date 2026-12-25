@@ -3,12 +3,11 @@ import type { Operation, SealedSecret, WiredRead, WriteTx } from '@heynixie/kern
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { parsePageAddress } from '../address/parse-page-address.ts';
-import { NOTHING_REACHED, SEARCH_SUBJECT_TYPE, WEB_KINDS } from '../constants.ts';
+import { NOTHING_REACHED } from '../constants.ts';
 import { escapeLinkTags } from '../links/escape-link-tags.ts';
 import { writeLinkNumbers } from '../links/write-link-numbers.ts';
-import type { FoundHit, WebOptions, WebScope, WebSettings } from '../types.ts';
+import type { FoundHit, WebOptions, WebScope } from '../types.ts';
 import { describeSearchRefusal } from './describe-search-refusal.ts';
-import { readSearchDay } from './read-search-day.ts';
 import { readSearchHits } from './read-search-hits.ts';
 import type { SearchEnd } from './read-search-hits.ts';
 import { searchInput } from './search-input.ts';
@@ -26,10 +25,8 @@ interface KeyTx {
 
 export interface SearchOperationDeps extends Pick<
   WebOptions,
-  'clock' | 'paid' | 'readTranscript' | 'readZone' | 'search'
+  'clock' | 'paid' | 'readTranscript' | 'search'
 > {
-  readonly settings: WebSettings;
-
   // the key in use, or null
   readonly readKey: (tx: KeyTx) => Promise<SealedSecret | null>;
 }
@@ -52,7 +49,6 @@ export function buildSearch(
 > {
   const paid = deps.paid;
   const search = deps.search;
-  const settings = deps.settings;
   const place = toProviderPlace(search.address);
 
   const probeHasKey = async (tx: KeyTx): Promise<boolean> => {
@@ -69,24 +65,11 @@ export function buildSearch(
     output: searchOutput,
     refusal: searchRefusal,
     describeRefusal: describeSearchRefusal,
-    recordsUse: [WEB_KINDS.searched],
     isOffered: probeHasKey,
     check: async (_input, tx) => {
       const key = await deps.readKey(tx);
 
-      if (key === null) {
-        return refuse({ kind: 'no-key' as const });
-      }
-
-      const day = await readSearchDay(tx, deps.readZone);
-
-      if (day.count >= settings.searchesADay) {
-        return refuse({ kind: 'day-used' as const, today: day.date, startsAgain: day.nextDate });
-      }
-
-      const room = await paid.readRoom(tx.wired, search.dollars);
-
-      return room.kind === 'room' ? undefined : refuse(room);
+      return key === null ? refuse({ kind: 'no-key' as const }) : undefined;
     },
     impact: () => ({
       ...NOTHING_REACHED,
@@ -106,28 +89,12 @@ export function buildSearch(
     }),
     apply: async (tx, input) => {
       const transcript = await deps.readTranscript(tx.wired, tx.action);
-      const day = await readSearchDay(tx, deps.readZone);
 
       if (transcript === null) {
         return refuse({ kind: 'started-afresh' as const });
       }
 
-      // Another search can have taken the last one of the day since the check.
-      if (day.count >= settings.searchesADay) {
-        return refuse({ kind: 'day-used' as const, today: day.date, startsAgain: day.nextDate });
-      }
-
-      const room = await paid.charge(tx.wired, { key: tx.action.id, dollars: search.dollars });
-
-      if (room.kind === 'no-room') {
-        return refuse(room);
-      }
-
-      await tx.append({
-        kind: WEB_KINDS.searched,
-        subject: tx.newSubject(SEARCH_SUBJECT_TYPE),
-        clear: { date: day.date },
-      });
+      await paid.charge(tx.wired, { key: tx.action.id, dollars: search.dollars });
 
       return tx.send({
         query: input.query,

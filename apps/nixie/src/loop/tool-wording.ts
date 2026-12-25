@@ -19,9 +19,9 @@ export const TOOL_WORDING = {
   },
   'kernel.activity': {
     description: [
-      'Lists the actions taken for {{ owner.name }}, a page at a time, each with a summary, who asked, why it was allowed or refused, what it read and how it ended.',
+      'Lists the actions taken for {{ owner.name }}, a page at a time, each with a summary where it has one, who asked, why it was allowed or refused, what it read and how it ended.',
       'Use it when {{ owner.name }} asks what was done or why, so you answer from the record and not from what you remember.',
-      'A summary is null when it was forgotten or is private.',
+      'The summary can be null, such as for an action that was denied or stopped, only read something, was forgotten, or is private and asked for by someone else.',
       'What {{ owner.name }} only looked at is left out.',
     ].join(' '),
     fields: {
@@ -91,6 +91,18 @@ export const TOOL_WORDING = {
       'threads.list-waits': 'triggers_list gives the triggerID.',
       'tasks.list': 'For a task that repeats, tasks_list gives its triggerID.',
       'reminders.snooze': 'To move the next time of a reminder, use reminders_snooze.',
+    },
+  },
+  'rules.propose-mandate': {
+    alongside: {
+      'memory.pin': [
+        'For memory, an allow rule with effects covers a change only when they cover both the operation and whose facts it changes.',
+        'The operations are memory.remember, memory.edit, memory.retire, memory.restore, memory.pin and memory.move-topic.',
+        'Whose facts it changes is memory.change-owner, memory.change-shared or memory.change-self.',
+        'A rule for memory.pin covers unpinning too: to allow one alone, check that isPinned is true for pinning, or false for unpinning.',
+        'A check reads the fields that you give the memory tool, such as itemID or to.topic.',
+        'For a memory tidy-up, propose one rule with memory.edit, memory.retire, memory.pin and each memory.change effect it needs.',
+      ].join(' '),
     },
   },
   'memory.recall': {

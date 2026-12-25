@@ -246,10 +246,6 @@ export const CONFIG_SETTINGS = {
     about:
       'What an address that you typed with a secret in it allows: redirects for its redirects too, or named_url for that address alone. redirects by default.',
   },
-  NIXIE_SEARCH_DAILY_CALL_CAP: {
-    shape: 'integer',
-    about: 'How many web searches nixie makes in one day. 200 by default.',
-  },
   NIXIE_SEARCH_PRICE_MICROS: {
     shape: 'integer',
     about: 'What one web search costs, in millionths of a dollar. 12000 by default.',
@@ -331,6 +327,14 @@ export const CONFIG_SETTINGS = {
   NIXIE_REMINDERS_MIN_GAP_MINUTES: {
     shape: 'integer',
     about: 'The fewest minutes between two reminders of one series. 15 by default.',
+  },
+  NIXIE_NOTICE_PRESENCE_SECONDS: {
+    shape: 'integer',
+    about: 'How many seconds after a page was last on screen an alert waits. 120 by default.',
+  },
+  NIXIE_NOTICE_BATCH_SECONDS: {
+    shape: 'integer',
+    about: 'How many seconds nixie waits for more before it tells your browsers. 30 by default.',
   },
 } as const satisfies Readonly<
   Record<Exclude<keyof NixieEnvSettings, 'NIXIE_CONFIG_PATH'>, ConfigSetting>

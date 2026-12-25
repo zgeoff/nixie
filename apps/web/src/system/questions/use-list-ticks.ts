@@ -17,7 +17,7 @@ export interface ListTicksOptions {
 }
 
 export interface CardListTicks {
-  // the ticks of each list on the card, by its label
+  // the ticks of each list on the card, by its field's key
   readonly ticks: ReadonlyMap<string, ListTicks>;
   readonly edits: readonly FieldChange[];
 
@@ -26,9 +26,9 @@ export interface CardListTicks {
 
   // whether a list has no item left, or can't tell yet which items you took out
   readonly isUnsendable: boolean;
-  readonly update: (label: string, index: number, isOn: boolean) => void;
+  readonly update: (key: string, index: number, isOn: boolean) => void;
 
-  // the lines you kept of each list when you last answered, by its label
+  // the lines you kept of each list when you last answered, by its field's key
   readonly answered: ReadonlyMap<string, string>;
   readonly keepAnswered: () => void;
 }
@@ -70,8 +70,8 @@ export function useListTicks(options: ListTicksOptions): CardListTicks {
     keepAnswered: () => {
       setAnswered(
         new Map(
-          [...ticks].map(([label, list]) => [
-            label,
+          [...ticks].map(([key, list]) => [
+            key,
             list.lines.filter((_, index) => !list.off.has(index)).join('\n'),
           ]),
         ),
@@ -87,8 +87,8 @@ export function useListTicks(options: ListTicksOptions): CardListTicks {
     isUnsendable: lists.some(
       (list) => list.off.size > 0 && (list.items === null || list.off.size === list.lines.length),
     ),
-    update: (label, index, isOn) => {
-      const list = ticks.get(label);
+    update: (key, index, isOn) => {
+      const list = ticks.get(key);
 
       if (list === undefined || list.items === null) {
         return;
@@ -97,7 +97,7 @@ export function useListTicks(options: ListTicksOptions): CardListTicks {
       const others = [...list.off].filter((other) => other !== index);
       const next = isOn ? others : [...others, index];
 
-      setKept(new Map(kept).set(label, { items: list.items, off: new Set(next) }));
+      setKept(new Map(kept).set(key, { items: list.items, off: new Set(next) }));
     },
   };
 }
