@@ -87,7 +87,7 @@ export function createReminders(options: ReminderOptions) {
     check: findWhenIssue, // refuses what can no longer work, so no card shows for it
     impact: () => CHANGES_REMINDER, // what the rules judge
     describe: describeReminder, // what a card shows, and which parts you can change
-    expiresAtMs: (input) => ('at' in input.when ? input.when.at : null), // when its card closes by itself
+    expiresAtMs: (input) => ('at' in input.when ? input.when.at : null), // when a card about it closes by itself
     apply: async (tx, input) => {
       if ('at' in input.when && input.when.at <= tx.action.appliedAtMs) {
         return refuse(PAST); // the time may have come since check
@@ -95,7 +95,6 @@ export function createReminders(options: ReminderOptions) {
 
       const reminder = tx.newSubject('reminders.reminder');
 
-      // An event names each subject whose words it copies. These words are the reminder's own.
       await tx.append({ kind: 'reminders.set', subject: reminder, copies: [], payload: input });
       await writeReminderTimer(tx, reminder.id, input.when); // kit.uses.due.at, or .repeat
 

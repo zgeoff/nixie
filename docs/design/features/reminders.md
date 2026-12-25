@@ -312,11 +312,10 @@ with `reminders.` and `timers.repeat-`, because a skip or a change of your zone 
 
 ## How it's built
 
-All of it is built: the seven operations, the delivery, the page, the grants and the starter rule in
-both apps, and the import of v1's reminders. One step waits for [deployment](deployment.md), which
-builds the settings file. Until then the start reads the least time between two times from the
-variable `NIXIE_REMINDERS_MIN_GAP_MINUTES`, which the file's `reminders_min_gap_minutes` becomes.
-`apps/small` takes the default, 15 minutes.
+The seven operations, the delivery, the page, the grants in both apps, the starter rule and the
+import of v1's reminders are built. One step is left: [deployment](deployment.md) builds the
+settings file. Until then, set the least time between two times with the variable
+`NIXIE_REMINDERS_MIN_GAP_MINUTES`.
 
 ### Bringing v1's repeats over
 
@@ -324,11 +323,11 @@ variable `NIXIE_REMINDERS_MIN_GAP_MINUTES`, which the file's `reminders_min_gap_
 events. It then sets the timer as you, so your activity shows these actions for each repeat:
 
 1. One `reminders.edit` sets the timer, from the time v1 last handled.
-2. The timers never start later than now. So when v1 skipped a time that is still to come,
-   `reminders.skip` skips each time up to it.
+2. When v1 skipped a time that is still to come, `reminders.skip` skips each time up to it, because
+   the timers never start later than now.
 3. `reminders.snooze` moves a snoozed time. When the snooze ended after v1 stopped, it moves the
-   time to a moment just after the import, so the reminder comes at the first start. Without that, a
-   repeat that is late by more than half its interval is dropped.
+   time to a moment just after the import, so the reminder comes at the first start. Without the
+   snooze, a repeat that is late by more than half its interval is dropped.
 
 The `reminders` journey of `bun verify` proves it on the real screens. Its scripted reply takes a
 name and a note, with minutes or a schedule. Set a weekly reminder, see it on the page, move the
