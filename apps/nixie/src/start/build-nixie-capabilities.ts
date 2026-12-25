@@ -126,8 +126,8 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     // Only nixie's own round suggests a rule.
     'rules.suggest': [],
 
-    // Rules' own worker opens the card for a new task. You can open it again from the task.
-    'rules.grant-task': ['you'],
+    // Only rules' own worker asks for a task's rules, so your yes is always to a card that you saw.
+    'rules.grant-task': [],
     'rules.take-back-task': ['you'],
 
     // The memory each turn starts with, which no model sees as a tool.

@@ -37,7 +37,7 @@ test('it excepts the task from each fixed ask rule its runs meet', () => {
               effects: ['notebook.write'],
               cause: ['tasks.run'],
               subjects: [{ type: 'tasks.task', id: 'tidy-notes' }],
-              impact: { destinations: 'none' },
+              impact: { destinations: 'none', widensAccess: false },
             },
           ],
         },
@@ -82,7 +82,7 @@ test('it proposes one allow for the task that lists each operation no standing a
           effects: ['notebook.write', 'notebook.touch', 'web.get'],
           cause: ['tasks.run'],
           subjects: [{ type: 'tasks.task', id: 'tidy-notes' }],
-          impact: { destinations: 'none' },
+          impact: { destinations: 'none', widensAccess: false },
         },
       },
     ],
@@ -283,7 +283,7 @@ test('it lists an operation a fixed deny refuses in every run', () => {
           effects: ['mail.send'],
           cause: ['tasks.run'],
           subjects: [{ type: 'tasks.task', id: 'weekly-mail' }],
-          impact: { destinations: 'none' },
+          impact: { destinations: 'none', widensAccess: false },
         },
       },
     ],
@@ -299,7 +299,7 @@ test('it proposes an allow only for what the allow that stands for the task does
     effects: ['notebook.write', 'web.get'],
     cause: ['tasks.run'],
     subjects: [{ type: 'tasks.task', id: 'tidy-notes' }],
-    impact: { destinations: 'none' },
+    impact: { destinations: 'none', widensAccess: false },
   });
 
   const proposed = collectTaskRuleChanges({
@@ -326,7 +326,10 @@ test('it gives the task a rule for each reach, and none for one that a rule of i
     effects: ['mail.send'],
     cause: ['tasks.run'],
     subjects: [{ type: 'tasks.task', id: 'weekly-mail' }],
-    impact: { destinations: [{ kind: 'address', in: ['sam@shop.example'] }] },
+    impact: {
+      destinations: [{ kind: 'address', in: ['sam@shop.example'] }],
+      widensAccess: false,
+    },
   });
 
   const proposed = collectTaskRuleChanges({
@@ -379,14 +382,63 @@ test('it grants no effect that gets no standing rule, and lists what may still a
         body: {
           name: 'tools of the task tidy-notes',
           ruling: 'allow',
-          effects: ['page.read', 'vault.add-site', 'notebook.write'],
+          effects: ['page.read', 'notebook.write'],
           cause: ['tasks.run'],
           subjects: [{ type: 'tasks.task', id: 'tidy-notes' }],
-          impact: { destinations: 'none' },
+          impact: { destinations: 'none', widensAccess: false },
         },
       },
     ],
     mayStillAsk: ['page.click', 'page.use', 'vault.add-site'],
     refused: [],
   });
+});
+
+test('it covers at a site what no standing rule may, and never what always asks', () => {
+  const site = [{ kind: 'host', in: ['shop.example'] }];
+
+  const proposed = collectTaskRuleChanges({
+    consent: { alwaysAsk: ['vault.add-site'], neverStanding: ['page.click'] },
+    rules: [],
+    task: { type: 'tasks.task', id: 'weekly-seeds' },
+    runType: 'tasks.run',
+    actorID: 'assistant',
+    operations: [
+      { operation: 'page.use', effects: ['page.click', 'vault.add-site'] },
+      { operation: 'vault.add-site', effects: [] },
+    ],
+    reaches: ['none', site, [{ kind: 'address', in: ['sam@shop.example'] }]],
+    atMs: 0,
+  });
+
+  expect({
+    rules: proposed.changes.map((change) => [
+      change.body.effects,
+      change.body.impact?.destinations,
+    ]),
+    mayStillAsk: proposed.mayStillAsk,
+  }).toStrictEqual({
+    rules: [[['page.click'], site]],
+    mayStillAsk: ['page.use', 'vault.add-site'],
+  });
+});
+
+test.each([
+  ['every site', [{ kind: 'host' }]],
+  ['a pattern of sites', [{ kind: 'host', in: ['shop.example', '*.seeds.example'] }]],
+  ['a pattern of origins', [{ kind: 'origin', in: ['https://*'] }]],
+  ['a list of sites', [{ kind: 'host', in: ['@known'] }]],
+])('it leaves what no standing rule may cover out of a rule for %s', (_title, site) => {
+  const proposed = collectTaskRuleChanges({
+    consent: { alwaysAsk: [], neverStanding: ['page.click'] },
+    rules: [],
+    task: { type: 'tasks.task', id: 'weekly-seeds' },
+    runType: 'tasks.run',
+    actorID: 'assistant',
+    operations: [{ operation: 'page.click', effects: [] }],
+    reaches: ['none', site],
+    atMs: 0,
+  });
+
+  expect(proposed).toStrictEqual({ changes: [], mayStillAsk: ['page.click'], refused: [] });
 });

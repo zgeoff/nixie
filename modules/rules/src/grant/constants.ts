@@ -4,7 +4,11 @@ import { z } from 'zod';
 export const GRANT_TASK_OPERATION = 'rules.grant-task';
 export const TASK_RULE_WRITTEN_KIND = 'rules.task-rule-written';
 
-// A new task's rules are due to be asked for, and that is over.
+// The kinds of place whose spellings the rules bring into one form.
+export const PLACE_KINDS = ['address', 'host', 'origin', 'payment-frame'];
+export const OFFER_READ_LIMIT = 500;
+
+// A task's rules are due to be asked for until you answer, and that is over.
 export const TASK_OFFERED_KIND = 'rules.task-offered';
 export const TASK_OFFER_CLOSED_KIND = 'rules.task-offer-closed';
 

@@ -11,8 +11,11 @@ import type { TaskRuleChange, TaskRuleInput } from '../propose/collect-task-rule
 import type { RulesScope, RulesTables } from '../schema/rules-tables.ts';
 import type { RuleBody, StoredRule, WrittenRule } from '../types.ts';
 import { collectPlaceReaches } from './collect-place-reaches.ts';
+import { TASK_RULE_WRITTEN_KIND } from './constants.ts';
 import type { takeBackTaskOutputSchema } from './constants.ts';
 import { pickTakenBack } from './pick-taken-back.ts';
+import { pickTrimmed } from './pick-trimmed.ts';
+import type { TrimmedRule } from './pick-trimmed.ts';
 import { readListedPlaces } from './read-listed-places.ts';
 import { renderRefusedPlaces } from './render-refused-places.ts';
 import { renderTaskChange } from './render-task-change.ts';
@@ -53,6 +56,9 @@ export interface TaskGrants {
     tx: WriteTx<RulesScope>,
     from: TakenFrom,
   ) => Promise<TakenBackRules | null>;
+
+  // Takes out of the task's rules each tool and place that the task no longer has.
+  readonly writeTrimmed: (tx: WriteTx<RulesScope>, task: RuledTask) => Promise<void>;
 }
 
 // The rules a task's card writes, and what the end of the task takes back of them.
@@ -92,13 +98,7 @@ export function createTaskGrants(deps: TaskGrantsDeps): TaskGrants {
     return { ...collected, refusedPlaces: renderRefusedPlaces(refused) };
   };
 
-  // Takes back what the card changed in one rule, as the rule stands now, and says what became of it, or
-  // null when nothing of the card is in force there.
-  const writeOneTakenBack = async (
-    tx: WriteTx<RulesScope>,
-    row: RulesTables['rules_task_rules'],
-    isTaskOver: boolean,
-  ): Promise<OneTakenBack | null> => {
+  const readHeld = async (tx: ReadTx<RulesScope>, row: RulesTables['rules_task_rules']) => {
     const heads = await items.list(tx, { state: 'active' });
 
     const head = heads.find((one) => one.item.id === row.item_id);
@@ -110,11 +110,34 @@ export function createTaskGrants(deps: TaskGrantsDeps): TaskGrants {
     const granted = await items.read(tx, head.item, row.version);
     const current = await items.read(tx, head.item);
 
+    return {
+      head,
+      granted: granted.kind === 'found' ? granted.item.body : null,
+      current: current.kind === 'found' ? current.item.body : null,
+    };
+  };
+
+  // Takes back what the card changed in one rule, as the rule stands now, and says what became of it, or
+  // null when nothing of the card is in force there.
+  const writeOneTakenBack = async (
+    tx: WriteTx<RulesScope>,
+    row: RulesTables['rules_task_rules'],
+    isTaskOver: boolean,
+  ): Promise<OneTakenBack | null> => {
+    const held = await readHeld(tx, row);
+
+    if (held === null) {
+      return null;
+    }
+
+    const head = held.head;
+
     const picked = pickTakenBack({
       change: row.change,
       blocks: row.blocks,
-      granted: granted.kind === 'found' ? granted.item.body : null,
-      current: current.kind === 'found' ? current.item.body : null,
+      leavesSome: row.leaves_some === 1,
+      granted: held.granted,
+      current: held.current,
       isUnchanged: head.version === row.version,
       isTaskOver,
     });
@@ -136,7 +159,77 @@ export function createTaskGrants(deps: TaskGrantsDeps): TaskGrants {
         };
   };
 
+  const writeOneTrimmed = async (
+    tx: WriteTx<RulesScope>,
+    row: RulesTables['rules_task_rules'],
+    has: Pick<TrimmedRule, 'effects' | 'places'>,
+  ): Promise<void> => {
+    const held = await readHeld(tx, row);
+
+    if (held === null) {
+      return;
+    }
+
+    const head = held.head;
+
+    const trimmed = pickTrimmed({
+      ...has,
+      change: row.change,
+      blocks: row.blocks,
+      leavesSome: row.leaves_some === 1,
+      granted: held.granted,
+      current: held.current,
+      isUnchanged: head.version === row.version,
+    });
+
+    if (trimmed.kind === 'leave') {
+      return;
+    }
+
+    if (trimmed.kind === 'retire') {
+      await items.retire(tx, head.item, head.version);
+
+      return;
+    }
+
+    const edited = await items.edit(tx, head.item, { base: head.version, body: trimmed.body });
+
+    invariant(edited.kind === 'applied', `a rule was ${edited.kind}, not trimmed`);
+
+    await tx.append({
+      kind: TASK_RULE_WRITTEN_KIND,
+      subject: { type: 'rules.rule', id: row.item_id },
+      clear: {
+        taskType: row.task_type,
+        taskID: row.task_id,
+        actionID: row.action_id,
+        change: row.change,
+        version: edited.item.version,
+        blocks: trimmed.blocks,
+        leavesSome: trimmed.leavesSome,
+      },
+    });
+  };
+
   return {
+    writeTrimmed: async (tx, task) => {
+      const rows = await tx.db
+        .selectFrom('rules_task_rules')
+        .selectAll()
+        .where('task_type', '=', task.task.type)
+        .where('task_id', '=', task.task.id)
+        .execute();
+
+      const effects = task.operations.flatMap((operation) => {
+        const named = deps.readEffects(tx.wired, operation);
+
+        return named.length === 0 ? [operation] : [...named];
+      });
+
+      for (const row of rows) {
+        await writeOneTrimmed(tx, row, { effects: new Set(effects), places: task.places });
+      }
+    },
     readChanges,
     readProposal: async (tx, task) => {
       const proposed = await readChanges(tx, task);
