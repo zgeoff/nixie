@@ -41,7 +41,7 @@ function buildRefusalError(
   refusal: ReturnType<typeof pickLinkRefusal>,
 ): WringerError {
   return new WringerError('environment', {
-    message: `The preview of pull request ${String(pullRequestNumber)} ${refusal.reason}.`,
+    message: `The preview of pull request ${String(pullRequestNumber)} ${refusal.reason}`,
     hint: refusal.hint,
   });
 }
