@@ -7,6 +7,7 @@ import { QuestionCard } from '../../system/questions/question-card.tsx';
 import type { Question } from '../../system/questions/types.ts';
 import { buildMockQuestion } from '../../system/test-utils/build-mock-question.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
+import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
 import { render } from '../../system/test-utils/render.tsx';
 import { rulesModule } from './rules-module.tsx';
 import { buildMockListedRule } from './test-utils/build-mock-listed-rule.ts';
@@ -28,6 +29,18 @@ function setupTest() {
     renderCard: (question: Question, outcome: CardOutcome | null = null) =>
       render(
         <QuestionCard areNamesSettled onSettled={() => {}} outcome={outcome} question={question} />,
+        { modules: [rulesModule], nixie: stub.nixie },
+      ),
+
+    // a card whose question ended away from this page, which links to Activity
+    renderGoneCard: (question: Question) =>
+      renderWithRouter(
+        <QuestionCard
+          areNamesSettled
+          onSettled={() => {}}
+          outcome={{ kind: 'gone' }}
+          question={question}
+        />,
         { modules: [rulesModule], nixie: stub.nixie },
       ),
     readAnswers: () =>
@@ -313,9 +326,7 @@ test('it undoes the rules of a card that got its yes away from this page, or bef
   ctx.updateValue('rules.take-back-grant', { takenBack: ['rul_1'], left: [] });
   ctx.updateValue('rules.list', []);
 
-  const rendered = ctx.renderCard(buildMockQuestion({ operation: 'rules.grant' }), {
-    kind: 'gone',
-  });
+  const rendered = ctx.renderGoneCard(buildMockQuestion({ operation: 'rules.grant' }));
 
   const undo = await rendered.findByRole('button', { name: 'Undo' });
 
@@ -359,9 +370,7 @@ test('it offers no Undo on a card that was rejected before this page opened', as
     card: null,
   });
 
-  const rendered = ctx.renderCard(buildMockQuestion({ operation: 'rules.grant' }), {
-    kind: 'gone',
-  });
+  const rendered = ctx.renderGoneCard(buildMockQuestion({ operation: 'rules.grant' }));
 
   await waitFor(() => {
     expect(ctx.calls.map((call) => call.operation)).toContain('kernel.result');

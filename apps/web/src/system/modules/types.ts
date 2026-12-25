@@ -161,6 +161,16 @@ export interface RuleCardParts<Feature extends string> {
   readonly GrantUndo: ComponentType<GrantUndoProps>;
 }
 
+export interface FollowedLine<Feature extends string> {
+  // the operation whose card has the line
+  readonly operation: OperationOf<Feature>;
+  readonly label: string;
+
+  // What the line says of the action's input with the edits in it, or null when the card needs no
+  // such line. The card takes no approval of an edit until this answers.
+  readonly readLine: (input: unknown, read: ReadAct) => Promise<string | null>;
+}
+
 // One opt-in content module. The shell reads each module the build lists and imports none. A module
 // writes its feature's name, as in WebModule<'files'>, and can then list only that feature's
 // operations as its own. A list of modules is of WebModule<string>.
@@ -215,6 +225,9 @@ export interface WebModule<Feature extends string> {
   // The operations of this module's feature that run a program. The card that asks about one keeps
   // the program out of its fields and shows it in a closed part, "What nixie will run".
   readonly programOperations?: readonly OperationOf<Feature>[];
+
+  // The line of a card that says what the words of its action do, which the user can change there.
+  readonly followedLine?: FollowedLine<Feature>;
 
   // One module at most. With none, a card edits a rule as JSON and shows no way to take one back.
   readonly ruleCardParts?: RuleCardParts<Feature>;
