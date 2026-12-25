@@ -84,7 +84,7 @@ const notifications = createNotifications({
   isSessionLive: devices.isSessionLive,
   hasLock: devices.hasLock, // locked now, or locks by itself
   readLastShownAtMs: parts.readLastShownAtMs, // NEW on NixieParts, from the web server's live feeds
-  // calls: { isLive, isRinging, onRung }, which the calls port adds
+  calls: { isLive: calls.isCallLive, isRinging: calls.isRinging, onRung: calls.noteRung },
 });
 
 // createDevices({ onSessionEnd: [notifications.handleSessionEnd] })
@@ -352,8 +352,7 @@ texts are:
 
 ### A ring
 
-The calls feature gets three ports, and the app wires three back. Until the calls port, nothing
-rings.
+The calls feature gets three ports, and the app wires three back.
 
 ```ts
 notifications.countRingable; // WiredReadPort<[], number>. How many browsers are on
@@ -396,7 +395,8 @@ These are built: `ports.readWaitingQuestions`, the key pair and `sign` in secret
 2. **The feature**, with its worker, its operations and `postWebPush`.
 3. **The wiring**, with `rules.waiting` and `computer.waiting`.
 4. **The page and the service worker**, and the path in the local server.
-5. **What joins later:** the vault with its port, and the ring with the calls port.
+5. **The ring**, with the calls feature.
+6. **What joins later:** the vault with its port.
 
 Bring these v1 tests across:
 

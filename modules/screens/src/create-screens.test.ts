@@ -27,6 +27,7 @@ test('it makes the screen of a session once, over two tabs of one browser', asyn
         isOnline: true,
         offlineSince: null,
         sentLastMessage: false,
+        isOnCall: false,
         size: null,
         showing: null,
         layout: null,

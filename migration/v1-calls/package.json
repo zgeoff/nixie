@@ -1,0 +1,17 @@
+{
+  "name": "@heynixie/v1-calls",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the import extension for v1's voice settings and its do not disturb switch",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/v1-import": "workspace:*",
+    "@zgeoff/std": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  }
+}

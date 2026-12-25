@@ -12,6 +12,7 @@ export function buildMockListedScreen(changes: Partial<ListedScreen> = {}): List
     isOnline: true,
     offlineSince: null,
     sentLastMessage: false,
+    isOnCall: false,
     size: null,
     showing: null,
     layout: null,

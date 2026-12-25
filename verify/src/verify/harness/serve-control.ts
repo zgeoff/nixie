@@ -53,6 +53,15 @@ export function serveControl(
         routes.updatePlanSignIn,
         handlers.updatePlanSignIn,
       ),
+      [routes.speak.path]: makeRouteHandler(routes.speak, handlers.speak),
+      [routes.updateSpeechService.path]: makeRouteHandler(
+        routes.updateSpeechService,
+        handlers.updateSpeechService,
+      ),
+      [routes.speechSessions.path]: makeRouteHandler(
+        routes.speechSessions,
+        handlers.speechSessions,
+      ),
       [routes.modelReceived.path]: makeRouteHandler(routes.modelReceived, handlers.modelReceived),
       [routes.modelInput.path]: makeRouteHandler(routes.modelInput, handlers.modelInput),
       [routes.tasks.path]: makeRouteHandler(routes.tasks, handlers.tasks),

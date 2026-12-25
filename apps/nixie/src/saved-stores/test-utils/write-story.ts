@@ -7,6 +7,7 @@ import { createFakeDesktop } from '@heynixie/computer/test-utils';
 import type { Log } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { createLog } from '@heynixie/logger';
+import { createGrokStandIn } from '@heynixie/speech-xai/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
@@ -69,6 +70,7 @@ export async function writeStory(
   desktop.web.set(STORY_SITE, {});
 
   const staging = createTestStaging();
+  const speech = createGrokStandIn();
 
   const start = async () => {
     const started = await startStoredNixie({
@@ -77,6 +79,7 @@ export async function writeStory(
       purpose: 'write',
       runtime: desktop.runtime,
       staging,
+      speech,
       ...(part.origin === undefined ? {} : { origin: part.origin }),
       log,
     });
@@ -120,6 +123,10 @@ export async function writeStory(
         followScreen: (sessionID, screenID) => nixie.followScreen(sessionID, screenID),
         runWorker: (name) => nixie.runWorker(name),
         failWorker: (name, reason) => nixie.failWorker(name, reason),
+        openSound: (callID) => {
+          nixie.openSound(callID);
+        },
+        speech,
         addRead: (read) => {
           added.push(read);
         },

@@ -1,4 +1,5 @@
 export { backupsModule } from '../features/backups/backups-module.ts';
+export { callsModule } from '../features/calls/calls-module.tsx';
 export { codeModule } from '../features/code/code-module.ts';
 export { computerModule } from '../features/computer/computer-module.tsx';
 export { conversationModule } from '../features/conversation/conversation-module.ts';
