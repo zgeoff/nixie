@@ -670,6 +670,9 @@ test('it keeps what you typed when the settings fail to load again, and loads th
 
   const again = await rendered.findByRole('button', { name: 'Load them again' });
 
+  // The forms can hold an old setting, so none of them saves until the settings load.
+  expect(other.getByRole('button', { name: 'Save' })).toBeDisabled();
+
   ctx.updateValue('images.read-settings', ctx.settings);
 
   await user.click(again);

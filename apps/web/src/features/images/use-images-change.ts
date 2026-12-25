@@ -1,8 +1,9 @@
 import type { InputOf } from '@heynixie/contract';
-import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query';
-import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
+import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 
 const CHANGE_KEY = 'images-settings-change';
 
@@ -11,6 +12,8 @@ const CHANGE_KEY = 'images-settings-change';
 export function useImagesChange<
   Name extends 'images.change-settings' | 'images.connect' | 'images.disconnect',
 >(name: Name, shown: unknown) {
+  const nixie = useNixieClient();
+  const read = useQuery(buildOperationQuery(nixie, 'images.read-settings', {}));
   const press = usePress(name, shown);
   const queryClient = useQueryClient();
 
@@ -27,7 +30,10 @@ export function useImagesChange<
   return {
     press,
     run: change.mutate,
-    isPending: changing > 0,
+
+    // The page can show an old setting after a read that failed or still tries again, and a save
+    // would bring it back.
+    isPending: changing > 0 || read.isError || read.isPaused || read.failureCount > 0,
     isDone: change.isSuccess,
     error: change.isError ? change.error : null,
   };
