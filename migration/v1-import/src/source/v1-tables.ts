@@ -19,8 +19,11 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
     },
   ],
   ['budgets_in_force', { kind: 'feature', feature: 'spending' }],
-  ['call_do_not_disturb', { kind: 'no-feature-yet', feature: 'phone calls and texts' }],
-  ['calls', { kind: 'no-feature-yet', feature: 'phone calls and texts' }],
+  ['call_do_not_disturb', { kind: 'feature', feature: 'calls' }],
+  [
+    'calls',
+    { kind: 'derived', reason: 'v1 list of its calls, whose records come across as history' },
+  ],
   ['client_actions', { kind: 'not-supported', feature: 'sign-in' }],
   ['client_locks', { kind: 'not-supported', feature: 'sign-in' }],
   ['closed_rule_proposals', { kind: 'feature', feature: 'rules' }],

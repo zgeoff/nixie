@@ -104,6 +104,13 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
 
       return read.value.tools.find((tool) => tool.tool === 'web.search')?.allowances;
     },
+    readCallsSettings: async () => {
+      const read = await nixie.you.act('calls.read', {});
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      return read.value.settings;
+    },
     readLimits: () =>
       nixie.host.capability(nixie.actors.owner, ['tasks.limits']).act('tasks.limits', {}),
     listTasks: () =>
@@ -328,6 +335,7 @@ test('it writes the starter rules first, then converts the models, the task sche
     'starter rules',
     'models',
     'spending',
+    'calls',
     'tasks',
     'rules',
     'definitions',
@@ -349,6 +357,22 @@ test("it keeps v1's limit on web search as its allowance, and names it in the re
   }).toStrictEqual({
     allowances: { day: 2.5, week: null, month: 50 },
     applied: [{ what: 'budgets.web.search-day', detail: 'the allowance of web.search for a day' }],
+  });
+});
+
+test("it keeps v1's do not disturb, and names it in the report", async () => {
+  const ctx = await setupTest();
+
+  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
+
+  const settings = await ctx.readCallsSettings();
+
+  expect({
+    isOn: settings.doNotDisturb,
+    applied: ctx.outcome.manifest.conversions['calls']?.applied,
+  }).toStrictEqual({
+    isOn: true,
+    applied: [{ what: 'do not disturb', detail: 'set as v1 had it' }],
   });
 });
 
@@ -1227,6 +1251,8 @@ test.each([
     'deny' as const,
     'write',
     [
+      'calls.goodbye',
+      'calls.ring',
       'code.send-file',
       'notebook.edit',
       'notebook.link',
@@ -1580,6 +1606,17 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'agent.turns',
     'backups.read',
     'backups.stage',
+    'calls.answer',
+    'calls.brief',
+    'calls.change',
+    'calls.connect',
+    'calls.decline',
+    'calls.disconnect',
+    'calls.hang-up',
+    'calls.list',
+    'calls.listen',
+    'calls.read',
+    'calls.start',
     'code.forget',
     'conversation.forget',
     'conversation.post',

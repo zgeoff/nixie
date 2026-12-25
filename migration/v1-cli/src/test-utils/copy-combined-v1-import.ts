@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { systemIDs } from '@heynixie/nixie';
+import { buildV1DoNotDisturbSQL } from '@heynixie/v1-calls/test-utils';
 import { buildV1TaskCodeFiles } from '@heynixie/v1-code/test-utils';
 import { runImport } from '@heynixie/v1-import';
 import type { ImportOutcome } from '@heynixie/v1-import';
@@ -219,6 +220,7 @@ async function writeCombinedImport(
       ...reminders.extraSQL,
       ...meterFiles.sql,
       ...buildV1BudgetSQL(fixture.budgets),
+      ...buildV1DoNotDisturbSQL(1),
       ...buildV1MemorySQL({ items: [], versions: [], labels: [], keys: [] }),
       ...sends,
     ],

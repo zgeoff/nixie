@@ -13,6 +13,7 @@
   "dependencies": {
     "@heynixie/nixie": "workspace:*",
     "@heynixie/store-sqlite": "workspace:*",
+    "@heynixie/v1-calls": "workspace:*",
     "@heynixie/v1-code": "workspace:*",
     "@heynixie/v1-conversation": "workspace:*",
     "@heynixie/v1-definitions": "workspace:*",
