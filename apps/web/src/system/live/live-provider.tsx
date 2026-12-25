@@ -6,6 +6,8 @@ import { buildOperationKey } from '../act/build-operation-query.ts';
 import { readAgain } from '../act/read-again.ts';
 import { useBrowserLock } from '../lock/use-browser-lock.ts';
 import { buildFileMarksKey } from '../modules/build-file-marks-key.ts';
+import { buildOfferStandingKey } from '../modules/build-offer-standing-key.ts';
+import { collectWatchedCardOffers } from '../modules/collect-watched-card-offers.ts';
 import { collectWatchedFileMarkers } from '../modules/collect-watched-file-markers.ts';
 import { collectWatchedOperations } from '../modules/collect-watched-operations.ts';
 import { collectWatchedSubjectTypes } from '../modules/collect-watched-subject-types.ts';
@@ -119,6 +121,11 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
           // So does a module's mark on a file.
           for (const name of collectWatchedFileMarkers(modules, operation)) {
             void queryClient.invalidateQueries({ queryKey: buildFileMarksKey(name) });
+          }
+
+          // So does how an offer on a card stands.
+          for (const name of collectWatchedCardOffers(modules, operation)) {
+            void queryClient.invalidateQueries({ queryKey: buildOfferStandingKey(name) });
           }
 
           return isCurrent;

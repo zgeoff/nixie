@@ -39,12 +39,12 @@ export function buildProposeContact(
 
   return {
     description:
-      "Asks {{ owner.name }} to mark one address, phone number or site as a known contact, and returns its ID once {{ owner.name }} says yes. Use it when {{ owner.name }} wants you to write to someone regularly, or when a message waited for {{ owner.name }} because the contact wasn't known. It always asks. For several places, or to block one, use places_propose.",
+      "Asks {{ owner.name }} to mark one address, phone number or site as a known contact, and returns its ID once {{ owner.name }} says yes. Use it when {{ owner.name }} wants you to write to someone regularly, or when a message waited for {{ owner.name }} because the contact wasn't known. A rule that names @known covers a known contact. It always asks. For several places, or to block one, use places_propose.",
     toolName: 'places_propose_contact',
     input: contactInput,
     output: placeOutput,
     refusal: placeRefusal,
-    describeRefusal: describePlaceRefusal,
+    describeRefusal: describeContactRefusal,
     check: async (input, tx) => {
       const read = await readContact(tx, input);
 
@@ -103,4 +103,11 @@ function pickContact(wanted: WantedPlace, asked: string): ReadPlace {
   return wanted.row?.level === 'blocked'
     ? { kind: 'refused', refusal: { kind: 'blocked', placeID: toPlaceID(wanted.row.place_id) } }
     : { kind: 'read', wanted };
+}
+
+// A contact is one place, so text that names several, such as a mail domain, is no contact either.
+function describeContactRefusal(refusal: PlaceRefusal): string {
+  return refusal.kind === 'unreadable'
+    ? `"${refusal.place}" doesn't name one address, phone number or site, so it can't be a contact. Write an address alone, with no name around it, and a number with its country, such as +44 7700 900123. For a whole mail domain, or a site with its subdomains, use places_propose.`
+    : describePlaceRefusal(refusal);
 }

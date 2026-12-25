@@ -20,7 +20,6 @@ import { CardIntro } from './card-intro.tsx';
 import { CardLine } from './card-line.tsx';
 import type { CardFold } from './card-line.tsx';
 import { CardOutcomeText } from './card-outcome-text.tsx';
-import { collectCardOffers } from './collect-card-offers.ts';
 import { collectDescriptionChanges } from './collect-description-changes.ts';
 import { collectEdits } from './collect-edits.ts';
 import type { SchemaDraft } from './collect-edits.ts';
@@ -35,6 +34,7 @@ import { isEditableField } from './is-editable-field.ts';
 import { isSettledAnswer } from './is-settled-answer.ts';
 import { NoteField } from './note-field.tsx';
 import { OfferButton } from './offer-button.tsx';
+import { OfferWarnings } from './offer-warnings.tsx';
 import { PermissionOffer } from './permission-offer.tsx';
 import { pickAnsweredField } from './pick-answered-field.ts';
 import { pickChoiceLabel } from './pick-choice-label.ts';
@@ -47,6 +47,7 @@ import { QuestionLaterMenu } from './question-later-menu.tsx';
 import { toFieldKey } from './to-field-key.ts';
 import type { Question } from './types.ts';
 import { useCardNames } from './use-card-names.ts';
+import { useCardOffers } from './use-card-offers.ts';
 import { useCardSeen } from './use-card-seen.ts';
 import { useFollowedFields } from './use-followed-fields.ts';
 import { useHeldHeight } from './use-held-height.ts';
@@ -59,8 +60,8 @@ export interface QuestionCardProps {
   // null while the question still waits for the owner
   readonly outcome: CardOutcome | null;
 
-  // whether each name on this card and the cards above it has loaded or failed, so none can still
-  // come and move the buttons
+  // whether each name and warning on this card and the cards above it has loaded or failed, so none can
+  // still come and move the buttons
   readonly areNamesSettled: boolean;
 
   // whether nixie refused the drawing on this card, and the new one is still to come, which would
@@ -216,7 +217,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
     [...schemaDrafts.values()].some((draft) => draft.kind === 'invalid');
 
   const offer = isUnsendable ? null : findRuleOffer(question, edits);
-  const cardOffers = collectCardOffers(question);
+  const [offered] = useCardOffers([question]);
 
   const isProgram = modules.some(
     (module) => module.programOperations?.some((name) => name === question.operation) === true,
@@ -429,6 +430,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
       {outcome === null && answer.isError ? (
         <p role="alert">{describeRequestError(answer.error)}</p>
       ) : null}
+      {outcome === null ? <OfferWarnings warnings={offered?.warnings ?? []} /> : null}
       {props.outcome === null && isWhole && isRejecting ? (
         <div className={controls}>
           {noteField}
@@ -474,7 +476,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
               {pickChoiceLabel(choice, description, isSuggestion)}
             </button>
           ))}
-          {cardOffers.map((cardOffer) => (
+          {offered?.offers.map((cardOffer) => (
             <OfferButton
               isDisabled={areChoicesOff || isUnsendable}
               key={cardOffer.label}
