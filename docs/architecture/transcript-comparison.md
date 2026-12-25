@@ -25,10 +25,11 @@ Each entry of the expected differences lists its parts. Each part pins its exact
 part that differs once more than its `steps` say fails the comparison.
 
 v2 draws its short IDs in an order that changes from one run to the next, so the comparison masks
-every short ID in v2's half, and every record that a call cites. It can't tell whether v2 cites the
-right record. Both halves run on a clock that stands still until the script moves it. The comparison
-masks nixie's version and the model's name in the status lines, because each release changes v2's
-version, and each half names its own scripted model.
+each short ID in v2's half that sits in an attribute, a result's field or code, and every record
+that a call cites. It can't tell whether v2 cites the right record. Both halves run on a clock that
+stands still until the script moves it. The comparison masks nixie's version and the model's name in
+the status lines, because each release changes v2's version, and each half names its own scripted
+model.
 
 The comparison strips the `mcp__nixie__` prefix from v1's tool names, because v1's harness added
 that prefix and the model was told nothing about it.
