@@ -113,7 +113,7 @@ const kit = defineFeature<CodingTables>()({
 });
 
 return kit.feature({
-  projections: [service, sessions, history, questions],
+  projections: [service, sessions, history, questions, rounds],
   workers: [follow, letGo],
   operations: {
     'coding.connect': connect,
@@ -128,6 +128,8 @@ return kit.feature({
     'coding.find-sessions': findSessions, // ask the service
     'coding.list': list,
     'coding.watch': watch, // stay inside nixie
+    'coding.read-service': readService,
+    'coding.open': open, // what the two pages read
   },
 });
 ```
@@ -136,7 +138,7 @@ return kit.feature({
 // The distribution.
 const coding = createCoding({
   service: createCodingServiceAdapter(), // NEW, an adapter package of its own
-  settings, // from the settings file, as below
+  settings, // from the settings below
   readRecord: threading.readRecord, // to find what last woke a thread, other than a session
 });
 
@@ -163,6 +165,8 @@ const capabilities = {
   'coding.disconnect': ['you'],
   'coding.forget': ['you'],
   'coding.close': ['you'],
+  'coding.read-service': ['you'],
+  'coding.open': ['you'],
   'coding.start': threads, // ['conversation', 'tasks']
   // …and the same for steer, watch and find-sessions
   'coding.message': ['you', ...threads],
@@ -191,13 +195,14 @@ A task that starts later names `repository-host code.example` among its `places`
 [the task](tasks.md#your-one-yes) then covers its starts from that host. In v1 the start rule allows
 them by the name `@task`.
 
-The settings of v1 stay yours, in the settings file that [deployment](deployment.md) describes. The
-20 rounds are `tasks_messaging_hop_limit`, the setting that two tasks share.
+The settings of v1 stay yours. Until nixie reads the settings file that [deployment](deployment.md)
+describes, each one is a variable of nixie's environment. The 20 rounds are the setting that two
+tasks share.
 
-```yaml
-coding_tool_wait_ms: 5000 # how long a steer or a message waits for its outcome
-coding_wake_started: [waiting, idle, blocked, decision, ended, gone]
-coding_wake_joined: [waiting, ended, gone]
+```sh
+NIXIE_CODING_TOOL_WAIT_MS=5000 # how long a steer or a message waits for its outcome
+NIXIE_CODING_WAKE_STARTED=waiting,idle,blocked,decision,ended,gone
+NIXIE_CODING_WAKE_JOINED=waiting,ended,gone # or none
 ```
 
 ### Operations
@@ -229,6 +234,9 @@ Every ID below is a `codingID`. Each outside operation has the service's origin 
 - `coding.find-sessions` gives each session a short ID that lasts, through `recordsUse`. It lists
   only the targets you connected.
 - `coding.read` with `notes` names no contact and sends nothing.
+- `coding.read-service` gives the Coding page what is connected and why its key was last refused. It
+  never gives the key. `coding.open` gives a session's page the brief, the state and the saved
+  history, 50 events at a time, and asks the service nothing.
 
 - `tasks.list` shows each session through `coding.readWork`, with its `codingID`, name, state, last
   event, and started or joined. The assistant then uses the `coding` operations on it.
@@ -268,7 +276,7 @@ Every ID below is a `codingID`. Each outside operation has the service's origin 
 apply: async (tx, input) => {
   const session = tx.newSubject('coding.session');
   await tx.append({ kind: 'coding.start-began', subject: session, copies: [], payload: { … } });
-  return tx.send({ codingID: session.id, ...input }); // the action's own key is the service's key
+  return tx.send({ codingID: session.id, wordsID, … }); // the event above keeps the words
 },
 send: {
   intent,
@@ -287,11 +295,15 @@ send: {
       await context.write((tx) => writeStartCursor(tx, intent.codingID, cursor));
     }
 
-    return await service.start(line, intent, context.key); // the service's own ID
+    return await service.start(line, kept.brief, context.key); // the service's own ID
   },
   record, // binds the service's ID, or marks the session as failed to start
 },
 ```
+
+A forget of the session leaves the intent of its send in the log, so no intent holds words. The
+words of a start, a join, a steer and a message stay in an event of the session, and the attempt
+reads them there. The key of the action is the service's key.
 
 A kept cursor means that an earlier attempt may have reached the service. The next attempt then goes
 out even after a stop, because repeating the key is how nixie learns which session to stop. When the
@@ -331,8 +343,8 @@ follow: {
   session, so no card stays up for it. nixie doesn't follow a session that it has only found, so an
   answer to the card for joining meets the attempt's own look at the session.
 - Before a wake, `tellThreads` reads the newest message that woke the thread and that no session
-  sent: yours, a timer's or another event's. When its ID isn't the one the session's row holds, or
-  you wrote to the session since, the count starts at 0. A wake raises the count only when the
+  sent: yours, a timer's or another event's. When its ID isn't the one that `coding_rounds` holds,
+  or you wrote to the session since, the count starts at 0. A wake raises the count only when the
   assistant has steered or messaged the session since the wake before it. Past
   `tasks_messaging_hop_limit` a message arrives with `wake: false`, and the thread reads it at its
   next turn.
@@ -355,24 +367,30 @@ follow: {
 
 ### Events and tables
 
-| Event                                                                                 | Clear                                                                                                   | Sealed                       |
-| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| `coding.connected`, `coding.disconnected`                                             | origin, targets, agent, `connectedBy`, the key's reference                                              |                              |
-| `coding.found`                                                                        | the service's ID                                                                                        | name                         |
-| `coding.start-began`, `coding.start-failed`                                           | target, agent, model, watched events, thread                                                            | name, brief, repository, ref |
-| `coding.start-tried`                                                                  | the cursor                                                                                              |                              |
-| `coding.bound`                                                                        | the service's ID, started or joined, watched events, thread, the place in the trail that its start took | name, brief                  |
-| `coding.happened`                                                                     | kind, time, the message it answers                                                                      | the words                    |
-| `coding.told`, `coding.watch-set`                                                     | the event, or the list                                                                                  |                              |
-| `coding.message-sent`, `coding.answer-due`                                            | the service's ID for the message, the thread that asked                                                 |                              |
-| `coding.stop-wanted`, `coding.ended`, `coding.let-go`, `coding.lost`, `coding.closed` | the reason                                                                                              |                              |
+| Event                                                                                 | Clear                                                                                                   | Sealed                                                       |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `coding.connected`, `coding.disconnected`                                             | origin, targets, agent, `connectedBy`, the key's reference                                              |                                                              |
+| `coding.found`                                                                        | the service's ID                                                                                        | name                                                         |
+| `coding.start-began`, `coding.start-failed`                                           | target, agent, model, watched events, thread                                                            | name, brief, repository, ref                                 |
+| `coding.start-tried`                                                                  | the cursor                                                                                              |                                                              |
+| `coding.bound`                                                                        | the service's ID, started or joined, watched events, thread, the place in the trail that its start took | name, brief                                                  |
+| `coding.happened`                                                                     | kind, time, the message it answers                                                                      | the words                                                    |
+| `coding.told`, `coding.watch-set`                                                     | the event, or the list                                                                                  |                                                              |
+| `coding.words-kept`                                                                   |                                                                                                         | the text of a steer, or of a message, or the words of a join |
+| `coding.steered`                                                                      | the thread that wrote to the session                                                                    |                                                              |
+| `coding.message-failed`                                                               | the action of the message                                                                               |                                                              |
+| `coding.key-refused`                                                                  | the key's reference, and the service's reason, or null once it takes the key again                      |                                                              |
+| `coding.trail-read`, `coding.caught-up`                                               | the place in the trail, or that nixie read a new session's own events                                   |                                                              |
+| `coding.message-sent`, `coding.answer-due`                                            | the service's ID for the message, the thread that asked                                                 |                                                              |
+| `coding.stop-wanted`, `coding.ended`, `coding.let-go`, `coding.lost`, `coding.closed` | the reason                                                                                              |                                                              |
 
-| Table              | Holds                                                                                                                                                                                                                           |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `coding_service`   | the one service, its key's reference, its place in the trail, and why its key was last refused                                                                                                                                  |
-| `coding_sessions`  | the service's ID (unique while followed), started or joined, state, cursor, watched events, thread, stop wanted, the count of rounds, the ID of the message it starts from, and whether the assistant wrote since the last wake |
-| `coding_history`   | each saved event by session and time, with whether it was told. The words stay in the log                                                                                                                                       |
-| `coding_questions` | each message that waits for an answer, with its thread                                                                                                                                                                          |
+| Table              | Holds                                                                                                                                                      |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `coding_service`   | the one service, its key's reference, its place in the trail, and why its key was last refused                                                             |
+| `coding_sessions`  | the service's ID (unique while followed), started or joined, state, cursor, watched events, thread, stop wanted                                            |
+| `coding_history`   | each saved event by session and time, with whether it was told. The words stay in the log                                                                  |
+| `coding_questions` | each message that waits for an answer, with its thread                                                                                                     |
+| `coding_rounds`    | for a session and the thread that hears it, the count of rounds, the ID of the message it starts from, and whether the assistant wrote since the last wake |
 
 A round that finds nothing and moves no cursor writes nothing.
 
