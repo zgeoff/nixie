@@ -8,6 +8,7 @@ import type {
   WriteTx,
 } from '@heynixie/kernel';
 import { z } from 'zod';
+import type { CallContext } from '../accounts/make-account-caller.ts';
 import { readIsOffered } from '../accounts/read-is-offered.ts';
 import { writeFailedCall } from '../accounts/write-failed-call.ts';
 import { ACCOUNT_SUBJECT_TYPE, APIS_ORIGIN } from '../constants.ts';
@@ -16,12 +17,13 @@ import { makeAskGoogle } from '../wire/make-ask-google.ts';
 import { buildMark } from './build-mark.ts';
 import { changeRefusal } from './change-refusal.ts';
 import type { ChangeRefusal, ItemRefusal } from './change-refusal.ts';
-import { REQUEST_LIMIT_MS, RETRY_WINDOW_MS, TRIES, WAIT_MS } from './constants.ts';
+import { REQUEST_LIMIT_MS, SETTLES_WITHIN_MS, TRIES, WAIT_MS } from './constants.ts';
 import { describeChangeRefusal } from './describe-change-refusal.ts';
 import { readSettled } from './read-settled.ts';
 import type { SettledAsk } from './read-settled.ts';
 import { settledItem } from './settled-item.ts';
 import type { SettledItem } from './settled-item.ts';
+import { toChangeError } from './to-change-error.ts';
 import type { GoogleLine, ServiceDeps } from './types.ts';
 
 const ADDRESS_KIND = 'address';
@@ -54,10 +56,12 @@ type ChangePlan<Plan> =
   | InvalidInput
   | { readonly kind: 'refused'; readonly refusal: ItemRefusal };
 
-export interface ChangeLine extends GoogleLine {
+interface LookLine extends GoogleLine {
   // What this change leaves on the item, the same for each attempt.
   readonly mark: string;
+}
 
+export interface ChangeLine extends LookLine {
   // Whom the rules let the attempt reach.
   readonly destinations: readonly string[];
 }
@@ -66,18 +70,6 @@ interface RecordedChange<Plan> {
   readonly accountID: AccountID;
   readonly item: SettledItem | null;
   readonly plan: Plan;
-}
-
-// How a send that Google never answered is settled: another attempt finds the mark on its own, or a look
-// finds it first.
-interface LostAnswer<Plan, Sent> {
-  readonly settlesWithinMs: number;
-  readonly timeLimitMs: number;
-  readonly waitMs: number;
-  readonly probe: (
-    plan: Plan,
-    line: Omit<ChangeLine, 'destinations'>,
-  ) => Promise<ProbeResult<Sent>>;
 }
 
 interface GoogleChange<Input extends ChangeInput, Output, Plan, Sent> {
@@ -99,8 +91,8 @@ interface GoogleChange<Input extends ChangeInput, Output, Plan, Sent> {
   readonly sentence: string;
   readonly attempt: (plan: Plan, line: ChangeLine) => Promise<Sent>;
 
-  // Left out, another attempt of the same send does no harm.
-  readonly lostAnswer?: LostAnswer<Plan, Sent>;
+  // What an attempt whose answer was lost left at Google, or null when it shows nothing. It only reads.
+  readonly readLanded: (plan: Plan, line: LookLine) => Promise<Sent | null>;
   readonly record: (
     tx: WriteTx<GoogleScope>,
     asked: RecordedChange<Plan>,
@@ -110,6 +102,11 @@ interface GoogleChange<Input extends ChangeInput, Output, Plan, Sent> {
 
 interface ChangeIntent<Plan> extends RecordedChange<Plan> {
   readonly address: string;
+  readonly isEmailing: boolean;
+}
+
+interface SendContext extends CallContext {
+  readonly key: string;
 }
 
 // A change in one of the account's services. check, impact, the card and apply all work from one plan,
@@ -143,7 +140,14 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
       : planned;
   };
 
-  const lostAnswer = spec.lostAnswer;
+  const openLine = async (intent: ChangeIntent<Plan>, context: SendContext): Promise<LookLine> => ({
+    accountID: intent.accountID,
+    address: intent.address,
+    ask: makeAskGoogle(deps.callAccount, context, intent.accountID),
+    read: context.read,
+    signal: context.signal,
+    mark: await context.read((tx) => Promise.resolve(buildMark(tx, context.key))),
+  });
 
   const probeOffered = (tx: Parameters<typeof readIsOffered>[0]): Promise<boolean> =>
     readIsOffered(tx, spec.permission);
@@ -212,6 +216,7 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
             address: read.account.address,
             item: read.asked.item,
             plan: read.planned.plan,
+            isEmailing: read.planned.destinations.length > 0,
           });
     },
     send: {
@@ -220,44 +225,45 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
         address: z.string(),
         item: settledItem.nullable(),
         plan: spec.planSchema,
+        isEmailing: z.boolean(),
       }),
-      retry:
-        lostAnswer === undefined
-          ? { kind: 'with-key', windowMs: RETRY_WINDOW_MS }
-          : { kind: 'never' },
-      timeLimitMs: lostAnswer?.timeLimitMs ?? REQUEST_LIMIT_MS,
-      tries: () => TRIES,
-      waitMs: lostAnswer?.waitMs ?? WAIT_MS,
-      attempt: async (intent, context) =>
-        spec.attempt(intent.plan, {
-          accountID: intent.accountID,
-          address: intent.address,
-          ask: makeAskGoogle(deps.callAccount, context, intent.accountID),
-          read: context.read,
-          signal: context.signal,
-          mark: await context.read((tx) => Promise.resolve(buildMark(tx, context.key))),
 
-          // The rest are the sites that the attempt may contact.
-          destinations: context.destinations
-            .filter((destination) => destination.kind === ADDRESS_KIND)
-            .map((destination) => destination.id),
-        }),
-      ...(lostAnswer === undefined
-        ? {}
-        : {
-            settlesWithinMs: lostAnswer.settlesWithinMs,
-            probe: async (intent, context) =>
-              context.isRestored
-                ? { kind: 'unknown' }
-                : lostAnswer.probe(intent.plan, {
-                    accountID: intent.accountID,
-                    address: intent.address,
-                    ask: makeAskGoogle(deps.callAccount, context, intent.accountID),
-                    read: context.read,
-                    signal: context.signal,
-                    mark: await context.read((tx) => Promise.resolve(buildMark(tx, context.key))),
-                  }),
-          }),
+      // Google emails people about a repeat too, so nixie looks before it writes again.
+      retry: { kind: 'never' },
+      timeLimitMs: REQUEST_LIMIT_MS,
+      settlesWithinMs: SETTLES_WITHIN_MS,
+      tries: () => TRIES,
+      waitMs: WAIT_MS,
+      whenUnknown: 'ask',
+      attempt: async (intent, context) => {
+        const line = await openLine(intent, context);
+
+        // The rest are the sites that the attempt may contact.
+        const destinations = context.destinations
+          .filter((destination) => destination.kind === ADDRESS_KIND)
+          .map((destination) => destination.id);
+
+        try {
+          return await spec.attempt(intent.plan, { ...line, destinations });
+        } catch (error) {
+          throw toChangeError(error, intent.accountID, deps.ownerName);
+        }
+      },
+      probe: async (intent, context): Promise<ProbeResult<Sent>> => {
+        if (context.isRestored) {
+          return { kind: 'unknown' };
+        }
+
+        const line = await openLine(intent, context);
+        const landed = await spec.readLanded(intent.plan, line);
+
+        if (landed !== null) {
+          return { kind: 'landed', sent: landed };
+        }
+
+        // An email may be out although the change doesn't show, so only you can say.
+        return { kind: intent.isEmailing ? 'unknown' : 'missing' };
+      },
       record: async (tx, intent, outcome) => {
         const sent = outcome.kind === 'done' ? outcome.sent : null;
 

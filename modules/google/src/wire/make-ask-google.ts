@@ -31,7 +31,6 @@ export function makeAskGoogle(
     const reply = await callOrRefuse(() => callAccount(context, accountID, request), {
       isRead,
       hasChanged: attempt.hasChanged,
-      signal: context.signal,
     });
 
     return match(reply)
@@ -61,7 +60,6 @@ export function makeAskGoogle(
 interface Asking {
   readonly isRead: boolean;
   readonly hasChanged: boolean;
-  readonly signal: AbortSignal;
 }
 
 async function callOrRefuse(
@@ -77,9 +75,7 @@ async function callOrRefuse(
         : error;
     }
 
-    throw asking.isRead && !asking.signal.aborted
-      ? toReadError('Google gave no answer.', asking.hasChanged)
-      : error;
+    throw asking.isRead ? toReadError('Google gave no answer.', asking.hasChanged) : error;
   }
 }
 

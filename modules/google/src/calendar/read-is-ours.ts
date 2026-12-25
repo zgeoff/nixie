@@ -1,4 +1,4 @@
-import { toMailAddress } from '@heynixie/mail-text';
+import { parseAddress } from '@heynixie/place-form';
 import { z } from 'zod';
 import type { GoogleLine } from '../sends/types.ts';
 import { toRefusedError } from '../wire/to-refused-error.ts';
@@ -13,7 +13,7 @@ export async function readIsOurs(
   line: Pick<GoogleLine, 'address' | 'ask'>,
   event: Pick<CalendarEvent, 'calendarID' | 'organizer'>,
 ): Promise<boolean> {
-  if (event.organizer === null || event.organizer !== toMailAddress(event.calendarID)) {
+  if (event.organizer === null || event.organizer !== parseAddress(event.calendarID)) {
     return event.organizer === line.address;
   }
 

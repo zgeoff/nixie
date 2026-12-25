@@ -14,28 +14,41 @@ async function setupTest() {
 }
 
 test.each([
-  { operation: 'google.calendar-change-event', input: { title: 'Plums' }, isInvited: false },
-  { operation: 'google.calendar-cancel-event', input: {}, isInvited: false },
-  { operation: 'google.calendar-respond', input: { answer: 'accepted' }, isInvited: true },
+  ['google.calendar-change-event', { title: 'Plums' }],
+  ['google.calendar-cancel-event', {}],
 ])(
-  'it tells the caller of $operation that no answer came when Google reads and never writes',
-  async (row) => {
+  'it tries %s again when it emails nobody, and says that it never arrived',
+  async (operation, input) => {
     const ctx = await setupTest();
-
-    const event = row.isInvited ? ctx.invitation : {};
-
-    const eventID = await ctx.showEvent(event);
+    const eventID = await ctx.showEvent();
 
     ctx.google.hooks.isSilent = (request, when) => request.method !== 'GET' && when === 'before';
 
-    const heard = await ctx.actOverTime(row.operation, { eventID, ...row.input });
+    const heard = await ctx.actOverTime(operation, { eventID, ...input });
     const cards = await ctx.readCards();
 
-    expect(heard.result).toMatchObject({ kind: 'sent', outcome: { kind: 'unknown', attempts: 2 } });
-    expect(heard.tookMs).toBeLessThan(150_000);
-    expect(cards).toHaveLength(1);
+    expect(heard.result).toMatchObject({
+      kind: 'sent',
+      outcome: { kind: 'failed', reason: expect.stringContaining('never arrived') },
+    });
+
+    expect(heard.tookMs).toBeWithin(120_000, 210_000);
+    expect(cards).toStrictEqual([]);
   },
 );
+
+test('it asks you after one try when Google may have emailed somebody', async () => {
+  const ctx = await setupTest();
+  const eventID = await ctx.showEvent(ctx.invitation);
+
+  ctx.google.hooks.isSilent = (request, when) => request.method !== 'GET' && when === 'before';
+
+  const heard = await ctx.actOverTime('google.calendar-respond', { eventID, answer: 'accepted' });
+  const cards = await ctx.readCards();
+
+  expect(heard.result).toMatchObject({ kind: 'sent', outcome: { kind: 'unknown', attempts: 1 } });
+  expect(cards).toHaveLength(1);
+});
 
 test('it settles the account again after a card, and writes nothing once you turned it off', async () => {
   const ctx = await setupTest();

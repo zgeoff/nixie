@@ -1,3 +1,4 @@
+import { parseAddress } from '@heynixie/place-form';
 import { z } from 'zod';
 import { accountIDInput } from '../sends/account-id-input.ts';
 import { buildGoogleRead } from '../sends/build-google-read.ts';
@@ -163,6 +164,6 @@ export function buildCalendarListEvents(deps: ServiceDeps) {
 function isOrganizedHere(event: CalendarEvent, address: string, isOwner: boolean): boolean {
   return (
     event.organizer !== null &&
-    (event.organizer === address || (isOwner && event.organizer === event.calendarID.toLowerCase()))
+    (event.organizer === address || (isOwner && event.organizer === parseAddress(event.calendarID)))
   );
 }

@@ -1,4 +1,4 @@
-import { toMailAddress } from '@heynixie/mail-text';
+import { parseAddress } from '@heynixie/place-form';
 
 interface Entry {
   readonly email?: string | undefined;
@@ -7,5 +7,5 @@ interface Entry {
 
 // Whether an entry in the list of guests is the account's own.
 export function isOwnEntry(entry: Entry, address: string): boolean {
-  return entry.self === true || toMailAddress(entry.email ?? '') === address;
+  return entry.self === true || parseAddress(entry.email ?? '') === address;
 }

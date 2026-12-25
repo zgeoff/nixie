@@ -1,6 +1,7 @@
 import { SendRefusedError } from '@heynixie/kernel';
 import type { Description } from '@heynixie/kernel';
 import { z } from 'zod';
+import { getSentAddress } from '../addresses/get-sent-address.ts';
 import { accountIDInput } from '../sends/account-id-input.ts';
 import { addMark } from '../sends/add-mark.ts';
 import { buildGoogleChange } from '../sends/build-google-change.ts';
@@ -111,8 +112,7 @@ export function buildCalendarCreateEvent(deps: ServiceDeps) {
     },
     describe: (_asked, planned) => describeNewEvent(planned.plan),
     attempt: async (plan, line): Promise<ChangedEvent> => {
-      // The mark is made of the send's key and holds only 0 to 9 and a to f, which Google takes in an ID.
-      const place: EventPlace = { calendarID: plan.calendarID, eventID: `e${line.mark}` };
+      const place = toNewPlace(plan, line.mark);
 
       const made = await readMade(line, place);
 
@@ -144,6 +144,7 @@ export function buildCalendarCreateEvent(deps: ServiceDeps) {
 
       return late;
     },
+    readLanded: (plan, line) => readMade(line, toNewPlace(plan, line.mark)),
     record: (tx, asked, changed) => writeChangedEvent(tx, asked.accountID, changed),
   });
 }
@@ -185,6 +186,11 @@ function describeNewEvent(plan: CreatePlan): Description {
   };
 }
 
+// The mark is made of the send's key and holds only 0 to 9 and a to f, which Google takes in an ID.
+function toNewPlace(plan: CreatePlan, mark: string): EventPlace {
+  return { calendarID: plan.calendarID, eventID: `e${mark}` };
+}
+
 // The event that an earlier try of this send made, or null when none did.
 async function readMade(
   line: Parameters<typeof readEvent>[0] & { readonly mark: string },
@@ -211,7 +217,9 @@ function buildInsert(plan: CreatePlan, id: string, mark: string): Record<string,
     end: toGoogleTime(plan.end),
     ...(plan.location === '' ? {} : { location: plan.location }),
     ...(plan.description === '' ? {} : { description: plan.description }),
-    ...(plan.guests.length === 0 ? {} : { attendees: plan.guests.map((email) => ({ email })) }),
+    ...(plan.guests.length === 0
+      ? {}
+      : { attendees: plan.guests.map((address) => ({ email: getSentAddress(address) })) }),
     extendedProperties: { private: { [MARKS_KEY]: addMark(undefined, mark, MOST_MARKS_CHARS) } },
   };
 }

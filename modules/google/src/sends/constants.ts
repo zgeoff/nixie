@@ -5,10 +5,11 @@ export const REQUEST_LIMIT_MS = 15_000;
 // a read ends.
 export const TRIES = 2;
 
-// Past two attempts of up to three silent requests, and the half minute between them, so the caller
-// hears how it ended.
-export const WAIT_MS = 150_000;
-export const RETRY_WINDOW_MS = 7 * 24 * 60 * 60_000;
+// How long Google has to show a change that it made before nixie looks for it.
+export const SETTLES_WITHIN_MS = 60_000;
+
+// Past two silent attempts, with the wait and the look after each, so the caller hears how it ended.
+export const WAIT_MS = 210_000;
 
 // The property that holds the marks of nixie's latest changes, which only nixie can read.
 export const MARKS_KEY = 'nixie';

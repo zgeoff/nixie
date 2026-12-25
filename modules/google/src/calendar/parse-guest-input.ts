@@ -1,6 +1,6 @@
 import { invalid } from '@heynixie/kernel';
 import type { InvalidInput } from '@heynixie/kernel';
-import { toMailAddress } from '@heynixie/mail-text';
+import { toReachedAddress } from '../addresses/to-reached-address.ts';
 
 export type GuestInput =
   | { readonly kind: 'guests'; readonly guests: readonly string[] }
@@ -13,7 +13,7 @@ export function parseGuestInput(
   texts: readonly string[] | undefined,
   ownAddress: string,
 ): GuestInput {
-  const addresses = (texts ?? []).map((text) => toMailAddress(text));
+  const addresses = (texts ?? []).map((text) => toReachedAddress(text));
   const wrongAt = addresses.indexOf(null);
 
   return wrongAt === -1
@@ -25,6 +25,6 @@ export function parseGuestInput(
       }
     : invalid(
         [field, wrongAt],
-        'give one address in plain letters and nothing else, such as sam@example.org',
+        'give one address and nothing else, such as sam@example.org, with plain letters before the @',
       );
 }

@@ -168,6 +168,74 @@ test('it makes one event and sends one invitation when Google never answers the 
   ]);
 });
 
+test('it asks you about an invitation that it can not find, and sends no second one', async () => {
+  const ctx = await setupTest();
+
+  ctx.loseAnswerTo('POST', 'before');
+
+  const heard = await ctx.actOverTime('google.calendar-create-event', {
+    ...ctx.picnic,
+    guests: ['sam@example.org'],
+  });
+
+  const cards = await ctx.readCards();
+
+  expect(heard.result).toMatchObject({ kind: 'sent', outcome: { kind: 'unknown', attempts: 1 } });
+  expect(cards).toHaveLength(1);
+  expect(ctx.calendar.emails).toStrictEqual([]);
+});
+
+test('it makes an event that emails nobody again once it finds that Google never heard of it', async () => {
+  const ctx = await setupTest();
+
+  ctx.loseAnswerTo('POST', 'before');
+
+  const made = await ctx.actOverTime('google.calendar-create-event', ctx.picnic);
+  const cards = await ctx.readCards();
+
+  expect(made.result.kind).toBe('done');
+  expect(cards).toStrictEqual([]);
+  expect(ctx.calendar.listEvents(ctx.address)).toHaveLength(1);
+});
+
+test.each(['SAM@BÜCHER.EXAMPLE', 'sam@bücher.example.', 'Sam@xn--bcher-kva.example'])(
+  'it invites nobody that you blocked, written as %j',
+  async (address) => {
+    const ctx = await setupTest();
+    const eventID = await ctx.showEvent();
+
+    ctx.rules.rule = (input) =>
+      input.impact.destinations.some((place) => place.id === 'sam@bücher.example')
+        ? 'deny'
+        : 'allow';
+
+    const ends = [
+      await ctx.act('google.calendar-create-event', { ...ctx.picnic, guests: [address] }),
+      await ctx.act('google.calendar-change-event', { eventID, addGuests: [address] }),
+    ];
+
+    expect(ends.map((end) => end.kind)).toStrictEqual(['denied', 'denied']);
+    expect(ctx.listWrites()).toStrictEqual([]);
+  },
+);
+
+test('it gives Google the domain of a guest in its ASCII form', async () => {
+  const ctx = await setupTest();
+  const eventID = await ctx.showEvent();
+
+  await ctx.act('google.calendar-create-event', {
+    ...ctx.picnic,
+    guests: ['Sam@Bücher.example'],
+  });
+
+  await ctx.act('google.calendar-change-event', { eventID, addGuests: ['kim@bücher.example'] });
+
+  expect(ctx.calendar.emails.map((email) => email.to)).toStrictEqual([
+    'sam@xn--bcher-kva.example',
+    'kim@xn--bcher-kva.example',
+  ]);
+});
+
 test('it finds its own event behind a duplicate, and refuses one that is not its own', async () => {
   const ctx = await setupTest();
 
@@ -206,8 +274,8 @@ test('it says that no answer came when Google stays silent, and asks you whether
   const heard = await ctx.actOverTime('google.calendar-create-event', ctx.picnic);
   const cards = await ctx.readCards();
 
-  expect(heard.result).toMatchObject({ kind: 'sent', outcome: { kind: 'unknown', attempts: 2 } });
-  expect(heard.tookMs).toBeLessThan(150_000);
+  expect(heard.result).toMatchObject({ kind: 'sent', outcome: { kind: 'unknown', attempts: 1 } });
+  expect(heard.tookMs).toBeLessThan(210_000);
   expect(cards).toHaveLength(1);
 });
 

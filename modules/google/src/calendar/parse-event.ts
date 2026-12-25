@@ -1,5 +1,5 @@
-import { toMailAddress } from '@heynixie/mail-text';
 import { z } from 'zod';
+import { toReachedAddress } from '../addresses/to-reached-address.ts';
 import { MARKS_KEY } from '../sends/constants.ts';
 import { eventTime } from './event-time.ts';
 import { isOwnEntry } from './is-own-entry.ts';
@@ -64,11 +64,11 @@ export function parseEvent(body: unknown, source: EventSource): CalendarEvent | 
     end: pickTime(event.end),
     link: event.htmlLink ?? null,
     shownOrganizer,
-    organizer: shownOrganizer === null ? null : toMailAddress(shownOrganizer),
+    organizer: shownOrganizer === null ? null : toReachedAddress(shownOrganizer),
     guests: event.attendees
       .filter((entry) => !isOwnEntry(entry, source.address))
       .map((entry) => ({
-        address: toMailAddress(entry.email ?? ''),
+        address: toReachedAddress(entry.email ?? ''),
         shown: entry.email ?? '',
         answer: pickAnswer(entry.responseStatus),
       })),

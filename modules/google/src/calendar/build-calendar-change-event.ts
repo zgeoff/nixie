@@ -1,7 +1,8 @@
 import { SendRefusedError } from '@heynixie/kernel';
 import type { DescriptionField } from '@heynixie/kernel';
-import { toMailAddress } from '@heynixie/mail-text';
 import { z } from 'zod';
+import { getSentAddress } from '../addresses/get-sent-address.ts';
+import { toReachedAddress } from '../addresses/to-reached-address.ts';
 import { accountIDInput } from '../sends/account-id-input.ts';
 import { addMark } from '../sends/add-mark.ts';
 import { buildGoogleChange } from '../sends/build-google-change.ts';
@@ -22,6 +23,7 @@ import { formatEventTime } from './format-event-time.ts';
 import { parseChangedEvent } from './parse-changed-event.ts';
 import { parseEventFacts } from './parse-event-facts.ts';
 import { parseGuestInput } from './parse-guest-input.ts';
+import { readEvent } from './read-event.ts';
 import { readIsOurs } from './read-is-ours.ts';
 import { runOnLatestEvent } from './run-on-latest-event.ts';
 import { toChangedEvent } from './to-changed-event.ts';
@@ -138,6 +140,11 @@ export function buildCalendarChangeEvent(deps: ServiceDeps) {
             ),
         };
       }),
+    readLanded: async (plan, line) => {
+      const event = await readEvent(line, plan);
+
+      return event !== null && hasMark(event.marks, line.mark) ? toChangedEvent(event, true) : null;
+    },
     record: (tx, asked, changed) => writeChangedEvent(tx, asked.accountID, changed),
   });
 }
@@ -300,13 +307,15 @@ function buildPatch(
   mark: string,
 ): Record<string, unknown> {
   const removed = new Set(plan.removeGuests);
-  const known = new Set(event.attendees.map((entry) => toMailAddress(entry.email)));
+  const known = new Set(event.attendees.map((entry) => toReachedAddress(entry.email)));
 
   const attendees = [
     ...event.attendees
-      .filter((entry) => !removed.has(toMailAddress(entry.email) ?? ''))
+      .filter((entry) => !removed.has(toReachedAddress(entry.email) ?? ''))
       .map((entry) => toSentEntry(entry)),
-    ...plan.addGuests.filter((address) => !known.has(address)).map((email) => ({ email })),
+    ...plan.addGuests
+      .filter((address) => !known.has(address))
+      .map((address) => ({ email: getSentAddress(address) })),
   ];
 
   return {

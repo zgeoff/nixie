@@ -70,6 +70,25 @@ test('it refuses a thread that nixie never showed', async () => {
   expect(changed).toMatchObject({ kind: 'refused', refusal: { kind: 'unknown-item' } });
 });
 
+test.each([
+  ['something', { add: ['Ladders'] }, { mayHaveGone: true as const }],
+  ['nothing', { remove: ['INBOX'] }, {}],
+])('it says that it changed %s before Gmail missed the thread', async (_name, change, left) => {
+  const ctx = await setupTest();
+
+  ctx.mailbox.messages.clear();
+
+  const changed = await ctx.act('google.mail-label', { threadIDs: [ctx.threadID], ...change });
+
+  invariant(changed.kind === 'sent', `it ended ${changed.kind}`);
+
+  expect(changed.outcome).toStrictEqual({
+    kind: 'failed',
+    reason: 'Gmail no longer has one of these threads.',
+    ...left,
+  });
+});
+
 test('it says that you have to sign in again when Google ended the sign-in', async () => {
   const ctx = await setupTest();
 

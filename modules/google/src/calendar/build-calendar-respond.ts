@@ -12,6 +12,7 @@ import { formatEventTime } from './format-event-time.ts';
 import { isSamePeople } from './is-same-people.ts';
 import { parseChangedEvent } from './parse-changed-event.ts';
 import { parseEventFacts } from './parse-event-facts.ts';
+import { readEvent } from './read-event.ts';
 import { runOnLatestEvent } from './run-on-latest-event.ts';
 import { toChangedEvent } from './to-changed-event.ts';
 import type { ChangedEvent } from './to-changed-event.ts';
@@ -126,6 +127,13 @@ export function buildCalendarRespond(deps: ServiceDeps) {
             ),
         };
       }),
+    readLanded: async (plan, line) => {
+      const event = await readEvent(line, plan);
+
+      return event !== null && event.ownAnswer === plan.answer
+        ? toChangedEvent(event, false)
+        : null;
+    },
     record: (tx, asked, changed) => writeChangedEvent(tx, asked.accountID, changed),
   });
 }

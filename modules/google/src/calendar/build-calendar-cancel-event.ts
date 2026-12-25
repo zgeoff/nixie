@@ -10,6 +10,7 @@ import { CANCEL_EFFECT, INVITE_EFFECT } from './constants.ts';
 import { eventIDInput } from './event-id-input.ts';
 import { formatEventTime } from './format-event-time.ts';
 import { parseEventFacts } from './parse-event-facts.ts';
+import { readEvent } from './read-event.ts';
 import { readIsOurs } from './read-is-ours.ts';
 import { runOnLatestEvent } from './run-on-latest-event.ts';
 import { writeChangedEvent } from './write-changed-event.ts';
@@ -99,6 +100,11 @@ export function buildCalendarCancelEvent(deps: ServiceDeps) {
           finishRefused: (status) => (status === 404 || status === 410 ? 'cancelled' : null),
         };
       }),
+    readLanded: async (plan, line) => {
+      const event = await readEvent(line, plan);
+
+      return event === null || event.status === 'cancelled' ? 'cancelled' : null;
+    },
     record: (tx, asked) =>
       writeChangedEvent(tx, asked.accountID, {
         version: 'cancelled',
