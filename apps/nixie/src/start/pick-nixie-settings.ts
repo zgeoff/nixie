@@ -9,6 +9,8 @@ import type { NetworkSettings } from './pick-network-settings.ts';
 import { pickRuleSettings } from './pick-rule-settings.ts';
 import { pickTextsSettings } from './pick-texts-settings.ts';
 import type { TextsSettings } from './pick-texts-settings.ts';
+import { pickWebSettings } from './pick-web-settings.ts';
+import type { NixieWebSettings } from './pick-web-settings.ts';
 import type { NixiePlanOptions, RuleSettings } from './types.ts';
 
 interface BackupSettings {
@@ -95,6 +97,9 @@ export interface NixieSettings extends PlanSettings {
 
   // Install never asks the phone provider for texts, so it reads none of it.
   readonly texts: TextsSettings;
+
+  // What web search and fetch run with. Install reads none of it.
+  readonly web: NixieWebSettings;
 }
 
 export type PickedSettings =
@@ -133,6 +138,7 @@ export function pickNixieSettings(
         backup: null,
         network: pickNetworkSettings({}),
         texts: pickTextsSettings({}),
+        web: pickWebSettings({}),
         ruleSettings: pickRuleSettings(settings),
       },
     };
@@ -194,6 +200,7 @@ export function pickNixieSettings(
       ...pickRequestCopies(settings),
       network: pickNetworkSettings(settings),
       texts: pickTextsSettings(settings),
+      web: pickWebSettings(settings),
       ...(passkeyWindowMinutes === undefined ? {} : { passkeyWindowMinutes }),
       ruleSettings: pickRuleSettings(settings),
       ...(Object.keys(loop.loop).length === 0 ? {} : { loop: loop.loop }),

@@ -849,6 +849,8 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'triggers_list',
       'triggers_set',
       'triggers_stop',
+      'web_fetch',
+      'web_search',
     ],
     task: [
       'actions_list',
@@ -918,6 +920,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'triggers_set',
       'triggers_stop',
       'turn_end_silently',
+      'web_fetch',
     ],
     conversation: [
       'actions_list',
@@ -1007,6 +1010,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'triggers_skip',
       'triggers_stop',
       'turn_end_silently',
+      'web_fetch',
     ],
   });
 });

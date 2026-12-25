@@ -2,9 +2,6 @@ import type { UnwrittenKinds } from './types.ts';
 
 const NO_BROWSER_SIGN_IN = 'no feature of the standard distribution signs in through your browser';
 
-const NO_PAID_TOOL =
-  'the standard distribution has no feature yet that costs money for every use, and the part of the first one writes it';
-
 // Remove a kind from here when a story part starts to write it.
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'agent.ask-ended': 'no feature of the story asks a model a question yet',
@@ -25,9 +22,9 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'kernel.send-restored':
     'only a restore of a store with an open send writes it, and the part that restores one has none',
   'kernel.send-retry-scheduled':
-    'only a send that nixie may repeat writes it, and a text goes once',
+    'only a send that nixie may repeat, and that fails at first, writes it, and the story has none',
   'kernel.send-working':
-    'only a provider that says it is still at work writes it, and the one of texts never does',
+    'only a provider that says it is still at work writes it, and none in the story does',
   'models.connect-asked': 'the story asks no provider for a code to sign in with',
   'models.connect-failed': 'the story asks no provider for a code to sign in with',
   'models.connect-started': 'the story asks no provider for a code to sign in with',
@@ -46,8 +43,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'secrets.sign-in-sent': NO_BROWSER_SIGN_IN,
   'secrets.trouble-changed': NO_BROWSER_SIGN_IN,
   'skills.skill-flagged': 'no operation, worker or import of skills flags a skill',
-  'spending.charged': NO_PAID_TOOL,
-  'spending.credited': NO_PAID_TOOL,
   'spending.rate-read': 'the settings of the story name no second currency, so nixie reads no rate',
   'tasks.tool-gone':
     'a task has to lose a tool it was given. The standard distribution installs no feature whose tools come and go while it runs, so only a release that drops a tool does that, and the story runs one release',

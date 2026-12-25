@@ -127,6 +127,19 @@ const localOrigins = buildSetting(
   parseLocalOrigins,
 );
 
+const countOrZero = buildSetting('must be a whole number, 0 or more', (value) =>
+  parseWholeNumber(value, 0, Number.MAX_SAFE_INTEGER),
+);
+
+const typedURLCovers = buildSetting('must be redirects or named_url', (value) =>
+  value === 'redirects' || value === 'named_url' ? value : null,
+);
+
+const searchURL = buildSetting(
+  'must be the https address of the search service, such as https://kagi.com/api/v1',
+  (value) => (URL.parse(value)?.protocol === 'https:' ? value : null),
+);
+
 const registry = buildSetting(
   'must be the https address of an npm registry, such as https://registry.npmjs.org',
   parseRegistry,
@@ -213,6 +226,22 @@ export const nixieEnvSchema = z.object({
   NIXIE_LOCAL_ORIGINS: localOrigins,
   NIXIE_TEXTS_POLL_INTERVAL: duration,
   NIXIE_TEXTS_PROVIDER_URL: httpsOrigin,
+  NIXIE_WEB_FETCH_BODY_BYTES: count,
+  NIXIE_WEB_FETCH_IMAGE_BYTES: count,
+  NIXIE_WEB_FETCH_IMAGE_LONG_EDGE: count,
+  NIXIE_WEB_FETCH_TIMEOUT_MS: count,
+  NIXIE_WEB_FETCH_REDIRECTS: countOrZero,
+  NIXIE_WEB_FETCH_TEXT_BYTES: count,
+  NIXIE_WEB_FETCH_LINK_PATH_CHARS: count,
+  NIXIE_WEB_FETCH_PAGE_STORE_BYTES: count,
+  NIXIE_WEB_FETCH_CACHE_MS: countOrZero,
+  NIXIE_WEB_FETCH_BACKOFF_MS: countOrZero,
+  NIXIE_WEB_FETCH_BACKOFF_CAP_MS: countOrZero,
+  NIXIE_WEB_FETCH_BACKOFF_WAIT_MS: countOrZero,
+  NIXIE_WEB_FETCH_SECRET_TYPED_URL_COVERS: typedURLCovers,
+  NIXIE_SEARCH_DAILY_CALL_CAP: count,
+  NIXIE_SEARCH_PRICE_MICROS: count,
+  NIXIE_SEARCH_API_URL: searchURL,
   NIXIE_PROPOSED_RULES_APPROVALS: approvalCount,
   NIXIE_PROPOSED_RULES_WINDOW_DAYS: wholeDays,
   NIXIE_PROPOSED_RULES_QUIET_DAYS: wholeDays,

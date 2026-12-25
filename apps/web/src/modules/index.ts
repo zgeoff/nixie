@@ -17,3 +17,4 @@ export { tasksModule } from '../features/tasks/tasks-module.ts';
 export { textsModule } from '../features/texts/texts-module.ts';
 export { timeModule } from '../features/time/time-module.ts';
 export { vaultModule } from '../features/vault/vault-module.ts';
+export { webPagesModule } from '../features/web-pages/web-pages-module.ts';
