@@ -31,7 +31,11 @@ async function setupTest() {
 
   const installed = await writeInstalledStore(folder);
 
-  const scripted = buildScriptedProvider([]);
+  const noted = Array.from({ length: 8 }, () => ({ text: 'Noted.' }));
+  const scripted = buildScriptedProvider(noted);
+
+  // The summary asks the conversation's model too, with no tools, and at no fixed time beside its turns.
+  const summaries = buildScriptedProvider([]);
   const clock = buildJourneyClock(Date.parse('2030-11-04T10:00:00Z'));
 
   const started = await startTestNixie({
@@ -40,7 +44,16 @@ async function setupTest() {
       clock,
       ids: systemIDs,
       log: throwHookFailure,
-      model: { ...buildScriptedModels(), harness: () => scripted.provider },
+      model: {
+        ...buildScriptedModels(),
+        harness: () => ({
+          stream: (request, signal) => {
+            const asked = request.tools.length === 0 ? summaries : scripted;
+
+            return asked.provider.stream(request, signal);
+          },
+        }),
+      },
     },
     network: buildStandInNetwork(
       {
@@ -76,7 +89,7 @@ async function setupTest() {
     nixie,
     desk,
     speech,
-    scripted,
+    summaries,
     clock,
     readSession,
 
@@ -125,15 +138,12 @@ async function setupTest() {
 
       return page.parse(read.value).entries.map((entry) => [entry.who, entry.text]);
     },
-    listConversation: () =>
-      scripted.requests.map((request) => JSON.stringify(request.messages)).join('\n'),
+    readLastRequest: () => JSON.stringify(scripted.requests.at(-1)?.messages ?? []),
   };
 }
 
 test('it tells the speech model who it speaks for, and gives it the tools of the conversation but those that make no sense on a call', async () => {
   const ctx = await setupTest();
-
-  ctx.scripted.push({ text: 'Good.' });
 
   await ctx.startCall();
 
@@ -163,8 +173,6 @@ test('it tells the speech model who it speaks for, and gives it the tools of the
 test('it does what you ask on a call, charges the minute, and sums the call up for the conversation', async () => {
   const ctx = await setupTest();
 
-  ctx.scripted.push({ text: 'Good.' });
-
   ctx.speech.script(
     {
       use: [
@@ -189,13 +197,12 @@ test('it does what you ask on a call, charges the minute, and sums the call up f
     return read;
   });
 
-  // The summary, and the turn that the report wakes.
-  ctx.scripted.push({ text: 'Two beds of garlic are in the notebook.' }, { text: 'I saw that.' });
+  ctx.summaries.push({ text: 'Two beds of garlic are in the notebook.' });
 
   await ctx.desk.act('calls.hang-up', { callID: call.callID });
 
   await waitFor(() => {
-    expect(ctx.listConversation()).toContain('Two beds of garlic are in the notebook.');
+    expect(ctx.readLastRequest()).toContain('Two beds of garlic are in the notebook.');
   });
 
   const spent = await ctx.desk.act('spending.read', {});
@@ -218,8 +225,6 @@ test('it does what you ask on a call, charges the minute, and sums the call up f
 
 test('it tells the conversation once what you answered to a card, after the call that raised it', async () => {
   const ctx = await setupTest();
-
-  ctx.scripted.push({ text: 'Good.' });
 
   ctx.speech.script(
     {
@@ -246,12 +251,12 @@ test('it tells the conversation once what you answered to a card, after the call
     expect(read).toHaveLength(2);
   });
 
-  ctx.scripted.push({ text: 'You asked for a rule.' }, { text: 'I saw that.' });
+  ctx.summaries.push({ text: 'You asked for a rule.' });
 
   await ctx.desk.act('calls.hang-up', { callID: call.callID });
 
   await waitFor(() => {
-    expect(ctx.listConversation()).toContain('You asked for a rule.');
+    expect(ctx.readLastRequest()).toContain('You asked for a rule.');
   });
 
   const waiting = await ctx.desk.act('kernel.questions', { state: 'open' });
@@ -262,8 +267,6 @@ test('it tells the conversation once what you answered to a card, after the call
 
   invariant(question?.description.kind === 'drawn', 'the card still waits after the call');
 
-  ctx.scripted.push({ text: 'Then I ask each time.' });
-
   await ctx.desk.act('kernel.answer', {
     questionID: question.id,
     choice: 'reject',
@@ -271,16 +274,14 @@ test('it tells the conversation once what you answered to a card, after the call
   });
 
   await waitFor(() => {
-    expect(ctx.scripted.countLeft()).toBe(0);
+    expect(ctx.readLastRequest().match(/declined your proposal/gu)).toHaveLength(1);
   });
-
-  expect(ctx.listConversation().match(/declined your proposal/gu)).toHaveLength(1);
 });
 
 test('it ends the call as the browser that carries it signs out', async () => {
   const ctx = await setupTest();
 
-  ctx.scripted.push({ text: 'Good.' }, { text: 'Nothing was said.' }, { text: 'I saw that.' });
+  ctx.summaries.push({ text: 'Nothing was said.' });
 
   await ctx.startCall();
   await ctx.desk.act('devices.sign-out', {});
