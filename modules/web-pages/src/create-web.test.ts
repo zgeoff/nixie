@@ -211,3 +211,51 @@ test('it gives every way to write a URL one ID', async () => {
 
   expect(text?.match(/L\d+/gu)).toStrictEqual(['L1', 'L1', 'L1']);
 });
+
+test('it shows in an opened result where the fetch ended, also when the page is read again by its ID', async () => {
+  const ctx = await startWebHost();
+
+  ctx.writeRedirect('https://tides.test/old', 'https://quay.test/new');
+  ctx.writePage('https://quay.test/new', 'High at 6.');
+
+  await ctx.fetch({ url: 'https://tides.test/old' });
+
+  const pageID = await ctx.readNewestPageID();
+
+  await ctx.fetch({ pageID, part: 1 });
+
+  const opened = await ctx.openResults('web.fetch');
+
+  expect(opened).toMatchObject([
+    { result: { value: { url: 'https://quay.test/new' } } },
+    { result: { value: { url: 'https://quay.test/new' } } },
+  ]);
+});
+
+test('it shows no address of another transcript on an old line or a waiting card', async () => {
+  const ctx = await startWebHost();
+
+  ctx.writePage('https://tides.test/spring', '[neap](https://tides.test/neap)');
+  ctx.writePage('https://tides.test/neap', 'Low at noon.');
+
+  await ctx.fetch({ url: 'https://tides.test/spring' });
+  await ctx.fetch({ linkID: 'L1' });
+
+  ctx.state.denied.set('tides.test', 'ask');
+
+  await ctx.fetch({ linkID: 'L1', fresh: true });
+  await ctx.startAfresh('second');
+  await ctx.writeTags({ text: 'https://quay.test/hire', links: [] });
+
+  const sentences = await ctx.listSentences('web.fetch');
+  const questions = await ctx.act('kernel.questions');
+
+  expect([sentences, questions]).toMatchObject([
+    [
+      'Read https://tides.test/spring',
+      'Read https://tides.test/neap',
+      'Read https://tides.test/neap',
+    ],
+    { value: [{ description: { value: { sentence: 'Read L1' } } }] },
+  ]);
+});
