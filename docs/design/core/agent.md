@@ -445,8 +445,6 @@ sent with.
 
 ## Not built yet
 
-- **A conversation that waits in a pause.** Today it answers you while nixie is paused, and its
-  steps end with `isTurnOpen` too, as [thread steps](./thread-steps.md#not-built-yet) says.
 - Memory gives a context source nothing for `changed`, so no related memory follows an action. The
   memory in the sketch and in [one turn, end to end](#one-turn-end-to-end) is an example.
 - Nobody has sent the OpenAI Responses API a tool that loads later, so its row in the table above is

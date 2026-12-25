@@ -148,7 +148,7 @@ export function createVerifyRegistry(env: Env): Wringer {
     .action({
       name: 'send-upload',
       summary:
-        "Send the conversation a message with --text and the file at --path, as a user's client does, because the web client can't attach a file. Queue a reply first",
+        'Send the conversation a message with --text and the file at --path, as the web client does, because no browser command can pick a file. Queue a reply first',
       effect: 'write',
       input: z.strictObject({ path: z.string().min(1), text: z.string().min(1) }),
       data: controlRoutes.sendUpload.output,

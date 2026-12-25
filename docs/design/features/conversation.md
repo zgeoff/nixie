@@ -306,7 +306,9 @@ loaded, and "Keep it running" leaves everything as it was.
 - Stop ends the turn, cancels each queued send, and ends each timer that the assistant set to wake
   the conversation. A wait for something else, such as a mail, stays.
 - The conversation then stays stopped. Messages still arrive, from you too, and wait. **Restart**
-  starts a turn when something waits to be read. You can't close the conversation.
+  starts a turn when something waits to be read. You can't close the conversation. After a Stop in
+  the wait before a retry, v1's Restart tries the same turn again, and v2's doesn't, because Stop
+  ended that turn.
 - A send that has begun finishes, and the assistant hears how it went once you restart.
 - A cancelled send never goes. The hold keeps it waiting while the conversation is stopped. After
   Restart its next try is denied. The kernel ends the send with no reason, for a rule and a stop
