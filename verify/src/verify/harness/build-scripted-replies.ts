@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import type { WaitClock } from '../types.ts';
 import { addToolSearches } from './add-tool-searches.ts';
 import { buildCodeReplies } from './build-code-replies.ts';
+import { buildImageReplies } from './build-image-replies.ts';
 import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
 import { buildMomentReplies } from './build-moment-replies.ts';
@@ -59,6 +60,7 @@ export function buildScriptedReplies(
 
   const codeRun = reply.codeRun === undefined ? [] : buildCodeReplies(reply.codeRun);
   const serverTool = reply.serverTool === undefined ? [] : buildServerToolReplies(reply.serverTool);
+  const draw = reply.draw === undefined ? [] : buildImageReplies(reply.draw);
   const toolCalls = reply.toolCalls?.calls ?? [];
 
   const replies = addToolSearches(
@@ -76,6 +78,7 @@ export function buildScriptedReplies(
       ...buildSkillReplies(reply),
       ...backup,
       ...codeRun,
+      ...draw,
       ...buildWebReplies(reply),
       ...(reply.askRecording === undefined ? [] : buildRecordingReplies(reply.askRecording)),
       ...calls,

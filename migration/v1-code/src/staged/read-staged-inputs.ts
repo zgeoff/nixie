@@ -8,7 +8,8 @@ import type { StagedInputs, V1CodeSource } from '../types.ts';
 const inputEntry = z.object({ file: z.string().optional(), note: z.string().optional() });
 const callInput = z.object({ files: z.array(inputEntry).default([]) });
 const callFields = z.object({ input: callInput });
-const callPayload = z.object({ fields: callFields });
+const calledTool = z.object({ tool: z.string().optional() });
+const callPayload = z.object({ fields: callFields, payload: calledTool.optional() });
 
 // What each v1 program that wrote a file had read, by the sequence of its tool result, from the
 // record of the call. A program whose record is gone or can't be read has no entry.
@@ -50,6 +51,9 @@ export async function readStagedInputs(
     staged.set(sequence, {
       fileIDs: entries.flatMap((entry) => (entry.file === undefined ? [] : [entry.file])),
       subjects,
+
+      // v1 kept files here that no program wrote too, such as one saved from a mail.
+      hadFiles: entries.length > 0 || parsed.data.payload?.tool !== 'code.run',
     });
   }
 

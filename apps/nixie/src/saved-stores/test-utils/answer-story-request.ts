@@ -1,3 +1,4 @@
+import { encodeTestPicture } from '@heynixie/files/test-utils';
 import { STORY_CODES, STORY_TOOL_TOKENS, answerStoryTools } from './answer-story-tools.ts';
 import { STORY_MARK } from './constants.ts';
 
@@ -15,6 +16,40 @@ const ANSWERS: ReadonlyMap<string, (request: Request) => Promise<Response>> = ne
   [
     '/keeps',
     () => Promise.resolve(Response.json({ access_token: `${STORY_MARK}-meadow-access-clover` })),
+  ],
+  [
+    '/v1/images/generations',
+    async () => {
+      const picture = await encodeTestPicture({ width: 12, height: 8 }, 'png');
+
+      return Response.json({ data: [{ b64_json: picture.toBase64() }] });
+    },
+  ],
+  [
+    '/v1/images/edits',
+    () =>
+      Promise.resolve(
+        Response.json(
+          {
+            error: {
+              code: 'moderation_blocked',
+              message: `${STORY_MARK} no storms`,
+              moderation_details: { moderation_stage: 'input' },
+            },
+          },
+          { status: 400 },
+        ),
+      ),
+  ],
+  [
+    '/v1beta/interactions',
+    async () => {
+      const picture = await encodeTestPicture({ width: 12, height: 8 }, 'jpeg');
+
+      const content = [{ type: 'image', data: picture.toBase64() }];
+
+      return Response.json({ steps: [{ type: 'model_output', content }] });
+    },
   ],
   ['/ends', () => Promise.resolve(Response.json({ error: 'invalid_grant' }, { status: 400 }))],
   ['/refuses', () => Promise.resolve(new Response('', { status: 400 }))],
@@ -75,7 +110,7 @@ const ANSWERS: ReadonlyMap<string, (request: Request) => Promise<Response>> = ne
 ]);
 
 // The network of the story, such as the sign-in service of its secrets, its tool servers, its push
-// services, its search provider and the pages that it finds. Each path says how the other end answers there.
+// services, its search provider and the pages that it finds, and the two providers of its pictures. Each path says how the other end answers there.
 export function answerStoryRequest(request: Request): Promise<Response> {
   const answer = ANSWERS.get(new URL(request.url).pathname);
 

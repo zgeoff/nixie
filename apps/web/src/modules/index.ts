@@ -5,6 +5,7 @@ export { filesModule } from '../features/files/files-module.tsx';
 export { healthModule } from '../features/health/health-module.ts';
 export { instructionsModule } from '../features/instructions/instructions-module.tsx';
 export { mcpModule } from '../features/mcp/mcp-module.ts';
+export { imagesModule } from '../features/images/images-module.tsx';
 export { memoryModule } from '../features/memory/memory-module.tsx';
 export { modelsModule } from '../features/models/models-module.ts';
 export { momentsModule } from '../features/moments/moments-module.tsx';

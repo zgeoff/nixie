@@ -130,6 +130,15 @@ const webFetchSchema = z.strictObject({
   part: z.int().positive().optional(),
 });
 
+const drawSteps = {
+  edit: z.string().min(1).optional(),
+  pinAs: z.string().min(1).optional(),
+  profile: z.string().min(1).optional(),
+};
+
+const drawnSchema = z.strictObject({ prompt: z.string().min(1), ...drawSteps });
+const importedSchema = z.strictObject({ file: z.string().min(1), ...drawSteps });
+
 export const controlRoutes = {
   health: {
     path: '/control/health',
@@ -287,6 +296,10 @@ export const controlRoutes = {
       // a question the model asks about a recording before its reply; absent, the ID is that of the
       // last file the model was shown
       askRecording: recordingQuestionSchema.optional(),
+
+      // a picture the model draws, or brings in from a file, before its reply; it then edits, names and
+      // pins it as asked, with the default profile unless the script names one
+      draw: z.union([drawnSchema, importedSchema]).optional(),
 
       // 2 notes the model writes with the notebook tool before its reply, and the link between them
       notebook: writtenNotesSchema.optional(),

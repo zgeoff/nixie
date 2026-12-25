@@ -1,0 +1,202 @@
+import type { FileAskerTx, Files } from '@heynixie/files';
+import type {
+  Actor,
+  Clock,
+  FeatureNetwork,
+  SealedSecret,
+  SubjectRef,
+  WiredPort,
+  WiredReadPort,
+} from '@heynixie/kernel';
+import type { SecretHandle, Sites } from '@heynixie/secrets';
+import type { SettingsTables } from '@heynixie/settings';
+import type { IMAGE_SIZES } from './constants.ts';
+
+export type ImageSize = (typeof IMAGE_SIZES)[number];
+
+export interface PixelSize {
+  readonly width: number;
+  readonly height: number;
+}
+
+// ---------------------------------------------------------------------------------------------
+// What a provider's adapter fills.
+
+export interface DrawRequest {
+  readonly model: string;
+  readonly prompt: string;
+  readonly size: ImageSize;
+
+  // The PNG of the picture to edit, or null for a new one.
+  readonly source: Uint8Array<ArrayBuffer> | null;
+
+  // Up to 4 PNGs that the provider sees beside the prompt.
+  readonly references: readonly Uint8Array<ArrayBuffer>[];
+}
+
+export interface DrawContext {
+  readonly network: FeatureNetwork;
+
+  // The provider's key, which a request names and nobody reads.
+  readonly secret: SealedSecret;
+  readonly signal: AbortSignal;
+}
+
+// message holds the provider's own words. isBilled says that the provider may charge for the call.
+export type DrawReply =
+  | { readonly kind: 'image'; readonly bytes: Uint8Array }
+
+  // retryAfterMs is null when the provider names no time
+  | {
+      readonly kind: 'rate-limited';
+      readonly retryAfterMs: number | null;
+      readonly message: string;
+    }
+  | {
+      readonly kind: 'refused' | 'failed';
+      readonly message: string;
+      readonly isBilled: boolean;
+    };
+
+export interface ImageProvider {
+  readonly id: string;
+  readonly name: string;
+
+  // Where its requests go, over https, such as api.pictures.example.
+  readonly host: string;
+
+  // Where its key may go, and in which header.
+  readonly keySites: Sites;
+
+  // What it draws from beside the prompt.
+  readonly takes: { readonly source: boolean; readonly references: boolean };
+
+  // Makes one request. It throws what the network throws, so nixie can tell whether the request left.
+  readonly draw: (request: DrawRequest, context: DrawContext) => Promise<DrawReply>;
+}
+
+// ---------------------------------------------------------------------------------------------
+// What the distribution passes in.
+
+export interface ImageProfile {
+  // a provider's ID
+  readonly provider: string;
+  readonly model: string;
+
+  // what one picture of each size costs
+  readonly dollars: Readonly<Record<ImageSize, number>>;
+}
+
+export interface ImagesSettings {
+  // the name of one of the profiles
+  readonly defaultProfile: string;
+  readonly profiles: Readonly<Record<string, ImageProfile>>;
+}
+
+// resetsOn is the date that drawing works again, such as 2026-11-04, or null when it waits until the
+// user raises the allowance.
+export type Room =
+  | { readonly kind: 'room' }
+  | {
+      readonly kind: 'no-room';
+      readonly period: 'day' | 'week' | 'month';
+      readonly resetsOn: string | null;
+    };
+
+// Whoever keeps the allowance of drawing.
+export interface PaidPort {
+  readonly readRoom: WiredReadPort<[dollars: number], Room>;
+  readonly charge: WiredPort<[charge: { readonly key: string; readonly dollars: number }], Room>;
+
+  // false gives the money back.
+  readonly settle: WiredPort<[key: string, mayBeBilled: boolean], void>;
+}
+
+export interface ImagesOptions {
+  readonly providers: readonly ImageProvider[];
+
+  // What holds until the user changes it.
+  readonly defaults: ImagesSettings;
+
+  // Whether the user acts, who may forget any picture.
+  readonly isOwner: (actor: Actor) => boolean;
+
+  // Whether a code run wrote the file and was given no file, so it is no photo of the user's. Left
+  // out, every imported picture counts as a photo.
+  readonly isDrawnByCode?: WiredReadPort<[fileID: string], boolean>;
+  readonly paid: PaidPort;
+
+  // Times the waits between the tries of one draw.
+  readonly clock: Clock;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The library, for another feature that keeps a picture in it.
+
+export type StagedPicture =
+  | { readonly kind: 'staged'; readonly staged: string; readonly size: PixelSize }
+
+  // no picture that decodes, or one that stays too large at any size
+  | { readonly kind: 'unreadable'; readonly reason: string };
+
+export interface KeepOptions {
+  // Whether the picture shows a photo of the user's, so a draw from it asks first.
+  readonly hasPhoto: boolean;
+
+  // What forgetting the picture follows, such as the files it was made from.
+  readonly copies: readonly SubjectRef[];
+}
+
+export interface KeptPicture {
+  readonly imageID: string;
+  readonly fileID: string;
+}
+
+// Whether the file must be treated as a photo of the user's, for whoever asks in the transaction.
+export type IsPhoto = (tx: FileAskerTx, fileID: string) => Promise<boolean>;
+
+// ---------------------------------------------------------------------------------------------
+// State. The tables hold no words: a prompt and a name stay in sealed events.
+
+export interface ImageRow {
+  image_id: string;
+
+  // the picture's place in the log, which orders the list
+  seq: number;
+  origin: 'drawn' | 'imported';
+  file_id: string;
+
+  // the picture that an edit started from
+  from_image_id: string | null;
+  size: string;
+  has_photo: number;
+  is_pinned: number;
+  is_forgotten: number;
+  made_at_ms: number;
+
+  // the event that made it, which holds the prompt of a drawing
+  event_id: string;
+  name_event_id: string | null;
+}
+
+export type ImagesTables = SettingsTables<'images', 'settings'> & {
+  readonly images_images: ImageRow;
+
+  // each file that a kept picture came from
+  readonly images_sources: { image_id: string; source_type: string; source_id: string };
+  readonly images_keys: { provider: string; subject_id: string; ref: string };
+};
+
+export interface ImagesScope {
+  readonly name: 'images';
+  readonly tables: ImagesTables;
+  readonly subjects: 'images.image' | 'images.settings' | 'images.connection';
+}
+
+// What the operations share.
+export interface ImagesParts {
+  readonly options: ImagesOptions;
+  readonly files: Files;
+  readonly keys: Pick<SecretHandle, 'put' | 'remove' | 'seal'>;
+  readonly isPhoto: IsPhoto;
+}

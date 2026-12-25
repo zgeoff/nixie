@@ -102,4 +102,9 @@ export const verifyFeatures = [
   { name: 'health', summary: 'See which part of nixie is not well, and why', area: 'Work' },
   { name: 'code', summary: 'Run a program in a sandbox, and see its card', area: 'Work' },
   { name: 'files', summary: 'Find, open, save and forget the files nixie keeps', area: 'Work' },
+  {
+    name: 'images',
+    summary: 'Have a picture drawn or edited, and browse and forget the pictures',
+    area: 'Work',
+  },
 ] as const;

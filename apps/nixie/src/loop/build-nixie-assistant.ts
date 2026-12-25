@@ -402,6 +402,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   });
 
   return {
+    isOwner,
+    isDrawnByCode: coding.isDrawnByCode,
     readTaskGrant: tasked.readTaskGrant,
     threads: threading,
     agent: running,

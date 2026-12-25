@@ -12,6 +12,7 @@ import { createLog } from './create-log.ts';
 import { createNixieRunner } from './create-nixie-runner.ts';
 import type { NixieRunner } from './create-nixie-runner.ts';
 import { serveControl } from './serve-control.ts';
+import { startImageAPI } from './start-image-api.ts';
 import { startModelAPI } from './start-model-api.ts';
 import { startSignInAPI } from './start-sign-in-api.ts';
 import { startToolServer } from './start-tool-server.ts';
@@ -151,6 +152,11 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(() => listener?.stop());
 
+  // It draws for nothing, so a check needs no key that works.
+  const images = listener === null ? null : startImageAPI(new URL(listener.url).origin);
+
+  stack.defer(() => images?.stop());
+
   const nixie = await createNixieRunner({
     cliPath: options.cliPath,
     env: {
@@ -161,14 +167,15 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       NODE_EXTRA_CA_CERTS: trustPath,
     },
     standIns:
-      signIn === null || listener === null
+      signIn === null || listener === null || images === null
         ? {}
         : {
+            'https://api.openai.com': images.url,
+            'https://generativelanguage.googleapis.com': images.url,
             'https://auth.openai.com': signIn.url,
             'https://chatgpt.com': signIn.url,
             'https://openrouter.ai': model.url,
             ...webAPI?.standIns,
-            'https://generativelanguage.googleapis.com': new URL(listener.url).origin,
           },
     port: options.nixiePort,
     model: firstModel,

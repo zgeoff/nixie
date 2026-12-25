@@ -1,7 +1,7 @@
 import type { UnwrittenKinds } from './types.ts';
 
 const ONE_TRY =
-  'the story sends pushes to browsers, calls of a tool server, searches and fetches, and the other end answers each one at its first try';
+  'the story sends pushes to browsers, calls of a tool server, searches, fetches and drawings, and the other end answers each one at its first try';
 
 const NEVER_UNKNOWN =
   'the story sends pushes to browsers and calls of a tool server, and knows how each one ended';

@@ -128,7 +128,7 @@ export function buildRunCode(
       };
     },
     prepare: (input, context) => prepareCodeRun(plan, input, context),
-    apply: async (tx, _input, prepared) => {
+    apply: async (tx, input, prepared) => {
       if (prepared.kind === 'refused') {
         return refuse(prepared);
       }
@@ -146,6 +146,7 @@ export function buildRunCode(
           streams: prepared.staged
             .filter((file) => file.stream !== null)
             .map((file) => file.staged),
+          hadFiles: (input.files ?? []).length > 0,
         },
 
         // The action's result holds what the program printed. A forget of the action would leave a

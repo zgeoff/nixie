@@ -48,7 +48,7 @@ export const v1Tables: ReadonlyMap<string, V1TableHome> = new Map<string, V1Tabl
   ],
   ['expired_keys', { kind: 'feature', feature: 'history' }],
   ['identities', { kind: 'not-supported', feature: 'sign-in' }],
-  ['images', { kind: 'no-feature-yet', feature: 'images' }],
+  ['images', { kind: 'feature', feature: 'images' }],
   [
     'key_marks',
     { kind: 'derived', reason: 'v1 key checkpoints after erasure; the forgotten keys are gone' },
