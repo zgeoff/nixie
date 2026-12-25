@@ -261,9 +261,10 @@ import.
 ### Your rules
 
 - An agent writes each v1 rule in force into the starter rules of your distribution, with v2's names
-  for actions. That includes the rules made from a card. It leaves out those of a mandate, which end
-  within a day, the two block rules, whose places go into [places](places.md), and the computer's,
-  because its desktop starts new.
+  for actions. That includes the rules made from a card. The agent leaves out these rules:
+  - those of a mandate, which end within a day;
+  - the two block rules, whose places go into [places](places.md);
+  - the computer's, because its desktop starts new.
 - v2's actions are not v1's, so one rule can cover more or less than it did. You read the translated
   rules once, before the move.
 - On the day, compare the report's list with the rules you translated. A rule that is new or changed
