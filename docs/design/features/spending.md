@@ -28,8 +28,8 @@ const room = await options.paid.charge(tx.wired, { key: tx.action.id, dollars: 0
 
 ## What changes from v1, and why
 
-- **You set an allowance on a page.** v1 reads it from a file on the host, and a higher one waits
-  until you approve it.
+- **You set an allowance on a page.** v1 reads it from a file on the host. In both, a higher
+  allowance counts at once.
 - **The model figures come from nixie's own records.** v1 reads them from its model gateway, and v2
   has no gateway.
 - **The page shows paid tools beside models.** v1 shows tools only through a command on the host.
@@ -51,19 +51,6 @@ reads a dollar figure from this feature.
 - **The reset of a model's count.** It let work go on after a cap, and nothing stops at that count
   now.
 
-## A choice only you can make
-
-**Do paid tools keep an allowance in nixie, and does raising one take a passkey tap?** My pick is an
-allowance for the day and the month, as in v1, and no tap. Only you can raise one, and your
-provider's cap still holds.
-
-- **The day alone** lets search reach 150 dollars in a month.
-- **No allowance** leaves a runaway search to the provider's cap. This page then only shows costs,
-  and web search, images, recordings and calls no longer wait for it.
-- **With a tap,** nobody at your unlocked browser can raise an allowance.
-
-In v1 you raise one in a file on the host, and then approve the change.
-
 ## The wiring
 
 ```ts
@@ -72,8 +59,8 @@ const spending = createSpending({
   // The paid tools of this app, and the dollars each starts with. A week can be set too
   allowances: {
     'web.search': { label: 'Web search', day: 5, month: 50 },
-    'images.draw': { label: 'Drawing', day: 2, month: 20 },
-    'recordings.ask': { label: 'Listening to recordings', day: 1, month: 10 },
+    'images.draw': { label: 'Drawing', day: 5, month: 50 },
+    'recordings.ask': { label: 'Listening to recordings', day: 5, month: 50 },
     'calls.minute': { label: 'Calls', day: 5, month: 50 },
   },
   findPrice: modelChoice.findPrice, // built: what a model request cost, or null
@@ -133,8 +120,7 @@ type Room =
       label: 'Web search',
       allowances: { day: 5, week: null, month: 50 },
       used: { day: 1.2, week: 4.4, month: 9 },
-      // { period: 'day', resetsOn: '2026-11-04', isAfterLoss: false } once a period has no room.
-      // isAfterLoss: it waits because nixie can't read a charge
+      // { period: 'day', resetsOn: '2026-11-04' } once a period has no room
       full: null,
     },
   ],
@@ -153,7 +139,6 @@ type Room =
     currency: 'EUR', // or null, for dollars alone
     rate: { dollars: '1.084', date: '2026-11-03' }, // dollars for one euro. null with no rate
   },
-  lostThrough: null, // '2026-11-07' while an allowance waits after a charge that nixie can't read
   issues: [], // a sentence for each thing that nixie can't read, such as a damaged allowance
 }
 ```
@@ -199,28 +184,11 @@ They take the place of v1's `budgets list` and `budgets ledger`, and use the sam
   works again only then.
 - When the charge alone is more than an allowance, such as one of 0, no new period helps. `resetsOn`
   is then `null`.
-- When nixie can't read an allowance that you set, or can't read every charge, there is no room, and
-  the page says why. Falling back to the app's list could raise an allowance that you lowered. Set
-  an allowance again to go on. The other tools then start from the app's list, and the page shows
-  those amounts before you save.
-- nixie reads the charges again at its next start. A charge whose record is damaged stays unread at
-  every start. To go on without it, save an allowance. nixie then keeps the latest date that any
-  zone has at that moment and adds 2 days, in case the clock is a little wrong. Each allowance
-  counts from its first new day, week or month after that date, and waits until then. So the lost
-  charge never lets a tool past an allowance. A tool with an allowance for the month can wait more
-  than a month. One with no limit doesn't wait, so choose **No limit** for the month to use it
-  sooner.
-- Once you have gone on past a damaged record of the charges or the allowances, nixie doesn't notice
-  a second one of the same kind. Once a start reads them all again, the next charge or save ends
-  this, and a new loss stops the tools again.
+- When nixie can't read an allowance that you set, there is no room, and the page says why. Falling
+  back to the app's list could raise an allowance that you lowered. Set an allowance again to go on.
+  The other tools then start from the app's list, and the page shows those amounts before you save.
 - The day is the date in your zone when the charge is made. When the zone can't be read, it is the
   date in UTC, so a fault never lets a call go free. A week starts on Monday.
-- A tool's day never goes back past its newest charge. When you fly west, or write from a device in
-  another zone, the day it already used stays used. A newest charge more than 2 days ahead came from
-  a wrong clock, and doesn't count for this.
-- A wrong clock can give an allowance once more for each day that it shows. While the host's clock
-  is set back or ahead by more than 2 days, the tools count in the day that the clock shows. When
-  the clock is right again, they count in the real day, with what it already used.
 - A key that was charged already returns `room` and charges nothing. So a send that tries again has
   one charge.
 - A key belongs to its tool, so one paid feature never rides on the charge of another.
@@ -238,13 +206,12 @@ They take the place of v1's `budgets list` and `budgets ledger`, and use the sam
   feature can name the wrong allowance.
 
 The assistant reads the tool, the period and the day it works again, such as "Web search has stopped
-until 4 November, because of its allowance for the day. The Spending page says more." That holds
-when the allowance is used up, and also when it waits after a lost charge, so the refusal needs no
-field for the reason. With no such day, it reads "Web search has stopped, and a new day won't start
-it again. The Spending page says why and what to do." It reads no figure, so it doesn't hold back
-while there is room. The words belong to the paid feature's refusal. A date in another year has its
-year too, such as "1 January 2027", here and on the page. The year is the one in your time zone, so
-a paid feature reads your day for it.
+until 4 November, because of its allowance for the day. The Spending page says more." With no such
+day, it reads "Web search has stopped, and a new day won't start it again. The Spending page says
+why and what to do." It reads no figure, so it doesn't hold back while there is room. The words
+belong to the paid feature's refusal. A date in another year has its year too, such as "1 January
+2027", here and on the page. The year is the one in your time zone, so a paid feature reads your day
+for it.
 
 You see the same sentence above the conversation, as in v1, until a later call ends some other way.
 Every paid feature refuses with `kind: 'no-room'`, and the conversation's part of the client looks
@@ -293,11 +260,10 @@ The page is `/spending`.
   allowance in a field with **No limit** and **Save**. Its charges open under it. A tool with none
   left says when it works again. When no new day helps, the page says why and what to do:
 
-  | Why the tool stopped                  | What the page tells you to do                                                                        |
-  | ------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-  | One charge is more than an allowance  | Raise that allowance                                                                                 |
-  | nixie can't read an allowance you set | Set one again. The others then go back to the app's list                                             |
-  | nixie can't read every charge         | Restart nixie. When that doesn't help, save an allowance again. The tools then wait for a new period |
+  | Why the tool stopped                  | What the page tells you to do                            |
+  | ------------------------------------- | -------------------------------------------------------- |
+  | One charge is more than an allowance  | Raise that allowance                                     |
+  | nixie can't read an allowance you set | Set one again. The others then go back to the app's list |
 
 - **Models** follow, by provider, each model with today and this month. A line says that these are
   list prices, and that a plan costs what you pay for the plan.
