@@ -1065,7 +1065,6 @@ declare module '@heynixie/contract' {
                   readonly actionID: string;
                   readonly refusal: unknown;
                   readonly sentence?: string;
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
@@ -1244,7 +1243,6 @@ declare module '@heynixie/contract' {
                   readonly kind: 'failed';
                   readonly actionID: string;
                   readonly reason: string;
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
@@ -1286,7 +1284,6 @@ declare module '@heynixie/contract' {
                   readonly actionID: string;
                   readonly refusal: unknown;
                   readonly sentence?: string;
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
@@ -1465,7 +1462,6 @@ declare module '@heynixie/contract' {
                   readonly kind: 'failed';
                   readonly actionID: string;
                   readonly reason: string;
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
@@ -1648,7 +1644,6 @@ declare module '@heynixie/contract' {
                   readonly actionID: string;
                   readonly refusal: unknown;
                   readonly sentence?: string;
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
@@ -1827,7 +1822,6 @@ declare module '@heynixie/contract' {
                   readonly kind: 'failed';
                   readonly actionID: string;
                   readonly reason: string;
-                  readonly isPrivate?: true;
                   readonly edits?: readonly {
                     readonly path: readonly (string | number)[];
                     readonly label: string;
@@ -2160,7 +2154,6 @@ declare module '@heynixie/contract' {
               readonly actionID: string;
               readonly refusal: unknown;
               readonly sentence?: string;
-              readonly isPrivate?: true;
               readonly edits?: readonly {
                 readonly path: readonly (string | number)[];
                 readonly label: string;
@@ -2339,7 +2332,6 @@ declare module '@heynixie/contract' {
               readonly kind: 'failed';
               readonly actionID: string;
               readonly reason: string;
-              readonly isPrivate?: true;
               readonly edits?: readonly {
                 readonly path: readonly (string | number)[];
                 readonly label: string;

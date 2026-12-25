@@ -21,11 +21,9 @@ import type { CauseRun } from './create-cause-grants.ts';
 import { describeError } from './describe-error.ts';
 import { drawDescription } from './draw-description.ts';
 import { hasForgottenRead } from './has-forgotten-read.ts';
-import { isPrivateEnd } from './is-private-end.ts';
 import { markWaitStage } from './mark-wait-stage.ts';
 import { pickRefusalSentence } from './pick-refusal-sentence.ts';
 import { pickStoredForm } from './pick-stored-form.ts';
-import { readActionPrivacy } from './read-action-privacy.ts';
 import { readIsActionForgotten } from './read-is-action-forgotten.ts';
 import { readStoppedCause } from './read-stopped-cause.ts';
 import { readUseIssue } from './read-use-issue.ts';
@@ -237,21 +235,22 @@ export async function applyAction(
     const unkept = error instanceof UnkeptApplyError ? error.unkept : null;
 
     if (unkept?.kind === 'refused') {
-      const refused = await resolveRefused(deps, ktx, request, unkept.refusal);
-
-      return await writeSettled(ktx, request.actionID, refused, reads);
+      return await writeSettled(
+        ktx,
+        request.actionID,
+        {
+          kind: 'refused',
+          actionID: request.actionID,
+          refusal: unkept.refusal,
+          ...pickRefusalSentence(request.installed, unkept.refusal),
+        },
+        reads,
+      );
     }
 
     const reason = unkept === null ? describeError(error) : FORGOTTEN_REASON;
 
-    return await writeFailed(deps, ktx, {
-      actionID: request.actionID,
-      isShared: request.approvedBy !== null,
-      installed: request.installed,
-      value: request.value,
-      reason,
-      reads,
-    });
+    return await writeFailed(ktx, { actionID: request.actionID, reason, reads });
   } finally {
     markWaitStage(request.marks, null);
   }
@@ -425,34 +424,6 @@ function buildApplyTx(deps: ActDeps, scope: ApplyScope): ApplyTx<AnyScope, unkno
       return { kind: 'sending', sendID };
     },
   };
-}
-
-async function resolveRefused(
-  deps: ActDeps,
-  ktx: KernelWriteTx,
-  request: ApplyRequest,
-  refusal: unknown,
-): Promise<SettledResult> {
-  const refused = {
-    kind: 'refused',
-    actionID: request.actionID,
-    refusal,
-    ...pickRefusalSentence(request.installed, refusal),
-  } as const;
-
-  // The reply to an approval says how the action ended to anyone who reads it.
-  if (request.approvedBy === null) {
-    return refused;
-  }
-
-  const privacy = await readActionPrivacy(deps, ktx, {
-    actionID: request.actionID,
-    installed: request.installed,
-    values: [request.value],
-    isShared: true,
-  });
-
-  return isPrivateEnd(refused, privacy) ? { ...refused, isPrivate: true } : refused;
 }
 
 async function readHasErased(

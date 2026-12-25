@@ -80,7 +80,6 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
       readonly actionID: ActionID;
       readonly refusal: Refusal;
       readonly sentence?: string;
-      readonly isPrivate?: true;
       readonly edits?: readonly UserEdit[];
     }
   | {
@@ -144,7 +143,6 @@ export type ActionResult<Output = unknown, Refusal = unknown, Sent = unknown> =
       readonly kind: 'failed';
       readonly actionID: ActionID;
       readonly reason: string;
-      readonly isPrivate?: true;
       readonly edits?: readonly UserEdit[];
     }
 

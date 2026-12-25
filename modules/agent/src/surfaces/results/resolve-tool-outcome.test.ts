@@ -237,14 +237,13 @@ test('it gives up on a result at the third read in a row that fails, naming the 
   ]);
 });
 
-test('it gives the caller why its own private call failed, and hides nothing else of the turn', async () => {
+test('it gives the caller why its call failed', async () => {
   const ctx = await setupTest();
 
   const outcome = await ctx.readOutcome(z.null(), {
     kind: 'failed',
     actionID: toTagged<ActionID>('action-1'),
     reason: 'the spade is bent',
-    isPrivate: true,
   });
 
   expect(outcome).toStrictEqual({

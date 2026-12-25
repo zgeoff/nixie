@@ -122,7 +122,7 @@ test('it marks the words of a note private when the note is posted, though its i
   });
 });
 
-test('it marks a note and its result private when its apply throws, though its input is not private', async () => {
+test('it marks the words of a note private when its apply throws, though its input is not private', async () => {
   const ctx = await setupTest();
 
   ctx.outside.pinning = () => {
@@ -141,7 +141,6 @@ test('it marks a note and its result private when its apply throws, though its i
       kind: 'failed',
       actionID: expect.any(String),
       reason: 'the door is jammed',
-      isPrivate: true,
     },
     described: [{ clear: { isPrivate: true, changesData: true } }],
   });

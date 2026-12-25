@@ -16,12 +16,10 @@ import { buildPolicyFacts } from './build-policy-facts.ts';
 import { FORGOTTEN_REASON } from './constants.ts';
 import type { CauseRun } from './create-cause-grants.ts';
 import { hasForgottenRead } from './has-forgotten-read.ts';
-import { isPrivateEnd } from './is-private-end.ts';
 import { judgeAction } from './judge-action.ts';
 import { parseActInput } from './parse-act-input.ts';
 import type { ActInput } from './parse-act-input.ts';
 import { pickUnforgottenRuling } from './pick-unforgotten-ruling.ts';
-import { readHeldPrivacy } from './read-action-privacy.ts';
 import { readActionResult } from './read-action-result.ts';
 import { readActionView } from './read-action-view.ts';
 import { readIsActionForgotten } from './read-is-action-forgotten.ts';
@@ -36,7 +34,6 @@ import { writeFailed } from './write-failed.ts';
 import { ActionStoppedError } from './write-new-action.ts';
 import { writeRuled } from './write-ruled.ts';
 import { writeSettled } from './write-settled.ts';
-import { writeTurnedPrivate } from './write-turned-private.ts';
 
 // Runs an approved action: the approval is judged, claimed, prepared outside the writer, then judged
 // again and applied. The claim comes before a prepare, so nothing
@@ -130,19 +127,9 @@ async function runApproval(
   }
 
   if (judged.kind === 'failed') {
-    const failed = {
-      kind: 'failed',
-      actionID: request.actionID,
-      reason: judged.reason,
-    } as const;
-
-    const privacy = await deps.context.read((ktx) =>
-      readHeldPrivacy(deps, ktx, request.actionID, [request.input]),
-    );
-
     return {
       kind: 'not-run',
-      result: isPrivateEnd(failed, privacy) ? { ...failed, isPrivate: true } : failed,
+      result: { kind: 'failed', actionID: request.actionID, reason: judged.reason },
     };
   }
 
@@ -207,11 +194,8 @@ async function runApproval(
 
   if (prepared.kind === 'failed') {
     return writeResume(deps, request, { isClaimed: true, approved }, (ktx) =>
-      writeFailed(deps, ktx, {
+      writeFailed(ktx, {
         actionID: request.actionID,
-        isShared: true,
-        installed,
-        value: input.value,
         reason: prepared.reason,
         reads: prepared.reads,
       }),
@@ -341,13 +325,6 @@ async function writeClaim(
   if (claimed.kind !== 'claimed') {
     return claimed;
   }
-
-  await writeTurnedPrivate(ktx, {
-    actionID: request.actionID,
-    installed: approved.installed,
-    card: claimed.card,
-    uses: approved.facts.impact.uses ?? [],
-  });
 
   const isEdited = await writeEditedInput(ktx, {
     actionID: request.actionID,
@@ -516,11 +493,8 @@ async function writeApproved(
   }
 
   if (judged.kind === 'failed') {
-    return writeFailed(deps, ktx, {
+    return writeFailed(ktx, {
       actionID: request.actionID,
-      isShared: true,
-      installed: approved.installed,
-      value: approved.value,
       reason: judged.reason,
       reads: [...approved.prepared.reads, ...judged.reads],
     });

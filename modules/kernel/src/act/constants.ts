@@ -25,9 +25,6 @@ export const FORGOTTEN_REASON = 'A forget came during this action, so nixie kept
 // What activity reads in place of a ruling's reason that a forget erased.
 export const FORGOTTEN_RULING_TEXT = 'The reason for this ruling was forgotten.';
 
-// What anyone but the reader who asks for private words reads in place of why an action failed.
-export const PRIVATE_REASON = 'The reason is private.';
-
 // What the record of an action reads when its caller gave up on it while it ran.
 export const CALLED_OFF_REASON =
   'this was called off while it ran, so part of it may have happened';

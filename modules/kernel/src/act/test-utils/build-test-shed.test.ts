@@ -68,6 +68,5 @@ test('it fails a note when the pinning the test gives throws', async () => {
     kind: 'failed',
     actionID: expect.any(String),
     reason: expect.stringContaining('the door is jammed'),
-    isPrivate: true,
   });
 });

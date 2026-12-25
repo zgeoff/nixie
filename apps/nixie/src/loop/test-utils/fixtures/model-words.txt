@@ -243,12 +243,6 @@ You may no longer make this call, because the work that allowed it has stopped, 
 
 The call failed: the spade is bent
 
-## a result that is failed, private
-
-{"actionID":"action-1","isError":true,"isPrivate":false,"kind":"failed","sources":[]}
-
-The call failed: the spade is bent
-
 ## a result that is stopped
 
 {"isError":true,"isPrivate":false,"kind":"stopped","sources":[]}
@@ -1154,27 +1148,6 @@ Your call to garden.dig (`act_p2m4`) failed.
 <tool-result source="untrusted" fence="fence">
 the spade is bent
 </tool-result fence="fence">
-
-## a late result, approved, that is failed, private
-
-{"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
-
-Your call to garden_dig (`act_p2m4`) failed. Your human approved it at Tue 1 Jun, 18:30, Sydney.
-Its result is private, so this message leaves it out.
-
-## a late result that is failed, private
-
-{"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
-
-Your call to garden_dig (`act_p2m4`) failed.
-Its result is private, so this message leaves it out.
-
-## a late result of a removed operation that is failed, private
-
-{"atMs":0,"from":"sender","messageID":"message-1","messageType":"outcome","shortID":"msg_9x4w","source":{"type":"threads.message","id":"message-1"}}
-
-Your call to garden.dig (`act_p2m4`) failed.
-Its result is private, so this message leaves it out.
 
 ## a late result, approved, that is stopped
 

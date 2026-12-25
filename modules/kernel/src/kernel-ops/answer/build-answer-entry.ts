@@ -1,5 +1,4 @@
 import { toTagged } from '@zgeoff/std';
-import { isMatching } from 'ts-pattern';
 import type { SubjectRef } from '../../core-tier/types.ts';
 import type {
   KernelOperationEntry,
@@ -102,15 +101,8 @@ async function runAnswer(
   const canRetry =
     result.kind === 'not-run' && result.result.kind === 'denied' && result.result.canRetry === true;
 
-  const shared = buildSharedAnswerResult(result);
-
-  // Nothing else keeps why an answer that ran nothing failed.
-  const isReasonLeftOut =
-    result.kind === 'not-run' && isMatching({ isPrivate: true }, result.result);
-
   return {
-    applied: { kind: 'done', value: shared },
-    ...(isReasonLeftOut ? { opened: { kind: 'done', value: result } } : {}),
+    applied: { kind: 'done', value: buildSharedAnswerResult(result) },
     sources: [...sources, ...drawnOn],
     ...(canRetry ? { canRetry } : {}),
   };

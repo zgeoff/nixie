@@ -240,7 +240,7 @@ test('it cuts off the prepare of an approved action that is forgotten, and keeps
   expect(JSON.stringify(kept)).not.toInclude('peas');
 });
 
-test('it keeps the words of a private line out of why its action failed', async () => {
+test('it says why an edited action failed in the reply, the result and the search', async () => {
   const ctx = await startTestBoard();
   const actionID = await ctx.pin('beans', { isPrivate: true });
 
@@ -253,24 +253,24 @@ test('it keeps the words of a private line out of why its action failed', async 
   const result = await ctx.readResult(actionID);
   const found = await ctx.you.act('kernel.activity', { query: 'peas' });
 
+  invariant(found.kind === 'done', found.kind);
+
   expect({
-    found: found.kind === 'done' ? found.value.records : null,
+    found: found.value.records.map((record) => record.operation),
     result,
     answered: answered.kind === 'done' && 'result' in answered.value ? answered.value.result : null,
   }).toStrictEqual({
-    found: [],
+    found: ['board.pin', 'kernel.answer'],
     result: {
       kind: 'failed',
       actionID,
-      reason: 'The reason is private.',
-      isPrivate: true,
+      reason: 'prepare failed: no room for peas',
       edits: [{ path: ['text'], label: 'Text', isPrivate: true }],
     },
     answered: {
       kind: 'failed',
       actionID,
-      reason: 'The reason is private.',
-      isPrivate: true,
+      reason: 'prepare failed: no room for peas',
       edits: [{ path: ['text'], label: 'Text', isPrivate: true }],
     },
   });
@@ -296,26 +296,6 @@ test('it treats a line that turned private while its card waited as private', as
   expect(activity.value.records).toStrictEqual([]);
 });
 
-test('it keeps a line that turned private out of every reply once its action was approved and failed', async () => {
-  const ctx = await startTestBoard();
-  const actionID = await ctx.pin('beans');
-
-  ctx.outside.hidesText = true;
-  ctx.outside.prepare = () => Promise.reject(new Error('no room for beans'));
-
-  const answered = await ctx.approve();
-
-  await ctx.testHost.runWorker('kernel.due');
-
-  const ended = await ctx.you.act('kernel.result', { actionID });
-  const activity = await ctx.you.act('kernel.activity', {});
-
-  invariant(ended.kind === 'done', ended.kind);
-
-  expect(ended.value.input).toStrictEqual({ kind: 'private' });
-  expect(JSON.stringify({ answered, activity })).not.toInclude('beans');
-});
-
 test('it keeps a line that turned private closed once its action was rejected', async () => {
   const ctx = await startTestBoard();
   const actionID = await ctx.pin('beans');
@@ -331,7 +311,7 @@ test('it keeps a line that turned private closed once its action was rejected', 
   expect(ended.value.input).toStrictEqual({ kind: 'private' });
 });
 
-test('it keeps the new words of a private line out of the reply and the search when the check of the edit fails', async () => {
+test('it says why the check of an edit failed in the reply and the search', async () => {
   const ctx = await startTestBoard();
 
   await ctx.pin('beans', { isPrivate: true });
@@ -346,7 +326,7 @@ test('it keeps the new words of a private line out of the reply and the search w
   invariant(found.kind === 'done', found.kind);
 
   expect({
-    isInReply: JSON.stringify(answered).includes('peas'),
+    isInReply: JSON.stringify(answered).includes('no room for peas'),
     found: found.value.records.map((record) => record.operation),
-  }).toStrictEqual({ isInReply: false, found: [] });
+  }).toStrictEqual({ isInReply: true, found: ['kernel.answer'] });
 });

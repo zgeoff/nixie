@@ -62,12 +62,7 @@ export function createQuestions(context: KernelContext, parts: KernelParts): Que
           'the action path claims only an approval of a held action',
         );
 
-        return {
-          kind: 'claimed',
-          row: claimed.row,
-          card: claimed.card,
-          reads: claimed.reads,
-        };
+        return { kind: 'claimed', row: claimed.row, reads: claimed.reads };
       }
 
       if (claimed.kind === 'closed') {

@@ -74,7 +74,6 @@ async function setupTest() {
       },
     });
 
-    // A read keeps no summary, so nothing but the operation marks its failure as private.
     const peek = kit.operation({
       description: 'Reads the ledger of a locked shelf.',
       input: z.object({ shelf: z.string() }),
@@ -453,7 +452,7 @@ test("it matches a private action's words only for the actor who asked for it", 
   });
 });
 
-test('it matches the failure of an operation that may keep its result private only for the actor who asked', async () => {
+test('it matches why an action failed for everybody, though its operation keeps its results private', async () => {
   const ctx = await setupTest();
 
   await ctx.as('owner').act('shelf.peek', { shelf: 'locked' });
@@ -463,7 +462,7 @@ test('it matches the failure of an operation that may keep its result private on
     helper: await ctx.readOperationsAs('helper', 'okafor'),
   };
 
-  expect(found).toStrictEqual({ owner: ['shelf.peek'], helper: [] });
+  expect(found).toStrictEqual({ owner: ['shelf.peek'], helper: ['shelf.peek'] });
 });
 
 test('it keeps fromMs, toMs and about beside a query', async () => {

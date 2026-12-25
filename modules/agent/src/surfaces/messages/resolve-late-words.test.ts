@@ -193,30 +193,6 @@ test('it names the failed call and fences what the far side said, and leaves a p
   });
 });
 
-test('it leaves out why a private call failed or was refused', async () => {
-  const ctx = await setupTest();
-
-  const failed = await ctx.readWords(
-    {
-      kind: 'failed',
-      actionID: toTagged('action-1'),
-      reason: 'The reason is private.',
-      isPrivate: true,
-    },
-    true,
-  );
-
-  const refused = await ctx.readWords(
-    { kind: 'refused', actionID: toTagged('action-1'), refusal: null, isPrivate: true },
-    true,
-  );
-
-  expect([failed.text, refused.text]).toStrictEqual([
-    'Your call to garden_post (`act_p2m4`) failed. Robin approved it at Tue 1 Jun, 08:30, UTC.\nIts result is private, so this message leaves it out.',
-    'Your call to garden_post (`act_p2m4`) failed: the tool refused it. Robin approved it at Tue 1 Jun, 08:30, UTC.\nIts result is private, so this message leaves it out.',
-  ]);
-});
-
 test('it shows what a send returned, fenced as text from outside, when the operation gives no result of its own', async () => {
   const ctx = await setupTest();
 

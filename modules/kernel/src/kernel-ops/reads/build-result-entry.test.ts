@@ -232,7 +232,6 @@ test('it keeps a private result from anyone but the actor who asked', async () =
           kind: 'failed',
           actionID: counted.actionID,
           reason: 'only whoever asked for this may read it',
-          isPrivate: true,
         },
       },
     },

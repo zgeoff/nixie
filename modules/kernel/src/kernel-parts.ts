@@ -12,7 +12,6 @@ import type {
   ForgetRequest,
   ReadActions,
   StoredInput,
-  StoredResult,
   TouchedSubjects,
   WaitMarks,
 } from './act/types.ts';
@@ -209,9 +208,6 @@ export type OutsideApply = (value: unknown, action: OutsideAction) => Promise<Ou
 
 export interface OutsideResult {
   readonly applied: Applied<unknown, unknown>;
-
-  // The same done result with the private words it leaves out, for the read that asks for them.
-  readonly opened?: Applied<unknown, unknown>;
 
   // The subjects the result derives from, such as the question and the action it answered.
   readonly sources: readonly SubjectRef[];
@@ -449,19 +445,6 @@ export interface Actions {
     actionID: ActionID,
   ) => Promise<ActionResult>;
 
-  // The result as the log holds it, or null when the log holds none.
-  readonly readStoredResult: (
-    ktx: KernelReadTx | KernelWriteTx,
-    actionID: ActionID,
-  ) => Promise<StoredResult | null>;
-
-  // Whether an error of the action's own code can quote private words, for the input it holds and
-  // one the user edited it to.
-  readonly readIsFailurePrivate: (
-    ktx: KernelReadTx | KernelWriteTx,
-    actionID: ActionID,
-    edited?: readonly unknown[],
-  ) => Promise<boolean>;
   readonly checkPolicy: (ktx: KernelWriteTx, request: PolicyCheckRequest) => Promise<PolicyCheck>;
 
   readonly readAction: (

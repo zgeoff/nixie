@@ -317,6 +317,47 @@ test('#kernel.answer withholds the value of a private result from the answer', a
   });
 });
 
+test.each([
+  { name: 'the answer is judged', check: 'new' },
+  { name: 'an answer to paused work is kept', check: 'answer' },
+])(
+  "#kernel.answer forgets, with the action it answers, why that action's impact failed as $name",
+  async (row) => {
+    const ctx = await setupTest();
+    const held = await ctx.askToPlant('herbs');
+
+    await ctx.capability.act('kernel.pause', {});
+
+    // The impact fails once the rules have judged the plant with this check.
+    ctx.view.onImpact = (name) => {
+      const isJudged = ctx.judged.some(
+        (input) => input.operation === 'garden.plant' && input.check.kind === row.check,
+      );
+
+      invariant(!isJudged, `no room for ${name}`);
+    };
+
+    const answered = await ctx.capability.act('kernel.answer', {
+      questionID: held.question.id,
+      choice: 'approve',
+      seenDescriptionVersion: held.version,
+    });
+
+    invariant(answered.kind === 'failed', `the impact fails the answer, got ${answered.kind}`);
+
+    await ctx.capability.act('kernel.forget', {
+      subject: { type: 'kernel.action', id: held.asked.actionID },
+    });
+
+    const kept = await ctx.host.readActionPayloads(answered.actionID);
+
+    expect({ reason: answered.reason, settled: kept.settled }).toStrictEqual({
+      reason: expect.stringMatching(/^the impact of kernel\.answer failed: .*no room for herbs$/u),
+      settled: { kind: 'erased', erasedAtMs: expect.any(Number), why: 'forget' },
+    });
+  },
+);
+
 test('#kernel.answer returns unknown for a question nixie does not hold', async () => {
   const ctx = await setupTest();
 

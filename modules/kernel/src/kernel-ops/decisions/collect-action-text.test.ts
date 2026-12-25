@@ -63,7 +63,6 @@ test.each([
       settled: { kind: 'present', payload },
       described: null,
       isSummaryPrivate: false,
-      mayBePrivate: false,
       isAsker: false,
     }),
   ).toStrictEqual(expected);
@@ -81,7 +80,6 @@ test('#collectActionText collects the sentence and field values of the summary, 
         payload: { sentence: 'Lend Dune.', fields: [{ label: 'Reader', value: 'Sam' }] },
       },
       isSummaryPrivate: false,
-      mayBePrivate: false,
       isAsker: false,
     }),
   ).toStrictEqual(['Lend Dune.', 'Sam', 'lent']);
@@ -96,7 +94,6 @@ test.each([
       settled,
       described: null,
       isSummaryPrivate: false,
-      mayBePrivate: false,
       isAsker: false,
     }),
   ).toStrictEqual([]);
@@ -114,29 +111,7 @@ test.each([
       },
       described: { kind: 'present', payload: { sentence: 'Lend diary.', fields: [] } },
       isSummaryPrivate: true,
-      mayBePrivate: true,
       isAsker,
     }),
   ).toStrictEqual(expected);
 });
-
-test.each([
-  ['the actor who asked', true, ['the ledger is locked']],
-  ['another actor', false, []],
-])(
-  '#collectActionText collects the failure of an operation that may be private, with no summary, for %s',
-  (_name, isAsker, expected) => {
-    expect(
-      collectActionText({
-        settled: {
-          kind: 'present',
-          payload: { result: { kind: 'failed', actionID: 'a-1', reason: 'the ledger is locked' } },
-        },
-        described: null,
-        isSummaryPrivate: false,
-        mayBePrivate: true,
-        isAsker,
-      }),
-    ).toStrictEqual(expected);
-  },
-);

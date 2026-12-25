@@ -43,7 +43,7 @@ function isKnownPublic(facts: InputFacts): boolean {
     return false;
   }
 
-  if (facts.result !== null && isPrivateResult(facts.result, false)) {
+  if (facts.result !== null && isPrivateResult(facts.result)) {
     return false;
   }
 

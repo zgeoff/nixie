@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
-import type { SubjectID, SubjectRef } from '@heynixie/kernel';
+import type { ActionID, SubjectID, SubjectRef } from '@heynixie/kernel';
 import { pick } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -11,6 +11,11 @@ interface NoteInput {
   readonly title: string;
   readonly body: string;
   readonly isPrivate?: boolean;
+}
+
+interface CardEdit {
+  readonly path: readonly string[];
+  readonly value: string;
 }
 
 async function setupTest(replies: readonly ScriptedReply[] = []) {
@@ -27,6 +32,7 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
       'notebook.walk',
       'notebook.list-broken-links',
       'memory.recall',
+      'kernel.result',
     ],
     { cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] },
   );
@@ -99,6 +105,40 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
         choice: 'approve',
         seenDescriptionVersion: question.description.version,
       });
+    },
+
+    // Asks to add a line to the first version of a note, under a rule that holds each edit.
+    askToAppend: async (noteID: SubjectID<'notebook.note'>, append: string) => {
+      await nixie.you.act('rules.change', {
+        kind: 'write',
+        body: { name: 'ask edits', ruling: 'ask', effects: ['notebook.edit'] },
+      });
+
+      const asked = await assistant.act('notebook.edit', { noteID, version: 1, append });
+
+      invariant(asked.kind === 'asked', `the edit ended ${asked.kind}`);
+
+      return asked.actionID;
+    },
+    approveAction: async (actionID: ActionID, edits: readonly CardEdit[] = []) => {
+      const questions = await nixie.you.act('kernel.questions', { state: 'open' });
+
+      invariant(questions.kind === 'done', `the questions read ended ${questions.kind}`);
+
+      const question = questions.value.find((open) => open.actionID === actionID);
+
+      invariant(question?.description.kind === 'drawn', 'the question has its description');
+
+      const answered = await nixie.you.act('kernel.answer', {
+        questionID: question.id,
+        choice: 'approve',
+        seenDescriptionVersion: question.description.version,
+        edits,
+      });
+
+      invariant(answered.kind === 'done', `the answer ended ${answered.kind}`);
+
+      return answered;
     },
 
     // The row of the activity for the assistant's note, and what opens under it.
@@ -495,6 +535,85 @@ test('it leaves the messages a forgotten note cited, and their activity, as they
         next: null,
       },
     }),
+  });
+});
+
+test.each([
+  { name: 'an ordinary note', isPrivate: false },
+  { name: 'a private note', isPrivate: true },
+])(
+  'it says why nixie refused an edit you approved once $name had changed, to you and to the assistant',
+  async (row) => {
+    const ctx = await setupTest([{ text: 'Added.' }, { text: 'I read it again.' }]);
+
+    const note = await ctx.writeAsAssistant({
+      title: 'Beds',
+      body: 'Sow.',
+      isPrivate: row.isPrivate,
+    });
+
+    const first = await ctx.askToAppend(note.noteID, ' Weed.');
+    const second = await ctx.askToAppend(note.noteID, ' Water.');
+
+    await ctx.approveAction(first);
+
+    const answered = await ctx.approveAction(second);
+    const read = await ctx.you.act('kernel.result', { actionID: second });
+
+    const sentence = 'The note is now at version 2, so nothing changed. Read it again first.';
+
+    // The message that tells the assistant how the second edit ended.
+    await waitFor(() => {
+      expect(JSON.stringify(ctx.requests.at(-1)?.messages)).toInclude(sentence);
+    });
+
+    const refused = {
+      kind: 'refused',
+      actionID: second,
+      refusal: { kind: 'stale', version: 2 },
+      sentence,
+    } as const;
+
+    expect({
+      answered: answered.value,
+      read: read.kind === 'done' ? read.value.result : null,
+    }).toStrictEqual({ answered: { kind: 'answered', result: refused }, read: refused });
+  },
+);
+
+test('it says why nixie refused an edit of a private note whose card you changed, to you and to the assistant', async () => {
+  const ctx = await setupTest([{ text: 'Added.' }]);
+  const note = await ctx.writeAsAssistant({ title: 'Beds', body: 'Sow.', isPrivate: true });
+  const first = await ctx.askToAppend(note.noteID, ' Weed.');
+  const second = await ctx.askToAppend(note.noteID, ' Water.');
+
+  await ctx.approveAction(first);
+
+  const answered = await ctx.approveAction(second, [{ path: ['append'], value: ' Prune.' }]);
+  const read = await ctx.assistant.act('kernel.result', { actionID: answered.actionID });
+
+  // nixie checks a changed card before it closes the question, so the edit itself has not ended.
+  const notRun = {
+    kind: 'not-run',
+    result: {
+      kind: 'refused',
+      actionID: second,
+      refusal: { kind: 'stale', version: 2 },
+      sentence: 'The note is now at version 2, so nothing changed. Read it again first.',
+    },
+  } as const;
+
+  expect({
+    answered: answered.value,
+    read: read.kind === 'done' ? read.value.result : null,
+  }).toStrictEqual({
+    answered: notRun,
+    read: {
+      kind: 'done',
+      actionID: answered.actionID,
+      value: notRun,
+      sources: expect.any(Array),
+    },
   });
 });
 

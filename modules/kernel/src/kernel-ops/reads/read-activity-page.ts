@@ -275,18 +275,10 @@ async function readActionTexts(
         described:
           row.described_event_id === null ? null : (described.get(row.described_event_id) ?? null),
         isSummaryPrivate: row.is_summary_private === 1,
-        mayBePrivate: isMaybePrivate(context, row.operation),
         isAsker: row.actor_id === readerID,
       }),
     ]),
   );
-}
-
-// An operation the distribution no longer installs can't say, so it counts as one that may.
-function isMaybePrivate(context: KernelContext, operation: string): boolean {
-  const installed = context.operations.get(operation);
-
-  return installed === undefined || installed.operation.isPrivate !== undefined;
 }
 
 function toSeq(row: Pick<ActionRow, 'settled_seq' | 'started_seq'>): number {

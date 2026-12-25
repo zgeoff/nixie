@@ -1,4 +1,4 @@
-import { isMatching, match } from 'ts-pattern';
+import { match } from 'ts-pattern';
 import { collectStrings } from '../../act/collect-strings.ts';
 import { ACTION_SETTLED } from '../../act/constants.ts';
 import { parseActionPayload } from '../../act/parse-action-payload.ts';
@@ -15,10 +15,6 @@ export interface ActionTextFacts {
   // The described payload, or null when the action kept no words or this reader may not see them.
   readonly described: PayloadRead | null;
   readonly isSummaryPrivate: boolean;
-
-  // True when the operation may keep a result private. A read keeps no summary to mark its refusal
-  // or failure private, so this marks them.
-  readonly mayBePrivate: boolean;
   readonly isAsker: boolean;
 }
 
@@ -59,18 +55,8 @@ function collectResultText(facts: ActionTextFacts): string[] {
   }
 
   const result = stored.result;
-  const isPrivate = isPrivateResult(result, facts.isSummaryPrivate || facts.mayBePrivate);
 
-  const isPrivateFailure =
-    isMatching({ kind: 'failed', isPrivate: true }, result) ||
-    isMatching({ kind: 'sent', isPrivate: true, outcome: { kind: 'failed' } }, result);
-
-  // Why a private action failed can quote a private line, which no search finds.
-  if (isPrivateFailure || (isPrivate && !facts.isAsker)) {
-    return [];
-  }
-
-  return collectScrubbedText(result);
+  return isPrivateResult(result) && !facts.isAsker ? [] : collectScrubbedText(result);
 }
 
 // Only the parts the kernel scrubs as they come from a feature, an outside service or the user.

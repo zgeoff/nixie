@@ -16,6 +16,9 @@ export interface GardenView {
 
   // The actor each impact of a plant was given, in order.
   impactActors?: string[];
+
+  // Runs in each impact of a plant with the bed's name, and throws to fail it.
+  onImpact?: (name: string) => void;
 }
 
 // A feature for the kernel operations' tests: garden.plant plants a named bed, marks a bed named
@@ -48,6 +51,7 @@ export function buildTestGarden(view: GardenView) {
     output: z.object({ bedID: z.string(), name: z.string() }),
     impact: (input, tx) => {
       view.impactActors?.push(tx.action.actor.id);
+      view.onImpact?.(input.name);
 
       return {
         changesData: true,

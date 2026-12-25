@@ -167,12 +167,6 @@ const RESULTS: Readonly<Record<string, ActionResult>> = {
   unreachable: { kind: 'unreachable', operation: 'garden.dig' },
   revoked: { kind: 'revoked', cause: { type: 'garden.bed', id: 'bed-1' } },
   failed: { kind: 'failed', actionID: ACTION, reason: 'the spade is bent' },
-  'failed, private': {
-    kind: 'failed',
-    actionID: ACTION,
-    reason: 'the spade is bent',
-    isPrivate: true,
-  },
   stopped: { kind: 'stopped', hasBegun: false },
 };
 
