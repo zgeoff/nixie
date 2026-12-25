@@ -128,8 +128,11 @@ toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no
 - The store's first check starts one read of the whole store with SQLite's `quick_check`, and waits
   for none of it. The read has a thread and a read-only connection of its own, so the store's reads
   and writes go on. What it finds stands until nixie restarts.
-- A forget's scrub of the store and a stop of nixie wait until that read ends, because SQLite can't
-  empty its log while a reader holds it.
+- A forget's scrub of the store waits until that read ends, because SQLite can't empty its log while
+  a reader holds it.
+- A stop of nixie scrubs and closes the store, so it waits for that read too, but for 10 seconds at
+  most from the moment it aborts the work under way. After that, nixie logs `kernel.stop_failed` and
+  exits 1. The store stays whole.
 - A check that throws or takes over 2 seconds isn't ready, and the reason is its error's class or
   the time. The next round of that check waits until the slow one ends.
 - The checks run with `runsWhileHeld: true`, so a pause hides nothing.
