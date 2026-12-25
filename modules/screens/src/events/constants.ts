@@ -8,7 +8,7 @@ export const connectedClear = z.object({ sessionID: id, isWall: z.boolean() });
 export const switchedClear = z.object({ isOn: z.boolean() });
 
 // nixie's own copy of a picture that a screen shows, which goes with the file it was made from.
-export const pictureKeptPayload = z.object({ originalID: id });
+export const pictureKeptPayload = z.object({ originalID: id, isPhoto: z.boolean() });
 
 export const shownClear = z.object({
   lastsMs: z.int().nullable(),

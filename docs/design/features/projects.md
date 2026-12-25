@@ -118,9 +118,10 @@ type EditRefusal =
   `added`, and the projection fills the table from there. The body stays sealed.
 - `stageEdit` looks each new file up there, and stages only the bytes that the project doesn't hold.
 - Each new file is saved with `isListed: false` and the widget in `copies`. A file copied in by
-  `fileID` also has its original there and is always stored on its own, so a forget of the original
-  takes that copy and no other. Its digest covers the original's ID too, so it never stands in for a
-  text with the same bytes.
+  `fileID` also has its original there. When a picture of the images library holds the original,
+  that picture is there too, with what it was imported from. The copy is always stored on its own,
+  so a forget of any of them takes that copy and leaves the project's other files. Its digest covers
+  the original's ID too, so it never stands in for a text with the same bytes.
 - `is_photo` says whether a file was copied from a photo of yours. `writeEdit` asks
   `library.isPhoto` of [images](images.md) about the original. It is false for text, and in an app
   without images.

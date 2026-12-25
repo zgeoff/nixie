@@ -1,3 +1,4 @@
+import type { ImportedImage } from '@heynixie/images/import';
 import type { PackageFile } from '@heynixie/screen-page';
 import type { ImportedPackage, ScreensImport } from '@heynixie/screens/import';
 import type { Refusal } from '@heynixie/v1-import/extension';
@@ -108,6 +109,12 @@ export type PackageRead =
 
 // The IDs that a package takes in nixie, the same each time that the import asks.
 export type PickPackageIDs = (spec: string) => Pick<ImportedPackage, 'packageID' | 'fileID'>;
+
+// A v1 picture that the import of images brought.
+export type HeldPicture = ImportedImage;
+
+// The ID of a widget's own copy of a picture, the same each time that the import asks.
+export type PickPictureID = (widgetID: string, pictureID: string) => string;
 
 export interface LeftOut {
   readonly what: string;

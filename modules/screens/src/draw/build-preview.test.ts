@@ -378,3 +378,193 @@ test('it takes no bytes that are no picture', async () => {
     value: { picture: null, reason: 'The renderer gave no picture. Try the preview again.' },
   });
 });
+
+test('it saves a preview in the images library as a copy of the originals and the widgets on the screen', async () => {
+  const ctx = await setupTest();
+  const tab = await ctx.openTab('ses-desk');
+
+  ctx.reportSize(tab);
+
+  const screenID = tab.screenID;
+
+  const pondID = await ctx.paint();
+  const widget = await ctx.addWidget({ manifest: { images: [pondID] } });
+
+  await ctx.fillScreen(screenID, widget.instanceID);
+
+  const drawn = await ctx.conversation.act('screens.preview', { screenID, save: true });
+
+  expect({ drawn, saved: ctx.library.saved }).toMatchObject({
+    drawn: {
+      kind: 'done',
+      value: { picture: expect.stringContaining('staged-'), imageID: 'image-1', reason: null },
+    },
+    saved: [
+      {
+        hasPhoto: true,
+        copies: [
+          { type: 'screens.widget', id: widget.widgetID },
+          { type: 'files.file', id: pondID },
+          { type: 'images.image', id: `with-${pondID}` },
+        ],
+      },
+    ],
+  });
+});
+
+test('it leaves an original that was forgotten before out of what a saved preview copies', async () => {
+  const ctx = await setupTest();
+  const tab = await ctx.openTab('ses-desk');
+
+  ctx.reportSize(tab);
+
+  const screenID = tab.screenID;
+
+  const pondID = await ctx.paint();
+  const widget = await ctx.addWidget({ manifest: { images: [pondID] } });
+
+  await ctx.fillScreen(screenID, widget.instanceID);
+  await ctx.forgetFile(pondID);
+  await ctx.conversation.run('screens.preview', { screenID, save: true });
+
+  expect(ctx.library.saved.map((picture) => picture.copies)).toStrictEqual([
+    [{ type: 'screens.widget', id: widget.widgetID }],
+  ]);
+});
+
+test('it leaves a photo that a page covers out of a saved preview', async () => {
+  const ctx = await setupTest();
+  const tab = await ctx.openTab('ses-desk');
+
+  ctx.reportSize(tab);
+
+  const screenID = tab.screenID;
+
+  const pondID = await ctx.paint();
+  const widget = await ctx.addWidget();
+
+  await ctx.conversation.run('screens.set-idle', { screenID, blocks: [{ fileID: pondID }] });
+  await ctx.fillScreen(screenID, widget.instanceID);
+  await ctx.conversation.run('screens.preview', { screenID, save: true });
+
+  expect(ctx.library.saved).toStrictEqual([
+    { hasPhoto: false, copies: [{ type: 'screens.widget', id: widget.widgetID }] },
+  ]);
+});
+
+test('it keeps the photo mark of a copied file whose text is changed', async () => {
+  const ctx = await setupTest();
+  const tab = await ctx.openTab('ses-desk');
+
+  ctx.reportSize(tab);
+
+  const screenID = tab.screenID;
+
+  const widget = await ctx.addWidget();
+
+  const widgetID = widget.widgetID;
+  const path = 'pond.svg';
+
+  const read = await ctx.conversation.act('screens.read-widget', { widgetID, path: 'index.html' });
+
+  invariant(read.kind === 'done', 'the page has a text');
+
+  const fileID = read.sources?.find((source) => source.type === 'files.file')?.id;
+
+  await ctx.conversation.run('screens.edit-widget', {
+    widgetID,
+    revision: 1,
+    changes: [{ put: { path, fileID } }],
+  });
+
+  // Whoever changes the text can't open the original.
+  ctx.library.areAllPhotos = false;
+
+  await ctx.conversation.run('screens.edit-widget', {
+    widgetID,
+    revision: 2,
+    changes: [{ replace: { path, find: 'Tides', replace: 'Ebb' } }],
+  });
+
+  await ctx.conversation.run('screens.publish-widget', { widgetID, revision: 3 });
+  await ctx.fillScreen(screenID, widget.instanceID);
+  await ctx.conversation.run('screens.preview', { screenID, save: true });
+
+  expect(ctx.library.saved.map((picture) => picture.hasPhoto)).toStrictEqual([true]);
+});
+
+test.each([
+  [true, true],
+  [false, false],
+])(
+  'it marks a saved preview by the mark kept with the picture that it shows, when that is %p',
+  async (isPhoto, hasPhoto) => {
+    const ctx = await setupTest();
+    const tab = await ctx.openTab('ses-desk');
+
+    ctx.reportSize(tab);
+
+    ctx.library.areAllPhotos = isPhoto;
+
+    const screenID = tab.screenID;
+
+    const pondID = await ctx.paint();
+
+    await ctx.conversation.run('screens.show', { screenID, fileID: pondID });
+
+    // The mark was taken as the screen took its copy.
+    ctx.library.areAllPhotos = !isPhoto;
+
+    await ctx.conversation.run('screens.preview', { screenID, save: true });
+
+    expect(ctx.library.saved.map((picture) => picture.hasPhoto)).toStrictEqual([hasPhoto]);
+  },
+);
+
+test('it leaves the photo mark off a saved preview when the photo is only in an older revision', async () => {
+  const ctx = await setupTest();
+  const tab = await ctx.openTab('ses-desk');
+
+  ctx.reportSize(tab);
+
+  const screenID = tab.screenID;
+
+  const pondID = await ctx.paint();
+  const widget = await ctx.addWidget({ manifest: { images: [pondID] } });
+
+  const widgetID = widget.widgetID;
+  const changes = [{ manifest: { images: [] } }];
+
+  await ctx.conversation.run('screens.edit-widget', { widgetID, revision: 1, changes });
+  await ctx.conversation.run('screens.publish-widget', { widgetID, revision: 2 });
+  await ctx.fillScreen(screenID, widget.instanceID);
+  await ctx.conversation.run('screens.preview', { screenID, save: true });
+
+  expect(ctx.library.saved.map((picture) => picture.hasPhoto)).toStrictEqual([false]);
+});
+
+test('it saves nothing in the images library unless it is asked to', async () => {
+  const ctx = await setupTest();
+  const tab = await ctx.openTab('ses-desk');
+
+  ctx.reportSize(tab);
+
+  const drawn = await ctx.conversation.act('screens.preview', { screenID: tab.screenID });
+
+  expect({ drawn, saved: ctx.library.saved }).toMatchObject({
+    drawn: { kind: 'done', value: { imageID: null } },
+    saved: [],
+  });
+});
+
+test('it refuses to save a preview in a nixie without images', async () => {
+  const ctx = await startScreensHost({ hasImages: false });
+  const tab = await ctx.openTab('ses-desk');
+
+  const drawn = await ctx.conversation.act('screens.preview', {
+    screenID: tab.screenID,
+    save: true,
+  });
+
+  expect(drawn).toMatchObject({ kind: 'refused', refusal: { kind: 'images-off' } });
+});

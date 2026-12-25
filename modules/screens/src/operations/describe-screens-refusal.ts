@@ -7,6 +7,10 @@ export function describeScreensRefusal(refusal: ScreensRefusal): string {
     .with({ kind: 'no-screen' }, () => 'There is no such screen. Pick one from the list.')
     .with({ kind: 'screen-off' }, () => 'The screen is off. Only somebody at it can switch it on.')
     .with({ kind: 'offline' }, () => 'The screen is offline. Try again once it is back.')
+    .with(
+      { kind: 'images-off' },
+      () => 'This nixie keeps no images. Draw the preview without save.',
+    )
     .with({ kind: 'no-picture' }, (it) => `The file ${it.fileID} is no picture that you can open.`)
     .with({ kind: 'bad-grid' }, (it) => it.reason)
     .with({ kind: 'no-region' }, (it) =>
