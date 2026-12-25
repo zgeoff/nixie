@@ -7,6 +7,7 @@ import { createNixieRunner } from './create-nixie-runner.ts';
 import type { NixieRunner } from './create-nixie-runner.ts';
 import { serveControl } from './serve-control.ts';
 import { startModelAPI } from './start-model-api.ts';
+import { startSignInAPI } from './start-sign-in-api.ts';
 import { superviseNixie } from './supervise-nixie.ts';
 import type { ModelKind, RouteHandler } from './types.ts';
 import { writeRecordLines } from './write-record-lines.ts';
@@ -92,6 +93,11 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(model.stop);
 
+  // Where the real model answers, a person may sign in to a provider of their own.
+  const signIn = options.realModelURL === null ? startSignInAPI() : null;
+
+  stack.defer(() => signIn?.stop());
+
   const nixie = await createNixieRunner({
     cliPath: options.cliPath,
     env: {
@@ -99,6 +105,14 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       NIXIE_MODEL_BASE_URL: model.url,
       NIXIE_LOCAL_ORIGINS: new URL(model.url).origin,
     },
+    standIns:
+      signIn === null
+        ? {}
+        : {
+            'https://auth.openai.com': signIn.url,
+            'https://chatgpt.com': signIn.url,
+            'https://openrouter.ai': model.url,
+          },
     port: options.nixiePort,
     model: firstModel,
     onLine: writeLine,
@@ -179,6 +193,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
         await nixie.reset(kind);
 
         model.reset(kind);
+        signIn?.update('waiting');
       },
       afterStart: async () => {
         current.session = await openSession();
@@ -192,6 +207,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
     buildControlHandlers({
       nixie,
       model,
+      signIn,
       log,
       commit: options.commit,
       isNixieRunning: () => running.isRunning,
