@@ -66,3 +66,10 @@ keeps the spend. To go on, push a commit and run `bun verify attach --restart`.
 Run `bun verify action reset-data` after `doctor` passes, when a feature file says to start with no
 messages. It keeps the browser's sign-in. Run it only when nobody else is using the preview, because
 it deletes everything they made there.
+
+## Publish the report
+
+Expect `bun verify publish` to post your verdicts and the list of commands, and to count files in
+`data.local`. It keeps the evidence on your machine, because the evidence holds the preview's
+private address and the pull request is public. Leave that address out of the text you give `done`,
+because `publish` posts that text.
