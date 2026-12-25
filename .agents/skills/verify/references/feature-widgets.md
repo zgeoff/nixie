@@ -62,9 +62,9 @@ bun verify browser snapshot --until-text 'The buoy page is broken.'
 bun verify model input
 ```
 
-A stand-in for the npm registry holds one invented package. Version 1.0.0 of `tide-ink` writes a
-text in blue, version 2.0.0 is too big, and the registry has no other package. Queue the call, then
-the reply for the turn that your answer starts, and answer the card:
+A stand-in for the npm registry holds one invented package, `tide-ink`. Version 1.0.0 writes a text
+in blue, and version 2.0.0 is too big. Queue the call, then the reply for the turn that your answer
+starts, and answer the card:
 
 ```wringer
 bun verify action script-reply --text 'I asked for the ink.' --tool-calls '{"calls":[{"name":"screens_add_package","input":{"name":"tide-ink","version":"1.0.0"}}]}'
