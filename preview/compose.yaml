@@ -4,29 +4,23 @@
 #   docker compose up --build --wait
 name: nixie-preview
 
+# what a preview service reads: the port it opens, and the path that answers once the preview is up
+x-preview:
+  port: 8080
+  health: /health/ready
+
 services:
   nixie:
     build:
       context: ..
       dockerfile: preview/Dockerfile
     image: nixie-preview:local
-    # On a host with a credential broker, such as an imp, the model calls go through the broker's
-    # proxy, which adds the credential on the way out. The proxy and its CA bundle come from the
-    # host's environment, so every compose command here builds the same container. A host without
-    # them leaves each variable empty: Bun ignores an empty one, and nixie passes none to a guest.
-    environment:
-      HTTPS_PROXY: ${HTTPS_PROXY:-}
-      NO_PROXY: localhost,127.0.0.1,::1
-      NODE_USE_ENV_PROXY: '1'
-      SSL_CERT_FILE: ${SSL_CERT_FILE:+/etc/nixie-preview/broker-ca.pem}
-      NODE_EXTRA_CA_CERTS: ${SSL_CERT_FILE:+/etc/nixie-preview/broker-ca.pem}
-      # a host that counts each preview's model spend names the route its model gateway holds for
-      # this preview, which goes in front of every model API path; empty, the calls take none
-      NIXIE_PREVIEW_MODEL_ROUTE: ${PREVIEW_MODEL_ROUTE:-}
     volumes:
       - data:/data
       - secrets:/var/lib/nixie-preview
-      - ${SSL_CERT_FILE:-/dev/null}:/etc/nixie-preview/broker-ca.pem:ro
+    # nixie sends its model calls to the gateway
+    depends_on:
+      - gateway
     healthcheck:
       # one fetch, because a command that starts nixie takes longer than the timeout in a small
       # container; the exit code is 0 only for a server that reports ready
@@ -53,9 +47,6 @@ services:
   enrol:
     image: nixie-preview:local
     command: ['enrol-code']
-    # the same route as nixie, so a command that finds no routed file writes the one nixie would
-    environment:
-      NIXIE_PREVIEW_MODEL_ROUTE: ${PREVIEW_MODEL_ROUTE:-}
     volumes:
       - data:/data
       - secrets:/var/lib/nixie-preview
@@ -63,6 +54,34 @@ services:
       nixie:
         condition: service_healthy
     restart: 'no'
+
+  # counts what the preview spends on the model, and refuses each call past the limit in
+  # model-gateway.yaml. The count is a file on its volume, so a restart keeps it
+  gateway:
+    image: nixie-preview:local
+    entrypoint: ['/app/preview/run-model-gateway.sh']
+    # On a host with a credential broker, the model calls go through the broker's proxy, which adds
+    # the credential on the way out. The proxy and its CA bundle come from the host's environment, so
+    # every compose command here builds the same container. A host without them leaves each variable
+    # empty, and Bun ignores an empty one
+    environment:
+      HTTPS_PROXY: ${HTTPS_PROXY:-}
+      NO_PROXY: localhost,127.0.0.1,::1
+      NODE_USE_ENV_PROXY: '1'
+      SSL_CERT_FILE: ${SSL_CERT_FILE:+/etc/nixie-preview/broker-ca.pem}
+      NODE_EXTRA_CA_CERTS: ${SSL_CERT_FILE:+/etc/nixie-preview/broker-ca.pem}
+    volumes:
+      - spend:/data
+      - ${SSL_CERT_FILE:-/dev/null}:/etc/nixie-preview/broker-ca.pem:ro
+    healthcheck:
+      # any answer counts as up, and a request with no route never leaves the host
+      test: ['CMD', 'bun', '-e', "await fetch('http://127.0.0.1:8082/')"]
+      interval: 5s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+    # past the gateway's own 30 s drain, so a stop counts the replies still under way
+    stop_grace_period: 45s
 
   web:
     build:
@@ -92,3 +111,4 @@ services:
 volumes:
   data:
   secrets:
+  spend:

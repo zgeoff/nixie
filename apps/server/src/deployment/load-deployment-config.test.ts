@@ -298,6 +298,14 @@ test("it loads the preview's configuration on the test sandbox, with its invente
   ).toStrictEqual(['bearer', 'bearer']);
 });
 
+test("it sends the preview's model calls to the route of its model gateway", async () => {
+  const config = await loadDeploymentConfig(
+    join(import.meta.dir, '../../../../preview/config.yaml'),
+  );
+
+  expect(config.models.profiles['preview']?.baseURL).toBe('http://gateway:8082/preview');
+});
+
 test.each([
   ['the compose recipe on the test sandbox', '../../../../deploy/compose/ci/config.yaml'],
   ['the preview', '../../../../preview/config.yaml'],

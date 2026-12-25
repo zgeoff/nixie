@@ -51,6 +51,11 @@ const transientKinds: ReadonlySet<FailureKind> = new Set([
 // Picks the kind of a failed request from the API's status and the error's code. A message that
 // quotes another code changes nothing.
 export function pickFailureKind(error: APIError): FailureKind {
+  // a model gateway's spending limit, which the next send meets again
+  if (error.status === 403 && error.code === 'limit_reached') {
+    return 'quota';
+  }
+
   if (error.status === 401 || error.status === 403) {
     return 'auth';
   }

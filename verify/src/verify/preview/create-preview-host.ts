@@ -1,56 +1,60 @@
-import { WringerError, ssh } from '@wringer/core';
+import { WringerError } from '@wringer/core';
 import type { Host } from '@wringer/core';
-import { buildPreviewImpName } from './build-preview-imp-name';
-import type { PullRequest } from './read-pull-request';
+import { z } from 'zod';
+import { runPreviewService } from './run-preview-service';
+import type { Preview } from './types';
+
+const ranSchema = z.object({
+  exitCode: z.int(),
+  stdout: z.string(),
+  stderr: z.string(),
+  isTruncated: z.boolean(),
+});
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-// Each command runs inside the pull request's preview imp, over SSH to the machine that runs the
-// imps. The machine and its exec command come from the environment, so no deployment's names live
-// in the repo, and the imp's name waits for the pull request's number.
-export function createPreviewHost(env: Env, readPullRequest: () => Promise<PullRequest>): Host {
-  const cached: { host: Promise<Host> | null } = { host: null };
-
-  const readHost = (): Promise<Host> => {
-    cached.host ??= readImpHost(env, readPullRequest);
-
-    return cached.host;
-  };
-
+// Each command runs in the preview's nixie container, through the preview service. The service's
+// address and the token come from the environment, so no deployment's names live in the repo. A
+// preview is on another machine, so it takes the kind of a remote host.
+export function createPreviewHost(env: Env, readPreview: () => Promise<Preview>): Host {
   return {
     kind: 'ssh',
     run: async (request) => {
-      const host = await readHost();
+      if (request.stdin !== undefined) {
+        throw new WringerError('environment', {
+          message: 'the preview service takes no input for a command',
+        });
+      }
 
-      return host.run(request);
-    },
-    follow: async (request) => {
-      const host = await readHost();
+      const preview = await readPreview();
 
-      return host.follow(request);
+      // the whole input goes as JSON, so no flag of the command is read as one of the CLI's
+      const input = JSON.stringify({
+        previewID: preview.previewID,
+        service: 'nixie',
+        argv: request.argv,
+      });
+
+      const answer = await runPreviewService(env, ['run', '--input', input], request.signal);
+
+      const { isTruncated, ...ran } = ranSchema.parse(answer);
+
+      if (isTruncated) {
+        throw new WringerError('environment', {
+          message: 'the preview service cut the output of the command',
+          hint: 'Run a command that prints less.',
+        });
+      }
+
+      return ran;
     },
+
+    // the preview target declares no stream driver, so nothing follows a command there
+    follow: () =>
+      Promise.reject(
+        new WringerError('environment', {
+          message: 'the preview service follows no command',
+        }),
+      ),
   };
-}
-
-async function readImpHost(env: Env, readPullRequest: () => Promise<PullRequest>): Promise<Host> {
-  const destination = env['NIXIE_PREVIEW_SSH'];
-  const impExec = env['NIXIE_PREVIEW_IMP_EXEC']?.split(' ').filter((word) => word !== '');
-
-  if (
-    destination === undefined ||
-    destination === '' ||
-    impExec === undefined ||
-    impExec.length === 0
-  ) {
-    throw new WringerError('environment', {
-      message: 'The preview target needs NIXIE_PREVIEW_SSH and NIXIE_PREVIEW_IMP_EXEC.',
-      hint: 'Set NIXIE_PREVIEW_SSH to the SSH destination of the machine that runs the preview imps, and NIXIE_PREVIEW_IMP_EXEC to the command there that runs a command in an imp, up to the imp name.',
-    });
-  }
-
-  const pullRequest = await readPullRequest();
-
-  const imp = buildPreviewImpName(pullRequest.repo, pullRequest.number);
-
-  return ssh({ destination, prefix: [{ argv: [...impExec, imp, '--'], shell: false }] });
 }

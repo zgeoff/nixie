@@ -1591,6 +1591,7 @@
         "@heynixie/testing": "workspace:*",
         "@heynixie/triggers": "workspace:*",
         "@heynixie/web": "workspace:*",
+        "@stickybeak/cli": "catalog:",
         "@wringer/browser": "catalog:",
         "@wringer/core": "catalog:",
         "@wringer/db": "catalog:",
@@ -1645,6 +1646,7 @@
     "@rolldown/plugin-babel": "0.3.2",
     "@simplewebauthn/browser": "14.2.0",
     "@simplewebauthn/server": "14.2.1",
+    "@stickybeak/cli": "0.1.0",
     "@tanstack/query-core": "5.108.7",
     "@tanstack/react-query": "5.108.7",
     "@tanstack/react-router": "1.171.0",
@@ -2645,6 +2647,8 @@
     "@standard-server/peer": ["@standard-server/peer@0.16.0", "", { "dependencies": { "@standard-server/core": "0.16.0", "@standard-server/shared": "0.16.0" } }, "sha512-EGUuLbTpa4XvRRqoncpuv09q1t02TMplejN8qGEAVvm+AmdjjAfZz5NqLifKcw+PCwxnoBVb/HOKKDDbOCfN1w=="],
 
     "@standard-server/shared": ["@standard-server/shared@0.16.0", "", {}, "sha512-biBTEcL1dbAOW8ou5DorzWNPmMZyXmu9CpxHd724RbrKvqo91fpzrJrS8QoyGUIr7hbgR8xHqejL6GYM6za6Dw=="],
+
+    "@stickybeak/cli": ["@stickybeak/cli@0.1.0", "", { "bin": { "stickybeak": "dist/stickybeak.js" } }, "sha512-KMFtvDSbgWHJlX0v2379bRamv3swWtHmWoNURPNo3utmWKNjRdFcjyCqyzpvR4Kg//mrfOL8+qE6ccyZxwXx0Q=="],
 
     "@stylistic/eslint-plugin": ["@stylistic/eslint-plugin@6.1.0", "", { "dependencies": { "@eslint-community/eslint-utils": "^4.10.1", "@typescript-eslint/types": "^8.74.0", "@typescript-eslint/visitor-keys": "^8.74.0", "espree": "^11.2.0", "picomatch": "^4.0.7" }, "peerDependencies": { "eslint": "^9.0.0 || ^10.0.0", "oxlint": "^1.55.0" }, "optionalPeers": ["eslint", "oxlint"] }, "sha512-U6X+5shXSFpniAR4Pi4O+ccDxscyky6obXKd+O5P8pGPkGwo4vTdsXynA0ldCi4lwpEPdDLtZbAsci+AnpMvXw=="],
 

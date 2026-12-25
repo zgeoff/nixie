@@ -62,6 +62,7 @@ test.each([
   { status: 400, code: 'data_residency_mismatch', message: '', kind: 'account' },
   { status: 401, code: 'authentication_error', message: '', kind: 'auth' },
   { status: 403, code: 'permission_error', message: '', kind: 'auth' },
+  { status: 403, code: 'limit_reached', message: '', kind: 'quota' },
   { status: 402, code: null, message: '', kind: 'billing' },
   { status: 404, code: 'not_found_error', message: '', kind: 'model_not_found' },
   { status: 429, code: 'rate_limit_error', message: '', kind: 'rate_limit' },

@@ -1,22 +1,17 @@
 import { expect, test } from 'bun:test';
 import { readServedCommit } from './read-served-commit';
 
-test('#readServedCommit returns the commit the preview checkout holds', async () => {
-  const commit = await readServedCommit({
-    run: () => Promise.resolve({ exitCode: 0, stdout: '4f2a9c1e\n', stderr: '' }),
-  });
+test('#readServedCommit returns the commit of the newest successful deploy', async () => {
+  const commit = await readServedCommit(() => Promise.resolve({ deployedCommit: '4f2a9c1e' }));
 
   expect(commit).toBe('4f2a9c1e');
 });
 
-test('#readServedCommit refuses with an environment error when the checkout has no commit', async () => {
-  const read = readServedCommit({
-    run: () =>
-      Promise.resolve({ exitCode: 128, stdout: '', stderr: 'fatal: not a git repository\n' }),
-  });
+test('#readServedCommit refuses with an environment error before the first deploy succeeds', async () => {
+  const read = readServedCommit(() => Promise.resolve({ deployedCommit: null }));
 
   await expect(read).rejects.toMatchObject({
     code: 'environment',
-    message: "the preview's checkout has no commit: fatal: not a git repository",
+    message: 'the preview has no successful deploy yet',
   });
 });

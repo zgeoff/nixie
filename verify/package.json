@@ -18,6 +18,7 @@
     "@heynixie/testing": "workspace:*",
     "@heynixie/triggers": "workspace:*",
     "@heynixie/web": "workspace:*",
+    "@stickybeak/cli": "catalog:",
     "@wringer/browser": "catalog:",
     "@wringer/core": "catalog:",
     "@wringer/db": "catalog:",

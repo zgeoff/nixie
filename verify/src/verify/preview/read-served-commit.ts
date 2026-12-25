@@ -1,20 +1,20 @@
 import { WringerError } from '@wringer/core';
-import type { Host } from '@wringer/core';
-import { previewCheckout } from './preview-checkout';
+import type { Preview } from './types';
 
-export const servedCommitArgv = ['git', '-C', previewCheckout, 'rev-parse', 'HEAD'];
+// The commit that the preview's newest successful deploy ran. With none, the preview has not
+// finished its first build, so the agent waits for it. A plain error here would reach the agent as
+// `internal`, which says the CLI has a bug.
+export async function readServedCommit(
+  readPreview: () => Promise<Pick<Preview, 'deployedCommit'>>,
+): Promise<string> {
+  const preview = await readPreview();
 
-// A failed read means the preview has not finished building, so the agent rebuilds it. A plain
-// error here would reach the agent as `internal`, which says the CLI has a bug.
-export async function readServedCommit(host: Pick<Host, 'run'>): Promise<string> {
-  const ran = await host.run({ argv: servedCommitArgv, access: 'read-only' });
-
-  if (ran.exitCode !== 0) {
+  if (preview.deployedCommit === null) {
     throw new WringerError('environment', {
-      message: `the preview's checkout has no commit: ${ran.stderr.trim()}`,
-      hint: 'Open the preview link on the pull request, wait for the preview to serve, then run `bun verify attach` again.',
+      message: 'the preview has no successful deploy yet',
+      hint: 'Run `bun verify attach` again until the preview is ready.',
     });
   }
 
-  return ran.stdout.trim();
+  return preview.deployedCommit;
 }

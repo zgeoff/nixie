@@ -11,9 +11,10 @@ models:
   profiles:
     preview:
       api: anthropic-messages
-      base_url: https://api.anthropic.com
-      # a placeholder that the host's credential broker replaces in the authorization header on the
-      # way out; plan_login sends it in that header
+      # the preview's model gateway, at its route, which counts what each call spends
+      base_url: http://gateway:8082/preview
+      # a placeholder that the host's credential broker replaces in the authorization header, on the
+      # gateway's way out to the model API; plan_login sends it in that header
       credential: deployment:broker
       plan_login: true
       model: claude-haiku-5-5

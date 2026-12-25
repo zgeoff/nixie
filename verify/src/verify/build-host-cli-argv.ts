@@ -1,26 +1,15 @@
 import type { Endpoints } from '@wringer/core';
 import { match } from 'ts-pattern';
-import { previewCheckout } from './preview/preview-checkout';
 
-// On `preview`, the command runs inside the running nixie container: a compose `run` or `up` there
-// would recreate the container without the preview's model route.
+// On `preview`, the command runs inside the running nixie container, so it goes through the image's
+// own entry script.
 export function buildHostCLIArgv(
   target: string,
   endpoints: Endpoints,
   args: readonly string[],
 ): readonly string[] {
   return match(target)
-    .with('preview', () => [
-      'docker',
-      'compose',
-      '--file',
-      `${previewCheckout}/preview/compose.yaml`,
-      'exec',
-      '-T',
-      'nixie',
-      '/app/preview/run-preview.sh',
-      ...args,
-    ])
+    .with('preview', () => ['/app/preview/run-preview.sh', ...args])
     .otherwise(() => [
       process.execPath,
       getEndpoint(endpoints, 'cli'),
