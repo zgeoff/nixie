@@ -25,7 +25,7 @@ import {
   WAIT_MS,
 } from './constants.ts';
 import { describeChangeRefusal } from './describe-change-refusal.ts';
-import { makeAddSilence } from './make-add-silence.ts';
+import { makeSilences } from './make-silences.ts';
 import { readSettled } from './read-settled.ts';
 import type { SettledAsk } from './read-settled.ts';
 import { settledItem } from './settled-item.ts';
@@ -52,8 +52,9 @@ interface PlannedChange<Plan> {
   readonly kind: 'planned';
   readonly plan: Plan;
 
-  // Whom Google emails about it, each in its one form.
+  // Whom the change reaches, each in its one form. Google emails them, unless isEmailing is false.
   readonly destinations: readonly string[];
+  readonly isEmailing?: false;
   readonly effect: Effect;
   readonly undoable: boolean;
 }
@@ -135,7 +136,7 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
   spec: GoogleChange<Input, Output, Plan, Sent>,
 ): Operation<GoogleScope, Input, Output, ChangeRefusal, undefined, ChangeIntent<Plan>, Sent> {
   const readLanded = spec.readLanded;
-  const addSilence = makeAddSilence();
+  const silences = makeSilences();
 
   const plan = (asked: AskedChange<Input>) => {
     const planned = spec.planChange(asked);
@@ -257,7 +258,7 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
             address: read.account.address,
             item: read.asked.item,
             plan: read.planned.plan,
-            isEmailing: read.planned.destinations.length > 0,
+            isEmailing: read.planned.isEmailing ?? read.planned.destinations.length > 0,
           });
     },
     send: {
@@ -287,7 +288,10 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
         try {
           return await spec.attempt(intent.plan, { ...line, destinations });
         } catch (error) {
-          throw toChangeError(error, intent.accountID, deps.ownerName);
+          const failure = toChangeError(error, intent.accountID, deps.ownerName);
+
+          silences.addFailure(context.key, failure);
+          throw failure;
         }
       },
       ...(readLanded === 'ask'
@@ -308,7 +312,7 @@ export function buildGoogleChange<Input extends ChangeInput, Output, Plan, Sent>
               // An email may be out although the change doesn't show, so only you can say.
               return intent.isEmailing
                 ? { kind: 'unknown' }
-                : { kind: addSilence(context.key, context.attempt) };
+                : { kind: silences.pickAnswer(context.key, context.attempt) };
             },
           }),
       record: async (tx, intent, outcome) => {
