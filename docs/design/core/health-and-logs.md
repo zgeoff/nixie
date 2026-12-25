@@ -20,7 +20,10 @@ flowchart LR
 
 ## Behaviours
 
-| What v1 does                                                                                        | v2      | v1 test to carry across, or the reason for a change                                                                                               |
+v2 does every row, except where a row says otherwise. The tests named are v1's, and v2 covers them
+under its own titles.
+
+| What v1 does                                                                                        | v2      | v1 test, or the reason for a change                                                                                                               |
 | --------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/health/live` fails when the database can't be read                                                | changed | It passes whenever nixie answers. When the store's thread ends, nixie exits and the deployment starts it again                                    |
 | `/health/ready` gives 503 when a required part fails, and 200 and `degraded` when a dependency does | kept    | `it answers readiness with 503 while a readiness part is unready`                                                                                 |
@@ -117,16 +120,16 @@ toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no
 - A check that throws or takes over 2 seconds isn't ready, and the reason is its error's class or
   the time. The next round of that check waits until the slow one ends.
 - The checks run with `runsWhileHeld: true`, so a pause hides nothing.
-- While the store is copying, its own check counts as ready.
+
 - With backups off, their part is ready, and its note says they are off.
-- When the store's thread ends, nixie logs `store.ended` and exits 1. Every recipe starts it again,
-  because Compose restarts no container for being unhealthy.
+- When the store's thread ends, nixie logs `store.ended` and exits 1. The deployment must start it
+  again, because Compose restarts no container for being unhealthy.
 - The two public addresses answer the status word. The parts and reasons need a session, or the
   host.
 - `nixie health` asks over the host socket, which opens before the store. It prints the report as
   one JSON line, and exits 0 when ready and 1 otherwise. `--live` exits 0 whenever nixie answers.
-- The Compose recipe asks `nixie health --live`, so a long upgrade, a full disk or a late backup
-  never restarts nixie.
+- A deployment's restart check asks `nixie health --live`, so a long upgrade, a full disk or a late
+  backup never restarts nixie.
 
 ### Logs
 
@@ -149,9 +152,7 @@ toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no
   or code, and its recovery. It also logs each
   [send that broke](sends.md#when-nobody-knows-whether-it-went). It logs no recovery for such a
   send, and `kernel.status` doesn't hold the reason that it broke.
-- `StartOptions.onWorkerFailure` goes, because the kernel logs each worker's failure. The store's
-  adapter takes `log` in place of `onCommitHookError`, and logs `store.commit_hook_failed` with the
-  error's class.
+- The store's adapter takes `log` too, and logs `store.commit_hook_failed` with the error's class.
 - nixie writes `error` only for something a person should look at, so a deployment can watch for it.
 - A line is written before the call returns, so a crash loses none. A line that can't be written is
   lost, and the work goes on.
@@ -198,28 +199,11 @@ toErrorFields(error); // → { error: 'TypeError', code: 'ECONNRESET' }, with no
 
 - The wording of each reason, and the names of internal functions, files and tests.
 
+## Not built yet
+
+- No Compose or Kubernetes recipe exists. The [deployment design](../features/deployment.md) covers
+  them.
+
 ## Out of scope
 
 - The health page, and alert rules outside nixie.
-
-## Build order
-
-1. Declare `Log` and `HealthPort` in the kernel, beside `HealthCheck` and `PartReport`, and add
-   `libs/logger`.
-2. Pass `log` to the kernel, the services and the adapters, and drop each `console` call.
-3. Build the health module, with the store, disk and work checks.
-4. Serve the status, and answer `health` on the host socket.
-5. Add the checks of the sandboxes, the agent and backups as each lands.
-
-**Write these tests first:**
-
-- `it isn't ready when a check's last answer is older than three of its intervals`
-- `it exits when the store's thread ends`
-
-## Done when
-
-- [ ] `nixie health --live` exits 0 through a whole start, an upgrade and a copy.
-- [ ] Ending the store's thread ends the process with code 1.
-- [ ] The two public addresses hold one word each, whatever is broken.
-- [ ] The story runs, and no marked word is in a log line.
-- [ ] Every v1 test named above passes on v2.
