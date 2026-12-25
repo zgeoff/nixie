@@ -1,6 +1,7 @@
 import { SendRefusedError } from '@heynixie/kernel';
 import type { Worker, WorkerContext } from '@heynixie/kernel';
 import { toSettledResult } from '@zgeoff/std';
+import { isRefused } from '../../accounts/is-refused.ts';
 import type { CallAccount } from '../../accounts/make-account-caller.ts';
 import type { ReadAccountShortID } from '../../accounts/make-short-id-read.ts';
 import { toAccountReach } from '../../accounts/to-account-reach.ts';
@@ -122,8 +123,11 @@ export function buildPollMail(parts: PollParts): Worker<GoogleScope> {
   };
 }
 
+// The refusal may have come from another service, while Gmail still gives its mail.
 function isPolled(account: Account): boolean {
-  return account.isOn && account.state === 'working' && account.permissions.gmail === 'granted';
+  const isWorking = account.state === 'working' || isRefused(account);
+
+  return account.isOn && isWorking && account.permissions.gmail === 'granted';
 }
 
 async function pollAccount(

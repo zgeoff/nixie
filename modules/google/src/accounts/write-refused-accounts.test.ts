@@ -79,6 +79,45 @@ test('it hears of the refusal from a call of a tool too', async () => {
   expect(accounts).toStrictEqual([{ state: 'failing', why: 'unauthorised' }]);
 });
 
+test('it tells of no break when Google takes the sign-in again by the next call', async () => {
+  const ctx = await setupTest();
+
+  ctx.refuse(['https://www.googleapis.com/calendar/v3/users/me/calendarList']);
+
+  await ctx.actOverTime('google.calendar-list', {});
+
+  ctx.google.answers.clear();
+
+  await ctx.actOverTime('google.calendar-list', {});
+  await ctx.advance(120_000);
+
+  const accounts = await ctx.readAccount();
+  const news = await ctx.readNews();
+
+  expect(accounts).toStrictEqual([{ state: 'working', why: null }]);
+  expect(news).toStrictEqual([]);
+});
+
+test('it goes on looking for new mail while another service refuses the sign-in', async () => {
+  const ctx = await setupTest();
+
+  ctx.refuse(['https://www.googleapis.com/calendar/v3/users/me/calendarList']);
+
+  await ctx.actOverTime('google.calendar-list', {});
+  await ctx.advance(120_000);
+
+  const before = ctx.google.requests.length;
+
+  await ctx.advance(120_000);
+
+  const accounts = await ctx.readAccount();
+
+  const asked = ctx.google.requests.slice(before).map((request) => request.address);
+
+  expect(accounts).toStrictEqual([{ state: 'failing', why: 'unauthorised' }]);
+  expect(asked).toContain('https://gmail.googleapis.com/gmail/v1/users/me/history');
+});
+
 test('it forgets a refusal of the sign-in that you replaced', async () => {
   const ctx = await setupTest();
 

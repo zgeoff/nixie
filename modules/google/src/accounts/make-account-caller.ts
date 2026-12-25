@@ -63,6 +63,9 @@ export function makeAccountCaller(parts: CallerParts): CallAccount {
 
     if (reply.kind === 'ok') {
       parts.memory.lastWorkedAtMs.set(accountID, now.nowMs);
+
+      // Google takes the sign-in again before any worker wrote the refusal down, so nothing broke.
+      parts.memory.refused.delete(accountID);
     }
 
     if (reply.kind === 'unauthorised' && account.state === 'working') {

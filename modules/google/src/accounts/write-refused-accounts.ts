@@ -26,6 +26,9 @@ export async function writeRefusedAccounts(
       }
     });
 
-    refused.delete(accountID);
+    // A call may have heard a refusal of a newer sign-in meanwhile.
+    if (refused.get(accountID) === signedInSeq) {
+      refused.delete(accountID);
+    }
   }
 }
