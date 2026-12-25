@@ -26,6 +26,7 @@ function setupTest() {
     advanceClock: (advance) => note('advanceClock', { minutes: advance.minutes }),
     advanceToTask: () => note('advanceToTask', { dueAt: null }),
     updateSandboxHost: (host) => note('updateSandboxHost', host),
+    updateDisk: (disk) => note('updateDisk', disk),
     shipBackup: () => note('shipBackup', { published: [], failed: [] }),
     backups: () => note('backups', { backups: [] }),
     restoreBackup: () => note('restoreBackup', { restored: 'data-1' }),

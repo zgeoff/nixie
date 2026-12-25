@@ -137,6 +137,7 @@ test('it installs an empty store on the real time at a reset, and keeps nothing 
   runner.advanceClock(60_000);
 
   await runner.updateSandboxHost('off');
+  await runner.updateDisk('full');
 
   await writeFile(ctx.dataPath, 'a conversation');
 
