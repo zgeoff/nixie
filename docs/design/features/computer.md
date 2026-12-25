@@ -379,7 +379,9 @@ const takeOver = kit.operation({
   computer, and can watch.
 - **A hand-back** is a send too. It reads the open tabs, the window in front and the terminal's
   text. Its `record` releases the hold, however the send ended.
-- **It ends by itself** after 30 minutes with no input, or when nixie restarts. The worker
+- **A reload or a closed page** leaves the take-over for a minute, in which any page of yours can
+  take over again. Then it ends by itself, because a new page never gets an old one's hold.
+- **It also ends by itself** after 30 minutes with no input, or when nixie restarts. The worker
   `stay-awake` ends it, and leaves out what the window in front says, because no rule judged that
   page. The assistant can end it with `take-back`.
 - **An ask to take over** lapses after an hour, which the same worker sees to. Your taking over
