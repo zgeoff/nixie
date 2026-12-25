@@ -6,6 +6,7 @@ import { createTestConversation } from '@heynixie/conversation/test-utils';
 import { EVENTS_OWNER } from '@heynixie/events';
 import { capabilityAllExcept, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { createTasks } from '@heynixie/tasks';
+import type { PickedSkills } from '@heynixie/tasks';
 import { TIME_OPERATIONS, createTime } from '@heynixie/time';
 import type {
   ConversionReport,
@@ -40,7 +41,7 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
 
   const v1ConfigFile = join(folder, 'config.yaml');
 
-  // v1's config file, which sets no task run limit until a test writes one.
+  // v1's config file, which sets nothing for tasks until a test writes one that does.
   writeFileSync(v1ConfigFile, 'models: {}\n');
 
   const seeded = seedV1TaskSource(data, nowMs);
@@ -65,6 +66,24 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
 
   // The conversion build's tasks feature, which takes what the importer carries over.
   const working = createTasks({
+    threadID: 'conversation',
+    toToolName: (operation) => operation,
+    listTriggers: () => [
+      { name: 'time.at', description: 'One time.' },
+      { name: 'time.repeats', description: 'Times that repeat.' },
+      { name: 'conversation.quiet', description: 'A quiet conversation.' },
+    ],
+    settingTools: { memoryReads: [], memoryWrites: [], skillReads: [], starterReads: [] },
+    listModels: () => Promise.resolve([{ name: 'heron', about: 'A quick one.' }]),
+    pickSkills: (_wired, _action, names) => {
+      const skills = ['tides', 'screens:widgets'];
+      const unknown = names.filter((name) => !skills.includes(name));
+
+      const picked: PickedSkills =
+        unknown.length === 0 ? { kind: 'found' } : { kind: 'unknown', unknown, skills };
+
+      return Promise.resolve(picked);
+    },
     listTools: () => [
       { name: 'notes_list', operation: 'notes.list', broughtBy: null, canRun: true },
     ],
@@ -74,8 +93,6 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
     ownerName: 'Robin',
     isOwner: (actor) => actor.id === owner.id,
     findPrice: () => Promise.resolve(null),
-    hasPrices: () => Promise.resolve(false),
-    wakeLimit: 20,
     rules: null,
   });
 
@@ -106,9 +123,19 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
 
   const acts: Act[] = [];
 
+  // What the models and skills features answer, which this host doesn't hold.
+  const reads = new Map<string, unknown>([
+    ['models.read', { taskModels: { heron: { about: 'A quick one.' } } }],
+    ['skills.list', { skills: [{ name: 'tides' }, { name: 'screens:widgets' }] }],
+  ]);
+
   // The importer's own tests answer each act as told, so each outcome is reached directly.
   const session: ConversionSession = {
     act: (role, operation, input) => {
+      if (reads.has(operation)) {
+        return Promise.resolve({ kind: 'done', value: reads.get(operation) });
+      }
+
       acts.push({ role, operation, input });
 
       return Promise.resolve(answer);
@@ -118,7 +145,15 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
   // The conversion window on the staged tasks feature, as the conversion build runs it.
   const hostSession: ConversionSession = {
     act: async (_role, operation, input) => {
-      const result = await ownerCapability.actByName(operation, input);
+      if (reads.has(operation)) {
+        return { kind: 'done', value: reads.get(operation) };
+      }
+
+      const result = await (
+        operation.startsWith('kernel.')
+          ? testHost.host.capability(owner, ['kernel.pause'])
+          : ownerCapability
+      ).actByName(operation, input);
 
       return result.kind === 'done'
         ? { kind: 'done', value: result.value }
@@ -183,6 +218,24 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
       return result.value.tasks;
     },
 
+    readTask: async (taskID: string) => {
+      const result = await ownerCapability.actByName('tasks.read', { taskID });
+
+      invariant(result.kind === 'done', 'the owner reads a task');
+
+      return working.feature.operations['tasks.read'].output.parse(result.value);
+    },
+
+    countRuns: async (taskID: string) => {
+      const result = await ownerCapability.actByName('tasks.runs', { taskID });
+
+      invariant(result.kind === 'done', 'the owner reads the runs of a task');
+
+      return working.feature.operations['tasks.runs'].output.parse(result.value).runs.length;
+    },
+    postToTask: (taskID: string, text: string) =>
+      ownerCapability.actByName('tasks.post', { to: taskID, text }),
+
     // The threads that tasks opened, by their IDs.
     listTaskThreads: async () => {
       const rows = await testHost.store.withReadTransaction((tx) =>
@@ -199,12 +252,12 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
     writeV1Config: (text: string) => {
       writeFileSync(v1ConfigFile, text);
     },
-    readLimits: async () => {
-      const result = await ownerCapability.act('tasks.limits', {});
+    readWakeLimit: async () => {
+      const result = await ownerCapability.act('tasks.read-wake-limit', {});
 
-      invariant(result.kind === 'done', 'the owner reads the limits');
+      invariant(result.kind === 'done', 'the owner reads the wake limit');
 
-      return result.value.limits;
+      return result.value;
     },
   };
 }
@@ -259,38 +312,242 @@ test('it carries an armed v1 schedule over through tasks.create as its definer, 
   });
 });
 
-test('it says once that reports come sooner than v1 sent them, for the tasks that set no time for theirs', async () => {
-  // v1 handled each the day before, so no long run of past times is walked.
+test('it brings a task over with its model, skills, accounts and report', async () => {
+  const form = JSON.stringify({
+    name: 'Digest',
+    brief: 'Sum up the mail.',
+    tools: ['notes.list'],
+    model: 'heron',
+    skills: ['devices:widgets', 'knots', 'tides'],
+    connections: { 'notes.list': ['k7'] },
+    maxCalls: { 'notes.list': 2 },
+    report: 'none',
+  });
+
   const after = Date.parse('2026-03-01T12:00:00Z');
-  const form = '{"name":"Digest","brief":"Sum up the mail."}';
+
+  const ctx = await setupTest(
+    buildMockV1TaskSource({
+      versions: [buildMockV1VersionRow({ form })],
+      triggers: [buildMockV1TaskTriggerRow({ after })],
+    }),
+    { kind: 'done', value: null },
+  );
+
+  const report = await ctx.convertOnHost();
+  const listed = await ctx.readTasks();
+  const tasks = await Promise.all(listed.map((task) => ctx.readTask(task.taskID)));
+
+  expect({
+    applied: report.applied,
+    tasks: tasks.map((task) => ({
+      state: task.state,
+      model: task.model,
+      skills: task.skills,
+      reports: task.reports,
+    })),
+  }).toStrictEqual({
+    applied: [
+      {
+        what: 'v1 task schedule digest',
+        detail:
+          "created as a task and paused, because v2 can't hold it yet to the connections of each tool (notes.list: k7). Check on its page what it may do, then resume it there. Its v1 definition set what v2 leaves out: the skill knots, which v2 doesn't have; its caps on the calls of notes.list in a run, since v2 sets no cap on the calls of one task",
+      },
+    ],
+    tasks: [
+      {
+        state: 'paused',
+        model: 'heron',
+        skills: ['screens:widgets', 'tides'],
+        reports: 'none',
+      },
+    ],
+  });
+});
+
+test('it brings over a task that was turned off as paused', async () => {
+  const schedule = { every: 'day', at: '20:00', zone: 'UTC', catchUp: 'once' };
+
+  const form = JSON.stringify({
+    name: 'Digest',
+    brief: 'Sum up the mail.',
+    enabled: false,
+    trigger: { schedule },
+  });
+
+  const after = Date.parse('2026-03-01T20:30:00Z');
+
+  const ctx = await setupTest(
+    buildMockV1TaskSource({
+      versions: [buildMockV1VersionRow({ form })],
+      triggers: [buildMockV1TaskTriggerRow({ definition_hash: null, after })],
+    }),
+    { kind: 'done', value: null },
+  );
+
+  const run = await ctx.run();
+  const report = await ctx.convertOnHost();
+
+  ctx.clock.advance(2 * 86_400_000);
+
+  await waitForQuiet();
+
+  const tasks = await ctx.readTasks();
+
+  expect({
+    report,
+    withdrawn: run.accounted['trigger_definitions'],
+    tasks: tasks.map((task) => ({ state: task.state, startsOn: task.startsOn })),
+    threads: await ctx.listTaskThreads(),
+  }).toStrictEqual({
+    report: {
+      applied: [
+        {
+          what: 'v1 task schedule digest',
+          detail:
+            'created as a task and paused, because it was turned off in v1. To turn it on, resume it on its page',
+        },
+      ],
+      pending: [],
+      unrepresentable: [],
+      accounted: {
+        trigger_definitions: {
+          kind: 'rows',
+          imported: 0,
+          skipped: 0,
+          pending: 0,
+          unrepresentable: 0,
+        },
+      },
+    },
+    withdrawn: { kind: 'rows', imported: 0, skipped: 1, pending: 0, unrepresentable: 0 },
+    tasks: [{ state: 'paused', startsOn: 'time.repeats' }],
+    threads: [],
+  });
+});
+
+test('it brings over a task that was kept open, and starts nothing until a message comes', async () => {
+  const ctx = await setupTest(
+    buildMockV1TaskSource({
+      versions: [
+        buildMockV1VersionRow({
+          definition_hash: 'h2',
+          definition_id: 'tides',
+          form: '{"name":"Tides","brief":"Know the tides.","wakeable":true,"report":"none"}',
+        }),
+      ],
+      tasks: [
+        buildMockV1TaskRow({
+          task_id: 'tides-1',
+          definition_id: 'tides',
+          definition_hash: 'h2',
+          state: 'waiting',
+        }),
+      ],
+    }),
+    { kind: 'done', value: null },
+  );
+
+  await ctx.convertOnHost();
+
+  ctx.clock.advance(2 * 86_400_000);
+
+  await waitForQuiet();
+
+  const before = await ctx.countRuns('tides-1');
+
+  await ctx.postToTask('tides-1', 'When is high water?');
+
+  await waitFor(async () => {
+    const count = await ctx.countRuns('tides-1');
+
+    expect(count).toBe(1);
+  });
+
+  const tasks = await ctx.readTasks();
+
+  expect({
+    before,
+    tasks: tasks.map((task) => ({ taskID: String(task.taskID), isOngoing: task.isOngoing })),
+  }).toStrictEqual({ before: 0, tasks: [{ taskID: 'tides-1', isOngoing: true }] });
+});
+
+test('it carries a report that stays and an open task that only a message starts, as they were in v1', async () => {
+  const after = Date.parse('2026-03-01T12:00:00Z');
 
   const ctx = await setupTest(
     buildMockV1TaskSource({
       versions: [
-        buildMockV1VersionRow({ form }),
+        buildMockV1VersionRow({
+          form: '{"name":"Digest","brief":"Sum up the mail.","tools":["notes.list"],"report":"none"}',
+        }),
         buildMockV1VersionRow({
           definition_hash: 'h2',
           definition_id: 'tides',
-          form: '{"name":"Tides","brief":"Read the tides."}',
+          form: '{"name":"Tides","brief":"Know the tides.","wakeable":true}',
         }),
       ],
-      triggers: [
-        buildMockV1TaskTriggerRow({ after }),
-        buildMockV1TaskTriggerRow({ definition_id: 'tides', definition_hash: 'h2', after }),
+      triggers: [buildMockV1TaskTriggerRow({ after })],
+      tasks: [
+        buildMockV1TaskRow({
+          task_id: 'tides-1',
+          definition_id: 'tides',
+          definition_hash: 'h2',
+          state: 'waiting',
+        }),
       ],
     }),
-    { kind: 'done', value: { taskID: 'task-1' } },
+    { kind: 'done', value: { taskID: 'tides-1' } },
   );
 
-  const report = await ctx.convert();
+  const report = await ctx.convertOnHost();
+  const listed = await ctx.readTasks();
+  const tasks = await Promise.all(listed.map((task) => ctx.readTask(task.taskID)));
 
-  expect(report.unrepresentable).toStrictEqual([
-    {
-      what: 'when a v1 task reports',
-      detail:
-        "v1 held a task's report for the conversation's next turn unless its definition said otherwise, and a v2 report wakes the conversation at once",
+  expect({
+    applied: report.applied,
+    rows: report.accounted,
+    tasks: tasks.map((task) => ({
+      taskID: String(task.taskID),
+      isOngoing: task.isOngoing,
+      startsOn: task.startsOn,
+      run: task.run,
+      reports: task.reports,
+    })),
+  }).toStrictEqual({
+    applied: [
+      { what: 'v1 task schedule digest', detail: expect.stringContaining('no run fell due since') },
+      {
+        what: 'v1 task tides, which a message starts',
+        detail: 'created as a task, which rests until you write to it',
+      },
+    ],
+    rows: {
+      trigger_definitions: {
+        kind: 'rows',
+        imported: 1,
+        skipped: 0,
+        pending: 0,
+        unrepresentable: 0,
+      },
     },
-  ]);
+    tasks: [
+      {
+        taskID: expect.any(String),
+        isOngoing: false,
+        startsOn: 'time.repeats',
+        run: null,
+        reports: 'none',
+      },
+      {
+        taskID: 'tides-1',
+        isOngoing: true,
+        startsOn: null,
+        run: null,
+        reports: 'next-turn',
+      },
+    ],
+  });
 });
 
 test('it lists a schedule the policy asks about as pending, with no catch-up, and its newest v1 task as kept by no task', async () => {
@@ -673,6 +930,7 @@ test('it gives a v1 schedule with no tools a task with none, never every task to
       brief: 'Sum up the mail.',
       actions: [],
       context: { memory: false },
+      report: 'wake',
       when: {
         on: 'time.repeats',
         match: {
@@ -687,7 +945,7 @@ test('it gives a v1 schedule with no tools a task with none, never every task to
   ]);
 });
 
-test('it lists a schedule whose name an earlier one took as unrepresentable, and leaves the earlier task its times', async () => {
+test('it gives a task whose name an earlier one took a number after it, and both keep their times', async () => {
   // v1 handled each the day before, so no long run of past times is walked.
   const after = Date.parse('2026-03-01T12:00:00Z');
 
@@ -707,25 +965,28 @@ test('it lists a schedule whose name an earlier one took as unrepresentable, and
         }),
       ],
     }),
-    { kind: 'done', value: { taskID: 'task-1' } },
+    { kind: 'done', value: null },
   );
 
-  const report = await ctx.convert();
+  const report = await ctx.convertOnHost();
+  const tasks = await ctx.readTasks();
 
   expect({
+    applied: report.applied.map((item) => item.detail),
     unrepresentable: report.unrepresentable,
-    acts: ctx.acts.length,
-    handedTasks: ctx.handedTasks,
+    tasks: tasks
+      .map((task) => ({ name: task.name, nextAtMs: task.nextAtMs }))
+      .toSorted((first, second) => String(first.name).localeCompare(String(second.name))),
   }).toStrictEqual({
-    unrepresentable: [
-      {
-        what: 'v1 task schedule evening-digest',
-        detail:
-          'another v1 schedule with the same name already became a task; create this one again under another name',
-      },
+    applied: [
+      expect.toEndWith('no run fell due since'),
+      expect.toEndWith('. Another v1 task has its name, so its own ends with a number in v2'),
     ],
-    acts: 1,
-    handedTasks: [new Map([['digest', 'task-1']])],
+    unrepresentable: [],
+    tasks: [
+      { name: 'Digest', nextAtMs: Date.parse('2026-03-02T07:30:00Z') },
+      { name: 'Digest 2', nextAtMs: Date.parse('2026-03-02T19:00:00Z') },
+    ],
   });
 });
 
@@ -866,7 +1127,7 @@ test('it converts a due one-off and a repeating task that each run once at start
       .toSorted((first, second) => first.taskID.localeCompare(second.taskID)),
     runs: threads.map((threadID) => threadID.split('/').slice(0, 2).join('/')).toSorted(),
   }).toStrictEqual({
-    unrepresentable: ['when a v1 task reports', 'v1 task dentist-1'],
+    unrepresentable: ['v1 task dentist-1'],
     tasks: [
       { taskID: 'bins-1', state: 'done' },
       { taskID: 'meter-1', state: 'waiting' },
@@ -875,70 +1136,95 @@ test('it converts a due one-off and a repeating task that each run once at start
   });
 });
 
-test("it sets v1's task run limits as the owner through tasks.set-limits, and lists each meter v1 set", async () => {
+test("it sets v1's hop limit as how many times in a row threads may wake each other, and lists it", async () => {
   const ctx = await setupTest(buildMockV1TaskSource(), { kind: 'done', value: null });
 
-  ctx.writeV1Config(
-    [
-      'models:',
-      '  limits:',
-      '    taskRun:',
-      '      default: { turns: 40 }',
-      '      max: { turns: 100, dollars: 5 }',
-      '',
-    ].join('\n'),
-  );
+  ctx.writeV1Config('tasks: { messaging: { hopLimit: 8 } }\n');
 
   const report = await ctx.convertOnHost();
+  const wakeLimit = await ctx.readWakeLimit();
 
-  expect(report.applied).toStrictEqual([
-    { what: 'v1 task run limit default.turns', detail: 'set to 40' },
-    { what: 'v1 task run limit max.turns', detail: 'set to 100' },
-    { what: 'v1 task run limit max.dollars', detail: 'set to 5' },
+  expect({
+    applied: report.applied,
+    unrepresentable: report.unrepresentable,
+    wakeLimit,
+  }).toStrictEqual({
+    applied: [
+      {
+        what: 'v1 setting tasks.messaging.hopLimit',
+        detail: 'set to 8, how many times in a row the conversation and tasks may wake each other',
+      },
+    ],
+    unrepresentable: [],
+    wakeLimit: { times: 8, isDamaged: false },
+  });
+});
+
+test("it sets v1's hop limit as the owner", async () => {
+  const ctx = await setupTest(buildMockV1TaskSource(), { kind: 'done', value: null });
+
+  ctx.writeV1Config('tasks: { messaging: { hopLimit: 8 } }\n');
+
+  await ctx.convert();
+
+  expect(ctx.acts).toStrictEqual([
+    { role: 'owner', operation: 'tasks.set-wake-limit', input: { times: 8 } },
   ]);
+});
 
-  const limits = await ctx.readLimits();
+test('it reports a hop limit over what v2 takes, and leaves the default', async () => {
+  const ctx = await setupTest(buildMockV1TaskSource(), { kind: 'done', value: null });
 
-  expect(limits).toStrictEqual({
-    default: { turns: 40, dollars: null },
-    max: { turns: 100, dollars: 5 },
+  ctx.writeV1Config('tasks: { messaging: { hopLimit: 5000 } }\n');
+
+  const report = await ctx.convertOnHost();
+  const wakeLimit = await ctx.readWakeLimit();
+
+  expect({
+    applied: report.applied,
+    unrepresentable: report.unrepresentable,
+    wakeLimit,
+  }).toStrictEqual({
+    applied: [],
+    unrepresentable: [
+      {
+        what: 'v1 setting tasks.messaging.hopLimit',
+        detail: expect.stringContaining("v2 doesn't take 5000, so it keeps its own default. "),
+      },
+    ],
+    wakeLimit: { times: 20, isDamaged: false },
   });
 });
 
-test("it lists v1's task run limits as unrepresentable when tasks.set-limits refuses them, and sets none", async () => {
+test('it reports a hop limit v1 could not have read, and acts nothing', async () => {
+  const ctx = await setupTest(buildMockV1TaskSource(), { kind: 'done', value: null });
+
+  ctx.writeV1Config('tasks: { messaging: { hopLimit: lots } }\n');
+
+  const report = await ctx.convert();
+
+  expect({ acts: ctx.acts, unrepresentable: report.unrepresentable }).toStrictEqual({
+    acts: [],
+    unrepresentable: [
+      {
+        what: 'v1 setting tasks.messaging.hopLimit',
+        detail: "it isn't a whole number above 0, so v2 keeps its own default",
+      },
+    ],
+  });
+});
+
+test('it acts nothing for a v1 config that sets no task run limit and the default hop limit', async () => {
   const ctx = await setupTest(buildMockV1TaskSource(), { kind: 'done', value: null });
 
   ctx.writeV1Config(
     [
       'models:',
       '  limits:',
-      '    taskRun:',
-      '      default: { turns: 200 }',
-      '      max: { turns: 100 }',
+      '    taskRun: { default: {}, max: {} }',
+      'tasks: { messaging: { hopLimit: 20 } }',
       '',
     ].join('\n'),
-  );
-
-  const report = await ctx.convertOnHost();
-
-  expect({ applied: report.applied, unrepresentable: report.unrepresentable }).toStrictEqual({
-    applied: [],
-    unrepresentable: [{ what: 'v1 task run limits', detail: expect.stringContaining('over-max') }],
-  });
-
-  const limits = await ctx.readLimits();
-
-  expect(limits).toStrictEqual({
-    default: { turns: null, dollars: null },
-    max: { turns: null, dollars: null },
-  });
-});
-
-test('it acts nothing for a v1 config that sets no task run limit', async () => {
-  const ctx = await setupTest(buildMockV1TaskSource(), { kind: 'done', value: null });
-
-  ctx.writeV1Config(
-    ['models:', '  limits:', '    taskRun: { default: {}, max: {} }', ''].join('\n'),
   );
 
   const report = await ctx.convert();
@@ -954,7 +1240,7 @@ test('it acts nothing for a v1 config that sets no task run limit', async () => 
   });
 });
 
-test("it lists v1's task run limits as unrepresentable when the v1 config file isn't YAML, and acts nothing", async () => {
+test("it lists v1's task settings as unrepresentable when the v1 config file isn't YAML, and acts nothing", async () => {
   const ctx = await setupTest(buildMockV1TaskSource(), { kind: 'done', value: null });
 
   ctx.writeV1Config('models: [unclosed\n');
@@ -964,12 +1250,12 @@ test("it lists v1's task run limits as unrepresentable when the v1 config file i
   expect({ acts: ctx.acts, unrepresentable: report.unrepresentable }).toStrictEqual({
     acts: [],
     unrepresentable: [
-      { what: 'v1 task run limits', detail: "the v1 config file isn't YAML v1 could read" },
+      { what: 'v1 task settings', detail: "the v1 config file isn't YAML v1 could read" },
     ],
   });
 });
 
-test("it keeps v1's dollar limits and an armed schedule's task while the task model has no prices", async () => {
+test("it creates the task of a v1 schedule without the limits v1 set, and says once for the config and once for the task that they don't come over", async () => {
   const afterMs = Date.parse('2026-03-01T12:00:00Z');
 
   const ctx = await setupTest(
@@ -988,22 +1274,39 @@ test("it keeps v1's dollar limits and an armed schedule's task while the task mo
   );
 
   ctx.writeV1Config(
-    ['models:', '  limits:', '    taskRun:', '      default: { turns: 40, dollars: 2 }', ''].join(
-      '\n',
-    ),
+    [
+      'models:',
+      '  limits:',
+      '    taskRun:',
+      '      default: { turns: 40, dollars: 2 }',
+      '      max: { turns: 100 }',
+      '',
+    ].join('\n'),
   );
 
   const report = await ctx.convertOnHost();
-  const limits = await ctx.readLimits();
   const tasks = await ctx.readTasks();
 
   expect({
+    applied: report.applied,
     unrepresentable: report.unrepresentable,
-    limits,
     tasks: tasks.map((task) => ({ name: task.name, state: task.state })),
   }).toStrictEqual({
-    unrepresentable: [],
-    limits: { default: { turns: 40, dollars: 2 }, max: { turns: null, dollars: null } },
+    applied: [
+      {
+        what: 'v1 task schedule digest',
+        detail: expect.toEndWith(
+          '. Its v1 definition set what v2 leaves out: its own limits on a task run (dollars: 1), since a task in v2 has no limit on turns or dollars',
+        ),
+      },
+    ],
+    unrepresentable: [
+      {
+        what: 'v1 task run limits',
+        detail:
+          "the limits that v1's config set on the turns and dollars of a task run don't come over, because a task in v2 has no limit on turns or dollars",
+      },
+    ],
     tasks: [{ name: 'Digest', state: 'waiting' }],
   });
 });
@@ -1039,7 +1342,7 @@ test('it leaves out the persona and memory a v1 task ran without, and lists the 
     buildMockV1TaskSource({
       versions: [
         buildMockV1VersionRow({
-          form: '{"name":"Tides","brief":"Read the gauge.","persona":"none","model":"heron","report":"none"}',
+          form: '{"name":"Tides","brief":"Read the gauge.","persona":"none","model":"egret","report":"none"}',
         }),
       ],
       triggers: [buildMockV1TaskTriggerRow({ after: afterMs })],
@@ -1051,7 +1354,7 @@ test('it leaves out the persona and memory a v1 task ran without, and lists the 
   const created = await ctx.convertOnHost();
 
   const dropped =
-    '. Its v1 definition set what v2 leaves out: the model heron, since v2 sets no model for a single task; sending no report, since every v2 task reports to the conversation';
+    '. Its v1 definition set what v2 leaves out: the model egret, so it runs on the usual one until you pick another on its page';
 
   expect({
     inputs: ctx.acts.map((act) => act.input),
@@ -1071,5 +1374,76 @@ test('it leaves out the persona and memory a v1 task ran without, and lists the 
         detail: expect.toEndWith(`no run fell due since${dropped}`),
       },
     ],
+  });
+});
+
+test('it brings a task that v1 held to accounts for a tool over paused, so it starts nothing at its next time', async () => {
+  const form = JSON.stringify({
+    name: 'Digest',
+    brief: 'Sum up the mail.',
+    connections: { 'notes.list': ['k7'] },
+  });
+
+  const trigger = buildMockV1TaskTriggerRow({
+    trigger: '{"schedule":{"every":"day","at":"20:00","zone":"UTC","catchUp":"once"}}',
+    after: Date.parse('2026-03-01T20:30:00Z'),
+  });
+
+  const source = buildMockV1TaskSource({
+    versions: [buildMockV1VersionRow({ form })],
+    triggers: [trigger],
+  });
+
+  const ctx = await setupTest(source, { kind: 'done', value: {} });
+  const report = await ctx.convertOnHost();
+
+  ctx.clock.advance(2 * 86_400_000);
+
+  await waitFor(async () => {
+    const [task] = await ctx.readTasks();
+
+    return Number(task?.nextAtMs) > ctx.clock.now();
+  });
+
+  const [task] = await ctx.readTasks();
+
+  expect({
+    applied: report.applied,
+    state: task?.state,
+    threads: await ctx.listTaskThreads(),
+  }).toStrictEqual({
+    applied: [
+      {
+        what: 'v1 task schedule digest',
+        detail:
+          "created as a task and paused, because v2 can't hold it yet to the connections of each tool (notes.list: k7). Check on its page what it may do, then resume it there",
+      },
+    ],
+    state: 'paused',
+    threads: [],
+  });
+});
+
+test('it refuses the import when a task that has to arrive paused could still start', async () => {
+  const form = JSON.stringify({
+    name: 'Digest',
+    brief: 'Sum up the mail.',
+    connections: { 'notes.list': ['k7'] },
+  });
+
+  const ctx = await setupTest(
+    buildMockV1TaskSource({
+      versions: [buildMockV1VersionRow({ form })],
+      triggers: [buildMockV1TaskTriggerRow({ after: 0 })],
+    }),
+    { kind: 'asked', questionShortID: 'q1ab' },
+  );
+
+  const report = await ctx.convert();
+
+  // The stand-in answers every act as asked, so no card is found and the import must not go on.
+  expect({ pending: report.pending, refusals: report.refusals }).toStrictEqual({
+    pending: [],
+    refusals: [{ code: 'task-not-paused', detail: expect.stringContaining("couldn't pause it") }],
   });
 });

@@ -65,6 +65,9 @@ export const THREAD_SCHEMAS = {
     actionID: z.string().nullable(),
     isHeld: z.boolean(),
     isForUser: z.boolean(),
+
+    // The ID of the thread it tells of, for a sender that named one.
+    about: z.string().optional(),
   }),
   awaited: z.object({ actionIDs: z.array(z.string()) }),
   stepWoken: z.object({

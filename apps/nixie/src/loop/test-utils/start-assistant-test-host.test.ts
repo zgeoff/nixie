@@ -264,6 +264,29 @@ test('it offers no code_run with no code runner, even to a task you gave it, and
     when: { on: 'time.at', match: { at: Date.now() + 3_600_000 } },
   });
 
+  invariant(created.kind === 'done', `the create ended ${created.kind}`);
+
+  // Your yes, without which no start of the task works.
+  const card = await waitFor(async () => {
+    const open = await testHost.nixie.you.act('kernel.questions', { state: 'open' });
+
+    invariant(open.kind === 'done', `the questions read ended ${open.kind}`);
+
+    const [question] = open.value;
+
+    invariant(question?.description.kind === 'drawn', 'the card is open');
+
+    return { id: question.id, version: question.description.version };
+  });
+
+  const answered = await testHost.nixie.you.act('kernel.answer', {
+    questionID: card.id,
+    choice: 'approve',
+    seenDescriptionVersion: card.version,
+  });
+
+  invariant(answered.kind === 'done', `the yes ended ${answered.kind}`);
+
   await testHost.nixie.you.act('conversation.post', { text: 'Plant the garlic in March.' });
 
   testHost.advanceClock(3_600_000);
@@ -285,14 +308,9 @@ test('it offers no code_run with no code runner, even to a task you gave it, and
       .toSorted();
 
   expect({
-    created: created.kind,
     conversation: readCodeTools(false),
     task: readCodeTools(true),
-  }).toStrictEqual({
-    created: 'done',
-    conversation: ['files_send'],
-    task: [],
-  });
+  }).toStrictEqual({ conversation: ['files_send'], task: [] });
 });
 
 test("it leaves out of a new task's tools a code tool you named with no code runner", async () => {
@@ -306,5 +324,6 @@ test("it leaves out of a new task's tools a code tool you named with no code run
 
   invariant(created.kind === 'done', `the create ended ${created.kind}`);
 
-  expect(created.value).toMatchObject({ kind: 'created', tools: ['time_now'] });
+  // Every task with memory reads it.
+  expect(created.value).toMatchObject({ kind: 'created', tools: ['time_now', 'memory_recall'] });
 });

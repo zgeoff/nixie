@@ -1,9 +1,9 @@
 import { END_TASK_OPERATION, KEPT_AREAS } from '../constants.ts';
 import { isCovered } from './is-covered.ts';
+import { isGiven } from './is-given.ts';
+import type { GivenChoice } from './pick-given-choice.ts';
 
-export interface RunChoice {
-  // null for all that a task may hold.
-  readonly actions: readonly string[] | null;
+export interface RunChoice extends GivenChoice {
   readonly isOngoing: boolean;
 
   // What it keeps beside its choice: what comes with the tools it was given, what its context sources
@@ -14,15 +14,11 @@ export interface RunChoice {
 // The exact operations and triggers one run gets, out of those its thread may have. Tasks' own stay
 // whatever the task was given, and only an ongoing task ends itself.
 export function pickRunOperations(choice: RunChoice, allowed: readonly string[]): string[] {
-  const actions = choice.actions;
-
-  if (actions === null) {
-    return allowed.filter((name) => choice.isOngoing || name !== END_TASK_OPERATION);
-  }
-
-  const kept = [...actions, ...KEPT_AREAS, ...(choice.kept ?? [])];
+  const kept = [...KEPT_AREAS, ...(choice.kept ?? [])];
 
   return allowed.filter(
-    (name) => (choice.isOngoing || name !== END_TASK_OPERATION) && isCovered(kept, name),
+    (name) =>
+      (choice.isOngoing || name !== END_TASK_OPERATION) &&
+      (isGiven(choice, name) || isCovered(kept, name)),
   );
 }

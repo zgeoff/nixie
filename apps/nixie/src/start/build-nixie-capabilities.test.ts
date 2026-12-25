@@ -163,9 +163,12 @@ test("it offers the conversation's model and a task's model their tools by name,
       'skills_restore',
       'skills_retire',
       'skills_write',
+      'tasks_change',
       'tasks_create',
       'tasks_list',
       'tasks_message',
+      'tasks_read',
+      'tasks_runs',
       'tasks_stop',
       'time_now',
       'triggers_list',
@@ -247,7 +250,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'screens_set_layout',
       'screens_show',
       'screens_write_widget',
-      'skills_read',
+      'tasks_list',
       'tasks_message',
       'time_now',
       'triggers_list',
@@ -373,9 +376,12 @@ test("it offers the conversation's model and a task's model their tools by name,
       'skills_restore',
       'skills_retire',
       'skills_write',
+      'tasks_change',
       'tasks_create',
       'tasks_list',
       'tasks_message',
+      'tasks_read',
+      'tasks_runs',
       'tasks_stop',
       'time_now',
       'triggers_list',
@@ -456,7 +462,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'screens_set_layout',
       'screens_show',
       'screens_write_widget',
-      'skills_read',
+      'tasks_list',
       'tasks_message',
       'time_now',
       'triggers_list',
@@ -537,6 +543,10 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'images_forget',
     'images_profiles',
     'execute',
+    'tasks_create',
+    'tasks_list',
+    'tasks_stop',
+    'models_list_for_tasks',
     'log_read',
     'triggers_set',
     'triggers_list',
@@ -672,7 +682,10 @@ test('it gives the conversation and a task their operations in order, the code o
       'images.forget',
       'images.profiles',
       'tasks.create',
+      'tasks.change',
       'tasks.list',
+      'tasks.read',
+      'tasks.runs',
       'tasks.stop',
       'models.list-for-tasks',
       'tasks.message',
@@ -771,6 +784,10 @@ test('it gives the conversation and a task their operations in order, the code o
       'images.read',
       'images.forget',
       'images.profiles',
+      'tasks.create',
+      'tasks.list',
+      'tasks.stop',
+      'models.list-for-tasks',
       'tasks.send',
       'tasks.end',
       'threads.read',
@@ -855,14 +872,18 @@ test('it keeps from you only a change of the notebook, what a task, the host com
   ]);
 });
 
-test('it lets the conversation create a task, and no task', () => {
+test('it lets the conversation and a task create and stop a task, and the conversation alone change one', () => {
+  const steering = ['tasks.create', 'tasks.stop', 'tasks.change'];
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
   expect({
-    conversation: capabilities.forKind('conversation').includes('tasks.create'),
-    tasks: capabilities.forKind('tasks').includes('tasks.create'),
-  }).toStrictEqual({ conversation: true, tasks: false });
+    conversation: steering.filter((name) => capabilities.forKind('conversation').includes(name)),
+    tasks: steering.filter((name) => capabilities.forKind('tasks').includes(name)),
+  }).toStrictEqual({
+    conversation: ['tasks.create', 'tasks.stop', 'tasks.change'],
+    tasks: ['tasks.create', 'tasks.stop'],
+  });
 });
 
 test('it keeps lifting a block, marking a place known and naming one from the assistant', () => {

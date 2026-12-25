@@ -130,12 +130,23 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       nixie.host.capability(nixie.actors.owner, ['places.list']).act('places.list', {}),
     markPlace: (place: string) =>
       nixie.host.capability(nixie.actors.owner, ['places.mark']).act('places.mark', { place }),
-    readLimits: () =>
-      nixie.host.capability(nixie.actors.owner, ['tasks.limits']).act('tasks.limits', {}),
+    readWakeLimit: async () => {
+      const read = await nixie.host
+        .capability(nixie.actors.owner, ['tasks.read-wake-limit'])
+        .act('tasks.read-wake-limit', {});
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      return read.value;
+    },
     listTasks: () =>
       nixie.host
         .capability(nixie.actors.owner, ['tasks.list'])
         .act('tasks.list', { include: 'all' }),
+    listOpenQuestions: () =>
+      nixie.host
+        .capability(nixie.actors.owner, ['kernel.questions'])
+        .act('kernel.questions', { state: 'open' }),
     issueOperatorCode: () => nixie.hostCommands.act('devices.issue-operator-code', {}),
     exportLog: () =>
       nixie.hostCommands.act('log.export', { path: join(realpathSync(folder), 'log.db') }),
@@ -428,7 +439,7 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
   };
 }
 
-test('it writes the starter rules first, then converts the models, the task schedules, the v1 rules and the definitions', async () => {
+test('it writes the starter rules first, then converts the models and the definitions, the tasks that name them, and the v1 rules that name the tasks', async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture).toMatchObject({
@@ -443,10 +454,10 @@ test('it writes the starter rules first, then converts the models, the task sche
     'starter rules',
     'reminders',
     'models',
+    'definitions',
     'spending',
     'tasks',
     'rules',
-    'definitions',
     'screens',
   ]);
 });
@@ -508,6 +519,27 @@ test("it carries a v1 quiet-time task schedule over as a task that keeps the new
       startsOn: 'conversation.quiet',
     }),
   ]);
+});
+
+test('it opens no card for a task it brings over', async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.fixture.tasks).toStrictEqual([expect.objectContaining({ taskID: 'meterrun01' })]);
+
+  const listed = await ctx.listTasks();
+  const questions = await ctx.listOpenQuestions();
+
+  invariant(listed.kind === 'done', () => `no tasks: ${JSON.stringify(listed)}`);
+  invariant(questions.kind === 'done', () => `the questions read ended ${questions.kind}`);
+
+  // A converted allow opens a card of its own, which asks to change a rule.
+  expect({
+    tasks: listed.value.tasks,
+    asked: questions.value.map((question) => question.operation),
+  }).toStrictEqual({
+    tasks: [expect.objectContaining({ taskID: 'meterrun01', state: 'waiting' })],
+    asked: ['rules.change'],
+  });
 });
 
 test("it keeps a v1 task's file with its converted task, and out of the conversation", async () => {
@@ -1168,8 +1200,11 @@ test('it says when the converted task runs, and accounts each task, reminder and
   }).toStrictEqual({
     tasks: {
       applied: [
-        { what: 'v1 task run limit default.turns', detail: 'set to 40' },
-        { what: 'v1 task run limit default.dollars', detail: 'set to 2' },
+        {
+          what: 'v1 setting tasks.messaging.hopLimit',
+          detail:
+            'set to 8, how many times in a row the conversation and tasks may wake each other',
+        },
         {
           what: 'v1 task schedule meter',
           detail:
@@ -1179,8 +1214,9 @@ test('it says when the converted task runs, and accounts each task, reminder and
       pending: [],
       unrepresentable: [
         {
-          what: 'when a v1 task reports',
-          detail: expect.stringContaining('a v2 report wakes the conversation at once'),
+          what: 'v1 task run limits',
+          detail:
+            "the limits that v1's config set on the turns and dollars of a task run don't come over, because a task in v2 has no limit on turns or dollars",
         },
       ],
     },
@@ -1229,55 +1265,17 @@ test('it says when the converted task runs, and accounts each task, reminder and
   });
 });
 
-test("it keeps v1's dollar limit and holds the task's run with one notice when it falls due before prices are set", async () => {
+test("it starts with v1's hop limit as how many times in a row threads may wake each other", async () => {
   const ctx = await setupTest();
 
-  expect(ctx.fixture).toMatchObject({
-    limits: { turns: 40, dollars: 2 },
-    tasks: [{ taskID: 'meterrun01', definitionID: 'meter', tools: ['reminder.set', 'time.now'] }],
-  });
+  expect(ctx.fixture.hopLimit).toBe(8);
 
-  ctx.scripted.push({ text: 'Noted.' });
-  ctx.clock.advance(8 * 3_600_000 + 1000);
+  const wakeLimit = await ctx.readWakeLimit();
 
-  const read = await waitFor(async () => {
-    const result = await ctx.readConversation();
-
-    invariant(result.kind === 'done', () => `no conversation: ${JSON.stringify(result)}`);
-
-    invariant(
-      result.value.some(
-        (message) =>
-          message.state === 'present' &&
-          message.text ===
-            `The task "Meter" is held: it has a dollar limit, and nixie doesn't know what its model costs. It goes on once you choose a model with a known price.`,
-      ),
-      'no notice yet',
-    );
-
-    return result.value;
-  });
-
-  const limits = await ctx.readLimits();
-  const tasks = await ctx.listTasks();
-
-  expect({
-    notices: read.filter(
-      (message) =>
-        message.state === 'present' &&
-        message.text ===
-          `The task "Meter" is held: it has a dollar limit, and nixie doesn't know what its model costs. It goes on once you choose a model with a known price.`,
-    ).length,
-    limits,
-    tasks,
-  }).toMatchObject({
-    notices: 1,
-    limits: { kind: 'done', value: { limits: { default: { turns: 40, dollars: 2 } } } },
-    tasks: { kind: 'done', value: { tasks: [{ name: 'Meter', state: 'limited' }] } },
-  });
+  expect(wakeLimit).toStrictEqual({ times: 8, isDamaged: false });
 });
 
-test("it runs the held task metered, after a restart, once prices are set, and stops the run at v1's dollar limit", async () => {
+test('it runs the converted task to its end before any price is set', async () => {
   const ctx = await setupTest();
 
   expect(ctx.fixture).toMatchObject({
@@ -1285,79 +1283,40 @@ test("it runs the held task metered, after a restart, once prices are set, and s
     tasks: [{ taskID: 'meterrun01', definitionID: 'meter', tools: ['reminder.set', 'time.now'] }],
   });
 
-  // The conversation's answer to the notice, whichever of the 2 threads asks first.
-  ctx.scripted.push({
-    when: (request) => !JSON.stringify(request.messages).includes('Read the water meter.'),
-    text: 'Noted.',
-  });
+  ctx.scripted.push(
+    {
+      when: (request) => JSON.stringify(request.messages).includes('Read the water meter.'),
+      toolUses: [{ name: 'time_now', input: {} }],
+      usage: { inputTokens: 3_000_000, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
+    },
+    {
+      when: (request) => JSON.stringify(request.messages).includes('Read the water meter.'),
+      text: 'Meter read.',
+      usage: { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 },
+    },
+  );
 
   ctx.clock.advance(8 * 3_600_000 + 1000);
-
-  await waitFor(async () => {
-    const result = await ctx.readConversation();
-
-    invariant(
-      result.kind === 'done' &&
-        result.value.some(
-          (message) =>
-            message.state === 'present' &&
-            message.text ===
-              `The task "Meter" is held: it has a dollar limit, and nixie doesn't know what its model costs. It goes on once you choose a model with a known price.`,
-        ),
-      'no notice yet',
-    );
-  });
-
-  await ctx.restart();
-  await ctx.setPrices();
-
-  // One answer of 3,000,000 input tokens at $1 a million costs $3, past the $2 v1 limit.
-  ctx.scripted.push({
-    when: (request) => JSON.stringify(request.messages).includes('Read the water meter.'),
-    toolUses: [{ name: 'time_now', input: {} }],
-    usage: { inputTokens: 3_000_000, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
-  });
-
-  ctx.clock.advance(3_600_000);
 
   // The run sends its first request after a wait on the clock, so the clock moves while it waits.
   const tasks = await waitFor(async () => {
-    ctx.clock.advance(60_000);
+    ctx.clock.advance(1000);
 
     const result = await ctx.listTasks();
 
     invariant(result.kind === 'done', () => `no tasks: ${JSON.stringify(result)}`);
-    invariant(result.value.tasks[0]?.state === 'limited', 'the run has not reached its limit yet');
+    invariant(result.value.tasks[0]?.report === 'Meter read.', 'the task has not run yet');
 
     return result.value.tasks;
   });
 
-  const read = await ctx.readConversation();
-
-  invariant(read.kind === 'done', () => `no conversation: ${JSON.stringify(read)}`);
-
-  expect({
-    tasks: tasks.map((task) => ({
+  expect(
+    tasks.map((task) => ({
       taskID: String(task.taskID),
       state: task.state,
       problem: task.problem,
     })),
-    notices: read.value.filter(
-      (message) =>
-        message.state === 'present' &&
-        message.text ===
-          `The task "Meter" is held: it has a dollar limit, and nixie doesn't know what its model costs. It goes on once you choose a model with a known price.`,
-    ).length,
-  }).toStrictEqual({
-    tasks: [
-      {
-        taskID: 'meterrun01',
-        state: 'limited',
-        problem: expect.stringContaining('It reached its dollar limit.'),
-      },
-    ],
-    notices: 1,
-  });
+  ).toStrictEqual([{ taskID: 'meterrun01', state: 'waiting', problem: null }]);
 });
 
 test('it refuses the assistant a memory change that a v1 deny on memory writes alone named', async () => {
@@ -1450,10 +1409,10 @@ test.each([
     ['reminders.cancel', 'reminders.set', 'reminders.skip', 'reminders.snooze', 'reminders.edit'],
   ],
   [
-    'a deny on policy_widen holds a proposal of places and tasks.create',
+    'a deny on policy_widen holds a proposal of places, tasks.create and tasks.change',
     'deny' as const,
     'policy_widen',
-    ['places.propose-contact', 'places.propose', 'tasks.create'],
+    ['places.propose-contact', 'places.propose', 'tasks.create', 'tasks.change'],
   ],
   [
     'a deny on memory writes holds every memory change, the gone ones through their successors',
@@ -1521,6 +1480,7 @@ test.each([
       'screens.set-inputs',
       'screens.write-widget',
       'skills.restore',
+      'tasks.change',
       'screens.restore',
     ],
   ],
@@ -1556,6 +1516,8 @@ test.each([
       'screens.read-widget',
       'agent.read-results',
       'notebook.list',
+      'tasks.read',
+      'tasks.runs',
     ],
   ],
   [
@@ -1986,10 +1948,11 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'spending.read',
     'tasks.end',
     'tasks.forget',
-    'tasks.limits',
+    'tasks.notices',
     'tasks.post',
-    'tasks.raise-limits',
-    'tasks.set-limits',
+    'tasks.read-wake-limit',
+    'tasks.set-wake-limit',
+    'tasks.undo',
     'threads.list-waits',
     'threads.read-restored',
     'threads.stop-wait',
@@ -2027,6 +1990,7 @@ test('it keeps the converted quiet-time task waiting while you talk, and runs it
     },
     {
       text: 'Meter read.',
+      usage: { inputTokens: 10, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 },
       when: (request) => JSON.stringify(request.messages).includes('Read the water meter.'),
     },
   );

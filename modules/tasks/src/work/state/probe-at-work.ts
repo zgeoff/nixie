@@ -10,10 +10,10 @@ export async function probeAtWork(
   runs: readonly Pick<TaskRunRow, 'thread_id'>[],
 ): Promise<boolean> {
   for (const run of runs) {
-    const isInterrupted = await parts.work.probeInterrupted(tx.wired, run.thread_id);
+    const turn = await parts.work.readTurnState(tx.wired, run.thread_id);
     const waiting = await parts.work.readWaiting(tx.wired, run.thread_id);
 
-    if (!isInterrupted || waiting > 0) {
+    if (turn !== 'interrupted' || waiting > 0) {
       return true;
     }
   }

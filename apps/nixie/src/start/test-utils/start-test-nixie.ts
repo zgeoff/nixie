@@ -53,6 +53,9 @@ export interface TestNixiePlan {
 
   // The way out in place of the real network.
   readonly network?: Network;
+
+  // Hears the nixie that starts, for a test that reads its installed features.
+  readonly onBuilt?: (nixie: Nixie) => void;
 }
 
 // Starts the standard distribution as nixie start does, with what the test adds to its plan and its
@@ -63,7 +66,13 @@ export function startTestNixie(plan: TestNixiePlan): Promise<OpenedHost> {
 
   return startInlineNixie(plan.config, plan.deps, {
     openNetwork: network === undefined ? openPublicNetwork : () => network,
-    buildNixie: (actors, parts) => buildTestNixie(actors, parts, plan.add, plan.surfaces),
+    buildNixie: (actors, parts) => {
+      const nixie = buildTestNixie(actors, parts, plan.add, plan.surfaces);
+
+      plan.onBuilt?.(nixie);
+
+      return nixie;
+    },
   });
 }
 
