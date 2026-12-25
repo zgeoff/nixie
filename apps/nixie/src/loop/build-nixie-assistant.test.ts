@@ -783,7 +783,7 @@ test('it shows the model a skill fenced as outside text before the first call to
       role: 'result',
       name: 'time_now',
       isError: false,
-      text: expect.stringContaining('"nowMs"'),
+      text: expect.stringContaining('"timeZone"'),
     }),
   });
 });

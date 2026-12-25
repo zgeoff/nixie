@@ -26,14 +26,23 @@ function setupTest(value: string) {
     readChunks,
 
     // What the stream gives when it is split in two at each byte.
-    readEverySplit: (text: string) => {
+    readEverySplit: async (text: string) => {
       const bytes = Buffer.from(text);
+      const splits: string[] = [];
 
-      return Promise.all(
-        Array.from({ length: bytes.length + 1 }, (_, at) =>
-          readChunks([bytes.subarray(0, at), bytes.subarray(at)]),
-        ),
-      );
+      for (let at = 0; at <= bytes.length; at += 1) {
+        // Bun collects late in a process whose heap is large, and the splits of one text can leave
+        // 245 MiB of garbage there.
+        if (at % 64 === 0) {
+          Bun.gc(true);
+        }
+
+        const split = await readChunks([bytes.subarray(0, at), bytes.subarray(at)]);
+
+        splits.push(split);
+      }
+
+      return splits;
     },
     readByteByByte: (text: string) =>
       readChunks(Array.from(Buffer.from(text), (byte) => Uint8Array.of(byte))),
