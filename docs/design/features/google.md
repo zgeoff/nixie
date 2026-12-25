@@ -138,6 +138,7 @@ export function createGoogle(options: GoogleOptions) {
 interface GoogleOptions {
   news: { threadID: string }; // who hears that an account broke, as the rules feature takes it
   runType: SubjectType; // the type of one stretch of background work, for the news to count
+  ownerName: string; // your configured name, for the words of the news, the status lines and refusals
   returnURL: string | null; // buildSignInReturnURL(origin), for the page to show
   // The web feature's port: each link in a mail's text becomes a link ID
   tagLinks: WiredPort<
@@ -379,7 +380,9 @@ you have two private copies.
 - **Setting up.** `set-client` takes the client ID and the secret of an OAuth client that you make
   in your own Google project. The secret has the placement `client` and Google's token site as its
   only origin, so setting it widens access. `remove-client` is refused while an account or an open
-  sign-in uses the client.
+  sign-in uses the client, or while Google has yet to hear that you forgot an account. `set-client`
+  gives the client that is set a new secret, and takes another client only when `remove-client`
+  would pass.
 - **Connecting.** `connect` widens access unless `accountID` names an account to sign in to again.
   `authorizeURL` is secret output. It is refused with no web address, with no client, and from
   outside a browser. Its `contacts` are Google's token site and the two origins in the code below,
@@ -408,22 +411,25 @@ await kit.uses.accounts.begin(tx, {
 });
 ```
 
-| Event                                        | Subject | Clear                                                    | Sealed                              |
-| -------------------------------------------- | ------- | -------------------------------------------------------- | ----------------------------------- |
-| `google.client-set`, `google.client-removed` | client  | secret ref                                               | client ID                           |
-| `google.signed-in`                           | account | sign-in ref, digest of the identity, scopes, end, action | address                             |
-| `google.account-changed`                     | account | working, failing, ended, off or on, and why              |                                     |
-| `google.seen`                                | an item | account, digest of Google's ID, version                  | Google's IDs, and what a card needs |
-| `google.mail-queued`, `google.mail-sent`     | message | account, digest of Google's ID                           | Google's IDs                        |
-| `google.polled`                              | account | the place in the history, when it moves                  |                                     |
-| `google.checked`                             | account | each permission: granted, left out or its API off        |                                     |
-| `google.call-failed`                         | account | time                                                     |                                     |
-| `google.run-told`                            | account | time, the task run's ID, whether the account was broken  |                                     |
+| Event                                           | Subject | Clear                                                             | Sealed                              |
+| ----------------------------------------------- | ------- | ----------------------------------------------------------------- | ----------------------------------- |
+| `google.client-set`, `google.client-removed`    | client  | secret ref                                                        | client ID                           |
+| `google.sign-in-begun`, `google.sign-in-failed` | client  | the sign-in, and for a begun one its action and end               |                                     |
+| `google.signed-in`                              | account | sign-in, sign-in ref, digest of the identity, scopes, end, action | address                             |
+| `google.account-changed`                        | account | working, failing, ended, off or on, why, and when it last worked  |                                     |
+| `google.seen`                                   | an item | account, digest of Google's ID, version                           | Google's IDs, and what a card needs |
+| `google.mail-queued`, `google.mail-sent`        | message | account, digest of Google's ID                                    | Google's IDs                        |
+| `google.polled`                                 | account | the place in the history, when it moves                           |                                     |
+| `google.checked`                                | account | each permission: granted, left out or its API off                 |                                     |
+| `google.call-failed`                            | account | time                                                              |                                     |
+| `google.run-told`                               | account | time, the task run's ID, whether the account was broken           |                                     |
 
 `google.seen` copies its account, and is appended only for an item that is new or has changed. A
 read is a send with `retry: { kind: 'repeatable' }` and `contacts` alone. It lists `google.seen` in
-`recordsUse`, and its `record` appends it. The tables are `google_accounts`, `google_items` (looked
-up by the digest) and `google_sent` (the threads the poll has yet to read).
+`recordsUse`, and its `record` appends it. The tables are `google_clients`, `google_sign_ins` (those
+still open in your browser, each with the action that began it, because the hooks name only the
+sign-in), `google_accounts`, `google_told_runs` (which task run heard of which account),
+`google_items` (looked up by the digest) and `google_sent` (the threads the poll has yet to read).
 
 Once a day, `dropOldCopies` calls `tx.dropWords` on each item that nixie last showed more than
 `keepSeenMs` ago. The results that quote it stay, and so does its row, so a wait on its thread still
@@ -465,7 +471,9 @@ When you forget one, the message says that a Google account was removed, and not
   request needs it or you ask; tell you once about a long break, when the news says so; mention an
   ending grant only when it matters to the request or you ask; and say each once in a session.
 - **Once a day, and right after a sign-in,** `checkAccounts` makes one cheap read for each
-  permission of each account that is on. A quota or server error keeps the last result.
+  permission that you granted, of each account that is on and works. A quota or server error keeps
+  the last result, and that account alone is tried again, from 1 minute up to 1 hour or as long as
+  Google asks.
 - **The last success** of an account is kept in memory, and written with the event that says it
   broke. After a restart, it starts from the last daily check.
 
@@ -480,8 +488,8 @@ When you forget one, the message says that a Google account was removed, and not
 | Google names a time to wait  | `retryAfterMs` carries it, for that call or that account's poll alone                                      |
 
 `readAccounts` gives [tasks](tasks.md) the accounts that are on, so a new task is held to them and
-an account you connect later never joins it. `check` tells health which account's poll keeps
-failing.
+an account you connect later never joins it. `check` tells health how many accounts keep failing
+their check or their poll.
 
 ## How it's built
 
