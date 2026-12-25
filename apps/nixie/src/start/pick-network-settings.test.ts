@@ -78,10 +78,7 @@ test('it refuses a renewal to a name that resolves into the deny list, before an
   const sent = await probe.put('shed-token-larkspur');
   const kept = await probe.read(sent);
 
-  // A start reads the exchange rates too, from a site of its own.
-  const lookups = ctx.lookups.filter((host) => host.endsWith('.example'));
-
-  expect({ kept, lookups }).toStrictEqual({
+  expect({ kept, lookups: ctx.lookups }).toStrictEqual({
     kept: {
       kind: 'done',
       actionID: expect.any(String),

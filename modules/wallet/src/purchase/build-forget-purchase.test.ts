@@ -17,18 +17,26 @@ test('it erases what you bought and the page of a failed fill, and keeps the amo
   await ctx.assistant().act('wallet.read', {});
 
   const before = await ctx.readWords();
+
+  const filesBefore = ctx.countKeptFiles();
+
   const forgotten = await ctx.you().actByName('wallet.forget', { purchaseID });
+
+  await ctx.cleanFiles();
+
   const after = await ctx.readWords();
   const wallet = await ctx.readWallet();
 
   expect({
     before: before.includes('marrows'),
+    files: [filesBefore, ctx.countKeptFiles()],
     forgotten,
     after: after.includes('marrows'),
     purchases: wallet.purchases,
     spent: wallet.cards[0]?.spent,
   }).toMatchObject({
     before: true,
+    files: [1, 0],
     forgotten: { kind: 'done' },
     after: false,
     purchases: [{ purchaseID, item: null, shop: 'shop.example', charged: '8.98 USD' }],

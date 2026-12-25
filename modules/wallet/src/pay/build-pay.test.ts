@@ -239,6 +239,34 @@ test('it keeps a page whose total changed, types nothing and keeps no purchase',
   });
 });
 
+test('it leaves nothing of what a refused payment was for once you forget the payment', async () => {
+  const ctx = await setupTest();
+
+  ctx.checkouts.show({ viewID: 'vue_1', nowShows: '9.00 EUR', text: 'Pay 9.00 EUR' });
+
+  const refused = await ctx.pay({ item: 'a book about marrows' });
+
+  invariant(refused.kind === 'refused', 'the total changed');
+
+  const before = { words: await ctx.readWords(), files: ctx.countKeptFiles() };
+
+  await ctx.you().actByName('kernel.forget', {
+    subject: { type: 'kernel.action', id: refused.actionID },
+  });
+
+  await ctx.cleanFiles();
+
+  const words = await ctx.readWords();
+
+  expect({
+    before: { hasItem: before.words.includes('marrows'), files: before.files },
+    after: { hasItem: words.includes('marrows'), files: ctx.countKeptFiles() },
+  }).toStrictEqual({
+    before: { hasItem: true, files: 1 },
+    after: { hasItem: false, files: 0 },
+  });
+});
+
 test('it refuses the second of two equal calls once the first one paid and the page moved on', async () => {
   const ctx = await setupTest();
 

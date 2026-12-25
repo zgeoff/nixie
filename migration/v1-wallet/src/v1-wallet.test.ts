@@ -1,6 +1,7 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import { importEvents } from '@heynixie/events/import';
+import type { ImportRecord } from '@heynixie/events/import';
 import { listOwnerSchemas } from '@heynixie/kernel';
 import { createTestIDs } from '@heynixie/kernel/test-utils';
 import { createTestStore } from '@heynixie/storage/test-utils';
@@ -10,6 +11,8 @@ import { readStagedWallet } from './read-staged-wallet.ts';
 import { buildV1WalletContents } from './test-utils/build-v1-wallet-contents.ts';
 import type { V1PurchaseFixture } from './test-utils/build-v1-wallet-contents.ts';
 import { v1Wallet } from './v1-wallet.ts';
+
+type ImportContent = ImportRecord['content'];
 
 async function setupTest() {
   const store = await createTestStore(listOwnerSchemas([]));
@@ -44,12 +47,22 @@ async function setupTest() {
       given: {
         readonly cards?: readonly string[];
         readonly forgotten?: readonly string[];
+
+        // purchases whose key v1 lost, with no forget behind it
+        readonly lost?: readonly string[];
+
+        // purchases whose record says something else than what was bought
+        readonly damaged?: readonly string[];
         readonly extraSQL?: readonly string[];
       } = {},
     ) => {
       const contents = buildV1WalletContents(purchases, 1);
 
-      const erased = new Set(given.forgotten);
+      const erased = new Map<string, ImportContent>([
+        ...(given.forgotten ?? []).map((id) => [id, { kind: 'erased', erasedAtMs: 1 }] as const),
+        ...(given.lost ?? []).map((id) => [id, { kind: 'erased', erasedAtMs: null }] as const),
+        ...(given.damaged ?? []).map((id) => [id, { kind: 'present', payload: {} }] as const),
+      ]);
 
       const created = createV1TestSource({
         records: [...contents.sealed.map((one) => one.record), ...contents.records].toSorted(
@@ -77,9 +90,10 @@ async function setupTest() {
             actorID: 'system/history',
             kind: 'history.kept',
             subject: { type: 'history.record', id: String(one.record.sequence) },
-            content: erased.has(purchases[index]?.purchase ?? '')
-              ? { kind: 'erased', erasedAtMs: 1 }
-              : { kind: 'present', payload: { fields: { item: purchases[index]?.item ?? '' } } },
+            content: erased.get(purchases[index]?.purchase ?? '') ?? {
+              kind: 'present',
+              payload: { fields: { item: purchases[index]?.item ?? '' } },
+            },
           })),
         ),
       );
@@ -132,7 +146,7 @@ test('it brings over what each purchase bought, its amounts, its card and what b
     refusals: [],
     mismatches: [],
     report: {
-      counts: { 'wallet.purchases': 2, 'wallet.forgotten': 0 },
+      counts: { 'wallet.purchases': 2, 'wallet.forgotten': 0, 'wallet.lost': 0 },
       accounted: {
         wallet_purchases: {
           kind: 'rows',
@@ -143,6 +157,7 @@ test('it brings over what each purchase bought, its amounts, its card and what b
         },
       },
       excluded: [],
+      unseen: [],
     },
   });
 
@@ -251,10 +266,17 @@ test('it keeps the amounts of a purchase that v1 forgot, and not what it bought'
 
   expect({
     counts: report.counts,
+    unseen: report.unseen,
     mismatches,
     kept: staged.map((event) => [event.kind, event.payload]),
   }).toStrictEqual({
-    counts: { 'wallet.purchases': 2, 'wallet.forgotten': 2 },
+    counts: { 'wallet.purchases': 2, 'wallet.forgotten': 2, 'wallet.lost': 0 },
+    unseen: [
+      {
+        what: 'what a forgotten purchase bought, in the old record of its payment',
+        detail: expect.stringContaining('Forgetting the purchase again erases them.'),
+      },
+    ],
     mismatches: [],
     kept: [
       ['wallet.item-kept', null],
@@ -262,6 +284,58 @@ test('it keeps the amounts of a purchase that v1 forgot, and not what it bought'
       ['wallet.item-kept', null],
       ['wallet.purchased', {}],
     ],
+  });
+});
+
+test('it counts a purchase whose item v1 lost apart from what you forgot', async () => {
+  const ctx = await setupTest();
+
+  const source = await ctx.openSource(
+    [
+      {
+        purchase: 'p7k2m9x4qd',
+        item: 'Two trays of seedlings',
+        merchant: 'shop.example',
+        atMs: 1000,
+        card: 'print-1',
+      },
+    ],
+    { lost: ['p7k2m9x4qd'] },
+  );
+
+  const report = await ctx.importer.run(source, ctx.target);
+
+  expect(report.counts).toStrictEqual({
+    'wallet.purchases': 1,
+    'wallet.forgotten': 0,
+    'wallet.lost': 1,
+  });
+});
+
+test('it refuses, and writes nothing, when the record of a purchase says nothing of what was bought', async () => {
+  const ctx = await setupTest();
+
+  const source = await ctx.openSource(
+    [
+      {
+        purchase: 'p7k2m9x4qd',
+        item: 'Two trays of seedlings',
+        merchant: 'shop.example',
+        atMs: 1000,
+        card: 'print-1',
+      },
+    ],
+    { damaged: ['p7k2m9x4qd'] },
+  );
+
+  const report = await ctx.importer.run(source, ctx.target);
+  const staged = await readStagedWallet(ctx.target);
+
+  expect({ refusals: report.refusals, staged }).toStrictEqual({
+    refusals: [
+      { code: 'source-damaged', detail: expect.stringContaining("doesn't say what was bought") },
+    ],
+    staged: [],
   });
 });
 

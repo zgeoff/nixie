@@ -182,13 +182,8 @@ export async function startWalletHost(options: WalletHostOptions = {}) {
       }
     }
 
-    // The answer to a card holds the card's price too, and never asks.
-    const isUnpriced = input.operation === 'wallet.pay' && input.impact.price === null;
-
     const mustAsk =
-      asks.has(input.operation) ||
-      isUnpriced ||
-      input.effects.some((effect) => ALWAYS_ASK.has(effect));
+      asks.has(input.operation) || input.effects.some((effect) => ALWAYS_ASK.has(effect));
 
     return Promise.resolve({
       kind: mustAsk && input.check.kind === 'new' ? 'ask' : 'allow',
@@ -278,6 +273,7 @@ export async function startWalletHost(options: WalletHostOptions = {}) {
       return entryID;
     },
     readRates: () => running.testHost.runWorker('wallet.rates'),
+    cleanFiles: () => running.testHost.runWorker('files.clean-up'),
 
     // The assistant pays 8.00 EUR at the page vue_1, unless the test says otherwise.
     pay: (input: Partial<PayInput> = {}) =>
@@ -303,6 +299,9 @@ export async function startWalletHost(options: WalletHostOptions = {}) {
 
       return answered;
     },
+
+    // How many kept files the storage holds.
+    countKeptFiles: () => outside.held.size,
 
     // What an action came to.
     readResult: async (actionID: string) => {

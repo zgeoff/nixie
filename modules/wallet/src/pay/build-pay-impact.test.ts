@@ -64,7 +64,7 @@ test('it asks with no price when the rates hold none for the page’s currency',
 
   expect({ kind: result.kind, ruled: ctx.ruled[0] }).toStrictEqual({
     kind: 'asked',
-    ruled: { effects: ['wallet.pay'], price: null },
+    ruled: { effects: ['wallet.pay', 'wallet.unclear-total'], price: null },
   });
 });
 
@@ -76,25 +76,33 @@ test('it asks when nixie has read no rate for 24 hours', async () => {
 
   const result = await ctx.pay();
 
-  expect({ kind: result.kind, price: ctx.ruled[0]?.price }).toStrictEqual({
+  expect({ kind: result.kind, ruled: ctx.ruled[0] }).toStrictEqual({
     kind: 'asked',
-    price: null,
+    ruled: { effects: ['wallet.pay', 'wallet.unclear-total'], price: null },
   });
 });
 
 test.each([
-  { title: 'on a page with no total', total: null, currency: 'EUR', kind: 'asked' },
+  {
+    title: 'on a page with no total',
+    total: null,
+    currency: 'EUR',
+    kind: 'asked',
+    effects: ['wallet.pay', 'wallet.unclear-total'],
+  },
   {
     title: 'that calls bare dollars Canadian',
     total: { amount: '8.00', currency: null },
     currency: 'CAD',
     kind: 'asked',
+    effects: ['wallet.pay', 'wallet.unclear-total'],
   },
   {
     title: 'that calls bare dollars US ones',
     total: { amount: '8.00', currency: null },
     currency: 'USD',
     kind: 'done',
+    effects: ['wallet.pay'],
   },
 ])('it ends as $kind for a payment $title', async (row) => {
   const ctx = await setupTest();
@@ -109,7 +117,10 @@ test.each([
 
   const result = await ctx.pay({ amount: { value: '8.00', currency: row.currency } });
 
-  expect(result.kind).toBe(row.kind);
+  expect({ kind: result.kind, effects: ctx.ruled[0]?.effects }).toStrictEqual({
+    kind: row.kind,
+    effects: row.effects,
+  });
 });
 
 test('it asks before a locked card is opened', async () => {

@@ -35,7 +35,7 @@ export function buildPayImpact<View extends CheckoutView>(facts: PayFacts<View>)
     effects: [
       'wallet.pay' as const,
       ...(facts.repeat === null ? [] : ['wallet.repeat-unconfirmed' as const]),
-      ...(view !== null && isTotalUnclear(view, facts.asked.amount.currency)
+      ...(charged === null || (view !== null && isTotalUnclear(view, facts.asked.amount.currency))
         ? ['wallet.unclear-total' as const]
         : []),
       ...(card?.isLocked === true ? ['wallet.open-locked' as const] : []),

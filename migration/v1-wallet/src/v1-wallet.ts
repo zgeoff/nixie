@@ -49,8 +49,27 @@ function readRefusals(source: V1Source): readonly Refusal[] {
   }
 }
 
+const FORGOTTEN_IN_CALLS = {
+  what: 'what a forgotten purchase bought, in the old record of its payment',
+  detail:
+    'Forgetting a purchase in v1 left the call that paid and its result in the history, and they can still say what was bought. Forgetting the purchase again erases them.',
+};
+
 async function writeWalletImport(source: V1Source, target: StagedStore): Promise<ImportReport> {
   const read = await readRecords(source, target);
+
+  if (read.staged.damaged.length > 0) {
+    return {
+      counts: {},
+      accounted: {},
+      excluded: [],
+      refusals: read.staged.damaged.map((sequence) => ({
+        code: 'source-damaged',
+        detail: `v1 record ${String(sequence)} of a purchase doesn't say what was bought. Restore the v1 data from a backup taken by v1, and import again.`,
+      })),
+    };
+  }
+
   const result = await target.write((tx, log) => importEvents(tx, log, read.records));
 
   if (result.kind === 'refused') {
@@ -60,7 +79,11 @@ async function writeWalletImport(source: V1Source, target: StagedStore): Promise
   const count = read.purchases.length;
 
   return {
-    counts: { 'wallet.purchases': count, 'wallet.forgotten': count - read.items.size },
+    counts: {
+      'wallet.purchases': count,
+      'wallet.forgotten': read.staged.forgottenCount,
+      'wallet.lost': read.staged.lostCount,
+    },
     accounted: {
       wallet_purchases: {
         kind: 'rows',
@@ -71,29 +94,30 @@ async function writeWalletImport(source: V1Source, target: StagedStore): Promise
       },
     },
     excluded: [],
+    unseen: read.staged.forgottenCount === 0 ? [] : [FORGOTTEN_IN_CALLS],
   };
 }
 
 async function readRecords(source: V1Source, target: StagedStore) {
   const purchases = readV1Purchases(source);
 
-  const items = await readStagedItems(target, purchases);
+  const staged = await readStagedItems(target, purchases);
 
   const records = buildWalletRecords(
     toWalletImport(purchases, {
       actors: target.actors,
       eventIDOf: target.eventIDOf,
       newID: () => crypto.randomUUID(),
-      items,
+      items: staged.items,
     }),
   );
 
-  return { purchases, items, records };
+  return { purchases, staged, records };
 }
 
 async function readMismatches(source: V1Source, target: StagedStore): Promise<readonly Mismatch[]> {
   const read = await readRecords(source, target);
-  const staged = await readStagedWallet(target);
+  const kept = await readStagedWallet(target);
 
   const expected = read.records.map((record) => ({
     kind: record.kind,
@@ -103,5 +127,5 @@ async function readMismatches(source: V1Source, target: StagedStore): Promise<re
     payload: record.content.kind === 'present' ? record.content.payload : null,
   }));
 
-  return collectWalletMismatches(expected, staged);
+  return collectWalletMismatches(expected, kept);
 }

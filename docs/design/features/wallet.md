@@ -288,7 +288,8 @@ repeat it names the unconfirmed purchase and when it was made.
   after the note, and then no result can say so. For those, `record` sends a message to the thread
   that paid.
 - A failed fill keeps a scrubbed copy of the page, in the vault's way, with `isListed: false`. It
-  copies the item.
+  copies the item and the payment's action. The item copies the action too, so forgetting a refused
+  payment, which made no purchase, takes both.
 
 ### The other operations
 
