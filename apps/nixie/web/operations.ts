@@ -6671,7 +6671,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Returns every screen: the wall screens of {{ owner.name }} and the browsers that show a screen page, with whether each is on and online, its size and what it shows. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last, and isOnCall the one that carries a live call. For the instance in one region, use screens_read, and for the saved layouts, screens_list_layouts. To see a screen as a picture, use screens_preview.
+    // Returns every screen: the wall screens of {{ owner.name }} and every browser that is signed in to nixie, with whether each is on and online, its size and what it shows. Call it first to pick a screen, because no other tool has a default one. sentLastMessage marks the browser that wrote last, and isOnCall the one that carries a live call. For the instance in one region, use screens_read, and for the saved layouts, screens_list_layouts. To see a screen as a picture, use screens_preview. The size and what it shows are null while a screen is offline.
     // effects: screens.list
     readonly 'screens.list': {
       readonly input: Readonly<Record<string, never>>;
@@ -6748,7 +6748,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Returns every widget, with its newest and its published revision, its instances, their inputs and the screens they are on. Use it to find a widgetID or an instanceID. To read the files of a widget, use screens_read_widget.
+    // Returns every widget, with its newest and its published revision, its instances and their inputs. placements gives the screen and the region of each place an instance has. layout is null for a place on the screen itself, and the name of the saved layout for a place in one. Use it to find a widgetID or an instanceID. To read the files of a widget, use screens_read_widget.
     // effects: screens.list-widgets
     readonly 'screens.list-widgets': {
       readonly input: {
@@ -6772,13 +6772,18 @@ declare module '@heynixie/contract' {
           readonly name: string;
           readonly inputs: Readonly<Record<string, unknown>>;
           readonly isRetired: boolean;
-          readonly screenIDs: readonly string[];
+          readonly placements: readonly {
+            // field: id of screens.screen
+            readonly screenID: string;
+            readonly region: string;
+            readonly layout: string | null;
+          }[];
         }[];
       }[];
       readonly refusal: never;
     };
 
-    // Puts one instance of a widget into a region of a screen, or empties the region. Use it once screens_set_layout has made the region and screens_add_instance the instance. To cover the whole screen for a while, use screens_show. The page shows the published revision, and a later publish changes it there too. It refuses a screen that is offline or off.
+    // Puts one instance of a widget into a region of a screen, or empties the region. Use it once screens_set_layout has made the region and screens_add_instance the instance. To cover the whole screen for a while, use screens_show. The page shows the published revision, and a later publish changes it there too. It refuses a screen that is offline or off. It doesn't notify {{ owner.name }}, who may not be looking at the screen.
     // effects: screens.place
     readonly 'screens.place': {
       readonly input: {
@@ -6812,6 +6817,10 @@ declare module '@heynixie/contract' {
           }
         | {
             readonly kind: 'has-secret';
+            readonly site: string;
+          }
+        | {
+            readonly kind: 'private-site';
             readonly site: string;
           };
     };
@@ -6912,6 +6921,10 @@ declare module '@heynixie/contract' {
           }
         | {
             readonly kind: 'has-secret';
+            readonly site: string;
+          }
+        | {
+            readonly kind: 'private-site';
             readonly site: string;
           }
         | {
@@ -7088,7 +7101,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Puts a saved layout back on the screen it was saved on, and returns the regions that came back blank. A region is blank when its widget or its instance was retired or forgotten. Each page shows its inputs and its published revision of today. It refuses a screen that is offline or off.
+    // Puts a saved layout back on the screen it was saved on, and returns the regions that came back blank. A region is blank when its widget or its instance was retired or forgotten, or its minutes ran out. Each page shows its inputs and its published revision of today. It refuses a screen that is offline or off.
     // effects: screens.restore-layout
     readonly 'screens.restore-layout': {
       readonly input: {
@@ -7117,10 +7130,14 @@ declare module '@heynixie/contract' {
         | {
             readonly kind: 'has-secret';
             readonly site: string;
+          }
+        | {
+            readonly kind: 'private-site';
+            readonly site: string;
           };
     };
 
-    // Puts a widget or one instance out of the way. Use it for one that no screen should show again. It refuses one that a screen or a saved layout still holds, and says where. Everything of it stays, and screens_restore brings it back.
+    // Puts a widget or one instance out of the way. Use it for one that no screen should show again. Retire each instance of a widget before the widget. It refuses an instance that a screen or a saved layout still holds, and says where. Everything of it stays, and screens_restore brings it back.
     // effects: screens.retire
     readonly 'screens.retire': {
       readonly input: {
@@ -7162,7 +7179,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Sends one message to each open page of an instance, and returns how many were open. Use it for something that happens once, such as a flash. For something that should last, use screens_set_inputs. A page that is not open never hears it.
+    // Sends one message to each open page of an instance, and returns how many were open. Use it for something that happens once, such as a flash. For something that should last, use screens_set_inputs. A page that is not open never hears it, and the count doesn't confirm that a page did anything with it.
     // effects: screens.send-to-page
     readonly 'screens.send-to-page': {
       readonly input: {
@@ -7178,7 +7195,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Sets what a screen shows when no layout and no show is on it. Use it for something that should stay up, such as a picture. To show something for a while, use screens_show. It works on a screen that is offline or off too.
+    // Sets what a screen shows while no show covers it and no region of its layout has a widget or a background. Use it for something that should stay up, such as a picture. To show something for a while, use screens_show. It works on a screen that is offline or off too.
     // effects: screens.set-idle
     readonly 'screens.set-idle': {
       readonly input: {
@@ -7191,6 +7208,7 @@ declare module '@heynixie/contract' {
           | {
               // field: file
               readonly fileID: string;
+              readonly fit?: 'whole' | 'fill';
             }
         )[];
       };
@@ -7205,7 +7223,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Changes the inputs or the name of one instance, on every screen that shows it, at once. It returns how many open pages have it, and how many of them listen for a change of inputs. A page that listens to none is loaded again. To change what the page itself does, use screens_edit_widget. To send it something that is not kept, use screens_send_to_page.
+    // Changes the inputs or the name of one instance, on every screen that shows it, at once. It returns how many open pages have it as mounted, and how many of them handle a change of inputs as listening. A page that doesn't handle one goes on showing the old inputs until it loads again. To change what the page itself does, use screens_edit_widget. To send it something that is not kept, use screens_send_to_page. Neither count confirms that a page took the change in.
     // effects: screens.set-inputs
     readonly 'screens.set-inputs': {
       readonly input: {
@@ -7239,7 +7257,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Splits a screen into regions, and returns the names of those that it emptied. A region whose name stays keeps what it shows. Put something into a region with screens_place, and keep a whole layout with screens_save_layout. It refuses a screen that is offline or off.
+    // Splits a screen into regions, and returns the names of those that it emptied. A region whose name stays keeps what it shows. Put something into a region with screens_place, and keep a whole layout with screens_save_layout. The screen shows its idle scene until a region has a widget or a background. It refuses a screen that is offline or off. It doesn't notify {{ owner.name }}, who may not be looking at the screen.
     // effects: screens.set-layout
     readonly 'screens.set-layout': {
       readonly input: {
@@ -7276,7 +7294,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Covers a whole screen with one text or one picture, and brings back what was there when its minutes are over. Use it for something to see now. To fill one part of a screen, use screens_place, and for what an empty screen shows, use screens_set_idle. An offline screen shows it once it is back, and its minutes start then.
+    // Covers a whole screen with one text or one picture, and brings back what was there when its minutes are over. Use it for something to see now. To fill one part of a screen, use screens_place, and for what an empty screen shows, use screens_set_idle. An offline screen shows it once it is back, and its minutes start then. It refuses a screen that is off, which only somebody at the screen can switch on. It doesn't notify {{ owner.name }}, who may not be looking at the screen.
     // effects: screens.show
     readonly 'screens.show': {
       readonly input: {

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { pageStyles } from '../../system/shell/page-styles.ts';
+import { formatPlacements } from './format-placements.ts';
 import type { ListedScreen, ListedWidget } from './types.ts';
 import { WidgetFiles } from './widget-files.tsx';
 import { WidgetForget } from './widget-forget.tsx';
@@ -54,7 +55,9 @@ export function WidgetRow(props: WidgetRowProps): ReactNode {
               <li key={instance.instanceID}>
                 <strong>{instance.name}</strong>{' '}
                 <span className={pageStyles.muted}>
-                  {instance.isRetired ? 'Retired' : formatPlaces(instance.screenIDs, props.screens)}
+                  {instance.isRetired
+                    ? 'Retired'
+                    : formatPlacements(instance.placements, props.screens)}
                 </span>
                 <pre aria-label={`Inputs of ${instance.name}`} className={inputsStyle}>
                   {JSON.stringify(instance.inputs, null, 2)}
@@ -94,12 +97,4 @@ function formatState(widget: ListedWidget): string {
   return widget.publishedRevision === widget.revision
     ? `Published, revision ${String(widget.revision)}`
     : `Published revision ${String(widget.publishedRevision)}, with a newer draft ${String(widget.revision)}`;
-}
-
-function formatPlaces(screenIDs: readonly string[], screens: readonly ListedScreen[]): string {
-  const names = screenIDs.map(
-    (screenID) => screens.find((screen) => screen.screenID === screenID)?.name ?? screenID,
-  );
-
-  return names.length === 0 ? 'On no screen' : `On ${new Intl.ListFormat('en').format(names)}`;
 }

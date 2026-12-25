@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { listPageProblems } from './list-page-problems.ts';
+import { collectPageNeeds } from './collect-page-needs.ts';
 
 test.each([
   ['a file beside the page', '<img src="./icon.png">', ['icon.png']],
@@ -14,13 +14,12 @@ test.each([
   ['a module', '<script type="module">import "./draw.js";</script>', ['draw.js']],
 ])('it finds no problem in a page that loads %s', (_what, html, paths) => {
   expect(
-    listPageProblems({
+    collectPageNeeds({
       entry: 'index.html',
       html,
       files: paths.map((path) => ({ path, text: null })),
-      packages: new Map(),
     }),
-  ).toStrictEqual([]);
+  ).toStrictEqual({ problems: [], packageFiles: [] });
 });
 
 test.each([
@@ -32,18 +31,17 @@ test.each([
   ['that is not there', './absent.js'],
 ])('it names a script %s', (_what, path) => {
   expect(
-    listPageProblems({
+    collectPageNeeds({
       entry: 'index.html',
       html: `<script src="${path}"></script>`,
       files: [],
-      packages: new Map(),
     }),
-  ).toStrictEqual([`index.html: the widget has no file ${path}`]);
+  ).toStrictEqual({ problems: [`index.html: the widget has no file ${path}`], packageFiles: [] });
 });
 
 test('it reads each file relative to its own folder, through the imports of a script', () => {
   expect(
-    listPageProblems({
+    collectPageNeeds({
       entry: 'pages/index.html',
       html: '<script type="module" src="../panel.mjs"></script>',
       files: [
@@ -51,89 +49,87 @@ test('it reads each file relative to its own folder, through the imports of a sc
         { path: 'pages/tide.css', text: 'body { background: url("../icon.png") }' },
         { path: 'icon.png', text: null },
       ],
-      packages: new Map(),
     }),
-  ).toStrictEqual(['panel.mjs: the widget has no file ./missing.js']);
+  ).toStrictEqual({
+    problems: ['panel.mjs: the widget has no file ./missing.js'],
+    packageFiles: [],
+  });
 });
 
-test('it takes a file of a declared package, and names one that the package lacks', () => {
-  const brushes = new Set(['brush.js']);
-
+test('it gives each file that the page loads from a package, once', () => {
   expect(
-    listPageProblems({
-      entry: 'index.html',
-      html: '<script src="packages/ink@1.2.3/brush.js"></script><script src="packages/ink@1.2.3/none.js"></script>',
+    collectPageNeeds({
+      entry: 'pages/index.html',
+      html: '<script src="../packages/ink@1.2.3/brush.js"></script><script src="../packages/ink@1.2.3/brush.js"></script>',
       files: [],
-      packages: new Map([['ink@1.2.3', brushes]]),
     }),
-  ).toStrictEqual(['index.html: the widget has no file packages/ink@1.2.3/none.js']);
-});
-
-test('it names a file of a package that the widget does not declare', () => {
-  expect(
-    listPageProblems({
-      entry: 'index.html',
-      html: '<script src="packages/ink@1.2.3/brush.js"></script>',
-      files: [],
-      packages: new Map(),
-    }),
-  ).toStrictEqual(['index.html: the widget has no file packages/ink@1.2.3/brush.js']);
+  ).toStrictEqual({
+    problems: [],
+    packageFiles: [
+      {
+        from: 'pages/index.html',
+        path: '../packages/ink@1.2.3/brush.js',
+        opened: 'packages/ink@1.2.3/brush.js',
+      },
+    ],
+  });
 });
 
 test('it names an import by a bare name', () => {
   expect(
-    listPageProblems({
+    collectPageNeeds({
       entry: 'index.html',
       html: '<script type="module">import ink from "ink";</script>',
       files: [],
-      packages: new Map(),
     }),
-  ).toStrictEqual(['index.html: the widget has no file ink']);
+  ).toStrictEqual({ problems: ['index.html: the widget has no file ink'], packageFiles: [] });
 });
 
 test.each(['link', 'IFRAME', 'frame', 'object', 'embed', 'base'])(
   'it names the tag %s, which a page may not have',
   (tag) => {
     expect(
-      listPageProblems({
+      collectPageNeeds({
         entry: 'index.html',
         html: `<${tag} href="x"><p>Tides</p>`,
         files: [],
-        packages: new Map(),
       }),
-    ).toStrictEqual([`index.html: a page can't have the tag ${tag.toLowerCase()}`]);
+    ).toStrictEqual({
+      problems: [`index.html: a page can't have the tag ${tag.toLowerCase()}`],
+      packageFiles: [],
+    });
   },
 );
 
 test('it names a script that does not parse', () => {
   expect(
-    listPageProblems({
+    collectPageNeeds({
       entry: 'index.html',
       html: '<script>const = ;</script>',
       files: [],
-      packages: new Map(),
     }),
-  ).toStrictEqual(['index.html: a script does not parse']);
+  ).toStrictEqual({ problems: ['index.html: a script does not parse'], packageFiles: [] });
 });
 
 test('it leaves data that is no script alone', () => {
   expect(
-    listPageProblems({
+    collectPageNeeds({
       entry: 'index.html',
       html: '<script type="application/json">{"import": "nothing"}</script>',
       files: [],
-      packages: new Map(),
     }),
-  ).toStrictEqual([]);
+  ).toStrictEqual({ problems: [], packageFiles: [] });
 });
 
 test('it names a page longer than 200,000 characters', () => {
   expect(
-    listPageProblems({
+    collectPageNeeds({
       entry: 'index.html',
       html: 'a'.repeat(200_001),
       files: [],
-      packages: new Map(),
     }),
-  ).toStrictEqual(['index.html: the page is longer than 200,000 characters']);
+  ).toStrictEqual({
+    problems: ['index.html: the page is longer than 200,000 characters'],
+    packageFiles: [],
+  });
 });

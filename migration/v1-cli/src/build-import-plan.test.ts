@@ -2296,7 +2296,7 @@ test("it brings in v1's widget under its own ID with both revisions and its inst
           name: 'Jetty',
           inputs: { level: 2 },
           isRetired: false,
-          screenIDs: [],
+          placements: [],
         },
       ],
     },
