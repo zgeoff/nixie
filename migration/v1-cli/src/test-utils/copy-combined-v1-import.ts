@@ -22,6 +22,8 @@ import {
   buildV1RuleSQL,
   buildV1SnapshotSQL,
 } from '@heynixie/v1-rules/test-utils';
+import { createV1ScreensContents, writeV1Package } from '@heynixie/v1-screens/test-utils';
+import type { V1ScreensFixture } from '@heynixie/v1-screens/test-utils';
 import { buildV1BudgetSQL } from '@heynixie/v1-spending/test-utils';
 import type { V1BudgetRow } from '@heynixie/v1-spending/test-utils';
 import {
@@ -61,6 +63,7 @@ interface CombinedV1Fixture {
     readonly text: string;
     readonly sentTo: string | null;
   }[];
+  readonly screens: Pick<V1ScreensFixture, 'widget' | 'instance' | 'device' | 'added'>;
 }
 
 // What a test's own v1 held in place of the combined source's rules.
@@ -222,6 +225,14 @@ async function writeCombinedImport(
       : [`insert into code_file_sends values (11, '${file.fileID}', '${file.sentTo}')`],
   );
 
+  const deploymentKeyText = Buffer.from(new Uint8Array(32).fill(7)).toString('base64');
+
+  const screens = await createV1ScreensContents({
+    ...fixture.screens,
+    deploymentKeyText,
+    fromSequence: 200,
+  });
+
   const authenticator = await createTestAuthenticator();
 
   const passkeys = buildV1PasskeyContents([
@@ -236,9 +247,10 @@ async function writeCombinedImport(
   ]);
 
   const files = await createV1Source(folder, {
-    deploymentKeyText: Buffer.from(new Uint8Array(32).fill(7)).toString('base64'),
+    deploymentKeyText,
     withErasure: false,
-    extraRecords: reminders.records,
+    extraRecords: [...reminders.records, ...screens.records],
+    extraKeys: screens.keys,
     extraSealedRecords: [
       {
         record: meterFiles.record,
@@ -262,8 +274,11 @@ async function writeCombinedImport(
       ...buildV1BudgetSQL(fixture.budgets),
       ...buildV1MemorySQL({ items: [], versions: [], labels: [], keys: [] }),
       ...sends,
+      ...screens.sql,
     ],
   });
+
+  writeV1Package(files.sourceDir, fixture.screens.added);
 
   const v1ConfigFile = join(folder, 'config.yaml');
   const limits = `{ turns: ${fixture.limits.turns}, dollars: ${fixture.limits.dollars} }`;
@@ -290,7 +305,12 @@ async function writeCombinedImport(
 
   const outcome = await runImport(
     { ...files, targetPath: dataPath, targetKeyFile: rootKeyPath },
-    plan.buildImporters({ ownerZone: fixture.ownerZone, definitionsDir, v1ConfigFile }),
+    plan.buildImporters({
+      sourceDir: files.sourceDir,
+      ownerZone: fixture.ownerZone,
+      definitionsDir,
+      v1ConfigFile,
+    }),
     plan.target,
   );
 
@@ -372,6 +392,31 @@ function buildCombinedV1Fixture(startsAtMs: number): CombinedV1Fixture {
         sentTo: null,
       },
     ],
+    screens: {
+      widget: {
+        widgetID: 'tidewidget',
+        revisions: [
+          {
+            revision: 'tiderev001',
+            manifest: { name: 'Tide board' },
+            files: { 'index.html': '<p>Low tide</p>' },
+          },
+          {
+            revision: 'tiderev002',
+            manifest: {
+              name: 'Tide board',
+              description: 'The next high tide.',
+              packages: ['leaflet@1.9.4'],
+            },
+            files: { 'index.html': '<p>High tide</p>' },
+          },
+        ],
+        published: 'tiderev002',
+      },
+      instance: { instanceID: 'tidejetty1', name: 'Jetty', inputs: { level: 2 } },
+      device: { deviceID: 'halldevice', name: 'Hallway tablet', savedAs: 'Evening' },
+      added: { spec: 'leaflet@1.9.4', files: { 'dist/map.js': 'L={}', 'dist/map.css': 'p{}' } },
+    },
   };
 }
 

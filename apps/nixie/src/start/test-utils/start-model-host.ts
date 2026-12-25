@@ -85,6 +85,7 @@ export async function startModelHost(plan: ModelHostPlan) {
       impdTokenPath: join(folder, 'impd.token'),
       image: TEST_IMAGE,
       codeImage: null,
+      renderImage: null,
     },
     {
       // only impd holds an image under nixie's name for it
