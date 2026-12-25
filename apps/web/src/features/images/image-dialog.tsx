@@ -2,10 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
 import { css } from '../../styled-system/css';
-import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { buildImageQuery } from './build-image-query.ts';
 import { EditSource } from './edit-source.tsx';
 import { ImageDetails } from './image-details.tsx';
 import type { ImagesSearch } from './types.ts';
@@ -40,8 +40,8 @@ const content = css({ display: 'flex', flexDirection: 'column', gap: '3', minWid
 export function ImageDialog(props: ImageDialogProps): ReactNode {
   const nixie = useNixieClient();
   const ref = useRef<HTMLDialogElement>(null);
-  const read = useQuery(buildOperationQuery(nixie, 'images.read', { imageID: props.imageID }));
-  const image = read.data;
+  const read = useQuery(buildImageQuery(nixie, props.imageID));
+  const found = read.data;
 
   useEffect(() => {
     const element = ref.current;
@@ -82,16 +82,16 @@ export function ImageDialog(props: ImageDialogProps): ReactNode {
             </button>
           </p>
         ) : null}
-        {image?.isForgotten === true ? (
+        {found?.kind === 'forgotten' ? (
           <>
             <h2 className={pageStyles.subheading}>Forgotten</h2>
-            <EditSource imageID={image.fromImageID} search={props.search} />
+            <EditSource imageID={found.fromImageID} search={props.search} />
           </>
         ) : null}
-        {image?.isForgotten === false ? (
+        {found?.kind === 'kept' ? (
           <ImageDetails
-            image={image}
-            key={image.imageID}
+            image={found.image}
+            key={found.image.imageID}
             onForgotten={props.onForgotten}
             search={props.search}
           />

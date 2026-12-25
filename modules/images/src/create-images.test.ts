@@ -36,7 +36,7 @@ test('it keeps a picture of another feature, which can be named and drawn from l
 
   expect([read, after]).toMatchObject([
     { kind: 'done', value: { name: 'the wall', origin: 'file', size: '80x60' } },
-    { kind: 'done', value: { isForgotten: true } },
+    { kind: 'refused', refusal: { kind: 'forgotten' } },
   ]);
 });
 

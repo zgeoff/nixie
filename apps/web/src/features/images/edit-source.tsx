@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { buildImageQuery } from './build-image-query.ts';
 import { nameImage } from './name-image.ts';
 import type { ImagesSearch } from './types.ts';
 
@@ -28,9 +28,9 @@ interface EditSourceLinkProps {
 
 function EditSourceLink(props: EditSourceLinkProps): ReactNode {
   const nixie = useNixieClient();
-  const read = useQuery(buildOperationQuery(nixie, 'images.read', { imageID: props.imageID }));
+  const read = useQuery(buildImageQuery(nixie, props.imageID));
   const source = read.data;
-  const known = source?.isForgotten === true ? 'Forgotten' : 'another image';
+  const known = source?.kind === 'forgotten' ? 'Forgotten' : 'another image';
 
   return (
     <p>
@@ -40,7 +40,7 @@ function EditSourceLink(props: EditSourceLinkProps): ReactNode {
         search={{ ...props.search, image: props.imageID }}
         to="/images"
       >
-        {source?.isForgotten === false ? nameImage(source) : known}
+        {source?.kind === 'kept' ? nameImage(source.image) : known}
       </Link>
     </p>
   );

@@ -79,9 +79,16 @@ function setupTest() {
       imageID,
       name,
       picture: { fileID: `file-${imageID}` },
-      isForgotten: false,
       ...more,
     }),
+    updateForgotten: (imageID: string, fromImageID: string | null) => {
+      stub.updateResult('images.read', {
+        kind: 'refused',
+        actionID: 'action-1',
+        refusal: { kind: 'forgotten', imageID, fromImageID },
+        sentence: 'The picture was forgotten.',
+      });
+    },
     readInputs: (name: OperationName): readonly unknown[] =>
       stub.calls.filter((call) => call.operation === name).map((call) => call.input),
     show: (address: string) => {
@@ -265,7 +272,7 @@ test.each([
 test('it says Forgotten of a forgotten image, keeps its link back, and offers no forget', async () => {
   const ctx = setupTest();
 
-  ctx.updateValue('images.read', { isForgotten: true, imageID: 'storm', fromImageID: 'pond' });
+  ctx.updateForgotten('storm', 'pond');
 
   const rendered = ctx.show('/images?image=storm');
 
@@ -300,10 +307,12 @@ test('it forgets an image on a second press, and then shows it as forgotten', as
   const before = ctx.readInputs('images.forget').length;
 
   ctx.updateValue('images.list', { images: [], next: null });
-  ctx.updateValue('images.read', { isForgotten: true, imageID: 'pond', fromImageID: null });
+  ctx.updateForgotten('pond', null);
 
   await user.click(confirm);
   await rendered.findByRole('heading', { name: 'Forgotten' });
+
+  expect(rendered.queryByRole('heading', { name: 'Pond' })).toBeNull();
 
   await waitFor(() => {
     expect(rendered.queryByRole('listitem', { name: 'Pond' })).toBeNull();

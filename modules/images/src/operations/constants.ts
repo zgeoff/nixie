@@ -16,6 +16,12 @@ export const noImage = z.object({ kind: z.literal('no-image'), imageID });
 export const forgottenImage = z.object({ kind: z.literal('forgotten'), imageID });
 export const imageRefusal = z.discriminatedUnion('kind', [noImage, forgottenImage]);
 
+// A read of a forgotten picture names what it was edited from, so the page can link on to it.
+export const readRefusal = z.discriminatedUnion('kind', [
+  noImage,
+  forgottenImage.extend({ fromImageID: imageID.nullable() }),
+]);
+
 export type ImageRefusal = z.infer<typeof imageRefusal>;
 
 export const keptImage = z.object({ imageID });

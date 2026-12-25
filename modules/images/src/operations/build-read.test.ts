@@ -18,7 +18,6 @@ test('it shows a picture again with the prompt it was drawn from, whole or one p
     {
       kind: 'done',
       value: {
-        isForgotten: false,
         imageID: drawn.imageID,
         prompt: 'a small cove',
         size: '100x50',
@@ -29,7 +28,7 @@ test('it shows a picture again with the prompt it was drawn from, whole or one p
   ]);
 });
 
-test('it shows the source of a forgotten picture and nothing else, so the chain goes on', async () => {
+test('it refuses a forgotten picture, and names its source, so the chain goes on', async () => {
   const ctx = await setupTest();
   const first = await ctx.draw({ prompt: 'a cove' });
   const second = await ctx.draw({ prompt: 'warmer', fromImageID: first.imageID });
@@ -38,10 +37,10 @@ test('it shows the source of a forgotten picture and nothing else, so the chain 
 
   const read = await ctx.assistant('images.read', { imageID: second.imageID });
 
-  expect(ctx.readValue(read)).toStrictEqual({
-    isForgotten: true,
-    imageID: second.imageID,
-    fromImageID: first.imageID,
+  expect(read).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'forgotten', imageID: second.imageID, fromImageID: first.imageID },
+    sentence: 'The picture was forgotten.',
   });
 });
 

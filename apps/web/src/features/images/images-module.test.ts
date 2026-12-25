@@ -27,7 +27,6 @@ test.each([
       name,
       prompt: 'a heron',
       isPinned: false,
-      isForgotten: false,
       madeAtMs: 0,
       picture: { fileID: 'file-pond' },
     },
@@ -41,13 +40,40 @@ test.each([
 });
 
 test('it gives a forgotten image no name', async () => {
-  const stub = buildStubNixie({
-    'images.read': { isForgotten: true, imageID: 'pond', fromImageID: null },
-  });
+  const stub = buildStubNixie(
+    {},
+    {
+      'images.read': {
+        kind: 'refused',
+        actionID: 'action-1',
+        refusal: { kind: 'forgotten', imageID: 'pond', fromImageID: null },
+        sentence: 'The picture was forgotten.',
+      },
+    },
+  );
 
   const read: ReadAct = (operation, input) => runRead(stub.nixie, operation, input);
 
   const named = await imagesModule.subjects?.name({ type: 'images.image', id: 'pond' }, read);
 
   expect(named).toBeNull();
+});
+
+test('it fails to name an image that nixie has none of', async () => {
+  const stub = buildStubNixie(
+    {},
+    {
+      'images.read': {
+        kind: 'refused',
+        actionID: 'action-1',
+        refusal: { kind: 'no-image', imageID: 'pond' },
+        sentence: 'No picture in the library has that ID.',
+      },
+    },
+  );
+
+  const read: ReadAct = (operation, input) => runRead(stub.nixie, operation, input);
+  const naming = imagesModule.subjects?.name({ type: 'images.image', id: 'pond' }, read);
+
+  await expect(naming).rejects.toThrow();
 });

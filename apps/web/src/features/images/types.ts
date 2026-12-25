@@ -11,6 +11,6 @@ export interface ImagesSearch {
 
 export type ListedImage = OutputOf<'images.list'>['images'][number];
 
-export type ShownImage = Extract<OutputOf<'images.read'>, { readonly isForgotten: false }>;
+export type ShownImage = OutputOf<'images.read'>;
 
 export type ImagesSettings = OutputOf<'images.read-settings'>;

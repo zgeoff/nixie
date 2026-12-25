@@ -814,44 +814,43 @@ declare module '@heynixie/contract' {
           readonly height: number;
         };
       };
-      readonly output:
+      readonly output: {
+        // field: id of images.image
+        readonly imageID: string;
+        readonly fromImageID: string | null;
+        readonly origin: 'drawn' | 'file' | 'photo';
+        readonly size: string;
+        readonly name: string | null;
+        readonly prompt: string | null;
+        readonly isPinned: boolean;
+
+        // field: time
+        readonly madeAtMs: number;
+        readonly picture: {
+          // field: file
+          readonly fileID: string;
+          readonly region?: {
+            readonly left: number;
+            readonly top: number;
+            readonly width: number;
+            readonly height: number;
+          };
+        };
+      };
+      readonly refusal:
         | {
+            readonly kind: 'no-image';
+
             // field: id of images.image
             readonly imageID: string;
-            readonly fromImageID: string | null;
-            readonly origin: 'drawn' | 'file' | 'photo';
-            readonly size: string;
-            readonly name: string | null;
-            readonly prompt: string | null;
-            readonly isPinned: boolean;
-            readonly isForgotten: false;
-
-            // field: time
-            readonly madeAtMs: number;
-            readonly picture: {
-              // field: file
-              readonly fileID: string;
-              readonly region?: {
-                readonly left: number;
-                readonly top: number;
-                readonly width: number;
-                readonly height: number;
-              };
-            };
           }
         | {
-            readonly isForgotten: true;
+            readonly kind: 'forgotten';
 
             // field: id of images.image
             readonly imageID: string;
             readonly fromImageID: string | null;
           };
-      readonly refusal: {
-        readonly kind: 'no-image';
-
-        // field: id of images.image
-        readonly imageID: string;
-      };
     };
 
     // Reads the profiles that draw pictures, their prices, and which provider has a key.
