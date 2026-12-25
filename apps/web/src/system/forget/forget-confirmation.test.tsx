@@ -7,7 +7,7 @@ import { render } from '../test-utils/render.tsx';
 import type { OperationName } from '../types.ts';
 import { ForgetConfirmation } from './forget-confirmation.tsx';
 
-function setupTest(modules: readonly WebModule[]) {
+function setupTest(modules: readonly WebModule<string>[]) {
   const subject = { type: 'garden.bed', id: 'bed-1' };
 
   const stub = buildStubNixie({

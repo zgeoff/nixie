@@ -1460,7 +1460,7 @@ test('it refuses to start when no row names a kind of thread that a feature runs
 test('it refuses to start beside a feature that takes the short ID prefix of a message', async () => {
   const kit = defineFeature<object>()({
     name: 'mail',
-    subjects: { letter: { shortIDPrefix: 'msg' } },
+    subjects: { letter: { shortIDPrefix: 'msg', forget: 'plain' } },
     migrations: [],
   });
 

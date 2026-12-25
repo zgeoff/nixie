@@ -10,8 +10,10 @@
 
 - [chat](feature-chat.md): Send a message, and read the reply
 - [memory](feature-memory.md): Read what memory cites, and browse memory
-- [notebook](feature-notebook.md): Browse, retire and forget notes
-- [reminders](feature-reminders.md): Set a reminder, and see it come due
+- [instructions](feature-instructions.md): Write the persona, and change a prompt part by part
+- [skills](feature-skills.md): Read, change, switch off and undo a skill
+- [notebook](feature-notebook.md): Read notes, open a private one, and forget one
+- [reminders](feature-reminders.md): Set, change and forget a reminder, and see it come
 
 ## Approvals
 
@@ -28,6 +30,7 @@
 - [notifications](feature-notifications.md): Tell a browser that something waits, and stay silent
   while you look
 - [pause](feature-pause.md): Pause nixie from any page, and resume it
+- [backups](feature-backups.md): Hear when a backup fails or is late, and go back to an earlier hour
 - [failures](feature-failures.md): See what keeps failing, and that it recovered
 - [code](feature-code.md): Run a program in a sandbox, and see its card
-- [files](feature-files.md): Open a file that a code run made, and forget it
+- [files](feature-files.md): Find, open, save and forget the files nixie keeps

@@ -124,7 +124,7 @@ export function buildFeatureLoops(
 function canRunHeld(worker: Worker<AnyScope>, parts: FeatureLoopParts): boolean {
   return match(worker.runsWhileHeld)
     .with(true, () => true)
-    .with('paused', () => parts.opened.context.restored.copyID === null)
+    .with('only-a-pause', () => parts.opened.context.restored.copyID === null)
     .with(undefined, () => false)
     .exhaustive();
 }

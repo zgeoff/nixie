@@ -8,13 +8,27 @@ test('it reads every setting, typed, and leaves other variables out', () => {
     NIXIE_OWNER_ZONE: 'Australia/Sydney',
     NIXIE_OWNER_NAME: 'Robin Ashgrove',
     NIXIE_WAKE_AFTER: '15m',
+    NIXIE_NOTEBOOK_MAX_NOTES: '400',
+    NIXIE_NOTEBOOK_NOTE_CHARS: '20000',
     NIXIE_LOG_LEVEL: 'warn',
     NIXIE_PORT: '8080',
     NIXIE_LISTEN: '192.0.2.7',
     NIXIE_WEB_DIR: '/web',
     NIXIE_ENCODER_DIR: '/encoder',
     NIXIE_FILES_DIR: '/files',
+    NIXIE_REQUEST_COPIES: 'always',
+    NIXIE_REQUEST_COPIES_DAYS: '30',
+    NIXIE_REQUEST_COPIES_BYTES: '1000000',
     NIXIE_REQUEST_COPIES_DIR: '/copies',
+    NIXIE_KEY_WARN_DAYS: '1.5',
+    NIXIE_COMPACTION_THRESHOLD: '0.9',
+    NIXIE_COMPACTION_HEADS_UP: '0.5',
+    NIXIE_COMPACTION_SUMMARY_TOKENS: '1500',
+    NIXIE_COMPACTION_RECENT_TOKENS: '0',
+    NIXIE_MODEL_CALLS_PER_TURN: '40',
+    NIXIE_UNANSWERED_REQUESTS: '5',
+    NIXIE_HOME_MODELS:
+      '[{"id":"attic","name":"Attic server","api":"anthropic-messages","base_url":"http://attic.example:11434/v1","model":"moss-7b","context_window":128000}]',
     NIXIE_MODEL_API: 'anthropic-messages',
     NIXIE_MODEL: 'garden-model-1',
     NIXIE_MODEL_BASE_URL: 'https://models.example.test',
@@ -29,6 +43,7 @@ test('it reads every setting, typed, and leaves other variables out', () => {
     NIXIE_HOST_ADDRESSES: '203.0.113.7/24',
     NIXIE_EGRESS_DENY: '198.51.100.0/24, 192.0.2.9',
     NIXIE_LOCAL_ORIGINS: 'http://localhost:11434',
+    NIXIE_REMINDERS_MIN_GAP_MINUTES: '5',
     PATH: '/usr/bin',
   });
 
@@ -40,13 +55,36 @@ test('it reads every setting, typed, and leaves other variables out', () => {
       NIXIE_OWNER_ZONE: 'Australia/Sydney',
       NIXIE_OWNER_NAME: 'Robin Ashgrove',
       NIXIE_WAKE_AFTER: 900_000,
+      NIXIE_NOTEBOOK_MAX_NOTES: 400,
+      NIXIE_NOTEBOOK_NOTE_CHARS: 20_000,
       NIXIE_LOG_LEVEL: 'warn',
       NIXIE_PORT: 8080,
       NIXIE_LISTEN: '192.0.2.7',
       NIXIE_WEB_DIR: '/web',
       NIXIE_ENCODER_DIR: '/encoder',
       NIXIE_FILES_DIR: '/files',
+      NIXIE_REQUEST_COPIES: 'always',
+      NIXIE_REQUEST_COPIES_DAYS: 30,
+      NIXIE_REQUEST_COPIES_BYTES: 1_000_000,
       NIXIE_REQUEST_COPIES_DIR: '/copies',
+      NIXIE_KEY_WARN_DAYS: 1.5,
+      NIXIE_COMPACTION_THRESHOLD: 0.9,
+      NIXIE_COMPACTION_HEADS_UP: 0.5,
+      NIXIE_COMPACTION_SUMMARY_TOKENS: 1500,
+      NIXIE_COMPACTION_RECENT_TOKENS: 0,
+      NIXIE_MODEL_CALLS_PER_TURN: 40,
+      NIXIE_UNANSWERED_REQUESTS: 5,
+      NIXIE_HOME_MODELS: [
+        {
+          id: 'attic',
+          name: 'Attic server',
+          api: 'anthropic-messages',
+          base_url: 'http://attic.example:11434/v1',
+          model: 'moss-7b',
+          context_window: 128_000,
+          sees_pictures: false,
+        },
+      ],
       NIXIE_MODEL_API: 'anthropic-messages',
       NIXIE_MODEL: 'garden-model-1',
       NIXIE_MODEL_BASE_URL: 'https://models.example.test',
@@ -61,7 +99,55 @@ test('it reads every setting, typed, and leaves other variables out', () => {
       NIXIE_HOST_ADDRESSES: ['203.0.113.7/24'],
       NIXIE_EGRESS_DENY: ['198.51.100.0/24', '192.0.2.9'],
       NIXIE_LOCAL_ORIGINS: ['http://localhost:11434'],
+      NIXIE_REMINDERS_MIN_GAP_MINUTES: 5,
     },
+  });
+});
+
+test.each([
+  ['NIXIE_PROPOSED_RULES_APPROVALS', '5', 5],
+  ['NIXIE_PROPOSED_RULES_WINDOW_DAYS', '20', 20],
+  ['NIXIE_PROPOSED_RULES_QUIET_DAYS', '40', 40],
+  ['NIXIE_MANDATES_MAX_HOURS', '48', 48],
+  ['NIXIE_APPROVALS_DEFER_DEFAULT_MINUTES', '90', 90],
+  ['NIXIE_APPROVALS_DEFER_EVENING_AT', '19:30', '19:30'],
+  ['NIXIE_APPROVALS_DEFER_MORNING_AT', '07:15', '07:15'],
+  ['NIXIE_APPROVALS_LAPSE_DAYS_ACTION', '4', 4],
+  ['NIXIE_APPROVALS_LAPSE_DAYS_SKILL', '10', 10],
+  ['NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE', '11', 11],
+  ['NIXIE_APPROVALS_LAPSE_DAYS_PROMPT', '12', 12],
+])('it reads the rules and approvals setting %s', (name, written, value) => {
+  expect(readNixieSettings({ [name]: written })).toStrictEqual({
+    kind: 'read',
+    settings: { [name]: value, NIXIE_OWNER_ZONE: 'UTC' },
+  });
+});
+
+test.each([
+  ['NIXIE_PROPOSED_RULES_APPROVALS', '0', 'must be a whole number from 1 to 1000'],
+  ['NIXIE_PROPOSED_RULES_WINDOW_DAYS', '0', 'must be a whole number of days from 1 to 36500'],
+  ['NIXIE_PROPOSED_RULES_QUIET_DAYS', 'month', 'must be a whole number of days from 1 to 36500'],
+  ['NIXIE_MANDATES_MAX_HOURS', '8761', 'must be a whole number of hours from 1 to 8760'],
+  [
+    'NIXIE_APPROVALS_DEFER_DEFAULT_MINUTES',
+    '43201',
+    'must be a whole number of minutes from 1 to 43200',
+  ],
+  ['NIXIE_APPROVALS_DEFER_EVENING_AT', '24:00', 'must be a time on a 24-hour clock, such as 18:00'],
+  ['NIXIE_APPROVALS_DEFER_MORNING_AT', '8:00', 'must be a time on a 24-hour clock, such as 18:00'],
+  ['NIXIE_APPROVALS_LAPSE_DAYS_ACTION', '1.5', 'must be a whole number of days from 1 to 36500'],
+  ['NIXIE_APPROVALS_LAPSE_DAYS_SKILL', '-1', 'must be a whole number of days from 1 to 36500'],
+  [
+    'NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE',
+    '36501',
+    'must be a whole number of days from 1 to 36500',
+  ],
+  ['NIXIE_APPROVALS_LAPSE_DAYS_PROMPT', 'never', 'must be a whole number of days from 1 to 36500'],
+])('it refuses the rules and approvals setting %s set to %p', (name, value, message) => {
+  expect(readNixieSettings({ [name]: value })).toStrictEqual({
+    kind: 'refused',
+    lines: [`refused bad-setting: ${name} ${message}`],
+    settings: { NIXIE_OWNER_ZONE: 'UTC' },
   });
 });
 
@@ -76,6 +162,10 @@ test.each([
   [
     'NIXIE_EGRES_DENY',
     'refused unknown-setting: nixie reads no setting named NIXIE_EGRES_DENY. Did you mean NIXIE_EGRESS_DENY?',
+  ],
+  [
+    'NIXIE_TEST_STAND_INS',
+    'refused unknown-setting: nixie reads no setting named NIXIE_TEST_STAND_INS',
   ],
   [
     'NIXIE_BACKUP_DATA_PASSWORD',
@@ -97,6 +187,17 @@ test.each([
   ['NIXIE_OWNER_ZONE', 'Garden/Shed', 'must be an IANA time zone, such as Australia/Sydney'],
   ['NIXIE_WAKE_AFTER', '15', 'must be a duration such as 500ms, 5s, 10m or 24h'],
   ['NIXIE_WAKE_AFTER', '0m', 'must be a duration such as 500ms, 5s, 10m or 24h'],
+  ['NIXIE_NOTEBOOK_MAX_NOTES', '0', 'must be how many notes the notebook holds, such as 250'],
+  ['NIXIE_NOTEBOOK_NOTE_CHARS', '50k', 'must be the most characters one note holds, such as 50000'],
+  ['NIXIE_REQUEST_COPIES', 'on', 'must be always or off'],
+  ['NIXIE_REQUEST_COPIES_DAYS', '5', 'must be 3, 7 or 30'],
+  ['NIXIE_REQUEST_COPIES_BYTES', '0', 'must be a whole number of bytes above 0'],
+  ['NIXIE_COMPACTION_THRESHOLD', '1.1', 'must be a share above 0 and up to 1, such as 0.8'],
+  ['NIXIE_COMPACTION_HEADS_UP', '0', 'must be a share above 0 and up to 1, such as 0.8'],
+  ['NIXIE_COMPACTION_SUMMARY_TOKENS', '99', 'must be a whole number of tokens from 100 up'],
+  ['NIXIE_MODEL_CALLS_PER_TURN', '0', 'must be a whole number above 0'],
+  ['NIXIE_KEY_WARN_DAYS', '3d', 'must be a number of days, or 0'],
+  ['NIXIE_KEY_WARN_DAYS', '9007199254740993', 'must be a number of days, or 0'],
   ['NIXIE_LOG_LEVEL', 'loud', 'must be debug, info, warn or error'],
   ['NIXIE_PORT', 'eighty', 'must be a port from 1 to 65535, or 0 for any free port'],
   ['NIXIE_PORT', '-1', 'must be a port from 1 to 65535, or 0 for any free port'],
@@ -132,6 +233,8 @@ test.each([
     'http://localhost:11434/v1',
     'must hold origins, such as http://localhost:11434, split on commas or spaces',
   ],
+  ['NIXIE_REMINDERS_MIN_GAP_MINUTES', '0', 'must be a whole number of minutes, 1 or more'],
+  ['NIXIE_REMINDERS_MIN_GAP_MINUTES', '1.5', 'must be a whole number of minutes, 1 or more'],
 ])('it refuses %s set to %p, and still reads the other settings', (name, value, message) => {
   expect(readNixieSettings({ NIXIE_DATA_PATH: '/data/nixie.db', [name]: value })).toStrictEqual({
     kind: 'refused',

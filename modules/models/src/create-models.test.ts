@@ -175,7 +175,6 @@ test('it runs the conversation, tasks and a named task model each on the model c
       careful: {
         choice: { provider: 'orchard', model: 'pear-1', effort: 'high' },
         about: 'For long research.',
-        asksFirst: true,
       },
     },
   });
@@ -204,7 +203,7 @@ test('it runs the conversation, tasks and a named task model each on the model c
       { url: 'https://orchard.test/v1', authorization: 'Bearer orchard-key-1111' },
       { url: 'https://meadow.test/v1', authorization: 'Bearer meadow-key-2222' },
     ],
-    taskModels: [{ name: 'careful', about: 'For long research.', asksFirst: true, isPriced: true }],
+    taskModels: [{ name: 'careful', about: 'For long research.', isPriced: true }],
   });
 });
 
@@ -242,6 +241,28 @@ test('it keeps a turn on the choice it began with, and puts tasks back on the co
   const next = await ctx.readModel({ role: 'task' });
 
   expect([kept?.provider, next?.provider]).toStrictEqual(['meadow', 'orchard']);
+});
+
+test('it makes a turn wait once the name of its task model is gone', async () => {
+  const ctx = await setupTest();
+
+  const choice = { provider: 'orchard', model: 'pear-1' };
+
+  await ctx.act('models.connect', { provider: 'orchard', key: 'key-1' });
+  await ctx.act('models.choose', { taskModels: { careful: { choice, about: 'For a plan.' } } });
+  await ctx.act('models.choose', { taskModels: { careful: null } });
+
+  const read = await ctx.readModel({
+    taskModel: 'careful',
+    inTurn: { ...choice, effort: 'medium' },
+  });
+
+  expect(read).toStrictEqual({
+    kind: 'waiting',
+    provider: null,
+    reason: 'model-gone',
+    text: 'There is no model for tasks named careful any more.',
+  });
 });
 
 test.each([
@@ -358,9 +379,9 @@ test('it turns tool loading off for a model pinned to one upstream', async () =>
             efforts: ['high'],
             prices: null,
             canLoadTools: true,
-            canPinUpstream: true,
           },
         ],
+        canPinUpstream: true,
       }),
     ],
   });
@@ -570,6 +591,8 @@ test('it reports nothing for a deployment that names no expiry', async () => {
     task: { choice: null, waiting: null },
     small: null,
     taskModels: {},
+    contextWindows: { conversation: null, task: null },
+    copies: null,
     issues: [],
   });
 });
@@ -720,11 +743,11 @@ test.each([
 
     expect({ kind: model?.kind, before, now: await ctx.check() }).toStrictEqual({
       kind: 'ready',
-      before: { isReady: true },
+      before: { isReady: true, note: 'No plan is signed in.' },
       now: {
         isReady: false,
         reason:
-          "The key file for The orchard (ORCHARD_KEY_FILE) is missing or empty, so a new key there can't be taken.",
+          "The key file for The orchard (ORCHARD_KEY_FILE) is missing or empty, so a new key there can't be taken. No plan is signed in.",
       },
     });
   },
@@ -767,7 +790,7 @@ test('it reads the selectable models and the task run limits that the config set
   await ctx.act('models.choose', {
     taskModels: {
       quick: { choice, about: 'For a short look.' },
-      careful: { choice, about: 'For long research.', asksFirst: true },
+      careful: { choice, about: 'For long research.' },
     },
   });
 
@@ -776,6 +799,113 @@ test('it reads the selectable models and the task run limits that the config set
   const taskModels = await ctx.listTaskModels();
 
   expect(taskModels).toStrictEqual([
-    { name: 'careful', about: 'For long research.', asksFirst: true, isPriced: true },
+    { name: 'careful', about: 'For long research.', isPriced: true },
+  ]);
+});
+
+test("it holds a request to the smaller of the window you set and the model's own, tasks and named task models on theirs", async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('models.connect', { provider: 'orchard', key: 'key-1' });
+
+  const choice = { provider: 'orchard', model: 'pear-1' };
+
+  await ctx.act('models.choose', {
+    conversation: choice,
+    small: choice,
+    taskModels: { careful: { choice, about: 'For long research.' } },
+    contextWindows: { conversation: 300_000, task: 60_000 },
+  });
+
+  const models = [
+    await ctx.readModel({ role: 'conversation' }),
+    await ctx.readModel({ role: 'task' }),
+    await ctx.readModel({ taskModel: 'careful' }),
+    await ctx.readModel({ role: 'small' }),
+  ];
+
+  expect(
+    models.map((model) => (model?.kind === 'ready' ? model.contextWindow : model)),
+  ).toStrictEqual([100_000, 60_000, 60_000, 100_000]);
+});
+
+test('it reads a changed window for a turn that has begun, and gives the whole one back', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('models.connect', { provider: 'orchard', key: 'key-1' });
+  await ctx.act('models.choose', { conversation: { provider: 'orchard', model: 'pear-1' } });
+
+  const inTurn = { provider: 'orchard', model: 'pear-1', effort: 'medium' };
+
+  await ctx.act('models.choose', { contextWindows: { conversation: 50_000 } });
+
+  const smaller = await ctx.readModel({ role: 'conversation', inTurn });
+
+  await ctx.act('models.choose', { contextWindows: { conversation: null } });
+
+  const whole = await ctx.readModel({ role: 'conversation', inTurn });
+
+  expect(
+    [smaller, whole].map((model) => (model?.kind === 'ready' ? model.contextWindow : model)),
+  ).toStrictEqual([50_000, 100_000]);
+});
+
+test('it takes no window of nothing', async () => {
+  const ctx = await setupTest();
+  const result = await ctx.act('models.choose', { contextWindows: { task: 0 } });
+
+  expect(result.kind).toBe('invalid');
+});
+
+test("it keeps following the deployment's model when you set a window alone", async () => {
+  const ctx = await setupTest({
+    first: { choice: { provider: 'orchard', model: 'pear-1', effort: 'high' } },
+  });
+
+  await ctx.act('models.choose', { contextWindows: { task: 60_000 } });
+
+  await ctx.restart({
+    first: { choice: { provider: 'meadow', model: 'pear-1', effort: 'high' } },
+  });
+
+  const model = await ctx.readModel({ role: 'conversation' });
+
+  expect(model?.provider).toBe('meadow');
+});
+
+test('it refuses two providers with one ID', () => {
+  expect(() =>
+    createModels({
+      providers: [buildTestProvider({ id: 'home' }), buildTestProvider({ id: 'home' })],
+    }),
+  ).toThrow(/an ID of its own/u);
+});
+
+test('it says how each plan that you connected stands, and nothing of a key', async () => {
+  const plans = {
+    providers: [
+      buildTestProvider({ id: 'orchard', isPlan: true }),
+      buildTestProvider({ id: 'meadow' }),
+    ],
+  };
+
+  const ctx = await setupTest(plans);
+  const none = await ctx.check();
+
+  await ctx.act('models.connect', { provider: 'orchard', key: 'key-1' });
+  await ctx.act('models.connect', { provider: 'meadow', key: 'key-2' });
+
+  await waitForQuiet();
+
+  const signedIn = await ctx.check();
+
+  await ctx.endRequest('orchard');
+
+  await waitForQuiet();
+
+  expect([none, signedIn, await ctx.check()]).toStrictEqual([
+    { isReady: true, note: 'No plan is signed in.' },
+    { isReady: true, note: 'The orchard: signed in.' },
+    { isReady: true, note: 'The orchard: needs a new sign-in.' },
   ]);
 });

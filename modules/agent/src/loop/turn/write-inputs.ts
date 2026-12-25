@@ -61,10 +61,8 @@ export async function writeInputs(
         ...(message.changed === undefined ? {} : { changed: { ...message.changed } }),
         ...(message.isSpoken === true ? { isSpoken: true } : {}),
       },
-      references: [
-        { role: 'copies', target: message.source },
-        { role: 'quotes', target: message.source },
-      ],
+      copies: [message.source],
+      references: [{ role: 'quotes', target: message.source }],
     });
   }
 }

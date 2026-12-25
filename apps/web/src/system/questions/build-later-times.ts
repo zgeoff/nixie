@@ -1,3 +1,4 @@
+import invariant from 'tiny-invariant';
 import { buildZonedInstant } from './build-zoned-instant.ts';
 
 export interface LaterTime {
@@ -5,13 +6,25 @@ export interface LaterTime {
   readonly atMs: number;
 }
 
-const HOUR_MS = 3_600_000;
-const EVENING_HOURS = 18;
-const MORNING_HOURS = 8;
+// The times that an app sets for a card to be put off to.
+export interface LaterSettings {
+  readonly afterMinutes: number;
 
-// The times a card offers to ask again, on the clock of the zone nixie is set to: in an hour, this
+  // on a 24-hour clock, such as 18:00
+  readonly eveningAt: string;
+  readonly morningAt: string;
+}
+
+const MINUTE_MS = 60_000;
+const DEFAULTS: LaterSettings = { afterMinutes: 60, eveningAt: '18:00', morningAt: '08:00' };
+
+// The times a card offers to ask again, on the clock of the zone nixie is set to: in a while, this
 // evening, which becomes tomorrow's once this one has passed, and tomorrow morning.
-export function buildLaterTimes(nowMs: number, zone: string): readonly LaterTime[] {
+export function buildLaterTimes(
+  nowMs: number,
+  zone: string,
+  settings: LaterSettings = DEFAULTS,
+): readonly LaterTime[] {
   const today = getZonedDay(nowMs, zone);
 
   const next = new Date(Date.UTC(today.year, today.month - 1, today.day + 1));
@@ -22,20 +35,21 @@ export function buildLaterTimes(nowMs: number, zone: string): readonly LaterTime
     day: next.getUTCDate(),
   };
 
-  const evening = buildZonedInstant({ ...today, hours: EVENING_HOURS, minutes: 0 }, zone);
+  const eveningAt = parseClock(settings.eveningAt);
+  const evening = buildZonedInstant({ ...today, ...eveningAt }, zone);
 
   return [
-    { label: 'In 1 hour', atMs: nowMs + HOUR_MS },
+    {
+      label: formatWait(settings.afterMinutes),
+      atMs: nowMs + settings.afterMinutes * MINUTE_MS,
+    },
     {
       label: 'This evening',
-      atMs:
-        evening > nowMs
-          ? evening
-          : buildZonedInstant({ ...tomorrow, hours: EVENING_HOURS, minutes: 0 }, zone),
+      atMs: evening > nowMs ? evening : buildZonedInstant({ ...tomorrow, ...eveningAt }, zone),
     },
     {
       label: 'Tomorrow morning',
-      atMs: buildZonedInstant({ ...tomorrow, hours: MORNING_HOURS, minutes: 0 }, zone),
+      atMs: buildZonedInstant({ ...tomorrow, ...parseClock(settings.morningAt) }, zone),
     },
   ];
 }
@@ -52,4 +66,25 @@ function getZonedDay(instantMs: number, zone: string) {
     Number(parts.find((part) => part.type === type)?.value ?? 0);
 
   return { year: pickPart('year'), month: pickPart('month'), day: pickPart('day') };
+}
+
+interface ClockTime {
+  readonly hours: number;
+  readonly minutes: number;
+}
+
+function parseClock(text: string): ClockTime {
+  const groups = /^(?<hours>[01]\d|2[0-3]):(?<minutes>[0-5]\d)$/u.exec(text)?.groups;
+
+  invariant(groups !== undefined, `${text} is no time on a 24-hour clock, such as 18:00`);
+
+  return { hours: Number(groups['hours']), minutes: Number(groups['minutes']) };
+}
+
+function formatWait(minutes: number): string {
+  if (minutes % 60 !== 0) {
+    return minutes === 1 ? 'In 1 minute' : `In ${String(minutes)} minutes`;
+  }
+
+  return minutes === 60 ? 'In 1 hour' : `In ${String(minutes / 60)} hours`;
 }

@@ -1,3 +1,4 @@
+import { match } from 'ts-pattern';
 import { openSqliteStore } from '../open-sqlite-store.ts';
 import type { SqliteStoreOptions } from '../open-sqlite-store.ts';
 import type { OpenedKeyRing } from './open-root-key-ring.ts';
@@ -13,11 +14,17 @@ export async function openKeyedStore(
   const opened = await openSqliteStore(dataPath, { log: options.log });
 
   if (opened.kind !== 'opened') {
-    return {
-      kind: 'refused',
-      reason: `store-${opened.kind}`,
-      detail: opened.kind === 'unreadable' ? opened.reason : opened.path,
-    };
+    const detail = match(opened)
+      .with(
+        { kind: 'locked' },
+        (locked) =>
+          `${locked.path} is locked by another nixie, by a backup or a restore, or by another program, such as a database tool; try again once it has ended`,
+      )
+      .with({ kind: 'hard-linked' }, (linked) => linked.path)
+      .with({ kind: 'unreadable' }, (unreadable) => unreadable.reason)
+      .exhaustive();
+
+    return { kind: 'refused', reason: `store-${opened.kind}`, detail };
   }
 
   return {

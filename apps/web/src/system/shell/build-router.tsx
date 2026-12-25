@@ -4,14 +4,14 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
-  useSearch,
+  useParams,
 } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { ActivityPage } from '../activity/activity-page.tsx';
-import { readActivitySearch } from '../activity/read-activity-search.ts';
 import { FailuresPage } from '../failures/failures-page.tsx';
 import { LockPage } from '../lock/lock-page.tsx';
 import type { WebModule } from '../modules/types.ts';
+import { QuestionPage } from '../questions/question-page.tsx';
 import { QuestionsPage } from '../questions/questions-page.tsx';
 import { FINISH_PATH } from '../sign-in/constants.ts';
 import { FinishSignInPage } from '../sign-in/finish-sign-in-page.tsx';
@@ -32,10 +32,16 @@ const questionsRoute = createRoute({
   component: QuestionsPage,
 });
 
+const questionRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/approvals/$question',
+  component: QuestionRoute,
+});
+
 const activityRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/activity',
-  component: ActivityRoute,
+  component: ActivityPage,
 });
 
 const failuresRoute = createRoute({
@@ -64,7 +70,7 @@ const homeRoute = createRoute({
 });
 
 // The system's own pages, then each module's, in the order the build lists the modules.
-export function buildRouter(context: RouterContext, modules: readonly WebModule[]) {
+export function buildRouter(context: RouterContext, modules: readonly WebModule<string>[]) {
   const moduleRoutes: AnyRoute[] = modules.flatMap((module) => [
     ...(module.routes?.(rootRoute) ?? []),
   ]);
@@ -73,6 +79,7 @@ export function buildRouter(context: RouterContext, modules: readonly WebModule[
 
   const routeTree = rootRoute.addChildren([
     questionsRoute,
+    questionRoute,
     activityRoute,
     failuresRoute,
     lockRoute,
@@ -102,8 +109,9 @@ function Root(): ReactNode {
   );
 }
 
-function ActivityRoute(): ReactNode {
-  return (
-    <ActivityPage actionID={readActivitySearch(useSearch({ strict: false })).action ?? null} />
-  );
+function QuestionRoute(): ReactNode {
+  const params: Record<string, string | undefined> = useParams({ strict: false });
+  const questionID = params['question'] ?? '';
+
+  return <QuestionPage key={questionID} questionID={questionID} />;
 }

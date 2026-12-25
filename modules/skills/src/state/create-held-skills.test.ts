@@ -3,7 +3,7 @@ import { buildMockSkillEvent } from '../test-utils/build-mock-skill-event.ts';
 import { createHeldSkills } from './create-held-skills.ts';
 
 function setupTest() {
-  return createHeldSkills('assistant');
+  return createHeldSkills((actor) => actor.id === 'owner');
 }
 
 test('it drops a skill when the replay feeds its erased current version after the older one', () => {

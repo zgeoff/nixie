@@ -32,7 +32,7 @@ export async function runSendAttempt(
         kind: 'held',
         sentence: error.message,
         fields: error.fields,
-        mayHaveChanged: error.mayHaveChanged || isAfterRequest,
+        mayHaveChanged: error.changed === 'unknown' || isAfterRequest,
       };
     }
 
@@ -46,7 +46,7 @@ export async function runSendAttempt(
         reason: error.message,
         canClear: error.canClear,
         retryAfterMs: error.retryAfterMs,
-        mayHaveChanged: error.mayHaveChanged,
+        mayHaveChanged: error.changed === 'unknown',
       };
     }
 

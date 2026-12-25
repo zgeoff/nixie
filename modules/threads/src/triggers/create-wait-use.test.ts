@@ -257,7 +257,7 @@ async function setupTest() {
         current.parts.pond.mayStop(tx.wired, waitID, {
           actor: { id: actorID, label: actorID },
           cause: [],
-          holds: () => true,
+          mayUse: () => true,
         }),
       ),
     setPondWait: (tx: WriteTx<ChoresScope>, key: string) =>

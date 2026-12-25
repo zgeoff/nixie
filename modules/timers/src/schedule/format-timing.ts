@@ -13,7 +13,7 @@ export function formatTiming(
     const parts = buildZoneParts(timing.at, zone);
     const time = `${String(parts.hour).padStart(2, '0')}:${String(parts.minute).padStart(2, '0')}`;
 
-    return `once on ${formatDate(parts)} at ${time} (${zone})`;
+    return `once on ${formatDate(parts)} ${String(parts.year)} at ${time} (${zone})`;
   }
 
   const schedule = timing.schedule;

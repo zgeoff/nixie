@@ -10,6 +10,8 @@ import { buildMockQuestion } from '../test-utils/build-mock-question.ts';
 import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
 import { buildStubLock } from '../test-utils/build-stub-lock.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
+import type { NixieClient } from '../types.ts';
+import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { SignedInApp } from './signed-in-app.tsx';
 
 test('it opens the list of what keeps failing from the line on the home page', async () => {
@@ -33,6 +35,7 @@ test('it opens the list of what keeps failing from the line on the home page', a
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -70,6 +73,7 @@ test('it opens the list of what keeps failing from the activity page', async () 
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -105,6 +109,7 @@ test('it shows a page only once it knows what the lines above it say', async () 
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -137,6 +142,7 @@ test('it shows a page at once when the first read of the status fails, while tha
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -167,6 +173,7 @@ test('it keeps the page you are on while it reads the status again after a faile
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -209,7 +216,7 @@ test('it turns the buttons of a card on when the read behind a name fails once, 
 
   const gate = stub.hold('tasks.list');
 
-  const garden: WebModule = {
+  const garden: WebModule<string> = {
     name: 'garden',
     subjects: {
       types: ['garden.bed'],
@@ -229,6 +236,7 @@ test('it turns the buttons of a card on when the read behind a name fails once, 
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -236,6 +244,10 @@ test('it turns the buttons of a card on when the read behind a name fails once, 
   const link = await rendered.findByRole('link', { name: 'Approvals' });
 
   await user.click(link);
+
+  const line = await rendered.findByRole('button', { name: 'Water the tomato bed' });
+
+  await user.click(line);
 
   const approve = await rendered.findByRole('button', { name: 'Water' });
 
@@ -262,7 +274,7 @@ test('it keeps the buttons of a card off when a live event cancels the read behi
 
   stub.hold('tasks.list');
 
-  const garden: WebModule = {
+  const garden: WebModule<string> = {
     name: 'garden',
     watches: [{ eventKindPrefix: 'garden.', operations: ['tasks.list'] }],
     subjects: {
@@ -283,6 +295,7 @@ test('it keeps the buttons of a card off when a live event cancels the read behi
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -290,6 +303,10 @@ test('it keeps the buttons of a card off when a live event cancels the read behi
   const link = await rendered.findByRole('link', { name: 'Approvals' });
 
   await user.click(link);
+
+  const line = await rendered.findByRole('button', { name: 'Water the tomato bed' });
+
+  await user.click(line);
 
   const approve = await rendered.findByRole('button', { name: 'Water' });
 
@@ -325,6 +342,7 @@ test('it clears the page once when nixie refuses the session on several calls', 
       now={() => 600_000}
       onSignedOut={onSignedOut}
       sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -358,7 +376,7 @@ test.each([
     'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
   });
 
-  const garden: WebModule = {
+  const garden: WebModule<string> = {
     name: 'garden',
     nav: [{ label: 'Garden', to: '/garden' }],
     routes: (root: AnyRoute) => [
@@ -370,7 +388,7 @@ test.each([
     ],
   };
 
-  const shed: WebModule = {
+  const shed: WebModule<string> = {
     name: 'shed',
     nav: [{ label: 'Shed', to: '/shed' }],
     routes: (root: AnyRoute) => [
@@ -382,7 +400,7 @@ test.each([
     ],
   };
 
-  const weather: WebModule = {
+  const weather: WebModule<string> = {
     name: 'weather',
     nav: [{ label: 'Weather', to: '/weather' }],
     routes: (root: AnyRoute) => [
@@ -402,6 +420,7 @@ test.each([
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -421,7 +440,10 @@ test('it says at the address of a page the session cannot use that it has no suc
     'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
   });
 
-  const garden: WebModule = { name: 'garden', nav: [{ label: 'Old link', to: '/orchard' }] };
+  const garden: WebModule<string> = {
+    name: 'garden',
+    nav: [{ label: 'Old link', to: '/orchard' }],
+  };
 
   const rendered = render(
     <SignedInApp
@@ -431,6 +453,7 @@ test('it says at the address of a page the session cannot use that it has no suc
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -457,7 +480,7 @@ test('it keeps the bar working when a module throws while it draws its page', as
     'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
   });
 
-  const garden: WebModule = {
+  const garden: WebModule<string> = {
     name: 'garden',
     nav: [{ label: 'Garden', to: '/garden' }],
     routes: (root: AnyRoute) => [
@@ -479,6 +502,7 @@ test('it keeps the bar working when a module throws while it draws its page', as
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -505,7 +529,7 @@ test('it keeps every other page working when the provider of a module throws', a
     'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
   });
 
-  const garden: WebModule = {
+  const garden: WebModule<string> = {
     name: 'garden',
     Provider: () => {
       throw new Error('the hose came off');
@@ -520,6 +544,7 @@ test('it keeps every other page working when the provider of a module throws', a
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -567,6 +592,7 @@ test('it says how many messages nixie may not have before you sign out, and remo
       now={() => 600_000}
       onSignedOut={onSignedOut}
       sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -625,6 +651,7 @@ test('it keeps you signed in with your unsent messages when you choose to stay',
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -668,6 +695,7 @@ test('it takes no more words on the page while a sign-out is under way', async (
       now={() => 600_000}
       onSignedOut={() => {}}
       sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
       you={{ id: 'actor-you', label: 'You' }}
     />,
   );
@@ -730,6 +758,7 @@ test.each([
         now={() => 600_000}
         onSignedOut={onSignedOut}
         sessionID="session-1"
+        sessionSignal={stub.nixie.sessionSignal}
         you={{ id: 'actor-you', label: 'You' }}
       />,
     );
@@ -763,3 +792,162 @@ test.each([
     });
   },
 );
+
+test('it runs a lasting timer after a lock took the page down, and no other timer', async () => {
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
+  });
+
+  const garden: WebModule<'garden'> = {
+    name: 'garden',
+    Notice: () => {
+      nixies.push(useNixieClient());
+
+      return <p>The beds are dry.</p>;
+    },
+  };
+
+  const nixies: NixieClient[] = [];
+  const ran: string[] = [];
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      lock={buildStubLock().lock}
+      modules={[garden]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  await rendered.findByText('The beds are dry.');
+
+  rendered.unmount();
+
+  nixies[0]?.startTimer(() => {
+    ran.push('page');
+  }, 0);
+
+  nixies[0]?.startLastingTimer(() => {
+    ran.push('lasting');
+  }, 0);
+
+  await waitFor(() => {
+    expect(ran).toStrictEqual(['lasting']);
+  });
+});
+
+test('it shows the line of a module above every page', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
+  });
+
+  const garden: WebModule<'garden'> = { name: 'garden', Notice: () => <p>The beds are dry.</p> };
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      lock={buildStubLock().lock}
+      modules={[garden]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: 'Approvals' });
+
+  await user.click(link);
+  await rendered.findByRole('heading', { name: 'Approvals' });
+
+  expect(rendered.getByText('The beds are dry.')).toBeInTheDocument();
+});
+
+test('it shows the line of a module again on the next page after it threw', async () => {
+  const user = userEvent.setup();
+  const logged = spyOn(console, 'error').mockImplementation(() => {});
+
+  onTestFinished(() => {
+    logged.mockRestore();
+  });
+
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.status': { holds: [], failing: [], leftOut: [], refusedPlaces: [] },
+  });
+
+  const hose = { isOff: true };
+
+  const garden: WebModule<'garden'> = {
+    name: 'garden',
+    Notice: () => {
+      if (hose.isOff) {
+        throw new Error('the hose came off');
+      }
+
+      return <p>The beds are dry.</p>;
+    },
+  };
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      lock={buildStubLock().lock}
+      modules={[garden]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  const link = await rendered.findByRole('link', { name: 'Approvals' });
+
+  hose.isOff = false;
+
+  await user.click(link);
+  await rendered.findByRole('heading', { name: 'Approvals' });
+
+  expect(rendered.getByText('The beds are dry.')).toBeInTheDocument();
+});
+
+test('it shows the line of a module under the pause and above what keeps failing', async () => {
+  const stub = buildStubNixie({
+    'kernel.questions': [],
+    'kernel.status': {
+      holds: [],
+      failing: [{ worker: 'kernel.due', times: 9, sinceMs: 0, reason: 'the disk is full' }],
+      leftOut: [],
+      refusedPlaces: [],
+    },
+  });
+
+  const garden: WebModule<'garden'> = { name: 'garden', Notice: () => <p>The beds are dry.</p> };
+
+  const rendered = render(
+    <SignedInApp
+      client={{ ...stub.nixie.client, follow: buildLiveStreams().clientFollow }}
+      lock={buildStubLock().lock}
+      modules={[garden]}
+      now={() => 600_000}
+      onSignedOut={() => {}}
+      sessionID="session-1"
+      sessionSignal={stub.nixie.sessionSignal}
+      you={{ id: 'actor-you', label: 'You' }}
+    />,
+  );
+
+  await rendered.findByRole('link', { name: 'See what fails' });
+
+  expect(rendered.container).toHaveTextContent(/Pause nixie.*The beds are dry\..*See what fails/u);
+});

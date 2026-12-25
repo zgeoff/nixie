@@ -1,12 +1,5 @@
-import type { MemoryKillRead } from '../types.ts';
+import type { CodeRunLimitHit, MemoryKillRead, StreamName } from '../types.ts';
 import { formatCodeRunSize } from './format-code-run-size.ts';
-
-type CodeRunLimitKind = 'wall_time' | 'memory' | 'killed' | 'output' | 'files';
-
-export interface CodeRunLimitHit {
-  readonly kind: CodeRunLimitKind;
-  readonly sentence: string;
-}
 
 export interface CodeRunLimitFacts {
   // nixie aborted the program at its wall time
@@ -16,7 +9,7 @@ export interface CodeRunLimitFacts {
   readonly after: MemoryKillRead;
 
   // the streams that passed their cap, in stdout, stderr order
-  readonly cutStreams: readonly ('stdout' | 'stderr')[];
+  readonly cutStreams: readonly StreamName[];
 
   // null when the listing of out/ stayed within both files limits
   readonly filesPassed: { readonly count: number; readonly bytes: number } | null;

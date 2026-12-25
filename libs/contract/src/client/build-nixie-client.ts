@@ -12,7 +12,7 @@ import type {
   WireActionResult,
 } from '../types.ts';
 import { openFile } from './open-file.ts';
-import type { OpenedFile } from './open-file.ts';
+import type { OpenFileOptions, OpenedFile } from './open-file.ts';
 import { uploadFile } from './upload-file.ts';
 import type { UploadOptions, UploadedFile } from './upload-file.ts';
 
@@ -49,7 +49,7 @@ export interface NixieClient {
   readonly download: Download;
 
   // A file's bytes, through the file route rather than an operation.
-  readonly openFile: (fileID: string) => Promise<OpenedFile>;
+  readonly openFile: (fileID: string, options?: OpenFileOptions) => Promise<OpenedFile>;
 
   // Gives nixie a file's bytes the same way. A message names the file by the ID it comes back with.
   readonly uploadFile: (file: File, options?: UploadOptions) => Promise<UploadedFile>;
@@ -68,7 +68,7 @@ export function buildNixieClient(options: NixieLinkOptions): NixieClient {
     act: (name, input, actOptions) => runAct(client, name, input, actOptions),
     find: (name, clientActionID) => findAct(client, name, clientActionID),
     download: (name, input) => client.operations.download({ operation: name, input }),
-    openFile: (fileID) => openFile(options, fileID),
+    openFile: (fileID, opening) => openFile(options, fileID, opening),
     uploadFile: (file, uploadOptions) => uploadFile(options, file, uploadOptions),
     list: client.operations.list,
     follow: client.live.follow,

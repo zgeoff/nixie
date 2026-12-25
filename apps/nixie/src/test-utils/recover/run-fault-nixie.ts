@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import type { Guest, SandboxRuntime } from '@heynixie/sandbox';
 import { startDockerRuntime } from '@heynixie/sandbox-docker';
 import { startProcessSandboxes } from '@heynixie/sandbox/test-utils';
+import { z } from 'zod';
 import { runNixieCommand } from '../../run-nixie-command.ts';
 import { openPublicNetwork } from '../../start/open-nixie-host.ts';
 import { watchNixieFaults } from '../../start/watch-nixie-faults.ts';
@@ -15,6 +16,7 @@ import { buildJourneyClock } from '../build-journey-clock.ts';
 import { buildSplitRuntime } from '../build-split-runtime.ts';
 import { buildFaultWorker } from './build-fault-worker.ts';
 import { buildRecordedPushNetwork } from './build-recorded-push-network.ts';
+import { buildStandInNetwork } from './build-stand-in-network.ts';
 import { buildSwitchedRuntime } from './build-switched-runtime.ts';
 import { formatKillLine } from './format-kill-line.ts';
 import { parseFaultPoint } from './parse-fault-point.ts';
@@ -24,6 +26,7 @@ const {
   NIXIE_FAULT_POINT: faultPoint,
   NIXIE_TEST_SKIPPED_MS: skippedMs,
   NIXIE_TEST_SANDBOX_HOST_OFF_PATH: sandboxHostOffPath,
+  NIXIE_TEST_STAND_INS: standIns,
   ...env
 } = process.env;
 
@@ -66,7 +69,14 @@ process.exitCode = await runNixieCommand({
   print,
   stopRequested,
   clock,
-  openNetwork: (settings) => buildRecordedPushNetwork(openPublicNetwork(settings), print),
+  openNetwork: (settings) => {
+    const origins = z.record(z.string(), z.string()).parse(JSON.parse(standIns ?? '{}'));
+
+    return buildRecordedPushNetwork(
+      buildStandInNetwork(openPublicNetwork(settings), origins),
+      print,
+    );
+  },
   openRuntime: async (_settings, images) => {
     // beside the store, so whoever removes the store removes them
     const processes = startProcessSandboxes(dirname(env['NIXIE_DATA_PATH'] ?? tmpdir()));
@@ -80,7 +90,7 @@ process.exitCode = await runNixieCommand({
       relayScript: await Bun.file(join(import.meta.dir, 'relay.js')).text(),
 
       // the root and the folders that the code image's VM gives the model's code
-      root: { writablePaths: ['/work', '/opt/nixie'] },
+      root: { writablePaths: ['/work', '/opt/nixie', '/skills'] },
     });
 
     const code: SandboxRuntime = {

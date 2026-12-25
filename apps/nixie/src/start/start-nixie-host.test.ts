@@ -297,7 +297,7 @@ test('it checks a signed-in session as live, and an unknown token as refused, wi
   const nixie = await ctx.startInstalled();
   const tablet = await signInDevice(nixie, 'kitchen tablet');
 
-  const sessions = nixie.signedIn.sessions;
+  const sessions = nixie.devices.sessions;
 
   const headSeq = await nixie.host.readHeadSeq();
   const checked = await sessions.check(tablet.token, { for: 'call' });
@@ -319,7 +319,7 @@ test('it answers stopped to a check once nixie has stopped, so a browser keeps i
 
   await nixie.stop({ graceMs: 0 });
 
-  const checked = await nixie.signedIn.sessions.check(tablet.token, { for: 'call' });
+  const checked = await nixie.devices.sessions.check(tablet.token, { for: 'call' });
 
   expect(checked).toStrictEqual({ kind: 'stopped' });
 });
@@ -330,7 +330,7 @@ test('it signs every device out from the host, and asks nobody', async () => {
   const nixie = await ctx.startInstalled();
   const tablet = await signInDevice(nixie, 'kitchen tablet');
   const ended = await nixie.hostCommands.act('devices.sign-out-all', {});
-  const checked = await nixie.signedIn.sessions.check(tablet.token, { for: 'call' });
+  const checked = await nixie.devices.sessions.check(tablet.token, { for: 'call' });
 
   expect({ ended, checked }).toMatchObject({
     ended: { kind: 'done', value: { ended: 1 } },
@@ -409,7 +409,7 @@ test.each(['allow', 'ask', 'deny'] as const)(
       body: { name: 'water the ferns', ruling, effects: ['garden.water'] },
     });
 
-    const checked = await nixie.signedIn.sessions.check(tablet.token, { for: 'call' });
+    const checked = await nixie.devices.sessions.check(tablet.token, { for: 'call' });
     const again = await nixie.hostCommands.act('devices.issue-operator-code', {});
 
     expect({ checked: checked.kind, again: again.kind }).toStrictEqual({
@@ -438,7 +438,7 @@ test.each(['allow', 'ask', 'deny'] as const)(
     expect(result).toStrictEqual({
       kind: 'done',
       actionID: expect.any(String),
-      value: { kind: 'written', noteID: expect.any(String), version: 1 },
+      value: { noteID: expect.any(String), shortID: expect.any(String), version: 1 },
       sources: [{ type: 'notebook.note', id: expect.any(String) }],
       changed: expect.any(String),
     });

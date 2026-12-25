@@ -95,7 +95,9 @@ test('it ends a waiting send whose operation has gone as failed, saying nothing 
   const ctx = await setupTest();
 
   ctx.belfry.ring = () =>
-    Promise.reject(new SendRefusedError('the bell is busy', { canClear: true }));
+    Promise.reject(
+      new SendRefusedError('the bell is busy', { changed: 'nothing', canClear: true }),
+    );
 
   const actionID = await ctx.ring('evensong');
 
@@ -446,7 +448,9 @@ test('it ends a send whose stored input no longer parses as failed when nothing 
   const ctx = await setupTest();
 
   ctx.belfry.ring = () =>
-    Promise.reject(new SendRefusedError('the bell is busy', { canClear: true }));
+    Promise.reject(
+      new SendRefusedError('the bell is busy', { changed: 'nothing', canClear: true }),
+    );
 
   const actionID = await ctx.ring('evensong');
 

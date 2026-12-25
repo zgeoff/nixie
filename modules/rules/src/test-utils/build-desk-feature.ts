@@ -14,12 +14,15 @@ interface DeskPorts {
 
 const CHANGES = { changesData: true, undoable: false, widensAccess: false } as const;
 
-// A desk that runs commands, prints, clicks on a page, and sends mail from one of its accounts through a
+// A desk that runs commands, prints, clears papers away, clicks on a page, and sends mail from one of its accounts through a
 // provider. Each argument is pinned in one of the three ways.
 export function buildDeskFeature(ports: DeskPorts) {
   const kit = defineFeature<object>()({
     name: 'desk',
-    subjects: { account: { shortIDPrefix: 'acc' }, line: { shortIDPrefix: 'lin' } },
+    subjects: {
+      account: { shortIDPrefix: 'acc', forget: 'plain' },
+      line: { shortIDPrefix: 'lin', forget: 'plain' },
+    },
     migrations: [],
   });
 
@@ -73,7 +76,12 @@ export function buildDeskFeature(ports: DeskPorts) {
     content: ['host'],
     pins: { x: 'any', y: 'any' },
     output: z.null(),
-    impact: (input) => ({ ...CHANGES, destinations: [{ kind: 'host', id: input.host }] }),
+    impact: (input) => ({
+      ...CHANGES,
+      destinations: [{ kind: 'host', id: input.host }],
+      uses: [],
+      price: 0,
+    }),
     describe: (input) => ({ sentence: `Click on ${input.host}`, fields: [] }),
     apply: (tx, input) => tx.send({ name: input.host }),
     send: {
@@ -109,6 +117,7 @@ export function buildDeskFeature(ports: DeskPorts) {
         { type: 'desk.account', id: input.from },
         ...(input.line === undefined ? [] : [{ type: 'desk.line', id: input.line } as const]),
       ],
+      price: 0,
     }),
     describe: (input) => ({
       sentence: `Send a mail to ${input.to}`,
@@ -137,6 +146,22 @@ export function buildDeskFeature(ports: DeskPorts) {
     },
   });
 
+  const clear = kit.operation({
+    description: 'Clears papers away, for a price. A call shreds them or files them.',
+    input: z.object({ does: z.enum(['shred', 'file']), price: z.number().nullable() }),
+    effects: ['desk.shred', 'desk.file'],
+    content: [],
+    output: z.null(),
+    impact: (input) => ({
+      ...CHANGES,
+      destinations: [],
+      effects: [`desk.${input.does}`],
+      price: input.price,
+    }),
+    describe: (input) => ({ sentence: `${input.does} the papers`, fields: [] }),
+    apply: () => done(null),
+  });
+
   // The log takes no kind that nothing reads.
   const accounts = kit.projection({
     name: 'accounts',
@@ -155,6 +180,7 @@ export function buildDeskFeature(ports: DeskPorts) {
       'desk.click': click,
       'desk.mail': mail,
       'desk.print': print,
+      'desk.clear': clear,
     },
   });
 }

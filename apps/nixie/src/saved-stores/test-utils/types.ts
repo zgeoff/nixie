@@ -35,9 +35,10 @@ export interface StoryNixie {
   // Acts as the user, and throws unless the action is done.
   readonly act: (operation: string, input: JsonValue) => Promise<JsonValue>;
 
-  // Acts as the command on the host or as the sign-in page, which reach what the user can't.
+  // Acts as the command on the host, as the sign-in page, or as the assistant in the conversation,
+  // which reach what the user can't.
   readonly actAs: (
-    caller: 'host' | 'sign-in',
+    caller: 'host' | 'sign-in' | 'assistant',
     operation: string,
     input: JsonValue,
   ) => Promise<JsonValue>;
@@ -60,7 +61,7 @@ export interface StoryNixie {
 
   // Adds passkeys, checks taps, and takes an input or an unlock, as the web server does for a
   // signed-in browser.
-  readonly signedIn: () => Pick<DevicesService, 'passkeys' | 'taps' | 'recordInput' | 'unlock'>;
+  readonly devices: () => Pick<DevicesService, 'passkeys' | 'taps' | 'recordInput' | 'unlock'>;
 
   // Does one round of a worker's work, such as timers.due-timers.
   readonly runWorker: (name: string) => Promise<void>;

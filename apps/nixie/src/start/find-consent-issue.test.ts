@@ -21,6 +21,6 @@ test('it names each operation with a long wait that its installed feature does n
       ['rules.change', 'skills.write'],
     ),
   ).toBe(
-    "the consent config waits 14 days for an answer about skills.wriet, rules.chang, which the installed feature of that name doesn't offer; correct the name, or take it off the list of long questions",
+    "the consent config sets a longer wait for an answer about skills.wriet, rules.chang, which the installed feature of that name doesn't offer; correct the name, or take it off the list of long questions",
   );
 });

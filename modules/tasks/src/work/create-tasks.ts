@@ -1,7 +1,7 @@
 import { agent } from '@heynixie/agent';
 import type { ModelReply } from '@heynixie/agent';
 import { defineFeature } from '@heynixie/kernel';
-import type { ActionOrigin, ReadTx, WriteTx } from '@heynixie/kernel';
+import type { ActionOrigin, ReadTx, SubjectRef, WriteTx } from '@heynixie/kernel';
 import { findAskingThread, threads } from '@heynixie/threads';
 import invariant from 'tiny-invariant';
 import { CONVERSATION_ID, DEFAULT_SLOTS, TASK_SUBJECT_TYPE } from '../constants.ts';
@@ -50,9 +50,17 @@ export function createTasks(options: CreateTasksOptions) {
     return options.renderSystem(tx.wired, frame);
   };
 
+  const renderCompaction = options.renderCompaction;
+
   const work = agent.modelThreads.use<TasksScope>({
     slots: options.slots ?? DEFAULT_SLOTS,
     renderSystem: readSystem,
+    ...(renderCompaction === undefined
+      ? {}
+      : {
+          renderCompaction: (tx, threadID, summary) =>
+            renderCompaction(tx.wired, threadID, summary),
+        }),
     onWoken: async (tx, threadID) => {
       const task = await readTask(tx, toTaskID(threadID));
 
@@ -72,9 +80,11 @@ export function createTasks(options: CreateTasksOptions) {
   const kit = defineFeature<TasksTables>()({
     name: 'tasks',
     subjects: {
-      task: { shortIDPrefix: 'tsk' },
-      run: { shortIDPrefix: 'trn' },
-      settings: { shortIDPrefix: 'tse' },
+      task: { shortIDPrefix: 'tsk', forget: 'plain' },
+      run: { shortIDPrefix: 'trn', forget: 'plain' },
+
+      // Forgetting the settings takes the user's limits away, so each task runs with none.
+      settings: { shortIDPrefix: 'tse', forget: 'widens' },
     },
     migrations: WORK_MIGRATIONS,
     uses: {
@@ -136,7 +146,7 @@ export function createTasks(options: CreateTasksOptions) {
     feature,
 
     // What rules for a task would cover, or null once it has ended.
-    readTaskGrant: kit.readPort((tx, taskID: string) => readTaskGrant(tx, parts, taskID)),
+    readTaskGrant: kit.readPort((tx, subject: SubjectRef) => readTaskGrant(tx, parts, subject)),
 
     // The name of the task that a thread works for, or null for any other thread.
     readTaskName: kit.readPort(async (tx, threadID: string): Promise<string | null> => {
@@ -197,6 +207,7 @@ async function writeReplied(tx: WriteTx<TasksScope>, reply: ModelReply): Promise
     kind: TASK_KINDS.replied,
     subject: { type: TASK_SUBJECT_TYPE, id: toTaskID(reply.threadID) },
     clear: { runID: reply.run.id },
+    copies: [],
     payload: { text: reply.text },
   });
 }

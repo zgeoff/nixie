@@ -1,11 +1,9 @@
-import { parseStored } from '@heynixie/kernel';
 import type { Projection } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
-import { z } from 'zod';
 import type { ModelsTables } from '../types.ts';
 import { COPY_KINDS } from './constants.ts';
+import { parseCopyKeptClear } from './parse-copy-kept-clear.ts';
 
-const KEPT = z.object({ threadID: z.string(), bytes: z.int() });
 const UNKEPT = { thread_id: null, bytes: null, event_id: null, kept_at_ms: null };
 
 export const COPIES_PROJECTION: Projection<ModelsTables> = {
@@ -26,7 +24,7 @@ export const COPIES_PROJECTION: Projection<ModelsTables> = {
           .execute();
       })
       .with(COPY_KINDS.kept, async () => {
-        const kept = parseStored(event.kind, KEPT, event.clear);
+        const kept = parseCopyKeptClear(event.clear);
 
         await db
           .updateTable('models_copies')

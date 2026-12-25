@@ -15,6 +15,13 @@ const CHANGES = {
   restored: 'restore',
 } as const;
 
+const WRITTEN_CLEAR = {
+  actionID: 'action-1',
+  isUserWorded: false,
+  isAsked: false,
+  isNew: false,
+} as const;
+
 // A skill's event as an in-memory projection sees it, for the item skill-1.
 export function buildMockSkillEvent(event: MockSkillEvent) {
   const kind = `skills.skill-${event.change}`;
@@ -28,7 +35,10 @@ export function buildMockSkillEvent(event: MockSkillEvent) {
     subject: { type: 'skills.skill', id: 'skill-1' },
     shortID: null,
     references: [],
-    clear: { versions: { change: CHANGES[event.change], version: event.version } },
+    clear: {
+      ...(event.change === 'written' || event.change === 'edited' ? { ...WRITTEN_CLEAR } : {}),
+      versions: { change: CHANGES[event.change], version: event.version },
+    },
     origin: 'native',
     payload: { kind: 'present' },
     attachments: [],

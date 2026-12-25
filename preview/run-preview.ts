@@ -30,6 +30,7 @@ await runControlProgram({
   realModelURL: process.env['NIXIE_MODEL_BASE_URL'] ?? null,
   commit: parseServedCommit(head),
   resetRefusal: null,
+  backupJob: null,
   pickRoutes: (nixie) => ({ '/sign-in': (request) => answerSignIn(request, nixie) }),
   onServing: () => {},
   stopped,

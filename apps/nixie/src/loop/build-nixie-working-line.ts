@@ -6,7 +6,7 @@ import type { NixieParts } from '../start/types.ts';
 import { makePreviewWriter } from './make-preview-writer.ts';
 
 export interface NixieWorkingLineNeeds {
-  readonly readCalls: AgentReads['readCalls'];
+  readonly readToolUses: AgentReads['readToolUses'];
   readonly readWaitingQuestions: KernelPorts['readWaitingQuestions'];
   readonly readPersona: WorkingLineOptions['readPersona'];
 }
@@ -29,7 +29,7 @@ export function buildNixieWorkingLine(
 
   const line = createWorkingLine({
     clock: parts.clock,
-    readCalls: needs.readCalls,
+    readToolUses: needs.readToolUses,
     readWaitingQuestions: needs.readWaitingQuestions,
     readPersona: needs.readPersona,
     watchers: live.watchers,

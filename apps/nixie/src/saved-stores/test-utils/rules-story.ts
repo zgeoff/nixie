@@ -2,7 +2,9 @@ import type { JsonObject } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { HOUR_MS, STORY_MARK, STORY_START_MS } from './constants.ts';
+import { readStoryQuestion } from './read-story-question.ts';
 import type { StoryNixie, StoryPart } from './types.ts';
+import { writeStoryAnswer } from './write-story-answer.ts';
 import { writeSuggestedRules } from './write-suggested-rules.ts';
 
 // A condition is code, so each one holds the story's mark as a value that changes nothing.
@@ -190,6 +192,11 @@ async function writeTaskRules(nixie: StoryNixie): Promise<void> {
 
   const taskID = createdTask.parse(created).taskID;
 
-  await nixie.act('rules.grant-task', { taskID });
+  await nixie.runWorker('rules.grant-offers');
+
+  const card = await readStoryQuestion(nixie, 'Tidy the seed notes');
+
+  await writeStoryAnswer(nixie, card, { choice: 'approve' });
+
   await nixie.act('tasks.stop', { taskID });
 }

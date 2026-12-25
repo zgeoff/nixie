@@ -48,7 +48,7 @@ test("it acts a read that a part added with an ID the store gave, after the part
   const part: StoryPart = {
     feature: 'notebook',
     write: async (nixie) => {
-      const written = await nixie.act('notebook.write', {
+      const written = await nixie.actAs('assistant', 'notebook.write', {
         title: 'Seed swap',
         body: 'Bring peas.',
       });
@@ -64,28 +64,16 @@ test("it acts a read that a part added with an ID the store gave, after the part
   const story = await writeStory(ctx.story, part, new Map());
 
   expect(story.saved.reads).toStrictEqual([
-    { operation: 'reminders.list', input: {}, output: [] },
+    { operation: 'reminders.list', input: {}, output: { reminders: [], next: null } },
     {
       operation: 'notebook.read',
       input: { noteID: expect.any(String) },
-      output: {
-        kind: 'found',
-        note: {
-          noteID: expect.any(String),
-          shortID: expect.any(String),
-          version: 1,
-          state: 'active',
-          title: `${STORY_MARK} Seed swap ${STORY_MARK}`,
-          body: `${STORY_MARK} Bring peas. ${STORY_MARK}`,
-          tags: [],
-          isPrivate: false,
-          createdAtMs: STORY_START_MS,
-          editedAtMs: STORY_START_MS,
-          retiredAtMs: null,
-          links: [],
-          linkedFrom: [],
-        },
-      },
+      output: expect.objectContaining({
+        kind: 'note',
+        title: `${STORY_MARK} Seed swap ${STORY_MARK}`,
+        body: `${STORY_MARK} Bring peas. ${STORY_MARK}`,
+        versionAtMs: STORY_START_MS,
+      }),
     },
   ]);
 });

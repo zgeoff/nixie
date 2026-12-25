@@ -1,11 +1,10 @@
 import type { ActionID, ReadTx } from '@heynixie/kernel';
 import { toTagged } from '@zgeoff/std';
 import { match } from 'ts-pattern';
-import { z } from 'zod';
 import type { ModelsScope } from '../types.ts';
-
-const startedPayload = z.object({ address: z.string(), code: z.string(), handle: z.string() });
-const failedPayload = z.object({ reason: z.string() });
+import { parseFailedPayload } from './parse-failed-payload.ts';
+import { parseStartedPayload } from './parse-started-payload.ts';
+import type { StartedPayload } from './parse-started-payload.ts';
 
 interface KnownSignIn {
   readonly subjectID: string;
@@ -16,7 +15,7 @@ interface KnownSignIn {
 export type KeptSignIn =
   | (KnownSignIn & { readonly state: 'asked'; readonly endsAtMs: number })
   | (KnownSignIn &
-      z.infer<typeof startedPayload> & {
+      StartedPayload & {
         readonly state: 'waiting';
         readonly everyMs: number;
         readonly endsAtMs: number;
@@ -55,11 +54,11 @@ export async function readSignIn(
     .returnType<KeptSignIn>()
     .with('waiting', (state) => ({
       ...known,
-      ...startedPayload.parse(opened.payload),
+      ...parseStartedPayload(opened.payload),
       state,
       everyMs: row.every_ms ?? 0,
       endsAtMs: row.ends_at_ms ?? 0,
     }))
-    .with('failed', (state) => ({ ...known, ...failedPayload.parse(opened.payload), state }))
+    .with('failed', (state) => ({ ...known, ...parseFailedPayload(opened.payload), state }))
     .exhaustive();
 }

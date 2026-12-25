@@ -10,7 +10,7 @@ export async function answerStoryTap(
   passkey: TestAuthenticator,
   purpose: TapPurpose,
 ) {
-  const asked = await nixie.signedIn().taps.ask({ sessionID, purpose });
+  const asked = await nixie.devices().taps.ask({ sessionID, purpose });
 
   invariant(asked.kind === 'asked', () => `no tap was asked for: ${asked.kind}`);
 

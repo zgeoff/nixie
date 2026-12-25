@@ -1,3 +1,4 @@
+import type { OutputOf } from '@heynixie/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
@@ -11,6 +12,9 @@ import { useLeftBehind } from './use-left-behind.ts';
 
 export interface ActionForgetControlProps {
   readonly actionID: string;
+
+  // null unless you opened the action's private words
+  readonly opened: OutputOf<'kernel.result'> | null;
   readonly onForgotten: (mayLeaveQuotes: boolean) => void;
 }
 
@@ -48,6 +52,7 @@ export function ActionForgetControl(props: ActionForgetControlProps): ReactNode 
         void queryClient.resetQueries({ queryKey: PRIVATE_WORDS_KEY });
         void readAgain(queryClient, buildOperationKey('kernel.activity'));
       }}
+      opened={props.opened}
     />
   );
 }
@@ -71,6 +76,7 @@ function ActionForgetConfirmation(props: ActionForgetConfirmationProps): ReactNo
       label="Forget this action"
       onClosed={props.onClosed}
       onForgotten={props.onForgotten}
+      opened={props.opened}
       question="Forget this action for good? nixie erases its record of what the action was given and what came back. An action that has not happened yet never will."
       ranBy={left.ranBy}
       shownBy="kernel.result"

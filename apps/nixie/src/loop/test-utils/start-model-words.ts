@@ -55,12 +55,15 @@ export async function startModelWords(listing: Listing) {
   const host = createSurfaceHost({
     host: { shortIDs, readPorts: testHost.host.readPorts },
     zone: 'Australia/Sydney',
-    files: { readInfo: (_threadID, fileID) => Promise.resolve(FILES[fileID] ?? null) },
+    files: {
+      subjectType: 'files.file',
+      readInfo: (_threadID, fileID) => Promise.resolve(FILES[fileID] ?? null),
+    },
     nowMs: Date.parse('2027-06-01T09:00Z'),
   });
 
   const wording: WordingOptions = {
-    threadNames: (_wired, threadID) =>
+    readThreadNames: (_wired, threadID) =>
       Promise.resolve({ other: THREAD_NAMES[threadID] ?? threadID }),
     wordRuling: renderHeld,
     ownerName: 'your human',
@@ -74,7 +77,7 @@ export async function startModelWords(listing: Listing) {
       ]),
   };
 
-  const surface = openSurfaces(host, wording, [createToolSurface({ startsLoaded: 'all' })]);
+  const surface = openSurfaces(host, { ...wording, startsLoaded: 'all' }, [createToolSurface()]);
 
   const openTools = (result: ActionResult) =>
     surface.forStep({
@@ -107,7 +110,7 @@ export async function startModelWords(listing: Listing) {
       testHost.host.readPorts((wired) =>
         surface.wordMessage(wired, message, {
           threadID: reader.threadID,
-          findOperation: () => reader.listing,
+          findListing: () => reader.listing,
         }),
       ),
   };

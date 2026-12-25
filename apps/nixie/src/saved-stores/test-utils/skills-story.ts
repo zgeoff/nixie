@@ -6,7 +6,7 @@ import { writeStoryStep } from './write-story-step.ts';
 const readSkill = z.object({ version: z.string() });
 
 // A skill edited, one edited and retired, one replaced, one retired and restored, one retired and
-// written again, and one forgotten.
+// written again, one switched off, one switched off and on, and one forgotten.
 export const SKILLS_STORY: StoryPart = {
   feature: 'skills',
   write: async (nixie) => {
@@ -36,7 +36,8 @@ export const SKILLS_STORY: StoryPart = {
       body: 'Cut above a bud.',
     });
 
-    await writeStoryStep(nixie, 'retired', 'skills.retire', { name: 'pruning' });
+    await nixie.act('skills.retire', { name: 'pruning' });
+
     await writeSkill(nixie, 'watering', 'Waters a bed.');
 
     const watered = await writeStoryStep(nixie, 'skill', 'skills.read', { name: 'watering' });
@@ -48,16 +49,26 @@ export const SKILLS_STORY: StoryPart = {
     });
 
     await writeSkill(nixie, 'composting', 'Turns the heap.');
-    await writeStoryStep(nixie, 'retired', 'skills.retire', { name: 'composting' });
-    await writeStoryStep(nixie, 'restored', 'skills.restore', { name: 'composting' });
+
+    await nixie.act('skills.retire', { name: 'composting' });
+    await nixie.act('skills.restore', { name: 'composting' });
+
     await writeSkill(nixie, 'mulching', 'Covers a bed.');
-    await writeStoryStep(nixie, 'retired', 'skills.retire', { name: 'mulching' });
+
+    await nixie.act('skills.retire', { name: 'mulching' });
+
     await writeSkill(nixie, 'mulching', 'Covers a bed in autumn.');
+
+    await nixie.act('skills.switch', { name: 'composting', isOn: false });
+    await nixie.act('skills.switch', { name: 'watering', isOn: false });
+    await nixie.act('skills.switch', { name: 'watering', isOn: true });
+
     await writeSkill(nixie, 'surprise-party', 'Plans a party.');
     await writeForgottenSkill(nixie, 'surprise-party');
   },
   reads: [
     { operation: 'skills.list', input: {} },
+    { operation: 'skills.notices', input: {} },
     { operation: 'skills.read', input: { name: 'seed-sowing' } },
     {
       operation: 'skills.read',

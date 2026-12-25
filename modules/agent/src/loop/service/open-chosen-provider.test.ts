@@ -124,12 +124,12 @@ test.each<{ what: string; refusal: SendRefusedError; error: 'not_allowed' | 'unk
   },
   {
     what: 'the key',
-    refusal: new SendRefusedError('the key goes to another place only'),
+    refusal: new SendRefusedError('the key goes to another place only', { changed: 'nothing' }),
     error: 'not_allowed',
   },
   {
     what: 'a connection that may open later',
-    refusal: new SendRefusedError('the connection failed', { canClear: true }),
+    refusal: new SendRefusedError('the connection failed', { changed: 'nothing', canClear: true }),
     error: 'unknown',
   },
 ])('it ends a request with the reason when nixie refuses $what', async (row) => {

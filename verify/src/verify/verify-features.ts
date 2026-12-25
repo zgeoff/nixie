@@ -10,8 +10,26 @@ export const verifyFeatures = [
   },
   { name: 'chat', summary: 'Send a message, and read the reply', area: 'Conversation' },
   { name: 'memory', summary: 'Read what memory cites, and browse memory', area: 'Conversation' },
-  { name: 'notebook', summary: 'Browse, retire and forget notes', area: 'Conversation' },
-  { name: 'reminders', summary: 'Set a reminder, and see it come due', area: 'Conversation' },
+  {
+    name: 'instructions',
+    summary: 'Write the persona, and change a prompt part by part',
+    area: 'Conversation',
+  },
+  {
+    name: 'skills',
+    summary: 'Read, change, switch off and undo a skill',
+    area: 'Conversation',
+  },
+  {
+    name: 'notebook',
+    summary: 'Read notes, open a private one, and forget one',
+    area: 'Conversation',
+  },
+  {
+    name: 'reminders',
+    summary: 'Set, change and forget a reminder, and see it come',
+    area: 'Conversation',
+  },
   {
     name: 'approvals',
     summary: 'Approve a call that no rule allows, or see that nothing waits',
@@ -40,7 +58,12 @@ export const verifyFeatures = [
     area: 'Work',
   },
   { name: 'pause', summary: 'Pause nixie from any page, and resume it', area: 'Work' },
+  {
+    name: 'backups',
+    summary: 'Hear when a backup fails or is late, and go back to an earlier hour',
+    area: 'Work',
+  },
   { name: 'failures', summary: 'See what keeps failing, and that it recovered', area: 'Work' },
   { name: 'code', summary: 'Run a program in a sandbox, and see its card', area: 'Work' },
-  { name: 'files', summary: 'Open a file that a code run made, and forget it', area: 'Work' },
+  { name: 'files', summary: 'Find, open, save and forget the files nixie keeps', area: 'Work' },
 ] as const;

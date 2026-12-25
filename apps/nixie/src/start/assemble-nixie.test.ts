@@ -25,6 +25,7 @@ async function setupTest() {
 
   const ruling = createRules({
     maxMandateHours: 24,
+    grants: null,
     consent: buildNixieConsent(actors, { canTap: false, isPresent: () => false }),
     readZone: () => Promise.resolve('UTC'),
   });

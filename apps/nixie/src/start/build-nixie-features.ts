@@ -11,7 +11,7 @@ import { scrubLog } from '@heynixie/logger';
 import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
 import { canHoldRegistration, createNotifications } from '@heynixie/notifications';
 import { createRules } from '@heynixie/rules';
-import type { RuledTask } from '@heynixie/rules';
+import type { Grant } from '@heynixie/rules';
 import { secrets } from '@heynixie/secrets';
 import type { SecretsService } from '@heynixie/secrets';
 import { createVault } from '@heynixie/vault';
@@ -26,14 +26,7 @@ import { buildNixieConsent } from './build-nixie-consent.ts';
 import { buildNixieModels } from './build-nixie-models.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
-import {
-  MAX_MANDATE_HOURS,
-  READER_KIND,
-  REQUEST_COPY_BYTES,
-  REQUEST_COPY_DAYS,
-  SUGGEST_RULES,
-  WEB_TRANSPORT,
-} from './constants.ts';
+import { READER_KIND, RULE_SETTINGS, WEB_TRANSPORT } from './constants.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
 import { makeSandboxLog } from './make-sandbox-log.ts';
 import type { Actors, NixieParts } from './types.ts';
@@ -56,7 +49,7 @@ export function buildNixieFeatures(
   const origin = parts.origin ?? null;
   const readerTokenDigests = parts.readerTokenDigests ?? [];
 
-  const signedIn = createDevices({
+  const devices = createDevices({
     sessionKinds: listSessionKinds(actors, readerTokenDigests.length > 0),
     fixedTokens: readerTokenDigests.map((digest) => ({ sessionKind: READER_KIND, digest })),
     origin,
@@ -74,8 +67,8 @@ export function buildNixieFeatures(
 
   const vault: Vault = createVault({
     clock: parts.clock,
-    isPasskeyLive: signedIn.isPasskeyLive,
-    hasPasskeyEnded: signedIn.hasPasskeyEnded,
+    isPasskeyLive: devices.isPasskeyLive,
+    hasPasskeyEnded: devices.hasPasskeyEnded,
     readAskedAction: ports.readAskedAction,
     readActionWork: ports.readActionWork,
   });
@@ -84,7 +77,7 @@ export function buildNixieFeatures(
     alsoKnown: parts.mountedSecrets ?? new Set(),
     keyHolder: vault.keyHolder,
     browsers: {
-      isSessionOpen: signedIn.isSessionOpen,
+      isSessionOpen: devices.isSessionOpen,
       sessionType: SESSION_SUBJECT_TYPE,
       returnURL: origin === null ? null : buildSignInReturnURL(origin),
     },
@@ -105,44 +98,44 @@ export function buildNixieFeatures(
   });
 
   const searching = buildNixieSearch(parts.encoder ?? null, parts.ownerName ?? null, log);
+  const ruleSettings = parts.ruleSettings ?? RULE_SETTINGS;
 
   const ruling = createRules({
-    maxMandateHours: MAX_MANDATE_HOURS,
-    suggest: SUGGEST_RULES,
+    maxMandateHours: ruleSettings.maxMandateHours,
+    suggest: ruleSettings.suggest,
+    laterTimes: ruleSettings.laterTimes,
     news: { threadID: CONVERSATION_THREAD_ID },
 
     // A card about a push would otherwise send the next push.
     waiting: { readQuestions: ports.readWaitingQuestions, leavesOut: ['notifications.push'] },
-    consent: buildNixieConsent(actors, {
-      canTap: origin !== null,
-      isPresent: signedIn.isPresent,
-    }),
+    consent: buildNixieConsent(
+      actors,
+      { canTap: origin !== null, isPresent: devices.isPresent },
+      ruleSettings.lapseDays,
+    ),
     readZone,
-    readTask: async (wired, taskID): Promise<RuledTask | null> => {
-      const grant = await assistant.readTaskGrant(wired, taskID);
+    grants: {
+      read: async (wired, subject): Promise<Grant | null> => {
+        const grant = await assistant.readTaskGrant(wired, subject);
 
-      return grant === null ? null : { ...grant, actorID: actors.assistant.id };
+        return grant === null ? null : { ...grant, actorID: actors.assistant.id };
+      },
     },
   });
 
   const requestCopies =
-    parts.requestCopyStorage === undefined
+    parts.requestCopies === undefined
       ? null
-      : createRequestCopies({
-          storage: parts.requestCopyStorage,
-          days: REQUEST_COPY_DAYS,
-          bytes: REQUEST_COPY_BYTES,
-          scrubText: secretsService.scrubText,
-        });
+      : createRequestCopies({ ...parts.requestCopies, scrubText: secretsService.scrubText });
 
-  const modelChoice = buildNixieModels(parts.model ?? null, requestCopies);
+  const modelChoice = buildNixieModels(parts.model ?? null, requestCopies, parts.keyWarnDays);
 
   const assistant = buildNixieAssistant(actors, parts, {
     files,
     secretsService,
     ruling,
     modelChoice,
-    readDeviceName: signedIn.readDeviceName,
+    readDeviceName: devices.readDeviceName,
     readWaitingQuestions: ports.readWaitingQuestions,
     readSandboxHost: own.readHost,
     log,
@@ -157,6 +150,7 @@ export function buildNixieFeatures(
 
     // Files in the store are in every copy of it.
     listKeptFiles: parts.fileStorage?.isInStore === false ? files.listKept : null,
+    readZone,
   });
 
   // Each source adds itself here, with the page where the user deals with it.
@@ -198,7 +192,7 @@ export function buildNixieFeatures(
 
   return {
     ports,
-    signedIn,
+    devices,
     secretsService,
     vault,
     log,
@@ -219,7 +213,7 @@ export function buildNixieFeatures(
       ...assistant.features,
     ] as const,
     services: [
-      signedIn,
+      devices,
       ...own.services,
       searching,
       files,

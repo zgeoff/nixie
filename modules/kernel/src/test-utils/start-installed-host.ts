@@ -79,7 +79,7 @@ export function buildTestPlan<
     capabilities: options.capabilities ?? buildTestCapabilities(options.features, options.services),
     policy: options.policy ?? allowAll,
     policyTimeoutMs: options.policyTimeoutMs ?? 5000,
-    you: options.you ?? 'owner',
+    yourActorID: options.yourActorID ?? 'owner',
     whenUnknown: { read: 'ask', change: 'ask' },
     ...(options.resultsKeptMs === undefined ? {} : { resultsKeptMs: options.resultsKeptMs }),
     scrubText: options.scrubText ?? keepText,

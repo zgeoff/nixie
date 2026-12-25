@@ -1,4 +1,4 @@
-import { UnwordableError, actOnce, fillListing } from '@heynixie/agent';
+import { UnwordableError, actOnce, fillListing, resolveUserEdits } from '@heynixie/agent';
 import type { ModelWords } from '@heynixie/agent';
 import type { ActionResult, Clock, SubjectRef, WriteTx } from '@heynixie/kernel';
 import type { JsonValue, Want } from '@heynixie/script-replay';
@@ -372,6 +372,7 @@ async function writeHeardCalls(
         sources: call.sources.map((source) => ({ type: source.type, id: source.id })),
         isPrivate: call.isPrivate,
       },
+      copies: [],
       payload: jsonObject.parse({
         answer: call.answer,
         ...(call.changed === undefined ? {} : { changed: call.changed }),
@@ -420,7 +421,17 @@ async function resolveCall(
 ): Promise<HeardCall> {
   const answer = await resolveAnswer(tx, parts, want.operation, result);
 
-  const changed = formatUserEdits(result, parts.ownerName);
+  const edits =
+    result.kind === 'over-limit'
+      ? []
+      : await resolveUserEdits(
+          parts.words,
+          findListing(parts, want.operation)?.input ?? {},
+          result,
+          { threadID: null, zone: parts.zone, wired: tx.wired, times: 'exact' },
+        );
+
+  const changed = formatUserEdits(edits, parts.ownerName);
 
   return {
     operation: want.operation,

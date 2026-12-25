@@ -1,10 +1,21 @@
-import { expect, expectTypeOf, test } from 'bun:test';
+import { expect, expectTypeOf, onTestFinished, test } from 'bun:test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { createDevices } from '@heynixie/devices';
+import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import type { VaultOptions } from '@heynixie/vault';
+import { systemClock } from '@zgeoff/std';
 import { waitFor } from '@zgeoff/testing';
+import invariant from 'tiny-invariant';
+import { readNixieSettings } from '../config/read-nixie-settings.ts';
 import { startAssistantTestHost } from '../loop/test-utils/start-assistant-test-host.ts';
+import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 import { listSessionKinds } from './list-session-kinds.ts';
+import { pickNixieSettings } from './pick-nixie-settings.ts';
+import { startNixieHost } from './start-nixie-host.ts';
+import { systemIDs } from './system-ids.ts';
 import { buildMockActors } from './test-utils/build-mock-actors.ts';
 import { startNotifiedNixie } from './test-utils/start-notified-nixie.ts';
 
@@ -37,6 +48,69 @@ test('it refuses a mandate the conversation proposes past 24 hours', async () =>
     refusal: {
       code: 'expires_beyond_max',
       message: expect.stringContaining('at most 24 hours'),
+    },
+  });
+});
+
+test('it takes the longest mandate and the times a card returns from the settings of a start', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'nixie-rule-settings-'));
+
+  onTestFinished(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  const store = await writeInstalledStore(folder);
+
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: store.dataPath,
+      NIXIE_ROOT_KEY_PATH: store.rootKeyPath,
+      NIXIE_MANDATES_MAX_HOURS: '2',
+      NIXIE_APPROVALS_DEFER_DEFAULT_MINUTES: '90',
+      NIXIE_APPROVALS_DEFER_EVENING_AT: '19:30',
+    }).settings,
+    'start',
+  );
+
+  invariant(picked.kind === 'picked', 'the settings are complete');
+
+  const started = await startNixieHost(picked.settings, {
+    clock: systemClock,
+    ids: systemIDs,
+    log: throwHookFailure,
+  });
+
+  invariant(started.kind === 'started', 'the host did not start');
+
+  const nixie = started.nixie;
+
+  onTestFinished(async () => {
+    await nixie.stop({ graceMs: 0 });
+  });
+
+  const proposed = await nixie.host
+    .capability(nixie.actors.assistant, ['rules.propose-mandate'], {
+      cause: [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }],
+    })
+    .act('rules.propose-mandate', {
+      title: 'Garden notes',
+      rules: [{ ruling: 'allow', effects: ['notebook.write'] }],
+      until: Date.now() + 3 * 60 * 60 * 1000,
+    });
+
+  const times = await nixie.you.act('rules.read-later-times', {});
+
+  expect({ proposed, times }).toMatchObject({
+    proposed: {
+      kind: 'refused',
+      refusal: {
+        code: 'expires_beyond_max',
+        message: expect.stringContaining('at most 2 hours'),
+      },
+    },
+    times: {
+      kind: 'done',
+      value: { afterMinutes: 90, eveningAt: '19:30', morningAt: '08:00' },
     },
   });
 });

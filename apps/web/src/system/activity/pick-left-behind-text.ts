@@ -10,7 +10,7 @@ const THREAD_SUBJECT_TYPE = 'threads.thread';
 export function pickLeftBehindText(
   record: Pick<ActionRecord, 'operation' | 'actorID' | 'cause'> | null,
   youID: string,
-  modules: readonly Pick<WebModule, 'name' | 'programOperations'>[],
+  modules: readonly Pick<WebModule<string>, 'name' | 'programOperations'>[],
 ): string | null {
   if (record === null) {
     return CALL_STAYS_TEXT;
