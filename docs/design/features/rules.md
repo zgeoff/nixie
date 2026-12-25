@@ -152,7 +152,7 @@ const consent = {
   questionLimitByOperationMs, // 14 days for a skill, an instruction, a rule. NEW: 'rules.suggest'
 };
 
-// NEW, from rules. The app gives it a label and a page, and hands it to notifications.
+// NEW, from rules. The app hands it to notifications.
 rules.waiting; // { wakesOn: ['kernel.question'], read }
 ```
 

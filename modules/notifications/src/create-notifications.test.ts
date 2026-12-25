@@ -975,6 +975,23 @@ test('it sends nothing for a ring that ended, and completes it', async () => {
   expect([ctx.posted, ctx.world.rung]).toMatchObject([[], [{ reached: 0 }]]);
 });
 
+test('it completes a ring whose browser signs out before its push goes', async () => {
+  const ctx = await startNotificationsHost();
+
+  const phone = ctx.createBrowser();
+  const desk = ctx.createBrowser();
+
+  await ctx.turnOn('phone', phone);
+  await ctx.turnOn('desk', desk);
+  await ctx.ring({ link: '/call?ring=cq4t7w', endsAtMs: ctx.now() + 25_000 }, 'desk');
+
+  expect([
+    ctx.listReceived(phone).length,
+    ctx.listReceived(desk).length,
+    ctx.world.rung,
+  ]).toMatchObject([1, 0, [{ reached: 1 }]]);
+});
+
 test('it reaches nobody with a ring when no browser is on', async () => {
   const ctx = await startNotificationsHost();
 

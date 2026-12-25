@@ -249,13 +249,21 @@ export async function startNotificationsHost(options: NotificationsHostOptions =
 
       await waitForQuiet();
     },
-    ring: async (ring: Pick<Ring, 'endsAtMs' | 'link'>) => {
-      await running.host.write(running.garden, (tx) =>
-        running.notifications.ring(tx.wired, {
+
+    // Rings, and ends a session in the same commit when the test names one, before any push goes.
+    ring: async (ring: Pick<Ring, 'endsAtMs' | 'link'>, endedSessionID?: string) => {
+      await running.host.write(running.garden, async (tx) => {
+        await running.notifications.ring(tx.wired, {
           ...ring,
           cause: { type: 'garden.call', id: 'call-1' },
-        }),
-      );
+        });
+
+        if (endedSessionID !== undefined) {
+          world.endedSessions.add(endedSessionID);
+
+          await running.notifications.handleSessionEnd(tx.wired, endedSessionID);
+        }
+      });
 
       await waitForQuiet();
     },
