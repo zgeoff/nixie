@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { useState } from 'react';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import { PURCHASE_PAGE } from './constants.ts';
+import { buildPurchasesQuery } from './build-purchases-query.ts';
 import { PurchaseRow } from './purchase-row.tsx';
 import { ReadProblem } from './read-problem.tsx';
 import type { WalletModuleOptions } from './types.ts';
@@ -13,7 +13,8 @@ export type WalletPurchasesProps = Pick<WalletModuleOptions, 'linkPayer'>;
 // The purchases, newest first.
 export function WalletPurchases(props: WalletPurchasesProps): ReactNode {
   const nixie = useNixieClient();
-  const read = useQuery(buildOperationQuery(nixie, 'wallet.read', { limit: PURCHASE_PAGE }));
+  const [visitID] = useState(() => crypto.randomUUID());
+  const read = useQuery(buildPurchasesQuery(nixie, visitID));
 
   if (read.isError) {
     return (
