@@ -1,5 +1,6 @@
 import type { HostPlan } from '@heynixie/kernel';
 import { withSecrets } from '@heynixie/secrets';
+import { CAPSOLVER_HOST } from '@heynixie/solver-capsolver';
 import { buildNixieStarterRules } from '../rules/build-nixie-starter-rules.ts';
 import { makeStarterRules } from '../rules/make-starter-rules.ts';
 import type { NixieFeatures } from './build-nixie-features.ts';
@@ -48,7 +49,7 @@ export function assembleNixie(
       : { network: withSecrets(parts.network, built.secretsService.unsealing) }),
   };
 
-  const starterRules = makeStarterRules(buildNixieStarterRules(actors), ALWAYS_ASK);
+  const starterRules = makeStarterRules(buildNixieStarterRules(actors, CAPSOLVER_HOST), ALWAYS_ASK);
 
   return { plan, capabilities, imports: [starterRules], built };
 }

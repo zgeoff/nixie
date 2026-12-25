@@ -110,6 +110,11 @@ export const verifyFeatures = [
     area: 'Work',
   },
   { name: 'code', summary: 'Run a program in a sandbox, and see its card', area: 'Work' },
+  {
+    name: 'computer',
+    summary: "Watch the assistant's computer, take it over, and hand it back",
+    area: 'Work',
+  },
   { name: 'files', summary: 'Find, open, save and forget the files nixie keeps', area: 'Work' },
   {
     name: 'images',

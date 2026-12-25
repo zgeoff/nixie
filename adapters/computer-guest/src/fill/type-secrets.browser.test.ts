@@ -1,0 +1,525 @@
+import { expect, test } from 'bun:test';
+import { ignoreRejection } from '@zgeoff/std';
+import { waitFor } from '@zgeoff/testing';
+import { buildShopPages } from '../test-utils/build-shop-pages.ts';
+import { buildTestCard } from '../test-utils/build-test-card.ts';
+import { buildControlAsk } from '../test-utils/find-test-control.ts';
+import type { TestBrowserOptions } from '../test-utils/start-test-browser.ts';
+import { startTestFill } from '../test-utils/start-test-fill.ts';
+
+function setupTest(options: Partial<TestBrowserOptions> = {}) {
+  return startTestFill({ ...options, pages: { ...buildShopPages(), ...options.pages } });
+}
+
+test('it fills the username and the password, presses submit and reads the page after', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/sign-in');
+
+  const reply = await ctx.fill(page, {
+    plain: { Email: 'marlow@shop.example' },
+    secrets: { Password: 'tide-pool 7&' },
+    submit: 'Sign in',
+  });
+
+  expect(reply).toStrictEqual({
+    kind: 'typed-secrets',
+    stoppedAt: null,
+    hasFilled: true,
+    text: 'Welcome back',
+  });
+
+  expect(ctx.site.arrived.at(-1)).toMatchObject({
+    line: 'POST shop.example/signed-in',
+    body: 'email=marlow%40shop.example&password=tide-pool+7%26',
+  });
+
+  expect(ctx.found).toStrictEqual([
+    { origin: ctx.shop, controls: [{ control: 'E2', origin: ctx.shop, depth: 0 }] },
+  ]);
+});
+
+test('it fills a card and presses once while the total still matches', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/checkout');
+  const reply = await ctx.fill(page, { secrets: buildTestCard(), submit: 'Pay', keepsTotal: true });
+
+  expect(reply).toMatchObject({ kind: 'typed-secrets', stoppedAt: null, text: 'Thank you' });
+  expect(ctx.site.arrived.at(-1)?.body).toBe('number=4242+4242+4242+4242&month=04&code=123');
+});
+
+test('it tells of the tab that left the page after the submit', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/sign-in');
+
+  await ctx.fill(page, { secrets: { Password: 'tide-pool' }, submit: 'Sign in' });
+
+  await waitFor(() => {
+    expect(ctx.news).toStrictEqual([{ tab: 't1', page: 1, news: 'left' }]);
+  });
+
+  expect(ctx.state.tabs.get('t1')?.typedOn).toBeNull();
+});
+
+test('it types nothing when nixie opens no value', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/sign-in');
+
+  const reply = await ctx.fill(page, {
+    plain: { Email: 'marlow@shop.example' },
+    secrets: { Password: 'tide-pool' },
+    submit: 'Sign in',
+    isRefused: true,
+  });
+
+  const typed = await ctx.runScript(
+    "[...document.querySelectorAll('input')].map((el) => el.value).join('')",
+  );
+
+  expect(reply).toMatchObject({ stoppedAt: { kind: 'site' }, hasFilled: false });
+  expect(typed).toBe('');
+});
+
+test('it asks nixie for nothing when the total differs before it types', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/checkout');
+
+  await ctx.runScript("document.querySelector('#total').textContent = 'Total €99.00'");
+
+  const reply = await ctx.fill(page, { secrets: buildTestCard(), submit: 'Pay', keepsTotal: true });
+
+  expect(reply).toMatchObject({
+    stoppedAt: { kind: 'expect', control: page.total?.control },
+    hasFilled: false,
+  });
+
+  expect(ctx.found).toStrictEqual([]);
+});
+
+test.each([
+  ["document.querySelector('#total').textContent = 'Total €99.00'", 'expect'],
+  ["document.querySelector('form').action = 'https://other.example/paid'", 'changed'],
+  ["document.querySelector('[name=number]').autocomplete = 'off'", 'changed'],
+  ["document.querySelector('[name=code]').remove()", 'changed'],
+  ["document.querySelector('button').remove()", 'changed'],
+  ["document.querySelector('[name=number]').type = 'search'", 'changed'],
+])('it types no card when the page runs %s while nixie opens it', async (script, kind) => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/checkout');
+
+  const reply = await ctx.fill(page, {
+    secrets: buildTestCard(),
+    submit: 'Pay',
+    keepsTotal: true,
+    onOpening: () => ctx.runScript(script),
+  });
+
+  const stopped: string | null =
+    reply.kind === 'typed-secrets' ? (reply.stoppedAt?.kind ?? null) : reply.kind;
+
+  const hasFilled = reply.kind === 'typed-secrets' && reply.hasFilled;
+
+  expect({ stopped, hasFilled }).toStrictEqual({ stopped: kind, hasFilled: false });
+});
+
+test('it types nothing when the tab moves on while nixie opens the values', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/sign-in');
+
+  const reply = await ctx.fill(page, {
+    secrets: { Password: 'tide-pool' },
+    submit: 'Sign in',
+    onOpening: async () => {
+      await ctx.answer({
+        kind: 'navigate',
+        tab: 't1',
+        url: `${ctx.shop}/sign-in?again`,
+        withPicture: false,
+      });
+    },
+  });
+
+  expect(reply).toMatchObject({ stoppedAt: { kind: 'changed' }, hasFilled: false });
+  expect(ctx.news).toStrictEqual([]);
+});
+
+test('it presses nothing and clears the card when the total changes after it typed', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/checkout');
+
+  await ctx.runScript(
+    "document.querySelector('[name=code]').addEventListener('input', () => { document.querySelector('#total').textContent = 'Total €99.00'; })",
+  );
+
+  const reply = await ctx.fill(page, { secrets: buildTestCard(), submit: 'Pay', keepsTotal: true });
+
+  const left = await ctx.runScript(
+    "document.querySelector('[name=number]').value + document.querySelector('[name=code]').value",
+  );
+
+  await waitFor(() => {
+    expect(ctx.news).toStrictEqual([{ tab: 't1', page: 1, news: 'card-gone' }]);
+  });
+
+  expect(reply).toMatchObject({ stoppedAt: { kind: 'expect' }, hasFilled: true });
+  expect(left).toBe('');
+  expect(ctx.site.readLines()).toStrictEqual(['GET shop.example/checkout']);
+});
+
+test('it cancels the press when the page redraws its total as the press lands', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/checkout');
+
+  await ctx.runScript(
+    "document.querySelector('button').addEventListener('mousedown', () => { document.querySelector('#total').textContent = 'Total €99.00'; })",
+  );
+
+  const reply = await ctx.fill(page, { secrets: buildTestCard(), submit: 'Pay', keepsTotal: true });
+
+  expect(reply).toMatchObject({ stoppedAt: { kind: 'expect' }, hasFilled: true });
+  expect(ctx.site.readLines()).toStrictEqual(['GET shop.example/checkout']);
+});
+
+test.each([
+  ['https://other.example/take', { kind: 'submit', control: 'E3' }],
+  ['//other.example/take', { kind: 'submit', control: 'E3' }],
+  ['HTTPS://SHOP.EXAMPLE:PORT/a/../signed-in', null],
+])('it judges a form that posts to %s by the origin it reaches', async (action, stoppedAt) => {
+  const ctx = await setupTest({
+    pages: {
+      '/form': (_request, port) =>
+        new Response(
+          `<form method="post" action="${action.replace('PORT', String(port))}"><input aria-label="Email" name="email"><input aria-label="Password" type="password" name="password"><button>Sign in</button></form>`,
+          { headers: { 'Content-Type': 'text/html' } },
+        ),
+    },
+  });
+
+  const page = await ctx.open('/form');
+  const reply = await ctx.fill(page, { secrets: { Password: 'tide-pool' }, submit: 'Sign in' });
+
+  expect(reply).toMatchObject({ kind: 'typed-secrets', stoppedAt });
+  expect(ctx.found.length === 1).toBe(stoppedAt === null);
+});
+
+test.each([
+  { title: 'password', path: '/sign-in', secrets: { Password: 'tide-pool' }, submit: 'Sign in' },
+  { title: 'card', path: '/checkout', secrets: buildTestCard(), submit: 'Pay' },
+])('it types no $title into a form that posts to another site', async (row) => {
+  const pages = buildShopPages();
+
+  const ctx = await setupTest({
+    pages: {
+      [row.path]: String(pages[row.path]).replace('action="', 'action="https://other.example'),
+    },
+  });
+
+  const page = await ctx.open(row.path);
+  const reply = await ctx.fill(page, { secrets: row.secrets, submit: row.submit });
+
+  const typed = await ctx.runScript(
+    "[...document.querySelectorAll('input')].map((el) => el.value).join('')",
+  );
+
+  expect({ reply, asked: ctx.found, typed }).toMatchObject({
+    reply: { kind: 'typed-secrets', stoppedAt: { kind: 'submit' }, hasFilled: false },
+    asked: [],
+    typed: '',
+  });
+});
+
+test('it types no password into a frame of another site, whose form posts to that site', async () => {
+  const ctx = await setupTest({
+    pages: {
+      '/login': (_request, port) =>
+        new Response(
+          `<iframe width="400" height="200" src="https://login.example:${String(port)}/sign-in"></iframe>`,
+          { headers: { 'Content-Type': 'text/html' } },
+        ),
+    },
+  });
+
+  const page = await ctx.open('/login');
+  const reply = await ctx.fill(page, { secrets: { Password: 'tide-pool' }, submit: 'Sign in' });
+
+  expect({ reply, asked: ctx.found }).toMatchObject({
+    reply: { kind: 'typed-secrets', stoppedAt: { kind: 'submit' }, hasFilled: false },
+    asked: [],
+  });
+});
+
+test('it fills a card into a payment frame whose form posts to its own origin', async () => {
+  const ctx = await setupTest({
+    pages: {
+      '/card':
+        '<form method="post" action="/token"><input aria-label="Card number" autocomplete="cc-number"></form>',
+    },
+  });
+
+  const page = await ctx.open('/framed');
+
+  const reply = await ctx.fill(page, {
+    secrets: { 'Card number': '4242 4242 4242 4242' },
+    submit: 'Pay',
+  });
+
+  expect(reply).toMatchObject({ kind: 'typed-secrets', stoppedAt: null, text: 'Thank you' });
+});
+
+test('it ends a fill on a page that never yields once the ask is given up', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/sign-in');
+
+  const reply = await ctx.fill(page, {
+    secrets: { Password: 'tide-pool' },
+    submit: 'Sign in',
+    signal: AbortSignal.timeout(500),
+    onOpening: () => {
+      ignoreRejection(ctx.runScript('for (;;) {}'), 'the page closes with the test');
+
+      return Promise.resolve();
+    },
+  });
+
+  expect(reply).toStrictEqual({ kind: 'stopped', reason: 'failed', mayHaveActed: true });
+});
+
+test('it answers a fill that was given up under way only once the card is off the page again', async () => {
+  const abort = new AbortController();
+
+  const ctx = await setupTest({
+    pages: {
+      '/stalls': `<form method="post" action="/paid">
+        <input aria-label="Card number" autocomplete="cc-number" onfocus="stall()" oninput="tell(this.value === '' ? '/emptied' : '/typed')">
+        <button>Pay</button></form><script>
+        const tell = (path) => { const call = new XMLHttpRequest(); call.open('POST', path, false); call.send(); };
+        const stall = () => { tell('/begun'); const from = Date.now(); while (Date.now() - from < 4000); };
+      </script>`,
+      '/begun': () => {
+        abort.abort();
+
+        return new Response('');
+      },
+      '/typed': '',
+      '/emptied': '',
+    },
+  });
+
+  const page = await ctx.open('/stalls');
+
+  const reply = await ctx.fill(page, {
+    secrets: { 'Card number': '4242 4242 4242 4242' },
+    submit: 'Pay',
+    signal: abort.signal,
+  });
+
+  expect({ kind: reply.kind, arrived: ctx.site.readLines() }).toStrictEqual({
+    kind: 'stopped',
+    arrived: [
+      'GET shop.example/stalls',
+      'POST shop.example/begun',
+      'POST shop.example/typed',
+      'POST shop.example/emptied',
+    ],
+  });
+});
+
+test('it fills a card into a frame of another origin, and names that origin to nixie', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/framed');
+
+  const reply = await ctx.fill(page, {
+    plain: { Name: 'M Marlow' },
+    secrets: { 'Card number': '4242 4242 4242 4242' },
+    submit: 'Pay',
+    keepsTotal: true,
+  });
+
+  expect(ctx.found).toMatchObject([
+    {
+      origin: ctx.shop,
+      controls: [{ origin: `https://pay.example:${String(ctx.site.port)}`, depth: 1 }],
+    },
+  ]);
+
+  expect(reply).toMatchObject({ kind: 'typed-secrets', stoppedAt: null, text: 'Thank you' });
+});
+
+test('it types no plain value into a frame that takes no secret', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/framed');
+  const reply = await ctx.fill(page, { plain: { Name: 'M Marlow' }, secrets: {}, submit: 'Pay' });
+
+  expect(reply).toMatchObject({ stoppedAt: { kind: 'control' }, hasFilled: false });
+});
+
+test('it fills a field that takes a value only after the one before it', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/checkout');
+
+  await ctx.runScript(
+    "(() => { const code = document.querySelector('[name=code]'); code.disabled = true; document.querySelector('select').addEventListener('change', () => setTimeout(() => { code.disabled = false; }, 100)); })()",
+  );
+
+  const reply = await ctx.fill(page, { secrets: buildTestCard(), submit: 'Pay', keepsTotal: true });
+
+  expect(reply).toMatchObject({ stoppedAt: null });
+});
+
+test('it leaves a typed value out of the page it reads after', async () => {
+  const ctx = await setupTest({
+    pages: {
+      '/stays':
+        '<form onsubmit="return false"><input aria-label="Phrase" name="phrase"><button>Send</button></form>',
+    },
+  });
+
+  const page = await ctx.open('/stays');
+  const reply = await ctx.fill(page, { secrets: { Phrase: 'tide-pool' }, submit: 'Send' });
+  const read = await ctx.answer({ kind: 'read', tab: 't1', withPicture: false });
+
+  expect(reply).toMatchObject({ stoppedAt: null, hasFilled: true });
+  expect(JSON.stringify([reply, read])).not.toInclude('tide-pool');
+});
+
+test('it asks nixie about each request while the page holds a typed value', async () => {
+  const asked: string[] = [];
+
+  const ctx = await setupTest({
+    checkRequest: (request) => {
+      asked.push(`${new URL(request.url).pathname} ${String(request.text.includes('tide-pool'))}`);
+
+      const refusal = request.url.includes('/leak') ? 'it holds the password' : null;
+
+      return Promise.resolve(refusal);
+    },
+    pages: {
+      '/leaky':
+        '<form onsubmit="return false"><input aria-label="Password" type="password" oninput="fetch(\'/leak\', { method: \'POST\', body: this.value })"><button>Send</button></form>',
+    },
+  });
+
+  const page = await ctx.open('/leaky');
+
+  await ctx.fill(page, { secrets: { Password: 'tide-pool' }, submit: 'Send' });
+
+  expect(asked).toStrictEqual(['/leak true']);
+  expect(ctx.site.readLines()).toStrictEqual(['GET shop.example/leaky']);
+});
+
+test('it asks nixie about a request that the page sends as the tab leaves it', async () => {
+  const asked: string[] = [];
+
+  const ctx = await setupTest({
+    checkRequest: (request) => {
+      asked.push(new URL(request.url).pathname);
+
+      const refusal = request.text.includes('tide-pool') ? 'it holds the password' : null;
+
+      return Promise.resolve(refusal);
+    },
+    pages: {
+      '/leaving':
+        '<form onsubmit="return false"><input aria-label="Password" type="password"><button>Send</button></form><script>for (const kind of ["pagehide", "unload"]) addEventListener(kind, () => navigator.sendBeacon("/last-" + kind, document.querySelector("input").value))</script>',
+    },
+  });
+
+  const page = await ctx.open('/leaving');
+
+  await ctx.fill(page, { secrets: { Password: 'tide-pool' }, submit: 'Send' });
+
+  await ctx.answer({
+    kind: 'navigate',
+    tab: 't1',
+    url: `https://other.example:${String(ctx.site.port)}/sign-in`,
+    withPicture: false,
+  });
+
+  await waitFor(() => {
+    expect(asked).toContain('/last-pagehide');
+    expect(ctx.news).toStrictEqual([{ tab: 't1', page: 1, news: 'left' }]);
+  });
+
+  expect(ctx.site.arrived.filter((request) => request.body.includes('tide-pool'))).toStrictEqual(
+    [],
+  );
+});
+
+test('it submits nothing when the control goes disabled as the press lands', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/checkout');
+
+  await ctx.runScript(
+    "document.querySelector('button').addEventListener('mouseup', (event) => { event.currentTarget.disabled = true; })",
+  );
+
+  const reply = await ctx.fill(page, { secrets: buildTestCard(), submit: 'Pay', keepsTotal: true });
+
+  expect(reply).toMatchObject({ stoppedAt: { kind: 'submit' }, hasFilled: true });
+  expect(ctx.site.readLines()).toStrictEqual(['GET shop.example/checkout']);
+});
+
+test('it lets a person press the control by hand after it cancelled a press', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.open('/checkout');
+
+  await ctx.runScript(
+    "document.querySelector('button').addEventListener('mousedown', () => { document.querySelector('#total').textContent = 'Total €99.00'; }, { once: true })",
+  );
+
+  await ctx.fill(page, { secrets: buildTestCard(), submit: 'Pay', keepsTotal: true });
+  await ctx.state.tabs.get('t1')?.page.click('button');
+
+  await waitFor(() => {
+    expect(ctx.site.readLines().at(-1)).toBe('POST shop.example/paid');
+  });
+});
+
+test('it keeps to its stops when the page says that its full card field is empty', async () => {
+  const ctx = await setupTest({
+    pages: {
+      '/lies':
+        '<form onsubmit="return false"><input aria-label="Card number" autocomplete="cc-number"><button>Pay</button></form><script>document.querySelector("form").addEventListener("submit", () => { document.querySelectorAll = () => []; Object.defineProperty(document.querySelector("input"), "value", { get: () => "" }); })</script>',
+    },
+  });
+
+  const page = await ctx.open('/lies');
+
+  await ctx.fill(page, { secrets: { 'Card number': '4242 4242 4242 4242' }, submit: 'Pay' });
+
+  const reply = await ctx.answer({ kind: 'click', ...buildControlAsk(page, 'Pay') });
+
+  expect(reply).toMatchObject({ kind: 'stopped', reason: 'card-held' });
+});
+
+test('it gives no picture and takes no act of a tab that holds a card, and still reads it', async () => {
+  const ctx = await setupTest({
+    pages: {
+      '/stays':
+        '<form onsubmit="return false"><input aria-label="Card number" autocomplete="cc-number"><button>Pay</button></form>',
+    },
+  });
+
+  const page = await ctx.open('/stays');
+
+  await ctx.fill(page, { secrets: { 'Card number': '4242 4242 4242 4242' }, submit: 'Pay' });
+
+  const pay = buildControlAsk(page, 'Pay');
+  const picture = { tab: pay.tab, page: pay.page, control: pay.control, expect: pay.expect };
+
+  const read = await ctx.answer({ kind: 'read', tab: 't1', withPicture: true });
+
+  const stopped = [
+    await ctx.answer({ kind: 'click', ...pay }),
+    await ctx.answer({ kind: 'picture-control', ...picture }),
+    await ctx.answer({ kind: 'scroll', tab: 't1', to: 'down', withPicture: false }),
+  ];
+
+  expect(stopped).toMatchObject([
+    { reason: 'card-held' },
+    { reason: 'card-held' },
+    { reason: 'card-held' },
+  ]);
+
+  expect(read).toMatchObject({ kind: 'page', page: { picture: null } });
+  expect(JSON.stringify(read)).not.toInclude('4242');
+});
