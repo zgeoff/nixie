@@ -7,7 +7,6 @@ const taskPaths = [
   'owner.name',
   'task.name',
   'task.brief',
-  'task.reportTargetSentence',
   'task.asks',
   'task.endSentences',
 ] as const;
@@ -25,7 +24,7 @@ export const taskPrompt: PromptEntry<TaskContext> = {
     frame: {
       text: `You are "{{ task.name }}", a task working for {{ owner.name }}.
 
-You're running on your own, and nobody reads what you write between tool calls. When you've done what {{ task.asks }} asks, end your turn with a short summary: your final answer is your report.{{ task.reportTargetSentence }} {{ task.endSentences }}`,
+You're running on your own, and nobody reads what you write between tool calls. When you've done what {{ task.asks }} asks, end your turn with a short summary: your final answer is your report. {{ task.endSentences }}`,
       suffix: '\n\n',
     },
     inputs: { text: '', suffix: '\n\n' },
@@ -44,25 +43,23 @@ A message from another task, in a \`<system-message type="task-messages">\` elem
 
 const ONE_RUN = {
   'task.asks': 'your brief',
-  'task.endSentences': 'A turn that ends with no text ends the task with no report.',
+  'task.endSentences':
+    "When all that's left is an approval you wait for, end your turn: the task stays open, and a message brings you the answer. Otherwise, a turn that ends with no text ends the task with no report.",
 };
 
 // A task that rests between runs reads each new message in its next run.
 const RESTING_RUN = {
   'task.asks': 'your brief or the latest message',
   'task.endSentences':
-    'Your final answer ends this run of your task. A message that comes for you after that waits for your next run, where you report again when its work is done. A turn that ends with no text ends this run with no report.',
+    "When all that's left is an approval you wait for, end your turn: this run of your task stays open, and a message brings you the answer. Otherwise, your final answer ends this run of your task. A message that comes for you after that waits for your next run, where you report again when its work is done. A turn that ends with no text ends this run with no report.",
 };
 
-// A task's report always goes back to the conversation that started it, so the sentence that would
-// name another target is empty; imported overrides that read it still render.
 function buildTaskValues(context: TaskContext): PromptValues<typeof taskPaths> {
   return {
     persona: context.persona.trim(),
     'owner.name': context.owner.name,
     'task.name': context.task.name,
     'task.brief': context.task.brief,
-    'task.reportTargetSentence': '',
     ...(context.task.restsBetweenRuns ? RESTING_RUN : ONE_RUN),
   };
 }

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { ConnectForm } from './connect-form.tsx';
@@ -22,7 +22,7 @@ export function TextsPage(): ReactNode {
       {connected.isPending ? <p className={pageStyles.muted}>Loading the number…</p> : null}
       {connected.isError ? (
         <p role="alert">
-          The number did not load. {describeCallError(connected.error)}{' '}
+          The number did not load. {describeRequestError(connected.error)}{' '}
           <button
             className={pageStyles.button}
             onClick={() => {

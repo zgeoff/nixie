@@ -4,8 +4,9 @@ import type { WebModule } from '../../system/modules/types.ts';
 import { PLACE_SUBJECT_TYPE } from './constants.ts';
 import { namePlaceSubject } from './name-place-subject.ts';
 import { PlacesPage } from './places-page.tsx';
+import { usePlaceNarrowings } from './use-place-narrowings.tsx';
 
-export const placesModule: WebModule = {
+export const placesModule: WebModule<'places'> = {
   name: 'places',
   nav: [{ label: 'Places', to: '/places' }],
   needs: ['places.list'],
@@ -19,4 +20,5 @@ export const placesModule: WebModule = {
     { eventKindPrefix: 'events.erased', operations: ['places.list'] },
   ],
   subjects: { types: [PLACE_SUBJECT_TYPE], name: namePlaceSubject },
+  useTimelineNotes: usePlaceNarrowings,
 };

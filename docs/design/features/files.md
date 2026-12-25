@@ -1,108 +1,146 @@
 # Files page
 
-The files page shows every file that nixie keeps, newest first: what a code run wrote, what you
-uploaded, and what arrived with a message. You open or save one, go to where it came from, and can
-forget it.
+You see the files that nixie made or fetched, newest first: what a code run wrote, what came off the
+computer, and what another feature saved. You narrow the list to images or to other files. Each file
+shows where it came from, and you open it, download it or forget it there.
 
-## Behaviours
-
-| v1                                                                                                            | v2      | Why                                                                        |
-| ------------------------------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------- |
-| List the files that code runs wrote, newest first, with more as you scroll                                    | changed | The page lists every feature's files, because v2 keeps them in one service |
-| Filter by all, images or other files                                                                          | kept    |                                                                            |
-| A picture shows as a thumbnail once it scrolls into view. Any other file shows its name, type and size        | kept    |                                                                            |
-| Open a picture in full size, or save any file                                                                 | kept    |                                                                            |
-| Say which thread the file is from, and link to it                                                             | kept    |                                                                            |
-| Say whether the assistant sent the file to you                                                                | kept    |                                                                            |
-| Forgetting a file forgets the whole code run, with its output and its other files, and the page says so first | kept    |                                                                            |
-| The page never navigates to a file's bytes                                                                    | kept    |                                                                            |
-| Anything that isn't a picture is served as plain bytes, so a browser never runs it                            | kept    | Built                                                                      |
-
-The gallery of made pictures belongs to the images sketch, and uses the same list.
-
-## Listing files
-
-The files service owns the facts, so it owns the list. Only you hold the operation:
+## The whole feature in code
 
 ```ts
-// files.list
-{ kind: 'image', limit: 30, after: 41_900 } // kind is 'image', 'other' or left out
-// => {
+// The page reads one operation, and only you hold it.
+await act('files.list', { kind: 'image', limit: 30 }); // kind: 'image', 'other', or left out for all
+// → {
 //   files: [{
-//     file: 'fle_8d1c', name: 'chart.png', mediaType: 'image/png', bytes: 48210,
-//     durationMs: null, savedAtMs, feature: 'code', threadID: 'thr_main',
-//     madeWith: { type: 'code.run', id: 'run_22af' },
+//     file: 'fle_8d1c', name: 'chart.png', mediaType: 'image/png', bytes: 48210, durationMs: null,
+//     savedAtMs: 1767052800000, feature: 'code', threadID: 'tasks/tsk_4f2a',
+//     madeWith: { type: 'code.run', id: 'exe_22af' }, // what a forget starts from
 //   }],
-//   next: 41_822, // a place in the log
+//   next: 41822, // pass it as after for the next page, or null at the end
 // }
 ```
 
-- `madeWith` is the first subject that the save named in `copies`, and the message that brought an
-  upload. The service never learns what a code run is.
-- The list leaves out staged, dropped and forgotten files, and files that a feature saved as its own
-  working parts with `isListed: false`.
-
-- The store's tables hold no file name, because a name can hold your words. The list opens the
-  sealed event of each file on the page it returns. A damaged record shows with no name.
-
-## Opening and saving
-
-The page reads the bytes from the web route, `GET /rpc/files/<file>`, which checks the session. A
-thumbnail is the same route with `?size=thumbnail`, a WebP of at most 512 pixels that nixie keeps
-nowhere.
-
-## Forgetting from the page
-
-Forgetting a code run takes its files, and forgetting a file alone leaves the run. Before a forget,
-the page asks each module what the forget takes, and shows the answers. The files module owns every
-file, so only that module can name another action to run in place of a forget of the file alone:
-
 ```ts
-// The files feature's web module, asked about the file.
-// describeForget?: (subject: SubjectRef, read: ReadAct) => Promise<ForgetDescription | null>
-await describeForget({ type: 'files.file', id: 'fle_8d1c' }, read);
-// → { lines: [{ sentence: 'A code run wrote this file, so nixie forgets the whole run: …',
-//       items: ['chart.png', 'chart.csv'] }],
-//     forget: { operation: 'code.forget', input: { run: 'run_22af' } } }
+// The API client
+await openFile(options, 'fle_8d1c'); // the whole file
+await openFile(options, 'fle_8d1c', { size: 'thumbnail' });
 ```
 
-- When you forget an upload itself, each message in which nixie sent it goes too, and the message
-  that brought it stays.
-- When the file came from anything but an upload or a code run, the page forgets the file alone and
-  says that what it came from stays.
-- The page says that a code run which read the file loses what it printed, and that the files which
-  that run wrote stay and may still hold the words. It says so for every file, because it can't tell
-  which files a code run read.
-- A message in which nixie sent back a file stays when you forget the message that brought the file.
-  It shows without the file.
-- A file that a message or a note still names shows there as forgotten.
-- When a file is forgotten while the page opens it, the page says "The file is gone."
-- When nixie restarts before it answers, the page sends the same press again, and the code run is
-  forgotten once.
-- A pause changes nothing on this page.
-
-## The assistant's side
-
-The assistant has no tool for this list. It reaches a file by the ID it read in the thread, and
-`code.send-file` sends one to you.
-
-A tile says where its file came from and whether the assistant sent it to you. The page asks every
-module's `describeFile` and shows each line. Tasks names the task whose thread the file is in, and
-the files module says that a code run wrote it:
-
-```ts
-describeFile: async (file, read) => ({ label: 'From the task “Seed order”', to: '/tasks/tsk_4f2a' }),
+```tsx
+// apps/web/src/features/files/files-page.tsx. The filter lives in the address: /files?kind=image
+<FileFilter kind={kind} … /> {/* All, Images, Other files */}
+<ul>{files.map((file) => <FileTile file={file} key={file.file} … />)}</ul>
+<OlderFiles … /> {/* loads once when its end scrolls into view, and on a press */}
 ```
 
-## Core designs it uses
+```ts
+// The "Sent to you" mark, from the code feature's web module, through markFiles. Its
+// code.send-file is the one way to send a file.
+await act('code.read-sent', { fileIDs: ['fle_8d1c', 'fle_2m5n'] }); // → { sent: ['fle_8d1c'] }
+```
 
-- [Files](../core/files.md): `files.list`, thumbnails and `isListed`.
-- [The web client](../core/web-client.md): `describeForget` and `describeFile`.
-- [The web server](../core/web-server.md): the file route.
-- [Events and forgetting](../core/events-and-forgetting.md): what a forget of a code run takes.
+## What changes from v1, and why
 
-## Open choices
+- **The page lists the files of every feature.** v1 lists what code runs wrote, files copied off the
+  computer and saved mail attachments. v2 keeps all files in one service, so the page shows what any
+  feature saves. As in v1, your own uploads stay off it.
+- **A forget depends on what made the file.** A file from a code run still takes the whole code run,
+  as in v1. Any other file goes alone, because nothing else was made with it. In v2 each file has an
+  ID of its own and names what made it.
+- **A tile goes when its file is forgotten anywhere.** v1 reads the list again only after a forget
+  on this page. Every page of v2 follows the same feed of changes.
+- **Pictures that the assistant drew stay on the [Images](images.md) page,** as in v1. The images
+  feature saves them with `isListed: false`.
 
-- **Uploads and mail attachments on this page.** v1 showed only the files of code runs. The sketch
-  shows everything, with a filter by feature, because a list called Files that leaves some out would
-  mislead.
+Everything else stays as in v1. These behaviours are easy to miss:
+
+- The filter survives a reload and the back button.
+- PNG, JPEG, GIF and WebP stand under Images. Every other type, SVG included, stands under Other
+  files.
+- A thumbnail loads only once its tile scrolls into view, and a press on it opens the full size.
+- A tile says "Sent to you" when the assistant sent you the file.
+- A tile from a code run says, before you press anything, that a forget takes the whole code run.
+- The files of one code run stand in the order of their paths, and the newest code run is first.
+- The page never navigates to a file's bytes.
+
+## The detail a builder needs
+
+### The wiring
+
+```ts
+// apps/nixie/src/start/build-nixie-capabilities.ts. The starter rule for reads covers all three.
+'files.open': ['you'],
+'files.list': ['you'],
+'code.read-sent': ['you'],
+```
+
+The page is wired by `filesModule`, which `apps/web/src/modules/index.ts` already exports.
+
+### The page
+
+| Part        | What it does                                                                                                                                                                                          |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Filter      | Sets `?kind=image`, for PNG, JPEG, GIF and WebP, or `?kind=other`, for the rest. All leaves it out, and so does a value the page doesn't know                                                         |
+| Tile        | Shows the name, the type after the slash, the size, when it was saved and where it came from. A PNG, JPEG, GIF or WebP has its thumbnail above them                                                   |
+| Open        | A press on the thumbnail reads the whole file and shows it over the page. The thumbnail is a button named after the file, so a keyboard opens it too. An image with no thumbnail has nothing to press |
+| Download    | Fetches the bytes with `openFile` and saves them under the file's name                                                                                                                                |
+| Forget      | Says that the whole code run goes, then asks once                                                                                                                                                     |
+| Next page   | Loads 30 more when the end scrolls into view, once for each page. The button stays, for a load that failed and for a keyboard                                                                         |
+| Empty lists | "No files yet. Files appear here when nixie runs code that writes them, copies one off the computer or saves an attachment.", "No images match." or "No other files match.", by the filter            |
+
+Where a file came from is a line from each web module's `describeFile`, and its mark comes from
+`markFiles`, both in the [web client](../core/web-client.md#the-list-of-pages). So the files module
+names no other feature. The code module gives the mark, the forget of a whole code run, and the
+tile's line about that forget. Tasks says "From the task “Seed order”". Its link goes to that task's
+page in [tasks](tasks.md), `/tasks/$taskID`.
+
+`files.list` leaves out a file whose record is damaged, as in v1, so a page can hold fewer than 30
+files and still have a next one. It leaves out what you uploaded. An image that doesn't decode shows
+its name and type with no thumbnail, and downloads.
+
+### The mark and the order
+
+`code.send-file` also appends `code.file-sent`, about a new `code.send`, a subject that
+`modules/code` declares for this. The event has the file's ID in the clear and nothing sealed. It
+copies what the message copies, the code run or the file, so the mark goes with it. A `code_sends`
+table holds the IDs. The page asks `markFiles` once for each 30 files that it loads, and the code
+module answers from `code.read-sent`. An app with no code feature shows no mark.
+
+`files.list` puts the last saved file first, so `code.run` saves its files in the reverse order of
+their paths. The result that the assistant reads keeps them in path order.
+
+The import from v1 does both for old files: it writes the files of each code run from last to first,
+and a `code.file-sent` for each send in v1. That event copies the code run and names no record of
+v1, so a forget of the code run keeps v1's own record of the send.
+
+### When something arrives in the middle
+
+- **A file is forgotten while its tile shows.** The page watches `events.erased` and reads the list
+  again, so the tile goes. An open that was on its way says "The file is gone."
+- **A forget of a code run takes files on other pages of the list.** Each loaded page is read again,
+  so every tile of the code run goes.
+- **You change the filter while a page loads.** Each filter has its own query, so a late answer
+  never lands in the other list.
+
+The assistant has no tool for this list. It reaches a file by the ID that it read in its thread.
+
+## How it's built
+
+All of it is built, except the page that a task's file links to, which [tasks](tasks.md) is to add.
+A read of `files.list` that names a `file` or a `madeWith` also gets your uploads and damaged files,
+because the forget of a message and the names on cards look single files up.
+
+These v1 tests hold the behaviour that v2 carries over:
+
+- `apps/web/src/routes/files.browser.test.ts`: the filter in the address, the download, the next
+  page on scroll and on a press, and every tile of a forgotten code run going at once.
+- `modules/connectors/src/code/list-code-files.test.ts`: check that the tests of `files.list` cover
+  its order, its cursor and its filters. The case for the sent mark goes to `code.read-sent`.
+
+`bun verify` proves it on the local build with these journeys, added to the
+[files map](../../../.agents/skills/verify/references/feature-files.md):
+
+1. One code run writes `tides.csv` and `wave.png`. Open `/files`, choose Images, reload, and see
+   only `wave.png` with its thumbnail.
+2. Have the assistant send `tides.csv`. Choose Other files, see "Sent to you" on it, and download
+   it.
+3. Forget `wave.png`. The page names both files first, and then both are gone.

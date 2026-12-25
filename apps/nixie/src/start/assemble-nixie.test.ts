@@ -21,10 +21,12 @@ async function setupTest() {
     host: { id: 'host', label: 'the host' },
     'sign-in': { id: 'sign-in', label: 'sign-in' },
     reader: { id: 'reader', label: 'a reader' },
+    screen: { id: 'screen', label: 'a wall screen' },
   };
 
   const ruling = createRules({
     maxMandateHours: 24,
+    grants: null,
     consent: buildNixieConsent(actors, { canTap: false, isPresent: () => false }),
     readZone: () => Promise.resolve('UTC'),
   });

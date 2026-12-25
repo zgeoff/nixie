@@ -14,20 +14,20 @@ async function setupTest() {
 
   const kit = defineFeature<Record<string, never>>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' } },
+    subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
     migrations: [],
   });
 
   const shedKit = defineFeature<Record<string, never>>()({
     name: 'shed',
-    subjects: { tool: { shortIDPrefix: 'tol' } },
+    subjects: { tool: { shortIDPrefix: 'tol', forget: 'plain' } },
     migrations: [],
   });
 
   // Declares the threads that work runs in, as another package does.
   const threads = defineFeature<Record<string, never>>()({
     name: 'threads',
-    subjects: { thread: { shortIDPrefix: 'thr' } },
+    subjects: { thread: { shortIDPrefix: 'thr', forget: 'plain' } },
     migrations: [],
   }).feature({ operations: {} });
 
@@ -128,7 +128,12 @@ async function setupTest() {
     description: 'Posts a letter.',
     input: z.object({}),
     output: z.null(),
-    impact: () => ({ ...changes, destinations: [{ kind: 'service', id: 'post' }] }),
+    impact: () => ({
+      ...changes,
+      destinations: [{ kind: 'service', id: 'post' }],
+      uses: [],
+      price: 0,
+    }),
     describe: () => ({ sentence: 'Post a letter.', fields: [] }),
     apply: (tx) => tx.send({ actionID: tx.action.id }),
     send: {
@@ -143,6 +148,7 @@ async function setupTest() {
         await tx.append({
           kind: 'garden.kept',
           subject: tx.newSubject('garden.bed'),
+          copies: [],
           payload: {
             text: forgotten.status === 'rejected' ? String(forgotten.reason) : forgotten.status,
           },
@@ -198,7 +204,7 @@ async function setupTest() {
         tx.append({
           kind: 'garden.kept',
           subject: tx.newSubject('garden.bed'),
-          references: [{ role: 'copies', target: { type: 'kernel.action', id: actionID } }],
+          copies: [{ type: 'kernel.action', id: actionID }],
           payload: { text },
         }),
       ),

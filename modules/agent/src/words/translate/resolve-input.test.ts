@@ -33,6 +33,7 @@ function setupTest(known: Readonly<Record<string, SubjectRef>>) {
     resolve: (input: unknown) =>
       resolveInput(schema, input, {
         shortIDs,
+        fileType: 'files.file',
         readZone: () => Promise.reject(new Error('no field here holds a time')),
       }),
   };

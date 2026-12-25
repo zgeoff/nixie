@@ -48,6 +48,8 @@ interface QuietWait {
 // The user's conversation with the assistant: one thread, which a model runs for as long as the
 // installation lasts. The thread keeps the only copy of each message.
 export function createConversation(options: CreateConversationOptions) {
+  const renderCompaction = options.renderCompaction;
+
   const chat = agent.modelThreads.use<ChatScope>({
     slots: 1,
 
@@ -55,13 +57,19 @@ export function createConversation(options: CreateConversationOptions) {
     // waits for its end.
     runsWhileHeld: 'user',
     renderSystem: (tx) => options.renderSystem(tx.wired),
+    ...(renderCompaction === undefined
+      ? {}
+      : {
+          renderCompaction: (tx, threadID, summary) =>
+            renderCompaction(tx.wired, threadID, summary),
+        }),
     ...(options.idleWake === undefined ? {} : { idleWake: options.idleWake }),
     onTurnEnded: (tx, end) => writeFailure(tx, end),
   });
 
   const kit = defineFeature<ChatTables>()({
     name: 'conversation',
-    subjects: { window: { shortIDPrefix: 'win' } },
+    subjects: { window: { shortIDPrefix: 'win', forget: 'plain' } },
     migrations: CHAT_MIGRATIONS,
     uses: {
       chat,

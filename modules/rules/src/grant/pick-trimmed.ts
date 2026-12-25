@@ -8,9 +8,9 @@ import { toPlaceEntry } from './to-place-entry.ts';
 
 export interface TrimmedRule extends Pick<
   GrantedRule,
-  'change' | 'blocks' | 'granted' | 'current' | 'isUnchanged' | 'leavesSome'
+  'change' | 'blocks' | 'granted' | 'current' | 'isUnchanged' | 'leftFor'
 > {
-  // what the task has now: the effects of its tools, and its places
+  // what the subject has now: the effects of its tools, and its places
   readonly effects: ReadonlySet<string>;
   readonly places: readonly string[];
 }
@@ -29,9 +29,9 @@ export type Trimmed =
       readonly leavesSome: boolean;
     };
 
-// What stays of one rule of a task's card once the task has fewer tools or places. It never adds any. An
-// added rule that you changed since stays, and so does an ask rule that you made an allow, because
-// without the exception it would cover the task.
+// What stays of one rule of a grant's card once the subject has fewer tools or places. It never adds
+// any. An added rule that you changed since stays, and so does an ask rule that you made an allow,
+// because without the exception it would cover the subject.
 export function pickTrimmed(rule: TrimmedRule): Trimmed {
   const current = rule.current;
 
@@ -89,11 +89,11 @@ export function pickTrimmed(rule: TrimmedRule): Trimmed {
     kind: 'edit',
     body: except.length === 0 ? body : { ...body, except },
     blocks: kept.length,
-    leavesSome: hasChangedOne({ ...rule, isTaskOver: true }),
+    leavesSome: hasChangedOne({ ...rule, isOver: true }),
   };
 }
 
-// The fields with only the effects and the places that the task still has, or null when none is left.
+// The fields with only the effects and places the subject still has, or null when none is left.
 function trimFields<Fields extends MatchFields>(fields: Fields, rule: TrimmedRule): Fields | null {
   const effects = (fields.effects ?? []).filter((effect) => rule.effects.has(effect));
   const destinations = fields.impact?.destinations;
@@ -113,6 +113,10 @@ function trimFields<Fields extends MatchFields>(fields: Fields, rule: TrimmedRul
   const wider = new Set(collectWiderPlaces(rule.places, had));
 
   const left = rule.places.filter((place) => !wider.has(place));
+
+  if (left.length === had.length && left.every((place) => had.includes(place))) {
+    return { ...fields, effects };
+  }
 
   return left.length === 0
     ? null

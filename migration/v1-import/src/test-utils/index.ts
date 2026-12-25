@@ -6,6 +6,8 @@ export {
   type KernelTestTargetOptions,
 } from './create-kernel-test-target.ts';
 
+export { createV1Key, type V1Key } from './create-v1-key.ts';
+export { createTestOpener } from './create-test-opener.ts';
 export { createTestTarget, type TestTarget, type TestTargetOptions } from './create-test-target.ts';
 
 export {

@@ -14,6 +14,9 @@ export interface NixieCapabilitiesOptions {
   // Whether scripts have a place to run. Without one, no thread may start one.
   readonly hasScripts: boolean;
 
+  // Whether a renderer is set, which unpacks a package. Without one, no thread may add one.
+  readonly hasRenderer: boolean;
+
   // The features built before the table, whose usableBy says who may use what each one brings.
   readonly features: readonly Feature[];
 }
@@ -21,30 +24,36 @@ export interface NixieCapabilitiesOptions {
 export type NixieCapabilities = ReturnType<typeof buildNixieCapabilities>;
 
 // Who may ask for each operation. The columns are you, each kind of thread by its feature's name,
-// the host commands, sign-in, a reader's token, and context, for the reads nixie makes as a turn
+// the host commands, sign-in, a wall screen, a reader's token, and context, for the reads nixie makes as a turn
 // begins.
 export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
   const threads = ['conversation', 'tasks'] as const;
   const coders = options.hasCode ? threads : [];
   const scripters = options.hasScripts ? threads : [];
+  const packers = options.hasRenderer ? threads : [];
 
   return defineCapabilities<NixieOperations & Readonly<Record<NixieTrigger, unknown>>>(
     options.features,
   )({
-    'notebook.write': ['you', ...threads],
-    'notebook.edit': ['you', ...threads],
     'notebook.read': ['you', ...threads],
-    'notebook.versions': ['you', ...threads],
     'notebook.list': ['you', ...threads],
     'notebook.find': ['you', ...threads],
-    'notebook.link': ['you', ...threads],
-    'notebook.retire': ['you', ...threads],
+    'notebook.versions': ['you', ...threads],
+    'notebook.list-broken-links': ['you', ...threads],
     'notebook.forget': ['you', ...threads],
+    'notebook.write': threads,
+    'notebook.edit': threads,
+    'notebook.edit-checklist': threads,
+    'notebook.link': threads,
+    'notebook.unlink': threads,
+    'notebook.retire': threads,
+    'notebook.restore': threads,
+    'notebook.walk': threads,
     'skills.read': ['you', ...threads],
-    'skills.write': ['you', ...threads],
-    'skills.edit': ['you', ...threads],
-    'skills.retire': ['you', ...threads],
-    'skills.restore': ['you', ...threads],
+    'skills.write': ['you', 'conversation'],
+    'skills.edit': ['you', 'conversation'],
+    'skills.retire': ['you', 'conversation'],
+    'skills.restore': ['you', 'conversation'],
     'time.now': ['you', ...threads],
     'time.skip': ['you', 'conversation'],
     'time.postpone': ['you', 'conversation'],
@@ -53,7 +62,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'conversation.quiet': threads,
     'reminders.set': ['you', ...threads],
     'reminders.list': ['you', ...threads],
-    'reminders.reschedule': ['you', ...threads],
+    'reminders.edit': ['you', ...threads],
+    'reminders.skip': ['you', ...threads],
+    'reminders.snooze': ['you', ...threads],
     'reminders.cancel': ['you', ...threads],
     'memory.remember': ['you', ...threads],
     'memory.edit': ['you', ...threads],
@@ -61,8 +72,35 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'memory.retire': ['you', ...threads],
     'memory.restore': ['you', ...threads],
     'memory.pin': ['you', ...threads],
+    'screens.view': ['you', 'screen'],
+    'screens.tap': ['you', 'screen'],
+    'screens.switch': ['you', 'screen'],
+    'screens.list': ['you', ...threads],
+    'screens.read': ['you', ...threads],
+    'screens.show': ['you', ...threads],
+    'screens.set-idle': ['you', ...threads],
+    'screens.set-layout': ['you', ...threads],
+    'screens.place': ['you', ...threads],
+    'screens.save-layout': ['you', ...threads],
+    'screens.restore-layout': ['you', ...threads],
+    'screens.list-layouts': ['you', ...threads],
+    'screens.remove-layout': ['you', ...threads],
+    'screens.write-widget': ['you', ...threads],
+    'screens.edit-widget': ['you', ...threads],
+    'screens.publish-widget': ['you', ...threads],
+    'screens.add-instance': ['you', ...threads],
+    'screens.set-inputs': ['you', ...threads],
+    'screens.send-to-page': ['you', ...threads],
+    'screens.list-widgets': ['you', ...threads],
+    'screens.read-widget': ['you', ...threads],
+    'screens.preview': ['you', ...threads],
+    'screens.preview-widget': ['you', ...threads],
+    'screens.add-package': ['you', ...packers],
+    'screens.retire': ['you', ...threads],
+    'screens.restore': ['you', ...threads],
+    'screens.changed': threads,
     'code.run': ['you', ...coders],
-    'code.send-file': ['you', ...coders],
+    'code.send-file': ['you', ...threads],
 
     // A script reaches what the thread that started it reaches, so it has no column. You start none,
     // because a script works for a thread.
@@ -72,6 +110,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'tasks.create': ['you', 'conversation'],
     'tasks.list': ['you', 'conversation', 'reader'],
     'tasks.stop': ['you', 'conversation'],
+
+    // Only what starts a task picks its model.
+    'models.list-for-tasks': ['conversation'],
     'tasks.message': ['conversation'],
     'tasks.questions': ['you', 'conversation'],
 
@@ -107,15 +148,16 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
 
     // Only the conversation proposes a mandate or a rule. What lets it do more always asks you.
     'rules.change': ['you', 'conversation'],
-    'rules.list-standing': ['you', 'conversation'],
+    'rules.list-standing': ['you', 'conversation', 'host'],
     'rules.propose-mandate': ['you', 'conversation'],
-    'rules.end-mandate': ['you'],
+    'rules.end-mandate': ['you', 'host'],
 
     // The assistant blocks and takes off only what is on the list. It proposes the rest, on a card.
     'places.list': ['you', ...threads, 'host'],
     'places.block': ['you', ...threads],
     'places.remove': ['you', ...threads, 'host'],
     'places.propose': threads,
+    'places.propose-contact': threads,
     'places.mark': ['you', 'host'],
     'places.rename': ['you'],
     'places.lift-block': ['you'],
@@ -134,26 +176,34 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'rules.suggest': [],
 
     // Only rules' own worker asks for a task's rules, so your yes is always to a card that you saw.
-    'rules.grant-task': [],
-    'rules.take-back-task': ['you'],
+    'rules.grant': [],
+    'rules.take-back-grant': ['you'],
 
     // The memory each turn starts with, which no model sees as a tool.
     'memory.context': ['you', 'context'],
+
+    // Whether the key of its model ends soon, which no model sees as a tool either.
+    'models.context': ['you', 'context'],
 
     'agent.interrupt': ['you'],
     'agent.transcript': ['you'],
     'agent.turns': ['you'],
     'agent.read-results': threads,
-    'rules.list': ['you'],
+    'rules.list': ['you', 'host'],
+    'rules.read-later-times': ['you'],
     'rules.history': ['you'],
     'rules.test': ['you'],
     'devices.issue-code': ['you'],
-    'devices.list': ['you'],
-    'devices.rename': ['you'],
+
+    'devices.rename': ['host'],
+
+    // The host has these too, for when every browser or every passkey is lost.
+    'devices.list': ['you', 'host'],
+    'devices.list-passkeys': ['you', 'host'],
+    'devices.revoke-passkey': ['you', 'host'],
+
     'devices.revoke': ['you'],
-    'devices.sign-out': ['you'],
-    'devices.list-passkeys': ['you'],
-    'devices.revoke-passkey': ['you'],
+    'devices.sign-out': ['you', 'screen'],
     'devices.read-lock': ['you'],
     'devices.lock': ['you'],
     'devices.set-auto-lock': ['you'],
@@ -167,29 +217,45 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'models.connect': ['you'],
     'models.disconnect': ['you'],
     'models.choose': ['you'],
+    'models.set-model': ['you'],
     'models.keep-copies': ['you'],
     'models.read-copies': ['you'],
     'models.read-copy': ['you'],
+    'spending.read': ['you', 'host'],
+    'spending.list-charges': ['you', 'host'],
+    'spending.set-allowance': ['you'],
     'conversation.post': ['you'],
     'conversation.read': ['you', 'reader'],
     'conversation.forget': ['you'],
     'conversation.retry': ['you'],
     'conversation.start-fresh': ['you'],
+    'screens.remove': ['you'],
+    'screens.forget-widget': ['you'],
     'skills.list': ['you'],
+    'skills.open': ['you'],
+    'skills.switch': ['you'],
+    'skills.notices': ['you'],
     'memory.forget': ['you'],
+    'notebook.open-private': ['you'],
+    'notebook.list-linking': ['you'],
     'memory.notices': ['you'],
     'memory.undo': ['you'],
-    'instructions.read': ['you'],
-    'instructions.change': ['you'],
+    'instructions.list': ['you', 'conversation'],
+    'instructions.read': ['you', 'conversation'],
+    'instructions.versions': ['you'],
+
+    // No starter rule allows it, so a change that the conversation proposes asks you.
+    'instructions.edit': ['you', 'conversation'],
     'reminders.forget': ['you'],
     'code.forget': ['you'],
+    'code.read-sent': ['you'],
     'tasks.forget': ['you'],
     'tasks.raise-limits': ['you'],
     'tasks.limits': ['you'],
     'tasks.set-limits': ['you'],
-    'kernel.answer': ['you'],
+    'kernel.answer': ['you', 'host'],
     'kernel.mark-seen': ['you'],
-    'kernel.questions': ['you'],
+    'kernel.questions': ['you', 'host'],
     'kernel.result': ['you'],
     'kernel.forget': ['you'],
     'kernel.actors': ['you'],

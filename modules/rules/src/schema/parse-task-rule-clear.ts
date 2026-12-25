@@ -9,7 +9,9 @@ const storedTaskRule = z.object({
 
   // the approved card's action
   actionID: z.string(),
-  change: z.enum(['added', 'excepted']),
+
+  // taken-out: this version only took the card's change out of the rule again
+  change: z.enum(['added', 'excepted', 'taken-out']),
   version: z.int().positive(),
 
   // how many except blocks the card added at the end of the rule
@@ -21,7 +23,7 @@ const storedTaskRule = z.object({
 
 type TaskRuleClear = z.output<typeof storedTaskRule>;
 
-// The one reader of what a yes to a task's card did to a rule.
+// The one reader of what a yes to a grant's card did to a rule.
 export function parseTaskRuleClear(clear: JsonObject): TaskRuleClear {
   return parseStored(TASK_RULE_WRITTEN_KIND, storedTaskRule, clear);
 }

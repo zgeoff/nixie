@@ -28,12 +28,13 @@ function setupTest() {
 
       return Promise.resolve('file-1');
     },
-    signedIn: () =>
+    devices: () =>
       createDevices({
         sessionKinds: [{ name: 'app', actor: { id: 'gardener', label: 'Gardener' } }],
         origin: null,
         transport: 'http',
       }),
+    followScreen: () => ({ readShownID: () => Promise.resolve('shown-1'), close: () => {} }),
     runWorker: () => Promise.resolve(),
     failWorker: (_name, reason) => {
       failures.push(reason);

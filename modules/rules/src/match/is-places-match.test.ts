@@ -303,14 +303,6 @@ test.each<PlacesRow>([
     catches: true,
   },
   {
-    title: 'the domain of a person whose address holds it in ASCII',
-    listed: [{ kind: 'address', in: ['*@bücher.example'] }],
-    destinations: [{ kind: 'address', id: 'robin@xn--bcher-kva.example' }],
-    contacts: [],
-    covers: true,
-    catches: true,
-  },
-  {
     title: 'a person at a domain that only ends the same',
     listed: [{ kind: 'address', in: ['robin@post.example'] }],
     destinations: [{ kind: 'address', id: 'robin@post.example.net' }],
@@ -404,6 +396,22 @@ test.each<PlacesRow>([
     destinations: [{ kind: 'address', id: 'robin@post.example' }],
     contacts: 'any',
     covers: true,
+    catches: true,
+  },
+  {
+    title: 'addresses that start with a capital sigma, for one that goes on after it',
+    listed: [{ kind: 'address', in: ['\u{39F}\u{3A3}*'] }],
+    destinations: [{ kind: 'address', id: '\u{3BF}\u{3C3}\u{3B1}@post.example' }],
+    contacts: [],
+    covers: false,
+    catches: true,
+  },
+  {
+    title: 'an address with a last sigma, for the same one with the other small sigma',
+    listed: [{ kind: 'address', in: ['\u{3BF}\u{3C2}@post.example'] }],
+    destinations: [{ kind: 'address', id: '\u{3BF}\u{3C3}@post.example' }],
+    contacts: [],
+    covers: false,
     catches: true,
   },
   {

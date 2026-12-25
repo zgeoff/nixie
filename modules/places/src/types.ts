@@ -1,7 +1,6 @@
 import type { Actor, FeatureKit, WiredReadPort } from '@heynixie/kernel';
 
-// One place as nixie read it. A site keeps the www it was written with, which its text leaves out.
-export interface Site {
+interface Site {
   readonly kind: 'site';
   readonly host: string;
   readonly hasSubdomains: boolean;
@@ -13,18 +12,21 @@ interface MailDomain {
   readonly hasSubdomains: boolean;
 }
 
-export interface Address {
+interface Address {
   readonly kind: 'address';
-  readonly local: string;
-  readonly host: string;
+  readonly address: string;
 }
 
-export interface PhoneNumber {
+interface PhoneNumber {
   readonly kind: 'number';
-  readonly digits: string;
+  readonly number: string;
 }
 
+// What an entry names, which may cover many places.
 export type Place = Site | MailDomain | Address | PhoneNumber;
+
+// One place that an action can reach.
+export type ReachedPlace = (Site & { readonly hasSubdomains: false }) | Address | PhoneNumber;
 
 export type PlaceKind = Place['kind'];
 

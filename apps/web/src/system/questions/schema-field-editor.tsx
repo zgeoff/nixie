@@ -3,17 +3,15 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../act/build-operation-query.ts';
-import { describeCallError } from '../errors/describe-call-error.ts';
-import { buildRuleBody } from '../rule-form/build-rule-body.ts';
-import { buildRuleDraft } from '../rule-form/build-rule-draft.ts';
-import { isSameValue } from '../rule-form/is-same-value.ts';
-import { RuleForm } from '../rule-form/rule-form.tsx';
-import type { RuleBody } from '../rule-form/types.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
+import { isSameValue } from '../utils/is-same-value.ts';
 import { pickField } from '../utils/pick-field.ts';
 import { useNixieClient } from '../utils/use-nixie-client.ts';
 import { useNixieZone } from '../utils/use-nixie-zone.ts';
 import type { SchemaDraft } from './collect-edits.ts';
+import type { OfferedRule } from './find-rule-offer.ts';
 import { pickPath } from './pick-path.ts';
+import { useRuleCardParts } from './use-rule-card-parts.ts';
 
 export interface SchemaFieldEditorProps {
   readonly actionID: string;
@@ -35,6 +33,7 @@ export interface SchemaFieldEditorProps {
 export function SchemaFieldEditor(props: SchemaFieldEditorProps): ReactNode {
   const nixie = useNixieClient();
   const zone = useNixieZone();
+  const parts = useRuleCardParts();
 
   const read = useQuery({
     ...buildOperationQuery(nixie, 'kernel.result', { actionID: props.actionID }),
@@ -42,7 +41,7 @@ export function SchemaFieldEditor(props: SchemaFieldEditorProps): ReactNode {
   });
 
   if (read.isError) {
-    return <p role="alert">This did not load. {describeCallError(read.error)}</p>;
+    return <p role="alert">This did not load. {describeRequestError(read.error)}</p>;
   }
 
   if (read.data === undefined || zone === null) {
@@ -56,8 +55,14 @@ export function SchemaFieldEditor(props: SchemaFieldEditorProps): ReactNode {
     return <p role="alert">nixie no longer holds this, so it can't be changed.</p>;
   }
 
-  return props.isRule && isRuleBody(value) ? (
-    <RuleValueForm body={value} zone={zone} {...props} />
+  return parts !== null && props.isRule && isRule(value) ? (
+    <parts.RuleEditor
+      isReadOnly={props.isReadOnly}
+      label={props.label}
+      onDraft={props.onDraft}
+      rule={value}
+      zone={zone}
+    />
   ) : (
     <JSONValueForm value={value} {...props} />
   );
@@ -65,46 +70,8 @@ export function SchemaFieldEditor(props: SchemaFieldEditorProps): ReactNode {
 
 const RULINGS: ReadonlySet<unknown> = new Set(['allow', 'ask', 'deny']);
 
-function isRuleBody(value: unknown): value is RuleBody {
+function isRule(value: unknown): value is OfferedRule {
   return typeof pickField(value, 'name') === 'string' && RULINGS.has(pickField(value, 'ruling'));
-}
-
-interface RuleValueFormProps extends SchemaFieldEditorProps {
-  readonly body: RuleBody;
-  readonly zone: string;
-}
-
-function RuleValueForm(props: RuleValueFormProps): ReactNode {
-  // the zone that the form opened in, because the end is written on its clock
-  const [zone] = useState(props.zone);
-  const [draft, setDraft] = useState(() => buildRuleDraft(props.body, zone));
-  const built = buildRuleBody(draft, zone);
-
-  return (
-    <>
-      <RuleForm
-        draft={draft}
-        isDisabled={props.isReadOnly}
-        label={props.label}
-        onDraft={(next) => {
-          const changed = buildRuleBody(next, zone);
-
-          setDraft(next);
-
-          if (changed.kind === 'invalid') {
-            props.onDraft(changed);
-          } else {
-            const isSame = isSameValue(changed.body, props.body);
-            const draftNow = isSame ? null : { kind: 'built' as const, value: changed.body };
-
-            props.onDraft(draftNow);
-          }
-        }}
-        zone={zone}
-      />
-      {built.kind === 'invalid' ? <p role="alert">{built.message}</p> : null}
-    </>
-  );
 }
 
 interface JSONValueFormProps extends SchemaFieldEditorProps {

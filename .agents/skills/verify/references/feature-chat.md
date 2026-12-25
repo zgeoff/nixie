@@ -52,7 +52,7 @@ To see a tool call, queue a reply that makes one, such as a reminder, and send a
 records name each tool the turn called, and how the call ended:
 
 ```wringer
-bun verify action script-reply --text 'I will remind you.' --reminder '{"text":"Feed the heron","inMinutes":600}'
+bun verify action script-reply --text 'I will remind you.' --reminder '{"name":"Heron","note":"Feed the heron","inMinutes":600}'
 bun verify browser type --role textbox --name Message --value 'Remind me to feed the heron.'
 bun verify browser click --role button --name Send
 bun verify browser snapshot --until-text 'I will remind you.'

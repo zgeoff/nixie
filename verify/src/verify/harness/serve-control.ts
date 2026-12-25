@@ -38,6 +38,7 @@ export function serveControl(
       [routes.logs.path]: makeRouteHandler(routes.logs, handlers.logs),
       [routes.query.path]: makeRouteHandler(routes.query, handlers.query),
       [routes.addReply.path]: makeRouteHandler(routes.addReply, handlers.addReply),
+      [routes.postMessage.path]: makeRouteHandler(routes.postMessage, handlers.postMessage),
       [routes.advanceClock.path]: makeRouteHandler(routes.advanceClock, handlers.advanceClock),
       [routes.advanceToTask.path]: makeRouteHandler(routes.advanceToTask, handlers.advanceToTask),
       [routes.updateSandboxHost.path]: makeRouteHandler(
@@ -46,6 +47,13 @@ export function serveControl(
       ),
       [routes.deliverText.path]: makeRouteHandler(routes.deliverText, handlers.deliverText),
       [routes.textProvider.path]: makeRouteHandler(routes.textProvider, handlers.textProvider),
+      [routes.shipBackup.path]: makeRouteHandler(routes.shipBackup, handlers.shipBackup),
+      [routes.backups.path]: makeRouteHandler(routes.backups, handlers.backups),
+      [routes.restoreBackup.path]: makeRouteHandler(routes.restoreBackup, handlers.restoreBackup),
+      [routes.updatePlanSignIn.path]: makeRouteHandler(
+        routes.updatePlanSignIn,
+        handlers.updatePlanSignIn,
+      ),
       [routes.modelReceived.path]: makeRouteHandler(routes.modelReceived, handlers.modelReceived),
       [routes.modelInput.path]: makeRouteHandler(routes.modelInput, handlers.modelInput),
       [routes.tasks.path]: makeRouteHandler(routes.tasks, handlers.tasks),

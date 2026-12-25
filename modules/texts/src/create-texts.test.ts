@@ -232,6 +232,89 @@ test('it asks you about a text that a restored store cannot tell about, though t
   });
 });
 
+test('it asks you about a lost text while one with the same words is still going out, though you forgot that one', async () => {
+  const ctx = await startTextsHost();
+
+  await ctx.connect();
+
+  ctx.provider.answers.sends = 'taken-in-silence';
+
+  const forgotten = ctx.act('texts.send', { to: '+15550100001', body: 'Running late' });
+
+  await ctx.advance(1000);
+  await ctx.forgetNewestSend();
+
+  ctx.provider.answers.sends = 'broken';
+
+  const lost = ctx.act('texts.send', { to: '+15550100001', body: 'Running late' });
+
+  // The look for the lost text comes 10 seconds after it, and the forgotten one goes on for 15.
+  await ctx.advance(13_000);
+
+  const cards = await ctx.readCards();
+
+  await ctx.advance(5000);
+  await Promise.all([forgotten, lost]);
+
+  expect(cards).toHaveLength(1);
+});
+
+test('it finds a lost text again once a forgotten one with the same words has ended', async () => {
+  const ctx = await startTextsHost();
+
+  await ctx.connect();
+
+  ctx.provider.answers.sends = 'lost-in-silence';
+
+  const forgotten = ctx.act('texts.send', { to: '+15550100001', body: 'Running late' });
+
+  await ctx.advance(1000);
+  await ctx.forgetNewestSend();
+  await ctx.advance(20_000);
+
+  ctx.provider.answers.sends = 'taken-in-silence';
+
+  const found = ctx.act('texts.send', { to: '+15550100001', body: 'Running late' });
+
+  await ctx.advance(45_000);
+  await Promise.all([forgotten, found]);
+
+  const cards = await ctx.readCards();
+
+  expect({ cards, last: ctx.listNotices().at(-1) }).toMatchObject({
+    cards: [],
+    last: { kind: 'done' },
+  });
+});
+
+test('it names the connected number as what a text uses, and a price of nothing', async () => {
+  const ctx = await startTextsHost();
+
+  await ctx.connect();
+  await ctx.act('texts.send', { to: '+15550100001', body: 'Running late' });
+
+  const sending = ctx.judged.find((one) => one.operation === 'texts.send');
+
+  expect(sending?.impact).toStrictEqual({
+    uses: [{ type: 'texts.number', id: expect.any(String) }],
+    price: 0,
+  });
+});
+
+test('it says on the card what a wait listens for', async () => {
+  const ctx = await startTextsHost();
+
+  await ctx.connect();
+
+  ctx.rules.asksFirst = true;
+
+  await ctx.setWait({ from: ['Garden Club'], body: 'code' });
+
+  const cards = await ctx.readCards();
+
+  expect(JSON.stringify(cards)).toContain("a text from Garden Club with 'code' in it");
+});
+
 test('it drops a text that could not go within 24 hours, and says so', async () => {
   const ctx = await startTextsHost();
 

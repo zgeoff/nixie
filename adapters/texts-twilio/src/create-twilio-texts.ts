@@ -78,7 +78,7 @@ export function createTwilioTexts(options: TwilioOptions) {
       if (reply.status >= 400 && reply.status < 500 && reply.status !== 429) {
         const refusal = await readRefusal(reply);
 
-        throw new SendRefusedError(refusal);
+        throw new SendRefusedError(refusal, { changed: 'nothing' });
       }
 
       if (!reply.ok) {

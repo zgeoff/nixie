@@ -3,6 +3,7 @@ import type { ReadTx } from '@heynixie/kernel';
 import { secrets } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
 import { buildPoll } from './arrivals/build-poll.ts';
+import { formatArrivedMatch } from './arrivals/format-arrived-match.ts';
 import { isTextMatch } from './arrivals/is-text-match.ts';
 import { TEXT_OFFERS, textArrived } from './arrivals/text-offers.ts';
 import type { ArrivedMatch } from './arrivals/text-offers.ts';
@@ -32,13 +33,13 @@ export function createTexts(options: TextsOptions) {
   const kit = defineFeature<TextsTables>()({
     name: 'texts',
     subjects: {
-      text: { shortIDPrefix: 'txt' },
+      text: { shortIDPrefix: 'txt', forget: 'plain' },
 
       // You disconnect a number, which removes its key with it.
-      number: { shortIDPrefix: 'num', neverForgotten: true },
+      number: { shortIDPrefix: 'num', forget: 'never' },
 
-      // One open send, which the look for a lost text reads.
-      send: { shortIDPrefix: 'tsn' },
+      // One open send, which the look for a lost text reads. It ends with its send.
+      send: { shortIDPrefix: 'tsn', forget: 'never' },
     },
     migrations: TEXTS_MIGRATIONS,
     uses: {
@@ -59,6 +60,7 @@ export function createTexts(options: TextsOptions) {
 
           return isAllowed ? readRecent(tx, { ...asked, numberID: number.numberID }) : [];
         },
+        readMatchWords: (_tx, asked) => Promise.resolve(formatArrivedMatch(asked.match)),
       }),
       keys: secrets.use({ type: 'provider-key' }),
     },

@@ -1,5 +1,6 @@
 import { buildScriptedProvider } from '@heynixie/agent/test-utils';
 import type { BackupStaging } from '@heynixie/backup-set';
+import { CONVERSATION_THREAD_ID } from '@heynixie/conversation';
 import { SESSION_SUBJECT_TYPE } from '@heynixie/devices';
 import { openEventLog, openLocalKeyRing } from '@heynixie/events';
 import type { EventLog } from '@heynixie/events';
@@ -30,6 +31,7 @@ import { answerStoryRequest } from './answer-story-request.ts';
 import { buildStoryModel } from './build-story-model.ts';
 import { buildStoryShed } from './build-story-shed.ts';
 import { HOUR_MS, IDLE_WAKE_MS, JSON_VALUE, STORY_ROOT_KEY } from './constants.ts';
+import { followStoryScreen } from './follow-story-screen.ts';
 import { openStoryScripts } from './open-story-scripts.ts';
 import type { ChangeFeatures, StoryNixie } from './types.ts';
 
@@ -60,7 +62,8 @@ export type StoredNixie =
       readonly actOn: StoryNixie['actOn'];
       readonly checkToken: StoryNixie['checkToken'];
       readonly upload: StoryNixie['upload'];
-      readonly signedIn: StoryNixie['signedIn'];
+      readonly devices: StoryNixie['devices'];
+      readonly followScreen: StoryNixie['followScreen'];
       readonly runWorker: StoryNixie['runWorker'];
       readonly failWorker: StoryNixie['failWorker'];
       readonly queueAnswers: StoryNixie['queueAnswers'];
@@ -181,7 +184,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
   const stopping = new AbortController();
   const rounds = new Set<Promise<number | null>>();
 
-  await host.writePorts((wired) => nixie.built.assistant.openConversation(wired));
+  await nixie.built.assistant.openConversation(host);
 
   const makeYours = (cause: readonly SubjectRef[]) =>
     host.capability(installation.actors.owner, nixie.capabilities.for('you'), {
@@ -195,12 +198,17 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
   return {
     kind: 'started',
     act: (operation, input) => runAct(you, operation, input),
-    actAs: (caller, operation, input) =>
-      runAct(
-        host.capability(installation.actors[caller], nixie.capabilities.for(caller)),
+    actAs: (caller, operation, input) => {
+      const isAssistant = caller === 'assistant';
+      const operations = isAssistant ? [operation] : nixie.capabilities.for(caller);
+      const cause = isAssistant ? [{ type: 'threads.thread', id: CONVERSATION_THREAD_ID }] : [];
+
+      return runAct(
+        host.capability(installation.actors[caller], operations, { cause }),
         operation,
         input,
-      ),
+      );
+    },
     actOn: (sessionID, operation, input, presence) =>
       runAct(
         makeYours([{ type: SESSION_SUBJECT_TYPE, id: sessionID }]),
@@ -209,12 +217,12 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
         presence,
       ),
     checkToken: async (token) => {
-      const signedIn = nixie.built.signedIn;
+      const devices = nixie.built.devices;
 
-      const checked = await signedIn.sessions.check(token, { for: 'call' });
+      const checked = await devices.sessions.check(token, { for: 'call' });
 
       if (checked.kind === 'refused') {
-        await signedIn.recordRefusedToken(checked.sessionID);
+        await devices.recordRefusedToken(checked.sessionID);
 
         return;
       }
@@ -235,7 +243,13 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
 
       return fileID;
     },
-    signedIn: () => nixie.built.signedIn,
+    devices: () => nixie.built.devices,
+    followScreen: (sessionID, screenID) =>
+      followStoryScreen(
+        nixie.built.screens.serve({ read: host.readPorts, clock: plan.clock }).view,
+        sessionID,
+        screenID,
+      ),
     runWorker: async (name) => {
       const round = started.runWorker(name, stopping.signal);
 

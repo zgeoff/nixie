@@ -180,7 +180,7 @@ function setupTest() {
 
       return {
         list: async () => {
-          const listed = await you.act('places.list', {});
+          const listed = await you.act('places.list', { detail: true });
 
           invariant(listed.kind === 'done', () => `no list: ${JSON.stringify(listed)}`);
 
@@ -208,22 +208,6 @@ function setupTest() {
             for (const event of events.filter((one) =>
               one.kind.endsWith('rules.runtime_changed'),
             )) {
-              const payload = await log.readPayload(tx, event.eventID);
-
-              found.push({ ...event, payload });
-            }
-
-            return found;
-          }),
-
-        // Every event of the store, whole.
-        readEvents: () =>
-          store.withReadTransaction(async (tx) => {
-            const events = await log.read(tx, { limit: 100 });
-
-            const found = [];
-
-            for (const event of events) {
               const payload = await log.readPayload(tx, event.eventID);
 
               found.push({ ...event, payload });
@@ -409,113 +393,7 @@ test('it erases the v1 records of a place, its removal included, once you forget
   });
 });
 
-test('it leaves no words of a removed place or a chat handle in the history, and ties the records of a place that comes in to it', async () => {
-  const ctx = setupTest();
-
-  const outcome = await ctx.importV1({
-    places: [
-      { placeID: 'p-shop', shortID: 'aa1', addedSequence: 6, domain: 'shop.example' },
-      {
-        placeID: 'p-old',
-        shortID: 'cc3',
-        addedSequence: 7,
-        domain: 'old.example',
-        removedSequence: 9,
-      },
-      { placeID: 'p-kim', shortID: 'dd4', addedSequence: 20, kind: 'address', removedSequence: 21 },
-      { placeID: 'p-chat', shortID: 'gg7', addedSequence: 22, kind: 'handle' },
-    ],
-    removals: ['p-kim'],
-    records: [
-      buildV1Record({
-        sequence: 6,
-        kind: 'places.added',
-        thread: null,
-        payload: '{"placeID":"p-shop","kind":"site","domain":"shop.example","name":"The shop"}',
-      }),
-      buildV1Record({
-        sequence: 7,
-        kind: 'places.added',
-        thread: null,
-        payload: '{"placeID":"p-old","kind":"site","domain":"old.example","name":"Old barn"}',
-      }),
-      buildV1Record({
-        sequence: 8,
-        kind: 'places.changed',
-        thread: null,
-        payload: '{"placeID":"p-old","name":"Older barn"}',
-      }),
-      buildV1Record({
-        sequence: 9,
-        kind: 'places.removed',
-        thread: null,
-        payload: '{"placeID":"p-old"}',
-      }),
-    ],
-    sealed: [
-      {
-        record: buildV1Record({
-          sequence: 20,
-          kind: 'places.added',
-          thread: null,
-          payload: '{"placeID":"p-kim","shortID":"dd4","kind":"address"}',
-        }),
-        keyID: 'a1a10000-0000-4000-8000-000000000001',
-        content: '{"key":{"kind":"address","address":"kim@barn.example"},"name":"Kim Barn"}',
-      },
-      {
-        record: buildV1Record({
-          sequence: 21,
-          kind: 'places.removed',
-          thread: null,
-          payload: '{}',
-        }),
-        keyID: 'a1a10000-0000-4000-8000-000000000002',
-        content: '{"placeID":"p-kim"}',
-      },
-      {
-        record: buildV1Record({
-          sequence: 22,
-          kind: 'places.added',
-          thread: null,
-          payload: '{"placeID":"p-chat","shortID":"gg7","kind":"handle"}',
-        }),
-        keyID: 'a1a10000-0000-4000-8000-000000000003',
-        content: '{"key":{"kind":"handle","channel":"chat","id":"robin-77"},"name":"Robin"}',
-      },
-    ],
-  });
-
-  invariant(outcome.kind === 'imported', () => `no import: ${JSON.stringify(outcome)}`);
-
-  const started = await ctx.startImported();
-  const events = await started.readEvents();
-
-  const history = events.filter((event) => event.seq >= 6 && event.seq <= 22);
-
-  expect(history).toMatchObject([
-    {
-      seq: 6,
-      references: [{ role: 'copies', target: { type: 'places.place', id: 'p-shop' } }],
-      payload: { payload: { payload: { domain: 'shop.example', name: 'The shop' } } },
-    },
-    {
-      seq: 7,
-      atMs: 7000,
-      payload: { payload: { payload: { placeID: 'p-old', kind: 'site', isTextLeftOut: true } } },
-    },
-    { seq: 8, payload: { payload: { payload: { placeID: 'p-old', isTextLeftOut: true } } } },
-    { seq: 9, payload: { payload: { payload: { placeID: 'p-old' } } } },
-    { seq: 20, payload: { payload: { payload: { shortID: 'dd4', isTextLeftOut: true } } } },
-    { seq: 21, payload: { payload: { fields: { placeID: 'p-kim' }, payload: {} } } },
-    { seq: 22, payload: { payload: { payload: { shortID: 'gg7', isTextLeftOut: true } } } },
-  ]);
-
-  expect(JSON.stringify([events, outcome.manifest])).not.toMatch(/old\.example|barn|robin/iu);
-  expect(outcome.manifest.excluded).toIncludeAllPartialMembers([{ table: 'records', rows: 4 }]);
-});
-
-test('it brings in every change to the block rules without the lists, in force or not, and says how many lost theirs', async () => {
+test('it keeps a forgotten place named in the old records of the block rules, and the report says so', async () => {
   const ctx = setupTest();
 
   const outcome = await ctx.importV1({
@@ -529,33 +407,11 @@ test('it brings in every change to the block rules without the lists, in force o
       },
     ],
     records: [
-      ctx.buildRuleChange(7, { ruleHash: 'SYNTH-hash-7', sentence: 'Never to `old.example`.' }),
+      ctx.buildRuleChange(7, { ruleHash: 'SYNTH-hash-7', sentence: 'Never to `ads.example`.' }),
       ctx.buildRuleChange(8, {
+        ruleID: 'place-blocked-personal',
         ruleHash: 'SYNTH-hash-8',
-        sentence: 'Never to `old.example` or `ads.example`.',
-      }),
-      ctx.buildRuleChange(9, {
-        ruleHash: 'SYNTH-hash-9',
-        sentence: 'Never to `ads.example`.',
-        reason: 'Removed a place from the blocked rule',
-      }),
-      ctx.buildRuleChange(10, {
-        ruleID: 'place-blocked-personal',
-        ruleHash: 'SYNTH-hash-10',
-        sentence: 'Never to `sam@old.example`.',
-        reason: 'No more mail from sam@old.example',
-      }),
-      ctx.buildRuleChange(11, {
-        ruleID: 'place-blocked-personal',
-        ruleHash: null,
-        sentence: null,
-        reason: 'Removed a place from the blocked rule',
-      }),
-      ctx.buildRuleChange(12, {
-        ruleID: 'quiet-evenings',
-        ruleHash: 'hash-12',
-        sentence: 'Ask before a call.',
-        reason: 'Fewer calls',
+        sentence: 'Never to `sam@ads.example`.',
       }),
     ],
     blocked: { sites: ['ads.example'], personal: [] },
@@ -564,45 +420,28 @@ test('it brings in every change to the block rules without the lists, in force o
   invariant(outcome.kind === 'imported', () => `no import: ${JSON.stringify(outcome)}`);
 
   const started = await ctx.startImported();
+  const forgotten = await started.forget('p-ads');
   const changes = await started.readRuleChanges();
 
-  const printed = JSON.stringify([changes, outcome.manifest]);
-
-  expect(changes).toMatchObject([
-    { seq: 7, atMs: 7000, payload: { payload: { payload: { isListLeftOut: true } } } },
-    { seq: 8, payload: { payload: { payload: { isListLeftOut: true } } } },
-    {
-      seq: 9,
-      payload: {
-        payload: {
-          payload: {
-            changeID: 'c-9',
-            ruleID: 'place-blocked',
-            changedBy: 'owner',
-            reason: 'Removed a place from the blocked rule',
-          },
-        },
+  expect({ forgotten: forgotten.kind, changes, unseen: outcome.manifest.unseen }).toMatchObject({
+    forgotten: 'done',
+    changes: [
+      { seq: 7, payload: { payload: { payload: { sentence: 'Never to `ads.example`.' } } } },
+      { seq: 8, payload: { payload: { payload: { sentence: 'Never to `sam@ads.example`.' } } } },
+    ],
+    unseen: [
+      {
+        importer: 'places',
+        what: "blocked places in the old records of v1's two block rules",
+        detail: expect.stringContaining('forget later stays named'),
       },
-    },
-    { seq: 10, payload: { payload: { payload: { isListLeftOut: true } } } },
-    { seq: 11, payload: { payload: { payload: { ruleHash: null, sentence: null } } } },
-    { seq: 12, payload: { payload: { payload: { sentence: 'Ask before a call.' } } } },
-  ]);
-
-  expect(printed).not.toMatch(/ads\.example|old\.example|SYNTH-hash/u);
-
-  expect(outcome.manifest.excluded).toIncludeAllPartialMembers([
-    { table: 'records', rows: 4 },
-    { table: 'records', rows: 1 },
-  ]);
-
-  expect(outcome.manifest.unseen).toStrictEqual([
-    {
-      importer: 'places',
-      what: 'blocked places in old conversations',
-      detail: expect.stringContaining('Forgetting the conversation'),
-    },
-  ]);
+      {
+        importer: 'places',
+        what: 'blocked places in old conversations',
+        detail: expect.stringContaining('Forgetting the conversation'),
+      },
+    ],
+  });
 });
 
 test('it keeps a block when you forget the v1 thread that a record of the place is on', async () => {
@@ -692,17 +531,17 @@ test.each([
     says: 'kind',
   },
   {
-    case: 'a change to a block rule that v1 never wrote',
+    case: 'a change to a rule that v1 never wrote',
     sql: buildV1RuleSQL(buildMockV1RuleSource()),
     records: [
       buildV1Record({
         sequence: 6,
         kind: 'rules.runtime_changed',
         thread: null,
-        payload: '{"changeID":"c-1","ruleID":"place-blocked","sentence":["sam@shop.example"]}',
+        payload: '{"changeID":"c-1","ruleID":["sam@shop.example"]}',
       }),
     ],
-    says: 'sentence',
+    says: 'ruleID',
   },
 ])('it refuses a damaged source with $case', async (entry) => {
   const v1 = createV1TestSource({ records: entry.records ?? [], extraSQL: entry.sql });

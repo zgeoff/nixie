@@ -45,11 +45,13 @@ test.each<[string, object, readonly string[]]>([
   ['a part of a place', { query: 'EXAMPLE.ORG' }, ['known *.example.org', 'blocked example.org']],
   ['a name in other capitals', { query: 'samwise' }, ['known sam@post.example']],
   [
-    'what covers one place, the narrowest first',
+    'the most specific entry that covers one place',
     { covers: 'https://docs.example.org/x' },
-    ['known *.example.org', 'blocked example.org'],
+    ['blocked example.org'],
   ],
   ['what covers a person', { covers: 'SAM@post.example.' }, ['known sam@post.example']],
+  ['what covers a place that no entry covers', { covers: 'news.example' }, []],
+  ['what covers text that names no place', { covers: 'not a place' }, []],
 ])('it lists by %s', async (_title, input, expected) => {
   const ctx = await startPlacesHost();
 
@@ -60,6 +62,36 @@ test.each<[string, object, readonly string[]]>([
   const entries = await ctx.readEntries(input);
 
   expect(entries).toStrictEqual([...expected]);
+});
+
+test('it finds the one of your own places that covers a place', async () => {
+  const ctx = await startPlacesHost();
+  const listed = await ctx.readList({ covers: 'ROBIN@home.example' });
+
+  expect(listed.places).toStrictEqual([
+    {
+      placeID: null,
+      place: 'robin@home.example',
+      kind: 'address',
+      level: 'yours',
+      name: null,
+      addedAtMs: null,
+    },
+  ]);
+});
+
+test('it says who added each place only when asked for the detail', async () => {
+  const ctx = await startPlacesHost();
+
+  await ctx.mark('shop.example');
+
+  const plain = await ctx.readList({ level: 'known' });
+  const detailed = await ctx.readList({ level: 'known', detail: true });
+
+  expect([plain, detailed].map((listed) => listed.places[0]?.addedBy)).toStrictEqual([
+    undefined,
+    'you',
+  ]);
 });
 
 test('it says that your page is closed while the assistant acts in a browser, and says it to nobody else', async () => {

@@ -1,4 +1,4 @@
-import type { Actor, Policy } from '@heynixie/kernel';
+import type { Actor, Impact, Policy } from '@heynixie/kernel';
 import { forgetAndReadTraces, startTestHost, waitForQuiet } from '@heynixie/kernel/test-utils';
 import { secrets } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
@@ -15,18 +15,28 @@ const START_MS = Date.parse('2026-12-20T09:00:00.000Z');
 const YOU: Actor = { id: 'you', label: 'You' };
 const ASSISTANT: Actor = { id: 'assistant', label: 'The assistant' };
 
+// What asks while asksFirst says so.
+const ASKING: ReadonlySet<string> = new Set(['texts.send', 'threads.wait']);
+
 // A host with the texts feature on an in-memory provider, whose workers run on the manual clock, and
-// chores that can wait for a text. A send asks while asksFirst says so.
+// chores that can wait for a text.
 export async function startTextsHost() {
   const clock = { now: () => START_MS };
   const provider = createTestProvider(() => clock.now());
   const rules = { asksFirst: false };
+  const judged: { operation: string; impact: Pick<Impact, 'uses' | 'price'> }[] = [];
 
-  const policy: Policy = (_wired, input) =>
-    Promise.resolve({
-      kind: rules.asksFirst && input.operation === 'texts.send' ? 'ask' : 'allow',
+  const policy: Policy = (_wired, input) => {
+    judged.push({
+      operation: input.operation,
+      impact: { uses: input.impact.uses ?? [], price: input.impact.price ?? null },
+    });
+
+    return Promise.resolve({
+      kind: rules.asksFirst && ASKING.has(input.operation) ? 'ask' : 'allow',
       reason: { text: 'the test policy', credits: [], detail: { effects: [...input.effects] } },
     });
+  };
 
   const createParts = () => {
     const texts = createTexts({ provider, pollIntervalMs: 20_000 });
@@ -86,9 +96,26 @@ export async function startTextsHost() {
     return connected;
   };
 
+  // Has a thread set a wait for a text, as the assistant would.
+  const setWait = async (match: object) => {
+    const cause = [{ type: 'threads.thread', id: 'chores/recent' }];
+
+    await current.host.write(current.parts.chores.feature, (tx) =>
+      current.parts.chores.work.open(tx.wired, { id: 'chores/recent', cause: [] }),
+    );
+
+    return current.host.host
+      .capability(ASSISTANT, ['threads.wait'], { cause })
+      .actByName('threads.wait', { when: { on: 'texts.arrived', match } });
+  };
+
   return {
     provider,
     rules,
+    setWait,
+
+    // What the policy was told of each action, in order.
+    judged,
     clock: started.clock,
     act,
     advance,
@@ -134,15 +161,7 @@ export async function startTextsHost() {
 
     // What a wait that a thread sets now is told that it just missed.
     readRecent: async (match: object = {}) => {
-      const cause = [{ type: 'threads.thread', id: 'chores/recent' }];
-
-      await current.host.write(current.parts.chores.feature, (tx) =>
-        current.parts.chores.work.open(tx.wired, { id: 'chores/recent', cause: [] }),
-      );
-
-      const set = await current.host.host
-        .capability(ASSISTANT, ['threads.wait'], { cause })
-        .actByName('threads.wait', { when: { on: 'texts.arrived', match } });
+      const set = await setWait(match);
 
       const recent = z.array(z.unknown());
       const value = z.object({ recent });
@@ -164,6 +183,17 @@ export async function startTextsHost() {
       invariant(questions.kind === 'done', 'the questions read');
 
       return questions.value;
+    },
+
+    // Forgets the action of the newest send that began.
+    forgetNewestSend: async () => {
+      const log = await current.host.readOpenedLog();
+
+      const began = log.findLast((event) => event.envelope.kind === 'texts.send-began');
+
+      return act('kernel.forget', {
+        subject: { type: 'kernel.action', id: began?.envelope.clear?.['actionID'] },
+      });
     },
     countEvents: async (kind: string) => {
       const payloads = await current.host.readKindPayloads(kind);

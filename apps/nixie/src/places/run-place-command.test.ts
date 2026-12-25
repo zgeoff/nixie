@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { HostAction } from '@heynixie/contract/host';
 import { readSocketPath, requestAction } from '@heynixie/local-server';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
@@ -71,8 +72,8 @@ async function setupTest() {
       });
     },
     run,
-    act: (operation: string, input: Readonly<Record<string, unknown>>) =>
-      requestAction(readSocketPath(installed.dataPath), fetch, { operation, input }),
+    act: (operation: string, input: HostAction['input']) =>
+      requestAction(readSocketPath(installed.dataPath), fetch, { operation, input }, 60_000),
     places: async (...args: readonly string[]) => {
       const ran = await run(['places', ...args]);
 
@@ -109,7 +110,14 @@ test('it marks a place known, lists it, and takes it off again, with nobody ther
       answer: {
         kind: 'listed',
         places: [
-          { placeID, place: 'sam@shop.example', kind: 'address', level: 'known', name: 'Sam' },
+          {
+            placeID,
+            place: 'sam@shop.example',
+            kind: 'address',
+            level: 'known',
+            name: 'Sam',
+            addedBy: 'you',
+          },
         ],
       },
     },
@@ -129,12 +137,13 @@ test('it says why it refuses a place that it cannot read, and an ID that no know
   expect([marking, unmarking]).toStrictEqual([
     {
       code: 1,
-      answer: { kind: 'refused', detail: expect.stringContaining('alone') },
+      answer: { kind: 'refused', reason: 'refused', detail: expect.stringContaining('alone') },
     },
     {
       code: 1,
       answer: {
         kind: 'refused',
+        reason: 'refused',
         detail: 'No place on the list has that ID.',
       },
     },
@@ -169,6 +178,7 @@ test.each([
   ['places.rename', { placeID: 'plc-1', name: 'Shop' }],
   ['places.lift-block', { placeID: 'plc-1', becomes: 'known' }],
   ['places.propose', { places: [{ place: 'shop.example', level: 'known', why: 'You read it.' }] }],
+  ['places.propose-contact', { place: 'sam@shop.example' }],
   ['kernel.forget', { subject: { type: 'places.place', id: 'plc-1' } }],
 ])('it refuses %s on the host socket, because no command runs it', async (operation, input) => {
   const ctx = await setupTest();
@@ -230,7 +240,11 @@ test('it says to run the list again when a later page is refused', async () => {
         answer:
           action.input['after'] === undefined
             ? { kind: 'done', value: { places: [], nextAfter: 'plc-1' } }
-            : { kind: 'refused', detail: 'No place on the list has that ID.' },
+            : {
+                kind: 'refused',
+                reason: 'missing',
+                detail: 'No place on the list has that ID.',
+              },
       }),
     print: (line) => {
       lines.push(line);
@@ -243,27 +257,45 @@ test('it says to run the list again when a later page is refused', async () => {
   });
 });
 
-test('it says that a change may have been made, and exits with 1, when nixie stopped part way', async () => {
-  const lines: string[] = [];
-
-  const code = await runPlaceCommand({
-    socketPath: '/run/host.sock',
-    command: { kind: 'unmark', placeID: 'plc-1' },
-    requestAction: () =>
-      Promise.resolve({
-        kind: 'answered',
-        answer: { kind: 'unfinished', detail: 'Part of it may have run.' },
-      }),
-    print: (line) => {
-      lines.push(line);
+test.each([
+  [
+    'stopped part way',
+    {
+      kind: 'answered',
+      answer: { kind: 'unfinished', detail: 'Part of it may have run.' },
     },
-  });
+    'Part of it may have run.',
+  ],
+  [
+    'stopped answering',
+    { kind: 'cut-off', detail: 'the socket closed' },
+    'nixie stopped answering, and may have made the change: the socket closed',
+  ],
+  [
+    'has not answered yet',
+    { kind: 'unfinished' },
+    'nixie took the command, and has not answered it yet',
+  ],
+] as const)(
+  'it says that a change may have been made, and exits with 1, when nixie %s',
+  async (_title, answer, detail) => {
+    const lines: string[] = [];
 
-  expect({ code, lines }).toStrictEqual({
-    code: 1,
-    lines: ['{"kind":"unfinished","detail":"Part of it may have run."}'],
-  });
-});
+    const code = await runPlaceCommand({
+      socketPath: '/run/host.sock',
+      command: { kind: 'unmark', placeID: 'plc-1' },
+      requestAction: () => Promise.resolve(answer),
+      print: (line) => {
+        lines.push(line);
+      },
+    });
+
+    expect({ code, lines }).toStrictEqual({
+      code: 1,
+      lines: [JSON.stringify({ kind: 'unfinished', detail })],
+    });
+  },
+);
 
 test('it prints a name that would steer the terminal with its marks escaped, and the same value', async () => {
   const lines: string[] = [];

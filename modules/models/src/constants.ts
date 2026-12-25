@@ -1,5 +1,12 @@
 // The name of a task model is a lowercase slug.
 export const TASK_MODEL_NAME_PATTERN = /^[a-z0-9][a-z0-9-]*$/u;
+export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+
+// With this much, in base64, a request takes most of the memory of the sandbox it is sent from.
+export const MOST_PICTURE_BYTES = 24 * 1024 * 1024;
+
+// Of notice before a key's last day.
+export const DEFAULT_WARN_DAYS = 3;
 
 // One subject for each provider that was ever connected or refused a key.
 export const PROVIDER_SUBJECT_TYPE = 'models.provider';

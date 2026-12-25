@@ -4,7 +4,6 @@ export function buildMockProposalLine(overrides: Partial<ProposalLine> = {}): Pr
   return {
     words: 'shop.example',
     level: 'known',
-    name: null,
     why: 'You order here.',
     isLift: false,
     ...overrides,

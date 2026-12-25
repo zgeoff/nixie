@@ -86,7 +86,8 @@ export function buildResultEntry(kit: KernelOpsKit): KernelOperationEntry {
         hasPrivateLine,
       });
 
-      const isOpening = request.showPrivate === true && tx.action.actor.id === kit.context.you;
+      const isOpening =
+        request.showPrivate === true && tx.action.actor.id === kit.context.yourActorID;
 
       const opened =
         isOpening && closed.kind === 'private' && given.input.kind === 'present'

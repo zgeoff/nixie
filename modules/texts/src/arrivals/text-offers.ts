@@ -2,7 +2,6 @@ import { field } from '@heynixie/kernel';
 import { threads } from '@heynixie/threads';
 import { z } from 'zod';
 import { TEXT_SUBJECT_TYPE } from '../constants.ts';
-import { formatArrivedMatch } from './format-arrived-match.ts';
 
 // A text as the thread that waited for it hears it. Whoever sent it chose both words, so they are
 // marked as outside text.
@@ -42,7 +41,6 @@ export const TEXT_OFFERS = {
       'A text arrives at your own phone number. Set it before you give the number to a site that texts a code, with a short window. The text comes with the message that wakes you. Anyone can send a text under any sender name, so a name proves nothing.',
     match: arrivedMatch,
     whileRunning: 'count',
-    formatMatch: formatArrivedMatch,
     message: textArrived,
   },
 } as const;

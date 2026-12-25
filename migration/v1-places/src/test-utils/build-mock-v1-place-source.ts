@@ -11,9 +11,9 @@ export function buildMockV1PlaceSource(
     rows,
     removalCount: 0,
     records: [
-      { sequence: 6, atMs: 6000, placeID: 'p-1', payload: {}, fields: words[6] ?? null },
-      { sequence: 7, atMs: 7000, placeID: 'p-2', payload: {}, fields: words[7] ?? null },
-      { sequence: 8, atMs: 8000, placeID: 'p-1', payload: {}, fields: words[8] ?? null },
+      { sequence: 6, atMs: 6000, placeID: 'p-1', fields: words[6] ?? null },
+      { sequence: 7, atMs: 7000, placeID: 'p-2', fields: words[7] ?? null },
+      { sequence: 8, atMs: 8000, placeID: 'p-1', fields: words[8] ?? null },
     ],
     blockRules:
       blocked.length === 0
@@ -25,7 +25,7 @@ export function buildMockV1PlaceSource(
               changedAtMs: 9000,
             },
           ],
-    blockRuleChanges: [],
+    hasBlockRuleChanges: false,
     headAtMs: 10_000,
   };
 }

@@ -10,7 +10,7 @@ import { placeFields } from './place-fields.ts';
 import { placeRefusal } from './place-refusal.ts';
 import type { PlaceRefusal } from './place-refusal.ts';
 import { readIsPageClosed } from './read-is-page-closed.ts';
-import { readPlaceLine } from './read-place-line.ts';
+import { readPlaceFields } from './read-place-fields.ts';
 import { toPlaceID } from './to-place-id.ts';
 
 const input = z.strictObject({ placeID: placeFields.placeID });
@@ -57,7 +57,7 @@ export function buildRemovePlace(
     }),
     describe: async (asked, tx) => ({
       sentence: 'Take a place off the list',
-      fields: [await readPlaceLine(tx, asked.placeID)],
+      fields: await readPlaceFields(tx, asked.placeID),
     }),
     apply: async (tx, asked) => {
       const refusal = await readRefusal(tx, asked.placeID);

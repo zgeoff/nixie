@@ -26,7 +26,16 @@ async function setupTest() {
 
       invariant(notes.kind === 'done', `nixie listed no notes: ${JSON.stringify(notes)}`);
 
-      return notes.value.length;
+      return notes.value.notes.length;
+    },
+
+    // The model of these tests has no price, so each request that nixie counts is one more.
+    countUnpriced: async (you: NixieClient) => {
+      const spending = await you.act('spending.read', {});
+
+      invariant(spending.kind === 'done', `nixie read no spending: ${JSON.stringify(spending)}`);
+
+      return spending.value.models[0]?.unpricedToday;
     },
   };
 }
@@ -115,4 +124,31 @@ test('it asks for the last answer again after a kill while the model holds it', 
   });
 
   expect(ctx.model.requests).toHaveLength(3);
+});
+
+test('it counts a request that a kill cut before its price as one with no known cost', async () => {
+  const ctx = await setupTest();
+
+  const asked = ctx.model.holdLastAnswer();
+
+  await using first = await ctx.nixie.start(null);
+
+  const token = await ctx.nixie.enrol(first);
+
+  await ctx.post(ctx.nixie.connect(first, token));
+
+  await asked.arrived;
+
+  const before = await ctx.countUnpriced(ctx.nixie.connect(first, token));
+
+  await first.stop('SIGKILL');
+
+  await using second = await ctx.nixie.start(null);
+
+  const you = ctx.nixie.connect(second, token);
+
+  await readAnsweredTurn(you);
+
+  // the answered request before the kill, the cut one, and the one that asked again
+  expect([before, await ctx.countUnpriced(you)]).toStrictEqual([1, 3]);
 });

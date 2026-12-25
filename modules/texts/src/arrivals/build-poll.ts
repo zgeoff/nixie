@@ -65,7 +65,7 @@ export function buildPoll(
   return {
     name: 'poll',
     everyMs: LONGEST_SLEEP_MS,
-    runsWhileHeld: 'paused',
+    runsWhileHeld: 'only-a-pause',
     wakesOn: { kinds: [NUMBER_KINDS.connected] },
     reaches: async (tx) => {
       const number = await readNumber(tx);
@@ -180,6 +180,7 @@ async function writeArrival(
       numberID: parts.number.numberID,
     },
     payload: { from: text.from, body: text.body },
+    copies: [],
   });
 
   if (text.receivedAtMs < tx.nowMs - WAKES_WITHIN_MS) {

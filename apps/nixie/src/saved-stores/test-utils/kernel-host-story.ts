@@ -11,7 +11,7 @@ export const KERNEL_HOST_STORY: StoryPart = {
   feature: 'kernel',
   name: 'kernel-host',
   write: async (nixie) => {
-    await writeAskedReminders(nixie, [{ text: 'Lift the dahlias', hours: 100 }]);
+    await writeAskedReminders(nixie, [{ note: 'Lift the dahlias', hours: 100 }]);
     await writeOpened(nixie);
     await writeSubjectHolds(nixie);
     await writeFailures(nixie);
@@ -21,7 +21,7 @@ export const KERNEL_HOST_STORY: StoryPart = {
     { operation: 'kernel.questions', input: {} },
     { operation: 'kernel.activity', input: { limit: 200 } },
     { operation: 'kernel.status', input: {} },
-    { operation: 'reminders.list', input: { include: 'all' } },
+    { operation: 'reminders.list', input: {} },
   ],
 };
 
@@ -30,7 +30,7 @@ const listedActions = z.object({ records: z.array(listedAction) });
 
 // The user opens the private words of a note.
 async function writeOpened(nixie: StoryNixie): Promise<void> {
-  await nixie.act('notebook.write', {
+  await nixie.actAs('assistant', 'notebook.write', {
     title: 'Birthday',
     body: 'Wrap the trowel in the shed.',
     isPrivate: true,
@@ -41,7 +41,7 @@ async function writeOpened(nixie: StoryNixie): Promise<void> {
   const listed = listedActions.parse(answer);
   const written = listed.records.find((record) => record.operation === 'notebook.write');
 
-  invariant(written !== undefined, 'the user wrote a private note');
+  invariant(written !== undefined, 'the assistant wrote a private note');
 
   await nixie.act('kernel.result', { actionID: written.id, showPrivate: true });
 }
@@ -72,7 +72,7 @@ async function writeRestored(nixie: StoryNixie): Promise<void> {
 
   await writeStoryAnswer(nixie, question, {
     choice: 'approve',
-    edits: [{ path: ['text'], value: 'Lift the dahlias and dry them' }],
+    edits: [{ path: ['note'], value: 'Lift the dahlias and dry them' }],
   });
 
   await nixie.restoreBackup();

@@ -10,9 +10,10 @@ export interface TestProvider extends TextProvider {
   // Puts a text on the list of those that came to a number.
   readonly deliver: (text: ArrivedText & { readonly to: string }) => void;
 
-  // How it answers each send: it takes the text, refuses it, takes it or loses it and says nothing.
+  // How it answers each send: it takes the text, refuses it, takes it or loses it and says nothing, or
+  // loses it and says that it broke.
   readonly answers: {
-    sends: 'taken' | 'refused' | 'taken-in-silence' | 'lost-in-silence';
+    sends: 'taken' | 'refused' | 'taken-in-silence' | 'lost-in-silence' | 'broken';
 
     // Whether it answers when nixie looks for a text that it sent.
     findsSent: boolean;
@@ -47,7 +48,11 @@ export function createTestProvider(nowMs: () => number): TestProvider {
     }),
     sendText: async (out, text) => {
       if (answers.sends === 'refused') {
-        throw new SendRefusedError('The number is not a mobile number.');
+        throw new SendRefusedError('The number is not a mobile number.', { changed: 'nothing' });
+      }
+
+      if (answers.sends === 'broken') {
+        throw new Error('the provider answered 500');
       }
 
       const taken = {

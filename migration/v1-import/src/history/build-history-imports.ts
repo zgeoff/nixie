@@ -48,9 +48,6 @@ export interface HistoryInputs {
 
   // References a feature importer adds to a record's event, by v1 sequence.
   readonly extraReferences: ReadonlyMap<number, readonly Reference[]>;
-
-  // All that a feature importer keeps of a record's content, by v1 sequence.
-  readonly payloads: ReadonlyMap<number, JsonObject>;
   readonly keyStates: ReadonlyMap<number, KeyState>;
   readonly opened: ReadonlyMap<number, OpenedRecord>;
   readonly actors: HistoryActors;
@@ -92,16 +89,13 @@ export function buildHistoryImports(inputs: HistoryInputs): ImportRecord[] {
       inputs.keyStates.get(record.sequence) ?? (record.keyID === null ? null : undefined);
 
     if (state === null || state?.kind === 'present') {
-      const kept = inputs.payloads.get(record.sequence);
-      const opened = kept === undefined ? inputs.opened.get(record.sequence) : undefined;
-      const content = opened ?? { fields: null, attachments: [] };
+      const content = inputs.opened.get(record.sequence) ?? { fields: null, attachments: [] };
 
       return {
         ...base,
         content: {
           kind: 'present',
-          payload:
-            kept === undefined ? buildSealedPayload(record, content.fields) : { payload: kept },
+          payload: buildSealedPayload(record, content.fields),
           attachments: content.attachments.map((bytes, position) => ({
             attachmentID: `${eventID}:${String(position)}`,
             bytes,

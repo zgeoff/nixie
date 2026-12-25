@@ -9,9 +9,11 @@ stand-in answers in place of the phone provider, so no real text goes out.
 - connect: the user types the number and an API key of its provider on `/texts`, and confirms with a
   passkey.
 - number: once a number is connected, the page shows it, with "Replace the key" and "Disconnect".
-- list: the page lists each text that arrived, with its sender, its time and "Forget".
-- wait: a text that the assistant waits for comes into the conversation and starts a turn. Any other
-  text shows on the page alone.
+  The page shows no texts.
+- wait: a text that the assistant waits for comes into the conversation and starts a turn. nixie
+  keeps any other text and starts no turn.
+- read: the assistant lists the texts that arrived, reads one and forgets one. The user asks for
+  that in the conversation.
 - send: a text to an unknown number puts a card in Approvals, where the user can edit the words or
   mark the number known. A text to a known number goes at once, and one to a blocked number never
   goes.
@@ -20,7 +22,8 @@ stand-in answers in place of the phone provider, so no real text goes out.
 ## How a user reaches it
 
 - Open "Texts" in the main navigation.
-- Ask in the conversation for a text to somebody, or to hear when a text arrives.
+- Ask in the conversation for a text to somebody, for the texts that came, or to hear when one
+  arrives.
 
 ## How to drive it
 
@@ -40,16 +43,19 @@ Queue a reply that sets a wait, and send a message as the [chat map](feature-cha
 you deliver the text, queue the reply for the turn that the text starts:
 
 ```wringer
-bun verify action script-reply --tool-uses '[{"name":"triggers_set","input":{"when":{"on":"texts.arrived","match":{"body":"garden"}}}}]' --text 'I will listen.'
+bun verify action script-reply --tool-calls '{"calls":[{"name":"triggers_set","input":{"when":{"on":"texts.arrived","match":{"body":"garden"}}}}]}' --text 'I will listen.'
 bun verify action script-reply --text 'The gate is open.'
 bun verify action deliver-text --from +15550100001 --body 'The garden gate is open'
 ```
+
+To read what arrived, queue a reply that calls `texts_list`, send a message, and find the texts in
+`bun verify model input`.
 
 To send a text, queue a reply that calls `texts_send`, and send a message. Answer the card in
 Approvals as the [approvals map](feature-approvals.md) says. Then read the text at the stand-in:
 
 ```wringer
-bun verify action script-reply --tool-uses '[{"name":"texts_send","input":{"to":"+15550100001","body":"On my way"}}]' --text 'The card waits for you.'
+bun verify action script-reply --tool-calls '{"calls":[{"name":"texts_send","input":{"to":"+15550100001","body":"On my way"}}]}' --text 'The card waits for you.'
 bun verify texts provider
 ```
 

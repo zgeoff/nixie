@@ -4,7 +4,7 @@ import type { WebModule } from '../../system/modules/types.ts';
 import { TEXT_SUBJECT_TYPE } from './constants.ts';
 import { TextsPage } from './texts-page.tsx';
 
-export const textsModule: WebModule = {
+export const textsModule: WebModule<'texts'> = {
   name: 'texts',
   nav: [{ label: 'Texts', to: '/texts' }],
   needs: ['texts.connect'],

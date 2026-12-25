@@ -117,7 +117,11 @@ async function setupTest(replies: readonly ScriptedReply[]) {
       return created.value;
     },
     setReminderInHalfAnHour: async (text: string) => {
-      const set = await readYou().act('reminders.set', { text, dueAtMs: Date.now() + 1_800_000 });
+      const set = await readYou().act('reminders.set', {
+        name: 'Garden',
+        note: text,
+        when: { at: Date.now() + 1_800_000 },
+      });
 
       invariant(set.kind === 'done', `the reminder ended ${set.kind}`);
     },
@@ -408,6 +412,16 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     openFile: (fileID: string) => readYou().actByName('files.open', { file: fileID }),
     readTaskRequests,
     isTaskRequest,
+    writeSkill: (name: string, coveredTools: readonly string[]) =>
+      readYou().act('skills.write', {
+        name,
+        files: [
+          {
+            path: 'SKILL.md',
+            text: `---\nname: ${name}\ndescription: How to keep the ${name}.\ncovered-tools: [${coveredTools.join(', ')}]\n---\nKeep the ${name} tidy.\n`,
+          },
+        ],
+      }),
     pin: async (text: string) => {
       const remembered = await readYou().act('memory.remember', {
         text,
@@ -780,27 +794,53 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'memory_restore',
       'memory_retire',
       'notebook_edit',
+      'notebook_edit_checklist',
       'notebook_find',
       'notebook_forget',
       'notebook_link',
       'notebook_list',
+      'notebook_list_broken_links',
       'notebook_read',
+      'notebook_restore',
       'notebook_retire',
+      'notebook_unlink',
       'notebook_versions',
+      'notebook_walk',
       'notebook_write',
       'places_block',
       'places_list',
       'places_propose',
+      'places_propose_contact',
       'places_remove',
       'reminders_cancel',
+      'reminders_edit',
       'reminders_list',
-      'reminders_reschedule',
       'reminders_set',
-      'skills_edit',
+      'reminders_skip',
+      'reminders_snooze',
+      'screens_add_instance',
+      'screens_edit_widget',
+      'screens_list',
+      'screens_list_layouts',
+      'screens_list_widgets',
+      'screens_place',
+      'screens_preview',
+      'screens_preview_widget',
+      'screens_publish_widget',
+      'screens_read',
+      'screens_read_widget',
+      'screens_remove_layout',
+      'screens_restore',
+      'screens_restore_layout',
+      'screens_retire',
+      'screens_save_layout',
+      'screens_send_to_page',
+      'screens_set_idle',
+      'screens_set_inputs',
+      'screens_set_layout',
+      'screens_show',
+      'screens_write_widget',
       'skills_read',
-      'skills_restore',
-      'skills_retire',
-      'skills_write',
       'texts_forget',
       'texts_list',
       'texts_read',
@@ -823,29 +863,55 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'memory_restore',
       'memory_retire',
       'notebook_edit',
+      'notebook_edit_checklist',
       'notebook_find',
       'notebook_forget',
       'notebook_link',
       'notebook_list',
+      'notebook_list_broken_links',
       'notebook_read',
+      'notebook_restore',
       'notebook_retire',
+      'notebook_unlink',
       'notebook_versions',
+      'notebook_walk',
       'notebook_write',
       'places_block',
       'places_list',
       'places_propose',
+      'places_propose_contact',
       'places_remove',
       'proposals_withdraw',
       'reminders_cancel',
+      'reminders_edit',
       'reminders_list',
-      'reminders_reschedule',
       'reminders_set',
+      'reminders_skip',
+      'reminders_snooze',
       'results_read',
-      'skills_edit',
+      'screens_add_instance',
+      'screens_edit_widget',
+      'screens_list',
+      'screens_list_layouts',
+      'screens_list_widgets',
+      'screens_place',
+      'screens_preview',
+      'screens_preview_widget',
+      'screens_publish_widget',
+      'screens_read',
+      'screens_read_widget',
+      'screens_remove_layout',
+      'screens_restore',
+      'screens_restore_layout',
+      'screens_retire',
+      'screens_save_layout',
+      'screens_send_to_page',
+      'screens_set_idle',
+      'screens_set_inputs',
+      'screens_set_layout',
+      'screens_show',
+      'screens_write_widget',
       'skills_read',
-      'skills_restore',
-      'skills_retire',
-      'skills_write',
       'tasks_message',
       'time_now',
       'triggers_list',
@@ -860,6 +926,9 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'code_run',
       'files_look',
       'files_send',
+      'instructions_edit',
+      'instructions_list',
+      'instructions_read',
       'log_read',
       'memory_edit',
       'memory_pin',
@@ -867,30 +936,61 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'memory_remember',
       'memory_restore',
       'memory_retire',
+      'models_list_for_tasks',
       'nixie_status',
       'notebook_edit',
+      'notebook_edit_checklist',
       'notebook_find',
       'notebook_forget',
       'notebook_link',
       'notebook_list',
+      'notebook_list_broken_links',
       'notebook_read',
+      'notebook_restore',
       'notebook_retire',
+      'notebook_unlink',
       'notebook_versions',
+      'notebook_walk',
       'notebook_write',
       'places_block',
       'places_list',
       'places_propose',
+      'places_propose_contact',
       'places_remove',
       'proposals_list',
       'proposals_withdraw',
       'reminders_cancel',
+      'reminders_edit',
       'reminders_list',
-      'reminders_reschedule',
       'reminders_set',
+      'reminders_skip',
+      'reminders_snooze',
       'results_read',
       'rules_change',
       'rules_list',
       'rules_propose_mandate',
+      'screens_add_instance',
+      'screens_edit_widget',
+      'screens_list',
+      'screens_list_layouts',
+      'screens_list_widgets',
+      'screens_place',
+      'screens_preview',
+      'screens_preview_widget',
+      'screens_publish_widget',
+      'screens_read',
+      'screens_read_widget',
+      'screens_remove_layout',
+      'screens_restore',
+      'screens_restore_layout',
+      'screens_retire',
+      'screens_save_layout',
+      'screens_send_to_page',
+      'screens_set_idle',
+      'screens_set_inputs',
+      'screens_set_layout',
+      'screens_show',
+      'screens_write_widget',
       'skills_edit',
       'skills_read',
       'skills_restore',
@@ -933,6 +1033,26 @@ test('it names no tool to a task that the task was not given', async () => {
 
   expect(tools.map((tool) => tool.name)).toIncludeAllMembers(['reminders_set', 'results_read']);
   expect(JSON.stringify(tools)).not.toMatch(/triggers_|log_read|actions_list/u);
+});
+
+test('it lets a task read the time, whichever tools it was given', async () => {
+  const ctx = await setupTest([
+    {
+      text: 'The kettles are compared.',
+      when: (request) => request.system.includes('Compare kettles'),
+    },
+    { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
+  ]);
+
+  await ctx.startTask('Compare kettles', 'Compare three kettles.', ['reminders_list']);
+
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(1);
+  });
+
+  const tools = ctx.readTaskRequests()[0]?.tools ?? [];
+
+  expect(tools.map((tool) => tool.name)).toContain('time_now');
 });
 
 test("it passes a task's message for the conversation on without asking, under the starter rule allow-tasks", async () => {
@@ -1241,10 +1361,11 @@ test('it asks a task for a readable time only in the fields that carry a time', 
     'log_read',
     'memory_edit',
     'memory_remember',
-    'notebook_find',
-    'notebook_list',
-    'reminders_reschedule',
+    'notebook_edit',
+    'notebook_write',
+    'reminders_edit',
     'reminders_set',
+    'reminders_snooze',
     'triggers_set',
   ]);
 });
@@ -1300,7 +1421,7 @@ test("it judges a task run's call by your rule for task runs, and the conversati
     conversation: {
       name: 'notebook_write',
       isError: false,
-      text: expect.stringContaining('"kind":"written"'),
+      text: expect.stringContaining('"version":1'),
     },
   });
 });
@@ -1352,7 +1473,7 @@ test("it judges each task's run by your rule for that one task, so the same call
       isError: true,
       text: "Your human's rule `no fern notes` refuses this call, so it did not run.",
     },
-    roses: { isError: false, text: expect.stringContaining('"kind":"written"') },
+    roses: { isError: false, text: expect.stringContaining('"version":1') },
   });
 });
 
@@ -1628,6 +1749,28 @@ test("it brings your pinned memory into a task's turn, as the conversation gets 
   ]);
 });
 
+test('it lists no skill to a task that names none, and lets its tools act with no skill shown', async () => {
+  const ctx = await setupTest([
+    {
+      toolUses: [{ name: 'notebook_write', input: { title: 'Kettles', body: 'The blue one.' } }],
+      when: (request) => request.system.includes('Compare kettles'),
+    },
+    { text: 'Compared.', when: (request) => request.system.includes('Compare kettles') },
+    { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
+  ]);
+
+  await ctx.writeSkill('notebook', ['notebook_write']);
+  await ctx.startTask('Compare kettles', 'Compare three kettles and note the quietest.');
+
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(2);
+  });
+
+  const requests = JSON.stringify(ctx.readTaskRequests().map((request) => request.messages));
+
+  expect(requests).not.toMatch(/How to keep the notebook|Keep the notebook tidy/u);
+});
+
 test("it brings your pinned memory into a task's turn under your rule that asks before every read of a task run", async () => {
   const ctx = await setupTest([
     { text: 'Compared.', when: (request) => request.system.includes('Compare kettles') },
@@ -1763,6 +1906,44 @@ test('it keeps a task whose call waits for you across a restart, and tells it on
     waiting,
     noticesPerRequest: task.map((messages) => messages.split(notice).length - 1),
   }).toStrictEqual({ waiting: ['running', 1], noticesPerRequest: [0, 0, 1] });
+});
+
+test('it keeps the run of an ongoing task open while its call waits for you, and tells that run once you approve', async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.writeRule({ name: 'ask before a message', ruling: 'ask', effects: ['tasks.send'] });
+
+  const taskID = await ctx.createOngoing('Compare kettles', 'Compare three kettles.');
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_message', input: { to: 'conversation', text: 'Which budget?' } }],
+      when: ctx.isTaskRequest,
+    },
+    { text: 'Asked about the budget.', when: ctx.isTaskRequest },
+    { text: 'The green kettle fits.', when: ctx.isTaskRequest },
+    { text: 'Noted.', when: (request) => !ctx.isTaskRequest(request) },
+    { text: 'Noted.', when: (request) => !ctx.isTaskRequest(request) },
+  );
+
+  await ctx.postToTask(taskID, 'Compare them now.');
+
+  await waitFor(async () => {
+    const openQuestions = await ctx.readOpenQuestionCount();
+
+    expect([ctx.readTaskRequests().length, openQuestions]).toStrictEqual([2, 1]);
+  });
+
+  // The end of a run withdraws its open questions, so this answer lands only while the run is open.
+  await ctx.answerOpenQuestion('approve');
+
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(3);
+  });
+
+  expect(JSON.stringify(ctx.readTaskRequests()[2]?.messages)).toContain(
+    'Your human approved it at',
+  );
 });
 
 test('it asks you nothing more in a task run for the call you declined in it, and tells the task so', async () => {
@@ -2102,5 +2283,33 @@ test("it reports a failed task with the provider's own error fenced as outside t
     heard: expect.stringMatching(
       /^(?![\s\S]*again)[\s\S]*The task "Compare kettles" failed and did no more work\.\n\nnixie could not answer: the model provider refused the request \(invalid_request\)\. The last error:\n<tool-result source="untrusted" fence="(?<fence>[\da-f]{12})">\nthe kettle model refused it\n<\/tool-result fence="\k<fence>">/iu,
     ),
+  });
+});
+
+test('it lists a mandate that waits when the assistant asks for rule changes, as the tool says', async () => {
+  const ctx = await setupTest([
+    {
+      toolUses: [
+        {
+          name: 'rules_propose_mandate',
+          input: { title: 'Water the beds', rules: [{ ruling: 'allow', effects: ['notebook.*'] }] },
+        },
+      ],
+    },
+    { toolUses: [{ name: 'proposals_list', input: { family: 'rule_change' } }] },
+    { text: 'It waits for you.' },
+  ]);
+
+  await ctx.post('May you write notes today?');
+
+  await waitFor(() => {
+    expect(ctx.readConversationRequests()).toHaveLength(3);
+  });
+
+  const waiting = await ctx.readOpenQuestionCount();
+
+  expect({ waiting, listed: ctx.readConversationResults().at(-1) }).toStrictEqual({
+    waiting: 1,
+    listed: expect.stringContaining('Water the beds'),
   });
 });

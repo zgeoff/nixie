@@ -1,5 +1,7 @@
 import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
+import { isRecord } from '@zgeoff/std';
+import { P, match } from 'ts-pattern';
 import { z } from 'zod';
 import { CHANGES_MODELS } from '../constants.ts';
 import { HOUR_MS } from '../copies/constants.ts';
@@ -43,10 +45,7 @@ export function buildKeepCopies(
 
       await modelsSettings.change(tx, { keepCopies: kept });
 
-      return done({
-        isOn: kept !== null,
-        untilMs: kept === null || kept === 'always' ? null : kept.untilMs,
-      });
+      return done({ isOn: kept !== 'off', untilMs: isRecord(kept) ? kept.untilMs : null });
     },
   };
 }
@@ -63,8 +62,11 @@ function describeKeep(forHours: KeepInput['forHours']): string {
     : `Keep a copy of every model request for ${String(Math.min(forHours, MOST_HOURS))} hours`;
 }
 
-function pickKept(forHours: KeepInput['forHours'], nowMs: number): CopiesKept {
-  return forHours === null || forHours === 'always'
-    ? forHours
-    : { untilMs: nowMs + Math.min(forHours, MOST_HOURS) * HOUR_MS };
+function pickKept(forHours: KeepInput['forHours'], nowMs: number): Exclude<CopiesKept, null> {
+  return match(forHours)
+    .returnType<Exclude<CopiesKept, null>>()
+    .with(null, () => 'off')
+    .with('always', (always) => always)
+    .with(P.number, (hours) => ({ untilMs: nowMs + Math.min(hours, MOST_HOURS) * HOUR_MS }))
+    .exhaustive();
 }

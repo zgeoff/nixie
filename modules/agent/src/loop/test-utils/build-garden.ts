@@ -86,9 +86,9 @@ export function buildGarden(parts: GardenParts) {
   const kit = defineFeature<GardenTables>()({
     name: 'garden',
     subjects: {
-      season: { shortIDPrefix: 'sea' },
-      bed: { shortIDPrefix: 'bed' },
-      gate: { shortIDPrefix: 'gat' },
+      season: { shortIDPrefix: 'sea', forget: 'plain' },
+      bed: { shortIDPrefix: 'bed', forget: 'plain' },
+      gate: { shortIDPrefix: 'gat', forget: 'plain' },
     },
     migrations: [
       {
@@ -147,7 +147,12 @@ export function buildGarden(parts: GardenParts) {
     description: 'Orders seeds for a bed.',
     input: BED,
     output: z.string(),
-    impact: () => ({ ...pickImpact(), contacts: ['https://seeds.garden.test'] }),
+    impact: () => ({
+      ...pickImpact(),
+      contacts: ['https://seeds.garden.test'],
+      uses: [],
+      price: 0,
+    }),
     describe: (input) => ({ sentence: `Order seeds for the ${input.bed} bed`, fields: [] }),
     apply: (tx, input) => tx.send(input),
     send: {

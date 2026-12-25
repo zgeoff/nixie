@@ -18,21 +18,16 @@ export const placeFields = {
   name: z
     .string()
     .overwrite(toOneLine)
+    .min(1)
     .max(NAME_LIMIT)
-    .refine(hasVisibleText, { error: 'Give a name with more than spaces in it.' })
     .describe('The name of the person or the place, such as Sam or the library.'),
   why: z
     .string()
     .overwrite(toOneLine)
     .min(1)
     .max(WHY_LIMIT)
-    .refine(hasVisibleText, { error: 'Give a reason with more than spaces in it.' })
     .describe('Why, in one short sentence that {{ owner.name }} reads on the card.'),
 };
-
-function hasVisibleText(text: string): boolean {
-  return /[^\s\p{Default_Ignorable_Code_Point}]/u.test(text);
-}
 
 export const placeOutput = z.object({
   placeID: field.id(PLACE_SUBJECT_TYPE),

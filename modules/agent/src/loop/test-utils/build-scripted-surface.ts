@@ -74,7 +74,7 @@ export function buildScriptedSurface(scripted: readonly ScriptedTool[]): Scripte
           });
         },
         use: answerToolUse,
-        findOperation: () => null,
+        findOperationName: () => null,
       };
     },
   };
@@ -82,7 +82,12 @@ export function buildScriptedSurface(scripted: readonly ScriptedTool[]): Scripte
 
 // The tool as the model reads it.
 function pickSpec(tool: ToolSpec): ToolSpec {
-  return { name: tool.name, description: tool.description, inputSchema: tool.inputSchema };
+  return {
+    name: tool.name,
+    description: tool.description,
+    inputSchema: tool.inputSchema,
+    ...(tool.catalog === undefined ? {} : { catalog: tool.catalog }),
+  };
 }
 
 // A tool that saves a note and names it as the result's source, for tests of tool uses.

@@ -11,7 +11,7 @@ import { placeFields } from './place-fields.ts';
 import { placeRefusal } from './place-refusal.ts';
 import type { PlaceRefusal } from './place-refusal.ts';
 import { readIsPageClosed } from './read-is-page-closed.ts';
-import { readPlaceLine } from './read-place-line.ts';
+import { readPlaceFields } from './read-place-fields.ts';
 
 const input = z.strictObject({
   placeID: placeFields.placeID,
@@ -62,7 +62,7 @@ export function buildLiftBlock(
     describe: async (asked, tx) => ({
       sentence:
         asked.becomes === 'known' ? 'Lift a block and mark the place known' : 'Lift a block',
-      fields: [await readPlaceLine(tx, asked.placeID)],
+      fields: await readPlaceFields(tx, asked.placeID),
     }),
     apply: async (tx, asked) => {
       const refusal = await readRefusal(tx, asked.placeID);

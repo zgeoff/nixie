@@ -20,7 +20,7 @@ export function createMCP(options: MCPOptions) {
     name: 'mcp',
 
     // A forget would leave the key behind, so a server is disconnected instead.
-    subjects: { server: { shortIDPrefix: 'mcp', neverForgotten: true } },
+    subjects: { server: { shortIDPrefix: 'mcp', forget: 'never' } },
     migrations: [],
     uses: { keys: secrets.use({ type: 'key' }) },
   });

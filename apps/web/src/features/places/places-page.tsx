@@ -1,11 +1,9 @@
 import type { OutputOf } from '@heynixie/contract';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
-import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -21,12 +19,12 @@ const CLOSED_READ_MS = 10_000;
 export function PlacesPage(): ReactNode {
   const nixie = useNixieClient();
   const isCatchingUp = useCatchingUp('places.list');
-  const [mayLeaveQuotes, setMayLeaveQuotes] = useState(false);
 
   const listed = useInfiniteQuery({
     queryKey: [...buildOperationKey('places.list'), 'pages'],
     queryFn: (page) =>
       runRead(nixie, 'places.list', {
+        detail: true,
         limit: pageSize,
         ...(page.pageParam === null ? {} : { after: page.pageParam }),
       }),
@@ -55,11 +53,10 @@ export function PlacesPage(): ReactNode {
         </p>
       ) : null}
       <PlaceForm isOff={isOff} shown={listed.data} />
-      {mayLeaveQuotes ? <p role="status">{DAMAGED_MAY_LEAVE_QUOTES_TEXT}</p> : null}
       {listed.isPending ? <p className={pageStyles.muted}>Loading the places…</p> : null}
       {listed.isError ? (
         <p role="alert">
-          The places did not load. {describeCallError(listed.error)}{' '}
+          The places did not load. {describeRequestError(listed.error)}{' '}
           <button
             className={pageStyles.button}
             onClick={() => {
@@ -76,13 +73,7 @@ export function PlacesPage(): ReactNode {
       ) : null}
       <ul aria-label="Places" className={pageStyles.list}>
         {places.map((place) => (
-          <PlaceRow
-            isOff={isOff}
-            isPageClosed={isPageClosed}
-            key={place.placeID ?? `own ${place.place ?? ''}`}
-            onForgotten={setMayLeaveQuotes}
-            place={place}
-          />
+          <PlaceRow isOff={isOff} key={place.placeID ?? `own ${place.place ?? ''}`} place={place} />
         ))}
       </ul>
       {listed.hasNextPage ? (

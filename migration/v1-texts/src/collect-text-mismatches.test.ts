@@ -22,7 +22,7 @@ function setupTest() {
     textID: 't-1',
     shortID: 'aa1',
     atMs: 6000,
-    clear: { providerID: 'SM1', receivedAtMs: 5000 },
+    clear: { providerID: 'SM1', receivedAtMs: 5000, numberID: null },
     payload: { from: 'Garden Club', body: 'The gate code is 5521' },
   };
 

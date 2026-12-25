@@ -1,4 +1,6 @@
-import { getUserMessageID } from './get-user-message-id.ts';
+import invariant from 'tiny-invariant';
+import { z } from 'zod';
+import { collectToolResults } from './collect-tool-results.ts';
 import type { ScriptedBody, ScriptedReply } from './types.ts';
 
 // The model reads the user's newest message from the conversation's log, then saves the text and
@@ -31,4 +33,17 @@ export function buildMemoryReplies(
       ...filter,
     },
   ];
+}
+
+const entrySchema = z.looseObject({ messageID: z.string(), who: z.string() });
+const logSchema = z.looseObject({ entries: z.array(entrySchema) });
+
+function getUserMessageID(body: ScriptedBody): string {
+  const result = collectToolResults(body, 'log_read').at(-1);
+  const read = logSchema.safeParse(result?.value).data;
+  const messageID = read?.entries.find((entry) => entry.who === 'user')?.messageID;
+
+  invariant(messageID !== undefined, 'the result of the log read holds no message of the user');
+
+  return messageID;
 }

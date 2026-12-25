@@ -2,19 +2,17 @@ import { expect, test } from 'bun:test';
 import invariant from 'tiny-invariant';
 import type { PlaceLevel } from '../types.ts';
 import { collectCoveringTexts } from './collect-covering-texts.ts';
-import { parsePlace } from './parse-place.ts';
+import { parseReachedPlace } from './parse-reached-place.ts';
 
 test.each<[string, PlaceLevel, readonly string[]]>([
-  [
-    'www.docs.example.org',
-    'known',
-    ['docs.example.org', '*.www.docs.example.org', '*.docs.example.org', '*.example.org', '*.org'],
-  ],
+  ['cdn.example.org', 'known', ['cdn.example.org', '*.cdn.example.org', '*.example.org', '*.org']],
   [
     'cdn.example.org',
     'blocked',
-    ['cdn.example.org', '*.cdn.example.org', '*.example.org', 'example.org', '*.org', 'org'],
+    ['cdn.example.org', '*.cdn.example.org', 'example.org', '*.example.org', '*.org'],
   ],
+  ['shop.co.uk', 'blocked', ['shop.co.uk', '*.shop.co.uk', '*.co.uk', '*.uk']],
+  ['co.uk', 'blocked', ['co.uk', '*.co.uk', '*.uk']],
   [
     'sam+news@mail.example.org',
     'known',
@@ -29,28 +27,16 @@ test.each<[string, PlaceLevel, readonly string[]]>([
   [
     'sam+news@example.org',
     'blocked',
-    ['sam+news@example.org', 'sam@example.org', '@example.org', '@*.example.org', '@*.org'],
-  ],
-  [
-    'sam+news+daily@example.org',
-    'blocked',
-    [
-      'sam+news+daily@example.org',
-      'sam+news@example.org',
-      'sam@example.org',
-      '@example.org',
-      '@*.example.org',
-      '@*.org',
-    ],
+    ['sam+news@example.org', '@example.org', '@*.example.org', '@*.org'],
   ],
   ['+447700900123', 'blocked', ['+447700900123']],
 ])(
   '#collectCoveringTexts names each entry that covers %s once it is %s',
   (text, level, expected) => {
-    const parsed = parsePlace(text, 'known');
+    const place = parseReachedPlace(text);
 
-    invariant(parsed.kind === 'place', 'the place reads');
+    invariant(place, 'the place reads');
 
-    expect(collectCoveringTexts(parsed.place, level)).toStrictEqual([...expected]);
+    expect(collectCoveringTexts(place, level)).toStrictEqual([...expected]);
   },
 );

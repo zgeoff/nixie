@@ -16,9 +16,11 @@ import { PLACES_STORY } from './places-story.ts';
 import { REMINDERS_STORY } from './reminders-story.ts';
 import { RULES_STORY } from './rules-story.ts';
 import { SANDBOXES_STORY } from './sandboxes-story.ts';
+import { SCREENS_STORY } from './screens-story.ts';
 import { SCRIPTS_STORY } from './scripts-story.ts';
 import { SECRETS_STORY } from './secrets-story.ts';
 import { SKILLS_STORY } from './skills-story.ts';
+import { SPENDING_STORY } from './spending-story.ts';
 import { TASK_TIMES_STORY } from './task-times-story.ts';
 import { TASKS_STORY } from './tasks-story.ts';
 import { TEXTS_STORY } from './texts-story.ts';
@@ -32,6 +34,7 @@ import type { StoryPart } from './types.ts';
 export const STORY_PARTS: readonly StoryPart[] = [
   REMINDERS_STORY,
   MODELS_STORY,
+  SPENDING_STORY,
   THREADS_STORY,
   THREAD_TASKS_STORY,
   AGENT_STORY,
@@ -53,6 +56,7 @@ export const STORY_PARTS: readonly StoryPart[] = [
   TASKS_STORY,
   TASK_TIMES_STORY,
   CODE_STORY,
+  SCREENS_STORY,
   SCRIPTS_STORY,
   SANDBOXES_STORY,
   KERNEL_STORY,

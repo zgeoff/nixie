@@ -20,9 +20,12 @@ flowchart LR
 
 ## Behaviours
 
-| What v1 does                                                                           | v2      | v1 test to carry across, or the reason for a change                                          |
+v2 does every row, except where a row says otherwise. The tests named are v1's, and v2 covers them
+under its own titles.
+
+| What v1 does                                                                           | v2      | v1 test, or the reason for a change                                                          |
 | -------------------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------- |
-| Names a bad setting without printing its value                                         | kept    | A new test, because v1 has none                                                              |
+| Names a bad setting without printing its value                                         | kept    | None in v1                                                                                   |
 | Fills in the default of each setting that the deployment leaves out                    | kept    | `it reads every section, with the default of each setting the file leaves out`               |
 | Refuses a data folder on a network file system                                         | kept    | Built in the store's adapter                                                                 |
 | Refuses a second nixie on the same data                                                | kept    | `it refuses a second process while the first is frozen, and the first resumes after SIGCONT` |
@@ -41,6 +44,7 @@ if (read.kind === 'refused') return printRefused(read.lines); // exit 1, with no
 const parts = openParts(read.settings); // makes the adapters, and reaches nothing
 // health answers from here on, all else 503. A second nixie or a taken port refuses here
 const listening = openedOrExit(await serveStarting(parts.listening));
+const outage = await readOutage(parts.dataPath, parts.clock.now()); // before the store opens
 const { store, keyRing, rootKeyTexts } = openedOrExit(
   await openInstalledStore(parts, { log: parts.log }), // reads the root key, and takes the writer lock
 );
@@ -57,7 +61,6 @@ const opening = await openInstallation(store, {
   rootKeyTexts, // each form of the root key. startHost refuses a plan that doesn't scrub them
 });
 const installation = openedOrExit(opening);
-const outage = await readOutage(parts.dataPath, parts.clock.now());
 // The secrets service's alsoKnown is parts.mountedSecrets, a set that grows. Add to it, and never copy it
 for (const text of rootKeyTexts) parts.mountedSecrets.add(text);
 const nixie = buildNixie(installation.actors, { ...parts, outage });
@@ -67,7 +70,7 @@ await openConversation(host); // so a feature can write to it before you do
 const signOutAll = (once: string) => hostCommands.act('devices.sign-out-all', {}, { once });
 openedOrExit(await endRestoredSessions({ restoredFrom: host.restoredFrom, signOutAll }));
 listening.attach({
-  web: nixie.serveWeb(host),
+  web: serveWeb(nixie, io), // the feeds, the clock, the address and the log
   health: nixie.health,
   commands: openHostCommands(host), // the host actor's column, for the socket
 });
@@ -98,22 +101,28 @@ refused unknown-setting: nixie reads no setting named NIXIE_SERVICE_HOST. Kubern
 refused bad-setting: NIXIE_PORT must be a port from 1 to 65535, or 0 for any free port
 ```
 
-These settings join the ones built. A deployment changes nothing else from outside.
+A deployment changes these from outside, beside the settings of the data folder, the files, your
+name and time zone, the network, the model, the sandbox host, the web client's folder, the search
+encoder and the quiet time after which the conversation wakes:
 
-| Setting                      | Holds                                                                                   | Left out                                                                                  |
-| ---------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `NIXIE_LISTEN`               | the address the server listens on, with no port. `NIXIE_PORT` stays the port            | `127.0.0.1`                                                                               |
-| `NIXIE_ORIGIN`               | the address your browser opens                                                          | `http://localhost:<port>`, and refused when `NIXIE_LISTEN` isn't this machine alone       |
-| `NIXIE_LOCAL_ORIGINS`        | origins on this machine that nixie may reach, each checked by the rules                 | none                                                                                      |
-| `NIXIE_MODEL_BASE_URL`       | the address of your own model server                                                    | the address of the provider that lists the model. When none does, nixie refuses the start |
-| `NIXIE_MODEL_CONTEXT_WINDOW` | the context window of the model on your own server, in tokens                           | the window that the provider lists. For your own server, nixie refuses the start          |
-| `NIXIE_MODEL_WITHIN`         | the private network that the name of your own model server resolves in                  | none, and a private IPv4 address names itself                                             |
-| `NIXIE_MODEL_SEES_PICTURES`  | `yes` when the model on your own server takes pictures                                  | `no`, and the model reads a marker for each picture                                       |
-| `NIXIE_READER_TOKENS`        | the file of read-only tokens, each 32 to 200 characters on its own line                 | none                                                                                      |
-| `NIXIE_BACKUP_DIR`           | the folder nixie shares with the backup job                                             | no backups, and health says so                                                            |
-| `NIXIE_BACKUP_EVERY`         | how often a backup is staged, such as `1h`, or `off` for no backups at all              | `1h`                                                                                      |
-| `NIXIE_LOG_LEVEL`            | the lowest level that is written                                                        | `info`                                                                                    |
-| `NIXIE_REQUEST_COPIES_DIR`   | the folder for copies of model requests, outside the files folder and the backup folder | nixie offers to keep none                                                                 |
+| Setting                        | Holds                                                                                   | Left out                                                                                  |
+| ------------------------------ | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `NIXIE_LISTEN`                 | the address the server listens on, with no port. `NIXIE_PORT` stays the port            | `127.0.0.1`                                                                               |
+| `NIXIE_ORIGIN`                 | the address your browser opens                                                          | `http://localhost:<port>`, and refused when `NIXIE_LISTEN` isn't this machine alone       |
+| `NIXIE_LOCAL_ORIGINS`          | origins on this machine that nixie may reach, each checked by the rules                 | none                                                                                      |
+| `NIXIE_MODEL_BASE_URL`         | the address of your own model server                                                    | the address of the provider that lists the model. When none does, nixie refuses the start |
+| `NIXIE_MODEL_CONTEXT_WINDOW`   | the context window of the model on your own server, in tokens                           | the window that the provider lists. For your own server, nixie refuses the start          |
+| `NIXIE_MODEL_WITHIN`           | the private network that the name of your own model server resolves in                  | none, and a private IPv4 address names itself                                             |
+| `NIXIE_MODEL_SEES_PICTURES`    | `yes` when the model on your own server takes pictures                                  | `no`, and the model reads a marker for each picture                                       |
+| `NIXIE_READER_TOKENS`          | the file of read-only tokens, each 32 to 200 characters on its own line                 | none                                                                                      |
+| `NIXIE_PASSKEY_WINDOW_MINUTES` | how many minutes one passkey tap covers the browser it was given in                     | `10`                                                                                      |
+| `NIXIE_BACKUP_DIR`             | the folder nixie shares with the backup job                                             | no backups, and health says so                                                            |
+| `NIXIE_BACKUP_EVERY`           | how often a backup is staged, such as `1h`, or `off` for no backups at all              | `1h`                                                                                      |
+| `NIXIE_LOG_LEVEL`              | the lowest level that is written                                                        | `info`                                                                                    |
+| `NIXIE_REQUEST_COPIES_DIR`     | the folder for copies of model requests, outside the files folder and the backup folder | nixie offers to keep none                                                                 |
+
+The settings of suggested rules, mandates and cards are in the
+[rules sketch](../features/rules.md#settings).
 
 ## Constraints
 
@@ -126,8 +135,9 @@ These settings join the ones built. A deployment changes nothing else from outsi
 - The schema requires no setting, so a command can go on with what was read. Each command checks for
   the settings it needs, and `start` alone checks that the model's settings fit together.
 - `install`, `start`, `backup`, `stage-backup`, `restore` and `export` refuse. `enrol-code`,
-  `health` and `check-encoder` print the same lines and go on, because you may need them to get back
-  in.
+  `sessions`, `session-label`, `passkeys`, `health` and `check-encoder` print the same lines and go
+  on, because you may need them to get back in. `health` prints none of them when `NIXIE_DATA_PATH`
+  is set.
 - An empty value counts as left out.
 - Kubernetes sets `NIXIE_PORT` too, for a service named nixie. A value that starts with `tcp://`
   gets the line about `enableServiceLinks`.
@@ -162,7 +172,7 @@ On SIGTERM, in this order:
    another start refuses with `already-running` until this nixie is gone.
 
 - The start exits 0 when nothing was aborted and no step failed, and 1 otherwise.
-- The deployment recipes allow 45 seconds or more.
+- A deployment waits 45 seconds or more after SIGTERM before it kills nixie.
 
 ### What arrives in the middle
 
@@ -193,8 +203,7 @@ On SIGTERM, in this order:
   start that is refused later closes the port again.
 - **Assumes the kernel closes each service that started when a later one fails,** as its start does
   at the version this design was checked against. A start that is refused before the services start
-  closes the search indexes and the network itself. The builder ports the tests of the app's own
-  clean-up, and deletes that clean-up when they pass.
+  closes the search indexes and the network itself.
 
 ## Accepted risks
 
@@ -205,32 +214,16 @@ On SIGTERM, in this order:
 - How close a name must be before the refusal suggests it.
 - The names of internal functions, files and tests.
 
+## Not built yet
+
+- **A warning for an unknown setting.** A command refuses a `NIXIE_*` name that it doesn't know. It
+  is to print a warning with the name, and go on. A value that nixie can't read is still to stop it.
+- No Compose or Kubernetes recipe for a deployment exists. The
+  [deployment design](../features/deployment.md) covers them.
+- No test fails a start at each step in turn and looks for a lock, a port, a socket or a process
+  left behind. The tests cover some of the steps.
+
 ## Out of scope
 
 - The container images and the recipes, which the [deployment sketch](../features/deployment.md)
   covers.
-
-## Build order
-
-1. Add `libs/environment` and move the settings built today onto it, under the names they have.
-2. Add `adapters/local-server`, with `serveStarting` and the host socket. Move the `enrol-code` of
-   [the small distribution](distribution.md) onto that socket, so it works while that distribution
-   is running.
-3. Build the order of the stop on the kernel's `stop({ graceMs })`, which is built.
-4. Join the start as above, all but `endRestoredSessions`, which
-   [backup and restore](backup-and-health.md) adds. Change the verify CLI to read the
-   `nixie.serving` line in the same change. The other lines of `nixie start` become log lines once
-   [the logger](health-and-logs.md) is built.
-
-**Write these tests first:**
-
-- `it refuses a misspelt setting before it opens the store, and prints no value`
-- `it lets a step under way commit on a stop, and starts no other`
-
-## Done when
-
-- [ ] Each setting in use today still works under its name, and one misspelt name stops the start.
-- [ ] A start that fails at each step leaves no lock, port, socket or process behind.
-- [ ] A stop in the middle of a model's answer keeps the answer.
-- [ ] A second nixie on the same data refuses, and the first keeps its socket.
-- [ ] Every v1 test named above passes on v2.

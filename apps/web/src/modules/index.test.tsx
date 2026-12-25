@@ -1,16 +1,31 @@
 import { expect, test } from 'bun:test';
+import { waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { Conversation } from '../features/conversation/conversation.tsx';
+import { OutboxProvider } from '../features/conversation/outbox-provider.tsx';
+import { buildMockMessage } from '../features/conversation/test-utils/build-mock-message.ts';
+import { FilesPage } from '../features/files/files-page.tsx';
+import { ActionContents } from '../system/activity/action-contents.tsx';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../system/forget/constants.ts';
 import { LiveProvider } from '../system/live/live-provider.tsx';
 import type { CardOutcome } from '../system/questions/pick-question-cards.ts';
 import { QuestionCard } from '../system/questions/question-card.tsx';
 import { buildLiveStreams } from '../system/test-utils/build-live-streams.ts';
+import { buildMockActionRecord } from '../system/test-utils/build-mock-action-record.ts';
 import { buildMockQuestion } from '../system/test-utils/build-mock-question.ts';
 import { buildMockWireEvent } from '../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../system/test-utils/build-stub-nixie.ts';
 import { renderWithRouter } from '../system/test-utils/render-with-router.tsx';
 import { render } from '../system/test-utils/render.tsx';
-import { conversationModule, filesModule, notebookModule } from './index.ts';
+import { UnsentProvider } from '../system/unsent/unsent-provider.tsx';
+import { pickField } from '../system/utils/pick-field.ts';
+import {
+  buildNotebookModule,
+  codeModule,
+  conversationModule,
+  filesModule,
+  placesModule,
+} from './index.ts';
 
 test('it says older backups keep a note on the card that forgets it', () => {
   const rendered = render(
@@ -20,7 +35,10 @@ test('it says older backups keep a note on the card that forgets it', () => {
       outcome={null}
       question={buildMockQuestion({ operation: 'notebook.forget' })}
     />,
-    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: [notebookModule] },
+    {
+      nixie: buildStubNixie({ 'kernel.actors': [] }).nixie,
+      modules: [buildNotebookModule({ linkedRecords: [] })],
+    },
   );
 
   expect(rendered.getByText(BACKUPS_KEEP_FORGOTTEN_TEXT)).toBeInTheDocument();
@@ -59,12 +77,107 @@ test.each<{ readonly title: string; readonly outcome: CardOutcome }>([
         },
       })}
     />,
-    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: [notebookModule] },
+    {
+      nixie: buildStubNixie({ 'kernel.actors': [] }).nixie,
+      modules: [buildNotebookModule({ linkedRecords: [] })],
+    },
   );
 
   await expect(rendered.findByText('Forget note')).resolves.toBeInTheDocument();
 
   expect(rendered.queryByText(/Shed keys/u)).toBeNull();
+});
+
+test('it forgets a private code run whole once you open its result again, after you opened it too early', async () => {
+  const streams = buildLiveStreams();
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'kernel.activity': {
+      records: [buildMockActionRecord({ id: 'action-1', operation: 'code.run' })],
+      nextAfterSeq: 1,
+      nextBeforeSeq: null,
+      hasMore: false,
+      isStoppedEarly: false,
+    },
+    'kernel.result': { result: null, input: { kind: 'private' }, card: null },
+    'files.list': {
+      files: [
+        {
+          file: 'file-1',
+          name: 'herons.csv',
+          mediaType: 'text/csv',
+          bytes: 9,
+          durationMs: null,
+          savedAtMs: 0,
+          feature: 'code',
+          threadID: null,
+          madeWith: { type: 'code.run', id: 'run-1' },
+        },
+      ],
+      next: null,
+    },
+  });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <ActionContents actionID="action-1" offersForget shows="input-and-result" />
+    </LiveProvider>,
+    {
+      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+      modules: [codeModule, filesModule],
+    },
+  );
+
+  const early = await rendered.findByRole('button', { name: 'Show private' });
+
+  await user.click(early);
+  await rendered.findByRole('button', { name: 'Hide private' });
+
+  stub.updateValue('kernel.result', {
+    result: { kind: 'failed', actionID: 'action-1', reason: 'it is private', isPrivate: true },
+    input: { kind: 'private' },
+    card: null,
+  });
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'kernel.action-settled' }),
+  });
+
+  // the words from before the end close by themselves
+  const show = await rendered.findByRole('button', { name: 'Show private' });
+
+  await user.click(rendered.getByRole('button', { name: 'Forget' }));
+  await rendered.findByText(/The result of this run is private/u);
+
+  stub.updateValue('kernel.result', {
+    result: {
+      kind: 'done',
+      actionID: 'action-1',
+      value: { kind: 'ran', run: 'run-1' },
+      isPrivate: true,
+    },
+    input: { kind: 'present', value: { program: 'cat note.md' } },
+    card: null,
+  });
+
+  await user.click(show);
+  await rendered.findByText('herons.csv');
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  await waitFor(() => {
+    expect(stub.calls.find((call) => call.operation === 'code.forget')?.input).toStrictEqual({
+      run: 'run-1',
+    });
+  });
+
+  // nixie notes each opening, so only your two presses may open the words
+  expect(
+    stub.calls.filter(
+      (call) => call.operation === 'kernel.result' && pickField(call.input, 'showPrivate') === true,
+    ),
+  ).toBeArrayOfSize(2);
 });
 
 test('it says that a question came from the conversation by name', async () => {
@@ -81,6 +194,66 @@ test('it says that a question came from the conversation by name', async () => {
   await expect(rendered.findByText('the conversation')).resolves.toBeInTheDocument();
 });
 
+test('it says in the conversation which places the assistant blocked and took off, below that turn', async () => {
+  const cause = [{ type: 'threads.thread', id: 'conversation' }];
+
+  const stub = buildStubNixie({
+    'conversation.read': [buildMockMessage({ text: 'No more from the shop.', atMs: 1000 })],
+    'agent.transcript': [],
+    'kernel.actors': [],
+    'kernel.questions': [],
+    'kernel.activity': {
+      records: [
+        buildMockActionRecord({
+          id: 'action-2',
+          operation: 'places.remove',
+          cause,
+          atMs: 3000,
+          summary: {
+            sentence: 'Take a place off the list',
+            fields: [{ label: 'Place', value: 'sam@example.org' }],
+          },
+        }),
+        buildMockActionRecord({
+          id: 'action-1',
+          operation: 'places.block',
+          cause,
+          atMs: 2000,
+          summary: {
+            sentence: 'Block a place',
+            fields: [{ label: 'Place', value: 'shop.example' }],
+          },
+        }),
+      ],
+      nextAfterSeq: 2,
+      nextBeforeSeq: null,
+      hasMore: false,
+      isStoppedEarly: false,
+    },
+  });
+
+  const rendered = render(
+    <LiveProvider onRefused={() => {}}>
+      <UnsentProvider onSignedOut={() => {}} sessionID="session-1">
+        <OutboxProvider>
+          <Conversation />
+        </OutboxProvider>
+      </UnsentProvider>
+    </LiveProvider>,
+    { nixie: stub.nixie, modules: [conversationModule, placesModule] },
+  );
+
+  await rendered.findAllByRole('listitem', { name: 'place narrowed' });
+
+  const list = within(rendered.getByRole('list', { name: 'Conversation' }));
+
+  expect(list.getAllByRole('listitem').map((item) => item.textContent)).toStrictEqual([
+    expect.stringContaining('No more from the shop.'),
+    'Lowered shop.example to blocked',
+    'Removed sam@example.org',
+  ]);
+});
+
 test('it says nothing of backups on the card that retires a note', () => {
   const rendered = render(
     <QuestionCard
@@ -89,7 +262,10 @@ test('it says nothing of backups on the card that retires a note', () => {
       outcome={null}
       question={buildMockQuestion({ operation: 'notebook.retire' })}
     />,
-    { nixie: buildStubNixie({ 'kernel.actors': [] }).nixie, modules: [notebookModule] },
+    {
+      nixie: buildStubNixie({ 'kernel.actors': [] }).nixie,
+      modules: [buildNotebookModule({ linkedRecords: [] })],
+    },
   );
 
   expect(rendered.queryByText(BACKUPS_KEEP_FORGOTTEN_TEXT)).not.toBeInTheDocument();
@@ -120,7 +296,7 @@ test('it keeps the program off the card that asks to run code until you open it,
     </LiveProvider>,
     {
       nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
-      modules: [filesModule],
+      modules: [codeModule],
     },
   );
 
@@ -161,4 +337,109 @@ test('it keeps the program off the card that asks to run code until you open it,
     readsBefore,
     reads: stub.calls.find((call) => call.operation === 'kernel.result')?.input,
   }).toStrictEqual({ readsBefore: [], reads: { actionID: 'action-9' } });
+});
+
+test('it marks a listed file as sent once nixie sends it, with no reload', async () => {
+  const streams = buildLiveStreams();
+
+  const stub = buildStubNixie({
+    'kernel.actors': [],
+    'code.read-sent': { sent: [] },
+    'files.list': {
+      files: [
+        {
+          file: 'file-1',
+          name: 'plan.csv',
+          mediaType: 'text/csv',
+          bytes: 2048,
+          durationMs: null,
+          savedAtMs: 0,
+          feature: 'code',
+          threadID: 'conversation',
+          madeWith: { type: 'code.run', id: 'run-1' },
+        },
+      ],
+      next: null,
+    },
+  });
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <FilesPage kind={undefined} onKind={() => {}} />
+    </LiveProvider>,
+    {
+      nixie: { ...stub.nixie, client: { ...stub.nixie.client, follow: streams.clientFollow } },
+      modules: [filesModule, codeModule],
+    },
+  );
+
+  await rendered.findByRole('listitem', { name: 'plan.csv' });
+
+  streams.opened[0]?.push({ kind: 'opened', headSeq: 1, feedID: 'feed-1' });
+
+  await waitFor(() => {
+    expect(stub.calls.some((call) => call.operation === 'code.read-sent')).toBe(true);
+  });
+
+  const markBefore = rendered.queryByText('Sent to you');
+
+  stub.updateValue('code.read-sent', { sent: ['file-1'] });
+
+  streams.opened[0]?.push({
+    kind: 'event',
+    event: buildMockWireEvent({ eventKind: 'code.file-sent' }),
+  });
+
+  await rendered.findByText('Sent to you');
+
+  expect(markBefore).toBeNull();
+});
+
+test('it says that the whole code run goes before you press anything and again as it asks, then forgets the run', async () => {
+  const user = userEvent.setup();
+
+  const stub = buildStubNixie({
+    'files.list': {
+      files: [
+        {
+          file: 'file-1',
+          name: 'plan.csv',
+          mediaType: 'text/csv',
+          bytes: 2048,
+          durationMs: null,
+          savedAtMs: 0,
+          feature: 'code',
+          threadID: 'conversation',
+          madeWith: { type: 'code.run', id: 'run-1' },
+        },
+      ],
+      next: null,
+    },
+    'code.forget': { kind: 'forgotten', files: 1, erasedEvents: 3, erasedResults: 1 },
+  });
+
+  const rendered = renderWithRouter(<FilesPage kind={undefined} onKind={() => {}} />, {
+    nixie: stub.nixie,
+    modules: [filesModule, codeModule],
+  });
+
+  const forget = await rendered.findByRole('button', { name: 'Forget' });
+
+  await rendered.findByText(
+    'Forgetting a file forgets the whole code run: its output and all 1 of its files.',
+  );
+
+  await user.click(forget);
+
+  const question = await rendered.findByRole('group', { name: 'Forget this file' });
+
+  await within(question).findByText(/Forgetting a file forgets the whole code run/u);
+
+  await user.click(rendered.getByRole('button', { name: 'Forget for good' }));
+
+  const changes = stub.calls.filter((call) => call.clientActionID !== undefined);
+
+  expect(changes).toStrictEqual([
+    { operation: 'code.forget', input: { run: 'run-1' }, clientActionID: expect.any(String) },
+  ]);
 });

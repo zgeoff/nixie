@@ -1,14 +1,14 @@
 import type { ActionOrigin, ReadTx, WiredRead } from '@heynixie/kernel';
 import { findAskingThread } from '@heynixie/threads';
 import type { BuiltLoop } from '../build-loop-feature.ts';
-import { readThreadCalls } from '../reads/read-thread-calls.ts';
-import type { CallQuery, ThreadCalls, TranscriptRef } from '../reads/types.ts';
+import { readThreadToolUses } from '../reads/read-thread-tool-uses.ts';
+import type { ThreadToolUses, ToolUseQuery, TranscriptRef } from '../reads/types.ts';
 import { readNewestOpening } from '../state/read-newest-opening.ts';
 import type { LoopScope } from '../types.ts';
 
 export interface AgentReads {
   // What a model did on any thread, a task's too, past its summaries and fresh starts.
-  readonly readCalls: (wired: WiredRead, query: CallQuery) => Promise<ThreadCalls>;
+  readonly readToolUses: (wired: WiredRead, query: ToolUseQuery) => Promise<ThreadToolUses>;
 
   // The transcript of the thread that asked for the action, or null for an action that no model's
   // thread asked for.
@@ -33,7 +33,7 @@ export function createAgentReads(
     loop.readPort(wired, work);
 
   return {
-    readCalls: (wired, query) => read(wired, (tx) => readThreadCalls(tx, query, scrubText)),
+    readToolUses: (wired, query) => read(wired, (tx) => readThreadToolUses(tx, query, scrubText)),
     readTranscript: async (wired, action) => {
       const threadID = findAskingThread(action.cause);
 

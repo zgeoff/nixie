@@ -2,7 +2,6 @@ export interface ProposalLine {
   // what the entry would cover, such as shop.example and every subdomain
   readonly words: string;
   readonly level: 'known' | 'blocked';
-  readonly name: string | null;
   readonly why: string;
 
   // whether the place is blocked now
@@ -28,9 +27,8 @@ export function renderProposal(places: readonly ProposalLine[]): DrawnProposal {
     sentence: renderSentence(known, places.length - known),
     lines: places.map((place) => {
       const verb = place.level === 'known' ? 'Know' : 'Block';
-      const name = place.name === null ? '' : ` (${place.name})`;
 
-      return `${verb} ${place.words}${name}: ${place.why}`;
+      return `${verb} ${place.words}: ${place.why}`;
     }),
     lifted: places.filter((place) => place.isLift).map((place) => place.words),
   };

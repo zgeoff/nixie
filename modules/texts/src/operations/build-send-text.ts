@@ -1,7 +1,7 @@
 import { SendRefusedError, done, field, refuse } from '@heynixie/kernel';
 import type { Operation, ProbeResult, ReadTx, WriteTx } from '@heynixie/kernel';
 import { z } from 'zod';
-import { TEXT_KINDS, TEXT_SUBJECT_TYPE } from '../constants.ts';
+import { NUMBER_SUBJECT_TYPE, TEXT_KINDS, TEXT_SUBJECT_TYPE } from '../constants.ts';
 import { phoneNumber } from '../numbers/phone-number.ts';
 import { readHasNumber } from '../state/read-has-number.ts';
 import { readNumber } from '../state/read-number.ts';
@@ -88,13 +88,21 @@ export function buildSendText(
 
       return hasNumber ? undefined : refuse({ kind: 'no-number' as const });
     },
-    impact: (input) => ({
-      changesData: true,
-      undoable: false,
-      destinations: [{ kind: 'phone-number', id: input.to }],
-      contacts: [provider.origin],
-      widensAccess: false,
-    }),
+    impact: async (input, tx) => {
+      const number = await readNumber(tx);
+
+      return {
+        changesData: true,
+        undoable: false,
+        destinations: [{ kind: 'phone-number', id: input.to }],
+        contacts: [provider.origin],
+        widensAccess: false,
+        uses: number === null ? [] : [{ type: NUMBER_SUBJECT_TYPE, id: number.numberID }],
+
+        // The provider bills the account that you connected, outside what nixie counts.
+        price: 0,
+      };
+    },
     describe: (input) => ({
       sentence: `Send a text to ${input.to}`,
       fields: [
@@ -128,7 +136,9 @@ export function buildSendText(
         const number = await context.read((tx) => readSendingNumber(tx, intent));
 
         if (number === null) {
-          throw new SendRefusedError('the number that it was to go from is no longer connected');
+          throw new SendRefusedError('the number that it was to go from is no longer connected', {
+            changed: 'nothing',
+          });
         }
 
         await context.write((tx) => writeSendBegan(tx, intent));
@@ -201,6 +211,7 @@ async function writeSentText(
     subject,
     clear: { providerID, sentAtMs: tx.nowMs },
     payload: { to: intent.to, body: intent.body },
+    copies: [],
   });
 
   return done({ textID: subject.id });

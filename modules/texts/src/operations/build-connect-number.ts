@@ -108,6 +108,7 @@ export function buildConnectNumber(
           startsAtMs: connected?.startsAtMs ?? toWholeSecond(tx.nowMs),
         },
         payload: { number: asked.number, accountID: asked.accountID },
+        copies: [],
       });
 
       return done({ number: asked.number });

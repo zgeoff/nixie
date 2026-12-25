@@ -17,6 +17,7 @@ export function createChatgptPlan(): ModelSource<CodeSignIn> {
   return buildProvider<CodeSignIn>({
     id: 'chatgpt-plan',
     name: 'ChatGPT plan',
+    isPlan: true,
     connect: createChatgptSignIn(buildSites(ROUTE)),
     models: readListedModels('chatgpt'),
     pricesFrom: PRICES_FROM,

@@ -68,7 +68,7 @@ export type SecretRead =
   | { readonly kind: 'key-pair' };
 
 // What a site takes as a password.
-export interface PasswordRules {
+export interface PasswordLimits {
   // 8 to 64. The password has 24 characters, or this many when fewer.
   readonly maxLength?: number;
 
