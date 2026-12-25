@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { SubjectRef } from '@heynixie/kernel';
+import { PLACE_LIST_NAME } from '../constants.ts';
 import { isSiteKind } from '../match/is-site-kind.ts';
 import { isNamed } from '../policy/is-named.ts';
 import type { ConsentOptions } from '../policy/types.ts';
@@ -111,7 +112,7 @@ export function collectTaskRuleChanges(input: TaskRuleInput): TaskRuleChanges {
   });
 
   // A site among the places is named on the card, so there the yes covers what no standing rule may.
-  const neverCovered = input.reaches.some((reach) => isSiteReach(reach))
+  const neverCovered = input.reaches.some((reach) => isNamedSites(reach))
     ? input.consent.alwaysAsk
     : [...input.consent.alwaysAsk, ...input.consent.neverStanding];
 
@@ -151,7 +152,7 @@ interface TaskProbe {
 // The operations that a yes covers within the reach, each with the effects that a rule for it may name.
 // One that always asks is never among them, nor, outside a named site, one that no standing rule covers.
 function collectGrantable(input: TaskRuleInput, reach: PlaceReach): readonly TaskProbe[] {
-  const left = isSiteReach(reach)
+  const left = isNamedSites(reach)
     ? input.consent.alwaysAsk
     : [...input.consent.alwaysAsk, ...input.consent.neverStanding];
 
@@ -162,8 +163,16 @@ function collectGrantable(input: TaskRuleInput, reach: PlaceReach): readonly Tas
   });
 }
 
-function isSiteReach(reach: PlaceReach): boolean {
-  return reach !== 'none' && reach.some((entry) => isSiteKind(entry.kind));
+// Whether the card names each site in full, with no pattern, no list and no whole kind among them.
+function isNamedSites(reach: PlaceReach): boolean {
+  return (
+    reach !== 'none' &&
+    reach.every(
+      (entry) =>
+        isSiteKind(entry.kind) &&
+        entry.in?.every((id) => !id.includes('*') && !PLACE_LIST_NAME.test(id)) === true,
+    )
+  );
 }
 
 function pickGrantable(left: readonly string[], operation: TaskOperation): TaskOperation | null {
@@ -249,6 +258,10 @@ function pickReachWords(reach: PlaceReach): string {
   }
 
   return isSiteReach(reach) ? ' at its sites' : ' at its other places';
+}
+
+function isSiteReach(reach: PlaceReach): boolean {
+  return reach !== 'none' && reach.some((entry) => isSiteKind(entry.kind));
 }
 
 // Whether the rule lists every effect of the operation, wherever the action goes.

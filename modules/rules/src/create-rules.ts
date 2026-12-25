@@ -23,6 +23,7 @@ import { buildGrantTask } from './grant/build-grant-task.ts';
 import { buildOfferWorker } from './grant/build-offer-worker.ts';
 import { buildTakeBackTask } from './grant/build-take-back-task.ts';
 import { collectWiderPlaces } from './grant/collect-wider-places.ts';
+import { PLACE_KINDS } from './grant/constants.ts';
 import { createTaskGrants } from './grant/create-task-grants.ts';
 import { createTaskOffers } from './grant/create-task-offers.ts';
 import { parseTaskPlaces } from './grant/parse-task-places.ts';
@@ -113,6 +114,9 @@ export interface RulesOptions {
 
   // the keeper of each list of places a rule can name, such as @known for the places the user knows
   readonly placeLists?: Readonly<Record<`@${string}`, ListKeeper>>;
+
+  // each kind of place that a task may list; left out, addresses, sites and payment frames
+  readonly placeKinds?: readonly string[];
 
   // What else a card can do about the action it asks about, such as marking a place known.
   readonly cardOffers?: WiredReadPort<[asked: PolicyInput], readonly CardOffer[]>;
@@ -565,7 +569,10 @@ export function createRules(options: RulesOptions) {
 
     // Each place that a task asks for, in the one form that rules compare, or why one is no place.
     parseTaskPlaces: (lines: readonly string[]) =>
-      parseTaskPlaces(lines, new Set(Object.keys(placeLists))),
+      parseTaskPlaces(lines, {
+        placeLists: new Set(Object.keys(placeLists)),
+        kinds: new Set(options.placeKinds ?? PLACE_KINDS),
+      }),
 
     // The places asked for that a starter's own places don't cover, both as parseTaskPlaces gives them.
     collectWiderPlaces,
