@@ -395,7 +395,11 @@ type Passed = Omit<PassedTime, 'key' | 'reason'> & { reason: PassedTime['reason'
 - When the only time of an ongoing task has come, a change of its tools doesn't set the wait again,
   and an undo that would bring that time back leaves it without one.
 - When `tasks.create` meets the same name and brief with other settings, its sentence names
-  `tasks.change`.
+  `tasks.change`. Its card shows the settings that it asks for, says that the task is there, and
+  names the tools that the task keeps. When you give it another name on the card, it makes a new
+  task with those settings, so asking for `ownNotes` has its effect here too.
+- When `tasks.create` gives that task another `when`, it has the effect `tasks.change` too and names
+  the task, so a rule that holds changes of the task holds this one.
 - When **`tasks.message`, `tasks.send` or `tasks.post`** goes to a one-off between its starts, nixie
   keeps the message, says in `note` that the next start reads it, and gives it to the task after the
   brief. Stopping the task drops it.
@@ -422,7 +426,8 @@ A turn that finishes ends the task run, unless one of these holds:
 - an ask of its own is open;
 - a message that wakes it hasn't been read;
 - the task is a one-off, and `countWaits` on its thread is above 0. That counts what the task set
-  with `threads.wait`, and leaves out the trigger that starts the task.
+  with `threads.wait` and what an operation set for it, such as the wait for the reply to a mail,
+  and leaves out the trigger that starts the task.
 
 An ongoing task keeps its thread, so what it set itself to wait for wakes its next task run. Its
 task run ends and reports, because a wait can have no end, and a task run that stayed open for it
@@ -571,8 +576,8 @@ yours.
    you. When the message isn't the answer, the task can ask again.
 3. The report of a task that the asker started counts as its next message.
 4. When the one asked ends for good before it answers, the ask closes, and the task that asked hears
-   why and wakes. A one-off ends so with its task run, and any task when it fails or is stopped.
-   This also holds for a start that failed.
+   why. That wakes it as a message from the one asked would. A one-off ends so with its task run,
+   and any task when it fails or is stopped. This also holds for a start that failed.
 
 - An ongoing task that ends its turn without a message can still answer later, so the ask stays
   open.
@@ -581,8 +586,8 @@ yours.
   still wakes for each.
 - Nothing ends a wait by time. The task shows as waiting, with whom it asked and since when, and a
   message from you or a stop ends it.
-- An answer past the limit on waking in a row arrives, and the task doesn't wake. Its `problem` says
-  so until your next message wakes it.
+- An answer past the limit on waking in a row arrives, and the task doesn't wake. The same goes for
+  the news that no answer will come. The task's `problem` says so until your next message wakes it.
 
 ### What the assistant hears
 
@@ -635,7 +640,8 @@ await parts.work.begin(tx.wired, threadID, {
   your yes wrote keeps its places, sealed, until you forget the rule.
 - `tasks_runs` gains `opened_at_ms`, `ended_at_ms`, `last_active_at_ms`, what started the task run,
   `failure_event_id` and `report_event_id`, the reply that the task run last reported. It also keeps
-  the turns, the dollars, and how many requests had no known price, added up as each request ends.
+  the turns, the dollars, and how many requests had no known price, added up as each request ends. A
+  request that a stop cuts counts as one with no known price.
 - How many times in a row threads may wake each other is a setting of the tasks feature, sealed in
   the event that set it. Forgetting that setting brings back 20.
 - The new migration builds both tables again, and reads no older shape of an event.
