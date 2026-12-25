@@ -301,6 +301,75 @@ test('it says that nothing was taken back when every rule of the card changed si
   await expect(rendered.findByText('Nothing was taken back.')).resolves.toBeInTheDocument();
 });
 
+test('it undoes the rules of a card that got its yes away from this page, or before it opened', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('kernel.result', {
+    result: { kind: 'done', actionID: 'action-1', value: { rules: ['rul_1'] } },
+    input: { kind: 'present', value: {} },
+    card: null,
+  });
+
+  ctx.updateValue('rules.take-back-grant', { takenBack: ['rul_1'], left: [] });
+  ctx.updateValue('rules.list', []);
+
+  const rendered = ctx.renderCard(buildMockQuestion({ operation: 'rules.grant' }), {
+    kind: 'gone',
+  });
+
+  const undo = await rendered.findByRole('button', { name: 'Undo' });
+
+  await ctx.user.click(undo);
+  await rendered.findByText('The rules from this approval are taken back.');
+
+  const undone = ctx.calls.filter((call) => call.operation === 'rules.take-back-grant');
+
+  expect(undone.map((call) => call.input)).toStrictEqual([{ grantActionID: 'action-1' }]);
+});
+
+test('it undoes the rules when nixie says that another yes came first', () => {
+  const ctx = setupTest();
+
+  const rendered = ctx.renderCard(buildMockQuestion({ operation: 'rules.grant' }), {
+    kind: 'answered',
+    choice: 'approve',
+    answer: {
+      kind: 'closed',
+      state: {
+        kind: 'answered',
+        byActorID: 'actor-you',
+        choice: 'approve',
+        atMs: 1_800_000_000_000,
+        presence: null,
+        answeredFrom: null,
+      },
+      result: { kind: 'done', actionID: 'action-1', value: { rules: ['rul_1'] } },
+    },
+  });
+
+  expect(rendered.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+});
+
+test('it offers no Undo on a card that was rejected before this page opened', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('kernel.result', {
+    result: { kind: 'rejected', actionID: 'action-1', byActorID: 'actor-you' },
+    input: { kind: 'present', value: {} },
+    card: null,
+  });
+
+  const rendered = ctx.renderCard(buildMockQuestion({ operation: 'rules.grant' }), {
+    kind: 'gone',
+  });
+
+  await waitFor(() => {
+    expect(ctx.calls.map((call) => call.operation)).toContain('kernel.result');
+  });
+
+  expect(rendered.queryByRole('button', { name: 'Undo' })).toBeNull();
+});
+
 test('it offers no Undo on an approved card of another action', () => {
   const ctx = setupTest();
 
