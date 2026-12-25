@@ -150,7 +150,7 @@ export function buildNixieFeatures(
   const modelChoice = buildNixieModels(parts.model ?? null, requestCopies, parts.keyWarnDays);
 
   const spending = createSpending({
-    allowances: PAID_TOOLS,
+    tools: PAID_TOOLS,
     findPrice: modelChoice.findPrice,
     readZone,
     show:

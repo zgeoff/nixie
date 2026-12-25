@@ -907,7 +907,7 @@ test('it prints what nixie spent as one JSON line, and the charges of one tool',
   });
 });
 
-test('it sets no allowance for a caller of the host socket', async () => {
+test("it runs none of the user's own operations for a caller of the host socket", async () => {
   const ctx = setupTest();
 
   await ctx.writeInstalledStore();
@@ -916,10 +916,7 @@ test('it sets no allowance for a caller of the host socket', async () => {
   const asked = await requestAction(
     ctx.socketPath,
     fetch,
-    {
-      operation: 'spending.set-allowance',
-      input: { tool: 'web.search', period: 'day', dollars: 5 },
-    },
+    { operation: 'conversation.post', input: { text: 'Water the peas.' } },
     5000,
   );
 
