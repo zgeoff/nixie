@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { collectEdits } from './collect-edits.ts';
+import type { FieldChange, SchemaDraft } from './collect-edits.ts';
 
 test('it names only the fields whose words changed', () => {
   const edits = collectEdits(
@@ -32,4 +33,21 @@ test('it sends what the user wrote in a field that has only a form', () => {
   );
 
   expect(edits).toStrictEqual([{ path: ['code'], value: '4821' }]);
+});
+
+test.each<[string, SchemaDraft, FieldChange[]]>([
+  [
+    'sends a time that the user picked',
+    { kind: 'built', value: 1_800_000_000_000, words: '15 Jan 2027, 08:00 (UTC)' },
+    [{ path: ['when', 'at'], value: 1_800_000_000_000 }],
+  ],
+  ['sends no time that is only half picked', { kind: 'invalid', message: 'Pick a date.' }, []],
+])('it %s', (_case, draft, expected) => {
+  const edits = collectEdits(
+    [{ label: 'When', value: 'once on Friday', edit: { path: ['when', 'at'], kind: 'time' } }],
+    new Map(),
+    new Map([['When', draft]]),
+  );
+
+  expect(edits).toStrictEqual(expected);
 });

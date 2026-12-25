@@ -16,7 +16,7 @@ import {
   proposeMandateOutputSchema,
 } from './constants.ts';
 import type { Mandates } from './create-mandates.ts';
-import { formatZonedISO } from './format-zoned-iso.ts';
+import { formatCardTime } from './format-card-time.ts';
 import { pickMandateEnd } from './pick-mandate-end.ts';
 import type { MandateEnd } from './pick-mandate-end.ts';
 import { renderRuleWords } from './render-rule-words.ts';
@@ -88,7 +88,7 @@ export function buildProposeMandate(
       const zone = await readWordsZone(deps.readZone, tx.wired);
 
       const end = pickEnd(input, tx.nowMs, zone);
-      const ends = end.kind === 'ends' ? formatZonedISO(end.expiresAtMs, zone) : 'never';
+      const ends = end.kind === 'ends' ? formatCardTime(end.expiresAtMs, zone) : 'never';
 
       return {
         sentence: `Act without asking until ${ends}: ${input.title}`,

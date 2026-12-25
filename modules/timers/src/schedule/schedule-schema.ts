@@ -18,7 +18,9 @@ const nthWeekday = z.strictObject({
     .min(-5)
     .max(5)
     .refine((nth) => nth !== 0, 'set nth to a number from 1 to 5, or from -5 to -1')
-    .describe('Which one of the month: 1 is the first, -1 the last.')
+    .describe(
+      'Which one of the month, or of the year in a yearly repeat with no byMonth: 1 is the first, -1 the last. Leave it out for every one.',
+    )
     .exactOptional(),
 });
 
