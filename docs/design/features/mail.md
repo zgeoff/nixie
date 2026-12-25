@@ -221,9 +221,9 @@ send: {
   attempt: sendThroughHost,
   probe: findByMessageID, // landed or unknown, and never missing
   foundID: (sent) => sent.hostID,
-  timeLimitMs: 30_000, // an attempt that hears nothing for this long is given up on
+  timeLimitMs: 60_000, // an attempt that hears nothing for this long is given up on
   settlesWithinMs: 10_000, // then the probe looks
-  waitMs: 90_000, // past a silent attempt, the settling and a silent probe
+  waitMs: 150_000, // past a silent attempt, the settling and a silent probe
   record: async (tx, intent, outcome) => {
     await (outcome.kind === 'done' || outcome.mayHaveGone
       ? triggers.endForAsker(tx.wired, intent.mailID, tx.nowMs + intent.replyWakeMs)
