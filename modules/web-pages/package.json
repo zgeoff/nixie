@@ -1,0 +1,25 @@
+{
+  "name": "@heynixie/web-pages",
+  "version": "0.0.0",
+  "private": true,
+  "description": "web search and pages: what the assistant finds, reads and follows links on",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@heynixie/files": "workspace:*",
+    "@heynixie/kernel": "workspace:*",
+    "@heynixie/page-text": "workspace:*",
+    "@heynixie/sandboxes": "workspace:*",
+    "@heynixie/secrets": "workspace:*",
+    "kysely": "catalog:",
+    "tiny-invariant": "catalog:",
+    "ts-pattern": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@heynixie/events": "workspace:*",
+    "@zgeoff/testing": "catalog:"
+  }
+}

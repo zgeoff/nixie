@@ -165,6 +165,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'triggers_set',
       'triggers_skip',
       'triggers_stop',
+      'web_fetch',
       'turn_end_silently',
     ],
     task: [
@@ -236,6 +237,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'triggers_list',
       'triggers_set',
       'triggers_stop',
+      'web_fetch',
       'turn_end_silently',
     ],
   });
@@ -357,6 +359,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'triggers_set',
       'triggers_skip',
       'triggers_stop',
+      'web_fetch',
       'turn_end_silently',
     ],
     task: [
@@ -427,6 +430,7 @@ test("it offers the conversation's model and a task's model their tools by name,
       'triggers_list',
       'triggers_set',
       'triggers_stop',
+      'web_fetch',
       'turn_end_silently',
     ],
   });
@@ -502,6 +506,8 @@ test('it lets a task be granted its tools in the table order, the code ones incl
     'places_remove',
     'places_propose',
     'places_propose_contact',
+    'web_fetch',
+    'web_search',
     'files_look',
   ]);
 });
@@ -639,6 +645,8 @@ test('it gives the conversation and a task their operations in order, the code o
       'places.propose',
       'places.propose-contact',
       'agent.read-results',
+      'web.fetch',
+      'web.search',
       'instructions.list',
       'instructions.read',
       'instructions.edit',
@@ -718,6 +726,8 @@ test('it gives the conversation and a task their operations in order, the code o
       'places.propose',
       'places.propose-contact',
       'agent.read-results',
+      'web.fetch',
+      'web.search',
       'files.look',
     ],
   });
@@ -738,7 +748,7 @@ test('it keeps code runs from the conversation and a task with no code runner, a
   });
 });
 
-test('it keeps from you only a change of the notebook, what a task, the host command and sign-in do, starting a script, taking back a question, proposing a place, reading back what tools returned, the rules that nixie suggests or asks for as a task starts, the triggers a wait names, and the look at a picture, which only a model needs', () => {
+test('it keeps from you only a change of the notebook, what a task, the host command and sign-in do, starting a script, taking back a question, proposing a place, reading back what tools returned, a fetch and a search of the web, the rules that nixie suggests or asks for as a task starts, the triggers a wait names, and the look at a picture, which only a model needs', () => {
   const ctx = setupTest();
   const capabilities = ctx.build(true);
 
@@ -769,6 +779,8 @@ test('it keeps from you only a change of the notebook, what a task, the host com
     'rules.grant',
     'agent.read-results',
     'devices.rename',
+    'web.fetch',
+    'web.search',
     'files.look',
     'devices.issue-operator-code',
     'devices.sign-out-all',
