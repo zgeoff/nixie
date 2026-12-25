@@ -14,11 +14,12 @@ import { sql } from 'kysely';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
 import { createVault } from '../create-vault.ts';
-import type { Vault } from '../create-vault.ts';
+import type { Vault, VaultOptions } from '../create-vault.ts';
 import type { TestLockClient } from '../lock/cipher/test-utils/create-test-lock-client.ts';
 import { buildSafe } from './build-safe.ts';
 import { buildVaultParts } from './build-vault-parts.ts';
-import { NEW, REF, REFS, REPLACED } from './constants.ts';
+import { NEW, PAID, REF, REFS, REPLACED } from './constants.ts';
+import { createFakePages } from './create-fake-pages.ts';
 import { seedSkippedLock } from './seed-skipped-lock.ts';
 import { seedSkippedPair } from './seed-skipped-pair.ts';
 
@@ -36,6 +37,9 @@ interface LockHostOptions {
 
   // running starts the worker loops; none by default.
   readonly workers?: 'running';
+
+  // How the distribution sets the vault up, where a test needs another way.
+  readonly vault?: Partial<Pick<VaultOptions, 'failedPagesKept' | 'isWider' | 'takesCards'>>;
 }
 
 // A host with a safe, whose passwords can be locked, and with the browser's calls to nixie.
@@ -55,6 +59,13 @@ export async function startLockHost(options: LockHostOptions = {}) {
   const lines: string[] = [];
   const ports = createKernelPorts();
   const browser = createStandInBrowser();
+  const pages = createFakePages(browser);
+
+  // The text of each file that nixie kept, as it was stored.
+  const keptFiles: string[] = [];
+
+  // What the rules heard of each action, as they judged it.
+  const ruled: { readonly operation: string; readonly effects: readonly string[] }[] = [];
   const filling = { isTwice: false };
 
   const alsoKnown = new Set<string>();
@@ -63,10 +74,20 @@ export async function startLockHost(options: LockHostOptions = {}) {
   const time: { now: () => number } = { now: () => 0 };
 
   const create = () => {
-    const parts = buildVaultParts();
+    const parts = buildVaultParts({
+      browser: pages.buildBrowser((request) => fill(request)),
+      scrubBytes: (bytes) => {
+        const cut = service.scrubBytes(bytes);
+
+        keptFiles.push(new TextDecoder().decode(cut));
+
+        return cut;
+      },
+    });
 
     const vault = createVault({
       ...parts.options,
+      ...options.vault,
       clock: { now: () => time.now() },
       isPasskeyLive: (_wired, passkeyID) => Promise.resolve(live.has(passkeyID)),
       hasPasskeyEnded: (_wired, passkeyID) =>
@@ -95,6 +116,11 @@ export async function startLockHost(options: LockHostOptions = {}) {
           });
 
           return Promise.resolve(named);
+        },
+        'safe.pay': async (wired, input): Promise<readonly string[]> => {
+          const card = await vault.readCard(wired, PAID.parse(input).entryID);
+
+          return card?.refs ?? [];
         },
         'safe.replace': (_wired, input) => Promise.resolve([REPLACED.parse(input).ref]),
         'safe.put': (_wired, input) => {
@@ -140,6 +166,8 @@ export async function startLockHost(options: LockHostOptions = {}) {
       lines.push(JSON.stringify(line));
     },
     policy: (_wired, input) => {
+      ruled.push({ operation: input.operation, effects: input.effects });
+
       const ruling: Ruling =
         asks.has(input.operation) && input.check.kind === 'new'
           ? { kind: 'ask', reason: { text: 'you said so', credits: [] } }
@@ -181,6 +209,25 @@ export async function startLockHost(options: LockHostOptions = {}) {
     return view;
   };
 
+  // Every row and log line, and the payloads of the kinds that isOpened picks.
+  const readWritten = async (isOpened: (kind: string) => boolean) => {
+    const tables = await readStoreRows(testHost.store);
+
+    const rows = tables
+      .flatMap((table) => table.rows)
+      .flatMap((row) => Object.values(row).map((cell) => formatCell(cell)));
+
+    const kinds = await testHost.store.withReadTransaction((tx) =>
+      EVENTS_OWNER.toTables(tx).selectFrom('events_log').select('kind').distinct().execute(),
+    );
+
+    const opened = kinds.filter((row) => isOpened(row.kind));
+
+    const payloads = await Promise.all(opened.map((row) => testHost.readKindPayloads(row.kind)));
+
+    return [...rows, JSON.stringify(payloads), ...lines].join('\n');
+  };
+
   // The private half and the key of the lock that the act opens, as the page finds them.
   const readTap = async (client: TestLockClient, passkeyID: string, asked: AskedAct) => {
     const needs = await read((wired) => running.vault.readLockNeeds(wired, asked));
@@ -220,6 +267,9 @@ export async function startLockHost(options: LockHostOptions = {}) {
     ) => vault.runWithTapKey(read, given, keyFor, work),
     you,
     browser,
+    pages,
+    keptFiles,
+    ruled,
 
     // Makes each sign-in fill its page twice in one attempt.
     setFillTwice: () => {
@@ -499,6 +549,15 @@ export async function startLockHost(options: LockHostOptions = {}) {
       return found.rows.length;
     },
 
+    // How many pages the vault keeps for whoever takes a stubborn form apart.
+    countKeptPages: async () => {
+      const found = await testHost.store.withReadTransaction((tx) =>
+        sql`select page_id from vault_failed_fills`.execute(EVENTS_OWNER.toTables(tx)),
+      );
+
+      return found.rows.length;
+    },
+
     // How many locks have their key in the store.
     readLockKeyCount: async () => {
       const found = await testHost.store.withReadTransaction((tx) =>
@@ -528,21 +587,10 @@ export async function startLockHost(options: LockHostOptions = {}) {
     },
 
     // Every row of the store, and every payload that nixie can open.
-    readEverything: async () => {
-      const tables = await readStoreRows(testHost.store);
+    readEverything: () => readWritten(() => true),
 
-      const rows = tables
-        .flatMap((table) => table.rows)
-        .flatMap((row) => Object.values(row).map((cell) => formatCell(cell)));
-
-      const kinds = await testHost.store.withReadTransaction((tx) =>
-        EVENTS_OWNER.toTables(tx).selectFrom('events_log').select('kind').distinct().execute(),
-      );
-
-      const payloads = await Promise.all(kinds.map((row) => testHost.readKindPayloads(row.kind)));
-
-      return [...rows, JSON.stringify(payloads), ...lines].join('\n');
-    },
+    // The same, but for the payloads that keep the secrets themselves, sealed under nixie's own key.
+    readOutsideSecrets: () => readWritten((kind) => !kind.startsWith('secrets.')),
   };
 }
 

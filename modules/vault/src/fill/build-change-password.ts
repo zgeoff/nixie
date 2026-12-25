@@ -22,6 +22,8 @@ import { requireTarget } from './require-target.ts';
 import { writeChangeEnd } from './write-change-end.ts';
 import { writeFailedPage } from './write-failed-page.ts';
 
+const PURPOSE = { purpose: 'change-password' } as const;
+
 const STAYED =
   'The page stayed after the submit, so the site did not change the password, and the account keeps the one it has. Read the page for the reason, then use vault_change_password again on the right page.';
 
@@ -48,9 +50,11 @@ export function buildChangePassword<View extends PageView>(kit: VaultKit, plan: 
       return target.kind === 'refused' ? target : undefined;
     },
     impact: async (input, tx) => {
-      const found = await readChangeTarget(plan, tx, input);
+      const target = await readFillTarget(plan.browser, tx, { ...input, ...PURPOSE });
 
-      const target = requireTarget(found);
+      if (target.kind === 'refused') {
+        return buildFillImpact(null, [], ['vault.change-password']);
+      }
 
       const isLocked = await readIsLocked(tx, plan.secrets, target.entry);
 
@@ -63,7 +67,7 @@ export function buildChangePassword<View extends PageView>(kit: VaultKit, plan: 
       return buildFillImpact(target.view, buildEntryUses(target.entry), effects);
     },
     describe: async (input, tx) => {
-      const found = await readChangeTarget(plan, tx, input);
+      const found = await readFillTarget(plan.browser, tx, { ...input, ...PURPOSE });
 
       const target = requireTarget(found);
 
@@ -85,6 +89,10 @@ export function buildChangePassword<View extends PageView>(kit: VaultKit, plan: 
 
       invariant(held !== undefined, 'an entry holds its password');
 
+      const isLocked = await readIsLocked(tx, plan.secrets, entry);
+
+      const lockWith = isLocked ? held : undefined;
+
       const made = await plan.secrets.put(
         tx,
         {
@@ -93,7 +101,7 @@ export function buildChangePassword<View extends PageView>(kit: VaultKit, plan: 
           sites: buildPasswordSites(entry.sites),
           shortID: entry.shortID,
         },
-        held,
+        lockWith,
       );
 
       await writeEntryChange(tx, entry, { nextRef: made.ref });
@@ -160,12 +168,7 @@ async function readChangeTarget<View extends PageView>(
     return badRules;
   }
 
-  const target = await readFillTarget(plan.browser, tx, {
-    purpose: 'change-password',
-    viewID: input.viewID,
-    submit: input.submit,
-    entryID: input.entryID,
-  });
+  const target = await readFillTarget(plan.browser, tx, { ...input, ...PURPOSE });
 
   return target.kind === 'found' && target.entry.nextRef !== null
     ? refuseVault(

@@ -218,6 +218,14 @@ export function createVault<View extends PageView>(options: VaultOptions<View>) 
       throw new SecretRefusedError('a key pair can’t be locked, because nixie signs with it');
     }
 
+    const lockID = await readLockID(tx, lockWith);
+
+    // A lock shows that the secret is there. The list opens each of your secrets, so the action would
+    // lose its result as soon as you change any of them.
+    if (lockID !== null) {
+      return;
+    }
+
     const all = await entries.list(tx);
 
     if (!all.kept.some((kept) => kept.ref === lockWith)) {

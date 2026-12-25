@@ -9,11 +9,19 @@ type EntryOptions = Pick<
   'browser' | 'failedPagesKept' | 'isWider' | 'ownerName' | 'pendingNoticeAfterMs' | 'takesCards'
 >;
 
-// What a vault needs beside its locks: options with a browser that shows no page, and the services
-// that it uses. Build it again for each host, because a service runs in one.
-export function buildVaultParts() {
+interface VaultPartsOptions {
+  // A browser that shows no page, by default.
+  readonly browser?: VaultOptions['browser'];
+
+  // What nixie cuts out of a file before it keeps it; nothing, by default.
+  readonly scrubBytes?: (bytes: Uint8Array) => Uint8Array;
+}
+
+// What a vault needs beside its locks: the options of its entries, and the services that it uses.
+// Build it again for each host, because a service runs in one.
+export function buildVaultParts(given: VaultPartsOptions = {}) {
   const options: EntryOptions = {
-    browser: {
+    browser: given.browser ?? {
       readView: () => Promise.resolve(null),
       fillPage: () => Promise.reject(new Error('the browser shows no page')),
       readLanding: () => Promise.reject(new Error('the browser shows no page')),
@@ -27,11 +35,13 @@ export function buildVaultParts() {
     failedPagesKept: 50,
   };
 
+  const outside = createOutsideStorage();
+
   const fileService = files.create({
-    storage: createOutsideStorage().storage,
+    storage: outside.storage,
     userID: 'user',
     threadType: 'threads.thread',
-    scrubBytes: (bytes) => bytes,
+    scrubBytes: given.scrubBytes ?? ((bytes) => bytes),
     opensUploads: () => true,
     uploads: [],
   });

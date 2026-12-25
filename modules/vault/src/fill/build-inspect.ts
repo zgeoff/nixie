@@ -1,7 +1,7 @@
 import type { StagedFile } from '@heynixie/files';
 import { done } from '@heynixie/kernel';
 import { z } from 'zod';
-import { PAGE_KINDS, READS_VAULT } from '../constants.ts';
+import { CHANGES_VAULT, READS_VAULT } from '../constants.ts';
 import { refuseVault, vaultRefusal } from '../entry/vault-refusal.ts';
 import { writePageKept } from '../page/write-page-kept.ts';
 import type { FillPlan, PageView, VaultKit } from '../types.ts';
@@ -43,9 +43,8 @@ export function buildInspect<View extends PageView>(kit: VaultKit, plan: FillPla
     }),
     refusal: vaultRefusal,
     describeRefusal: (refusal) => refusal.message,
-    recordsUse: [PAGE_KINDS.kept],
     sources: listResultSources,
-    impact: () => READS_VAULT,
+    impact: (input) => (input.savePage === true ? CHANGES_VAULT : READS_VAULT),
     describe: () => ({ sentence: 'Look at the fields of a page', fields: [] }),
     check: async (input, tx) => {
       const view = await plan.browser.readView(tx.wired, input.viewID);

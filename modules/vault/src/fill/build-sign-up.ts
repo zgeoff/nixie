@@ -47,9 +47,11 @@ export function buildSignUp<View extends PageView>(kit: VaultKit, plan: FillPlan
       return target.kind === 'refused' ? target : undefined;
     },
     impact: async (input, tx) => {
-      const found = await readSignUpTarget(plan, tx, input);
+      const target = await readSignUpTarget(plan, tx, input);
 
-      const target = requireTarget(found);
+      if (target.kind === 'refused') {
+        return buildFillImpact(null, [], ['vault.sign-up']);
+      }
 
       const uses: readonly SubjectRef[] =
         target.groupID === null ? [] : [{ type: GROUP_SUBJECT_TYPE, id: target.groupID }];

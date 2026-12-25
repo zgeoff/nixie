@@ -40,9 +40,11 @@ export function buildSignIn<View extends PageView>(kit: VaultKit, plan: FillPlan
       return target.kind === 'refused' ? target : undefined;
     },
     impact: async (input, tx) => {
-      const found = await readFillTarget(plan.browser, tx, { ...input, ...PURPOSE });
+      const target = await readFillTarget(plan.browser, tx, { ...input, ...PURPOSE });
 
-      const target = requireTarget(found);
+      if (target.kind === 'refused') {
+        return buildFillImpact(null, [], ['vault.sign-in']);
+      }
 
       const isLocked = await readIsLocked(tx, plan.secrets, target.entry);
 
