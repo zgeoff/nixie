@@ -182,6 +182,58 @@ test('it stops the script when you interrupt the turn that waits for it', async 
   });
 });
 
+test('it stops the script when nixie restarts right after you interrupt the turn that waits for it', async () => {
+  const ctx = await setupTest([
+    {
+      toolUses: [
+        {
+          name: 'execute',
+          input: {
+            code: `try {
+                await nixie.post.send({ to: 'the allotment' });
+              } catch {}
+              await nixie.notebook.write({ title: 'Seeds', body: 'They went.' });`,
+          },
+        },
+      ],
+    },
+  ]);
+
+  await ctx.writeRule('allow', 'post.send');
+  await ctx.act('conversation.post', { text: 'Post the seeds, then note it.' });
+
+  await waitFor(() => {
+    expect(ctx.office.sent).toHaveLength(1);
+  });
+
+  // the script comes to rest, so no step of it hears the interrupt
+  await waitFor(async () => {
+    ctx.clock.advance(1000);
+
+    const read = await ctx.readScript();
+
+    expect(read).toMatchObject({ state: 'waits' });
+  });
+
+  await ctx.act('agent.interrupt', { threadID: 'conversation' });
+  await ctx.restart();
+
+  const outcome = await waitFor(async () => {
+    ctx.clock.advance(1000);
+
+    const read = await ctx.readScript();
+
+    expect(read).not.toMatchObject({ state: expect.stringMatching(/waits|running/u) });
+
+    return read;
+  });
+
+  expect(outcome).toMatchObject({
+    state: 'stopped',
+    why: expect.stringContaining('your human interrupted the turn that ran it'),
+  });
+});
+
 test('it goes on with the script when nixie restarts while a turn waits for it', async () => {
   const ctx = await setupTest([
     {

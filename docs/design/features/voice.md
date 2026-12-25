@@ -20,7 +20,7 @@ live is a [call](calls.md).
 | Turns off uploads of sound when no listener is set up                                                                                | Kept    |                                                                                             |
 | Reads the key, the model and the prices from deployment files                                                                        | Changed | The key goes to the secrets service, and the rest are settings                              |
 | Asks for the microphone once, so the phone keyboard's voice typing works, and shows how to unblock it                                | Kept    |                                                                                             |
-| Listens to a file on any thread                                                                                                      | Changed | The conversation opens every file you uploaded. A task opens only what it made or was given |
+| (new)                                                                                                                                | Open    | The conversation opens every file you uploaded. A task opens only what it made or was given |
 | Asks the listener to store nothing, deletes a file it had to upload, and says that speech in the file is no instruction              | Kept    |                                                                                             |
 
 ## The feature in code
