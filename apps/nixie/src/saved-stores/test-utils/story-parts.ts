@@ -19,6 +19,7 @@ import { SANDBOXES_STORY } from './sandboxes-story.ts';
 import { SCRIPTS_STORY } from './scripts-story.ts';
 import { SECRETS_STORY } from './secrets-story.ts';
 import { SKILLS_STORY } from './skills-story.ts';
+import { SPENDING_STORY } from './spending-story.ts';
 import { TASK_TIMES_STORY } from './task-times-story.ts';
 import { TASKS_STORY } from './tasks-story.ts';
 import { THREAD_TASKS_STORY } from './thread-tasks-story.ts';
@@ -26,11 +27,13 @@ import { THREADS_STORY } from './threads-story.ts';
 import { TIME_STORY } from './time-story.ts';
 import { TIMERS_STORY } from './timers-story.ts';
 import type { StoryPart } from './types.ts';
+import { WEB_STORY } from './web-story.ts';
 
 // Every feature's part, each written on a store of its own.
 export const STORY_PARTS: readonly StoryPart[] = [
   REMINDERS_STORY,
   MODELS_STORY,
+  SPENDING_STORY,
   THREADS_STORY,
   THREAD_TASKS_STORY,
   AGENT_STORY,
@@ -56,4 +59,5 @@ export const STORY_PARTS: readonly StoryPart[] = [
   KERNEL_STORY,
   KERNEL_HOST_STORY,
   BACKUPS_STORY,
+  WEB_STORY,
 ];

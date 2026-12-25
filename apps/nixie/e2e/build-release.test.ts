@@ -15,7 +15,7 @@ async function setupTest() {
 
   const store = await writeInstalledStore(folder);
 
-  await writeReleaseBundle(outdir);
+  await writeReleaseBundle(outdir, join(import.meta.dir, '..', 'src', 'main.ts'));
   await writeFile(impdTokenPath, 'garden-impd-token');
   await writeFile(modelKeyPath, 'garden-model-key');
 

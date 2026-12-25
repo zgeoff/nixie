@@ -4,9 +4,26 @@ import type { DefaultSignIn, SecretHandle, Sites } from '@heynixie/secrets';
 import type { SettingsTables } from '@heynixie/settings';
 import type { z } from 'zod';
 import type { CopyRow } from './copies/types.ts';
+import type { addedModelSchema } from './settings/added-model-schema.ts';
 import type { modelsValuesSchema } from './settings/models-values-schema.ts';
 
 type ModelRole = 'conversation' | 'task' | 'small';
+
+// Dollars for each million tokens. A cache rate left out counts as the input rate.
+interface Rates {
+  readonly input: number;
+  readonly output: number;
+  readonly cachedInput?: number;
+  readonly cacheWrite?: number;
+
+  // For what the provider keeps for an hour.
+  readonly cacheWrite1h?: number;
+}
+
+interface Prices extends Rates {
+  // Past overTokens, the whole request takes these.
+  readonly longPrompt?: Rates & { readonly overTokens: number };
+}
 
 export interface OfferedModel {
   // The provider's own ID for it.
@@ -17,15 +34,22 @@ export interface OfferedModel {
   // The usual one first.
   readonly efforts: readonly string[];
 
-  // Dollars for each million tokens, for the page. null: no price is known, so no dollar limit can
-  // hold on it.
-  readonly prices: { readonly input: number; readonly output: number } | null;
+  // null: no price is known, so no dollar limit can hold on it.
+  readonly prices: Prices | null;
 
   // The most pictures one request takes, and their bytes in all. Left out, the agent's own limits.
   // null: it sees none.
   readonly pictures?: { readonly count: number; readonly bytes: number } | null;
   readonly canLoadTools?: boolean;
-  readonly canPinUpstream?: true;
+}
+
+// What the user typed of a model that a provider's list lacks, or has wrong.
+export type AddedModel = z.infer<typeof addedModelSchema>;
+
+export interface AddedEntry {
+  readonly provider: string;
+  readonly id: string;
+  readonly model: AddedModel;
 }
 
 interface PastedKey {
@@ -105,14 +129,21 @@ export interface Provider<Profile> {
 
   // Where its model requests go.
   readonly reaches: { readonly origin: string; readonly within?: string };
+
+  // The list that nixie ships with.
   readonly models: readonly OfferedModel[];
+
+  // Whether a choice may name the one provider behind this one that answers.
+  readonly canPinUpstream?: true;
 
   // The day its prices were listed, as YYYY-MM-DD. Left out for prices that the user typed.
   readonly pricesFrom?: string;
-  readonly buildProfile: (choice: ModelChoice) => Profile;
 
-  // Dollars, or null when no price is known.
-  readonly findPrice: (model: string, usage: ModelUsage) => number | null;
+  // added is the user's own entry for the model.
+  readonly buildProfile: (choice: ModelChoice, added?: AddedModel) => Profile;
+
+  // Dollars, or null when no price is known. The prices of added stand in for the list's.
+  readonly findPrice: (model: string, usage: ModelUsage, added?: AddedModel) => number | null;
 }
 
 // What the deployment sets nixie up with, until the user chooses.
@@ -136,6 +167,12 @@ export interface Choices {
   readonly task: ModelChoice | null;
   readonly small: ModelChoice | null;
   readonly taskModels: Readonly<Record<string, TaskModel>>;
+}
+
+// The most tokens a request of each may hold. null: the whole window of its model.
+export interface ContextWindows {
+  readonly conversation: number | null;
+  readonly task: number | null;
 }
 
 // What a request is for: a role, or a task model by its name. null in place of the name is the task
@@ -169,6 +206,9 @@ export interface ModelsDeps<Profile> {
   readonly providers: readonly Provider<Profile>[];
   readonly credentials: Credentials;
   readonly first: FirstModel | null;
+
+  // How many days before a key's last one the user hears of it.
+  readonly warnDays: number;
 }
 
 export type ModelsValues = z.infer<typeof modelsValuesSchema>;
@@ -194,6 +234,12 @@ export interface ProviderRow {
 
   // When it refused the credential it has now.
   refused_at_ms: number | null;
+
+  // When a request for this model found no credit left or the plan used up, and which of the two. null
+  // once one for it succeeds.
+  capped_at_ms: number | null;
+  capped_model: string | null;
+  capped_by: 'billing' | 'quota' | null;
 
   // Of the deployment's key file, as nixie last read it.
   taken_digest: string | null;

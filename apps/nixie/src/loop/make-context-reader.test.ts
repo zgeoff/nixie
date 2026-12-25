@@ -128,6 +128,24 @@ async function setupTest(
 
       invariant(set.kind === 'done', `the reminder ended ${set.kind}`);
     },
+
+    // Puts the conversation on a key whose last day is given.
+    useKeyUntil: async (lastDay: string) => {
+      const connected = await you.act('models.connect', {
+        provider: 'openrouter',
+        key: 'the-orchard-key',
+        lastDay,
+      });
+
+      const chosen = await you.act('models.choose', {
+        conversation: { provider: 'openrouter', model: 'anthropic/claude-haiku-5.5' },
+      });
+
+      invariant(
+        connected.kind === 'done' && chosen.kind === 'done',
+        `the connect ended ${connected.kind}, and the choice ${chosen.kind}`,
+      );
+    },
     pause: (input: Held) => you.act('kernel.pause', input),
     resume: (input: Held) => you.act('kernel.resume', input),
     advanceTo: (at: string) => {
@@ -400,4 +418,29 @@ test('it shows the model no zone to fill in for a message to a task, and keeps y
     input: expect.stringContaining('Start by the wall.'),
     now: ['2027-06-01T09:00:00+09:00', 'Asia/Tokyo', 'message'],
   });
+});
+
+test('it tells the conversation, and no task, that the key it runs on ends soon', async () => {
+  const ctx = await setupTest('2027-06-01T00:00:00Z');
+
+  await ctx.useKeyUntil('2027-06-10');
+  await ctx.post('Good morning.', 'Europe/Lisbon');
+
+  await ctx.createTask('Look at the beds', {
+    on: 'time.repeats',
+    match: { schedule: { repeat: { frequency: 'daily', at: ['02:00'] } } },
+  });
+
+  ctx.advanceTo('2027-06-01T01:00:00Z');
+
+  await waitFor(() => {
+    expect(ctx.countRequestsFor('Look at the beds')).toBe(1);
+  });
+
+  const warning = 'The key of OpenRouter works until 2027-06-10.';
+
+  expect({
+    conversation: ctx.readRequests()[0]?.join('\n').split(warning).length,
+    task: ctx.readInputOf('Look at the beds').includes(warning),
+  }).toStrictEqual({ conversation: 2, task: false });
 });

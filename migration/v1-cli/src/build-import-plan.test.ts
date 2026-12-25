@@ -101,6 +101,13 @@ async function setupTest(v1Rules: CombinedV1Rules | null = null) {
       nixie.host.capability(nixie.actors.owner, ['places.list']).act('places.list', {}),
     markPlace: (place: string) =>
       nixie.host.capability(nixie.actors.owner, ['places.mark']).act('places.mark', { place }),
+    readSearchAllowances: async () => {
+      const read = await nixie.you.act('spending.read', {});
+
+      invariant(read.kind === 'done', `the read ended ${read.kind}`);
+
+      return read.value.tools.find((tool) => tool.tool === 'web.search')?.allowances;
+    },
     readLimits: () =>
       nixie.host.capability(nixie.actors.owner, ['tasks.limits']).act('tasks.limits', {}),
     listTasks: () =>
@@ -324,10 +331,29 @@ test('it writes the starter rules first, then converts the models, the task sche
   expect(Object.keys(ctx.outcome.manifest.conversions)).toStrictEqual([
     'starter rules',
     'models',
+    'spending',
     'tasks',
     'rules',
     'definitions',
   ]);
+});
+
+test("it keeps v1's limit on web search as its allowance, and names it in the report", async () => {
+  const ctx = await setupTest();
+
+  expect(ctx.fixture.budgets).toStrictEqual([
+    { id: 'web.search-day', counts: 'tool:web.search', micros: 2_500_000, period: 'day' },
+  ]);
+
+  invariant(ctx.outcome.kind === 'imported', () => `no import: ${JSON.stringify(ctx.outcome)}`);
+
+  expect({
+    allowances: await ctx.readSearchAllowances(),
+    applied: ctx.outcome.manifest.conversions['spending']?.applied,
+  }).toStrictEqual({
+    allowances: { day: 2.5, week: null, month: 50 },
+    applied: [{ what: 'budgets.web.search-day', detail: 'the allowance of web.search for a day' }],
+  });
 });
 
 test("it carries a v1 quiet-time task schedule over as a task that keeps the newest v1 task's ID and waits for the same quiet", async () => {
@@ -1466,29 +1492,53 @@ test('#convertV1Rules holds no memory restore for a v1 deny that names memory to
   ]);
 });
 
-test.each(['send', 'fetch'])(
-  '#convertV1Rules lists a deny on %s as matching nothing, since no installed operation does what a v1 tool with it did',
-  (effect) => {
-    const source = buildMockV1RuleSource([{ id: 'coarse', outcome: 'deny', effects: [effect] }]);
+test('#convertV1Rules lists a deny on send as matching nothing, since no installed operation does what a v1 tool with it did', () => {
+  const source = buildMockV1RuleSource([{ id: 'coarse', outcome: 'deny', effects: ['send'] }]);
 
-    const conversion = convertV1Rules(source, {
-      taskIDs: new Map(),
-      effects: collectInstalledEffects(buildListedNixie().plan),
-      v1ToolEffects: V1_TOOL_EFFECTS,
-      v1PartialEffects: new Map(),
-      arguments: new Map(),
-      assistantID: 'assistant',
-      hostID: 'host',
-      nowMs: Date.UTC(2026, 11, 10),
-    });
+  const conversion = convertV1Rules(source, {
+    taskIDs: new Map(),
+    effects: collectInstalledEffects(buildListedNixie().plan),
+    v1ToolEffects: V1_TOOL_EFFECTS,
+    v1PartialEffects: new Map(),
+    arguments: new Map(),
+    assistantID: 'assistant',
+    hostID: 'host',
+    nowMs: Date.UTC(2026, 11, 10),
+  });
 
-    expect(conversion).toMatchObject({
-      changes: [],
-      matchesNothing: [{ v1RuleID: 'coarse' }],
-      refusals: [],
-    });
-  },
-);
+  expect(conversion).toMatchObject({
+    changes: [],
+    matchesNothing: [{ v1RuleID: 'coarse' }],
+    refusals: [],
+  });
+});
+
+test('#convertV1Rules turns a deny on fetch into one on the page fetch and the web search', () => {
+  const source = buildMockV1RuleSource([{ id: 'no-web', outcome: 'deny', effects: ['fetch'] }]);
+
+  const conversion = convertV1Rules(source, {
+    taskIDs: new Map(),
+    effects: collectInstalledEffects(buildListedNixie().plan),
+    v1ToolEffects: V1_TOOL_EFFECTS,
+    v1PartialEffects: new Map(),
+    arguments: new Map(),
+    assistantID: 'assistant',
+    hostID: 'host',
+    nowMs: Date.UTC(2026, 11, 10),
+  });
+
+  expect(conversion.changes.map((change) => change.input)).toStrictEqual([
+    {
+      kind: 'write',
+      body: {
+        name: 'no-web',
+        ruling: 'deny',
+        actors: ['assistant'],
+        effects: ['web.fetch', 'web.search'],
+      },
+    },
+  ]);
+});
 
 test('it knows the v1 effects of every v1 tool whose work an installed operation does', () => {
   const installed = collectInstalledEffects(buildListedNixie().plan);
@@ -1607,12 +1657,15 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'memory.undo',
     'models.choose',
     'models.connect',
+    'models.context',
     'models.disconnect',
     'models.keep-copies',
+    'models.list-for-tasks',
     'models.read',
     'models.read-copies',
     'models.read-copy',
     'models.read-sign-in',
+    'models.set-model',
     'places.mark',
     'places.rename',
     'reminders.forget',
@@ -1629,6 +1682,10 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'scripts.stop',
     'secrets.reveal',
     'skills.list',
+    'spending.list-charges',
+    'spending.read',
+    'spending.set-allowance',
+    'spending.show-in',
     'tasks.end',
     'tasks.forget',
     'tasks.limits',
@@ -1644,6 +1701,9 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'vault.read-lock',
     'vault.replace-recovery-copy',
     'vault.set-up-lock',
+    'web.connect',
+    'web.connection',
+    'web.disconnect',
   ]);
 });
 

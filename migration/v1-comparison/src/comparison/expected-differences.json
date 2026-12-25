@@ -56,22 +56,6 @@
       ]
     },
     {
-      "what": "v1 offers the web fetch tool",
-      "why": {
-        "kind": "feature",
-        "feature": "the web"
-      },
-      "parts": [
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool web_fetch",
-          "digest": "29af7fe87133",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        }
-      ]
-    },
-    {
       "what": "v1's code_run and file_send name skills, images in a result, and the image, computer and mail tools. v2's code_run takes no skill yet, and v2 has none of those tools. For good, v2's files_send also tells a task to name the file in its report",
       "why": {
         "kind": "feature",
@@ -654,22 +638,6 @@
       ]
     },
     {
-      "what": "v1 offers the list of models",
-      "why": {
-        "kind": "feature",
-        "feature": "choosing a task's model"
-      },
-      "parts": [
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "the tool model_list",
-          "digest": "58c3ef0d3b4d",
-          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
-        }
-      ]
-    },
-    {
       "what": "v1 and v2 name and describe the reminder tools differently, and v2 lacks some of them",
       "why": {
         "kind": "feature",
@@ -934,71 +902,6 @@
       ]
     },
     {
-      "what": "v1 and v2 take and answer memory calls differently",
-      "why": {
-        "kind": "feature",
-        "feature": "memory, until its port"
-      },
-      "parts": [
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "3d48cf1fdd9c",
-          "steps": [1]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "b512d9d1e7b1",
-          "steps": [1]
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "97387693d0a0",
-          "steps": [4]
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "9010addcae4f",
-          "steps": [4]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "ca9b7c04e8b3",
-          "steps": [4]
-        },
-        {
-          "side": "v1",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "e048986eb945",
-          "steps": [5]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "810550a2d637",
-          "steps": [5]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "0184dca703a2",
-          "steps": [4]
-        }
-      ]
-    },
-    {
       "what": "v1 and v2 name a memory write's effect differently in the sentence that says which rule held it: v1 memory_write, and v2 memory.remember. For good, v2 also says it in plainer words",
       "why": {
         "kind": "feature",
@@ -1114,260 +1017,6 @@
           "thread": "conversation",
           "part": "a message",
           "digest": "2c84b093de90",
-          "steps": [6]
-        }
-      ]
-    },
-    {
-      "what": "A task gets every tool of the actions it may take, where v1 gave it five",
-      "why": {
-        "kind": "decision",
-        "decision": "A task gets every action and memory unless the assistant narrows it"
-      },
-      "parts": [
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool notebook_write",
-          "digest": "c4b4d603766d",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool notebook_edit",
-          "digest": "f88bdfc67e6c",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool notebook_read",
-          "digest": "6055b1e1eba4",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool notebook_versions",
-          "digest": "ef7dc836073d",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool notebook_list",
-          "digest": "e67031b6b092",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool notebook_find",
-          "digest": "cbc7124f55f3",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool notebook_link",
-          "digest": "2a269e44fba5",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool notebook_retire",
-          "digest": "2993085dd1a4",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool notebook_forget",
-          "digest": "9977d35e4b72",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool skills_read",
-          "digest": "3caf2fdc776f",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool skills_write",
-          "digest": "5e26ebc2eb0f",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool skills_edit",
-          "digest": "ed97978a5473",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool skills_retire",
-          "digest": "082bf8a4a91e",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool time_now",
-          "digest": "72e0742da061",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool reminders_set",
-          "digest": "a35940efa8b2",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool reminders_list",
-          "digest": "12607b86f769",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool reminders_reschedule",
-          "digest": "9af0cf42f1f5",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool reminders_cancel",
-          "digest": "40bd0bbee89d",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool memory_remember",
-          "digest": "e7f53736e242",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool memory_edit",
-          "digest": "c7711928ccae",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool memory_recall",
-          "digest": "e0d8634e9b6a",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool memory_retire",
-          "digest": "3114db0ee6b2",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool memory_restore",
-          "digest": "e6ce362e8510",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool memory_pin",
-          "digest": "e14abbc0e878",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool code_run",
-          "digest": "c295b98bd56a",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool files_send",
-          "digest": "abc32c590464",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool actions_list",
-          "digest": "15b5d85028da",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool proposals_withdraw",
-          "digest": "5bce22ec9d23",
-          "steps": [6]
-        },
-        {
-          "side": "v1",
-          "thread": "task",
-          "part": "the tool task_list",
-          "digest": "fed86a099d88",
-          "steps": [6]
-        },
-        {
-          "side": "v1",
-          "thread": "task",
-          "part": "the tool task_message",
-          "digest": "f183e675ccae",
-          "steps": [6]
-        },
-        {
-          "side": "v1",
-          "thread": "task",
-          "part": "the tool task_report",
-          "digest": "d502799d0c59",
-          "steps": [6]
-        },
-        {
-          "side": "v1",
-          "thread": "task",
-          "part": "the tool time_now",
-          "digest": "ea0be16f40ee",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool tasks_message",
-          "digest": "fa8f68d25dcd",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool log_read",
-          "digest": "469ccecd5cf2",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool skills_restore",
-          "digest": "b636328acf90",
           "steps": [6]
         }
       ]
@@ -1706,7 +1355,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "81c88b28b955",
+          "digest": "edc67727fb52",
           "steps": [6]
         },
         {
@@ -2149,6 +1798,378 @@
           "part": "the tool rules_change",
           "digest": "8dfed74361ee",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
+      "what": "v1 and v2 describe the web fetch tool differently. v2's takes a link's ID or a page's ID beside a URL, and gives a long page in parts",
+      "why": {
+        "kind": "choice",
+        "choice": "The design of web search and fetch words the tool"
+      },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool web_fetch",
+          "digest": "29af7fe87133",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool web_fetch",
+          "digest": "a10be1885055",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
+      "what": "v1's model_list also lists the models that draw pictures, and v2's models_list_for_tasks also says which model asks the user first",
+      "why": {
+        "kind": "feature",
+        "feature": "choosing a task's model"
+      },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "the tool model_list",
+          "digest": "58c3ef0d3b4d",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool models_list_for_tasks",
+          "digest": "bf116f8e8ef6",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
+      "what": "v1 and v2 take and answer memory calls differently",
+      "why": {
+        "kind": "feature",
+        "feature": "memory, until its port"
+      },
+      "parts": [
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "3d48cf1fdd9c",
+          "steps": [1]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "b512d9d1e7b1",
+          "steps": [1]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "97387693d0a0",
+          "steps": [4]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "9010addcae4f",
+          "steps": [4]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "ca9b7c04e8b3",
+          "steps": [4]
+        },
+        {
+          "side": "v1",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "e048986eb945",
+          "steps": [5]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "d1a417c1007f",
+          "steps": [5]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "a message",
+          "digest": "0184dca703a2",
+          "steps": [4]
+        }
+      ]
+    },
+    {
+      "what": "A task gets every tool of the actions it may take, where v1 gave it five",
+      "why": {
+        "kind": "decision",
+        "decision": "A task gets every action and memory unless the assistant narrows it"
+      },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool web_fetch",
+          "digest": "a10be1885055",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_write",
+          "digest": "c4b4d603766d",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_edit",
+          "digest": "f88bdfc67e6c",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_read",
+          "digest": "6055b1e1eba4",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_versions",
+          "digest": "ef7dc836073d",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_list",
+          "digest": "e67031b6b092",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_find",
+          "digest": "cbc7124f55f3",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_link",
+          "digest": "2a269e44fba5",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_retire",
+          "digest": "2993085dd1a4",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool notebook_forget",
+          "digest": "9977d35e4b72",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool skills_read",
+          "digest": "3caf2fdc776f",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool skills_write",
+          "digest": "5e26ebc2eb0f",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool skills_edit",
+          "digest": "ed97978a5473",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool skills_retire",
+          "digest": "082bf8a4a91e",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool time_now",
+          "digest": "72e0742da061",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool reminders_set",
+          "digest": "a35940efa8b2",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool reminders_list",
+          "digest": "12607b86f769",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool reminders_reschedule",
+          "digest": "9af0cf42f1f5",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool reminders_cancel",
+          "digest": "40bd0bbee89d",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool memory_remember",
+          "digest": "e7f53736e242",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool memory_edit",
+          "digest": "c7711928ccae",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool memory_recall",
+          "digest": "e0d8634e9b6a",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool memory_retire",
+          "digest": "3114db0ee6b2",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool memory_restore",
+          "digest": "e6ce362e8510",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool memory_pin",
+          "digest": "e14abbc0e878",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool code_run",
+          "digest": "c295b98bd56a",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool files_send",
+          "digest": "abc32c590464",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool actions_list",
+          "digest": "15b5d85028da",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool proposals_withdraw",
+          "digest": "5bce22ec9d23",
+          "steps": [6]
+        },
+        {
+          "side": "v1",
+          "thread": "task",
+          "part": "the tool task_list",
+          "digest": "fed86a099d88",
+          "steps": [6]
+        },
+        {
+          "side": "v1",
+          "thread": "task",
+          "part": "the tool task_message",
+          "digest": "f183e675ccae",
+          "steps": [6]
+        },
+        {
+          "side": "v1",
+          "thread": "task",
+          "part": "the tool task_report",
+          "digest": "d502799d0c59",
+          "steps": [6]
+        },
+        {
+          "side": "v1",
+          "thread": "task",
+          "part": "the tool time_now",
+          "digest": "ea0be16f40ee",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool tasks_message",
+          "digest": "fa8f68d25dcd",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool log_read",
+          "digest": "469ccecd5cf2",
+          "steps": [6]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool skills_restore",
+          "digest": "b636328acf90",
+          "steps": [6]
         }
       ]
     }

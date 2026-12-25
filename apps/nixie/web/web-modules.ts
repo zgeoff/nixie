@@ -9,8 +9,10 @@ import {
   placesModule,
   remindersModule,
   rulesModule,
+  spendingModule,
   tasksModule,
   vaultModule,
+  webSearchModule,
 } from '@heynixie/web/modules';
 
 // The pages of the standard distribution, in the order the bar lists them.
@@ -25,5 +27,7 @@ export const webModules: readonly WebModule[] = [
   rulesModule,
   placesModule,
   modelsModule,
+  spendingModule,
+  webSearchModule,
   vaultModule,
 ];

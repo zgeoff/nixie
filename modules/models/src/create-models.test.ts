@@ -7,6 +7,7 @@ import { CREDENTIAL_STAND_IN } from '@heynixie/wire';
 import invariant from 'tiny-invariant';
 import { createModels } from './create-models.ts';
 import type { ModelsOptions } from './create-models.ts';
+import type { EndedRequest } from './providers/write-request-ended.ts';
 import { buildTestProvider } from './test-utils/build-test-provider.ts';
 import type { TestProfile } from './test-utils/build-test-provider.ts';
 import type { AskedFor, ReadModel } from './types.ts';
@@ -70,14 +71,17 @@ async function setupTest(options: Partial<ModelsOptions<TestProfile>> = {}) {
       testHost.host.writePorts((wired) => built.models.findPrice(wired, model, usage)),
 
     // Ends a request that a refused key failed, which began just now unless the test says when.
-    endRequest: (provider: string, end: { startedSeq?: number; error?: string } = {}) =>
+    endRequest: (provider: string, end: Partial<EndedRequest> = {}) =>
       testHost.write(built.models.feature, async (tx) => {
         const headSeq = await tx.readHeadSeq();
 
         await built.models.noteRequestEnded(tx.wired, {
           provider,
-          startedSeq: end.startedSeq ?? headSeq,
-          error: end.error ?? 'auth',
+          model: 'pear-1',
+          startedAtMs: testHost.clock.now(),
+          startedSeq: headSeq,
+          error: 'auth',
+          ...end,
         });
       }),
     readHeadSeq: () => testHost.read(built.models.feature, (tx) => tx.readHeadSeq()),
@@ -358,9 +362,9 @@ test('it turns tool loading off for a model pinned to one upstream', async () =>
             efforts: ['high'],
             prices: null,
             canLoadTools: true,
-            canPinUpstream: true,
           },
         ],
+        canPinUpstream: true,
       }),
     ],
   });
@@ -570,6 +574,8 @@ test('it reports nothing for a deployment that names no expiry', async () => {
     task: { choice: null, waiting: null },
     small: null,
     taskModels: {},
+    contextWindows: { conversation: null, task: null },
+    copies: null,
     issues: [],
   });
 });
@@ -778,4 +784,82 @@ test('it reads the selectable models and the task run limits that the config set
   expect(taskModels).toStrictEqual([
     { name: 'careful', about: 'For long research.', asksFirst: true, isPriced: true },
   ]);
+});
+
+test("it holds a request to the smaller of the window you set and the model's own, tasks and named task models on theirs", async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('models.connect', { provider: 'orchard', key: 'key-1' });
+
+  const choice = { provider: 'orchard', model: 'pear-1' };
+
+  await ctx.act('models.choose', {
+    conversation: choice,
+    small: choice,
+    taskModels: { careful: { choice, about: 'For long research.' } },
+    contextWindows: { conversation: 300_000, task: 60_000 },
+  });
+
+  const models = [
+    await ctx.readModel({ role: 'conversation' }),
+    await ctx.readModel({ role: 'task' }),
+    await ctx.readModel({ taskModel: 'careful' }),
+    await ctx.readModel({ role: 'small' }),
+  ];
+
+  expect(
+    models.map((model) => (model?.kind === 'ready' ? model.contextWindow : model)),
+  ).toStrictEqual([100_000, 60_000, 60_000, 100_000]);
+});
+
+test('it reads a changed window for a turn that has begun, and gives the whole one back', async () => {
+  const ctx = await setupTest();
+
+  await ctx.act('models.connect', { provider: 'orchard', key: 'key-1' });
+  await ctx.act('models.choose', { conversation: { provider: 'orchard', model: 'pear-1' } });
+
+  const inTurn = { provider: 'orchard', model: 'pear-1', effort: 'medium' };
+
+  await ctx.act('models.choose', { contextWindows: { conversation: 50_000 } });
+
+  const smaller = await ctx.readModel({ role: 'conversation', inTurn });
+
+  await ctx.act('models.choose', { contextWindows: { conversation: null } });
+
+  const whole = await ctx.readModel({ role: 'conversation', inTurn });
+
+  expect(
+    [smaller, whole].map((model) => (model?.kind === 'ready' ? model.contextWindow : model)),
+  ).toStrictEqual([50_000, 100_000]);
+});
+
+test('it takes no window too small to work in', async () => {
+  const ctx = await setupTest();
+  const result = await ctx.act('models.choose', { contextWindows: { task: 49_999 } });
+
+  expect(result.kind).toBe('invalid');
+});
+
+test("it keeps following the deployment's model when you set a window alone", async () => {
+  const ctx = await setupTest({
+    first: { choice: { provider: 'orchard', model: 'pear-1', effort: 'high' } },
+  });
+
+  await ctx.act('models.choose', { contextWindows: { task: 60_000 } });
+
+  await ctx.restart({
+    first: { choice: { provider: 'meadow', model: 'pear-1', effort: 'high' } },
+  });
+
+  const model = await ctx.readModel({ role: 'conversation' });
+
+  expect(model?.provider).toBe('meadow');
+});
+
+test('it refuses two providers with one ID', () => {
+  expect(() =>
+    createModels({
+      providers: [buildTestProvider({ id: 'home' }), buildTestProvider({ id: 'home' })],
+    }),
+  ).toThrow(/an ID of its own/u);
 });

@@ -445,3 +445,32 @@ test("it refuses a storage in nixie's own store", () => {
     createRequestCopies({ storage: inStore, days: 7, bytes: 10, scrubText: (text) => text }),
   ).toThrow();
 });
+
+test('it says on the page whether copies are kept, and until when', async () => {
+  const ctx = await setupTest();
+
+  const readShown = async () => {
+    const read = await ctx.act('models.read', {});
+
+    return /"copies":(?<shown>\{[^}]*\})/u.exec(JSON.stringify(read))?.groups?.['shown'];
+  };
+
+  const before = await readShown();
+
+  await ctx.keep(24);
+
+  const during = await readShown();
+
+  ctx.clock.advance(24 * 3_600_000);
+
+  const after = await readShown();
+
+  await ctx.keep('always');
+
+  expect([before, during, after, await readShown()]).toStrictEqual([
+    '{"isOn":false,"untilMs":null}',
+    '{"isOn":true,"untilMs":87400000}',
+    '{"isOn":false,"untilMs":null}',
+    '{"isOn":true,"untilMs":null}',
+  ]);
+});

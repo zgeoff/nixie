@@ -1,11 +1,24 @@
 import type { ConversionItem } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
+import { collectWindowChanges } from './collect-window-changes.ts';
+import { collectOwnModels } from './own-models/collect-own-models.ts';
 import { pickProfileChoice } from './pick-profile-choice.ts';
 import type { ModelChange, ModelsConversion } from './types.ts';
 
-// What of v1's models section v2 can hold, as inputs of models.choose, and what it can't, each named
-// by its v1 key and never by its value. No credential reference is read, so the user connects each
-// provider again.
+// v1 applied its limits whether or not the file wrote them, so they are always listed.
+const V1_LIMITS: ConversionItem = {
+  what: 'models.limits',
+  detail:
+    "v1's day and month turn limits, unanswered request limit and model calls per turn, written or default, don't come over: v2 has no setting for them. Its task run limits convert through the tasks importer",
+};
+
+// v1 kept every task off such an entry. v2 can start one there once the user says yes, so it tells them.
+const NOW_ASKS =
+  'v1 started no task by this name. v2 lets the assistant ask for it, and asks you before a task starts on it: remove it in the app to keep every task off it';
+
+// What of v1's models section v2 can hold, as the owner's own changes, and what it can't, each named
+// by its v1 key and never by its value, but for a model whose price the user has to pick. No
+// credential reference is read, so the user connects each provider again.
 export function collectModelsConversion(models: unknown): ModelsConversion {
   if (!isRecord(models)) {
     return {
@@ -30,6 +43,7 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
     what: string,
     profileID: unknown,
     buildInput: (choice: Readonly<Record<string, string>>) => ModelChange['input'],
+    askedAs: string | null = null,
   ): void => {
     named.add(profileID);
 
@@ -51,12 +65,23 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
       return;
     }
 
-    changes.push({ what, input: buildInput(picked.choice), provider: picked.provider });
+    changes.push({
+      what,
+      operation: 'models.choose',
+      input: buildInput(picked.choice),
+      provider: picked.provider,
+      ...(askedAs === null ? {} : { note: { what: askedAs, detail: NOW_ASKS } }),
+    });
   };
 
-  for (const role of ['conversation', 'task'] as const) {
-    if (roles[role] !== undefined) {
-      addUse(`models.roles.${role}`, roles[role], (choice) => ({ [role]: choice }));
+  // v1's activity line is one of the small requests.
+  for (const [v1Role, role] of [
+    ['conversation', 'conversation'],
+    ['task', 'task'],
+    ['activity', 'small'],
+  ] as const) {
+    if (roles[v1Role] !== undefined) {
+      addUse(`models.roles.${v1Role}`, roles[v1Role], (choice) => ({ [role]: choice }));
     }
   }
 
@@ -67,46 +92,63 @@ export function collectModelsConversion(models: unknown): ModelsConversion {
     const description = selected['description'];
     const about = typeof description === 'string' ? description : '';
 
-    addUse(`models.selectable.${name}`, selected['profile'], (choice) => ({
-      taskModels: { [name]: { choice, about, asksFirst: true } },
-    }));
+    // An ask that isn't plainly off keeps the entry from starting a task by itself.
+    const asksFirst = selected['ask'] !== undefined && selected['ask'] !== false;
+    const what = `models.selectable.${name}`;
+    const askedAs = asksFirst ? `${what}.ask` : null;
+
+    addUse(
+      what,
+      selected['profile'],
+      (choice) => ({ taskModels: { [name]: { choice, about, asksFirst } } }),
+      askedAs,
+    );
   }
 
-  // A profile that nothing names stays one that a task can be given, and asks first.
+  // The profiles whose models come across.
+  const kept = { ...profiles };
+
+  // No task could use a profile that nothing names, so it asks first.
   for (const profileID of Object.keys(profiles).filter((id) => !named.has(id))) {
-    addUse(`models.profiles.${profileID}`, profileID, (choice) => ({
-      taskModels: {
-        [profileID]: { choice, about: `${choice['model'] ?? ''}, from v1.`, asksFirst: true },
-      },
-    }));
+    const what = `models.profiles.${profileID}`;
+
+    // v1 kept the names of its profiles and of its list apart, and v2 has one set of names.
+    if (Object.hasOwn(selectable, profileID)) {
+      unrepresentable.push({
+        what,
+        detail:
+          "nothing in v1 named this profile, and a model in v1's list has its name, so it didn't come over: add it in the app under another name if you want it",
+      });
+
+      delete kept[profileID];
+      continue;
+    }
+
+    addUse(
+      what,
+      profileID,
+      (choice) => ({
+        taskModels: {
+          [profileID]: {
+            choice,
+            about: 'A model that v1 had, and that nothing there named.',
+            asksFirst: true,
+          },
+        },
+      }),
+      `${what}.ask`,
+    );
   }
 
   for (const [profileID, detail] of refused) {
     unrepresentable.push({ what: `models.profiles.${profileID}`, detail });
   }
 
-  return { changes, unrepresentable: [...unrepresentable, ...collectGaps(roles)] };
-}
+  const own = collectOwnModels(kept);
+  const windows = collectWindowChanges(kept, roles, selectable);
 
-function collectGaps(roles: Readonly<Record<string, unknown>>): ConversionItem[] {
-  const activity =
-    roles['activity'] === undefined
-      ? []
-      : [
-          {
-            what: 'models.roles.activity',
-            detail: 'v2 has no activity role, so no activity call runs on a model',
-          },
-        ];
-
-  return [
-    ...activity,
-
-    // v1 applied its limits whether or not the file wrote them, so they are always listed.
-    {
-      what: 'models.limits',
-      detail:
-        "v1's day and month turn limits, unanswered request limit and model calls per turn, written or default, don't come over: v2 has no setting for them. Its task run limits convert through the tasks importer",
-    },
-  ];
+  return {
+    changes: [...own, ...changes, ...windows.changes],
+    unrepresentable: [...unrepresentable, ...windows.unrepresentable, V1_LIMITS],
+  };
 }

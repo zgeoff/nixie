@@ -1,0 +1,19 @@
+{
+  "name": "@heynixie/page-reader",
+  "version": "0.0.0",
+  "private": true,
+  "description": "the program that takes a page's text and links out of its HTML, in a sandbox",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-utils": "./src/test-utils/index.ts",
+    "./write-guest": "./src/build/write-page-guest.ts"
+  },
+  "dependencies": {
+    "@heynixie/page-text": "workspace:*",
+    "@heynixie/sandbox": "workspace:*",
+    "@heynixie/wire": "workspace:*",
+    "tiny-invariant": "catalog:",
+    "zod": "catalog:"
+  }
+}
