@@ -51,13 +51,7 @@ export function MessageItem(props: MessageItemProps): ReactNode {
               {isYours ? (
                 <span className={ownerText}>{present.text}</span>
               ) : (
-                <ReplyText
-                  text={
-                    present.author.kind === 'sender'
-                      ? formatOutsideText(present.text)
-                      : present.text
-                  }
-                />
+                <ReplyText text={formatOutsideText(present.text)} />
               )}
               <MessageForgetControl
                 messageID={present.messageID}

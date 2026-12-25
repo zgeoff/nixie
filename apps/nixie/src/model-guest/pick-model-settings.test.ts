@@ -29,6 +29,7 @@ test.each(['', undefined])(
       settings: {
         choice: null,
         home: null,
+        homeModels: [],
         keyPath: null,
         impdURL: 'http://127.0.0.1:7070',
         impdTokenPath: '/run/secrets/impd-token',
@@ -59,6 +60,7 @@ test('it reads every model setting, with the key and the token left in their fil
     kind: 'set',
     settings: {
       choice: { provider: 'home', model: 'garden-model-1', effort: 'medium' },
+      homeModels: [],
       home: {
         profile: {
           api: 'anthropic-messages',
@@ -98,6 +100,7 @@ test('it runs everything on a provider nixie ships with when the settings give i
     settings: {
       choice: { provider: 'anthropic-key', model: 'claude-haiku-5-5', effort: 'medium' },
       home: null,
+      homeModels: [],
     },
   });
 });
@@ -131,6 +134,7 @@ test.each([
     settings: {
       choice: { provider: row.provider, model: row.model, effort: 'medium' },
       home: null,
+      homeModels: [],
       keyPath: '/run/secrets/model-key',
       impdURL: 'http://127.0.0.1:7070',
       impdTokenPath: '/run/secrets/impd-token',
@@ -218,6 +222,7 @@ test('it takes a plan token that a local server passes on as a model at home', (
     kind: 'set',
     settings: {
       choice: { provider: 'home' },
+      homeModels: [],
       home: {
         profile: {
           baseURL: 'http://127.0.0.1:8082/orchard',

@@ -24,6 +24,7 @@ import type { NixieModelPorts } from '../open-nixie-model.ts';
 import { openNixieModel } from '../open-nixie-model.ts';
 import { pickNetworkSettings } from '../pick-network-settings.ts';
 import { startNixieHost } from '../start-nixie-host.ts';
+import type { NixieStartDeps } from '../start-nixie-host.ts';
 import { systemIDs } from '../system-ids.ts';
 
 export interface ModelHostPlan {
@@ -46,6 +47,9 @@ export interface ModelHostPlan {
 
   // Where the copies of the requests go. Left out, nixie offers none.
   readonly requestCopyStorage?: FileStorage;
+
+  // Makes the network of the start. Left out, the real one.
+  readonly openNetwork?: NixieStartDeps['openNetwork'];
 
   // Left out, the guest the release build writes.
   readonly readGuestScript?: NixieModelPorts['readGuestScript'];
@@ -76,7 +80,7 @@ export async function startModelHost(plan: ModelHostPlan) {
   const opened = await openNixieModel(
     {
       ...(plan.isNew === true
-        ? { choice: null, home: null, keyPath: null }
+        ? { choice: null, home: null, homeModels: [], keyPath: null }
         : { ...buildHomeSettings(plan.baseURL), keyPath }),
       impdURL: 'http://127.0.0.1:9',
       impdTokenPath: join(folder, 'impd.token'),
@@ -121,9 +125,17 @@ export async function startModelHost(plan: ModelHostPlan) {
       }),
       model: { ...model, providers: [...(model.providers ?? []), ...shed] },
       mountedSecrets,
+      ...(plan.openNetwork === undefined ? {} : { openNetwork: plan.openNetwork }),
       ...(plan.requestCopyStorage === undefined
         ? {}
-        : { requestCopyStorage: plan.requestCopyStorage }),
+        : {
+            requestCopies: {
+              storage: plan.requestCopyStorage,
+              startsOn: false,
+              days: 7,
+              bytes: 1024 ** 3,
+            },
+          }),
       clock,
       ids: systemIDs,
       log: (event, fields) => {
@@ -205,7 +217,9 @@ export async function startModelHost(plan: ModelHostPlan) {
   };
 }
 
-function buildHomeSettings(baseURL: string): Pick<NixieModelSettings, 'choice' | 'home'> {
+function buildHomeSettings(
+  baseURL: string,
+): Pick<NixieModelSettings, 'choice' | 'home' | 'homeModels'> {
   return {
     choice: { provider: 'home', model: 'claude-haiku-5-5', effort: 'medium' },
     home: {
@@ -219,6 +233,7 @@ function buildHomeSettings(baseURL: string): Pick<NixieModelSettings, 'choice' |
       },
       contextWindow: 200_000,
     },
+    homeModels: [],
   };
 }
 

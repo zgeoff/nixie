@@ -145,6 +145,15 @@ export function createVerifyRegistry(): Wringer {
       data: controlRoutes.updateSandboxHost.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateSandboxHost, input),
     })
+    .action({
+      name: 'plan-sign-in',
+      summary:
+        'Say what the stand-in for the provider of the ChatGPT plan does: with --state approved the code that the page shows counts as typed, and with --state ended the provider refuses the sign-in from the next request on. Only `local` has the stand-in',
+      effect: 'write',
+      input: controlRoutes.updatePlanSignIn.input,
+      data: controlRoutes.updatePlanSignIn.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updatePlanSignIn, input),
+    })
     .command({
       path: ['conversation', 'turn'],
       summary:

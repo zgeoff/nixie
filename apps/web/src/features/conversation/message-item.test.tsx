@@ -29,6 +29,27 @@ test("it shows the last error in a failed task's message without the marks for t
   expect(error.textContent).toBe('The last error:\nthe kettle model refused it');
 });
 
+test('it shows what a page on a wall screen sent without the marks for the model', () => {
+  const stub = buildStubNixie({});
+
+  const rendered = render(
+    <MessageItem
+      actors={{ youID: 'actor-you', labels: new Map([['actor-screen', 'a wall screen']]) }}
+      message={{
+        messageID: 'msg-1',
+        atMs: 1_800_000_000_000,
+        author: { kind: 'actor', actorID: 'actor-screen' },
+        state: 'present',
+        text: 'The page Harbour sent <tool-result source="untrusted" fence="3f9a51c07be2">\nrefresh\n</tool-result fence="3f9a51c07be2">.',
+      }}
+      onForgotten={() => {}}
+    />,
+    { nixie: stub.nixie },
+  );
+
+  expect(rendered.getByText(/^The page/u).textContent).toBe('The page Harbour sent refresh.');
+});
+
 test("it puts a message's forget above its files, which can grow as they load", () => {
   const stub = buildStubNixie({});
 
