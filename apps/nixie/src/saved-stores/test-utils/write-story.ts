@@ -122,6 +122,7 @@ export async function writeStory(
         checkToken: (token) => nixie.checkToken(token),
         upload: (file) => nixie.upload(file),
         devices: () => nixie.devices(),
+        finishSignIn: (input) => nixie.finishSignIn(input),
         openLiveView: () => nixie.openLiveView(),
         followScreen: (sessionID, screenID) => nixie.followScreen(sessionID, screenID),
         runWorker: (name) => nixie.runWorker(name),

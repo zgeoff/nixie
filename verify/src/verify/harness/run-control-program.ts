@@ -11,6 +11,7 @@ import { createNixieRunner } from './create-nixie-runner.ts';
 import type { NixieRunner } from './create-nixie-runner.ts';
 import { serveControl } from './serve-control.ts';
 import { startCodingAPI } from './start-coding-api.ts';
+import { startGoogleAPI } from './start-google-api.ts';
 import { startImageAPI } from './start-image-api.ts';
 import { startModelAPI } from './start-model-api.ts';
 import { startSignInAPI } from './start-sign-in-api.ts';
@@ -25,6 +26,9 @@ interface ServingProgram {
   readonly web: string;
   readonly control: string;
   readonly dataPath: string;
+
+  // where the browser goes in place of Google's page, or null where nixie reaches the real Google
+  readonly googlePage: string | null;
 }
 
 export interface ControlProgramOptions {
@@ -138,6 +142,12 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(() => webAPI?.stop());
 
+  // A mail that comes carries the time on nixie's clock.
+  const google =
+    options.realModelURL === null ? startGoogleAPI(() => Date.now() + nixie.readSkippedMs()) : null;
+
+  stack.defer(() => google?.stop());
+
   const nixie = await createNixieRunner({
     cliPath: options.cliPath,
     env: {
@@ -157,6 +167,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
             'https://openrouter.ai': model.url,
             'https://api.grok.com': speech.url,
             ...webAPI?.standIns,
+            ...google?.standIns,
           }),
     },
     port: options.nixiePort,
@@ -308,6 +319,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       model,
       signIn,
       coding,
+      google,
       speech,
       log,
       commit: options.commit,
@@ -334,7 +346,13 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
   );
 
   stack.defer(() => control.stop(true));
-  options.onServing({ web, control: control.url.href, dataPath: nixie.dataPath });
+
+  options.onServing({
+    web,
+    control: control.url.href,
+    dataPath: nixie.dataPath,
+    googlePage: google?.pageURL ?? null,
+  });
 
   while (!options.stopped.signal.aborted) {
     const session = current.session;

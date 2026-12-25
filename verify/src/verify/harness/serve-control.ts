@@ -66,6 +66,13 @@ export function serveControl(
         routes.codingSessions,
         handlers.codingSessions,
       ),
+      [routes.deliverGmail.path]: makeRouteHandler(routes.deliverGmail, handlers.deliverGmail),
+      [routes.gmailSent.path]: makeRouteHandler(routes.gmailSent, handlers.gmailSent),
+      [routes.calendarWritten.path]: makeRouteHandler(
+        routes.calendarWritten,
+        handlers.calendarWritten,
+      ),
+      [routes.driveFiles.path]: makeRouteHandler(routes.driveFiles, handlers.driveFiles),
       [routes.speak.path]: makeRouteHandler(routes.speak, handlers.speak),
       [routes.updateSpeechService.path]: makeRouteHandler(
         routes.updateSpeechService,

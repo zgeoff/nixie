@@ -799,6 +799,39 @@ test('it hands on what the settings say of copies, of a turn and of a key that e
   });
 });
 
+test('it hands on how often to look for mail, and how long waits for it last', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_GOOGLE_GMAIL_POLL_INTERVAL: '5m',
+      NIXIE_WAKE_RULES_REPLY_EXPIRY: '24h',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({
+    kind: 'picked',
+    settings: { google: { gmailPollIntervalMs: 300_000 }, wakes: { replyExpiryMs: 86_400_000 } },
+  });
+});
+
+test('it refuses a wait for mail under a minute', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_WAKE_RULES_WINDOW: '30s',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toStrictEqual({
+    kind: 'usage',
+    issue: 'NIXIE_WAKE_RULES_WINDOW must be a duration from 1m to 3650d',
+  });
+});
+
 test('it refuses a heads-up that is no lower than the threshold', () => {
   const picked = pickNixieSettings(
     readNixieSettings({

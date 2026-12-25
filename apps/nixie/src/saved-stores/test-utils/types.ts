@@ -3,6 +3,7 @@ import type { TestStaging } from '@heynixie/backups/test-utils';
 import type { StandInService } from '@heynixie/coding/test-utils';
 import type { DevicesService } from '@heynixie/devices';
 import type { Feature, JsonValue, Presence } from '@heynixie/kernel';
+import type { FinishSignIn } from '@heynixie/secrets';
 import type { createGrokStandIn } from '@heynixie/speech-xai/test-utils';
 
 // What one feature adds to the story that every saved store holds.
@@ -72,6 +73,9 @@ export interface StoryNixie {
   // Adds passkeys, checks taps, and takes an input or an unlock, as the web server does for a
   // signed-in browser.
   readonly devices: () => Pick<DevicesService, 'passkeys' | 'taps' | 'recordInput' | 'unlock'>;
+
+  // Finishes a sign-in to an outside service, as the web server does when your browser comes back.
+  readonly finishSignIn: FinishSignIn;
 
   // Opens the page that shows the assistant's computer live, and returns the ID of its connection.
   readonly openLiveView: () => Promise<string>;

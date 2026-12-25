@@ -318,6 +318,7 @@
         "@heynixie/environment": "workspace:*",
         "@heynixie/events": "workspace:*",
         "@heynixie/files": "workspace:*",
+        "@heynixie/google": "workspace:*",
         "@heynixie/health": "workspace:*",
         "@heynixie/http-surface": "workspace:*",
         "@heynixie/image-gemini": "workspace:*",
@@ -513,6 +514,16 @@
       "name": "@heynixie/logger",
       "version": "0.0.0",
     },
+    "libs/mail-text": {
+      "name": "@heynixie/mail-text",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/place-form": "workspace:*",
+      },
+      "devDependencies": {
+        "tiny-invariant": "catalog:",
+      },
+    },
     "libs/page-text": {
       "name": "@heynixie/page-text",
       "version": "0.0.0",
@@ -594,6 +605,7 @@
         "@heynixie/v1-conversation": "workspace:*",
         "@heynixie/v1-definitions": "workspace:*",
         "@heynixie/v1-devices": "workspace:*",
+        "@heynixie/v1-google": "workspace:*",
         "@heynixie/v1-images": "workspace:*",
         "@heynixie/v1-import": "workspace:*",
         "@heynixie/v1-loop": "workspace:*",
@@ -716,6 +728,26 @@
         "@heynixie/kernel": "workspace:*",
         "@heynixie/storage": "workspace:*",
         "tiny-invariant": "catalog:",
+      },
+    },
+    "migration/v1-google": {
+      "name": "@heynixie/v1-google",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/events": "workspace:*",
+        "@heynixie/google": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/storage": "workspace:*",
+        "@heynixie/v1-import": "workspace:*",
+        "tiny-invariant": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/files": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@heynixie/timers": "workspace:*",
+        "@zgeoff/testing": "catalog:",
       },
     },
     "migration/v1-images": {
@@ -1083,6 +1115,31 @@
         "tiny-invariant": "catalog:",
         "ts-pattern": "catalog:",
         "zod": "catalog:",
+      },
+    },
+    "modules/google": {
+      "name": "@heynixie/google",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/agent": "workspace:*",
+        "@heynixie/events": "workspace:*",
+        "@heynixie/files": "workspace:*",
+        "@heynixie/kernel": "workspace:*",
+        "@heynixie/mail-text": "workspace:*",
+        "@heynixie/page-text": "workspace:*",
+        "@heynixie/place-form": "workspace:*",
+        "@heynixie/sandboxes": "workspace:*",
+        "@heynixie/secrets": "workspace:*",
+        "@heynixie/threads": "workspace:*",
+        "@heynixie/timers": "workspace:*",
+        "@zgeoff/std": "catalog:",
+        "kysely": "catalog:",
+        "tiny-invariant": "catalog:",
+        "ts-pattern": "catalog:",
+        "zod": "catalog:",
+      },
+      "devDependencies": {
+        "@heynixie/storage": "workspace:*",
       },
     },
     "modules/health": {
@@ -1627,6 +1684,8 @@
       "dependencies": {
         "@heynixie/coding-atc": "workspace:*",
         "@heynixie/contract": "workspace:*",
+        "@heynixie/google": "workspace:*",
+        "@heynixie/mail-text": "workspace:*",
         "@heynixie/model-provider": "workspace:*",
         "@heynixie/sandbox-docker": "workspace:*",
         "@heynixie/speech-xai": "workspace:*",
@@ -1931,6 +1990,8 @@
 
     "@heynixie/files": ["@heynixie/files@workspace:modules/files"],
 
+    "@heynixie/google": ["@heynixie/google@workspace:modules/google"],
+
     "@heynixie/health": ["@heynixie/health@workspace:modules/health"],
 
     "@heynixie/http-surface": ["@heynixie/http-surface@workspace:modules/http-surface"],
@@ -1950,6 +2011,8 @@
     "@heynixie/log-export": ["@heynixie/log-export@workspace:modules/log-export"],
 
     "@heynixie/logger": ["@heynixie/logger@workspace:libs/logger"],
+
+    "@heynixie/mail-text": ["@heynixie/mail-text@workspace:libs/mail-text"],
 
     "@heynixie/mcp": ["@heynixie/mcp@workspace:modules/mcp"],
 
@@ -2050,6 +2113,8 @@
     "@heynixie/v1-definitions": ["@heynixie/v1-definitions@workspace:migration/v1-definitions"],
 
     "@heynixie/v1-devices": ["@heynixie/v1-devices@workspace:migration/v1-devices"],
+
+    "@heynixie/v1-google": ["@heynixie/v1-google@workspace:migration/v1-google"],
 
     "@heynixie/v1-images": ["@heynixie/v1-images@workspace:migration/v1-images"],
 

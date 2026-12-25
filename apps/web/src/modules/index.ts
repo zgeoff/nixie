@@ -6,6 +6,7 @@ export { computerModule } from '../features/computer/computer-module.tsx';
 export { conversationModule } from '../features/conversation/conversation-module.ts';
 export { devicesModule } from '../features/devices/devices-module.ts';
 export { filesModule } from '../features/files/files-module.tsx';
+export { googleModule } from '../features/google/google-module.ts';
 export { healthModule } from '../features/health/health-module.ts';
 export { imagesModule } from '../features/images/images-module.tsx';
 export { instructionsModule } from '../features/instructions/instructions-module.tsx';

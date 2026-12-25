@@ -42,6 +42,10 @@ function setupTest() {
     tasks: () => note('tasks', { tasks: [] }),
     actionProposals: () => note('actionProposals', { proposals: [] }),
     devices: () => note('devices', { devices: [] }),
+    deliverGmail: () => note('deliverGmail', { account: 'fern@example.org' }),
+    gmailSent: () => note('gmailSent', { sent: [] }),
+    calendarWritten: () => note('calendarWritten', { events: [] }),
+    driveFiles: () => note('driveFiles', { files: [] }),
   };
 
   const server = serveControl(handlers, { port: 0, routes: {} });

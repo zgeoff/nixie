@@ -10,6 +10,8 @@
   "dependencies": {
     "@heynixie/coding-atc": "workspace:*",
     "@heynixie/contract": "workspace:*",
+    "@heynixie/google": "workspace:*",
+    "@heynixie/mail-text": "workspace:*",
     "@heynixie/model-provider": "workspace:*",
     "@heynixie/sandbox-docker": "workspace:*",
     "@heynixie/speech-xai": "workspace:*",

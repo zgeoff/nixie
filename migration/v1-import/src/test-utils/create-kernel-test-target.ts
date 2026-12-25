@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { openLocalKeyRing } from '@heynixie/events';
 import type { KeyRing } from '@heynixie/events';
 import { allowAll, openInstallation, startHost } from '@heynixie/kernel';
-import type { Actor, Feature, HostPlan, Policy, Service } from '@heynixie/kernel';
+import type { Actor, Feature, HostPlan, PassNetwork, Policy, Service } from '@heynixie/kernel';
 import { buildTestCapabilities, createTestIDs, manualClock } from '@heynixie/kernel/test-utils';
 import type { InstallationRefused } from '@heynixie/kernel/test-utils';
 import type { Store } from '@heynixie/storage';
@@ -17,7 +17,7 @@ type Started<Features extends readonly Feature[]> = Awaited<
 export interface KernelTestTarget<Features extends readonly Feature[]> {
   readonly target: ImportTarget;
 
-  // The clock of the import and of each host started here.
+  // The clock that the import and each started host read.
   readonly clock: ReturnType<typeof manualClock>;
 
   // Opens the imported installation over another store and starts it with fresh features, as nixie
@@ -45,6 +45,9 @@ export interface KernelTestTargetOptions<Features extends readonly Feature[]> {
     readonly services: readonly Service[];
   };
   readonly policy?: Policy;
+
+  // The way out to a stand-in for an outside system. Left out, nothing is reached.
+  readonly network?: PassNetwork;
 }
 
 // The import target on the real kernel, with a manual clock and no outside sends: the stand-in for
@@ -72,6 +75,7 @@ export function createKernelTestTarget<const Features extends readonly Feature[]
       scrubPayload: (event) => event.payload,
       outbox: () => Promise.resolve({ kind: 'delivered' }),
       log: () => {},
+      ...(options.network === undefined ? {} : { network: options.network }),
     };
   };
 

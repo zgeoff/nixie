@@ -3,7 +3,8 @@ import type { UnwrittenKinds } from './types.ts';
 const NO_SUCH_SEND =
   'the sends of the coding part go out, fail or are dropped. A push to a browser is answered at its first try. No part answers a send that asks for more, pauses one, looks one up or restores one';
 
-const NO_BROWSER_SIGN_IN = 'no feature of the standard distribution signs in through your browser';
+const ENDED_SIGN_IN =
+  'nixie drops the words of a sign-in in your browser as it ends, and the story leaves none open';
 
 // Remove a kind from here when a story part starts to write it.
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
@@ -42,10 +43,9 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
   'screens.package-added': 'the story adds no package, because its network answers no registry',
   'screens.widget-flagged': 'no operation, worker or import of screens flags a widget',
-  'secrets.sign-in-asked': NO_BROWSER_SIGN_IN,
-  'secrets.sign-in-ended': NO_BROWSER_SIGN_IN,
-  'secrets.sign-in-sent': NO_BROWSER_SIGN_IN,
-  'secrets.trouble-changed': NO_BROWSER_SIGN_IN,
+  'secrets.sign-in-asked': ENDED_SIGN_IN,
+  'secrets.sign-in-ended': ENDED_SIGN_IN,
+  'secrets.sign-in-sent': ENDED_SIGN_IN,
   'skills.skill-flagged': 'no operation, worker or import of skills flags a skill',
   'spending.rate-read': 'the settings of the story name no second currency, so nixie reads no rate',
   'tasks.model-taken':
@@ -62,8 +62,6 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
     'only a release with other triggers, capabilities or match rules marks it, because the standard distribution changes none of them while it runs, and a task ends its wait before its thread ends',
   'threads.wait-gone':
     'only a release that no longer offers the trigger of a wait marks it, and the story runs one release',
-  'threads.wait-until-set':
-    'only a feature that waits for a reply for whoever asked it to act gives such a wait its end, and the standard distribution has none. A wait that ends while its source is left out is given one too, and the story runs one release',
   'timers.deferred':
     'only a feature that asks for another try as its time comes defers it, and no feature of the standard distribution asks',
   'timers.failed':

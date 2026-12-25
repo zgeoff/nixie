@@ -73,6 +73,7 @@ export type StoredNixie =
       readonly checkToken: StoryNixie['checkToken'];
       readonly upload: StoryNixie['upload'];
       readonly devices: StoryNixie['devices'];
+      readonly finishSignIn: StoryNixie['finishSignIn'];
       readonly openLiveView: StoryNixie['openLiveView'];
       readonly followScreen: StoryNixie['followScreen'];
       readonly runWorker: StoryNixie['runWorker'];
@@ -261,6 +262,7 @@ export async function startStoredNixie(plan: StoredNixiePlan): Promise<StoredNix
       return fileID;
     },
     devices: () => nixie.built.devices,
+    finishSignIn: nixie.built.secretsService.finishSignIn,
     openLiveView: async () => {
       const watched = await runAct(you, 'computer.watch', {});
       const page = await openUserPage(nixie.built.computer.watch, liveView.parse(watched));

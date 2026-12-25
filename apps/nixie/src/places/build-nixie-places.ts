@@ -2,16 +2,17 @@ import { createPlaces } from '@heynixie/places';
 import type { PlacesOptions } from '@heynixie/places';
 import type { Actors } from '../start/types.ts';
 
-// The places you know and block. No feature of the distribution has an account or a number of yours, so
-// nothing here is yours already. The host of a coding session's repository counts as a host, so a block
-// and your yes cover it.
+// The places you know and block. own reads the addresses that are yours already, such as those of your
+// connected accounts. readIsActing says whether the assistant is using a browser now. The host of a
+// coding session's repository counts as a host, so a block and your yes cover it.
 export function buildNixiePlaces(
   actors: Pick<Actors, 'owner'>,
+  own: PlacesOptions['own'],
   readIsActing: NonNullable<PlacesOptions['readIsActing']>,
 ) {
   const places = createPlaces({
     isYou: (actor) => actor.id === actors.owner.id,
-    own: [],
+    own,
     hostKinds: ['host', 'repository-host'],
     readIsActing,
   });

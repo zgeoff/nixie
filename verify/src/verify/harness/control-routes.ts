@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { codingControlRoutes } from './coding-control-routes.ts';
+import { standInAccounts } from './constants.ts';
 
 const toolInputSchema = z.record(z.string(), z.json());
 const skillNamesSchema = z.array(z.string().min(1)).min(1);
@@ -118,6 +120,46 @@ const promptAppendSchema = z.strictObject({
   reason: z.string().min(1),
 });
 
+const createdEventSchema = z.strictObject({
+  title: z.string().min(1),
+
+  // each a time with its offset, or a date for a whole day
+  start: z.string().min(1),
+  end: z.string().min(1),
+  guests: z.array(z.string().min(1)).min(1).optional(),
+});
+
+const sentMailSchema = z.strictObject({
+  account: z.string(),
+  to: z.array(z.string()),
+  subject: z.string(),
+  text: z.string(),
+  hasHTML: z.boolean(),
+  isReply: z.boolean(),
+});
+
+const eventEmailSchema = z.strictObject({ to: z.string(), about: z.string() });
+
+const writtenEventSchema = z.strictObject({
+  account: z.string(),
+  title: z.string(),
+  start: z.string(),
+  end: z.string(),
+  status: z.string(),
+  guests: z.array(z.string()),
+
+  // the mails that Google sent about the event
+  emails: z.array(eventEmailSchema),
+});
+
+const driveFileSchema = z.strictObject({
+  account: z.string(),
+  name: z.string(),
+  mimeType: z.string(),
+  text: z.string(),
+  isInTrash: z.boolean(),
+});
+
 // what the speech service was told in one session of a call
 const speechSessionSchema = z.strictObject({
   voice: z.string(),
@@ -132,22 +174,6 @@ const reminderTimeSchema = z.strictObject({
 
   // a repeat, as the reminder tool takes it
   schedule: toolInputSchema.optional(),
-});
-
-const codingNoteSchema = z.strictObject({
-  label: z.enum(['progress', 'blocked', 'decision']),
-  text: z.string().min(1),
-});
-
-const receivedSchema = z.strictObject({ kind: z.string(), text: z.string() });
-
-// a session as the coding service has it, with each text that nixie sent it, oldest first
-const codingSessionSchema = z.strictObject({
-  name: z.string(),
-  state: z.string(),
-  machine: z.string(),
-  prompt: z.string(),
-  received: z.array(receivedSchema),
 });
 
 export const controlRoutes = {
@@ -327,6 +353,31 @@ export const controlRoutes = {
       retireNote: z.string().min(1).optional(),
       forgetNote: z.string().min(1).optional(),
 
+      // the sender that the model waits for in the connected Google account's mail, as an address or
+      // `@domain`
+      gmailWatch: z.strictObject({ from: z.string().min(1) }).optional(),
+
+      // the model searches that account's mail, and answers the newest mail it finds with this text
+      gmailReply: z
+        .strictObject({
+          query: z.string().min(1),
+          text: z.string().min(1),
+
+          // the same words as HTML
+          html: z.string().min(1).optional(),
+        })
+        .optional(),
+
+      // an event the model puts in that account's calendar, and a file it makes in its Drive
+      calendarCreate: createdEventSchema.optional(),
+      driveCreate: z
+        .strictObject({
+          name: z.string().min(1),
+          text: z.string().min(1),
+          as: z.enum(['google_doc', 'text']).default('text'),
+        })
+        .optional(),
+
       // words that the model proposes to add to the end of one part of a prompt before its reply
       promptAppend: promptAppendSchema.optional(),
 
@@ -404,48 +455,31 @@ export const controlRoutes = {
     input: z.strictObject({ state: z.enum(['approved', 'ended']) }),
     output: z.strictObject({ state: z.enum(['approved', 'ended']) }),
   },
-  updateCodingService: {
-    path: '/control/update-coding-service',
+  ...codingControlRoutes,
+  deliverGmail: {
+    path: '/control/deliver-gmail',
     input: z.strictObject({
-      // whether the service takes nixie's key from now on
-      key: z.enum(['taken', 'refused']).optional(),
-
-      // does what the next start asks, and never answers it, so the start stays out
-      holdStart: z.boolean().optional(),
+      from: z.string().min(1),
+      subject: z.string().min(1),
+      text: z.string().min(1).default('The note says no more than its subject.'),
+      account: z.string().min(1).default(standInAccounts[0].address),
     }),
-    output: z.strictObject({ url: z.string() }),
+    output: z.strictObject({ account: z.string() }),
   },
-  updateCodingSession: {
-    path: '/control/update-coding-session',
-    input: z
-      .strictObject({
-        // the newest session with this name
-        name: z.string().min(1),
-
-        // puts a session there first, which nixie didn't start
-        add: z.boolean().optional(),
-        state: z.enum(['running', 'waiting', 'idle', 'ended', 'gone']).optional(),
-
-        // what it waits for an answer to, and the last thing it said, as its state changes
-        question: z.string().min(1).optional(),
-        reply: z.string().min(1).optional(),
-        note: codingNoteSchema.optional(),
-
-        // its answer to the newest message that reached it
-        answer: z.string().min(1).optional(),
-      })
-      .refine(
-        (change) =>
-          change.state !== undefined ||
-          (change.question === undefined && change.reply === undefined),
-        'give state beside question or reply',
-      ),
-    output: z.strictObject({ sessions: z.array(codingSessionSchema) }),
-  },
-  codingSessions: {
-    path: '/control/coding-sessions',
+  gmailSent: {
+    path: '/control/gmail-sent',
     input: z.strictObject({}),
-    output: z.strictObject({ sessions: z.array(codingSessionSchema) }),
+    output: z.strictObject({ sent: z.array(sentMailSchema) }),
+  },
+  calendarWritten: {
+    path: '/control/calendar-written',
+    input: z.strictObject({}),
+    output: z.strictObject({ events: z.array(writtenEventSchema) }),
+  },
+  driveFiles: {
+    path: '/control/drive-files',
+    input: z.strictObject({}),
+    output: z.strictObject({ files: z.array(driveFileSchema) }),
   },
   speak: {
     path: '/control/speak',

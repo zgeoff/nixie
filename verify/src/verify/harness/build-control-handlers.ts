@@ -1,5 +1,6 @@
 import type { StandInGrok, StandInReply } from '@heynixie/speech-xai/test-utils';
 import type { AppClient } from './app-client.ts';
+import { buildGoogleHandlers } from './build-google-handlers.ts';
 import { buildScriptedReplies } from './build-scripted-replies.ts';
 import { collectListedTasks } from './collect-listed-tasks.ts';
 import { CODING_SERVICE_ORIGIN } from './constants.ts';
@@ -12,6 +13,7 @@ import { readLastModelInput, readLastSystemPrompt } from './read-last-model-inpu
 import { runDatabaseClient } from './run-database-client.ts';
 import type { ControlHandlers } from './serve-control.ts';
 import type { CodingAPI } from './start-coding-api.ts';
+import type { GoogleAPI } from './start-google-api.ts';
 import type { ModelAPI } from './start-model-api.ts';
 import type { SignInAPI } from './start-sign-in-api.ts';
 import type { ModelKind } from './types.ts';
@@ -32,6 +34,9 @@ export interface ControlParts {
 
   // The stand-in for the coding service that the user connects.
   readonly coding: CodingAPI;
+
+  // The stand-in for Google, or null where nixie reaches the real one.
+  readonly google: GoogleAPI | null;
 
   // The stand-in for the service that speaks on a call, or null where the real one answers.
   readonly speech: StandInGrok | null;
@@ -230,6 +235,7 @@ export function buildControlHandlers(parts: ControlParts): ControlHandlers {
 
       return { devices: names.map((name) => ({ name })) };
     },
+    ...buildGoogleHandlers(parts.google),
   };
 }
 
