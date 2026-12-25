@@ -151,9 +151,9 @@ They take the place of v1's `budgets list` and `budgets ledger`, and use the sam
 - Money is a whole number of millionths of a dollar, rounded up.
 - `charge` records the cost and refuses nothing, whatever you have spent and whether or not the
   price is known.
-- A paid feature that doesn't know its price passes `dollars: null` to `charge` and leaves `price`
-  out of the action's impact. A null `price` there makes the [rules](../core/rules.md) ask, which is
-  meant for a payment.
+- A paid feature that doesn't know its price passes null, both as `price` in the action's impact and
+  as `dollars` to `charge`. A rule that names no price decides as usual. An allow rule that names
+  one doesn't match, and an ask or a deny rule that names one does.
 - The day is the date in your zone when the charge is made. A week starts on Monday.
 - A key that was charged already charges nothing more. So a send that tries again has one charge.
 - A key belongs to its tool, so one paid feature never rides on the charge of another.

@@ -18,8 +18,9 @@ Threads wake each other at most 20 times in a row, and you change that number on
 while nixie runs.
 
 A [rule](0004-rule-engine.md) that you write can still name a price, such as "allow this when it
-costs at most $5". It decides one action by that action's own price, so a payment whose price nixie
-can't work out asks you.
+costs at most $5". It decides one action by that action's own price. When nixie doesn't know that
+price, an allow rule that names one doesn't cover the action, and an ask or a deny rule that names
+one does. A rule that names no price decides as usual.
 
 ## Why
 
