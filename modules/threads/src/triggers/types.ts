@@ -242,7 +242,7 @@ export interface OfferedTriggers<Offers extends TriggerMap> {
   readonly mayStop: (
     wired: WiredRead,
     waitID: string,
-    by: Pick<ActionOrigin, 'actor' | 'cause' | 'holds'>,
+    by: Pick<ActionOrigin, 'actor' | 'cause' | 'mayUse'>,
   ) => Promise<boolean>;
 }
 

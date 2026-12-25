@@ -2,7 +2,7 @@
 @heynixie/kernel ActionOrigin
 @heynixie/kernel ActionOrigin.actor
 @heynixie/kernel ActionOrigin.cause
-@heynixie/kernel ActionOrigin.holds
+@heynixie/kernel ActionOrigin.mayUse
 @heynixie/kernel ActionOrigin.onlyUses
 @heynixie/kernel ActionResult
 @heynixie/kernel ActionResult.actionID
