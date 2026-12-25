@@ -6,7 +6,7 @@ import { buildOperationKey } from '../act/build-operation-query.ts';
 import { PressWait } from '../act/press-wait.tsx';
 import { runForValue } from '../act/run-for-value.ts';
 import { usePress } from '../act/use-press.ts';
-import { describeCallError } from '../errors/describe-call-error.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
 import { BACKUPS_KEEP_FORGOTTEN_TEXT } from '../forget/constants.ts';
 import { useCatchingUp } from '../live/use-catching-up.ts';
 import { useWebModules } from '../modules/use-web-modules.ts';
@@ -413,7 +413,7 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
         <p role="status">{formatAnswer(answer.data, answer.variables?.choice ?? '')}</p>
       ) : null}
       {outcome === null && answer.isError ? (
-        <p role="alert">{describeCallError(answer.error)}</p>
+        <p role="alert">{describeRequestError(answer.error)}</p>
       ) : null}
       {props.outcome === null && isWhole && isRejecting ? (
         <div className={controls}>

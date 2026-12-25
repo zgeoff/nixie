@@ -101,7 +101,7 @@ export function buildCreateTask(
       ],
     }),
     expiresAtMs: (input) =>
-      input.when === undefined ? null : parts.waits.pickTooLateAtMs(input.when),
+      input.when === undefined ? null : parts.waits.pickExpiresAtMs(input.when),
     apply: async (tx, input) => {
       const plan = await readCreatePlan(tx, parts, input, tx.action.cause);
 

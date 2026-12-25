@@ -52,7 +52,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
   const ports = createKernelPorts(); // reads of the kernel, for parts made before it runs
 
   // A core service. It and the vault each take the other's calls, and neither imports the other.
-  const signedIn = createDevices({
+  const devices = createDevices({
     sessionKinds: listSessionKinds(actors),
     origin: parts.origin,
     // The vault is made below.
@@ -66,8 +66,8 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
   });
   const vault = createVault({
     clock: parts.clock,
-    isPasskeyLive: signedIn.isPasskeyLive,
-    hasPasskeyEnded: signedIn.hasPasskeyEnded,
+    isPasskeyLive: devices.isPasskeyLive,
+    hasPasskeyEnded: devices.hasPasskeyEnded,
     readAskedAction: ports.readAskedAction,
     readActionWork: ports.readActionWork,
     // opens: which secrets an operation may open, such as 'wallet.pay'. Left out, none does
@@ -76,7 +76,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     alsoKnown: parts.mountedSecrets, // the host's own, such as the root key. Nothing stores them
     keyHolder: vault.keyHolder,
     browsers: {
-      isSessionOpen: signedIn.isSessionOpen,
+      isSessionOpen: devices.isSessionOpen,
       sessionType: SESSION_SUBJECT_TYPE,
       returnURL: buildSignInReturnURL(parts.origin),
     },
@@ -98,7 +98,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
   const readZone = threading.readZone;
 
   const rules = createRules({
-    consent: { ...CONSENT, you: actors.owner.id, isPresent: signedIn.isPresent }, // holds tapLevels
+    consent: { ...CONSENT, you: actors.owner.id, isPresent: devices.isPresent }, // holds tapLevels
     readZone,
     maxMandateHours: 24,
 
@@ -124,7 +124,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
   const running = agent.create({ surfaces /* …, below */ });
 
   const services = [
-    signedIn,
+    devices,
     secretsService,
     boxes,
     timers.create({ readZone }),
@@ -149,7 +149,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
 
   const plan = {
     ports,
-    you: actors.owner.id, // whose approval counts
+    yourActorID: actors.owner.id, // whose approval counts
     features,
     services,
     capabilities,
@@ -165,7 +165,7 @@ export function buildNixie(actors: Actors, parts: NixieParts) {
     ...LIMITS,
   };
 
-  // built holds the parts that the start needs, such as signedIn, files and health
+  // built holds the parts that the start needs, such as devices, files and health
   return { plan, capabilities, imports: [starterRules(actors)], built };
 }
 ```

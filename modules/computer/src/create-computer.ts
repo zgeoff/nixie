@@ -69,7 +69,7 @@ export function createComputer(options: ComputerOptions) {
           image: options.image,
           limits: options.limits,
           network: 'public',
-          tunnels: 'browser',
+          tunnelAccount: 'browser',
           idleMs: 3 * 60_000,
           carryOver: (from, to) => copyDesktop(guest, from, to),
         });

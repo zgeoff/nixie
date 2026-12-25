@@ -12,7 +12,7 @@ type NamingOptions = Pick<
   ConsentOptions,
   | 'alwaysAsk'
   | 'neverAsk'
-  | 'neverNamed'
+  | 'leftOutOfOfferedRules'
   | 'neverStanding'
   | 'questionLimitByOperationMs'
   | 'tapLevels'
@@ -66,7 +66,7 @@ export function findNameIssue(consent: NamingOptions, installed: InstalledParts)
       names: consent.widenByRule.flatMap((entry) => entry.operations),
       known: operations,
     },
-    { list: 'neverNamed', names: consent.neverNamed, known: types },
+    { list: 'leftOutOfOfferedRules', names: consent.leftOutOfOfferedRules, known: types },
   ];
 
   const issues = lists.flatMap((list) => collectIssues(list, names));

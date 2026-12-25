@@ -5,7 +5,7 @@ import { pickActionEnding } from '../../system/act/read-done.ts';
 import { startConnection } from '../../system/connections/start-connection.ts';
 import type { Connection } from '../../system/connections/start-connection.ts';
 import type { ConnectionChange, ConnectionEnd } from '../../system/connections/types.ts';
-import { describeUnfinished } from '../../system/errors/describe-call-error.ts';
+import { describeUnfinished } from '../../system/errors/describe-request-error.ts';
 import type { NixieClient } from '../../system/types.ts';
 import type { LiveDesktop, ScreenViewer, StartViewer } from './types.ts';
 

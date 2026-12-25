@@ -36,7 +36,7 @@ function setupTest() {
         {
           alwaysAsk: [],
           neverAsk: [],
-          neverNamed: [],
+          leftOutOfOfferedRules: [],
           neverStanding: [],
           tapLevels: 'none',
           widenByRule: [],
@@ -54,11 +54,11 @@ test('it finds no issue when each list names what an installed feature has', () 
     ctx.findIssue({
       alwaysAsk: ['shed.visit', 'shed.lock'],
       neverStanding: ['shed.visit'],
-      tapLevels: { 'shed.visit': 'fresh', 'shed.open': 'none' },
+      tapLevels: { 'shed.visit': 'every-time', 'shed.open': 'none' },
       neverAsk: ['shed.open'],
       questionLimitByOperationMs: { 'shed.open': 1000 },
       widenByRule: [{ actorID: 'host', operations: ['shed.lock'] }],
-      neverNamed: ['shed.key'],
+      leftOutOfOfferedRules: ['shed.key'],
     }),
   ).toBeNull();
 });
@@ -69,8 +69,8 @@ test('it finds no issue with a name whose feature is left out', () => {
   expect(
     ctx.findIssue({
       alwaysAsk: ['wallet.pay-twice'],
-      tapLevels: { 'wallet.reveal': 'fresh' },
-      neverNamed: ['wallet.card'],
+      tapLevels: { 'wallet.reveal': 'every-time' },
+      leftOutOfOfferedRules: ['wallet.card'],
     }),
   ).toBeNull();
 });
@@ -84,7 +84,7 @@ test.each<{
   { list: 'alwaysAsk', consent: { alwaysAsk: ['shed.open'] }, name: 'shed.open' },
   { list: 'alwaysAsk', consent: { alwaysAsk: ['shed.Visit'] }, name: 'shed.Visit' },
   { list: 'neverStanding', consent: { neverStanding: ['shed.vist'] }, name: 'shed.vist' },
-  { list: 'tapLevels', consent: { tapLevels: { 'shed.opne': 'fresh' } }, name: 'shed.opne' },
+  { list: 'tapLevels', consent: { tapLevels: { 'shed.opne': 'every-time' } }, name: 'shed.opne' },
   { list: 'neverAsk', consent: { neverAsk: ['shed.visit'] }, name: 'shed.visit' },
   {
     list: 'questionLimitByOperationMs',
@@ -96,7 +96,11 @@ test.each<{
     consent: { widenByRule: [{ actorID: 'host', operations: ['shed.opne'] }] },
     name: 'shed.opne',
   },
-  { list: 'neverNamed', consent: { neverNamed: ['shed.keys'] }, name: 'shed.keys' },
+  {
+    list: 'leftOutOfOfferedRules',
+    consent: { leftOutOfOfferedRules: ['shed.keys'] },
+    name: 'shed.keys',
+  },
 ])('it names $name in $list, which its installed feature does not have', (row) => {
   const ctx = setupTest();
 
@@ -117,7 +121,9 @@ test.each(['Shed.visit', ' shed.visit', 'shed.visit '] as const)(
 test('it names every wrong name in one sentence', () => {
   const ctx = setupTest();
 
-  expect(ctx.findIssue({ alwaysAsk: ['shed.vist'], tapLevels: { 'shed.opne': 'fresh' } })).toBe(
+  expect(
+    ctx.findIssue({ alwaysAsk: ['shed.vist'], tapLevels: { 'shed.opne': 'every-time' } }),
+  ).toBe(
     "alwaysAsk names shed.vist, which shed doesn't have; tapLevels names shed.opne, which shed doesn't have",
   );
 });

@@ -29,7 +29,7 @@ export function buildNixieConsent(actors: Actors, taps: TapSource): ConsentOptio
     alwaysAsk: [],
     neverAsk: CONTEXT_OPERATIONS,
     neverStanding: ONE_PRESS_EFFECTS,
-    neverNamed: ['tasks.run'],
+    leftOutOfOfferedRules: ['tasks.run'],
     tapLevels: taps.canTap ? TAP_LEVELS : 'none',
     isPresent: taps.isPresent,
     latestWordWins: true,

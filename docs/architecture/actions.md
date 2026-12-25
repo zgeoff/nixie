@@ -79,8 +79,8 @@ ask the user, and nixie refuses to start with an operation that has both a secre
 
 ## What the caller holds
 
-An operation can ask whether its caller holds another operation, and on which things, with `holds`.
-The answer says what the caller was given and never what the rules would decide, so `holds` can
+An operation can ask whether its caller holds another operation, and on which things, with `mayUse`.
+The answer says what the caller was given and never what the rules would decide, so `mayUse` can
 narrow what an operation does and can't stand in for a ruling.
 
 The kernel keeps the caller's operations and limits with an action that waits on a card or made a

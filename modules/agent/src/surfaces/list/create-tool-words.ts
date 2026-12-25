@@ -21,7 +21,7 @@ export interface ToolWords {
 // The names and the words of the tools whose operations name no tool of their own, such as the
 // kernel's.
 export function createToolWords(
-  host: Pick<WordsHost, 'findOperation' | 'log'>,
+  host: Pick<WordsHost, 'findListing' | 'log'>,
   options: Pick<WordingOptions, 'toolWording'>,
 ): ToolWords {
   // A copy, so what is checked here is what the model reads, whatever the caller changes later.
@@ -29,7 +29,7 @@ export function createToolWords(
 
   // A distribution may leave any feature out, and keeps one set of words.
   const installed = given.flatMap(([operation, wording]) => {
-    const listing = host.findOperation(operation);
+    const listing = host.findListing(operation);
 
     return listing === null ? [] : [{ operation, wording, listing }];
   });

@@ -182,7 +182,7 @@ async function setupTest() {
   const surface = openSurfaces(
     createSurfaceHost({ host: first.host, zone: 'Australia/Sydney' }),
     {
-      threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+      readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName: 'your human',
       startsLoaded: 'all',
       triggers: (_wired, threadID) => Promise.resolve(listed.get(threadID) ?? []),
