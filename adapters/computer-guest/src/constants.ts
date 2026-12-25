@@ -1,6 +1,3 @@
-// The command that opens one connection to the guest, in a sandbox of the computer image.
-export const COMPUTER_GUEST_ARGV = ['bun', '/opt/nixie/guest.js', 'connect'] as const;
-
 // The folder of the guest's socket, which root alone opens.
 export const GUEST_FOLDER = '/run/nixie-guest';
 export const GUEST_SOCKET_PATH = `${GUEST_FOLDER}/guest.sock`;

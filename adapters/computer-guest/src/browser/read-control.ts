@@ -8,6 +8,7 @@ const factsSchema = z.object({
   role: z.string().nullable(),
   name: z.string(),
   address: z.string().nullable(),
+  isPlainLink: z.boolean(),
   text: z.string(),
   isDisabled: z.boolean(),
 
@@ -76,6 +77,7 @@ const FACTS_SCRIPT = `(el) => {
     role: control.role,
     name: control.name,
     address: control.address,
+    isPlainLink: control.isPlainLink,
     text: clean(el.innerText || '').trim().replace(/[^\\S\\n]+/g, ' ').slice(0, 1000),
     isDisabled: el.disabled === true,
     isSubmit,

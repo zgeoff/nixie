@@ -21,7 +21,14 @@ export function buildControlAsk(page: GuestPage, name: string) {
     tab: page.tab,
     page: page.page,
     control: found.control,
-    expect: { role: found.role, name: found.name, address: found.address },
+    expect: {
+      role: found.role,
+      name: found.name,
+      address: found.address,
+      isPlainLink: found.isPlainLink,
+      frame: found.frame,
+      pageAddress: page.address,
+    },
     withPicture: false,
   };
 }

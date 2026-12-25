@@ -1,7 +1,6 @@
 import { expect, onTestFinished, test } from 'bun:test';
 import { systemClock, toSettledResult } from '@zgeoff/std';
 import { createFakeClock, runClockUntil } from '@zgeoff/testing/clock';
-import { collectLeftoverPIDs } from './collect-leftover-pids.ts';
 import { removeProcesses } from './remove-processes.ts';
 
 function setupTest() {
@@ -24,7 +23,7 @@ function setupTest() {
   };
 }
 
-test('it ends an earlier guest that is stopped, and leaves the new one running', async () => {
+test('it ends a process that is stopped, and leaves the others running', async () => {
   const ctx = setupTest();
   const earlier = ctx.startGuest();
   const current = ctx.startGuest();
@@ -32,7 +31,8 @@ test('it ends an earlier guest that is stopped, and leaves the new one running',
   earlier.kill('SIGSTOP');
 
   await removeProcesses(
-    (processes) => collectLeftoverPIDs(processes, { pid: current.pid, desktopUIDs: [] }),
+    (processes) =>
+      processes.filter((process) => process.pid === earlier.pid).map((process) => process.pid),
     systemClock,
   );
 

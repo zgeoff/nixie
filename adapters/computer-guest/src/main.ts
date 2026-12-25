@@ -1,6 +1,5 @@
 import { mkdir, open } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { parseArgs } from 'node:util';
 import { ignoreRejection, systemClock } from '@zgeoff/std';
 import { makeStdoutWriter } from './bridge/make-stdout-writer.ts';
 import { runBridge } from './bridge/run-bridge.ts';
@@ -15,14 +14,7 @@ import { startGuest } from './desk/start-guest.ts';
 
 // connect carries one connection between its own streams and the guest, and starts the guest when
 // none runs. serve is the guest itself.
-const parsed = parseArgs({
-  args: Bun.argv.slice(2),
-  allowPositionals: true,
-  options: { 'idle-ms': { type: 'string' } },
-});
-
-const [command] = parsed.positionals;
-const idleMs = Number(parsed.values['idle-ms'] ?? GUEST_IDLE_MS);
+const [command] = Bun.argv.slice(2);
 
 // how long a guest gets to end, and the next one to have its desktop up
 const START_WAIT_MS = 60_000;
@@ -30,7 +22,7 @@ const START_WAIT_MS = 60_000;
 if (command === 'serve') {
   await startGuest({
     bridgeScript: join(dirname(Bun.main), 'bridge.js'),
-    idleMs,
+    idleMs: GUEST_IDLE_MS,
     clock: systemClock,
     log: (line) => {
       process.stderr.write(`${line}\n`);
@@ -66,10 +58,12 @@ async function startServing(): Promise<void> {
   const log = await open(GUEST_LOG_PATH, 'w', 0o600);
 
   try {
-    Bun.spawn(
-      ['setsid', '--fork', process.execPath, Bun.main, 'serve', `--idle-ms=${String(idleMs)}`],
-      { cwd: '/', stdin: 'ignore', stdout: log.fd, stderr: log.fd },
-    );
+    Bun.spawn(['setsid', '--fork', process.execPath, Bun.main, 'serve'], {
+      cwd: '/',
+      stdin: 'ignore',
+      stdout: log.fd,
+      stderr: log.fd,
+    });
   } finally {
     await log.close();
   }

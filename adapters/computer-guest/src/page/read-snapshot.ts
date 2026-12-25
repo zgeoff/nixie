@@ -3,6 +3,15 @@ import { z } from 'zod';
 import { FRAME_ATTRIBUTE } from '../browser/constants.ts';
 import { buildSnapshotScript } from './build-snapshot-script.ts';
 import type { FrameSnapshot } from './join-frames.ts';
+import { toFrameAddress } from './to-frame-address.ts';
+
+export interface SnapshotAsk {
+  // the number of the next new control name
+  readonly firstNew: number;
+
+  // Reads no control and none of the words that a person can edit, such as those of a rich-text box.
+  readonly isWordsOnly?: boolean;
+}
 
 export interface PageSnapshot {
   readonly frames: readonly Frame[];
@@ -19,17 +28,19 @@ const FRAME_LIMIT = 40;
 const CONTROL_LIMIT = 3000;
 
 // Reads the page and every frame in it, the page first, and names their new controls in one run.
-export async function readSnapshot(page: Page, firstNew: number): Promise<PageSnapshot> {
+export async function readSnapshot(page: Page, ask: SnapshotAsk): Promise<PageSnapshot> {
   const frames = page.frames().slice(0, FRAME_LIMIT);
 
   await Promise.all(frames.map((frame, index) => writeFrameIndex(frame, index)));
 
   const snapshots: (FrameSnapshot | null)[] = [];
   const taken: string[] = [];
-  let next = firstNew;
+  let next = ask.firstNew;
 
   for (const frame of frames) {
-    const script = buildSnapshotScript({ next, taken, limit: CONTROL_LIMIT - taken.length });
+    const isWordsOnly = ask.isWordsOnly === true;
+    const limit = isWordsOnly ? 0 : CONTROL_LIMIT - taken.length;
+    const script = buildSnapshotScript({ next, taken, limit, isWordsOnly });
 
     // a page that can't be read fails the whole read
     const snapshot =
@@ -97,7 +108,6 @@ const controlSchema = z.object({
 const frameSchema = boxSchema.extend({ index: z.number() });
 
 const snapshotSchema = z.object({
-  address: z.string(),
   title: z.string(),
   text: z.string(),
   controls: z.array(controlSchema),
@@ -107,9 +117,12 @@ const snapshotSchema = z.object({
 });
 
 async function evaluateSnapshot(frame: Frame, script: string): Promise<FrameSnapshot> {
+  // read first, so that a page which changes its address meanwhile keeps the one its words had
+  const address = toFrameAddress(frame);
+
   const json: unknown = await frame.evaluate(script);
 
-  return snapshotSchema.parse(JSON.parse(String(json)));
+  return { ...snapshotSchema.parse(JSON.parse(String(json))), address };
 }
 
 const INNER_FRAME_LIMIT_MS = 3000;

@@ -45,7 +45,7 @@ async function readDocument(tab: Tab, withPicture: boolean): Promise<GuestPage |
   const documents = tab.documents;
   const firstNew = tab.names.page === documents ? tab.names.next : 1;
 
-  const snapshot = await readSnapshot(tab.page, firstNew);
+  const snapshot = await readSnapshot(tab.page, { firstNew });
 
   // a total may take the name after the last control's
   tab.names = { page: documents, next: snapshot.nextControl + 1 };

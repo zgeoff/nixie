@@ -3,8 +3,8 @@ import {
   DISPLAY,
   DISPLAY_HEIGHT,
   DISPLAY_WIDTH,
+  NO_HOME,
   SCREEN_ACCOUNT,
-  TERMINAL_LOG_PATH,
   VNC_SOCKET_PATH,
 } from './constants.ts';
 import { toAccountArgv } from './to-account-argv.ts';
@@ -104,15 +104,31 @@ export function buildDesktopProcesses(options: DesktopProcessOptions): readonly 
       name: 'terminal',
       argv: options.terminal.wrap([
         'xterm',
-        '-l',
-        '-lf',
-        TERMINAL_LOG_PATH,
+
+        // no program may read the clipboard, move the window or print by an escape sequence
+        '-xrm',
+        'XTerm*allowWindowOps: false',
+        '-xrm',
+        'XTerm*printerCommand:',
         '-geometry',
         '100x32+24+24',
         '-e',
+        'env',
+        '--unset=XENVIRONMENT',
+        '--unset=XUSERFILESEARCHPATH',
+        `HOME=${options.terminalEnv['HOME'] ?? ''}`,
         ...options.terminalShellArgv,
       ]),
-      env: { ...options.terminalEnv, DISPLAY },
+
+      // The app stands on the display, outside the shell's own namespaces, so nothing that a command
+      // can write may set how it works.
+      env: {
+        ...options.terminalEnv,
+        HOME: NO_HOME,
+        XENVIRONMENT: '/dev/null',
+        XUSERFILESEARCHPATH: '/dev/null',
+        DISPLAY,
+      },
       cwd: options.filesFolder,
       isSupervised: true,
       stderr: 'ignore',

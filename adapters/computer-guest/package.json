@@ -5,8 +5,7 @@
   "description": "the program that runs the assistant's desktop in its sandbox: the browser, the screen, the terminal and the files",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./write-guest": "./src/build/write-computer-guest.ts"
+    ".": "./src/index.ts"
   },
   "dependencies": {
     "@heynixie/computer-wire": "workspace:*",

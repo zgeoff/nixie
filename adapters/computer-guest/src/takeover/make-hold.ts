@@ -1,9 +1,10 @@
-import { CONTROL_CLOSE, CONTROL_OPEN } from '@heynixie/computer-wire';
 import { adoptOpenPages } from '../browser/adopt-open-pages.ts';
 import type { TabReply } from '../browser/build-stop.ts';
 import type { BrowserKeeper } from '../browser/make-browser-keeper.ts';
 import type { BrowserState } from '../browser/types.ts';
-import { readPage } from '../page/read-page.ts';
+import { buildPageText } from '../page/build-page-text.ts';
+import { joinFrames } from '../page/join-frames.ts';
+import { readSnapshot } from '../page/read-snapshot.ts';
 import type { Screen } from '../screen/read-front.ts';
 import { readFront } from '../screen/read-front.ts';
 import type { OriginLog } from './make-origin-log.ts';
@@ -13,7 +14,6 @@ export interface HoldOptions {
   readonly keeper: BrowserKeeper;
   readonly screen: Screen;
   readonly originLog: OriginLog;
-  readonly readTerminalText: () => Promise<string>;
 }
 
 export interface Hold {
@@ -64,21 +64,21 @@ export function makeHold(options: HoldOptions): Hold {
 
 const TEXT_LIMIT = 4000;
 
-const CONTROL_MARK = new RegExp(`${CONTROL_OPEN}[^${CONTROL_CLOSE}]*${CONTROL_CLOSE}`, 'gu');
-
-// The words of the page in front, or the terminal's lines. Another window has none.
+// The words of the page in front, without those that a person can edit, because the assistant never
+// hears what the person typed. Another window has none, and the terminal's hold what was typed.
 async function readFrontText(options: HoldOptions, browser: BrowserState): Promise<string> {
   try {
     const front = await readFront(options.screen);
 
-    if (front.kind === 'terminal') {
-      return await options.readTerminalText();
+    const tab = front.kind === 'browser' ? browser.tabs.get(front.tab) : undefined;
+
+    if (tab === undefined) {
+      return '';
     }
 
-    const tab = front.kind === 'browser' ? browser.tabs.get(front.tab) : undefined;
-    const page = tab === undefined ? null : await readPage(tab, false);
+    const read = await readSnapshot(tab.page, { firstNew: 1, isWordsOnly: true });
 
-    return (page?.text ?? '').replaceAll(CONTROL_MARK, '').slice(0, TEXT_LIMIT);
+    return buildPageText(joinFrames(read.snapshots).text, TEXT_LIMIT);
   } catch {
     return '';
   }

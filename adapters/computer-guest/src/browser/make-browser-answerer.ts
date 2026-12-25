@@ -9,6 +9,7 @@ import { ACTION_LIMIT_MS } from './constants.ts';
 import type { WriteDownload } from './download-from-control.ts';
 import { downloadFromControl } from './download-from-control.ts';
 import { fillControl } from './fill-control.ts';
+import { followLink } from './follow-link.ts';
 import { goTab, readTabReply } from './go-tab.ts';
 import { injectSolutionToken } from './inject-solution-token.ts';
 import { openTab } from './open-tab.ts';
@@ -105,6 +106,9 @@ function answerTab(
 
       return { kind: 'done' } as const;
     })
+    .with({ kind: 'click', expect: { isPlainLink: true } }, (click) =>
+      followLink(tab, click, context.signal),
+    )
     .with({ kind: 'click' }, (click) =>
       actOnControl(tab, click, {
         signal: context.signal,
@@ -119,9 +123,7 @@ function answerTab(
         run: (element) => fillControl(element, fill),
       }),
     )
-    .with({ kind: 'download' }, (download) =>
-      downloadFromControl(tab, download, context.writeDownload),
-    )
+    .with({ kind: 'download' }, (download) => downloadFromControl(tab, download, context))
     .with({ kind: 'solve' }, (solve) => answerSolve(tab, solve))
     .exhaustive();
 }

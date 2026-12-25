@@ -40,7 +40,7 @@ function isBrowserWithoutTab(target: ScreenTarget): boolean {
   return target.binding.kind === 'browser' && target.binding.tab === undefined;
 }
 
-// chords that move focus to the address bar or open a new window or tab
+// chords that move focus to the address bar or the toolbar, or open a new window or tab
 const BROWSER_CHORDS: ReadonlySet<string> = new Set([
   'ctrl+l',
   'alt+d',
@@ -50,6 +50,7 @@ const BROWSER_CHORDS: ReadonlySet<string> = new Set([
   'ctrl+t',
   'ctrl+n',
   'ctrl+shift+n',
+  'alt+shift+t',
 ]);
 
 function isBrowserControl(target: ScreenTarget, check: ScreenCheck): boolean {

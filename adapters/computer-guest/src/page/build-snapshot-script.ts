@@ -11,6 +11,9 @@ export interface ControlNames {
 
   // how many more controls the page may have
   readonly limit: number;
+
+  // leaves out the words that a person can edit
+  readonly isWordsOnly: boolean;
 }
 
 // The script that runs inside a frame and reads it. A control keeps its name while its page lasts, so
@@ -46,6 +49,7 @@ export function buildSnapshotScript(names: ControlNames): string {
   };
   const walk = (node) => {
     if (node.nodeType === 3) {
+      if (${String(names.isWordsOnly)} && node.parentElement && node.parentElement.isContentEditable) return;
       const words = clean(node.textContent);
       const isKept = node.parentElement && getComputedStyle(node.parentElement).whiteSpace.startsWith('pre');
       out.push(isKept ? words : words.replace(/\\s+/g, ' '));
@@ -76,7 +80,6 @@ export function buildSnapshotScript(names: ControlNames): string {
   };
   if (document.body) walk(document.body);
   return JSON.stringify({
-    address: location.href,
     title: clean(document.title),
     text: out.join(''),
     controls,

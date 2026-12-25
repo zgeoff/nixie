@@ -25,6 +25,11 @@ export function buildNamespacedArgv(
   return account.wrap(buildUnshareArgv(bridge, argv, 'closed'));
 }
 
+// Brings the loopback up while it may, then puts the command in a second user and mount namespace,
+// where the kernel locks each mount of the first. So a command, which is root there, can't take its
+// own /proc away and see the sandbox's under it. No process stays behind in the first one.
+const LOCK_SCRIPT = 'ip link set lo up && exec unshare --user --map-root-user --mount "$@"';
+
 // The same command for a process that already runs as the terminal's user, such as the shell that
 // the terminal app starts. The command gets a /proc of its own, because the guest's lists the
 // display and the browser. unshare ends the namespace when it is killed.
@@ -43,6 +48,10 @@ export function buildUnshareArgv(
     '--mount-proc',
     '--fork',
     '--kill-child',
+    'sh',
+    '-c',
+    LOCK_SCRIPT,
+    'sh',
     process.execPath,
     bridge.script,
     bridge.socketPath,

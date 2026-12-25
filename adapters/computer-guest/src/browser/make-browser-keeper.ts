@@ -1,5 +1,6 @@
 import { toSettledResult } from '@zgeoff/std';
 import type { OriginLog } from '../takeover/make-origin-log.ts';
+import { hasTypedValue } from './has-typed-value.ts';
 import type { LaunchedBrowser } from './launch-browser.ts';
 import { trackHoldPages } from './track-hold-pages.ts';
 import type { BrowserState } from './types.ts';
@@ -32,14 +33,15 @@ export function makeBrowserKeeper(options: BrowserKeeperOptions): BrowserKeeper 
   const progress = { lastTab: options.firstTab - 1, isStopped: false };
 
   const launch = async (): Promise<BrowserState> => {
-    const launched = await options.launch(() =>
-      [...(kept.current?.tabs.values() ?? [])].some((tab) => tab.typedOn !== null),
+    const launched = await options.launch(
+      () => kept.current !== null && hasTypedValue(kept.current),
     );
 
     const state: BrowserState = {
       ...launched,
       tabs: new Map(),
       lastTab: progress.lastTab,
+      leavingPages: 0,
       isOpening: false,
     };
 

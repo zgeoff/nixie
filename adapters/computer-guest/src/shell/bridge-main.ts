@@ -5,12 +5,6 @@ import { connect, createServer } from 'node:net';
 // `inherit` or `closed` for the command's standard input, then the command and its arguments.
 const [socketPath = '', portText = '', stdinMode = 'closed', ...argv] = Bun.argv.slice(2);
 const [command = 'true', ...args] = argv;
-const lift = Bun.spawnSync(['ip', 'link', 'set', 'lo', 'up']);
-
-if (lift.exitCode !== 0) {
-  process.stderr.write(`could not bring the loopback up: ${lift.stderr.toString()}`);
-  process.exit(126);
-}
 
 const bridge = createServer((client) => {
   const upstream = connect({ path: socketPath });

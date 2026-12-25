@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { GuestPage } from '@heynixie/computer-wire';
 import type { TabReply } from '../browser/build-stop.ts';
+import { hasTypedValue } from '../browser/has-typed-value.ts';
 import { launchBrowser } from '../browser/launch-browser.ts';
 import type { BrowserAsk } from '../browser/make-browser-answerer.ts';
 import { makeBrowserAnswerer } from '../browser/make-browser-answerer.ts';
@@ -49,7 +50,7 @@ export async function startTestBrowser(options: TestBrowserOptions): Promise<Tes
   const site = await startTestSite(options.pages);
   const proxy = await startTestProxy(options.readRule);
 
-  const tabs: BrowserState['tabs'] = new Map();
+  const running: { state: BrowserState | null } = { state: null };
 
   const launched = await launchBrowser({
     profile,
@@ -59,7 +60,7 @@ export async function startTestBrowser(options: TestBrowserOptions): Promise<Tes
     locale: 'en-NZ',
     display: null,
     scan: makeLeavingScan(proxy.port),
-    hasTypedValue: () => [...tabs.values()].some((tab) => tab.typedOn !== null),
+    hasTypedValue: () => running.state !== null && hasTypedValue(running.state),
     checkRequest: options.checkRequest ?? (() => Promise.resolve(null)),
     log: () => {},
     extraArgs: ['--ignore-certificate-errors'],
@@ -67,7 +68,16 @@ export async function startTestBrowser(options: TestBrowserOptions): Promise<Tes
 
   onTestFinished(() => launched.context.close());
 
-  const state: BrowserState = { ...launched, tabs, lastTab: 0, isOpening: false };
+  const state: BrowserState = {
+    ...launched,
+    tabs: new Map(),
+    lastTab: 0,
+    leavingPages: 0,
+    isOpening: false,
+  };
+
+  running.state = state;
+
   const saved: { name: string; bytes: Uint8Array }[] = [];
 
   const answerAsk = makeBrowserAnswerer({

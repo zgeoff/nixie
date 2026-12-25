@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { OWN_ACCOUNT } from '../shell/terminal-account.ts';
 import { buildDesktopProcesses } from './build-desktop-processes.ts';
-import { TERMINAL_LOG_PATH, VNC_SOCKET_PATH } from './constants.ts';
+import { VNC_SOCKET_PATH } from './constants.ts';
 
 function setupTest() {
   const processes = buildDesktopProcesses({
@@ -73,12 +73,17 @@ test('it runs the terminal as its own account, with the namespaced shell, in the
   expect(ctx.readArgv('terminal')).toStrictEqual([
     'as-terminal',
     'xterm',
-    '-l',
-    '-lf',
-    TERMINAL_LOG_PATH,
+    '-xrm',
+    'XTerm*allowWindowOps: false',
+    '-xrm',
+    'XTerm*printerCommand:',
     '-geometry',
     '100x32+24+24',
     '-e',
+    'env',
+    '--unset=XENVIRONMENT',
+    '--unset=XUSERFILESEARCHPATH',
+    'HOME=/home/computer',
     'unshare',
     '--net',
     'bash',
@@ -86,7 +91,13 @@ test('it runs the terminal as its own account, with the namespaced shell, in the
 
   expect(ctx.processes.find((process) => process.name === 'terminal')).toMatchObject({
     cwd: '/home/computer/files',
-    env: { DISPLAY: ':99', HTTP_PROXY: 'http://127.0.0.1:3128' },
+    env: {
+      DISPLAY: ':99',
+      HTTP_PROXY: 'http://127.0.0.1:3128',
+      HOME: '/nonexistent',
+      XENVIRONMENT: '/dev/null',
+      XUSERFILESEARCHPATH: '/dev/null',
+    },
   });
 });
 
@@ -107,16 +118,7 @@ test('it leaves a terminal of the test build as the guest’s own user', () => {
     filesFolder: '/files',
   });
 
-  expect(processes.find((process) => process.name === 'terminal')?.argv).toStrictEqual([
-    'xterm',
-    '-l',
-    '-lf',
-    TERMINAL_LOG_PATH,
-    '-geometry',
-    '100x32+24+24',
-    '-e',
-    'bash',
-  ]);
+  expect(processes.find((process) => process.name === 'terminal')?.argv[0]).toBe('xterm');
 });
 
 test('it lets the desktop send its clipboard text to a viewer', () => {
