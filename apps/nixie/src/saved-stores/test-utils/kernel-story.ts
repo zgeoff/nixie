@@ -20,17 +20,17 @@ export const KERNEL_STORY: StoryPart = {
     { operation: 'kernel.activity', input: { limit: 200 } },
     { operation: 'kernel.activity', input: { query: 'compost' } },
     { operation: 'kernel.actors', input: {} },
-    { operation: 'reminders.list', input: { include: 'all' } },
+    { operation: 'reminders.list', input: {} },
   ],
 };
 
 const REMINDERS = [
-  { text: 'Turn the compost', hours: 30 },
-  { text: 'Prune the roses', hours: 60 },
-  { text: 'Shut the greenhouse', hours: 2 },
-  { text: 'Order more twine', hours: 70 },
-  { text: 'Stake the beans', hours: 80 },
-  { text: 'Hide the birthday trowel', hours: 90 },
+  { note: 'Turn the compost', hours: 30 },
+  { note: 'Prune the roses', hours: 60 },
+  { note: 'Shut the greenhouse', hours: 2 },
+  { note: 'Order more twine', hours: 70 },
+  { note: 'Stake the beans', hours: 80 },
+  { note: 'Hide the birthday trowel', hours: 90 },
 ];
 
 // What the conversation asks to remember sets no deadline of its own, so its question expires when the
@@ -53,7 +53,7 @@ async function writeEdited(nixie: StoryNixie): Promise<void> {
 
   await writeStoryAnswer(nixie, question, {
     choice: 'approve',
-    edits: [{ path: ['text'], value: 'Turn the compost and water it' }],
+    edits: [{ path: ['note'], value: 'Turn the compost and water it' }],
   });
 
   nixie.addRead({ operation: 'kernel.result', input: { actionID: question.actionID } });

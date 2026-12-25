@@ -12,6 +12,9 @@ export type ActionScope = 'task' | 'any' | 'conversation';
 // How to read one rule's or except block's match fields.
 export interface FieldsReading {
   readonly role: FieldsRole;
+
+  // the match of a whole allow, and not of an except block
+  readonly isAllow: boolean;
   readonly scope: ActionScope;
   readonly context: ConversionContext;
 

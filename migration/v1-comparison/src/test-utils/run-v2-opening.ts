@@ -94,7 +94,11 @@ async function runSteps(
       toolUses: [
         {
           name: 'reminders_set',
-          input: { text: 'Water the broad beans.', dueAt: '2027-05-08T08:00:00Z' },
+          input: {
+            name: 'Broad beans',
+            note: 'Water the broad beans.',
+            when: { at: '2027-05-08T08:00:00Z' },
+          },
         },
       ],
     },

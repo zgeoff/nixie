@@ -193,5 +193,8 @@ function pickRepeat(
     };
   }
 
-  return { kind: 'repeat', repeat: { frequency: 'minutely', interval: minutes } };
+  return {
+    kind: 'repeat',
+    repeat: { frequency: 'minutely', interval: minutes, starts: '1970-01-01' },
+  };
 }

@@ -24,7 +24,8 @@ function setupTest() {
       ask: { kind: 'ask', reason, expiresAtMs: Date.UTC(2031, 2, 4) },
       deny: { kind: 'deny', reason },
     } as const,
-    setReminder: "return nixie.reminders.set({ text: 'Ferns', dueAtMs: '2031-03-03T09:30:00' })",
+    setReminder:
+      "return nixie.reminders.set({ name: 'Ferns', note: 'Water them', when: { at: '2031-03-03T09:30:00' } })",
 
     // The small distribution, whose assistant sends this script and then says a word.
     runScript: async (code: string, rule: (input: PolicyInput) => Ruling | null = () => null) => {
@@ -135,8 +136,8 @@ test('it starts a script with no card, and asks once for the one change it makes
 
   expect({ cards, before, after }).toMatchObject({
     cards: ['Set a reminder'],
-    before: [],
-    after: [{ text: 'Ferns' }],
+    before: { reminders: [], next: null },
+    after: { reminders: [{ name: 'Ferns', note: 'Water them' }], next: null },
   });
 });
 
@@ -157,7 +158,7 @@ test.each([
 
   expect({ cards, reminders, result }).toStrictEqual({
     cards: [...row.cards],
-    reminders: [],
+    reminders: { reminders: [], next: null },
     result: expect.stringMatching(row.result),
   });
 });
@@ -174,7 +175,7 @@ test('it refuses a change in a script that you deny, with no card', async () => 
 
   expect({ cards, reminders, result: small.readResults() }).toStrictEqual({
     cards: [],
-    reminders: [],
+    reminders: { reminders: [], next: null },
     result: [expect.stringContaining('"operation":"reminders.set","became":"denied"')],
   });
 });

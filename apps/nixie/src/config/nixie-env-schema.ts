@@ -41,6 +41,10 @@ const contextWindow = buildSetting(
   (value) => parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
 );
 
+const minutes = buildSetting('must be a whole number of minutes, 1 or more', (value) =>
+  parseWholeNumber(value, 1, Number.MAX_SAFE_INTEGER),
+);
+
 const yesOrNo = buildSetting('must be yes or no', (value) =>
   value === 'yes' || value === 'no' ? value : null,
 );
@@ -225,6 +229,7 @@ export const nixieEnvSchema = z.object({
   NIXIE_SEARCH_API_URL: searchURL,
   NIXIE_DISPLAY_CURRENCY: displayCurrency,
   NIXIE_RATES_URL: ratesURL,
+  NIXIE_REMINDERS_MIN_GAP_MINUTES: minutes,
 });
 
 // A setting that parse turns into its value, or into null when it can't. The message follows the

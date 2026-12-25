@@ -1,21 +1,18 @@
-import type { WiredTx, WriteTx } from '@heynixie/kernel';
+import type { WriteTx } from '@heynixie/kernel';
 import type { Threads } from '@heynixie/threads';
 import type { DueTime } from '@heynixie/timers';
 import invariant from 'tiny-invariant';
 import { REMINDER_SUBJECT_TYPE } from '../constants.ts';
-import { readSetText } from '../state/read-set-text.ts';
-import type { RemindersScope } from '../types.ts';
-import { formatLateLine } from './format-late-line.ts';
-import { parseDuePayload } from './parse-due-payload.ts';
-import { pickDueStep } from './pick-due-step.ts';
+import { pickReminderZone } from '../state/pick-reminder-zone.ts';
+import { readReminderContent } from '../state/read-reminder-content.ts';
+import { readReminderRow } from '../state/read-reminder-row.ts';
+import type { ReminderOptions, RemindersScope } from '../types.ts';
+import { formatDueTime } from './format-due-time.ts';
+import { formatLateness } from './format-lateness.ts';
 import type { reminderDue } from './reminder-due.ts';
 
-export interface DueReminderPorts {
+export interface DueReminderPorts extends Pick<ReminderOptions, 'threadID' | 'readZone'> {
   readonly deliver: Threads<{ readonly due: typeof reminderDue }>['deliver'];
-
-  // The thread that hears it.
-  readonly threadID: string;
-  readonly readZone: (wired: WiredTx) => Promise<string>;
 }
 
 // Runs in the timer's own transaction, so the message and the record of it commit together. A
@@ -25,42 +22,28 @@ export async function writeDueReminder(
   due: DueTime,
   ports: DueReminderPorts,
 ): Promise<void> {
-  const payload = parseDuePayload(due.payload);
+  const row = await readReminderRow(tx, due.key);
 
-  const row = await tx.db
-    .selectFrom('reminders_items')
-    .selectAll()
-    .where('reminder_id', '=', payload.reminderID)
-    .executeTakeFirst();
-
-  const step = pickDueStep(row, payload);
-
-  if (step.kind === 'skip') {
+  if (row?.state !== 'scheduled') {
     return;
   }
 
-  const source = { type: REMINDER_SUBJECT_TYPE, id: step.row.reminder_id } as const;
+  const reminder = { type: REMINDER_SUBJECT_TYPE, id: row.reminder_id } as const;
 
-  const text = await readSetText(tx, step.row.set_event_id);
+  const content = await readReminderContent(tx, row);
+  const userZone = await ports.readZone(tx.wired);
 
-  if (text.kind === 'erased') {
-    return;
-  }
-
-  if (text.kind === 'damaged') {
-    throw new Error(`the reminder text could not be read: ${text.detail}`);
-  }
-
-  const late = formatLateLine({
-    dueAtMs: due.dueAtMs,
-    arrivedAtMs: tx.nowMs,
-    zone: await ports.readZone(tx.wired),
-  });
+  const zone = content === null ? userZone : pickReminderZone(content.when, userZone);
 
   const delivered = await ports.deliver(tx.wired, ports.threadID, 'due', {
-    key: due.key,
-    value: { text: text.text, late },
-    copies: [source],
+    key: `${due.key}/${String(due.dueAtMs)}`,
+    value: {
+      name: content?.name ?? null,
+      note: content?.note ?? null,
+      setFor: formatDueTime(due.dueAtMs, zone, tx.nowMs),
+      late: formatLateness(due.dueAtMs, tx.nowMs),
+    },
+    copies: [reminder],
     wake: true,
     dueAtMs: due.dueAtMs,
   });
@@ -70,12 +53,9 @@ export async function writeDueReminder(
     () => `the thread ${ports.threadID} took no reminder: ${delivered.kind}`,
   );
 
-  await tx.append({
-    kind: 'reminders.delivered',
-    subject: source,
-    copies: [],
-    payload: { occurrenceID: step.row.occurrence_id, receipt: delivered.messageID },
-  });
+  await tx.append({ kind: 'reminders.delivered', subject: reminder });
 
-  await tx.withdrawQuestions(source);
+  if (row.repeats === 0) {
+    await tx.withdrawQuestions(reminder);
+  }
 }
