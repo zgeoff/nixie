@@ -158,22 +158,37 @@ test('it says that a check with no widget is unsupported, also with no solver', 
   });
 });
 
-test('it has no known price for an act on a page while a solver is set, and none to pay without', async () => {
+test('it knows no price for an act on a page while a solver is set', async () => {
   const prices = new Set<unknown>();
 
-  const policy: ComputerHostOptions['policy'] = (_wired, input) => {
-    prices.add(input.impact.price);
+  const ctx = await setupTest({
+    policy: (_wired, input) => {
+      prices.add(input.impact.price);
 
-    return Promise.resolve({ kind: 'allow', reason: { text: 'allowed', credits: [] } });
-  };
+      return Promise.resolve({ kind: 'allow', reason: { text: 'allowed', credits: [] } });
+    },
+  });
 
-  const paid = await setupTest({ policy });
-  const free = await setupTest({ policy, computer: { solver: null } });
+  await ctx.open();
 
-  await paid.open();
-  await free.open();
+  expect([...prices]).toStrictEqual([null]);
+});
 
-  expect([...prices]).toStrictEqual([null, 0]);
+test('it charges nothing for an act on a page with no solver', async () => {
+  const prices = new Set<unknown>();
+
+  const ctx = await setupTest({
+    computer: { solver: null },
+    policy: (_wired, input) => {
+      prices.add(input.impact.price);
+
+      return Promise.resolve({ kind: 'allow', reason: { text: 'allowed', credits: [] } });
+    },
+  });
+
+  await ctx.open();
+
+  expect([...prices]).toStrictEqual([0]);
 });
 
 test('it sends nothing to a solver that a rule denies', async () => {

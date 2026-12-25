@@ -122,6 +122,7 @@ test('it sends the keys and a click at its place on the desktop once input is on
   const ctx = await setupTest();
 
   await ctx.open();
+  await ctx.view.evaluate(`document.querySelector('#target').focus()`);
   await ctx.view.evaluate('viewer.setInput(true)');
   await ctx.view.press('a');
   await ctx.click(205, 155);
@@ -165,12 +166,43 @@ test('it sends a tap of a finger as a click', async () => {
   });
 });
 
-test('it passes the keyboard on to the desktop when you come back to it', async () => {
+test('it sends no more keys or clicks once input is off, and leaves the keyboard its place', async () => {
   const ctx = await setupTest();
 
   await ctx.open();
   await ctx.view.evaluate('viewer.setInput(true)');
+  await ctx.view.evaluate(`document.querySelector('#target').focus()`);
+  await ctx.view.evaluate('viewer.setInput(false)');
+  await ctx.view.press('a');
+  await ctx.click(205, 155);
+
+  const keys = await ctx.readKeys();
+  const pointer = await ctx.readPointer();
+  const focused = await ctx.view.evaluate('document.activeElement.id');
+
+  expect({ keys, pointer, focused }).toStrictEqual({ keys: [], pointer: [], focused: 'target' });
+});
+
+test('it takes its picture away when it is stopped, and calls no stream broken', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open();
+  await ctx.view.evaluate('viewer.stop()');
+  await ctx.receive(ctx.screen.green);
+
+  const after = await ctx.view.evaluate(
+    `({ broken: heard.broken, left: document.querySelector('#target').children.length })`,
+  );
+
+  expect(after).toStrictEqual({ broken: 0, left: 0 });
+});
+
+test('it passes the keyboard on to the desktop only when you go to it', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open();
   await ctx.view.evaluate(`document.querySelector('#before').focus()`);
+  await ctx.view.evaluate('viewer.setInput(true)');
   await ctx.view.press('b');
   await ctx.view.evaluate(`document.querySelector('#target').focus()`);
   await ctx.view.press('c');
@@ -190,6 +222,7 @@ test('it types a paste with Control up, and lifts Control once you let go of it'
 
   await ctx.open();
   await ctx.view.evaluate('viewer.setInput(true)');
+  await ctx.view.evaluate(`document.querySelector('#target').focus()`);
   await ctx.view.cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', modifiers: 2, ...control });
   await ctx.view.evaluate(`viewer.paste('é5')`);
   await ctx.view.cdp('Input.dispatchKeyEvent', { type: 'keyUp', ...control });

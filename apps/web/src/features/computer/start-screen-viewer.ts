@@ -50,6 +50,8 @@ export function startScreenViewer(target: HTMLElement, events: ViewerEvents): Sc
     viewer.removeEventListener('disconnect', hearDisconnect);
     viewer.removeEventListener('clipboard', hearClipboard);
 
+    takeFocusBack(target);
+
     // A viewer that ended by itself has closed the channel.
     if (channel.readyState === 'open') {
       viewer.disconnect();
@@ -81,10 +83,10 @@ export function startScreenViewer(target: HTMLElement, events: ViewerEvents): Sc
       viewer.viewOnly = !isOn;
       viewer.focusOnClick = isOn;
 
-      if (isOn) {
-        viewer.focus({ preventScroll: true });
-      } else {
-        viewer.blur();
+      if (!isOn) {
+        takeFocusBack(target);
+      } else if (document.activeElement === target) {
+        passFocus();
       }
     },
     paste: (text) => {
@@ -125,4 +127,11 @@ function buildChannel(send: ViewerEvents['send']): RawChannel {
   };
 
   return channel;
+}
+
+// The viewer's canvas goes with the viewer, and a keyboard would lose its place on the page with it.
+function takeFocusBack(target: HTMLElement): void {
+  if (document.activeElement !== target && target.contains(document.activeElement)) {
+    target.focus({ preventScroll: true });
+  }
 }

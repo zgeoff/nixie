@@ -582,8 +582,7 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
   moving, ended, failed, or that nixie has no computer.
 - **Take over**, **Hand back** and **Watch again** are the buttons. A link or a refresh only
   watches.
-- Once you hold the computer, your keys go to the desktop without a click on it first. On a phone, a
-  tap is a click, a long press is a right click, and two fingers scroll.
+- On a phone, a tap is a click, a long press is a right click, and two fingers scroll.
 - While you hold the computer you can paste up to 2,000 characters. When the browser refuses the
   clipboard, a button copies what you copied on the desktop.
 - While the computer moves, the page tries again every 2 seconds. It stops when the desktop shows,

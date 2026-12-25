@@ -36,6 +36,13 @@ const screen = css({
   borderWidth: '1px',
   overflow: 'hidden',
   width: '100%',
+
+  // The viewer's canvas shows no ring of its own.
+  '&:has(:focus-visible)': {
+    outline: '2px solid',
+    outlineColor: 'link',
+    outlineOffset: '2px',
+  },
 });
 
 // A paste is typed key by key, so a long one would flood the connection to the desktop.
