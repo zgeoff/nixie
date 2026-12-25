@@ -23,7 +23,9 @@ await runControlProgram({
   env: process.env,
   nixiePort: Number(process.env['NIXIE_PORT']),
   controlPort: 8083,
-  toolServerPort: 8084,
+
+  // the model gateway shares this container's network, and its control listener has 8084
+  toolServerPort: 8085,
   realModelURL: process.env['NIXIE_MODEL_BASE_URL'] ?? null,
   commit: commit === undefined || commit === '' ? null : commit,
   resetRefusal: null,
