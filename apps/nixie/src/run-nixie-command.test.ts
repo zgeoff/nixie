@@ -2681,7 +2681,25 @@ test.each([
       expect(held).toStrictEqual([...row.held]);
     });
 
-    const env = { ...ctx.modelEnv, ...row.env };
+    // a nixie with a computer reads the exchange rates as it starts
+    const rates = Bun.serve({
+      hostname: '127.0.0.1',
+      port: 0,
+      fetch: () => Response.json({ date: '2026-12-04', rates: { EUR: 0.8 } }),
+    });
+
+    onTestFinished(async () => {
+      await rates.stop(true);
+    });
+
+    const ratesOrigin = `http://localhost:${String(rates.port)}`;
+
+    const env = {
+      ...ctx.modelEnv,
+      ...row.env,
+      NIXIE_RATES_URL: ratesOrigin,
+      NIXIE_LOCAL_ORIGINS: ratesOrigin,
+    };
 
     const code = await ctx.run(['start'], env, { ...model.ports, stopRequested });
 
