@@ -31,9 +31,9 @@ export function useImagesChange<
     press,
     run: change.mutate,
 
-    // The page can show an old setting after a read that failed or still tries again, and a save
-    // would bring it back.
-    isPending: changing > 0 || read.isError || read.isPaused || read.failureCount > 0,
+    // Until a read that is under way, tries again or waits has worked, the page can show an old
+    // setting, and a save would bring it back.
+    isPending: changing > 0 || read.isError || read.fetchStatus !== 'idle',
     isDone: change.isSuccess,
     error: change.isError ? change.error : null,
   };

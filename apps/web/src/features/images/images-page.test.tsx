@@ -1,5 +1,6 @@
-import { expect, mock, test } from 'bun:test';
+import { expect, mock, onTestFinished, test } from 'bun:test';
 import type { InputOf, OperationName } from '@heynixie/contract';
+import { onlineManager } from '@tanstack/react-query';
 import {
   RouterProvider,
   createMemoryHistory,
@@ -706,4 +707,49 @@ test('it holds every Save while one change of the settings is under way', async 
   await waitFor(() => {
     expect(first.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
+});
+
+test('it saves no setting while the read after a change waits or is under way', async () => {
+  const user = userEvent.setup();
+  const ctx = setupTest();
+  const rendered = ctx.show('/images');
+
+  const summary = await rendered.findByText('Drawing settings');
+
+  await user.click(summary);
+
+  const first = within(rendered.getByRole('form', { name: 'Profile first' }));
+  const second = within(rendered.getByRole('form', { name: 'Profile second' }));
+
+  onTestFinished(() => {
+    onlineManager.setOnline(true);
+  });
+
+  // The change reaches nixie, and the browser then holds the read back.
+  onlineManager.setOnline(false);
+
+  await user.click(second.getByRole('button', { name: 'Make it the default' }));
+
+  await waitFor(() => {
+    expect(ctx.readInputs('images.change-settings')).toHaveLength(1);
+  });
+
+  const whileOffline = first.getByRole('button', { name: 'Save' }).matches(':disabled');
+  const reading = ctx.hold('images.read-settings');
+
+  onlineManager.setOnline(true);
+
+  await waitFor(() => {
+    expect(ctx.readInputs('images.read-settings')).toHaveLength(2);
+  });
+
+  const whileReading = first.getByRole('button', { name: 'Save' }).matches(':disabled');
+
+  reading.resolve();
+
+  await waitFor(() => {
+    expect(first.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  expect({ whileOffline, whileReading }).toStrictEqual({ whileOffline: true, whileReading: true });
 });
