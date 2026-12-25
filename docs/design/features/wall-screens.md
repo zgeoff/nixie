@@ -150,15 +150,16 @@ The app wires it:
 ```ts
 const screens = createScreens({
   threadID: CONVERSATION_THREAD_ID, // hears each tap
-  image: settings.NIXIE_RENDER_IMAGE ?? null, // NEW, a deployment setting. null: no previews and no packages
-  previewPage, // NEW, the bundle that the web build makes of the live screen's own components
+  // NEW. null: no previews and no packages. The image comes from NIXIE_RENDER_IMAGE, a deployment
+  // setting, and readPage reads the bundle that the web build makes of the live screen's components
+  drawing: { image, clock, readPage },
   pickSessionID, // the session in an action's cause
   screenActorID: actors.screen.id, // tells a wall screen from your own browser
   isSessionOpen: signedIn.isSessionOpen, // asked for each request of a page
   isSessionLive: signedIn.isSessionLive, // for screens.remove alone
   readDeviceName: signedIn.readDeviceName,
-  readLastWriter, // NEW port over the conversation: the browser that sent your last message
-  library: images.library, // NEW, from images. Left out, a preview can't be saved
+  readLastWriter, // over the thread's record and the work of an action: the browser that sent your last message
+  library: images.library, // NEW, from images. null until images lands, and then a preview can't be saved
   limits: { projectBytes: 256 * MIB, totalBytes: 4 * GIB }, // for the files of widgets
   readCallSession, // NEW, from calls. Left out until calls lands
   scanText: secretsService.scanText, // with { shapes: true, isAddress: true }, refuses a secret
@@ -173,7 +174,7 @@ createDevices({
   // …
 });
 
-const { view, page } = screens.serve({ read: host.readPorts, write: host.writePorts });
+const { view, page } = screens.serve({ read: host.readPorts, clock });
 
 createHTTPTransport({ connections: [view], framePages: [page], origin /* null today */ });
 skills({ included: [screens.widgetSkill] }); // NEW option, from the skills design
@@ -196,9 +197,11 @@ Who may call what:
 // The starter rules. SCREEN_CHANGES is show, set-idle, set-layout, place, save-layout,
 // restore-layout, preview, preview-widget, write-widget, edit-widget, publish-widget, add-instance,
 // set-inputs, send-to-page, retire and restore. remove-layout is left out, so it asks.
+// A fresh install and an imported v1 both start with allow-wall-screens. The other two are left out of
+// an import, where your v1 rules decide.
 { name: 'allow-screens', ruling: 'allow', effects: [...SCREEN_CHANGES],
   impact: { destinations: 'none' }, note: 'Changing what your screens show never asks.' },
-{ name: 'allow-screen-taps', ruling: 'allow', actors: [actors.screen.id],
+{ name: 'allow-wall-screens', ruling: 'allow', actors: [actors.screen.id],
   effects: ['screens.view', 'screens.tap', 'screens.switch', 'devices.sign-out'],
   note: 'A wall screen never waits for a question that nobody is there to answer.' },
 { name: 'allow-package-installs', ruling: 'allow', effects: ['screens.add-package'],
@@ -500,7 +503,7 @@ kit.worker({
   every screen.
 - **The renderer is missing or fails.** The preview answers with no picture, the reason and the
   errors.
-- **You forget a widget while a preview draws it.** The preview refuses as `missing` when it saves.
+- **You forget a widget while a preview draws it.** The preview ends as `failed` and keeps nothing.
 - **A package's file doesn't match the hash that the registry lists.** `add-package` answers
   `bad-package` and keeps nothing.
 - **The same tap arrives twice.** It is one action, under the key that the page made for it.
@@ -520,7 +523,8 @@ steps are left:
 3. Add the `page-data` worker.
 4. Add the render image, the preview bundle in the web build, both previews and packages. A
    preview's `save` needs the images feature, so it waits when images isn't built yet. Unpack a
-   package in a `draw` sandbox.
+   package in a `draw` sandbox. The program in the image is a package of its own,
+   `adapters/draw-chromium`.
 5. Add the Screens page and the included skill, which brings step 4 of [skills](skills.md).
 
 Port what these v1 tests prove:
