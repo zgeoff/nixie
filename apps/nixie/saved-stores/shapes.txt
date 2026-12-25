@@ -573,7 +573,7 @@ spending.charged clear{date:string,key:string,micros:number,tool:string} payload
 spending.credited clear{key:string,tool:string} payload{} references[] attachments[]
 spending.requested clear{date:string,micros:null,model:string,provider:string} payload{} references[] attachments[]
 spending.requested clear{date:string,micros:number,model:string,provider:string} payload{} references[] attachments[]
-spending.settings-changed clear{settings:{keys:[string],version:number}} payload{values:{allowances:{*:{day:number,month:null}|{day:number}}}} references[] attachments[]
+spending.settings-changed clear{settings:{keys:[string],version:number}} payload{values:{allowances:{*:{day:number,month:number}|{day:number}}}} references[] attachments[]
 spending.settings-changed clear{settings:{keys:[string],version:number}} payload{values:{allowances:{*:{day:number}}}} references[] attachments[]
 tasks.created clear{actions:[],context:{memory:boolean,persona:boolean},isOngoing:boolean,limits:{dollars:null,turns:null}} payload{brief:string,name:string} references[] attachments[]
 tasks.created clear{actions:[{name:string,source:string}],context:{memory:boolean,persona:boolean},isOngoing:boolean,limits:{dollars:null,turns:null}} payload{brief:string,name:string} references[] attachments[]

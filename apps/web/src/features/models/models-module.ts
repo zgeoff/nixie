@@ -16,9 +16,4 @@ export const modelsModule: WebModule<'models'> = {
     // a plan's sign-in ends in the vault
     { eventKindPrefix: 'secrets.', operations: ['models.read'] },
   ],
-  readProviderNames: async (read) => {
-    const models = await read('models.read', {});
-
-    return models.providers.map((provider) => ({ id: provider.id, name: provider.name }));
-  },
 };

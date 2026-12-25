@@ -153,11 +153,6 @@ export interface WebModule<Feature extends string> {
     read: ReadAct,
   ) => Promise<readonly string[]>;
 
-  // The name of each provider of models. One module at most. With none, a page shows a provider's ID.
-  readonly readProviderNames?: (
-    read: ReadAct,
-  ) => Promise<readonly { readonly id: string; readonly name: string }[]>;
-
   // The zone nixie is set to. One module at most. With none, a page uses the browser's.
   readonly readZone?: (read: ReadAct) => Promise<string>;
 

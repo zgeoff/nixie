@@ -7,6 +7,7 @@ export const SPENDING_MIGRATIONS: readonly Migration[] = [
   ...spendingSettings.migrations,
   { name: 'create-charges', up: createChargesTable },
   { name: 'create-requests', up: createRequestsTable },
+  { name: 'create-rates', up: createRatesTable },
 ];
 
 // One row for each key that a paid tool charged, on the date of its last charge.
@@ -45,6 +46,18 @@ async function createRequestsTable(db: Kysely<unknown>): Promise<void> {
     .addColumn('micros', 'integer', (column) => column.notNull().check(sql`micros >= 0`))
     .addColumn('unpriced', 'integer', (column) => column.notNull().check(sql`unpriced >= 0`))
     .addPrimaryKeyConstraint('spending_requests_key', ['date', 'provider', 'model'])
+    .modifyEnd(sql`strict`)
+    .execute();
+}
+
+// The last rate of each currency that figures were shown in.
+async function createRatesTable(db: Kysely<unknown>): Promise<void> {
+  await db.schema
+    .createTable('spending_rates')
+    .addColumn('currency', 'text', (column) => column.primaryKey().notNull())
+    .addColumn('subject_id', 'text', (column) => column.notNull())
+    .addColumn('dollars', 'text', (column) => column.notNull())
+    .addColumn('date', 'text', (column) => column.notNull())
     .modifyEnd(sql`strict`)
     .execute();
 }
