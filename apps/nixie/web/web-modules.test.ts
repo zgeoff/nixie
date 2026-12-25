@@ -33,6 +33,12 @@ test.each(['time.', 'conversation.quiet-'])(
   },
 );
 
+test('it reads the zone nixie is set to from one module', () => {
+  const readers = webModules.filter((module) => module.readZone !== undefined);
+
+  expect(readers.map((module) => module.name)).toStrictEqual(['time']);
+});
+
 test('it gives each type of subject one owner, whose forget the page runs', () => {
   const types = webModules.flatMap((module) => module.subjects?.types ?? []);
   const shared = types.filter((type, index) => types.indexOf(type) !== index);

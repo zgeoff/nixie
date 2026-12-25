@@ -97,8 +97,11 @@ function readRouteOwners(root) {
 }
 
 // The folder of the package that owns a name, or null for text that is no name. The start of a name,
-// such as tasks. or kernel.question-, names each event kind that it starts.
-function findOwner(owners, text) {
+// such as tasks. or kernel.question-, names each event kind that it starts, and tasks.* each
+// operation.
+function findOwner(owners, written) {
+  const text = written.replace(/\.\*$/u, '.');
+
   if (!/^[a-z][a-z-]*\.[a-z-]*$/u.test(text)) {
     return null;
   }

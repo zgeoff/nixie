@@ -31,8 +31,10 @@ test.each([
   const names = readDeclaredNames(ctx.root);
 
   expect(
-    ['beds.dug', 'beds.', 'beds.d', 'beds.raked', 'beds'].map((name) => names.findOwner(name)),
-  ).toStrictEqual(['garden', 'garden', null, null, null]);
+    ['beds.dug', 'beds.', 'beds.*', 'beds.d', 'beds.raked', 'beds'].map((name) =>
+      names.findOwner(name),
+    ),
+  ).toStrictEqual(['garden', 'garden', 'garden', null, null, null]);
 });
 
 test("it takes no name from a test, or from a package's use of another's", async () => {
