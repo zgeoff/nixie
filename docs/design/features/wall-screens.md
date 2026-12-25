@@ -332,8 +332,8 @@ interface Manifest {
   `libs/text-edit`, which the notebook shares. `find` has to be in the file exactly once.
 - A manifest without `events` allows any event. One with `events` allows those it declares, when
   their data fits.
-- The assistant reads the included skill `screens:widgets` before its first `write-widget` or
-  `edit-widget`. It shows the page's API, which is v1's:
+- Once you switch on the included skill `screens:widgets`, the assistant reads it before its first
+  `write-widget` or `edit-widget`. It shows the page's API, which is v1's:
 
 ```js
 draw(nixie.inputs);

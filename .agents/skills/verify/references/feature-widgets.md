@@ -31,7 +31,7 @@ name the user's own browser in the calls, because it is a screen too. Write a wi
 place it:
 
 ```wringer
-bun verify action script-reply --text 'The tides are up.' --tool-calls '{"calls":[{"name":"skills_read","input":{"name":"screens:widgets"}},{"name":"screens_list","input":{}},{"name":"screens_write_widget","input":{"name":"Tides","manifest":{},"put":[{"path":"index.html","text":"<h1 id=port></h1><button id=go>Refresh</button><script>const draw = () => { port.textContent = nixie.inputs.port }; draw(); nixie.onInputsChanged(draw); go.onclick = () => nixie.send(`refresh`, {}, { wake: true })</script>"}]}},{"name":"screens_publish_widget","input":{"widgetID":{"from":"screens_write_widget","field":"widgetID"},"revision":1}},{"name":"screens_add_instance","input":{"widgetID":{"from":"screens_write_widget","field":"widgetID"},"name":"Harbour","inputs":{"port":"North"}}},{"name":"screens_set_layout","input":{"screenID":{"from":"screens_list","where":{"name":"hallway tablet"},"field":"screenID"},"columns":["1fr"],"rows":["1fr"],"regions":[{"region":"main","column":1,"row":1}]}},{"name":"screens_place","input":{"screenID":{"from":"screens_list","where":{"name":"hallway tablet"},"field":"screenID"},"region":"main","instanceID":{"from":"screens_add_instance","field":"instanceID"}}}]}'
+bun verify action script-reply --text 'The tides are up.' --tool-calls '{"calls":[{"name":"screens_list","input":{}},{"name":"screens_write_widget","input":{"name":"Tides","manifest":{},"put":[{"path":"index.html","text":"<h1 id=port></h1><button id=go>Refresh</button><script>const draw = () => { port.textContent = nixie.inputs.port }; draw(); nixie.onInputsChanged(draw); go.onclick = () => nixie.send(`refresh`, {}, { wake: true })</script>"}]}},{"name":"screens_publish_widget","input":{"widgetID":{"from":"screens_write_widget","field":"widgetID"},"revision":1}},{"name":"screens_add_instance","input":{"widgetID":{"from":"screens_write_widget","field":"widgetID"},"name":"Harbour","inputs":{"port":"North"}}},{"name":"screens_set_layout","input":{"screenID":{"from":"screens_list","where":{"name":"hallway tablet"},"field":"screenID"},"columns":["1fr"],"rows":["1fr"],"regions":[{"region":"main","column":1,"row":1}]}},{"name":"screens_place","input":{"screenID":{"from":"screens_list","where":{"name":"hallway tablet"},"field":"screenID"},"region":"main","instanceID":{"from":"screens_add_instance","field":"instanceID"}}}]}'
 bun verify action post-message --text 'Put the tides on my screen.'
 bun verify browser goto /my-screen
 bun verify browser snapshot --until-text 'North'
@@ -54,8 +54,9 @@ press the widget's name, "Forget", then "Forget it for good".
 
 ## Gotchas
 
-- nixie holds back a widget's first write until the assistant has read the skill `screens:widgets`
-  in the same conversation.
+- The skill `screens:widgets` starts switched off. Once the user switches it on at `/skills`, nixie
+  holds back a widget's first write until the assistant has read the skill in the same conversation.
+  Queue a `skills_read` call with that name first.
 - An approval starts a turn of its own. Queue a reply for it, and wait for that turn before you send
   the next message, or one turn takes both.
 - nixie retires a widget only when no screen and no saved layout holds it.
