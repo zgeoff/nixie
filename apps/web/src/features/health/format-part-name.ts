@@ -7,6 +7,7 @@ const partNames = new Map([
   ['backups', 'Backups'],
   ['turns', 'The assistant’s turns'],
   ['models', 'Model keys'],
+  ['prompts', 'Instructions'],
   ['work', 'Background work'],
 ]);
 
