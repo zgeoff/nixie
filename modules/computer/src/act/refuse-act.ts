@@ -9,7 +9,7 @@ export function refuseAct(
   return refuse({ kind, message });
 }
 
-// The same from an attempt, which has no page to show.
+// The same from an attempt.
 export function buildRefused(reason: ActRefused['reason'], message: string): ActRefused {
-  return { kind: 'refused', reason, message, page: null };
+  return { kind: 'refused', reason, message };
 }

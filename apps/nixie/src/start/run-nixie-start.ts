@@ -265,6 +265,8 @@ async function openHost(
     computerSettings: {
       locale: settings.computerLocale ?? null,
       solver: buildSolver(settings.solverKeyPath, mounted, deps.log),
+      handBackAfterMs: settings.handBackAfterMs ?? null,
+      handOverLapsesAfterMs: settings.handOverLapsesAfterMs ?? null,
     },
     ...(settings.backup === null
       ? {}

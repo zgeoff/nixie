@@ -2,7 +2,7 @@ import { done, field, refuse } from '@heynixie/kernel';
 import type { Operation, ReadTx } from '@heynixie/kernel';
 import { THREAD_SUBJECT_TYPE, findAskingThread } from '@heynixie/threads';
 import { z } from 'zod';
-import { COMPUTER_KINDS, HAND_OVER_LAPSES_AFTER_MS } from '../constants.ts';
+import { COMPUTER_KINDS } from '../constants.ts';
 import { readAsk } from '../state/read-ask.ts';
 import { readControl } from '../state/read-control.ts';
 import type { ComputerScope } from '../types.ts';
@@ -12,7 +12,7 @@ import type { ControlRefusal } from './control-refusal.ts';
 import { requireDesktop } from './require-desktop.ts';
 
 export interface HandOverPlan extends Pick<ControlPlan, 'threadID'> {
-  readonly lapsesAfterMs: number | undefined;
+  readonly lapsesAfterMs: number;
 }
 
 const MAX_REASON_CHARACTERS = 500;
@@ -34,7 +34,7 @@ export function buildHandOver(
 ): Operation<ComputerScope, z.infer<typeof input>, z.infer<typeof output>, ControlRefusal> {
   return {
     description:
-      'Asks {{ owner.name }} to take over your computer, and shows your reason on every page of nixie. Use it for what only a person can do, such as a puzzle that proves a person, a check by their bank, or a sign-up that sends a code to their phone. The computer stays yours until they take over. A message tells you when they hand it back, or when the ask lapses after an hour. One ask stands at a time.',
+      'Asks {{ owner.name }} to take over your computer, and shows your reason on every page of nixie. Use it for what only a person can do, such as a puzzle that proves a person, a check by their bank, or a sign-up that sends a code to their phone. The computer stays yours until they take over. A message tells you when they hand it back, or when the ask lapses because nobody came. One ask stands at a time.',
     input,
     output,
     refusal: controlRefusal,
@@ -65,7 +65,7 @@ export function buildHandOver(
       }
 
       const threadID = findAskingThread(tx.action.cause) ?? plan.threadID;
-      const lapsesAtMs = tx.nowMs + (plan.lapsesAfterMs ?? HAND_OVER_LAPSES_AFTER_MS);
+      const lapsesAtMs = tx.nowMs + plan.lapsesAfterMs;
 
       await tx.append({
         kind: COMPUTER_KINDS.asked,

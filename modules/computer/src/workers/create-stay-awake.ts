@@ -1,13 +1,8 @@
 import type { NextWake, ReadTx, Worker } from '@heynixie/kernel';
-import {
-  AWAKE_AFTER_USE_MS,
-  COMPUTER_KINDS,
-  DESKTOP_SUBJECT_TYPE,
-  HAND_BACK_AFTER_MS,
-} from '../constants.ts';
+import { AWAKE_AFTER_USE_MS, COMPUTER_KINDS, DESKTOP_SUBJECT_TYPE } from '../constants.ts';
 import { askHandBack } from '../control/ask-hand-back.ts';
 import type { ControlPlan } from '../control/build-take-over.ts';
-import { tellThread, toSentenceStart } from '../control/tell-thread.ts';
+import { tellThread } from '../control/tell-thread.ts';
 import type { LiveHolder } from '../control/types.ts';
 import { writeHandBack } from '../control/write-hand-back.ts';
 import type { HandBackRead } from '../control/write-hand-back.ts';
@@ -22,25 +17,30 @@ import type { ComputerScope, ControlRow } from '../types.ts';
 
 export interface StayAwakePlan extends ControlPlan {
   readonly desktop: DesktopPlan;
-  readonly handBackAfterMs: number | undefined;
+  readonly handBackAfterMs: number;
 }
 
 interface Kept {
   desktop: Desktop | null;
 
-  // Where the last use stood when the guest ended, so nixie starts no new one for nobody.
+  // Where the last use stood when the guest ended or its opening was forgotten. No use up to there
+  // keeps the desktop awake.
   endedSeq: number;
+
+  // Of the newest opening, as a round last read it, or 0.
+  openingSeq: number;
 
   // When a round last found somebody holding the desktop, which counts as use of it.
   heldAtMs: number;
 }
 
+const NEVER = -Infinity;
 const ROUND_MS = 60_000;
 
 // Keeps the desktop awake while somebody uses it, and ends its guest in order once nobody does. The
 // host puts a sandbox to sleep a minute after the last connection, whatever runs in it.
 export function createStayAwake(plan: StayAwakePlan): Worker<ComputerScope> {
-  const kept: Kept = { desktop: null, endedSeq: 0, heldAtMs: 0 };
+  const kept: Kept = { desktop: null, endedSeq: 0, openingSeq: 0, heldAtMs: NEVER };
 
   return {
     name: 'stay-awake',
@@ -53,13 +53,15 @@ export function createStayAwake(plan: StayAwakePlan): Worker<ComputerScope> {
         COMPUTER_KINDS.takenOver,
         COMPUTER_KINDS.asked,
       ],
+      forgets: true,
     },
     work: async (context): Promise<NextWake> => {
       await endTakeOver(plan, kept, context);
       await endLapsedAsk(plan, context);
-      await tellClosed(plan, context);
 
       const facts = await context.read(readFacts);
+
+      noteOpening(kept, facts);
 
       const untilMs = findAwakeUntilMs(plan, kept, facts, context.atMs);
 
@@ -106,7 +108,7 @@ async function endTakeOver(plan: StayAwakePlan, kept: Kept, context: WorkerConte
   await watch?.releaseInput();
 
   const guest = watch?.guest ?? kept.desktop?.guest ?? null;
-  const read = guest === null ? null : await readIdle(plan, guest);
+  const read = guest === null ? null : await readLeft(plan, guest);
 
   await context.write((tx) => writeHandBack(tx, plan, { how, read, heldBy }));
 }
@@ -116,30 +118,20 @@ const CLOSED_FOR_MS = 60_000;
 
 function getEndsAtMs(plan: StayAwakePlan, holder: LiveHolder): number {
   return holder.closedAtMs === null
-    ? holder.lastInputAtMs + (plan.handBackAfterMs ?? HAND_BACK_AFTER_MS)
+    ? holder.lastInputAtMs + plan.handBackAfterMs
     : holder.closedAtMs + CLOSED_FOR_MS;
 }
 
 const GUEST_LIMIT_MS = 10_000;
 
-// Leaves the words of the window out, because no rule judged its site here. The assistant reads the
-// page for them.
-async function readIdle(
+async function readLeft(
   plan: StayAwakePlan,
   guest: Desktop['guest'],
 ): Promise<HandBackRead | null> {
   using limit = startTimeLimit(plan.desktop.sleep, GUEST_LIMIT_MS);
 
   try {
-    const read = await askHandBack(guest, limit.signal);
-
-    const front = read.front;
-
-    return {
-      ...read,
-      front: front.kind === 'terminal' ? front : { ...front, title: '' },
-      text: '',
-    };
+    return await askHandBack(guest, limit.signal);
   } catch {
     // The computer comes back whatever its guest says.
     return null;
@@ -182,39 +174,12 @@ async function endLapsedAsk(plan: StayAwakePlan, context: WorkerContext): Promis
   });
 }
 
-// How long a page has to open its connection once its operation ran.
-const EXPECTED_FOR_MS = 60_000;
-
-// Tells the assistant that nobody watches any more. A page that loads again closes its view for a
-// moment only, so this waits for the next round.
-async function tellClosed(plan: StayAwakePlan, context: WorkerContext): Promise<void> {
-  const live = plan.live;
-
-  const isExpected = [...live.expected.values()].some(
-    (expected) => expected.atMs + EXPECTED_FOR_MS > context.atMs,
-  );
-
-  if (!live.isToldWatched || live.watches.size > 0 || isExpected) {
-    return;
-  }
-
-  await context.write((tx) =>
-    tellThread(plan, null, (threadID) =>
-      plan.deliver(tx.wired, threadID, 'watched', {
-        key: `unwatched/${tx.newID()}`,
-        value: { ownerName: toSentenceStart(plan.ownerName), isWatched: false },
-        copies: [],
-        wake: false,
-      }),
-    ),
-  );
-
-  live.isToldWatched = false;
-}
-
 interface Facts {
   readonly control: ControlRow | null;
   readonly lastUse: LastUse | null;
+
+  // of the newest opening, or 0
+  readonly openingSeq: number;
 
   // whether a card waits for the user with an act on what the desktop shows
   readonly hasCard: boolean;
@@ -230,7 +195,30 @@ async function readFacts(tx: ReadTx<ComputerScope>): Promise<Facts> {
           uses: { type: DESKTOP_SUBJECT_TYPE, id: control.desktop_id },
         });
 
-  return { control, lastUse: await readLastUse(tx), hasCard: cards.length > 0 };
+  const opening = await tx.db
+    .selectFrom('computer_openings')
+    .select('seq')
+    .orderBy('seq', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+
+  return {
+    control,
+    lastUse: await readLastUse(tx),
+    openingSeq: opening?.seq ?? 0,
+    hasCard: cards.length > 0,
+  };
+}
+
+// Forgetting the conversation behind the newest opening lets the desktop go, so that conversation's
+// pages don't stay open.
+function noteOpening(kept: Kept, facts: Facts): void {
+  if (facts.openingSeq < kept.openingSeq) {
+    kept.endedSeq = facts.lastUse?.seq ?? 0;
+    kept.heldAtMs = NEVER;
+  }
+
+  kept.openingSeq = facts.openingSeq;
 }
 
 // How long the desktop has to stay awake, Infinity while something open needs it, or null when
@@ -251,7 +239,9 @@ function findAwakeUntilMs(
     return Infinity;
   }
 
-  const untilMs = Math.max(facts.lastUse?.atMs ?? 0, kept.heldAtMs) + AWAKE_AFTER_USE_MS;
+  const lastUse = facts.lastUse;
+  const usedAtMs = lastUse !== null && lastUse.seq > kept.endedSeq ? lastUse.atMs : NEVER;
+  const untilMs = Math.max(usedAtMs, kept.heldAtMs) + AWAKE_AFTER_USE_MS;
 
   return untilMs > nowMs ? untilMs : null;
 }

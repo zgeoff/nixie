@@ -9,7 +9,7 @@ const DESCRIPTION =
   'Closes a tab of your browser. Use it when you are done with a page, because 5 tabs can be open. The sign-ins of its site stay.';
 
 export function buildBrowserClose(plan: ActPlan) {
-  return buildActOperation(plan.files, {
+  return buildActOperation({
     description: DESCRIPTION,
     input: z.strictObject({ tabID: browserInput.tabID }),
     output: z.object({ tabID: z.string() }),

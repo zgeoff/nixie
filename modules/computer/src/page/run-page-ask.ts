@@ -1,6 +1,7 @@
 import type { GuestAsk, GuestPage, GuestReply } from '@heynixie/computer-wire';
 import type { Files } from '@heynixie/files';
 import type { AttemptContext } from '@heynixie/kernel';
+import { buildRefused } from '../act/refuse-act.ts';
 import { toActRefused } from '../act/to-act-refused.ts';
 import type { ActRefused } from '../act/types.ts';
 import { solveChallenge } from '../challenge/solve-challenge.ts';
@@ -61,17 +62,7 @@ export async function runPageAsk(
     throw new Error(`the desktop answered ${request.ask.kind} with ${reply.kind}`);
   }
 
-  if (reply.page === null || reply.front === null) {
-    return toActRefused(reply);
-  }
-
-  const now = await finishPage(plan, context, {
-    ...request,
-    opened,
-    reply: { kind: 'page', page: reply.page, front: reply.front, isAtEnd: null },
-  });
-
-  return now.kind === 'refused' ? now : toActRefused(reply, now);
+  return toActRefused(reply);
 }
 
 type PageReply = Extract<GuestReply, { kind: 'downloaded' | 'page' }>;
@@ -134,12 +125,10 @@ async function readDenied(
 }
 
 export function toSiteDenied(reason: string): ActRefused {
-  return {
-    kind: 'refused',
-    reason: 'site-denied',
-    message: `The page is on a site that a rule denies, so nothing of it was returned: ${reason}`,
-    page: null,
-  };
+  return buildRefused(
+    'site-denied',
+    `The page is on a site that a rule denies, so nothing of it was returned: ${reason}`,
+  );
 }
 
 async function withControlPicture(

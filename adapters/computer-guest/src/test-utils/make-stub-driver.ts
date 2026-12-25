@@ -37,9 +37,14 @@ export function makeStubDriver(listPages: () => readonly Page[]): DesktopDriver 
         activeID: STUB_WINDOW_ID,
       }),
     readTitle: async () => {
-      const title = await readPage().title();
+      const page = readPage();
 
-      return `${title} - Chromium`;
+      const title = await page.title();
+
+      // Chromium titles a page that has no title with its address, without the scheme
+      const shown = title === '' ? page.url().replace(/^https?:\/\//u, '') : title;
+
+      return `${shown} - Chromium`;
     },
     capture: () => readPage().screenshot({ type: 'jpeg', quality: PICTURE_QUALITY }),
     click: (x, y, button) => readPage().mouse.click(x, y, { button }),

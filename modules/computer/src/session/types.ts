@@ -46,15 +46,16 @@ export interface DesktopFacts {
   // Names this start of nixie to the guest.
   readonly nixie: string;
 
-  // the number of the next tab, past every one that nixie knew
-  readonly firstTab: number;
-
   // the sites whose sign-ins are to go before anything else happens
   readonly origins: readonly string[];
   readonly clearingIDs: readonly string[];
 }
 
-// Names this start of nixie to the guest. The first act that needs it sets it.
+// What one start of nixie keeps of its guests.
 export interface DesktopRun {
+  // Names the start to the guest. The first act that needs it sets it.
   id: string | null;
+
+  // the highest number of a tab that this start heard of, or 0
+  lastTab: number;
 }

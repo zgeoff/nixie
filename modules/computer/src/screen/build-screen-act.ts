@@ -31,7 +31,7 @@ export function buildScreenAct<Input extends { readonly viewID: string }>(
   plan: ScreenPlan,
   act: ScreenAct<Input>,
 ) {
-  return buildActOperation(plan.files, {
+  return buildActOperation({
     description: act.description,
     input: act.input,
     output: screenView,

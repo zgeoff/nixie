@@ -131,26 +131,10 @@ export function toExpected(view: SavedPage, control: SavedControl): OnControl['e
   };
 }
 
-// The control on the card, marked on the picture when the page showed it.
+// The control and its tab, as a card names them.
 export function describeTarget(target: PageTarget) {
-  const control = target.control;
-  const view = target.view;
-
-  return [
-    { label: 'Page', value: view.address },
-    ...(findSiteHost(control.frame) === findSiteHost(view.address)
-      ? []
-      : [{ label: 'In a frame of', value: control.frame }]),
-    { label: 'Control', value: `${control.role} ${JSON.stringify(control.name)}` },
-    ...(control.address === null ? [] : [{ label: 'Leads to', value: control.address }]),
-    ...(view.pictureID === null
-      ? []
-      : [
-          {
-            label: 'Screen',
-            file: { type: 'files.file', id: view.pictureID },
-            ...(control.point === null ? {} : { point: control.point }),
-          },
-        ]),
-  ];
+  return {
+    label: 'Target',
+    value: `Control ${target.control.control} in tab ${target.view.tab}`,
+  };
 }

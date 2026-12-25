@@ -215,7 +215,7 @@ test('it fails an open whose URL the scan refuses', async () => {
   });
 
   expect({ reply, arrived: ctx.site.readLines(), tabs: ctx.state.tabs.size }).toStrictEqual({
-    reply: { kind: 'stopped', reason: 'scan', mayHaveActed: false, page: null },
+    reply: { kind: 'stopped', reason: 'scan', mayHaveActed: false },
     arrived: [],
     tabs: 0,
   });
@@ -244,7 +244,7 @@ test.each([
   const reply = await ctx.answer({ kind: 'open', url, withPicture: false });
 
   expect({ reply, tabs: ctx.state.tabs.size }).toStrictEqual({
-    reply: { kind: 'stopped', reason: 'failed', mayHaveActed: false, page: null },
+    reply: { kind: 'stopped', reason: 'failed', mayHaveActed: false },
     tabs: 0,
   });
 });
@@ -291,7 +291,6 @@ test('it reports the refusal when a page sends a tab to a refused address', asyn
     kind: 'stopped',
     reason: 'scan',
     mayHaveActed: true,
-    page: null,
   });
 });
 
@@ -402,7 +401,6 @@ test('it refuses a click once a script has changed the address of the page', asy
       kind: 'stopped',
       reason: 'changed',
       mayHaveActed: false,
-      page: { address: `${ctx.shop}/items/b` },
     },
     lines: ['GET shop.example/items/a'],
   });
@@ -479,7 +477,6 @@ test('it refuses an act when the tab has left the page of the ask', async () => 
       kind: 'stopped',
       reason: 'changed',
       mayHaveActed: false,
-      page: { page: 2, title: 'Sign up' },
     },
     posts: [],
   });
@@ -529,7 +526,6 @@ test('it refuses a submit whose form posts to another origin', async () => {
     kind: 'stopped',
     reason: 'posts-elsewhere',
     mayHaveActed: false,
-    page: null,
   });
 });
 
@@ -883,7 +879,40 @@ test('it names the blocked reason when an open lands on a challenge page', async
 
   const page = await ctx.open('/challenge');
 
-  expect(page.blocked).toBe("blocked by the site's bot protection (Cloudflare challenge)");
+  expect(page).toMatchObject({
+    status: 403,
+    blocked: "blocked by the site's bot protection (Cloudflare challenge)",
+  });
+});
+
+test('it gives the status that a page came with, also once the page rewrote its address', async () => {
+  const ctx = await setupTest({
+    '/lost': () =>
+      new Response('<title>Lost</title><script>history.replaceState(null, "", "/found")</script>', {
+        status: 404,
+        headers: { 'Content-Type': 'text/html' },
+      }),
+  });
+
+  const page = await ctx.open('/lost');
+
+  expect(page).toMatchObject({ address: `${ctx.shop}/found`, status: 404, blocked: null });
+});
+
+test('it gives the status of the page that a click brought', async () => {
+  const ctx = await setupTest({
+    '/away': '<button onclick="location.href = \'/missing\'">Go</button>',
+    '/missing': () =>
+      new Response('<title>Missing</title>none', {
+        status: 410,
+        headers: { 'Content-Type': 'text/html' },
+      }),
+  });
+
+  const page = await ctx.open('/away');
+  const reply = await ctx.answer({ kind: 'click', ...buildControlAsk(page, 'Go') });
+
+  expect([page.status, readShownPage(reply).status]).toStrictEqual([200, 410]);
 });
 
 test('it finds a challenge in the body of a refusal', async () => {
@@ -911,7 +940,7 @@ test('it names no blocked reason once a challenge has sent the tab on', async ()
 
   const page = await ctx.open('/moves-on');
 
-  expect(page).toMatchObject({ title: 'Terms', blocked: null });
+  expect(page).toMatchObject({ title: 'Terms', status: 200, blocked: null });
 });
 
 test('it reads what a page fetches right after it loads', async () => {

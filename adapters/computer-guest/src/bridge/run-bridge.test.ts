@@ -32,6 +32,7 @@ async function setupTest() {
       clock: systemClock,
       log: () => {},
       takeIsNewDisk: () => Promise.resolve(false),
+      readMemoryKills: () => Promise.resolve(0),
       openDesk: () => createStubDesk(),
       stopDesktop: () => Promise.resolve(),
       onEnded: () => {},

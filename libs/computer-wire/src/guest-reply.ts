@@ -72,6 +72,10 @@ const pageSchema = z.strictObject({
   // how many documents the tab has shown, this one included
   page: z.number().int(),
   address: z.string(),
+
+  // The HTTP status that the page came with. Null when the guest saw no answer for it, as for a tab
+  // that a person opened.
+  status: z.number().int().nullable(),
   title: z.string(),
 
   // The page's words, with each control's place marked by CONTROL_OPEN, its name and CONTROL_CLOSE.
@@ -126,6 +130,9 @@ const STOP_REASONS = [
   'too-many-tabs',
   'unknown-keys',
   'no-download',
+
+  // the kernel stopped a process of the desktop for memory meanwhile
+  'out-of-memory',
   'failed',
 ] as const;
 
@@ -223,9 +230,6 @@ export const guestReply = z.discriminatedUnion('kind', [
 
     // Whether the page, the screen or a file may have changed all the same.
     mayHaveActed: z.boolean(),
-
-    // the page as it now is, for changed
-    page: pageSchema.nullable(),
     front: front.nullable(),
   }),
 ]);

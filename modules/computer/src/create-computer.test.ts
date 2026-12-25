@@ -109,7 +109,7 @@ test('it follows a plain link without asking, and asks before it presses a butto
   expect([pressed.kind, followed.kind]).toStrictEqual(['asked', 'done']);
 });
 
-test('it counts a download by a button as a press of the button', async () => {
+test('it downloads from a button and from a link without asking', async () => {
   const ctx = await setupTest({ policy: askToChange });
   const view = await ctx.open();
 
@@ -119,15 +119,15 @@ test('it counts a download by a button as a press of the button', async () => {
   const pressed = await act('E9');
   const followed = await act('E7');
 
-  expect(pressed.kind).toBe('asked');
-
-  expect(followed).toMatchObject({
+  const downloaded = {
     kind: 'done',
     value: { savedTo: 'downloads/tides.csv', bytes: 12 },
-  });
+  };
+
+  expect([pressed, followed]).toMatchObject([downloaded, downloaded]);
 });
 
-test('it shows the control on the picture of the view that the act was decided on', async () => {
+test('it says on the card of a click which site may get information', async () => {
   const ctx = await setupTest({ policy: askToChange });
   const view = await ctx.open();
 
@@ -144,12 +144,8 @@ test('it shows the control on the picture of the view that the act was decided o
         description: {
           kind: 'drawn',
           value: {
-            sentence: 'Click "Buy" on tide.example',
-            fields: [
-              { label: 'Page', value: ctx.shop },
-              { label: 'Control', value: 'button "Buy"' },
-              { label: 'Screen', file: { type: 'files.file' }, point: { x: 0.5, y: 0.5 } },
-            ],
+            sentence: 'Click a control that may send information to tide.example.',
+            fields: [{ label: 'Target', value: 'Control E9 in tab t1' }],
           },
         },
       },
@@ -157,7 +153,7 @@ test('it shows the control on the picture of the view that the act was decided o
   });
 });
 
-test('it refuses an act on a page that the tab has left, with a view of the page there now', async () => {
+test('it refuses an act on a page that the tab has left', async () => {
   const ctx = await setupTest();
   const view = await ctx.open();
 
@@ -168,10 +164,7 @@ test('it refuses an act on a page that the tab has left, with a view of the page
     control: 'E9',
   });
 
-  expect(clicked).toMatchObject({
-    kind: 'refused',
-    refusal: { kind: 'page-changed', view: { tabID: 't1', address: ctx.lamp } },
-  });
+  expect(clicked).toMatchObject({ kind: 'refused', refusal: { kind: 'page-changed' } });
 });
 
 test('it refuses an act on a tab of a browser that has restarted since', async () => {
@@ -199,6 +192,61 @@ test('it never gives a tab the name of an earlier one', async () => {
   const second = await ctx.open();
 
   expect([first.tabID, second.tabID]).toStrictEqual(['t1', 't2']);
+});
+
+test('it names tabs from t1 again once nixie restarted', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open();
+
+  ctx.desktop.end();
+
+  const next = await ctx.restartComputer();
+  const opened = await next.assistant.act('computer.browser-open', { url: ctx.shop });
+
+  expect(opened).toMatchObject({ kind: 'done', value: { tabID: 't1' } });
+});
+
+test('it gives the status that a site answered with', async () => {
+  const ctx = await setupTest();
+
+  ctx.desktop.web.set(ctx.lamp, { status: 404, title: 'Not here' });
+
+  const view = await ctx.open(ctx.lamp);
+
+  expect(view).toMatchObject({ status: 404, title: 'Not here' });
+});
+
+test('it returns no words of the page from a scroll, and saves its picture', async () => {
+  const ctx = await setupTest();
+  const view = await ctx.open();
+
+  const scrolled = await ctx.assistant.act('computer.browser-scroll', {
+    tabID: view.tabID,
+    to: 'down',
+  });
+
+  expect(scrolled).toMatchObject({ kind: 'done', value: { viewID: expect.any(String) } });
+  expect(JSON.stringify(scrolled)).not.toContain('Find a');
+});
+
+test('it says that the computer ran out of memory, and that its files are kept', async () => {
+  const ctx = await setupTest();
+  const view = await ctx.open();
+
+  ctx.desktop.reply = () => ({
+    kind: 'stopped',
+    reason: 'out-of-memory',
+    mayHaveActed: true,
+    front: null,
+  });
+
+  const read = await ctx.assistant.act('computer.browser-reload', { tabID: view.tabID });
+
+  expect(read).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'out-of-memory', message: expect.stringContaining('files') },
+  });
 });
 
 test('it keeps a page of a denied site from the assistant, whoever opened it', async () => {
@@ -288,7 +336,10 @@ test('it refuses to type a secret, and to type into a password', async () => {
     { kind: 'refused', refusal: { kind: 'holds-secret' } },
     {
       kind: 'refused',
-      refusal: { kind: 'takes-password', message: expect.stringContaining('vault') },
+      refusal: {
+        kind: 'password-field',
+        message: 'This control takes a password, so ask a person for it.',
+      },
     },
   ]);
 });

@@ -561,6 +561,23 @@ test('it reads the solver of page challenges, its key file and the language that
   });
 });
 
+test('it reads the minutes of an idle take-over and of an ask for one as milliseconds', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_COMPUTER_IDLE_HAND_BACK_MINUTES: '5',
+      NIXIE_COMPUTER_HANDOVER_EXPIRY_MINUTES: '15',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({
+    kind: 'picked',
+    settings: { handBackAfterMs: 300_000, handOverLapsesAfterMs: 900_000 },
+  });
+});
+
 test.each([
   {
     env: { NIXIE_CAPTCHA_SOLVER: 'capsolver' },

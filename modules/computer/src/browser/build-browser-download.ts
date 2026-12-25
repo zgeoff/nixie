@@ -19,7 +19,7 @@ export function buildBrowserDownload(plan: ActPlan) {
   return buildPageOperation(plan, {
     description: DESCRIPTION,
     input,
-    effects: ['computer.fetch', 'computer.send'],
+    effects: ['computer.fetch'],
     pins: { viewID: 'any' },
     opens: 'own',
     whileHeld: 'refused',
@@ -28,21 +28,14 @@ export function buildBrowserDownload(plan: ActPlan) {
     reach: async (asked, tx) => {
       const target = await requirePageTarget(tx, asked);
 
-      // Any other control is pressed as a click would press it, so it counts as one.
-      return target.control.isPlainLink
-        ? { hosts: target.hosts, changesData: false, effects: ['computer.fetch'] }
-        : {
-            hosts: target.hosts,
-            changesData: true,
-            effects: ['computer.fetch', 'computer.send'],
-          };
+      return { hosts: target.hosts, changesData: false, effects: ['computer.fetch'] };
     },
     describe: async (asked, tx) => {
       const target = await requirePageTarget(tx, asked);
 
       return {
-        sentence: `Download ${JSON.stringify(target.control.name)} from ${target.hosts[0] ?? 'a page'}`,
-        fields: describeTarget(target),
+        sentence: `Download a file from ${target.hosts[0] ?? 'a site'}.`,
+        fields: [describeTarget(target)],
         approveLabel: 'Download',
       };
     },

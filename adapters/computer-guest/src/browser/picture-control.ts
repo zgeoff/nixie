@@ -26,7 +26,7 @@ export async function pictureControl(
   const clip = box === null ? null : clipToWindow(box, windowSchema.parse(size));
 
   return clip === null
-    ? stopChanged(tab, false)
+    ? stopChanged(tab)
     : { kind: 'picture', picture: await takePicture(tab.page, clip) };
 }
 

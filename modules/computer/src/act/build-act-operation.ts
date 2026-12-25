@@ -14,8 +14,6 @@ import type {
 import { z } from 'zod';
 import { ACT_LIMIT_MS, DESKTOP_SUBJECT_TYPE, PAST_LIMIT_MS } from '../constants.ts';
 import { requireDesktop } from '../control/require-desktop.ts';
-import { writePage } from '../page/write-page.ts';
-import type { ViewFiles } from '../page/write-page.ts';
 import { readControl } from '../state/read-control.ts';
 import { writeFilesChanged } from '../state/write-files-changed.ts';
 import type { ComputerScope } from '../types.ts';
@@ -24,6 +22,7 @@ import type { ActIntent } from './act-intent.ts';
 import { actRefusal } from './act-refusal.ts';
 import type { ActRefusal } from './act-refusal.ts';
 import { buildDeskSend } from './build-desk-send.ts';
+import { buildRefused } from './refuse-act.ts';
 import type { ActRefused } from './types.ts';
 
 type ActCheckTx = ReadTx<ComputerScope> & { readonly action: ActionOrigin };
@@ -62,6 +61,9 @@ export interface ActFields<Input extends object> {
     input: Input,
     tx: ReadTx<ComputerScope>,
   ) => Description | Promise<Description>;
+
+  // Left out, a minute.
+  readonly timeLimitMs?: number;
 }
 
 // What came of an act that went, before its record.
@@ -86,10 +88,7 @@ export interface ActSpec<Input extends object, Output, Value> extends ActFields<
   ) => Promise<ActRefused | Acted<Value>>;
   readonly write: (tx: WriteTx<ComputerScope>, written: Written<Input, Value>) => Promise<Output>;
 
-  // Left out, a minute.
-  readonly timeLimitMs?: number;
-
-  // Refuses an act that waited for an approval once files changed under it.
+  // Refuses an act once files changed after it was asked for.
   readonly checksFiles?: true;
 }
 
@@ -111,18 +110,8 @@ const TAKEN_OVER: ActRefusal = {
     'A person holds the computer now. You can still read pages, take pictures and read files.',
 };
 
-const FILES_CHANGED = {
-  kind: 'refused',
-  reason: 'files-changed',
-  message:
-    'Files on the computer may have changed while the question was open, so nixie did nothing. Look at them, and ask again.',
-  page: null,
-} as const satisfies ActRefused;
-
-// One act on the desktop, which nothing repeats. A refusal comes with the page as it now is when the
-// act was decided on an older one.
+// One act on the desktop, which nothing repeats.
 export function buildActOperation<Input extends object, Output, Value>(
-  files: ViewFiles,
   spec: ActSpec<Input, Output, Value>,
 ): ActOperation<Input, Output, Value> {
   const limitMs = spec.timeLimitMs ?? ACT_LIMIT_MS;
@@ -164,16 +153,9 @@ export function buildActOperation<Input extends object, Output, Value>(
     },
     describe: spec.describe,
     apply: async (tx: ApplyTx<ComputerScope, InputIntent<Input>>, input) => {
-      const by = pickActIntent(tx);
-      const hasChanged = spec.checksFiles === true ? await readHasChanged(tx, by) : false;
-
-      if (hasChanged) {
-        return refuse({ kind: FILES_CHANGED.reason, message: FILES_CHANGED.message });
-      }
-
       const desktop = await requireDesktop(tx);
 
-      return tx.send({ ...by, desktopID: desktop.id, input });
+      return tx.send({ ...pickActIntent(tx), desktopID: desktop.id, input });
     },
     send: {
       ...buildDeskSend(limitMs, limitMs + PAST_LIMIT_MS),
@@ -184,60 +166,48 @@ export function buildActOperation<Input extends object, Output, Value>(
             ? await context.read((tx) => readHasChanged(tx, intent))
             : false;
 
-        return hasChanged ? FILES_CHANGED : spec.attempt(context, intent.input, intent);
+        return hasChanged
+          ? buildRefused(
+              'files-changed',
+              'Files on the computer changed after you asked for this, so nixie did nothing. Look at them, and ask again.',
+            )
+          : spec.attempt(context, intent.input, intent);
       },
       record: async (tx, intent, outcome) => {
         const sent = outcome.kind === 'done' ? outcome.sent : null;
 
-        const answer =
-          sent === null ? undefined : await writeSent(tx, files, spec, { by: intent, sent });
+        const writeAnswer = async () => {
+          if (sent?.kind !== 'acted') {
+            return;
+          }
+
+          const written = await spec.write(tx, {
+            by: intent,
+            input: intent.input,
+            value: sent.value,
+          });
+
+          return done(written);
+        };
+
+        const answer = await writeAnswer();
 
         // An act that failed may have changed some all the same.
         if (spec.changesFiles === true) {
           await writeFilesChanged(tx);
         }
 
-        return answer;
+        return sent?.kind === 'refused'
+          ? refuse({ kind: sent.reason, message: sent.message })
+          : answer;
       },
     },
   };
 }
 
-// Whether a download, a write, a command or a take-over came between the ask and its approval.
+// Whether a download, a write, a command or a take-over came since the act was asked for.
 async function readHasChanged(tx: ReadTx<ComputerScope>, by: ActIntent): Promise<boolean> {
   const control = await readControl(tx);
 
-  return by.approvedSinceSeq !== null && (control?.files_changed_seq ?? 0) > by.approvedSinceSeq;
-}
-
-interface SentAct<Input, Value> {
-  readonly by: InputIntent<Input>;
-  readonly sent: ActRefused | Acted<Value>;
-}
-
-async function writeSent<Input extends object, Output, Value>(
-  tx: WriteTx<ComputerScope>,
-  files: ViewFiles,
-  spec: ActSpec<Input, Output, Value>,
-  act: SentAct<Input, Value>,
-) {
-  const by = act.by;
-  const sent = act.sent;
-
-  if (sent.kind === 'acted') {
-    const output = await spec.write(tx, { by, input: by.input, value: sent.value });
-
-    return done(output);
-  }
-
-  const view =
-    sent.page === null
-      ? null
-      : await writePage(tx, files, { by, read: sent.page, as: 'controls', showsPicture: false });
-
-  return refuse({
-    kind: sent.reason,
-    message: sent.message,
-    ...(view === null ? {} : { view }),
-  });
+  return (control?.files_changed_seq ?? 0) > by.askedSinceSeq;
 }

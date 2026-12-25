@@ -65,6 +65,11 @@ export interface NixieSettings extends Pick<
   // The language that sites see on the computer. Left out, the browser's own.
   readonly computerLocale?: string;
 
+  // How long a take-over of the computer lasts with no input, and how long an ask for one stands.
+  // Each one left out takes the computer's own default.
+  readonly handBackAfterMs?: number;
+  readonly handOverLapsesAfterMs?: number;
+
   // What nixie's network may reach. Install reaches nothing, so it reads none of it.
   readonly network: NetworkSettings;
 }
@@ -73,6 +78,8 @@ export type PickedSettings =
   | { readonly kind: 'picked'; readonly settings: NixieSettings }
   | { readonly kind: 'usage'; readonly issue: string | null }
   | { readonly kind: 'refused'; readonly reason: string; readonly detail: string };
+
+const MINUTE_MS = 60_000;
 
 // What install and start run with, from the parsed environment. Each command checks only the
 // settings it reads, in a fixed order.
@@ -153,6 +160,8 @@ export function pickNixieSettings(
   }
 
   const computerLocale = settings.NIXIE_COMPUTER_LOCALE;
+  const handBackMinutes = settings.NIXIE_COMPUTER_IDLE_HAND_BACK_MINUTES;
+  const handOverMinutes = settings.NIXIE_COMPUTER_HANDOVER_EXPIRY_MINUTES;
   const ownerName = settings.NIXIE_OWNER_NAME;
   const requestCopiesDir = settings.NIXIE_REQUEST_COPIES_DIR;
   const filesDir = settings.NIXIE_FILES_DIR ?? null;
@@ -174,6 +183,10 @@ export function pickNixieSettings(
       ...(solverHost === null ? {} : { solverHost }),
       ...(solverKeyPath === undefined ? {} : { solverKeyPath }),
       ...(computerLocale === undefined ? {} : { computerLocale }),
+      ...(handBackMinutes === undefined ? {} : { handBackAfterMs: handBackMinutes * MINUTE_MS }),
+      ...(handOverMinutes === undefined
+        ? {}
+        : { handOverLapsesAfterMs: handOverMinutes * MINUTE_MS }),
       ...(ownerName === undefined ? {} : { ownerName }),
       ...(wakeAfterMs === undefined ? {} : { wakeAfterMs }),
     },

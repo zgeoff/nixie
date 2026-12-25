@@ -7,7 +7,6 @@ test('it says when a stopped act may have happened', () => {
     reason: 'unreachable',
     message:
       'The site did not answer. It may have happened all the same, so look at the page before you try again.',
-    page: null,
   });
 });
 

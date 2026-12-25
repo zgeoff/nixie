@@ -8,7 +8,7 @@ import type { BrowserView, Landing } from './types.ts';
 
 interface LandingAsk {
   // the origins of a bank's check that may show over the page
-  readonly bankOrigins: readonly string[];
+  readonly paymentOrigins: readonly string[];
   readonly signal: AbortSignal;
 }
 
@@ -41,7 +41,7 @@ export function createPagePorts(plan: DesktopPlan): PagePorts {
           {
             kind: 'read-landing',
             ...opened.on,
-            bankOrigins: [...asked.bankOrigins],
+            paymentOrigins: [...asked.paymentOrigins],
             timeLimitMs: BANK_LIMIT_MS,
           },
           { signal: asked.signal },

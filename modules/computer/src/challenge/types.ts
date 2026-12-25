@@ -10,11 +10,20 @@ export interface Challenge {
   readonly origin: string;
 }
 
-// Answers challenges through one outside service. Null when it can't, and a person then has to.
+// What came of a challenge. unsupported: the service doesn't answer the kind. balance: what was paid
+// into the service ahead is used up.
+export type Solution =
+  | { readonly kind: 'solved'; readonly token: string }
+  | { readonly kind: 'balance' | 'failed' | 'timeout' | 'unsupported' };
+
+// How long a solve may take, on top of the act that found the challenge.
+export const SOLVE_LIMIT_MS = 60_000;
+
+// Answers challenges through one outside service, each within the limit.
 export interface ChallengeSolver {
   readonly host: string;
   readonly solve: (
     challenge: Challenge,
     context: Pick<AttemptContext, 'network' | 'signal'>,
-  ) => Promise<string | null>;
+  ) => Promise<Solution>;
 }

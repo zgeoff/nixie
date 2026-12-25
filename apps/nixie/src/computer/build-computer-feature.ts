@@ -16,9 +16,22 @@ export interface NixieComputerSettings {
 
   // The language that sites see, such as en-AU, or null for the browser's own.
   readonly locale: string | null;
+
+  // How long a take-over lasts with no input, or null for 30 minutes.
+  readonly handBackAfterMs: number | null;
+
+  // How long an ask to take over stands, or null for an hour.
+  readonly handOverLapsesAfterMs: number | null;
 }
 
-type OwnOption = 'image' | 'limits' | 'solver' | 'locale';
+type OwnOption =
+  | 'handBackAfterMs'
+  | 'handOverLapsesAfterMs'
+  | 'image'
+  | 'limits'
+  | 'locale'
+  | 'passwordFieldText'
+  | 'solver';
 
 export interface ComputerWiring extends Omit<ComputerOptions, OwnOption> {
   readonly computer: NixieComputer | undefined;
@@ -26,6 +39,11 @@ export interface ComputerWiring extends Omit<ComputerOptions, OwnOption> {
 }
 
 const LIMITS = { vcpus: 2, memoryMiB: 1536, diskMiB: 24_576 };
+const DEFAULT_HAND_BACK_AFTER_MS = 30 * 60_000;
+const DEFAULT_HAND_OVER_LAPSES_AFTER_MS = 60 * 60_000;
+
+const PASSWORD_FIELD_TEXT =
+  'The control takes a password, which you never type. Ask for a person with computer_hand_over.';
 
 // The computer as the distribution wires it. Without an image it opens no sandbox, and its page says
 // that nixie has no computer.
@@ -38,6 +56,9 @@ export function buildComputerFeature(wiring: ComputerWiring) {
     image: computer?.image ?? null,
     limits: LIMITS,
     solver: settings?.solver ?? null,
+    passwordFieldText: PASSWORD_FIELD_TEXT,
+    handBackAfterMs: settings?.handBackAfterMs ?? DEFAULT_HAND_BACK_AFTER_MS,
+    handOverLapsesAfterMs: settings?.handOverLapsesAfterMs ?? DEFAULT_HAND_OVER_LAPSES_AFTER_MS,
     ...(locale === null ? {} : { locale }),
   });
 }

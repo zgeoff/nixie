@@ -284,7 +284,7 @@ test('it says where a tab landed, and which fields the page there shows', async 
     kind: 'read-landing',
     tab: 't1',
     page: page.page,
-    bankOrigins: [],
+    paymentOrigins: [],
     timeLimitMs: 1000,
   });
 

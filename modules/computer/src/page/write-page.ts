@@ -10,19 +10,21 @@ import { formatPageText } from './format-page-text.ts';
 import type { PageView } from './page-view.ts';
 import type { PageRead } from './types.ts';
 
-export type ViewFiles = Pick<Files, 'save'>;
+// What an answer leaves out of the page. words: its status too, so only the picture says what shows.
+export type LeftOut = 'nothing' | 'status' | 'words';
 
 export interface PageWrite {
   readonly by: ActIntent;
   readonly read: PageRead;
   readonly as: 'controls' | 'text';
+  readonly leavesOut: LeftOut;
   readonly showsPicture: boolean;
 }
 
 // Saves the page that an act read as a view, and answers with it.
 export async function writePage(
   tx: WriteTx<ComputerScope>,
-  files: ViewFiles,
+  files: Pick<Files, 'save'>,
   write: PageWrite,
 ): Promise<PageView> {
   const opened = write.read.opened;
@@ -66,16 +68,11 @@ export async function writePage(
     }
   }
 
-  const parts = collectTextParts(staged.text, PART_CHARACTERS);
-
   return {
     viewID: view.id,
     tabID: page.tab,
-    address: page.address,
-    title: page.title,
-    text: formatPageText(parts[0] ?? '', page.controls, write.as),
-    part: 1,
-    parts: parts.length,
+    ...(write.leavesOut === 'words' ? {} : buildWords(write)),
+    ...(write.leavesOut !== 'nothing' || page.status === null ? {} : { status: page.status }),
     ...(opened.isNewDisk ? { isNewDisk: true as const } : {}),
     ...(page.blocked === null ? {} : { blocked: page.blocked }),
     ...(write.read.challenge === null ? {} : { challenge: write.read.challenge }),
@@ -84,5 +81,18 @@ export async function writePage(
     ...(write.read.saved === undefined
       ? {}
       : { savedTo: write.read.saved.path, bytes: write.read.saved.bytes }),
+  };
+}
+
+function buildWords(write: PageWrite) {
+  const staged = write.read.staged;
+  const parts = collectTextParts(staged.text, PART_CHARACTERS);
+
+  return {
+    address: staged.page.address,
+    title: staged.page.title,
+    text: formatPageText(parts[0] ?? '', staged.page.controls, write.as),
+    part: 1,
+    parts: parts.length,
   };
 }

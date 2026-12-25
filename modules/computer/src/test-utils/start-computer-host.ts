@@ -104,6 +104,9 @@ export async function startComputerHost(options: ComputerHostOptions = {}) {
       },
       wasTyped: threading.wasTyped,
       solver: null,
+      passwordFieldText: 'This control takes a password, so ask a person for it.',
+      handBackAfterMs: 30 * 60_000,
+      handOverLapsesAfterMs: 60 * 60_000,
       timeZone: () => 'Europe/Lisbon',
       ...options.computer,
     });

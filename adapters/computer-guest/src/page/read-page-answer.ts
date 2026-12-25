@@ -2,14 +2,25 @@ import type { Page, Response } from 'playwright-core';
 import { z } from 'zod';
 import { canBeBotChallenge, findBotChallenge } from './find-bot-challenge.ts';
 
+export interface PageAnswer {
+  // The HTTP status of the page's load, or null when it says nothing about the page now shown.
+  readonly status: number | null;
+
+  // why a site's bot protection answered in place of the page
+  readonly blocked: string | null;
+}
+
 const heldSchema = z.object({ address: z.string(), markup: z.string() });
 const MARKUP_LIMIT_BYTES = 256 * 1024;
 
-// Why a site's bot protection answered in place of the page, or null. The answer counts only while
-// the tab still shows the document that it brought, because a challenge can send the tab on.
-export async function readBlocked(page: Page, response: Response | null): Promise<string | null> {
-  if (response === null || !canBeBotChallenge(response.status())) {
-    return null;
+// What a site answered the last page load of a tab with. A status that a bot challenge may have
+// counts only while the tab still shows the document that it brought, because a challenge can send
+// the tab on. Any other stays, because a page may rewrite its own address.
+export async function readPageAnswer(page: Page, response: Response | null): Promise<PageAnswer> {
+  const status = response?.status() ?? null;
+
+  if (response === null || status === null || !canBeBotChallenge(status)) {
+    return { status, blocked: null };
   }
 
   const held: unknown = await page.evaluate(buildMarkupScript(MARKUP_LIMIT_BYTES));
@@ -18,8 +29,8 @@ export async function readBlocked(page: Page, response: Response | null): Promis
   const [address] = response.url().split('#');
 
   return parsed.address === address
-    ? findBotChallenge(response.status(), response.headers(), parsed.markup)
-    : null;
+    ? { status, blocked: findBotChallenge(status, response.headers(), parsed.markup) }
+    : { status: null, blocked: null };
 }
 
 // Serializing the whole document first would hold all of a huge error page in memory, so the script

@@ -19,6 +19,7 @@ export async function createTab(state: BrowserState, page: Page): Promise<Tab> {
     frameID: tree.frameTree.frame.id,
     gate: state.gate,
     documents: page.url() === 'about:blank' ? 0 : 1,
+    shownAtMs: performance.now(),
     names: { page: 0, next: 1 },
     response: null,
     pendingFetches: 0,
@@ -31,6 +32,7 @@ export async function createTab(state: BrowserState, page: Page): Promise<Tab> {
   session.on('Page.frameNavigated', (navigated) => {
     if (navigated.frame.parentId === undefined) {
       tab.documents += 1;
+      tab.shownAtMs = performance.now();
 
       leaveTyped(state, tab);
     }

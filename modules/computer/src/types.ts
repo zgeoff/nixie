@@ -27,6 +27,9 @@ export interface ComputerOptions {
   // Null hands every challenge over to the user.
   readonly solver: ChallengeSolver | null;
 
+  // What the assistant hears when it types into a control that takes a password.
+  readonly passwordFieldText: string;
+
   // The language that sites see. Left out, the browser's own.
   readonly locale?: string;
   readonly timeZone: () => string;
@@ -34,11 +37,11 @@ export interface ComputerOptions {
   // The configured name of the user, as the messages about the desktop call them.
   readonly ownerName: string;
 
-  // How long a take-over lasts with no input. 30 minutes when left out.
-  readonly handBackAfterMs?: number;
+  // How long a take-over lasts with no input.
+  readonly handBackAfterMs: number;
 
-  // How long an ask to take over stands. An hour when left out.
-  readonly handOverLapsesAfterMs?: number;
+  // How long an ask to take over stands.
+  readonly handOverLapsesAfterMs: number;
 }
 
 // State. The tables hold IDs, times and names of tabs. What a page said stays in sealed events and in
@@ -79,9 +82,6 @@ interface SitesToClearTable {
 // One row for the one desktop.
 interface ControlTable {
   desktop_id: string;
-
-  // the number of the newest tab that nixie ever knew, or 0
-  last_tab: number;
 
   // the log's seq of the newest event that says files may have changed, or 0
   files_changed_seq: number;

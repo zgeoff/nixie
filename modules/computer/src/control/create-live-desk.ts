@@ -1,7 +1,13 @@
 import type { LiveDesk, PageNews } from './types.ts';
 
 export function createLiveDesk(): LiveDesk {
-  return { expected: new Map(), watches: new Map(), holder: null, isToldWatched: false };
+  return {
+    expected: new Map(),
+    watches: new Map(),
+    holder: null,
+    isToldWatched: false,
+    handedBackAtMs: null,
+  };
 }
 
 // Gives the desktop's input to the page, or to nobody, and tells every open page.

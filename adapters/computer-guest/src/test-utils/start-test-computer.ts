@@ -13,13 +13,8 @@ interface TestBridge extends WireClient {
   readonly close: () => Promise<number>;
 }
 
-interface BridgeSettings {
-  // how long the guest that this bridge starts runs on with nobody connected
-  readonly idleMs?: number;
-}
-
 export interface TestComputer {
-  readonly openBridge: (options?: BridgeSettings) => TestBridge;
+  readonly openBridge: () => TestBridge;
 
   // runs a command as root, and gives what it printed
   readonly run: (command: string) => Promise<string>;
@@ -59,11 +54,9 @@ export async function startTestComputer(): Promise<TestComputer> {
 
   return {
     run,
-    openBridge: (options = {}) => {
-      const extra = options.idleMs === undefined ? [] : [`--idle-ms=${String(options.idleMs)}`];
-
+    openBridge: () => {
       const bridge = Bun.spawn(
-        ['docker', 'exec', '--interactive', id, 'bun', '/opt/nixie/guest.js', 'connect', ...extra],
+        ['docker', 'exec', '--interactive', id, 'bun', '/opt/nixie/guest.js', 'connect'],
         { stdin: 'pipe', stdout: 'pipe', stderr: 'inherit' },
       );
 

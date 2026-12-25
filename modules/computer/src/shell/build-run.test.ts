@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { waitForQuiet } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { askAbout } from '../test-utils/ask-about.ts';
@@ -37,28 +38,21 @@ test('it runs a command that you approved', async () => {
   });
 });
 
-test('it refuses a command that you approved for files that changed since', async () => {
+test('it leaves out a command that you approved for files that changed since', async () => {
   const ctx = await startComputerHost({ policy: askAbout('computer.run') });
 
   await ctx.assistant.act('computer.write-file', { path: 'job.sh', text: 'echo tide' });
   await ctx.assistant.act('computer.run', { command: 'bash job.sh' });
   await ctx.assistant.act('computer.write-file', { path: 'job.sh', text: 'echo ebb' });
+  await ctx.approve();
 
-  const answered = await ctx.approve();
-
-  expect(answered).toMatchObject({
-    kind: 'done',
-    value: { result: { kind: 'refused', refusal: { kind: 'files-changed' } } },
-  });
+  await waitForQuiet();
 
   expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['write-file', 'write-file']);
 });
 
-test('it counts files as changed by a command that failed with no answer', async () => {
-  const ctx = await startComputerHost({ policy: askAbout('computer.export-file') });
-
-  await ctx.assistant.act('computer.write-file', { path: 'notes.md', text: 'tide' });
-  await ctx.assistant.act('computer.export-file', { path: 'notes.md' });
+test('it refuses a command behind one that failed, which may have changed files', async () => {
+  const ctx = await startComputerHost();
 
   ctx.desktop.reply = (ask) => {
     if (ask.kind === 'run') {
@@ -68,17 +62,16 @@ test('it counts files as changed by a command that failed with no answer', async
     return null;
   };
 
-  const ran = await ctx.assistant.act('computer.run', { command: 'rm notes.md' });
-  const answered = await ctx.approve();
+  const [failed, waited] = await Promise.all([
+    ctx.assistant.act('computer.run', { command: 'rm notes.md' }),
+    ctx.assistant.act('computer.run', { command: 'cat notes.md' }),
+  ]);
 
-  expect(ran).toMatchObject({ kind: 'sent', outcome: { kind: 'failed' } });
-
-  expect(answered).toMatchObject({
-    value: { result: { kind: 'refused', refusal: { kind: 'files-changed' } } },
-  });
+  expect(failed).toMatchObject({ kind: 'sent', outcome: { kind: 'failed' } });
+  expect(waited).toMatchObject({ kind: 'refused', refusal: { kind: 'files-changed' } });
 });
 
-test('it refuses a command that you approved for files that a download changed since', async () => {
+test('it leaves out a command that you approved for files that a download changed since', async () => {
   const ctx = await startComputerHost({ policy: askAbout('computer.run') });
 
   ctx.desktop.web.set('https://tide.example/', {
@@ -96,9 +89,22 @@ test('it refuses a command that you approved for files that a download changed s
     control: 'E1',
   });
 
-  const answered = await ctx.approve();
+  await ctx.approve();
 
-  expect(answered).toMatchObject({
-    value: { result: { kind: 'refused', refusal: { kind: 'files-changed' } } },
+  await waitForQuiet();
+
+  expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['open', 'download']);
+});
+
+test('it exports a file that changed while its card was open', async () => {
+  const ctx = await startComputerHost({ policy: askAbout('computer.export-file') });
+
+  await ctx.assistant.act('computer.write-file', { path: 'notes.md', text: 'tide' });
+  await ctx.assistant.act('computer.export-file', { path: 'notes.md' });
+  await ctx.assistant.act('computer.write-file', { path: 'notes.md', text: 'ebb' });
+  await ctx.approve();
+
+  await waitFor(() => {
+    expect(ctx.desktop.asked.at(-1)).toMatchObject({ kind: 'read-file', path: 'notes.md' });
   });
 });

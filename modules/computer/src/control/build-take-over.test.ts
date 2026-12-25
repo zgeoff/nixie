@@ -39,7 +39,7 @@ test('it gives the desktop to the page that asks, and tells the assistant', asyn
   const heard = await ctx.readHeard();
 
   expect(heard).toMatchObject([
-    { type: 'computer.watched', value: { ownerName: 'Marlow', isWatched: true }, wakes: false },
+    { type: 'computer.watched', value: { ownerName: 'Marlow', isWatched: true }, wakes: true },
     { type: 'computer.takenOver', value: { ownerName: 'Marlow' }, wakes: false },
   ]);
 });
@@ -54,7 +54,10 @@ test('it keeps each new act of the assistant waiting until the computer comes ba
   const refused = await ctx.assistant.act('computer.browser-reload', { tabID: view.tabID });
   const read = await ctx.assistant.act('computer.browser-read', { tabID: view.tabID });
 
-  const ran = ctx.assistant.act('computer.run', { command: 'ls' });
+  const clicked = ctx.assistant.act('computer.browser-click', {
+    viewID: view.viewID,
+    control: 'E1',
+  });
 
   await waitForQuiet();
 
@@ -64,13 +67,26 @@ test('it keeps each new act of the assistant waiting until the computer comes ba
 
   await ctx.user.act('computer.hand-back', { connectionID: page.connectionID });
 
-  const waited = await ran;
+  const waited = await clicked;
 
   expect(waited).toMatchObject({ kind: 'sending' });
 
   await waitFor(() => {
-    expect(ctx.desktop.asked.map((ask) => ask.kind)).toContain('run');
+    expect(ctx.desktop.asked.map((ask) => ask.kind)).toContain('click');
   });
+});
+
+test('it refuses a command that waited out a take-over, which may have changed files', async () => {
+  const ctx = await setupTest();
+  const page = await ctx.openPage();
+
+  await ctx.user.act('computer.take-over', { connectionID: page.connectionID });
+  await ctx.assistant.act('computer.run', { command: 'ls' });
+  await ctx.user.act('computer.hand-back', { connectionID: page.connectionID });
+
+  await waitForQuiet();
+
+  expect(ctx.desktop.asked.map((ask) => ask.kind)).toStrictEqual(['take-over', 'hand-back']);
 });
 
 test('it waits for the act under way to end first', async () => {
@@ -149,7 +165,7 @@ test('it lets the assistant go on when the desktop could not change hands', asyn
 
   ctx.desktop.reply = (ask) =>
     ask.kind === 'take-over'
-      ? { kind: 'stopped', reason: 'failed', mayHaveActed: false, page: null, front: null }
+      ? { kind: 'stopped', reason: 'failed', mayHaveActed: false, front: null }
       : null;
 
   const taken = await ctx.user.act('computer.take-over', { connectionID: page.connectionID });
@@ -226,7 +242,6 @@ test('it holds the desktop although another page that asked at once failed', asy
     kind: 'stopped',
     reason: 'failed',
     mayHaveActed: false,
-    page: null,
     front: null,
   });
 

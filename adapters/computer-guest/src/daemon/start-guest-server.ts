@@ -35,6 +35,9 @@ export interface GuestServerOptions {
   // true once for each disk
   readonly takeIsNewDisk: () => Promise<boolean>;
 
+  // how many processes the kernel has stopped for memory since the sandbox started
+  readonly readMemoryKills: () => Promise<number>;
+
   // makes the desktop's hands, once the first hello says which nixie this guest works for
   readonly openDesk: (start: DeskStart) => Desk;
 
@@ -70,6 +73,11 @@ interface OpenedDesk {
   readonly desk: Desk;
 }
 
+interface AskTurn {
+  readonly desk: Desk;
+  readonly signal: AbortSignal;
+}
+
 interface LastAsk {
   readonly socket: Socket;
   readonly id: number;
@@ -81,9 +89,11 @@ const FAILED_REPLY = {
   kind: 'stopped',
   reason: 'failed',
   mayHaveActed: true,
-  page: null,
   front: null,
 } as const satisfies GuestReply;
+
+// A take-over, a hand-back or the end goes on whatever the kernel stopped meanwhile.
+const HOLD_ASKS: ReadonlySet<GuestAsk['kind']> = new Set(['take-over', 'hand-back', 'end']);
 
 // Serves the desktop to every bridge that connects. One ask runs at a time, whichever connection it
 // came from, and the screen of each watcher goes on meanwhile.
@@ -268,9 +278,23 @@ export async function startGuestServer(options: GuestServerOptions): Promise<Gue
       return null;
     }
 
+    const killsBefore = await options.readMemoryKills();
+    const reply = await answerOnDesk(connection, asked, { desk, signal });
+    const killsAfter = await options.readMemoryKills();
+
+    return killsAfter > killsBefore && !HOLD_ASKS.has(asked.ask.kind)
+      ? { ...FAILED_REPLY, reason: 'out-of-memory' }
+      : reply;
+  };
+
+  const answerOnDesk = async (
+    connection: Connection,
+    asked: NumberedAsk,
+    turn: AskTurn,
+  ): Promise<GuestReply> => {
     try {
-      const reply = await desk.answer(asked.ask, {
-        signal,
+      const reply = await turn.desk.answer(asked.ask, {
+        signal: turn.signal,
         openFill: async (found) => {
           const answer = await connection.questions.ask({
             kind: 'open-fill',

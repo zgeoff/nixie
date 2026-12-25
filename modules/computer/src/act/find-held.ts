@@ -1,4 +1,5 @@
 import type { PageChecks } from '../types.ts';
+import { buildRefused } from './refuse-act.ts';
 import type { ActRefused } from './types.ts';
 
 // Why an act or a picture must wait while a page holds a card or a password that nixie typed, or null
@@ -12,10 +13,8 @@ export function findHeld(
 
   return reason === null
     ? null
-    : {
-        kind: 'refused',
-        reason: 'page-held',
-        message: `${reason} You can still read the page's words with computer_browser_read.`,
-        page: null,
-      };
+    : buildRefused(
+        'page-held',
+        `${reason} You can still read the page's words with computer_browser_read.`,
+      );
 }

@@ -16,7 +16,7 @@ export async function followLink(
   const found = await readExpectedControl(tab, ask);
 
   if (found === null) {
-    return stopChanged(tab, ask.withPicture);
+    return stopChanged(tab);
   }
 
   if (signal.aborted) {

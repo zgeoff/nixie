@@ -1,7 +1,6 @@
 import type { GuestAsk } from '@heynixie/computer-wire';
 import { toSettledResult } from '@zgeoff/std';
 import type { ElementHandle } from 'playwright-core';
-import { readPage } from '../page/read-page.ts';
 import { toFrameAddress } from '../page/to-frame-address.ts';
 import { awaitSettledPage } from './await-settled-page.ts';
 import type { TabReply } from './build-stop.ts';
@@ -31,7 +30,7 @@ export async function actOnControl(tab: Tab, ask: ControlAsk, act: ControlAct): 
   const found = await readExpectedControl(tab, ask);
 
   if (found === null) {
-    return stopChanged(tab, ask.withPicture);
+    return stopChanged(tab);
   }
 
   const refusal = act.refuse?.(found.facts) ?? null;
@@ -85,8 +84,8 @@ export async function readExpectedControl(
   return isSame ? found : null;
 }
 
-export async function stopChanged(tab: Tab, withPicture: boolean): Promise<TabReply> {
-  const page = await readPage(tab, withPicture);
+export function stopChanged(tab: Tab): TabReply {
+  const reason = tab.page.isClosed() ? 'gone' : 'changed';
 
-  return tab.page.isClosed() ? buildStop('gone') : buildStop('changed', { page });
+  return buildStop(reason);
 }

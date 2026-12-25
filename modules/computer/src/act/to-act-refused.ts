@@ -1,5 +1,6 @@
 import type { GuestReply, StopReason } from '@heynixie/computer-wire';
 import type { ActRefusalKind } from './act-refusal.ts';
+import { buildRefused } from './refuse-act.ts';
 import type { ActRefused } from './types.ts';
 
 const REFUSALS: Record<StopReason, { readonly kind: ActRefusalKind; readonly message: string }> = {
@@ -10,7 +11,7 @@ const REFUSALS: Record<StopReason, { readonly kind: ActRefusalKind; readonly mes
   },
   changed: {
     kind: 'page-changed',
-    message: 'The page or the control is no longer the one in the view. Decide on the new view.',
+    message: 'The page or the control is no longer the one in the view. Read the page again.',
   },
   'posts-elsewhere': {
     kind: 'posts-elsewhere',
@@ -54,6 +55,11 @@ const REFUSALS: Record<StopReason, { readonly kind: ActRefusalKind; readonly mes
     message: 'Nothing is named by those keys. Write them like ctrl+s, Tab or Enter.',
   },
   'no-download': { kind: 'no-download', message: 'The control started no download.' },
+  'out-of-memory': {
+    kind: 'out-of-memory',
+    message:
+      'The computer ran out of memory and a process was stopped; a browser tab may be closed, and the files on its disk are kept.',
+  },
   failed: { kind: 'failed', message: 'The computer could not do it.' },
 };
 
@@ -62,16 +68,9 @@ const MAY_HAVE_ACTED =
 
 type Stopped = Extract<GuestReply, { kind: 'stopped' }>;
 
-export function toActRefused(
-  stopped: Pick<Stopped, 'mayHaveActed' | 'reason'>,
-  page: ActRefused['page'] = null,
-): ActRefused {
+export function toActRefused(stopped: Pick<Stopped, 'mayHaveActed' | 'reason'>): ActRefused {
   const refusal = REFUSALS[stopped.reason];
+  const message = stopped.mayHaveActed ? `${refusal.message} ${MAY_HAVE_ACTED}` : refusal.message;
 
-  return {
-    kind: 'refused',
-    reason: refusal.kind,
-    message: stopped.mayHaveActed ? `${refusal.message} ${MAY_HAVE_ACTED}` : refusal.message,
-    page,
-  };
+  return buildRefused(refusal.kind, message);
 }

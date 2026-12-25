@@ -43,7 +43,7 @@ export async function writeHandBack(
     kind: COMPUTER_KINDS.handedBack,
     subject: desktop,
     references: [{ role: 'copies', target: { type: THREAD_SUBJECT_TYPE, id: threadID } }],
-    clear: { how: handBack.how, lastTab: findLastTab(read) },
+    clear: { how: handBack.how },
     payload: { tabs: read?.tabs ?? [], origins: read?.origins ?? [] },
   });
 
@@ -64,15 +64,10 @@ export async function writeHandBack(
   );
 
   tx.afterCommit(() => {
+    plan.live.handedBackAtMs = tx.nowMs;
+
     writeHolder(plan.live, null, tx.nowMs);
   });
 
   return true;
-}
-
-// The tab with the highest number, because the guest counts them.
-function findLastTab(read: HandBackRead | null): string | null {
-  const numbers = (read?.tabs ?? []).map((tab) => Number(tab.tab.slice(1)));
-
-  return numbers.length === 0 ? null : `t${String(Math.max(...numbers))}`;
 }

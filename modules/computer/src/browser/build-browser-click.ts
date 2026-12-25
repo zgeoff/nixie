@@ -8,6 +8,7 @@ import {
   readControlAsk,
   requirePageTarget,
 } from './require-page-target.ts';
+import type { PageTarget } from './require-page-target.ts';
 
 const input = z.strictObject({ viewID: browserInput.viewID, control: browserInput.control });
 
@@ -39,9 +40,9 @@ export function buildBrowserClick(plan: ActPlan) {
       const target = await requirePageTarget(tx, asked);
 
       return {
-        sentence: `Click ${JSON.stringify(target.control.name)} on ${target.hosts[0] ?? 'a page'}`,
-        fields: describeTarget(target),
-        approveLabel: 'Click',
+        sentence: buildSentence(target),
+        fields: [describeTarget(target)],
+        approveLabel: 'Allow once',
       };
     },
     readAsk: (context, asked) =>
@@ -51,4 +52,25 @@ export function buildBrowserClick(plan: ActPlan) {
         withPicture,
       })),
   });
+}
+
+function buildSentence(target: PageTarget): string {
+  const [site, ...others] = target.hosts;
+
+  // where a link leads, or else the site of the frame that holds the control
+  const other = others.at(-1);
+
+  if (target.control.isPlainLink) {
+    if (site === undefined) {
+      return 'Follow a link.';
+    }
+
+    return other === undefined
+      ? `Follow a link to ${site}.`
+      : `Follow a link from ${site} to ${other}.`;
+  }
+
+  return other === undefined
+    ? `Click a control that may send information to ${site ?? 'the site'}.`
+    : `Click a control on ${site ?? 'the site'}. This may send information to ${other}.`;
 }

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { buildPageOperation } from '../page/build-page-operation.ts';
 import type { ActPlan } from '../page/build-page-operation.ts';
-import { PAGE_NOTE, browserInput } from './browser-input.ts';
+import { browserInput } from './browser-input.ts';
 import { checkTab, readTabAsk, readTabHosts } from './read-tab-ask.ts';
 
 const input = z.strictObject({
@@ -15,15 +15,16 @@ const input = z.strictObject({
 });
 
 const DESCRIPTION =
-  'Scrolls an open tab, and returns a view with a picture of what the tab shows after. isAtEnd says whether it can go no further that way.';
+  'Scrolls an open tab, and shows you a picture of what the tab shows after. isAtEnd says whether it can go no further that way. The words of the page come from computer_browser_read.';
 
 export function buildBrowserScroll(plan: ActPlan) {
   return buildPageOperation(plan, {
-    description: `${DESCRIPTION}${PAGE_NOTE}`,
+    description: DESCRIPTION,
     input,
     opens: 'last',
     whileHeld: 'refused',
     showsPicture: true,
+    leavesOut: 'words',
     check: (asked, tx) => checkTab(tx, asked.tabID),
     reach: async (asked, tx) => ({
       hosts: await readTabHosts(tx, asked.tabID),

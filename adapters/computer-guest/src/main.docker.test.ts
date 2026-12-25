@@ -34,16 +34,17 @@ test.skipIf(COMPUTER_IMAGE === undefined)(
 );
 
 test.skipIf(COMPUTER_IMAGE === undefined)(
-  'it closes the browser in order and ends once nobody is connected',
+  'it closes the browser in order at a signal to end, and leaves nothing running',
   async () => {
     const ctx = await startTestComputer();
 
-    const first = ctx.openBridge({ idleMs: 300 });
+    const first = ctx.openBridge();
 
     const ready = await first.greet();
 
     await first.ask({ kind: 'open', url: 'http://garden.example/keep', withPicture: false });
     await first.close();
+    await ctx.run('pkill --signal TERM --full "[g]uest.js serve"');
 
     await waitFor(
       async () => {

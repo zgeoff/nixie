@@ -30,6 +30,7 @@ export function buildBrowserScreenshot(plan: ActPlan) {
     opens: 'last',
     whileHeld: 'runs',
     showsPicture: true,
+    leavesOut: 'status',
     check: async (asked, tx) => {
       const fault = await checkTab(tx, asked.tabID);
       const tab = await readTab(tx, asked.tabID);

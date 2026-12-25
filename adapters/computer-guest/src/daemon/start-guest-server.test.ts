@@ -23,6 +23,7 @@ async function setupTest(
   const starts: DeskStart[] = [];
   const ended: string[] = [];
   const disk = { isNew: true };
+  const memory = { kills: 3 };
 
   const server = await startGuestServer({
     socketPath,
@@ -37,6 +38,7 @@ async function setupTest(
 
       return Promise.resolve(wasNew);
     },
+    readMemoryKills: () => Promise.resolve(memory.kills),
     openDesk: (start) => {
       starts.push(start);
 
@@ -57,6 +59,7 @@ async function setupTest(
   return {
     desk,
     ended,
+    memory,
     starts,
     run: { kind: 'run', command: 'true', timeLimitMs: 1000, maxOutputBytes: 10 } satisfies GuestAsk,
     connect: (answer?: AnswerQuestion) => connectTestClient(socketPath, answer),
@@ -115,6 +118,32 @@ test('it works on one ask at a time over every connection', async () => {
   const replies = await Promise.all([first.readReply(running), second.readReply(waiting)]);
 
   expect(replies).toStrictEqual([{ kind: 'done' }, { kind: 'done' }]);
+});
+
+test('it says so when the kernel stopped a process for memory during an ask, and not after', async () => {
+  const ctx = await setupTest();
+
+  const client = ctx.connect();
+
+  await client.greet();
+
+  const running = client.startAsk(ctx.run);
+
+  await waitFor(() => {
+    expect(ctx.desk.calls).toStrictEqual(['run']);
+  });
+
+  ctx.memory.kills += 1;
+
+  ctx.desk.release();
+
+  const stopped = await client.readReply(running);
+  const next = await client.ask({ kind: 'close', tab: 't1' });
+
+  expect([stopped, next]).toStrictEqual([
+    { kind: 'stopped', reason: 'out-of-memory', mayHaveActed: true, front: null },
+    { kind: 'done' },
+  ]);
 });
 
 test('it stops an ask that is given up, and never runs one that was still waiting', async () => {

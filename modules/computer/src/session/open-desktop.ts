@@ -5,6 +5,7 @@ import { CLEARING_SUBJECT_TYPE, DESKTOP_KEY } from '../constants.ts';
 import { readOpenings } from '../state/read-openings.ts';
 import type { ComputerScope, PageChecks } from '../types.ts';
 import { connectGuest } from './connect-guest.ts';
+import { noteTabs } from './note-tabs.ts';
 import { readDesktopFacts } from './read-desktop-facts.ts';
 import type { DesktopFacts, DesktopRun, GuestConnection } from './types.ts';
 
@@ -104,6 +105,9 @@ async function readFactsOrClose(
   }
 }
 
+const MOVING =
+  'the computer is moving to a new disk and cannot be used yet; try again in a few minutes';
+
 async function openOwn(plan: DesktopPlan, context: OpeningContext): Promise<OpenSandbox> {
   const sandbox = await requireSandboxes(plan).open(DESKTOP_KEY, {
     attempt: context,
@@ -111,8 +115,7 @@ async function openOwn(plan: DesktopPlan, context: OpeningContext): Promise<Open
   });
 
   if (sandbox === null) {
-    // It goes by itself once the move is over.
-    throw new SendRefusedError('the computer is moving to a new version', { canClear: true });
+    throw new SendRefusedError(MOVING);
   }
 
   return sandbox;
@@ -135,7 +138,7 @@ async function openLast(plan: DesktopPlan, context: OpeningContext): Promise<Ope
   }
 
   if (sandbox === null) {
-    throw new SendRefusedError('the computer is moving to a new version, which closed its pages');
+    throw new SendRefusedError(MOVING);
   }
 
   return sandbox;
@@ -189,16 +192,27 @@ export async function connectDesktop(
   const signal = connecting.signal ?? new AbortController().signal;
 
   try {
-    const guest = await connectGuest(sandbox, {
+    const connected = await connectGuest(sandbox, {
       hello: {
         nixie: facts.nixie,
         timeZone: plan.timeZone(),
         locale: plan.locale,
-        firstTab: facts.firstTab,
+        firstTab: plan.run.lastTab + 1,
       },
       pageChecks: plan.pageChecks,
       signal,
     });
+
+    const guest: GuestConnection = {
+      ...connected,
+      ask: async (ask, options) => {
+        const reply = await connected.ask(ask, options);
+
+        noteTabs(plan.run, reply);
+
+        return reply;
+      },
+    };
 
     await clearSites(guest, facts, signal);
 

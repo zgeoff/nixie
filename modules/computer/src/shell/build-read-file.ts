@@ -1,10 +1,9 @@
-import { fitPicture } from '@heynixie/files';
-import type { StagedFile } from '@heynixie/files';
 import { field } from '@heynixie/kernel';
 import type { AttemptContext } from '@heynixie/kernel';
 import { z } from 'zod';
 import { buildActOperation } from '../act/build-act-operation.ts';
 import type { Acted } from '../act/build-act-operation.ts';
+import { buildRefused } from '../act/refuse-act.ts';
 import { runDeskAsk } from '../act/run-desk-ask.ts';
 import type { ActRefused } from '../act/types.ts';
 import { MAX_FILE_BYTES, PART_CHARACTERS } from '../constants.ts';
@@ -16,10 +15,10 @@ import { decodeText } from './decode-text.ts';
 import { DISK_NOTE, shellInput } from './shell-input.ts';
 
 const DESCRIPTION =
-  'Reads a file of your computer: a text in parts, or a picture that you then see. Use it for what a command or a download left there. Another kind of file is refused, so turn it into text with computer_run, or hand it on with computer_export_file.';
+  'Reads a text file of your computer, in parts. Use it for what a command or a download left there. Any other kind of file is refused, so turn it into text with computer_run, or copy it out with computer_export_file.';
 
 export function buildReadFile(plan: ActPlan) {
-  return buildActOperation(plan.files, {
+  return buildActOperation({
     description: `${DESCRIPTION}${DISK_NOTE}`,
     input: z.strictObject({
       path: shellInput.path,
@@ -31,10 +30,9 @@ export function buildReadFile(plan: ActPlan) {
     }),
     output: z.object({
       path: z.string(),
-      text: field.outsideText().optional(),
-      part: z.int().optional(),
-      parts: z.int().optional(),
-      picture: field.file({ types: ['image/jpeg', 'image/png'], isShown: true }).optional(),
+      text: field.outsideText(),
+      part: z.int(),
+      parts: z.int(),
       isNewDisk: z.literal(true).optional(),
     }),
     opens: 'own',
@@ -46,24 +44,14 @@ export function buildReadFile(plan: ActPlan) {
     }),
     attempt: (context, asked) => readFile(plan, context, asked),
     write: async (tx, written) => {
-      const content = written.value;
+      const { isNewDisk, ...content } = written.value;
 
-      await writeOpened(tx, { ...written.by, isNewDisk: content.isNewDisk });
-
-      if (content.picture !== undefined) {
-        await plan.files.save(tx.wired, content.picture, {
-          copies: [{ type: 'kernel.action', id: written.by.actionID }],
-          isListed: false,
-        });
-      }
+      await writeOpened(tx, { ...written.by, isNewDisk });
 
       return {
         path: written.input.path,
-        ...(content.text === undefined
-          ? {}
-          : { text: content.text.words, part: content.text.part, parts: content.text.parts }),
-        ...(content.picture === undefined ? {} : { picture: content.picture.staged }),
-        ...(content.isNewDisk ? { isNewDisk: true as const } : {}),
+        ...content,
+        ...(isNewDisk ? { isNewDisk: true as const } : {}),
       };
     },
   });
@@ -75,14 +63,11 @@ interface ReadInput {
 }
 
 interface FileContent {
+  readonly text: string;
+  readonly part: number;
+  readonly parts: number;
   readonly isNewDisk: boolean;
-  readonly text?: { readonly words: string; readonly part: number; readonly parts: number };
-  readonly picture?: StagedFile;
 }
-
-// The most pixels a picture's longer side keeps.
-const LONG_EDGE = 1568;
-const MAX_PICTURE_BYTES = 2 * 1024 * 1024;
 
 async function readFile(
   plan: ActPlan,
@@ -99,45 +84,23 @@ async function readFile(
     return read;
   }
 
-  const isNewDisk = read.isNewDisk;
-  const bytes = Uint8Array.fromBase64(read.reply.base64);
-  const text = decodeText(bytes);
+  const whole = decodeText(Uint8Array.fromBase64(read.reply.base64));
 
-  if (text !== null) {
-    const parts = collectTextParts(text, PART_CHARACTERS);
-    const part = asked.part ?? 1;
-    const words = parts[part - 1];
-
-    return words === undefined
-      ? {
-          kind: 'refused',
-          reason: 'missing',
-          message: `The file has ${String(parts.length)} parts.`,
-          page: null,
-        }
-      : { kind: 'acted', value: { isNewDisk, text: { words, part, parts: parts.length } } };
+  if (whole === null) {
+    return buildRefused(
+      'not-text',
+      'The file is not text. Turn it into text with computer_run, or copy it out with computer_export_file.',
+    );
   }
 
-  const fitted = await fitPicture(bytes, { longEdge: LONG_EDGE, maxBytes: MAX_PICTURE_BYTES });
+  const parts = collectTextParts(whole, PART_CHARACTERS);
+  const part = asked.part ?? 1;
+  const text = parts[part - 1];
 
-  if (fitted.kind !== 'picture') {
-    return {
-      kind: 'refused',
-      reason: 'not-text',
-      message:
-        'The file is neither text nor a picture. Turn it into text with computer_run, or hand it on with computer_export_file.',
-      page: null,
-    };
-  }
-
-  const picture = await plan.files.stage(
-    { name: toFileName(asked.path), mediaType: fitted.mediaType, bytes: fitted.bytes },
-    context,
-  );
-
-  return { kind: 'acted', value: { isNewDisk, picture } };
-}
-
-export function toFileName(path: string): string {
-  return path.slice(path.lastIndexOf('/') + 1);
+  return text === undefined
+    ? buildRefused('missing', `The file has ${String(parts.length)} parts.`)
+    : {
+        kind: 'acted',
+        value: { text, part, parts: parts.length, isNewDisk: read.isNewDisk },
+      };
 }

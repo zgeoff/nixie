@@ -45,7 +45,7 @@ function setupTest(replies: readonly unknown[]) {
   });
 
   const solve = async (family = 'turnstile') => {
-    const answer: { value?: string | null } = {};
+    const answer: { value?: Awaited<ReturnType<typeof solver.solve>> } = {};
 
     const runSolve = async () => {
       answer.value = await solver.solve(
@@ -56,13 +56,13 @@ function setupTest(replies: readonly unknown[]) {
 
     const solving = runSolve();
 
-    await runClockUntil(clock, () => answer.value !== undefined, { maxMs: 60_000 });
+    await runClockUntil(clock, () => answer.value !== undefined, { maxMs: 90_000 });
     await solving;
 
     return answer.value;
   };
 
-  return { clock, sent, failures, solve };
+  return { clock, sent, failures, solve, solver, context, abort };
 }
 
 test.each([
@@ -78,7 +78,7 @@ test.each([
 
   const answer = await ctx.solve(family);
 
-  expect(answer).toBe('an answer');
+  expect(answer).toStrictEqual({ kind: 'solved', token: 'an answer' });
 
   expect(ctx.sent).toStrictEqual([
     {
@@ -106,12 +106,12 @@ test('it asks again every 2 seconds until the answer is there', async () => {
   const answer = await ctx.solve();
 
   expect({ answer, delays: ctx.clock.delays }).toStrictEqual({
-    answer: 'an answer',
+    answer: { kind: 'solved', token: 'an answer' },
     delays: [2000, 2000],
   });
 });
 
-test('it gives up after 35 seconds', async () => {
+test('it gives up after 60 seconds', async () => {
   const ctx = setupTest([
     { errorId: 0, taskId: 'task' },
     { errorId: 0, status: 'processing' },
@@ -119,22 +119,71 @@ test('it gives up after 35 seconds', async () => {
 
   const answer = await ctx.solve();
 
-  expect({ answer, polls: ctx.sent.length - 1 }).toStrictEqual({ answer: null, polls: 18 });
+  expect({
+    answer,
+    polls: ctx.sent.length - 1,
+    waitedMs: ctx.clock.now(),
+    failures: ctx.failures,
+  }).toStrictEqual({
+    answer: { kind: 'timeout' },
+    polls: 30,
+    waitedMs: 60_000,
+    failures: ['the service had no answer in time'],
+  });
+});
+
+test('it says that the balance is out, for whoever can top it up', async () => {
+  const ctx = setupTest([{ errorId: 1, errorCode: 'ERROR_ZERO_BALANCE' }]);
+
+  const answer = await ctx.solve();
+
+  expect({ answer, failures: ctx.failures }).toStrictEqual({
+    answer: { kind: 'balance' },
+    failures: ['ERROR_ZERO_BALANCE'],
+  });
+});
+
+test('it says that the service gave up on a widget it had taken', async () => {
+  const ctx = setupTest([
+    { errorId: 0, taskId: 'task' },
+    { errorId: 1, errorCode: 'ERROR_CAPTCHA_UNSOLVABLE' },
+  ]);
+
+  const answer = await ctx.solve();
+
+  expect({ answer, failures: ctx.failures }).toStrictEqual({
+    answer: { kind: 'failed' },
+    failures: ['ERROR_CAPTCHA_UNSOLVABLE'],
+  });
+});
+
+test('it throws when the act that asked is over', async () => {
+  const ctx = setupTest([new Error('no route')]);
+
+  ctx.abort.abort(new Error('the act is over'));
+
+  const solving = ctx.solver.solve(
+    { family: 'turnstile', siteKey: 'site-key', origin: 'https://tide.example' },
+    ctx.context,
+  );
+
+  await expect(solving).rejects.toThrow('the act is over');
+
+  expect(ctx.failures).toBeEmpty();
 });
 
 test.each([
-  ['the balance is out', { errorId: 1, errorCode: 'ERROR_ZERO_BALANCE' }, 'ERROR_ZERO_BALANCE'],
   ['the key is refused', { errorId: 1, errorCode: 'ERROR_KEY_DENIED' }, 'ERROR_KEY_DENIED'],
   ['no task comes back', { errorId: 0 }, 'the service made no task'],
   ['an error page comes back', '<html>bad gateway</html>', expect.stringContaining('JSON')],
   ['the service is out of reach', new Error('no route'), 'no route'],
-])('it has no answer when %s, and says why', async (_name, reply, reason) => {
+])('it fails when %s, and says why', async (_name, reply, reason) => {
   const ctx = setupTest([reply]);
 
   const answer = await ctx.solve();
 
   expect({ answer, sent: ctx.sent.length, failures: ctx.failures }).toStrictEqual({
-    answer: null,
+    answer: { kind: 'failed' },
     sent: 1,
     failures: [reason],
   });
@@ -145,5 +194,5 @@ test('it asks nothing about a widget that the service does not know', async () =
 
   const answer = await ctx.solve('puzzle-of-tomorrow');
 
-  expect({ answer, sent: ctx.sent }).toStrictEqual({ answer: null, sent: [] });
+  expect({ answer, sent: ctx.sent }).toStrictEqual({ answer: { kind: 'unsupported' }, sent: [] });
 });

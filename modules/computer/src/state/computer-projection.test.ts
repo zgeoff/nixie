@@ -46,9 +46,9 @@ async function setupTest() {
         },
         3000,
       ),
-    addHandBack: (lastTab: string) =>
+    addHandBack: () =>
       store.append(
-        { kind: 'computer.handed-back', subject: desktop, clear: { how: 'handed-back', lastTab } },
+        { kind: 'computer.handed-back', subject: desktop, clear: { how: 'handed-back' } },
         4000,
       ),
     addAsk: () =>
@@ -92,7 +92,6 @@ test('it builds the same rows live and after a rebuild', async () => {
       control: [
         {
           desktop_id: 'desk',
-          last_tab: 3,
           files_changed_seq: hold.seq,
           held_by: 'page',
           held_since_ms: 3000,
@@ -110,26 +109,13 @@ test('it builds the same rows live and after a rebuild', async () => {
   ]);
 });
 
-test('it still knows how far the tabs counted once each view is forgotten', async () => {
-  const ctx = await setupTest();
-
-  await ctx.addOpening('first');
-  await ctx.addView('page', 't3');
-  await ctx.erase({ subject: { type: 'computer.view', id: 'page' } });
-
-  const read = await ctx.readLiveAndRebuilt();
-
-  expect(read.rebuilt).toStrictEqual(read.live);
-  expect(read.live).toMatchObject([{ views: [], control: [{ last_tab: 3 }] }]);
-});
-
 test('it forgets an ask and a hand-back, and keeps what they changed', async () => {
   const ctx = await setupTest();
 
   await ctx.addOpening('first');
   await ctx.addHold();
 
-  const back = await ctx.addHandBack('t7');
+  const back = await ctx.addHandBack();
   const ask = await ctx.addAsk();
 
   await ctx.erase({ eventID: back.eventID });
@@ -140,7 +126,7 @@ test('it forgets an ask and a hand-back, and keeps what they changed', async () 
   expect(read.rebuilt).toStrictEqual(read.live);
 
   expect(read.live).toMatchObject([
-    { control: [{ last_tab: 7, held_by: null, handed_back_event_id: null, ask_event_id: null }] },
+    { control: [{ held_by: null, handed_back_event_id: null, ask_event_id: null }] },
   ]);
 });
 

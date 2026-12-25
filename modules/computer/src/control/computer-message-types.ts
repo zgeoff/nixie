@@ -5,9 +5,12 @@ import { z } from 'zod';
 // ownerName is the user's name at the start of a sentence.
 const ownerName = z.string();
 
+// The agent takes 'events' for news, which starts no turn even when the message wakes the thread.
+const WORK_ELEMENT = 'computer';
+
 const watched = threads.messages.type({
   isForThread: true,
-  pickShownAs: () => 'events',
+  pickShownAs: () => WORK_ELEMENT,
   value: z.object({ ownerName, isWatched: z.boolean() }),
   formatWords: (shown) =>
     `${shown.ownerName} ${shown.isWatched ? 'opened' : 'closed'} the live view of your computer.`,
@@ -20,9 +23,6 @@ const takenOver = threads.messages.type({
   formatWords: (shown) =>
     `${shown.ownerName} took over the computer. You can still read pages, take pictures and read files. Your clicks, typing and commands wait until it comes back.`,
 });
-
-// The agent takes 'events' for news, which starts no turn even when the message wakes the thread.
-const WORK_ELEMENT = 'computer';
 
 const handedBack = threads.messages.type({
   isForThread: true,

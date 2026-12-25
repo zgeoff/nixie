@@ -27,7 +27,7 @@ export async function readLanding(
   options: LandingOptions,
 ): Promise<TabReply> {
   // a frame of the page's own site, or one that took the card, is no check of the bank's
-  const known = [toOrigin(tab.page.url()), ...ask.bankOrigins];
+  const known = [toOrigin(tab.page.url()), ...ask.paymentOrigins];
 
   const wait: BankCheckWait = {
     settleMs: options.settleMs,

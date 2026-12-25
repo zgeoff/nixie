@@ -39,7 +39,7 @@ export async function readBrowserView(
         ? null
         : {
             actionIDs: await readOpenings(tx),
-            facts: { nixie: run.id, firstTab: control.last_tab + 1, ...noted },
+            facts: { nixie: run.id, ...noted },
           },
     origin: url.origin,
     host: url.hostname,

@@ -46,6 +46,7 @@ import type { ComputerOptions, ComputerTables } from './types.ts';
 import { openLiveWatch } from './watch/open-live-watch.ts';
 import { buildClearSites } from './workers/build-clear-sites.ts';
 import { createStayAwake } from './workers/create-stay-awake.ts';
+import { createTellWatching } from './workers/create-tell-watching.ts';
 
 // A page may be a whole screen behind before nixie gives up on it.
 const MAX_WAITING_BYTES = 8 * 1024 * 1024;
@@ -93,7 +94,7 @@ export function createComputer(options: ComputerOptions) {
   const desktop: DesktopPlan = {
     sandboxes: kit.uses.desktop ?? null,
     ...guest,
-    run: { id: null },
+    run: { id: null, lastTab: 0 },
     acts: { open: 0, lastEndedAtMs: 0 },
     now: () => options.clock.now(),
   };
@@ -103,6 +104,7 @@ export function createComputer(options: ComputerOptions) {
     solver: options.solver,
     scanText: options.scanText,
     wasTyped: options.wasTyped,
+    passwordFieldText: options.passwordFieldText,
     isWatched: () => live.watches.size > 0,
     desktop,
   };
@@ -147,7 +149,7 @@ export function createComputer(options: ComputerOptions) {
       'computer.read': kit.operation(buildReadComputer()),
     },
     projections: [kit.projection(computerProjection)],
-    workers: [createStayAwake(control), buildClearSites(desktop)],
+    workers: [createStayAwake(control), createTellWatching(control), buildClearSites(desktop)],
   });
 
   const watch: LiveConnection = {

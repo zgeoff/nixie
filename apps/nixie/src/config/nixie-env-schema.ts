@@ -10,6 +10,8 @@ import { isLocale } from './is-locale.ts';
 import { parseDuration } from './parse-duration.ts';
 import { parseOrigin } from './parse-origin.ts';
 
+// The most minutes that a safe integer of milliseconds holds.
+const MAX_MINUTES = Math.floor(Number.MAX_SAFE_INTEGER / 60_000);
 const text = z.string().optional();
 
 const zone = buildSetting('must be an IANA time zone, such as Australia/Sydney', (value) =>
@@ -60,6 +62,10 @@ const locale = buildSetting('must be a language tag, such as en-AU', (value) =>
   isLocale(value) ? value : null,
 );
 
+const minutes = buildSetting('must be a whole number of minutes from 1, such as 30', (value) =>
+  parseWholeNumber(value, 1, MAX_MINUTES),
+);
+
 const captchaSolver = buildSetting('must be capsolver, the one service nixie knows', (value) =>
   value === 'capsolver' ? value : null,
 );
@@ -101,6 +107,8 @@ export const nixieEnvSchema = z.object({
   NIXIE_CODE_IMAGE: text,
   NIXIE_COMPUTER_IMAGE: text,
   NIXIE_COMPUTER_LOCALE: locale,
+  NIXIE_COMPUTER_IDLE_HAND_BACK_MINUTES: minutes,
+  NIXIE_COMPUTER_HANDOVER_EXPIRY_MINUTES: minutes,
   NIXIE_CAPTCHA_SOLVER: captchaSolver,
   NIXIE_CAPTCHA_SOLVER_KEY_PATH: text,
   NIXIE_HOST_ADDRESSES: ranges,

@@ -51,7 +51,7 @@ test('it keeps a site noted until the browser is clear of it', async () => {
 
   ctx.desktop.reply = (ask) =>
     ask.kind === 'clear-sites'
-      ? { kind: 'stopped', reason: 'failed', mayHaveActed: false, page: null, front: null }
+      ? { kind: 'stopped', reason: 'failed', mayHaveActed: false, front: null }
       : null;
 
   const opened = await ctx.open();

@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { pageView } from '../page/page-view.ts';
 
 const KINDS = [
   'card-held',
@@ -11,15 +10,16 @@ const KINDS = [
   'no-download',
   'no-page',
   'not-text',
+  'out-of-memory',
   'outside',
   'page-changed',
   'page-held',
+  'password-field',
   'posts-elsewhere',
   'screen-changed',
   'site-denied',
   'tab-closed',
   'taken-over',
-  'takes-password',
   'too-large',
   'too-many-tabs',
   'unknown-keys',
@@ -30,12 +30,6 @@ const KINDS = [
 
 export type ActRefusalKind = (typeof KINDS)[number];
 
-export const actRefusal = z.object({
-  kind: z.enum(KINDS),
-  message: z.string(),
-
-  // The page as it now is, to decide the next act on.
-  view: pageView.optional(),
-});
+export const actRefusal = z.object({ kind: z.enum(KINDS), message: z.string() });
 
 export type ActRefusal = z.infer<typeof actRefusal>;

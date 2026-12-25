@@ -43,4 +43,7 @@ export interface LiveDesk {
 
   // What the assistant last heard of the live view.
   isToldWatched: boolean;
+
+  // When the newest take-over ended, or null.
+  handedBackAtMs: number | null;
 }

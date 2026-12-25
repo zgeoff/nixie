@@ -28,8 +28,6 @@ export const PART_CHARACTERS = 20_000;
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 export const MAX_TYPED_CHARACTERS = 1000;
 export const MAX_SCROLL_STEPS = 50;
-export const HAND_BACK_AFTER_MS = 30 * 60_000;
-export const HAND_OVER_LAPSES_AFTER_MS = 60 * 60_000;
 
 // How long the desktop stays awake after its last use.
 export const AWAKE_AFTER_USE_MS = 30 * 60_000;

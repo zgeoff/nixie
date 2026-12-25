@@ -29,7 +29,9 @@ const input = z.strictObject({
 const DESCRIPTION =
   'Types a value into one control of a page in your browser, such as a search box, and can press Enter in it. It returns a view of the page that follows. A value that holds a secret is refused, and so is a control that takes a password.';
 
-export function buildBrowserFill(plan: ActPlan & Pick<ComputerOptions, 'scanText'>) {
+export type FillPlan = ActPlan & Pick<ComputerOptions, 'passwordFieldText' | 'scanText'>;
+
+export function buildBrowserFill(plan: FillPlan) {
   return buildPageOperation(plan, {
     description: `${DESCRIPTION}${PAGE_NOTE}`,
     input,
@@ -48,10 +50,7 @@ export function buildBrowserFill(plan: ActPlan & Pick<ComputerOptions, 'scanText
       const target = await requirePageTarget(tx, asked);
 
       if (target.control.takesPassword) {
-        return refuseAct(
-          'takes-password',
-          'The control takes a password, which you never type. Sign in with a tool of the vault when you have one, or ask for a person with computer_hand_over.',
-        );
+        return refuseAct('password-field', plan.passwordFieldText);
       }
 
       return plan.scanText(asked.value, { shapes: true }) === null
@@ -70,19 +69,20 @@ export function buildBrowserFill(plan: ActPlan & Pick<ComputerOptions, 'scanText
     describe: async (asked, tx) => {
       const target = await requirePageTarget(tx, asked);
 
-      const sends = asked.submit === true ? ' and send its form' : '';
+      const act = asked.submit === true ? 'Fill in a field and submit the form' : 'Fill in a field';
+      const [site] = target.hosts;
 
       return {
-        sentence: `Fill in ${JSON.stringify(target.control.name)} on ${target.hosts[0] ?? 'a page'}${sends}`,
+        sentence: site === undefined ? `${act}.` : `${act} on ${site}.`,
         fields: [
           {
-            label: 'Types',
+            label: 'Text',
             value: asked.value,
             edit: { path: ['value'], kind: 'text' as const },
           },
-          ...describeTarget(target),
+          describeTarget(target),
         ],
-        approveLabel: asked.submit === true ? 'Fill in and send' : 'Fill in',
+        approveLabel: 'Allow once',
       };
     },
     readAsk: (context, asked) =>

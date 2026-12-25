@@ -65,6 +65,10 @@ export const TERMINAL_MEMORY_LIMIT_BYTES = 512 * 1024 * 1024;
 export const CGROUP_ROOT = '/sys/fs/cgroup';
 export const TERMINAL_CGROUP_NAME = 'nixie-terminal';
 
+// Where the kernel counts the processes it stopped for memory. The top group of a container counts
+// its own. That of a VM has no such file, and there the count of the whole machine is the desktop's.
+export const MEMORY_KILL_PATHS = [`${CGROUP_ROOT}/memory.events`, '/proc/vmstat'];
+
 // the program that Playwright starts in place of Chromium: it drops to the Chromium account first
 export const CHROMIUM_LAUNCHER_PATH = '/usr/local/bin/nixie-chromium';
 

@@ -123,6 +123,7 @@ export async function createFakeDesktop(
       tab: tab.tab,
       page: tab.page,
       address: tab.address,
+      status: 200,
       title: 'A page',
       text: 'words',
       fields: [],
@@ -142,17 +143,6 @@ export async function createFakeDesktop(
       isAtEnd,
       front: buildFront(tab),
     }) as const;
-
-  const stop = (
-    reason: Extract<GuestReply, { kind: 'stopped' }>['reason'],
-    tab?: FakeTab,
-  ): GuestReply => ({
-    kind: 'stopped',
-    reason,
-    mayHaveActed: false,
-    page: tab === undefined ? null : buildPage(tab, true),
-    front: tab === undefined ? null : buildFront(tab),
-  });
 
   const readFront = (): Front => {
     const tab = [...desktop.tabs.values()].at(-1);
@@ -563,6 +553,18 @@ function buildFront(tab: FakeTab): Front {
     page: tab.page,
     address: tab.address,
     title: 'A page',
+  };
+}
+
+function stop(
+  reason: Extract<GuestReply, { kind: 'stopped' }>['reason'],
+  tab?: FakeTab,
+): GuestReply {
+  return {
+    kind: 'stopped',
+    reason,
+    mayHaveActed: false,
+    front: tab === undefined ? null : buildFront(tab),
   };
 }
 

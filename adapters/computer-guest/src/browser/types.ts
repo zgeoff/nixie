@@ -13,6 +13,9 @@ export interface Tab {
   // how many documents the tab has shown
   documents: number;
 
+  // when the tab showed the last of them, on the clock of performance.now()
+  shownAtMs: number;
+
   // the document whose controls have names, and the number of the next new name
   names: { readonly page: number; readonly next: number };
 

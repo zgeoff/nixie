@@ -61,19 +61,6 @@ async function writeView(db: ComputerDb, event: EventEnvelope): Promise<void> {
       viewed_at_ms: event.atMs,
     })
     .execute();
-
-  await writeLastTab(db, clear.tab);
-}
-
-// The guest counts its tabs: t1, t2. A forgotten view still counts, so no tab gets its name again.
-async function writeLastTab(db: ComputerDb, tab: string | null): Promise<void> {
-  const number = Number(tab?.slice(1) ?? 0);
-
-  await db
-    .updateTable('computer_control')
-    .set({ last_tab: number })
-    .where('last_tab', '<', number)
-    .execute();
 }
 
 async function writeOpening(db: ComputerDb, event: EventEnvelope): Promise<void> {
@@ -104,7 +91,6 @@ async function addControlRow(db: ComputerDb, event: EventEnvelope): Promise<bool
     .insertInto('computer_control')
     .values({
       desktop_id: event.subject.id,
-      last_tab: 0,
       files_changed_seq: 0,
       held_by: null,
       held_since_ms: null,
@@ -157,7 +143,6 @@ async function writeTakenOver(db: ComputerDb, event: EventEnvelope): Promise<voi
 
 async function writeHandedBack(db: ComputerDb, event: EventEnvelope): Promise<void> {
   await writeFilesChanged(db, event);
-  await writeLastTab(db, parseClear.handedBack(event.clear).lastTab);
 
   await db
     .updateTable('computer_control')
@@ -211,10 +196,6 @@ async function removeForgotten(db: ComputerDb, event: EventEnvelope): Promise<vo
     await removeDesktopWords(db, event);
 
     return;
-  }
-
-  if (event.kind === COMPUTER_KINDS.viewed) {
-    await writeLastTab(db, parseClear.viewed(event.clear).tab);
   }
 
   await db.deleteFrom('computer_views').where('view_id', '=', event.subject.id).execute();

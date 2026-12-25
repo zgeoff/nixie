@@ -3,7 +3,7 @@ import { waitForQuiet } from '@heynixie/kernel/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import { askAbout } from '../test-utils/ask-about.ts';
 import type { ComputerHostOptions } from '../test-utils/start-computer-host.ts';
-import { startComputerHost } from '../test-utils/start-computer-host.ts';
+import { USER, startComputerHost } from '../test-utils/start-computer-host.ts';
 
 async function setupTest(options: ComputerHostOptions = {}) {
   const host = await startComputerHost(options);
@@ -13,7 +13,12 @@ async function setupTest(options: ComputerHostOptions = {}) {
   const open = () => host.assistant.act('computer.browser-open', { url: 'https://tide.example/' });
   const readAsked = () => host.desktop.asked.map((ask) => ask.kind);
 
-  return { ...host, open, readAsked };
+  const forgetConversation = () =>
+    host.host
+      .capability(USER, ['kernel.forget'])
+      .act('kernel.forget', { subject: { type: 'threads.thread', id: 'conversation' } });
+
+  return { ...host, open, readAsked, forgetConversation };
 }
 
 test('it keeps the desktop open for 30 minutes after an act, and then ends its guest', async () => {
@@ -97,10 +102,13 @@ test('it ends a take-over that nobody used for 30 minutes', async () => {
 
   expect(heard.at(-1)).toMatchObject({
     type: 'computer.handedBack',
-    value: { how: 'idle', minutes: 30, front: 'browser tab t1' },
+    value: {
+      how: 'idle',
+      minutes: 30,
+      front: 'browser tab t1',
+      text: expect.stringContaining('what the window says'),
+    },
   });
-
-  expect(JSON.stringify(heard)).not.toContain('what the window says');
 });
 
 test('it ends a take-over a minute after its page closed', async () => {
@@ -171,53 +179,29 @@ test('it ends a take-over that a restart of nixie cut off', async () => {
   expect(ran.kind).toBe('done');
 });
 
-test('it tells the assistant that nobody watches any more, once', async () => {
-  const ctx = await setupTest();
-  const page = await ctx.openPage();
-
-  page.close();
-
-  await ctx.runWorker('computer.stay-awake');
-  await ctx.runWorker('computer.stay-awake');
-
-  const heard = await ctx.readHeard();
-
-  expect(heard).toMatchObject([{ value: { isWatched: true } }, { value: { isWatched: false } }]);
-});
-
-test('it says nothing of a page that loaded again', async () => {
-  const ctx = await setupTest();
-  const page = await ctx.openPage();
-
-  page.close();
-
-  await ctx.openPage();
-  await ctx.runWorker('computer.stay-awake');
-
-  const heard = await ctx.readHeard();
-
-  expect(heard).toHaveLength(1);
-});
-
-test('it leaves out the title of the window in front when nobody handed the desktop back', async () => {
+test('it lets the desktop go once the conversation behind the last opening is forgotten', async () => {
   const ctx = await setupTest();
 
   await ctx.open();
-
-  const page = await ctx.openPage();
-
-  await ctx.user.act('computer.take-over', { connectionID: page.connectionID });
-
-  ctx.desktop.front = { kind: 'other', window: '0x1', title: 'a title of a program' };
-
-  ctx.clock.advance(30 * 60_000);
-
+  await ctx.runWorker('computer.stay-awake');
+  await ctx.forgetConversation();
   await ctx.runWorker('computer.stay-awake');
 
-  const heard = await ctx.readHeard();
+  expect(ctx.readAsked()).toStrictEqual(['open', 'end']);
+  expect(ctx.desktop.connections.size).toBe(0);
+});
 
-  expect(heard.at(-1)).toMatchObject({ value: { how: 'idle', front: 'another window' } });
-  expect(JSON.stringify(heard.at(-1))).not.toContain('a title of a program');
+test('it keeps the desktop open when a conversation behind an earlier opening is forgotten', async () => {
+  const ctx = await setupTest();
+
+  await ctx.open();
+  await ctx.elsewhere.act('computer.browser-open', { url: 'https://tide.example/' });
+  await ctx.runWorker('computer.stay-awake');
+  await ctx.forgetConversation();
+  await ctx.runWorker('computer.stay-awake');
+
+  expect(ctx.readAsked()).toStrictEqual(['open', 'open']);
+  expect(ctx.desktop.connections.size).toBe(1);
 });
 
 test('it keeps the desktop open for 30 minutes after a long take-over', async () => {

@@ -5,7 +5,7 @@ import type { Tab } from './types.ts';
 export interface DownloadSize {
   // resolves once a download of the tab has brought more than the limit, or says that it will
   readonly passed: Promise<'too-large'>;
-  readonly stop: () => Promise<void>;
+  readonly stop: () => void;
 }
 
 interface DownloadProgress {
@@ -36,11 +36,13 @@ export async function watchDownloadSize(
 
   return {
     passed: passed.promise,
-    stop: async () => {
+    stop: () => {
       tab.session.off('Page.downloadProgress', onProgress);
+      own?.off('Page.downloadProgress', onProgress);
 
+      // Chromium leaves this unanswered while the frame waits for a site, so nothing waits for it
       if (own !== null) {
-        await toSettledResult(own.detach());
+        void toSettledResult(own.detach());
       }
     },
   };

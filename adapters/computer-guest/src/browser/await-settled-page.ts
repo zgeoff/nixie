@@ -37,8 +37,9 @@ export async function awaitSettledPage(tab: Tab, quietMs: number): Promise<void>
       return;
     }
 
+    // the browser can tell of the new page only after the wait for it began
     if (documents !== tab.documents) {
-      state.waitedMs = 0;
+      state.waitedMs = isLoading ? 0 : performance.now() - tab.shownAtMs;
     } else if (!isLoading) {
       state.waitedMs += performance.now() - roundMs;
     }

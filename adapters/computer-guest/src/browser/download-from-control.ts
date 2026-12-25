@@ -33,7 +33,7 @@ export async function downloadFromControl(
   const found = await readExpectedControl(tab, ask);
 
   if (found === null) {
-    return stopChanged(tab, false);
+    return stopChanged(tab);
   }
 
   if (context.signal.aborted) {
@@ -52,7 +52,7 @@ export async function downloadFromControl(
       size,
     });
   } finally {
-    await size.stop();
+    size.stop();
   }
 }
 
@@ -70,9 +70,13 @@ async function runDownload(tab: Tab, found: FoundControl, run: DownloadRun): Pro
 
   const waiting = toSettledResult(tab.page.waitForEvent('download', { timeout: DOWNLOAD_WAIT_MS }));
 
-  const pressed = await toSettledResult(startDownload(found));
+  // a press can wait for the site's answer, so it ends together with the ask
+  const pressed = await Promise.race([
+    toSettledResult(startDownload(found)),
+    awaitAbort(run.signal),
+  ]);
 
-  if (pressed.status === 'rejected') {
+  if (pressed === 'aborted' || pressed.status === 'rejected') {
     return buildStop('failed', { mayHaveActed: true });
   }
 

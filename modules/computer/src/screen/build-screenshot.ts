@@ -12,7 +12,7 @@ const DESCRIPTION =
   'Shows you a picture of the whole screen of your computer, 1280 by 800, and names the window in front. Use it for what the browser tools cannot reach, such as a dialog, and before a click or typing on the screen. A point on a picture that is narrower than 1280 needs scaling up before you click.';
 
 export function buildScreenshot(plan: ScreenPlan) {
-  return buildActOperation(plan.files, {
+  return buildActOperation({
     description: `${DESCRIPTION}${SCREEN_NOTE}`,
     input: z.strictObject({}),
     output: screenView,

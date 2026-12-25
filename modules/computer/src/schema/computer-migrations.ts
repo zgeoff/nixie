@@ -35,7 +35,6 @@ export const COMPUTER_MIGRATIONS: readonly Migration[] = [
 
       await sql`CREATE TABLE computer_control (
         desktop_id TEXT PRIMARY KEY,
-        last_tab INTEGER NOT NULL,
         files_changed_seq INTEGER NOT NULL,
         held_by TEXT,
         held_since_ms INTEGER,

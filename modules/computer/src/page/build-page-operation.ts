@@ -5,6 +5,8 @@ import { buildActOperation } from '../act/build-act-operation.ts';
 import type { ActFields, ActOperation, Acted } from '../act/build-act-operation.ts';
 import { toActRefused } from '../act/to-act-refused.ts';
 import type { ActRefused } from '../act/types.ts';
+import { SOLVE_LIMIT_MS } from '../challenge/types.ts';
+import { ACT_LIMIT_MS } from '../constants.ts';
 import { openDesktop } from '../session/open-desktop.ts';
 import type { DesktopPlan } from '../session/open-desktop.ts';
 import type { SavedPage } from '../state/read-view.ts';
@@ -15,6 +17,7 @@ import { runPageAsk } from './run-page-ask.ts';
 import type { PageAskPlan } from './run-page-ask.ts';
 import type { PageRead } from './types.ts';
 import { writePage } from './write-page.ts';
+import type { LeftOut } from './write-page.ts';
 
 export interface ActPlan extends PageAskPlan {
   readonly desktop: DesktopPlan;
@@ -46,6 +49,7 @@ export interface PageOperation<Input extends object> extends ActFields<Input> {
   ) => Promise<ActRefused | AskedPage | AskedSaved>;
   readonly as?: (input: Input) => 'controls' | 'text';
   readonly showsPicture?: true;
+  readonly leavesOut?: LeftOut;
 }
 
 type PageValue = PageRead | { readonly kind: 'saved'; readonly view: PageView };
@@ -55,7 +59,9 @@ export function buildPageOperation<Input extends object>(
   plan: ActPlan,
   spec: PageOperation<Input>,
 ): ActOperation<Input, PageView, PageValue> {
-  return buildActOperation<Input, PageView, PageValue>(plan.files, {
+  return buildActOperation<Input, PageView, PageValue>({
+    // An answer from the solver comes on top of the act itself.
+    timeLimitMs: ACT_LIMIT_MS + (plan.solver === null ? 0 : SOLVE_LIMIT_MS),
     ...spec,
     output: pageView,
     attempt: (context, input) => runPageAttempt(plan, spec, context, input),
@@ -70,6 +76,7 @@ export function buildPageOperation<Input extends object>(
         by: written.by,
         read: value,
         as: spec.as?.(written.input) ?? 'controls',
+        leavesOut: spec.leavesOut ?? 'nothing',
         showsPicture: spec.showsPicture === true,
       });
     },

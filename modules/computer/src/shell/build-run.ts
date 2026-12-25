@@ -14,10 +14,10 @@ const MAX_OUTPUT_BYTES = 64 * 1024;
 const RUN_LIMIT_MS = (MAX_SECONDS + 30) * 1000;
 
 const DESCRIPTION =
-  "Runs a bash command on your computer, in the folder of its files, and returns its exit code and output, each output cut at 64 KiB. Use it for work whose files must still be there later. For a short program whose files you don't need again, use code_run. When it waited for an approval and files changed meanwhile, it is refused, so look at them and ask again.";
+  "Runs a bash command on your computer, in the folder of its files, and returns its exit code and output, each output cut at 64 KiB. Use it for work whose files must still be there later. For a short program whose files you don't need again, use code_run. When files changed after you asked for it, it is refused, so look at them and ask again.";
 
 export function buildRun(plan: ActPlan) {
-  return buildActOperation(plan.files, {
+  return buildActOperation({
     description: `${DESCRIPTION}${DISK_NOTE}`,
     input: z.strictObject({
       command: z

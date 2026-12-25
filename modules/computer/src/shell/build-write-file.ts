@@ -9,7 +9,7 @@ const DESCRIPTION =
   'Writes a text file on your computer, and makes any missing folder. Use it to put a script, a note or data there for a command. It replaces a file at the same path and keeps no copy. A command that still waits for an approval is refused after it, so ask for that again.';
 
 export function buildWriteFile(plan: ActPlan) {
-  return buildActOperation(plan.files, {
+  return buildActOperation({
     description: `${DESCRIPTION}${DISK_NOTE}`,
     input: z.strictObject({
       path: shellInput.path,

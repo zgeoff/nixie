@@ -132,6 +132,26 @@ test.each([
     'http://localhost:11434/v1',
     'must hold origins, such as http://localhost:11434, split on commas or spaces',
   ],
+  [
+    'NIXIE_COMPUTER_IDLE_HAND_BACK_MINUTES',
+    '0',
+    'must be a whole number of minutes from 1, such as 30',
+  ],
+  [
+    'NIXIE_COMPUTER_IDLE_HAND_BACK_MINUTES',
+    '1.5',
+    'must be a whole number of minutes from 1, such as 30',
+  ],
+  [
+    'NIXIE_COMPUTER_HANDOVER_EXPIRY_MINUTES',
+    '-1',
+    'must be a whole number of minutes from 1, such as 30',
+  ],
+  [
+    'NIXIE_COMPUTER_HANDOVER_EXPIRY_MINUTES',
+    '60m',
+    'must be a whole number of minutes from 1, such as 30',
+  ],
 ])('it refuses %s set to %p, and still reads the other settings', (name, value, message) => {
   expect(readNixieSettings({ NIXIE_DATA_PATH: '/data/nixie.db', [name]: value })).toStrictEqual({
     kind: 'refused',

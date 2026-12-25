@@ -6,11 +6,16 @@ import { z } from 'zod';
 export const pageView = z.object({
   viewID: field.id('computer.view'),
   tabID: z.string(),
-  address: field.outsideText(),
-  title: field.outsideText(),
-  text: field.outsideText(),
-  part: z.int(),
-  parts: z.int(),
+
+  // left out for a scroll, which answers with its picture alone
+  address: field.outsideText().optional(),
+  title: field.outsideText().optional(),
+  text: field.outsideText().optional(),
+  part: z.int().optional(),
+  parts: z.int().optional(),
+
+  // the HTTP status that the page came with, when the browser told it
+  status: z.int().optional(),
 
   // only for the first result on a disk that held nothing
   isNewDisk: z.literal(true).optional(),

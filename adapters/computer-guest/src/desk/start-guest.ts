@@ -19,6 +19,7 @@ import {
   DISK_FOLDERS,
   DISPLAY,
   DOWNLOADS_FOLDER,
+  MEMORY_KILL_PATHS,
   PROXY_SOCKET_PATH,
   SCREEN_ACCOUNT,
   SHOT_FOLDER,
@@ -32,6 +33,7 @@ import { createTerminalCgroup } from '../desktop/create-terminal-cgroup.ts';
 import { enableMemoryControl } from '../desktop/enable-memory-control.ts';
 import { prepareDisk } from '../desktop/prepare-disk.ts';
 import { prepareFolders } from '../desktop/prepare-folders.ts';
+import { readMemoryKills } from '../desktop/read-memory-kills.ts';
 import { removeProcesses } from '../desktop/remove-processes.ts';
 import { removeStaleFiles } from '../desktop/remove-stale-files.ts';
 import { startDesktop } from '../desktop/start-desktop.ts';
@@ -183,6 +185,7 @@ export async function startGuest(start: GuestStart): Promise<void> {
     clock: start.clock,
     log: start.log,
     takeIsNewDisk,
+    readMemoryKills: () => readMemoryKills(MEMORY_KILL_PATHS),
     openDesk: (deskStart) =>
       makeDesk({
         start: deskStart,

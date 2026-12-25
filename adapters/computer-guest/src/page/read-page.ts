@@ -6,9 +6,9 @@ import type { Tab } from '../browser/types.ts';
 import { buildPageText } from './build-page-text.ts';
 import { joinFrames } from './join-frames.ts';
 import { pickFieldRoles } from './pick-field-roles.ts';
-import { readBlocked } from './read-blocked.ts';
 import { readChallenge } from './read-challenge.ts';
 import { readFrameFields } from './read-frame-fields.ts';
+import { readPageAnswer } from './read-page-answer.ts';
 import { readSnapshot } from './read-snapshot.ts';
 import { readTotal } from './read-total.ts';
 import { takePicture } from './take-picture.ts';
@@ -61,7 +61,7 @@ async function readDocument(tab: Tab, withPicture: boolean): Promise<GuestPage |
   const fields = await readFrameFields(snapshot.frames);
   const total = await readTotal(tab.page.mainFrame(), `E${String(snapshot.nextControl)}`);
   const challenge = await readChallenge(tab.page);
-  const blocked = await readBlocked(tab.page, tab.response);
+  const answer = await readPageAnswer(tab.page, tab.response);
 
   const isPictured = withPicture && !(await probeCardHeld(tab));
 
@@ -69,13 +69,14 @@ async function readDocument(tab: Tab, withPicture: boolean): Promise<GuestPage |
     tab: tab.id,
     page: tab.documents,
     address: top.address,
+    status: answer.status,
     title: top.title,
     text: buildPageText(joined.text, TEXT_LIMIT),
     controls: joined.controls,
     fields: pickFieldRoles(fields),
     total,
     challenge,
-    blocked,
+    blocked: answer.blocked,
     picture: isPictured ? await takePicture(tab.page) : null,
   };
 }

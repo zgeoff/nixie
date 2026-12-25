@@ -2,7 +2,14 @@ import { SendRefusedError, done, refuse } from '@heynixie/kernel';
 import type { Operation, WriteTx } from '@heynixie/kernel';
 import { z } from 'zod';
 import { buildDeskSend } from '../act/build-desk-send.ts';
-import { COMPUTER_KINDS, DESKTOP_SUBJECT_TYPE, PAST_LIMIT_MS, TAKEN_OVER } from '../constants.ts';
+import { SOLVE_LIMIT_MS } from '../challenge/types.ts';
+import {
+  ACT_LIMIT_MS,
+  COMPUTER_KINDS,
+  DESKTOP_SUBJECT_TYPE,
+  PAST_LIMIT_MS,
+  TAKEN_OVER,
+} from '../constants.ts';
 import { readControl } from '../state/read-control.ts';
 import type { ComputerScope, ControlRow } from '../types.ts';
 import { controlRefusal } from './control-refusal.ts';
@@ -23,8 +30,8 @@ const intentSchema = z.object({ connectionID: z.string(), desktopID: z.string() 
 
 type TakeOverIntent = z.infer<typeof intentSchema>;
 
-// How long a take-over waits for the act under way to end.
-const TAKE_OVER_WAIT_MS = 70_000;
+// How long a take-over waits for the act under way to end, which may have a challenge solved.
+const TAKE_OVER_WAIT_MS = ACT_LIMIT_MS + SOLVE_LIMIT_MS + PAST_LIMIT_MS;
 const GUEST_LIMIT_MS = 20_000;
 
 const HELD: ControlRefusal = {

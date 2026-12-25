@@ -25,7 +25,7 @@ export async function scrollTab(
     const found = await readControl(tab, ask.to);
 
     if (found === null) {
-      return stopChanged(tab, ask.withPicture);
+      return stopChanged(tab);
     }
 
     const scrolled = await toSettledResult(

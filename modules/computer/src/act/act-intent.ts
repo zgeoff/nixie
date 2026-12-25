@@ -10,26 +10,20 @@ export const actIntent = {
   // The thread that asked, or null when none did.
   threadID: z.string().nullable(),
 
-  // Where the ask stands in the log, for an act that the user approved. Null for one that never
-  // waited on a card.
-  approvedSinceSeq: z.int().nullable(),
+  // Where the ask stands in the log.
+  askedSinceSeq: z.int(),
 };
 
 export type ActIntent = z.infer<z.ZodObject<typeof actIntent>>;
 
-type ApplyingAction = Pick<
-  ApplyTx<ComputerScope, unknown>['action'],
-  'approvedBy' | 'cause' | 'id' | 'startedSeq'
->;
-
 interface Applying {
-  readonly action: ApplyingAction;
+  readonly action: Pick<ApplyTx<ComputerScope, unknown>['action'], 'cause' | 'id' | 'startedSeq'>;
 }
 
 export function pickActIntent(tx: Applying): ActIntent {
   return {
     actionID: tx.action.id,
     threadID: findAskingThread(tx.action.cause),
-    approvedSinceSeq: tx.action.approvedBy === null ? null : tx.action.startedSeq,
+    askedSinceSeq: tx.action.startedSeq,
   };
 }

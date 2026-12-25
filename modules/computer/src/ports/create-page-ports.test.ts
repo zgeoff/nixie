@@ -64,7 +64,7 @@ test('it reads the view of a page for a fill, with the fields that the guest pic
     guest: 'guest-1',
     opening: {
       actionIDs: [expect.any(String)],
-      facts: { nixie: expect.any(String), firstTab: 2, clearingIDs: [], origins: [] },
+      facts: { nixie: expect.any(String), clearingIDs: [], origins: [] },
     },
     origin: 'https://tide.example',
     host: 'tide.example',
@@ -208,7 +208,7 @@ test('it says where a tab landed with no part of an address that can hold a secr
   });
 
   const landing = await ctx.computer.readLanding(ctx.view, {
-    bankOrigins: [],
+    paymentOrigins: [],
     signal: new AbortController().signal,
   });
 
@@ -247,7 +247,7 @@ test('it says that the assistant uses the desktop while a fill waits for its lan
   const before = ctx.computer.readIsActing();
 
   const reading = ctx.computer.readLanding(ctx.view, {
-    bankOrigins: [],
+    paymentOrigins: [],
     signal: new AbortController().signal,
   });
 
