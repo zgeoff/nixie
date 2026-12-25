@@ -118,8 +118,10 @@ const kit = defineFeature<ScreensTables>()({
   uses: {
     files: files.use(),
     messages: threads.messages.use({ tapped, changed }),
-    triggers: threads.triggers.offer({ offers: SCREENS_OFFERS }), // changed. Its optional
-    // formatMatch (NEW, threads) says what it waits for: "the Hallway tablet goes offline"
+    triggers: threads.triggers.offer({
+      offers: SCREENS_OFFERS, // changed
+      readMatchWords, // reads the screen's name: "the Hallway tablet goes offline"
+    }),
     ...(draw === null ? {} : { draw }), // a disposable sandbox with one slot, from options.drawing
   },
 });
@@ -150,9 +152,9 @@ const screens = createScreens({
   drawing: { image, clock, readPage },
   pickSessionID, // the session in an action's cause
   screenActorID: actors.screen.id, // tells a wall screen from your own browser
-  isSessionOpen: signedIn.isSessionOpen, // asked for each request of a page
-  isSessionLive: signedIn.isSessionLive, // for screens.remove alone
-  readDeviceName: signedIn.readDeviceName,
+  isSessionOpen: devices.isSessionOpen, // asked for each request of a page
+  isSessionLive: devices.isSessionLive, // for screens.remove alone
+  readDeviceName: devices.readDeviceName,
   readLastWriter, // from the thread's record and the action behind it: the browser that sent your last message
   library: images.library, // NEW, from images. null until images lands, and then a preview can't be saved
   // for the files of widgets, from the settings file: 256 MiB and 4 GiB unless you change them
@@ -431,7 +433,7 @@ await kit.uses.messages.deliver(tx.wired, threadID, 'tapped', {
 kit.worker({
   name: 'page-data',
   everyMs: 60_000,
-  runsWhileHeld: 'paused', // a tide table stays right while you pause nixie
+  runsWhileHeld: 'only-a-pause', // a tide table stays right while you pause nixie
   wakesOn: { kinds: [PLACED, LAYOUT_RESTORED, PUBLISHED, SWITCHED, CONNECTED] },
   reaches: (tx) => readDueSources(tx), // [{ origin, coveredBy }], for screens that are online and on
   work: fetchDueSources,

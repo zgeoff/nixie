@@ -1,4 +1,4 @@
-import { useKey } from '@heynixie/kernel';
+import { serviceUseMark } from '@heynixie/kernel';
 import type { Scope, ServiceUse, WiredRead, WiredTx, WriteTx } from '@heynixie/kernel';
 import type {
   CancelTimer,
@@ -50,7 +50,9 @@ export interface TimerUseOptions<S extends Scope> {
   readonly onDue: OnDue<S>;
 }
 
-type TimerBinding<S extends Scope> = Parameters<ServiceUse<string, S>[typeof useKey]['bind']>[0];
+type TimerBinding<S extends Scope> = Parameters<
+  ServiceUse<string, S>[typeof serviceUseMark]['bind']
+>[0];
 
 export type TimerUse<S extends Scope> = FeatureTimers &
   ServiceUse<typeof TIMERS_SERVICE, S> &
@@ -111,7 +113,7 @@ export function createTimerUse<S extends Scope>(options: TimerUseOptions<S>): Ti
         reason: time.reason,
       }));
     },
-    [useKey]: {
+    [serviceUseMark]: {
       bind: (binding) => {
         installed.binding = binding;
 

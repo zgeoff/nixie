@@ -1,4 +1,4 @@
-import { useKey } from '@heynixie/kernel';
+import { serviceUseMark } from '@heynixie/kernel';
 import type { AnyScope, Listing, Scope, ServiceUse } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
 import { AGENT_SERVICE } from '../constants.ts';
@@ -33,7 +33,7 @@ export function createSurfaceUse<S extends Scope = AnyScope>(
     listHidden: () => getAttached().hidden,
     wordListings: (listings) => getAttached().wordListings(listings),
     service: AGENT_SERVICE,
-    [useKey]: { bind: () => () => {} },
+    [serviceUseMark]: { bind: () => () => {} },
     [surfaceKey]: {
       surface,
       attach: (attached) => {

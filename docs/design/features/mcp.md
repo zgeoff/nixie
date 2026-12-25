@@ -296,8 +296,8 @@ One worker, `mcp.list-tools`, lists each server on its own schedule:
   any work writes to. A server is then due when its last listing is more than a minute old. Every
   server is due when nixie starts. A server that needs a sign-in isn't due. A listing that changed
   nothing appends nothing.
-- **It goes on during a pause,** with `runsWhileHeld: 'paused'`, so a server you connect then still
-  lists. In a restored store it waits until you resume.
+- **It goes on during a pause,** with `runsWhileHeld: 'only-a-pause'`, so a server you connect then
+  still lists. In a restored store it waits until you resume.
 - **It says why a tool was left out.** `buildListedTools` returns the reason for each: a name that
   the assistant can't use, a form that nixie can't check, a correction of yours that doesn't fit, or
   a hint that isn't true or false. A name is too long when `garden_dig` would pass 64 characters.

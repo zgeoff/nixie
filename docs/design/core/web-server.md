@@ -68,7 +68,7 @@ live.writeTurnPreview(preview); // the agent's own kinds
 
 // After the host.
 const web = createHTTPTransport({
-  signedIn, // the devices service
+  signIn: devices, // the devices service
   live,
   openCapability: (caller) => openColumn(caller),
   listOffered: (caller) => readOffered(caller), // what the caller can use now, for the page
@@ -231,7 +231,7 @@ type WirePreview =
 ### The lock
 
 - A locked session may run `session.current`, `session.askTap` for an unlock, `session.unlock` and
-  sign out, and run each operation that `signedIn.canRunLocked` allows. Anything else answers
+  sign out, and run each operation that `signIn.canRunLocked` allows. Anything else answers
   `SESSION_LOCKED` with 423.
 - A lock closes the session's feeds and clears what its pages showed. So does the end of a session,
   because nobody looks at nixie on a browser that is signed out.
@@ -275,7 +275,7 @@ type WirePreview =
   connection, and so never hears of another screen or of your conversation.
 - A tab holds one feed, and only while it is on screen, because a browser without HTTP/2 opens six
   connections to one address. A page's connections come beside it.
-- The server waits on `signedIn.waitForClose` first, checks the session again, and only then sends a
+- The server waits on `signIn.waitForClose` first, checks the session again, and only then sends a
   feed's first event. It also checks the token every `sessionRecheckMs`, as an open feed and not as
   a use.
 - When `waitForClose` itself fails, the server closes the feed as if the browser had locked, and

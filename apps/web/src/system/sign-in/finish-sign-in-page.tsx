@@ -3,7 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { use, useEffect } from 'react';
 import invariant from 'tiny-invariant';
-import { describeCallError } from '../errors/describe-call-error.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
 import { pageStyles } from '../shell/page-styles.ts';
 import { describeSignInRefusal } from './describe-sign-in-refusal.ts';
 import { SignInFinishContext } from './sign-in-finish-context.ts';
@@ -44,7 +44,7 @@ export function FinishSignInPage(): ReactNode {
       ) : null}
       {refusal === null ? null : <p role="alert">{describeSignInRefusal(refusal)}</p>}
       {finishing.isError ? (
-        <p role="alert">The sign-in did not finish. {describeCallError(finishing.error)}</p>
+        <p role="alert">The sign-in did not finish. {describeRequestError(finishing.error)}</p>
       ) : null}
       {canTryAgain ? (
         <button

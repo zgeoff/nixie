@@ -85,7 +85,7 @@ async function setupTest() {
     openCapability: nixie.openCapability,
     listOffered: nixie.listOffered,
     live: createLiveFeeds({ clock: systemClock, ids: systemIDs, log: () => {} }),
-    signedIn: nixie.signedIn,
+    signIn: nixie.devices,
     readHeadSeq: () => nixie.host.readHeadSeq(),
     readCurrentPreviews: nixie.readCurrentPreviews,
     clock: systemClock,

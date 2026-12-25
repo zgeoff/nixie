@@ -6,8 +6,8 @@ import { buildOperationKey, buildOperationQuery } from '../../system/act/build-o
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { useCatchingUp } from '../../system/live/use-catching-up.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -40,7 +40,7 @@ export function TasksPage(): ReactNode {
       {listed.isPending ? <p className={pageStyles.muted}>Loading the tasks…</p> : null}
       {listed.isError ? (
         <p role="alert">
-          The tasks did not load. {describeCallError(listed.error)}{' '}
+          The tasks did not load. {describeRequestError(listed.error)}{' '}
           <button
             className={pageStyles.button}
             onClick={() => {

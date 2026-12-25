@@ -46,7 +46,7 @@ function setupTest() {
     sessions,
     open: (sessionID: string) => hub.subscribe(true, sessionID),
     show: (feedID: string, threadID: string | null, sessionID = 'session-1') =>
-      hub.show({ feedID, sessionID, threadID }, { log, signedIn: sessions }),
+      hub.show({ feedID, sessionID, threadID }, { log, signIn: sessions }),
   };
 }
 

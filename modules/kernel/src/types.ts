@@ -346,7 +346,7 @@ export interface ActionOrigin {
   // Whether the caller may ask for the operation now, on each of the things when any are named. It
   // asks no rule, so use it to leave something out and never to allow something. It gives the same
   // answer once a card is answered and across a restart, and false once the operation has gone.
-  readonly holds: (operation: string, uses?: readonly SubjectRef[]) => boolean;
+  readonly mayUse: (operation: string, uses?: readonly SubjectRef[]) => boolean;
 }
 
 export interface CheckTx<S extends Scope> extends ReadTx<S> {
