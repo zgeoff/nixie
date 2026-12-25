@@ -133,6 +133,7 @@ async function stageScreen(
       : {
           built: await readScene(tx, parts, tickets, found.row),
           isOnline: parts.live.isOnline(screenID, tx.nowMs),
+          nowMs: tx.nowMs,
         };
   });
 
@@ -204,6 +205,13 @@ async function stageScreen(
     files,
     size,
     errors,
+    openRegions: new Set(
+      (current.layout?.regions ?? []).flatMap((region) =>
+        region.page !== null && parts.live.listViews(region.page.shownID, read.nowMs).length > 0
+          ? [region.region]
+          : [],
+      ),
+    ),
     copies: copies.size === 0 ? [{ type: SCREEN_TYPE, id: screenID }] : [...copies.values()],
     library: given.save === true ? parts.options.library : null,
   });

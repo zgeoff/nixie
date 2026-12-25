@@ -2,12 +2,15 @@ import type { ReactNode } from 'react';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatCallEnd } from './format-call-end.ts';
-import { RING_OVER } from './session/describe-start-error.ts';
-import type { RunningCall } from './types.ts';
+import { formatRingOver } from './format-ring-over.ts';
+import type { AskedCall, RunningCall } from './types.ts';
 import { useCallsChange } from './use-calls-change.ts';
 
 export interface RingingCallProps {
   readonly callID: string;
+
+  // how the call with that ID stands, or null when nixie knows none
+  readonly asked: AskedCall | null;
 
   // the call that runs now, or null for none
   readonly running: RunningCall | null;
@@ -46,7 +49,7 @@ export function RingingCall(props: RingingCallProps): ReactNode {
   }
 
   if (!isRunning) {
-    return <RingOver onDismiss={props.onDismiss} text={RING_OVER} />;
+    return <RingOver onDismiss={props.onDismiss} text={formatRingOver(props.asked)} />;
   }
 
   if (running.state !== 'ringing' && !isWaitingHere) {

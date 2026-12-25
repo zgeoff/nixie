@@ -1,11 +1,20 @@
 import { parseStored } from '@heynixie/kernel';
 import { z } from 'zod';
 import { MCP_KINDS } from '../constants.ts';
+import { leftOutToolSchema } from '../schema/left-out-tool-schema.ts';
 import { listedToolSchema } from '../schema/listed-tool-schema.ts';
-import type { ListedTool } from '../types.ts';
+import { protocolFormSchema } from '../schema/protocol-form-schema.ts';
 
-const listed = z.object({ tools: z.array(listedToolSchema) });
+const listedSchema = z.object({
+  tools: z.array(listedToolSchema),
+  leftOut: z.array(leftOutToolSchema),
+  protocol: protocolFormSchema,
 
-export function parseListed(payload: unknown): readonly ListedTool[] {
-  return parseStored(MCP_KINDS.listed, listed, payload).tools;
+  // What the listings before it left, because their words are dropped.
+  serverID: z.string(),
+  gone: z.array(z.string()),
+});
+
+export function parseListed(payload: unknown): z.output<typeof listedSchema> {
+  return parseStored(MCP_KINDS.listed, listedSchema, payload);
 }

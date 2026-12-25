@@ -7,6 +7,9 @@ import { http } from '@wringer/http';
 import { stream } from '@wringer/stream';
 import { z } from 'zod';
 import { checkNixie } from './check-nixie.ts';
+import { codingServiceAction } from './coding/coding-service-action.ts';
+import { codingSessionAction } from './coding/coding-session-action.ts';
+import { codingSessionsCommand } from './coding/coding-sessions-command.ts';
 import { conversationRecordSchema } from './collect-conversation-records.ts';
 import { refusalHint } from './constants.ts';
 import { enrolCodeCommand } from './enrol-code-command.ts';
@@ -15,6 +18,7 @@ import { controlRoutes } from './harness/control-routes.ts';
 import { pickStartSwitches } from './harness/pick-start-switches.ts';
 import { addStandInMicrophone } from './microphone/add-stand-in-microphone.ts';
 import { modelInputCommand } from './model-input-command.ts';
+import { modelServiceAction } from './model-service-action.ts';
 import { postControl } from './post-control.ts';
 import { previewDatabaseClient, previewLogReader } from './preview/constants.ts';
 import { previewHost } from './preview/preview-host.ts';
@@ -37,10 +41,12 @@ import { runHostCLI } from './run-host-cli.ts';
 import { runTaskAdvance } from './run-task-advance.ts';
 import { sendControlRequest } from './send-control-request.ts';
 import { signInCommand } from './sign-in-command.ts';
+import { speechServiceAction } from './speech-service-action.ts';
 import { addGoogleStandIn } from './tabs/add-google-stand-in.ts';
 import { addPasskeyHolder } from './tabs/add-passkey-holder.ts';
 import { addTabSetups } from './tabs/add-tab-setups.ts';
 import { taskCommand } from './task-command.ts';
+import { toolServerAction } from './tool-server-action.ts';
 import { verifyFeatures } from './verify-features.ts';
 
 const downPartSchema = z.strictObject({ part: z.string(), reason: z.string() });
@@ -150,7 +156,7 @@ export function createVerifyRegistry(env: Env): Wringer {
     .action({
       name: 'script-reply',
       summary:
-        'Queue the scripted model\'s next reply. With --memory it first reads the log and saves that memory, citing the user\'s newest message, with --reminder it first sets that reminder, due in that many minutes or on that schedule, with --edit-reminder it first changes the reminder with that ID, with --skip-reminder it first skips the next time of the repeat with that ID, with --snooze-reminder it first moves the next time of the repeat with that ID to that many minutes from now, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --rule-write it first proposes that lasting rule, with --place-proposal it first proposes those places, with --contact-proposal it first proposes to know that one contact, with --block-place it first blocks that place, which has to be on the list, with --remove-place it first takes the place with that ID off the list, with --task it first creates that task, whose first turn saves the JSON\'s memory when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON\'s send is true, with --computer it first uses the computer once for each step, whose use is a tool\'s name without computer_ and whose control is a control\'s name on the page last shown, with --gmail-watch it first waits for mail from that sender in the connected Google account, with --gmail-reply it first searches that account\'s mail and answers the newest mail it finds, with --calendar-create it first puts that event in the account\'s calendar, with --drive-create it first makes that file in its Drive, with --draw it first draws the JSON\'s prompt, or imports its file, then edits, names and pins that picture as the JSON\'s edit and pinAs say, with --web-search it first makes that search, with --web-fetches it then fetches each page of the JSON\'s list, by its url, its linkID or lastPage for the page before, with --skill-read it first reads each of those skills, with --skill-write it first writes that skill, with --skill-edit it first reads that skill and replaces a passage of it, with --skill-retire it first retires the skill with that name, with --backup it first asks for a backup and reads how the backups are, with --notebook it first writes 2 notes, one private, and links them, with --tool-calls it first calls each tool that the JSON\'s calls name, with its input, where {"from":"<tool>","where":{"name":"<name>"},"field":"<field>"} stands for a value that an earlier result holds and $message stands for the ID of the user\'s newest message, with --retire-note it first retires the note with that ID, with --forget-note it first asks to forget the note with that ID, with --prompt-append it first reads that prompt, and proposes to add the text to the end of its part, with --call-ring it first rings you for that reason, and with --call-brief it first passes those words to the last call. With --as only the turns of the task with that name take the reply, with --hold-seconds the reply waits that long, so the turn stays open, and with --working-line the small model answers with that line when nixie asks what the turn is doing',
+        'Queue the scripted model\'s next reply. With --memory it first reads the log and saves that memory, citing the user\'s newest message, with --reminder it first sets that reminder, due in that many minutes or on that schedule, with --edit-reminder it first changes the reminder with that ID, with --skip-reminder it first skips the next time of the repeat with that ID, with --snooze-reminder it first moves the next time of the repeat with that ID to that many minutes from now, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --rule-write it first proposes that lasting rule, with --place-proposal it first proposes those places, with --contact-proposal it first proposes to know that one contact, with --block-place it first blocks that place, which has to be on the list, with --remove-place it first takes the place with that ID off the list, with --task it first creates that task, whose first turn saves the JSON\'s memory when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON\'s send is true, with --computer it first uses the computer once for each step, whose use is a tool\'s name without computer_ and whose control is a control\'s name on the page last shown, with --gmail-watch it first waits for mail from that sender in the connected Google account, with --gmail-reply it first searches that account\'s mail and answers the newest mail it finds, with --calendar-create it first puts that event in the account\'s calendar, with --drive-create it first makes that file in its Drive, with --draw it first draws the JSON\'s prompt, or imports its file, then edits, names and pins that picture as the JSON\'s edit and pinAs say, with --server-tool it first finds and calls that tool of a connected server, with --web-search it first makes that search, with --web-fetches it then fetches each page of the JSON\'s list, by its url, its linkID or lastPage for the page before, with --skill-read it first reads each of those skills, with --skill-write it first writes that skill, with --skill-edit it first reads that skill and replaces a passage of it, with --skill-retire it first retires the skill with that name, with --backup it first asks for a backup and reads how the backups are, with --notebook it first writes 2 notes, one private, and links them, with --tool-calls it first calls each tool that the JSON\'s calls name, with its input, where {"from":"<tool>","where":{"name":"<name>"},"field":"<field>"} stands for a value that an earlier result holds and $message stands for the ID of the user\'s newest message, with --retire-note it first retires the note with that ID, with --forget-note it first asks to forget the note with that ID, with --prompt-append it first reads that prompt, and proposes to add the text to the end of its part, with --call-ring it first rings you for that reason, and with --call-brief it first passes those words to the last call. With --as only the turns of the task with that name take the reply, with --hold-seconds the reply waits that long, so the turn stays open, and with --working-line the small model answers with that line when nixie asks what the turn is doing',
       effect: 'write',
       input: controlRoutes.addReply.input,
       data: controlRoutes.addReply.output,
@@ -215,6 +221,7 @@ export function createVerifyRegistry(env: Env): Wringer {
       data: controlRoutes.updateSandboxHost.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateSandboxHost, input),
     })
+    .action(toolServerAction)
     .action({
       name: 'deliver-text',
       summary:
@@ -292,6 +299,9 @@ export function createVerifyRegistry(env: Env): Wringer {
       data: controlRoutes.updatePlanSignIn.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updatePlanSignIn, input),
     })
+    .action(codingServiceAction)
+    .action(codingSessionAction)
+    .command(codingSessionsCommand)
     .action({
       name: 'deliver-mail',
       summary:
@@ -378,15 +388,8 @@ export function createVerifyRegistry(env: Env): Wringer {
       data: controlRoutes.speak.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.speak, input),
     })
-    .action({
-      name: 'speech-service',
-      summary:
-        'Drop the speech service with --state off, which a call then waits for, or bring it back with --state on. Only `local` has the stand-in',
-      effect: 'write',
-      input: controlRoutes.updateSpeechService.input,
-      data: controlRoutes.updateSpeechService.output,
-      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateSpeechService, input),
-    })
+    .action(speechServiceAction)
+    .action(modelServiceAction)
     .command({
       path: ['speech', 'sessions'],
       summary:

@@ -801,6 +801,21 @@ test('it refuses a source whose task rows lack the columns it reads, before any 
   ]);
 });
 
+test('it lets a v1 come in while the task of an open coding session waits', async () => {
+  const ctx = await setupTest(
+    buildMockV1TaskSource({
+      tasks: [buildMockV1TaskRow({ state: 'waiting' })],
+      runs: [{ task_id: 'errand', ended_sequence: null }],
+      codingTasks: [{ task_id: 'errand', is_open: true }],
+    }),
+    { kind: 'done', value: null },
+  );
+
+  const refusals = await ctx.check();
+
+  expect(refusals).toStrictEqual([]);
+});
+
 test('it accounts for every row of each table it reads, between its run and its conversion', async () => {
   const afterMs = Date.parse('2026-02-27T07:30:00Z');
 

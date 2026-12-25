@@ -24,7 +24,8 @@ export interface CallsPageProps {
 
 export function CallsPage(props: CallsPageProps): ReactNode {
   const nixie = useNixieClient();
-  const read = useQuery(buildOperationQuery(nixie, 'calls.read', {}));
+  const input = props.ring === null ? {} : { callID: props.ring };
+  const read = useQuery(buildOperationQuery(nixie, 'calls.read', input));
   const calls = read.data;
 
   return (
@@ -107,6 +108,7 @@ function CallPanel(props: CallPanelProps): ReactNode {
   if (ring !== null) {
     return (
       <RingingCall
+        asked={read.asked}
         callID={ring}
         onAnswer={() => {
           void session.answer(ring);

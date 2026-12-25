@@ -3,6 +3,22 @@ import { buildScriptedReplies, isConversationTurn } from './build-scripted-repli
 import { buildScriptedBody } from './test-utils/build-scripted-body.ts';
 import { getReplyContent } from './test-utils/get-reply-content.ts';
 
+test('it finds a tool of a connected server before it calls it', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'Watered.',
+      serverTool: { server: 'greenhouse', tool: 'water_bed', input: { tree: '1' } },
+    },
+    { nowMs: () => 0 },
+  );
+
+  expect(replies).toStrictEqual([
+    { toolUse: { name: 'tool_search', input: { query: 'greenhouse_water_bed', limit: 1 } } },
+    { toolUse: { name: 'greenhouse_water_bed', input: { tree: '1' } } },
+    { text: 'Watered.' },
+  ]);
+});
+
 test('it queues a plain reply alone', () => {
   expect(
     buildScriptedReplies({ text: 'The heron left at dawn.' }, { nowMs: () => 0 }),

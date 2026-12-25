@@ -100,3 +100,24 @@ test('it refuses a value of the file by its key, without the value', async () =>
     ],
   });
 });
+
+test('it reads the events that wake the assistant from a list, and none of them from none', async () => {
+  const ctx = setupTest();
+  const env = { NIXIE_CONFIG_PATH: '/etc/nixie/config.yaml' };
+
+  const read = await ctx.read(
+    env,
+    'coding_wake_started: [waiting, ended]\ncoding_wake_joined: [none]\n',
+  );
+
+  expect(read).toStrictEqual({
+    kind: 'read',
+    settings: {
+      NIXIE_CONFIG_PATH: '/etc/nixie/config.yaml',
+      NIXIE_CODING_WAKE_STARTED: ['waiting', 'ended'],
+      NIXIE_CODING_WAKE_JOINED: [],
+      NIXIE_OWNER_ZONE: 'UTC',
+    },
+    unknownKeys: [],
+  });
+});

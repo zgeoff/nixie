@@ -426,9 +426,10 @@ A turn that finishes ends the task run, unless one of these holds:
 - a card of its own is open;
 - an ask of its own is open;
 - a message that wakes it hasn't been read;
-- the task is a one-off, and `countWaits` on its thread is above 0. That counts what the task set
-  with `threads.wait` and what an operation set for it, such as the wait for the reply to a mail,
-  and leaves out the trigger that starts the task.
+- the task is a one-off, and `countWaits` on its thread is above 0. The count includes each wait
+  that the task set with `threads.wait`. It also includes each wait that an operation set for the
+  task, such as the one for the reply to a mail, until that wait has fired once. It leaves out the
+  trigger that starts the task.
 
 An ongoing task keeps its thread, so what it set itself to wait for wakes its next task run. Its
 task run ends and reports, because a wait can have no end, and a task run that stayed open for it
@@ -440,7 +441,11 @@ paused, an action of the task run still works, or an answer past the limit on wa
 task run stays open.
 
 A wait of a one-off can have no end too. A time of its schedule that comes meanwhile is skipped, as
-in v1, and the task's page says so. You end such a wait with a message or a stop.
+in v1, and the task's page says so. You end such a wait with a message or a stop. When your message
+wakes the open task run, nixie calls `stopEndlessWaits` to stop the waits of the task run's thread
+that have no end. It tells the task so in the turn that answers you, and that turn can then end the
+task. A wait with an end stays, and so do a wait for a single time and the wait for a reply. A
+message from the assistant or from another task stops no wait.
 
 Something that happens, such as a mail, never ends a waiting task run, because it can be the very
 thing that the run waits for. The run hears it and goes on, whatever the trigger's `whileRunning`

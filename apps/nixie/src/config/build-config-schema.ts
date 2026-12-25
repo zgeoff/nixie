@@ -8,6 +8,7 @@ const JSON_TYPES: Readonly<Record<ConfigSetting['shape'], JsonObject>> = {
   integer: { type: ['integer', 'null'] },
   number: { type: ['number', 'null'] },
   list: { type: ['array', 'null'], items: { type: 'string' } },
+  mapping: { type: ['object', 'null'] },
   mappings: { type: ['array', 'null'], items: { type: 'object' } },
 };
 

@@ -1,40 +1,129 @@
-import type { Feature, MemoryProjection } from '@heynixie/kernel';
+import type { Clock, MemoryProjection } from '@heynixie/kernel';
+import { waitUntil } from '@zgeoff/std';
 import { match } from 'ts-pattern';
 import { MCP_KINDS } from '../constants.ts';
-import { buildServerFeature } from '../tools/build-server-feature.ts';
-import type { ConnectedServer, Keys } from '../types.ts';
-import { parseConnected } from './parse-connected.ts';
+import type { ConnectedServer } from '../types.ts';
+import type { ServerTimes } from './collect-listings.ts';
+import { findTrouble } from './find-trouble.ts';
+import { parseHealthChanged } from './parse-health-changed.ts';
 import { parseListed } from './parse-listed.ts';
+import { parseServerFacts } from './parse-server-facts.ts';
+import { parseSignInBegan } from './parse-sign-in-began.ts';
+import { parseSignInFound } from './parse-sign-in-found.ts';
+import { parseSignedIn } from './parse-signed-in.ts';
 
 export interface ServerList {
   readonly projection: MemoryProjection;
   readonly list: () => readonly ConnectedServer[];
+  readonly findByID: (id: string) => ConnectedServer | null;
+  readonly findNamed: (name: string) => ConnectedServer | null;
 
-  // Calls the listener after each server that is connected from now on.
-  readonly onConnected: (listener: () => void) => void;
+  // The origins on nixie's own machine that other work may reach. No server may be at one.
+  readonly localOrigins: ReadonlySet<string>;
 
-  // One for each server whose tools are listed, built once for each listing.
-  readonly features: () => readonly Feature[];
-}
+  // How the listings of each server went, by its ID. A restart asks each again, and so does a change of
+  // the server or its sign-in, which takes its entry away.
+  readonly times: ReadonlyMap<string, ServerTimes>;
+  readonly noteTimes: (id: string, times: ServerTimes) => void;
 
-interface Held {
-  readonly server: ConnectedServer;
-  readonly feature: Feature | null;
+  // Calls the listener after each server that there is a new reason to ask at once.
+  readonly onChanged: (listener: () => void) => void;
+
+  // Comes back once a listing of the server worked, or once none can for now. False when the signal
+  // ended the wait.
+  readonly waitForListing: (id: string, clock: Clock, signal: AbortSignal) => Promise<boolean>;
 }
 
 // The connected servers, kept in memory from the feature's own events.
-export function createServerList(keys: Pick<Keys, 'seal'>): ServerList {
-  const held = new Map<string, Held>();
+export function createServerList(localOrigins: ReadonlySet<string>): ServerList {
+  const held = new Map<string, ConnectedServer>();
+  const times = new Map<string, ServerTimes>();
 
   const listeners: (() => void)[] = [];
 
+  const waiting = new Set<() => void>();
+
+  const keep = (server: ConnectedServer) => {
+    held.set(server.id, server);
+  };
+
+  const wakeWaiting = () => {
+    for (const wake of waiting) {
+      wake();
+    }
+  };
+
+  const askAgain = (id: string) => {
+    times.delete(id);
+
+    for (const listener of listeners) {
+      listener();
+    }
+
+    wakeWaiting();
+  };
+
+  const remove = (id: string) => {
+    held.delete(id);
+    times.delete(id);
+
+    wakeWaiting();
+  };
+
+  // An event can come after its server is gone, such as a listing that was under way.
+  const change = (id: string, build: (server: ConnectedServer) => ConnectedServer) => {
+    const before = held.get(id);
+
+    if (before !== undefined) {
+      keep(build(before));
+    }
+  };
+
+  const list = () => [...held.values()];
+  const findByID = (id: string) => held.get(id) ?? null;
+
   return {
-    list: () => [...held.values()].map((entry) => entry.server),
-    onConnected: (listener) => {
+    list,
+    findByID,
+    findNamed: (name) => list().find((server) => server.name === name) ?? null,
+    localOrigins,
+    times,
+    noteTimes: (id, noted) => {
+      times.set(id, noted);
+
+      wakeWaiting();
+    },
+    onChanged: (listener) => {
       listeners.push(listener);
     },
-    features: () =>
-      [...held.values()].flatMap((entry) => (entry.feature === null ? [] : [entry.feature])),
+    waitForListing: async (id, clock, signal) => {
+      const waited = await waitUntil({
+        read: () => {
+          const server = findByID(id);
+
+          return Promise.resolve(
+            server === null ||
+              typeof times.get(id)?.listedAtMs === 'number' ||
+              findTrouble(server, times, clock.now()) !== null,
+          );
+        },
+        isDone: (isOver) => isOver,
+        onChange: (wake) => {
+          waiting.add(wake);
+
+          return () => {
+            waiting.delete(wake);
+          };
+        },
+        clock: {
+          now: clock.now,
+          sleep: (delayMs, ended) => clock.sleep(delayMs, ended ?? signal),
+        },
+        signal,
+      });
+
+      return waited.done;
+    },
     projection: {
       name: 'mcp.servers',
       kinds: Object.values(MCP_KINDS),
@@ -42,34 +131,88 @@ export function createServerList(keys: Pick<Keys, 'seal'>): ServerList {
         const id = event.subject.id;
 
         match(event.kind)
-          .with(MCP_KINDS.connected, () => {
-            held.set(id, { server: parseConnected(id, event.data), feature: null });
+          .with(MCP_KINDS.connected, (kind) => {
+            keep({
+              ...parseServerFacts(kind, event.data, null),
+              id,
+              listing: null,
+              listingID: null,
+              gone: [],
+              isUnhealthy: false,
+            });
 
-            for (const listener of listeners) {
-              listener();
-            }
+            askAgain(id);
+          })
+          .with(MCP_KINDS.changed, (kind) => {
+            change(id, (server) => ({
+              ...server,
+              ...parseServerFacts(kind, event.data, server),
+              isUnhealthy: false,
+            }));
+
+            askAgain(id);
+          })
+          .with(MCP_KINDS.signInFound, () => {
+            change(id, (server) => withSignIn(server, { site: parseSignInFound(event.data) }));
+          })
+          .with(MCP_KINDS.signInBegan, () => {
+            change(id, (server) => withSignIn(server, { begun: parseSignInBegan(event.data) }));
+          })
+          .with(MCP_KINDS.signedIn, () => {
+            const signedIn = parseSignedIn(event.data);
+
+            change(id, (server) => ({
+              ...withSignIn(server, { begun: null, tokenRef: signedIn.tokenRef, isEnded: false }),
+              coveredBy: signedIn.actionID,
+            }));
+
+            askAgain(id);
+          })
+          .with(MCP_KINDS.signInEnded, () => {
+            // The server did nothing wrong, so what it failed counts no more.
+            times.delete(id);
+
+            change(id, (server) => ({
+              ...withSignIn(server, { isEnded: true }),
+              isUnhealthy: false,
+            }));
+
+            wakeWaiting();
           })
           .with(MCP_KINDS.listed, () => {
-            const before = held.get(id);
+            const { serverID, gone, ...listing } = parseListed(event.data);
 
-            // It can end while its tools are being listed.
-            if (before !== undefined) {
-              const server = { ...before.server, tools: parseListed(event.data) };
-
-              held.set(id, { server, feature: buildServerFeature(server, keys) });
-            }
+            change(serverID, (server) => ({ ...server, listing, listingID: id, gone }));
+          })
+          .with(MCP_KINDS.healthChanged, () => {
+            change(id, (server) => ({
+              ...server,
+              isUnhealthy: parseHealthChanged(event.data).isUnhealthy,
+            }));
           })
           .with(MCP_KINDS.disconnected, () => {
-            held.delete(id);
+            remove(id);
           })
           .otherwise(() => {});
       },
+
+      // A listing that lost its words has no entry here, and the one that took its place holds the tools.
       forget: (event) => {
-        held.delete(event.subject.id);
+        remove(event.subject.id);
       },
       clear: () => {
         held.clear();
+        times.clear();
+
+        wakeWaiting();
       },
     },
   };
+}
+
+function withSignIn(
+  server: ConnectedServer,
+  changed: Partial<ConnectedServer['access']>,
+): ConnectedServer {
+  return { ...server, access: { ...server.access, ...changed } };
 }

@@ -1,21 +1,20 @@
 import { done } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
-import { MCP_KINDS, SERVER_SUBJECT_TYPE } from '../constants.ts';
+import { LISTING_SUBJECT_TYPE, MCP_KINDS, SERVER_SUBJECT_TYPE } from '../constants.ts';
 import type { ServerList } from '../servers/create-server-list.ts';
-import type { Keys, MCPScope } from '../types.ts';
+import type { MCPScope, SignIns } from '../types.ts';
+import { serverNameField } from './server-name-field.ts';
 
-const disconnectInput = z.strictObject({
-  server: z.string().describe('What the server is called, such as garden.'),
-});
+const disconnectInput = z.strictObject({ server: serverNameField });
 
-// Its key and its tools go in this commit.
+// Its sign-in and its tools go in this commit.
 export function buildDisconnect(
   list: ServerList,
-  keys: Keys,
+  signIns: Pick<SignIns, 'remove'>,
 ): Operation<MCPScope, z.output<typeof disconnectInput>, boolean> {
   return {
-    description: 'Disconnects an MCP server. Its tools go at once, and nixie erases its key.',
+    description: 'Disconnects a tool server. Its tools go at once, and nixie ends its sign-in.',
     input: disconnectInput,
     output: z.boolean().describe('Whether it was connected.'),
     impact: () => ({
@@ -27,18 +26,26 @@ export function buildDisconnect(
     }),
     describe: (input) => ({ sentence: `Disconnect the server ${input.server}`, fields: [] }),
     apply: async (tx, input) => {
-      const servers = list.list().filter((server) => server.name === input.server);
+      const server = list.findNamed(input.server);
 
-      for (const server of servers) {
-        await keys.remove(tx, server.keyRef);
-
-        await tx.append({
-          kind: MCP_KINDS.disconnected,
-          subject: { type: SERVER_SUBJECT_TYPE, id: server.connectionID },
-        });
+      if (server === null) {
+        return done(false);
       }
 
-      return done(servers.length > 0);
+      if (server.access.tokenRef !== null) {
+        await signIns.remove(tx, server.access.tokenRef);
+      }
+
+      if (server.listingID !== null) {
+        await tx.dropWords({ type: LISTING_SUBJECT_TYPE, id: server.listingID });
+      }
+
+      await tx.append({
+        kind: MCP_KINDS.disconnected,
+        subject: { type: SERVER_SUBJECT_TYPE, id: server.id },
+      });
+
+      return done(true);
     },
   };
 }

@@ -46,6 +46,7 @@ export function serveControl(
         routes.updateSandboxHost,
         handlers.updateSandboxHost,
       ),
+      [routes.toolServer.path]: makeRouteHandler(routes.toolServer, handlers.toolServer),
       [routes.deliverText.path]: makeRouteHandler(routes.deliverText, handlers.deliverText),
       [routes.textProvider.path]: makeRouteHandler(routes.textProvider, handlers.textProvider),
       [routes.updateDisk.path]: makeRouteHandler(routes.updateDisk, handlers.updateDisk),
@@ -55,6 +56,18 @@ export function serveControl(
       [routes.updatePlanSignIn.path]: makeRouteHandler(
         routes.updatePlanSignIn,
         handlers.updatePlanSignIn,
+      ),
+      [routes.updateCodingService.path]: makeRouteHandler(
+        routes.updateCodingService,
+        handlers.updateCodingService,
+      ),
+      [routes.updateCodingSession.path]: makeRouteHandler(
+        routes.updateCodingSession,
+        handlers.updateCodingSession,
+      ),
+      [routes.codingSessions.path]: makeRouteHandler(
+        routes.codingSessions,
+        handlers.codingSessions,
       ),
       [routes.deliverMail.path]: makeRouteHandler(routes.deliverMail, handlers.deliverMail),
       [routes.answerSends.path]: makeRouteHandler(routes.answerSends, handlers.answerSends),
@@ -70,6 +83,10 @@ export function serveControl(
       [routes.updateSpeechService.path]: makeRouteHandler(
         routes.updateSpeechService,
         handlers.updateSpeechService,
+      ),
+      [routes.updateModelService.path]: makeRouteHandler(
+        routes.updateModelService,
+        handlers.updateModelService,
       ),
       [routes.speechSessions.path]: makeRouteHandler(
         routes.speechSessions,

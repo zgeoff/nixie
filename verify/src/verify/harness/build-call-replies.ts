@@ -2,6 +2,7 @@ import { isRecord } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import type { z } from 'zod';
 import { collectToolResults } from './collect-tool-results.ts';
+import type { ToolResult } from './collect-tool-results.ts';
 import { earlierResultSchema } from './control-routes.ts';
 import type { controlRoutes } from './control-routes.ts';
 import { getUserMessageID } from './get-user-message-id.ts';
@@ -61,15 +62,10 @@ function resolveValue(body: ScriptedBody, value: unknown): unknown {
 
 type EarlierResult = z.output<typeof earlierResultSchema>;
 
-// The newest item that matches: an item of a result that is a list, or else a call's input with its
-// result.
+// The newest item that matches: an item of a result that is a list or holds one, or else a call's
+// input with its result.
 function getEarlierField(body: ScriptedBody, earlier: EarlierResult): unknown {
-  const items = collectToolResults(body, earlier.from).flatMap((result): unknown[] =>
-    Array.isArray(result.value)
-      ? result.value
-      : [{ ...result.input, ...(isRecord(result.value) ? result.value : {}) }],
-  );
-
+  const items = collectToolResults(body, earlier.from).flatMap((result) => listItems(result));
   const wanted = Object.entries(earlier.where ?? {});
 
   const found = items
@@ -85,4 +81,18 @@ function getEarlierField(body: ScriptedBody, earlier: EarlierResult): unknown {
   );
 
   return found[earlier.field];
+}
+
+function listItems(result: ToolResult): readonly unknown[] {
+  if (Array.isArray(result.value)) {
+    return result.value;
+  }
+
+  const value = isRecord(result.value) ? result.value : {};
+
+  const listed = Object.values(value).flatMap((held): unknown[] =>
+    Array.isArray(held) ? held : [],
+  );
+
+  return [...listed, { ...result.input, ...value }];
 }

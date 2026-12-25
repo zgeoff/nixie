@@ -1,7 +1,8 @@
 import { encodeTestPicture } from '@heynixie/files/test-utils';
+import { STORY_CODES, STORY_TOOL_TOKENS, answerStoryTools } from './answer-story-tools.ts';
 import { STORY_MARK } from './constants.ts';
 
-type StoryAnswer = (sent: unknown) => Promise<Response>;
+type StoryAnswer = (request: Request) => Promise<Response>;
 
 const ANSWERS: ReadonlyMap<string, StoryAnswer> = new Map<string, StoryAnswer>([
   [
@@ -88,29 +89,13 @@ const ANSWERS: ReadonlyMap<string, StoryAnswer> = new Map<string, StoryAnswer>([
   ['/takes', () => Promise.resolve(new Response(null, { status: 201 }))],
   ['/ended', () => Promise.resolve(new Response(null, { status: 410 }))],
 
-  [
-    '/api/v1/search',
-    (sent) => {
-      if (sent instanceof ArrayBuffer && new TextDecoder().decode(sent).includes('leeks')) {
-        return Promise.resolve(Response.json({ error: [] }, { status: 401 }));
-      }
-
-      const found = {
-        title: `${STORY_MARK} Marrows`,
-        url: 'https://pages.orchard.test/marrows',
-        snippet: `${STORY_MARK} They come up in June.`,
-        time: '2026-02-01T00:00:00Z',
-      };
-
-      return Promise.resolve(Response.json({ data: { search: [found] } }));
-    },
-  ],
+  ['/api/v1/search', answerSearch],
   ['/marrows', () => Promise.resolve(buildTextPage(`${STORY_MARK} Sow each marrow in May.`, 200))],
   ['/peas', () => Promise.resolve(buildTextPage(`${STORY_MARK} Gone.`, 404))],
 
   // Google signs you in, renews the sign-in once, then ends it. It hears of each one that nixie ends,
   // and answers each permission's cheapest read.
-  ['/token', (sent) => Promise.resolve(answerGoogleToken(sent))],
+  ['/token', answerGoogleToken],
   ['/revoke', () => Promise.resolve(Response.json({}))],
   ['/calendar/v3/calendars/primary/events', () => Promise.resolve(Response.json({}))],
   ['/calendar/v3/users/me/calendarList', () => Promise.resolve(Response.json({}))],
@@ -156,17 +141,42 @@ const ANSWERS: ReadonlyMap<string, StoryAnswer> = new Map<string, StoryAnswer>([
     () => Promise.resolve(Response.json({ messages: [] })),
   ],
   ['/silent', () => Promise.reject(new Error('the line is down'))],
+  ['/mcp', answerStoryTools],
+  [
+    '/.well-known/oauth-protected-resource/mcp',
+    (request) =>
+      Promise.resolve(
+        Response.json({
+          resource: `${new URL(request.url).origin}/mcp`,
+          authorization_servers: ['https://accounts.orchard.test'],
+        }),
+      ),
+  ],
+  [
+    '/.well-known/oauth-authorization-server',
+    () =>
+      Promise.resolve(
+        Response.json({
+          issuer: 'https://accounts.orchard.test',
+          authorization_endpoint: 'https://accounts.orchard.test/asks',
+          token_endpoint: 'https://accounts.orchard.test/tokens',
+          revocation_endpoint: 'https://accounts.orchard.test/agrees',
+          code_challenge_methods_supported: ['S256'],
+        }),
+      ),
+  ],
+  ['/tokens', answerTokens],
 ]);
 
-// The story's sign-in service, picture providers, provider of texts, push services, search provider, the
-// pages it finds and Google, which stand in for the network. Each path says how it answers there,
-// whatever it is sent, and only a search for leeks finds its key refused.
-export function answerStoryRequest(url: string, sent?: unknown): Promise<Response> {
-  const answer = ANSWERS.get(new URL(url).pathname);
+// The story's sign-in service, picture providers, provider of texts, push services, tool servers, search
+// provider, the pages it finds and Google, which stand in for the network. Each path says how the other
+// end answers there.
+export function answerStoryRequest(request: Request): Promise<Response> {
+  const answer = ANSWERS.get(new URL(request.url).pathname);
 
   return answer === undefined
-    ? Promise.reject(new Error(`the story's network has no answer for ${url}`))
-    : answer(sent);
+    ? Promise.reject(new Error(`the story's network has no answer for ${request.url}`))
+    : answer(request);
 }
 
 // The account's ID is AC and 32 of the digit.
@@ -174,14 +184,32 @@ function buildTextsPath(digit: string): string {
   return `/2010-04-01/Accounts/AC${digit.repeat(32)}/Messages.json`;
 }
 
+// Only a search for leeks finds its key refused.
+async function answerSearch(request: Request): Promise<Response> {
+  const text = await request.text();
+
+  if (text.includes('leeks')) {
+    return Response.json({ error: [] }, { status: 401 });
+  }
+
+  const found = {
+    title: `${STORY_MARK} Marrows`,
+    url: 'https://pages.orchard.test/marrows',
+    snippet: `${STORY_MARK} They come up in June.`,
+    time: '2026-02-01T00:00:00Z',
+  };
+
+  return Response.json({ data: { search: [found] } });
+}
+
 function buildTextPage(text: string, status: number): Response {
   return new Response(text, { status, headers: { 'content-type': 'text/plain' } });
 }
 
-function answerGoogleToken(sent: unknown): Response {
-  const body = sent instanceof ArrayBuffer ? new TextDecoder().decode(sent) : String(sent);
+async function answerGoogleToken(request: Request): Promise<Response> {
+  const text = await request.text();
 
-  const form = new URLSearchParams(body);
+  const form = new URLSearchParams(text);
 
   const refreshToken = form.get('refresh_token');
 
@@ -222,5 +250,36 @@ function answerGoogleToken(sent: unknown): Response {
       'https://www.googleapis.com/auth/drive',
     ].join(' '),
     id_token: idToken,
+  });
+}
+
+const NAMES = ['spring', 'autumn', 'meadow', 'wilted'] as const;
+
+// Trades a code for its token, and renews each token but the meadow's for as long as nixie asks. It
+// renews the meadow's once.
+async function answerTokens(request: Request): Promise<Response> {
+  const text = await request.text();
+
+  const form = new URLSearchParams(text);
+
+  const refresh = form.get('refresh_token');
+
+  const name = NAMES.find((one) =>
+    refresh === null
+      ? form.get('code') === STORY_CODES[one]
+      : refresh.startsWith(`${STORY_MARK}-${one}-tools-refresh`),
+  );
+
+  if (name === undefined || refresh === `${STORY_MARK}-meadow-tools-refresh-2`) {
+    return Response.json({ error: 'invalid_grant' }, { status: 400 });
+  }
+
+  const isNextRefresh = refresh !== null && name === 'meadow';
+
+  return Response.json({
+    access_token: STORY_TOOL_TOKENS[name],
+    refresh_token: `${STORY_MARK}-${name}-tools-refresh-${isNextRefresh ? '2' : '1'}`,
+    token_type: 'Bearer',
+    expires_in: 3600,
   });
 }

@@ -85,6 +85,11 @@ export const verifyFeatures = [
     area: 'Work',
   },
   {
+    name: 'coding',
+    summary: 'Connect a coding service, start or join a session, and hear what it says',
+    area: 'Work',
+  },
+  {
     name: 'triggers',
     summary: 'Start a task at a time, on a schedule or when it is quiet',
     area: 'Work',
@@ -95,6 +100,7 @@ export const verifyFeatures = [
     area: 'Work',
   },
   { name: 'models', summary: 'Connect a model provider, and choose a model', area: 'Work' },
+  { name: 'servers', summary: 'Connect an outside tool server, and use its tools', area: 'Work' },
   { name: 'spending', summary: 'Read what paid tools and models cost', area: 'Work' },
   {
     name: 'notifications',

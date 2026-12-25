@@ -3,6 +3,7 @@ import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTestStaging } from '@heynixie/backups/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
+import { createStandInService } from '@heynixie/coding/test-utils';
 import { createFakeDesktop } from '@heynixie/computer/test-utils';
 import type { Log } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
@@ -70,6 +71,7 @@ export async function writeStory(
 
   desktop.web.set(STORY_SITE, {});
 
+  const coding = createStandInService({ now: clock.now });
   const staging = createTestStaging();
   const mailbox = createFastmailMailbox(clock.now);
   const speech = createGrokStandIn();
@@ -80,6 +82,7 @@ export async function writeStory(
       clock,
       purpose: 'write',
       runtime: desktop.runtime,
+      codingService: coding.service,
       staging,
       mailbox,
       speech,
@@ -149,6 +152,8 @@ export async function writeStory(
         loseSandboxes: () => {
           boxes.held.clear();
         },
+        finishWrites: () => nixie.finishWrites(),
+        coding,
         mailbox,
         backupJob: staging,
         restoreBackup: async () => {
@@ -181,5 +186,11 @@ export async function writeStory(
   // A write-ahead log left beside the data file holds commits that a copy of the file would miss.
   invariant(!existsSync(`${dataPath}-wal`), 'the story left a write-ahead log');
 
-  return { name: partName, dataPath, saved: { atMs: clock.now(), reads }, lines, logged };
+  const saved = {
+    atMs: clock.now(),
+    ...(part.origin === undefined ? {} : { origin: part.origin }),
+    reads,
+  };
+
+  return { name: partName, dataPath, saved, lines, logged };
 }

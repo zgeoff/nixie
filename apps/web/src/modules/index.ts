@@ -1,6 +1,7 @@
 export { backupsModule } from '../features/backups/backups-module.ts';
 export { callsModule } from '../features/calls/calls-module.tsx';
 export { codeModule } from '../features/code/code-module.ts';
+export { codingModule } from '../features/coding/coding-module.tsx';
 export { computerModule } from '../features/computer/computer-module.tsx';
 export { conversationModule } from '../features/conversation/conversation-module.ts';
 export { devicesModule } from '../features/devices/devices-module.ts';
@@ -10,6 +11,7 @@ export { healthModule } from '../features/health/health-module.ts';
 export { imagesModule } from '../features/images/images-module.tsx';
 export { instructionsModule } from '../features/instructions/instructions-module.tsx';
 export { mailModule } from '../features/mail/mail-module.ts';
+export { mcpModule } from '../features/mcp/mcp-module.ts';
 export { memoryModule } from '../features/memory/memory-module.tsx';
 export { modelsModule } from '../features/models/models-module.ts';
 export { buildNotebookModule } from '../features/notebook/build-notebook-module.tsx';

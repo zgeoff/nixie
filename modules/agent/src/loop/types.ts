@@ -119,7 +119,8 @@ export interface LoopSettings {
   readonly maxRequestsPerTurn: number;
 
   // How many failed or interrupted requests in a row end the turn as failed. A thread that is there
-  // for good counts only the interrupted ones and those its sandbox failed.
+  // for good counts only the interrupted ones and those its sandbox failed. The health check tells of
+  // the conversation's failed requests from the same number on.
   readonly unansweredLimit: number;
 
   // The wait before a retry. A thread that is there for good doubles it for each failure in a row, up

@@ -87,10 +87,13 @@ export function createBackups(options: BackupsOptions) {
           startedAtMs: readStartedAtMs(),
         });
 
-  const check: HealthCheck = {
+  const check: HealthCheck & { readonly hasLooked: () => boolean } = {
     part: 'backups',
     weight: 'dependency',
     check: () => Promise.resolve(readHealth()),
+
+    // The worker reads the zone in its first whole look, with the last backup.
+    hasLooked: () => source === null || memory.zone !== null,
   };
 
   // What notifications read, to tell the user once of a backup that failed or is late.

@@ -5,7 +5,7 @@ import { buildExportDeny } from './build-export-deny.ts';
 import { buildV2Rule } from './build-v2-rule.ts';
 import type { V2RuleRead } from './build-v2-rule.ts';
 import { collectV1RuleExcluded } from './collect-v1-rule-excluded.ts';
-import { LOG_EXPORT, PLACE_BLOCK_RULE_IDS } from './constants.ts';
+import { LOG_EXPORT, PLACE_BLOCK_RULE_IDS, UNKNOWN_AUTHORITY_NOTE } from './constants.ts';
 import type {
   ConversionContext,
   ConvertedRule,
@@ -249,9 +249,6 @@ function isAuthorityKnown(source: V1RuleSource, id: string): boolean {
 
   return change === undefined || change.changed_by === 'owner';
 }
-
-const UNKNOWN_AUTHORITY_NOTE =
-  'Imported from v1, which recorded no authority for this rule; nobody approved it in this install.';
 
 // The rule's own note keeps the v1 origin, so its history never reads as an approval.
 function renderUnknownAuthorityNote(note: unknown): string {

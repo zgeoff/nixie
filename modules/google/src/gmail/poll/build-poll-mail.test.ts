@@ -83,6 +83,34 @@ test('it wakes a wait only for the sender, the domain and the subject it asks fo
   expect(wakes).toStrictEqual(['A Ladder for you', 'The ladder']);
 });
 
+test('it wakes at once for a mail that comes 18 minutes after two mails of one look', async () => {
+  const ctx = await setupTest();
+  const accountID = await ctx.connect(ctx.robin);
+
+  await ctx.act('chores.create', {
+    brief: 'Read them.',
+    ongoing: true,
+    when: { on: 'google.mail-arrived', match: { accountID, from: ['sam@example.org'] } },
+    windowMs: 15 * 60_000,
+  });
+
+  ctx.mailbox.deliver({ from: 'sam@example.org', subject: 'First' });
+  ctx.mailbox.deliver({ from: 'sam@example.org', subject: 'Second' });
+
+  await ctx.poll();
+  await ctx.advance(16 * 60_000);
+
+  const before = await ctx.getHost().readKindPayloads('chores.run-began');
+
+  ctx.mailbox.deliver({ from: 'sam@example.org', subject: 'Third' });
+
+  await ctx.poll();
+
+  const after = await ctx.getHost().readKindPayloads('chores.run-began');
+
+  expect({ before: before.length, after: after.length }).toStrictEqual({ before: 1, after: 2 });
+});
+
 test('it keeps nothing of a mail that nobody waits for', async () => {
   const ctx = await setupTest();
   const accountID = await ctx.connect(ctx.robin);

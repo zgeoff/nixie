@@ -286,10 +286,12 @@ off, "Always allow", taps and "Approve all routine" are built. These are left:
   shows as its name, as today.
 - **One card by itself.** `/approvals/$question` shows one card, whatever became of it.
 - **A new card pops up in its own conversation.** It shows whole, over the thread that the card came
-  from, and on no other page. A link goes to the approvals page, as "Approvals", or as "Approvals (2
-  more)" when others wait in the thread. The card in front stays while it is open. **Dismiss** hides
-  it, and it still waits on the page. What you typed in a card stays when another card comes to the
-  front. Once no card of the thread waits, the answered ones show what became of them.
+  from, and on no other page. Only a card from a [call](./calls.md#in-your-browser) pops up above
+  other pages too, but never over the approvals page. A link goes to the approvals page, as
+  "Approvals", or as "Approvals (2 more)" when others wait in the thread. The card in front stays
+  while it is open. **Dismiss** hides it, and it still waits on the page. What you typed in a card
+  stays when another card comes to the front. Once no card of the thread waits, the answered ones
+  show what became of them.
 
 **The list** is flat today, with whole cards. It takes v1's parts, in this order:
 
@@ -323,7 +325,10 @@ stands after the cards that wait.
   card of a mandate opens with all its rules. A rule's name and a mandate's title stand in quotes
   beside their label, because whoever asks writes them.
 - A rule with a condition shows it in words and as written. The label of a rule's note shows who
-  wrote the note, you or nixie.
+  wrote the note, you or nixie. The writer is whoever made the version that last changed the note. A
+  note of nixie's that you put back stays nixie's. The note of a starter rule is nixie's until you
+  change it, though the rule is in your name. A note that you add on the card of a suggested rule is
+  yours.
 - The button is named for what your yes does: "Apply the rule change", "Start the mandate", "Allow
   this rule" or "Let the task run without asking".
 - A card whose details are gone says so. It keeps **Reject** alone, so you can clear it.

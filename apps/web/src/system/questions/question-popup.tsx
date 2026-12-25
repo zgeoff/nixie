@@ -1,0 +1,175 @@
+import { Link, useLocation } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { use, useEffect, useState } from 'react';
+import { css, cva } from '../../styled-system/css';
+import type { WebModule } from '../modules/types.ts';
+import { useWebModules } from '../modules/use-web-modules.ts';
+import { pageStyles } from '../shell/page-styles.ts';
+import { useNixieClient } from '../utils/use-nixie-client.ts';
+import { collectPopupCards } from './collect-popup-cards.ts';
+import { isCardOnPage } from './is-card-on-page.ts';
+import { pickAskingThreadID } from './pick-asking-thread-id.ts';
+import { PopupThreadsContext } from './popup-threads-context.ts';
+import { QuestionCard } from './question-card.tsx';
+import { useDismissedCards } from './use-dismissed-cards.ts';
+import { useQuestionCards } from './use-question-cards.ts';
+
+// A card can come to the front under a press meant for what was there, so its buttons wait this long.
+const PRESS_AFTER_MS = 700;
+
+export interface QuestionPopupProps {
+  // whether the page fills the window, with no bar above it
+  readonly isFullWindow?: boolean;
+}
+
+// It takes no room of its own. It stands below the notices, and below the bar once those scroll away, so
+// the pop-up never covers what a notice offers, such as a call's Hang up.
+const anchor = cva({
+  base: { height: '0', position: 'sticky', zIndex: '5' },
+  variants: { isFullWindow: { true: { top: '0' }, false: { top: 'appBar' } } },
+});
+
+// It grows downwards from the top, so what opens on a card never moves a button you are about to press.
+const popup = cva({
+  base: {
+    backgroundColor: 'canvas',
+    borderColor: 'borderStrong',
+    borderRadius: 'lg',
+    borderWidth: '1px',
+    boxShadow: 'lg',
+    insetInlineEnd: '4',
+    maxWidth: 'md',
+    overflowY: 'auto',
+    overscrollBehavior: 'contain',
+    width: 'calc(100% - token(spacing.8))',
+  },
+  variants: {
+    isOwnPage: {
+      true: {
+        maxHeight: 'min(75dvh, calc(100dvh - token(sizes.appBar) - token(spacing.6)))',
+        position: 'absolute',
+        top: '3',
+      },
+
+      // On a phone it leaves the top half to the page below, where the buttons of a call are.
+      false: {
+        maxHeight: {
+          base: 'calc(50dvh - token(spacing.3))',
+          md: 'min(75dvh, calc(100dvh - token(sizes.appBar) - token(spacing.6)))',
+        },
+        position: { base: 'fixed', md: 'absolute' },
+        top: { base: '50dvh', md: '3' },
+      },
+    },
+  },
+});
+
+const bar = css({
+  alignItems: 'center',
+  display: 'flex',
+  gap: '3',
+  justifyContent: 'space-between',
+  padding: '2',
+  paddingInlineStart: '4',
+});
+
+// Turns off every button of a card at once, the undo of one that ended too.
+const held = css({ minWidth: '0' });
+
+// The cards that came from the thread on the page, and those that pop up above every page, one at a time.
+// Every card stays in it, so what you typed in one stays while another is in front, and as you change
+// pages. The one in front stays there while it waits, so a newer one never lands under your finger.
+export function QuestionPopup(props: QuestionPopupProps): ReactNode {
+  const threads = use(PopupThreadsContext);
+  const shownIDs = threads.shownIDs;
+  const modules = useWebModules();
+  const path = useLocation({ select: (location) => location.pathname });
+
+  // A card you answered here stays kept while you look at a page that shows it itself, so you still see
+  // what became of it when you come back.
+  const page = useQuestionCards({ state: 'open' }, (question, isAnswered) => {
+    const threadID = pickAskingThreadID(question);
+
+    return (
+      threadID !== null &&
+      (shownIDs.includes(threadID) || isAnywhere(modules, threadID)) &&
+      (isAnswered || !isCardOnPage(question, path))
+    );
+  });
+
+  const offPage = page.cards.filter((card) => !isCardOnPage(card.question, path));
+  const dismissed = useDismissedCards();
+  const [frontID, setFrontID] = useState<string | null>(null);
+  const cards = collectPopupCards(offPage, dismissed.ids, page.nowMs);
+  const kept = cards.find((card) => card.question.id === frontID && card.outcome === null);
+  const front = kept ?? cards[0];
+  const shownID = front?.question.id ?? null;
+  const nixie = useNixieClient();
+  const [isPressable, setPressable] = useState(false);
+
+  if (shownID !== frontID) {
+    setFrontID(shownID);
+    setPressable(false);
+  }
+
+  useEffect(
+    () =>
+      shownID === null
+        ? undefined
+        : nixie.startTimer(() => {
+            setPressable(true);
+          }, PRESS_AFTER_MS),
+    [nixie, shownID],
+  );
+
+  if (front === undefined) {
+    return null;
+  }
+
+  const othersCount = cards.filter((card) => card !== front && card.outcome === null).length;
+  const frontThreadID = pickAskingThreadID(front.question);
+  const isOwnPage = frontThreadID !== null && shownIDs.includes(frontThreadID);
+
+  return (
+    <div className={anchor({ isFullWindow: props.isFullWindow === true })}>
+      <aside aria-label="Approval" className={popup({ isOwnPage })}>
+        <div className={bar}>
+          <Link className={pageStyles.link} to="/approvals">
+            {othersCount === 0 ? 'Approvals' : `Approvals (${String(othersCount)} more)`}
+          </Link>
+          <button
+            className={pageStyles.button}
+            disabled={!isPressable}
+            onClick={() => {
+              dismissed.dismiss(front.question.id);
+            }}
+            type="button"
+          >
+            Dismiss
+          </button>
+        </div>
+        {cards.map((card) => (
+          <fieldset
+            className={held}
+            disabled={!isPressable}
+            hidden={card !== front}
+            key={card.question.id}
+          >
+            <QuestionCard
+              areNamesSettled={card.areNamesSettled}
+              isRedrawDue={card.isRedrawAwaited}
+              onBusy={page.onBusy}
+              onSettled={page.onSettled}
+              outcome={card.outcome}
+              question={card.question}
+            />
+          </fieldset>
+        ))}
+      </aside>
+    </div>
+  );
+}
+
+function isAnywhere(modules: readonly WebModule<string>[], threadID: string): boolean {
+  return modules.some((module) => module.popsUpAnywhere?.(threadID) === true);
+}
