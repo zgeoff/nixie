@@ -397,7 +397,8 @@ forgotten picture always stays.
 - nixie asks before a picture that counts as your photo leaves. A picture from v1 counts as your
   photo when:
   - it came from a photo, or was drawn from a picture that counts as one;
-  - a code run made it from a file that the code run was given; or
+  - it came from a file that no code run wrote, such as one saved from a mail, or that a code run
+    wrote after it was given a file; or
   - v1 doesn't say what it was made from.
 - Forgetting an imported picture erases the v1 records of its call, its result and its names.
 - No key, profile or setting comes over. You connect each provider again.
