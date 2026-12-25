@@ -136,15 +136,19 @@ async function openDatabase(
     await db.destroy();
 
     // Another program may lock the store's own file without the writer lock.
-    return isBusyError(error)
+    return isLockError(error)
       ? { kind: 'locked', path }
       : { kind: 'unreadable', path, reason: formatError(error) };
   }
 }
 
-// SQLite gives some busy errors a longer code, such as SQLITE_BUSY_RECOVERY.
-function isBusyError(error: unknown): boolean {
-  return error instanceof DatabaseError && error.code?.startsWith('SQLITE_BUSY') === true;
+// SQLite gives some busy errors a longer code, such as SQLITE_BUSY_RECOVERY, and gives
+// SQLITE_PROTOCOL when another process keeps the locks of the write-ahead log.
+function isLockError(error: unknown): boolean {
+  return (
+    error instanceof DatabaseError &&
+    (error.code?.startsWith('SQLITE_BUSY') === true || error.code === 'SQLITE_PROTOCOL')
+  );
 }
 
 function formatError(error: unknown): string {
