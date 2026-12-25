@@ -57,7 +57,6 @@ function setupTest() {
       isStoppedEarly: false,
     }),
 
-    // What nixie answers for the actions still open, and for the list.
     updateLists: (open: readonly ActionRecord[], settled: readonly ActionRecord[]) => {
       stub.updateValueByInput('kernel.activity', (input) => {
         const records = pickField(input, 'state') === 'open' ? open : settled;
@@ -507,6 +506,20 @@ test('it hides an open row at each erase of a burst, and reads it once after the
     duringBurst: 0,
     reads: 1,
   });
+});
+
+test('it never says that nothing has happened while a card that the list lacks waits', async () => {
+  const ctx = setupTest();
+
+  ctx.updateLists([buildMockActionRecord({ result: 'asked' })], []);
+
+  const rendered = renderWithRouter(<ActivityPage />, { nixie: ctx.nixie });
+
+  await waitFor(() => {
+    expect(rendered.queryByText('Loading the activity…')).toBeNull();
+  });
+
+  expect(rendered.queryByText('Nothing has happened yet.')).toBeNull();
 });
 
 test('it lists a program that still runs first, and once in its place when it ends', async () => {

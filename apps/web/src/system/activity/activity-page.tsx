@@ -72,7 +72,7 @@ export function ActivityPage(): ReactNode {
           What keeps failing
         </Link>
       </p>
-      {activity.isPending ? <p className={muted}>Loading the activity…</p> : null}
+      {activity.isPending || open.isPending ? <p className={muted}>Loading the activity…</p> : null}
       {failed === undefined ? null : (
         <p role="alert">
           The activity did not load. {describeRequestError(failed.error)}{' '}
@@ -87,7 +87,7 @@ export function ActivityPage(): ReactNode {
           </button>
         </p>
       )}
-      {activity.isSuccess && open.isSuccess && records.length === 0 ? (
+      {activity.isSuccess && open.data?.records.length === 0 && records.length === 0 ? (
         <p className={muted}>Nothing has happened yet.</p>
       ) : null}
       <ol aria-label="Activity" className={list}>
