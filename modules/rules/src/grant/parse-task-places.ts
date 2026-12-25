@@ -74,7 +74,7 @@ function parsePlace(line: string, known: KnownPlaces): ParsedPlace {
 
   const written = groups?.['id'];
 
-  if (written === undefined || written === '*') {
+  if (written === undefined || /^\*+$/u.test(written)) {
     return { kind: 'parsed', place: kind };
   }
 

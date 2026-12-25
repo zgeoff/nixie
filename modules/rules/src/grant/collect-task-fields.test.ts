@@ -29,7 +29,7 @@ test('it lists the tools, the places and each setting of a first card', () => {
 
   expect(fields).toStrictEqual([
     { label: 'Tools', value: 'garden.water, garden.dig' },
-    { label: 'Places', value: 'host seeds.test, any address' },
+    { label: 'Places', value: 'host "seeds.test", any address' },
     { label: 'Cap for each task run', value: '$2.50' },
     { label: 'Skills', value: 'pruning, "soil care"' },
   ]);
