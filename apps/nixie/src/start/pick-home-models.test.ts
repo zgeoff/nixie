@@ -117,6 +117,44 @@ test.each([
   },
 );
 
+test.each(['gpt-4.1', 'openai/gpt-oss-20b'])(
+  'it refuses %s with no address when a server listed with the other API has it too',
+  (model) => {
+    const ctx = setupTest();
+
+    const picked = ctx.readPicked([{ ...ctx.attic, model }], {
+      NIXIE_MODEL_API: 'openai-responses',
+      NIXIE_MODEL: model,
+      NIXIE_MODEL_EFFORT: 'medium',
+      NIXIE_MODEL_KEY_PATH: ctx.attic.key_path,
+    });
+
+    expect(picked).toStrictEqual({
+      kind: 'invalid',
+      issue:
+        'more than one server has the model that NIXIE_MODEL names, one of them in NIXIE_HOME_MODELS, so set NIXIE_MODEL_BASE_URL to the address of the one to use',
+    });
+  },
+);
+
+test('it tells two listed servers of one model apart by the API', () => {
+  const ctx = setupTest();
+
+  const picked = ctx.readPicked(
+    [ctx.attic, { ...ctx.attic, id: 'shed', api: 'openai-responses' }],
+    {
+      NIXIE_MODEL_API: 'openai-responses',
+      NIXIE_MODEL: ctx.attic.model,
+      NIXIE_MODEL_EFFORT: 'medium',
+    },
+  );
+
+  expect(picked).toMatchObject({
+    kind: 'set',
+    settings: { choice: { provider: 'shed', model: 'moss-7b', effort: 'medium' } },
+  });
+});
+
 test('it refuses a first model whose server the list holds twice', () => {
   const ctx = setupTest();
 

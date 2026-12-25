@@ -223,7 +223,7 @@ test.each([
   ['NIXIE_COMPACTION_SUMMARY_TOKENS', '99', 'must be a whole number of tokens from 100 up'],
   ['NIXIE_MODEL_CALLS_PER_TURN', '0', 'must be a whole number, 1 or more'],
   ['NIXIE_KEY_WARN_DAYS', '3d', 'must be a number of days, or 0'],
-  ['NIXIE_KEY_WARN_DAYS', '9'.repeat(309), 'must be a number of days, or 0'],
+  ['NIXIE_KEY_WARN_DAYS', '9007199254740993', 'must be a number of days, or 0'],
   ['NIXIE_LOG_LEVEL', 'loud', 'must be debug, info, warn or error'],
   ['NIXIE_PORT', 'eighty', 'must be a port from 1 to 65535, or 0 for any free port'],
   ['NIXIE_PORT', '-1', 'must be a port from 1 to 65535, or 0 for any free port'],

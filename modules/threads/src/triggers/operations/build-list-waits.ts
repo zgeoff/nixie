@@ -11,18 +11,21 @@ import type { TriggerDeps } from '../types.ts';
 const MINUTE_MS = 60_000;
 const input = z.strictObject({});
 
-const listedWait = z.strictObject({
-  triggerID: field.id(WAIT_SUBJECT_TYPE),
-  threadID: field.id(THREAD_SUBJECT_TYPE),
-  on: z.string(),
-  match: z.json(),
-  windowMinutes: z.number(),
-  until: field.time().nullable(),
-  setAtMs: field.time(),
-  lastWakeAtMs: field.time().nullable(),
-  canFire: z.boolean(),
-  broken: z.enum(['match', 'source-gone', 'refused', 'missed']).nullable(),
-});
+// Marked as a trigger, so the assistant reads a time in match as it writes one.
+const listedWait = z
+  .strictObject({
+    triggerID: field.id(WAIT_SUBJECT_TYPE),
+    threadID: field.id(THREAD_SUBJECT_TYPE),
+    on: z.string(),
+    match: z.json(),
+    windowMinutes: z.number(),
+    until: field.time().nullable(),
+    setAtMs: field.time(),
+    lastWakeAtMs: field.time().nullable(),
+    canFire: z.boolean(),
+    broken: z.enum(['match', 'source-gone', 'refused', 'missed']).nullable(),
+  })
+  .meta({ field: 'trigger' });
 
 const output = z.array(listedWait);
 

@@ -2848,8 +2848,6 @@ test('it names the sandboxes in its health when their host is away as nixie star
       { part: 'sandboxes', isReady: false, reason: 'The sandbox host does not answer.' },
       { part: 'backups', isReady: true, note: 'backups are off' },
       { part: 'turns', isReady: true },
-
-      // It has a note about the plans only when nixie read them before this check.
       expect.objectContaining({ part: 'models', isReady: true }),
       { part: 'google', isReady: true },
       { part: 'work', isReady: true },
