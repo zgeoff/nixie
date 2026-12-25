@@ -809,7 +809,6 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'reminders_skip',
       'reminders_snooze',
       'screens_add_instance',
-      'screens_add_package',
       'screens_edit_widget',
       'screens_list',
       'screens_list_layouts',
