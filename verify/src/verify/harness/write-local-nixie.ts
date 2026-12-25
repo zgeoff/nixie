@@ -2,6 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
 import invariant from 'tiny-invariant';
+import type { Shop } from './start-shop.ts';
 
 export interface LocalNixieOptions {
   // the harness's own folder, which its stop removes
@@ -12,7 +13,10 @@ export interface LocalNixieOptions {
 
   // the image that a local build of the computer made, and the site that it opens; null leaves nixie
   // without a computer
-  readonly computer: { readonly image: string; readonly sitePort: number } | null;
+  readonly computer: {
+    readonly image: string;
+    readonly site: Pick<Shop, 'port' | 'securePort'>;
+  } | null;
 }
 
 const root = join(import.meta.dir, '..', '..', '..', '..');
@@ -92,7 +96,8 @@ function readNixieEnv(options: LocalNixieOptions, webDir: string) {
           // nixie takes an image by its digest, and a local build has none
           NIXIE_COMPUTER_IMAGE: `computer@sha256:${'b'.repeat(64)}`,
           NIXIE_TEST_COMPUTER_IMAGE: options.computer.image,
-          NIXIE_TEST_SITE_PORT: String(options.computer.sitePort),
+          NIXIE_TEST_SITE_PORT: String(options.computer.site.port),
+          NIXIE_TEST_SITE_SECURE_PORT: String(options.computer.site.securePort),
         }),
   };
 }

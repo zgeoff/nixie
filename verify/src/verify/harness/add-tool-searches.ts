@@ -13,8 +13,8 @@ const WAITING_TOOLS: ReadonlySet<string> = new Set([
 ]);
 
 // The replies with a search before the first use of each tool that waits for one, as a real model has
-// to make. A search of its name finds the tool first, apart from one of the computer's: another of them
-// with a longer name can come before it.
+// to make. A search of its name finds the tool first, apart from one of the computer's or the vault's:
+// another of them with a longer name can come before it.
 export function addToolSearches(replies: readonly ScriptedReply[]): ScriptedReply[] {
   const searched = new Set<string>();
 
@@ -24,16 +24,16 @@ export function addToolSearches(replies: readonly ScriptedReply[]): ScriptedRepl
     }
 
     const name = reply.toolUse.name;
-    const isOfComputer = name.startsWith('computer_');
+    const isOnPage = name.startsWith('computer_') || name.startsWith('vault_');
 
-    if ((!WAITING_TOOLS.has(name) && !isOfComputer) || searched.has(name)) {
+    if ((!WAITING_TOOLS.has(name) && !isOnPage) || searched.has(name)) {
       return [reply];
     }
 
     searched.add(name);
 
     const search = {
-      toolUse: { name: 'tool_search', input: { query: name, limit: isOfComputer ? 5 : 1 } },
+      toolUse: { name: 'tool_search', input: { query: name, limit: isOnPage ? 5 : 1 } },
       ...(reply.when === undefined ? {} : { when: reply.when }),
     };
 
