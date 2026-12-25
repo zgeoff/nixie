@@ -61,10 +61,18 @@ function buildSentence(input: EditInput, target: string): string {
 }
 
 function listChangeFields(input: EditInput): Description['fields'] {
-  return (input.changes ?? []).flatMap((change, index) => [
-    { label: change.all === true ? 'Find every' : 'Find', value: change.find },
+  const changes = input.changes ?? [];
+
+  // The assistant hears of a box that you changed by its label alone.
+  const toPassage = (index: number) => (changes.length > 1 ? ` (passage ${index + 1})` : '');
+
+  return changes.flatMap((change, index) => [
     {
-      label: 'Replace it with',
+      label: `${change.all === true ? 'Find every' : 'Find'}${toPassage(index)}`,
+      value: change.find,
+    },
+    {
+      label: `Replace it with${toPassage(index)}`,
       value: change.replace,
       edit: { path: ['changes', index, 'replace'], kind: 'text' as const },
     },

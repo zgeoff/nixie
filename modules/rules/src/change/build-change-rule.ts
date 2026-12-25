@@ -8,8 +8,8 @@ import { readWordsZone } from '../policy/read-words-zone.ts';
 import { changeInputSchema, changeOutputSchema, changeRefusalSchema } from '../schema/constants.ts';
 import type { ChangeInput } from '../schema/constants.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
+import { readNoteWriters } from '../tables/read-note-writers.ts';
 import { readRuleRef } from '../tables/read-rule-ref.ts';
-import { readWriters } from '../tables/read-writers.ts';
 import type { RuleItems } from './create-rule-items.ts';
 import { isWidening } from './is-widening.ts';
 import type { RuleChange } from './is-widening.ts';
@@ -18,7 +18,10 @@ import { renderChange } from './render-change.ts';
 export interface ChangeRuleDeps {
   // your actor's ID, which tells your notes from nixie's
   readonly you: string;
-  readonly items: Pick<RuleItems, 'edit' | 'list' | 'read' | 'restore' | 'retire' | 'write'>;
+  readonly items: Pick<
+    RuleItems,
+    'edit' | 'isShippedNote' | 'list' | 'read' | 'restore' | 'retire' | 'write'
+  >;
   readonly mandates: Pick<Mandates, 'writeEmptyEnded'>;
   readonly readZone: WiredReadPort<[], string>;
 }
@@ -127,10 +130,14 @@ export function buildChangeRule(
       const zone = await readWordsZone(deps.readZone, tx.wired);
 
       const item = input.kind === 'write' ? null : await readRuleRef(tx, input.rule);
-      const writers = item === null ? null : await readWriters(tx, [item.id]);
-      const heldBy = item !== null && writers?.get(item.id) === deps.you ? 'you' : 'nixie';
+      const held = change === null || change.kind === 'write' ? null : change.before;
 
-      return renderChange(input, change, { zone, heldBy });
+      const writers =
+        item === null ? null : await readNoteWriters(tx, [{ item, body: held }], deps);
+
+      const heldNoteBy = item === null ? undefined : writers?.get(item.id);
+
+      return renderChange(input, change, { zone, heldNoteBy: heldNoteBy ?? 'nixie' });
     },
     apply: async (tx, input) => {
       const result = await writeChange(tx, input);

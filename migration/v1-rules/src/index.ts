@@ -1,5 +1,6 @@
 export { v1Rules, type V1RulesOptions } from './v1-rules.ts';
 export { convertV1Rules } from './convert-v1-rules.ts';
+export { isV1ShippedNote } from './note/is-v1-shipped-note.ts';
 export { V1_TOOL_EFFECTS } from './v1-tools/v1-tool-effects.ts';
 
 export {

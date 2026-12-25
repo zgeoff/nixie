@@ -120,6 +120,10 @@ export interface NixieHostDeps {
   // What a one-time import carries over into each task and repeating reminder it sets. A running start leaves it out.
   readonly readCarriedTask?: () => CarriedTask | null;
 
+  // Whether a rule's note that a one-time import writes in your name is not in your words. Each rule
+  // keeps the answer, so a running start leaves it out.
+  readonly isImportedNote?: (note: string) => boolean;
+
   // The time nixie was off before this start. Left out, it was not off for long.
   readonly outage?: Outage;
 
