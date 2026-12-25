@@ -16,7 +16,7 @@ something.
   one. nixie refuses while a copy waits for the job, and while a restore waits for the user.
 - assistant: the user asks in the conversation how the backups are.
 - restore: the user picks a backup from the job's list, and nixie comes back as it was then, paused.
-  The restore refuses a damaged backup and changes nothing.
+  The restore refuses a damaged backup and leaves the store as it was.
 
 ## How a user reaches it
 
@@ -83,11 +83,12 @@ minutes and ship. Send another message, move the clock 61 minutes and ship again
 
 Then run `bun verify backups`, which lists the `data` repository first, the older backup on top.
 Pass its `snapshotID` to `action restore-backup --snapshot <ID>`. Sign in again, because a restore
-signs every browser out. Read which messages came back, and press "Resume nixie" in the banner.
+signs every browser out. Read which messages came back.
 
-To go forward again, restore a later backup before you press "Resume nixie", because the first
-backup after a resume replaces the keys that open it. nixie refuses it, until you add
-`--set-store-aside` to the command.
+To go forward again, restore the later backup now, because the first backup after a resume replaces
+the keys that open it. Add `--set-store-aside` to the command, or nixie refuses the later backup.
+
+To end the pause, press "Resume nixie" in the banner.
 
 ## Gotchas
 

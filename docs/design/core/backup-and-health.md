@@ -356,7 +356,7 @@ snapshot still holds the sealed words, and no key for them exists anywhere.
   on both, opens the copy, reads 20 sealed values, and checks that each file it kept from before the
   copy's `takenAtMs` is in the list.
 - The check goes on between a restore and the resume. It leaves out the names of the files then,
-  because the newest backup lacks each file that you forgot after the one you restored.
+  because the newest backup lacks each file that you forgot after the backup you restored.
 - The job has a day to answer. When nixie restarts in that time, the day counts from the restart.
 - A `broken` check and one with no answer make `backups.check` not ready, and put one item in
   `backups.waiting`, until a later check passes.

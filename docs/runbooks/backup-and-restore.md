@@ -150,9 +150,9 @@ days.
 5. Delete `<backup_folder>` once nixie runs on the restored store. It holds the keys beside the
    data.
 
-When a fetch is cut short, the next one into the same folder refuses with `unfinished`, or with
-`folder-exists`. Delete `<backup_folder>.partial` when it is there, and otherwise empty
-`<backup_folder>`. Then fetch again.
+When a fetch is cut short, the next one into the same folder refuses with `unfinished`. Delete
+`<backup_folder>.partial`, or what the fetch left in a `<backup_folder>` that you made for it. Then
+fetch again.
 
 ## Restore
 
@@ -182,7 +182,7 @@ Before you confirm, copy out any set in the warning that you want to keep.
 
    Expect: `restored <data_path> from <backup_folder>`.
 
-   When it prints `refused backup-damaged` in place of that line, nothing in place changed. Restore
+   When it prints `refused backup-damaged` instead, the restore left your store as it was. Restore
    another backup.
 
 4. Start nixie. It starts held: the conversation answers you, but no task, timer, approval or send
