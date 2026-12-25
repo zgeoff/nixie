@@ -108,7 +108,8 @@ the empty store.
    ```
 
    A backup job that had started still runs. Delete each one that isn't complete with
-   `kubectl --namespace nixie delete job <job_name>`.
+   `kubectl --namespace nixie delete job <job_name> --cascade=foreground`, which returns once its
+   pod has stopped.
 
 2. Find the name of the Secret that holds the root key, for `<secrets_name>` below:
 
@@ -192,6 +193,10 @@ the empty store.
    Expect: a `warning:` line for each thing you lose or that comes back, then
    `refused unconfirmed:`. On a new cluster, what you forgot after the backup's keys were last sent
    comes back, so forget it again.
+
+   To cancel, go to step 6. On a new cluster, put the empty store back first, because nixie can't
+   start without one: change the last line of the `aside` container's `command` to
+   `'mv /data/aside/nixie.db* /data/ && rmdir /data/aside'`, then delete the job and apply it again.
 
 5. When you accept every warning, add `'--yes'` to the end of the `restore` container's `args`, and
    run the job again:
