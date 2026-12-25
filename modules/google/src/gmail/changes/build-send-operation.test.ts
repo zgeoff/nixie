@@ -445,6 +445,38 @@ test('it keeps the HTML of a mail whose subject alone you changed', async () => 
   expect(raw).toContain('text/html');
 });
 
+test('it refuses a new subject for an answer on its card, and sends nothing', async () => {
+  const ctx = await setupTest();
+  const messageID = await ctx.takeIn({ from: 'sam@example.org', subject: 'The ladder' });
+
+  ctx.rules.rule = (input) => (input.effects.includes('google.mail-send') ? 'ask' : 'allow');
+
+  await ctx.act('google.mail-reply', { messageID, text: 'Ten works.' });
+
+  const answered = await ctx.approve([{ path: ['subject'], value: 'The long ladder' }]);
+  const cards = await ctx.readCards();
+
+  expect(answered).toMatchObject({ kind: 'done', value: { kind: 'invalid-edit' } });
+  expect(cards).toHaveLength(1);
+  expect(ctx.readSent()).toStrictEqual([]);
+});
+
+test('it refuses any change of a stored draft on its card, and sends nothing', async () => {
+  const ctx = await setupTest();
+  const draftID = await ctx.writeDraft(ctx.mail);
+
+  ctx.rules.rule = (input) => (input.effects.includes('google.mail-send') ? 'ask' : 'allow');
+
+  await ctx.act('google.mail-send-draft', { draftID });
+
+  const answered = await ctx.approve([{ path: ['text'], value: 'Is it free on Sunday?' }]);
+  const cards = await ctx.readCards();
+
+  expect(answered).toMatchObject({ kind: 'done', value: { kind: 'invalid-edit' } });
+  expect(cards).toHaveLength(1);
+  expect(ctx.readSent()).toStrictEqual([]);
+});
+
 test('it names itself nowhere in a mail with a layout', async () => {
   const ctx = await setupTest();
 

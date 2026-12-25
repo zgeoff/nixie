@@ -376,6 +376,65 @@ test('it wakes the conversation on a mail that it waits for', async () => {
   expect(woken).toInclude('Your marrows');
 });
 
+test('it shows the model no word of a mail once you forgot its account', async () => {
+  const ctx = await setupTest();
+  const connected = await ctx.connect();
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'triggers_set',
+          input: {
+            when: {
+              on: 'google.mail-arrived',
+              match: { accountID: connected.accountID, from: ['seeds@orchard.example'] },
+            },
+          },
+        },
+      ],
+    },
+    { text: 'I will watch for it.' },
+    { text: 'They wrote.' },
+    { text: 'It is dry.' },
+  );
+
+  await ctx.post('Tell me when the seed shop writes.');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(2);
+    expect(ctx.google.requests.some((request) => request.address.endsWith('/profile'))).toBeTrue();
+  });
+
+  ctx.google.gmail
+    .open('wren@example.org')
+    .deliver({ from: 'seeds@orchard.example', subject: 'Your marrows' });
+
+  ctx.advance(3 * 60_000);
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(3);
+  });
+
+  const forgotten = await ctx.browser.act('google.forget-account', {
+    accountID: connected.accountID,
+  });
+
+  await ctx.post('How is the soil?');
+
+  await waitFor(() => {
+    expect(ctx.requests).toHaveLength(4);
+  });
+
+  const woken = JSON.stringify(ctx.requests[2]?.messages);
+  const after = JSON.stringify(ctx.requests[3]);
+
+  expect(forgotten.kind).toBe('done');
+  expect(woken).toInclude('Your marrows');
+  expect(after).not.toInclude('Your marrows');
+  expect(after).not.toInclude('orchard.example');
+});
+
 test('it tells the conversation of an account whose sign-in ended, and each run of a task once', async () => {
   const ctx = await setupTest();
 
