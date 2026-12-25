@@ -5528,7 +5528,7 @@ test('it brings the report of a task to the task that started it, which goes on 
     sow,
     garden: await ctx.readTask(garden),
     gardenHeard: ctx.readTaskInputs('Garden').at(-1),
-    conversationHeard: ctx.readConversationInput(),
+    isTold: ctx.readConversationInput()?.includes('Sown in two rows.'),
   }).toStrictEqual({
     sow: expect.objectContaining({
       state: 'done',
@@ -5537,7 +5537,7 @@ test('it brings the report of a task to the task that started it, which goes on 
     }),
     garden: expect.objectContaining({ state: 'done', report: 'The garden is done.' }),
     gardenHeard: expect.stringMatching(/Sow[\s\S]*Sown in two rows\./u),
-    conversationHeard: expect.not.stringContaining('Sown in two rows.'),
+    isTold: false,
   });
 });
 
