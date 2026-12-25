@@ -5,7 +5,9 @@ import {
   DISPLAY_WIDTH,
   NO_HOME,
   SCREEN_ACCOUNT,
+  TERMINAL_LOG_PATH,
   VNC_SOCKET_PATH,
+  WINDOW_MANAGER_READY_PATH,
 } from './constants.ts';
 import { toAccountArgv } from './to-account-argv.ts';
 
@@ -14,6 +16,9 @@ export interface DesktopProcess {
   readonly argv: readonly string[];
   readonly env: Readonly<Record<string, string>>;
   readonly cwd?: string;
+
+  // the file that the process makes once it is ready, which the processes after it wait for
+  readonly readyPath?: string;
 
   // a process that the guest starts again when it exits
   readonly isSupervised: boolean;
@@ -61,7 +66,12 @@ export function buildDesktopProcesses(options: DesktopProcessOptions): readonly 
     },
     {
       name: 'window-manager',
-      argv: toAccountArgv(SCREEN_ACCOUNT, ['openbox']),
+      argv: toAccountArgv(SCREEN_ACCOUNT, [
+        'openbox',
+        '--startup',
+        `touch ${WINDOW_MANAGER_READY_PATH}`,
+      ]),
+      readyPath: WINDOW_MANAGER_READY_PATH,
       env: screenEnv,
       isSupervised: true,
       stderr: 'ignore',
@@ -104,6 +114,9 @@ export function buildDesktopProcesses(options: DesktopProcessOptions): readonly 
       name: 'terminal',
       argv: options.terminal.wrap([
         'xterm',
+        '-l',
+        '-lf',
+        TERMINAL_LOG_PATH,
 
         // no program may read the clipboard, move the window or print by an escape sequence
         '-xrm',

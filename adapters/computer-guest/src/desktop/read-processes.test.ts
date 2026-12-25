@@ -38,11 +38,29 @@ test('it reads the account and the arguments of each process', async () => {
 test('it leaves out a zombie', async () => {
   const ctx = await setupTest();
 
-  await ctx.writeProcess('42', 'Name:\tkettle\nState:\tZ (zombie)\nUid:\t0\t0\t0\t0\n', '');
+  await ctx.writeProcess(
+    '42',
+    'Name:\tkettle\nState:\tZ (zombie)\nUid:\t0\t0\t0\t0\nThreads:\t1\n',
+    '',
+  );
 
   const processes = await readProcesses(ctx.procFolder);
 
   expect(processes).toStrictEqual([]);
+});
+
+test('it lists a process whose first thread ended while others run', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeProcess(
+    '44',
+    'Name:\tkettle\nState:\tZ (zombie)\nUid:\t1002\t1002\t1002\t1002\nThreads:\t2\n',
+    '',
+  );
+
+  const processes = await readProcesses(ctx.procFolder);
+
+  expect(processes).toStrictEqual([{ pid: 44, uid: 1002, argv: [] }]);
 });
 
 test('it leaves out a process that ended before its files were read', async () => {

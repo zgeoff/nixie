@@ -25,9 +25,11 @@ import {
   SHOT_FOLDER,
   TERMINAL_ACCOUNT,
   TERMINAL_CGROUP_NAME,
+  TERMINAL_LOG_PATH,
   TERMINAL_MEMORY_LIMIT_BYTES,
   VNC_CONNECT_WAIT_MS,
   VNC_SOCKET_PATH,
+  WINDOW_MANAGER_READY_PATH,
 } from '../desktop/constants.ts';
 import { createTerminalCgroup } from '../desktop/create-terminal-cgroup.ts';
 import { enableMemoryControl } from '../desktop/enable-memory-control.ts';
@@ -47,6 +49,7 @@ import { BRIDGE_PORT, buildUnshareArgv } from '../shell/build-unshare-argv.ts';
 import { makeShellAnswerer } from '../shell/make-shell-answerer.ts';
 import { startProxySocket } from '../shell/start-proxy-socket.ts';
 import { makeSeparateAccount } from '../shell/terminal-account.ts';
+import { makeTerminalTextReader } from '../takeover/make-terminal-text-reader.ts';
 import { connectVNC } from '../vnc/connect-vnc.ts';
 import { makeDesk } from './make-desk.ts';
 
@@ -115,6 +118,9 @@ export async function startGuest(start: GuestStart): Promise<void> {
 
   await prepareDisk(buildDiskEntries(DISK_FOLDERS));
   await prepareFolders();
+
+  // what an earlier guest's terminal showed, and the sign that its window manager was ready
+  await removeStaleFiles([TERMINAL_LOG_PATH, WINDOW_MANAGER_READY_PATH]);
 
   const account = makeSeparateAccount({
     uid: TERMINAL_ACCOUNT.uid,
@@ -211,6 +217,7 @@ export async function startGuest(start: GuestStart): Promise<void> {
         shell,
         connectScreen: (events) =>
           connectVNC({ path: VNC_SOCKET_PATH, waitMs: VNC_CONNECT_WAIT_MS }, events),
+        readTerminalText: makeTerminalTextReader(TERMINAL_LOG_PATH, TERMINAL_ACCOUNT.uid),
         clock: start.clock,
       }),
     stopDesktop,

@@ -202,7 +202,8 @@ export const guestReply = z.discriminatedUnion('kind', [
     hasRestarted: z.boolean(),
     front,
 
-    // The text of the page in front. Empty for the terminal, whose lines hold what was typed.
+    // The words of the page in front, or the last lines that the terminal shows when it is in front.
+    // Empty for another window.
     text: z.string(),
   }),
   z.strictObject({

@@ -14,6 +14,9 @@ export interface HoldOptions {
   readonly keeper: BrowserKeeper;
   readonly screen: Screen;
   readonly originLog: OriginLog;
+
+  // the lines that the terminal shows
+  readonly readTerminalText: () => Promise<string>;
 }
 
 export interface Hold {
@@ -64,11 +67,15 @@ export function makeHold(options: HoldOptions): Hold {
 
 const TEXT_LIMIT = 4000;
 
-// The words of the page in front, without those that a person can edit, because the assistant never
-// hears what the person typed. Another window has none, and the terminal's hold what was typed.
+// The words of the page in front, without those that a person can edit, or the lines that the
+// terminal shows. Another window has none.
 async function readFrontText(options: HoldOptions, browser: BrowserState): Promise<string> {
   try {
     const front = await readFront(options.screen);
+
+    if (front.kind === 'terminal') {
+      return await options.readTerminalText();
+    }
 
     const tab = front.kind === 'browser' ? browser.tabs.get(front.tab) : undefined;
 

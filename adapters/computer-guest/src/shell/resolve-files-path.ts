@@ -2,9 +2,16 @@ import { lstat, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 
 // The path inside the files folder that a path names, or null when it leaves the folder by `..` or
-// through a symlink. A relative path starts in the folder, and `~/files` is the folder.
+// through a symlink. A relative path starts in the folder, and `~/files` is the folder. A command can
+// put a link in the folder's own place, and no path resolves then.
 export async function resolveFilesPath(root: string, path: string): Promise<string | null> {
   if (path === '' || path.includes('\0')) {
+    return null;
+  }
+
+  const info = await lstat(root);
+
+  if (info.isSymbolicLink()) {
     return null;
   }
 

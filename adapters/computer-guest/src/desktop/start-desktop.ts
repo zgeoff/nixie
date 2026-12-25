@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { ignoreRejection } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
@@ -61,6 +62,12 @@ async function runDesktopProcesses(start: DesktopStart): Promise<Desktop> {
       superviseProcess(process, supervision),
       'each failed start is logged and tried again',
     );
+
+    // A window that opens while the window manager starts can stay without one, and the terminal app
+    // then never starts its shell.
+    if (process.readyPath !== undefined) {
+      await waitForReady(process.name, process.readyPath, start.log);
+    }
   }
 
   return {
@@ -104,4 +111,25 @@ async function waitForDisplay(): Promise<void> {
   }
 
   throw new Error(`the display ${DISPLAY} did not start listening`);
+}
+
+const READY_WAIT_MS = 10_000;
+
+// Goes on without a process that is not ready in time, because the browser needs none of them.
+async function waitForReady(
+  name: string,
+  path: string,
+  log: ProcessSupervision['log'],
+): Promise<void> {
+  const deadlineMs = Date.now() + READY_WAIT_MS;
+
+  while (!existsSync(path)) {
+    if (Date.now() >= deadlineMs) {
+      log(`the ${name} of the desktop was not ready in time`);
+
+      return;
+    }
+
+    await Bun.sleep(20);
+  }
 }

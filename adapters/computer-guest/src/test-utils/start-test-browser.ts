@@ -35,6 +35,9 @@ export interface TestBrowser {
   // the origin of the site under its first name
   readonly shop: string;
   readonly saved: { readonly name: string; readonly bytes: Uint8Array }[];
+
+  // each command that ran as the browser's account, in order
+  readonly wrapped: readonly (readonly string[])[];
   readonly answer: (ask: BrowserAsk, signal?: AbortSignal) => Promise<TabReply>;
 
   // opens a path of the site in a new tab, and gives the page it read
@@ -51,11 +54,18 @@ export async function startTestBrowser(options: TestBrowserOptions): Promise<Tes
   const proxy = await startTestProxy(options.readRule);
 
   const running: { state: BrowserState | null } = { state: null };
+  const wrapped: string[][] = [];
 
   const launched = await launchBrowser({
     profile,
     proxyPort: proxy.port,
-    account: OWN_ACCOUNT,
+    account: {
+      wrap: (argv) => {
+        wrapped.push([...argv]);
+
+        return OWN_ACCOUNT.wrap(argv);
+      },
+    },
     timeZone: 'Pacific/Auckland',
     locale: 'en-NZ',
     display: null,
@@ -101,6 +111,7 @@ export async function startTestBrowser(options: TestBrowserOptions): Promise<Tes
     proxy,
     shop,
     saved,
+    wrapped,
     answer,
     open: async (path) => {
       const reply = await answer({ kind: 'open', url: `${shop}${path}`, withPicture: false });

@@ -29,6 +29,7 @@ export interface BrowserLaunch extends GateOptions {
 
 export interface LaunchedBrowser {
   readonly context: BrowserContext;
+  readonly account: TerminalAccount;
   readonly gate: RequestGate;
 }
 
@@ -113,7 +114,7 @@ export async function launchBrowser(launch: BrowserLaunch): Promise<LaunchedBrow
   try {
     const gate = await startRequestGate(context, launch);
 
-    return { context, gate };
+    return { context, account: launch.account, gate };
   } catch (error) {
     await context.close();
 

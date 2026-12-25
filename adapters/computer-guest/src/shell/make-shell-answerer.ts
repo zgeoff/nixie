@@ -8,6 +8,7 @@ import { buildStop } from '../browser/build-stop.ts';
 import { buildProxyEnv } from './build-proxy-env.ts';
 import type { NamespaceBridge } from './build-unshare-argv.ts';
 import { BRIDGE_PORT, buildNamespacedArgv } from './build-unshare-argv.ts';
+import { readAccountFile } from './read-account-file.ts';
 import { resolveFilesPath } from './resolve-files-path.ts';
 import { runShellCommand } from './run-shell-command.ts';
 import type { TerminalAccount } from './terminal-account.ts';
@@ -71,32 +72,10 @@ async function readFilesFile(
     return buildStop('outside');
   }
 
-  const info = await stat(resolved).catch(() => null);
+  const content = await readAccountFile(options.account, resolved, maxBytes);
 
-  if (info === null || !info.isFile()) {
-    return buildStop('missing');
-  }
-
-  if (info.size > maxBytes) {
-    return buildStop('too-large');
-  }
-
-  // the account reads the file itself, and a file that grew meanwhile is read no further
-  const read = Bun.spawn(
-    options.account.wrap(['head', '-c', String(maxBytes + 1), '--', resolved]),
-    { env: options.baseEnv, stdin: 'ignore', stdout: 'pipe', stderr: 'ignore' },
-  );
-
-  const content = await new Response(read.stdout).arrayBuffer();
-
-  const exitCode = await read.exited;
-
-  if (exitCode !== 0) {
-    return buildStop('missing');
-  }
-
-  return content.byteLength > maxBytes
-    ? buildStop('too-large')
+  return typeof content === 'string'
+    ? buildStop(content)
     : { kind: 'file', base64: Buffer.from(content).toString('base64') };
 }
 
