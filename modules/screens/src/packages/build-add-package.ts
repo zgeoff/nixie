@@ -65,7 +65,7 @@ export function buildAddPackage(kit: ScreensKit, parts: ScreensParts) {
 
       return step.kind === 'refused' ? step : undefined;
     },
-    impact: () => ({ ...CHANGE_IMPACT, contacts: [REGISTRY] }),
+    impact: () => ({ ...CHANGE_IMPACT, contacts: [REGISTRY], uses: [], price: 0 }),
     describe: (given) => ({
       sentence: `Add the package ${given.name}`,
       fields: [

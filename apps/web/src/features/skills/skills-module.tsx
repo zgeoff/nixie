@@ -8,7 +8,7 @@ import { SkillPage } from './skill-page.tsx';
 import { SkillsPage } from './skills-page.tsx';
 import { useSkillNotices } from './use-skill-notices.tsx';
 
-export const skillsModule: WebModule = {
+export const skillsModule: WebModule<'skills'> = {
   name: 'skills',
   nav: [{ label: 'Skills', to: '/skills' }],
   needs: ['skills.list', 'skills.open'],

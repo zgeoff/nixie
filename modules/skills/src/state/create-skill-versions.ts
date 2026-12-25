@@ -19,6 +19,6 @@ export function createSkillVersions() {
     owner: 'skills',
     type: 'skill',
     body: skillBodySchema,
-    undo: true,
+    undo: false,
   });
 }

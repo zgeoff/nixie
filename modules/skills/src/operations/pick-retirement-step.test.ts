@@ -52,3 +52,29 @@ test('#pickRetirementStep retires the skill in force for you, in either layer', 
 
   expect(step).toStrictEqual({ kind: 'change', skill: written });
 });
+
+test.each([
+  ["yours before the assistant's", 'retired', 'yours'],
+  ["the assistant's while yours is active", 'active', 'assistant'],
+] as const)('#pickRetirementStep restores for you %s', (_case, state, layer) => {
+  const step = pickRetirementStep(
+    [
+      buildMockListedSkill({ name: 'garden', layer: 'assistant', state: 'retired' }),
+      buildMockListedSkill({ name: 'garden', layer: 'yours', state }),
+    ],
+    { isYou: true, listed: null },
+    { name: 'garden', retired: false },
+  );
+
+  expect(step).toMatchObject({ kind: 'change', skill: { layer } });
+});
+
+test('#pickRetirementStep refuses to restore yours for you while an active skill of yours has the name', () => {
+  const step = pickRetirementStep(
+    [buildMockListedSkill({ name: 'garden', layer: 'yours' })],
+    { isYou: true, listed: null },
+    { name: 'garden', retired: false },
+  );
+
+  expect(step.kind).toBe('refused');
+});

@@ -4,7 +4,7 @@ import type {
   SubjectRef,
   WiredRead,
   WiredTx,
-  useKey,
+  serviceUseMark,
 } from '@heynixie/kernel';
 import type { Guest } from '@heynixie/sandbox';
 import type { OverLimit, PastedSpan, Step } from '@heynixie/threads';
@@ -388,7 +388,7 @@ export interface ToolSurface {
 
   // The operation behind a tool's name, or null when the thread has no such tool, or the tool runs no
   // operation of its own.
-  readonly findOperation: (name: string) => string | null;
+  readonly findOperationName: (name: string) => string | null;
 }
 
 // The model provider. A provider streams deltas, then ends with exactly one answer or failure.
@@ -483,6 +483,9 @@ export interface PictureFit {
 
 // What the loop reads of the files that a thread's messages and results name.
 export interface ThreadFiles {
+  // The type of a file's subject, by which its short ID is found.
+  readonly subjectType: string;
+
   // null for a file that the thread may not open. With wired, it reads inside that transaction.
   readonly readInfo: (
     threadID: string,
@@ -621,7 +624,7 @@ export interface GuestOpenOptions {
 // has it open. The distribution makes it with the service that runs its sandboxes.
 export interface GuestUse {
   readonly service: string;
-  readonly [useKey]: { readonly bind: () => () => void };
+  readonly [serviceUseMark]: { readonly bind: () => () => void };
   readonly open: (
     key: string,
     options?: GuestOpenOptions,

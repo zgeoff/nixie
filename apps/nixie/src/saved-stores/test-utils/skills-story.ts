@@ -36,7 +36,8 @@ export const SKILLS_STORY: StoryPart = {
       body: 'Cut above a bud.',
     });
 
-    await writeStoryStep(nixie, 'retired', 'skills.retire', { name: 'pruning' });
+    await nixie.act('skills.retire', { name: 'pruning' });
+
     await writeSkill(nixie, 'watering', 'Waters a bed.');
 
     const watered = await writeStoryStep(nixie, 'skill', 'skills.read', { name: 'watering' });
@@ -48,10 +49,14 @@ export const SKILLS_STORY: StoryPart = {
     });
 
     await writeSkill(nixie, 'composting', 'Turns the heap.');
-    await writeStoryStep(nixie, 'retired', 'skills.retire', { name: 'composting' });
-    await writeStoryStep(nixie, 'restored', 'skills.restore', { name: 'composting' });
+
+    await nixie.act('skills.retire', { name: 'composting' });
+    await nixie.act('skills.restore', { name: 'composting' });
+
     await writeSkill(nixie, 'mulching', 'Covers a bed.');
-    await writeStoryStep(nixie, 'retired', 'skills.retire', { name: 'mulching' });
+
+    await nixie.act('skills.retire', { name: 'mulching' });
+
     await writeSkill(nixie, 'mulching', 'Covers a bed in autumn.');
 
     await nixie.act('skills.switch', { name: 'composting', isOn: false });

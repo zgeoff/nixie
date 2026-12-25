@@ -23,7 +23,10 @@ interface GardenTables {
 async function setupTest() {
   const kit = defineFeature<GardenTables>()({
     name: 'garden',
-    subjects: { plant: { shortIDPrefix: 'plt' }, bed: { shortIDPrefix: 'bed' } },
+    subjects: {
+      plant: { shortIDPrefix: 'plt', forget: 'plain' },
+      bed: { shortIDPrefix: 'bed', forget: 'plain' },
+    },
     migrations: [
       {
         name: 'create-notes',
@@ -55,7 +58,12 @@ async function setupTest() {
     apply: async (tx, input) => {
       const subject = tx.newSubject('garden.plant');
 
-      await tx.append({ kind: 'garden.planted', subject, payload: { name: input.name } });
+      await tx.append({
+        kind: 'garden.planted',
+        subject,
+        copies: [],
+        payload: { name: input.name },
+      });
 
       return done({ plantID: subject.id, plantedAtMs: input.plantedAtMs });
     },
@@ -69,7 +77,7 @@ async function setupTest() {
     apply: async (tx) => {
       const subject = tx.newSubject('garden.bed');
 
-      await tx.append({ kind: 'garden.bed-made', subject, payload: {} });
+      await tx.append({ kind: 'garden.bed-made', subject, copies: [], payload: {} });
 
       return done({ bedID: subject.id });
     },
@@ -130,7 +138,7 @@ async function setupTest() {
 
       const subject = tx.newSubject('garden.bed');
 
-      await tx.append({ kind: 'garden.bed-made', subject, payload: {} });
+      await tx.append({ kind: 'garden.bed-made', subject, copies: [], payload: {} });
 
       return done({
         kind: 'ran' as const,
@@ -220,6 +228,8 @@ async function setupTest() {
     impact: () => ({
       ...plain.impact(),
       destinations: [{ kind: 'service', id: 'test-service' }],
+      uses: [],
+      price: 0,
     }),
     input: z.strictObject({ text: z.string() }),
     output: z.strictObject({ queued: z.boolean() }),
@@ -229,7 +239,7 @@ async function setupTest() {
       intent: z.strictObject({ text: z.string() }),
       attempt: (intent) =>
         intent.text === 'Too long'
-          ? Promise.reject(new SendRefusedError('the club board is full'))
+          ? Promise.reject(new SendRefusedError('the club board is full', { changed: 'nothing' }))
           : Promise.resolve({ receipt: 'r-1' }),
       retry: { kind: 'never' },
       record: () => Promise.resolve(),
@@ -243,6 +253,8 @@ async function setupTest() {
     impact: () => ({
       ...plain.impact(),
       destinations: [{ kind: 'service', id: 'test-service' }],
+      uses: [],
+      price: 0,
     }),
     input: z.strictObject({ name: z.string() }),
     output: z.strictObject({ plantID: field.id('garden.plant'), entry: field.outsideText() }),
@@ -256,7 +268,7 @@ async function setupTest() {
         const subject = tx.newSubject('garden.plant');
 
         if (outcome.kind === 'done' && outcome.sent !== null) {
-          await tx.append({ kind: 'garden.planted', subject, payload: {} });
+          await tx.append({ kind: 'garden.planted', subject, copies: [], payload: {} });
         }
 
         return outcome.kind === 'done' && outcome.sent !== null
@@ -341,11 +353,11 @@ async function setupTest() {
   const surfaceHost = createSurfaceHost({
     host: testHost.host,
     zone: 'Australia/Sydney',
-    findOperation: testHost.capability(['garden.make-bed']).findListing,
+    findListing: testHost.capability(['garden.make-bed']).findListing,
   });
 
   const surfaceOptions: WordingOptions = {
-    threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+    readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
     ownerName: 'your human',
     listShownItems: (operation, value) => {
       const made = z.object({ bedID: z.string() }).safeParse(value);
@@ -672,7 +684,7 @@ test('it offers, gates, runs and finds a tool by the name the distribution gives
     used: used.kind,
     old: old.text,
     gated: ctx.queries.map((query) => [query.operation, query.name]),
-    found: ['spade', 'garden_make_bed'].map((name) => surface.findOperation(name)),
+    found: ['spade', 'garden_make_bed'].map((name) => surface.findOperationName(name)),
   }).toStrictEqual({
     offered: [['spade', 'Turns the soil over.']],
     used: 'done',
@@ -1181,7 +1193,7 @@ test('it names a sender as its distribution does, and words a ruling and a file 
   const surface = openSurfaces(
     ctx.surfaceHost,
     {
-      threadNames: (_wired, threadID) => Promise.resolve({ other: `plot ${threadID}` }),
+      readThreadNames: (_wired, threadID) => Promise.resolve({ other: `plot ${threadID}` }),
       ownerName: 'Robin',
       startsLoaded: 'all',
     },
@@ -1203,7 +1215,7 @@ test('it names a sender as its distribution does, and words a ruling and a file 
   });
 
   const worded = await ctx.surfaceHost.read((wired) =>
-    surface.wordMessage(wired, message, { threadID: 'south', findOperation: () => null }),
+    surface.wordMessage(wired, message, { threadID: 'south', findListing: () => null }),
   );
 
   expect({ denied: denied.text, from: worded.from, text: worded.text }).toStrictEqual({
@@ -1224,13 +1236,16 @@ test('it says at once that a read failed to a reader who asks once, and still ho
       },
       readPorts: ctx.surfaceHost.read,
     },
-    files: { readInfo: () => Promise.reject(new Error('the shed is locked')) },
+    files: {
+      subjectType: 'files.file',
+      readInfo: () => Promise.reject(new Error('the shed is locked')),
+    },
   });
 
   const surface = openSurfaces(
     surfaceHost,
     {
-      threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+      readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName: 'your human',
       startsLoaded: 'all',
     },
@@ -1248,7 +1263,7 @@ test('it says at once that a read failed to a reader who asks once, and still ho
     from: { kind: 'thread', threadID: 'north' },
   });
 
-  const reader = { threadID: 'south', findOperation: () => null };
+  const reader = { threadID: 'south', findListing: () => null };
 
   const shown = await surfaceHost.read((wired) =>
     surface.wordMessage(wired, message, { ...reader, triesOnce: true }),
@@ -1267,7 +1282,7 @@ test('it words a message for the page of the user with the words its type has fo
   const surface = openSurfaces(
     ctx.surfaceHost,
     {
-      threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+      readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName: 'your human',
       startsLoaded: 'all',
     },
@@ -1285,7 +1300,7 @@ test('it words a message for the page of the user with the words its type has fo
     value: { bed: 'north', ownerName: 'your human' },
   });
 
-  const reader = { threadID: 'south', findOperation: () => null };
+  const reader = { threadID: 'south', findListing: () => null };
 
   const [model, once, user] = await ctx.surfaceHost.read((wired) =>
     Promise.all([
@@ -1308,7 +1323,7 @@ test('it puts each text a model wrote in a block that the text cannot close, and
   const surface = openSurfaces(
     ctx.surfaceHost,
     {
-      threadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
+      readThreadNames: (_wired, threadID) => Promise.resolve({ other: threadID }),
       ownerName: 'your human',
       startsLoaded: 'all',
     },
@@ -1338,7 +1353,7 @@ test('it puts each text a model wrote in a block that the text cannot close, and
     },
   });
 
-  const reader = { threadID: 'south', findOperation: () => null };
+  const reader = { threadID: 'south', findListing: () => null };
 
   const [model, user] = await ctx.surfaceHost.read((wired) =>
     Promise.all([

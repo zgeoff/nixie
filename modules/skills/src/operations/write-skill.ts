@@ -1,11 +1,12 @@
-import type { ApplyTx, NoIntent, WriteTx } from '@heynixie/kernel';
+import type { ApplyTx, NoIntent } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
-import { SKILL_SUBJECT_TYPE } from '../constants.ts';
 import type { WriteOutput } from '../schema/constants.ts';
 import type { SkillBodyClear } from '../schema/skill-body-clear-schema.ts';
 import type { SkillVersions, SkillsScope } from '../state/create-skill-versions.ts';
-import type { ListedSkill, SkillAsker } from '../types.ts';
+import type { ListedSkill } from '../types.ts';
+import { buildStateClear } from './build-state-clear.ts';
 import type { SkillWriteStep } from './pick-skill-write.ts';
+import { toNameSubject } from './to-name-subject.ts';
 import { writeSwitched } from './write-switched.ts';
 
 // Writes a skill's whole set of files as a new version. A new skill under a name that is switched off
@@ -13,7 +14,6 @@ import { writeSwitched } from './write-switched.ts';
 export async function writeSkill(
   tx: ApplyTx<SkillsScope, NoIntent>,
   versions: SkillVersions,
-  asker: SkillAsker,
   step: Extract<SkillWriteStep, { kind: 'write' }>,
 ): Promise<WriteOutput> {
   const name = step.name;
@@ -23,10 +23,9 @@ export async function writeSkill(
 
   const clear: SkillBodyClear = {
     actionID: action.id,
-    isUserWorded: asker.isYou || action.edits.length > 0,
+    isUserWorded: action.edits.length > 0,
     isAsked: action.approvedBy !== null,
-    isRevival: target?.state === 'retired',
-    follows: step.follows,
+    isNew: step.isNew,
   };
 
   if (target === null) {
@@ -47,14 +46,14 @@ export async function writeSkill(
     );
   }
 
-  await tx.withdrawQuestions({ type: SKILL_SUBJECT_TYPE, id: name });
+  await tx.withdrawQuestions(toNameSubject(tx, name));
 
   return { kind: 'applied', name, version: step.version };
 }
 
-// A retired skill comes back when someone writes its name again.
+// A retired skill comes back when someone writes its name again, also with the text it holds.
 async function writeRestoredBase(
-  tx: WriteTx<SkillsScope>,
+  tx: ApplyTx<SkillsScope, NoIntent>,
   versions: SkillVersions,
   target: ListedSkill,
 ): Promise<number> {
@@ -62,7 +61,9 @@ async function writeRestoredBase(
     return target.number;
   }
 
-  const restored = await versions.restore(tx, target.item, target.number);
+  const restored = await versions.restore(tx, target.item, target.number, {
+    clear: buildStateClear(tx.action),
+  });
 
   invariant(restored.kind === 'applied', `the skill ${target.name} was not restored`);
 

@@ -30,7 +30,7 @@ export async function writePicture(
   const kept = await tx.append({
     kind: SCREEN_KINDS.pictureKept,
     subject: { type: SCREEN_TYPE, id: screen.id },
-    references: [{ role: 'copies', target: original }],
+    copies: [original],
     clear: { fileID: picture.fileID, isPhoto },
     payload: { originalID: picture.originalID },
   });

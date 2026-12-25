@@ -148,7 +148,29 @@ test('it says so when the skill you meant to replace is gone', async () => {
 
   const alert = await rendered.findByRole('alert');
 
-  expect(alert).toHaveTextContent('No skill of this name is in force any more');
+  expect(alert).toHaveTextContent('Your skill of this name is gone or retired now');
+});
+
+test("it adds yours beside the assistant's skill of the name without asking, and says which is in front", async () => {
+  const ctx = setupTest();
+
+  const rendered = render(
+    <AddSkill
+      skills={[buildMockListedSkill({ name: 'tides', layer: 'assistant', version: 'v-theirs' })]}
+    />,
+    { nixie: ctx.stub.nixie },
+  );
+
+  await ctx.user.type(rendered.getByRole('textbox', { name: 'Name' }), 'tides');
+  await ctx.user.click(rendered.getByRole('button', { name: 'Add the skill' }));
+
+  const added = await rendered.findByRole('status');
+
+  expect({ added: added.textContent, input: ctx.stub.calls.at(-1)?.input }).toStrictEqual({
+    added:
+      "Added tides. The assistant's skill of this name stays in front of yours until you retire it.",
+    input: { name: 'tides', files: [{ path: 'SKILL.md', text: '' }] },
+  });
 });
 
 test('it asks about, and then writes, the name without the spaces around it', async () => {

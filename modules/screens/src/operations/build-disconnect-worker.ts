@@ -11,7 +11,7 @@ export function buildDisconnectWorker(kit: ScreensKit, parts: ScreensParts) {
   return kit.worker({
     name: 'disconnect',
     everyMs: 30_000,
-    runsWhileHeld: 'paused',
+    runsWhileHeld: 'only-a-pause',
     work: async (ctx) => {
       started.atMs ??= ctx.atMs;
 

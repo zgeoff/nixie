@@ -18,8 +18,21 @@ function setupTest() {
   });
 }
 
-test('it gives the assistant the instructions and the files of a skill that a feature brings', async () => {
+test('it is off until you switch it on, and a task that names it has it before', async () => {
   const ctx = await setupTest();
+  const listed = await ctx.listSkills();
+
+  expect({
+    isOn: listed.map((skill) => skill.isOn),
+    conversation: await ctx.readWords('conversation', 'beds:sowing'),
+    task: await ctx.readWords('task-1', 'beds:sowing'),
+  }).toStrictEqual({ isOn: [false], conversation: 'not-listed', task: 'Sow thinly.\n' });
+});
+
+test('it gives the assistant the instructions and the files of a skill that is on', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you().act('skills.switch', { name: 'beds:sowing', isOn: true });
 
   const caller = ctx.assistantIn('conversation');
 
@@ -54,6 +67,8 @@ test('it opens by its name, with no ID and no history', async () => {
 test('it shows the skill before a tool that it covers, once', async () => {
   const ctx = await setupTest();
 
+  await ctx.you().act('skills.switch', { name: 'beds:sowing', isOn: true });
+
   const gate = ctx.skilling.makeGate((read) => ctx.testHost.host.readPorts(read));
   const call = { threadID: 'conversation', name: 'beds_sow', toolName: 'beds_sow' };
 
@@ -76,27 +91,27 @@ test('it shows the skill before a tool that it covers, once', async () => {
   });
 });
 
-test('it stays off across a restart once you switch it off, and a task that names it keeps it', async () => {
+test('it stays on across a restart once you switch it on', async () => {
   const ctx = await setupTest();
 
-  await ctx.you().act('skills.switch', { name: 'beds:sowing', isOn: false });
+  await ctx.you().act('skills.switch', { name: 'beds:sowing', isOn: true });
   await ctx.restart();
 
   const listed = await ctx.listSkills();
 
-  expect({
-    isOn: listed.map((skill) => skill.isOn),
-    conversation: await ctx.readWords('conversation', 'beds:sowing'),
-    task: await ctx.readWords('task-1', 'beds:sowing'),
-  }).toStrictEqual({ isOn: [false], conversation: 'not-listed', task: 'Sow thinly.\n' });
+  expect(listed.map((skill) => skill.isOn)).toStrictEqual([true]);
 });
 
 test('it lets nobody write, edit or retire it', async () => {
   const ctx = await setupTest();
+
+  const name = 'beds:sowing';
+
+  await ctx.you().act('skills.switch', { name, isOn: true });
+
   const [skill] = await ctx.listSkills();
 
   const version = skill?.version ?? '';
-  const name = 'beds:sowing';
 
   const tries = [
     await ctx.writeWords('you', name, 'Sow thickly.'),

@@ -20,7 +20,7 @@ export function serveWeb(nixie: NixieHost, io: WebIO): HTTPTransport {
     openCapability: nixie.openCapability,
     listOffered: nixie.listOffered,
     live: io.live,
-    signedIn: nixie.signedIn,
+    signIn: nixie.devices,
     tapKeys: nixie.tapKeys,
     readHeadSeq: () => nixie.host.readHeadSeq(),
     readCurrentPreviews: nixie.readCurrentPreviews,

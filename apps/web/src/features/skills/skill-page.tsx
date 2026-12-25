@@ -2,10 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
@@ -14,6 +12,7 @@ import { formatVersion } from './format-version.ts';
 import { readRefusalKind } from './read-refusal-kind.ts';
 import { SkillControls } from './skill-controls.tsx';
 import { SkillEditor } from './skill-editor.tsx';
+import { SkillFilesList } from './skill-files-list.tsx';
 import { SkillHistory } from './skill-history.tsx';
 import { SkillSwitch } from './skill-switch.tsx';
 import type { OpenedSkill } from './types.ts';
@@ -60,7 +59,7 @@ export function SkillPage(props: SkillPageProps): ReactNode {
         <p role="alert">
           {isGone
             ? 'No skill has this ID. It may be forgotten.'
-            : `The skill did not load. ${describeCallError(opened.error)}`}
+            : `The skill did not load. ${describeRequestError(opened.error)}`}
         </p>
       ) : null}
       {opened.data === undefined || isGone ? null : (
@@ -98,51 +97,21 @@ function SkillView(props: SkillViewProps): ReactNode {
         {formatSkillPlace(skill)} · version {formatVersion(skill.version)}
       </p>
       {skill.state === 'in-force' ? <SkillSwitch skill={skill} /> : null}
-      {written === null ? null : (
+      {written === null ? (
+        <section aria-label="Files" className={pageStyles.stack}>
+          <h2 className={pageStyles.subheading}>Files</h2>
+          <p className={pageStyles.muted}>
+            This skill comes with nixie, so you can read it and not edit it.
+          </p>
+          <SkillFilesList files={skill.contents} label="Files" />
+        </section>
+      ) : (
         <>
           <SkillControls onForgotten={props.onForgotten} skill={written} />
           <SkillEditor skill={written} />
+          <SkillHistory skill={written} />
         </>
       )}
-      {written === null || skill.state !== 'in-force' ? <SkillFiles skill={skill} /> : null}
-      {written === null ? null : <SkillHistory skill={written} />}
     </article>
-  );
-}
-
-interface SkillFilesProps {
-  readonly skill: OpenedSkill;
-}
-
-const fileText = css({ fontFamily: 'mono', fontSize: 'xs', whiteSpace: 'pre-wrap' });
-
-function SkillFiles(props: SkillFilesProps): ReactNode {
-  const skill = props.skill;
-
-  return (
-    <section aria-label="Files" className={pageStyles.stack}>
-      <h2 className={pageStyles.subheading}>Files</h2>
-      <p className={pageStyles.muted}>
-        {match(skill.state)
-          .with(
-            'in-force',
-            () => 'This skill comes with nixie, so you can read it and not edit it.',
-          )
-          .with('retired', () => 'Bring the skill back to edit it.')
-          .with(
-            'stood-in-for',
-            () => "To edit this skill, retire the assistant's skill of this name first.",
-          )
-          .exhaustive()}
-      </p>
-      <ul aria-label="Files" className={pageStyles.list}>
-        {skill.contents.map((file) => (
-          <li aria-label={file.path} key={file.path}>
-            <p>{file.path}</p>
-            <pre className={fileText}>{file.text}</pre>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }

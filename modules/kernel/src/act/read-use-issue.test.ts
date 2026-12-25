@@ -8,7 +8,7 @@ import type { Policy } from '../types.ts';
 async function setupTest() {
   const meterKit = defineFeature<object>()({
     name: 'meter',
-    subjects: { charge: { shortIDPrefix: 'chg' } },
+    subjects: { charge: { shortIDPrefix: 'chg', forget: 'plain' } },
     migrations: [],
   });
 
@@ -26,7 +26,7 @@ async function setupTest() {
 
   const shelfKit = defineFeature<object>()({
     name: 'shelf',
-    subjects: { book: { shortIDPrefix: 'bok' } },
+    subjects: { book: { shortIDPrefix: 'bok', forget: 'plain' } },
     migrations: [],
   });
 

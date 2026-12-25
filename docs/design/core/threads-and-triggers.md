@@ -7,9 +7,9 @@
 
 A thread is a line of work with an inbox, such as the conversation or one task. A trigger is
 something a feature says can happen, such as a mail arriving, and a wait is a thread's or a
-feature's request to hear of it. Waits, triggers and their delivery are built. This design adds
-waits that any thread can set for itself, news that is found late, what a new wait just missed, and
-a wait for whoever asked.
+feature's request to hear of it. A thread can set a wait for itself when the distribution lets it. A
+feature can also deliver news that it found late, show what a new wait just missed, and set a wait
+for whoever asked.
 
 ## Shape
 
@@ -17,7 +17,7 @@ a wait for whoever asked.
 flowchart LR
   source[a feature that offers triggers] -->|fires in its commit| waits[waits]
   thread[any thread] -->|threads.wait| waits
-  source -->|setForAsker| waits
+  source -->|setWaitForAsker| waits
   feature[a feature with waits of its own] -->|set| waits
   table[capabilities table] --> waits
   waits -->|a message| inbox[a thread's inbox]
@@ -27,24 +27,25 @@ flowchart LR
 
 ## Behaviours
 
-"Built" means that the code does it today. The tests named are v1's, to carry across.
+v2 does every row, except where a row says otherwise. The tests named are v1's, and v2 covers them
+under its own titles.
 
-| v1                                                                                                                       | v2                                                                                                                                          | v1 test                                                                                                                                 |
-| ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| The conversation or a task waits for a mail or a text                                                                    | kept                                                                                                                                        | `it wakes the conversation with the mail that a rule matches`, `it wakes the task that a rule names, and no other`                      |
-| A wait can name another live task as the one to wake, and whoever may set waits can list and end another's               | kept                                                                                                                                        | `#setWakeRuleInTransaction keeps rules with another target apart`                                                                       |
-| The same match for the same target replaces the wait, and keeps its start and its last wake                              | kept while the wait stands. After its end, setting it again makes a new wait                                                                | `#setWakeRuleInTransaction replaces a live rule with the same match and target in place`                                                |
-| Setting a wait shows up to 20 matches of the last 10 minutes, and wakes for none of them                                 | kept                                                                                                                                        | The wake-set tool's tests                                                                                                               |
-| A window is 15 minutes when none is given, or the time to the end when that is shorter. An end is at least 1 minute away | kept                                                                                                                                        | `wake-rules-config-schema.test.ts` for the default, and a new one for the shorter window                                                |
-| The first match wakes at once. Later ones inside the window come together in one wake                                    | changed: each arrives as its own message at once, can be read, and wakes the thread when the window ends. The owner chose separate messages | `#collectReadyWakes lets a rule that is not ready join the wake of a ready one`                                                         |
-| Two waits of one target that match one arrival wake it once                                                              | kept, built                                                                                                                                 | `it wakes a target once when 2 of its rules match`                                                                                      |
-| News counts by when the host received it, so a late poll still wakes for mail that came before the end                   | kept                                                                                                                                        | `it ignores mail that the host received at or after the rule expired`, `it ignores mail that the host received before the rule was set` |
-| Ending a wait keeps what it already matched                                                                              | kept                                                                                                                                        | `#runWakeFlush still wakes for the match of a rule that was cancelled`                                                                  |
-| The waits of a task that ended for good end with it                                                                      | kept                                                                                                                                        | `it ends the rule of a task that ended, and wakes nothing`                                                                              |
-| A forgotten account ends its waits and erases what they delivered                                                        | kept, built                                                                                                                                 | `#eraseConnectionMailbox ends the rules of the connection and erases the text of its wakes`                                             |
-| A source that is off keeps its waits, and they go on when it returns                                                     | kept, built                                                                                                                                 | `#runWakeFlush keeps the held texts of a source that is off, and wakes with them once it is on`                                         |
-| A sent mail sets a wait for its reply, for whoever sent it, for 7 days                                                   | kept, `setForAsker` below                                                                                                                   | The sent-mail store's tests                                                                                                             |
-| Mail and texts arrive during a pause and wake nobody until you resume                                                    | kept. The poll has `runsWhileHeld: true`. See [thread steps](./thread-steps.md)                                                             | `it delivers a mail arrival while nixie is paused`, and a new one for the step that waits                                               |
+| v1                                                                                                                       | v2                                                                                                                                                                     | v1 test                                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| The conversation or a task waits for something, such as a mail or a text                                                 | kept                                                                                                                                                                   | `it wakes the conversation with the mail that a rule matches`, `it wakes the task that a rule names, and no other`                      |
+| A wait can name another live task as the one to wake, and whoever may set waits can list and end another's               | kept                                                                                                                                                                   | `#setWakeRuleInTransaction keeps rules with another target apart`                                                                       |
+| The same match for the same target replaces the wait, and keeps its start and its last wake                              | kept while the wait stands. After its end, setting it again makes a new wait                                                                                           | `#setWakeRuleInTransaction replaces a live rule with the same match and target in place`                                                |
+| Setting a wait shows up to 20 matches of the last 10 minutes, and wakes for none of them                                 | kept                                                                                                                                                                   | The wake-set tool's tests. Built in part: no feature gives `readRecent`, so no match shows                                              |
+| A window is 15 minutes when none is given, or the time to the end when that is shorter. An end is at least 1 minute away | kept                                                                                                                                                                   | `wake-rules-config-schema.test.ts` for the default, and a new one for the shorter window                                                |
+| The first match wakes at once. Later ones inside the window come together in one wake                                    | changed: each arrives as its own message at once, can be read, and wakes the thread when the window ends. The owner chose separate messages                            | `#collectReadyWakes lets a rule that is not ready join the wake of a ready one`                                                         |
+| Two waits of one target that match one arrival wake it once                                                              | kept                                                                                                                                                                   | `it wakes a target once when 2 of its rules match`                                                                                      |
+| News counts by when the host received it, so a late poll still wakes for mail that came before the end                   | kept                                                                                                                                                                   | `it ignores mail that the host received at or after the rule expired`, `it ignores mail that the host received before the rule was set` |
+| Ending a wait keeps what it already matched                                                                              | kept                                                                                                                                                                   | `#runWakeFlush still wakes for the match of a rule that was cancelled`                                                                  |
+| The waits of a task that ended for good end with it                                                                      | kept                                                                                                                                                                   | `it ends the rule of a task that ended, and wakes nothing`                                                                              |
+| A forgotten account ends its waits and erases what they delivered                                                        | kept                                                                                                                                                                   | `#eraseConnectionMailbox ends the rules of the connection and erases the text of its wakes`                                             |
+| A source that is off keeps its waits, and they go on when it returns                                                     | kept                                                                                                                                                                   | `#runWakeFlush keeps the held texts of a source that is off, and wakes with them once it is on`                                         |
+| A sent mail sets a wait for its reply, for whoever sent it, for 7 days                                                   | not built. `setWaitForAsker`, below, is ready for it                                                                                                                   | The sent-mail store's tests                                                                                                             |
+| Mail and texts arrive during a pause and wake nobody until you resume                                                    | built in part: nothing brings mail or texts. Today the conversation still answers your own message in a pause, as [thread steps](./thread-steps.md#not-built-yet) says | `it delivers a mail arrival while nixie is paused`, and a new one for the step that waits                                               |
 
 ## Contracts
 
@@ -95,7 +96,7 @@ interface OfferOptions<S extends Scope, Offers extends TriggerMap> {
 
   // The first time at which nobody can wait for this any more, such as one time once it comes, or null.
   // A card that asks for the wait closes then.
-  pickTooLateAtMs?(asked: AskedWait<Offers>): number | null;
+  pickExpiresAtMs?(asked: AskedWait<Offers>): number | null;
 
   // Gets the wait with its copies. The feature puts them on what it keeps for the wait, such as a timer.
   onWaitSet?(tx: WriteTx<S>, wait: Wait & { copies: readonly SubjectRef[] }): Promise<void>;
@@ -105,6 +106,10 @@ interface OfferOptions<S extends Scope, Offers extends TriggerMap> {
 
   // What the match is about, such as an account or a mail thread. A forget of any ends the wait.
   readCopies?(tx: ReadTx<S>, asked: AskedWait<Offers>): Promise<readonly SubjectRef[]>;
+
+  // What a wait asks for, in words the user reads, such as 'every Monday at 09:00'. zone is the
+  // user's. Left out, or null, the feature has no words for it.
+  readMatchWords?(tx: ReadTx<S>, asked: AskedWait<Offers>, zone: string): Promise<string | null>;
 }
 
 type AskedRecent<Offers> = AskedWait<Offers> & {
@@ -138,10 +143,6 @@ interface Trigger {
 // firing answers { kind: 'fired' }.
 ```
 
-An outside server's events come through one fixed trigger, such as `mcp.event` with the match
-`{ server, event, where }`. Its `checkWait` refuses an event that the server doesn't list, and says
-which it does.
-
 ### A thread's own waits
 
 ```ts
@@ -153,7 +154,7 @@ await kit.uses.runner.countWaits(wired, threadID); // → 1
 
 ```ts
 // Mail, in the apply of mail.send, which has the action. The reply may come before the send's record.
-const set = await kit.uses.triggers.setForAsker(tx.wired, tx.action, {
+const set = await kit.uses.triggers.setWaitForAsker(tx.wired, tx.action, {
   key: `reply/${sentID}`, // the offering feature's own key
   name: 'arrived',
   match: { answers: sentID },
@@ -162,14 +163,23 @@ const set = await kit.uses.triggers.setForAsker(tx.wired, tx.action, {
 });
 // → { kind: 'set', waitID, recent } | { kind: 'refused', path, reason } | { kind: 'no-asker' }
 
-// In the send's record, which has no action. endForAsker does nothing when no such wait
-// stands, and stopForAsker ends one past its end too.
-await kit.uses.triggers.endForAsker(tx.wired, `reply/${sentID}`, tx.nowMs + options.replyWakeMs);
-await kit.uses.triggers.stopForAsker(tx.wired, `reply/${sentID}`); // it didn't go
+// In the send's record, which has no action. limitWaitForAsker does nothing when no such wait
+// stands, and stopWaitForAsker ends one past its end too.
+await kit.uses.triggers.limitWaitForAsker(
+  tx.wired,
+  `reply/${sentID}`,
+  tx.nowMs + options.replyWakeMs,
+);
+await kit.uses.triggers.stopWaitForAsker(tx.wired, `reply/${sentID}`); // it didn't go
 ```
 
 The asker is the last thread in the action's cause. `no-asker` means that no thread asked, or that
-the thread has ended for good.
+the thread has ended for good. A feature that needs only the asker calls `findAskingThread`:
+
+```ts
+// Exported by the threads module. The last thread that the cause names, or null when it names none.
+findAskingThread(cause: readonly SubjectRef[]): string | null;
+```
 
 ### A feature's own waits
 
@@ -178,7 +188,7 @@ const set = await kit.uses.waits.set(tx.wired, {
   key: taskID,
   when: input.when,
   cause: tx.action.cause,
-  onlyUses: tx.action.onlyUses, // new on NewWait, and kept with the wait
+  onlyUses: tx.action.onlyUses, // kept with the wait
   copies,
 });
 
@@ -189,6 +199,10 @@ type SetWait =
 // that holds the type.
 type Recent = { atMs: number; type: string; value: JsonValue; copies: readonly SubjectRef[] };
 
+// What a wait asks for, in words for a card or a page. null when nothing offers the trigger, the
+// match no longer fits it, or the feature has no words for it. The caller then chooses what to show.
+await kit.uses.waits.describe(tx.wired, when); // → 'every Monday at 09:00 (Europe/Paris)'
+
 // The message that tells a thread that its own wait broke. The words say that it goes on when the
 // trigger returns.
 'threads.wait-broken': { waitID: string; on: string; reason: WaitBreak };
@@ -196,7 +210,7 @@ type Recent = { atMs: number; type: string; value: JsonValue; copies: readonly S
 
 The three ways to set a wait share one table. They differ only here:
 
-|                        | `threads.wait`                                                                                                                                            | `setForAsker`                     | `waits.set`                                                              |
+|                        | `threads.wait`                                                                                                                                            | `setWaitForAsker`                 | `waits.set`                                                              |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------ |
 | Its key belongs to     | the woken thread: a keyed digest of the trigger, the thread, the match and the limits                                                                     | the offering feature              | the waiting feature                                                      |
 | Who hears              | the woken thread                                                                                                                                          | the asker                         | the thread `onFired` picks, or opens                                     |
@@ -204,8 +218,8 @@ The three ways to set a wait share one table. They differ only here:
 | Ends with              | a stop, its end, its last firing, or the thread's end for good                                                                                            | the same                          | a stop, its end or its last firing                                       |
 | A break is told to     | the thread, as `threads.wait-broken`, which wakes it                                                                                                      | the same                          | `onWaitBroken`                                                           |
 
-`setForAsker` leaves out the task run's `operations`. A task run that may only send mail must still
-hear the reply to it.
+`setWaitForAsker` leaves out the task run's `operations`. A task run that may only send mail must
+still hear the reply to it.
 
 ## Two cases that prove it
 
@@ -215,7 +229,7 @@ in minute 3. The wait's end has passed, but the text's `fromMs` is before it, so
 text sent in minute 6 wakes nobody.
 
 **A reply to a narrow task, during a pause.** A task may use `mail.send` alone, from one account.
-You approve its mail, and `setForAsker` sets a wait for the task's thread under the task's own
+You approve its mail, and `setWaitForAsker` sets a wait for the task's thread under the task's own
 limits. You pause nixie. The reply comes in, because the mail poll runs during a pause. The wait
 hears it: the task's kind may hear `mail.arrived`, and the firing's account is one the task may use.
 The message waits unread, and the task steps when you resume. If the reply had come to another
@@ -239,9 +253,8 @@ Hearing:
 - A thread that hears a wait of its own is never busy, whatever `whileRunning` says. The message
   waits in its inbox until its step reads it.
 - A field that takes a trigger lists every trigger the thread may use, with when it fires and the
-  fields of its match. nixie writes the list from the installed features. The full set has 7 so far:
-  `time.at`, `time.repeats`, `conversation.quiet`, `mail.arrived`, `texts.arrived`, `mcp.event` and
-  `screens.changed`.
+  fields of its match. nixie writes the list from the installed features. The full set has 3:
+  `time.at`, `time.repeats` and `conversation.quiet`.
 
 Setting and ending:
 
@@ -249,7 +262,7 @@ Setting and ending:
   `tx.fingerprint` of the trigger, the woken thread, the match with its keys in order, and the
   limits it hears under. Asking under other limits sets a wait of its own, and leaves the first as
   it is.
-- The key that a feature gives `waits.set` or `setForAsker` is kept in the clear, so the feature
+- The key that a feature gives `waits.set` or `setWaitForAsker` is kept in the clear, so the feature
   puts no part of the match in it.
 - Every way to set a wait adds what `readCopies` returns to its `copies`.
 - A wait from `threads.wait` copies the cause of the thread it wakes, such as its task.
@@ -267,18 +280,18 @@ Setting and ending:
   unknown or has ended for good is refused.
 - The write that ends a thread for good ends each wait that wakes it. What it already delivered
   stays. A task run that ends and leaves the thread open ends none.
-- `threads.wait` and `setForAsker` keep the cause without its task run, so stopping that run leaves
-  them standing. A later task run neither widens nor narrows them.
+- `threads.wait` and `setWaitForAsker` keep the cause without its task run, so stopping that run
+  leaves them standing. A later task run neither widens nor narrows them.
 - Every way to set a wait leaves out of the cause the run of a thread that follows its starter, such
   as a script, so a wait that a script set stands once the script is stopped. A feature's own wait
   still goes silent when the task run that started the script is stopped.
-- `threads.list-waits` lists the waits of `threads.wait` and `setForAsker`, for every thread.
+- `threads.list-waits` lists the waits of `threads.wait` and `setWaitForAsker`, for every thread.
   Whoever may call `threads.stop-wait` may stop, skip or move any wait it lists. One that a feature
   set with `waits.set` is unknown to both, and that feature lists and stops it.
 - A wait that ends while its source is left out of nixie hears nothing more, and no list, count or
   question includes it. Once the source is back, it hears `onWaitStopped` within a minute.
-- A wait set by `setForAsker` has no end until `endForAsker` gives it one. `stopForAsker` also ends
-  a wait that is past its end.
+- A wait set by `setWaitForAsker` has no end until `limitWaitForAsker` gives it one.
+  `stopWaitForAsker` also ends a wait that is past its end.
 - A trigger that nothing offers for 1 hour marks its waits broken, and whoever hears them is told
   once, within a minute after that. The wait stays, and fires again when the trigger returns.
 
@@ -294,13 +307,13 @@ Setting and ending:
 
 ## Contracts shared with other pieces
 
-| Contract                                                               | Owner                                               | Who relies on it                                 |
-| ---------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------ |
-| `OfferOptions`, `Firing`, `setForAsker`, `endForAsker`, `stopForAsker` | threads                                             | mail, Google, texts, MCP, time, the conversation |
-| `threads.wait-broken`                                                  | threads                                             | the assistant's tools, which word it             |
-| `copies`, a forget that ends a wait within a minute                    | [events and forgetting](./events-and-forgetting.md) | every wait                                       |
-| `ActionOrigin`                                                         | [kernel actions](../../architecture/actions.md)     | `mayStop`                                        |
-| `wordMessage`, for `wordRecent`                                        | [the agent](./agent.md)                             | threads, wired by the distribution as a function |
+| Contract                                                                             | Owner                                               | Who relies on it                                 |
+| ------------------------------------------------------------------------------------ | --------------------------------------------------- | ------------------------------------------------ |
+| `OfferOptions`, `Firing`, `setWaitForAsker`, `limitWaitForAsker`, `stopWaitForAsker` | threads                                             | time and the conversation offer triggers         |
+| `threads.wait-broken`                                                                | threads                                             | the assistant's tools, which word it             |
+| `copies`, a forget that ends a wait within a minute                                  | [events and forgetting](./events-and-forgetting.md) | every wait                                       |
+| `ActionOrigin`                                                                       | [kernel actions](../../architecture/actions.md)     | `mayStop`                                        |
+| `wordMessage`, for `wordRecent`                                                      | [the agent](./agent.md)                             | threads, wired by the distribution as a function |
 
 ## Decisions
 
@@ -338,6 +351,13 @@ Setting and ending:
 - The wording of the refusals, starting from v1's.
 - How the worker's next round is timed for an hour's absence.
 
+## Not built yet
+
+- No feature offers `mail.arrived`, `texts.arrived`, `google.mail-arrived` or `screens.changed`.
+- No feature calls `setWaitForAsker` or gives a trigger `readRecent`, so no sent mail waits 7 days
+  for its reply, and the two sketches that name mail are examples.
+- No test shows that a task on a repeat keeps its waits after its first task run ends.
+
 ## Out of scope
 
 - What the match of each trigger holds: each feature's design.
@@ -345,26 +365,3 @@ Setting and ending:
 - Times and schedules: [times and the user's zone](../../architecture/times.md).
 - A wait that starts in the past. It would wake for news the caller has just been shown.
 - One task asking another. Tasks builds it from messages.
-
-## Build order
-
-1. One migration, at the end of the list: `onlyUses`, the keyed digest, and the ended waits.
-2. The two times of a firing. `readListeners` stops comparing the clock with the end, and the worker
-   stops ending a wait at its end.
-3. Forgotten waits end, `readCopies`, and causes without their task run.
-4. `readRecent`, the three operations, then `setForAsker` and its two companions, and `countWaits`.
-5. The hour's absence and `threads.wait-broken`.
-
-First tests, each on a real store: a poll 20 minutes late wakes a wait of 5 minutes; a forget of an
-account ends every wait on it; a stopped task run leaves its waits standing.
-
-## Done when
-
-- [ ] Both cases above pass as tests on a real store.
-- [ ] A forget of an account ends every wait on it, from all three ways to set one, and leaves none
-      of their timers.
-- [ ] A search of the store for a match's address finds it in no clear field.
-- [ ] A task on a repeat keeps its waits after its first run ends.
-- [ ] The conversation and a task use the same three operations, and a thread has none of them when
-      the table's rows don't name its kind.
-- [ ] Each v1 test named under Behaviours passes on v2.

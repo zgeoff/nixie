@@ -12,7 +12,7 @@ export function buildMockSkillNotice(overrides: Partial<SkillNotice> = {}): Skil
     number: 2,
     isNew: false,
     hasYours: false,
-    undo: 'available',
+    isInForce: true,
     ...overrides,
   };
 }

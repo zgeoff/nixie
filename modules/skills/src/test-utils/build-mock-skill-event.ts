@@ -19,8 +19,7 @@ const WRITTEN_CLEAR = {
   actionID: 'action-1',
   isUserWorded: false,
   isAsked: false,
-  isRevival: false,
-  follows: null,
+  isNew: false,
 } as const;
 
 // A skill's event as an in-memory projection sees it, for the item skill-1.

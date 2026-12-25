@@ -56,7 +56,7 @@ export async function* readLiveEvents(
 
   const throwIfEnded = () => {
     // The lock itself, because the wait above tells of it a moment later.
-    const end = subscription.readEnd() ?? readClosed(ports.signedIn, follow.session.sessionID);
+    const end = subscription.readEnd() ?? readClosed(ports.signIn, follow.session.sessionID);
 
     if (end !== null) {
       throw toEndError(end, errors);
@@ -80,7 +80,7 @@ export async function* readLiveEvents(
     let next: Promise<IteratorResult<EventEnvelope>> | null = null;
     const previews = follow.previews ? await ports.readCurrentPreviews() : [];
 
-    const opening = await ports.signedIn.sessions.check(follow.session.token, { for: 'open' });
+    const opening = await ports.signIn.sessions.check(follow.session.token, { for: 'open' });
 
     // Its page opens the feed again, so one whose session nobody could check tells the page nothing.
     if (opening.kind === 'failed') {
@@ -147,7 +147,7 @@ export async function* readLiveEvents(
       if (ports.clock.now() - checkedAtMs >= ports.sessionRecheckMs) {
         checkedAtMs = ports.clock.now();
 
-        const checked = await ports.signedIn.sessions.check(follow.session.token, { for: 'open' });
+        const checked = await ports.signIn.sessions.check(follow.session.token, { for: 'open' });
 
         if (checked.kind === 'refused') {
           throw errors.UNAUTHORIZED();
@@ -177,8 +177,8 @@ export async function* readLiveEvents(
   }
 }
 
-function readClosed(signedIn: SessionPort, sessionID: string): FeedEnd | null {
-  const close = signedIn.findClose(sessionID);
+function readClosed(signIn: SessionPort, sessionID: string): FeedEnd | null {
+  const close = signIn.findClose(sessionID);
 
   return close === 'ended' ? 'signed-out' : close;
 }

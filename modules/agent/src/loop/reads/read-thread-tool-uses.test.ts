@@ -17,7 +17,7 @@ test('it reads each call of the open turn, oldest first, with what the model rea
 
   await reply.entered;
 
-  const read = await ctx.readCalls({ threadID: 'bed', limit: 10, turn: 'open' });
+  const read = await ctx.readToolUses({ threadID: 'bed', limit: 10, turn: 'open' });
 
   reply.release();
 
@@ -59,9 +59,9 @@ test('it reads the newest calls of an open turn, and the oldest between two plac
 
   await reply.entered;
 
-  const open = await ctx.readCalls({ threadID: 'bed', limit: 1, turn: 'open' });
+  const open = await ctx.readToolUses({ threadID: 'bed', limit: 1, turn: 'open' });
 
-  const between = await ctx.readCalls({
+  const between = await ctx.readToolUses({
     threadID: 'bed',
     limit: 1,
     fromSeq: 0,
@@ -86,9 +86,9 @@ test('it finds a call whose result alone lies between the two places', async () 
   await ctx.say('Dig it.');
   await ctx.settle();
 
-  const whole = await ctx.readCalls({ threadID: 'bed', limit: 10, fromSeq: 0, toSeq: 10_000 });
+  const whole = await ctx.readToolUses({ threadID: 'bed', limit: 10, fromSeq: 0, toSeq: 10_000 });
 
-  const late = await ctx.readCalls({
+  const late = await ctx.readToolUses({
     threadID: 'bed',
     limit: 10,
     fromSeq: (whole.calls[0]?.seq ?? 0) + 1,
@@ -128,7 +128,7 @@ test('it reads the words of a later call whose provider gave it the ID of a priv
   await ctx.say('Dig north.');
   await ctx.settle();
 
-  const read = await ctx.readCalls({ threadID: 'bed', limit: 10, fromSeq: 0, toSeq: 10_000 });
+  const read = await ctx.readToolUses({ threadID: 'bed', limit: 10, fromSeq: 0, toSeq: 10_000 });
 
   expect(read.calls.map((call) => call.input)).toStrictEqual([null, '{"bed":"north"}']);
 });
@@ -141,11 +141,11 @@ test('it has no open turn once the transcript was erased before its first reques
   await ctx.say('Dig it.');
   await ctx.settle();
 
-  const before = await ctx.readCalls({ threadID: 'bed', limit: 10, turn: 'open' });
+  const before = await ctx.readToolUses({ threadID: 'bed', limit: 10, turn: 'open' });
 
   await ctx.eraseTranscript('bed');
 
-  const after = await ctx.readCalls({ threadID: 'bed', limit: 10, turn: 'open' });
+  const after = await ctx.readToolUses({ threadID: 'bed', limit: 10, turn: 'open' });
 
   expect([before.turn === null, after.turn === null]).toStrictEqual([false, true]);
 });
@@ -162,9 +162,9 @@ test('it finds the one call that began an action, and has no turn once the turn 
   await ctx.say('Dig both.');
   await ctx.settle();
 
-  const all = await ctx.readCalls({ threadID: 'bed', limit: 10, fromSeq: 0, toSeq: 10_000 });
+  const all = await ctx.readToolUses({ threadID: 'bed', limit: 10, fromSeq: 0, toSeq: 10_000 });
 
-  const read = await ctx.readCalls({
+  const read = await ctx.readToolUses({
     threadID: 'bed',
     limit: 10,
     actionID: all.calls[1]?.actionID ?? '',
@@ -184,7 +184,7 @@ test('it cuts a known secret out of the input and the result while both are whol
   await ctx.say('Dig it.');
   await ctx.settle();
 
-  const read = await ctx.readCalls({ threadID: 'bed', limit: 10, fromSeq: 0, toSeq: 10_000 });
+  const read = await ctx.readToolUses({ threadID: 'bed', limit: 10, fromSeq: 0, toSeq: 10_000 });
 
   expect(read.calls.map((call) => [call.input, call.result])).toStrictEqual([
     ['{"bed":"[secret]"}', expect.toInclude('The [secret] bed is dug.')],
@@ -199,12 +199,12 @@ test('it keeps the name and outcome of a call whose words were forgotten', async
   await ctx.say('Dig it.');
   await ctx.settle();
 
-  const before = await ctx.readCalls({ threadID: 'bed', limit: 10, fromSeq: 0, toSeq: 10_000 });
+  const before = await ctx.readToolUses({ threadID: 'bed', limit: 10, fromSeq: 0, toSeq: 10_000 });
 
   await ctx.forgetAction(before.calls[0]?.actionID ?? '');
   await ctx.settle();
 
-  const after = await ctx.readCalls({ threadID: 'bed', limit: 10, fromSeq: 0, toSeq: 10_000 });
+  const after = await ctx.readToolUses({ threadID: 'bed', limit: 10, fromSeq: 0, toSeq: 10_000 });
 
   expect(
     after.calls.map((call) => [call.name, call.outcome, call.input, call.result]),
@@ -221,7 +221,7 @@ test('it reads no calls and no transcript of a thread whose transcript was erase
   await ctx.eraseTranscript('bed');
 
   expect({
-    read: await ctx.readCalls({ threadID: 'bed', limit: 10, fromSeq: 0, toSeq: 10_000 }),
+    read: await ctx.readToolUses({ threadID: 'bed', limit: 10, fromSeq: 0, toSeq: 10_000 }),
     transcript: await ctx.readTranscriptRef('bed'),
     model: await ctx.readThreadModel('bed'),
     turns: await ctx.readTurns(),
@@ -292,7 +292,7 @@ test('it reads no words of a private call, nor of a call after it in the same tu
   await ctx.say('Keep a secret.');
   await ctx.settle();
 
-  const read = await ctx.readCalls({ threadID: 'bed', limit: 10, fromSeq: 0, toSeq: 10_000 });
+  const read = await ctx.readToolUses({ threadID: 'bed', limit: 10, fromSeq: 0, toSeq: 10_000 });
 
   expect(
     read.calls.map((call) => [call.name, call.outcome, call.isPrivate, call.input, call.result]),

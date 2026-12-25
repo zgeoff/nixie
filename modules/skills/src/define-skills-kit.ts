@@ -9,8 +9,10 @@ export function defineSkillsKit(versions: Pick<SkillVersions, 'migrations'>) {
   return defineFeature<SkillsTables>()({
     name: 'skills',
     subjects: {
-      skill: { shortIDPrefix: SKILL_SHORT_ID_PREFIX },
-      switch: { shortIDPrefix: 'sks' },
+      skill: { shortIDPrefix: SKILL_SHORT_ID_PREFIX, forget: 'plain' },
+
+      // Its events hold no words, so there is nothing to erase.
+      switch: { shortIDPrefix: 'sks', forget: 'never' },
     },
     migrations: [...versions.migrations],
   });

@@ -48,13 +48,13 @@ export function buildGardenSurface(parts: GardenSurfaceParts): OpenedSurfaces {
           };
         },
         use: useTool,
-        findOperation: (name) => step.capability.findListing(name)?.operation ?? null,
+        findOperationName: (name) => step.capability.findListing(name)?.operation ?? null,
       };
     },
     wordMessage: async (_wired, message, reader) => {
       await hooks.reading?.(reader);
 
-      const words = wordValue(message, (operation) => reader.findOperation(operation)?.description);
+      const words = wordValue(message, (operation) => reader.findListing(operation)?.description);
 
       return {
         messageID: message.id,

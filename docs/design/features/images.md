@@ -75,10 +75,10 @@ export function createImages(options: ImagesOptions) {
   const kit = defineFeature<ImagesTables>()({
     name: 'images',
     subjects: {
-      image: { shortIDPrefix: 'img' },
+      image: { shortIDPrefix: 'img', forget: 'plain' },
       // A setting and a connection hold no words of yours, and a forget would leave a key behind.
-      settings: { shortIDPrefix: 'ims', neverForgotten: true },
-      connection: { shortIDPrefix: 'imc', neverForgotten: true },
+      settings: { shortIDPrefix: 'ims', forget: 'never' },
+      connection: { shortIDPrefix: 'imc', forget: 'never' },
     },
     migrations: [...imagesSettings.migrations, ...IMAGES_MIGRATIONS],
     uses: { files: files.use(), keys: secrets.use({ type: 'provider-key' }) },
@@ -170,7 +170,7 @@ const images = createImages({
   isOwner,
   isCodeFile: codeRuns.isCodeFile, // NEW in modules/code
   paid: spending.paidFor('images.draw'),
-  clock: options.clock,
+  clock: parts.clock,
 });
 
 // The screens feature gets images.library, so a saved preview goes into the library.
@@ -222,6 +222,7 @@ const draw = kit.operation({
       widensAccess: false,
       destinations: [{ kind: 'host', id: plan.host }],
       effects: plan.hasPhoto ? ['images.draw', 'images.send-photo'] : ['images.draw'],
+      uses: [],
       price: plan.dollars,
     };
   },
@@ -238,7 +239,8 @@ const draw = kit.operation({
     attempt: async (intent, context) => {
       const pictures = await readSources(kit.uses.files, intent, context); // readOwn, then pad
 
-      // Up to 3 tries. One that still fails with no charge throws SendRefusedError.
+      // Up to 3 tries. One that still fails with no charge throws SendRefusedError
+      // with changed: 'nothing'.
       const reply = await drawWithRetries(
         pickProvider(options.providers, intent),
         toDrawRequest(intent, pictures),
@@ -277,7 +279,8 @@ const draw = kit.operation({
 - **Tried again:** a rate limit, or a failure that cost nothing, up to 3 tries in all. nixie waits
   the time that the provider names, or else 1 second and then 2, and starts no wait that would end
   more than 15 seconds after the call began. nixie never tries again after a charge or a refusal. A
-  server error counts as unbilled, as in v1.
+  server error counts as unbilled, as in v1. A draw leaves nothing at the provider but its charge,
+  so a failure that cost nothing counts as one that changed nothing.
 - **The card** shows the provider, the prompt, the size and each picture that would go. "Always
   allow" on it lets later draws from any photo go to that provider, at up to the same price.
 - **A picture counts as your photo** when it was imported from a file that no code run wrote, and
@@ -392,7 +395,7 @@ forgotten picture always stays.
 - nixie asks before a picture that counts as your photo leaves. A picture from v1 counts as one when
   v1 imported it from a photo.
 - Every thread can show an imported picture, and the Files page leaves it out, as for a new one. So
-  the files service lets an import set `isShared: true` too (NEW, in files).
+  the files service lets an import set `isShared: true` and `isListed: false` too (NEW, in files).
 - Forgetting an imported picture erases the v1 records of its call, its result and its names.
 - No key, profile or setting comes over. You connect each provider again.
 
@@ -442,7 +445,7 @@ nixie adds nothing to a turn for images. With no provider connected, the assista
 ## How it's built
 
 Nothing of the feature is built. The files service, sends, secrets and the thumbnail route are. It
-waits for the web client's own step, which brings `Thumbnail`, for `paid` from
+waits for the web client's [thumbnails](../core/web-client.md#thumbnails), for `paid` from
 [spending](spending.md), and for `isCodeFile` from [code runs](scripts.md).
 
 1. The library, with v1's `convert-to-png.ts` and its few lines for padding: `pad-png.ts`,

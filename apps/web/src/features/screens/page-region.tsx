@@ -149,18 +149,16 @@ export function PageRegion(props: PageRegionProps): ReactNode {
   }, [feed, viewID]);
 
   // The policy of this page refuses each other address, so the frame then holds an error of the
-  // browser. A page that only loaded itself again says that it is ready.
+  // browser, which loads too. A page of ours says that it is ready just after each load.
   const handleLoad = (): void => {
     clearTimeout(leaving.current);
 
-    if (readyCount > 0) {
-      leaving.current = setTimeout(() => {
-        setHasLeft(true);
+    leaving.current = setTimeout(() => {
+      setHasLeft(true);
 
-        feed.setView(viewID, null);
-        feed.reportError(shownID, 'The page tried to open another address, so it was closed.');
-      }, LEFT_AFTER_MS);
-    }
+      feed.setView(viewID, null);
+      feed.reportError(shownID, 'The page tried to open another address, so it was closed.');
+    }, LEFT_AFTER_MS);
   };
 
   if (hasLeft) {

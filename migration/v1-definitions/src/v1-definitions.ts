@@ -51,7 +51,7 @@ export function v1Definitions(options: V1DefinitionsOptions): FeatureImporter {
     convert: async (source, session) => {
       const plan = await readPlan(source, options);
 
-      return runConversion(options, new Set(plan.stoodInFor.map((skill) => skill.name)), session);
+      return runConversion(options, plan, session);
     },
     verify: async (source, target) => {
       const plan = await readPlan(source, options);
@@ -92,6 +92,7 @@ async function readPlan(source: V1Source, options: V1DefinitionsOptions): Promis
     return {
       skills: [],
       stoodInFor: [],
+      uncovered: [],
       refusals: [
         {
           code: 'source-damaged',
@@ -123,6 +124,7 @@ async function runDefinitionsImport(
     });
 
     const identity = {
+      ownerID: target.actors.ownerID,
       eventIDOf: (sequence: number) => target.eventIDOf(sequence),
       newID: () => crypto.randomUUID(),
       newShortID,
@@ -158,9 +160,11 @@ async function runDefinitionsImport(
 
 async function runConversion(
   options: V1DefinitionsOptions,
-  imported: ReadonlySet<string>,
+  definitions: DefinitionsPlan,
   session: ConversionSession,
 ): Promise<ConversionReport> {
+  const imported = new Set(definitions.stoodInFor.map((skill) => skill.name));
+
   const folder = await readDefinitionsFolder(options.definitionsDir);
 
   if (folder.kind === 'unreadable') {
@@ -188,6 +192,7 @@ async function runConversion(
     applied: outcomes.flatMap((outcome) => (outcome.bucket === 'applied' ? [outcome.item] : [])),
     pending: outcomes.flatMap((outcome) => (outcome.bucket === 'pending' ? [outcome.item] : [])),
     unrepresentable: [
+      ...definitions.uncovered,
       ...plan.unrepresentable,
       ...outcomes.flatMap((outcome) =>
         outcome.bucket === 'unrepresentable' ? [outcome.item] : [],

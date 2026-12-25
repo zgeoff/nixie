@@ -5,8 +5,8 @@ import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runOperation } from '../../system/act/run-operation.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { ListedScreen } from './types.ts';
@@ -94,7 +94,7 @@ function ScreenRemoval(props: ScreenRemovalProps): ReactNode {
           : formatLayouts(layouts.data.map((layout) => layout.name))}
       </span>
       {layouts.isError ? (
-        <p role="alert">The saved layouts did not load. {describeCallError(layouts.error)}</p>
+        <p role="alert">The saved layouts did not load. {describeRequestError(layouts.error)}</p>
       ) : null}
       <button
         disabled={removal.isPending || layouts.data === undefined}

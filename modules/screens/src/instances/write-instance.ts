@@ -19,7 +19,7 @@ export async function writeInstance(tx: ScreensWrite, write: InstanceWrite): Pro
   await tx.append({
     kind: INSTANCE_KINDS.changed,
     subject,
-    references: [{ role: 'copies', target: { type: WIDGET_TYPE, id: write.widgetID } }],
+    copies: [{ type: WIDGET_TYPE, id: write.widgetID }],
     clear: { widgetID: write.widgetID },
     payload: { name: write.name, inputs: write.inputs },
   });

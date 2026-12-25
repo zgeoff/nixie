@@ -5675,7 +5675,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Lists the versions of skills that the assistant saved with no question to you, newest first, each with whether you can still undo it.
+    // Lists the versions of skills that the assistant saved with no question to you, newest first, each with whether it is still in force.
     // effects: skills.notices
     readonly 'skills.notices': {
       readonly input: {
@@ -5693,12 +5693,12 @@ declare module '@heynixie/contract' {
         readonly number: number;
         readonly isNew: boolean;
         readonly hasYours: boolean;
-        readonly undo: 'available' | 'undone' | 'changed-since';
+        readonly isInForce: boolean;
       }[];
       readonly refusal: never;
     };
 
-    // Opens a skill at any version, with its files, what was in force before that version, and its history.
+    // Opens a skill at any version, with its files, the skill of yours behind it, and its history.
     // effects: skills.open
     readonly 'skills.open': {
       readonly input:
@@ -5725,12 +5725,6 @@ declare module '@heynixie/contract' {
           readonly path: string;
           readonly text: string;
         }[];
-        readonly before:
-          | readonly {
-              readonly path: string;
-              readonly text: string;
-            }[]
-          | null;
         readonly yours:
           | readonly {
               readonly path: string;
@@ -5796,15 +5790,10 @@ declare module '@heynixie/contract' {
       readonly input: {
         readonly name: string;
       };
-      readonly output:
-        | {
-            readonly kind: 'retired';
-            readonly name: string;
-          }
-        | {
-            readonly kind: 'restored';
-            readonly name: string;
-          };
+      readonly output: {
+        readonly name: string;
+        readonly retired: boolean;
+      };
       readonly refusal:
         | {
             readonly kind: 'refused';
@@ -5822,15 +5811,10 @@ declare module '@heynixie/contract' {
       readonly input: {
         readonly name: string;
       };
-      readonly output:
-        | {
-            readonly kind: 'retired';
-            readonly name: string;
-          }
-        | {
-            readonly kind: 'restored';
-            readonly name: string;
-          };
+      readonly output: {
+        readonly name: string;
+        readonly retired: boolean;
+      };
       readonly refusal:
         | {
             readonly kind: 'refused';
@@ -5842,7 +5826,7 @@ declare module '@heynixie/contract' {
           };
     };
 
-    // Switches a skill on or off for the conversation, and for each task with no skill list of its own.
+    // Switches a skill on or off for the conversation.
     // effects: skills.switch
     readonly 'skills.switch': {
       readonly input: {
@@ -5855,27 +5839,6 @@ declare module '@heynixie/contract' {
       readonly refusal: {
         readonly kind: 'not-found';
       };
-    };
-
-    // Undoes the latest change of a skill, and returns whether the skill is in force. An undo of a new skill retires it, of an edit puts back the version before, and of a retirement brings the skill back.
-    // effects: skills.undo
-    readonly 'skills.undo': {
-      readonly input: {
-        readonly changeID: string;
-      };
-      readonly output: {
-        readonly state: 'in-force' | 'retired';
-      };
-      readonly refusal:
-        | {
-            readonly kind: 'not-found';
-          }
-        | {
-            readonly kind: 'changed-since';
-          }
-        | {
-            readonly kind: 'version-forgotten';
-          };
     };
 
     // Creates a skill, or replaces one with all its files, and returns its version. Use it to save steps that work for a recurring job. To change one file, use skills_edit. Each file can hold up to 1 MiB and the whole skill up to 10 MiB.

@@ -1,11 +1,10 @@
 import { done } from '@heynixie/kernel';
-import type { Description, ReadTx } from '@heynixie/kernel';
+import type { ReadTx } from '@heynixie/kernel';
 import type { SkillsKit } from '../define-skills-kit.ts';
-import { pickInForce } from '../lists/pick-in-force.ts';
 import { writeInputSchema, writeOutputSchema, writeRefusalSchema } from '../schema/constants.ts';
 import type { WriteInput } from '../schema/constants.ts';
 import type { SkillsScope } from '../state/create-skill-versions.ts';
-import type { ListedSkill, SkillAsker, SkillsParts } from '../types.ts';
+import type { SkillAsker, SkillsParts } from '../types.ts';
 import { describeSkillRefusal } from './describe-skill-refusal.ts';
 import { pickSkillWrite } from './pick-skill-write.ts';
 import type { SkillWriteStep } from './pick-skill-write.ts';
@@ -48,9 +47,12 @@ export function buildWriteSkill(kit: SkillsKit, parts: SkillsParts) {
 
       return step.kind === 'refused' ? step : undefined;
     },
-    impact: (input) =>
-      toChangeImpact({ name: input.name, named: listNamed(input.name), undoable: false }),
-    describe: (input) => describeWrite(input, listNamed(input.name)),
+    impact: (input, tx) =>
+      toChangeImpact(tx, { name: input.name, named: listNamed(input.name), undoable: false }),
+    describe: (input) => ({
+      sentence: `Write the skill ${input.name}`,
+      fields: input.files.map((file) => ({ label: file.path, value: file.text })),
+    }),
     apply: async (tx, input) => {
       const asker = await parts.readAsker(tx);
       const step = await readStep(tx, input, asker);
@@ -59,26 +61,9 @@ export function buildWriteSkill(kit: SkillsKit, parts: SkillsParts) {
         return step;
       }
 
-      const output = await writeSkill(tx, parts.versions, asker, step);
+      const output = await writeSkill(tx, parts.versions, step);
 
       return done(output);
     },
   });
-}
-
-// The files, and each file of the skill in force that the new set leaves out.
-function describeWrite(input: WriteInput, named: readonly ListedSkill[]): Description {
-  const [current] = pickInForce(named);
-
-  const paths = new Set(input.files.map((file) => file.path));
-
-  const dropped = (current?.files ?? []).filter((path) => !paths.has(path));
-
-  return {
-    sentence: `Write the skill ${input.name}`,
-    fields: [
-      ...input.files.map((file) => ({ label: file.path, value: file.text })),
-      ...dropped.map((path) => ({ label: 'File it leaves out', value: path })),
-    ],
-  };
 }

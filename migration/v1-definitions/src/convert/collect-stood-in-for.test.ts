@@ -9,6 +9,7 @@ function setupTest() {
       files: {},
       writtenAtMs: 1000,
       retiredAtMs,
+      isUndone: false,
       sourceSequences: [],
     }),
     buildAct: (name: string, text: string) => ({
@@ -46,6 +47,7 @@ test("#collectStoodInFor takes the owner's skills whose name the assistant holds
       files: { 'SKILL.md': '---\nname: garden\ndescription: Plans a bed.\n---\nWater.\n' },
       writtenAtMs: 1000,
       retiredAtMs: null,
+      isUndone: false,
       sourceSequences: [],
     },
   ]);

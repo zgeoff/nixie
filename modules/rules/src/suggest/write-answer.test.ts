@@ -92,6 +92,7 @@ test('it keeps no free text of an action', async () => {
         destinations: [{ kind: 'address', id: 'kim@mail.example' }],
         contacts: [{ kind: 'host', id: 'api.post.example' }],
         uses: [{ type: 'desk.account', id: expect.stringMatching(/^acc_/u) }],
+        price: 0,
         args: { to: 'kim@mail.example' },
       },
     },
@@ -101,7 +102,7 @@ test('it keeps no free text of an action', async () => {
 test('it keeps no thing that comes and goes', async () => {
   const desk = await startDeskHost({
     suggest: { approvals: 3, windowDays: 30, quietDays: 30 },
-    consent: { neverNamed: ['desk.line'] },
+    consent: { leftOutOfOfferedRules: ['desk.line'] },
   });
 
   const from = await desk.addAccount();

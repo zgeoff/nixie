@@ -4,6 +4,11 @@ import invariant from 'tiny-invariant';
 import { startScreensHost } from '../test-utils/start-screens-host.ts';
 import type { TestTab } from '../test-utils/start-screens-host.ts';
 
+interface ShownWidget {
+  readonly widgetID: string;
+  readonly instanceID: string;
+}
+
 async function setupTest() {
   const ctx = await startScreensHost();
 
@@ -20,6 +25,19 @@ async function setupTest() {
         theme: 'dark',
         zone: 'Australia/Sydney',
         isDrawn: true,
+      });
+    },
+
+    // Takes the widget off the main region of a screen, and forgets it.
+    forgetWidget: async (screenID: string, widget: ShownWidget) => {
+      await ctx.conversation.run('screens.place', { screenID, region: 'main', instanceID: null });
+      await ctx.conversation.run('screens.retire', { instanceID: widget.instanceID });
+      await ctx.conversation.run('screens.retire', { widgetID: widget.widgetID });
+
+      await ctx.desk.run('screens.forget-widget', {
+        widgetID: widget.widgetID,
+        name: 'Tides',
+        instanceIDs: [widget.instanceID],
       });
     },
   };
@@ -194,9 +212,7 @@ test('it keeps no picture of a widget that was forgotten while it was drawn', as
   await ctx.fillScreen(tab.screenID, widget.instanceID);
 
   ctx.renderer.draw = async () => {
-    await ctx.desk.run('kernel.forget', {
-      subject: { type: 'screens.widget', id: widget.widgetID },
-    });
+    await ctx.forgetWidget(tab.screenID, widget);
 
     return { kind: 'drawn', errors: [] };
   };
@@ -221,7 +237,7 @@ test('it forgets the picture with the widget that it shows', async () => {
 
   const fileID = await ctx.previewScreen(tab.screenID);
 
-  await ctx.desk.run('kernel.forget', { subject: { type: 'screens.widget', id: widget.widgetID } });
+  await ctx.forgetWidget(tab.screenID, widget);
 
   const opened = await ctx.desk.act('files.open', { file: fileID });
 

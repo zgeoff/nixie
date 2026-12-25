@@ -2,7 +2,7 @@ import type { NixieClient } from '@heynixie/contract';
 import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { css } from '../../styled-system/css';
-import { describeCallError } from '../errors/describe-call-error.ts';
+import { describeRequestError } from '../errors/describe-request-error.ts';
 import { ThemePicker } from '../shell/theme-picker.tsx';
 
 export interface EnrolFormProps {
@@ -111,7 +111,7 @@ export function EnrolForm(props: EnrolFormProps): ReactNode {
           Enrol
         </button>
       </form>
-      {error === null ? null : <p role="alert">{describeCallError(error)}</p>}
+      {error === null ? null : <p role="alert">{describeRequestError(error)}</p>}
     </main>
   );
 }

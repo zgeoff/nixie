@@ -6,9 +6,9 @@ export type WriteRefusal =
   | { readonly kind: 'problems'; readonly problems: readonly string[] }
   | { readonly kind: 'failed' };
 
-// What a refused save of a skill means for the text you hold. A stale one names the version in force
-// now, or null when none is. Every other failure keeps your text and
-// shows the call's own words.
+// What a refused save of a skill means for the text you hold. A stale one names the version of your
+// skill now, or null when you have none. Every other failure keeps your text and shows the call's own
+// words.
 export function pickWriteRefusal(error: unknown): WriteRefusal {
   if (!(error instanceof ActionFailureError) || error.result.kind !== 'refused') {
     return { kind: 'failed' };

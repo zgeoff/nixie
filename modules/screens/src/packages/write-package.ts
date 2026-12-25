@@ -57,6 +57,9 @@ export async function writePackage(
   await tx.append({
     kind: PACKAGE_KIND,
     subject: added,
+
+    // what the registry says of it, and nothing of yours
+    copies: [],
     clear: {
       fileID: file.id,
       digest: buildPackageDigest(tx, text),

@@ -35,7 +35,7 @@ export interface ScreenFeedOptions {
 const AGAIN_MS = 5000;
 
 export function createScreenFeed(
-  nixie: Pick<NixieClient, 'openSocket' | 'startTimer'>,
+  nixie: Pick<NixieClient, 'openSocket' | 'startLastingTimer' | 'sessionSignal'>,
   options: ScreenFeedOptions,
 ): StartedScreenFeed {
   const listeners = new Set<() => void>();
@@ -140,7 +140,7 @@ export function createScreenFeed(
           .with({ kind: 'ended' }, () => {
             updateState({ connection: 'connecting' });
 
-            state.stopTimer = nixie.startTimer(() => {
+            state.stopTimer = nixie.startLastingTimer(() => {
               state.stopTimer = connect();
             }, AGAIN_MS);
           })

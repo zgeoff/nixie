@@ -22,6 +22,9 @@ export interface V1DefinitionsSource {
   // the v1 records of each written skill's approval or proposal, by approval ID, oldest first
   readonly recordSequences: ReadonlyMap<string, readonly number[]>;
 
+  // the approval IDs of the written skills that the assistant retired; the owner's undo retired any other
+  readonly retiredByAssistant: ReadonlySet<string>;
+
   readonly promptApprovals: readonly V1PromptApproval[];
 
   // the seed v1 ran last, which decided the definitions in force; null when v1 never seeded any
@@ -67,6 +70,9 @@ export interface ImportedSkill {
 
   // the time v1 retired it, or null for a skill in force
   readonly retiredAtMs: number | null;
+
+  // whether the owner's undo retired it, so the assistant can't restore it
+  readonly isUndone: boolean;
   readonly sourceSequences: readonly number[];
 }
 
@@ -86,6 +92,9 @@ export interface DefinitionsPlan {
 
   // the owner's skills that a written skill of the same name stands in for
   readonly stoodInFor: readonly ImportedSkill[];
+
+  // the tools that a written skill covered in v1 and this release doesn't have
+  readonly uncovered: readonly ConversionItem[];
   readonly refusals: readonly Refusal[];
   readonly excluded: readonly Excluded[];
 

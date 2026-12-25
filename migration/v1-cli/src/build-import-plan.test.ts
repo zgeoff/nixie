@@ -1671,7 +1671,6 @@ test('it holds, for a v1 hold on every effect a v1 tool declared, each installed
     'skills.notices',
     'skills.open',
     'skills.switch',
-    'skills.undo',
     'tasks.end',
     'tasks.forget',
     'tasks.limits',

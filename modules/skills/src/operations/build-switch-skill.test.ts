@@ -68,6 +68,27 @@ test('it keeps a name off when the assistant writes its own version, and once yo
   });
 });
 
+test('it never lets a switch be forgotten, so the skill stays off', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeWords('you', 'garden', 'Water.');
+  await ctx.you().act('skills.switch', { name: 'garden', isOn: false });
+
+  const log = await ctx.testHost.readOpenedLog();
+
+  const switched = log.find((entry) => entry.envelope.kind === 'skills.switched');
+
+  invariant(switched !== undefined, 'the switch was recorded');
+
+  const forgotten = await ctx.you().act('kernel.forget', { subject: switched.envelope.subject });
+  const skills = await ctx.listSkills();
+
+  expect({ forgotten, isOn: skills.map((skill) => skill.isOn) }).toMatchObject({
+    forgotten: { kind: 'refused', refusal: { code: 'never-forgotten' } },
+    isOn: [false],
+  });
+});
+
 test('it refuses a name that no skill has', async () => {
   const ctx = await setupTest();
   const switched = await ctx.you().act('skills.switch', { name: 'garden', isOn: false });

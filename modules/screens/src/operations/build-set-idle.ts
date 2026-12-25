@@ -112,6 +112,9 @@ export function buildSetIdle(kit: ScreensKit, parts: ScreensParts) {
       await tx.append({
         kind: SCREEN_KINDS.idleSet,
         subject: screen,
+
+        // each picture is in an event of its own, which copies its original
+        copies: [],
         payload: { blocks },
       });
 

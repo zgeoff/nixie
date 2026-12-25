@@ -66,7 +66,7 @@ export interface StoryNixie {
 
   // Adds passkeys, checks taps, and takes an input or an unlock, as the web server does for a
   // signed-in browser.
-  readonly signedIn: () => Pick<DevicesService, 'passkeys' | 'taps' | 'recordInput' | 'unlock'>;
+  readonly devices: () => Pick<DevicesService, 'passkeys' | 'taps' | 'recordInput' | 'unlock'>;
 
   // Holds the screen of a signed-in session open, as its page does.
   readonly followScreen: (sessionID: string, screenID: string) => StoryScreen;

@@ -25,7 +25,7 @@ import type { SecretsService } from '@heynixie/secrets';
 import { skills } from '@heynixie/skills';
 import type { ThreadSkills } from '@heynixie/skills';
 import { threads } from '@heynixie/threads';
-import { createTime } from '@heynixie/time';
+import { TIME_OPERATIONS, createTime } from '@heynixie/time';
 import { buildCodeFeature } from '../code/build-code-feature.ts';
 import type { CodeWiring } from '../code/build-code-feature.ts';
 import { NIXIE_VERSION } from '../nixie-version.ts';
@@ -39,9 +39,10 @@ import {
 import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
 import { pickTaskTools } from '../tasks/pick-task-tools.ts';
+import { ABILITIES } from './abilities.ts';
 import { buildHostReads } from './build-host-reads.ts';
 import { collectFeatureNames } from './collect-feature-names.ts';
-import { IDLE_WAKE_SENTENCE, STARTS_LOADED } from './constants.ts';
+import { IDLE_WAKE_SENTENCE, SCRIPT_EXAMPLE, STARTS_LOADED } from './constants.ts';
 import type { NixieExecute } from './list-nixie-surfaces.ts';
 import { makeContextReader } from './make-context-reader.ts';
 import { makeThreadNames } from './make-thread-names.ts';
@@ -124,20 +125,9 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const words = createModelWords({ readZone, files: needs.files.readThreadFile });
   const instructing = instructions(SESSION_PARTS);
 
-  // The conversation has every skill that is on, and so does each task. A thread of anything else has none.
-  const readListed = async (wired: WiredRead, threadID: string): Promise<ThreadSkills> => {
-    if (threadID === CONVERSATION_THREAD_ID) {
-      return 'all';
-    }
-
-    const taskName = await tasked.readTaskName(wired, threadID);
-
-    return taskName === null ? null : 'all';
-  };
-
   const skilling = skills({
     isOwner,
-    readListed,
+    readListed: readThreadSkills,
     included: [WIDGET_SKILL],
     renderOutsideText: (text) => renderOutsideText(text, newFence()),
   });
@@ -202,6 +192,8 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
 
     // A script's thread has no transcript, so it would read no results there.
     listHiddenOperations: () => [...listContextOperations(), 'agent.read-results'],
+    abilities: ABILITIES,
+    example: SCRIPT_EXAMPLE,
     triggers: threading.readTriggers,
     log: needs.log,
   });
@@ -233,6 +225,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
         }),
       ),
     listContextOperations,
+    time: TIME_OPERATIONS,
     ownerName,
     isOwner,
     prices: needs.modelChoice,
@@ -278,7 +271,7 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     surfaces,
     toolWording: TOOL_WORDING,
     gate: skilling.makeGate(hostReads.read),
-    threadNames: makeThreadNames(tasked.readTaskName),
+    readThreadNames: makeThreadNames(tasked.readTaskName),
     wordRuling: renderHeld,
     triggers: threading.readTriggers,
     listShownItems: skilling.listShownItems,
@@ -317,6 +310,13 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       tasked.feature,
     ] as const,
   };
+}
+
+// The conversation has every skill that is on. A task names no skills, so it has none.
+function readThreadSkills(_wired: WiredRead, threadID: string): Promise<ThreadSkills> {
+  const listed = threadID === CONVERSATION_THREAD_ID ? 'all' : null;
+
+  return Promise.resolve(listed);
 }
 
 // The device the owner writes from: the one their session signed in on.

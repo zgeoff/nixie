@@ -9,11 +9,8 @@ A tool set is one way for a model to use nixie's operations, and an `AgentSurfac
 tool package is the tool set of the regular tools: each operation is a tool, some start loaded, and
 a search finds the rest. It is `@heynixie/tool-surface`, so that any distribution can use it.
 [Scripts](../../architecture/scripts.md) are another tool set. The agent runs each tool use and
-words what became of it, whichever tool set the model used, so this page holds those rules too.
-Before this design, that code sat inside the standard distribution, put every form in each prompt,
-and opened a new transcript when that list changed. When a read failed for a moment, it stored
-"could not show the result" for good. This design settles those, and gives a runner with no agent
-the same tools.
+words what became of it, whichever tool set the model used, so this page holds those rules too. A
+runner with no agent, such as a phone call, can use the same tools.
 
 ## Shape
 
@@ -29,36 +26,36 @@ flowchart LR
 
 ## Behaviours
 
-| What v1 does                                                                                                 | v2              | v1 test to carry across, or the reason for a change                                                                                                                             |
-| ------------------------------------------------------------------------------------------------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Starts a transcript with a few tools, and lists the rest by name                                             | kept            | `it opens a transcript with tool search on with each tool flagged, the search tool last and the block of their names`. The sentences are in `modules/tools/src/search`          |
-| Lets the model search for tools, which loads up to 5 of them                                                 | kept            | `it loads the tools a search finds, and runs a later call of a loaded tool once`, `it reads no loads from a search that was refused`                                            |
-| Scores a match in a name 3, in an argument 2, and in the text 1                                              | kept            | `it finds tools by $row`, with every row                                                                                                                                        |
-| Searches the waiting tools alone                                                                             | changed         | It also finds loaded tools, and answers with their names and no form                                                                                                            |
-| Refuses a call of a tool that no search has loaded, and says what to do                                      | kept            | `it gives a call of a deferred tool that no search loaded an error result, and never runs the tool`                                                                             |
-| Keeps a loaded tool callable after a compaction                                                              | kept            | `it opens a compaction with each loaded tool unflagged and the same tools hash, so a loaded tool stays callable`                                                                |
-| Puts the search tool last, and never defers it                                                               | kept            | `it flags each deferred tool and ends with the search tool when tool search is on`. A fixed list, below, ends with `tool_call`                                                  |
-| Gives every tool in full when tool search is off for a model                                                 | kept            | `it flags no tool and offers no search tool when tool search is off`                                                                                                            |
-| Shows one line for each group of tools, in the system prompt                                                 | changed         | The line moves to the opening block, so a server that connects doesn't change the prompt. `it gives no line for a feature that has no tool in the list` still holds             |
-| Uses a connected server's own description as its line                                                        | kept            | `it uses the description of an MCP server from the config`                                                                                                                      |
-| Keeps a list in the core of which tools belong to which group                                                | changed         | Each feature gives its own line, so the core names no feature                                                                                                                   |
-| Keeps a newly registered tool out until the next transcript                                                  | changed         | The model hears of it on its next turn, and a search finds it                                                                                                                   |
-| Cuts the error of an outside request to 1,000 characters                                                     | kept, not built | `it cuts the text of a server error the same way`                                                                                                                               |
-| Shows the model a picture that a tool returned                                                               | kept, built     | `it stores a result's images as blocks with their bytes attached, sends them in base64`, up to 4 a result                                                                       |
-| Names most tools in the singular, such as `skill_read` and `reminder_set`                                    | changed, built  | A tool has the name of its operation, such as `skills_read`, which a rule and the log use too. A few have a name of their own, such as `log_read` and `triggers_set`            |
-| Shows a late result with a message number and an attempt, and marks your own data as if it came from outside | changed, built  | A late result shows the action's short ID and who approved it. Only words from outside are marked as from outside                                                               |
-| Writes a tool's name with a dot in the words of another tool, such as `rule.propose_mandate`                 | changed, built  | The words use the name that the assistant calls, such as `rules_propose_mandate`                                                                                                |
-| Reads what was said and what a tool returned with one tool, `log_read`                                       | changed, built  | `log_read` gives what was said, and marks the words of others and of another thread's assistant as text from outside. `results_read` gives what the thread's own tools returned |
+| What v1 does                                                                                                 | v2        | v1 test, or the reason for a change                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Starts a transcript with a few tools, and lists the rest by name                                             | kept      | `it opens a transcript with tool search on with each tool flagged, the search tool last and the block of their names`. The sentences are in `modules/tool-surface/src/search`   |
+| Lets the model search for tools, which loads up to 5 of them                                                 | kept      | `it loads the tools a search finds, and runs a later call of a loaded tool once`, `it reads no loads from a search that was refused`                                            |
+| Scores a match in a name 3, in an argument 2, and in the text 1                                              | kept      | `it finds tools by $row`, with every row                                                                                                                                        |
+| Searches the waiting tools alone                                                                             | changed   | It also finds loaded tools, and answers with their names and no form                                                                                                            |
+| Refuses a call of a tool that no search has loaded, and says what to do                                      | kept      | `it gives a call of a deferred tool that no search loaded an error result, and never runs the tool`                                                                             |
+| Keeps a loaded tool callable after a compaction                                                              | kept      | `it opens a compaction with each loaded tool unflagged and the same tools hash, so a loaded tool stays callable`                                                                |
+| Puts the search tool last, and never defers it                                                               | kept      | `it flags each deferred tool and ends with the search tool when tool search is on`. A fixed list, below, ends with `tool_call`                                                  |
+| Gives every tool in full when tool search is off for a model                                                 | kept      | `it flags no tool and offers no search tool when tool search is off`                                                                                                            |
+| Shows one line for each group of tools, in the system prompt                                                 | changed   | The line moves to the opening block, so a server that connects doesn't change the prompt. `it gives no line for a feature that has no tool in the list` still holds             |
+| Uses a connected server's own description as its line                                                        | kept      | `it uses the description of an MCP server from the config`. Built in part: nothing passes a server's description on yet                                                         |
+| Keeps a list in the core of which tools belong to which group                                                | changed   | Each feature gives its own line, so the core names no feature                                                                                                                   |
+| Keeps a newly registered tool out until the next transcript                                                  | changed   | The model hears of it on its next turn, and a search finds it                                                                                                                   |
+| Cuts the error of an outside request to 1,000 characters                                                     | not built | `it cuts the text of a server error the same way`                                                                                                                               |
+| Shows the model a picture that a tool returned                                                               | kept      | `it stores a result's images as blocks with their bytes attached, sends them in base64`, up to 4 a result                                                                       |
+| Names most tools in the singular, such as `skill_read` and `reminder_set`                                    | changed   | A tool has the name of its operation, such as `skills_read`, which a rule and the log use too. A few have a name of their own, such as `log_read` and `triggers_set`            |
+| Shows a late result with a message number and an attempt, and marks your own data as if it came from outside | changed   | A late result shows the action's short ID and who approved it. Only words from outside are marked as from outside                                                               |
+| Writes a tool's name with a dot in the words of another tool, such as `rule.propose_mandate`                 | changed   | The words use the name that the assistant calls, such as `rules_propose_mandate`                                                                                                |
+| Reads what was said and what a tool returned with one tool, `log_read`                                       | changed   | `log_read` gives what was said, and marks the words of others and of another thread's assistant as text from outside. `results_read` gives what the thread's own tools returned |
 
-v2 already has the forms, the short IDs, the markers around text from outside, the times and the
-words of results. The code and its tests move with no change in behaviour.
+v2 does every row, except where a row says otherwise. The tests named are v1's, and v2 covers them
+under its own titles.
 
 ## Contracts
 
 ### What a distribution writes
 
 ```ts
-const words = createModelWords({ readZone: threading.readZone, files }); // files: null shows an ID alone
+const words = createModelWords({ readZone: threading.readZone, files }); // files: null when nixie keeps none
 
 const running = agent.create({
   words, // the scripts package takes the same value
@@ -70,8 +67,8 @@ const running = agent.create({
   // The words of tools and messages, the same for every tool set. The agent keeps these options to
   // itself, apart from ownerName.
   toolWording: { 'kernel.withdraw': { description, fields, alongside } }, // name: too, to rename a tool
-  gate: skilling.makeGate(hostReads.read), // left out: nothing has instructions to read first
-  threadNames, // what to call a thread in a sentence. left out: its short ID
+  gate: skilling.makeGate((work) => host.readPorts(work)), // left out: nothing has instructions to read first
+  readThreadNames, // what to call a thread in a sentence. left out: its short ID
   wordRuling: rules.renderHeld, // left out: the reason's own text
   ownerName: config.ownerName,
   triggers: threading.readTriggers,
@@ -105,7 +102,7 @@ interface OpenedSurface {
 }
 
 interface SurfaceHost {
-  findOperation: (operation: string) => Listing | null;
+  findListing: (operation: string) => Listing | null;
   shortIDs: ShortIDs;
   clock: Pick<Clock, 'now'>;
   words: ModelWords;
@@ -149,6 +146,7 @@ function collectFoundListings(
 interface ToolRunOptions {
   check?: () => Promise<ToolOutcome | null>; // after the tool's own instructions, before its action
   wordDone?: (done: Extract<ActionResult, { kind: 'done' }>) => Promise<ToolOutcome>; // for a tool set that says more than the result
+  wordShown?: (listing: Listing) => Promise<Listing>; // the tool as the model holds it, for a tool set that words it for each thread
 }
 
 interface ToolSurface {
@@ -158,8 +156,8 @@ interface ToolSurface {
     canLoad: boolean;
     carried: readonly string[]; // the tool names that the last transcript held as loaded
   }) => Promise<ToolList>;
-  use: (use: ToolUse) => Promise<ToolOutcome>; // ToolUse gains loaded: each tool the model had, whole
-  findOperation: (name: string) => string | null; // the operation behind a tool's name
+  use: (use: ToolUse) => Promise<ToolOutcome>; // use.loaded: each tool the model had, whole
+  findOperationName: (name: string) => string | null; // the operation behind a tool's name
 }
 
 // The model reads loaded, then carried.
@@ -185,7 +183,7 @@ interface ToolGroup {
 }
 
 interface ToolOutcome {
-  // …existing fields
+  // …existing fields. kind is 'over-limit' for a use past the task run's limit
   loads?: readonly ToolSpec[]; // whole, because the agent keeps them with the result
   pictures?: readonly { fileID: string; region?: PictureRegion }[];
   changed?: { operation: string; text: string };
@@ -195,14 +193,16 @@ interface ToolOutcome {
 ### What a feature declares
 
 ```ts
-kit.feature({ about: 'your own email address, to read, send, and wake on email.', operations });
-
-kit.operation({
-  name: 'send',
+const send = kit.operation({
   isOffered: (tx) => hasMailbox(tx), // left out: always offered
   output: z.object({ page: field.file({ isShown: true }) }), // the model sees this picture.
   // field.modelText() holds words that a model wrote, and field.outsideText() words from outside
   // …
+});
+
+kit.feature({
+  about: 'your own email address, to read, send, and wake on email.',
+  operations: { 'mail.send': send }, // the key is the operation's full name
 });
 ```
 
@@ -246,18 +246,18 @@ already began with input that reads differently, it answers what became of the f
   grant or your rules.
 - Of two tools with one name on two tool sets, the model gets the one of the tool set listed first.
   The first tool set also answers a name that none has.
-- The translation of IDs, times and files, the markers around text from outside, and `actOnce` move
-  to `modules/agent`. The walk of a value beside its schema (`isMatchingNode`, `pickTarget`) moves
-  from files to the kernel, beside `field`. So the agent needs no edge to files.
+- The agent owns the translation of IDs, times and files, the markers around text from outside, and
+  `actOnce`. The kernel owns the walk of a value beside its schema (`isMatchingNode`, `pickTarget`),
+  beside `field`. So the agent needs no edge to files.
 - `pick-name-leaks.ts` lets the agent write `files`, because a message carries files, and `time`
   where it words a field that holds a time. It lets this package write `agent`.
 - No tool set package imports another, and lint edges hold this. A distribution that adds a third
   tool set changes neither of the two.
-- The agent's words name no conversation, task or rule. Those words come from `threadNames` and
+- The agent's words name no conversation, task or rule. Those words come from `readThreadNames` and
   `wordRuling`. Two of v1's texts stay: the type `task-limit` of the message that says two threads
   reached their limit, and the notice that a rule denied an action held for you.
-- The words of every tool, result and refusal stay as they are today, letter for letter, apart from
-  the changes this design names.
+- The words of every tool, result and refusal start from v1's. A recorded file in the tests of the
+  standard distribution holds each one, so a change of a word shows in review.
 
 ### The list
 
@@ -289,7 +289,8 @@ already began with input that reads differently, it answers what became of the f
   name that a model API refuses, or one name twice. Words for an operation that isn't installed
   count for nothing, so a distribution can leave a feature out and keep its `toolWording`.
 - In `toolWording`, `alongside` holds a sentence by another operation's name. The sentence ends the
-  tool's description while the thread has that operation's tool too.
+  tool's description while the thread has that operation's tool too. In `execute` it ends the
+  function's description while a script can call that operation too.
 
 ### On demand
 
@@ -347,9 +348,9 @@ already began with input that reads differently, it answers what became of the f
   reported, so no result can hold a thread for good. The count is in memory, and a restart starts it
   again. Your own page shows that text at the first failure, because nixie stores nothing it shows
   there.
-- That text keeps today's three forms: the action ran, it was refused and did nothing, or part of it
-  may have happened. It gives the action's short ID when there is one. A fault in the wording itself
-  gives it at once.
+- That text has three forms: the action ran, it was refused and did nothing, or part of it may have
+  happened. It gives the action's short ID when there is one. A fault in the wording itself gives it
+  at once.
 - `pictures` holds the first 4 files of fields marked `isShown`, and the text says how many of them
   it shows. For a picture that the thread may not open, the agent shows only its marker.
 - `changed` is set, on a late result too, when the kernel's result
@@ -357,8 +358,8 @@ already began with input that reads differently, it answers what became of the f
   kernel writes its text.
 - What you changed on a card is said with the result, from `edits` on the result. A private line
   says only that you changed it.
-- The error text of a request to an outside service loses every known secret, and is then cut to
-  1,000 characters.
+- The error text of a request to an outside service loses every known secret, and is then to be cut
+  to 1,000 characters. The cut is [not built](#not-built-yet).
 - A tool's form goes to the model API as its schema, with a plain description on each field. As
   text, in a refusal, a search or `help`, it lists the fields in plain words with an example, and
   never as raw JSON Schema.
@@ -374,17 +375,18 @@ already began with input that reads differently, it answers what became of the f
 | Answer                                                                       | What the model reads                                                                                                                                                                                                             |
 | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `denied`                                                                     | `wordRuling` with the whole reason, a line for each condition that failed included. A deny that a tap would lift says so                                                                                                         |
-| `done`, `asked`, `withdrawn`, `expired`, `revoked`, `unreachable`, `stopped` | the words it has today                                                                                                                                                                                                           |
+| `done`, `asked`, `withdrawn`, `expired`, `revoked`, `unreachable`, `stopped` | What became of the action, in a sentence                                                                                                                                                                                         |
 | `refused`                                                                    | An error with the refusal's own `sentence` or `message`, or else the `describeRefusal` sentence, then each ID and time in it on a line of its own. The value itself when the refusal has no sentence, or holds text from outside |
 | `invalid`                                                                    | That the call did not run, then a line for each field that doesn't fit and what it takes. A message of the schema's own comes before the general one                                                                             |
 | `sending`                                                                    | No answer yet, and that it comes in a message                                                                                                                                                                                    |
 | `sending` with `heldBy`                                                      | The send waits for a pause, which pause, and that it goes when the pause ends                                                                                                                                                    |
 | `rejected`                                                                   | That you rejected it, then your note word for word when you gave one                                                                                                                                                             |
 | `sent` that ended `done`                                                     | What the far side answered, marked as text from outside, or `Done.` when it gave no answer                                                                                                                                       |
-| `sent` that ended any other way, apart from the next two rows                | the words it has today                                                                                                                                                                                                           |
+| `sent` that ended any other way, apart from the next two rows                | What became of the send, in a sentence                                                                                                                                                                                           |
 | `sent`, `failed` or `abandoned` with `mayHaveGone`                           | No answer came and it may have happened, so look before you repeat it. This also holds for `failed` after a refusal                                                                                                              |
 | `failed` with `tooLate`, and no `mayHaveGone`                                | It was not sent, because its time had passed, and nothing went out                                                                                                                                                               |
-| `failed`, any other                                                          | the words it has today                                                                                                                                                                                                           |
+| `failed`, any other                                                          | That it failed, and the reason                                                                                                                                                                                                   |
+| `over-limit`                                                                 | How many such actions this task run may take, and that this one did not happen                                                                                                                                                   |
 | `diverged`                                                                   | never reached, because each caller acts through `actOnce`                                                                                                                                                                        |
 
 ### Messages
@@ -412,7 +414,7 @@ already began with input that reads differently, it answers what became of the f
 | a silent service                     | `sending`, once the operation's own wait is over                                                | nothing outside is asked                                                                                                                              | nothing outside is asked                              |
 | the same request twice               | one action, and the same words                                                                  | the same tools, with nothing loaded twice                                                                                                             | The agent takes each message once                     |
 | an older store                       | Stored results keep their text                                                                  | A transcript with no loaded tools counts all its tools as starting loaded. Its digest differs, so each open transcript is followed by a new one, once | A message with no zone or length is worded without it |
-| an upgrade that removes an operation | "no tool of yours", and an action under way still answers                                       | The form stays in this transcript, and calling it gives the same refusal                                                                              | marked whole as text from outside, as today           |
+| an upgrade that removes an operation | "no tool of yours", and an action under way still answers                                       | The form stays in this transcript, and calling it gives the same refusal                                                                              | marked whole as text from outside                     |
 
 ## Two features against the contract
 
@@ -453,8 +455,8 @@ compaction later opens with the new form.
 - **A feature's operation declares its tool's name, and the distribution words the kernel's.** The
   kernel knows no conversation or task, so its words can't name one.
 - **Assumes each model API takes a tool form late and keeps its cache.** One provider documents it.
-  [Agent](agent.md#designers-calls-and-assumptions) says how the builder checks each API. A provider
-  that refuses such a form sets `canLoadTools: false`. One that only loses its cache doesn't.
+  [Agent](agent.md#designers-calls-and-assumptions) says what each API did. A provider that refuses
+  such a form sets `canLoadTools: false`. One that only loses its cache doesn't.
 
 ## Accepted risks
 
@@ -464,33 +466,12 @@ compaction later opens with the new form.
 
 - The sentence that names tools that came and went.
 
-## Build order
+## Not built yet
 
-1. The kernel gives `listOffered`, `group`, `about`, `isOffered` and the walk of a value, and a step
-   passes `listOffered` on.
-2. Record the words a model reads today, for every kind of result and message.
-3. Move the translation, the markers and `actOnce` to the agent, and the rest to the package,
-   `pick-late-notice-text.ts` included. Rename `collectResultMarks` to `listShownItems` everywhere,
-   and "mark" to "shown item". Nothing a model reads changes. The tests that need the `time` feature
-   stay in `apps/nixie`.
-4. Send each model API the two requests that the [agent](./agent.md#designers-calls-and-assumptions)
-   design asks for. An adapter whose API refuses the late tool sets `canLoadTools: false`.
-5. Search, groups and carried tools. The tool is named `tool_search`.
-6. `forStep` with a fixed list.
-
-The builder writes these tests first:
-
-- A result names a damaged file, and the conversation answers its next message.
-- A read that always fails holds the thread for 3 steps, and no longer.
-- A server connects, a trigger arrives and your zone changes, and the transcript stays the same.
-- A tool loaded before two compactions is still callable.
-
-## Done when
-
-- The standard distribution uses the package and holds none of its code.
-- The words for each kind of answer match the recorded ones, and each difference is one that this
-  design names.
-- A test gives the small distribution the regular tools alone, with no rules, no files and no gate.
-- One distribution offers the regular tools and [scripts](../../architecture/scripts.md) together.
-- Mail hides its tools until it has a mailbox, and a connected server brings a group.
-- Each v1 test in the table passes on the new package.
+- An outside request's error isn't cut to 1,000 characters.
+- No group shows a connected server's own description, because no feature that connects a server
+  passes an `about`.
+- No operation of the standard distribution sets `isOffered`. Mail is the first that needs it, so
+  the mail case and the phone call are examples.
+- Nobody has sent the OpenAI Responses API a tool that arrives late, as the
+  [agent](./agent.md#not-built-yet) says.

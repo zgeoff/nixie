@@ -1,10 +1,12 @@
 import type { AreaSize } from './types.ts';
 
-// The size, the theme and the time zone that a screen is drawn with, or those of the window for null.
+// The size in the screen's own pixels, the theme and the time zone that a screen is drawn with, or those
+// of the window for null.
 export function readAreaSize(area: HTMLElement | null): AreaSize {
   const root = globalThis.document.documentElement;
-  const width = area?.clientWidth ?? globalThis.innerWidth;
-  const height = area?.clientHeight ?? globalThis.innerHeight;
+  const ratio = globalThis.devicePixelRatio;
+  const width = (area?.clientWidth ?? globalThis.innerWidth) * ratio;
+  const height = (area?.clientHeight ?? globalThis.innerHeight) * ratio;
 
   const isDark =
     root.dataset['theme'] === undefined
@@ -14,7 +16,7 @@ export function readAreaSize(area: HTMLElement | null): AreaSize {
   return {
     width: Math.max(1, Math.round(width)),
     height: Math.max(1, Math.round(height)),
-    pixelRatio: globalThis.devicePixelRatio,
+    pixelRatio: ratio,
     theme: isDark ? 'dark' : 'light',
     zone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
   };

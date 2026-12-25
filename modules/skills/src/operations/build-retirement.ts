@@ -39,8 +39,8 @@ export function buildRetirement(kit: SkillsKit, parts: SkillsParts, words: Retir
 
       return step.kind === 'refused' ? refuse(step.refusal) : undefined;
     },
-    impact: (input) =>
-      toChangeImpact({
+    impact: (input, tx) =>
+      toChangeImpact(tx, {
         name: input.name,
         named: parts.held.list().filter((skill) => skill.name === input.name),
         undoable: true,
@@ -66,7 +66,6 @@ export function buildRetirement(kit: SkillsKit, parts: SkillsParts, words: Retir
 
       return done(output);
     },
-    sources: () => [],
   });
 }
 

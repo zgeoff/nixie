@@ -17,5 +17,6 @@ export async function writeSwitched(
       included: switched.included ?? null,
     },
     payload: {},
+    copies: [],
   });
 }

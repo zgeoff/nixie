@@ -1,6 +1,7 @@
 import type { ConversionItem } from '@heynixie/v1-import/extension';
 import { isRecord } from '@zgeoff/std';
 import type { ConversionAct, ConversionPlan } from '../types.ts';
+import { buildUncoveredItems } from './build-uncovered-items.ts';
 import { rewriteCoveredTools } from './rewrite-covered-tools.ts';
 
 const MANIFEST_PATH = 'nixie.yaml';
@@ -285,10 +286,7 @@ function collectSkillAct(name: string, folder: ReadonlyMap<string, string | null
 
   return {
     acts: [{ what, operation: 'skills.write', input: { name, files } }],
-    unrepresentable: rewritten.dropped.map((tool) => ({
-      what: `${what} covered tool ${tool}`,
-      detail: 'this release has no tool for it, so the skill shows before no call of it',
-    })),
+    unrepresentable: buildUncoveredItems(name, rewritten.dropped),
   };
 }
 

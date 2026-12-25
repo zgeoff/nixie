@@ -6,7 +6,6 @@ export function buildMockOpenedSkill(overrides: Partial<OpenedSkill> = {}): Open
   return {
     ...buildMockListedSkill(),
     contents: [{ path: 'SKILL.md', text: 'Check the wind.' }],
-    before: [],
     yours: null,
     history: [
       {

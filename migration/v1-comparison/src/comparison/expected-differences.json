@@ -33,7 +33,7 @@
   ],
   "differences": [
     {
-      "what": "v1 and v2 word the conversation's system prompt differently. v2's names no persona until the user writes one, has no line on moments, doesn't say to talk to tasks with a tool, says that each file a marker names isn't the user's own words, where v1 names each image and each audio file, says the same of what a reminder delivers as of what a task sends, names no task-message element, and says that the names and reports tasks_list returns are data",
+      "what": "v1 and v2 word the conversation's system prompt differently. v2's names no persona until the user writes one, has no line on moments, doesn't say to talk to tasks with a tool, says that each dropped image, audio file or other file a marker names isn't the user's own words, where v1 names each image and each audio file, says that a reminder doesn't say who set it and reads as a note, names no task-message element, and says that the names and reports in a list of tasks are data",
       "why": {
         "kind": "step",
         "step": "10c"
@@ -50,7 +50,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the system prompt",
-          "digest": "20f6c15a3182",
+          "digest": "4923a7dbeb57",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -1151,27 +1151,6 @@
         {
           "side": "v2",
           "thread": "task",
-          "part": "the tool skills_write",
-          "digest": "5e26ebc2eb0f",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool skills_edit",
-          "digest": "d7d35471ee53",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool skills_retire",
-          "digest": "23cf3b776ce3",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
           "part": "the tool time_now",
           "digest": "72e0742da061",
           "steps": [6]
@@ -1314,13 +1293,6 @@
           "thread": "task",
           "part": "the tool log_read",
           "digest": "469ccecd5cf2",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool skills_restore",
-          "digest": "eaefbc14b9fc",
           "steps": [6]
         }
       ]
@@ -1666,7 +1638,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "92b427dda138",
+          "digest": "42477157101f",
           "steps": [6]
         },
         {
@@ -1765,7 +1737,7 @@
       ]
     },
     {
-      "what": "v1 and v2 word the task's system prompt differently. v2's names no persona until the user writes one, and says that the task's final answer is its report. It asks a task that ends with its report to do what its brief asks, with no word of a later message. It names no tool for sending a message, and leaves out that a turn may send nothing. It names the system-message elements of type task-messages, for another task, and of type message, for the conversation, where v1 names task-message for both. It says nothing of the list of tasks, which a task can't read in v2",
+      "what": "v1 and v2 word the task's system prompt differently. v2's names no persona until the user writes one, and says that the task's final answer is its report. It asks a task that ends with its report to do what its brief asks, with no word of a later message. It names no tool for sending a message, and leaves out that a turn may send nothing. It says that a task which only waits for an approval stays open. It names the system-message elements of type task-messages, for another task, and of type message, for the conversation, where v1 names task-message for both. It says nothing of the list of tasks, which a task can't read in v2",
       "why": {
         "kind": "step",
         "step": "10c"
@@ -1782,7 +1754,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the system prompt",
-          "digest": "f5faea01132c",
+          "digest": "7eb051288cc4",
           "steps": [6]
         }
       ]
@@ -1986,7 +1958,7 @@
       ]
     },
     {
-      "what": "v1's request for a summary names the persona, the pinned memory and event IDs, and v2's names message IDs and neither of the others",
+      "what": "v1's request for a summary names the persona, the pinned memory and event IDs, and v2's names message IDs and neither of the others, and asks for the ID of anything saved that holds a position, where v1 asks for a memory item's",
       "why": {
         "kind": "step",
         "step": "10c"
@@ -2003,7 +1975,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "1fc52ffd0ccb",
+          "digest": "99665e3a4914",
           "steps": [10]
         }
       ]
@@ -2410,36 +2382,6 @@
           "part": "the tool screens_read",
           "digest": "52cfefffa9fc",
           "steps": [6]
-        }
-      ]
-    },
-    {
-      "what": "v2 lists the skill that comes with the wall screens, screens:widgets. In v1 the user turns such a skill on, and here it is off",
-      "why": {
-        "kind": "choice",
-        "choice": "A skill that a feature brings is on by itself"
-      },
-      "parts": [
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "bce7ab74b0de",
-          "steps": [1]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "a message",
-          "digest": "bce7ab74b0de",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "conversation",
-          "part": "a message",
-          "digest": "83b2ce7461e0",
-          "steps": [9, 10]
         }
       ]
     }

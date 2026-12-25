@@ -13,11 +13,11 @@ interface Checking {
 // Checks the session of a connection, and ends the connection when the session has ended or is
 // locked, or nixie stops. A check that fails ends nothing, and answers failed.
 export async function endWithSession(
-  ports: Pick<HTTPTransportOptions, 'log' | 'signedIn'>,
+  ports: Pick<HTTPTransportOptions, 'log' | 'signIn'>,
   life: ConnectionLife,
   checking: Checking,
 ): Promise<'checked' | 'failed'> {
-  const checked = await ports.signedIn.sessions.check(checking.session.token, { for: 'open' });
+  const checked = await ports.signIn.sessions.check(checking.session.token, { for: 'open' });
 
   return match(checked)
     .returnType<'checked' | 'failed'>()

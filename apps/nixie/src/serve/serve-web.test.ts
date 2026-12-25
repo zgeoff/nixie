@@ -106,12 +106,12 @@ async function setupTest() {
 
       attach({
         ...nixie,
-        signedIn: {
-          ...nixie.signedIn,
+        devices: {
+          ...nixie.devices,
           sessions: {
-            ...nixie.signedIn.sessions,
+            ...nixie.devices.sessions,
             check: async (token, options) => {
-              const checked = await nixie.signedIn.sessions.check(token, options);
+              const checked = await nixie.devices.sessions.check(token, options);
 
               checks.answered += 1;
 
@@ -973,6 +973,33 @@ test('it approves a card with a tap, and opens no window for a card that had cha
       untapped: { kind: 'needs-tap', level: 'recent' },
       tapped: { kind: 'done', value: { kind: 'answered', result: { kind: 'done' } } },
     },
+  });
+});
+
+test('it takes a tap before you forget the task limits, because no task then has one', async () => {
+  const ctx = await setupTest();
+  const nixie = await ctx.startHost();
+
+  ctx.attach(nixie);
+
+  const laptop = await ctx.signIn(nixie, 'laptop');
+
+  await ctx.addPasskey(laptop.client);
+
+  const set = await laptop.client.act('tasks.set-limits', { max: { dollars: 5 } });
+  const read = await nixie.you.act('tasks.limits', {});
+
+  invariant(read.kind === 'done', `the limits read ended ${read.kind}`);
+
+  const subject = read.sources?.find((source) => source.type === 'tasks.settings');
+
+  invariant(subject !== undefined, 'the read names the settings it opened');
+
+  const forgotten = await laptop.client.act('kernel.forget', { subject });
+
+  expect({ set: set.kind, forgotten }).toMatchObject({
+    set: 'done',
+    forgotten: { kind: 'needs-tap', level: 'recent' },
   });
 });
 

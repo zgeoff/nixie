@@ -15,7 +15,11 @@ function setupTest() {
   const ended = { signedOut: 0 };
 
   const feed = createScreenFeed(
-    { openSocket: sockets.openSocket, startTimer: timer.startTimer },
+    {
+      openSocket: sockets.openSocket,
+      startLastingTimer: timer.startTimer,
+      sessionSignal: new AbortController().signal,
+    },
     {
       onSignedOut: () => {
         ended.signedOut += 1;

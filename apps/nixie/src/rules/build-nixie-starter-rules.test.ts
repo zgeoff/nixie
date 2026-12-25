@@ -909,8 +909,8 @@ test('it retires a skill of the assistant without asking, though that cannot be 
   expect(retired).toStrictEqual({
     kind: 'done',
     actionID: expect.any(String),
-    value: { kind: 'retired', name: 'garden' },
-    sources: [],
+    value: { name: 'garden', retired: true },
+    sources: [{ type: 'skills.skill', id: expect.any(String) }],
     changed: 'garden',
   });
 });

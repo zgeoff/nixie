@@ -114,6 +114,7 @@ export function buildSetLayout(kit: ScreensKit, parts: ScreensParts) {
       await tx.append({
         kind: SCREEN_KINDS.layoutSet,
         subject: { type: SCREEN_TYPE, id: found.row.screen_id },
+        copies: [],
         clear: {
           regions: regions.map((one) => ({
             regionID: one.regionID,

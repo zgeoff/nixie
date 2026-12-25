@@ -58,7 +58,7 @@ export function buildNixieFeatures(
   const origin = parts.origin ?? null;
   const readerTokenDigests = parts.readerTokenDigests ?? [];
 
-  const signedIn = createDevices({
+  const devices = createDevices({
     sessionKinds: listSessionKinds(actors, readerTokenDigests.length > 0),
     fixedTokens: readerTokenDigests.map((digest) => ({ sessionKind: READER_KIND, digest })),
     origin,
@@ -75,8 +75,8 @@ export function buildNixieFeatures(
 
   const vault: Vault = createVault({
     clock: parts.clock,
-    isPasskeyLive: signedIn.isPasskeyLive,
-    hasPasskeyEnded: signedIn.hasPasskeyEnded,
+    isPasskeyLive: devices.isPasskeyLive,
+    hasPasskeyEnded: devices.hasPasskeyEnded,
     readAskedAction: ports.readAskedAction,
     readActionWork: ports.readActionWork,
   });
@@ -85,7 +85,7 @@ export function buildNixieFeatures(
     alsoKnown: parts.mountedSecrets ?? new Set(),
     keyHolder: vault.keyHolder,
     browsers: {
-      isSessionOpen: signedIn.isSessionOpen,
+      isSessionOpen: devices.isSessionOpen,
       sessionType: SESSION_SUBJECT_TYPE,
       returnURL: origin === null ? null : buildSignInReturnURL(origin),
     },
@@ -113,7 +113,7 @@ export function buildNixieFeatures(
     news: { threadID: CONVERSATION_THREAD_ID },
     consent: buildNixieConsent(actors, {
       canTap: origin !== null,
-      isPresent: signedIn.isPresent,
+      isPresent: devices.isPresent,
     }),
     readZone,
     grants: {
@@ -142,7 +142,7 @@ export function buildNixieFeatures(
     secretsService,
     ruling,
     modelChoice,
-    readDeviceName: signedIn.readDeviceName,
+    readDeviceName: devices.readDeviceName,
     readSandboxHost: own.readHost,
     log,
     onCodeFailure: sandboxLog.logCodeFailure,
@@ -155,9 +155,9 @@ export function buildNixieFeatures(
     pickSessionID: (cause) =>
       cause.find((subject) => subject.type === SESSION_SUBJECT_TYPE)?.id ?? null,
     screenActorID: actors.screen.id,
-    isSessionOpen: signedIn.isSessionOpen,
-    isSessionLive: signedIn.isSessionLive,
-    readDeviceName: signedIn.readDeviceName,
+    isSessionOpen: devices.isSessionOpen,
+    isSessionLive: devices.isSessionLive,
+    readDeviceName: devices.readDeviceName,
     readLastWriter: makeLastWriterRead({
       readRecord: assistant.threads.readRecord,
       readActionWork: ports.readActionWork,
@@ -205,7 +205,7 @@ export function buildNixieFeatures(
 
   return {
     ports,
-    signedIn,
+    devices,
     secretsService,
     vault,
     log,
@@ -227,7 +227,7 @@ export function buildNixieFeatures(
       screens.feature,
     ] as const,
     services: [
-      signedIn,
+      devices,
       ...own.services,
       searching,
       files,

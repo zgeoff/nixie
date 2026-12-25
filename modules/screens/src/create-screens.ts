@@ -53,7 +53,7 @@ export function createScreens(options: ScreensOptions) {
   const versions = createWidgetVersions();
   const drawing = options.drawing;
   const drawSandboxes = drawing === null ? null : createDrawSandboxes(drawing.image);
-  const kit = defineScreensKit(versions, drawSandboxes);
+  const kit = defineScreensKit(options, versions, drawSandboxes);
 
   const parts: ScreensParts = {
     options,

@@ -109,7 +109,7 @@ export async function writeStory(
           nixie.actOn(sessionID, operation, input, presence),
         checkToken: (token) => nixie.checkToken(token),
         upload: (file) => nixie.upload(file),
-        signedIn: () => nixie.signedIn(),
+        devices: () => nixie.devices(),
         followScreen: (sessionID, screenID) => nixie.followScreen(sessionID, screenID),
         runWorker: (name) => nixie.runWorker(name),
         failWorker: (name, reason) => nixie.failWorker(name, reason),

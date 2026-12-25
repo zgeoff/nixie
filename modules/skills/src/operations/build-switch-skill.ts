@@ -9,8 +9,7 @@ export function buildSwitchSkill(kit: SkillsKit, parts: SkillsParts) {
   const listNamed = (name: string) => parts.held.listAll().filter((skill) => skill.name === name);
 
   return kit.operation({
-    description:
-      'Switches a skill on or off for the conversation, and for each task with no skill list of its own.',
+    description: 'Switches a skill on or off for the conversation.',
     input: switchInputSchema,
     output: switchOutputSchema,
     refusal: switchRefusalSchema,

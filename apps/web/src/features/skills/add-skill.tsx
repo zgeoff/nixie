@@ -20,7 +20,7 @@ interface Added {
   readonly name: string;
   readonly files: readonly SkillFile[];
 
-  // the version in force that the skill replaces, or null for a new one
+  // the version of your skill that these files replace, or null for a new one
   readonly base: string | null;
 }
 
@@ -81,8 +81,14 @@ export function AddSkill(props: AddSkillProps): ReactNode {
 
   const trimmed = name.trim();
 
+  // A save changes only your own skill, so the assistant's of the same name is no reason to ask.
   const current = props.skills.find(
-    (skill) => skill.name === trimmed && skill.state === 'in-force',
+    (skill) => skill.name === trimmed && skill.layer === 'yours' && skill.state !== 'retired',
+  );
+
+  const isBehind = props.skills.some(
+    (skill) =>
+      skill.name === add.data?.name && skill.layer === 'assistant' && skill.state === 'in-force',
   );
 
   return (
@@ -147,8 +153,8 @@ export function AddSkill(props: AddSkillProps): ReactNode {
       ) : (
         <div aria-label="Replace the skill" className={pageStyles.confirmation} role="group">
           <span>
-            {current?.layer === 'assistant' ? "The assistant's skill" : 'A skill'} named {trimmed}{' '}
-            is in force. Replace all its files with these? Its history keeps the old ones.
+            You have a skill named {trimmed}. Replace all its files with these? Its history keeps
+            the old ones.
           </span>
           <button
             disabled={add.isPending}
@@ -165,12 +171,19 @@ export function AddSkill(props: AddSkillProps): ReactNode {
         </div>
       )}
       <PressWait press={press} />
-      {add.isSuccess ? <p role="status">Added {add.data.name}.</p> : null}
+      {add.isSuccess ? (
+        <p role="status">
+          Added {add.data.name}.
+          {isBehind
+            ? " The assistant's skill of this name stays in front of yours until you retire it."
+            : null}
+        </p>
+      ) : null}
       {add.isError ? <WriteProblem error={add.error} /> : null}
       {add.isError && asked === null && pickWriteRefusal(add.error).kind === 'stale' ? (
         <p role="alert">
-          No skill of this name is in force any more, so nothing was saved. Add it again to make a
-          new one.
+          Your skill of this name is gone or retired now, so nothing was saved. Add it again to save
+          these files.
         </p>
       ) : null}
     </section>

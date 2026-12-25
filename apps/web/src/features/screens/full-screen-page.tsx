@@ -1,7 +1,8 @@
 import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { css } from '../../styled-system/css';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { useSignOut } from '../../system/session/use-sign-out.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { DrawnScreen } from './drawn-screen.tsx';
@@ -39,13 +40,14 @@ const controls = css({
 });
 
 // The screen over the whole window, for a wall and for a browser of yours. Its buttons show for a few
-// seconds after a touch, also one inside a widget.
+// seconds after a touch, also one inside a widget, and for as long as the last press failed.
 export function FullScreenPage(props: FullScreenPageProps): ReactNode {
   const held = useScreenFeed();
   const connection = held.state.connection;
   const scene = held.state.scene;
   const leave = useSignOut();
   const signOut = useMutation({ mutationFn: leave });
+  const [hasSwitchFailed, setSwitchFailed] = useState(false);
   const touch = useRevealOnTouch();
 
   useWakeLock(connection === 'open' && scene?.isOn === true);
@@ -89,27 +91,26 @@ export function FullScreenPage(props: FullScreenPageProps): ReactNode {
           {signOutButton}
         </div>
         {signOut.isError ? (
-          <p role="alert">This screen is still signed in. {describeCallError(signOut.error)}</p>
+          <p role="alert">This screen is still signed in. {describeRequestError(signOut.error)}</p>
         ) : null}
       </main>
     );
   }
+
+  const isShown = touch.isRevealed || signOut.isError || hasSwitchFailed;
 
   return (
     <>
       <main aria-label="Screen" className={window}>
         <DrawnScreen feed={held.feed} onTouch={touch.reveal} scene={scene} />
       </main>
-      <div
-        className={controls}
-        style={{ visibility: touch.isRevealed || signOut.isError ? 'visible' : 'hidden' }}
-      >
+      <div className={controls} style={{ visibility: isShown ? 'visible' : 'hidden' }}>
         {signOut.isError ? (
-          <p role="alert">This screen is still signed in. {describeCallError(signOut.error)}</p>
+          <p role="alert">This screen is still signed in. {describeRequestError(signOut.error)}</p>
         ) : null}
         {closeButton}
         <FullscreenButton />
-        <ScreenSwitch className="" isOn />
+        <ScreenSwitch className="" isOn onFailedChange={setSwitchFailed} />
         {signOutButton}
       </div>
     </>

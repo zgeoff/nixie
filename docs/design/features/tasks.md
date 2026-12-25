@@ -19,7 +19,7 @@ await act('tasks.create', {
   brief: 'Compare the price of slate tiles with last week. Say when one drops by a tenth.',
   ongoing: true, // left out: a fresh start each time
   when: { on: 'time.repeats', match: { schedule } }, // any trigger
-  actions: ['web', 'notebook.read'], // left out: the clock, and memory's reads. One card asks for all
+  actions: ['web', 'notebook.read'], // left out: every tool a task may use. One card asks for all
 
   // places: ['address sam@shop.example'], // NEW: where it may send without asking each time
   limits: { turns: 20, dollars: 0.5 },
@@ -53,9 +53,9 @@ Where a line gives no reason from how v2 is built, the change was asked for.
 - **A new brief or model keeps your yes.** In v1 it ends the yes, and a new card comes. A change
   that gives the task something your rules ask about, such as another tool, opens a card for that
   alone, and your earlier yes stands for the rest. The change applies at once, as in v1.
-- **A task that starts now gets every tool a task may use, unless the assistant narrows it.** In v1
-  the assistant names each tool. Your rules are the limit. A task that starts later, or more than
-  once, gets the clock alone when it names none, as in v1, beside memory's read tools.
+- **A new task gets every tool a task may use, unless the assistant narrows it.** That holds for one
+  that starts now, later or more than once. In v1 the assistant names each tool, and a task that
+  names none gets the clock alone. Your rules are the limit.
 - **A task gets memory, unless the assistant leaves it out.** In v1 it gets none until the assistant
   asks for it. As in v1, the tools that read memory then join the task's list by themselves, and one
   that writes joins only when the list names it.
@@ -206,25 +206,25 @@ const tasked = createTasks({
   readPassed: telling.readPassed, // NEW here. Time has built it: the times that went by
   toToolName, // NEW. The tool that runs an operation, for tasks.questions
   renderCompaction, // NEW here, from instructions: the words that ask for a summary
-  otherWork: [coding.readWork], // NEW. Other work that the list shows, such as coding sessions
+  otherWork: [{ label: 'Coding sessions', read: coding.readWork }], // NEW. Other work that the list shows
   wakeLimit: settings.tasks_messaging_hop_limit, // v1's setting, 20 by default
   slots: settings.tasks_runners, // v1's setting, 3 by default. How many tasks work at once
   rules: { offer /* NEW: ruling.offerGrant, below */, takeBack: ruling.takeBackGrant }, // or null
 });
 
 // Who may call what
-'tasks.create': ['you', 'conversation', 'tasks'], // NEW: 'tasks', for one that was given it by name
+'tasks.create': ['you', 'conversation', 'tasks', 'calls'], // NEW: 'tasks', for one that was given it by name, and 'calls' once calls are there
 'tasks.change': ['you', 'conversation'], // NEW
-'tasks.stop': ['you', 'conversation', 'tasks'], // NEW: 'tasks', in the same way
+'tasks.stop': ['you', 'conversation', 'tasks', 'host'], // NEW: 'tasks', in the same way, and 'host'
 'tasks.list': ['you', 'conversation', 'reader', 'tasks'], // NEW: 'tasks'
-'tasks.read': ['you', 'conversation'], // NEW
+'tasks.read': ['you', 'conversation', 'host'], // NEW. 'host', here and below, for its commands
 'tasks.runs': ['you', 'conversation'], // NEW
 'tasks.questions': ['you', 'conversation'],
 'tasks.message': ['conversation'], // these three share the tool name tasks_message
 'tasks.send': ['tasks'],
 'tasks.post': ['you'],
 'tasks.end': ['tasks'],
-'tasks.raise-limits': ['you'],
+'tasks.raise-limits': ['you', 'host'], // NEW: 'host'
 'tasks.limits': ['you'],
 'tasks.set-limits': ['you'],
 'tasks.forget': ['you'],
@@ -292,7 +292,17 @@ What isn't listed here is built, and stays as it is.
   lastActiveAtMs: number;
 }
 // and beside the tasks
-{ otherWork: WorkRow[] } // the rows of each otherWork reader, which owns their shape
+{ otherWork: { label: string; rows: WorkRow[] }[] } // one for each reader that has not answered null
+
+interface WorkRow { // NEW, in tasks
+  subject: SubjectRef; // coding's session, as a codingID
+  name: string;
+  how: 'started' | 'joined'; // by nixie, or by somebody else and then followed
+  state: string | null; // in words, such as 'Waiting for you'. null for a joined one
+  waitsForYou: boolean; // these come first
+  lastEventAtMs: number | null;
+  href: string; // its own page
+}
 
 // tasks.read
 { taskID }
@@ -319,8 +329,8 @@ What isn't listed here is built, and stays as it is.
     text: string | null; atMs: number }[];
 }
 
-// PassedTime is what readPassed gives. The two new reasons are tasks' own.
-type Passed = Omit<PassedTime, 'reason'> & { reason: PassedTime['reason'] | 'held' | 'working' };
+// The readPassed of time gives PassedTime, a type of timers, without its key. The two new reasons are tasks' own.
+type Passed = Omit<PassedTime, 'key' | 'reason'> & { reason: PassedTime['reason'] | 'held' | 'working' };
 
 // tasks.runs
 { taskID?; outcome?: 'done' | 'failed' | 'stopped'; since?: Time; cursor?: string }
@@ -525,9 +535,9 @@ await act('tasks.create', { name: 'Blue slate', brief: '…', actions: ['web.sea
 - Only a list with `tasks.create` in it, written out in full, gives it. A task with no list doesn't
   have it, and `tasks` alone doesn't give it. `tasks.stop` works in the same way.
 - The new task gets no tool, place, skill, account, memory or persona that its starter lacks. When
-  it starts now and names no tools, it gets its starter's, without `tasks.create` and `tasks.stop`.
-  Its own limits stay under the most that you set. A dollar limit holds one task alone, so a task
-  and those that it starts can together spend more than the starter's limit, as in v1.
+  it names no tools, it gets its starter's, without `tasks.create` and `tasks.stop`. Its own limits
+  stay under the most that you set. A dollar limit holds one task alone, so a task and those that it
+  starts can together spend more than the starter's limit, as in v1.
 - It starts at once, or rests until a message when it is `ongoing`. It takes no `when`, because in
   v1 only the conversation makes a schedule. So it can't write facts about the assistant itself in
   Memory either.
@@ -634,8 +644,10 @@ await parts.work.begin(tx.wired, threadID, {
 ### The pages
 
 - **`/tasks`** opens with the button that pauses all of nixie. Below are the conversation, the tasks
-  that work, the region "Coding sessions" that [coding](coding.md#the-page) draws, and the tasks
-  that are held or wait for their next time. You can filter by state, and clear the filter.
+  that work, a region for each reader in `otherWork`, and the tasks that are held or wait for their
+  next time. The page draws each region from its rows, as [coding](coding.md#the-page) says for
+  "Coding sessions". The app's web entry adds a module that holds only the watch on those rows'
+  events, so they change on the open page. You can filter by state, and clear the filter.
 - Each task shows its state, its last activity, two lines of its brief, the trigger in words, its
   next time, how late this start came, whom it waits for, who waits for it, which task started it,
   and how many of its actions are open. Its buttons are there too.
@@ -703,8 +715,8 @@ await parts.work.begin(tx.wired, threadID, {
 
 ```ts
 // Threads
-formatMatch?: (match, zone) => string; // on a trigger: "every Monday at 09:00", for a card or a page
-waits.describe(wired, when); // those words for one wait, or null when nothing offers the trigger
+readMatchWords?(tx, asked, zone): Promise<string | null>; // on triggers.offer: "every Monday at 09:00"
+waits.describe(wired, when); // those words for a card or a page, or null when there are none
 messages.deliver(wired, threadID, name, { …, about: taskThreadID }); // the thread it tells of, for the link
 
 fired.dueAtMs; // when the start was due, or null, so the page can give that time
@@ -728,9 +740,8 @@ cleanup of old transcripts and a list page with a stop button. The steps left:
    package.
 3. Keep a task run open for the waits it set itself, and add `asks`.
 4. Tell each start when the last one was.
-5. Let `tasks.create` take any trigger that a task may wait for among its tools. Give a task that
-   starts later, or more than once, the clock alone when it names no tools. Today it gets every
-   tool. Add the tools that read memory to the list of each task that has memory.
+5. Let `tasks.create` take any trigger that a task may wait for among its tools. Add the tools that
+   read memory to the list of each task that has memory.
 6. Add `report`, `skills`, `accounts`, `ownNotes` and `model` to `tasks.create`, and hold a task run
    that reports at its limit. Put memory's refusal of facts about the assistant itself in the same
    change, unless memory brought it already. Let rules open the card, and let a task start a task.

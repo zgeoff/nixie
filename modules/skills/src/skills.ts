@@ -13,7 +13,6 @@ import { buildOpenSkill } from './operations/build-open-skill.ts';
 import { buildReadSkill } from './operations/build-read-skill.ts';
 import { buildRetirement } from './operations/build-retirement.ts';
 import { buildSwitchSkill } from './operations/build-switch-skill.ts';
-import { buildUndoChange } from './operations/build-undo-change.ts';
 import { buildWriteSkill } from './operations/build-write-skill.ts';
 import { readOutputSchema } from './schema/constants.ts';
 import { buildShownSkill } from './state/build-shown-skill.ts';
@@ -62,7 +61,6 @@ export function skills(options: SkillsOptions) {
     }),
     'skills.switch': buildSwitchSkill(kit, parts),
     'skills.notices': buildListNotices(kit, parts),
-    'skills.undo': buildUndoChange(kit, parts),
   } as const;
 
   const feature = kit.feature({

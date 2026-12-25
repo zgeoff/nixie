@@ -15,10 +15,11 @@ import { startPlatformTimer } from '../utils/start-platform-timer.ts';
 
 export interface SessionPageAppProps {
   readonly client: ContractNixieClient;
-  readonly page: NonNullable<WebModule['sessionPage']>;
+  readonly page: NonNullable<WebModule<string>['sessionPage']>;
 
   // the time in epoch milliseconds
   readonly now: () => number;
+  readonly sessionSignal: AbortSignal;
   readonly onSignedOut: (notice: string | null) => void;
 }
 
@@ -34,6 +35,8 @@ export function SessionPageApp(props: SessionPageAppProps): ReactNode {
       storage: browserTabStorage,
       page: browserPageView,
       startTimer: startPlatformTimer,
+      startLastingTimer: startPlatformTimer,
+      sessionSignal: props.sessionSignal,
       openSocket: openBrowserSocket,
 
       // such a session adds no passkey

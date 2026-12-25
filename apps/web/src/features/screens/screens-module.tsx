@@ -18,7 +18,7 @@ const LISTS = [
 
 const FULL_PATH = '/screen';
 
-export const screensModule: WebModule = {
+export const screensModule: WebModule<'screens'> = {
   name: 'screens',
   nav: [
     { label: 'Screen', to: '/my-screen' },

@@ -30,7 +30,7 @@ export function buildPageDataWorker(kit: ScreensKit, parts: ScreensParts) {
     everyMs: MINUTE_MS,
 
     // A tide table stays right while you pause nixie.
-    runsWhileHeld: 'paused',
+    runsWhileHeld: 'only-a-pause',
     wakesOn: {
       kinds: [
         SCREEN_KINDS.placed,

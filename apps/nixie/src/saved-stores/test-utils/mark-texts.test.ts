@@ -28,7 +28,7 @@ function setupTest() {
 
       return Promise.resolve('file-1');
     },
-    signedIn: () =>
+    devices: () =>
       createDevices({
         sessionKinds: [{ name: 'app', actor: { id: 'gardener', label: 'Gardener' } }],
         origin: null,

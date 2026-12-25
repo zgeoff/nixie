@@ -6,7 +6,6 @@ test('it builds the first version of a skill of yours, with the fields it is giv
     name: 'kites',
     state: 'retired',
     contents: [{ path: 'SKILL.md', text: 'Check the wind.' }],
-    before: [],
     yours: null,
     history: [{ changeID: 'change-1', kind: 'write', version: 1 }],
   });

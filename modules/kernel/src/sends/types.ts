@@ -11,6 +11,7 @@ import type {
   AnyScope,
   Applied,
   AskChoice,
+  CheckTx,
   DescriptionField,
   Destination,
   Hold,
@@ -187,6 +188,20 @@ export interface Send<S extends Scope, Intent, Sent, Output = unknown, Refusal =
     outcome: FinalOutcome<Sent>,
   ) => Promise<Applied<Output, Refusal> | void>;
 }
+
+type SendImpact = Impact & Required<Pick<Impact, 'uses' | 'price'>>;
+
+// An operation that sends says what each call uses and what it costs, so no limit or rule on either
+// misses one by accident. [] and 0 say that it uses nothing and is free.
+export type SendFor<S extends Scope, Input, Output, Refusal, Intent, Sent> =
+  | {
+      readonly send?: undefined;
+      readonly impact: (input: Input, tx: CheckTx<S>) => Impact | Promise<Impact>;
+    }
+  | {
+      readonly send: Send<S, Intent, Sent, Output, Refusal>;
+      readonly impact: (input: Input, tx: CheckTx<S>) => SendImpact | Promise<SendImpact>;
+    };
 
 // ---------------------------------------------------------------------------------------------
 // The kernel's own send state.

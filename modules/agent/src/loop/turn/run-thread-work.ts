@@ -464,6 +464,7 @@ function runStep(run: StepRun, step: Step): Promise<Moved> {
             outcome: 'interrupted',
             cutBy: 'restart',
           },
+          copies: [],
           payload: { detail: 'the request had no recorded end when nixie restarted' },
         });
 
@@ -498,6 +499,7 @@ function runStep(run: StepRun, step: Step): Promise<Moved> {
           tokensLeft: headsUp.tokensLeft,
           zone: run.runtime.timeZone,
         },
+        copies: [],
         payload: {
           text: renderHeadsUp(headsUp.tokensLeft),
         },

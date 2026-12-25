@@ -42,7 +42,7 @@ const GARDEN_MIGRATIONS: readonly Migration[] = [
 export function buildGardenFeature() {
   const kit = defineFeature<GardenTables>()({
     name: 'garden',
-    subjects: { delivery: { shortIDPrefix: 'dlv' } },
+    subjects: { delivery: { shortIDPrefix: 'dlv', forget: 'plain' } },
     migrations: GARDEN_MIGRATIONS,
   });
 
@@ -104,6 +104,7 @@ export async function recordDelivery(tx: GardenTx, due: Due): Promise<DueResult>
   await tx.append({
     kind: 'garden.delivered',
     subject: { type: 'garden.delivery', id: due.key },
+    copies: [],
     payload: { key: due.key, attempt: due.attempt, dueAtMs: due.dueAtMs, payload: due.payload },
   });
 

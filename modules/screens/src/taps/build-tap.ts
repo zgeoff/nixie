@@ -92,7 +92,7 @@ export function buildTap(kit: ScreensKit, parts: ScreensParts) {
       const event = await tx.append({
         kind: SCREEN_KINDS.tapped,
         subject: { type: SCREEN_TYPE, id: row.screen_id },
-        references: copies.map((target) => ({ role: 'copies', target })),
+        copies,
         clear: {
           regionID: region.regionID,
           shownID: given.shownID,

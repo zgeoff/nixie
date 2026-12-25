@@ -32,7 +32,7 @@ bun verify action script-reply --text 'Thanks, I have your answer.'
 bun verify browser goto /approvals
 bun verify browser click --role button --name 'Forget note'
 bun verify db query "select operation, state from kernel_actions where operation = 'notebook.forget' order by asked_at_ms desc limit 1"
-bun verify model received --text 'Approved by your human'
+bun verify model received --text 'Your human approved it at'
 ```
 
 A task's card has "Edit" and "Remember a permission", which a forget's card lacks. To hold one, save

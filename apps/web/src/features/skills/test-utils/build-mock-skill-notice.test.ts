@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { buildMockSkillNotice } from './build-mock-skill-notice.ts';
 
-test('it builds a new version that can still be undone, with the fields it is given', () => {
+test('it builds a new version in force, with the fields it is given', () => {
   expect(buildMockSkillNotice({ hasYours: true })).toStrictEqual({
     changeID: 'change-2',
     actionID: 'action-2',
@@ -12,6 +12,6 @@ test('it builds a new version that can still be undone, with the fields it is gi
     number: 2,
     isNew: false,
     hasYours: true,
-    undo: 'available',
+    isInForce: true,
   });
 });
