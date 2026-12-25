@@ -128,7 +128,7 @@ across from v1:
   because a feature can close only the cards that name its own subjects. For an action that skips
   the next time of a wait, name both the wait, which the threads service owns, and its timer.
 - When the action works only until a set time, such as a reminder's due time, return that time from
-  `expiresAtMs`. For an action that takes a `when`, return `waits.pickTooLateAtMs(when)`, because
+  `expiresAtMs`. For an action that takes a `when`, return `waits.pickExpiresAtMs(when)`, because
   only the trigger's feature knows the time.
 - Leave a thing that has no short ID out of `uses`. It gets one with its first event. An "Always
   allow" rule holds an action to the short ID of each thing it uses, so nixie can't offer the rule

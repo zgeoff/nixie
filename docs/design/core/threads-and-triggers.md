@@ -96,7 +96,7 @@ interface OfferOptions<S extends Scope, Offers extends TriggerMap> {
 
   // The first time at which nobody can wait for this any more, such as one time once it comes, or null.
   // A card that asks for the wait closes then.
-  pickTooLateAtMs?(asked: AskedWait<Offers>): number | null;
+  pickExpiresAtMs?(asked: AskedWait<Offers>): number | null;
 
   // Gets the wait with its copies. The feature puts them on what it keeps for the wait, such as a timer.
   onWaitSet?(tx: WriteTx<S>, wait: Wait & { copies: readonly SubjectRef[] }): Promise<void>;
