@@ -11,6 +11,11 @@ export const verifyFeatures = [
   { name: 'chat', summary: 'Send a message, and read the reply', area: 'Conversation' },
   { name: 'memory', summary: 'Read what memory cites, and browse memory', area: 'Conversation' },
   {
+    name: 'skills',
+    summary: 'Read, change, switch off and undo a skill',
+    area: 'Conversation',
+  },
+  {
     name: 'notebook',
     summary: 'Read notes, open a private one, and forget one',
     area: 'Conversation',

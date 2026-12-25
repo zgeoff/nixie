@@ -52,6 +52,7 @@ export function readV1DefinitionsSource(source: V1Source): V1DefinitionsSource {
 
   return {
     writtenSkills,
+    retiredByAssistant: writtenSkills.length === 0 ? new Set() : readRetiredByAssistant(source),
     recordSequences: readRecordSequences(source, writtenSkills),
     promptApprovals,
     lastSeed,
@@ -122,6 +123,19 @@ function toSeed(row: unknown): V1Seed {
     revision: pickText(row, 'revision'),
     contentHash: pickText(row, 'content_hash'),
   };
+}
+
+// v1 wrote this record for the assistant's own retirement alone, and another for the owner's undo.
+function readRetiredByAssistant(source: V1Source): ReadonlySet<string> {
+  return new Set(
+    source
+      .all(
+        `SELECT json_extract(payload, '$.approvalID') AS approval_id FROM records
+          WHERE kind = 'skills.retired' AND json_valid(payload)
+            AND json_extract(payload, '$.approvalID') IS NOT NULL`,
+      )
+      .map((record) => pickText(record, 'approval_id')),
+  );
 }
 
 // The skills records that name a written skill's approval or the proposal it answered.

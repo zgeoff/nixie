@@ -256,8 +256,8 @@
     {
       "what": "v1 and v2 name and describe the skill tools differently",
       "why": {
-        "kind": "feature",
-        "feature": "skills, until their port"
+        "kind": "step",
+        "step": "10c"
       },
       "parts": [
         {
@@ -306,21 +306,21 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool skills_edit",
-          "digest": "ed97978a5473",
+          "digest": "d7d35471ee53",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool skills_retire",
-          "digest": "082bf8a4a91e",
+          "digest": "23cf3b776ce3",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool skills_restore",
-          "digest": "b636328acf90",
+          "digest": "eaefbc14b9fc",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -1235,27 +1235,6 @@
         {
           "side": "v2",
           "thread": "task",
-          "part": "the tool skills_write",
-          "digest": "5e26ebc2eb0f",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool skills_edit",
-          "digest": "ed97978a5473",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool skills_retire",
-          "digest": "082bf8a4a91e",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
           "part": "the tool time_now",
           "digest": "72e0742da061",
           "steps": [6]
@@ -1412,13 +1391,6 @@
           "thread": "task",
           "part": "the tool log_read",
           "digest": "469ccecd5cf2",
-          "steps": [6]
-        },
-        {
-          "side": "v2",
-          "thread": "task",
-          "part": "the tool skills_restore",
-          "digest": "b636328acf90",
           "steps": [6]
         }
       ]
@@ -1764,7 +1736,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "eb411b0e236d",
+          "digest": "d4686155996e",
           "steps": [6]
         },
         {

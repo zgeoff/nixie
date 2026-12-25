@@ -6,6 +6,7 @@ import { buildMandateReplies } from './build-mandate-replies.ts';
 import { buildMemoryReplies } from './build-memory-replies.ts';
 import { buildNotebookReplies } from './build-notebook-replies.ts';
 import { buildReminderReplies } from './build-reminder-replies.ts';
+import { buildSkillReplies } from './build-skill-replies.ts';
 import type { controlRoutes } from './control-routes.ts';
 import type { ScriptedBody, ScriptedReply } from './types.ts';
 
@@ -23,11 +24,6 @@ export function buildScriptedReplies(
     reply.ruleCondition === undefined ? [] : buildMandateReplies(reply.ruleCondition);
 
   const notebook = buildNotebookReplies(reply, forConversation);
-
-  const skillRead = (reply.skillRead?.names ?? []).map((name) => ({
-    toolUse: { name: 'skills_read', input: { name } },
-  }));
-
   const calls: ScriptedReply[] = [];
 
   for (const call of reply.toolCalls?.calls ?? []) {
@@ -43,7 +39,7 @@ export function buildScriptedReplies(
     ...ruleCondition,
     ...notebook,
     ...calls,
-    ...skillRead,
+    ...buildSkillReplies(reply),
     ...codeRun,
     ...(reply.task === undefined ? [] : [buildTaskStart(reply.task)]),
     { text: reply.text, ...forConversation },

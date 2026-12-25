@@ -261,6 +261,47 @@ test('it reads each skill before the reply', () => {
   ]);
 });
 
+test('it writes a skill, edits another at the version it read, and retires a third', () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'All three are changed.',
+      skillWrite: { name: 'tides', description: 'Reads the table.', text: 'High at noon.' },
+      skillEdit: { name: 'birds', find: 'gulls', replace: 'terns' },
+      skillRetire: 'boats',
+    },
+    { nowMs: () => 0 },
+  );
+
+  const body = buildScriptedBody([
+    { name: 'skills_read', input: { name: 'birds' }, result: '{"version":"v-7"}' },
+  ]);
+
+  expect(replies.map((reply) => getReplyContent(reply, body))).toStrictEqual([
+    { name: 'tool_search', input: { query: 'skills_write', limit: 1 } },
+    {
+      name: 'skills_write',
+      input: {
+        name: 'tides',
+        files: [
+          {
+            path: 'SKILL.md',
+            text: '---\nname: tides\ndescription: Reads the table.\n---\nHigh at noon.\n',
+          },
+        ],
+      },
+    },
+    { name: 'skills_read', input: { name: 'birds' } },
+    { name: 'tool_search', input: { query: 'skills_edit', limit: 1 } },
+    {
+      name: 'skills_edit',
+      input: { name: 'birds', version: 'v-7', changes: [{ find: 'gulls', replace: 'terns' }] },
+    },
+    { name: 'tool_search', input: { query: 'skills_retire', limit: 1 } },
+    { name: 'skills_retire', input: { name: 'boats' } },
+    'All three are changed.',
+  ]);
+});
+
 test('it runs a program, and sends the first file that the run wrote', () => {
   const replies = buildScriptedReplies(
     {

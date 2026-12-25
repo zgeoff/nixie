@@ -412,6 +412,16 @@ async function setupTest(replies: readonly ScriptedReply[]) {
     openFile: (fileID: string) => readYou().actByName('files.open', { file: fileID }),
     readTaskRequests,
     isTaskRequest,
+    writeSkill: (name: string, coveredTools: readonly string[]) =>
+      readYou().act('skills.write', {
+        name,
+        files: [
+          {
+            path: 'SKILL.md',
+            text: `---\nname: ${name}\ndescription: How to keep the ${name}.\ncovered-tools: [${coveredTools.join(', ')}]\n---\nKeep the ${name} tidy.\n`,
+          },
+        ],
+      }),
     pin: async (text: string) => {
       const remembered = await readYou().act('memory.remember', {
         text,
@@ -803,11 +813,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'reminders_set',
       'reminders_skip',
       'reminders_snooze',
-      'skills_edit',
       'skills_read',
-      'skills_restore',
-      'skills_retire',
-      'skills_write',
       'time_now',
       'triggers_list',
       'triggers_set',
@@ -847,11 +853,7 @@ test("it gives a task the regular tools and a way back to its starter, and the c
       'reminders_skip',
       'reminders_snooze',
       'results_read',
-      'skills_edit',
       'skills_read',
-      'skills_restore',
-      'skills_retire',
-      'skills_write',
       'tasks_message',
       'time_now',
       'triggers_list',
@@ -1656,6 +1658,28 @@ test("it brings your pinned memory into a task's turn, as the conversation gets 
   expect(ctx.readContextTexts(ctx.readTaskRequests()[0])).toStrictEqual([
     expect.stringContaining('Allergic to hazelnuts'),
   ]);
+});
+
+test('it lists no skill to a task that names none, and lets its tools act with no skill shown', async () => {
+  const ctx = await setupTest([
+    {
+      toolUses: [{ name: 'notebook_write', input: { title: 'Kettles', body: 'The blue one.' } }],
+      when: (request) => request.system.includes('Compare kettles'),
+    },
+    { text: 'Compared.', when: (request) => request.system.includes('Compare kettles') },
+    { text: 'Noted.', when: (request) => !request.system.includes('Compare kettles') },
+  ]);
+
+  await ctx.writeSkill('notebook', ['notebook_write']);
+  await ctx.startTask('Compare kettles', 'Compare three kettles and note the quietest.');
+
+  await waitFor(() => {
+    expect(ctx.readTaskRequests()).toHaveLength(2);
+  });
+
+  const requests = JSON.stringify(ctx.readTaskRequests().map((request) => request.messages));
+
+  expect(requests).not.toMatch(/How to keep the notebook|Keep the notebook tidy/u);
 });
 
 test("it brings your pinned memory into a task's turn under your rule that asks before every read of a task run", async () => {
