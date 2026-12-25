@@ -84,10 +84,7 @@ const FACTS_SCRIPT = `(el) => {
   });
 }`;
 
-export async function readControlFacts(
-  frame: Frame,
-  element: ElementHandle,
-): Promise<ControlFacts> {
+async function readControlFacts(frame: Frame, element: ElementHandle): Promise<ControlFacts> {
   const read = await frame.evaluateHandle<(element: unknown) => unknown>(FACTS_SCRIPT);
 
   try {

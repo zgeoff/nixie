@@ -7,7 +7,7 @@ import { findTestControl } from './find-test-control.ts';
 import type { TestBrowser, TestBrowserOptions } from './start-test-browser.ts';
 import { startTestBrowser } from './start-test-browser.ts';
 
-export interface TestFill {
+interface TestFill {
   // the plain values by the names of their controls
   readonly plain?: Readonly<Record<string, string>>;
 

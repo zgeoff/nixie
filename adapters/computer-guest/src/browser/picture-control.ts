@@ -30,10 +30,7 @@ export async function pictureControl(
     : { kind: 'picture', picture: await takePicture(tab.page, clip) };
 }
 
-export function clipToWindow(
-  box: PictureClip,
-  window: z.infer<typeof windowSchema>,
-): PictureClip | null {
+function clipToWindow(box: PictureClip, window: z.infer<typeof windowSchema>): PictureClip | null {
   const left = Math.max(0, box.x);
   const top = Math.max(0, box.y);
   const right = Math.min(window.width, box.x + box.width);

@@ -24,7 +24,7 @@ export interface GateOptions {
   readonly log: (line: string) => void;
 }
 
-export interface FormHold {
+interface FormHold {
   // whether it kept one in
   readonly hasKept: () => boolean;
   readonly release: () => void;

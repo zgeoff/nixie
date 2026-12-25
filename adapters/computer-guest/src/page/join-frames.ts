@@ -1,6 +1,6 @@
 import type { PageControl } from '@heynixie/computer-wire';
 
-export interface Box {
+interface Box {
   readonly x: number;
   readonly y: number;
   readonly width: number;

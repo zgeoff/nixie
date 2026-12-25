@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { $ } from 'bun';
 
-export interface ArrivedRequest {
+interface ArrivedRequest {
   // the method, the host with no port, the path and the query, such as GET shop.example/cart?step=2
   readonly line: string;
   readonly url: string;

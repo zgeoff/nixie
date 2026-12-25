@@ -88,7 +88,7 @@ export async function describeFront(screen: Screen, target: ScreenTarget): Promi
 }
 
 // The tab that a browser window shows, or null for any other window.
-export function findTab(screen: Screen, target: ScreenTarget): Tab | null {
+function findTab(screen: Screen, target: ScreenTarget): Tab | null {
   const id = target.binding.tab;
 
   return id === undefined ? null : (screen.findBrowser()?.tabs.get(id) ?? null);

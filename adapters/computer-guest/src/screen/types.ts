@@ -1,7 +1,7 @@
 export type WindowKind = 'browser' | 'terminal' | 'other';
 
 // The window that an act lands on. A browser window names the tab it shows, when the guest knows it.
-export interface ScreenBinding {
+interface ScreenBinding {
   readonly windowID: string;
   readonly kind: WindowKind;
   readonly tab?: string;

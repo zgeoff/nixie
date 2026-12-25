@@ -131,7 +131,7 @@ function planScreenAct(ask: ScreenActAsk): PlannedAct | null {
   };
 }
 
-export function isExpectedFront(front: Front, expected: ScreenActAsk['expect']): boolean {
+function isExpectedFront(front: Front, expected: ScreenActAsk['expect']): boolean {
   return match(expected)
     .with(
       { kind: 'browser' },

@@ -8,12 +8,12 @@ import { createWireClient } from './create-wire-client.ts';
 // The computer image that these tests start, which a local build makes.
 export const COMPUTER_IMAGE = process.env['NIXIE_COMPUTER_IMAGE'];
 
-export interface TestBridge extends WireClient {
+interface TestBridge extends WireClient {
   // closes the bridge's input, and resolves once it has ended
   readonly close: () => Promise<number>;
 }
 
-export interface BridgeSettings {
+interface BridgeSettings {
   // how long the guest that this bridge starts runs on with nobody connected
   readonly idleMs?: number;
 }
