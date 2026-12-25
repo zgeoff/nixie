@@ -13,6 +13,7 @@ import { readTimerRow } from './state/read-timer-row.ts';
 import { TIMERS_PROJECTION } from './state/timers-projection.ts';
 import { findTimeRefusal } from './triggers/find-time-refusal.ts';
 import { parseDuePayload } from './triggers/parse-due-payload.ts';
+import { pickMatchWords } from './triggers/pick-match-words.ts';
 import { pickTimerKey } from './triggers/pick-timer-key.ts';
 import { TIME_OFFERS, atMatch, came, repeatsMatch } from './triggers/time-offers.ts';
 import type {
@@ -47,6 +48,7 @@ export function createTime(options: CreateTimeOptions) {
             zone: await options.readZone(tx.wired),
           }),
         pickExpiresAtMs: (asked) => (asked.name === 'at' ? asked.match.at : null),
+        readMatchWords: (_tx, asked, zone) => Promise.resolve(pickMatchWords(asked.match, zone)),
         onWaitSet: (tx, wait) =>
           wait.on === 'time.at' ? writeAtArmed(tx, wait) : writeRepeatsArmed(tx, wait),
         readNextAtMs: (tx, wait) => readNextAtMs(tx, wait),

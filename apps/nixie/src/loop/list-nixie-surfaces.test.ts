@@ -239,3 +239,223 @@ test.each(['scripts.run', 'scripts.result', 'scripts.stop'])(
     await expect(starting).rejects.toThrow(`the capabilities table has no row for ${missingRow}`);
   },
 );
+
+test.each([
+  { tool: 'triggers_list', input: {}, shown: '"at":"2027-01-09T09:00:00+11:00 (Saturday)"' },
+  {
+    tool: 'actions_list',
+    input: { newestFirst: true, limit: 1 },
+    shown: '"cause":[{"type":"threads.thread","id":"conversation"}],"at":"2027-01-04T11:00:',
+  },
+  { tool: 'time_now', input: {}, shown: '"now":"2027-01-04T11:00:' },
+])('it shows the assistant each time in $tool as a date, as every other tool does', async (row) => {
+  const ctx = setupTest();
+
+  const journey = await ctx.start([
+    {
+      toolUses: [
+        {
+          name: 'triggers_set',
+          input: { when: { on: 'time.at', match: { at: '2027-01-09T09:00' } } },
+        },
+      ],
+    },
+    { toolUses: [{ name: row.tool, input: row.input }] },
+    { text: 'That is the one.' },
+  ]);
+
+  await journey.act('conversation.post', { text: 'What is set?' });
+  await journey.waitForReply('That is the one.');
+
+  const result = journey.readResults().at(-1);
+
+  // Thirteen digits after a colon are a count of milliseconds.
+  expect(result).not.toMatch(/"\w+":\d{13}\b/u);
+  expect(result).toContain(row.shown);
+});
+
+test('it shows the assistant when a new task starts as a date, in the list of what was done', async () => {
+  const ctx = setupTest();
+
+  const journey = await ctx.start([
+    {
+      toolUses: [
+        {
+          name: 'tasks_create',
+          input: {
+            name: 'Beans',
+            brief: 'Plan the bean rows.',
+            when: { on: 'time.at', match: { at: '2027-01-09T09:00' } },
+          },
+        },
+      ],
+    },
+    { toolUses: [{ name: 'actions_list', input: { newestFirst: true, limit: 1 } }] },
+    { text: 'It is planned.' },
+  ]);
+
+  await journey.act('conversation.post', { text: 'Plan the beans on Saturday.' });
+  await journey.waitForReply('It is planned.');
+
+  expect(journey.readResults().at(-1)).toContain(
+    '\nonce on Sat 9 Jan 2027 at 09:00 (Australia/Sydney)\n',
+  );
+});
+
+test('it keeps every part of a schedule on the card when its words would leave one out', async () => {
+  const ctx = setupTest();
+
+  const schedule = {
+    repeat: { frequency: 'daily', at: ['09:00'], starts: '2027-09-01' },
+    zone: 'owner',
+    catchUp: 'skip',
+  };
+
+  const journey = await ctx.start([
+    {
+      toolUses: [
+        { name: 'triggers_set', input: { when: { on: 'time.repeats', match: { schedule } } } },
+      ],
+    },
+    { toolUses: [{ name: 'actions_list', input: { newestFirst: true, limit: 1 } }] },
+    { text: 'It is set.' },
+  ]);
+
+  await journey.act('conversation.post', { text: 'Wake each day from September.' });
+  await journey.waitForReply('It is set.');
+
+  expect(journey.readResults().at(-1)).toContain(`time.repeats ${JSON.stringify({ schedule })}`);
+});
+
+test('it takes the time of a listed trigger back as the time of the same trigger', async () => {
+  const ctx = setupTest();
+  const when = { on: 'time.at', match: { at: '2027-01-09T09:00:00+11:00 (Saturday)' } };
+
+  const journey = await ctx.start([
+    {
+      toolUses: [
+        {
+          name: 'triggers_set',
+          input: { when: { on: 'time.at', match: { at: '2027-01-09T09:00' } } },
+        },
+      ],
+    },
+    { toolUses: [{ name: 'triggers_list', input: {} }] },
+    { toolUses: [{ name: 'triggers_set', input: { when } }] },
+    { text: 'It stands.' },
+  ]);
+
+  await journey.act('conversation.post', { text: 'What is set?' });
+  await journey.waitForReply('It stands.');
+
+  expect(journey.readResults().slice(1)).toStrictEqual([
+    expect.stringContaining(JSON.stringify(when).slice(1, -1)),
+    expect.stringContaining('"isNew":false'),
+  ]);
+});
+
+test('it gives a script the time of a listed trigger as a date that a program can read', async () => {
+  const ctx = setupTest();
+
+  const journey = await ctx.start([
+    {
+      toolUses: [
+        {
+          name: 'triggers_set',
+          input: { when: { on: 'time.at', match: { at: '2027-01-09T09:00' } } },
+        },
+      ],
+    },
+    {
+      toolUses: [
+        {
+          name: 'execute',
+          input: { code: 'return (await nixie.triggers.list({})).map((one) => one.match)' },
+        },
+      ],
+    },
+    { text: 'That is the one.' },
+  ]);
+
+  await journey.act('conversation.post', { text: 'What is set?' });
+  await journey.waitForReply('That is the one.');
+
+  expect(journey.readResults().at(-1)).toContain('{"at":"2027-01-09T09:00:00+11:00"}');
+});
+
+test('it shows the time of a listed trigger as a date once the user approves the list', async () => {
+  const ctx = setupTest();
+
+  const journey = await ctx.start([
+    {
+      toolUses: [
+        {
+          name: 'triggers_set',
+          input: { when: { on: 'time.at', match: { at: '2027-01-09T09:00' } } },
+        },
+      ],
+    },
+    { toolUses: [{ name: 'triggers_list', input: {} }] },
+    { text: 'I asked to see them.' },
+    { text: 'That is the one.' },
+  ]);
+
+  await journey.writeRule('ask', 'threads.list-waits');
+  await journey.act('conversation.post', { text: 'What is set?' });
+  await journey.waitForReply('I asked to see them.');
+  await journey.answer('approve');
+
+  const request = await journey.waitForRequest(4);
+
+  expect(request).toContain('2027-01-09T09:00:00+11:00 (Saturday)');
+  expect(request).not.toContain('1799445600000');
+});
+
+test('it shows a time that the user changed on a card as a date', async () => {
+  const ctx = setupTest();
+
+  const journey = await ctx.start([
+    {
+      toolUses: [
+        {
+          name: 'reminders_set',
+          input: { name: 'Beans', note: 'Pick the beans', when: { at: '2027-01-08T09:00' } },
+        },
+      ],
+    },
+    { text: 'I asked.' },
+    { text: 'It is set.' },
+  ]);
+
+  await journey.writeRule('ask', 'reminders.set');
+  await journey.act('conversation.post', { text: 'Remind me to pick the beans.' });
+  await journey.waitForReply('I asked.');
+  await journey.answer('approve', [{ path: ['when', 'at'], value: 1_799_445_600_000 }]);
+
+  const request = await journey.waitForRequest(3);
+
+  expect(request).toContain(String.raw`- When: \"2027-01-09T09:00:00+11:00 (Saturday)\"`);
+});
+
+test('it tells a script of a time that the user changed on a card as a date', async () => {
+  const ctx = setupTest();
+
+  const code =
+    "return nixie.reminders.set({ name: 'Beans', note: 'Pick the beans', when: { at: '2027-01-08T09:00' } })";
+
+  const journey = await ctx.start([
+    { toolUses: [{ name: 'execute', input: { code } }] },
+    { text: 'I asked.' },
+    { text: 'It is set.' },
+  ]);
+
+  await journey.writeRule('ask', 'reminders.set');
+  await journey.act('conversation.post', { text: 'Remind me to pick the beans.' });
+  await journey.waitForReply('I asked.');
+  await journey.answer('approve', [{ path: ['when', 'at'], value: 1_799_445_600_000 }]);
+
+  const request = await journey.waitForRequest(3);
+
+  expect(request).toContain('2027-01-09T09:00:00+11:00');
+  expect(request).not.toContain('1799445600000');
+});

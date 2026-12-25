@@ -42,7 +42,7 @@ export const TASKS_FEATURE = 'tasks';
 export const CONTEXT_CALLER = 'context';
 
 // Those reads. They never ask, so a rule that asks before reads takes no memory away from a turn.
-export const CONTEXT_OPERATIONS = ['memory.context'] as const;
+export const CONTEXT_OPERATIONS = ['memory.context', 'models.context'] as const;
 
 // What a task may wait for.
 export const NIXIE_TRIGGERS = ['time.at', 'time.repeats', 'conversation.quiet'] as const;
@@ -73,10 +73,6 @@ export const RULE_SETTINGS = {
   laterTimes: { afterMinutes: 60, eveningAt: '18:00', morningAt: '08:00' },
   lapseDays: { action: 3, skill: 14, ruleChange: 14, prompt: 14 },
 } as const satisfies RuleSettings;
-
-// How long a copy of a model request stays, and the room all of them may take.
-export const REQUEST_COPY_DAYS = 7;
-export const REQUEST_COPY_BYTES = 2 * 1024 ** 3;
 
 // The changes to what the assistant knows or may do, by the setting that says how long each waits for
 // your answer.

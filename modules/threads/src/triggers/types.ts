@@ -15,7 +15,7 @@ import type { z } from 'zod';
 import type { typeKey } from '../messages/type-key.ts';
 import type { OperationsFor } from '../runs/pick-allowed.ts';
 import type { ThreadsTables, WaitOwner } from '../schema/types.ts';
-import type { AnyMessageType, Delivered, Delivery, MessageType } from '../types.ts';
+import type { AnyMessageType, Delivered, Delivery, MessageType, ThreadsScope } from '../types.ts';
 import type { KnownTriggers, Waiter } from './collect-triggers.ts';
 import type { WaitGrant } from './pick-wait-triggers.ts';
 
@@ -140,6 +140,11 @@ export interface OfferOptions<S extends Scope, Offers extends TriggerMap> {
   // wait.
   // oxlint-disable-next-line typescript/method-signature-style -- a method's parameter is bivariant, so the service holds every offer as one type and hands each only a match its own schema read
   readCopies?(tx: ReadTx<S>, asked: AskedWait<Offers>): Promise<readonly SubjectRef[]>;
+
+  // What a wait asks for, in words the user reads, such as "every Monday at 09:00". zone is the
+  // user's IANA zone. Left out, or null, the feature has no words for it.
+  // oxlint-disable-next-line typescript/method-signature-style -- a method's parameter is bivariant, so the service holds every offer as one type and hands each only a match its own schema read
+  readMatchWords?(tx: ReadTx<S>, asked: AskedWait<Offers>, zone: string): Promise<string | null>;
 
   // Somebody waits from now on, or asks for something else under the same wait. Runs in the
   // setter's commit, as the feature, such as to set a timer for the wait. Setting a wait again with
@@ -375,6 +380,10 @@ export interface Waits {
   readonly pickExpiresAtMs: (when: When) => number | null;
   readonly stop: (wired: WiredTx, key: string) => Promise<void>;
 
+  // What someone waits for, in words the user reads. null while nothing offers the trigger, once the
+  // match no longer fits it, or when the feature that offers it has no words for the match.
+  readonly describe: (wired: WiredRead, when: When) => Promise<string | null>;
+
   // null for no wait under the key, one past its end, or one whose match was forgotten.
   readonly read: (wired: WiredRead, key: string) => Promise<WaitView | null>;
 }
@@ -459,6 +468,9 @@ export interface TriggerDeps {
 
   // Every trigger offered and every waiter, known once the service starts.
   readonly getKnown: () => KnownTriggers;
+
+  // The user's IANA zone.
+  readonly readZone: (tx: ReadTx<ThreadsScope>) => Promise<string>;
 
   // Runs the waiter's onFired and the delivery in a savepoint of their own, which a refused
   // delivery rolls back.

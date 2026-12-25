@@ -21,6 +21,7 @@ import { readServedCommit } from './preview/read-served-commit.ts';
 import { readConversationTurn } from './read-conversation-turn.ts';
 import { readHarnessReady } from './read-harness-ready.ts';
 import { readModelReceived } from './read-model-received.ts';
+import { runHostCLI } from './run-host-cli.ts';
 import { runTaskAdvance } from './run-task-advance.ts';
 import { sendControlRequest } from './send-control-request.ts';
 import { signInCommand } from './sign-in-command.ts';
@@ -102,7 +103,7 @@ export function createVerifyRegistry(): Wringer {
     .action({
       name: 'script-reply',
       summary:
-        "Queue the scripted model's next reply. With --memory it first reads the log and saves that memory, citing the user's newest message, with --reminder it first sets that reminder, due in that many minutes, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --rule-write it first proposes that lasting rule, with --task it first creates that task, whose first turn saves the JSON's memory when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON's send is true, with --computer it first uses the computer once for each step, whose use is a tool's name without computer_ and whose control is a control's name on the page last shown, with --skill-read it first reads each of those skills, with --notebook it first writes 2 notes, one private, and links them, with --retire-note it first retires the note with that ID, and with --forget-note it first asks to forget the note with that ID",
+        "Queue the scripted model's next reply. With --memory it first reads the log and saves that memory, citing the user's newest message, with --reminder it first sets that reminder, due in that many minutes or on that schedule, with --edit-reminder it first changes the reminder with that ID, with --skip-reminder it first skips the next time of the repeat with that ID, with --snooze-reminder it first moves the next time of the repeat with that ID to that many minutes from now, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --rule-write it first proposes that lasting rule, with --task it first creates that task, whose first turn saves the JSON's memory when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON's send is true, with --computer it first uses the computer once for each step, whose use is a tool's name without computer_ and whose control is a control's name on the page last shown, with --skill-read it first reads each of those skills, with --skill-write it first writes that skill, with --skill-edit it first reads that skill and replaces a passage of it, with --skill-retire it first retires the skill with that name, with --backup it first asks for a backup and reads how the backups are, with --notebook it first writes 2 notes, one private, and links them, with --retire-note it first retires the note with that ID, and with --forget-note it first asks to forget the note with that ID",
       effect: 'write',
       input: controlRoutes.addReply.input,
       data: controlRoutes.addReply.output,
@@ -111,8 +112,9 @@ export function createVerifyRegistry(): Wringer {
     .action({
       name: 'advance-clock',
       summary:
-        "Move nixie's clock forward by --minutes, so a reminder or a task comes due with no wait",
+        "Move nixie's clock forward by --minutes, so a reminder or a task comes due with no wait. With --off, nixie is off while its clock moves, so what came due in between is late when nixie starts",
       effect: 'write',
+      timeoutMs: 120_000,
       input: controlRoutes.advanceClock.input,
       data: controlRoutes.advanceClock.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.advanceClock, input),
@@ -134,6 +136,56 @@ export function createVerifyRegistry(): Wringer {
       input: controlRoutes.updateSandboxHost.input,
       data: controlRoutes.updateSandboxHost.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateSandboxHost, input),
+    })
+    .action({
+      name: 'stage-backup',
+      summary:
+        'Ask for a backup on the host with `nixie stage-backup`, and return what it printed. When nixie refuses, the error holds its reason',
+      effect: 'write',
+      input: z.strictObject({}),
+      data: z.strictObject({ printed: z.string() }),
+      run: async (_input, ctx) => {
+        const printed = await runHostCLI(ctx, ['stage-backup']);
+
+        return { printed: printed.trim() };
+      },
+    })
+    .action({
+      name: 'ship-backup',
+      summary:
+        'Have the backup job make one pass into storage on this disk, which needs restic on the PATH. With --storage broken, storage refuses the copy. It moves the clock a minute, so nixie hears of it at once',
+      effect: 'write',
+      timeoutMs: 120_000,
+      input: controlRoutes.shipBackup.input,
+      data: controlRoutes.shipBackup.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.shipBackup, input),
+    })
+    .action({
+      name: 'restore-backup',
+      summary:
+        'Stop nixie, put the backup whose data has the ID --snapshot in place, and start it again. nixie refuses a backup that the last restore left behind, taken after the restored one, unless --set-store-aside moves the store out of the way first. It signs every browser out, so run `sign-in` next',
+      effect: 'write',
+      timeoutMs: 120_000,
+      input: controlRoutes.restoreBackup.input,
+      data: controlRoutes.restoreBackup.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.restoreBackup, input),
+    })
+    .command({
+      path: ['backups'],
+      summary: 'List the backups in storage, each with its ID and the time the job shipped it',
+      effect: 'read',
+      args: z.strictObject({}),
+      data: controlRoutes.backups.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.backups, {}),
+    })
+    .action({
+      name: 'plan-sign-in',
+      summary:
+        'Say what the stand-in for the provider of the ChatGPT plan does: with --state approved the code that the page shows counts as typed, and with --state ended the provider refuses the sign-in from the next request on. Only `local` has the stand-in',
+      effect: 'write',
+      input: controlRoutes.updatePlanSignIn.input,
+      data: controlRoutes.updatePlanSignIn.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updatePlanSignIn, input),
     })
     .command({
       path: ['conversation', 'turn'],

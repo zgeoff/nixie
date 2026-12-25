@@ -1,14 +1,8 @@
-import type { ActionResult } from '@heynixie/kernel';
-import type { OverLimit } from '@heynixie/threads';
+import type { UserEdits } from '@heynixie/agent';
 
 // What the user changed on the card before they approved the call, or null when they changed nothing.
 // A private line is named alone.
-export function formatUserEdits(
-  result: ActionResult | OverLimit,
-  ownerName: string,
-): string | null {
-  const edits = 'edits' in result ? (result.edits ?? []) : [];
-
+export function formatUserEdits(edits: UserEdits, ownerName: string): string | null {
   if (edits.length === 0) {
     return null;
   }

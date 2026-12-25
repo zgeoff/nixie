@@ -8,12 +8,15 @@ import { dirname, join } from 'node:path';
 import type { Guest, SandboxRuntime } from '@heynixie/sandbox';
 import { startDockerRuntime } from '@heynixie/sandbox-docker';
 import { startProcessSandboxes } from '@heynixie/sandbox/test-utils';
+import { z } from 'zod';
 import { runNixieCommand } from '../../run-nixie-command.ts';
+import { openPublicNetwork } from '../../start/open-nixie-host.ts';
 import { watchNixieFaults } from '../../start/watch-nixie-faults.ts';
 import { buildJourneyClock } from '../build-journey-clock.ts';
 import { buildSplitRuntime } from '../build-split-runtime.ts';
 import { buildSwitchedSite } from '../build-switched-site.ts';
 import { buildFaultWorker } from './build-fault-worker.ts';
+import { buildStandInNetwork } from './build-stand-in-network.ts';
 import { buildSwitchedRuntime } from './build-switched-runtime.ts';
 import { formatKillLine } from './format-kill-line.ts';
 import { parseFaultPoint } from './parse-fault-point.ts';
@@ -30,6 +33,7 @@ const {
   // the ports of this host that stand in for the one made-up site, over http and https
   NIXIE_TEST_SITE_PORT: sitePort,
   NIXIE_TEST_SITE_SECURE_PORT: siteSecurePort,
+  NIXIE_TEST_STAND_INS: standIns,
   ...env
 } = process.env;
 
@@ -74,6 +78,11 @@ process.exitCode = await runNixieCommand({
   print,
   stopRequested,
   clock,
+  openNetwork: (settings) =>
+    buildStandInNetwork(
+      openPublicNetwork(settings),
+      z.record(z.string(), z.string()).parse(JSON.parse(standIns ?? '{}')),
+    ),
   openRuntime: async (_settings, images) => {
     // beside the store, so whoever removes the store removes them
     const processes = startProcessSandboxes(dirname(env['NIXIE_DATA_PATH'] ?? tmpdir()));

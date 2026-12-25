@@ -46,10 +46,10 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'notebook.retire': ['you', ...threads],
     'notebook.forget': ['you', ...threads],
     'skills.read': ['you', ...threads],
-    'skills.write': ['you', ...threads],
-    'skills.edit': ['you', ...threads],
-    'skills.retire': ['you', ...threads],
-    'skills.restore': ['you', ...threads],
+    'skills.write': ['you', 'conversation'],
+    'skills.edit': ['you', 'conversation'],
+    'skills.retire': ['you', 'conversation'],
+    'skills.restore': ['you', 'conversation'],
     'time.now': ['you', ...threads],
     'time.skip': ['you', 'conversation'],
     'time.postpone': ['you', 'conversation'],
@@ -58,7 +58,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'conversation.quiet': threads,
     'reminders.set': ['you', ...threads],
     'reminders.list': ['you', ...threads],
-    'reminders.reschedule': ['you', ...threads],
+    'reminders.edit': ['you', ...threads],
+    'reminders.skip': ['you', ...threads],
+    'reminders.snooze': ['you', ...threads],
     'reminders.cancel': ['you', ...threads],
     'memory.remember': ['you', ...threads],
     'memory.edit': ['you', ...threads],
@@ -67,7 +69,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'memory.restore': ['you', ...threads],
     'memory.pin': ['you', ...threads],
     'code.run': ['you', ...coders],
-    'code.send-file': ['you', ...coders],
+    'code.send-file': ['you', ...threads],
 
     'computer.browser-open': computing,
     'computer.browser-navigate': computing,
@@ -115,6 +117,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'tasks.create': ['you', 'conversation'],
     'tasks.list': ['you', 'conversation', 'reader'],
     'tasks.stop': ['you', 'conversation'],
+
+    // Only what starts a task picks its model.
+    'models.list-for-tasks': ['conversation'],
     'tasks.message': ['conversation'],
     'tasks.questions': ['you', 'conversation'],
 
@@ -164,6 +169,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     // The memory each turn starts with, which no model sees as a tool.
     'memory.context': ['you', 'context'],
 
+    // Whether the key of its model ends soon, which no model sees as a tool either.
+    'models.context': ['you', 'context'],
+
     'agent.interrupt': ['you'],
     'agent.transcript': ['you'],
     'agent.turns': ['you'],
@@ -201,6 +209,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'models.connect': ['you'],
     'models.disconnect': ['you'],
     'models.choose': ['you'],
+    'models.set-model': ['you'],
     'models.keep-copies': ['you'],
     'models.read-copies': ['you'],
     'models.read-copy': ['you'],
@@ -210,6 +219,9 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'conversation.retry': ['you'],
     'conversation.start-fresh': ['you'],
     'skills.list': ['you'],
+    'skills.open': ['you'],
+    'skills.switch': ['you'],
+    'skills.notices': ['you'],
     'memory.forget': ['you'],
     'memory.notices': ['you'],
     'memory.undo': ['you'],
@@ -217,6 +229,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'instructions.change': ['you'],
     'reminders.forget': ['you'],
     'code.forget': ['you'],
+    'code.read-sent': ['you'],
     'tasks.forget': ['you'],
     'tasks.raise-limits': ['you'],
     'tasks.limits': ['you'],

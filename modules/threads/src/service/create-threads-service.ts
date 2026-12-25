@@ -2,6 +2,7 @@ import { defineFeature } from '@heynixie/kernel';
 import type {
   Effect,
   InstalledUse,
+  ReadTx,
   Scope,
   ServiceContext,
   WiredTx,
@@ -62,6 +63,7 @@ import { readWaitCount } from '../triggers/read-wait-count.ts';
 import { readWaitRefusal } from '../triggers/read-wait-refusal.ts';
 import { readWaitView } from '../triggers/read-wait-view.ts';
 import { readWaiterDraft } from '../triggers/read-waiter-draft.ts';
+import { readWhenWords } from '../triggers/read-when-words.ts';
 import { runWaitsCheck } from '../triggers/run-waits-check.ts';
 import type { TriggerDeps, WaitDefaults } from '../triggers/types.ts';
 import { WAITS_PROJECTION } from '../triggers/waits-projection.ts';
@@ -184,9 +186,16 @@ export function createThreadsService(
     });
   };
 
+  const readUserZone = async (tx: ReadTx<ThreadsScope>): Promise<string> => {
+    const zone = await readMessageZone(tx);
+
+    return zone ?? homeZone;
+  };
+
   const triggerDeps: TriggerDeps = {
     operationsFor: options.operationsFor,
     getKnown: () => known.triggers,
+    readZone: readUserZone,
 
     waits: options.waits ?? WAIT_DEFAULTS,
     ...(options.wordRecent === undefined ? {} : { wordRecent: options.wordRecent }),
@@ -211,6 +220,11 @@ export function createThreadsService(
       return readWaitRefusal(tx, triggerDeps, draft);
     }),
     pickExpiresAtMs: (when) => pickExpiresAtMs(triggerDeps.getKnown(), when),
+    describeWhen: kit.readPort(async (tx, when) => {
+      const zone = await readUserZone(tx);
+
+      return readWhenWords(tx, triggerDeps, when, zone);
+    }),
     stopWait: kit.port((tx, feature, key) =>
       writeOwnedWaitsStopped(tx, triggerDeps, { owner: 'waiter', feature, key }),
     ),
@@ -369,11 +383,7 @@ export function createThreadsService(
     wasTyped: kit.readPort((tx, action, typed) =>
       readWasTyped(tx, { action, text: typed }, known.types),
     ),
-    readZone: kit.readPort(async (tx) => {
-      const zone = await readMessageZone(tx);
-
-      return zone ?? homeZone;
-    }),
+    readZone: kit.readPort(readUserZone),
     readZoneSource: kit.readPort(async (tx) => {
       const zone = await readMessageZone(tx);
 

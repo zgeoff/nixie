@@ -1,12 +1,16 @@
-import { ignoreRejection } from '@zgeoff/std';
+import { rm } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { ignoreRejection, toSettledResult } from '@zgeoff/std';
 import { createAppClient } from './app-client.ts';
 import { buildControlHandlers } from './build-control-handlers.ts';
 import type { AppSession } from './build-control-handlers.ts';
+import type { BackupJob } from './create-backup-job.ts';
 import { createLog } from './create-log.ts';
 import { createNixieRunner } from './create-nixie-runner.ts';
 import type { NixieRunner } from './create-nixie-runner.ts';
 import { serveControl } from './serve-control.ts';
 import { startModelAPI } from './start-model-api.ts';
+import { startSignInAPI } from './start-sign-in-api.ts';
 import { superviseNixie } from './supervise-nixie.ts';
 import type { ModelKind, RouteHandler } from './types.ts';
 import { writeRecordLines } from './write-record-lines.ts';
@@ -37,6 +41,9 @@ export interface ControlProgramOptions {
   // why this nixie can't start fresh, or null when it can
   readonly resetRefusal: string | null;
 
+  // the job that ships nixie's backups, or null where nixie makes none
+  readonly backupJob: BackupJob | null;
+
   // more routes for the control server, which answer any caller
   readonly pickRoutes: (
     nixie: Pick<NixieRunner, 'issueCode' | 'readLocalURL'>,
@@ -51,8 +58,10 @@ export interface ControlProgramOptions {
 // less than a proxy waits for an answer
 const logWaitMs = 20_000;
 
-interface PendingReset {
-  readonly model: ModelKind;
+// What a command does around the supervisor's next start of nixie.
+interface PlannedRestart {
+  readonly beforeStart: () => Promise<void> | void;
+  readonly afterStart: () => Promise<void> | void;
   readonly done: PromiseWithResolvers<void>;
 }
 
@@ -90,6 +99,11 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(model.stop);
 
+  // Where the real model answers, a person may sign in to a provider of their own.
+  const signIn = options.realModelURL === null ? startSignInAPI() : null;
+
+  stack.defer(() => signIn?.stop());
+
   const nixie = await createNixieRunner({
     cliPath: options.cliPath,
     env: {
@@ -97,6 +111,14 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       NIXIE_MODEL_BASE_URL: model.url,
       NIXIE_LOCAL_ORIGINS: new URL(model.url).origin,
     },
+    standIns:
+      signIn === null
+        ? {}
+        : {
+            'https://auth.openai.com': signIn.url,
+            'https://chatgpt.com': signIn.url,
+            'https://openrouter.ai': model.url,
+          },
     port: options.nixiePort,
     model: firstModel,
     onLine: writeLine,
@@ -118,32 +140,45 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   const running = { isRunning: true };
   const restart: { failure: Error | null } = { failure: null };
-  const reset: { pending: PendingReset | null } = { pending: null };
+  const planned: { restart: PlannedRestart | null } = { restart: null };
 
   ignoreRejection(
     superviseNixie({
       stopped: options.stopped.signal,
       waitForExit: nixie.waitForExit,
       restart: async () => {
-        const pending = reset.pending;
+        const plan = planned.restart;
 
-        if (pending === null) {
+        if (plan === null) {
           await nixie.start();
 
           return;
         }
 
-        await nixie.reset(pending.model);
+        const changed = await toSettledResult(Promise.try(plan.beforeStart));
 
-        model.reset(pending.model);
+        // a restore that nixie refused left the store as it was, so nixie serves it again
+        const started = await toSettledResult(nixie.start());
 
-        await nixie.start();
+        if (started.status === 'rejected') {
+          // a start that fails after a failed change fails because of it, so name both
+          throw changed.status === 'rejected'
+            ? new AggregateError(
+                [changed.reason, started.reason],
+                `the change failed, and so did the start after it: ${String(changed.reason)}`,
+              )
+            : started.reason;
+        }
 
-        current.session = await openSession();
+        await plan.afterStart();
 
-        reset.pending = null;
+        planned.restart = null;
 
-        pending.done.resolve();
+        if (changed.status === 'rejected') {
+          plan.done.reject(changed.reason);
+        } else {
+          plan.done.resolve();
+        }
       },
       onRunningChange: (isRunning) => {
         running.isRunning = isRunning;
@@ -157,7 +192,21 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
     'onRestartFailed ends the program with the error',
   );
 
-  // The supervisor alone starts nixie, so a reset stops it and waits for the supervisor's next start.
+  // The supervisor alone starts nixie, so this stops it and waits for the supervisor's next start.
+  const runRestart = async (plan: Omit<PlannedRestart, 'done'>): Promise<void> => {
+    if (planned.restart !== null || !running.isRunning) {
+      throw new Error('nixie is starting: wait for it to serve, then run the command again');
+    }
+
+    const done = Promise.withResolvers<void>();
+
+    planned.restart = { ...plan, done };
+
+    await nixie.stop();
+
+    await done.promise;
+  };
+
   const runReset = async (asked: ModelKind | undefined): Promise<ModelKind> => {
     const kind = asked ?? firstModel;
 
@@ -169,25 +218,51 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       throw new Error('this target runs no real model');
     }
 
-    if (reset.pending !== null || !running.isRunning) {
-      throw new Error('nixie is starting: wait for it to serve, then run the command again');
-    }
+    await runRestart({
+      beforeStart: async () => {
+        await nixie.reset(kind);
 
-    const pending: PendingReset = { model: kind, done: Promise.withResolvers<void>() };
-
-    reset.pending = pending;
-
-    await nixie.stop();
-
-    await pending.done.promise;
+        model.reset(kind);
+        signIn?.update('waiting');
+      },
+      afterStart: async () => {
+        current.session = await openSession();
+      },
+    });
 
     return kind;
+  };
+
+  // The backup is fetched while nixie runs, so a fetch that fails changes nothing.
+  const runRestore = async (
+    job: BackupJob,
+    snapshotID: string,
+    setsStoreAside: boolean,
+  ): Promise<void> => {
+    const folder = join(dirname(nixie.dataPath), 'fetched');
+
+    await rm(folder, { recursive: true, force: true });
+
+    // a fetch that was cut short leaves it, and the next one refuses while it is there
+    await rm(`${folder}.partial`, { recursive: true, force: true });
+
+    await job.fetch(snapshotID, folder);
+
+    await runRestart({
+      beforeStart: () => nixie.restore(folder, { setsStoreAside }),
+      afterStart: async () => {
+        current.session = await openSession();
+      },
+    });
+
+    await rm(folder, { recursive: true });
   };
 
   const control = serveControl(
     buildControlHandlers({
       nixie,
       model,
+      signIn,
       log,
       commit: options.commit,
       isNixieRunning: () => running.isRunning,
@@ -198,7 +273,16 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
         return current.session;
       },
+      runOff: (skipMs) =>
+        runRestart({
+          beforeStart: () => {
+            nixie.advanceClockWhileOff(skipMs);
+          },
+          afterStart: () => {},
+        }),
       runReset,
+      backupJob: options.backupJob,
+      runRestore,
     }),
     { port: options.controlPort, routes: options.pickRoutes(nixie) },
   );

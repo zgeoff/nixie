@@ -176,7 +176,7 @@ test('it sends the opened key of the lock beside the tap', async () => {
   });
 
   ctx.later.answer = () => {
-    ctx.stub.updateValue('reminders.cancel', { kind: 'cancelled' });
+    ctx.stub.updateValue('reminders.cancel', { reminderID: 'reminder-1' });
   };
 
   const ended = await ctx.press();

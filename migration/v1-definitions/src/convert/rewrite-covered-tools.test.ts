@@ -28,6 +28,18 @@ test.each([
     ['wallet.pay'],
   ],
   [
+    'the skill tools',
+    'covered-tools: [skill.write, mcp__nixie__skill_edit, skill.retire]',
+    'covered-tools: [skills_write, skills_edit, skills_retire]',
+    [],
+  ],
+  [
+    'tools that moved to another area',
+    'covered-tools: [task.close, log.read_image, file.send, memory.retopic]',
+    'covered-tools: [tasks_stop, files_look, files_send, memory_edit]',
+    [],
+  ],
+  [
     'two v1 names for one tool',
     'covered-tools: [memory.pin, memory.unpin]',
     'covered-tools: [memory_pin]',

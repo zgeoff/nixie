@@ -35,10 +35,14 @@ export async function runVerifyHarness(): Promise<void> {
     stack.defer(shop.stop);
   }
 
+  // A start with NIXIE_VERIFY_BACKUPS=1 turns backups on.
+  const hasBackups = process.env['NIXIE_VERIFY_BACKUPS'] === '1';
+
   const local = await writeLocalNixie({
     folder,
     hasCode,
     computer: shop === null ? null : { image: computerImage, site: shop },
+    hasBackups,
   });
 
   const hasContainers = hasCode || shop !== null;
@@ -64,6 +68,7 @@ export async function runVerifyHarness(): Promise<void> {
     resetRefusal: hasContainers
       ? 'a nixie with containers keeps its store: run `up --restart` for a fresh one'
       : null,
+    backupJob: local.backupJob,
     pickRoutes: () => ({}),
     onServing: (serving) => {
       const ready = {

@@ -1,7 +1,8 @@
 import { mkdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
 import invariant from 'tiny-invariant';
+import { createBackupJob } from './create-backup-job.ts';
 import type { Shop } from './start-shop.ts';
 
 export interface LocalNixieOptions {
@@ -17,6 +18,10 @@ export interface LocalNixieOptions {
     readonly image: string;
     readonly site: Pick<Shop, 'port' | 'securePort'>;
   } | null;
+
+  // copies the store on a schedule, and gives the checks a job that ships the copies; without it, each
+  // check that moves the clock an hour would meet a late backup
+  readonly hasBackups: boolean;
 }
 
 const root = join(import.meta.dir, '..', '..', '..', '..');
@@ -40,7 +45,21 @@ export async function writeLocalNixie(options: LocalNixieOptions) {
     ...(options.hasCode ? [runStep(['run', 'ci:test-docker:pull-image'], root)] : []),
   ]);
 
-  return { cliPath, env: readNixieEnv(options, webDir) };
+  const env = readNixieEnv(options, webDir);
+  const dataFolder = dirname(env.NIXIE_DATA_PATH);
+
+  // beside the store, so a reset empties both folders too
+  const backupDir = join(dataFolder, 'backups');
+
+  const backupJob = createBackupJob({
+    programPath: join(root, 'apps', 'backup-job', 'src', 'main.ts'),
+    backupDir,
+    storageDir: join(dataFolder, 'storage'),
+  });
+
+  return options.hasBackups
+    ? { cliPath, env: { ...env, NIXIE_BACKUP_DIR: backupDir }, backupJob }
+    : { cliPath, env, backupJob: null };
 }
 
 async function runStep(
@@ -74,6 +93,9 @@ function readNixieEnv(options: LocalNixieOptions, webDir: string) {
     PATH: process.env['PATH'] ?? '',
     NIXIE_DATA_PATH: join(dataFolder, 'nixie.db'),
     NIXIE_ROOT_KEY_PATH: join(dataFolder, 'root.key'),
+
+    // off offers the switch on the page, and leaves it to the check to turn copies on
+    NIXIE_REQUEST_COPIES: 'off',
     NIXIE_REQUEST_COPIES_DIR: join(dataFolder, 'request-copies'),
     NIXIE_WEB_DIR: webDir,
     NIXIE_MODEL_API: 'anthropic-messages',

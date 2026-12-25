@@ -323,6 +323,11 @@ async function openDesktop(opening: DesktopOpening | null, signal): Promise<Open
   again won't help.
 - An act is refused with `page-changed` when the tab left the page of its view, or when the control
   is gone or reads differently. The assistant then reads the page again.
+- A click or a `submit` that would send a form to another origin is refused as `posts-elsewhere`,
+  and nothing is pressed. A page may still send such a form by itself. A fill for the vault or the
+  wallet checks where the form and its button send before it types, and again before it presses. A
+  password goes to the page's own site alone, and a card to the shop or to the frame that holds its
+  field.
 - `tab-closed` gives the possible causes: a closed tab, a sleep, or a restart of the browser.
 - nixie judges the page's address again after each read and act. It keeps the text and the picture
   of a denied site from the assistant, and names the rule. It also closes a tab that `browser-open`
@@ -593,8 +598,9 @@ until it has. Any opening of the desktop does it first, so nobody meets a forgot
     redirect and the first request of a new tab.
   - The driver can't hold a WebRTC call or a page that Chromium loads ahead, so the browser turns
     both off.
-  - It blocks a request it can't read whole, a WebSocket, a service worker, and a form that posts to
-    another origin.
+  - It blocks a request it can't read whole, a WebSocket and a service worker.
+  - It lets a page send a form to another origin once the scan and `pageChecks` let the request go,
+    because a bank's check of a payment can start that way. v1 sends such a form too.
 - **Typed secrets.** [Page fills](../core/page-fills.md) says how a value is typed. The driver asks
   `pageChecks` before it lets a request out of a page that holds one, and before a click, a download
   or a picture.
@@ -656,6 +662,8 @@ These are new, on a real sandbox:
 - The guest ends with Chromium open once nobody is connected, and a new one starts beside an earlier
   guest that is still running.
 - The terminal's account can't reach `GUEST_TUNNEL_PORT`.
+- A page in which the bank's check starts with a form to another origin, in a frame, gets as far as
+  the check. A click on the submit button of such a form is refused.
 - A site that records what arrives gets exactly what was scanned, also after a redirect. When the
   scan refuses the redirect, the site never gets it.
 - A click on a site you marked as known goes without asking, under a rule that lists hosts. After

@@ -1,3 +1,4 @@
+import type { SkillFile } from '@heynixie/skills';
 import type { ConversionItem, TableAccount } from '@heynixie/v1-import/extension';
 
 // The v1 rows the definitions importer reads, as v1 at 47e72bf47 stores them.
@@ -20,6 +21,9 @@ export interface V1DefinitionsSource {
 
   // the v1 records of each written skill's approval or proposal, by approval ID, oldest first
   readonly recordSequences: ReadonlyMap<string, readonly number[]>;
+
+  // the approval IDs of the written skills that the assistant retired; the owner's undo retired any other
+  readonly retiredByAssistant: ReadonlySet<string>;
 
   readonly promptApprovals: readonly V1PromptApproval[];
 
@@ -66,6 +70,9 @@ export interface ImportedSkill {
 
   // the time v1 retired it, or null for a skill in force
   readonly retiredAtMs: number | null;
+
+  // whether the owner's undo retired it, so the assistant can't restore it
+  readonly isUndone: boolean;
   readonly sourceSequences: readonly number[];
 }
 
@@ -82,6 +89,12 @@ export interface Excluded {
 
 export interface DefinitionsPlan {
   readonly skills: readonly ImportedSkill[];
+
+  // the owner's skills that a written skill of the same name stands in for
+  readonly stoodInFor: readonly ImportedSkill[];
+
+  // the tools that a written skill covered in v1 and this release doesn't have
+  readonly uncovered: readonly ConversionItem[];
   readonly refusals: readonly Refusal[];
   readonly excluded: readonly Excluded[];
 
@@ -90,11 +103,17 @@ export interface DefinitionsPlan {
 }
 
 // One v2 operation the conversion acts as the owner, for one v1 definition named by what.
-export interface ConversionAct {
-  readonly what: string;
-  readonly operation: 'skills.write' | 'instructions.change';
-  readonly input: Readonly<Record<string, unknown>>;
-}
+export type ConversionAct =
+  | {
+      readonly what: string;
+      readonly operation: 'skills.write';
+      readonly input: { readonly name: string; readonly files: readonly SkillFile[] };
+    }
+  | {
+      readonly what: string;
+      readonly operation: 'skills.switch' | 'instructions.change';
+      readonly input: Readonly<Record<string, unknown>>;
+    };
 
 export interface ConversionPlan {
   readonly acts: readonly ConversionAct[];
