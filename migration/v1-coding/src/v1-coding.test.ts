@@ -356,7 +356,14 @@ test('it keeps an open session followed, with its brief, its repository and its 
       { table: 'coding_session_ids', rows: 1 },
       { table: 'coding_start_cursors', rows: 1 },
     ],
-    unseen: [{ importer: 'coding', what: 'words of coding sessions in old conversations' }],
+    unseen: [
+      {
+        importer: 'coding',
+        what: 'the connection to the coding service',
+        detail: expect.stringContaining('Connect the service by hand on the Coding page'),
+      },
+      { importer: 'coding', what: 'words of coding sessions in old conversations' },
+    ],
     page: {
       name: 'Fix the gate',
       brief: 'Make the gate close.',

@@ -114,12 +114,6 @@ function collectHistoryCopies(
   return references;
 }
 
-const IN_CONVERSATIONS: Unseen = {
-  what: 'words of coding sessions in old conversations',
-  detail:
-    "The history keeps v1's own replies and its lists of sessions as they are, and they can name a session or repeat what it said. Forgetting a session leaves them. Forgetting the conversation erases them.",
-};
-
 async function runCodingImport(
   source: V1Source,
   target: StagedStore,
@@ -188,8 +182,30 @@ async function runCodingImport(
       ]),
     ),
     excluded: plan.excluded,
-    unseen: plan.sessions.length === 0 ? [] : [IN_CONVERSATIONS],
+    unseen: collectUnseen(plan),
   };
+}
+
+const CONNECTION: Unseen = {
+  what: 'the connection to the coding service',
+  detail:
+    "v1 keeps the service's address, its key and its machines in its own settings, which the import never reads. Connect the service by hand on the Coding page. nixie then goes on following each open session.",
+};
+
+const IN_CONVERSATIONS: Unseen = {
+  what: 'words of coding sessions in old conversations',
+  detail:
+    "The history keeps v1's own replies and its lists of sessions as they are, and they can name a session or repeat what it said. Forgetting a session leaves them. Forgetting the conversation erases them.",
+};
+
+// A v1 with no trace of a session never needed the service.
+function collectUnseen(plan: CodingPlan): readonly Unseen[] {
+  const wasUsed = plan.sessions.length > 0 || plan.excluded.length > 0;
+
+  return [
+    ...(wasUsed ? [CONNECTION] : []),
+    ...(plan.sessions.length === 0 ? [] : [IN_CONVERSATIONS]),
+  ];
 }
 
 async function readMismatches(source: V1Source, target: StagedStore): Promise<readonly Mismatch[]> {

@@ -27,7 +27,9 @@ or writes a note.
 
 ## How to drive it
 
-Connect the stand-in, with any key of 8 characters or more, because nixie refuses a shorter one:
+Add a passkey first, as the [devices map](feature-devices.md) says, because "Save" waits for a tap.
+Then connect the stand-in, with any key of 8 characters or more, because nixie refuses a shorter
+one:
 
 ```wringer
 bun verify browser goto /coding
@@ -90,4 +92,6 @@ To have the service refuse the key, run `bun verify action coding-service --key 
   you look for the state on the page.
 - To see a message to a session wait, pause nixie as the [pause map](feature-pause.md) says. A stop
   still goes out, and a note still arrives.
+- After you stop a session on its page, wait up to 25 seconds for the assistant to hear of the end,
+  because the stand-in writes no event for a stop.
 - Two sessions can have the same name. `--name` picks the newest.

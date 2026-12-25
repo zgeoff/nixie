@@ -46,6 +46,14 @@ async function setupTest(replies: readonly ScriptedReply[] = []) {
     you,
     assistant,
     readQuestions,
+
+    // Waits until a message of the conversation holds these words.
+    waitForMessage: (words: string) =>
+      waitFor(async () => {
+        const read = await you.act('conversation.read', {});
+
+        expect(JSON.stringify(read)).toContain(words);
+      }),
     start: (url: string) =>
       assistant.act('coding.start', {
         name: 'Fix the gate',
@@ -168,6 +176,39 @@ test('it holds a steer while nixie is paused, and still stops a session', async 
     stopped: stopped.kind,
     calls: ctx.outside.calls.map((call) => call.call).filter((call) => call !== 'read'),
   }).toStrictEqual({ stopped: 'done', calls: ['start', 'stop'] });
+});
+
+test('it wakes the assistant only as many times in a row as you set for tasks', async () => {
+  const ctx = await setupTest([{ text: 'Noted.' }, { text: 'I am here.' }]);
+
+  await ctx.you.act('places.mark', { place: 'code.example' });
+
+  const started = await ctx.start('https://code.example/garden/gate.git');
+
+  invariant(started.kind === 'done', JSON.stringify(started));
+
+  const codingID = started.value.codingID;
+
+  await ctx.you.act('tasks.set-wake-limit', { times: 1 });
+  await ctx.assistant.act('coding.steer', { codingID, text: 'Use oak.' });
+
+  ctx.outside.say('session-1', { kind: 'note', label: 'blocked', text: 'The oak is wet.' });
+
+  await ctx.waitForMessage('Noted.');
+  await ctx.assistant.act('coding.steer', { codingID, text: 'Use pine.' });
+
+  ctx.outside.say('session-1', { kind: 'note', label: 'blocked', text: 'The pine is wet.' });
+
+  await ctx.waitForMessage('The pine is wet.');
+  await ctx.you.act('conversation.post', { text: 'How is the gate?' });
+  await ctx.waitForMessage('I am here.');
+
+  const last = JSON.stringify(ctx.requests[1]?.messages);
+
+  expect({ requests: ctx.requests.length, last }).toStrictEqual({
+    requests: 2,
+    last: expect.toIncludeMultiple(['The pine is wet.', 'How is the gate?']),
+  });
 });
 
 test('it offers every coding tool once a service is connected, in words that name only tools it offers', async () => {

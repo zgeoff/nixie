@@ -67,12 +67,14 @@ test('it asks for a new key once the service refused the one it has', async () =
     targets: ['studio/default'],
     agent: null,
     principal: 'nixie',
-    keyRefused: 'The key expired.',
+    keyRefused: 'it does not take this key',
   });
 
   const alert = await ctx.page.findByRole('alert');
 
-  expect(alert).toHaveTextContent('The service refused the key: The key expired. Paste a new key.');
+  expect(alert).toHaveTextContent(
+    'The service refused the key: it does not take this key. Paste a new key.',
+  );
 });
 
 test('it disconnects on a second press', async () => {

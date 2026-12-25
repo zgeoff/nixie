@@ -54,7 +54,7 @@ function ServiceState(props: ServiceStateProps): ReactNode {
       </p>
       {service.keyRefused === null ? null : (
         <p role="alert">
-          The service refused the key: {service.keyRefused} Paste a new key. Until then, what nixie
+          The service refused the key: {service.keyRefused}. Paste a new key. Until then, what nixie
           sends to a session waits.
         </p>
       )}
