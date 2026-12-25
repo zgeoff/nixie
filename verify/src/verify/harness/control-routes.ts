@@ -79,6 +79,14 @@ const modelSchema = z.enum(['real', 'scripted']);
 // CLI sends each one a POST. Each side parses the other's JSON against the one schema here.
 const codeFileSchema = z.strictObject({ path: z.string(), file: z.string() });
 
+const webFetchSchema = z.strictObject({
+  url: z.string().min(1).optional(),
+  linkID: z.string().min(1).optional(),
+  lastPage: z.boolean().optional(),
+  find: z.string().min(1).optional(),
+  part: z.int().positive().optional(),
+});
+
 // part is left out for the persona
 const promptAppendSchema = z.strictObject({
   prompt: z.string().min(1),
@@ -243,6 +251,12 @@ export const controlRoutes = {
           caption: z.string().min(1).optional(),
         })
         .optional(),
+
+      // a search the model makes with the web search tool before its reply
+      webSearch: z.strictObject({ query: z.string().min(1) }).optional(),
+
+      // the pages the model then fetches, in order; lastPage names the page of the fetch before
+      webFetches: z.array(webFetchSchema).min(1).optional(),
 
       // 2 notes the model writes with the notebook tool before its reply, and the link between them
       notebook: writtenNotesSchema.optional(),

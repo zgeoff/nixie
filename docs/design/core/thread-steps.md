@@ -274,10 +274,9 @@ After a restore:
   message opened. A step that runs during a pause reads all that is unread, whoever sent it. The
   mode is to go with the [conversation's port](../features/conversation.md), and `isTurnOpen` on
   `StepEnd` and `isForUser` on a step go with it. Until then the first case above doesn't hold.
-- `web.fetch` is not built, so the second case is an example.
 - No feature makes phone calls. A test uses a stand-in runner, with `runsWhileHeld: true` and an
   open socket.
-- No feature calls `hear`, `wasTyped`, `readThreadsThatMay` or `readDelivered`.
+- No feature calls `hear`, `readThreadsThatMay` or `readDelivered`.
 - No page shows what `threads.read-restored` returns.
 
 ## Out of scope

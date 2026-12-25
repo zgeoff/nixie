@@ -27,6 +27,7 @@ import { THREADS_STORY } from './threads-story.ts';
 import { TIME_STORY } from './time-story.ts';
 import { TIMERS_STORY } from './timers-story.ts';
 import type { StoryPart } from './types.ts';
+import { WEB_STORY } from './web-story.ts';
 
 // Every feature's part, each written on a store of its own.
 export const STORY_PARTS: readonly StoryPart[] = [
@@ -58,4 +59,5 @@ export const STORY_PARTS: readonly StoryPart[] = [
   KERNEL_STORY,
   KERNEL_HOST_STORY,
   BACKUPS_STORY,
+  WEB_STORY,
 ];
