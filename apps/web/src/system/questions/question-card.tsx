@@ -59,9 +59,6 @@ export interface QuestionCardProps {
   // whether nixie refused the drawing on this card, and the new one is still to come, which would
   // change the card under a press
   readonly isRedrawDue?: boolean;
-
-  // whether the card came up only now, perhaps under a press meant for what was there
-  readonly isJustShown?: boolean;
   readonly onSettled: (question: Question, answer: PageAnswer) => void;
 
   // whether the time you put the question off to is still ahead
@@ -279,7 +276,6 @@ export function QuestionCard(props: QuestionCardProps): ReactNode {
     answer.isPending ||
     !props.areNamesSettled ||
     props.isRedrawDue === true ||
-    props.isJustShown === true ||
     props.isBeingAnswered === true;
 
   const isApproved = isApprovedOutcome(outcome);

@@ -44,6 +44,9 @@ const bar = css({
   paddingInlineStart: '4',
 });
 
+// Turns off every button of a card at once, the undo of one that ended too.
+const held = css({ minWidth: '0' });
+
 // The cards that came from a thread, one at a time over the page that shows it. Every card stays on the
 // page, so what you typed in one stays while another is in front. The one in front stays there while it
 // waits, so a newer one never lands under your finger.
@@ -101,17 +104,21 @@ export function ThreadQuestions(props: ThreadQuestionsProps): ReactNode {
         </button>
       </div>
       {cards.map((card) => (
-        <div hidden={card !== front} key={card.question.id}>
+        <fieldset
+          className={held}
+          disabled={!isPressable}
+          hidden={card !== front}
+          key={card.question.id}
+        >
           <QuestionCard
             areNamesSettled={card.areNamesSettled}
-            isJustShown={!isPressable}
             isRedrawDue={card.isRedrawAwaited}
             onBusy={page.onBusy}
             onSettled={page.onSettled}
             outcome={card.outcome}
             question={card.question}
           />
-        </div>
+        </fieldset>
       ))}
     </aside>
   );

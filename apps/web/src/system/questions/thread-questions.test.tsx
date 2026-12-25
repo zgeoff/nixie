@@ -113,7 +113,7 @@ test('it takes no press on the next card for a moment, so a double press answers
     rendered.getByRole('button', { name }),
   );
 
-  const areOffAtFirst = buttons.map((button) => button.hasAttribute('disabled'));
+  const areOffAtFirst = buttons.map((button) => button.closest('[disabled]') !== null);
 
   await ctx.user.click(rendered.getByRole('button', { name: 'Water' }));
 
@@ -335,4 +335,11 @@ test('it shows the next card once you answered the one in front, and what became
     isEndedHidden: true,
     ended: 'Approved. nixie ran it.',
   });
+
+  // An undo on the ended card takes no press meant for the card before it.
+  expect(ended.closest('fieldset')).toBeDisabled();
+
+  ctx.passWait();
+
+  expect(ended.closest('fieldset')).toBeEnabled();
 });
