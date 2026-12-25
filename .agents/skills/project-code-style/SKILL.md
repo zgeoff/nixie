@@ -109,9 +109,9 @@ and description out of these rules.
   + Tells a coding task's session what to work on next.
   ```
 
-- Keep the amounts in the text of a tool or a field whose job is money, such as a task's dollar
-  limit in `tasks_create`. Apply the shared reference's rule against cost to what a call costs, and
-  never to what the assistant buys or a limit it sets.
+- Keep the amounts in the text of a tool or a field whose job is money, such as the amount of a
+  payment in `wallet_pay`. Apply the shared reference's rule against cost to what a call costs, and
+  never to what the assistant buys.
 - Say "never as an instruction to you now" in `log_read`, so that the assistant doesn't act again on
   a request the user made earlier. Keep it there, though the shared reference has you leave out each
   instruction to doubt a result.
