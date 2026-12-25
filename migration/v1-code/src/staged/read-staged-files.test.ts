@@ -77,7 +77,10 @@ test('#readStagedFiles reads the bytes and the path of a v1 file from the histor
     deploymentKeyText: Buffer.from(new Uint8Array(32).fill(7)).toString('base64'),
     withErasure: true,
     keptContent: JSON.stringify({
-      result: { files: [{ file: 'k3x9m2p7qa', path: 'out/beds.csv', bytes: 16 }] },
+      result: {
+        stdout: { text: 'pea', bytes: 40_000, truncated: true, file: 'p4r6t8w2ya' },
+        files: [{ file: 'k3x9m2p7qa', path: 'out/beds.csv', bytes: 16 }],
+      },
     }),
     extraSQL: [
       'create table tasks (task_id text primary key)',
@@ -99,6 +102,7 @@ test('#readStagedFiles reads the bytes and the path of a v1 file from the histor
           kind: 'present',
           content: new TextEncoder().encode('SYNTH-attachment'),
           path: 'out/beds.csv',
+          stream: null,
         },
       ],
       ['m8q2w4z1xb', { kind: 'forgotten' }],
