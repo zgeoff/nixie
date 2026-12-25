@@ -1,5 +1,5 @@
 import { expect, onTestFinished, test } from 'bun:test';
-import { copyFileSync, readdirSync } from 'node:fs';
+import { copyFileSync, readdirSync, statSync, truncateSync } from 'node:fs';
 import { join } from 'node:path';
 import { EVENTS_OWNER, openLocalKeyRing } from '@heynixie/events';
 import { seedLostKey } from '@heynixie/events/test-utils';
@@ -125,6 +125,37 @@ test.each([
   expect(checked).toStrictEqual({
     kind: 'broken',
     reason: expect.stringMatching(new RegExp(`^the ${row.file} is damaged: `, 'u')),
+  });
+});
+
+test.each([
+  { file: 'nixie.db', cutBytes: 1 },
+  { file: 'nixie.db', cutBytes: 50 },
+  { file: 'nixie.db', cutBytes: 300 },
+  { file: 'nixie.db', cutBytes: 5000 },
+  { file: 'keys.db', cutBytes: 1 },
+  { file: 'keys.db', cutBytes: 50 },
+  { file: 'keys.db', cutBytes: 300 },
+  { file: 'keys.db', cutBytes: 5000 },
+])('it finds a copy broken when $file lost its last $cutBytes bytes', async (row) => {
+  const ctx = await setupTest();
+
+  await ctx.copy('saved');
+
+  const path = join(ctx.folder, 'saved', row.file);
+
+  truncateSync(path, statSync(path).size - row.cutBytes);
+
+  const checked = await ctx.check('saved');
+
+  expect(checked).toStrictEqual({
+    kind: 'broken',
+    reason: expect.stringMatching(
+      new RegExp(
+        `^the ${row.file} is damaged: the file was cut short, to \\d+ of its \\d+ bytes$`,
+        'u',
+      ),
+    ),
   });
 });
 

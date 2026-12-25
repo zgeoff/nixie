@@ -12,6 +12,7 @@ const toldPin = z.strictObject({ itemID, version, isUnread: z.literal(true).opti
 // a pin left out of it would be told again on every turn.
 export const contextInput = z.strictObject({
   threadID: z.string().min(1).describe('The thread the turn belongs to.'),
+  opens: z.boolean().describe('Whether a transcript opens now, so the index comes too.'),
   text: z
     .string()
     .transform((text) => text.slice(-MAX_QUERY_LENGTH))
@@ -24,6 +25,16 @@ export const contextInput = z.strictObject({
     .array(toldPin)
     .optional()
     .describe('The pinned items the next request says are pinned, each at the version it shows.'),
+  toldSeq: z
+    .int()
+    .min(0)
+    .optional()
+    .describe('How far in the log the thread was told of changes. Leave it out for no news.'),
+  relatedTo: z
+    .string()
+    .transform((text) => text.slice(0, MAX_QUERY_LENGTH))
+    .optional()
+    .describe("What the step's changes said, to find the items that bear on them."),
 });
 
 export type ContextInput = z.infer<typeof contextInput>;
