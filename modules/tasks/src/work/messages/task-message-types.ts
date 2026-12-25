@@ -63,6 +63,7 @@ const started = threads.messages.type({
 // Tells a task that whoever it asked won't answer any more.
 const askEnded = threads.messages.type({
   isForThread: true,
+  pickShownAs,
   value: z.object({ name: z.string().nullable(), state: endedAs }),
   formatWords: (shown) =>
     `${shown.name === null ? 'A task' : `The task "${shown.name}"`} that you asked ${renderEndedAs(shown.state, 'finished without answering')}, so no answer will come. Go on without it.`,

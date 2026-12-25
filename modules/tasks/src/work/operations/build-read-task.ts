@@ -24,8 +24,8 @@ const PASSED_MOST = 20;
 const names = z.array(z.string());
 
 const readTaskOutput = taskView.extend({
-  // null once forgotten.
-  brief: z.string().nullable(),
+  // null once forgotten. Another task can have written it, so a surface marks it.
+  brief: field.outsideText().nullable(),
   when: field.trigger().nullable(),
 
   // What it was given by name, or null for everything a task may use.

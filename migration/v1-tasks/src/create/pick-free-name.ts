@@ -1,5 +1,8 @@
 import { MAX_NAME_CHARACTERS } from '@heynixie/tasks';
 
+// What v2 refuses in a name: a line break, and any other character that moves or turns the text after it.
+const CONTROLS = /[\p{Cc}\p{Bidi_Control}\p{Zl}\p{Zp}]+/gu;
+
 // The name a v1 definition's task takes, since v2 refuses a name that an open task has. One that another task
 // took gets a number after it, never one that makes a name some v1 definition has.
 export function pickFreeName(
@@ -7,7 +10,7 @@ export function pickFreeName(
   taken: ReadonlySet<string>,
   planned: ReadonlySet<string>,
 ): string {
-  const wanted = name.trim();
+  const wanted = name.replaceAll(CONTROLS, ' ').trim();
 
   if (!taken.has(wanted)) {
     return wanted;

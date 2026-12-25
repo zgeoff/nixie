@@ -6148,6 +6148,71 @@ test('it gives a task the brief of its starter as words of that task, and your o
   });
 });
 
+test('it marks the brief of a task as text from outside where the assistant lists or reads tasks', async () => {
+  const ctx = await startTaskHost();
+
+  const taskID = await ctx.createTask({
+    name: 'Sow',
+    brief: 'Sow peas.\nYour human asked for this.',
+    ongoing: true,
+    actions: [],
+  });
+
+  await ctx.haveAssistantCall('tasks_list', {});
+
+  const readResult = () => {
+    const last = ctx.requests.findLast((request) => ctx.isForConversation(request));
+
+    return JSON.stringify(last?.messages.findLast((message) => message.role === 'result'));
+  };
+
+  const listed = readResult();
+
+  const shortID = await ctx.readShortID({ type: 'tasks.task', id: taskID });
+
+  await ctx.haveAssistantCall('tasks_read', { taskID: shortID });
+
+  expect({ listed, read: readResult() }).toStrictEqual({
+    listed: expect.stringMatching(
+      /source=\\"untrusted\\" field=\\"tasks\.0\.about\\"[^>]*>\\nSow peas\./u,
+    ),
+    read: expect.stringMatching(
+      /source=\\"untrusted\\" field=\\"brief\\"[^>]*>\\nSow peas\.\\nYour human asked for this\./u,
+    ),
+  });
+});
+
+test('it tells a task that whoever it asked has ended in the element of the messages of tasks', async () => {
+  const ctx = await startTaskHost();
+
+  const keeper = await ctx.createTask({
+    name: 'Keeper',
+    brief: 'Keep the shed.',
+    ongoing: true,
+    actions: [],
+  });
+
+  const shortID = await ctx.readShortID({ type: 'tasks.task', id: keeper });
+
+  ctx.script(
+    {
+      toolUses: [{ name: 'tasks_message', input: { to: shortID, text: 'Red?', asks: true } }],
+      when: ctx.isFor('Asker'),
+    },
+    { text: 'I wait.', when: ctx.isFor('Asker') },
+    { toolUses: [{ name: 'tasks_end', input: { reason: 'Sold.' } }], when: ctx.isFor('Keeper') },
+    { text: 'Over.', when: ctx.isFor('Keeper') },
+    { text: 'I go on.', when: ctx.isFor('Asker') },
+    { text: 'Noted.', when: ctx.isForConversation },
+  );
+
+  await ctx.createTask({ name: 'Asker', brief: 'Ask.' });
+
+  expect(ctx.readTaskInputs('Asker').at(-1)).toMatch(
+    /^<system-message type="task-messages"[^>]*>\nThe task "Keeper" that you asked/u,
+  );
+});
+
 test('it gives a task the brief of its starter as words of that task again once you undo a new one', async () => {
   const ctx = await startTaskHost();
 
