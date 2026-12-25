@@ -257,6 +257,51 @@ async function setupTest(replies: readonly ScriptedReply[]) {
         post: (next: string) => writer.act('conversation.post', { text: next }),
       };
     },
+
+    // Shows a widget of yours on the screen of a new browser.
+    showWidget: async (deviceName: string) => {
+      const device = await signInDevice(nixie, deviceName);
+      const viewed = await nixie.youOn(device.sessionID).act('screens.view', {});
+
+      invariant(viewed.kind === 'done', `the screen ended ${viewed.kind}`);
+
+      const screenID = viewed.value.screenID;
+
+      const written = await readYou().act('screens.write-widget', {
+        name: 'Tides',
+        manifest: {},
+        put: [{ path: 'index.html', text: '<p>High tide</p>' }],
+      });
+
+      invariant(written.kind === 'done', `the widget ended ${written.kind}`);
+
+      const widgetID = written.value.widgetID;
+
+      await readYou().act('screens.publish-widget', { widgetID, revision: 1 });
+
+      const added = await readYou().act('screens.add-instance', {
+        widgetID,
+        name: 'Pier',
+        inputs: {},
+      });
+
+      invariant(added.kind === 'done', `the instance ended ${added.kind}`);
+
+      await readYou().act('screens.set-layout', {
+        screenID,
+        columns: ['1fr'],
+        rows: ['1fr'],
+        regions: [{ region: 'main', column: 1, row: 1 }],
+      });
+
+      const placed = await readYou().act('screens.place', {
+        screenID,
+        region: 'main',
+        instanceID: added.value.instanceID,
+      });
+
+      invariant(placed.kind === 'done', `the placing ended ${placed.kind}`);
+    },
     startFresh: async () => {
       const started = await readYou().act('conversation.start-fresh', {});
 
@@ -1479,6 +1524,28 @@ test("it marks a task's report in the list of tasks as text from outside", async
       ),
     }),
   );
+});
+
+test('it marks the screens that hold a widget, and why it has no preview, as text from outside', async () => {
+  const ctx = await setupTest([]);
+
+  await ctx.showWidget('Shed panel');
+
+  const listed = await ctx.callTool('screens_list_widgets', {});
+
+  const widgetID = /"(?<shortID>wdg_\w+)"/u.exec(listed)?.groups?.['shortID'] ?? listed;
+
+  const retired = await ctx.callTool('screens_retire', { widgetID });
+  const drawn = await ctx.callTool('screens_preview_widget', { widgetID });
+
+  expect({ retired, drawn }).toStrictEqual({
+    retired: expect.stringMatching(
+      /<tool-result source="untrusted" field="places\.0" fence="[0-9a-f-]+">\non the screen Shed panel\n/u,
+    ),
+    drawn: expect.stringMatching(
+      /<tool-result source="untrusted" field="reason" fence="[0-9a-f-]+">\nThis nixie has no renderer/u,
+    ),
+  });
 });
 
 test("it keeps the value of a past action's result from the model", async () => {

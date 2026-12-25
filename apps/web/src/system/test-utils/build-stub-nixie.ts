@@ -58,7 +58,7 @@ export interface StubNixie {
   readonly settlePress: (clientActionID: string, result: WireActionResult) => void;
 
   // Signs the browser in anew. It starts on session-1.
-  readonly updateSession: (sessionID: string) => void;
+  readonly updateSession: (sessionID: string, sessionKind?: string) => void;
 
   // Answers this lock from the next call on. It starts open, and never locks itself.
   readonly updateLock: (lock: Partial<LockAnswer>) => void;
@@ -174,7 +174,11 @@ export function buildStubNixie(
   // what each press became, by its ID
   const became = new Map<unknown, unknown>();
 
-  const signedIn = { sessionID: 'session-1', actor: { id: 'actor-you', label: 'You' } };
+  const signedIn = {
+    sessionID: 'session-1',
+    sessionKind: 'app',
+    actor: { id: 'actor-you', label: 'You' },
+  };
 
   const state: { lock: LockAnswer } = {
     lock: { isLocked: false, lockNumber: 0, afterMinutes: null, locksAtMs: null, nowMs: 0 },
@@ -369,8 +373,9 @@ export function buildStubNixie(
     settlePress: (clientActionID, result) => {
       became.set(clientActionID, result);
     },
-    updateSession: (sessionID) => {
+    updateSession: (sessionID, sessionKind = 'app') => {
       signedIn.sessionID = sessionID;
+      signedIn.sessionKind = sessionKind;
     },
     updateLock: (lock) => {
       state.lock = { ...state.lock, ...lock };

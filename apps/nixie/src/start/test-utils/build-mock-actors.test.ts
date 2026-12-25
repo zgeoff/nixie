@@ -8,5 +8,5 @@ test('it builds an actor for each role the distribution declares, each with its 
   expect({
     roles: Object.keys(actors),
     ids: new Set(Object.values(actors).map((actor) => actor.id)).size,
-  }).toStrictEqual({ roles: Object.keys(NIXIE_ROLES), ids: 5 });
+  }).toStrictEqual({ roles: Object.keys(NIXIE_ROLES), ids: 6 });
 });

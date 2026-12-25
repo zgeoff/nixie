@@ -323,6 +323,28 @@ test.each([
   },
 );
 
+test('it picks the package registry and the limits of projects for a start', () => {
+  const picked = pickNixieSettings(
+    readNixieSettings({
+      NIXIE_DATA_PATH: '/data/nixie.db',
+      NIXIE_ROOT_KEY_PATH: '/keys/root.key',
+      NIXIE_SCREENS_PACKAGE_REGISTRY: 'https://packages.example/npm',
+      NIXIE_PROJECTS_PROJECT_BYTES: '1000000',
+      NIXIE_PROJECTS_TOTAL_BYTES: '9000000',
+    }).settings,
+    'start',
+  );
+
+  expect(picked).toMatchObject({
+    kind: 'picked',
+    settings: {
+      screensPackageRegistry: 'https://packages.example/npm',
+      projectsProjectBytes: 1_000_000,
+      projectsTotalBytes: 9_000_000,
+    },
+  });
+});
+
 test('it reads the idle wake of a start with a model as milliseconds', () => {
   const picked = pickNixieSettings(
     readNixieSettings({
