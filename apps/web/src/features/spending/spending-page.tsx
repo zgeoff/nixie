@@ -7,17 +7,13 @@ import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatDate } from './format-date.ts';
 import { ModelCosts } from './model-costs.tsx';
 import { PaidTool } from './paid-tool.tsx';
-import { ShowInForm } from './show-in-form.tsx';
-
-export interface SpendingPageProps {
-  readonly providerNames: ReadonlyMap<string, string>;
-}
 
 // What nixie spent: each paid tool with its allowances, then each model.
-export function SpendingPage(props: SpendingPageProps): ReactNode {
+export function SpendingPage(): ReactNode {
   const nixie = useNixieClient();
   const read = useQuery(buildOperationQuery(nixie, 'spending.read', {}));
   const spending = read.data;
+  const rate = spending?.shown?.rate ?? null;
 
   return (
     <main className={pageStyles.page}>
@@ -44,11 +40,10 @@ export function SpendingPage(props: SpendingPageProps): ReactNode {
               {issue}
             </p>
           ))}
-          {spending.lostThrough === null ? null : (
-            <p role="alert">
-              nixie can&apos;t read every charge up to{' '}
-              {formatDate(spending.lostThrough, spending.day)}. Each allowance starts again with the
-              first new day, week or month after that.
+          {rate === null ? null : (
+            <p className={pageStyles.muted}>
+              Amounts in {spending.shown?.currency} are at the rate of{' '}
+              {formatDate(rate.date, spending.day)}.
             </p>
           )}
           {spending.tools.length === 0 ? null : (
@@ -58,8 +53,7 @@ export function SpendingPage(props: SpendingPageProps): ReactNode {
               </h2>
               <p className={pageStyles.muted}>
                 Each use of these tools costs money. A tool that has used up an allowance stops
-                until the next day, week or month, or until you raise that allowance. When one use
-                costs more than an allowance, only raising it helps.
+                until the next day, week or month, or until you raise that allowance.
               </p>
               <ul className={pageStyles.list}>
                 {spending.tools.map((tool) => (
@@ -73,14 +67,7 @@ export function SpendingPage(props: SpendingPageProps): ReactNode {
               </ul>
             </section>
           )}
-          <ModelCosts
-            models={spending.models}
-            providerNames={props.providerNames}
-            shown={spending.shown}
-          />
-          {spending.shown === null ? null : (
-            <ShowInForm key={spending.shown.currency} shown={spending.shown} today={spending.day} />
-          )}
+          <ModelCosts models={spending.models} shown={spending.shown} />
         </>
       )}
     </main>

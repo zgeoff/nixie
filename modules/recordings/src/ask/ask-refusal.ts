@@ -44,7 +44,7 @@ export function describeAskRefusal(refusal: AskRefusal): string {
     .with({ kind: 'to-before-from' }, () => 'to must come after from.')
     .with({ kind: 'no-room' }, (refused) =>
       refused.resetsOn === null
-        ? "The allowance for recordings.ask is too small for this question, or nixie can't read it. It doesn't reset. The Spending page says more."
+        ? "nixie can't read the allowance for recordings.ask, so it asks nothing. Set the allowance again on the Spending page."
         : `budget reached: recordings.ask-${refused.period}. ${formatReset(refused.period, refused.resetsOn)}`,
     )
     .exhaustive();

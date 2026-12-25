@@ -6,9 +6,6 @@ import type { Shown, ShownModelCost } from './types.ts';
 
 export interface ModelCostsProps {
   readonly models: readonly ShownModelCost[];
-
-  // By a provider's ID. A provider with no name here shows its ID.
-  readonly providerNames: ReadonlyMap<string, string>;
   readonly shown: Shown;
 }
 
@@ -34,7 +31,7 @@ export function ModelCosts(props: ModelCostsProps): ReactNode {
       {[...byProvider].map(([provider, models]) => (
         <table className={table} key={provider}>
           <caption className={css({ fontWeight: 'semibold', textAlign: 'start' })}>
-            {props.providerNames.get(provider) ?? provider}
+            {provider}
           </caption>
           <thead>
             <tr>

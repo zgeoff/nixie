@@ -101,6 +101,14 @@
         "zod": "catalog:",
       },
     },
+    "adapters/rates-frankfurter": {
+      "name": "@heynixie/rates-frankfurter",
+      "version": "0.0.0",
+      "dependencies": {
+        "@heynixie/kernel": "workspace:*",
+        "zod": "catalog:",
+      },
+    },
     "adapters/sandbox-docker": {
       "name": "@heynixie/sandbox-docker",
       "version": "0.0.0",
@@ -218,6 +226,7 @@
         "@heynixie/models": "workspace:*",
         "@heynixie/network": "workspace:*",
         "@heynixie/notebook": "workspace:*",
+        "@heynixie/rates-frankfurter": "workspace:*",
         "@heynixie/recordings": "workspace:*",
         "@heynixie/reminders": "workspace:*",
         "@heynixie/rules": "workspace:*",
@@ -1041,6 +1050,7 @@
       "dependencies": {
         "@heynixie/agent": "workspace:*",
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/logger": "workspace:*",
         "@heynixie/settings": "workspace:*",
         "kysely": "catalog:",
         "tiny-invariant": "catalog:",
@@ -1490,6 +1500,8 @@
     "@heynixie/nixie": ["@heynixie/nixie@workspace:apps/nixie"],
 
     "@heynixie/notebook": ["@heynixie/notebook@workspace:modules/notebook"],
+
+    "@heynixie/rates-frankfurter": ["@heynixie/rates-frankfurter@workspace:adapters/rates-frankfurter"],
 
     "@heynixie/recordings": ["@heynixie/recordings@workspace:modules/recordings"],
 

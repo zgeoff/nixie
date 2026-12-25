@@ -20,7 +20,6 @@ function setupTest(read: Partial<SpendingRead> = {}) {
     ],
     models: [],
     shown: null,
-    lostThrough: null,
     issues: [],
     ...read,
   };
@@ -28,7 +27,6 @@ function setupTest(read: Partial<SpendingRead> = {}) {
   const stub = buildStubNixie({
     'spending.read': spending,
     'spending.set-allowance': null,
-    'spending.show-in': null,
     'spending.list-charges': { charges: [], isCut: false },
   });
 
@@ -36,9 +34,7 @@ function setupTest(read: Partial<SpendingRead> = {}) {
     stub,
     spending,
     user: userEvent.setup(),
-    page: renderWithRouter(<SpendingPage providerNames={new Map([['shed', 'Shed Models']])} />, {
-      nixie: stub.nixie,
-    }),
+    page: renderWithRouter(<SpendingPage />, { nixie: stub.nixie }),
     readPresses: () =>
       stub.calls
         .filter((call) => call.clientActionID !== undefined)
@@ -94,12 +90,17 @@ test('it saves the allowance you type, and shows what nixie then answers', async
   ]);
 });
 
-test('it takes the limit off when you press No limit', async () => {
+test('it goes back to what the app came with when you save an empty field, and shows that amount', async () => {
   const ctx = setupTest();
 
   const form = await ctx.page.findByRole('form', { name: 'Web search, a month' });
 
-  await ctx.user.click(within(form).getByRole('button', { name: 'No limit' }));
+  const field = within(form).getByLabelText('Dollars a month');
+
+  await ctx.user.clear(field);
+  await ctx.user.click(within(form).getByRole('button', { name: 'Save' }));
+
+  await within(form).findByDisplayValue('50');
 
   expect(ctx.readPresses()).toStrictEqual([
     {
@@ -109,20 +110,24 @@ test('it takes the limit off when you press No limit', async () => {
   ]);
 });
 
-test('it sends nothing for a text that is no amount, and says what to write', async () => {
-  const ctx = setupTest();
+test.each(['0', 'plenty'])(
+  'it sends nothing for %p, which is no amount above 0, and says what to write',
+  async (text) => {
+    const ctx = setupTest();
 
-  const form = await ctx.page.findByRole('form', { name: 'Web search, a week' });
+    const form = await ctx.page.findByRole('form', { name: 'Web search, a week' });
 
-  await ctx.user.click(within(form).getByRole('button', { name: 'Save' }));
+    await ctx.user.type(within(form).getByLabelText('Dollars a week'), text);
+    await ctx.user.click(within(form).getByRole('button', { name: 'Save' }));
 
-  const alert = within(form).getByRole('alert');
+    const alert = within(form).getByRole('alert');
 
-  expect([alert.textContent, ctx.readPresses()]).toStrictEqual([
-    'Write an amount in dollars, such as 12.50. 0 turns the tool off.',
-    [],
-  ]);
-});
+    expect([alert.textContent, ctx.readPresses()]).toStrictEqual([
+      'Write an amount above 0 in dollars, such as 12.50. Leave the field empty to go back to what this app came with.',
+      [],
+    ]);
+  },
+);
 
 test('it says so when nixie does not take the change', async () => {
   const ctx = setupTest();
@@ -150,7 +155,7 @@ test('it says when a tool that has none left works again', async () => {
         label: 'Web search',
         allowances: { day: 1, week: null, month: null },
         used: { day: 1, week: 1, month: 1 },
-        full: { period: 'day', resetsOn: '2026-11-05', isAfterLoss: false },
+        full: { period: 'day', resetsOn: '2026-11-05' },
       },
     ],
   });
@@ -228,16 +233,8 @@ test('it shows each model under its provider, and says how much of a cost it kno
 
   expect(tables.map((table) => table.textContent)).toStrictEqual([
     'orchardModelTodayThis monthfern-4cost not knownat least $3.20',
-    'Shed ModelsModelTodayThis monthmoss$0.50$2.00',
+    'shedModelTodayThis monthmoss$0.50$2.00',
   ]);
-});
-
-test('it leaves the second currency out in an app that keeps no rates', async () => {
-  const ctx = setupTest();
-
-  await ctx.page.findByRole('heading', { name: 'Models' });
-
-  expect(ctx.page.queryByRole('heading', { name: 'Also show in' })).toBeNull();
 });
 
 test('it shows each figure in the second currency too, with the date of the rate', async () => {
@@ -247,51 +244,23 @@ test('it shows each figure in the second currency too, with the date of the rate
 
   const line = await ctx.page.findByText(/^This month:/u);
 
-  const section = ctx.page.getByRole('region', { name: 'Also show in' });
+  const rate = ctx.page.getByText('Amounts in EUR are at the rate of 3 November.');
 
-  expect([line.textContent, section.textContent]).toStrictEqual([
+  expect([line.textContent, rate]).toStrictEqual([
     'This month: $14.10, about €13.01 of $50.00, about €46.13',
-    expect.stringContaining('At the rate of 3 November.'),
+    expect.anything(),
   ]);
 });
 
-test('it sets the second currency, and goes back to dollars alone', async () => {
-  const ctx = setupTest({ shown: { currency: 'NZD', rate: null } });
+test('it shows dollars alone while the second currency has no rate yet', async () => {
+  const ctx = setupTest({ shown: { currency: 'EUR', rate: null } });
 
-  const field = await ctx.page.findByLabelText('Currency');
+  const line = await ctx.page.findByText(/^This month:/u);
 
-  const section = within(ctx.page.getByRole('region', { name: 'Also show in' }));
-
-  section.getByText('There is no rate for NZD, so figures show in dollars alone.');
-
-  await ctx.user.clear(field);
-  await ctx.user.type(field, 'e1');
-  await ctx.user.click(section.getByRole('button', { name: 'Save' }));
-
-  const refused = section.getByRole('alert').textContent;
-
-  await ctx.user.clear(field);
-  await ctx.user.type(field, 'eur');
-  await ctx.user.click(section.getByRole('button', { name: 'Save' }));
-  await ctx.user.click(section.getByRole('button', { name: 'Dollars alone' }));
-
-  expect({ refused, presses: ctx.readPresses() }).toStrictEqual({
-    refused: "Write a currency's three letters, such as EUR.",
-    presses: [
-      { operation: 'spending.show-in', input: { currency: 'EUR' } },
-      { operation: 'spending.show-in', input: { currency: null } },
-    ],
-  });
-});
-
-test('it says what to do when one use costs more than an allowance', async () => {
-  const ctx = setupTest();
-
-  const tools = await ctx.page.findByRole('region', { name: 'Paid tools' });
-
-  expect(tools).toHaveTextContent(
-    'When one use costs more than an allowance, only raising it helps.',
-  );
+  expect([line.textContent, ctx.page.queryByText(/at the rate of/u)]).toStrictEqual([
+    'This month: $14.10 of $50.00',
+    null,
+  ]);
 });
 
 test("it warns that the other allowances go back to the app's own before you save one, and then shows each new number", async () => {
@@ -349,51 +318,6 @@ test("it warns that the other allowances go back to the app's own before you sav
     },
     after: { alert: null, drawing: expect.stringContaining('Today: $0.00 of $2.00') },
   });
-});
-
-test('it says what a lost charge waits for, and that No limit for the month ends the longest wait', async () => {
-  const ctx = setupTest({
-    lostThrough: '2026-11-07',
-    tools: [
-      {
-        tool: 'web.search',
-        label: 'Web search',
-        allowances: { day: 5, week: null, month: 50 },
-        used: { day: 0, week: 0, month: 0 },
-        full: { period: 'month', resetsOn: '2026-12-01', isAfterLoss: true },
-      },
-    ],
-  });
-
-  const tool = await ctx.page.findByRole('listitem', { name: 'Web search' });
-
-  const form = within(tool).getByRole('form', { name: 'Web search, a month' });
-
-  await ctx.user.click(within(form).getByRole('button', { name: 'No limit' }));
-
-  expect({
-    alert: ctx.page.getByRole('alert').textContent,
-    line: within(tool).getByText(/^This tool waits/u).textContent,
-    presses: ctx.readPresses(),
-  }).toStrictEqual({
-    alert:
-      "nixie can't read every charge up to 7 November. Each allowance starts again with the first new day, week or month after that.",
-    line: "This tool waits for a new month, because nixie can't read every charge. It works again on 1 December. To use it sooner, choose No limit for the month. It may then still wait for a new day.",
-    presses: [
-      {
-        operation: 'spending.set-allowance',
-        input: { tool: 'web.search', period: 'month', dollars: null },
-      },
-    ],
-  });
-});
-
-test('it says what nixie can not read, and why paid tools wait', async () => {
-  const ctx = setupTest({ issues: ["nixie can't read every charge, so every paid tool waits."] });
-
-  const alert = await ctx.page.findByRole('alert');
-
-  expect(alert).toHaveTextContent("nixie can't read every charge, so every paid tool waits.");
 });
 
 test('it loads again when you press the button after a failed read', async () => {

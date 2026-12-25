@@ -1,7 +1,6 @@
 import type { WebModule } from '@heynixie/web';
 import {
   buildConversationModule,
-  buildSpendingModule,
   codeModule,
   devicesModule,
   filesModule,
@@ -11,10 +10,10 @@ import {
   recordingsModule,
   remindersModule,
   rulesModule,
+  spendingModule,
   tasksModule,
   timeModule,
   useCanListen,
-  useProviderNames,
   vaultModule,
 } from '@heynixie/web/modules';
 
@@ -42,7 +41,7 @@ export const webModules: readonly WebModule<string>[] = [
   memoryModule,
   rulesModule,
   modelsModule,
-  buildSpendingModule({ useProviderNames }),
+  spendingModule,
   recordingsModule,
   vaultModule,
 ];

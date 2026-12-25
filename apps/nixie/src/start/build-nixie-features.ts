@@ -9,6 +9,7 @@ import type { OperationsOf, WiredRead } from '@heynixie/kernel';
 import { createLogExport } from '@heynixie/log-export';
 import { scrubLog } from '@heynixie/logger';
 import { createRequestCopies, toKeylessCopyPayload } from '@heynixie/models';
+import { createFrankfurterRates } from '@heynixie/rates-frankfurter';
 import { createRules } from '@heynixie/rules';
 import type { Grant } from '@heynixie/rules';
 import { secrets } from '@heynixie/secrets';
@@ -28,6 +29,7 @@ import { buildNixieRecordings } from './build-nixie-recordings.ts';
 import { buildNixieSearch } from './build-nixie-search.ts';
 import { buildNixieServices } from './build-nixie-services.ts';
 import {
+  DEFAULT_RATES_URL,
   MAX_MANDATE_HOURS,
   PAID_TOOLS,
   READER_KIND,
@@ -143,6 +145,13 @@ export function buildNixieFeatures(
     allowances: PAID_TOOLS,
     findPrice: modelChoice.findPrice,
     readZone,
+    show:
+      parts.displayCurrency === undefined
+        ? null
+        : {
+            currency: parts.displayCurrency,
+            rates: createFrankfurterRates({ url: parts.ratesURL ?? DEFAULT_RATES_URL }),
+          },
   });
 
   const recordings = buildNixieRecordings(parts.clock, spending.paidFor('recordings.ask'));

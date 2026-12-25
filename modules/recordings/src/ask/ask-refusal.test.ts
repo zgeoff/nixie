@@ -16,7 +16,7 @@ test.each([
   ],
   [
     { period: 'day', resetsOn: null },
-    "The allowance for recordings.ask is too small for this question, or nixie can't read it. It doesn't reset. The Spending page says more.",
+    "nixie can't read the allowance for recordings.ask, so it asks nothing. Set the allowance again on the Spending page.",
   ],
 ] as const)('it words an allowance with no room for %p', (room, sentence) => {
   expect(describeAskRefusal({ kind: 'no-room', ...room })).toBe(sentence);

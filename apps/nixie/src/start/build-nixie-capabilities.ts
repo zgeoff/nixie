@@ -165,7 +165,6 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'spending.read': ['you', 'host'],
     'spending.list-charges': ['you', 'host'],
     'spending.set-allowance': ['you'],
-    'spending.show-in': ['you'],
     'conversation.post': ['you'],
     'conversation.read': ['you', 'reader'],
     'conversation.forget': ['you', 'conversation'],
