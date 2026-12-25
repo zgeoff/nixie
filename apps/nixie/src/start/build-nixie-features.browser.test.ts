@@ -116,11 +116,11 @@ async function setupTest() {
     },
     askFor,
 
-    // Approves the one card that waits, with a tap of the passkey.
-    approve: async () => {
+    // Approves the one card that waits, with a tap of the passkey. A card can name its button.
+    approve: async (button = 'Approve') => {
       await browser.view.navigate(`${started.url}/approvals`);
       await browser.openCards();
-      await browser.clickButton('Approve');
+      await browser.clickButton(button);
     },
 
     // What the assistant heard, once it took every answer of the script.
@@ -263,7 +263,7 @@ test('it pays with a locked card once you tap for it, and no event, log line, fi
     ['I wait for your yes.', 'The seedlings are paid.'],
   );
 
-  await ctx.approve();
+  await ctx.approve('Pay');
 
   const heard = await ctx.readHeard();
   const holders = await ctx.readHolders(['4000 0000 0000 0002']);
