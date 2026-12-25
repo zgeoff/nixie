@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { runForValue } from '../../system/act/run-for-value.ts';
-import { usePress } from '../../system/act/use-press.ts';
+import { useSecretPress } from '../../system/act/use-secret-press.ts';
 import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
@@ -11,11 +11,12 @@ const codeStyle = css({ fontFamily: 'mono', fontSize: '2xl' });
 
 // Gives the code that signs a wall screen in. Such a screen reaches nothing but its own page.
 export function AddScreen(): ReactNode {
-  const press = usePress('devices.issue-code', null);
+  const press = useSecretPress('devices.issue-code');
 
   const issue = useMutation({
     mutationFn: () =>
       runForValue(press, { clientActionID: crypto.randomUUID(), sessionKind: 'screen' }),
+    gcTime: 0,
   });
 
   const issued = issue.data?.kind === 'issued' ? issue.data : null;

@@ -135,12 +135,17 @@ test('it gives a code that signs in a wall screen and no browser', async () => {
 
   expect({
     code: code.textContent,
-    kinds: shown.stub.calls
-      .filter((call) => call.operation === 'devices.issue-code')
-      .map((call) => call.input),
+    calls: shown.stub.calls.filter((call) => call.operation === 'devices.issue-code'),
   }).toStrictEqual({
     code: 'MOSS-7Q2K',
-    kinds: [{ clientActionID: expect.any(String), sessionKind: 'screen' }],
+
+    // nixie refuses an ID beside the input, because it keeps no copy of the answer
+    calls: [
+      {
+        operation: 'devices.issue-code',
+        input: { clientActionID: expect.any(String), sessionKind: 'screen' },
+      },
+    ],
   });
 });
 
