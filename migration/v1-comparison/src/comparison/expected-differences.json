@@ -271,7 +271,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool instructions_edit",
-          "digest": "3d1c85a0e34f",
+          "digest": "17272b62b026",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -285,7 +285,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool instructions_read",
-          "digest": "37e7d09411df",
+          "digest": "51a35766b8d6",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -941,7 +941,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_set",
-          "digest": "20f59640829a",
+          "digest": "f8ba9c3a77cd",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -955,7 +955,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool reminders_edit",
-          "digest": "4dbda681da2a",
+          "digest": "3eb508919a2a",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1089,7 +1089,7 @@
       ]
     },
     {
-      "what": "v1's rule_propose_mandate and v2's rules_propose_mandate read differently: v2 leaves out vault groups, place.propose and the memory tools' arguments. For good, v2 also takes a place as an origin with the private network it must be in, checks on the first words of a command, on a number above or below a limit and on an argument that is left out, and says that the mandate's ID comes once it is approved",
+      "what": "v1's rule_propose_mandate and v2's rules_propose_mandate read differently: v2 leaves out vault groups and place.propose. For good, v2 says that a rule reaches memory by the operation and by whose facts it changes, and that a check on isPinned tells pinning from unpinning, because one operation does both. It says that a rule of the user's can start a mandate with no card. v2 also takes a place as an origin with the private network it must be in, checks on the first words of a command, on a number above or below a limit and on an argument that is left out, and says that the mandate's ID comes once it is approved",
       "why": {
         "kind": "feature",
         "feature": "places, the vault and memory, until their ports"
@@ -1106,7 +1106,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool rules_propose_mandate",
-          "digest": "6233c77840e4",
+          "digest": "cfd6725a9ac8",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -1488,7 +1488,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_set",
-          "digest": "6b9506416f3e",
+          "digest": "5cd775f788f1",
           "steps": [6]
         },
         {
@@ -1502,7 +1502,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool reminders_edit",
-          "digest": "4dbda681da2a",
+          "digest": "3eb508919a2a",
           "steps": [6]
         },
         {
@@ -1763,7 +1763,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_create",
-          "digest": "42730c9befa9",
+          "digest": "b8d42b6d67cd",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1800,7 +1800,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool triggers_set",
-          "digest": "f0f39f2e86af",
+          "digest": "e0a4737cc417",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1821,7 +1821,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool triggers_set",
-          "digest": "d7b3d14a1804",
+          "digest": "36dcf0e8579f",
           "steps": [6]
         },
         {
@@ -2746,7 +2746,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool rules_change",
-          "digest": "8dfed74361ee",
+          "digest": "2bb332b1f18b",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]

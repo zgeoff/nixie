@@ -6,10 +6,10 @@ import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
 import { runForValue } from '../../system/act/run-for-value.ts';
 import { usePress } from '../../system/act/use-press.ts';
-import { describePressError } from '../../system/errors/describe-press-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import type { MandateDraft } from './build-mandate-input.ts';
 import { buildMandateInput } from './build-mandate-input.ts';
+import { describeMandateError } from './describe-mandate-error.ts';
 import { buildEmptyRuleDraft } from './rule-form/build-empty-rule-draft.ts';
 import { RuleForm } from './rule-form/rule-form.tsx';
 import type { MandateInput, StartedMandate } from './types.ts';
@@ -143,7 +143,7 @@ export function MandateForm(props: MandateFormProps): ReactNode {
       <PressWait press={press} />
       {problem === null ? null : <p role="alert">{problem}</p>}
       {start.isError && problem === null ? (
-        <p role="alert">{describePressError('The mandate did not start.', start.error)}</p>
+        <p role="alert">{describeMandateError(start.error, props.zone)}</p>
       ) : null}
     </form>
   );

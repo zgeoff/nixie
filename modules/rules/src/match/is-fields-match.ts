@@ -1,6 +1,7 @@
 import { match } from 'ts-pattern';
 import type { MatchFields, RuleCheck, RuledAction, RuledUse } from '../types.ts';
 import { findArgument } from './find-argument.ts';
+import { isCallerMatch } from './is-caller-match.ts';
 import { isCommandCaught } from './is-command-caught.ts';
 import { isCommandCovered } from './is-command-covered.ts';
 import { isPatternMatch } from './is-pattern-match.ts';
@@ -17,16 +18,8 @@ export function isFieldsMatch(
   return (
     (fields.effects === undefined || isEffectsMatch(fields.effects, action.effects, isCovering)) &&
     (fields.impact === undefined || isImpactMatch(fields.impact, action, isCovering)) &&
-    (fields.cause === undefined ||
-      action.cause.some((ref) => fields.cause?.includes(ref.type) === true)) &&
-    (fields.subjects === undefined ||
-      action.cause.some(
-        (ref) =>
-          fields.subjects?.some((subject) => subject.type === ref.type && subject.id === ref.id) ===
-          true,
-      )) &&
+    isCallerMatch(fields, action) &&
     (fields.uses === undefined || isUsesMatch(fields.uses, action.impact.uses ?? [], isCovering)) &&
-    (fields.actors === undefined || fields.actors.includes(action.actorID)) &&
     (fields.checks === undefined ||
       fields.checks.every((check) => isCheckMet(check, action.input, isCovering)))
   );

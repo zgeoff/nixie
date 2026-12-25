@@ -751,6 +751,29 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
+    // Says what an edit of a prompt would do to its safety part, without changing the prompt.
+    // effects: instructions.preview
+    readonly 'instructions.preview': {
+      readonly input: {
+        readonly prompt: string;
+        readonly part?: string;
+        readonly version: number | null;
+        readonly body?: string;
+        readonly changes?: readonly {
+          readonly find: string;
+          readonly replace: string;
+          readonly all?: boolean;
+        }[];
+        readonly append?: string;
+        readonly reset?: true;
+        readonly reason?: string;
+      };
+      readonly output: {
+        readonly safety: string | null;
+      };
+      readonly refusal: never;
+    };
+
     // Reads your persona, or one of the prompts that say how you work, and returns its version with each part: the built-in text, the text of {{ owner.name }} in its place, and the values that the part may name. Use it before instructions_edit, or when {{ owner.name }} asks how you are told to behave. A part may name the values listed with it, in double curly braces, and no others.
     // effects: instructions.read
     readonly 'instructions.read': {
@@ -5319,7 +5342,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Writes a rule for what you may do without asking, or edits, retires or restores one, and returns its short ID and version. Use it for a rule that should last. For more freedom for a while, use rules_propose_mandate. Read the rules with rules_list first, and give the version you read as base. A change that lets you do more always goes on a card for {{ owner.name }}. A rule change can't be undone, so change the rule again instead.
+    // Writes a rule for what you may do without asking, or edits, retires or restores one, and returns its short ID and version. Use it for a rule that should last. For more freedom for a while, use rules_propose_mandate. Read the rules with rules_list first, and give the version you read as base. A change that lets you do more goes on a card for {{ owner.name }}, unless a rule that {{ owner.name }} wrote lets you make it without asking. A rule change can't be undone, so change the rule again instead.
     // effects: rules.change
     readonly 'rules.change': {
       readonly input: {
@@ -5992,7 +6015,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Proposes a mandate, a set of allow rules that end on their own at a set time, such as full authority over calendar invites today. Use it when {{ owner.name }} wants you to act without asking for a while. Check rules_list first, because a mandate may already cover the calls. {{ owner.nameAtSentenceStart }} approves it on a card before any rule takes effect, and a message then brings its ID, when it ends and each rule in words.
+    // Proposes a mandate, a set of allow rules that end on their own at a set time, such as full authority over calendar invites today. Use it when {{ owner.name }} wants you to act without asking for a while. Check rules_list first, because a mandate may already cover the calls. Unless a rule that {{ owner.name }} wrote lets you start one without asking, {{ owner.name }} approves it on a card before any rule takes effect, and a message then brings its ID, when it ends and each rule in words.
     // effects: rules.propose-mandate
     readonly 'rules.propose-mandate': {
       readonly input: {
@@ -6150,10 +6173,31 @@ declare module '@heynixie/contract' {
           readonly rule: string;
         }[];
       };
-      readonly refusal: {
-        readonly code: 'invalid_condition' | 'expires_past' | 'expires_beyond_max' | 'zone_unknown';
-        readonly message: string;
-      };
+      readonly refusal:
+        | {
+            readonly code: 'invalid_condition';
+            readonly message: string;
+            readonly faults: readonly string[];
+          }
+        | {
+            readonly code: 'expires_past';
+            readonly message: string;
+
+            // field: time
+            readonly nowMs: number;
+          }
+        | {
+            readonly code: 'expires_beyond_max';
+            readonly message: string;
+            readonly maxHours: number;
+
+            // field: time
+            readonly latestAtMs: number;
+          }
+        | {
+            readonly code: 'zone_unknown';
+            readonly message: string;
+          };
     };
 
     // Returns the times that a card offers when you put it off.

@@ -261,6 +261,7 @@ export function buildNixieCapabilities(options: NixieCapabilitiesOptions) {
     'moments.find-items': ['you'],
     'moments.forget': ['you'],
     'instructions.list': ['you', 'conversation'],
+    'instructions.preview': ['you'],
     'instructions.read': ['you', 'conversation'],
     'instructions.versions': ['you'],
 

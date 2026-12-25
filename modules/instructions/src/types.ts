@@ -13,6 +13,10 @@ export interface FeaturePart {
 
 // A prompt that another package brings, so the user can change its words too.
 export interface AddedPrompt {
+  // What the prompt is for, as the assistant reads it after the prompt's name, such as: the
+  // instruction that shortens a long conversation. Left out, the assistant reads the name alone.
+  readonly about?: string;
+
   // What render must be given. persona is filled in when named.
   readonly values: readonly string[];
 

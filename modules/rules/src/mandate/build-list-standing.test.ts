@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { SubjectRef } from '@heynixie/kernel';
 import { startTestHost } from '@heynixie/kernel/test-utils';
 import invariant from 'tiny-invariant';
 import { createRules } from '../create-rules.ts';
@@ -114,6 +115,21 @@ async function setupTest() {
     },
     listAsYou: async () => {
       const listed = await owner.act('rules.list-standing', {});
+
+      invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
+
+      return listed.value;
+    },
+
+    // the assistant's list, in work that the subject caused
+    listStandingFor: async (cause: SubjectRef) => {
+      const caller = testHost.host.capability(
+        { id: 'assistant', label: 'the assistant' },
+        ['rules.list-standing'],
+        { cause: [cause] },
+      );
+
+      const listed = await caller.act('rules.list-standing', {});
 
       invariant(listed.kind === 'done', `the list ended ${listed.kind}`);
 
@@ -333,6 +349,39 @@ test('it lists the standing allow and ask rules that apply to the caller, and no
       words: '**Allow** `rules.list-standing`.',
     },
   ]);
+});
+
+test('it leaves out a rule that counts only for a task or another cause than the call has', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRule({
+    name: 'tools of a task',
+    ruling: 'allow',
+    effects: ['notebook.write'],
+    cause: ['tasks.run'],
+    subjects: [{ type: 'tasks.task', id: 'tidy' }],
+  });
+
+  await ctx.writeRule({ name: 'ask in tasks', ruling: 'ask', cause: ['tasks.run'] });
+
+  const listed = await ctx.listStanding();
+
+  expect(listed.rules.map((rule) => rule.name)).toStrictEqual(['reads']);
+});
+
+test('it lists a rule for the cause that the call has', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeRule({
+    name: 'ask in turns',
+    ruling: 'ask',
+    effects: ['notebook.write'],
+    cause: ['rules.rule'],
+  });
+
+  const listed = await ctx.listStandingFor({ type: 'rules.rule', id: 'any' });
+
+  expect(listed.rules.map((rule) => rule.name)).toStrictEqual(['ask in turns', 'reads']);
 });
 
 test('it shows the note, the words and the CEL of a standing rule with a condition', async () => {
