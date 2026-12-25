@@ -3,12 +3,14 @@ import invariant from 'tiny-invariant';
 import { PERSONA_NAME } from './constants.ts';
 import { buildEdit } from './operations/build-edit.ts';
 import { buildList } from './operations/build-list.ts';
+import { buildPreview } from './operations/build-preview.ts';
 import { buildRead } from './operations/build-read.ts';
 import { buildVersions } from './operations/build-versions.ts';
 import type { InstructionsParts } from './operations/types.ts';
 import { buildPromptRegistry } from './prompt/build-prompt-registry.ts';
 import { collectPromptsWithoutSafety } from './prompt/collect-prompts-without-safety.ts';
 import { renderPrompt } from './prompt/render-prompt.ts';
+import { buildPromptField } from './schema/build-prompt-field.ts';
 import { collectUnusedPrompts } from './state/collect-unused-prompts.ts';
 import { collectUsedOverrides } from './state/collect-used-overrides.ts';
 import { createCurrentBodies } from './state/create-current-bodies.ts';
@@ -39,6 +41,7 @@ export function instructions(options: InstructionsOptions) {
   const parts: InstructionsParts = {
     registry,
     versions,
+    promptField: buildPromptField(options.prompts ?? {}),
     listHeld: () => current.list(),
     isOwner: options.isOwner,
     onSafetyMissing: options.onSafetyMissing ?? (() => {}),
@@ -51,6 +54,7 @@ export function instructions(options: InstructionsOptions) {
       'instructions.list': kit.operation(buildList(parts)),
       'instructions.read': kit.operation(buildRead(parts)),
       'instructions.edit': kit.operation(buildEdit(parts)),
+      'instructions.preview': kit.operation(buildPreview(parts)),
       'instructions.versions': kit.operation(buildVersions(parts)),
     },
     projections: [versions.projection],

@@ -52,10 +52,12 @@ interface QuietWait {
 // installation lasts. The thread keeps the only copy of each message.
 export function createConversation(options: CreateConversationOptions) {
   const renderCompaction = options.renderCompaction;
+  const readPersona = options.readPersona;
 
   const chat = agent.modelThreads.use<ChatScope>({
     slots: 1,
     renderSystem: (tx) => options.renderSystem(tx.wired),
+    ...(readPersona === undefined ? {} : { readPersona: (tx) => readPersona(tx.wired) }),
     ...(renderCompaction === undefined
       ? {}
       : {

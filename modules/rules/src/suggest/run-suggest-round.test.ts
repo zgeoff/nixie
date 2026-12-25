@@ -118,6 +118,18 @@ test('it suggests a rule for the first words of a command after three approvals 
   ]);
 });
 
+test('it names what a yes to a suggestion does on its button', async () => {
+  const ctx = await setupTest();
+
+  await ctx.approveRuns();
+
+  const [card] = await ctx.desk.runSuggestRound();
+
+  invariant(card?.description.kind === 'drawn', 'the suggestion is drawn');
+
+  expect(card.description.value.approveLabel).toBe('Allow this rule');
+});
+
 test('it lets the command run, and no other command, once you approve the suggestion', async () => {
   const ctx = await setupTest();
 
