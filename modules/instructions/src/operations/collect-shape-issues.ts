@@ -17,7 +17,7 @@ export function collectShapeIssues(input: EditInput, isOwner: boolean): readonly
     ...(isPersona && input.reset === true
       ? [invalid('reset', 'the persona has no built-in text; give an empty body to remove it')]
       : []),
-    ...(isPersona || input.part !== undefined
+    ...(isPersona || input.part !== undefined || input.reset === true
       ? []
       : [invalid('part', 'give the part from instructions_read, or _template for the layout')]),
     ...(isOwner || (input.reason ?? '').trim() !== ''

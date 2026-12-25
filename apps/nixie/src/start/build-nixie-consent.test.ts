@@ -22,6 +22,7 @@ async function setupTest() {
 
   const ruling = createRules({
     maxMandateHours: 24,
+    grants: null,
     consent: buildNixieConsent(actors, {
       canTap: true,
       isPresent: (given) => given.evidence === 'tapped',
@@ -45,6 +46,8 @@ async function setupTest() {
           undoable: false,
           destinations: [{ kind: 'service', id: 'test-service' }],
           widensAccess: false,
+          uses: [],
+          price: 0,
         }),
         describe: (input) => ({ sentence: `Post ${input.text}.`, fields: [] }),
         apply: (tx, input) => tx.send({ text: input.text }),
@@ -56,7 +59,11 @@ async function setupTest() {
 
             return isRefusing
               ? Promise.reject(
-                  new SendRefusedError('busy', { canClear: true, retryAfterMs: 60_000 }),
+                  new SendRefusedError('busy', {
+                    changed: 'nothing',
+                    canClear: true,
+                    retryAfterMs: 60_000,
+                  }),
                 )
               : Promise.resolve(null);
           },

@@ -7,15 +7,17 @@ The user also approves a change that the assistant proposes.
 
 - persona: the user writes who the assistant is. nixie comes with none.
 - part: the user edits one part of a prompt, or the layout that puts the parts in order.
-- reset: the user puts the built-in text of a part back.
+- reset: the user puts the built-in text of a part back. A prompt that isn't in use has a reset of
+  the whole prompt too.
 - safety: the user sees on the page when their words replace or leave out the safety part.
 - history: the user sees who made each version and why. "Use this text" puts that version's words
   into the editor.
 - proposal: the assistant proposes a change, which waits on a card.
 - summaries: nixie uses the prompt "Summaries" to ask for a summary of a long conversation. Can't be
   driven: no command fills a conversation up to the size where the summary comes.
-- unused: the user sees on the page and on the health page that a prompt isn't in use after an
-  upgrade drops a part they changed. Can't be driven: a test build has one version of nixie.
+- unused: the user sees on the page that a prompt isn't in use after an upgrade drops a part they
+  changed, and the log has a `prompts.unused` line. Can't be driven: a test build has one version of
+  nixie.
 
 ## How a user reaches it
 

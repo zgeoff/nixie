@@ -33,7 +33,7 @@ export const editInputSchema = z.strictObject({
     .string()
     .exactOptional()
     .describe(
-      "A part's name from instructions_read, such as conversation, or _template for the layout that puts the parts in order. Leave it out for the persona.",
+      "A part's name from instructions_read, such as conversation, or _template for the layout that puts the parts in order. Leave it out for the persona, and to reset a whole prompt.",
     ),
   version: z
     .int()
@@ -62,7 +62,9 @@ export const editInputSchema = z.strictObject({
   reset: z
     .literal(true)
     .exactOptional()
-    .describe('true puts the built-in text back. Give it alone. The persona has none.'),
+    .describe(
+      'true puts the built-in text back: that of the part, or of the whole prompt when you leave part out. Give it with no other text. The persona has none.',
+    ),
   reason: z
     .string()
     .exactOptional()
@@ -83,7 +85,7 @@ const issuesSchema = z.array(issueSchema).readonly();
 export const editOutputSchema = z.strictObject({
   version: z.int(),
 
-  // What still keeps the prompt out of use, none of which the edit brought.
+  // Empty, because an edit is refused for any issue in the prompt that it makes.
   issues: issuesSchema,
 });
 
@@ -96,7 +98,6 @@ export const editRefusalSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('many-matches'), change: z.int(), count: z.int() }),
   z.strictObject({ kind: z.literal('too-long') }),
   z.strictObject({ kind: z.literal('issues'), issues: issuesSchema }),
-  z.strictObject({ kind: z.literal('hidden-character'), codePoint: z.string() }),
   z.strictObject({ kind: z.literal('damaged'), detail: z.string() }),
 ]);
 

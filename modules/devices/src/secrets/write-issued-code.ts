@@ -21,6 +21,7 @@ export async function writeIssuedCode(tx: WriteTx<DeviceScope>, draft: CodeDraft
   await tx.append({
     kind: 'devices.code-issued',
     subject: tx.newSubject(CODE_SUBJECT_TYPE),
+    copies: [],
     payload: {
       codeDigest: digestCode(tx, code),
       expiresAtMs,

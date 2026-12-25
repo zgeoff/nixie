@@ -28,11 +28,6 @@ export function describeEditRefusal(refusal: EditRefusal): string {
       ].join('\n'),
     )
     .with(
-      { kind: 'hidden-character' },
-      (failed) =>
-        `The words hold the character ${failed.codePoint}, which shows as nothing or turns the text around, so nothing was written. Write them without it.`,
-    )
-    .with(
       { kind: 'damaged' },
       (failed) => `The stored text would not open (${failed.detail}), so nothing was written.`,
     )

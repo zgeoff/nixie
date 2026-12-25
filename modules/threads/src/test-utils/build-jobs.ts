@@ -15,7 +15,7 @@ const memo = threads.messages.type({ value: z.object({ text: z.string() }) });
 export function buildJobs(desk: Desk) {
   const kit = defineFeature<object>()({
     name: 'jobs',
-    subjects: { job: { shortIDPrefix: 'job' } },
+    subjects: { job: { shortIDPrefix: 'job', forget: 'plain' } },
     migrations: [],
     uses: { messages: threads.messages.use({ memo }) },
   });

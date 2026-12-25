@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { match } from 'ts-pattern';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { VersionChange } from './collect-version-changes.ts';
@@ -44,7 +44,7 @@ export function VersionWords(props: VersionWordsProps): ReactNode {
   const error = now.error ?? earlier.error;
 
   if (error !== null) {
-    return <p role="alert">The version did not load. {describeCallError(error)}</p>;
+    return <p role="alert">The version did not load. {describeRequestError(error)}</p>;
   }
 
   if (now.data === undefined || (before !== null && earlier.data === undefined)) {

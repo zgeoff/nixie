@@ -53,7 +53,6 @@ test('it changes one part and keeps the other overrides', () => {
       parts: { front: 'Keep it clear today', safety: 'Wear gloves.' },
       template: '{{ parts.front }}',
     },
-    issues: [],
     safety: 'left-out',
   });
 });
@@ -71,7 +70,6 @@ test('it adds to the built-in text of a part that was never changed', () => {
       parts: { front: 'Sow {{ bed.name }}. Water it.' },
       template: null,
     },
-    issues: [],
     safety: 'built-in',
   });
 });
@@ -132,7 +130,6 @@ test('it appends to the persona', () => {
   ).toStrictEqual({
     kind: 'edited',
     body: { kind: 'persona', text: 'Be brief. Keep dates.' },
-    issues: [],
     safety: null,
   });
 });
@@ -243,7 +240,7 @@ test('it stores one accented letter when an addition brings only the accent', ()
   ).toMatchObject({ kind: 'edited', body: { text: 'Café' } });
 });
 
-test('it resets one of two dropped parts, and says which issues are left', () => {
+test('it refuses to reset one of two dropped parts, and lists what is still wrong', () => {
   const ctx = setupTest();
 
   const edit = ctx.edit(
@@ -258,9 +255,57 @@ test('it resets one of two dropped parts, and says which issues are left', () =>
   );
 
   expect(edit).toMatchObject({
-    kind: 'edited',
-    body: { parts: { side: 'Dig.', front: '{{ parts.side }} Sow.' } },
-    issues: [{ path: ['parts', 'side'] }, { path: ['parts', 'front'] }],
+    kind: 'refused',
+    refusal: {
+      kind: 'issues',
+      issues: [{ path: ['parts', 'side'] }, { path: ['parts', 'front'] }],
+    },
+  });
+});
+
+test('it refuses an edit of one part while another names what is gone', () => {
+  const ctx = setupTest();
+
+  const edit = ctx.edit(
+    { prompt: 'label', part: 'front', change: { body: 'Plant.' } },
+    {
+      kind: 'override',
+      prompt: 'label',
+      parts: { side: 'Dig.' },
+      template: null,
+      reason: null,
+    },
+  );
+
+  expect(edit).toMatchObject({
+    kind: 'refused',
+    refusal: { kind: 'issues', issues: [{ path: ['parts', 'side'] }] },
+  });
+});
+
+test.each(['label', 'dropped'])('it resets every text of the prompt %s at once', (prompt) => {
+  const ctx = setupTest();
+
+  const edit = ctx.edit(
+    { prompt, part: null, change: 'reset' },
+    {
+      kind: 'override',
+      prompt,
+      parts: { back: 'Rake.', side: 'Dig.' },
+      template: '{{ parts.back }}',
+      reason: null,
+    },
+  );
+
+  expect(edit).toMatchObject({ kind: 'edited', body: { prompt, parts: {}, template: null } });
+});
+
+test('it refuses to reset a whole prompt that was never changed', () => {
+  const ctx = setupTest();
+
+  expect(ctx.edit({ prompt: 'label', part: null, change: 'reset' }, null)).toStrictEqual({
+    kind: 'refused',
+    refusal: { kind: 'unchanged' },
   });
 });
 

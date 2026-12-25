@@ -11,7 +11,7 @@ import {
   buildReminderTimer,
   parseReminderEvent,
 } from '@heynixie/reminders';
-import { buildTimerSetDraft } from '@heynixie/timers';
+import { buildTimerReferences, buildTimerSetDraft } from '@heynixie/timers';
 import { match } from 'ts-pattern';
 import type { ImportedReminder } from './types.ts';
 
@@ -96,7 +96,7 @@ export function buildReminderEvents(
         actorID: setActorID,
         kind: draft.kind,
         subject: draft.subject,
-        references: [...(draft.references ?? []), ...buildCauses(setCauses, identity)],
+        references: [...buildTimerReferences(draft.copies), ...buildCauses(setCauses, identity)],
         content: { kind: 'present', payload: draft.payload },
       } satisfies ImportRecord;
     })

@@ -24,6 +24,8 @@ export function buildTestMail(delivered: MailIntent[]) {
       undoable: false,
       destinations: [{ kind: 'email', id: input.to }],
       widensAccess: false,
+      uses: [],
+      price: 0,
     }),
     describe: (input) => ({
       sentence: `Post a note to ${input.to}.`,

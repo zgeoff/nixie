@@ -1,6 +1,5 @@
 import type { Operation, ReadTx, SubjectRef } from '@heynixie/kernel';
 import { done, refuse } from '@heynixie/kernel';
-import { findHiddenCharacter } from '@heynixie/text-edit';
 import { match } from 'ts-pattern';
 import type { z } from 'zod';
 import { PERSONA_NAME, PROMPT_SUBJECT_TYPE, TEMPLATE_PART } from '../constants.ts';
@@ -11,6 +10,7 @@ import { collectPromptsWithoutSafety } from '../prompt/collect-prompts-without-s
 import { editInputSchema, editOutputSchema, editRefusalSchema } from '../schema/constants.ts';
 import type { EditInput, EditRefusal } from '../schema/constants.ts';
 import type { PromptBody } from '../schema/prompt-body-schema.ts';
+import { collectUnusedPrompts } from '../state/collect-unused-prompts.ts';
 import { collectUsedOverrides } from '../state/collect-used-overrides.ts';
 import { pickPromptName } from '../state/pick-prompt-name.ts';
 import { readHeldPrompt } from '../state/read-held-prompt.ts';
@@ -19,6 +19,7 @@ import type { HeldPrompt } from '../types.ts';
 import { buildReadOutput } from './build-read-output.ts';
 import { collectShapeIssues } from './collect-shape-issues.ts';
 import { describeEdit } from './describe-edit.ts';
+import type { ChangedText } from './describe-edit.ts';
 import { toEditRequest } from './to-edit-request.ts';
 import type { PromptEditDraft } from './to-edit-request.ts';
 import { toOutputIssue } from './to-output-issue.ts';
@@ -42,21 +43,13 @@ export function buildEdit(
     describeRefusal: describeEditRefusal,
     content: ['body', 'changes', 'append', 'reason'],
     check: async (input, tx) => {
-      const isOwner = parts.isOwner(tx.action.actor);
-      const issues = collectShapeIssues(input, isOwner);
+      const issues = collectShapeIssues(input, parts.isOwner(tx.action.actor));
 
       if (issues.length > 0) {
         return issues;
       }
 
-      const draft = toEditRequest(input);
-      const codePoint = isOwner ? null : findHiddenCodePoint(draft);
-
-      if (codePoint !== null) {
-        return refuse({ kind: 'hidden-character', codePoint });
-      }
-
-      const read = await readEdit(tx, parts, draft);
+      const read = await readEdit(tx, parts, toEditRequest(input));
 
       return read.edit.kind === 'refused' ? refuse(toEditRefusal(read.edit)) : undefined;
     },
@@ -78,13 +71,11 @@ export function buildEdit(
 
       const held = read.held;
       const edit = read.edit;
-      const texts = findTexts(parts, draft, held);
 
       return describeEdit({
         draft,
         version: held?.version ?? null,
-        now: texts?.now ?? null,
-        builtIn: texts?.builtIn ?? null,
+        texts: collectTexts(parts, draft, held),
         safety: edit.kind === 'edited' ? edit.safety : null,
         refusal: edit.kind === 'refused' ? toEditRefusal(edit) : null,
       });
@@ -115,18 +106,24 @@ export function buildEdit(
         });
       }
 
-      await tx.withdrawQuestions(toPartSubject(draft.prompt, draft.part));
+      for (const subject of collectChangedSubjects(draft, held)) {
+        await tx.withdrawQuestions(subject);
+      }
+
+      const bodies = [
+        ...parts
+          .listHeld()
+          .map((entry) => entry.body)
+          .filter((entry) => pickPromptName(entry) !== draft.prompt),
+        body,
+      ];
 
       const missing = collectPromptsWithoutSafety(
         parts.registry,
-        collectUsedOverrides(parts.registry, [
-          ...parts
-            .listHeld()
-            .map((entry) => entry.body)
-            .filter((entry) => pickPromptName(entry) !== draft.prompt),
-          body,
-        ]),
+        collectUsedOverrides(parts.registry, bodies),
       );
+
+      const unused = collectUnusedPrompts(parts.registry, bodies);
 
       if (missing.length > 0) {
         tx.afterCommit(() => {
@@ -134,40 +131,15 @@ export function buildEdit(
         });
       }
 
-      return done({
-        version: written.item.version,
-        issues: edit.issues.map((issue) => toOutputIssue(issue)),
-      });
+      if (unused.length > 0) {
+        tx.afterCommit(() => {
+          parts.onUnused(unused);
+        });
+      }
+
+      return done({ version: written.item.version, issues: [] });
     },
   };
-}
-
-const HALF_CHARACTER = /\p{Surrogate}/u;
-
-// The first character of an edit that its card shows as nothing, or turned around, so nobody approves
-// it unseen. Half of a character counts too, because two changes can join halves into a hidden one.
-function findHiddenCodePoint(draft: PromptEditDraft): string | null {
-  const change = draft.change;
-
-  const words =
-    change === 'reset'
-      ? []
-      : [
-          change.body ?? '',
-          change.append ?? '',
-          ...(change.changes ?? []).map((entry) => entry.replace),
-        ];
-
-  const found = change === 'reset' ? [] : (change.changes ?? []).map((entry) => entry.find);
-  const [half] = [...found, ...words].flatMap((text) => HALF_CHARACTER.exec(text) ?? []);
-
-  if (half !== undefined) {
-    return `U+${(half.codePointAt(0) ?? 0).toString(16).toUpperCase()}`;
-  }
-
-  const hidden = [...words, draft.reason ?? ''].flatMap((text) => findHiddenCharacter(text) ?? []);
-
-  return hidden[0]?.codePoint ?? null;
 }
 
 interface EditRead {
@@ -213,7 +185,12 @@ function toPartSubject(prompt: string, part: string | null) {
   } as const;
 }
 
-function findTexts(parts: InstructionsParts, draft: PromptEditDraft, held: HeldPrompt | null) {
+// Each text that the edit changes: one, or every text of yours when it resets the whole prompt.
+function collectTexts(
+  parts: InstructionsParts,
+  draft: PromptEditDraft,
+  held: HeldPrompt | null,
+): readonly ChangedText[] {
   const read = buildReadOutput(parts.registry, {
     prompt: draft.prompt,
     version: held?.version ?? null,
@@ -221,15 +198,16 @@ function findTexts(parts: InstructionsParts, draft: PromptEditDraft, held: HeldP
   });
 
   if ('text' in read) {
-    return { now: read.text === '' ? null : read.text, builtIn: null };
+    return [{ part: null, now: read.text === '' ? null : read.text, builtIn: null }];
   }
 
-  const text =
-    draft.part === TEMPLATE_PART
-      ? read.template
-      : read.parts.find((entry) => entry.name === draft.part);
-
-  return text === undefined ? null : { now: text.yours ?? text.builtIn, builtIn: text.builtIn };
+  return [...read.parts, { name: TEMPLATE_PART, ...read.template }]
+    .filter((text) => (draft.part === null ? text.yours !== null : text.name === draft.part))
+    .map((text) => ({
+      part: text.name,
+      now: text.yours ?? text.builtIn,
+      builtIn: text.builtIn,
+    }));
 }
 
 function toStoredBody(body: EditedPromptBody, reason: string | null): PromptBody {
@@ -246,4 +224,16 @@ function toStoredBody(body: EditedPromptBody, reason: string | null): PromptBody
 
 function toSubject(held: HeldPrompt): SubjectRef & { readonly type: 'instructions.prompt' } {
   return { type: PROMPT_SUBJECT_TYPE, id: held.itemID };
+}
+
+// The subjects of the cards that this edit leaves behind, a card to reset the whole prompt included.
+function collectChangedSubjects(draft: PromptEditDraft, held: HeldPrompt | null) {
+  const body = held?.body;
+
+  const dropped =
+    draft.part === null && body?.kind === 'override'
+      ? [...Object.keys(body.parts), ...(body.template === null ? [] : [TEMPLATE_PART])]
+      : [draft.part];
+
+  return [...new Set([...dropped, null])].map((part) => toPartSubject(draft.prompt, part));
 }

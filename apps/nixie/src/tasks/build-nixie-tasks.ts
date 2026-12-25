@@ -20,7 +20,7 @@ const QUESTION_FAMILY: Readonly<Record<string, QuestionFamily>> = {
   'skills.retire': 'skill',
   'skills.restore': 'skill',
   'rules.change': 'rule_change',
-  'rules.grant-task': 'rule_change',
+  'rules.grant': 'rule_change',
   'instructions.edit': 'prompt',
 };
 

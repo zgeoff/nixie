@@ -60,7 +60,8 @@ export function createConversation(options: CreateConversationOptions) {
     ...(renderCompaction === undefined
       ? {}
       : {
-          renderCompaction: (tx, _threadID, summary) => renderCompaction(tx.wired, summary),
+          renderCompaction: (tx, threadID, summary) =>
+            renderCompaction(tx.wired, threadID, summary),
         }),
     ...(options.idleWake === undefined ? {} : { idleWake: options.idleWake }),
     onTurnEnded: (tx, end) => writeFailure(tx, end),
@@ -68,7 +69,7 @@ export function createConversation(options: CreateConversationOptions) {
 
   const kit = defineFeature<ChatTables>()({
     name: 'conversation',
-    subjects: { window: { shortIDPrefix: 'win' } },
+    subjects: { window: { shortIDPrefix: 'win', forget: 'plain' } },
     migrations: CHAT_MIGRATIONS,
     uses: {
       chat,

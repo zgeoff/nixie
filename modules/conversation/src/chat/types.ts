@@ -8,7 +8,11 @@ export interface CreateConversationOptions {
   readonly renderSystem: (wired: WiredRead) => Promise<string>;
 
   // The words that ask the model for a summary. Left out, the agent's own.
-  readonly renderCompaction?: (wired: WiredRead, summary: SummaryTarget) => Promise<string>;
+  readonly renderCompaction?: (
+    wired: WiredRead,
+    threadID: string,
+    summary: SummaryTarget,
+  ) => Promise<string>;
 
   // The user's configured name, such as your human.
   readonly ownerName: string;

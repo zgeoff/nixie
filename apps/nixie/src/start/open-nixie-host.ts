@@ -31,6 +31,7 @@ import { toSettledResult } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { match } from 'ts-pattern';
 import { logPromptsWithoutSafety } from '../loop/log-prompts-without-safety.ts';
+import { logUnusedPrompts } from '../loop/log-unused-prompts.ts';
 import type { Nixie } from './assemble-nixie.ts';
 import type { NixieOperations } from './build-nixie-features.ts';
 import { buildNixie } from './build-nixie.ts';
@@ -84,7 +85,7 @@ export interface NixieHost {
 
   // The operations that the caller of a request can use now.
   readonly listOffered: HTTPTransportOptions['listOffered'];
-  readonly signedIn: DevicesService;
+  readonly devices: DevicesService;
 
   // What takes the key that goes with a tap.
   readonly tapKeys: TapKeysPort;
@@ -279,6 +280,8 @@ async function startNixie(
     nixie.built.assistant.instructions.readPromptsWithoutSafety(),
   );
 
+  logUnusedPrompts(nixie.built.log, nixie.built.assistant.instructions.readUnusedPrompts());
+
   const actors = installation.actors;
   const capabilities = nixie.capabilities;
   const copies = nixie.built.modelChoice.copies;
@@ -350,7 +353,7 @@ async function startNixie(
       youOn,
       openCapability: pickCapability,
       listOffered: (caller) => host.readPorts((wired) => pickCapability(caller).listOffered(wired)),
-      signedIn: nixie.built.signedIn,
+      devices: nixie.built.devices,
       tapKeys: {
         readNeeds: (act) => host.readPorts((wired) => nixie.built.vault.readLockNeeds(wired, act)),
         run: (given, keyFor, work) =>

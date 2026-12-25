@@ -1,4 +1,4 @@
-import { useKey } from '@heynixie/kernel';
+import { serviceUseMark } from '@heynixie/kernel';
 import type { AnyScope, Scope, ServiceUse, UseBinding } from '@heynixie/kernel';
 import { AGENT_SERVICE } from '../../constants.ts';
 import type { Asks } from '../asks/types.ts';
@@ -15,7 +15,7 @@ export function createAsksUse<S extends Scope = AnyScope>(): Asks &
   return {
     ask: (ask) => attachment.getPorts().runAsk(attachment.getBinding().feature, ask),
     service: AGENT_SERVICE,
-    [useKey]: { bind: attachment.bind },
+    [serviceUseMark]: { bind: attachment.bind },
 
     // It opens no thread, so none is its to interrupt.
     [attachKey]: { attach: attachment.attach, interrupt: () => Promise.resolve(false) },

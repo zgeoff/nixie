@@ -18,17 +18,21 @@ export function applyTextEdit(text: string, edit: TextEdit, maxLength: number): 
 
   for (const [change, wanted] of changes.entries()) {
     const parts = splitAtMatches(edited, wanted.find);
-    const count = parts.length - 1;
+    const replaceCount = parts.length - 1;
 
-    if (count === 0) {
+    if (replaceCount === 0) {
       return refuse({ kind: 'no-match', change });
     }
 
-    if (count > 1 && wanted.all !== true) {
-      return refuse({ kind: 'many-matches', change, count });
+    if (wanted.all !== true) {
+      const count = countMatches(edited, wanted.find);
+
+      if (count > 1) {
+        return refuse({ kind: 'many-matches', change, count });
+      }
     }
 
-    if (edited.length + count * countAdded(wanted) > maxLength) {
+    if (countCharacters(edited) + replaceCount * countAdded(wanted) > maxLength) {
       return refuse({ kind: 'too-long' });
     }
 
@@ -36,7 +40,7 @@ export function applyTextEdit(text: string, edit: TextEdit, maxLength: number): 
     edited = parts.join(wanted.replace);
   }
 
-  return edited.length + append.length > maxLength
+  return countCharacters(edited) + countCharacters(append) > maxLength
     ? refuse({ kind: 'too-long' })
     : { kind: 'edited', text: `${edited}${append}` };
 }
@@ -45,11 +49,32 @@ function refuse(refusal: TextEditRefusal): TextEditResult {
   return { kind: 'refused', refusal };
 }
 
-// Splitting at an empty text would cut between all the characters.
+// Splitting at an empty text would cut between all the characters, and splitting at half an emoji would
+// cut the emoji.
 function splitAtMatches(text: string, find: string): readonly string[] {
-  return find === '' ? [text] : text.split(find);
+  return find === '' || !find.isWellFormed() ? [text] : text.split(find);
+}
+
+// Counts matches that overlap too, which a split passes over.
+function countMatches(text: string, find: string): number {
+  let count = 0;
+  let matchIndex = text.indexOf(find);
+
+  while (matchIndex !== -1) {
+    count += 1;
+    matchIndex = text.indexOf(find, matchIndex + 1);
+  }
+
+  return count;
+}
+
+// An emoji takes two places in a string, and counts as one character.
+function countCharacters(text: string): number {
+  const wide = text.match(/[\u{10000}-\u{10FFFF}]/gu)?.length ?? 0;
+
+  return text.length - wide;
 }
 
 function countAdded(change: TextChange): number {
-  return change.replace.length - change.find.length;
+  return countCharacters(change.replace) - countCharacters(change.find);
 }

@@ -3,13 +3,13 @@ import { use, useEffect, useRef, useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
+import { ERASED_EVENT_KIND } from '../../system/live/constants.ts';
 import { useLiveFeed } from '../../system/live/use-live-feed.ts';
 import { useLiveUnavailable } from '../../system/live/use-live-unavailable.ts';
 import { CONVERSATION_THREAD_ID } from '../../system/timeline/constants.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import type { ConversationChange, LiveConversation } from './apply-conversation-change.ts';
 import { applyConversationChange, emptyLiveConversation } from './apply-conversation-change.ts';
-import { erasedEventKind } from './constants.ts';
 import { isConversationMessage } from './is-conversation-message.ts';
 import { mergeMessages } from './merge-messages.ts';
 import { OpenTurnContext } from './open-turn-context.ts';
@@ -176,7 +176,7 @@ export function useConversation(isEarlierWanted: boolean): ConversationView {
       }),
       feed.addReader({
         operation: 'conversation.read',
-        shouldRead: (event) => event.eventKind === erasedEventKind,
+        shouldRead: (event) => event.eventKind === ERASED_EVENT_KIND,
         read: (_event, signal) => runSafely(readForgotten, signal),
       }),
       feed.subscribe((event) => {

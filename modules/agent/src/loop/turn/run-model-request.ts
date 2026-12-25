@@ -168,11 +168,17 @@ async function runOpenedRequest(
         ...(start.cutBy === null ? {} : { cutBy: start.cutBy }),
         ...(run.isTurnFull ? { isFull: true } : {}),
       },
+      copies: [],
       payload: {},
     });
 
     const quoted = run.runtime.readsQuoted
-      ? await readQuotedSubjects(tx, threadID, sending.built.sentIDs)
+      ? await readQuotedSubjects(
+          tx,
+          threadID,
+          sending.built.sentIDs,
+          run.runtime.files?.subjectType ?? null,
+        )
       : [];
 
     return {
@@ -364,6 +370,7 @@ async function writeRequestEnd(run: StepRun, end: RequestEnd): Promise<void> {
         ...(end.retryAtMs === undefined ? {} : { retryAtMs: end.retryAtMs }),
         ...(end.usage === null ? {} : { usage: { ...end.usage } }),
       },
+      copies: [],
       payload: { detail: end.detail },
     });
 

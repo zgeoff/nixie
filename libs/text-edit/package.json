@@ -2,7 +2,7 @@
   "name": "@heynixie/text-edit",
   "version": "0.0.0",
   "private": true,
-  "description": "applies one edit to a text: a new text, changes to its passages, or an addition at its end; and finds a character that hides text",
+  "description": "applies one edit to a text: a new text, changes to its passages, or an addition at its end",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

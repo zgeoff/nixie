@@ -5,6 +5,9 @@ import type { LoopScope } from '../types.ts';
 export interface EventParts {
   readonly clear: JsonObject;
   readonly payload: JsonObject;
+
+  // The subjects whose words the payload repeats, so a forget of one erases this event too.
+  readonly copies: readonly SubjectRef[];
   readonly references?: readonly { readonly role: string; readonly target: SubjectRef }[];
 }
 
@@ -19,6 +22,7 @@ export function appendLoopEvent(
     subject: { type: AGENT_THREAD_TYPE, id: threadID },
     clear: parts.clear,
     payload: parts.payload,
+    copies: parts.copies,
     references: parts.references ?? [],
   });
 }

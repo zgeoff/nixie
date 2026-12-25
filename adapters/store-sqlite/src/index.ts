@@ -37,6 +37,7 @@ export { readOutage } from './heartbeat/read-outage.ts';
 export { startHeartbeat, type HeartbeatOptions } from './heartbeat/start-heartbeat.ts';
 export { checkDataFile } from './opening/check-data-file.ts';
 export { openInstalledStore, type InstalledStoreOptions } from './opening/open-installed-store.ts';
+export { isLockError } from './sqlite/is-lock-error.ts';
 export { openKeywordIndex } from './open-keyword-index.ts';
 export type { KeywordIndex, KeywordMatch, KeywordQuery } from './open-keyword-index.ts';
 export { openNewStore } from './opening/open-new-store.ts';

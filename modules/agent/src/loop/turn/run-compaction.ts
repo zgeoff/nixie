@@ -146,6 +146,7 @@ function buildCompacted(ended: RequestEnded, summary: string, at: CompactedAt): 
       cause: 'threshold',
       ...(at.contextTokens === null ? {} : { tokensBefore: at.contextTokens }),
     },
+    copies: [],
     payload: { summary },
   };
 }
@@ -159,6 +160,7 @@ function buildNoSummary(ended: RequestEnded): EventParts {
       outcome: 'failed',
       error: 'unknown',
     },
+    copies: [],
     payload: { detail: 'the compaction answer held no summary' },
   };
 }

@@ -2,7 +2,7 @@
 @heynixie/kernel ActionOrigin
 @heynixie/kernel ActionOrigin.actor
 @heynixie/kernel ActionOrigin.cause
-@heynixie/kernel ActionOrigin.holds
+@heynixie/kernel ActionOrigin.mayUse
 @heynixie/kernel ActionOrigin.onlyUses
 @heynixie/kernel ActionResult
 @heynixie/kernel ActionResult.actionID
@@ -89,12 +89,6 @@
 @heynixie/kernel AskedFrom
 @heynixie/kernel AskedFrom.actionID
 @heynixie/kernel AskedFrom.questionID
-@heynixie/kernel AskedNetwork
-@heynixie/kernel AskedNetwork.close
-@heynixie/kernel AskedNetwork.network
-@heynixie/kernel AskedNetwork.refused
-@heynixie/kernel AskedNetwork.refused.origin
-@heynixie/kernel AskedNetwork.refused.reason
 @heynixie/kernel AttemptContext
 @heynixie/kernel AttemptContext.action
 @heynixie/kernel AttemptContext.attempt
@@ -205,13 +199,12 @@
 @heynixie/kernel Feature
 @heynixie/kernel Feature.about
 @heynixie/kernel Feature.features
-@heynixie/kernel Feature.forgetWidens
 @heynixie/kernel Feature.inMemory
 @heynixie/kernel Feature.name
 @heynixie/kernel Feature.operations
 @heynixie/kernel Feature.projections
 @heynixie/kernel Feature.subjects
-@heynixie/kernel Feature.subjects.neverForgotten
+@heynixie/kernel Feature.subjects.forget
 @heynixie/kernel Feature.subjects.shortIDPrefix
 @heynixie/kernel Feature.usableBy
 @heynixie/kernel Feature.uses
@@ -220,7 +213,6 @@
 @heynixie/kernel FeatureKit.feature
 @heynixie/kernel FeatureKit.feature.about
 @heynixie/kernel FeatureKit.feature.features
-@heynixie/kernel FeatureKit.feature.forgetWidens
 @heynixie/kernel FeatureKit.feature.inMemory
 @heynixie/kernel FeatureKit.feature.operations
 @heynixie/kernel FeatureKit.feature.projections
@@ -295,7 +287,7 @@
 @heynixie/kernel HostPlan.whenUnknown
 @heynixie/kernel HostPlan.whenUnknown.change
 @heynixie/kernel HostPlan.whenUnknown.read
-@heynixie/kernel HostPlan.you
+@heynixie/kernel HostPlan.yourActorID
 @heynixie/kernel IDSource
 @heynixie/kernel IDSource.bytes
 @heynixie/kernel IDSource.uuid
@@ -443,8 +435,8 @@
 @heynixie/kernel Migration.name
 @heynixie/kernel Migration.up
 @heynixie/kernel NeedsUserError
+@heynixie/kernel NeedsUserError.changed
 @heynixie/kernel NeedsUserError.fields
-@heynixie/kernel NeedsUserError.mayHaveChanged
 @heynixie/kernel NetworkPass
 @heynixie/kernel NetworkRequest
 @heynixie/kernel NetworkRequest.maxBytes
@@ -910,7 +902,7 @@
 @heynixie/kernel SealedSecret
 @heynixie/kernel SendRefusedError
 @heynixie/kernel SendRefusedError.canClear
-@heynixie/kernel SendRefusedError.mayHaveChanged
+@heynixie/kernel SendRefusedError.changed
 @heynixie/kernel SendRefusedError.retryAfterMs
 @heynixie/kernel Service
 @heynixie/kernel Service.access
@@ -924,6 +916,7 @@
 @heynixie/kernel Service.checkInput.tx.action
 @heynixie/kernel Service.checkInput.tx.wired
 @heynixie/kernel Service.checkInput.value
+@heynixie/kernel Service.guard
 @heynixie/kernel Service.inMemory
 @heynixie/kernel Service.inMemory.feature
 @heynixie/kernel Service.inMemory.projection
@@ -939,7 +932,7 @@
 @heynixie/kernel ServiceContext
 @heynixie/kernel ServiceContext.capability
 @heynixie/kernel ServiceContext.clock
-@heynixie/kernel ServiceContext.findOperation
+@heynixie/kernel ServiceContext.findListing
 @heynixie/kernel ServiceContext.log
 @heynixie/kernel ServiceContext.newID
 @heynixie/kernel ServiceContext.openNetwork
@@ -1019,6 +1012,12 @@
 @heynixie/kernel WiredReadPort
 @heynixie/kernel WiredTx
 @heynixie/kernel WiredTx.readInstalled
+@heynixie/kernel WorkNetwork
+@heynixie/kernel WorkNetwork.close
+@heynixie/kernel WorkNetwork.network
+@heynixie/kernel WorkNetwork.refused
+@heynixie/kernel WorkNetwork.refused.origin
+@heynixie/kernel WorkNetwork.refused.reason
 @heynixie/kernel Worker
 @heynixie/kernel Worker.backOffMs
 @heynixie/kernel Worker.backOffMs.first
@@ -1047,7 +1046,9 @@
 @heynixie/kernel WriteTx
 @heynixie/kernel WriteTx.afterCommit
 @heynixie/kernel WriteTx.append
+@heynixie/kernel WriteTx.append.copies
 @heynixie/kernel WriteTx.append.kind
+@heynixie/kernel WriteTx.append.payload
 @heynixie/kernel WriteTx.append.subject
 @heynixie/kernel WriteTx.append.subject.id
 @heynixie/kernel WriteTx.append.subject.type
@@ -1122,12 +1123,12 @@
 @heynixie/kernel defineCapabilities.forKind
 @heynixie/kernel defineCapabilities.rows
 @heynixie/kernel defineFeature
+@heynixie/kernel defineFeature.forget
 @heynixie/kernel defineFeature.migrations
 @heynixie/kernel defineFeature.name
-@heynixie/kernel defineFeature.neverForgotten
 @heynixie/kernel defineFeature.shortIDPrefix
 @heynixie/kernel defineFeature.subjects
-@heynixie/kernel defineFeature.subjects.neverForgotten
+@heynixie/kernel defineFeature.subjects.forget
 @heynixie/kernel defineFeature.subjects.shortIDPrefix
 @heynixie/kernel defineFeature.tables
 @heynixie/kernel defineFeature.uses
@@ -1200,6 +1201,7 @@
 @heynixie/kernel scrubJSON
 @heynixie/kernel scrubJSONObject
 @heynixie/kernel sealedSecretMark
+@heynixie/kernel serviceUseMark
 @heynixie/kernel startHost
 @heynixie/kernel startHost.detail
 @heynixie/kernel startHost.host
@@ -1207,7 +1209,6 @@
 @heynixie/kernel startHost.reason
 @heynixie/kernel startHost.stopTimeoutMs
 @heynixie/kernel toBroughtReach
-@heynixie/kernel useKey
 @heynixie/kernel/import ImportInto
 @heynixie/kernel/import ImportInto.act
 @heynixie/kernel/import ImportInto.write

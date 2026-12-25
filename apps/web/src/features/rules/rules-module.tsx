@@ -7,7 +7,7 @@ import { nameRuleSubject } from './name-rule-subject.ts';
 import { RulePage } from './rule-page.tsx';
 import { RulesPage } from './rules-page.tsx';
 
-export const rulesModule: WebModule = {
+export const rulesModule: WebModule<'rules'> = {
   name: 'rules',
   nav: [{ label: 'Rules', to: '/rules' }],
   needs: ['rules.list', 'rules.history'],

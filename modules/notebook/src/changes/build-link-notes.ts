@@ -1,4 +1,4 @@
-import type { ApplyTx, NewEvent, ReadTx, SubjectID } from '@heynixie/kernel';
+import type { ApplyTx, ReadTx, SubjectID } from '@heynixie/kernel';
 import { done, refuse } from '@heynixie/kernel';
 import { match } from 'ts-pattern';
 import { z } from 'zod';
@@ -28,7 +28,7 @@ const linkRefusal = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('cycle'), noteIDs }),
 ]);
 
-// A link to a note, or to an event of a note, carries a 'copies' reference to that note, so
+// A link to a note, or to an event of a note, names that note in its copies, so
 // forgetting the note erases the link and its reason. Every outcome opens each note the actor
 // may see, so forgetting either erases its result; a hidden note stays unopened and unnamed.
 export function buildLinkNotes(context: NotebookContext) {
@@ -222,19 +222,14 @@ async function writeLink(
   const to = found.to;
   const ownerID = found.ownerNoteID;
 
-  const references: NonNullable<NewEvent['references']>[number][] = [
-    ...(to.kind === 'event'
-      ? [{ role: 'cites', target: { type: EVENT_TARGET_TYPE, id: to.eventID } }]
-      : []),
-    ...(ownerID === null
-      ? []
-      : [{ role: 'copies', target: { type: NOTE_SUBJECT_TYPE, id: ownerID } }]),
-  ];
-
   const appended = await tx.append({
     kind: LINKED_KIND,
     subject: { type: NOTE_SUBJECT_TYPE, id: found.fromNoteID },
-    references,
+    copies: ownerID === null ? [] : [{ type: NOTE_SUBJECT_TYPE, id: ownerID }],
+    references:
+      to.kind === 'event'
+        ? [{ role: 'cites', target: { type: EVENT_TARGET_TYPE, id: to.eventID } }]
+        : [],
     payload: { to: { ...to }, type: input.type, reason: input.reason ?? null },
   });
 

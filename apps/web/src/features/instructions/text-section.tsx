@@ -15,6 +15,9 @@ export interface TextSectionProps {
   readonly text: ShownText;
   readonly version: number | null;
 
+  // false in a prompt that this nixie lacks, which only a reset of the whole prompt clears
+  readonly canReset: boolean;
+
   // null while the editor is closed
   readonly draft: TextDraft | null;
   readonly onDraft: (draft: TextDraft | null) => void;
@@ -67,7 +70,7 @@ export function TextSection(props: TextSectionProps): ReactNode {
               Edit
             </button>
           )}
-          {text.part === null || text.yours === null ? null : (
+          {!props.canReset || text.part === null || text.yours === null ? null : (
             <ResetControl
               label={props.name}
               onDone={props.onSaved}

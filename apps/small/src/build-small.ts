@@ -78,7 +78,7 @@ export function buildSmall(
 ) {
   const ports = createKernelPorts();
 
-  const signedIn = createDevices({
+  const devices = createDevices({
     sessionKinds: [{ name: 'app', actor: actors.owner, hasFeed: true }],
     origin: options.origin,
     transport: WEB_TRANSPORT,
@@ -145,6 +145,7 @@ export function buildSmall(
     readZone,
     clock: options.clock,
     listHiddenOperations: () => [],
+    abilities: { 'reminders.set': 'schedule reminders' },
     triggers: readTriggers,
     log,
   });
@@ -157,8 +158,11 @@ export function buildSmall(
     readContext: () => Promise.resolve([]),
     words,
     ownerName: OWNER_NAME,
+
+    // Its operations are few, so the model has them all from the start.
+    startsLoaded: 'all',
     surfaces: listSurfaces(execute),
-    threadNames: () => Promise.resolve({ other: 'the conversation' }),
+    readThreadNames: () => Promise.resolve({ other: 'the conversation' }),
     triggers: readTriggers,
     appVersion: APP_VERSION,
     outage: null,
@@ -189,7 +193,7 @@ export function buildSmall(
     buildParcels(),
   ] as const;
 
-  const services = [signedIn, secretsService, timing, threading, running, ...boxes] as const;
+  const services = [devices, secretsService, timing, threading, running, ...boxes] as const;
 
   // A missing or unknown row is a type error.
   const capabilities = defineCapabilities<
@@ -202,8 +206,8 @@ export function buildSmall(
     features,
     services,
     capabilities,
-    policy: signedIn.guard((_wired, input) => Promise.resolve(decide(input, runsFreely))),
-    you: actors.owner.id,
+    policy: (_wired, input) => Promise.resolve(decide(input, runsFreely)),
+    yourActorID: actors.owner.id,
     whenUnknown: { read: 'fail', change: 'ask' },
     outbox: threading.outbox,
     scrubText: secretsService.scrubText,
@@ -219,7 +223,7 @@ export function buildSmall(
   return {
     plan,
     capabilities,
-    signedIn,
+    devices,
     timing,
     threading,
     running,

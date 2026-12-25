@@ -8,7 +8,7 @@ import { NotePage } from './note-page.tsx';
 import { NotebookPage } from './notebook-page.tsx';
 import { readNotebookSearch } from './read-notebook-search.ts';
 
-export const notebookModule: WebModule = {
+export const notebookModule: WebModule<'notebook'> = {
   name: 'notebook',
   nav: [{ label: 'Notebook', to: '/notebook' }],
   needs: ['notebook.list', 'notebook.find', 'notebook.read'],

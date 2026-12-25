@@ -60,9 +60,10 @@ start. When the host answers only later, that kind alone stays closed until nixi
 
 ## Time limits
 
-Each call to the host has a time limit, and so does each command of a carry-over. The limit for
-taking an image is far longer, because the host may have to pull it. A carry-over as a whole has no
-limit, because a large disk takes minutes.
+Each call to the host has a time limit, and so does each command of a carry-over. The service sets
+no limit on a feature's own command in a sandbox, so the feature sets one. The limit for taking an
+image is far longer, because the host may have to pull it. A carry-over as a whole has no limit,
+because a large disk takes minutes.
 
 A destroy that has begun never waits behind another call for the same sandbox. The runtime ends that
 call, or a wake that hangs would keep its sandbox alive for good.
@@ -75,10 +76,10 @@ because its name could later mean other code.
 
 ## Moving to a new image
 
-When a release brings a new image, the service moves each persistent sandbox that has a carry-over,
-with nobody waiting for it. A move starts once the host holds the new image and the old sandbox
-sleeps. A copy taken while somebody has the sandbox open would lose what they write after it. Until
-the move starts, an open shares the old sandbox.
+When a release brings a new image, or a kind's limits or network change, the service moves each
+persistent sandbox that has a carry-over, with nobody waiting for it. A move starts once the host
+holds the image and the old sandbox sleeps. A copy taken while somebody has the sandbox open would
+lose what they write after it. Until the move starts, an open shares the old sandbox.
 
 The new sandbox takes the key only after the whole copy, in one write that also marks the old one
 for destruction. A crash on either side of that write leaves one sandbox with all the files. The

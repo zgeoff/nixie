@@ -9,7 +9,7 @@ export type PromptChange = TextEdit | 'reset';
 export interface PromptEditRequest {
   readonly prompt: string;
 
-  // null for the persona, which has none
+  // null for the persona, which has none, and for a reset of a whole prompt
   readonly part: string | null;
   readonly change: PromptChange;
 }
@@ -42,9 +42,6 @@ export type PromptEdit =
   | {
       readonly kind: 'edited';
       readonly body: EditedPromptBody;
-
-      // The issues that are left, none of which the edit brought.
-      readonly issues: readonly InvalidInput[];
       readonly safety: PromptSafety | null;
     }
   | { readonly kind: 'refused'; readonly refusal: PromptEditRefusal };

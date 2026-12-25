@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
+import { describeRequestError } from '../../system/errors/describe-request-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { PromptHistory } from './prompt-history.tsx';
@@ -26,11 +26,12 @@ export function PersonaSection(): ReactNode {
         task that you give it to.
       </p>
       {read.isError ? (
-        <p role="alert">The persona did not load. {describeCallError(read.error)}</p>
+        <p role="alert">The persona did not load. {describeRequestError(read.error)}</p>
       ) : null}
       {persona === null ? null : (
         <>
           <TextSection
+            canReset={false}
             draft={draft}
             name="Persona"
             onDraft={setDraft}

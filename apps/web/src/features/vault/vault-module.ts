@@ -6,7 +6,7 @@ import { LockedSecretsPage } from './locked-secrets-page.tsx';
 import { readPasskeyNote } from './read-passkey-note.tsx';
 
 // The page that sets up your locks, and what opens a locked secret when you tap your passkey.
-export const vaultModule: WebModule = {
+export const vaultModule: WebModule<'vault'> = {
   name: 'vault',
   nav: [{ label: 'Locked secrets', to: '/locked-secrets' }],
   needs: ['vault.set-up-lock'],

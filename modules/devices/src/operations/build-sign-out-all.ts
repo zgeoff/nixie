@@ -44,6 +44,7 @@ export function buildSignOutAll(kit: DeviceKit, endParts: EndParts) {
         await tx.append({
           kind: 'devices.code-ended',
           subject: { type: CODE_SUBJECT_TYPE, id: code.code_id },
+          copies: [],
           payload: {},
         });
       }
