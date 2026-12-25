@@ -79,9 +79,9 @@ The line is off until you pick the small model on [the models page](./models.md)
 
 - **One page lists every action.** v1 shows what the assistant did in the thread where it did it. In
   v2 every action goes through one record in the kernel, so one list can show them all.
-- **You can open the words of every note here, even a private one, and in a tool's details.** The
-  row of an action on a note says only what it did, and you open the row to see the words. v1 leaves
-  the words of every note out of a tool's details.
+- **You can open the words that an action wrote to a note, even a private one.** The row says only
+  what the action did, and you open the row to see the words. A tool's details show a note's words
+  too. v1 leaves the words of every note out of a tool's details.
 - **You can forget an action that hasn't happened yet.** The forget withdraws its card and drops a
   send that hasn't left. This was asked for. In v1 you cancel the action first.
 - **One page, "What keeps failing", lists the work in the background that fails again and again.**
