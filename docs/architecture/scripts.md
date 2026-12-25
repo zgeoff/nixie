@@ -68,9 +68,7 @@ texts shows as `string`. A result whose sketch still passes 500 characters shows
 limit is just above the longest result in the standard app's list.
 
 An input whose sketch passes 400 characters shows as `see help`. The limit is about twice the
-longest sketch of an ordinary operation, and it holds back the few that would take a page. A
-connected server's description, and its line about itself, are cut at the same length, because a
-server can write text of any length.
+longest sketch of an ordinary operation, and it holds back the few that would take a page.
 
 A transcript keeps the list it opened with. A change to the list opens no new transcript, because
 the model would lose what it read. When functions come or go, such as when a server connects, the

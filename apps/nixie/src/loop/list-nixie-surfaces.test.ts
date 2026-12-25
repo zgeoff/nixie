@@ -12,6 +12,25 @@ function setupTest() {
       input: { text: 'marrow' },
     }),
     regular: createToolSurface(),
+
+    // What the regular tools say, and what execute says of each function. A tool and its function have
+    // names of their own, so each name reads the same here.
+    readDescriptions: (tools: readonly { name: string; description: string }[]) => {
+      const names = /nixie(?:\.\w+){2}|\b[a-z]+(?:_[a-z]+)+\b/gu;
+      const program = tools.find((tool) => tool.name === 'execute')?.description ?? '';
+
+      return {
+        regular: tools
+          .filter((tool) => !/^(?:execute|results_read|tool_search)/u.test(tool.name))
+          .map((tool) => tool.description.replaceAll(names, '<name>'))
+          .toSorted(),
+        execute: program
+          .split('\n')
+          .filter((line) => line.startsWith('nixie.'))
+          .map((line) => line.slice(line.indexOf(' — ') + 3).replaceAll(names, '<name>'))
+          .toSorted(),
+      };
+    },
     start: startScriptJourney,
   };
 }
@@ -117,6 +136,28 @@ test('it gives the assistant both, and neither shows a tool of the other', async
     ran: expect.stringContaining('"operation":"notebook.find","became":"done"'),
     refused: expect.stringContaining("nixie.scripts.run on line 1, which nixie doesn't have"),
   });
+});
+
+test('it shows in execute what the regular tools start with, each with the same description', async () => {
+  const ctx = setupTest();
+
+  const journey = await ctx.start([{ text: 'No marrows.' }], {
+    listSurfaces: listNixieSurfaces,
+    hasScripts: true,
+  });
+
+  // This model loads a tool by search, so it starts with only those that start loaded.
+  await journey.act('models.choose', {
+    conversation: { provider: 'shed', model: 'orchard-small' },
+  });
+
+  await journey.act('conversation.post', { text: 'What of the marrows?' });
+  await journey.waitForReply('No marrows.');
+
+  const shown = ctx.readDescriptions(journey.readTools());
+
+  expect(shown.execute).toStrictEqual(shown.regular);
+  expect(shown.execute).toBeArrayOfSize(14);
 });
 
 test('it gives a task that may run scripts all three tools of execute', async () => {
