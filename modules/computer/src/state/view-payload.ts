@@ -9,6 +9,7 @@ const control = z.object({
   isPlainLink: z.boolean(),
   frame: z.string(),
   takesPassword: z.boolean(),
+  depth: z.int().default(0),
   form: z.int().default(-1),
   point: z.object({ x: z.number(), y: z.number() }).nullable(),
 });

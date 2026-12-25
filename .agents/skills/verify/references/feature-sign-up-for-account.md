@@ -42,6 +42,6 @@ The "Vault" page lists "Fern at the tide shop" with no pending mark.
 ## Gotchas
 
 - The shop keeps its accounts until the test build stops, so pick another username for a second
-  sign-up. A username that the shop has already still leaves a ready entry in the vault, because the
-  page moved on.
+  sign-up. When the shop already has the username, nixie still keeps a ready entry in the vault,
+  because the page moved on.
 - Reveal the made password with a passkey to read it. No result, event or log line holds it.

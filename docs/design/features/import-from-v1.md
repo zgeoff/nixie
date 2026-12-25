@@ -229,8 +229,9 @@ The gaps in the importers that exist:
   in a task's list as `screens:widgets`, which comes with [wall screens](wall-screens.md).
 
 Bring the vault over in one write with `importVault`. It writes the locks first, then the values,
-which name the keys of the locks, then the entries. The passkeys go before it, because each copy
-names one. [The vault's locks](vault-locks.md) says how a locked entry opens afterwards.
+which name the keys of the locks, then the entries. Bring the passkeys over before the vault,
+because each copy names one. [The vault's locks](vault-locks.md) says how a locked entry opens
+afterwards.
 
 The type of `build`, which each distribution's own function already nearly has:
 

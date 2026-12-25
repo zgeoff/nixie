@@ -1,9 +1,8 @@
 # sign-in-to-account
 
 The vault keeps the user's accounts and cards. The assistant asks nixie to sign in with an account,
-and nixie types the password into the page without showing it to the assistant. This map covers
-entries that aren't locked. For a locked one, use the
-[locked-secrets map](feature-locked-secrets.md).
+and nixie types the password into the page without showing it to the assistant. For a locked entry,
+use the [locked-secrets map](feature-locked-secrets.md).
 
 ## Sub-features
 

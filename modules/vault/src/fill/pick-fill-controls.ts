@@ -24,9 +24,11 @@ export function pickFillControls(
   asked: FillAsked,
   view: Pick<PageView, 'controls' | 'fields' | 'origin'>,
 ): PickedControls {
-  const form = view.controls.find((control) => control.control === asked.submit)?.form;
+  const submit = view.controls.find((control) => control.control === asked.submit);
+  const form = submit?.depth === 0 ? submit.form : null;
 
-  // The form of the control lives in the page itself, so a field of a frame counts as its own.
+  // A field of a frame counts as one of the form, which can hold the frame. A control in a frame
+  // submits no form of the page around it.
   const fields = view.fields.filter((field) => field.depth > 0 || field.form === form);
 
   const list = (role: string) =>

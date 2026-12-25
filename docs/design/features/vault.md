@@ -286,11 +286,9 @@ send: {
 - `apply` makes the new password with `vault.entries.put(tx, { make, label, sites }, entry.ref)`.
   The last argument puts it under the lock of a locked entry, with the key that the tap brought, and
   leaves that key for the fill. `record` removes whichever of the two the entry doesn't keep. A
-  result of any kind leaves one. The made password goes with `{ old: 'dropped' }`, so the action
-  keeps its answer.
+  result of any kind leaves one.
 - When you edited or forgot the entry while the fill was out, `record` leaves your edit and removes
-  the made password. The assistant hears that the entry may no longer hold the right one. An entry
-  that you changed before its sign-up typed anything stays too.
+  the made password. The assistant hears that the entry may no longer hold the right one.
 - A fill that stopped keeps a scrubbed copy of the page and the list of fields, as a file that
   copies the entry. It has `isListed: false`, so the Files page leaves it out. nixie keeps the
   newest 50, or as many as `vault_dumps_kept` says.
@@ -411,7 +409,8 @@ vault.sealCard; // (card) => its three secrets, still closed. A fill opens them 
 ## How it's built
 
 All of it is built, on the ports of the [computer](computer.md). [The wallet](wallet.md) adds its
-own line to `opens`, and [notifications](notifications.md) reads `waiting`.
+own line to `opens`, and [notifications](notifications.md) reads `waiting`. [Mail](mail.md) brings
+the advice to reset a password by mail.
 
 These v1 tests come across, each beside the code it tests:
 

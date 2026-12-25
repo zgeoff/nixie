@@ -67,6 +67,7 @@ test('it opens a page and numbers its controls and links', async () => {
       isPlainLink: true,
       frame: `${ctx.shop}/`,
       takesPassword: false,
+      depth: 0,
       form: -1,
       point: { x: expect.toBeWithin(0, 1), y: expect.toBeWithin(0, 1) },
     },
