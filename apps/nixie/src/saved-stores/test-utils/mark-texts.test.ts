@@ -34,6 +34,7 @@ function setupTest() {
         origin: null,
         transport: 'http',
       }),
+    finishSignIn: () => Promise.resolve({ kind: 'refused', reason: 'not-found' }),
     runWorker: () => Promise.resolve(),
     failWorker: (_name, reason) => {
       failures.push(reason);

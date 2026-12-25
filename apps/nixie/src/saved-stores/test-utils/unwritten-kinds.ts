@@ -3,7 +3,8 @@ import type { UnwrittenKinds } from './types.ts';
 const NO_SEND =
   'only a send that ends badly, or that a restart or a restored backup finds under way, writes it, and each send of the story ends well at once';
 
-const NO_BROWSER_SIGN_IN = 'no feature of the standard distribution signs in through your browser';
+const ENDED_SIGN_IN =
+  'nixie drops the words of a sign-in in your browser as it ends, and the story leaves none open';
 
 // Remove a kind from here when a story part starts to write it.
 export const UNWRITTEN_KINDS: UnwrittenKinds = {
@@ -12,6 +13,10 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'agent.cursor': 'only the one-time import writes it, and the story starts from a new install',
   'code.run-imported':
     'only the one-time import writes it, straight into the log, and no operation or worker of a running nixie does',
+  'google.call-failed':
+    'only a tool that reads or changes something at Google writes it, and google has none yet',
+  'google.seen':
+    'only a tool that reads or changes something at Google writes it, and google has none yet',
   'instructions.prompt-flagged': 'no operation, worker or import of instructions flags a prompt',
   'instructions.prompt-restored':
     'no operation, worker or import of instructions restores a prompt',
@@ -41,10 +46,9 @@ export const UNWRITTEN_KINDS: UnwrittenKinds = {
   'notebook.note-flagged': 'no operation, worker or import of the notebook flags a note',
   'notebook.note-restored': 'no operation, worker or import of the notebook restores a note',
   'rules.rule-flagged': 'a rule has no flags, so nothing in nixie writes one',
-  'secrets.sign-in-asked': NO_BROWSER_SIGN_IN,
-  'secrets.sign-in-ended': NO_BROWSER_SIGN_IN,
-  'secrets.sign-in-sent': NO_BROWSER_SIGN_IN,
-  'secrets.trouble-changed': NO_BROWSER_SIGN_IN,
+  'secrets.sign-in-asked': ENDED_SIGN_IN,
+  'secrets.sign-in-ended': ENDED_SIGN_IN,
+  'secrets.sign-in-sent': ENDED_SIGN_IN,
   'skills.skill-flagged': 'no operation, worker or import of skills flags a skill',
   'tasks.tool-gone':
     'a task has to lose a tool it was given. The standard distribution installs no feature whose tools come and go while it runs, so only a release that drops a tool does that, and the story runs one release',

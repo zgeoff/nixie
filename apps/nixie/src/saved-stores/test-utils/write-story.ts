@@ -110,6 +110,7 @@ export async function writeStory(
         checkToken: (token) => nixie.checkToken(token),
         upload: (file) => nixie.upload(file),
         signedIn: () => nixie.signedIn(),
+        finishSignIn: (asked) => nixie.finishSignIn(asked),
         runWorker: (name) => nixie.runWorker(name),
         failWorker: (name, reason) => nixie.failWorker(name, reason),
         addRead: (read) => {

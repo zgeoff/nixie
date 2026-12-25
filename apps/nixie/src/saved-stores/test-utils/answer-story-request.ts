@@ -39,6 +39,14 @@ const ANSWERS: ReadonlyMap<string, StoryAnswer> = new Map<string, StoryAnswer>([
   ],
   ['/marrows', () => Promise.resolve(buildTextPage(`${STORY_MARK} Sow each marrow in May.`, 200))],
   ['/peas', () => Promise.resolve(buildTextPage(`${STORY_MARK} Gone.`, 404))],
+
+  // Google signs you in, renews the sign-in once, then ends it. It hears of each one that nixie ends, and answers each permission's cheapest read.
+  ['/token', (sent) => Promise.resolve(answerGoogleToken(sent))],
+  ['/revoke', () => Promise.resolve(Response.json({}))],
+  ['/gmail/v1/users/me/labels', () => Promise.resolve(Response.json({}))],
+  ['/calendar/v3/calendars/primary/events', () => Promise.resolve(Response.json({}))],
+  ['/calendar/v3/users/me/calendarList', () => Promise.resolve(Response.json({}))],
+  ['/drive/v3/files', () => Promise.resolve(Response.json({}))],
   ['/silent', () => Promise.reject(new Error('the line is down'))],
 ]);
 
@@ -55,4 +63,51 @@ export function answerStoryRequest(url: string, sent?: unknown): Promise<Respons
 
 function buildTextPage(text: string, status: number): Response {
   return new Response(text, { status, headers: { 'content-type': 'text/plain' } });
+}
+
+function answerGoogleToken(sent: unknown): Response {
+  const body = sent instanceof ArrayBuffer ? new TextDecoder().decode(sent) : String(sent);
+
+  const form = new URLSearchParams(body);
+
+  const refreshToken = form.get('refresh_token');
+
+  if (refreshToken === `${STORY_MARK}-orchard-refresh-pippin`) {
+    return Response.json({
+      access_token: `${STORY_MARK}-orchard-access-russet`,
+      refresh_token: `${STORY_MARK}-orchard-refresh-russet`,
+      expires_in: 3600,
+    });
+  }
+
+  if (refreshToken !== null) {
+    return Response.json({ error: 'invalid_grant' }, { status: 400 });
+  }
+
+  const claims = {
+    iss: 'https://accounts.google.com',
+    aud: form.get('client_id'),
+    exp: 9_000_000_000,
+    sub: 'orchard-subject',
+    email: `${STORY_MARK}@orchard.test`,
+  };
+
+  const idToken = [{ alg: 'RS256' }, claims, {}]
+    .map((part) => btoa(JSON.stringify(part)))
+    .join('.');
+
+  return Response.json({
+    access_token: `${STORY_MARK}-orchard-access-pippin`,
+    refresh_token: `${STORY_MARK}-orchard-refresh-pippin`,
+    expires_in: 3600,
+    scope: [
+      'openid',
+      'email',
+      'https://www.googleapis.com/auth/gmail.modify',
+      'https://www.googleapis.com/auth/calendar.events',
+      'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
+      'https://www.googleapis.com/auth/drive',
+    ].join(' '),
+    id_token: idToken,
+  });
 }
