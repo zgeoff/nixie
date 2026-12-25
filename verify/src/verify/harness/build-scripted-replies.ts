@@ -94,7 +94,7 @@ function buildTaskTurn(task: TaskScript): ScriptedReply[] {
 }
 
 function isTaskTurn(body: ScriptedBody): boolean {
-  return !isConversationTurn(body);
+  return !isConversationTurn(body) && !isWorkingLineRequest(body);
 }
 
 // The conversation's turn alone lists tasks.

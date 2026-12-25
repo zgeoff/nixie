@@ -21,11 +21,16 @@ export async function describeCodeForget(
 
     const madeWith = listed.files[0]?.madeWith ?? null;
 
-    return madeWith?.type === CODE_RUN_SUBJECT_TYPE
-      ? describeRun(madeWith, 'Forgetting a file forgets the whole code run', read)
-      : buildDescription(
-          'If a code run read it, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
-        );
+    if (madeWith?.type !== CODE_RUN_SUBJECT_TYPE) {
+      return buildDescription(
+        'If a code run read it, the run loses what it printed. The files that the run wrote stay, and may still hold its words.',
+      );
+    }
+
+    const made = await readMade(madeWith, read);
+
+    // The run is known, so a list that fails still leaves the right forget, and says so.
+    return describeRun(madeWith, 'Forgetting a file forgets the whole code run', made);
   }
 
   if (subject.type !== MESSAGE_SUBJECT_TYPE) {
@@ -70,11 +75,14 @@ async function describeAction(
   const result = contents.status === 'fulfilled' ? contents.value.result : null;
 
   if (isMatching({ kind: 'done', value: { kind: 'ran', run: P.string } }, result)) {
-    return describeRun(
-      { type: CODE_RUN_SUBJECT_TYPE, id: result.value.run },
-      'nixie forgets the whole code run',
-      read,
-    );
+    const run = { type: CODE_RUN_SUBJECT_TYPE, id: result.value.run };
+
+    const made = await readMade(run, read);
+
+    // No file comes back, so the whole run goes only when the confirmation can name its files.
+    if (made !== null) {
+      return describeRun(run, 'nixie forgets the whole code run', made);
+    }
   }
 
   if (result?.kind !== 'failed') {
@@ -98,18 +106,22 @@ function buildDescription(sentence: string): ForgetDescription<'code'> {
   return { lines: [{ sentence, items: [] }] };
 }
 
-async function describeRun(
+// The files that the run wrote, or null when the list did not load.
+async function readMade(run: SubjectRef, read: ReadAct): Promise<OutputOf<'files.list'> | null> {
+  const listed = await toSettledResult(read('files.list', { madeWith: run, limit: 100 }));
+
+  return listed.status === 'fulfilled' ? listed.value : null;
+}
+
+function describeRun(
   run: SubjectRef,
 
   // the start of the sentence that says what goes
   opening: string,
-  read: ReadAct,
-): Promise<ForgetDescription<'code'>> {
-  // The run is known, so a list that fails still leaves the right forget, and says so.
-  const listed = await toSettledResult(read('files.list', { madeWith: run, limit: 100 }));
 
-  const made = listed.status === 'fulfilled' ? listed.value : null;
-
+  // null when the list of its files did not load
+  made: OutputOf<'files.list'> | null,
+): ForgetDescription<'code'> {
   return {
     lines: [
       {

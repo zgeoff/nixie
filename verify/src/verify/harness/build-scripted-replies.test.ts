@@ -165,6 +165,20 @@ test("it queues the task start and the reply for the conversation, and the task'
   ]);
 });
 
+test("it keeps the task's reply from a request for the working line", () => {
+  const replies = buildScriptedReplies(
+    {
+      text: 'I started the tide tables.',
+      task: { name: 'Tide tables', brief: 'Write down the tides.', reply: 'Tides noted.' },
+    },
+    { nowMs: () => 0 },
+  );
+
+  const line = { system: 'Write one short status phrase for a spinner.' };
+
+  expect(replies.filter((reply) => reply.when?.(line) !== false)).toStrictEqual([]);
+});
+
 test.each([
   { name: 'different titles', privateTitle: 'Winter diary' },
   { name: 'the same title', privateTitle: 'Boiler notes' },

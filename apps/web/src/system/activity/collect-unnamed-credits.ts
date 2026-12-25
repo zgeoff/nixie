@@ -12,8 +12,9 @@ function isNamed(reason: string, name: string): boolean {
   return reason.split(name).some((before, index, parts) => {
     const after = parts[index + 1];
 
+    // A dot ends a sentence, or joins two parts of a name.
     return (
-      after !== undefined && !/[\p{L}\p{N}_-]$/u.test(before) && !/^[\p{L}\p{N}_-]/u.test(after)
+      after !== undefined && !/[\p{L}\p{N}_-]$/u.test(before) && !/^\.?[\p{L}\p{N}_-]/u.test(after)
     );
   });
 }

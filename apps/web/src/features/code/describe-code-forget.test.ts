@@ -231,6 +231,31 @@ test('it says that files may stay when nixie cannot read what came back from a c
   });
 });
 
+test('it takes the action alone when nixie cannot list the files that the code run wrote', async () => {
+  const ctx = setupTest([]);
+
+  ctx.setAction(
+    { operation: 'code.run', result: 'done' },
+    { kind: 'done', actionID: 'action-1', value: { kind: 'ran', run: 'run-1' } },
+  );
+
+  const described = await describeCodeForget(
+    { type: 'kernel.action', id: 'action-1' },
+    (name, input) =>
+      name === 'files.list' ? Promise.reject(new Error('no answer')) : ctx.read(name, input),
+  );
+
+  expect(described).toStrictEqual({
+    lines: [
+      {
+        sentence:
+          "nixie couldn't check what this run wrote, so its files may stay. You can forget them on the Files page.",
+        items: [],
+      },
+    ],
+  });
+});
+
 test.each([
   { name: 'a code run that waits for an answer', operation: 'code.run', result: 'asked' as const },
   { name: 'a code run that failed', operation: 'code.run', result: 'failed' as const },

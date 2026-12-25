@@ -73,13 +73,19 @@ export function createWorkingLine(options: WorkingLineOptions) {
 
       const read = await options.readToolUses(tx.wired, query);
       const persona = await options.readPersona(tx.wired);
+      const lastForgetSeq = await tx.readLastForgetSeq();
 
-      return { read, persona };
+      return { read, persona, lastForgetSeq };
     });
 
     const read = seen.read;
 
     if (read.turn?.turnID !== turn.turnID || read.calls.length === 0) {
+      return null;
+    }
+
+    // Something may have been forgotten since the round looked, and other calls may still quote it.
+    if (seen.lastForgetSeq > read.turn.startedSeq) {
       return null;
     }
 
@@ -127,6 +133,11 @@ export function createWorkingLine(options: WorkingLineOptions) {
     } catch (error) {
       if (!context.closing.aborted) {
         context.log('workingline.ask_failed', { ...toErrorFields(error) }, 'warn');
+      }
+
+      // The line that shows is about older work.
+      if (turn.asking === asking) {
+        turns.updateLine(turn, null);
       }
     } finally {
       over.abort();

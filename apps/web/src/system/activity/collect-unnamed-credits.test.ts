@@ -27,6 +27,12 @@ test.each([
     unnamed: ['the rule “allow-beds”'],
   },
   {
+    name: 'a rule when the reason names only one that goes on after a dot',
+    reason: 'the rule allow.beds allows garden.water',
+    credits: ['the rule “allow”'],
+    unnamed: ['the rule “allow”'],
+  },
+  {
     name: 'every credit when there is no reason',
     reason: '',
     credits: ['the rule “allow-beds”'],
