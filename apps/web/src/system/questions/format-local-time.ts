@@ -1,4 +1,4 @@
-// An instant as a date and time picker holds it, to the minute, on the zone's clock.
+// An instant as a date and time picker takes it, such as 2031-05-09T18:00, on the clock of the zone.
 export function formatLocalTime(atMs: number, zone: string): string {
   const parts = new Intl.DateTimeFormat('en-US', {
     day: '2-digit',
@@ -13,5 +13,7 @@ export function formatLocalTime(atMs: number, zone: string): string {
   const pickPart = (type: Intl.DateTimeFormatPartTypes): string =>
     parts.find((part) => part.type === type)?.value ?? '';
 
-  return `${pickPart('year')}-${pickPart('month')}-${pickPart('day')}T${pickPart('hour')}:${pickPart('minute')}`;
+  const date = `${pickPart('year')}-${pickPart('month')}-${pickPart('day')}`;
+
+  return `${date}T${pickPart('hour')}:${pickPart('minute')}`;
 }

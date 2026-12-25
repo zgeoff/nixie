@@ -28,6 +28,26 @@ test.each([
   expect(answered).toBe(kind);
 });
 
+test.each([
+  ['refuses the assistant its own version of an active skill of yours', 'active', 'refused'],
+  [
+    'retires for the assistant its own skill over one of yours that is retired',
+    'retired',
+    'change',
+  ],
+] as const)('#pickRetirementStep %s', (_case, state, kind) => {
+  const step = pickRetirementStep(
+    [
+      buildMockListedSkill({ name: 'garden', layer: 'assistant' }),
+      buildMockListedSkill({ name: 'garden', layer: 'yours', state }),
+    ],
+    { isYou: false, listed: 'all' },
+    { name: 'garden', retired: true },
+  );
+
+  expect(step.kind).toBe(kind);
+});
+
 test('#pickRetirementStep refuses a restore for the assistant while a skill of yours has the name', () => {
   const step = pickRetirementStep(
     [

@@ -237,9 +237,9 @@ When you ask yourself, there is no thread, and you have every skill in force.
 
 - **`skills.write`** keeps `files` as a list until after the checks, and refuses a path that comes
   twice, so no file is lost.
-- **`skills.retire`** from the assistant refuses a skill of yours, one that isn't in force, and one
-  whose text you changed on its card. That last one ends when the assistant writes the skill anew
-  under a retired name.
+- **`skills.retire`** from the assistant refuses a skill of yours, its own version of an active
+  skill of yours, one that isn't in force, and one whose text you changed on its card. That last one
+  ends when the assistant writes the skill anew under a retired name.
 - **`skills.restore`** refuses the assistant when the last retirement was yours, and when an active
   skill has the name. For you it brings back any retired skill whose name no active skill of the
   same layer has.

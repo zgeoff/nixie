@@ -9,8 +9,9 @@ export interface StoredCopy extends CopyFacts {
   readonly bytes: number;
 }
 
-// Names the bytes as a copy, unless something it quotes was forgotten while they were written.
-export async function writeCopyKept(tx: WriteTx<ModelsScope>, copy: StoredCopy): Promise<void> {
+// Names the bytes as a copy, unless something it quotes was forgotten or the user deleted the copies
+// while they were written. Returns whether it did, because nothing else removes the bytes then.
+export async function writeCopyKept(tx: WriteTx<ModelsScope>, copy: StoredCopy): Promise<boolean> {
   const row = await tx.db
     .selectFrom('models_copies')
     .select('state')
@@ -18,7 +19,7 @@ export async function writeCopyKept(tx: WriteTx<ModelsScope>, copy: StoredCopy):
     .executeTakeFirst();
 
   if (row?.state !== 'staged') {
-    return;
+    return false;
   }
 
   for (const source of copy.sources) {
@@ -27,7 +28,7 @@ export async function writeCopyKept(tx: WriteTx<ModelsScope>, copy: StoredCopy):
     if (isErased) {
       await writeCopyEvent(tx, { kind: COPY_KINDS.dropped, requestID: copy.requestID });
 
-      return;
+      return false;
     }
   }
 
@@ -38,4 +39,6 @@ export async function writeCopyKept(tx: WriteTx<ModelsScope>, copy: StoredCopy):
     payload: { key: copy.key.toBase64() },
     sources: copy.sources,
   });
+
+  return true;
 }
