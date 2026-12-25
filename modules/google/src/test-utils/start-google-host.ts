@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { makeAccountNews } from '../accounts/make-account-news.ts';
 import { DAY_MS } from '../constants.ts';
 import { createGoogle } from '../create-google.ts';
+import { toAccountAddress } from '../state/to-account-address.ts';
 import type { GoogleOptions, Permission } from '../types.ts';
 import { startStandInGoogle } from './start-stand-in-google.ts';
 import type { StandInAccount } from './start-stand-in-google.ts';
@@ -168,7 +169,7 @@ export async function startGoogleHost(changed: Partial<GoogleOptions> = {}) {
   const readAccountID = async (address: string) => {
     const accounts = await listAccounts();
 
-    const account = accounts.accounts.find((one) => one.address === address);
+    const account = accounts.accounts.find((one) => one.address === toAccountAddress(address));
 
     invariant(account !== undefined, `${address} is connected`);
 

@@ -791,6 +791,7 @@
       "dependencies": {
         "@heynixie/agent": "workspace:*",
         "@heynixie/kernel": "workspace:*",
+        "@heynixie/mail-text": "workspace:*",
         "@heynixie/secrets": "workspace:*",
         "@heynixie/threads": "workspace:*",
         "@heynixie/timers": "workspace:*",

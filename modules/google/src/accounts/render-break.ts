@@ -6,10 +6,10 @@ interface BreakFacts {
   readonly why: FailingReason | null;
 }
 
-// Each time as the reader sees it.
+// Each time as the reader sees it: words, or milliseconds that nothing has worded.
 interface BreakTimes {
-  readonly since: unknown;
-  readonly lastWorked: unknown;
+  readonly since: string | number | null;
+  readonly lastWorked: string | number | null;
 }
 
 // Why an account doesn't work, since when, and when it last did.

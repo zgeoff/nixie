@@ -42,7 +42,7 @@ export type AccountID = SubjectID<'google.account'>;
 export interface Account {
   readonly accountID: AccountID;
 
-  // As Google gave it.
+  // In its one form.
   readonly address: string;
   readonly signInRef: string;
 
