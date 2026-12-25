@@ -1,9 +1,7 @@
 import type { DescriptionField } from '@heynixie/kernel';
-import type { RuleBody } from '../types.ts';
+import type { NoteWriter, RuleBody } from '../types.ts';
 import { renderCondition } from './render-condition.ts';
 import { renderMisleadingMarks } from './render-misleading-marks.ts';
-
-export type NoteWriter = 'you' | 'nixie';
 
 interface ConditionFieldOptions {
   // what the card calls the rule, such as Rule 2

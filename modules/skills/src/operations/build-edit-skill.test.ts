@@ -109,6 +109,62 @@ test('it writes the words you put on the card, and then the assistant cannot ret
   });
 });
 
+test('it numbers the passage of each box on a card of several', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.writeWords('conversation', 'garden', 'Water at dawn. Weed at noon.');
+
+  invariant(written.kind === 'done', 'the skill was written');
+
+  await ctx.assistantIn('conversation').act('skills.edit', {
+    name: 'garden',
+    version: written.value.version,
+    changes: [
+      { find: 'dawn', replace: 'dusk' },
+      { find: 'noon', replace: 'night', all: true },
+    ],
+  });
+
+  const card = await ctx.readOpenCard();
+
+  expect(card.description.value.fields).toStrictEqual([
+    { label: 'Find (passage 1)', value: 'dawn' },
+    {
+      label: 'Replace it with (passage 1)',
+      value: 'dusk',
+      edit: { path: ['changes', 0, 'replace'], kind: 'text' },
+    },
+    { label: 'Find every (passage 2)', value: 'noon' },
+    {
+      label: 'Replace it with (passage 2)',
+      value: 'night',
+      edit: { path: ['changes', 1, 'replace'], kind: 'text' },
+    },
+  ]);
+});
+
+test('it says which passage you changed on a card of several', async () => {
+  const ctx = await setupTest();
+  const written = await ctx.writeWords('conversation', 'garden', 'Water at dawn. Weed at noon.');
+
+  invariant(written.kind === 'done', 'the skill was written');
+
+  await ctx.assistantIn('conversation').act('skills.edit', {
+    name: 'garden',
+    version: written.value.version,
+    changes: [
+      { find: 'dawn', replace: 'dusk' },
+      { find: 'noon', replace: 'night' },
+    ],
+  });
+
+  const answered = await ctx.approve({ 'changes.1.replace': 'sunset' });
+
+  expect(answered).toMatchObject({
+    kind: 'done',
+    value: { result: { edits: [{ label: 'Replace it with (passage 2)', value: 'sunset' }] } },
+  });
+});
+
 test('it checks the words of the card before it writes them, so a hidden character is refused there', async () => {
   const ctx = await setupTest();
   const written = await ctx.writeWords('conversation', 'garden', 'Water at dawn.');

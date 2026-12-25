@@ -13,6 +13,7 @@ import { waitFor } from '@zgeoff/testing';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { registerStubIntersectionObserver } from '../../system/test-utils/register-stub-intersection-observer.ts';
 import { render } from '../../system/test-utils/render.tsx';
+import { pickField } from '../../system/utils/pick-field.ts';
 import { imagesModule } from './images-module.tsx';
 import type { ImagesSettings, ListedImage, ShownImage } from './types.ts';
 
@@ -45,6 +46,7 @@ function setupTest() {
   );
 
   const facts = {
+    shortID: 'img_4d2s',
     fromImageID: null,
     origin: 'drawn' as const,
     size: '1024x1024',
@@ -143,15 +145,19 @@ test('it asks for the pinned images alone until you tick Show all, which the add
   });
 });
 
-test('it marks each image with how it came and whether it is pinned', async () => {
+test('it shows each image by its name or else its ID, with how it came and whether it is pinned', async () => {
   const ctx = setupTest();
 
   ctx.updateValue('images.list', {
     images: [
       ctx.buildListed('pond', 'Pond', { isPinned: true }),
-      ctx.buildListed('storm', null, { prompt: 'a stormy pond', fromImageID: 'pond' }),
+      ctx.buildListed('storm', null, {
+        shortID: 'img_7s1m',
+        prompt: 'a stormy pond',
+        fromImageID: 'pond',
+      }),
       ctx.buildListed('fence', 'Fence', { origin: 'photo' }),
-      ctx.buildListed('chart', null, { origin: 'file' }),
+      ctx.buildListed('chart', null, { shortID: 'img_9c3t', origin: 'file' }),
     ],
     next: null,
   });
@@ -166,9 +172,9 @@ test('it marks each image with how it came and whether it is pinned', async () =
 
   expect(marks).toStrictEqual([
     ['Pond', 'Pinned'],
-    ['a stormy pond', 'Edit'],
+    ['img_7s1m', 'Edit'],
     ['Fence', 'Imported photo'],
-    ['An image with no name', 'Imported file'],
+    ['img_9c3t', 'Imported file'],
   ]);
 });
 
@@ -214,6 +220,39 @@ test('it opens an image in full size with its name, its prompt and what it was e
   expect(within(dialog).getByRole('heading', { name: 'Pond' })).toBeVisible();
   expect(within(dialog).getByText('a heron in a pond')).toBeVisible();
   expect(ctx.openFile).toHaveBeenLastCalledWith('file-pond');
+});
+
+test('it shows the ID of an image with no name, and of the one it was edited from', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValueByInput('images.read', (input) =>
+    pickField(input, 'imageID') === 'storm'
+      ? ctx.buildShown('storm', null, {
+          shortID: 'img_7s1m',
+          prompt: 'a stormy pond',
+          fromImageID: 'pond',
+        })
+      : ctx.buildShown('pond', null, { prompt: 'a heron in a pond' }),
+  );
+
+  const rendered = ctx.show('/images?image=storm');
+
+  await rendered.findByRole('heading', { name: 'img_7s1m' });
+
+  await expect(rendered.findByRole('link', { name: 'img_4d2s' })).resolves.toBeVisible();
+});
+
+test('it opens an image from a link that holds the ID the assistant uses, and keeps its whole ID', async () => {
+  const ctx = setupTest();
+
+  ctx.updateValue('images.read', ctx.buildShown('pond', 'Pond'));
+
+  const rendered = ctx.show('/images?all=true&image=img_4d2s');
+
+  await rendered.findByRole('heading', { name: 'Pond' });
+
+  expect(rendered.router.state.location.href).toBe('/images?all=true&image=pond');
+  expect(rendered.router.history.length).toBe(1);
 });
 
 test('it closes an image on a press, and keeps the list as it was', async () => {
@@ -342,7 +381,7 @@ test('it shows nothing it read before of an image that you open again, until it 
   await rendered.findByRole('heading', { name: 'Pond' });
   await user.click(rendered.getByRole('button', { name: 'Close' }));
 
-  const tile = await rendered.findByRole('link', { name: 'Open An image with no name' });
+  const tile = await rendered.findByRole('link', { name: 'Open img_4d2s' });
 
   const gate = ctx.hold('images.read');
 

@@ -141,6 +141,7 @@ const exceptions = [
     names: [
       'agent',
       'code',
+      'coding',
       'computer',
       'google',
       'mail',

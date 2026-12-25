@@ -5,6 +5,7 @@ import type { Store } from '@heynixie/storage';
 import { openRootKeyRing, openSqliteStore } from '@heynixie/store-sqlite';
 import { v1Calls } from '@heynixie/v1-calls';
 import { v1Code } from '@heynixie/v1-code';
+import { v1Coding } from '@heynixie/v1-coding';
 import { v1Conversation } from '@heynixie/v1-conversation';
 import { v1Definitions } from '@heynixie/v1-definitions';
 import { v1Devices } from '@heynixie/v1-devices';
@@ -19,7 +20,7 @@ import { v1Models } from '@heynixie/v1-models';
 import { v1Notebook } from '@heynixie/v1-notebook';
 import { v1Places } from '@heynixie/v1-places';
 import { v1Reminders } from '@heynixie/v1-reminders';
-import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, v1Rules } from '@heynixie/v1-rules';
+import { V1_TOOL_EFFECTS, V1_TOOL_NAMES, isV1ShippedNote, v1Rules } from '@heynixie/v1-rules';
 import { v1Screens } from '@heynixie/v1-screens';
 import { v1Spending } from '@heynixie/v1-spending';
 import { v1Tasks } from '@heynixie/v1-tasks';
@@ -95,6 +96,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
         // The import reports each step itself, and no worker runs in it.
         log: () => {},
         readCarriedTask: () => state.carriedTask,
+        isImportedNote: isV1ShippedNote,
       });
 
       state.built = { actors, nixie };
@@ -149,6 +151,7 @@ export function buildImportPlan(deps: ImportPlanDeps): ImportPlan {
           readNowMs: deps.clock.now,
           v1ConfigFile: settings.v1ConfigFile,
         }),
+        v1Coding(),
         v1Rules({
           v1ToolEffects: V1_TOOL_EFFECTS,
           arguments: collectOperationArguments(listed.plan.features),

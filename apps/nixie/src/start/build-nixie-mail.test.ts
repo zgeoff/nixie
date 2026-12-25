@@ -138,6 +138,16 @@ async function setupTest(options: Pick<NixiePlanOptions, 'mail' | 'wakes'> = {})
       return created.value.taskID;
     },
 
+    // The Message-ID of the mail that went out with the subject.
+    readMessageID: (subject: string) => {
+      const mail = service.mails.find((one) => one.raw.includes(`\r\nSubject: ${subject}\r\n`));
+      const id = /^Message-ID: <(?<id>.+)>\r?$/imu.exec(mail?.raw ?? '')?.groups?.['id'];
+
+      invariant(id !== undefined, `no mail about ${subject} went out`);
+
+      return id;
+    },
+
     // Waits until the task is in the state, with its run settled.
     readTaskOnce: (taskID: string, state: string) =>
       waitFor(async () => {
@@ -496,10 +506,7 @@ test('it wakes an ongoing task with the answer to a mail that it sent, though it
     expect(ctx.modelRequests.filter(ctx.isTask)).toHaveLength(2);
   });
 
-  const inReplyTo = /^Message-ID: <(?<id>.+)>\r?$/imu.exec(ctx.service.mails[0]?.raw ?? '')
-    ?.groups?.['id'];
-
-  invariant(inReplyTo !== undefined, 'the mail went out');
+  const inReplyTo = ctx.readMessageID('Saturday');
 
   await ctx.deliver({ inReplyTo, subject: 'Re: Saturday' });
 
@@ -512,7 +519,7 @@ test('it wakes an ongoing task with the answer to a mail that it sent, though it
   );
 });
 
-test('it keeps a one-off task open for the answer to a mail that it sent, and wakes the same run with it', async () => {
+test('it keeps a one-off task open for the answer to a mail that it sent, and ends the same run once it read it', async () => {
   const ctx = await setupTest();
 
   await ctx.you.act('places.mark', { place: 'sam@example.org' });
@@ -536,10 +543,8 @@ test('it keeps a one-off task open for the answer to a mail that it sent, and wa
   // With no wait, the task would be done after these words.
   const waiting = await ctx.readTaskOnce(taskID, 'waiting');
 
-  const inReplyTo = /^Message-ID: <(?<id>.+)>\r?$/imu.exec(ctx.service.mails[0]?.raw ?? '')
-    ?.groups?.['id'];
+  const inReplyTo = ctx.readMessageID('Saturday');
 
-  invariant(inReplyTo !== undefined, 'the mail went out');
   invariant(waiting.run !== null, 'its run is open');
 
   await ctx.deliver({ inReplyTo, subject: 'Re: Saturday' });
@@ -548,17 +553,74 @@ test('it keeps a one-off task open for the answer to a mail that it sent, and wa
     expect(ctx.modelRequests.filter(ctx.isTask)).toHaveLength(3);
   });
 
-  // Another answer can still come, so the task waits on in the run that sent the mail.
-  const after = await ctx.readTaskOnce(taskID, 'waiting');
+  const after = await ctx.readTaskOnce(taskID, 'done');
+  const listed = await ctx.you.act('tasks.runs', { taskID });
+
+  invariant(listed.kind === 'done', 'the runs list');
 
   expect({
     waitsFor: waiting.waitsFor.map((one) => one.kind),
     heard: JSON.stringify(ctx.modelRequests.findLast(ctx.isTask)?.messages.at(-1)),
-    run: after.run?.runID,
+    after: { report: after.report, waitsFor: after.waitsFor },
+    runs: listed.value.runs.map((run) => ({ runID: run.runID, outcome: run.outcome })),
   }).toStrictEqual({
     waitsFor: ['trigger'],
     heard: expect.stringContaining('Re: Saturday'),
-    run: waiting.run.runID,
+    after: { report: 'Sam says yes.', waitsFor: [] },
+    runs: [{ runID: waiting.run.runID, outcome: 'done' }],
+  });
+});
+
+test('it keeps a one-off task that sent two mails open until both people answered', async () => {
+  const ctx = await setupTest();
+
+  await ctx.you.act('places.mark', { place: 'sam@example.org' });
+  await ctx.you.act('places.mark', { place: 'robin@example.org' });
+
+  ctx.script(
+    {
+      toolUses: [
+        {
+          name: 'mail_send',
+          input: { to: ['sam@example.org'], subject: 'Saturday', text: 'Does 10 suit you?' },
+        },
+        {
+          name: 'mail_send',
+          input: { to: ['robin@example.org'], subject: 'Sunday', text: 'Does 11 suit you?' },
+        },
+      ],
+      when: ctx.isTask,
+    },
+    { text: 'I asked both.', when: ctx.isTask },
+    { text: 'Sam says yes.', when: ctx.isTask },
+    { text: 'Both say yes.', when: ctx.isTask },
+  );
+
+  const taskID = await ctx.createTask(['mail_send']);
+
+  await ctx.readTaskOnce(taskID, 'waiting');
+
+  const toSam = ctx.readMessageID('Saturday');
+  const toRobin = ctx.readMessageID('Sunday');
+
+  await ctx.deliver({ inReplyTo: toSam, subject: 'Re: Saturday' });
+
+  await waitFor(() => {
+    expect(ctx.modelRequests.filter(ctx.isTask)).toHaveLength(3);
+  });
+
+  const between = await ctx.readTaskOnce(taskID, 'waiting');
+
+  await ctx.deliver({ inReplyTo: toRobin, subject: 'Re: Sunday' });
+
+  const after = await ctx.readTaskOnce(taskID, 'done');
+
+  expect({
+    between: { report: between.report, waitsFor: between.waitsFor.map((one) => one.kind) },
+    after: { report: after.report, waitsFor: after.waitsFor },
+  }).toStrictEqual({
+    between: { report: null, waitsFor: ['trigger'] },
+    after: { report: 'Both say yes.', waitsFor: [] },
   });
 });
 

@@ -7,6 +7,9 @@ import { http } from '@wringer/http';
 import { stream } from '@wringer/stream';
 import { z } from 'zod';
 import { checkNixie } from './check-nixie.ts';
+import { codingServiceAction } from './coding/coding-service-action.ts';
+import { codingSessionAction } from './coding/coding-session-action.ts';
+import { codingSessionsCommand } from './coding/coding-sessions-command.ts';
 import { conversationRecordSchema } from './collect-conversation-records.ts';
 import { refusalHint } from './constants.ts';
 import { enrolCodeCommand } from './enrol-code-command.ts';
@@ -15,12 +18,14 @@ import { controlRoutes } from './harness/control-routes.ts';
 import { pickStartSwitches } from './harness/pick-start-switches.ts';
 import { addStandInMicrophone } from './microphone/add-stand-in-microphone.ts';
 import { modelInputCommand } from './model-input-command.ts';
+import { modelServiceAction } from './model-service-action.ts';
 import { postControl } from './post-control.ts';
 import { previewDatabaseClient, previewLogReader } from './preview/constants.ts';
 import { previewHost } from './preview/preview-host.ts';
 import { readPreviewEndpoints } from './preview/read-preview-endpoints.ts';
 import { readServedCommit } from './preview/read-served-commit.ts';
 import { buildProdEndpoints } from './prod/build-prod-endpoints.ts';
+import { buildProdMailCommand } from './prod/build-prod-mail-command.ts';
 import { readProdCount } from './prod/read-prod-count.ts';
 import { readProdErrors } from './prod/read-prod-errors.ts';
 import { readProdHealth } from './prod/read-prod-health.ts';
@@ -291,6 +296,9 @@ export function createVerifyRegistry(env: Env): Wringer {
       data: controlRoutes.updatePlanSignIn.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updatePlanSignIn, input),
     })
+    .action(codingServiceAction)
+    .action(codingSessionAction)
+    .command(codingSessionsCommand)
     .action({
       name: 'deliver-mail',
       summary:
@@ -386,6 +394,7 @@ export function createVerifyRegistry(env: Env): Wringer {
       data: controlRoutes.updateSpeechService.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateSpeechService, input),
     })
+    .action(modelServiceAction)
     .command({
       path: ['speech', 'sessions'],
       summary:
@@ -458,6 +467,7 @@ export function createVerifyRegistry(env: Env): Wringer {
         };
       },
     })
+    .command(buildProdMailCommand(env))
     .command({
       path: ['prod', 'tasks'],
       summary: "Read prod's open tasks with the read-only token, and count them",

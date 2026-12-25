@@ -25,8 +25,6 @@ const styles = {
     padding: '2',
   }),
   open: css({ cursor: 'zoom-in', display: 'flex', flexDirection: 'column', gap: '1' }),
-
-  // A prompt can fill a page, so a tile shows its start.
   name: css({ fontWeight: 'semibold', lineClamp: '3' }),
 };
 

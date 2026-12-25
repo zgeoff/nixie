@@ -4,6 +4,7 @@ import {
   buildNotebookModule,
   callsModule,
   codeModule,
+  codingModule,
   computerModule,
   conversationModule,
   devicesModule,
@@ -47,6 +48,13 @@ const taskWaits: WebModule<string> = {
   ],
 };
 
+// The tasks page shows the coding sessions beside the tasks, and only an event of coding says that one
+// changed.
+const taskSessions: WebModule<string> = {
+  name: 'task-sessions',
+  watches: [{ eventKindPrefix: 'coding.', operations: ['tasks.list'] }],
+};
+
 // The pages of the standard distribution, in the order the bar lists them.
 export const webModules: readonly WebModule<string>[] = [
   conversationModule,
@@ -69,6 +77,8 @@ export const webModules: readonly WebModule<string>[] = [
   remindersModule,
   tasksModule,
   taskWaits,
+  codingModule,
+  taskSessions,
   timeModule,
   computerModule,
   memoryModule,

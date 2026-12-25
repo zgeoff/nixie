@@ -21,6 +21,7 @@ test.each([
   const stub = buildStubNixie({
     'images.read': {
       imageID: 'pond',
+      shortID: 'img_4d2s',
       fromImageID: null,
       origin: 'drawn',
       size: '8x8',

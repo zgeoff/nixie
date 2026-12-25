@@ -5,11 +5,13 @@ import { ignoreRejection, toSettledResult } from '@zgeoff/std';
 import { createAppClient } from './app-client.ts';
 import { buildControlHandlers } from './build-control-handlers.ts';
 import type { AppSession } from './build-control-handlers.ts';
+import { CODING_SERVICE_ORIGIN } from './constants.ts';
 import type { BackupJob } from './create-backup-job.ts';
 import { createLog } from './create-log.ts';
 import { createNixieRunner } from './create-nixie-runner.ts';
 import type { NixieRunner } from './create-nixie-runner.ts';
 import { serveControl } from './serve-control.ts';
+import { startCodingAPI } from './start-coding-api.ts';
 import { startGoogleAPI } from './start-google-api.ts';
 import { startImageAPI } from './start-image-api.ts';
 import { startMailAPI } from './start-mail-api.ts';
@@ -128,6 +130,10 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
   stack.defer(() => signIn?.stop());
 
+  const coding = startCodingAPI(() => Date.now() + time.readSkippedMs());
+
+  stack.defer(coding.stop);
+
   // It draws for nothing, so a check needs no key that works.
   const images = options.realModelURL === null ? startImageAPI() : null;
 
@@ -172,6 +178,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       NIXIE_LOCAL_ORIGINS: new URL(model.url).origin,
     },
     standIns: {
+      [CODING_SERVICE_ORIGIN]: coding.url,
       'https://registry.npmjs.org': packages.url,
       ...(texts === null ? {} : { 'https://api.twilio.com': texts.origin }),
       ...(signIn === null || images === null || speech === null
@@ -296,6 +303,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
 
         model.reset(kind);
         signIn?.update('waiting');
+        coding.reset();
         mail?.reset();
         texts?.messages.splice(0);
       },
@@ -338,6 +346,7 @@ export async function runControlProgram(options: ControlProgramOptions): Promise
       model,
       texts,
       signIn,
+      coding,
       mail,
       google,
       speech,

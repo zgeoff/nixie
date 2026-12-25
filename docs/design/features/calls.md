@@ -256,12 +256,15 @@ modelChoice.buildAgentModel({
   for the asking session.
 
 The column `calls` holds a fixed list and nothing else: the tools that start loaded in the
-conversation, those that read a thread or a calendar, the one that starts a task, and
-`calls.goodbye`. A call hands longer work to a task. These tools stay out of the list:
+conversation, those that read a thread or a calendar, the one that starts a task, `calls.list` and
+`calls.goodbye`. The calendar ones are `google.calendar-list`, `google.calendar-list-events` and
+`google.calendar-read-event`. A call hands longer work to a task. These tools stay out of the list:
 
 - `agent.read-results`, which opens a result that a turn has put away. A call has no turns, so none
   of its results is put away.
 - `calls.ring`.
+- The tools that change a calendar, and every tool for mail, Drive, texts, places and the computer.
+  v1's list leaves them out too. A call starts a task for such work.
 
 A call searches the web and reads pages while you wait on the line. The links and pages that it
 finds are kept under the call's ID, and neither the conversation nor another call can open them.

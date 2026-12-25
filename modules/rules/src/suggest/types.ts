@@ -2,7 +2,14 @@ import type { ReadTx, SubjectRef, WiredReadPort, WriteTx } from '@heynixie/kerne
 import type { z } from 'zod';
 import type { ConsentOptions, ListKeeper } from '../policy/types.ts';
 import type { RulesScope } from '../schema/rules-tables.ts';
-import type { OperationArguments, RuleBody, RuledUse, StoredRule, WrittenRule } from '../types.ts';
+import type {
+  NoteWriter,
+  OperationArguments,
+  RuleBody,
+  RuledUse,
+  StoredRule,
+  WrittenRule,
+} from '../types.ts';
 import type { keptAnswerSchema, madeSuggestionSchema, suggestInputSchema } from './constants.ts';
 
 // When nixie suggests a rule. The package has no default for any of it.
@@ -25,7 +32,13 @@ export interface SuggestionDeps {
   readonly readZone: WiredReadPort<[], string>;
   readonly readShownUses: WiredReadPort<[uses: readonly SubjectRef[]], readonly RuledUse[]>;
   readonly readActiveRules: (tx: ReadTx<RulesScope>) => Promise<readonly StoredRule[]>;
-  readonly writeRule: (tx: WriteTx<RulesScope>, body: RuleBody) => Promise<WrittenRule>;
+
+  // noteBy is who wrote the note when that isn't whoever acts
+  readonly writeRule: (
+    tx: WriteTx<RulesScope>,
+    body: RuleBody,
+    noteBy?: NoteWriter,
+  ) => Promise<WrittenRule>;
 }
 
 export type KeptAnswer = z.output<typeof keptAnswerSchema>;

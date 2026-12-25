@@ -9,22 +9,26 @@ import { createTestAuthenticator } from '@heynixie/devices/test-utils';
 import { startStandInGoogle } from '@heynixie/google/test-utils';
 import type { InputOf } from '@heynixie/kernel/test-utils';
 import type { Network } from '@heynixie/network';
+import { startStandInGrok } from '@heynixie/speech-xai/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import type { NixieOperations } from '../start/build-nixie-features.ts';
 import { systemIDs } from '../start/system-ids.ts';
 import { signInDevice } from '../start/test-utils/sign-in-device.ts';
+import { startTestCall } from '../start/test-utils/start-test-call.ts';
 import { startTestNixie } from '../start/test-utils/start-test-nixie.ts';
 import { buildJourneyClock } from '../test-utils/build-journey-clock.ts';
 import { buildScriptedModels } from '../test-utils/build-scripted-models.ts';
 import { createTestStack } from '../test-utils/create-test-stack.ts';
+import { buildStandInNetwork } from '../test-utils/recover/build-stand-in-network.ts';
 import { writeInstalledStore } from '../test-utils/write-installed-store.ts';
 
-type TappedOperation = 'google.set-client' | 'google.connect' | 'google.turn-on';
+type TappedOperation = 'calls.connect' | 'google.set-client' | 'google.connect' | 'google.turn-on';
 
 // The standard distribution on a web address, with a browser that you signed in and gave a passkey. Its
-// requests to Google reach a stand-in on this machine, and any other request fails.
+// requests to Google and to the speech service reach stand-ins on this machine, and any other request
+// fails.
 async function setupTest() {
   const stack = createTestStack();
   const folder = mkdtempSync(join(tmpdir(), 'nixie-google-'));
@@ -38,6 +42,10 @@ async function setupTest() {
   const google = startStandInGoogle();
 
   stack.defer(() => google.stop());
+
+  const speech = startStandInGrok({ key: 'plum-plum-plum-plum' });
+
+  stack.defer(() => speech.stop());
 
   // The token site, Gmail, and Calendar with Drive.
   const origins = new Set([
@@ -68,7 +76,7 @@ async function setupTest() {
       origin: 'https://nixie.example',
       model: { ...buildScriptedModels(), harness: () => scripted.provider },
     },
-    network,
+    network: buildStandInNetwork(network, { 'https://api.grok.com': speech.url }),
   });
 
   invariant(started.kind === 'started', `nixie did not start: ${JSON.stringify(started)}`);
@@ -189,6 +197,14 @@ async function setupTest() {
       const listed = await nixie.listOffered({ kind: 'session', sessionID, sessionKind: 'app' });
 
       return listed.map((one) => one.operation).filter((name) => name.startsWith('google.'));
+    },
+    speech,
+
+    // Gives nixie the key of the speech service, and starts a call from your browser.
+    startCall: async () => {
+      await actWithTap('calls.connect', { key: 'plum-plum-plum-plum' });
+
+      return startTestCall(nixie, sessionID);
     },
     markKnown: (place: string) => nixie.you.act('places.mark', { place }),
 
@@ -335,6 +351,59 @@ test('it lets a mail go at once to your own address and to people you know, and 
     known: 'allow',
     other: 'ask',
   });
+});
+
+test('it gives a call the tools that read a calendar, and no other tool of Google', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+  await ctx.startCall();
+
+  const offered = ctx.speech.sessions[0]?.tools ?? [];
+
+  expect(offered.filter((name) => /^(?:calendar|gmail|drive|google)_/u.test(name))).toStrictEqual([
+    'calendar_list_calendars',
+    'calendar_list_events',
+    'calendar_read_event',
+  ]);
+});
+
+test('it reads an event on a call with its words fenced, because somebody else may have written them', async () => {
+  const ctx = await setupTest();
+
+  await ctx.connect();
+
+  ctx.google.calendar.seed('wren@example.org', {
+    id: 'pears',
+    summary: 'Prune the pears',
+    organizer: 'robin@library.example',
+    start: '2027-03-02T09:00:00Z',
+    end: '2027-03-02T10:00:00Z',
+  });
+
+  ctx.speech.script(
+    {
+      use: [
+        {
+          name: 'calendar_list_events',
+          input: { from: '2027-03-02T00:00:00Z', to: '2027-03-03T00:00:00Z' },
+        },
+      ],
+    },
+    { say: 'You prune the pears at nine.' },
+  );
+
+  await ctx.startCall();
+
+  ctx.speech.hear('What is on tomorrow?');
+
+  await waitFor(() => {
+    expect(ctx.speech.sessions[0]?.results).toHaveLength(1);
+  });
+
+  expect(ctx.speech.sessions[0]?.results[0]).toMatch(
+    /<tool-result source="untrusted" field="events\.0\.title" fence="[\w-]+">\nPrune the pears\n/u,
+  );
 });
 
 test('it names Google in the health of nixie', async () => {
@@ -508,7 +577,7 @@ test.each([
   ['with every tool', undefined],
   ['given only the tool that sends', ['gmail_send']],
   ['given the tool that sends and the trigger', ['gmail_send', 'google.mail-arrived']],
-])('it keeps a one-off task open for the answer to a mail it sent, %s', async (_case, actions) => {
+])('it ends a one-off task once it read the answer to its mail, %s', async (_case, actions) => {
   const ctx = await setupTest();
 
   await ctx.connect();
@@ -552,6 +621,12 @@ test.each([
 
   await waitFor(() => {
     expect(readTaskRequests()).toHaveLength(3);
+  });
+
+  await waitFor(async () => {
+    const task = await ctx.readTask(taskID);
+
+    expect(task).toMatchObject({ state: 'done', report: 'They come on Tuesday.', waitsFor: [] });
   });
 
   const woken = JSON.stringify(readTaskRequests()[2]?.messages);
