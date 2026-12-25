@@ -35,7 +35,6 @@ export async function runToolSearch(
     text: renderFound(host, found, asking.held),
     isError: false,
     sources: [],
-    isPrivate: false,
   };
 }
 

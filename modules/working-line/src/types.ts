@@ -10,7 +10,7 @@ export interface SentLine {
 export interface WorkingLineOptions {
   readonly clock: Clock;
 
-  // The newest calls of a thread's open turn, with known secrets and private words already out.
+  // The newest calls of a thread's open turn, with known secrets already out.
   readonly readToolUses: (wired: WiredRead, query: ToolUseQuery) => Promise<ThreadToolUses>;
 
   // Every card that waits for the user.

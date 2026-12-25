@@ -23,3 +23,12 @@ test('it searches for a waiting tool once, before its first use, for the same re
     { text: 'Linked.' },
   ]);
 });
+
+test('it searches for a tool of the vault, which always waits', () => {
+  const signIn = { toolUse: { name: 'vault_sign_in', input: {} } };
+
+  expect(addToolSearches([], [signIn])).toStrictEqual([
+    { toolUse: { name: 'tool_search', input: { query: 'vault_sign_in' } } },
+    signIn,
+  ]);
+});

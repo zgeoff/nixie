@@ -16,7 +16,6 @@ export function openTestTools(step: ToolStep): ToolSurface {
         text: 'Read this first: hoe between the rows.',
         isError: false,
         sources: [],
-        isPrivate: false,
         shownItems: [HOE_INSTRUCTIONS],
       };
     }
@@ -35,7 +34,6 @@ export function openTestTools(step: ToolStep): ToolSurface {
 
       // As the agent's own tools give them: a refusal can't say what it copied.
       sources: pickSources(result),
-      isPrivate: false,
       ...('actionID' in result ? { actionID: result.actionID } : {}),
     };
   };

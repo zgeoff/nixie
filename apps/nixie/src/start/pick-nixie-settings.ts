@@ -116,6 +116,11 @@ export interface NixieSettings extends PlanSettings {
   readonly handBackAfterMs?: number;
   readonly handOverLapsesAfterMs?: number;
 
+  // How long a sign-up stays unfinished before the user is told, and how many pages of failed fills
+  // nixie keeps. Each one left out takes nixie's own default.
+  readonly vaultPendingNoticeAfterMs?: number;
+  readonly vaultDumpsKept?: number;
+
   // How nixie suggests rules, and how long mandates and cards last.
   readonly ruleSettings: RuleSettings;
 
@@ -244,6 +249,8 @@ export function pickNixieSettings(
   const computerLocale = settings.NIXIE_COMPUTER_LOCALE;
   const handBackMinutes = settings.NIXIE_COMPUTER_IDLE_HAND_BACK_MINUTES;
   const handOverMinutes = settings.NIXIE_COMPUTER_HANDOVER_EXPIRY_MINUTES;
+  const vaultPendingNoticeAfterMs = settings.NIXIE_VAULT_PENDING_NOTICE_AFTER;
+  const vaultDumpsKept = settings.NIXIE_VAULT_DUMPS_KEPT;
   const ownerName = settings.NIXIE_OWNER_NAME;
   const outageNoticeMinutes = settings.NIXIE_OUTAGE_NOTICE_MINUTES;
   const passkeyWindowMinutes = settings.NIXIE_PASSKEY_WINDOW_MINUTES;
@@ -292,6 +299,8 @@ export function pickNixieSettings(
       ...(handOverMinutes === undefined
         ? {}
         : { handOverLapsesAfterMs: handOverMinutes * MINUTE_MS }),
+      ...(vaultPendingNoticeAfterMs === undefined ? {} : { vaultPendingNoticeAfterMs }),
+      ...(vaultDumpsKept === undefined ? {} : { vaultDumpsKept }),
       ...(Object.keys(loop.loop).length === 0 ? {} : { loop: loop.loop }),
       ...(keyWarnDays === undefined ? {} : { keyWarnDays }),
       ...(ownerName === undefined ? {} : { ownerName }),

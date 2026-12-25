@@ -370,7 +370,6 @@ async function writeHeardCalls(
         kind: call.kind,
         actionID: call.actionID,
         sources: call.sources.map((source) => ({ type: source.type, id: source.id })),
-        isPrivate: call.isPrivate,
       },
       copies: [],
       payload: jsonObject.parse({
@@ -395,7 +394,7 @@ async function resolveOwnCall(
   count: number,
 ): Promise<HeardCall> {
   const place = { operation: want.operation, count: want.count };
-  const traces = { actionID: null, sources: [], isPrivate: false };
+  const traces = { actionID: null, sources: [] };
 
   if (want.operation === HELP_FUNCTION) {
     const area = helpInput.safeParse(want.input).data?.area ?? null;
@@ -440,7 +439,6 @@ async function resolveCall(
     ...(changed === null ? {} : { changed }),
     actionID: 'actionID' in result ? result.actionID : null,
     sources: collectSources(result),
-    isPrivate: 'isPrivate' in result && result.isPrivate,
   };
 }
 

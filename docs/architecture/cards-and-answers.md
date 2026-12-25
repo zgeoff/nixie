@@ -30,8 +30,7 @@ makes nixie ask the user.
 An answer names the version of the card it was given for, and the kernel draws the card again before
 it takes the answer. When the card reads differently now, an answer that lets something run gets
 `stale`, so the user never approves words they didn't see. An answer that a send happened gets
-`stale` then too. The version covers private words too, though the card shows only that they are
-there. An approval that leaves them closed is still refused when they changed.
+`stale` then too.
 
 An answer to a card whose action can no longer do anything is wasted, so a feature keeps such a card
 off the page in two places:
@@ -68,37 +67,6 @@ somebody reads it. No result keeps a copy, so a forget of the input takes the ed
 exception is a result that quotes another one, such as the answer's own or a late notice. That
 result and the answer's input are both recorded as copies of the action, so a forget of the action
 takes them too. A forget during `prepare` cuts the action off.
-
-`apply` reads every edit with its words, and a result names a private edit by its label alone. An
-operation can mark its whole result private. A denial or a failure of such an operation can't say
-whether this result was private, so it names every edit by its label alone.
-
-## Private words
-
-A feature marks a line of its card private, and every copy of the card or the summary then holds
-that line's label alone: the list of questions, a stale answer, activity, its search and a late
-notice. The sentence of a card is always shown, so a feature keeps private words out of it.
-
-A line can turn private while its card waits. From then on the kernel goes by the card as it reads
-now, and activity still shows the words it kept when the action asked. An error in the code of an
-action with a private line can quote the line, so the reason the error gives is private at every
-step, from the check of an edited card to the outside service's reply. An action whose card can't be
-drawn counts as one with a private line. Once the user edited the card, whoever asked can't read the
-reason either, because it can quote what the user typed.
-
-The user opens private words with `kernel.result` and `showPrivate`, and no other operation returns
-them. When an answer runs nothing, the answer's own record keeps the private reason for the user to
-open. nixie's health says only that a reason is private. Each opening is one event, so a feature can
-tell the assistant when the user last read something the assistant kept private. A forgotten action
-has no words to open, so nothing is noted. Only the user's own client may open private words.
-Marking a line private doesn't guard it from someone at the user's unlocked browser.
-
-The rules never judge private words. When an operation names the arguments that hold content, each
-editable private line has to take its edit inside one of them, or the card fails to draw. An
-operation that names none keeps its whole input from the rules.
-
-An answer that edits a private line holds the new words in its own input, so `kernel.answer` marks
-that input private.
 
 ## Telling the distribution
 

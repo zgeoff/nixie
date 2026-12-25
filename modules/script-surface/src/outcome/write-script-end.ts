@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { OUTCOME_SUBJECT_TYPE, SCRIPT_KINDS, SCRIPT_SUBJECT_TYPE } from '../constants.ts';
 import type { ScriptPorts } from '../operations/types.ts';
 import type { StoredScript } from '../state/read-script.ts';
-import type { OutcomeAction, ScriptEnd, ScriptsScope } from '../types.ts';
+import type { ScriptEnd, ScriptsScope } from '../types.ts';
 import { collectActions } from './collect-actions.ts';
 import { collectOutcomeReferences } from './collect-outcome-references.ts';
 import { collectUnheardCalls } from './collect-unheard-calls.ts';
@@ -41,7 +41,6 @@ export async function writeScriptEnd(
   const did = [...script.heard, ...(await readUnheardCalls(tx, scriptID, end))];
   const isClaimed = parts.watch.claim({ scriptID, starterID, startedAtMs: row.started_at_ms });
   const isTold = isClaimed || ending.heardBy === starterID;
-  const isPrivate = script.heard.some((call) => call.isPrivate);
   const outcome = tx.newSubject(OUTCOME_SUBJECT_TYPE);
 
   const words = {
@@ -69,27 +68,14 @@ export async function writeScriptEnd(
   });
 
   if (!isTold && script.code !== null) {
-    const value = {
-      state: end.state,
-      isPrivate,
-      ...(isPrivate
-        ? {
-            // nixie words why it stopped a script, so nothing private is in it.
-            ...(end.state === 'stopped' ? ended : {}),
-            actions: words.actions.map((action) => omitWhy(action)),
-            pictures: [],
-          }
-        : words),
-    };
-
     await writeTold(
       tx.wired,
       {
         deliver: async (wired, threadID) => {
-          const deliver = (pictures: typeof value.pictures) =>
+          const deliver = (pictures: typeof words.pictures) =>
             parts.messages.deliver(wired, threadID, 'ended', {
               key: outcome.id,
-              value: { ...value, pictures },
+              value: { state: end.state, ...words, pictures },
 
               // It repeats the outcome, so a forget of what the outcome came from takes it too.
               copies: [outcome, ...copies, ...references.map((reference) => reference.target)],
@@ -97,7 +83,7 @@ export async function writeScriptEnd(
               givenBy: starterID,
             });
 
-          const delivered = await deliver(value.pictures);
+          const delivered = await deliver(words.pictures);
 
           // A picture that was forgotten since can't go, and the end still has to arrive.
           return delivered.kind === 'no-file' ? deliver([]) : delivered;
@@ -195,8 +181,4 @@ async function readUnheardCalls(
   }
 
   return kept;
-}
-
-function omitWhy(action: OutcomeAction): OutcomeAction {
-  return { operation: action.operation, became: action.became, times: action.times };
 }

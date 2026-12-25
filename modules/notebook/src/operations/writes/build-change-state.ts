@@ -60,7 +60,7 @@ export function buildChangeState(
 
       return {
         sentence: `${said.sentence} ${isPrivate ? 'a private note' : 'a note'}`,
-        fields: buildNoteLines([{ label: 'Note', value: note?.title ?? 'gone' }], isPrivate),
+        fields: buildNoteLines([{ label: 'Note', value: note?.title ?? 'gone' }]),
         approveLabel: `${said.sentence} note`,
       };
     },

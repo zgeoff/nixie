@@ -8,7 +8,7 @@ import { pickRefusalSentence } from '../../act/pick-refusal-sentence.ts';
 import { pickResultTrace } from '../../act/pick-result-trace.ts';
 import { readIsActionForgotten } from '../../act/read-is-action-forgotten.ts';
 import { scrubOutcome } from '../../act/scrub-result.ts';
-import type { ActionView, TouchedSubjects } from '../../act/types.ts';
+import type { TouchedSubjects } from '../../act/types.ts';
 import type { JsonObject, JsonValue } from '../../core-tier/types.ts';
 import type { InstalledOperation, KernelWriteTx } from '../../kernel-parts.ts';
 import type { ActionID, ActionResult, Applied, FinalOutcome, Outcome } from '../../types.ts';
@@ -264,9 +264,6 @@ async function writeEndedResult(
   const actions = deps.parts().actions;
   const actionID = toTagged<ActionID>(row.action_id);
 
-  // Only an answer needs the input, so a send that a forget ends never opens a damaged record.
-  const action = ended.answer === null ? null : await actions.readAction(ktx, actionID);
-
   const current = await actions.readResult(ktx, actionID);
 
   const trace = pickResultTrace(current);
@@ -287,7 +284,7 @@ async function writeEndedResult(
           ...trace,
           ...(sources.length === 0 ? {} : { sources }),
         } as const)
-      : buildAnsweredResult(actionID, ended.answer, action?.input, touched);
+      : buildAnsweredResult(actionID, ended.answer, touched);
 
   await actions.settle(ktx, actionID, result, ended.touched.reads);
 
@@ -307,24 +304,15 @@ async function writeEndedResult(
 function buildAnsweredResult(
   actionID: ActionID,
   answer: NonNullable<SendEnd['answer']>,
-  input: ActionView['input'] | undefined,
   touched: TouchedSubjects,
 ): ActionResult {
-  const operation = answer.installed.operation;
-
   return match<Applied<unknown, unknown>, ActionResult>(answer.applied)
-    .with({ kind: 'done' }, (done) => {
-      const isPrivate =
-        input?.kind === 'present' && operation.isPrivate?.(input.value, done.value) === true;
-
-      return {
-        kind: 'done',
-        actionID,
-        value: done.value,
-        sources: collectSources(answer.installed, done.value, touched),
-        ...(isPrivate ? { isPrivate: true as const } : {}),
-      };
-    })
+    .with({ kind: 'done' }, (done) => ({
+      kind: 'done',
+      actionID,
+      value: done.value,
+      sources: collectSources(answer.installed, done.value, touched),
+    }))
     .with({ kind: 'refused' }, (refused) => ({
       kind: 'refused',
       actionID,

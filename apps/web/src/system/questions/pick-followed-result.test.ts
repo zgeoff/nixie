@@ -55,14 +55,13 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
     expected: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
   },
   {
-    name: 'a private send under way as the answer said it',
+    name: 'a send under way as the answer said it, when its result is gone',
     reads: {
       first: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
       result: {
         kind: 'failed',
         actionID: 'action-1',
-        reason: 'only the asker may read it',
-        isPrivate: true,
+        reason: 'the result of this action expired',
       },
       isResultOld: false,
       record: buildMockActionRecord({
@@ -73,14 +72,13 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
     expected: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
   },
   {
-    name: 'a private send that went through as sent',
+    name: 'a send that went through as sent, when its result is gone',
     reads: {
       first: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
       result: {
         kind: 'failed',
         actionID: 'action-1',
-        reason: 'only the asker may read it',
-        isPrivate: true,
+        reason: 'the result of this action expired',
       },
       isResultOld: false,
       record: buildMockActionRecord({
@@ -95,14 +93,13 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
     },
   },
   {
-    name: 'a private action whose answer nixie kept as done',
+    name: 'an action that its record says is done, when its result is gone',
     reads: {
       first: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
       result: {
         kind: 'failed',
         actionID: 'action-1',
-        reason: 'only the asker may read it',
-        isPrivate: true,
+        reason: 'the result of this action expired',
       },
       isResultOld: false,
       record: buildMockActionRecord({
@@ -113,14 +110,13 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
     expected: { kind: 'done', actionID: 'action-1', value: null },
   },
   {
-    name: 'a private refusal with no words',
+    name: 'a refusal with no words, when its result is gone',
     reads: {
       first: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
       result: {
         kind: 'failed',
         actionID: 'action-1',
-        reason: 'only the asker may read it',
-        isPrivate: true,
+        reason: 'the result of this action expired',
       },
       isResultOld: false,
       record: buildMockActionRecord({
@@ -131,14 +127,13 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
     expected: { kind: 'refused', actionID: 'action-1', refusal: null },
   },
   {
-    name: 'a private failure that may have gone, with no reason',
+    name: 'a failure that may have gone, with why its reason is gone',
     reads: {
       first: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
       result: {
         kind: 'failed',
         actionID: 'action-1',
-        reason: 'only the asker may read it',
-        isPrivate: true,
+        reason: 'the result of this action expired',
       },
       isResultOld: false,
       record: buildMockActionRecord({
@@ -149,44 +144,12 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
     expected: {
       kind: 'sent',
       actionID: 'action-1',
-      outcome: { kind: 'failed', reason: 'The reason is private', mayHaveGone: true },
-    },
-  },
-  {
-    name: 'a private failure without its reason, also when nixie hands the reason over',
-    reads: {
-      first: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
-      result: {
-        kind: 'sent',
-        actionID: 'action-1',
-        outcome: { kind: 'failed', reason: 'the shop refused the gift note' },
-        isPrivate: true,
+      outcome: {
+        kind: 'failed',
+        reason: 'the result of this action expired',
+        mayHaveGone: true,
       },
-      isResultOld: false,
-      record: undefined,
     },
-    expected: {
-      kind: 'sent',
-      actionID: 'action-1',
-      outcome: { kind: 'failed', reason: 'The reason is private' },
-      isPrivate: true,
-    },
-  },
-  {
-    name: 'a private refusal without its words, also when nixie hands them over',
-    reads: {
-      first: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
-      result: {
-        kind: 'refused',
-        actionID: 'action-1',
-        refusal: { message: 'no gift notes' },
-        sentence: 'The shop takes no gift notes.',
-        isPrivate: true,
-      },
-      isResultOld: false,
-      record: undefined,
-    },
-    expected: { kind: 'refused', actionID: 'action-1', refusal: null },
   },
   {
     name: 'a failure without the reason of the answer, once forgotten, when no record loads',
@@ -242,14 +205,13 @@ test.each<{ name: string; reads: FollowedReads; expected: ReturnType<typeof pick
     },
   },
   {
-    name: 'a private send with an unknown end as unknown',
+    name: 'a send with an unknown end as unknown, when its result is gone',
     reads: {
       first: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
       result: {
         kind: 'failed',
         actionID: 'action-1',
-        reason: 'only the asker may read it',
-        isPrivate: true,
+        reason: 'the result of this action expired',
       },
       isResultOld: false,
       record: buildMockActionRecord({

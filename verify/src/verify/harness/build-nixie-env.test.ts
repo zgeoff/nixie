@@ -16,7 +16,7 @@ test.each<[Asked, Record<string, unknown>]>([
     {
       hasCode: true,
       hasDrawing: true,
-      computer: { image: 'computer:local', sitePort: 4321 },
+      computer: { image: 'computer:local', site: { port: 4321, securePort: 4322 } },
     },
     {
       NIXIE_CODE_IMAGE: TEST_IMAGE,
@@ -24,6 +24,7 @@ test.each<[Asked, Record<string, unknown>]>([
       NIXIE_COMPUTER_IMAGE: expect.stringMatching(/^computer@sha256:b{64}$/u),
       NIXIE_TEST_COMPUTER_IMAGE: 'computer:local',
       NIXIE_TEST_SITE_PORT: '4321',
+      NIXIE_TEST_SITE_SECURE_PORT: '4322',
     },
   ],
 ])('it sets the image of each part that is on, with %j', (asked, images) => {

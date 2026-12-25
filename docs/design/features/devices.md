@@ -205,8 +205,8 @@ when it was added and when it was last used. Removed ones stay in the list, with
 - With the vault on, a passkey with something in `neededFor` has no "Remove", and says what needs
   it. The host is refused too.
 - "Remove" on a passkey that is synced says that this doesn't delete it from your password manager.
-- The Locked secrets page, which is in the menu, says which passkeys open your locked secrets. This
-  list doesn't repeat it.
+- The [Vault page](vault.md#what-you-see) says which passkeys open your locked entries. This list
+  doesn't repeat it.
 
 **Automatic lock.** The Passkeys page takes a number of minutes, or off, for the browser you are
 using. It shows while you have a passkey, and while a time is set, because a browser still locks

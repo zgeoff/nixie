@@ -191,6 +191,14 @@
       "description": "The file that holds the captcha solver's key.",
       "type": ["string", "null"]
     },
+    "vault_pending_notice_after": {
+      "description": "How long a sign-up stays unfinished before nixie tells you, such as 48h. 7d by default.",
+      "type": ["string", "null"]
+    },
+    "vault_dumps_kept": {
+      "description": "How many pages nixie keeps of the sign-ins and other fills that failed. 50 by default.",
+      "type": ["integer", "null"]
+    },
     "render_image": {
       "description": "The image that draws previews of your screens. The release sets it.",
       "type": ["string", "null"]
