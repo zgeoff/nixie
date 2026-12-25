@@ -193,9 +193,18 @@ function formatTimes(repeat: Repeat): string {
   return isElapsed ? '' : `at ${joinWords(repeat.at ?? ['00:00'])}`;
 }
 
-// The start date matters only to a repeat that skips periods.
+const EPOCH_DATE = '1970-01-01';
+
+// The start date matters only to a repeat that skips periods. Minutes and hours count from the epoch
+// when nobody names a start, so that date names none either.
 function formatStart(repeat: Repeat): string {
+  const isElapsed = repeat.frequency === 'minutely' || repeat.frequency === 'hourly';
+
   if ((repeat.interval ?? 1) === 1 || repeat.starts === undefined) {
+    return '';
+  }
+
+  if (isElapsed && repeat.starts === EPOCH_DATE) {
     return '';
   }
 

@@ -388,6 +388,34 @@ test('#readTurnState tells a request that is out, also on a second try, from a w
   ]);
 });
 
+test('#readTurnState tells a request for a summary of the transcript from one of the turn itself', async () => {
+  const ctx = await setupTest();
+
+  ctx.model.contextWindow = 1000;
+
+  const usage = { inputTokens: 900, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 5 };
+
+  ctx.script({ text: 'Dug.', usage });
+
+  await ctx.say('Dig.');
+  await ctx.settle();
+
+  const summary = ctx.scriptHeld({ text: 'I dug.' });
+
+  await ctx.say('Dig again.');
+
+  await summary.entered;
+
+  const during = await ctx.readTurnState('bed');
+
+  ctx.script({ text: 'Dug again.' });
+  summary.release();
+
+  await ctx.settle();
+
+  expect([during, await ctx.readTurnState('bed')]).toStrictEqual(['summing-up', 'over']);
+});
+
 test('#stop tells whoever prices requests of the one that was out, once, and records its end', async () => {
   const ctx = await setupTest();
 
