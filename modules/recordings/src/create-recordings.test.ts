@@ -396,25 +396,24 @@ test('it offers the tool once a key is kept', async () => {
   ]);
 });
 
-test('it says when it works again once the allowance is used, and asks nobody', async () => {
+test.each([
+  ['far above', 100],
+  ['below', 0.0001],
+])('it asks and charges at a price %s the shipped one', async (_title, dollarsPerQuestion) => {
   const ctx = await setupTest();
 
   await ctx.connect();
 
-  const fileID = await ctx.writeFile('garden', buildMP3Bytes(5));
+  const fileID = await ctx.writeFile('garden', buildWAVBytes(20), 'audio/wav');
 
-  ctx.paid.setRoom({ kind: 'no-room', period: 'day', resetsOn: '2026-11-05' });
+  await ctx.you.act('recordings.change', { dollarsPerQuestion });
 
   const asked = await ctx.act('garden').act('recordings.ask', { fileID, question: 'What drips?' });
 
-  expect([asked, ctx.scripted.asked]).toMatchObject([
-    {
-      kind: 'refused',
-      sentence: 'budget reached: recordings.ask-day. Resets at midnight.',
-      refusal: { kind: 'no-room', resetsOn: '2026-11-05' },
-    },
-    [],
-  ]);
+  expect({ kind: asked.kind, charges: ctx.paid.listCharges() }).toStrictEqual({
+    kind: 'done',
+    charges: [{ dollars: expect.closeTo(dollarsPerQuestion + 0.02, 9), isGivenBack: false }],
+  });
 });
 
 test.each([
@@ -963,22 +962,6 @@ test('it reads the shipped model and prices until they are changed', async () =>
   expect([shipped, changed]).toMatchObject([
     { kind: 'done', value: values },
     { kind: 'done', value: { ...values, model: 'fern-ear-2', dollarsPerQuestion: 0.02 } },
-  ]);
-});
-
-test('it refuses a price for a question below the shipped one, and changes nothing', async () => {
-  const ctx = await setupTest();
-
-  const refused = await ctx.you.act('recordings.change', {
-    model: 'fern-ear-2',
-    dollarsPerQuestion: 0.0099,
-  });
-
-  const read = await ctx.you.act('recordings.read', {});
-
-  expect([refused, read]).toMatchObject([
-    { kind: 'refused', refusal: { kind: 'price-too-low', least: 0.01 } },
-    { kind: 'done', value: { model: 'fern-ear-1' } },
   ]);
 });
 

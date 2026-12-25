@@ -15,7 +15,7 @@ import type { Listener, PaidPort, RecordingsTables } from './types.ts';
 export interface RecordingsOptions {
   readonly listener: Listener;
 
-  // Keeps the allowance that each question counts against.
+  // Records what each question costs.
   readonly paid: PaidPort;
 }
 
@@ -52,7 +52,7 @@ export function createRecordings(options: RecordingsOptions) {
       ),
       'recordings.read': kit.operation(buildRead(listener, settings)),
       'recordings.connect': kit.operation(buildConnect(listener, keys)),
-      'recordings.change': kit.operation(buildChange(listener, settings)),
+      'recordings.change': kit.operation(buildChange(settings)),
       'recordings.disconnect': kit.operation(buildDisconnect(listener, keys)),
     },
     projections: [kit.projection(settings.projection), kit.projection(LISTENER_PROJECTION)],

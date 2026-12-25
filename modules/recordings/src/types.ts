@@ -1,4 +1,4 @@
-import type { FeatureNetwork, SealedSecret, WiredPort, WiredReadPort } from '@heynixie/kernel';
+import type { FeatureNetwork, SealedSecret, WiredPort } from '@heynixie/kernel';
 import type { SecretHandle, Sites } from '@heynixie/secrets';
 import type { Settings, SettingsTables } from '@heynixie/settings';
 
@@ -31,8 +31,7 @@ export interface Listener {
   // Where the key may go, and the header it goes in.
   readonly keySites: Sites;
 
-  // What a setting left alone has. dollarsPerQuestion is also the least that a question may be priced
-  // at, because a lower price makes the allowance count less than the service bills.
+  // What a setting left alone has.
   readonly defaults: ListenerValues;
 
   // Gives the answer, or throws SendRefusedError with the sentence for the assistant. changed is
@@ -48,24 +47,19 @@ export type ListenerValues = {
   readonly dollarsPerQuestion: number;
 };
 
-export type Period = 'day' | 'week' | 'month';
+export interface Charge {
+  readonly key: string;
 
-interface NoRoom {
-  readonly kind: 'no-room';
-  readonly period: Period;
-
-  // The date the tool works again, such as 2026-11-04, or null when it waits for the user.
-  readonly resetsOn: string | null;
+  // null for a price that nobody knows.
+  readonly dollars: number | null;
 }
 
-export type Room = { readonly kind: 'room' } | NoRoom;
-
-// What the feature needs of whoever keeps its allowance.
+// What the feature needs of whoever records what a question costs.
 export interface PaidPort {
-  readonly readRoom: WiredReadPort<[dollars: number], Room>;
-  readonly charge: WiredPort<[charge: { readonly key: string; readonly dollars: number }], Room>;
+  // Records a key's cost once, and refuses nothing.
+  readonly charge: WiredPort<[charge: Charge], void>;
 
-  // false gives the money back.
+  // false takes the cost back out.
   readonly settle: WiredPort<[key: string, mayBeBilled: boolean], void>;
 }
 

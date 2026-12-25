@@ -38,7 +38,6 @@ test('it sets the allowance of each paid tool that v1 had a budget for', async (
     { id: 'search-day', counts: 'tool:web.search', micros: 2_500_000, period: 'day' },
     { id: 'draw-week', counts: 'tool:image.draw', micros: 1_000_000, period: 'week' },
     { id: 'call-day', counts: 'tool:call', micros: 3_000_000, period: 'day' },
-    { id: 'listen-month', counts: 'tool:audio.listen', micros: 9_000_000, period: 'month' },
   ]);
 
   const report = await ctx.convert();
@@ -60,19 +59,45 @@ test('it sets the allowance of each paid tool that v1 had a budget for', async (
         operation: 'spending.set-allowance',
         input: { tool: 'calls.minute', period: 'day', dollars: 3 },
       },
-      {
-        role: 'owner',
-        operation: 'spending.set-allowance',
-        input: { tool: 'recordings.ask', period: 'month', dollars: 9 },
-      },
     ],
     accounted: {
       budgets_in_force: {
         kind: 'rows',
-        imported: 4,
+        imported: 3,
         skipped: 0,
         pending: 0,
         unrepresentable: 0,
+      },
+    },
+  });
+});
+
+test('it leaves a budget for recordings behind, and says that it was dropped', async () => {
+  const ctx = setupTest([
+    { id: 'listen-month', counts: 'tool:audio.listen', micros: 9_000_000, period: 'month' },
+  ]);
+
+  const report = await ctx.convert();
+
+  expect({ acts: ctx.acts, report }).toStrictEqual({
+    acts: [],
+    report: {
+      applied: [],
+      pending: [],
+      unrepresentable: [
+        {
+          what: 'budgets.listen-month',
+          detail: 'dropped: v2 never stops a question about a recording for what it costs',
+        },
+      ],
+      accounted: {
+        budgets_in_force: {
+          kind: 'rows',
+          imported: 0,
+          skipped: 0,
+          pending: 0,
+          unrepresentable: 1,
+        },
       },
     },
   });

@@ -63,13 +63,7 @@ export function buildAsk(
     check: async (input, tx) => {
       const asked = await readAsked(tx, options, input);
 
-      if (asked.kind !== 'askable') {
-        return refuse(asked);
-      }
-
-      const room = await paid.readRoom(tx.wired, asked.dollars);
-
-      return room.kind === 'room' ? undefined : refuse(room);
+      return asked.kind === 'askable' ? undefined : refuse(asked);
     },
 
     // A paid read stays a read, so no starter rule has to name it.
@@ -104,11 +98,7 @@ export function buildAsk(
 
       const chargeKey = tx.action.id;
 
-      const room = await paid.charge(tx.wired, { key: chargeKey, dollars: asked.dollars });
-
-      if (room.kind !== 'room') {
-        return refuse(room);
-      }
+      await paid.charge(tx.wired, { key: chargeKey, dollars: asked.dollars });
 
       return tx.send({
         fileID: input.fileID,

@@ -1,20 +1,17 @@
-import type { PaidPort, Room } from '../types.ts';
+import type { PaidPort } from '../types.ts';
 
-// Stands in for whoever keeps the allowance. It keeps each charge by its key, and has room until the
-// test says otherwise.
+// Stands in for whoever records what a question costs. It keeps each charge by its key.
 export function createTestPaid() {
-  const charges = new Map<string, { readonly dollars: number; readonly isGivenBack: boolean }>();
-
-  const state: { room: Room } = { room: { kind: 'room' } };
+  const charges = new Map<
+    string,
+    { readonly dollars: number | null; readonly isGivenBack: boolean }
+  >();
 
   const paid: PaidPort = {
-    readRoom: () => Promise.resolve(state.room),
     charge: (_wired, charge) => {
-      if (state.room.kind === 'room') {
-        charges.set(charge.key, { dollars: charge.dollars, isGivenBack: false });
-      }
+      charges.set(charge.key, { dollars: charge.dollars, isGivenBack: false });
 
-      return Promise.resolve(state.room);
+      return Promise.resolve();
     },
     settle: (_wired, key, mayBeBilled) => {
       const charge = charges.get(key);
@@ -27,11 +24,5 @@ export function createTestPaid() {
     },
   };
 
-  return {
-    paid,
-    listCharges: () => [...charges.values()],
-    setRoom: (room: Room) => {
-      state.room = room;
-    },
-  };
+  return { paid, listCharges: () => [...charges.values()] };
 }

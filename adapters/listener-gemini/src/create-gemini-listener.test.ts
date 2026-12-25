@@ -279,18 +279,6 @@ test.each([401, 403])('it takes the status %i as a refused key', async (status) 
   });
 });
 
-test('it refuses a question that takes the prompt past 3,000 bytes, and sends nothing', async () => {
-  const ctx = setupTest();
-
-  // Each letter takes 3 bytes, so 900 letters pass a limit that counts bytes.
-  await expect(ctx.ask({ question: '鐘'.repeat(900) })).rejects.toMatchObject({
-    message: 'the question is too long for the listener, so shorten it',
-    changed: 'nothing',
-  });
-
-  expect(ctx.gemini.requests).toStrictEqual([]);
-});
-
 test('it hands on the status and the words of an error, bills nothing, and lets nixie try again', async () => {
   const ctx = setupTest();
 

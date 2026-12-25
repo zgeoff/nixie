@@ -8,8 +8,9 @@ the composer, and needs no key.
 
 - the key: with no key, the composer offers no recording. "Save" beside the key field turns
   listening on, and "Disconnect" erases the key.
-- model and prices: what a question costs counts against the allowance of "Listening to recordings"
-  on the [spending page](feature-spending.md).
+- model and prices: any price above 0 is saved, and a question goes whatever it costs. The
+  [spending page](feature-spending.md) shows the cost under "Listening to recordings". The cost of a
+  question that wasn't billed, such as one with a wrong key, goes back.
 - a question: the assistant asks about a whole recording, or about the part between 2 times. A part
   outside the recording never reaches the service.
 - a task: it can ask only about a recording that it made. Can't be driven whole: a scripted task has

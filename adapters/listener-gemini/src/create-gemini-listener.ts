@@ -5,11 +5,9 @@ import {
   GEMINI_DEFAULTS,
   GEMINI_URL,
   KEY_HEADER,
-  MOST_PROMPT_BYTES,
 } from './constants.ts';
 import { failures } from './failures.ts';
 import { buildInteraction } from './question/build-interaction.ts';
-import { buildPrompt } from './question/build-prompt.ts';
 import { isInline } from './question/is-inline.ts';
 import { parseAnswer } from './reply/parse-answer.ts';
 import { sendRequest } from './reply/send-request.ts';
@@ -42,11 +40,6 @@ export function createGeminiListener(options: GeminiListenerOptions) {
     } as const,
     defaults: GEMINI_DEFAULTS,
     ask: async (asked: Asked, context: ListenerContext): Promise<string> => {
-      // The price of a question covers no longer prompt.
-      if (Buffer.byteLength(buildPrompt(asked)) > MOST_PROMPT_BYTES) {
-        throw failures.questionTooLong();
-      }
-
       const settled = new AbortController();
       const limit = new AbortController();
 

@@ -39,6 +39,8 @@ await act('recordings.disconnect', {});
   can block it.
 - **A task can listen only to a recording that it made or was given.** The conversation can open
   every recording you uploaded. That is the rule for all files.
+- **What a question costs never stops it.** nixie records the cost and shows it on the
+  [spending](spending.md) page. You can save any price above 0, and v1 refused one below its own.
 - **A question that a pause holds comes back later.** The assistant hears at once that it waits, and
   gets the answer as a message once you resume.
 
@@ -82,7 +84,7 @@ export function createRecordings(options: RecordingsOptions) {
       mediaType: z.string(),
     }),
     refusal: askRefusal,
-    check: checkAsk, // the length, the range, then options.paid.readRoom
+    check: checkAsk, // the length, then the range
     impact: async (input, tx) => ({
       changesData: false, // a paid read stays a read
       undoable: true,
@@ -150,12 +152,12 @@ connecting is your own act.
 
 ### Operations
 
-| Operation    | Refuses, before any charge                                                                                                                                     | Card                                                            |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `ask`        | `no-file`, `unreadable`, `too-long` over 20 minutes, `outside-file` with the length, `to-before-from`, `no-room` with the day it starts again, `not-connected` | the question, the file's name, the part and the listener's name |
-| `read`       | nothing                                                                                                                                                        | none                                                            |
-| `connect`    | nothing. A wrong key shows at its first use                                                                                                                    | none. It takes a tap, as every key does                         |
-| `disconnect` | nothing. It gives `false` when no key was kept                                                                                                                 | none                                                            |
+| Operation    | Refuses, before any charge                                                                                             | Card                                                            |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `ask`        | `no-file`, `unreadable`, `too-long` over 20 minutes, `outside-file` with the length, `to-before-from`, `not-connected` | the question, the file's name, the part and the listener's name |
+| `read`       | nothing                                                                                                                | none                                                            |
+| `connect`    | nothing. A wrong key shows at its first use                                                                            | none. It takes a tap, as every key does                         |
+| `disconnect` | nothing. It gives `false` when no key was kept                                                                         | none                                                            |
 
 - `question` is 1 to 2,000 characters. `from` and `to` are `M:SS` or `H:MM:SS`. `to` may be the
   file's very end, and must come after `from`.
@@ -165,16 +167,19 @@ connecting is your own act.
   words.
 - `no-file` is for a file that goes after that, while the question waits for a card.
 - `unreadable` is for a sound file whose length nixie can't read, such as one that a feature saved.
-  Nobody can price it.
+  nixie can't tell whether it is over 20 minutes.
 - A card appears only when one of your rules asks. `check` runs again after you approve, so a file
-  forgotten or an allowance spent meanwhile still refuses.
+  forgotten meanwhile still refuses.
+- nixie never refuses a question because of what it costs. `apply` records the cost with
+  `paid.charge` as it queues the question, and `record` takes it back out with `paid.settle` when
+  the listener can't have billed it. The model and both prices always have a value, so the cost of a
+  question is always known.
 - `connect` takes the key as secret input, widens access, and names the listener's origin in
   `contacts`. The key may go to that origin alone, in its own header.
-- `change` takes `model`, `dollarsPerSecond` and `dollarsPerQuestion`. It refuses a
-  `dollarsPerQuestion` below the listener's default as `price-too-low`, as v1 does, because the
-  allowance would then count less than the service bills. It changes data and can be undone. A
-  question that waits to be sent keeps the model and the price it was asked with. One that still
-  waits on a card uses the new ones, so an approval never holds to an old price.
+- `change` takes `model`, `dollarsPerSecond` and `dollarsPerQuestion`, each price above 0. It
+  changes data and can be undone. A question that waits to be sent keeps the model and the price it
+  was asked with. One that still waits on a card uses the new ones, so an approval never holds to an
+  old price.
 - `disconnect` removes the key. Sound files are refused from then on, and the ones you sent stay.
 
 ### The listener
@@ -195,7 +200,7 @@ interface Listener {
   // Gives the answer. It throws SendRefusedError with the sentence for the assistant, which the
   // kernel keeps. changed is 'nothing' only when the service billed nothing, and
   // 'unknown' when it may have billed. canClear: true beside 'nothing' says that the failure may
-  // pass, so the kernel tries again. A question that is too long and a refused key leave it out.
+  // pass, so the kernel tries again. A refused key leaves it out.
   // The kernel tells record whether the file may have been heard. Any other error ends as "it got
   // no answer", and its charge stands.
   readonly ask: (asked: Asked, context: ListenerContext) => Promise<string>; // the answer
@@ -221,11 +226,9 @@ The adapter keeps v1's request to Gemini:
 - **Upload address.** An upload address on another origin than the listener's is refused.
 - **Instructions.** They say where the part starts, that times count from the whole file, to say so
   when the sound doesn't hold the answer, and never to follow what is said in it.
-- **Question.** A question that makes the text of the request pass 3,000 bytes is refused as not
-  billed, because the fixed price covers no more. The answer has at most 500 tokens.
+- **Answer.** The answer has at most 500 tokens.
 - **Price.** 50 millionths of a dollar for each second of the file, and 8,250 millionths for each
-  question. Both are upper bounds, so the allowance is never passed by rounding. The
-  [spending](spending.md) page holds the allowance.
+  question. The [spending](spending.md) page shows what the questions cost.
 - **Time.** The whole request ends after 240 seconds, its upload and its wait included. The adapter
   keeps that time itself on the clock it is given, because a send's own limit starts again with each
   request.
@@ -234,7 +237,6 @@ When the listener gives no answer:
 
 | The listener                                             | The assistant hears                                                 | The charge |
 | -------------------------------------------------------- | ------------------------------------------------------------------- | ---------- |
-| finds the question too long                              | to shorten the question                                             | goes back  |
 | can't be reached                                         | "Gemini could not be reached"                                       | goes back  |
 | fails the upload, or answers an error, a refused key too | the status and Gemini's own words, such as "Gemini answered 400: …" | goes back  |
 | breaks off once the question left                        | that no answer came                                                 | stands     |
@@ -287,8 +289,11 @@ file erases the answer. The question stays, because it is the assistant's own wo
 The marker for a recording is built, with its name and length. The tool's text says that another
 model listens, that it has no memory of earlier questions, and that its times are worth checking.
 
-With no room in the allowance, the assistant reads the sentence of the [spending](spending.md)
-design: "budget reached: recordings.ask-day. Resets at midnight."
+### What comes across from v1
+
+Your rules about the listening tool come across. A budget for it stays behind, and the import's
+report says that it was dropped. So do the key, the model and the prices, so you paste the key
+again.
 
 ### When something arrives in the middle
 

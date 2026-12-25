@@ -2,7 +2,6 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 import { MOST_RECORDING_SECONDS } from '../constants.ts';
 import { formatClockTime } from '../range/format-clock-time.ts';
-import { formatReset } from './format-reset.ts';
 
 export const ASK_REFUSAL = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('not-connected') }),
@@ -11,11 +10,6 @@ export const ASK_REFUSAL = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('too-long') }),
   z.object({ kind: z.literal('outside-file'), durationMs: z.int() }),
   z.object({ kind: z.literal('to-before-from') }),
-  z.object({
-    kind: z.literal('no-room'),
-    period: z.enum(['day', 'week', 'month']),
-    resetsOn: z.string().nullable(),
-  }),
 ]);
 
 export type AskRefusal = z.infer<typeof ASK_REFUSAL>;
@@ -42,10 +36,5 @@ export function describeAskRefusal(refusal: AskRefusal): string {
         `from and to must lie inside the recording, which is ${formatClockTime(Math.ceil(refused.durationMs / 1000))} long.`,
     )
     .with({ kind: 'to-before-from' }, () => 'to must come after from.')
-    .with({ kind: 'no-room' }, (refused) =>
-      refused.resetsOn === null
-        ? "nixie can't read the allowance for recordings.ask, so it asks nothing. Set the allowance again on the Spending page."
-        : `budget reached: recordings.ask-${refused.period}. ${formatReset(refused.period, refused.resetsOn)}`,
-    )
     .exhaustive();
 }

@@ -318,28 +318,22 @@ test('it keeps the key out of the answer when Gemini repeats it in an error', as
   expect(JSON.stringify(asked)).not.toContain('pear-pear-pear-pear');
 });
 
-test('it stops at the allowance of a day, and asks Gemini nothing more', async () => {
+test('it asks again however much the questions of the day cost, and shows the whole cost', async () => {
   const ctx = await setupTest();
 
   await ctx.connect();
-
-  await ctx.you.act('spending.set-allowance', {
-    tool: 'recordings.ask',
-    period: 'day',
-    dollars: 0.01,
-  });
+  await ctx.you.act('recordings.change', { dollarsPerQuestion: 60 });
 
   const sent = await ctx.sendRecording('Keep this.');
 
   await ctx.askIn(CONVERSATION_THREAD_ID, sent);
 
-  const stopped = await ctx.askIn(CONVERSATION_THREAD_ID, sent);
+  const again = await ctx.askIn(CONVERSATION_THREAD_ID, sent);
+  const used = await ctx.readRecordingsUsed();
 
-  expect([stopped, ctx.gemini.questions.length]).toMatchObject([
-    {
-      kind: 'refused',
-      sentence: 'budget reached: recordings.ask-day. Resets at midnight.',
-    },
-    1,
-  ]);
+  expect({ again: again.kind, heard: ctx.gemini.questions.length, used }).toStrictEqual({
+    again: 'done',
+    heard: 2,
+    used: 120.002,
+  });
 });

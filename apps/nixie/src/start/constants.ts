@@ -138,7 +138,7 @@ export const PACKAGE_REGISTRY = 'https://registry.npmjs.org';
 export const PAID_TOOLS = {
   'web.search': { label: 'Web search', day: 5, month: 50 },
   'images.draw': { label: 'Drawing', day: 2, month: 20 },
-  'recordings.ask': { label: 'Listening to recordings', day: 1, month: 10 },
+  'recordings.ask': { label: 'Listening to recordings' },
   'calls.minute': { label: 'Calls', day: 5, month: 50 },
 } as const;
 

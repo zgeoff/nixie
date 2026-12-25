@@ -16,7 +16,7 @@ export interface ListenerFormProps {
   readonly recordings: RecordingsRead;
 }
 
-// The model that listens and what it costs, which the allowance on the Spending page counts with.
+// The model that listens, and the prices that the cost of each question comes from.
 export function ListenerForm(props: ListenerFormProps): ReactNode {
   const recordings = props.recordings;
   const press = usePress('recordings.change', recordings);
@@ -86,7 +86,7 @@ export function ListenerForm(props: ListenerFormProps): ReactNode {
         </label>
       </div>
       <p className={pageStyles.muted}>
-        Before each question, nixie counts these prices against the allowance on the Spending page.
+        nixie works out what each question costs from these prices, and the Spending page shows it.
         When you change the model, give the prices of that model.
       </p>
       <button

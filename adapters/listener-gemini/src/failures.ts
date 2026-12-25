@@ -3,10 +3,6 @@ import { SendRefusedError } from '@heynixie/kernel';
 // What the assistant hears when no answer came. changed is 'unknown' for a question that Gemini may
 // have billed, which keeps its charge. canClear has nixie try again, because the failure may pass.
 export const failures = {
-  questionTooLong: () =>
-    new SendRefusedError('the question is too long for the listener, so shorten it', {
-      changed: 'nothing',
-    }),
   keyRefused: (reason: string) => new SendRefusedError(reason, { changed: 'nothing' }),
   notReached: (canClear: boolean) =>
     new SendRefusedError('Gemini could not be reached', { changed: 'nothing', canClear }),

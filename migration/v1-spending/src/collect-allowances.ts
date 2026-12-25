@@ -10,15 +10,20 @@ interface AllowanceChange {
 export interface AllowancePlan {
   readonly changes: readonly AllowanceChange[];
 
-  // A budget that counts no paid tool of v2, or whose tool has a lower one in the same period.
+  // A budget that v2 has no allowance for, or whose tool has a lower one in the same period.
   readonly unrepresentable: readonly ConversionItem[];
 }
 
 const TOOLS: ReadonlyMap<string, string> = new Map([
   ['tool:web.search', 'web.search'],
   ['tool:image.draw', 'images.draw'],
-  ['tool:audio.listen', 'recordings.ask'],
   ['tool:call', 'calls.minute'],
+]);
+
+// Why v2 has no allowance for what a budget counts.
+const DROPPED: ReadonlyMap<string, string> = new Map([
+  ['spend', 'v2 sets no cap on model spending: set one at the provider'],
+  ['tool:audio.listen', 'dropped: v2 never stops a question about a recording for what it costs'],
 ]);
 
 const MICROS_IN_DOLLAR = 1_000_000;
@@ -35,10 +40,7 @@ export function collectAllowances(budgets: readonly V1Budget[]): AllowancePlan {
     const tool = TOOLS.get(budget.counts);
 
     if (tool === undefined) {
-      const detail =
-        budget.counts === 'spend'
-          ? 'v2 sets no cap on model spending: set one at the provider'
-          : `v2 has no paid tool for ${budget.counts}`;
+      const detail = DROPPED.get(budget.counts) ?? `v2 has no paid tool for ${budget.counts}`;
 
       unrepresentable.push({ what, detail });
       continue;
