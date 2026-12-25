@@ -36,6 +36,7 @@ if (command === 'enrol-code') {
 if (command === 'start') {
   process.on('message', () => {});
   console.log('skipped ' + process.env.NIXIE_TEST_SKIPPED_MS);
+  console.log('stand-ins ' + process.env.NIXIE_TEST_STAND_INS);
   console.log(JSON.stringify({ event: 'nixie.serving', url: 'http://localhost:43210' }));
   setInterval(() => {}, 1000);
 }
@@ -62,7 +63,7 @@ if (command !== 'start') {
           NIXIE_MODEL_KEY_PATH: join(folder, 'data', 'model.key'),
           NIXIE_IMPD_TOKEN_PATH: join(folder, 'data', 'impd.token'),
         },
-        standIns: {},
+        standIns: { 'https://api.orchard.test': 'http://127.0.0.1:9' },
         port: 0,
         model: 'real',
         onLine: (line) => {
@@ -106,6 +107,15 @@ test('it keeps the store, the model and the moved clock for the next start of th
   });
 });
 
+test('it tells nixie the address that stands in for an origin', async () => {
+  const ctx = await setupTest();
+  const runner = await ctx.createRunner();
+
+  await runner.start();
+
+  expect(ctx.lines).toContain('stand-ins {"https://api.orchard.test":"http://127.0.0.1:9"}');
+});
+
 test('it moves the clock while nixie is off, for its next start', async () => {
   const ctx = await setupTest();
   const runner = await ctx.createRunner();
@@ -137,6 +147,7 @@ test('it installs an empty store on the real time at a reset, and keeps nothing 
   runner.advanceClock(60_000);
 
   await runner.updateSandboxHost('off');
+  await runner.updateDisk('full');
 
   await writeFile(ctx.dataPath, 'a conversation');
 

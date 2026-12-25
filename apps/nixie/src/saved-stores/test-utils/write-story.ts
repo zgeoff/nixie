@@ -3,13 +3,16 @@ import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createTestStaging } from '@heynixie/backups/test-utils';
 import { createFakeCodeRuntime, runFakeLines } from '@heynixie/code/test-utils';
+import { createFakeDesktop } from '@heynixie/computer/test-utils';
 import type { Log } from '@heynixie/kernel';
 import { manualClock } from '@heynixie/kernel/test-utils';
 import { createLog } from '@heynixie/logger';
+import { createFastmailMailbox } from '@heynixie/mailhost-fastmail/test-utils';
+import { createGrokStandIn } from '@heynixie/speech-xai/test-utils';
 import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import invariant from 'tiny-invariant';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
-import { STORY_ROOT_KEY, STORY_START_MS } from './constants.ts';
+import { STORY_ROOT_KEY, STORY_SITE, STORY_START_MS } from './constants.ts';
 import { markTexts } from './mark-texts.ts';
 import { readEventShapes } from './read-event-shapes.ts';
 import { startStoredNixie } from './start-stored-nixie.ts';
@@ -62,15 +65,24 @@ export async function writeStory(
 
   const dataPath = store.dataPath;
   const boxes = createFakeCodeRuntime(runFakeLines);
+
+  const desktop = await createFakeDesktop(boxes);
+
+  desktop.web.set(STORY_SITE, {});
+
   const staging = createTestStaging();
+  const mailbox = createFastmailMailbox(clock.now);
+  const speech = createGrokStandIn();
 
   const start = async () => {
     const started = await startStoredNixie({
       dataPath,
       clock,
       purpose: 'write',
-      runtime: boxes.runtime,
+      runtime: desktop.runtime,
       staging,
+      mailbox,
+      speech,
       ...(part.origin === undefined ? {} : { origin: part.origin }),
       log,
     });
@@ -110,9 +122,15 @@ export async function writeStory(
         checkToken: (token) => nixie.checkToken(token),
         upload: (file) => nixie.upload(file),
         devices: () => nixie.devices(),
+        finishSignIn: (input) => nixie.finishSignIn(input),
+        openLiveView: () => nixie.openLiveView(),
         followScreen: (sessionID, screenID) => nixie.followScreen(sessionID, screenID),
         runWorker: (name) => nixie.runWorker(name),
         failWorker: (name, reason) => nixie.failWorker(name, reason),
+        openSound: (callID) => {
+          nixie.openSound(callID);
+        },
+        speech,
         addRead: (read) => {
           added.push(read);
         },
@@ -131,6 +149,7 @@ export async function writeStory(
         loseSandboxes: () => {
           boxes.held.clear();
         },
+        mailbox,
         backupJob: staging,
         restoreBackup: async () => {
           await finishRunning();

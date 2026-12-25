@@ -214,14 +214,14 @@ const tasked = createTasks({
 threads.create({ /* … */ wakeLimit: { times: tasked.readWakeLimit, tells: CONVERSATION_THREAD_ID } });
 
 // Who may call what
-'tasks.create': ['you', 'conversation', 'tasks', 'calls'], // 'tasks', for one that was given it by name. NEW: 'calls', once calls are there
+'tasks.create': ['you', 'conversation', 'tasks', 'calls'], // 'tasks', for one that was given it by name
 'tasks.change': ['you', 'conversation'],
 'tasks.stop': ['you', 'conversation', 'tasks', 'host'], // 'tasks', in the same way
-'tasks.list': ['you', 'conversation', 'reader', 'tasks'],
+'tasks.list': ['you', 'conversation', 'tasks', 'calls', 'reader'],
 'tasks.read': ['you', 'conversation', 'host'], // 'host', here and below, for its commands
 'tasks.runs': ['you', 'conversation'],
 'tasks.questions': ['you', 'conversation'],
-'tasks.message': ['conversation'], // these three share the tool name tasks_message
+'tasks.message': ['conversation', 'calls'], // these three share the tool name tasks_message
 'tasks.send': ['tasks'],
 'tasks.post': ['you'],
 'tasks.end': ['tasks'],
@@ -434,6 +434,11 @@ An ongoing task keeps its thread, so what it set itself to wait for wakes its ne
 task run ends and reports, because a wait can have no end, and a task run that stayed open for it
 would never report and would miss each start.
 
+The last wait of a one-off can lapse, or be stopped, after its turn has ended. No turn follows to
+end the task run, so a worker ends it, and reports what the task last said. While the task is
+paused, an action of the task run still works, or an answer past the limit on wakes is unread, the
+task run stays open.
+
 A wait of a one-off can have no end too. A time of its schedule that comes meanwhile is skipped, as
 in v1, and the task's page says so. You end such a wait with a message or a stop.
 
@@ -446,8 +451,9 @@ A task run that waits holds no slot, and the task shows as waiting from the end 
 the next turn opens. The agent service says whether a turn is open:
 
 ```ts
-work.readTurnState(wired, threadID); // 'asking' | 'open' | 'over' | 'interrupted' | null
+work.readTurnState(wired, threadID); // 'asking' | 'summing-up' | 'open' | 'over' | 'interrupted' | null
 // 'asking': the turn is open, and a request to the model is out
+// 'summing-up': the turn is open, and a request for a summary of the transcript is out
 ```
 
 What a task says as it starts to wait isn't its report. Until that task run ends, the list and the
@@ -739,7 +745,7 @@ wakeLimit: { times: number | ((wired) => Promise<number>); tells: string }; // o
 fired.dueAtMs; // when the start was due, or null, so the page can give that time
 
 // The agent
-work.readTurnState(wired, threadID); // 'asking' | 'open' | 'over' | 'interrupted' | null
+work.readTurnState(wired, threadID); // 'asking' | 'summing-up' | 'open' | 'over' | 'interrupted' | null
 ```
 
 - `dueAtMs` gives the time that a start was due, also when it came on time. `readPassed` keeps only
@@ -755,7 +761,6 @@ The tasks package and its pages are built. What is left waits for another featur
 1. Pass `accounts` with the first feature that has some, and let the
    [import from v1](import-from-v1.md) carry a task's accounts.
 2. Pass `otherWork` with [coding](coding.md).
-3. Let [calls](calls.md) create a task.
 
 These v1 tests on `main` hold behaviour to carry over:
 

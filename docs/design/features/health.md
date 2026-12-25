@@ -64,9 +64,9 @@ const health = createHealth({
     createDiskCheck({ paths, fullPercent: 90 }),
     createFilesCheck(keptFolder), // files that are gone from their folder
     boxes.healthCheck, // the sandbox host, its images and the sandboxes nixie keeps
-    backups.check, // NEW: its note says when the last good backup was
+    backups.check, // its note says when the last good backup was
     assistant.agent.healthCheck, // turns that keep failing
-    modelChoice.check, // a key file that is missing or empty. NEW: its note says how each plan stands
+    modelChoice.check, // a key file that is missing or empty; its note says how each plan stands
     createWorkCheck(ports.readStatus), // background work that keeps failing
   ],
 });
@@ -77,7 +77,7 @@ const health = createHealth({
 ```
 
 ```ts
-// NEW: the web module
+// The web module
 export const healthModule: WebModule<'health'> = {
   name: 'health',
   nav: [{ label: 'Health', to: '/health' }],
@@ -121,17 +121,14 @@ again."
 
 ## How it's built
 
-The checks, the operation, both addresses, the host command and the log lines are built, with their
-tests. Two steps are left: the lines that the checks of models and backups write, and the web module
-with its page.
+The feature is built, with its tests. v1's `apps/web/src/admin/format-health.test.ts` is ported as
+the tests of the plan line and the backup line, each beside the check that writes the line.
 
-Port `apps/web/src/admin/format-health.test.ts` from v1, for the parts that still exist.
+An action of `bun verify` makes nixie read its disk as 93% full, with no real disk filled. A test
+build with backups on ships a backup only when `bun verify` asks for it. To make a backup late,
+`bun verify` ships nothing and moves the clock.
 
-Give `bun verify` an action that makes nixie read its disk as 93% full, with no real disk filled.
-Let it also start nixie with a backup folder and no backup job, so that a backup is late once the
-clock moves.
-
-Prove it with these `bun verify` journeys:
+These `bun verify` journeys prove it:
 
 - `bun verify` fills the disk, and the page names the disk and how full it is.
 - nixie keeps backups, and none is received for two intervals. The page says so.

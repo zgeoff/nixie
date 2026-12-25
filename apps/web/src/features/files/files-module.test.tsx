@@ -7,10 +7,10 @@ import {
 } from '@tanstack/react-router';
 import userEvent from '@testing-library/user-event';
 import { buildOperationKey } from '../../system/act/build-operation-query.ts';
+import { buildFileInfoKey } from '../../system/files/build-file-info-key.ts';
 import { collectWatchedOperations } from '../../system/modules/collect-watched-operations.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
 import { render } from '../../system/test-utils/render.tsx';
-import { buildFileInfoKey } from './build-file-info-key.ts';
 import { filesModule } from './files-module.tsx';
 
 test('it reads the facts of each file a message holds again when nixie erases an event', () => {

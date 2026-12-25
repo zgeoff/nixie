@@ -1,0 +1,258 @@
+import type { Asks, ToolListOptions, ToolStep, ToolSurface } from '@heynixie/agent';
+import type {
+  Clock,
+  FeatureNetwork,
+  JsonObject,
+  Log,
+  SealedSecret,
+  SubjectRef,
+  WiredPort,
+  WiredRead,
+  WiredReadPort,
+} from '@heynixie/kernel';
+import type { SecretHandle, Sites } from '@heynixie/secrets';
+import type { Settings, SettingsTables } from '@heynixie/settings';
+import type { Message, OwnThreads, Threads } from '@heynixie/threads';
+import type { Browsers } from './browser/create-browsers.ts';
+import type { CALL_ENDS } from './constants.ts';
+import type { CALL_MESSAGE_TYPES } from './messages/call-message-types.ts';
+
+// ---------------------------------------------------------------------------------------------
+// The speech service. Its adapter imports nothing from here: its type fits by shape.
+
+export interface SpeechTool {
+  readonly name: string;
+  readonly description: string;
+  readonly inputSchema: JsonObject;
+}
+
+export interface Opening {
+  readonly model: string;
+  readonly instructions: string;
+  readonly voice: string;
+
+  // They can't change once the session is open.
+  readonly tools: readonly SpeechTool[];
+
+  // Ends the opening, and the session after it.
+  readonly signal: AbortSignal;
+}
+
+export interface SpeechContext {
+  readonly connect: FeatureNetwork['connect'];
+
+  // To ask the service about the key, since a socket that fails to open doesn't say why.
+  readonly fetch: FeatureNetwork['fetch'];
+
+  // The user's key, which only the service's own origin may get.
+  readonly secret: SealedSecret;
+}
+
+export interface ToolRequest {
+  readonly id: string;
+  readonly name: string;
+
+  // The JSON as the service sent it.
+  readonly input: string;
+}
+
+export interface ToolText {
+  readonly id: string;
+  readonly text: string;
+}
+
+export type SpeechEvent =
+  | { readonly kind: 'sound'; readonly bytes: Uint8Array }
+
+  // For the browser's playback.
+  | { readonly kind: 'signal'; readonly text: string }
+
+  // The user began to speak, which their words follow.
+  | { readonly kind: 'started' }
+  | { readonly kind: 'heard'; readonly text: string }
+  | { readonly kind: 'spoke'; readonly text: string; readonly isCutShort: boolean }
+  | { readonly kind: 'asks'; readonly id: string; readonly requests: readonly ToolRequest[] }
+
+  // The reply has played to its end.
+  | { readonly kind: 'quiet' };
+
+export interface SpeechSession extends AsyncDisposable {
+  // Ends when the service drops the session.
+  readonly events: AsyncIterable<SpeechEvent>;
+
+  // The sound of the microphone.
+  readonly hear: (sound: Uint8Array) => void;
+
+  // What the browser said of its playback.
+  readonly noteBrowser: (signal: string) => void;
+  readonly say: (text: string, how: 'aloud' | 'background') => void;
+
+  // Resolves once the service has taken the results.
+  readonly giveResults: (requestID: string, results: readonly ToolText[]) => Promise<void>;
+}
+
+export type Opened =
+  | { readonly kind: 'opened'; readonly session: SpeechSession }
+
+  // The service takes no request with this key, so nothing is gained by another try.
+  | { readonly kind: 'key-refused' };
+
+export interface SpeechService {
+  // What the page and a card call it.
+  readonly name: string;
+  readonly origin: string;
+
+  // Where the key may go, and the header it goes in.
+  readonly keySites: Sites;
+
+  // No price, so the cost of a call is unknown until the user sets what a minute costs.
+  readonly defaults: { readonly model: string };
+
+  // The first is the default.
+  readonly voices: readonly string[];
+
+  // Gives up by itself when the service isn't ready in time. It throws for a try that may work later.
+  readonly open: (opening: Opening, context: SpeechContext) => Promise<Opened>;
+}
+
+// ---------------------------------------------------------------------------------------------
+// What the feature needs of others.
+
+interface Charge {
+  readonly key: string;
+
+  // null when nobody has said what a minute costs.
+  readonly dollars: number | null;
+}
+
+export interface PaidPort {
+  readonly charge: WiredPort<[charge: Charge], void>;
+}
+
+export interface CallsOptions {
+  readonly speech: SpeechService;
+  readonly clock: Clock;
+  readonly log: Log;
+  readonly conversationThreadID: string;
+
+  // What the assistant's texts call the user.
+  readonly ownerName: string;
+
+  // The assistant's own tools, with a fixed list for a model whose list can't change.
+  readonly openTools: (step: ToolStep, options?: ToolListOptions) => ToolSurface;
+
+  // A message in the words that any thread gets, or null when nothing is left to read.
+  readonly wordLateResult: (
+    wired: WiredRead,
+    message: Message,
+    threadID: string,
+  ) => Promise<string | null>;
+  readonly renderInstructions: (wired: WiredRead) => Promise<string>;
+
+  // The session that asks, from the cause of its action.
+  readonly pickSessionID: (cause: readonly SubjectRef[]) => string | null;
+  readonly isSessionOpen: WiredReadPort<[sessionID: string], boolean>;
+
+  // How many browsers a ring can reach.
+  readonly countRingable: WiredReadPort<[], number>;
+  readonly ring: WiredPort<
+    [ring: { readonly link: string; readonly endsAtMs: number; readonly cause: SubjectRef }],
+    void
+  >;
+
+  // When the quiet hours end, or null outside them.
+  readonly readQuietEndMs: WiredReadPort<[], number | null>;
+  readonly paid: PaidPort;
+
+  // Runs once for each call, in the commit that ends it.
+  readonly onCallEnd: WiredPort<[callID: string], void>;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The calls.
+
+export type CallEnd = (typeof CALL_ENDS)[number];
+
+type CallState = 'ringing' | 'connecting' | 'live' | 'ended';
+
+export interface CallRow {
+  call_id: string;
+  thread_id: string;
+  state: CallState;
+  opened_event_id: string;
+  opened_seq: number;
+  opened_at_ms: number;
+  started_by: 'you' | 'nixie';
+
+  // The thread that rang, or null for a call the user started.
+  rung_by: string | null;
+
+  // Of the browser that carries the call, or null while it rings.
+  session_id: string | null;
+  tab_id: string | null;
+  model: string;
+  voice: string;
+
+  // null for a call that began with no price set.
+  dollars_per_minute: number | null;
+  ring_ends_at_ms: number | null;
+  live_at_ms: number | null;
+
+  // How many minutes were charged.
+  minutes: number;
+  ended_at_ms: number | null;
+  ended_by: CallEnd | null;
+}
+
+interface SpeechRow {
+  // Always 1, so there is one row at most.
+  id: number;
+  subject_id: string;
+  key_ref: string;
+  action_id: string;
+}
+
+export type CallsTables = SettingsTables<'calls', 'settings'> & {
+  readonly calls_calls: CallRow;
+  readonly calls_speech: SpeechRow;
+};
+
+export interface CallsScope {
+  readonly name: 'calls';
+  readonly tables: CallsTables;
+  readonly subjects: 'calls.call' | 'calls.speech' | 'calls.settings';
+}
+
+// oxlint-disable-next-line typescript/consistent-type-definitions -- settings take a type with an index signature
+type CallsValues = {
+  readonly model: string;
+  readonly voice: string;
+
+  // null until the user sets what the model costs, and again once they choose another.
+  readonly dollarsPerMinute: number | null;
+  readonly doNotDisturb: boolean;
+  readonly ringsInQuietHours: boolean;
+  readonly ringSeconds: number;
+  readonly ringsPerHour: number;
+  readonly reconnectLine: string;
+};
+
+export type CallsSettings = Settings<'calls', 'settings', CallsTables, CallsValues>;
+
+// What every part of the feature works with.
+export interface CallParts {
+  readonly options: CallsOptions;
+  readonly settings: CallsSettings;
+  readonly threads: OwnThreads;
+  readonly messages: Threads<typeof CALL_MESSAGE_TYPES>;
+  readonly asks: Asks;
+  readonly keys: SecretHandle;
+  readonly browsers: Browsers;
+
+  // Aborts as nixie begins to stop, long before a step hears of it.
+  readonly stopping: AbortSignal;
+
+  // The calls that the speech model said goodbye on, which end once it has played.
+  readonly goodbyes: Set<string>;
+  readonly log: Log;
+}

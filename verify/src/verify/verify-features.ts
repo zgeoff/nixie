@@ -15,6 +15,11 @@ export const verifyFeatures = [
   },
   { name: 'chat', summary: 'Send a message, and read the reply', area: 'Conversation' },
   {
+    name: 'mail',
+    summary: 'Connect a mailbox, send a mail, and wake on its reply',
+    area: 'Conversation',
+  },
+  {
     name: 'memory',
     summary: 'Save, find, correct and forget what nixie remembers',
     area: 'Conversation',
@@ -40,6 +45,11 @@ export const verifyFeatures = [
     area: 'Conversation',
   },
   {
+    name: 'calls',
+    summary: 'Talk with the assistant on a call, and answer when it rings',
+    area: 'Conversation',
+  },
+  {
     name: 'screens',
     summary: 'Sign a screen in with a code, and show something on it',
     area: 'Conversation',
@@ -47,6 +57,11 @@ export const verifyFeatures = [
   {
     name: 'widgets',
     summary: 'Put widgets on a screen, tap one, and forget one',
+    area: 'Conversation',
+  },
+  {
+    name: 'texts',
+    summary: 'Connect a phone number, send a text, and wake on one',
     area: 'Conversation',
   },
   {
@@ -91,6 +106,11 @@ export const verifyFeatures = [
     summary: 'Set the search key, search the web and read a page',
     area: 'Work',
   },
+  {
+    name: 'google',
+    summary: 'Connect a Google account, and use its mail, calendar and files',
+    area: 'Work',
+  },
   { name: 'pause', summary: 'Pause nixie from any page, and resume it', area: 'Work' },
   {
     name: 'backups',
@@ -98,7 +118,17 @@ export const verifyFeatures = [
     area: 'Work',
   },
   { name: 'failures', summary: 'See what keeps failing, and that it recovered', area: 'Work' },
+  {
+    name: 'health',
+    summary: 'See how the plan sign-ins and the backups stand, and which part is not ready',
+    area: 'Work',
+  },
   { name: 'code', summary: 'Run a program in a sandbox, and see its card', area: 'Work' },
+  {
+    name: 'computer',
+    summary: "Watch the assistant's computer, take it over, and hand it back",
+    area: 'Work',
+  },
   { name: 'files', summary: 'Find, open, save and forget the files nixie keeps', area: 'Work' },
   {
     name: 'images',

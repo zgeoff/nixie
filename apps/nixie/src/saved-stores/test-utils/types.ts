@@ -2,6 +2,9 @@ import type { ScriptedReply } from '@heynixie/agent/test-utils';
 import type { TestStaging } from '@heynixie/backups/test-utils';
 import type { DevicesService } from '@heynixie/devices';
 import type { Feature, JsonValue, Presence } from '@heynixie/kernel';
+import type { FastmailMailbox } from '@heynixie/mailhost-fastmail/test-utils';
+import type { FinishSignIn } from '@heynixie/secrets';
+import type { createGrokStandIn } from '@heynixie/speech-xai/test-utils';
 
 // What one feature adds to the story that every saved store holds.
 export interface StoryPart {
@@ -24,6 +27,8 @@ export interface StoryPart {
   // the whole value is data, such as the JSON Schema of a tool.
   readonly dataKeys?: readonly string[];
 }
+
+type StorySpeech = ReturnType<typeof createGrokStandIn>;
 
 interface StoryUpload {
   readonly name: string;
@@ -69,6 +74,12 @@ export interface StoryNixie {
   // signed-in browser.
   readonly devices: () => Pick<DevicesService, 'passkeys' | 'taps' | 'recordInput' | 'unlock'>;
 
+  // Finishes a sign-in to an outside service, as the web server does when your browser comes back.
+  readonly finishSignIn: FinishSignIn;
+
+  // Opens the page that shows the assistant's computer live, and returns the ID of its connection.
+  readonly openLiveView: () => Promise<string>;
+
   // Holds the screen of a signed-in session open, as its page does.
   readonly followScreen: (sessionID: string, screenID: string) => StoryScreen;
 
@@ -78,6 +89,12 @@ export interface StoryNixie {
   // Reports a round of a worker that failed for the reason. Two in a row show in nixie's status until
   // runWorker does a good one.
   readonly failWorker: (name: string, reason: string) => Promise<void>;
+
+  // Opens the sound of a call as the page of its tab does, with a browser that plays each reply at once.
+  readonly openSound: (callID: string) => void;
+
+  // The speech service, whose sockets say what the story has them say.
+  readonly speech: StorySpeech;
 
   // Adds a read to the part's reads, for one whose input holds an ID that the store gave.
   readonly addRead: (read: StoryRead) => void;
@@ -97,6 +114,9 @@ export interface StoryNixie {
 
   // Takes away every sandbox that the host holds, as after its disk is lost.
   readonly loseSandboxes: () => void;
+
+  // The mailbox at the mail service, which outlives a restart.
+  readonly mailbox: FastmailMailbox;
 
   // Answers for the backup sets that nixie staged, and for the stored one it asked to have back, as
   // the backup job does.

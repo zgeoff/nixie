@@ -188,7 +188,8 @@ doesn't know stays in the history, and the report lists it too.
 | Tasks that have ended                                         | history alone                                                                                                                                                       | built                                              |
 | Model profiles and roles                                      | `models.set-model` for a model that v2's list lacks, then `models.choose`, as you. [Models](models.md#what-comes-across-from-v1) has the rest                       | built, but for the parts that the models page adds |
 | Rules                                                         | history alone, as v1 kept it. The report lists the ID and last change of each rule in force, and says that old records of the two block rules still name the places | the report's line is to build                      |
-| Kept keys, and Google's sign-ins                              | `secrets.importKept`, which is built, called for the feature that uses each one                                                                                     | with their features                                |
+| Kept keys                                                     | `secrets.importKept`, which is built, called for the feature that uses each one                                                                                     | with their features                                |
+| Google's sign-ins                                             | `secrets.importKept`, then old events of each account under its v1 ID. An account waits for you to sign in again, and one that was off stays off                    | built                                              |
 | The vault's entries                                           | the vault's `importLocks`, then `secrets.importKept`, in one write. A locked entry stays locked, and the import never sees its value                                | with the vault                                     |
 | The copies of the lock's key                                  | NEW: `importLocks` takes v1's copy for each passkey, under the passkey's v1 ID                                                                                      | with the vault                                     |
 | Passkeys                                                      | old events of the devices service, with their public keys, their v1 IDs and the address each was made at. Each one works only while nixie keeps that address        | built                                              |
@@ -266,8 +267,10 @@ import.
 ### Your rules
 
 - An agent writes each v1 rule in force into the starter rules of your distribution, with v2's names
-  for actions. That includes the rules made from a card, and leaves out those of a mandate, which
-  end within a day, and the two block rules, whose places go into [places](places.md).
+  for actions. That includes the rules made from a card. The agent leaves out these rules:
+  - those of a mandate, which end within a day;
+  - the two block rules, whose places go into [places](places.md);
+  - the computer's, because its desktop starts new.
 - v2's actions are not v1's, so one rule can cover more or less than it did. You read the translated
   rules once, before the move.
 - On the day, compare the report's list with the rules you translated. A rule that is new or changed
@@ -299,6 +302,8 @@ content. Each port adds its own lines to what you do by hand:
   memory, unless a port reads them from `--v1-config`;
 - set what v1 read from its secrets file: the keys for search and images, the mailbox's token, and
   the Google client;
+- add `https://<your nixie>/sign-in/return` to the Google client in Google's console, then sign in
+  again to each Google account;
 - add nixie's new return address, `https://<your nixie>/sign-in/return`, to the client that you
   registered on each MCP server, then press "Sign in". Without `--v1-config`, type each server's
   description again too, because v1 keeps it only there;

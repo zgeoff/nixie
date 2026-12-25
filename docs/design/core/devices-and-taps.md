@@ -397,8 +397,6 @@ stolen session can read, but it can't widen a rule, add a passkey or open a lock
 
 ## Not built yet
 
-- The standard distribution passes neither `whileLocked` nor `onLockByHand`, so the lines for calls
-  in the sketch are examples.
 - Nobody has recorded that adding a passkey and tapping work on a phone, in Safari and in Firefox.
 
 ## Builder decides

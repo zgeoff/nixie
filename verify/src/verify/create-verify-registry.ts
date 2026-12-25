@@ -10,9 +10,11 @@ import { checkNixie } from './check-nixie.ts';
 import { conversationRecordSchema } from './collect-conversation-records.ts';
 import { refusalHint } from './constants.ts';
 import { enrolCodeCommand } from './enrol-code-command.ts';
+import { standInAccounts } from './harness/constants.ts';
 import { controlRoutes } from './harness/control-routes.ts';
+import { pickStartSwitches } from './harness/pick-start-switches.ts';
+import { addStandInMicrophone } from './microphone/add-stand-in-microphone.ts';
 import { modelInputCommand } from './model-input-command.ts';
-import { addSoftwarePasskeys } from './passkeys/add-software-passkeys.ts';
 import { postControl } from './post-control.ts';
 import { previewDatabaseClient, previewLogReader } from './preview/constants.ts';
 import { previewHost } from './preview/preview-host.ts';
@@ -29,10 +31,14 @@ import { addStandInPush } from './push/add-stand-in-push.ts';
 import { readConversationTurn } from './read-conversation-turn.ts';
 import { readHarnessReady } from './read-harness-ready.ts';
 import { readModelReceived } from './read-model-received.ts';
+import { runGoogleConnect } from './run-google-connect.ts';
 import { runHostCLI } from './run-host-cli.ts';
 import { runTaskAdvance } from './run-task-advance.ts';
 import { sendControlRequest } from './send-control-request.ts';
 import { signInCommand } from './sign-in-command.ts';
+import { addGoogleStandIn } from './tabs/add-google-stand-in.ts';
+import { addPasskeyHolder } from './tabs/add-passkey-holder.ts';
+import { addTabSetups } from './tabs/add-tab-setups.ts';
 import { taskCommand } from './task-command.ts';
 import { verifyFeatures } from './verify-features.ts';
 
@@ -45,6 +51,10 @@ const prodHealthSchema = z.strictObject({
 
 const conversationTurnSchema = z.strictObject({ records: z.array(conversationRecordSchema) });
 
+const googleAccountSchema = z
+  .enum(standInAccounts.map((account) => account.address))
+  .default(standInAccounts[0].address);
+
 // every control route takes a POST, and the doctor's check, which may only read, sends this one
 const healthGrant = { allow: [{ method: 'POST' as const, path: controlRoutes.health.path }] };
 const harnessPath = join(import.meta.dir, 'harness', 'run-verify-harness.ts');
@@ -52,10 +62,11 @@ const harnessPath = join(import.meta.dir, 'harness', 'run-verify-harness.ts');
 // The registry's name is not `nixie`: gunshi reads a command group named like the program as the
 // program itself.
 export function createVerifyRegistry(env: Env): Wringer {
-  const withPasskeys = addSoftwarePasskeys(browser({}));
+  const withTabSetups = addTabSetups(browser({}), [addPasskeyHolder, addGoogleStandIn]);
+  const withMicrophone = addStandInMicrophone(withTabSetups);
 
   return createWringer({ name: 'nixie-verify' })
-    .use(addStandInPush(withPasskeys))
+    .use(addStandInPush(withMicrophone))
     .use(http({ transport: sendControlRequest, timeoutMs: 120_000 }))
     .use(stream({}))
     .use(db({}))
@@ -66,8 +77,9 @@ export function createVerifyRegistry(env: Env): Wringer {
       refusalHint,
       host: local(),
 
-      // `up` may first install the browser build, and the builds take longer on a loaded machine.
-      readyTimeoutMs: 240_000,
+      // `up` may first install the browser build, and the builds take longer on a loaded machine. The
+      // first build of the drawing image downloads a browser and its fonts.
+      readyTimeoutMs: pickStartSwitches(env).hasDrawing ? 1_800_000 : 240_000,
       launch: () => ({ command: [process.execPath, harnessPath], ready: readHarnessReady }),
       drivers: {
         browser: () => ({}),
@@ -137,7 +149,7 @@ export function createVerifyRegistry(env: Env): Wringer {
     .action({
       name: 'script-reply',
       summary:
-        'Queue the scripted model\'s next reply. With --memory it first reads the log and saves that memory, citing the user\'s newest message, with --reminder it first sets that reminder, due in that many minutes or on that schedule, with --edit-reminder it first changes the reminder with that ID, with --skip-reminder it first skips the next time of the repeat with that ID, with --snooze-reminder it first moves the next time of the repeat with that ID to that many minutes from now, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --rule-write it first proposes that lasting rule, with --place-proposal it first proposes those places, with --contact-proposal it first proposes to know that one contact, with --block-place it first blocks that place, which has to be on the list, with --remove-place it first takes the place with that ID off the list, with --task it first creates that task, whose first turn saves the JSON\'s memory when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON\'s send is true, with --draw it first draws the JSON\'s prompt, or imports its file, then edits, names and pins that picture as the JSON\'s edit and pinAs say, with --web-search it first makes that search, with --web-fetches it then fetches each page of the JSON\'s list, by its url, its linkID or lastPage for the page before, with --skill-read it first reads each of those skills, with --skill-write it first writes that skill, with --skill-edit it first reads that skill and replaces a passage of it, with --skill-retire it first retires the skill with that name, with --backup it first asks for a backup and reads how the backups are, with --notebook it first writes 2 notes, one private, and links them, with --tool-calls it first calls each tool that the JSON\'s calls name, with its input, where {"from":"<tool>","where":{"name":"<name>"},"field":"<field>"} stands for a value that an earlier result holds and $message stands for the ID of the user\'s newest message, with --retire-note it first retires the note with that ID, with --forget-note it first asks to forget the note with that ID, and with --prompt-append it first reads that prompt, and proposes to add the text to the end of its part. With --as only the turns of the task with that name take the reply, with --hold-seconds the reply waits that long, so the turn stays open, and with --working-line the small model answers with that line when nixie asks what the turn is doing',
+        'Queue the scripted model\'s next reply. With --memory it first reads the log and saves that memory, citing the user\'s newest message, with --reminder it first sets that reminder, due in that many minutes or on that schedule, with --edit-reminder it first changes the reminder with that ID, with --skip-reminder it first skips the next time of the repeat with that ID, with --snooze-reminder it first moves the next time of the repeat with that ID to that many minutes from now, with --rule-condition it first proposes a mandate with an allow rule for memory.remember that holds a condition and its note, with --rule-write it first proposes that lasting rule, with --place-proposal it first proposes those places, with --contact-proposal it first proposes to know that one contact, with --block-place it first blocks that place, which has to be on the list, with --remove-place it first takes the place with that ID off the list, with --task it first creates that task, whose first turn saves the JSON\'s memory when it has one, with --code-run it first runs that program, and sends the first file it wrote when the JSON\'s send is true, with --computer it first uses the computer once for each step, whose use is a tool\'s name without computer_ and whose control is a control\'s name on the page last shown, with --gmail-watch it first waits for mail from that sender in the connected Google account, with --gmail-reply it first searches that account\'s mail and answers the newest mail it finds, with --calendar-create it first puts that event in the account\'s calendar, with --drive-create it first makes that file in its Drive, with --draw it first draws the JSON\'s prompt, or imports its file, then edits, names and pins that picture as the JSON\'s edit and pinAs say, with --web-search it first makes that search, with --web-fetches it then fetches each page of the JSON\'s list, by its url, its linkID or lastPage for the page before, with --skill-read it first reads each of those skills, with --skill-write it first writes that skill, with --skill-edit it first reads that skill and replaces a passage of it, with --skill-retire it first retires the skill with that name, with --backup it first asks for a backup and reads how the backups are, with --notebook it first writes 2 notes, one private, and links them, with --tool-calls it first calls each tool that the JSON\'s calls name, with its input, where {"from":"<tool>","where":{"name":"<name>"},"field":"<field>"} stands for a value that an earlier result holds and $message stands for the ID of the user\'s newest message, with --retire-note it first retires the note with that ID, with --forget-note it first asks to forget the note with that ID, with --prompt-append it first reads that prompt, and proposes to add the text to the end of its part, with --call-ring it first rings you for that reason, and with --call-brief it first passes those words to the last call. With --as only the turns of the task with that name take the reply, with --hold-seconds the reply waits that long, so the turn stays open, and with --working-line the small model answers with that line when nixie asks what the turn is doing',
       effect: 'write',
       input: controlRoutes.addReply.input,
       data: controlRoutes.addReply.output,
@@ -196,11 +208,38 @@ export function createVerifyRegistry(env: Env): Wringer {
     .action({
       name: 'sandbox-host',
       summary:
-        "Make nixie's check of its sandbox host fail with --state off, so the failures page has something to show, or pass again with --state on. It moves the clock a minute, so nixie checks at once",
+        "Make nixie's check of its sandbox host fail with --state off, so the failures page and the health page have something to show, or pass again with --state on. It moves the clock a minute, so nixie checks at once",
       effect: 'write',
       input: controlRoutes.updateSandboxHost.input,
       data: controlRoutes.updateSandboxHost.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateSandboxHost, input),
+    })
+    .action({
+      name: 'deliver-text',
+      summary:
+        "Bring a text with the words --body from --from, a phone number or a sender name, to the assistant's number at the stand-in provider. nixie reads it within 20 seconds",
+      effect: 'write',
+      input: controlRoutes.deliverText.input,
+      data: controlRoutes.deliverText.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.deliverText, input),
+    })
+    .command({
+      path: ['texts', 'provider'],
+      summary:
+        'Read what connects the number of the stand-in provider of texts, and each text that nixie sent there',
+      effect: 'read',
+      args: z.strictObject({}),
+      data: controlRoutes.textProvider.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.textProvider, {}),
+    })
+    .action({
+      name: 'disk',
+      summary:
+        'Make nixie read its disk as 93% full with --state full, or as it is again with --state real. It fills no disk. It moves the clock a minute, so nixie checks at once',
+      effect: 'write',
+      input: controlRoutes.updateDisk.input,
+      data: controlRoutes.updateDisk.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateDisk, input),
     })
     .action({
       name: 'stage-backup',
@@ -251,6 +290,110 @@ export function createVerifyRegistry(env: Env): Wringer {
       input: controlRoutes.updatePlanSignIn.input,
       data: controlRoutes.updatePlanSignIn.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updatePlanSignIn, input),
+    })
+    .action({
+      name: 'deliver-mail',
+      summary:
+        "Bring a mail from --from with --subject, and --text or --html, to the assistant's mailbox at the stand-in for the mail service. With --attachment it carries a file of that name with those words, and with --reply it answers the newest mail that nixie sent. nixie reads it within 30 seconds. Only `local` has the stand-in",
+      effect: 'write',
+      input: controlRoutes.deliverMail.input,
+      data: controlRoutes.deliverMail.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.deliverMail, input),
+    })
+    .action({
+      name: 'answer-sends',
+      summary:
+        'Say how the stand-in for the mail service answers each send from now on: with --as taken it takes the mail, with taken-in-silence it takes the mail and never answers, and with lost-in-silence it loses the mail and never answers. Only `local` has the stand-in',
+      effect: 'write',
+      input: controlRoutes.answerSends.input,
+      data: controlRoutes.answerSends.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.answerSends, input),
+    })
+    .command({
+      path: ['mail', 'service'],
+      summary:
+        'Read the address and the token that connect the mailbox of the stand-in for the mail service, and each mail that nixie sent there, with how often it was taken for delivery',
+      effect: 'read',
+      args: z.strictObject({}),
+      data: controlRoutes.mailService.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.mailService, {}),
+    })
+    .action({
+      name: 'connect-google',
+      summary:
+        'Connect the account --account of the stand-in for Google on the page of nixie, as the user does: set a client when none is set, add a passkey when the page asks for one, and allow the account. Run `sign-in` first',
+      effect: 'write',
+      targets: ['local'],
+      timeoutMs: 60_000,
+      input: z.strictObject({ account: googleAccountSchema }),
+      data: z.strictObject({ account: z.string() }),
+      run: (input, ctx) => runGoogleConnect(ctx.drivers.browser, input.account),
+    })
+    .action({
+      name: 'deliver-gmail',
+      summary:
+        'Deliver a mail to the inbox of --account on the stand-in for Google, from --from with the subject --subject and the text --text. nixie reads it at its next look for new mail',
+      effect: 'write',
+      targets: ['local'],
+      input: controlRoutes.deliverGmail.input,
+      data: controlRoutes.deliverGmail.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.deliverGmail, input),
+    })
+    .command({
+      path: ['gmail', 'sent'],
+      summary: 'List each mail that nixie sent from an account of the stand-in for Google',
+      effect: 'read',
+      targets: ['local'],
+      args: z.strictObject({}),
+      data: controlRoutes.gmailSent.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.gmailSent, {}),
+    })
+    .command({
+      path: ['calendar', 'written'],
+      summary:
+        'List each event that nixie wrote in a calendar of the stand-in for Google, with its guests and the mails that Google sent them',
+      effect: 'read',
+      targets: ['local'],
+      args: z.strictObject({}),
+      data: controlRoutes.calendarWritten.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.calendarWritten, {}),
+    })
+    .command({
+      path: ['drive', 'files'],
+      summary:
+        'List each file that nixie made in a Drive of the stand-in for Google, with its text',
+      effect: 'read',
+      targets: ['local'],
+      args: z.strictObject({}),
+      data: controlRoutes.driveFiles.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.driveFiles, {}),
+    })
+    .action({
+      name: 'speak',
+      summary:
+        'Say --text on the call that is open, as your voice does, and answer it with --reply. With --tool, JSON with a name and an input, the speech model first uses that tool. The stand-in for the speech service takes the key a-stand-in-speech-key. Only `local` has the stand-in',
+      effect: 'write',
+      input: controlRoutes.speak.input,
+      data: controlRoutes.speak.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.speak, input),
+    })
+    .action({
+      name: 'speech-service',
+      summary:
+        'Drop the speech service with --state off, which a call then waits for, or bring it back with --state on. Only `local` has the stand-in',
+      effect: 'write',
+      input: controlRoutes.updateSpeechService.input,
+      data: controlRoutes.updateSpeechService.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateSpeechService, input),
+    })
+    .command({
+      path: ['speech', 'sessions'],
+      summary:
+        'List what the speech service was told in each session since `up`: the voice, the tools, the background, such as a brief, and what each tool returned',
+      effect: 'read',
+      args: z.strictObject({}),
+      data: controlRoutes.speechSessions.output,
+      run: (_args, ctx) => postControl(ctx.drivers.http, controlRoutes.speechSessions, {}),
     })
     .command({
       path: ['conversation', 'turn'],

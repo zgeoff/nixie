@@ -73,16 +73,16 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool web_fetch",
-          "digest": "1a17f8bcd078",
+          "digest": "de1de2ccd70a",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
     },
     {
-      "what": "v1's code_run and file_send name the image, computer and mail tools, and v2 has none of those tools. Both name skills and images in a result, each in its own words. For good, v2's files_send also tells a task to name the file in its report",
+      "what": "v1's code_run and file_send name the image, computer and mail tools, and v2 has no mail tools. Both name skills and images in a result, each in its own words. For good, v2's code_run and files_send name no image or computer tool, because files_send takes any file by its file ID, and files_send also tells a task to name the file in its report",
       "why": {
         "kind": "feature",
-        "feature": "images, the computer and mail, until their ports"
+        "feature": "mail, until its port"
       },
       "parts": [
         {
@@ -112,6 +112,36 @@
           "part": "the tool files_send",
           "digest": "034aacf9ba31",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        }
+      ]
+    },
+    {
+      "what": "v2 offers calls_brief and calls_list, for the calls you have with the assistant. The recording ran with calls off",
+      "why": {
+        "kind": "choice",
+        "choice": "The assistant can look up an earlier call before you connect a speech service, too"
+      },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool calls_brief",
+          "digest": "af7d40e3368b",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool calls_list",
+          "digest": "c2ee9f1e4084",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool calls_list",
+          "digest": "c2ee9f1e4084",
+          "steps": [6]
         }
       ]
     },
@@ -392,7 +422,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool instructions_edit",
-          "digest": "17272b62b026",
+          "digest": "a63573ddfeaf",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -406,7 +436,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool instructions_read",
-          "digest": "51a35766b8d6",
+          "digest": "621db810d407",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         }
       ]
@@ -1235,7 +1265,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "0bcdbfd7e392",
+          "digest": "aa8ad9b2ffcf",
           "steps": [4]
         }
       ]
@@ -1560,7 +1590,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool web_fetch",
-          "digest": "1a17f8bcd078",
+          "digest": "de1de2ccd70a",
           "steps": [6]
         },
         {
@@ -1758,7 +1788,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_create",
-          "digest": "53b008acdba3",
+          "digest": "624ef3e072b7",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1779,7 +1809,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_change",
-          "digest": "a4776653ac40",
+          "digest": "2a271a91a3de",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1816,7 +1846,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool triggers_set",
-          "digest": "e0a4737cc417",
+          "digest": "5e14179e0ab4",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1837,7 +1867,7 @@
           "side": "v2",
           "thread": "task",
           "part": "the tool triggers_set",
-          "digest": "36dcf0e8579f",
+          "digest": "eaf292018264",
           "steps": [6]
         },
         {
@@ -1852,6 +1882,29 @@
           "thread": "task",
           "part": "the tool triggers_stop",
           "digest": "d6d1996fb258",
+          "steps": [6]
+        }
+      ]
+    },
+    {
+      "what": "v2 offers google_list_accounts before you connect a Google account, where v1 offers its tools for Google only once you have",
+      "why": {
+        "kind": "choice",
+        "choice": "The page that connects the first account needs the same operation, so nixie never hides it"
+      },
+      "parts": [
+        {
+          "side": "v2",
+          "thread": "conversation",
+          "part": "the tool google_list_accounts",
+          "digest": "669309d52966",
+          "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
+        },
+        {
+          "side": "v2",
+          "thread": "task",
+          "part": "the tool google_list_accounts",
+          "digest": "669309d52966",
           "steps": [6]
         }
       ]
@@ -2011,7 +2064,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "a message",
-          "digest": "7f881942ccee",
+          "digest": "034dfd0ebca9",
           "steps": [6]
         },
         {
@@ -2459,56 +2512,56 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_edit_widget",
-          "digest": "e68f63101a5f",
+          "digest": "0fc703b94a9f",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_edit_widget",
-          "digest": "e68f63101a5f",
+          "digest": "0fc703b94a9f",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_list_widgets",
-          "digest": "2981ae3f1ec5",
+          "digest": "d72f6ae87d5b",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_list_widgets",
-          "digest": "2981ae3f1ec5",
+          "digest": "d72f6ae87d5b",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_list",
-          "digest": "cecc7e17d2dc",
+          "digest": "9ed2a875e231",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_list",
-          "digest": "cecc7e17d2dc",
+          "digest": "9ed2a875e231",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_place",
-          "digest": "3dce76925efc",
+          "digest": "226f6feda79c",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_place",
-          "digest": "3dce76925efc",
+          "digest": "226f6feda79c",
           "steps": [6]
         },
         {
@@ -2585,14 +2638,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_restore_layout",
-          "digest": "a264486ded39",
+          "digest": "add27cd6a77f",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_restore_layout",
-          "digest": "a264486ded39",
+          "digest": "add27cd6a77f",
           "steps": [6]
         },
         {
@@ -2613,14 +2666,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_retire",
-          "digest": "c084f1a4bfc6",
+          "digest": "f9905a0d11b5",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_retire",
-          "digest": "c084f1a4bfc6",
+          "digest": "f9905a0d11b5",
           "steps": [6]
         },
         {
@@ -2641,84 +2694,84 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_send_to_page",
-          "digest": "e6beb72017d1",
+          "digest": "7963064b52d0",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_send_to_page",
-          "digest": "e6beb72017d1",
+          "digest": "7963064b52d0",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_set_idle",
-          "digest": "61a9310a748b",
+          "digest": "06a47629bcc4",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_set_idle",
-          "digest": "61a9310a748b",
+          "digest": "06a47629bcc4",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_set_inputs",
-          "digest": "b1a4a140c11b",
+          "digest": "fed4fa0e25c5",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_set_inputs",
-          "digest": "b1a4a140c11b",
+          "digest": "fed4fa0e25c5",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_set_layout",
-          "digest": "fd4cbf7c9c9e",
+          "digest": "b9a9579ea92b",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_set_layout",
-          "digest": "fd4cbf7c9c9e",
+          "digest": "b9a9579ea92b",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_show",
-          "digest": "2c5fd077b121",
+          "digest": "614821d88308",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_show",
-          "digest": "2c5fd077b121",
+          "digest": "614821d88308",
           "steps": [6]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool screens_write_widget",
-          "digest": "ccb228dc84d5",
+          "digest": "22fd473ce980",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "task",
           "part": "the tool screens_write_widget",
-          "digest": "ccb228dc84d5",
+          "digest": "22fd473ce980",
           "steps": [6]
         },
         {

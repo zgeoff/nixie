@@ -14,6 +14,7 @@ import {
 } from '../constants.ts';
 import type { AddedFile } from '../events/constants.ts';
 import { buildPackageDigest } from '../packages/build-package-digest.ts';
+import { buildPageNeeds } from '../widgets/build-page-needs.ts';
 import type { WidgetBody } from '../widgets/constants.ts';
 import { createWidgetVersions } from '../widgets/create-widget-versions.ts';
 import type {
@@ -203,7 +204,18 @@ function buildWidgetRecords(
       }),
     }));
 
-    const manifest = revision.body.manifest;
+    const own = revision.body.manifest;
+
+    const manifest =
+      images.length === 0 ? own : { ...own, images: images.map((image) => image.originalID) };
+
+    const contentOf = new Map(
+      revision.body.files.flatMap((file) => {
+        const content = widget.contents.get(file.fileID);
+
+        return content === undefined ? [] : [[file.path, content] as const];
+      }),
+    );
 
     return {
       eventID,
@@ -213,12 +225,10 @@ function buildWidgetRecords(
         kind: 'present',
         body: {
           name: revision.body.name,
-          manifest:
-            images.length === 0
-              ? manifest
-              : { ...manifest, images: images.map((image) => image.originalID) },
+          manifest,
           files: placed,
           images,
+          needs: buildPageNeeds({ manifest, files: placed, images }, contentOf),
         },
       },
       clear: { added },

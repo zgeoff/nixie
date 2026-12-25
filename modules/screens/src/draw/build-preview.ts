@@ -224,11 +224,14 @@ async function readTarget(
   folder: string,
 ): Promise<ReadTarget> {
   const reading = { screens: parts, read: context.read };
-  const library = parts.options.library;
+  const originalParts = { files: parts.files, library: parts.options.library };
 
   if (target.kind === 'picture') {
     const answer = await readFileAnswer(reading, target.fileID);
-    const originals = await context.read((tx) => readOriginals(tx, library, target.originalID));
+
+    const originals = await context.read((tx) =>
+      readOriginals(tx, originalParts, target.originalID),
+    );
 
     return {
       files: answer === null ? [] : [{ path: folder, answer }],
@@ -243,7 +246,7 @@ async function readTarget(
     return revision === null
       ? { copied: [], hasPhoto: false }
       : {
-          copied: await readWidgetCopies(tx, library, revision),
+          copied: await readWidgetCopies(tx, originalParts, revision),
           hasPhoto: await readHasPhoto(tx, revision),
         };
   });

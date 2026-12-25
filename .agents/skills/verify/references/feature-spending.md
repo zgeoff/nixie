@@ -11,7 +11,8 @@ tool or a model because of its cost.
 - an unknown price: a charge reads "unknown price" when nixie knows no price for it. The total then
   reads "at least", or "unknown" when the prices that nixie knows come to zero. To see one, empty
   the price of a square picture under "Drawing settings" and draw a picture, as the
-  [images map](feature-images.md) says.
+  [images map](feature-images.md) says. Or start a call with no price of a minute saved, as the
+  [calls map](feature-calls.md) says.
 - models: what each model cost today and this month, by provider. A total reads "at least" when
   nixie can't tell what one of its requests cost, and "unknown" when the others cost nothing.
 - a second currency: each figure also shows about how much it is in the currency set in

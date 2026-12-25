@@ -25,7 +25,8 @@ const TYPES: ReadonlyMap<string, string> = new Map([
   ['.wasm', 'application/wasm'],
 ]);
 
-// The media type that a browser reads the file as, by the ending of its path.
-export function pickMediaType(path: string): string {
-  return TYPES.get(extname(path).toLowerCase()) ?? 'application/octet-stream';
+// The media type that a browser reads the file as, by the ending of its path, or the fallback when the
+// ending gives none.
+export function pickMediaType(path: string, fallback = 'application/octet-stream'): string {
+  return TYPES.get(extname(path).toLowerCase()) ?? fallback;
 }

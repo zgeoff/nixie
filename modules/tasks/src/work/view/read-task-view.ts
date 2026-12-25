@@ -76,7 +76,7 @@ export async function readTaskView(
       isPaused: state.held?.scope === 'cause',
       isRunning: isAtWork && isWorking,
     }),
-    isAsking: turn === 'asking',
+    isAsking: turn === 'asking' || turn === 'summing-up',
     tools: pickGivenTools(tools, choice).map((tool) => tool.name),
     startsOn: wait?.on ?? null,
     startsWhen:

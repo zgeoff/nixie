@@ -100,7 +100,7 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
       ruling: 'allow',
       actors: [actors.host.id],
       effects: [...HOST_TASK_ACTIONS],
-      note: "Stopping a task from a command on nixie's own machine never asks, because it may run when no browser can sign in.",
+      note: "Interrupting or stopping a task from a command on nixie's own machine never asks, because it may run when no browser can sign in.",
     },
     {
       name: 'allow-log-export',
@@ -119,8 +119,9 @@ export function buildNixieBaseRules(actors: Actors): readonly RuleBody[] {
 }
 
 // What a new nixie also starts with: the work it does in the background, allowed by name. An import
-// leaves these out, because the user's own rules decide.
-export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
+// leaves these out, because the user's own rules decide. The solver's host is the site that answers a
+// page's challenge. An installation without a solver has its rule too, so one set up later may be asked.
+export function buildNixieStarterRules(actors: Actors, solverHost: string): readonly RuleBody[] {
   return [
     ...buildNixieBaseRules(actors),
     {
@@ -153,11 +154,98 @@ export function buildNixieStarterRules(actors: Actors): readonly RuleBody[] {
       note: 'Keeping skills never asks, and every version stays.',
     },
     {
+      name: 'allow-google-changes',
+      ruling: 'allow',
+
+      // An event with guests has another effect, google.calendar-invite, so it asks.
+      effects: [
+        'google.mail-label',
+        'google.mail-draft',
+        'google.calendar-create-event',
+        'google.calendar-change-event',
+        'google.calendar-cancel-event',
+        'google.drive-create',
+        'google.drive-change',
+      ],
+      note: 'A change inside your own Google account that reaches nobody else never asks.',
+    },
+    {
+      name: 'allow-sends-to-known',
+      ruling: 'allow',
+      effects: ['google.mail-send', 'google.calendar-invite'],
+      impact: { destinations: [{ kind: 'address', in: ['@known', '@owner'] }] },
+      note: 'A send goes at once when you know everyone it goes to. Any other asks, a reply included.',
+    },
+    {
+      name: 'allow-acting-on-known-sites',
+      ruling: 'allow',
+      effects: ['computer.fetch', 'computer.send', 'computer.screen-act'],
+      impact: { destinations: [{ kind: 'host', in: ['@known', '@owner', '@assistant'] }] },
+      note: 'Clicking and typing on a site you know never asks.',
+    },
+    {
+      name: 'allow-commands',
+      ruling: 'allow',
+      effects: ['computer.run', 'computer.write-file', 'computer.export-file'],
+      note: 'Commands and files on the computer never ask, because it is a machine apart from nixie.',
+    },
+    {
+      name: 'allow-computer-care',
+      ruling: 'allow',
+      effects: [
+        'computer.browser-close',
+        'computer.hand-over',
+        'computer.cancel-hand-over',
+        'computer.take-back',
+      ],
+      note: 'Closing a tab, and asking you to take over the computer, never ask.',
+    },
+    {
+      name: 'allow-solving',
+      ruling: 'allow',
+      effects: ['computer.fetch', 'computer.send'],
+      impact: { destinations: [{ kind: 'host', in: [solverHost] }] },
+      note: "Sending a page's challenge to the solver that you set never asks.",
+    },
+    {
+      name: 'allow-calls',
+      ruling: 'allow',
+      effects: ['calls.ring', 'calls.brief'],
+      impact: { destinations: 'none' },
+      note: 'Ringing you, and passing words to your call, never asks. Do not disturb and quiet hours still hold.',
+    },
+    {
       name: 'allow-screens',
       ruling: 'allow',
       effects: [...SCREEN_CHANGES],
       impact: { destinations: 'none' },
       note: 'Changing what your screens show never asks.',
+    },
+    {
+      name: 'allow-sends-to-known',
+      ruling: 'allow',
+      effects: ['mail.send'],
+      impact: { destinations: [{ kind: 'address', in: ['@known', '@owner', '@assistant'] }] },
+      note: 'A send goes at once when you know everyone it goes to. Any other asks, a reply included.',
+    },
+    {
+      name: 'allow-text-forget',
+      ruling: 'allow',
+      effects: ['texts.forget'],
+      impact: { destinations: 'none' },
+      note: 'Forgetting a text that came in, such as a used code, never asks.',
+    },
+    {
+      name: 'allow-sends-to-known',
+      ruling: 'allow',
+      effects: ['texts.send'],
+      impact: {
+        destinations: [
+          { kind: 'address', in: ['@known', '@owner'] },
+          { kind: 'phone-number', in: ['@known', '@owner'] },
+        ],
+      },
+      note: 'A send goes at once when you know everyone it goes to. Any other asks, a reply included.',
     },
   ];
 }
