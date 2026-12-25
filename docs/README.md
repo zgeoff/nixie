@@ -26,6 +26,12 @@
 - [The transcript comparison](architecture/transcript-comparison.md): how nixie's requests to the
   model are checked against v1's, and how to list an accepted difference.
 
+## Guides
+
+- [Run nixie with Compose](guides/compose.md): install nixie and its backups on one host, change a
+  setting, upgrade and restore.
+- [Run nixie on Kubernetes](guides/kubernetes.md): the same from a Pulumi program, on a cluster.
+
 ## Design
 
 - [The design of v2](design/overview.md): the parts of the core that aren't built, a sketch of each
@@ -61,7 +67,7 @@ record has a "Not built yet" line that says what is missing. Delete the line whe
 - [0009: Each connected MCP server is a feature, and its tools are nixie's actions](decisions/0009-mcp-proxy.md)
 - [0010: Deployments use their own OAuth clients for connectors](decisions/0010-oauth-clients.md)
 - [0011: SQLite for application state on one host](decisions/0011-sqlite-on-one-host.md)
-- [0012: Per-task limits in nixie; caps outside nixie cover overall spending](decisions/0012-spending-stop.md)
+- [0012: nixie shows what things cost, and stops nothing because of a price](decisions/0012-spending-stop.md)
 - [0013: Encrypt offsite backups on the host](decisions/0013-host-encrypted-backups.md)
 - [0014: Let the speech model answer calls directly](decisions/0014-voice-pipeline.md)
 - [0015: nixie compacts conversation sessions](decisions/0015-own-compaction.md)

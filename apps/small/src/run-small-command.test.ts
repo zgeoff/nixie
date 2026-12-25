@@ -181,33 +181,33 @@ test('it refuses to start where nothing is installed', async () => {
   });
 });
 
-test('it refuses a misspelt setting before it makes a store, and prints no value', async () => {
-  const ctx = setupTest();
-
-  const code = await ctx.run('install', { SMALL_DATA_PAHT: '/srv/letters.db' });
-
-  expect({ code, lines: ctx.lines, made: existsSync(ctx.dataPath) }).toStrictEqual({
-    code: 1,
-    lines: [
-      'refused unknown-setting: nixie reads no setting named SMALL_DATA_PAHT. Did you mean SMALL_DATA_PATH?',
-    ],
-    made: false,
-  });
-});
-
-test('it still prints a sign-in code past a misspelt setting', async () => {
+test('it warns of a misspelt setting without its value, and starts', async () => {
   const ctx = setupTest();
 
   await ctx.run('install');
 
-  const code = await ctx.run('enrol-code', { SMALL_DATA_PAHT: '/srv/letters.db' });
+  const running = ctx.run('start', { SMALL_DATA_PAHT: '/srv/letters.db' });
+
+  await waitFor(() => {
+    expect(ctx.lines).toContain(`running ${ctx.dataPath}`);
+  });
+
+  ctx.stop();
+
+  const code = await running;
 
   expect({ code, lines: ctx.lines }).toStrictEqual({
     code: 0,
     lines: [
       `installed ${ctx.dataPath}`,
-      'refused unknown-setting: nixie reads no setting named SMALL_DATA_PAHT. Did you mean SMALL_DATA_PATH?',
-      expect.stringMatching(/^enrolment code /u),
+      JSON.stringify({
+        time: '2031-03-03T09:00:00.000Z',
+        event: 'config.unknown_key',
+        level: 'warn',
+        key: 'SMALL_DATA_PAHT',
+        hint: 'did you mean SMALL_DATA_PATH?',
+      }),
+      `running ${ctx.dataPath}`,
     ],
   });
 });
