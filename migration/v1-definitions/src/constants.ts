@@ -15,6 +15,13 @@ export const V1_COVERED_TOOL_NAMES: ReadonlyMap<string, string> = new Map([
   ['notebook.find', 'notebook_find'],
   ['notebook.link', 'notebook_link'],
   ['notebook.forget', 'notebook_forget'],
+  ['notebook.edit_checklist', 'notebook_edit_checklist'],
+  ['notebook.read_history', 'notebook_versions'],
+  ['notebook.unlink', 'notebook_unlink'],
+  ['notebook.walk', 'notebook_walk'],
+  ['notebook.check', 'notebook_list_broken_links'],
+  ['notebook.retire', 'notebook_retire'],
+  ['notebook.unretire', 'notebook_restore'],
   ['reminder.set', 'reminders_set'],
   ['reminder.list', 'reminders_list'],
   ['reminders.list', 'reminders_list'],
@@ -52,3 +59,19 @@ export const V1_COVERED_TOOL_NAMES: ReadonlyMap<string, string> = new Map([
 
 // v1 also matched a tool by the name its model saw, which this prefix starts.
 export const V1_SDK_PREFIX = 'mcp__nixie__';
+
+// What v1 filled into a prompt, or named as a part of one, and this release has no more, each with why.
+export const RETIRED_NAMES: ReadonlyMap<string, string> = new Map([
+  [
+    'skillCatalog',
+    'the list of skills now reaches the model beside the prompt, so the import leaves it out',
+  ],
+  [
+    'deferredTools',
+    'the list of tools to load now reaches the model beside the prompt, so the import leaves it out',
+  ],
+  [
+    'task.reportTargetSentence',
+    'a report now always goes to the conversation, so the import leaves out the sentence that says where',
+  ],
+]);

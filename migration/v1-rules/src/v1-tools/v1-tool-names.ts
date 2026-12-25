@@ -21,6 +21,9 @@ export const V1_TOOL_NAMES: V1ToolNames = {
   'reminder.snooze': { kind: 'renamed', operation: 'reminders.snooze' },
   'reminder.skip': { kind: 'renamed', operation: 'reminders.skip' },
   'notebook.read_history': { kind: 'renamed', operation: 'notebook.versions' },
+  'notebook.check': { kind: 'renamed', operation: 'notebook.list-broken-links' },
+  'notebook.edit_checklist': { kind: 'renamed', operation: 'notebook.edit-checklist' },
+  'notebook.unretire': { kind: 'renamed', operation: 'notebook.restore' },
   'task.start': { kind: 'renamed', operation: 'tasks.create', mergedWith: ['task.define'] },
   'task.list': { kind: 'renamed', operation: 'tasks.list' },
   'task.close': { kind: 'renamed', operation: 'tasks.stop', mergedWith: ['task.undefine'] },
@@ -60,12 +63,4 @@ export const V1_TOOL_NAMES: V1ToolNames = {
   'memory.retopic': { kind: 'renamed', operation: 'memory.move-topic' },
   'memory.set_fold': { kind: 'gone', fix: 'this release has no topic folds, so remove the name' },
   'memory.list_unused': { kind: 'renamed', operation: 'memory.list-unused' },
-  'notebook.check': { kind: 'gone', fix: 'this release has no link check, so remove the name' },
-  'notebook.edit_checklist': {
-    kind: 'gone',
-    fix: 'this release has no checklists and changes a note with notebook.edit, so name that',
-    successor: 'notebook.edit',
-  },
-  'notebook.unlink': { kind: 'gone', fix: 'this release has no unlink, so remove the name' },
-  'notebook.walk': { kind: 'gone', fix: 'this release has no link walk, so remove the name' },
 };

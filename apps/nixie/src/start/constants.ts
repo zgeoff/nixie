@@ -55,8 +55,8 @@ export const WAKE_LIMIT = 20;
 // nobody can.
 export const HOST_CODE_OPERATIONS = ['devices.issue-operator-code'] as const;
 
-// What the host's commands do with rules, cards and mandates, each through act.
-export const HOST_ACTIONS = [
+// What the host's commands do with rules, cards and mandates, which a starter rule allows.
+export const HOST_APPROVAL_ACTIONS = [
   'rules.list',
   'rules.list-standing',
   'rules.end-mandate',
@@ -64,7 +64,7 @@ export const HOST_ACTIONS = [
   'kernel.answer',
 ] as const satisfies readonly (keyof NixieOperations)[];
 
-// What the host's commands do with memory, each through act.
+// What the host's commands do with memory.
 export const HOST_MEMORY_ACTIONS = [
   'memory.recall',
   'memory.edit',
@@ -74,8 +74,33 @@ export const HOST_MEMORY_ACTIONS = [
   'memory.forget',
 ] as const satisfies readonly (keyof NixieOperations)[];
 
+// Every operation that a host command runs by name, for when no browser can sign in. The host socket
+// runs no other by name.
+export const HOST_ACTIONS = [
+  ...HOST_APPROVAL_ACTIONS,
+  ...HOST_MEMORY_ACTIONS,
+  'spending.read',
+  'spending.list-charges',
+  'devices.list',
+  'devices.rename',
+  'devices.list-passkeys',
+  'devices.revoke-passkey',
+] as const satisfies readonly (keyof NixieOperations)[];
+
 // What sign-in does, as a rule's effects, before a client has a session.
 export const SIGN_IN_OPERATIONS = ['devices.enrol'] as const;
+
+// The tools that cost money for every use, each with the dollars it may cost until you change them.
+// A tool shows on the page with its allowance before its feature is in.
+export const PAID_TOOLS = {
+  'web.search': { label: 'Web search', day: 5, month: 50 },
+  'images.draw': { label: 'Drawing', day: 2, month: 20 },
+  'recordings.ask': { label: 'Listening to recordings', day: 1, month: 10 },
+  'calls.minute': { label: 'Calls', day: 5, month: 50 },
+} as const;
+
+// Where the rate of the second currency comes from until you name another site.
+export const DEFAULT_RATES_URL = 'https://api.frankfurter.dev/v1';
 
 // The settings of the rules and the approvals that a deployment leaves out.
 export const RULE_SETTINGS = {
@@ -90,7 +115,7 @@ export const RULE_SETTINGS = {
 export const LONG_QUESTIONS = {
   skill: ['skills.write', 'skills.edit', 'skills.retire', 'skills.restore'],
   ruleChange: ['rules.change', 'rules.grant', 'rules.suggest'],
-  prompt: ['instructions.change'],
+  prompt: ['instructions.edit'],
 } as const satisfies Partial<
   Record<keyof RuleSettings['lapseDays'], readonly (keyof NixieOperations)[]>
 >;

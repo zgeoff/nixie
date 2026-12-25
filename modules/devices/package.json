@@ -6,9 +6,11 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./import": "./src/import/index.ts",
     "./test-utils": "./src/test-utils/index.ts"
   },
   "dependencies": {
+    "@heynixie/events": "workspace:*",
     "@heynixie/kernel": "workspace:*",
     "@simplewebauthn/server": "catalog:",
     "kysely": "catalog:",
@@ -17,7 +19,6 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@heynixie/events": "workspace:*",
     "@zgeoff/testing": "catalog:"
   }
 }

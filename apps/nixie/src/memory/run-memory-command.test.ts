@@ -52,10 +52,13 @@ function setupTest() {
 
       return {
         run: (command: MemoryCommandName, ...args: readonly string[]) =>
-          runLine(command, args, async (action) => ({
-            kind: 'answered',
-            answer: await act(action),
-          })),
+          runLine(command, args, async (action) => {
+            const answer = await act(action);
+
+            invariant(answer !== null, `a command runs ${action.operation}`);
+
+            return { kind: 'answered', answer };
+          }),
         remember: async (text: string) => {
           const written = await nixie.you.act('memory.remember', {
             text,

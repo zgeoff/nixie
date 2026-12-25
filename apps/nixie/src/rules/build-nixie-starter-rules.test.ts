@@ -792,18 +792,18 @@ test.each<RulingRow>([
   {
     operation: 'notebook.link',
     changesData: true,
-    undoable: false,
+    undoable: true,
     kind: 'allow',
-    text: 'the rule allow-notebook allows notebook.link (Linking and retiring a note never asks.)',
-    credits: ['allow-notebook'],
+    text: 'the rule allow-undoable-changes allows notebook.link (A change that stays inside nixie and can be undone never asks.)',
+    credits: ['allow-undoable-changes'],
   },
   {
     operation: 'notebook.retire',
     changesData: true,
-    undoable: false,
+    undoable: true,
     kind: 'allow',
-    text: 'the rule allow-notebook allows notebook.retire (Linking and retiring a note never asks.)',
-    credits: ['allow-notebook'],
+    text: 'the rule allow-undoable-changes allows notebook.retire (A change that stays inside nixie and can be undone never asks.)',
+    credits: ['allow-undoable-changes'],
   },
   {
     operation: 'notebook.write',
@@ -1002,8 +1002,14 @@ test('it asks before the assistant forgets a note in the conversation, with the 
           description: {
             kind: 'drawn',
             value: {
-              sentence: 'Forget the note “Garlic” and every version of it',
-              fields: [{ label: 'Read at version', value: '1' }],
+              sentence: 'Forget a note, for good',
+              fields: [
+                { label: 'Note', value: 'Garlic' },
+                { label: 'Version', value: '1' },
+                { label: 'Versions that go', value: '1' },
+                { label: 'Links that go', value: '0' },
+                { label: 'Links to it that stay', value: '0' },
+              ],
               approveLabel: 'Forget note',
             },
           },
@@ -1044,8 +1050,14 @@ test('it asks before a task it runs forgets a note, with the title on the card',
           description: {
             kind: 'drawn',
             value: {
-              sentence: 'Forget the note “Garlic” and every version of it',
-              fields: [{ label: 'Read at version', value: '1' }],
+              sentence: 'Forget a note, for good',
+              fields: [
+                { label: 'Note', value: 'Garlic' },
+                { label: 'Version', value: '1' },
+                { label: 'Versions that go', value: '1' },
+                { label: 'Links that go', value: '0' },
+                { label: 'Links to it that stay', value: '0' },
+              ],
               approveLabel: 'Forget note',
             },
           },
@@ -1076,7 +1088,7 @@ test('it erases the note once you approve the forget', async () => {
       kind: 'done',
       value: { kind: 'answered', result: { kind: 'done', value: { kind: 'forgotten' } } },
     },
-    notes: { kind: 'done', value: [{ title: 'Shed' }] },
+    notes: { kind: 'done', value: { notes: [{ title: 'Shed' }] } },
   });
 });
 
@@ -1100,7 +1112,7 @@ test('it links and retires a note of the assistant in the conversation without a
 
   const linked = await ctx.actAsAssistant('notebook.link', {
     fromNoteID: garlic.value.noteID,
-    to: { kind: 'note', noteID: shed.value.noteID },
+    to: { type: 'notebook.note', id: shed.value.noteID },
     type: 'part-of',
   });
 
@@ -1124,7 +1136,7 @@ test('it links and retires a note in a task it runs without asking', async () =>
       name: 'notebook_link',
       input: {
         fromNoteID: garlic.value.noteID,
-        to: { kind: 'note', noteID: shed.value.noteID },
+        to: shed.value.shortID,
         type: 'part-of',
       },
     },

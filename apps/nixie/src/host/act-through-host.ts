@@ -1,7 +1,7 @@
 import type { HostAction, HostActionAnswer } from '@heynixie/contract/host';
 import type { LongHostAnswer } from '@heynixie/local-server';
 import { match } from 'ts-pattern';
-import type { HOST_ACTIONS, HOST_MEMORY_ACTIONS } from '../start/constants.ts';
+import type { HOST_ACTIONS } from '../start/constants.ts';
 
 export interface HostActionCommand {
   readonly socketPath: string;
@@ -15,7 +15,7 @@ export type HostOutcome =
   | { readonly kind: 'done'; readonly value: unknown }
   | { readonly kind: 'refused'; readonly line: string };
 
-type HostOperation = (typeof HOST_ACTIONS)[number] | (typeof HOST_MEMORY_ACTIONS)[number];
+type HostOperation = (typeof HOST_ACTIONS)[number];
 
 // Has the running nixie act for a command, and says in one line why it did not.
 export async function actThroughHost(
@@ -36,6 +36,9 @@ export async function actThroughHost(
     )
     .with({ kind: 'answered', answer: { kind: 'refused' } }, (answered) =>
       refuseCommand(answered.answer.reason, answered.answer.detail),
+    )
+    .with({ kind: 'answered', answer: { kind: 'unfinished' } }, (answered) =>
+      refuseCommand('unfinished', answered.answer.detail),
     )
     .with({ kind: 'not-running' }, () =>
       refuseCommand(

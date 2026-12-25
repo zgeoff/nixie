@@ -3,13 +3,16 @@ import type { controlRoutes } from './control-routes.ts';
 import { getUserMessageID } from './get-user-message-id.ts';
 import type { ScriptedReply } from './types.ts';
 
-type ToolScript = NonNullable<z.output<typeof controlRoutes.addReply.input>['toolUses']>;
+type ToolCalls = NonNullable<z.output<typeof controlRoutes.addReply.input>['toolCalls']>['calls'];
 
 const MESSAGE_MARK = '$message';
 
 // The calls in order. The model reads the user's newest message from the log first when a call names it.
-export function buildToolReplies(toolUses: ToolScript): ScriptedReply[] {
-  const readsMessage = JSON.stringify(toolUses).includes(`"${MESSAGE_MARK}"`);
+export function buildToolReplies(
+  calls: ToolCalls,
+  asker: Pick<ScriptedReply, 'when'>,
+): ScriptedReply[] {
+  const readsMessage = JSON.stringify(calls).includes(`"${MESSAGE_MARK}"`);
 
   return [
     ...(readsMessage
@@ -19,28 +22,30 @@ export function buildToolReplies(toolUses: ToolScript): ScriptedReply[] {
               name: 'log_read',
               input: { threadID: 'conversation', include: ['user'], newestFirst: true, limit: 1 },
             },
+            ...asker,
           },
         ]
       : []),
-    ...toolUses.map((use): ScriptedReply => {
-      const isNaming = JSON.stringify(use.input).includes(`"${MESSAGE_MARK}"`);
+    ...calls.map((call): ScriptedReply => {
+      const isNaming = JSON.stringify(call.input).includes(`"${MESSAGE_MARK}"`);
 
       return isNaming
         ? {
             toolUse: {
-              name: use.name,
-              input: (body) => replaceMark(use.input, getUserMessageID(body)),
+              name: call.name,
+              input: (body) => replaceMark(call.input, getUserMessageID(body)),
             },
+            ...asker,
           }
-        : { toolUse: use };
+        : { toolUse: call, ...asker };
     }),
   ];
 }
 
 function replaceMark(
-  input: ToolScript[number]['input'],
+  input: ToolCalls[number]['input'],
   messageID: string,
-): ToolScript[number]['input'] {
+): ToolCalls[number]['input'] {
   return Object.fromEntries(
     Object.entries(input).map(([name, value]) => [
       name,

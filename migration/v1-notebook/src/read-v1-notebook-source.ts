@@ -48,11 +48,12 @@ export function readV1NotebookSource(source: V1Source): V1NotebookSource {
     })),
     versions: readRows(
       'notebook_versions',
-      'SELECT note_id, version, seq FROM notebook_versions ORDER BY note_id, version',
+      'SELECT note_id, version, seq, model FROM notebook_versions ORDER BY note_id, version',
     ).map((row) => ({
       note_id: readText(row, 'note_id'),
       version: readInteger(row, 'version'),
       seq: readInteger(row, 'seq'),
+      model: readText(row, 'model'),
     })),
     links: readRows(
       'notebook_links',

@@ -49,7 +49,7 @@ To script a fact with a pin, an end, a topic or a trigger, or any other call of 
 the calls yourself. `$message` in a list stands for the message you send next:
 
 ```wringer
-bun verify action script-reply --tool-uses '[{"name":"memory_remember","input":{"text":"The hose is on loan","gist":"the hose is on loan","topic":"Garden/Tools","subject":"owner","sourceIDs":["$message"],"isPinned":true}}]' --text 'Kept.'
+bun verify action script-reply --tool-calls '{"calls":[{"name":"memory_remember","input":{"text":"The hose is on loan","gist":"the hose is on loan","topic":"Garden/Tools","subject":"owner","sourceIDs":["$message"],"isPinned":true}}]}' --text 'Kept.'
 ```
 
 Correct the fact on its page:

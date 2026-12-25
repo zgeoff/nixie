@@ -261,23 +261,23 @@ An `except` block reads the lists the other way to its rule.
 
 ### The standard starter rules
 
-The first six rows are built, and hold nine rules. The rows that name a feature's page come with
-that feature. None covers `devices.sign-out-all`, because the [devices guard](devices-and-taps.md)
-always allows it from the host. A feature's page owns the starter rules of that feature.
+The first six rows are built, and hold ten rules. The rows that name a feature's page come with that
+feature. None covers `devices.sign-out-all`, because the [devices guard](devices-and-taps.md) always
+allows it from the host. A feature's page owns the starter rules of that feature.
 
-| Starter rules                                                                     | With no question, they let                                                                   |
-| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `allow-reads`                                                                     | anyone read, outside nixie too                                                               |
-| `allow-undoable-changes`                                                          | a change happen inside nixie that you can undo                                               |
-| `allow-reminder-cancel`                                                           | a reminder be cancelled, or one of its times skipped                                         |
-| `allow-sign-in`, `allow-host-codes`, `allow-log-export`                           | a device sign in, and the host make a code and export the log                                |
-| `allow-tasks`                                                                     | a task be created, messaged, stopped or ended, and its time skipped or moved                 |
-| `allow-skills`, `allow-notebook`                                                  | a skill be written, edited or retired, and a note be linked or retired                       |
-| of [mail](../features/mail.md)                                                    | a mail go to `@known`, `@owner` or `@assistant`                                              |
-| of [places](../features/places.md)                                                | a place be blocked or removed. Another rule denies `@blocked`                                |
-| of [the wallet](../features/wallet.md)                                            | a payment go out. One with a locked card still asks                                          |
-| of [images](../features/images.md), [notifications](../features/notifications.md) | a picture be drawn, and a notice be pushed                                                   |
-| of [coding](../features/coding.md), [wall screens](../features/wall-screens.md)   | input reach a session you joined, a session nixie started stop, and a screen show and report |
+| Starter rules                                                                                                 | With no question, they let                                                                                           |
+| ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `allow-reads`                                                                                                 | anyone read, outside nixie too                                                                                       |
+| `allow-undoable-changes`                                                                                      | a change happen inside nixie that you can undo                                                                       |
+| `allow-reminder-cancel`                                                                                       | a reminder be cancelled, or one of its times skipped                                                                 |
+| `allow-sign-in`, `allow-host-codes`, `allow-host-approvals`, `allow-log-export`, `allow-host-passkey-removal` | a device sign in, and the host make a code, read and answer what the rules hold, export the log and remove a passkey |
+| `allow-tasks`                                                                                                 | a task be created, messaged, stopped or ended, and its time skipped or moved                                         |
+| `allow-skills`                                                                                                | a skill be written, edited or retired                                                                                |
+| of [mail](../features/mail.md)                                                                                | a mail go to `@known`, `@owner` or `@assistant`                                                                      |
+| of [places](../features/places.md)                                                                            | a place be blocked or removed. Another rule denies `@blocked`                                                        |
+| of [the wallet](../features/wallet.md)                                                                        | a payment go out. One with a locked card still asks                                                                  |
+| of [images](../features/images.md), [notifications](../features/notifications.md)                             | a picture be drawn, and a notice be pushed                                                                           |
+| of [coding](../features/coding.md), [wall screens](../features/wall-screens.md)                               | input reach a session you joined, a session nixie started stop, and a screen show and report                         |
 
 Erasing a note asks you. No starter rule asks about everything that can't be undone, because an ask
 beats an allow, so "always allow" would do nothing. When you move from v1, your own v1 rules become
