@@ -16,6 +16,7 @@ import type {
   Listing,
   Log,
   NetworkAsked,
+  Policy,
   ReadTx,
   Scope,
   ShortIDs,
@@ -158,6 +159,11 @@ export interface Service<Key extends string = string, Owner extends Feature = Fe
   // What is wrong with an input of any installed operation. Asked before the operation's own
   // check.
   readonly checkInput?: (input: InputToCheck) => Promise<readonly InvalidInput[]>;
+
+  // Puts the service's own check in front of the distribution's policy, such as whether the device
+  // that asks is still signed in. The host applies it, so turning the service on turns the check on.
+  // The guard of the first service in the plan is asked first.
+  readonly guard?: (policy: Policy) => Policy;
 
   // Projections over the using features' own events, which the log replays as it opens and feeds
   // each committed change. Runs before start and must do no work that can fail.

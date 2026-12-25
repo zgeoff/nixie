@@ -68,7 +68,7 @@ export async function writeWaitSet(
   await tx.append({
     kind: WAIT_KINDS.set,
     subject,
-    references: copies.map((target) => ({ role: 'copies', target })),
+    copies,
     clear: {
       owner: draft.owner,
       feature: draft.feature,

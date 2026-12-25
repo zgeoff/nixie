@@ -28,7 +28,7 @@ export async function writeKept(
   await tx.append({
     kind: IMAGE_KINDS.imported,
     subject: image,
-    references: options.copies.map((target) => ({ role: 'copies', target })),
+    copies: options.copies,
     clear: {
       file: staged.staged,
       sources: options.copies.map((ref) => ({ type: ref.type, id: ref.id })),

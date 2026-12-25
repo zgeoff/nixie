@@ -119,7 +119,7 @@ export async function startGardenSmall(page: (origin: string) => FrameAnswer) {
               rows: [...small.capabilities.rows, ...GARDEN_ROWS],
               callers: [...small.capabilities.callers, 'screen'],
             },
-            policy: signedIn.guard((_wired, input) => Promise.resolve(decide(input, runsFreely))),
+            policy: (_wired, input) => Promise.resolve(decide(input, runsFreely)),
           },
         };
       },

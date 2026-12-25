@@ -69,6 +69,7 @@ export async function writeDrawEnd(
       model: intent.model,
       size: sent.size,
     },
+    copies: [],
     payload: { prompt: intent.prompt },
   });
 

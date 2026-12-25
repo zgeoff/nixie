@@ -45,9 +45,9 @@ export function createImages(options: ImagesOptions) {
 
     // A setting and a connection hold no words of the user, and a forget would leave a key behind.
     subjects: {
-      image: { shortIDPrefix: 'img' },
-      settings: { shortIDPrefix: 'ims', neverForgotten: true },
-      connection: { shortIDPrefix: 'imc', neverForgotten: true },
+      image: { shortIDPrefix: 'img', forget: 'plain' },
+      settings: { shortIDPrefix: 'ims', forget: 'never' },
+      connection: { shortIDPrefix: 'imc', forget: 'never' },
     },
     migrations: [...settings.migrations, ...IMAGES_MIGRATIONS],
     uses: { files: files.use(), keys: secrets.use({ type: 'provider-key' }) },

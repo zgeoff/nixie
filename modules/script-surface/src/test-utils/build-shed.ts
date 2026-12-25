@@ -43,6 +43,8 @@ export function buildShed() {
           ...impact,
           changesData: true,
           destinations: [{ kind: 'host', id: 'post.test' }],
+          uses: [],
+          price: 0,
         }),
         describe: () => ({ sentence: 'Post a letter', fields: [] }),
         apply: (tx, input) => tx.send(input),

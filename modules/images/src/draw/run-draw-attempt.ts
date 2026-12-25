@@ -33,7 +33,9 @@ export async function runDrawAttempt(
 
   // A provider that is connected again has another key, and this draw was for the one before.
   if (provider === undefined || keyRef !== intent.keyRef) {
-    throw new SendRefusedError('the provider was disconnected before the draw left');
+    throw new SendRefusedError('the provider was disconnected before the draw left', {
+      changed: 'nothing',
+    });
   }
 
   const source =
@@ -93,7 +95,9 @@ async function readPicture(
   const read = await parts.files.readOwn(context, fileID);
 
   if (read.kind !== 'read') {
-    throw new SendRefusedError('a picture that the draw starts from is gone');
+    throw new SendRefusedError('a picture that the draw starts from is gone', {
+      changed: 'nothing',
+    });
   }
 
   return read.bytes;

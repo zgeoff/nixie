@@ -220,7 +220,9 @@ test('it tries again when no connection opened', async () => {
     calls.count += 1;
 
     return calls.count === 1
-      ? Promise.reject(new SendRefusedError('nobody answers', { canClear: true }))
+      ? Promise.reject(
+          new SendRefusedError('nobody answers', { changed: 'nothing', canClear: true }),
+        )
       : Promise.resolve();
   };
 

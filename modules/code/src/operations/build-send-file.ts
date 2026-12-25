@@ -125,7 +125,7 @@ export function buildSendFile(
       await tx.append({
         kind: CODE_KINDS.fileSent,
         subject: tx.newSubject(SEND_SUBJECT_TYPE),
-        references: [{ role: 'copies', target: source }],
+        copies: [source],
         clear: { file: input.fileID },
         payload: {},
       });

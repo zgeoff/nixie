@@ -41,6 +41,7 @@ export async function writeRenewalMark<
         isEnded: mark.isEnded,
       },
     },
+    copies: [],
     payload: {},
   });
 

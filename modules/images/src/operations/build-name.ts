@@ -49,7 +49,7 @@ export function buildName(): Operation<
       await tx.append({
         kind: IMAGE_KINDS.named,
         subject: { type: IMAGE_SUBJECT_TYPE, id: input.imageID },
-        references: await readSourceRefs(tx, input.imageID),
+        copies: await readSourceRefs(tx, input.imageID),
         payload: { name: input.name },
       });
 

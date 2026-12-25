@@ -82,12 +82,12 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
   const kit = defineFeature<ModelsTables>()({
     name: 'models',
     subjects: {
-      settings: { shortIDPrefix: 'mdl' },
-      provider: { shortIDPrefix: 'prv', neverForgotten: true },
-      'sign-in': { shortIDPrefix: 'msi', neverForgotten: true },
+      settings: { shortIDPrefix: 'mdl', forget: 'plain' },
+      provider: { shortIDPrefix: 'prv', forget: 'never' },
+      'sign-in': { shortIDPrefix: 'msi', forget: 'never' },
 
       // A copy goes with what it quotes, and never takes that with it.
-      copy: { shortIDPrefix: 'cpy', neverForgotten: true },
+      copy: { shortIDPrefix: 'cpy', forget: 'never' },
     },
     migrations: MODELS_MIGRATIONS,
     uses: credentials,

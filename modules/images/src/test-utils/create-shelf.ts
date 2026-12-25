@@ -7,7 +7,7 @@ import { defineFeature } from '@heynixie/kernel';
 export function createShelf() {
   const kit = defineFeature<object>()({
     name: 'shelf',
-    subjects: { parcel: { shortIDPrefix: 'par' } },
+    subjects: { parcel: { shortIDPrefix: 'par', forget: 'plain' } },
     migrations: [],
     uses: { files: files.use() },
   });

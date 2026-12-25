@@ -34,14 +34,14 @@ export async function runDrawTries(
     const waitMs = usualMs === undefined ? null : (reply.retryAfterMs ?? usualMs);
 
     if (waitMs === null || clock.now() + waitMs - startedAtMs > DRAW_TIMES.retryWithinMs) {
-      throw new SendRefusedError(reply.message);
+      throw new SendRefusedError(reply.message, { changed: 'nothing' });
     }
 
     await clock.sleep(waitMs, signal);
 
     // nixie stops, and every try so far cost nothing
     if (signal.aborted) {
-      throw new SendRefusedError(reply.message);
+      throw new SendRefusedError(reply.message, { changed: 'nothing' });
     }
   }
 }

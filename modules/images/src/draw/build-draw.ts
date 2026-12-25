@@ -1,6 +1,6 @@
 import { FILE_SUBJECT_TYPE } from '@heynixie/files';
 import { refuse } from '@heynixie/kernel';
-import type { Impact, Operation } from '@heynixie/kernel';
+import type { Operation } from '@heynixie/kernel';
 import type { z } from 'zod';
 import { DRAW_TIMES } from '../constants.ts';
 import { drawnImage } from '../operations/constants.ts';
@@ -66,10 +66,10 @@ export function buildDraw(
 
       return room.kind === 'room' ? undefined : refuse(room);
     },
-    impact: async (input, tx): Promise<Impact> => {
+    impact: async (input, tx) => {
       const plan = await readDrawPlan(tx, profiles, input);
 
-      const base = { changesData: true, undoable: false, widensAccess: false };
+      const base = { changesData: true, undoable: false, widensAccess: false, uses: [] };
 
       // It can no longer go, so it names no place, and apply refuses it.
       if (plan.kind === 'refused') {

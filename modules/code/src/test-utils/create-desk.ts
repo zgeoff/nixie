@@ -20,9 +20,9 @@ export function createDesk() {
   const kit = defineFeature<object>()({
     name: 'desk',
     subjects: {
-      note: { shortIDPrefix: 'dsn' },
-      page: { shortIDPrefix: 'dsp' },
-      skill: { shortIDPrefix: 'dss' },
+      note: { shortIDPrefix: 'dsn', forget: 'plain' },
+      page: { shortIDPrefix: 'dsp', forget: 'plain' },
+      skill: { shortIDPrefix: 'dss', forget: 'plain' },
     },
     migrations: [],
   });
@@ -38,7 +38,12 @@ export function createDesk() {
     ) => {
       const subject = tx.newSubject(type);
 
-      const event = await tx.append({ kind: 'desk.written', subject, payload: { text } });
+      const event = await tx.append({
+        kind: 'desk.written',
+        subject,
+        copies: [],
+        payload: { text },
+      });
 
       kept.set(subject.id, {
         eventID: event.eventID,

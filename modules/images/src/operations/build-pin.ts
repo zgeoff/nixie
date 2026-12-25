@@ -49,7 +49,7 @@ export function buildPin(
       await tx.append({
         kind: words.kind,
         subject: { type: IMAGE_SUBJECT_TYPE, id: input.imageID },
-        references: await readSourceRefs(tx, input.imageID),
+        copies: await readSourceRefs(tx, input.imageID),
       });
 
       return done({ imageID: input.imageID });

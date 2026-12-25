@@ -13,7 +13,7 @@ async function setupTest() {
 
   const kit = defineFeature<object>()({
     name: 'ledger',
-    subjects: { page: { shortIDPrefix: 'pge', neverForgotten: true } },
+    subjects: { page: { shortIDPrefix: 'pge', forget: 'never' } },
     migrations: [],
   });
 

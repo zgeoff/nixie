@@ -24,7 +24,7 @@ interface BedRefs {
 async function setupTest() {
   const gardenKit = defineFeature<GardenTables>()({
     name: 'garden',
-    subjects: { bed: { shortIDPrefix: 'bed' } },
+    subjects: { bed: { shortIDPrefix: 'bed', forget: 'plain' } },
     migrations: [
       {
         name: 'create-beds',
@@ -55,6 +55,7 @@ async function setupTest() {
     const planted = await tx.append({
       kind: 'garden.bed-planted',
       subject: tx.newSubject('garden.bed'),
+      copies: [],
       payload: { soil: 'loam' },
     });
 
@@ -67,6 +68,7 @@ async function setupTest() {
     const planted = await tx.append({
       kind: 'garden.bed-planted',
       subject: bed,
+      copies: [],
       payload: { soil: 'loam' },
     });
 
@@ -85,6 +87,7 @@ async function setupTest() {
     const planted = await tx.append({
       kind: 'garden.bed-planted',
       subject: tx.newSubject('garden.bed'),
+      copies: [],
       payload: { soil: 'clay' },
     });
 
@@ -139,7 +142,7 @@ async function setupTest() {
 
   const shedKit = defineFeature<ShedTables>()({
     name: 'shed',
-    subjects: { log: { shortIDPrefix: 'log' } },
+    subjects: { log: { shortIDPrefix: 'log', forget: 'plain' } },
     migrations: [
       {
         name: 'create-logs',
@@ -167,6 +170,7 @@ async function setupTest() {
       await tx.append({
         kind: 'shed.logged',
         subject: tx.newSubject('shed.log'),
+        copies: [],
         payload: { outcome: 'tended' },
       });
 
@@ -285,6 +289,7 @@ async function setupTest() {
         await tx.append({
           kind: 'shed.logged',
           subject: tx.newSubject('shed.log'),
+          copies: [],
           payload: { outcome },
         });
 

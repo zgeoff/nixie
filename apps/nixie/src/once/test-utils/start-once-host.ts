@@ -191,7 +191,7 @@ interface PostTables {
 function buildPostFeature(plan: OnceHostPlan) {
   const kit = defineFeature<PostTables>()({
     name: 'post',
-    subjects: { note: { shortIDPrefix: 'pst' } },
+    subjects: { note: { shortIDPrefix: 'pst', forget: 'plain' } },
     migrations: [
       {
         name: 'create-notes',
@@ -214,6 +214,8 @@ function buildPostFeature(plan: OnceHostPlan) {
       undoable: false,
       destinations: [{ kind: 'service', id: 'test-service' }],
       widensAccess: false,
+      uses: [],
+      price: 0,
     }),
     describe: (input) => ({ sentence: `Post ${input.text}.`, fields: [] }),
     apply: (tx, input) => tx.send({ text: input.text }),
@@ -247,7 +249,12 @@ function buildPostFeature(plan: OnceHostPlan) {
     apply: async (tx, input) => {
       const note = tx.newSubject('post.note');
 
-      await tx.append({ kind: 'post.note-written', subject: note, payload: { text: input.text } });
+      await tx.append({
+        kind: 'post.note-written',
+        subject: note,
+        copies: [],
+        payload: { text: input.text },
+      });
 
       return done({ noteID: note.id });
     },
@@ -289,6 +296,7 @@ function buildPostFeature(plan: OnceHostPlan) {
       await tx.append({
         kind: 'post.note-written',
         subject: { type: 'post.note', id: input.noteID },
+        copies: [],
         payload: { text: input.text },
       });
 

@@ -150,6 +150,7 @@ export function buildRunCode(
 
         // The action's result holds what the program printed. A forget of the action would leave a
         // copy here, which no page shows.
+        copies: [],
         payload: {},
       });
 

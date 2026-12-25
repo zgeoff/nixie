@@ -98,12 +98,15 @@ and says so, and whoever asked can read again.
 // In an attempt. The server has the work and answers later. The kernel doesn't export this class yet.
 throw new StillWorkingError({ lookAtMs: reply.pollAtMs });
 
-// The server wants you, and may already have changed something. Without the option nothing has.
-// With the option, the next attempt goes on with the same work and never starts it anew.
-throw new NeedsUserError('garden asks: how deep?', { fields, mayHaveChanged: true });
+// The server wants you. Each question and each refusal says whether anything changed: 'nothing' or
+// 'unknown'. After 'unknown', the next attempt goes on with the same work and never starts it anew.
+throw new NeedsUserError('garden asks: how deep?', { changed: 'unknown', fields });
 
-// The server failed in words of its own, and may have changed something first.
-throw new SendRefusedError('garden: the hose came off', { mayHaveChanged: true });
+// The answer proves that nothing changed, and trying again later may work.
+throw new SendRefusedError('garden: no water now', { changed: 'nothing', canClear: true });
+
+// The server failed in words of its own, and may have changed something first. It takes no canClear.
+throw new SendRefusedError('garden: the hose came off', { changed: 'unknown' });
 
 type ProbeResult<Sent> =
   | { kind: 'landed'; sent: Sent | null }
@@ -242,10 +245,10 @@ send: {
   the attempt is recorded, so a probe sees it. A late answer is dropped.
 - Inside one attempt, code repeats a request only when nothing left, when the send is repeatable, or
   when the request carries the key and the service still holds it.
-- An attempt that ends in a refusal sent nothing, unless the refusal says `mayHaveChanged`. That one
-  ends the send as `failed` with its words and `mayHaveGone`. nixie doesn't probe it, ask you or try
-  it again. A refusal by the network counts as unknown when an earlier request of the same attempt
-  had left.
+- Every refusal says whether anything changed. An attempt refused with `changed: 'nothing'` sent
+  nothing. When an attempt is refused with `changed: 'unknown'`, the send ends as `failed` with the
+  refusal's words and `mayHaveGone`. nixie doesn't probe it, ask you or try it again. A refusal by
+  the network counts as unknown when an earlier request of the same attempt had left.
 
 ### When nobody knows whether it went
 
@@ -269,10 +272,11 @@ send: {
   send whose earlier attempt may have gone. `fail` ends it as `failed` with `mayHaveGone`. `ask`
   asks you.
 - Every ending but `done` carries `mayHaveGone` when an attempt was neither refused nor proven
-  missing, or was refused with `mayHaveChanged`. A forget, a restart and activity all keep the mark.
+  missing, or was refused with `changed: 'unknown'`. A forget, a restart and activity all keep the
+  mark.
 - The kernel works `whenUnknown` out when it queues the send, and never again.
-- An attempt that asked you with `mayHaveChanged` counts as one that may have gone. Your answer to
-  it never approves the action.
+- An attempt that asked you with `changed: 'unknown'` counts as one that may have gone. Your answer
+  to it never approves the action.
 - After that answer, the probe still goes first. Unless it finds the send `landed` or `working`, one
   attempt goes at once with your answer, under any `retry`, and also with no probe or no try left.
   The attempt goes on with the same work, so nothing goes twice. When it is refused, or asks before
