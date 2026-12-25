@@ -20,10 +20,7 @@ export function readWaitAccounts(source: V1Source): WaitAccounts {
     ]),
   );
 
-  const openCount = rowsOf.has('wake_rules')
-    ? readCount(source, 'SELECT count(*) AS count FROM wake_rules WHERE ended_at IS NULL')
-    : 0;
-
+  const openCount = rowsOf.has('wake_rules') ? readOpenCount(source, tables) : 0;
   const notes = [...rowsOf].filter(([table]) => table !== 'wake_rules');
 
   return {
@@ -57,6 +54,21 @@ export function readWaitAccounts(source: V1Source): WaitAccounts {
 
 const countRow = z.object({ count: z.int() });
 
-function readCount(source: V1Source, text: string): number {
-  return countRow.parse(source.get(text)).count;
+function readCount(source: V1Source, text: string, ...params: readonly number[]): number {
+  return countRow.parse(source.get(text, ...params)).count;
+}
+
+// v1 writes no end for a wait that ran out, nor always for one whose task ended.
+function readOpenCount(source: V1Source, tables: ReadonlySet<string>): number {
+  const ofLiveTask = tables.has('tasks')
+    ? `AND target_task_id NOT IN
+        (SELECT task_id FROM tasks WHERE state IN ('done', 'failed', 'closed'))`
+    : '';
+
+  return readCount(
+    source,
+    `SELECT count(*) AS count FROM wake_rules
+      WHERE ended_at IS NULL AND (expires_at IS NULL OR expires_at > ?) ${ofLiveTask}`,
+    source.head.recordedAtMs,
+  );
 }

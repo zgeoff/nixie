@@ -42,7 +42,7 @@ export function buildMailRecords(
     to: mail.to.slice(0, MOST_LISTED),
     subject: mail.subject,
     text: mail.text,
-    attachments: mail.attachments.slice(0, MOST_LISTED).map((attachment, position) => ({
+    attachments: mail.attachments.map((attachment, position) => ({
       name: attachment.name,
       mediaType: resolveAttachmentType(attachment.name),
       bytes: attachment.bytes,

@@ -14,6 +14,7 @@ import { createFakeRuntime } from '@heynixie/sandboxes/test-utils';
 import { secrets } from '@heynixie/secrets';
 import { threads } from '@heynixie/threads';
 import { runImport } from '@heynixie/v1-import';
+import type { FeatureImporter } from '@heynixie/v1-import/extension';
 import {
   buildV1Record,
   createKernelTestTarget,
@@ -105,6 +106,26 @@ function setupTest() {
   const targetKeyFile = join(folder, 'root.key');
   const keyRing = openLocalKeyRing(new Uint8Array(32).fill(3));
 
+  // Stands in for the importer of tasks, which leaves each one behind.
+  const tasksImporter: FeatureImporter = {
+    name: 'tasks',
+    tables: ['tasks'],
+    check: () => Promise.resolve([]),
+    historyReferences: () => Promise.resolve(new Map()),
+    run: (source) => {
+      const skipped = source.all('SELECT task_id FROM tasks').length;
+
+      return Promise.resolve({
+        counts: {},
+        accounted: {
+          tasks: { kind: 'rows', imported: 0, skipped, pending: 0, unrepresentable: 0 },
+        },
+        excluded: [],
+      });
+    },
+    verify: () => Promise.resolve([]),
+  };
+
   mkdirSync(join(folder, 'v2'));
   writeFileSync(targetKeyFile, new Uint8Array(32).fill(3), { mode: 0o600 });
 
@@ -128,7 +149,7 @@ function setupTest() {
 
       const outcome = await runImport(
         { ...source, targetPath, targetKeyFile },
-        [v1Mail()],
+        [v1Mail(), tasksImporter],
         kernel.target,
       );
 
@@ -347,6 +368,11 @@ test('it counts what came in, what you forgot and the waits that stay behind', a
       { ruleID: 'r-1', mailbox: 'mail', endedAtMs: null },
       { ruleID: 'r-2', mailbox: 'source:phone', endedAtMs: null },
       { ruleID: 'r-3', mailbox: 'mail', endedAtMs: 3000 },
+
+      // The last record of this v1 is 21 seconds in.
+      { ruleID: 'r-4', mailbox: 'mail', endedAtMs: null, expiresAtMs: 20_000 },
+      { ruleID: 'r-5', mailbox: 'mail', endedAtMs: null, taskState: 'done' },
+      { ruleID: 'r-6', mailbox: 'mail', endedAtMs: null, taskState: 'ready' },
     ],
   });
 
@@ -359,29 +385,61 @@ test('it counts what came in, what you forgot and the waits that stay behind', a
       'mail.received': 1,
       'mail.sent': 1,
       'mail.attachments': 0,
-      'mail.waitsLeftBehind': 2,
+      'mail.waitsLeftBehind': 3,
     },
     excluded: [
       { table: 'mail_messages', rows: 1, reason: 'a mail you forgot' },
       {
         table: 'wake_rules',
-        rows: 2,
+        rows: 3,
         reason:
           'a wait for a mail or a text that was still open. Ask for it again once its mailbox or number is connected',
       },
-      { table: 'wake_rules', rows: 1, reason: 'a wait for a mail or a text that had ended' },
+      { table: 'wake_rules', rows: 3, reason: 'a wait for a mail or a text that had ended' },
       {
         table: 'wake_rule_windows',
-        rows: 3,
+        rows: 6,
         reason: "a note that v1 kept about its waits, which don't come over",
       },
       {
         table: 'wake_held',
-        rows: 3,
+        rows: 6,
         reason: "a note that v1 kept about its waits, which don't come over",
       },
     ],
   });
+});
+
+test('it saves the 51st attachment of a mail', async () => {
+  const ctx = setupTest();
+
+  const content = new TextEncoder().encode('beans,4');
+
+  await ctx.importV1({
+    mails: [
+      buildV1Mail({
+        sequence: 20,
+        mailID: 'm-beds',
+        words: {
+          attachments: Array.from({ length: 51 }, (_, index) => ({
+            name: `${String(index + 1)}.csv`,
+            bytes: 7,
+            isStored: true,
+          })),
+        },
+        attachments: Array.from({ length: 51 }, () => content),
+      }),
+    ],
+  });
+
+  const started = await ctx.startImported();
+
+  const saved = await started.you.actByName('mail.save-attachment', {
+    mailID: 'm-beds',
+    number: 51,
+  });
+
+  expect(saved).toMatchObject({ kind: 'done', value: { name: '51.csv', bytes: 7 } });
 });
 
 test('it saves an attachment that v1 kept', async () => {
