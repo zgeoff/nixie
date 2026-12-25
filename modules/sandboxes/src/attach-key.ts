@@ -28,7 +28,7 @@ export interface KindHost {
 
 export interface Attachable {
   readonly [attachKey]: {
-    readonly kind: SandboxKind & Pick<PersistentKind, 'tunnels'>;
+    readonly kind: SandboxKind & Pick<PersistentKind, 'tunnelAccount'>;
 
     // Null for a disposable kind, which keeps nothing between openings.
     readonly attach: (host: KindHost) => PersistentLife | null;
