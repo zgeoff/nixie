@@ -49,9 +49,11 @@ import { buildNixieServices } from './build-nixie-services.ts';
 import { buildNixieTexts } from './build-nixie-texts.ts';
 import {
   DEFAULT_RATES_URL,
+  FAILED_PAGES_KEPT,
   NOTICE_WAITS,
   PACKAGE_REGISTRY,
   PAID_TOOLS,
+  PENDING_NOTICE_AFTER_MS,
   READER_KIND,
   RULE_SETTINGS,
   TASK_PLACE_KINDS,
@@ -114,6 +116,22 @@ export function buildNixieFeatures(
     hasPasskeyEnded: devices.hasPasskeyEnded,
     readAskedAction: ports.readAskedAction,
     readActionWork: ports.readActionWork,
+
+    // The browser that the computer opens. Secrets checks each fill, and the computer types it.
+    browser: {
+      viewType: 'computer.view',
+      readView: (wired: WiredRead, viewID: string) => computer.readView(wired, viewID),
+      fillPage: (request, view) =>
+        secretsService.unsealing.fillPage(request, (fill) => computer.fillPage(fill, view)),
+      readLanding: (view, asked) => computer.readLanding(view, asked),
+      readPageCopy: (view, signal) => computer.readPageCopy(view, signal),
+      clearSite: (wired, origins) => computer.clearSite(wired, origins),
+    },
+    isWider: (wired, from, to) => ruling.isWider(wired, from, to),
+    takesCards: true,
+    ownerName: parts.ownerName ?? DEFAULT_OWNER_NAME,
+    pendingNoticeAfterMs: parts.vaultSettings?.pendingNoticeAfterMs ?? PENDING_NOTICE_AFTER_MS,
+    failedPagesKept: parts.vaultSettings?.failedPagesKept ?? FAILED_PAGES_KEPT,
   });
 
   const secretsService: SecretsService = secrets.create({
@@ -350,7 +368,7 @@ export function buildNixieFeatures(
   });
 
   const notifications = createNotifications({
-    sources: [ruling.waiting, computer.waiting],
+    sources: [ruling.waiting, computer.waiting, vault.waiting],
     origin,
     readZone,
     batchSeconds: parts.noticeBatchSeconds ?? NOTICE_WAITS.batchSeconds,

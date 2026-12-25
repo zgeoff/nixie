@@ -33,6 +33,18 @@ test('it gives each line that changed, was added or went, with what it read befo
   ]);
 });
 
+test('it says that a new line with only a form is a box to fill in', () => {
+  const changes = collectDescriptionChanges(
+    { sentence: 'Open the gate', fields: [] },
+    {
+      sentence: 'Open the gate',
+      fields: [{ label: 'Code', edit: { path: ['code'], kind: 'text' } }],
+    },
+  );
+
+  expect(changes).toStrictEqual([{ label: 'Code', before: null, after: 'a box to fill in' }]);
+});
+
 test('it pairs the lines that share a label by their order', () => {
   const changes = collectDescriptionChanges(
     {

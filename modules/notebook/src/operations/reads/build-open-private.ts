@@ -9,7 +9,6 @@ import { getNoteText } from '../../notes/get-note-text.ts';
 import { NOTEBOOK_NOTES } from '../../notes/notebook-notes.ts';
 import { readNoteContent } from '../../reads/read-note-contents.ts';
 import { readNoteRow } from '../../reads/read-note-row.ts';
-import { readPrivateOpened } from '../../reads/read-private-opened.ts';
 import { describeNoteRefusal } from '../../refusals/describe-note-refusal.ts';
 import { noteRefusals } from '../../refusals/note-refusals.ts';
 import type { NotebookScope } from '../../types.ts';
@@ -49,7 +48,6 @@ export function buildOpenPrivate(): Operation<
     impact: () => READS_NOTES,
     recordsUse: [PRIVATE_OPENED_KIND],
     describe: () => ({ sentence: 'Open a private note', fields: [] }),
-    isPrivate: () => true,
     apply: async (tx, input) => {
       const row = await readNoteRow(tx, input.noteID);
 
@@ -75,9 +73,6 @@ export function buildOpenPrivate(): Operation<
       }
 
       const before = version > 1 ? await NOTEBOOK_NOTES.read(tx, note, version - 1) : null;
-
-      const openedBeforeAtMs = await readPrivateOpened(tx, row);
-
       const content = read.item.body;
 
       await tx.append({ kind: PRIVATE_OPENED_KIND, subject: note, clear: { version } });
@@ -90,7 +85,7 @@ export function buildOpenPrivate(): Operation<
             ? null
             : formatChecklist(content.checklist, { includesChecked: false }),
         previousBody: before?.kind === 'found' ? getNoteText(before.item.body) : null,
-        openedBeforeAtMs,
+        openedBeforeAtMs: row.openedAtMs,
       });
     },
   };

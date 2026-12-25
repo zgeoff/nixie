@@ -4,7 +4,6 @@ import { z } from 'zod';
 import { BROKEN_LINKS_SHOWN, READS_NOTES } from '../../constants.ts';
 import { brokenLinksInput } from '../../inputs/broken-links-input.ts';
 import type { BrokenLinksInput } from '../../inputs/broken-links-input.ts';
-import { hasPrivateWords } from '../../links/has-private-words.ts';
 import { linkFields } from '../../links/link-view.ts';
 import { subjectSchema, toSubject } from '../../links/to-subject.ts';
 import { noteIDSchema, toNoteID } from '../../notes/to-note-id.ts';
@@ -51,8 +50,6 @@ export function buildListBrokenLinks(
     output: brokenLinksOutput,
     impact: () => READS_NOTES,
     describe: () => ({ sentence: 'List broken links', fields: [] }),
-    isPrivate: (_input, output) =>
-      output.links.some((link) => hasPrivateWords({ isPrivate: link.isPrivate, gone: link.to })),
     sources: (output, opened) =>
       pickNoteSources(
         opened,

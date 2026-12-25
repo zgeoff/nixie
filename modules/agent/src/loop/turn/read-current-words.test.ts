@@ -278,7 +278,6 @@ test('it keeps no words of a result that no action gave when its source is forgo
             text: 'Read this first: the shed code is 4417.',
             isError: true,
             sources: quoted.map((id) => ({ type: 'threads.message', id })),
-            isPrivate: false,
           };
         },
       },

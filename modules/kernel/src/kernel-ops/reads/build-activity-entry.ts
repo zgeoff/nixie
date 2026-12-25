@@ -7,7 +7,7 @@ import { readActivityPage } from './read-activity-page.ts';
 const DESCRIPTION = [
   'Lists the actions taken for {{ owner.name }}, a page at a time, each with a summary where it has one, who asked, why it was allowed or refused, what it read and how it ended.',
   'Use it when {{ owner.name }} asks what was done or why, so you answer from the record and not from what you remember.',
-  'The summary can be null, such as for an action that was denied or stopped, only read something, was forgotten, or is private and asked for by someone else.',
+  'The summary can be null, such as for an action that was denied or stopped, only read something or was forgotten.',
   'What {{ owner.name }} only looked at is left out.',
 ].join(' ');
 
@@ -45,7 +45,6 @@ export function buildActivityEntry(kit: KernelOpsKit): KernelOperationEntry {
       kind: 'done',
       value: await readActivityPage(kit.context, kit.enter(tx), {
         request,
-        readerID: tx.action.actor.id,
         readingID: tx.action.id,
         scanMost: ACTIVITY_SCAN_MOST,
         scanBatch: SCAN_BATCH,

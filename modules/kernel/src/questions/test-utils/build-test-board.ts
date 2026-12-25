@@ -14,18 +14,16 @@ export interface TestBoardOptions {
   // Throws to fail the check of a card with the text.
   readonly check: (text: string) => void;
   readonly onPinned: (card: PinnedCard) => void;
-
-  // Whether the text of every card is private from now on.
-  readonly hidesText: () => boolean;
 }
 
-// A feature that pins cards to a board. A card's text can be private, and its place goes when its text
-// changes. count writes an event of the board's own, as a hook of the distribution would.
+// A feature that pins cards to a board. A card uses its place, which goes when its text changes.
+// count writes an event of the board's own, as a hook of the distribution would.
 export function buildTestBoard(options: TestBoardOptions) {
   const kit = defineFeature<object>()({
     name: 'board',
     subjects: {
       card: { shortIDPrefix: 'crd', forget: 'plain' },
+      place: { shortIDPrefix: 'plc', forget: 'plain' },
       tally: { shortIDPrefix: 'tly', forget: 'plain' },
     },
     migrations: [],
@@ -42,11 +40,10 @@ export function buildTestBoard(options: TestBoardOptions) {
 
   const text = z.string().min(1);
   const place = z.string().optional();
-  const isPrivate = z.boolean().optional();
 
   const pin = kit.operation({
     description: 'Pins a card.',
-    input: z.object({ text, place, isPrivate }),
+    input: z.object({ text, place }),
     content: ['text'],
     output: z.object({ card: z.string() }),
     check: (input) => {
@@ -54,7 +51,13 @@ export function buildTestBoard(options: TestBoardOptions) {
 
       return [];
     },
-    impact: () => ({ changesData: true, undoable: true, destinations: [], widensAccess: false }),
+    impact: (input) => ({
+      changesData: true,
+      undoable: true,
+      destinations: [],
+      widensAccess: false,
+      uses: input.place === undefined ? [] : [{ type: 'board.place', id: input.place }],
+    }),
     describe: (input) => ({
       sentence: 'Pin a card',
       fields: [
@@ -62,7 +65,6 @@ export function buildTestBoard(options: TestBoardOptions) {
           label: 'Text',
           value: input.text,
           edit: { path: ['text'], kind: 'text', clears: [['place']] },
-          ...(input.isPrivate === true || options.hidesText() ? { isPrivate: true } : {}),
         },
       ],
     }),

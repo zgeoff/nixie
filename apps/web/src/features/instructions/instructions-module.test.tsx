@@ -20,7 +20,6 @@ function setupTest() {
         kind: 'present',
         value: { prompt: 'session', part: '_template', version: null, body: 'All of it.' },
       },
-      card: null,
     },
   });
 

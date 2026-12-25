@@ -205,10 +205,6 @@ export interface ReadTx<S extends Scope> {
     about: SubjectRef | { readonly uses: SubjectRef },
   ) => Promise<readonly (Question & { readonly seenAtMs: number | null })[]>;
 
-  // When the user last opened the private words of an action that read, wrote or used the subject, or
-  // null. Another owner's subject throws.
-  readonly readPrivateOpenedAtMs: (subject: SubjectRef) => Promise<number | null>;
-
   // The newest actions of one of this feature's own operations first, at most limit of them, each
   // with what its record holds. Another owner's operation throws.
   readonly readOwnActions: ReadOwnActions;
@@ -312,8 +308,7 @@ export interface ApplyTx<S extends Scope, Intent> extends WriteTx<S> {
     // waited on no card.
     readonly approvedBy: readonly SubjectRef[] | null;
 
-    // What the user changed as they approved the action, the words of a private line too. Empty when
-    // they changed nothing.
+    // What the user changed as they approved the action. Empty when they changed nothing.
     readonly edits: readonly UserEdit[];
   };
   readonly send: [Intent] extends [NoIntent] ? undefined : (intent: Intent) => Sending;
@@ -434,9 +429,6 @@ interface OperationFields<
     readonly input?: readonly (keyof Input & string)[];
     readonly output?: readonly (Output extends unknown ? keyof Output & string : never)[];
   };
-
-  // A private result is shown only to the actor who asked, never in a broad activity listing.
-  readonly isPrivate?: (input: Input, output: Output) => boolean;
 }
 
 // An apply that takes a prepared value needs the prepare that makes it, or apply gets undefined.

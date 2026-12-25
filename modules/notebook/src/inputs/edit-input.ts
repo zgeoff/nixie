@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PRIVATE_FLAG_TEXT } from '../constants.ts';
 import { noteFields } from './note-fields.ts';
 
 export const editInput = z.strictObject({
@@ -30,9 +31,7 @@ export const editInput = z.strictObject({
   isPrivate: z
     .boolean()
     .optional()
-    .describe(
-      "true asks {{ owner.name }} not to read the note in nixie's app, and false lifts it. It changes nothing for you. Leave it out to keep it as it is.",
-    ),
+    .describe(`${PRIVATE_FLAG_TEXT} false lifts it. Leave it out to keep it as it is.`),
   retireAt: noteFields.retireAt
     .nullable()
     .optional()

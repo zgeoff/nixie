@@ -69,7 +69,7 @@ test('it reads again each list and record that a forget can take words from, onc
     'tasks.read-wake-limit',
     'texts.connect',
     'texts.read-number',
-    'vault.set-up-lock',
+    'vault.read-lock',
     'web.connection',
   ]);
 

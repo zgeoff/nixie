@@ -38,6 +38,7 @@ export const KERNEL_MIGRATIONS: readonly Migration[] = [
   { name: 'add-private-openings', up: addPrivateOpenings },
   { name: 'add-question-answered-from', up: addQuestionAnsweredFrom },
   { name: 'add-past-restores', up: addPastRestores },
+  { name: 'drop-private-words', up: dropPrivateWords },
 ];
 
 async function createActionTables(db: Kysely<unknown>): Promise<void> {
@@ -291,4 +292,12 @@ async function addPrivateOpenings(db: Kysely<unknown>): Promise<void> {
 // The projection's new version fills it for every question at the next start.
 async function addQuestionAnsweredFrom(db: Kysely<unknown>): Promise<void> {
   await db.schema.alterTable('kernel_questions').addColumn('answered_from', 'text').execute();
+}
+
+async function dropPrivateWords(db: Kysely<unknown>): Promise<void> {
+  await db.schema.dropTable('kernel_private_subjects').execute();
+
+  for (const column of ['is_summary_private', 'has_private_line', 'private_opened_at_ms']) {
+    await db.schema.alterTable('kernel_actions').dropColumn(column).execute();
+  }
 }

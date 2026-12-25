@@ -68,8 +68,6 @@ async function writeToolUses(nixie: StoryNixie): Promise<void> {
             until: '2026-03-02T20:00:00Z',
           },
         },
-
-        // What follows a private call in its turn is private too, so it comes last.
         {
           name: 'notebook_write',
           input: { title: 'Surprise', body: 'A trowel.', isPrivate: true },

@@ -54,10 +54,9 @@ export function buildWrite(
     impact: () => CHANGES_NOTES,
     describe: (input) => ({
       sentence: input.isPrivate === true ? 'Write a private note' : 'Write a note',
-      fields: buildNoteLines(collectWriteLines(input), input.isPrivate === true),
+      fields: buildNoteLines(collectWriteLines(input)),
       approveLabel: 'Write note',
     }),
-    isPrivate: (input) => input.isPrivate === true,
     apply: async (tx, input) => {
       const refusal = await readWriteRefusal(tx, parts, input);
 

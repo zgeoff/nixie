@@ -6,6 +6,7 @@ import invariant from 'tiny-invariant';
 import { LiveProvider } from '../live/live-provider.tsx';
 import type { OfferStanding } from '../modules/types.ts';
 import { buildLiveStreams } from '../test-utils/build-live-streams.ts';
+import { buildMockActionRecord } from '../test-utils/build-mock-action-record.ts';
 import { buildMockQuestion } from '../test-utils/build-mock-question.ts';
 import { buildMockWireEvent } from '../test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../test-utils/build-stub-nixie.ts';
@@ -951,6 +952,69 @@ test('it lists the cards in parts, with the cards of one task under its name and
   });
 });
 
+test('it lists an approved action that waits for your passkey first, with what it does, and lets it go on', async () => {
+  const ctx = setupTest();
+
+  ctx.stub.updateValue('kernel.activity', {
+    records: [
+      buildMockActionRecord({
+        summary: {
+          sentence: 'Open the shed',
+          fields: [{ label: 'Shed', value: 'The one by the pond' }],
+        },
+      }),
+    ],
+    nextAfterSeq: 1,
+    nextBeforeSeq: null,
+    hasMore: false,
+    isStoppedEarly: false,
+  });
+
+  ctx.stub.updateValue('kernel.questions', [
+    buildMockQuestion({ id: 'asks' }),
+    buildMockQuestion({
+      id: 'waits',
+      reason: {
+        kind: 'ruling',
+        reason: { text: 'It opens with a passkey.', credits: [] },
+        sendID: 'send-1',
+      },
+      choices: [
+        { choice: 'approve', label: 'Answer', takesEdits: true },
+        { choice: 'reject', label: 'Reject' },
+      ],
+      description: {
+        kind: 'drawn',
+        value: { sentence: 'It opens with a passkey.', fields: [] },
+        version: 'send-1/1',
+      },
+    }),
+  ]);
+
+  const rendered = renderWithRouter(<QuestionsPage />, { nixie: ctx.nixie });
+
+  const resume = await rendered.findByRole('button', { name: 'Tap and resume' });
+
+  await waitFor(() => {
+    expect(resume).toBeEnabled();
+  });
+
+  const waiting = rendered.getByRole('group', { name: 'Waiting for a tap' }).textContent;
+  const parts = rendered.getAllByRole('group').map((part) => part.getAttribute('aria-label'));
+
+  await ctx.user.click(resume);
+
+  await waitFor(() => {
+    expect(ctx.readAnswers()).toHaveLength(1);
+  });
+
+  expect({ waiting, parts, answers: ctx.readAnswers() }).toMatchObject({
+    waiting: expect.stringMatching(/Open the shed.*It opens with a passkey.*The one by the pond/u),
+    parts: ['Waiting for a tap', 'Always asks'],
+    answers: [{ questionID: 'waits', choice: 'approve' }],
+  });
+});
+
 test('it folds a card once you answered it, below the one that waits, and opens it again on a press', async () => {
   const ctx = setupTest();
 
@@ -1403,7 +1467,6 @@ test('it says why a send you approved failed, on the open card, once the send en
   ctx.stub.updateValue('kernel.result', {
     result: sending,
     input: { kind: 'present', value: { bed: 'Tomatoes' } },
-    card: null,
   });
 
   const rendered = renderWithRouter(
@@ -1430,7 +1493,6 @@ test('it says why a send you approved failed, on the open card, once the send en
       outcome: { kind: 'failed', reason: 'the pump is offline' },
     },
     input: { kind: 'present', value: { bed: 'Tomatoes' } },
-    card: null,
   });
 
   ctx.pushEvent('kernel.action-settled');

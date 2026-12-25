@@ -286,6 +286,10 @@ async function openHost(
       handBackAfterMs: settings.handBackAfterMs ?? null,
       handOverLapsesAfterMs: settings.handOverLapsesAfterMs ?? null,
     },
+    vaultSettings: {
+      pendingNoticeAfterMs: settings.vaultPendingNoticeAfterMs ?? null,
+      failedPagesKept: settings.vaultDumpsKept ?? null,
+    },
     ...(settings.backup === null
       ? {}
       : {

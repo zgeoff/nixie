@@ -4,16 +4,21 @@ import { SecretRefusedError } from '@heynixie/secrets';
 import { createTestLockClient } from '../lock/cipher/test-utils/create-test-lock-client.ts';
 import { buildLockRecords } from './build-lock-records.ts';
 import { buildEarlierLock } from './test-utils/build-earlier-lock.ts';
-import type { ImportedLock } from './types.ts';
+import type { ImportedCopy, ImportedLock } from './types.ts';
 
 function setupTest() {
   const earlier = buildEarlierLock();
 
   return {
     ...earlier,
-    build: (keys: readonly (string | null)[], lock: ImportedLock | null) =>
+    build: (
+      keys: readonly (string | null)[],
+      lock: ImportedLock | null,
+      copies: readonly ImportedCopy[] = [],
+    ) =>
       buildLockRecords({
         lock,
+        copies,
         keys: keys.map((key) => ({ label: 'Tide shop', key })),
         actorID: 'earlier-owner',
         atMs: 1000,
@@ -37,10 +42,26 @@ test('it keeps the pair, its recovery copy and the key of each locked secret, wi
   expect(padded.records).toStrictEqual(built.records);
 });
 
-test('it brings no lock when nothing is locked', () => {
+test('it brings no lock and no copy when nothing is locked', () => {
+  const ctx = setupTest();
+  const copies = [{ passkeyID: 'fern', copy: 'A'.repeat(64) }];
+
+  expect(ctx.build([], ctx.lock, copies)).toStrictEqual({ keyIDs: [], records: [] });
+});
+
+test('it brings the copy of each passkey without padding, and leaves out one that it can’t read', () => {
   const ctx = setupTest();
 
-  expect(ctx.build([], ctx.lock)).toStrictEqual({ keyIDs: [], records: [] });
+  const built = ctx.build([ctx.sealed.key], ctx.lock, [
+    { passkeyID: 'fern', copy: `${'A'.repeat(66)}==` },
+    { passkeyID: 'moss', copy: 'c2hvcnQ' },
+  ]);
+
+  const copies = built.records.filter((record) => record.kind === 'vault.lock-copy-added');
+
+  expect(copies.map((record) => [record.clear, record.content])).toStrictEqual([
+    [{ passkeyID: 'fern' }, { kind: 'present', payload: { copy: 'A'.repeat(66) } }],
+  ]);
 });
 
 test('it refuses a locked entry that only a passkey of the earlier nixie opens', () => {

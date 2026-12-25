@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { TEST_IMAGE } from '@heynixie/sandbox-docker/test-utils';
 import { DRAWING_IMAGE } from './constants.ts';
 import type { StartSwitches } from './pick-start-switches.ts';
+import type { Shop } from './start-shop.ts';
 
 export interface NixieEnvOptions extends Pick<StartSwitches, 'hasCode' | 'hasDrawing'> {
   readonly folder: string;
@@ -12,7 +13,10 @@ export interface NixieEnvOptions extends Pick<StartSwitches, 'hasCode' | 'hasDra
 
   // the image that a local build of the computer made, and the site that it opens; null leaves nixie
   // without a computer
-  readonly computer: { readonly image: string; readonly sitePort: number } | null;
+  readonly computer: {
+    readonly image: string;
+    readonly site: Pick<Shop, 'port' | 'securePort'>;
+  } | null;
 }
 
 // Nothing of the caller's environment passes but PATH, so a variable of a real nixie never reaches
@@ -55,7 +59,8 @@ export function buildNixieEnv(options: NixieEnvOptions) {
           // nixie takes an image by its digest, and a local build has none
           NIXIE_COMPUTER_IMAGE: `computer@sha256:${'b'.repeat(64)}`,
           NIXIE_TEST_COMPUTER_IMAGE: options.computer.image,
-          NIXIE_TEST_SITE_PORT: String(options.computer.sitePort),
+          NIXIE_TEST_SITE_PORT: String(options.computer.site.port),
+          NIXIE_TEST_SITE_SECURE_PORT: String(options.computer.site.securePort),
         }),
   };
 }

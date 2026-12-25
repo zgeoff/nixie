@@ -99,7 +99,6 @@ test('it opens the form on a suggested rule, and sends the whole rule as one edi
       },
     },
     result: { kind: 'asked', actionID: 'action-1', questionID: 'question-1', shortID: 'q1' },
-    card: null,
   });
 
   const rendered = ctx.renderCard(
@@ -320,7 +319,6 @@ test('it undoes the rules of a card that got its yes away from this page, or bef
   ctx.updateValue('kernel.result', {
     result: { kind: 'done', actionID: 'action-1', value: { rules: ['rul_1'] } },
     input: { kind: 'present', value: {} },
-    card: null,
   });
 
   ctx.updateValue('rules.take-back-grant', { takenBack: ['rul_1'], left: [] });
@@ -367,7 +365,6 @@ test('it offers no Undo on a card that was rejected before this page opened', as
   ctx.updateValue('kernel.result', {
     result: { kind: 'rejected', actionID: 'action-1', byActorID: 'actor-you' },
     input: { kind: 'present', value: {} },
-    card: null,
   });
 
   const rendered = ctx.renderGoneCard(buildMockQuestion({ operation: 'rules.grant' }));
