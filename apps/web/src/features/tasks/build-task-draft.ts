@@ -8,8 +8,6 @@ export interface TaskDraft {
   readonly match: string;
   readonly actions: string;
   readonly places: string;
-  readonly turns: string;
-  readonly dollars: string;
   readonly report: 'wake' | 'next-turn' | 'none';
   readonly model: string;
   readonly skills: string;
@@ -28,8 +26,6 @@ export function buildTaskDraft(task: WholeTask): TaskDraft {
     match: task.when === null ? '' : JSON.stringify(task.when.match, null, 2),
     actions: task.actions?.length === 0 ? NOTHING_WORD : (task.actions ?? []).join('\n'),
     places: task.places.join('\n'),
-    turns: task.limits.turns === null ? '' : String(task.limits.turns),
-    dollars: task.limits.dollars === null ? '' : String(task.limits.dollars),
     report: task.reports,
     model: task.model ?? '',
     skills: task.skills.join('\n'),

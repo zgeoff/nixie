@@ -6317,7 +6317,7 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Changes a task that has not ended, and keeps its ID, its thread and all that you leave out. Use it to give a task a new brief, another time or trigger, other tools or limits, or another way to report. An ongoing task gets a new brief as a message and works by it from then on. A task that starts fresh each time works by it from its next start. New limits hold from the next run. When the result lists rule changes, nixie shows {{ owner.name }} one card for all of them, so don't ask for them yourself. The task goes on meanwhile. To give a task one more piece of work, use tasks_message.
+    // Changes a task that has not ended, and keeps its ID, its thread and all that you leave out. Use it to give a task a new brief, another time or trigger, other tools, or another way to report. An ongoing task gets a new brief as a message and works by it from then on. A task that starts fresh each time works by it from its next start. When the result lists rule changes, nixie shows {{ owner.name }} one card for all of them, so don't ask for them yourself. The task goes on meanwhile. To give a task one more piece of work, use tasks_message.
     // effects: tasks.change, tasks.give-own-note
     readonly 'tasks.change': {
       readonly input: {
@@ -6333,10 +6333,6 @@ declare module '@heynixie/contract' {
         readonly context?: {
           readonly persona?: boolean;
           readonly memory?: boolean;
-        };
-        readonly limits?: {
-          readonly turns?: number | null;
-          readonly dollars?: number | null;
         };
         readonly report?: 'wake' | 'next-turn' | 'none';
         readonly model?: string | null;
@@ -6370,15 +6366,6 @@ declare module '@heynixie/contract' {
         | {
             readonly kind: 'skill-tools';
             readonly tools: readonly string[];
-            readonly sentence: string;
-          }
-        | {
-            readonly kind: 'over-limit';
-            readonly limit: 'turns' | 'dollars';
-            readonly max: number;
-          }
-        | {
-            readonly kind: 'limits-damaged';
             readonly sentence: string;
           }
         | {
@@ -6445,10 +6432,6 @@ declare module '@heynixie/contract' {
           readonly persona?: boolean;
           readonly memory?: boolean;
         };
-        readonly limits?: {
-          readonly turns?: number;
-          readonly dollars?: number;
-        };
         readonly report?: 'wake' | 'next-turn' | 'none';
         readonly model?: string;
         readonly skills?: readonly string[];
@@ -6487,15 +6470,6 @@ declare module '@heynixie/contract' {
         | {
             readonly kind: 'skill-tools';
             readonly tools: readonly string[];
-            readonly sentence: string;
-          }
-        | {
-            readonly kind: 'over-limit';
-            readonly limit: 'turns' | 'dollars';
-            readonly max: number;
-          }
-        | {
-            readonly kind: 'limits-damaged';
             readonly sentence: string;
           }
         | {
@@ -6566,27 +6540,6 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Returns the default and the most each task run may use, in turns and in dollars, and the version of these limits. A null limit is no limit. isDamaged says that the limits that were set can no longer be read, so tasks wait until you set them again.
-    // effects: tasks.limits
-    readonly 'tasks.limits': {
-      readonly input: Readonly<Record<string, never>>;
-      readonly output: {
-        readonly limits: {
-          readonly default: {
-            readonly turns: number | null;
-            readonly dollars: number | null;
-          };
-          readonly max: {
-            readonly turns: number | null;
-            readonly dollars: number | null;
-          };
-        };
-        readonly version: number;
-        readonly isDamaged: boolean;
-      };
-      readonly refusal: never;
-    };
-
     // Lists the tasks, each with its ID, name, state, tools, what starts it, when that comes next, whom it waits for and its last report. Use it to find a task that already covers some work, to see how the tasks are doing, or to read a report again. To send a task a message, use tasks_message. problem says what keeps a task from working. For a task that ended itself, the report is the reason it gave.
     // effects: tasks.list
     readonly 'tasks.list': {
@@ -6604,7 +6557,6 @@ declare module '@heynixie/contract' {
             | 'running'
             | 'waiting'
             | 'paused'
-            | 'limited'
             | 'done'
             | 'failed'
             | 'stopped'
@@ -6629,13 +6581,10 @@ declare module '@heynixie/contract' {
               readonly dueAtMs: number | null;
               readonly isLate: boolean;
             } | null;
-            readonly limits: {
-              readonly turns: number | null;
-              readonly dollars: number | null;
-            };
             readonly used: {
               readonly turns: number;
-              readonly dollars: number;
+              readonly dollars: number | null;
+              readonly unpriced: number;
             };
           } | null;
           readonly waitsFor: readonly {
@@ -6751,52 +6700,7 @@ declare module '@heynixie/contract' {
       readonly refusal: never;
     };
 
-    // Raises the turn or dollar limit of a task's run that is held at one.
-    // effects: tasks.raise-limits
-    readonly 'tasks.raise-limits': {
-      readonly input: {
-        // field: id of tasks.task
-        readonly taskID: string;
-        readonly turns?: number;
-        readonly dollars?: number;
-      };
-      readonly output: {
-        readonly kind: 'raised';
-        readonly limits: {
-          readonly turns: number | null;
-          readonly dollars: number | null;
-        };
-      };
-      readonly refusal:
-        | {
-            readonly kind: 'not-found';
-          }
-        | {
-            readonly kind: 'not-held';
-          }
-        | {
-            readonly kind: 'not-raised';
-          }
-        | {
-            readonly kind: 'still-at-limit';
-            readonly limit: 'turns' | 'dollars';
-            readonly used: number;
-          }
-        | {
-            readonly kind: 'unpriced';
-          }
-        | {
-            readonly kind: 'over-limit';
-            readonly limit: 'turns' | 'dollars';
-            readonly max: number;
-          }
-        | {
-            readonly kind: 'limits-damaged';
-            readonly sentence: string;
-          };
-    };
-
-    // Reads one task in full: its whole brief, what starts it, its tools, places, limits, skills, model and accounts, how it reports, what it waits for, the last times that came late or were skipped, and the messages its next start will read. Use it before you change a task, or to say what a task does. For its past runs and their reports, use tasks_runs.
+    // Reads one task in full: its whole brief, what starts it, its tools, places, skills, model and accounts, how it reports, what it waits for, the last times that came late or were skipped, and the messages its next start will read. Use it before you change a task, or to say what a task does. For its past runs and their reports, use tasks_runs.
     // effects: tasks.read
     readonly 'tasks.read': {
       readonly input: {
@@ -6813,7 +6717,6 @@ declare module '@heynixie/contract' {
           | 'running'
           | 'waiting'
           | 'paused'
-          | 'limited'
           | 'done'
           | 'failed'
           | 'stopped'
@@ -6838,13 +6741,10 @@ declare module '@heynixie/contract' {
             readonly dueAtMs: number | null;
             readonly isLate: boolean;
           } | null;
-          readonly limits: {
-            readonly turns: number | null;
-            readonly dollars: number | null;
-          };
           readonly used: {
             readonly turns: number;
-            readonly dollars: number;
+            readonly dollars: number | null;
+            readonly unpriced: number;
           };
         } | null;
         readonly waitsFor: readonly {
@@ -6877,10 +6777,6 @@ declare module '@heynixie/contract' {
         } | null;
         readonly actions: readonly string[] | null;
         readonly places: readonly string[];
-        readonly limits: {
-          readonly turns: number | null;
-          readonly dollars: number | null;
-        };
         readonly reports: 'wake' | 'next-turn' | 'none';
         readonly model: string | null;
         readonly skills: readonly string[];
@@ -6913,6 +6809,17 @@ declare module '@heynixie/contract' {
       };
     };
 
+    // Returns how many times in a row the conversation and tasks may wake each other. isDamaged says that the number that was set can no longer be read, so the default holds until it is set again.
+    // effects: tasks.read-wake-limit
+    readonly 'tasks.read-wake-limit': {
+      readonly input: Readonly<Record<string, never>>;
+      readonly output: {
+        readonly times: number;
+        readonly isDamaged: boolean;
+      };
+      readonly refusal: never;
+    };
+
     // Lists the past runs of the tasks, newest first, 50 at a time, each with how it ended, what it used, what started it and the first line of its report. passed lists the times that came late or were skipped, and why, from since on, or from the last 7 days. Use it to answer what a task did, or why it didn't run. Give a runID to read that run's whole report.
     // effects: tasks.runs
     readonly 'tasks.runs': {
@@ -6940,7 +6847,8 @@ declare module '@heynixie/contract' {
           readonly outcome: 'done' | 'failed' | 'stopped';
           readonly failure: string | null;
           readonly turns: number;
-          readonly dollars: number;
+          readonly dollars: number | null;
+          readonly unpriced: number;
           readonly report: string | null;
           readonly isReportCut: boolean;
 
@@ -6971,44 +6879,14 @@ declare module '@heynixie/contract' {
       };
     };
 
-    // Sets the default and the most each task run may use, in turns and in dollars. A meter left out keeps its limit, and null removes it.
-    // effects: tasks.set-limits
-    readonly 'tasks.set-limits': {
+    // Sets how many times in a row the conversation and tasks may wake each other.
+    // effects: tasks.set-wake-limit
+    readonly 'tasks.set-wake-limit': {
       readonly input: {
-        readonly default?: {
-          readonly turns?: number | null;
-          readonly dollars?: number | null;
-        };
-        readonly max?: {
-          readonly turns?: number | null;
-          readonly dollars?: number | null;
-        };
-        readonly base?: number;
+        readonly times: number;
       };
-      readonly output: {
-        readonly kind: 'applied' | 'unchanged';
-        readonly limits: {
-          readonly default: {
-            readonly turns: number | null;
-            readonly dollars: number | null;
-          };
-          readonly max: {
-            readonly turns: number | null;
-            readonly dollars: number | null;
-          };
-        };
-        readonly version: number;
-      };
-      readonly refusal:
-        | {
-            readonly kind: 'over-max';
-            readonly limit: 'turns' | 'dollars';
-            readonly max: number;
-          }
-        | {
-            readonly kind: 'stale';
-            readonly current: number;
-          };
+      readonly output: null;
+      readonly refusal: never;
     };
 
     // Stops a task for good: it does no more work, sends no report, and nothing starts it again. Use it for a task that is no longer needed, whether it is working, waiting for its next time or resting. A stopped task keeps its record, and tasks_list still shows it with include set to all. It refuses a task that has already ended. A task can stop any other task that rests and has no when.

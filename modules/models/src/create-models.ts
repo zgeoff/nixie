@@ -6,7 +6,6 @@ import { buildAgentModel } from './choices/build-agent-model.ts';
 import type { AgentModelOptions } from './choices/build-agent-model.ts';
 import { findAdded } from './choices/find-added.ts';
 import { listOffered } from './choices/list-offered.ts';
-import { pickAskedChoice } from './choices/pick-asked-choice.ts';
 import { readChoices } from './choices/read-choices.ts';
 import { readChosenModel } from './choices/read-chosen-model.ts';
 import { runRecorder } from './choices/run-recorder.ts';
@@ -168,15 +167,6 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
       readChosenModel(tx, deps, asked),
   );
 
-  // It asks nothing of the connection, so a task with a dollar limit waits for its provider.
-  const hasPrices = kit.readPort(async (tx, asked: AskedFor): Promise<boolean> => {
-    const read = await readChoices(tx, deps);
-
-    const picked = pickAskedChoice(read.choices, asked);
-
-    return picked.kind === 'chosen' && hasPrice(deps.providers, read.added, picked.choice);
-  });
-
   const listTaskModels = kit.readPort(async (tx) => {
     const read = await readChoices(tx, deps);
 
@@ -246,7 +236,6 @@ export function createModels<Profile>(options: ModelsOptions<Profile>) {
         },
         needs,
       ),
-    hasPrices,
     listTaskModels,
     findPrice,
     noteRequestEnded,

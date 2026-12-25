@@ -48,6 +48,32 @@ test('it lists the runs that ended, each with a link to its own thread, and the 
   });
 });
 
+test('it shows what each run used, with no amount for a run whose price nixie does not know', async () => {
+  const stub = buildStubNixie({
+    'tasks.runs': {
+      runs: [
+        buildMockRun({ runID: 'run-1', turns: 2, dollars: 0.12, unpriced: 0 }),
+        buildMockRun({ runID: 'run-2', turns: 3, dollars: 0.12, unpriced: 1 }),
+        buildMockRun({ runID: 'run-3', turns: 1, dollars: null, unpriced: 1 }),
+      ],
+      passed: [],
+      cursor: null,
+    },
+  });
+
+  const rendered = renderWithRouter(<EndedRunsPage />, { nixie: stub.nixie });
+
+  await rendered.findAllByText('All watered.');
+
+  const items = rendered.getAllByRole('listitem');
+
+  expect(items.map((item) => item.firstElementChild?.textContent)).toStrictEqual([
+    'Water the ferns · done · 2 turns · $0.12',
+    'Water the ferns · done · 3 turns · at least $0.12',
+    'Water the ferns · done · 1 turn · cost unknown',
+  ]);
+});
+
 test('it says when no run has ended, and that no time was late or skipped in 7 days', async () => {
   const stub = buildStubNixie({ 'tasks.runs': { runs: [], passed: [], cursor: null } });
   const rendered = renderWithRouter(<EndedRunsPage />, { nixie: stub.nixie });

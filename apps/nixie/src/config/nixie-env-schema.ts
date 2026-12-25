@@ -164,7 +164,6 @@ export const nixieEnvSchema = z.object({
   NIXIE_OWNER_NAME: text,
   NIXIE_WAKE_AFTER: duration,
   NIXIE_TASKS_RUNNERS: upToThousand,
-  NIXIE_TASKS_MESSAGING_HOP_LIMIT: upToThousand,
   NIXIE_PASSKEY_WINDOW_MINUTES: minutes,
   NIXIE_NOTEBOOK_MAX_NOTES: maxNotes,
   NIXIE_NOTEBOOK_NOTE_CHARS: noteChars,

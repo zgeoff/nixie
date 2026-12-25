@@ -8,7 +8,6 @@ function setupTest() {
   const task = buildMockWholeTask({
     when: { on: 'time.repeats', match: { every: 'day' } },
     actions: ['notebook'],
-    limits: { turns: 5, dollars: null },
     model: 'Quick',
     skills: ['grafting'],
   });
@@ -48,7 +47,6 @@ test.each<{ edits: Partial<TaskDraft>; fields: object }>([
     edits: { places: 'address sam@shop.example\n' },
     fields: { places: ['address sam@shop.example'] },
   },
-  { edits: { turns: '', dollars: '1.5' }, fields: { limits: { turns: null, dollars: 1.5 } } },
   { edits: { model: ' ' }, fields: { model: null } },
   { edits: { skills: '' }, fields: { skills: [] } },
   { edits: { skills: 'pruning' }, fields: { skills: ['pruning'] } },
@@ -64,14 +62,11 @@ test.each<{ edits: Partial<TaskDraft>; fields: object }>([
   });
 });
 
-test.each<{ edits: Partial<TaskDraft>; sentence: string }>([
-  { edits: { match: '{' }, sentence: 'What the trigger matches must be JSON, such as {}.' },
-  {
-    edits: { turns: '1.5' },
-    sentence: 'A limit is a number above 0, or nothing. Turns have no decimals.',
-  },
-])('it says what is wrong with $edits', (row) => {
+test('it says that what the trigger matches must be JSON', () => {
   const ctx = setupTest();
 
-  expect(ctx.build(row.edits)).toStrictEqual({ kind: 'wrong', sentence: row.sentence });
+  expect(ctx.build({ match: '{' })).toStrictEqual({
+    kind: 'wrong',
+    sentence: 'What the trigger matches must be JSON, such as {}.',
+  });
 });

@@ -1,9 +1,7 @@
 import { toBroughtReach } from '@heynixie/kernel';
 import type { SubjectRef, WriteTx } from '@heynixie/kernel';
 import invariant from 'tiny-invariant';
-import { pickCappedLimits } from '../../limits/pick-capped-limits.ts';
-import { readLimitSettings } from '../../settings/read-limit-settings.ts';
-import type { TaskLimits, TaskTool, TasksScope } from '../../types.ts';
+import type { TaskTool, TasksScope } from '../../types.ts';
 import { pickGivenChoice } from '../choice/pick-given-choice.ts';
 import { pickGivenOperations } from '../choice/pick-given-operations.ts';
 import { pickHeldUses } from '../choice/pick-held-uses.ts';
@@ -12,33 +10,21 @@ import { pickServerUses } from '../choice/pick-server-uses.ts';
 import { readTaskTools } from '../read-task-tools.ts';
 import type { TaskItem, TaskParts } from '../types.ts';
 
-export interface BegunRun {
-  readonly limits: TaskLimits;
-
-  // Whether the user's limits couldn't be read, so limits holds only what the task asked for.
-  readonly isLimitsDamaged: boolean;
-  readonly tools: readonly TaskTool[];
-}
-
 interface RunOnThread {
   readonly run: SubjectRef;
   readonly threadID: string;
 }
 
-// Begins a run on its thread, held to what the task was given and to what nixie has now.
+// Begins a run on its thread, held to what the task was given and to what nixie has now, and returns
+// the tools that nixie has.
 export async function writeRunBegun(
   tx: WriteTx<TasksScope>,
   parts: TaskParts,
   task: TaskItem,
   on: RunOnThread,
-): Promise<BegunRun> {
+): Promise<readonly TaskTool[]> {
   const threadID = on.threadID;
   const definition = task.definition;
-
-  const settings = await readLimitSettings(tx);
-
-  const limits =
-    settings === null ? definition.limits : pickCappedLimits(definition.limits, settings);
 
   const allowed = await parts.work.readAllowed(tx.wired, threadID);
 
@@ -72,5 +58,5 @@ export async function writeRunBegun(
     onlyUses: [...serverUses, ...pickHeldUses(parts, definition)],
   });
 
-  return { limits, isLimitsDamaged: settings === null, tools };
+  return tools;
 }

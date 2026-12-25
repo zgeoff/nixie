@@ -328,7 +328,6 @@ function buildPick(source: V1TaskSource, found: Found, options: PlanOptions): Ta
       isOff: found.isOff,
       isOngoing: form.isOngoing,
       context: { persona: form.hasPersona, memory: form.memory !== 'none' },
-      limits: form.limits,
       report: form.report,
       hasOwnNotes,
       dropped: [

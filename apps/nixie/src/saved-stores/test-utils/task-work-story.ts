@@ -153,7 +153,6 @@ async function writeChanged(nixie: StoryNixie): Promise<void> {
           input: {
             taskID,
             brief: 'Open three vents.',
-            limits: { turns: 5 },
             when: null,
           },
         },

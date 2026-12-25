@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { formatPassedReason } from './format-passed-reason.ts';
 
 test.each([
-  { reason: 'held', missed: 0, text: 'skipped, because the task was paused or at a limit' },
+  { reason: 'held', missed: 0, text: 'skipped, because the task was paused' },
   {
     reason: 'working',
     missed: 2,

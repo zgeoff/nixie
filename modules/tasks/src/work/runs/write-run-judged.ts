@@ -14,7 +14,6 @@ import type { TaskItem, TaskParts } from '../types.ts';
 import { pickRunEnd } from './pick-run-end.ts';
 import { writeReport } from './write-report.ts';
 import { writeRunEnded } from './write-run-ended.ts';
-import { writeRunHeld } from './write-run-held.ts';
 
 const CUT: TurnFailure = {
   text: 'It made as many model requests as one turn may, without finishing. Create it again with a narrower brief.',
@@ -50,7 +49,6 @@ export async function writeRunJudged(
 
   const picked = pickRunEnd({
     outcome: turn.outcome,
-    meter: run.limit_meter,
     openQuestions: questions.length,
     openAsks: asks.length,
     waiting: await parts.work.readWaiting(tx.wired, run.thread_id),
@@ -61,11 +59,6 @@ export async function writeRunJudged(
 
   await match(picked)
     .with('goes-on', () => Promise.resolve())
-    .with('held', () => writeRunHeld(tx, parts, task, { runID: run.run_id, failure: turn.failure }))
-    .with('reported-held', async () => {
-      await writeReport(tx, parts, task, run);
-      await writeRunHeld(tx, parts, task, { runID: run.run_id, failure: null });
-    })
     .with('done', async () => {
       const isReported = await writeReport(tx, parts, task, run);
 

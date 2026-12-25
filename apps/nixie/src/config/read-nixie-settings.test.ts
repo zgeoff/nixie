@@ -123,7 +123,6 @@ test.each([
   ['NIXIE_APPROVALS_LAPSE_DAYS_RULE_CHANGE', '11', 11],
   ['NIXIE_APPROVALS_LAPSE_DAYS_PROMPT', '12', 12],
   ['NIXIE_TASKS_RUNNERS', '5', 5],
-  ['NIXIE_TASKS_MESSAGING_HOP_LIMIT', '8', 8],
 ])('it reads the setting %s of the rules, the approvals or the tasks', (name, written, value) => {
   expect(readNixieSettings({ [name]: written })).toStrictEqual({
     kind: 'read',
@@ -134,7 +133,6 @@ test.each([
 test.each([
   ['NIXIE_PROPOSED_RULES_APPROVALS', '0', 'must be a whole number from 1 to 1000'],
   ['NIXIE_TASKS_RUNNERS', '0', 'must be a whole number from 1 to 1000'],
-  ['NIXIE_TASKS_MESSAGING_HOP_LIMIT', 'few', 'must be a whole number from 1 to 1000'],
   ['NIXIE_PROPOSED_RULES_WINDOW_DAYS', '0', 'must be a whole number of days from 1 to 36500'],
   ['NIXIE_PROPOSED_RULES_QUIET_DAYS', 'month', 'must be a whole number of days from 1 to 36500'],
   ['NIXIE_MANDATES_MAX_HOURS', '8761', 'must be a whole number of hours from 1 to 8760'],

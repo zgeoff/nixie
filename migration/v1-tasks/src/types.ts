@@ -138,10 +138,6 @@ export interface PlannedTask {
   // Whether v1 gave the task the persona, and the memory its owner pinned.
   readonly context: { readonly persona: boolean; readonly memory: boolean };
 
-  // The limits the v1 definition set. A task takes the owner's default for each one it left out,
-  // which the import sets from v1's task run limits.
-  readonly limits: { readonly turns?: number; readonly dollars?: number };
-
   readonly report: 'wake' | 'next-turn' | 'none';
 
   // Whether it may write the assistant's own notes about itself.

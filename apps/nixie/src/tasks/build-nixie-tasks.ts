@@ -3,15 +3,9 @@ import { createTasks } from '@heynixie/tasks';
 import type { CreateTasksOptions } from '@heynixie/tasks';
 
 // The models feature's ports, read inside the caller's transaction.
-type NixieTaskModels = Pick<
-  ReturnType<typeof createModels<never>>,
-  'findPrice' | 'hasPrices' | 'listTaskModels'
->;
+type NixieTaskModels = Pick<ReturnType<typeof createModels<never>>, 'findPrice' | 'listTaskModels'>;
 
-export interface NixieTasksOptions extends Omit<
-  CreateTasksOptions,
-  'findPrice' | 'hasPrices' | 'listModels'
-> {
+export interface NixieTasksOptions extends Omit<CreateTasksOptions, 'findPrice' | 'listModels'> {
   readonly models: NixieTaskModels;
 }
 
@@ -28,6 +22,5 @@ export function buildNixieTasks(options: NixieTasksOptions) {
       return listed.map((model) => ({ name: model.name, about: model.about }));
     },
     findPrice: models.findPrice,
-    hasPrices: (wired, taskModel) => models.hasPrices(wired, { taskModel }),
   });
 }

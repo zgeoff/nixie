@@ -2,6 +2,7 @@ import type { ApplyTx, ReadTx, SubjectRef } from '@heynixie/kernel';
 import { findAskingThread } from '@heynixie/threads';
 import { match } from 'ts-pattern';
 import { CONVERSATION_ID, TASK_SUBJECT_TYPE } from '../../constants.ts';
+import { readWakeLimit } from '../../settings/read-wake-limit.ts';
 import type { TasksScope } from '../../types.ts';
 import { readAnsweredAsks } from '../asks/read-answered-asks.ts';
 import { writeAsksClosed } from '../asks/write-asks-closed.ts';
@@ -159,15 +160,19 @@ async function writeDelivered(
     kind: 'sent',
     messageID: delivered.messageID,
     woke: delivered.wakes,
-    note:
-      isWaking && !delivered.wakes
-        ? renderHeldNote({
-            to: await readReceiverName(tx, task),
-            times: parts.options.wakeLimit,
-            ownerName: parts.options.ownerName,
-          })
-        : null,
+    note: isWaking && !delivered.wakes ? await readHeldNote(tx, parts, task) : null,
   };
+}
+
+async function readHeldNote(
+  tx: ReadTx<TasksScope>,
+  parts: TaskParts,
+  task: TaskItem | null,
+): Promise<string> {
+  const to = await readReceiverName(tx, task);
+  const limit = await readWakeLimit(tx);
+
+  return renderHeldNote({ to, times: limit.times, ownerName: parts.options.ownerName });
 }
 
 async function readReceiverName(tx: ReadTx<TasksScope>, task: TaskItem | null): Promise<string> {

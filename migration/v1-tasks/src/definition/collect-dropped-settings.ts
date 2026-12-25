@@ -8,6 +8,10 @@ export function collectDroppedSettings(form: Readonly<Record<string, unknown>>):
   const destinations = toTexts(form['destinations']);
   const capped = isRecord(form['maxCalls']) ? Object.keys(form['maxCalls']) : [];
 
+  const limits = isRecord(form['limits'])
+    ? Object.entries(form['limits']).map(([meter, limit]) => `${meter}: ${String(limit)}`)
+    : [];
+
   return [
     ...(form['wakeable'] === true && form['context'] !== 'continuing'
       ? ['a message starting it between runs, since v2 keeps the message for its next start']
@@ -18,7 +22,12 @@ export function collectDroppedSettings(form: Readonly<Record<string, unknown>>):
     ...(isRecord(step) ? [`the step file ${String(step['file'])}, which v2 never runs`] : []),
     ...(capped.length > 0
       ? [
-          `its caps on the calls of ${capped.join(', ')} in a run, since v2 limits a run by turns and dollars`,
+          `its caps on the calls of ${capped.join(', ')} in a run, since v2 sets no cap on the calls of one task`,
+        ]
+      : []),
+    ...(limits.length > 0
+      ? [
+          `its own limits on a task run (${limits.join(', ')}), since a task in v2 has no limit on turns or dollars`,
         ]
       : []),
     ...(destinations.length > 0

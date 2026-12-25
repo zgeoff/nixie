@@ -1,12 +1,11 @@
 import { done } from '@heynixie/kernel';
 import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
-import { READS_TASKS } from '../../constants.ts';
+import { READS_TASKS, TASK_SUBJECT_TYPE } from '../../constants.ts';
 import type { TasksScope } from '../../types.ts';
 import { toTaskItem } from '../state/to-task-item.ts';
 import type { TaskParts } from '../types.ts';
 import { readTaskView } from '../view/read-task-view.ts';
-import { readViewReader } from '../view/read-view-reader.ts';
 import { taskView } from '../view/task-view.ts';
 import type { TaskView } from '../view/task-view.ts';
 import { workRow } from '../view/work-row.ts';
@@ -55,12 +54,12 @@ export function buildListTasks(
         input.include === 'all' ? query : query.where('state', '=', 'open')
       ).execute();
 
-      const reader = await readViewReader(tx, parts, tx.action.actor);
+      const openActions = await tx.readOpenActionCounts(TASK_SUBJECT_TYPE);
 
       const tasks: TaskView[] = [];
 
       for (const row of rows) {
-        const view = await readTaskView(tx, parts, toTaskItem(row), reader);
+        const view = await readTaskView(tx, parts, toTaskItem(row), openActions);
 
         tasks.push(view);
       }

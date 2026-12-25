@@ -33,8 +33,6 @@ function nameField(field: ChangedField): string {
     .with('places', () => 'its places')
     .with('persona', () => 'whether it reads the persona')
     .with('memory', () => 'whether it reads the memory')
-    .with('turns', () => 'its limit of turns')
-    .with('dollars', () => 'its dollar limit')
     .with('report', () => 'how it reports')
     .with('model', () => 'its model')
     .with('skills', () => 'its skills')

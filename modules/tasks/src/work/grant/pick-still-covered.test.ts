@@ -54,14 +54,14 @@ test.each([
   expect(ctx.pickPlaces(had, has)).toStrictEqual(left);
 });
 
-test('it takes out the memory and the skills that a task lost, and keeps the limits as they were', () => {
+test('it takes out the memory and the skills that a task lost, and keeps its report as it was', () => {
   const covered = buildMockWholeDefinition({
     context: { persona: true, memory: true },
     skills: ['prune'],
-    limits: { turns: 5, dollars: 2 },
+    report: 'none',
   });
 
-  const now = buildMockWholeDefinition({ limits: { turns: 9, dollars: 2 } });
+  const now = buildMockWholeDefinition({ report: 'wake' });
 
   expect(pickStillCovered(covered, now, () => [])).toStrictEqual({
     ...covered,

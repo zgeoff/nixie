@@ -67,10 +67,6 @@ export const TRIGGER_DESCRIPTIONS = {
   'screens.changed': 'A wall screen goes online or offline.',
 } as const satisfies Record<(typeof NIXIE_TRIGGERS)[number], string>;
 
-// How many messages in a row threads may wake each other with before one waits for you, when the
-// deployment sets no number.
-export const WAKE_LIMIT = 20;
-
 // The memory and skill operations that a task has by a setting of its own, and what comes with the tool
 // that starts a task. A list of tools has to name those that write memory.
 export const TASK_SETTING_TOOLS = {

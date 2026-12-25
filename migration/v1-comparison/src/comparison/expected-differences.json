@@ -1534,7 +1534,7 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_create",
-          "digest": "6b27a090dbe5",
+          "digest": "a814a9835884",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
@@ -1555,14 +1555,14 @@
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_change",
-          "digest": "a9903199d4fb",
+          "digest": "964db38174e3",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {
           "side": "v2",
           "thread": "conversation",
           "part": "the tool tasks_read",
-          "digest": "409e996568bb",
+          "digest": "c7dacbc0798c",
           "steps": [1, 2, 3, 4, 5, 6, 7, 9, 10]
         },
         {

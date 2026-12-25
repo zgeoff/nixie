@@ -3,25 +3,6 @@ import type { WiredReadPort } from '@heynixie/kernel';
 import type { SettingsTables } from '@heynixie/settings';
 import type { WaitBreak } from '@heynixie/threads';
 
-// A task's limits on one run. null means no limit on that meter.
-export interface TaskLimits {
-  readonly turns: number | null;
-  readonly dollars: number | null;
-}
-
-// A change to one level of the limits: a meter left out keeps its value, and null clears it.
-export interface MeterChange {
-  readonly turns?: number | null | undefined;
-  readonly dollars?: number | null | undefined;
-}
-
-// The owner's limits for a task run: the default a run takes on each meter it leaves out, and the
-// most a run may ask for. null is no limit.
-export interface LimitSettings {
-  readonly default: TaskLimits;
-  readonly max: TaskLimits;
-}
-
 // What one model request cost in US dollars, or null when nixie knows no price for its model. Tasks
 // calls it inside a write transaction, so it does no outside I/O.
 export type FindPrice = WiredReadPort<
@@ -44,10 +25,6 @@ export interface TaskTool {
   // given one, and its runs go without it.
   readonly canRun: boolean;
 }
-
-// unpriced: a dollar-limited run's request that the prices couldn't cover, or whose answer did not
-// say what it used.
-export type LimitMeter = 'turns' | 'dollars' | 'unpriced';
 
 // A task on a thread of the threads service. Its name, its brief and what it said stay in its
 // sealed events.
@@ -95,13 +72,11 @@ export interface TaskRunRow {
   definition_event_id: string;
   definition: string;
   state: 'open' | RunOutcome;
-  limit_turns: number | null;
-  limit_dollars: number | null;
   used_turns: number;
   used_dollars: number;
 
-  // The meter the run reached, or null while each has room.
-  limit_meter: RunMeter | null;
+  // How many of its requests used_dollars leaves out, because nixie can't tell what they cost.
+  unpriced: number;
   reply_event_id: string | null;
 
   // The reply that it last reported, or null before it reports. A reply after that is no report yet.
@@ -133,18 +108,6 @@ export interface TaskRunRow {
 export type TaskEndState = 'done' | 'failed' | 'stopped' | 'ended' | 'skipped';
 
 export type RunOutcome = 'done' | 'failed' | 'stopped';
-
-// no-price: the run has a dollar limit, and its model has no price to count with. limits-damaged: the
-// user's stored limits can't be read.
-export type RunMeter = LimitMeter | 'no-price' | 'limits-damaged';
-
-// What the user must do to let a task go on, as a text says it.
-export interface OwnerClauses {
-  readonly raises: string;
-  readonly chooses: string;
-  readonly sets: string;
-  readonly must: string;
-}
 
 // A start that tasks let go: what the task waits for came while it was held, or worked.
 interface TaskSkippedRow {

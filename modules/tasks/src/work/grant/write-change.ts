@@ -31,8 +31,6 @@ const ON_CARD: ReadonlySet<ChangedField> = new Set([
   'actions',
   'places',
   'memory',
-  'turns',
-  'dollars',
   'skills',
   'accounts',
 ]);

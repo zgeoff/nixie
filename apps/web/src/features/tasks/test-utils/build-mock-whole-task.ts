@@ -9,7 +9,6 @@ export function buildMockWholeTask(overrides: Partial<WholeTask> = {}): WholeTas
     when: null,
     actions: null,
     places: [],
-    limits: { turns: null, dollars: null },
     reports: 'next-turn',
     model: null,
     skills: [],

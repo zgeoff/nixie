@@ -205,9 +205,6 @@ export interface NixiePlanOptions {
   // How many tasks work at once. Left out, the tasks feature's own number.
   readonly taskRunners?: number;
 
-  // How many messages in a row threads may wake each other with. Left out, it is 20.
-  readonly messagingHopLimit?: number;
-
   // How many notes the notebook holds, the retired ones too. Left out, it is 250.
   readonly maxNotes?: number;
 

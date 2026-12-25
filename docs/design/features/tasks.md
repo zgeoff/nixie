@@ -22,7 +22,6 @@ await act('tasks.create', {
   actions: ['web', 'notebook.read'], // left out: every tool a task may use. One card asks for all
 
   // places: ['address sam@shop.example'], // where it may send without asking each time
-  limits: { turns: 20, dollars: 0.5 },
 });
 // → { kind: 'created', taskID: 'tsk_4k2p', isRepeat: false, tools, firstAtMs, rules }
 // rules says what the card asks you, which nixie opens by itself
@@ -39,6 +38,11 @@ what.
 
 Where a line gives no reason from how v2 is built, the change was asked for.
 
+- **A task has no limit on its turns or its dollars.** v1 has both. Your model providers cap your
+  spending, and a long chat with a task is normal use. nixie shows what each task run used.
+- **A model with no price can do any task,** and its cost shows as unknown. v1 refuses it.
+- **You set on `/tasks` how many times in a row threads may wake each other.** A change holds from
+  the next message. In v1 it is a setting of the deployment.
 - **A change names only what changes.** v1 replaces the whole definition.
 - **There is one way to make a task.** `tasks.create` replaces v1's start and its definitions, so a
   one-off from a mail and a task each Monday are the same thing with a different `when`. A pause
@@ -86,17 +90,12 @@ These are additions, which v1 lacks:
 - Any trigger starts a task, such as a mail or a text. Tasks doesn't know what a mail or a time is,
   so a new trigger needs no change here. v1 knows schedules and a quiet conversation.
 - An ongoing task may end itself, with a reason.
-- You raise the limit of a task that is held at it on the task's page, and set the default and the
-  most for turns and dollars on `/tasks`. v1 has a command on the host for the first and a setting
-  for the second.
 - nixie says when nothing can start a task any more, an hour after its trigger went away.
 
 These differ from v1 because the core already works that way:
 
 - You can forget a whole task. v1 forgets one message or one result at a time.
 - A brief has up to 20,000 characters and a name up to 120. v1 stops at 8,000 and 80.
-- A model with no price can do a task that has no dollar limit. v1 refuses it. A task with one holds
-  when nixie can't tell what an answer cost.
 
 Everything else stays as in v1. These are the parts to watch for:
 
@@ -120,10 +119,12 @@ Everything else stays as in v1. These are the parts to watch for:
   that was given its tools writes there under your rules.
 - A message to a one-off between its starts waits, and its next start reads it.
 - The list shows who waits on whom, and the late and skipped times of every task.
-- Two threads may wake each other 20 times in a row. The setting `tasks_messaging_hop_limit` changes
-  the number. After that a message arrives without waking.
+- Threads may wake each other 20 times in a row, until you set another number. After that a message
+  arrives without waking.
+- A task may make 100 requests to its model in one turn. The [agent](../core/agent.md) then ends the
+  turn, and the task run fails.
 - A task may start a task when whoever made it named that tool.
-  [A task that starts a task](#a-task-that-starts-a-task) has its limits.
+  [A task that starts a task](#a-task-that-starts-a-task) says what the new one may do.
 - A task gets no tool, skill or account that its starter lacks.
 - Each start on a trigger tells the task when the start before it was, so "since last time" in a
   brief has a time to go by.
@@ -153,7 +154,7 @@ await act('tasks.message', { to: 'tsk_4k2p', text: 'Look at blue slate too.' });
 await act('tasks.send', { to: 'conversation', text: 'Which colour?', asks: true });
 await act('tasks.end', { reason: 'The tiles are bought.' }); // an ongoing task ends itself
 
-await act('tasks.change', { taskID, when: null, limits: { turns: 40 } });
+await act('tasks.change', { taskID, when: null, report: 'wake' });
 await act('tasks.stop', { taskID });
 
 await act('tasks.list', { include: 'all' });
@@ -162,8 +163,8 @@ await act('tasks.runs', { taskID, outcome: 'failed' }); // its past task runs, n
 await act('tasks.questions', { by: 'tasks' }); // cards that wait for you
 
 // Yours alone
-await act('tasks.raise-limits', { taskID, dollars: 1 }); // a task run that is held at its limit
-await act('tasks.set-limits', { default: { turns: 30 }, max: { dollars: 5 } });
+await act('tasks.read-wake-limit', {}); // → { times: 20, isDamaged: false }
+await act('tasks.set-wake-limit', { times: 30 }); // how often in a row threads may wake each other
 await act('tasks.forget', { taskID });
 
 await act('tasks.notices', { limit: 50 }); // the assistant's changes, for the conversation
@@ -183,7 +184,7 @@ await act('agent.interrupt', { threadID }); // ends the turn that works now
   readTaskGrant, // rules: what a subject was given, or null when it is no open task
   readTaskName, // the agent: the name of a task's thread
   readTaskContext, // the agent: whether the task has the persona and memory
-  needsPrice, // models: whether the task has a dollar limit, so its model needs a price
+  readWakeLimit, // threads: how many times in a row threads may wake each other. NEW: coding too
   readTaskModel, // models, through buildAgentModel: the model the task asked for, or null
   readTaskSkills, // skills: the names a task was given
   runType, // google: the type of a task run, so it can count those that missed an account
@@ -196,9 +197,7 @@ await act('agent.interrupt', { threadID }); // ends the turn that works now
 const tasked = createTasks({
   threadID: CONVERSATION_THREAD_ID, // the thread that hears reports, as reminders takes it
   listTools, renderSystem, listContextOperations, ownerName, isOwner,
-  findPrice: models.findPrice,
-  // Whether the task's own model has a price
-  hasPrices: (wired, name) => models.hasPrices(wired, { taskModel: name }), // null: the usual one
+  findPrice: models.findPrice, // what a request cost, or null when nixie can't tell
   listTriggers, // the triggers that a task may wait for
   listModels: models.listTaskModels,
   pickSkills: skilling.pickNamed, // the skills feature's: checks the names a task is given
@@ -208,10 +207,11 @@ const tasked = createTasks({
   toToolName, // the tool that runs an operation, for tasks.questions
   renderCompaction, // from instructions: the words that ask for a summary
   otherWork: [{ label: 'Coding sessions', read: coding.readWork }], // NEW, from coding. Other work that the list shows
-  wakeLimit: settings.tasks_messaging_hop_limit, // v1's setting, 20 by default
   slots: settings.tasks_runners, // v1's setting, 3 by default. How many tasks work at once
   rules: { offer /* ruling.offerGrant, below */, takeBack: ruling.takeBackGrant }, // or null
 });
+
+threads.create({ /* … */ wakeLimit: { times: tasked.readWakeLimit, tells: CONVERSATION_THREAD_ID } });
 
 // Who may call what
 'tasks.create': ['you', 'conversation', 'tasks', 'calls'], // 'tasks', for one that was given it by name. NEW: 'calls', once calls are there
@@ -225,9 +225,8 @@ const tasked = createTasks({
 'tasks.send': ['tasks'],
 'tasks.post': ['you'],
 'tasks.end': ['tasks'],
-'tasks.raise-limits': ['you', 'host'],
-'tasks.limits': ['you'],
-'tasks.set-limits': ['you'],
+'tasks.read-wake-limit': ['you'],
+'tasks.set-wake-limit': ['you'],
 'tasks.forget': ['you'],
 
 'tasks.notices': ['you'],
@@ -257,7 +256,6 @@ Tasks hands `renderCompaction` on to `agent.modelThreads.use`, which takes it to
   accounts?: string[]; // left out: each one that the starter may use now. [] is none
   places?: string[]; // where your yes lets its tools send or change something, as in a rule's form
   ownNotes?: true; // it may write facts about the assistant itself in Memory. Only with a when
-  limits?: { turns?: number; dollars?: number };
 }
 // some of its refusals
 { kind: 'wider-than-starter'; actions: string[]; places: string[]; skills: string[]; accounts: string[] }
@@ -266,16 +264,13 @@ Tasks hands `renderCompaction` on to `agent.modelThreads.use`, which takes it to
 { kind: 'unknown-skills'; unknown: string[]; skills: string[] }
 { kind: 'unknown-accounts'; unknown: string[]; accounts: string[] }
 { kind: 'own-notes-need-a-trigger' }
-{ kind: 'limits-damaged' } // your stored limits can't be read
 
 // tasks.change
 { taskID; brief?: string; when?: When | null; report?; model?: string | null;
   actions?: string[] | null; places?: string[]; skills?: string[]; accounts?: string[]; context?;
-  ownNotes?: boolean;
-  limits?: { turns?: number | null; dollars?: number | null } }
+  ownNotes?: boolean }
 // → { kind: 'changed', firstAtMs: number | null, rules } // rules as tasks.create gives them
-// refuses: not-found, ended, nothing-to-change, over-limit, wait-refused, limits-damaged, and an
-// unknown model
+// refuses: not-found, ended, nothing-to-change, wait-refused, and an unknown model
 
 // tasks.list. On each task, beside its ID, name, state, next time and last report:
 {
@@ -283,8 +278,9 @@ Tasks hands `renderCompaction` on to `agent.modelThreads.use`, which takes it to
   startsWhen: string | null; // the trigger in words
   startedBy: { taskID: string; name: string } | null; // the task that started it
   run: { runID; openedAtMs; startedBy; // as tasks.runs gives it
-    limits: { turns: number | null; dollars: number | null }; // of this task run
-    used: { turns: number; dollars: number } } | null; // the task run that is open
+    used: { turns: number;
+      dollars: number | null; // null when nixie knows the price of none of its requests
+      unpriced: number } } | null; // how many had no known price. null: no task run is open
   waitsFor: { kind: 'card' | 'answer' | 'trigger'; what: string; sinceMs: number | null }[];
   waitedForBy: { taskID: string; name: string }[]; // the tasks that asked this one
   openActions: number; // how many of its actions are queued or begun
@@ -310,7 +306,6 @@ interface WorkRow {
   brief: string | null; // null once forgotten
   when: When | null;
   actions: string[] | null; // what it was given by name. null: all but the tools for tasks
-  limits: { turns: number | null; dollars: number | null };
   reports: 'wake' | 'next-turn' | 'none'; // report is its last report, as in the list
   model: string | null;
   skills: string[];
@@ -334,7 +329,8 @@ type Passed = Omit<PassedTime, 'key' | 'reason'> & { reason: PassedTime['reason'
 // tasks.runs
 { taskID?; outcome?: 'done' | 'failed' | 'stopped'; since?: Time; cursor?: string }
 // or { runID } for one, with its whole report. → 50 on a page
-{ runs: { runID; taskID; name; threadID; outcome; failure; turns; dollars;
+{ runs: { runID; taskID; name; threadID; outcome; failure;
+    turns; dollars; unpriced; // as in tasks.list
     report: string | null; isReportCut: boolean; // the first line, 200 characters at most
     openedAtMs; endedAtMs;
     startedBy: { on: string; dueAtMs: number | null; isLate: boolean } | null }[];
@@ -349,6 +345,12 @@ type Passed = Omit<PassedTime, 'key' | 'reason'> & { reason: PassedTime['reason'
 // tasks.undo
 { changeID } // → { taskID, rules }
 // refuses: not-found, changed-since, name-taken, version-forgotten, wait-refused
+
+// tasks.read-wake-limit
+{} // → { times: number, isDamaged: boolean } // isDamaged: what you set can't be read
+
+// tasks.set-wake-limit
+{ times: number } // from 1 to 1000
 ```
 
 - The assistant finds the model names with [`models.list-for-tasks`](models.md), which the models
@@ -361,8 +363,8 @@ type Passed = Omit<PassedTime, 'key' | 'reason'> & { reason: PassedTime['reason'
 - `tasks.read` and `tasks.runs` change nothing. `tasks.change` changes data, reaches nothing outside
   nixie and widens no access. Its impact says `undoable: false`, because an undo brings back the
   settings, and not what the task did meanwhile.
-- The card of **`tasks.create`** shows the model, the limits, the skills and how it reports, when
-  they were given.
+- The card of **`tasks.create`** shows the model, the skills and how it reports, when they were
+  given.
 - **`tasks.change`** keeps the task's ID and its thread, and what you leave out stays. A card for it
   shows each field before and after. [Your one yes](#your-one-yes) says which changes open one.
 - **`tasks.notices`** has the assistant's changes to tasks on a trigger: each one it made, changed
@@ -384,8 +386,8 @@ type Passed = Omit<PassedTime, 'key' | 'reason'> & { reason: PassedTime['reason'
 - **`ownNotes`** gives the effect `tasks.give-own-note`, which always asks. Without it, memory
   refuses a task's write to a fact about the assistant itself, also in a script and after a card.
 - A new brief and a new model apply from the next request of an ongoing task, and from the next
-  start of a one-off. An ongoing task also gets the new brief as a message. New limits apply from
-  the next task run. A new `when` replaces the wait in the same commit, and `null` takes it away.
+  start of a one-off. An ongoing task also gets the new brief as a message. A new `when` replaces
+  the wait in the same commit, and `null` takes it away.
 - A one-off that isn't working and gets `when: null` would never start again, so `tasks.change`
   refuses that and names `tasks.stop`. A one-off that nothing starts again, such as one whose only
   time has come, ends with the work it does now. A change of anything but its `report` or its `when`
@@ -407,7 +409,10 @@ type Passed = Omit<PassedTime, 'key' | 'reason'> & { reason: PassedTime['reason'
 - **`passed`** joins what `readPassed` gives for each wait the task has had with the starts that
   tasks itself let go, because the task was held or still worked. Time counts those as fired. The
   time of such a start is when the trigger came.
-- **`tasks.raise-limits`** checks only the limits you give.
+- Only you may call **`tasks.set-wake-limit`**, so no task and no conversation lets itself run on.
+  tasks keeps the number, and hands it to threads through `readWakeLimit`. [Coding](coding.md) reads
+  it through the same port, because a session and the thread that follows it share the number. While
+  nixie can't read what you set, 20 holds.
 
 ### The end of a task run
 
@@ -443,10 +448,6 @@ What a task says as it starts to wait isn't its report. Until that task run ends
 task's page show the report of the task run before it. The thread on the task's page still shows
 what the task said.
 
-A task run that finishes at its limit reports first, and then holds. The assistant hears of the
-limit in a message of its own, because the report doesn't mention it. `tasks.runs` still gives that
-report when you then stop the task, or when the task run goes on after a raise and fails.
-
 When an ongoing task ends itself, the reason it gives takes the place of a report. `tasks.runs`
 gives `null` as the report of that task run, and the task's page shows the reason.
 
@@ -454,7 +455,7 @@ gives `null` as the report of that task run, and the task's page shows the reaso
 
 ```ts
 // tasks.create, in its own commit. Rules keeps that a card is due, and says what it asks
-// grant has the tools, the places and a line for each limit, skill and account
+// grant has the tools, the places and a line for each skill and account
 const subject = { type: 'tasks.task', id: taskID };
 // cause is what led to the task. When another task made it, cause is the new task alone
 const rules = await options.rules.offer(tx.wired, subject, grant, cause);
@@ -532,9 +533,9 @@ await act('tasks.create', { name: 'Blue slate', brief: '…', actions: ['web.sea
 - Only a list with `tasks.create` in it, written out in full, gives it. A task with no list doesn't
   have it, and `tasks` alone doesn't give it. `tasks.stop` works in the same way.
 - The new task gets no tool, place, skill, account, memory or persona that its starter lacks. When
-  it names no tools, it gets its starter's, without `tasks.create` and `tasks.stop`. Its own limits
-  stay under the most that you set. A dollar limit holds one task alone, so a task and those that it
-  starts can together spend more than the starter's limit, as in v1.
+  it names no tools, it gets its starter's, without `tasks.create` and `tasks.stop`.
+- Every `tasks.create` goes through your rules, whoever calls it, a task or a script of a task
+  included. When a rule asks, the new task starts after your yes. When a rule refuses, none starts.
 - It starts at once, or rests until a message when it is `ongoing`. It takes no `when`, because in
   v1 only the conversation makes a schedule. So it can't write facts about the assistant itself in
   Memory either.
@@ -589,7 +590,6 @@ yours.
 | ---------------------------------------- | ------------------------------------------- |
 | the report of a task run that ended well | as `report` says                            |
 | a task run failed, with the last error   | on a trigger, always. Else as `report` says |
-| a task holds at a limit                  | always                                      |
 | an ongoing task ended itself, with why   | always                                      |
 | nothing can start the task any more      | always                                      |
 | a task wrote or asked                    | unless `wake` is `false`                    |
@@ -624,7 +624,7 @@ await parts.work.begin(tx.wired, threadID, {
 | `tasks.changed`             | which fields, all that the task has now but its places, and what of it your yes covers | the same, as they are now, and the places your yes covers |
 | `tasks.asked`               | the task run, and the ID of whoever was asked                                          |                                                           |
 | `tasks.ask-closed`          | the same, and why: answered, you wrote, or ended                                       |                                                           |
-| `tasks.run-ended`, extended | outcome, turns, dollars                                                                | the last error, for a failure                             |
+| `tasks.run-ended`, extended | the outcome                                                                            | the last error, for a failure                             |
 
 - `tasks.created` and `tasks.changed` each hold the whole of what the task has from then on, so an
   undo reads the one event before the change. `tasks_tasks` keeps the clear part as one JSON column,
@@ -634,7 +634,10 @@ await parts.work.begin(tx.wired, threadID, {
   sealed part of its event, and a forget of the task erases them there. The history of a rule that
   your yes wrote keeps its places, sealed, until you forget the rule.
 - `tasks_runs` gains `opened_at_ms`, `ended_at_ms`, `last_active_at_ms`, what started the task run,
-  `failure_event_id` and `report_event_id`, the reply that the task run last reported.
+  `failure_event_id` and `report_event_id`, the reply that the task run last reported. It also keeps
+  the turns, the dollars, and how many requests had no known price, added up as each request ends.
+- How many times in a row threads may wake each other is a setting of the tasks feature, sealed in
+  the event that set it. Forgetting that setting brings back 20.
 - The new migration builds both tables again, and reads no older shape of an event.
 - `tasks.message-kept` has the task and the sender in the clear, and seals the words. `tasks_kept`
   has a row for each until a start reads it.
@@ -647,9 +650,9 @@ await parts.work.begin(tx.wired, threadID, {
 ### The pages
 
 - **`/tasks`** opens with the button that pauses all of nixie. Below are the conversation, the tasks
-  that work, a region for each reader in `otherWork`, and the tasks that are held or wait for their
-  next time. The page draws each region from its rows, as [coding](coding.md#the-page) says for
-  "Coding sessions". The app's web entry adds a module that holds only the watch on those rows'
+  that work, a region for each reader in `otherWork`, and the tasks that are paused or wait for
+  their next time. The page draws each region from its rows, as [coding](coding.md#the-page) says
+  for "Coding sessions". The app's web entry adds a module that holds only the watch on those rows'
   events, so they change on the open page. You can filter by state, and clear the filter.
 - Each task shows its state, its last activity, two lines of its brief, the trigger in words, its
   next time, how late this start came, whom it waits for, who waits for it, which task started it,
@@ -660,8 +663,8 @@ await parts.work.begin(tx.wired, threadID, {
 - **`/tasks/$taskID`** shows the same facts with the whole brief, then the task's thread, drawn as
   the conversation is, with its steps and what it used. The conversation's line for a message links
   here, through the `describeThread` of the tasks web module. So does a message of tasks itself,
-  such as one that a task holds at its limit, because tasks delivers it with `about`. A message box
-  sends `tasks.post`.
+  such as one about a start that a task missed, because tasks delivers it with `about`. A message
+  box sends `tasks.post`.
 - **One task run by itself.** A one-off has a new thread for each start, and the page shows the
   newest. The link of a message names its thread, as `/tasks/$taskID?thread=…`, and the page then
   shows that one, at that message. It says which start you are reading, with a link to the newest.
@@ -680,9 +683,11 @@ await parts.work.begin(tx.wired, threadID, {
 - The page splits its open actions into queued and begun with
   `kernel.activity({ about, state: 'open' })`. Before a stop, it lists what the stop cancels and
   what runs to its end.
-- A task at a limit shows what it used, with a field for the new limit.
-- `/tasks` also has the default and the most for turns and dollars, because the web client has no
-  settings page. Empty is no limit, which is how nixie starts.
+- The pages show the turns and the dollars of a task run as information. When nixie knows the price
+  of only some of its requests, they say "at least" before the amount. When it knows none, they say
+  that the cost is unknown.
+- At its foot, `/tasks` has a field for how many times in a row threads may wake each other. When
+  nixie can't read what you set, the page says that 20 holds until you set it again.
 - `describeTaskFile` links to the task's page in place of the list. A forget of the task names what
   goes, through `describeForget`: its brief, its transcripts and its reports.
 - A task's page draws the [working line](./activity.md) beside its spinner while the task works,
@@ -703,9 +708,6 @@ await parts.work.begin(tx.wired, threadID, {
 - **You remove the task's model.** The task waits, and its page says which name is gone. It goes on
   once you bring the name back, or once the assistant gives it another model with `tasks.change`. A
   task run that waits for a model takes the new one at once.
-- **Your stored limits can't be read.** `tasks.create`, `tasks.change` and `tasks.raise-limits` are
-  refused. A start from a trigger opens held, as at a limit, and says why. It goes on as soon as you
-  set the limits, so no start is lost.
 - **You forget a task.** It stops first. Its brief, transcripts and reports go, its trigger fires no
   more, and its asks close.
 - **The same create comes twice**, from a replayed script or a second try. With no `when`, it is
@@ -722,6 +724,8 @@ readMatchWords?(tx, asked, zone): Promise<string | null>; // on triggers.offer: 
 waits.describe(wired, when); // those words for a card or a page, or null when there are none
 messages.deliver(wired, threadID, name, { …, about: taskThreadID }); // the thread it tells of, for the link
 
+wakeLimit: { times(wired): Promise<number>; tells: string }; // on createThreads. times was a number
+
 fired.dueAtMs; // when the start was due, or null, so the page can give that time
 
 // The agent
@@ -730,6 +734,8 @@ work.readTurnState(wired, threadID); // 'asking' | 'open' | 'over' | 'interrupte
 
 - `dueAtMs` gives the time that a start was due, also when it came on time. `readPassed` keeps only
   the times that came late or went by.
+- Threads asks `wakeLimit.times` in the transaction that writes each message, so a new number holds
+  from the next message.
 - The kernel doesn't change.
 
 ## How it's built
@@ -744,8 +750,8 @@ The tasks package and its pages are built. What is left waits for another featur
 These v1 tests on `main` hold behaviour to carry over:
 
 - In `modules/tasks/src/task`: `start/plan-task-start`, `message/plan-task-message`,
-  `collect-task-wait-sources`, `can-reply-wake`, `write-task-control`, `limit/plan-task-limit-raise`
-  and `resume/pick-task-resume-action`.
+  `collect-task-wait-sources`, `can-reply-wake`, `write-task-control` and
+  `resume/pick-task-resume-action`.
 - In `modules/tasks/src/run`: `pick-report-mode`, `build-tasks-runs-tool` and `read-run-since`.
 - In `modules/definitions/src/runtime-task`: `read-definition-notices`, `write-task-version-restore`
   and `chat-tool/build-connection-pins.heavy`.
@@ -776,7 +782,9 @@ Extend the `feature-tasks` journeys of `bun verify`:
 - A task without `ownNotes` tries to write a fact about the assistant, and is refused.
 - A task asks the conversation, waits, and goes on with the answer.
 - You message, pause, resume and stop a task from its page, after reading what the stop cancels.
-- A task reaches its limit on turns, and you raise it from the page.
+- You set on `/tasks` that threads may wake each other once in a row. A task asks another one, and
+  the answer arrives without waking it. Your next message wakes it.
+- A task works on a model with no known price, and its page says that the cost is unknown.
 - A one-off waits for something by itself, and goes on when it comes.
 - A one-off waits for something that never comes. The next time of its schedule is skipped, and the
   ended page says why.

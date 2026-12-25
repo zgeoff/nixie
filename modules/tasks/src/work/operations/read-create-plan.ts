@@ -242,9 +242,5 @@ function pickAskedAgain(
       persona: input.context?.persona ?? definition.context.persona,
       memory: input.context?.memory ?? definition.context.memory,
     },
-    limits: {
-      turns: input.limits?.turns ?? definition.limits.turns,
-      dollars: input.limits?.dollars ?? definition.limits.dollars,
-    },
   };
 }

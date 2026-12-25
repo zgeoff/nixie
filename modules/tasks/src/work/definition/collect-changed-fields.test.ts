@@ -20,7 +20,6 @@ test('it finds each part that differs, and tells no list from an empty one', () 
     ...before,
     actions: [],
     context: { persona: true, memory: false },
-    limits: { turns: 4, dollars: null },
     report: 'none' as const,
     skills: ['knots'],
     ownNotes: true,
@@ -29,7 +28,6 @@ test('it finds each part that differs, and tells no list from an empty one', () 
   expect(collectChangedFields(before, after)).toStrictEqual([
     'actions',
     'memory',
-    'turns',
     'report',
     'skills',
     'ownNotes',

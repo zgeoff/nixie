@@ -2,7 +2,6 @@ import { field } from '@heynixie/kernel';
 import { z } from 'zod';
 import { actionsField } from '../../inputs/actions-field.ts';
 import { briefField } from '../../inputs/brief-field.ts';
-import { changeLimitsField } from '../../inputs/limits-field.ts';
 import { modelField } from '../../inputs/model-field.ts';
 import { namesField } from '../../inputs/names-field.ts';
 import { placesField } from '../../inputs/places-field.ts';
@@ -34,7 +33,6 @@ export const changeTaskInput = z.strictObject({
     .strictObject({ persona: z.boolean().exactOptional(), memory: z.boolean().exactOptional() })
     .exactOptional()
     .describe('Whether the task reads your persona and the pinned memory.'),
-  limits: changeLimitsField.exactOptional(),
   report: reportMode
     .exactOptional()
     .describe('What its report does: wake, next-turn or none, as in tasks_create.'),

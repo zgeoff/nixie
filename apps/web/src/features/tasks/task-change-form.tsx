@@ -53,8 +53,6 @@ const TEXT_FIELDS: readonly {
     label: 'Places it may send to, one on each line, such as address sam@shop.example',
     rows: 2,
   },
-  { name: 'turns', label: 'Most turns for each run. Empty takes the usual limit', rows: 1 },
-  { name: 'dollars', label: 'Most dollars for each run. Empty takes the usual limit', rows: 1 },
   { name: 'model', label: 'Model. Empty is the usual one', rows: 1 },
   { name: 'skills', label: 'Skills, one on each line. Empty gives none', rows: 2 },
   { name: 'accounts', label: 'Connected accounts, one on each line. Empty gives none', rows: 2 },

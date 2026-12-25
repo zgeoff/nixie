@@ -55,7 +55,6 @@ import {
   TASKS_FEATURE,
   TASK_SETTING_TOOLS,
   TRIGGER_DESCRIPTIONS,
-  WAKE_LIMIT,
 } from '../start/constants.ts';
 import type { Actors, NixieParts } from '../start/types.ts';
 import { buildNixieTasks } from '../tasks/build-nixie-tasks.ts';
@@ -128,7 +127,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const ownerName = parts.ownerName ?? DEFAULT_OWNER_NAME;
   const owner = { name: ownerName };
   const wakeAfterMs = parts.wakeAfterMs ?? null;
-  const wakeLimit = parts.messagingHopLimit ?? WAKE_LIMIT;
   const newFence = makeFenceSource(() => parts.ids.uuid());
   const isOwner = (actor: Pick<Actor, 'id'>) => actor.id === actors.owner.id;
   const listContextOperations = () => reach.forKind(CONTEXT_CALLER);
@@ -145,7 +143,10 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     userID: actors.owner.id,
     operationsFor: (kind) => [...reach.forKind(kind), ...listContextOperations()],
     isKindNamed: reach.isKindNamed,
-    wakeLimit: { times: wakeLimit, tells: CONVERSATION_THREAD_ID },
+    wakeLimit: {
+      times: (wired): Promise<number> => tasked.readWakeLimit(wired),
+      tells: CONVERSATION_THREAD_ID,
+    },
     isRecordSearchable: true,
     giveFiles: needs.files.give,
     homeZone: parts.homeZone,
@@ -341,7 +342,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     ownerName,
     isOwner,
     models: needs.modelChoice,
-    wakeLimit,
     ...(parts.taskRunners === undefined ? {} : { slots: parts.taskRunners }),
     rules: {
       offer: (wired, task, grant, cause) =>
@@ -372,7 +372,6 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
     model: needs.modelChoice.buildAgentModel({
       tasks: {
         feature: TASKS_FEATURE,
-        needsPrice: tasked.needsPrice,
         readTaskModel: tasked.readTaskModel,
       },
       readSandboxHost: needs.readSandboxHost,

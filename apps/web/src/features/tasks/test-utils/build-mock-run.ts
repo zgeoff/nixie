@@ -11,6 +11,7 @@ export function buildMockRun(overrides: Partial<TaskRun> = {}): TaskRun {
     failure: null,
     turns: 2,
     dollars: 0.5,
+    unpriced: 0,
     report: 'All watered.',
     isReportCut: false,
     openedAtMs: 1_800_000_000_000,

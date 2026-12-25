@@ -115,14 +115,13 @@ export interface NixieHost {
   readonly health: Pick<Health, 'status' | 'readReport'>;
 
   // The host commands', which issue a sign-in code while nobody is signed in, sign every device out,
-  // export the log, ask for a backup, read, stop or raise the limits of a task, and run the operations
-  // that a host command names.
+  // export the log, ask for a backup, read or stop a task, and run the operations that a host command
+  // names.
   readonly hostCommands: Capability<
     Pick<
       NixieOperations,
       | HostCommandOperation
       | 'backups.stage'
-      | 'tasks.raise-limits'
       | 'tasks.read'
       | 'tasks.stop'
       | (typeof HOST_ACTIONS)[number]

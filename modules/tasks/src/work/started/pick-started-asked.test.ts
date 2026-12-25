@@ -32,7 +32,6 @@ function setupTest() {
       { type: 'mail.account', id: 'pier', name: 'Pier', connectedAtMs: 0 },
     ],
     skills: { kind: 'found' },
-    limits: null,
     onlyUses: [],
   };
 

@@ -2,7 +2,6 @@ import type { InputOf } from '@heynixie/contract';
 import type { TaskDraft } from './build-task-draft.ts';
 import { buildTaskDraft } from './build-task-draft.ts';
 import { NOTHING_WORD } from './constants.ts';
-import { parseMeterText } from './parse-meter-text.ts';
 import type { WholeTask } from './types.ts';
 
 type ChangeInput = InputOf<'tasks.change'>;
@@ -18,11 +17,9 @@ export function buildChangeInput(task: WholeTask, draft: TaskDraft): BuiltChange
   const before = buildTaskDraft(task);
   const isWhenEdited = draft.startsOn !== before.startsOn || draft.match !== before.match;
   const when = isWhenEdited ? pickWhen(draft) : null;
-  const limits = pickLimits(before, draft);
-  const wrong = [when, limits].find((field) => field !== null && 'wrong' in field);
 
-  if (wrong !== undefined && wrong !== null && 'wrong' in wrong) {
-    return { kind: 'wrong', sentence: wrong.wrong };
+  if (when !== null && 'wrong' in when) {
+    return { kind: 'wrong', sentence: when.wrong };
   }
 
   const isContextEdited =
@@ -31,11 +28,10 @@ export function buildChangeInput(task: WholeTask, draft: TaskDraft): BuiltChange
   const input: ChangeInput = {
     taskID: task.taskID,
     ...(draft.brief === before.brief ? {} : { brief: draft.brief.trim() }),
-    ...(when !== null && 'value' in when ? { when: when.value } : {}),
+    ...(when === null ? {} : { when: when.value }),
     ...(draft.actions === before.actions ? {} : { actions: pickToolsOrAll(draft.actions) }),
     ...(draft.places === before.places ? {} : { places: collectNames(draft.places) }),
     ...(isContextEdited ? { context: { persona: draft.hasPersona, memory: draft.hasMemory } } : {}),
-    ...('value' in limits && limits.value !== null ? { limits: limits.value } : {}),
     ...(draft.report === before.report ? {} : { report: draft.report }),
     ...(draft.model === before.model ? {} : { model: draft.model.trim() || null }),
     ...(draft.skills === before.skills ? {} : { skills: collectNames(draft.skills) }),
@@ -46,9 +42,11 @@ export function buildChangeInput(task: WholeTask, draft: TaskDraft): BuiltChange
   return Object.keys(input).length === 1 ? { kind: 'nothing' } : { kind: 'change', input };
 }
 
-type Field<Value> = { readonly value: Value } | { readonly wrong: string };
+type PickedWhen =
+  | { readonly value: NonNullable<ChangeInput['when']> | null }
+  | { readonly wrong: string };
 
-function pickWhen(draft: TaskDraft): Field<NonNullable<ChangeInput['when']> | null> {
+function pickWhen(draft: TaskDraft): PickedWhen {
   const on = draft.startsOn.trim();
 
   if (on === '') {
@@ -62,24 +60,6 @@ function pickWhen(draft: TaskDraft): Field<NonNullable<ChangeInput['when']> | nu
   } catch {
     return { wrong: 'What the trigger matches must be JSON, such as {}.' };
   }
-}
-
-type Limits = NonNullable<ChangeInput['limits']>;
-
-function pickLimits(before: TaskDraft, draft: TaskDraft): Field<Limits | null> {
-  const turns = parseMeterText('turns', draft.turns);
-  const dollars = parseMeterText('dollars', draft.dollars);
-
-  if (turns === 'wrong' || dollars === 'wrong') {
-    return { wrong: 'A limit is a number above 0, or nothing. Turns have no decimals.' };
-  }
-
-  const limits: Limits = {
-    ...(draft.turns === before.turns ? {} : { turns }),
-    ...(draft.dollars === before.dollars ? {} : { dollars }),
-  };
-
-  return { value: Object.keys(limits).length === 0 ? null : limits };
 }
 
 // An empty box gives every tool a task may use, and the word for nothing gives none.

@@ -54,22 +54,14 @@ test('it builds the same tasks and runs live and after a rebuild', async () => {
     {
       taskID: 'task-1',
       threadID: 'thread-1',
-      limits: { turns: 20, dollars: 2 },
       startedBy: { on: 'time.at', dueAtMs: 1900, isLate: false },
     },
     2000,
   );
 
   await ctx.appendRun(TASK_KINDS.metered, 'run-1', { turns: 1, dollars: 0.5 }, 3000);
-  await ctx.appendRun(TASK_KINDS.metered, 'run-1', { turns: 1, dollars: 1.5 }, 4000);
-  await ctx.appendRun(TASK_KINDS.limitReached, 'run-1', { meter: 'dollars' }, 5000);
-
-  await ctx.appendRun(
-    TASK_KINDS.limitsRaised,
-    'run-1',
-    { limits: { turns: 20, dollars: 5 } },
-    6000,
-  );
+  await ctx.appendRun(TASK_KINDS.metered, 'run-1', { turns: 1, dollars: null }, 4000);
+  await ctx.appendRun(TASK_KINDS.metered, 'run-1', { turns: 1, dollars: 1.5 }, 5000);
 
   const replied = await ctx.appendTask(TASK_KINDS.replied, 'task-1', { runID: 'run-1' }, 7000);
 
@@ -110,11 +102,9 @@ test('it builds the same tasks and runs live and after a rebuild', async () => {
         definition_event_id: created.eventID,
         definition: JSON.stringify(buildMockDefinition()),
         state: 'done' as const,
-        limit_turns: 20,
-        limit_dollars: 5,
-        used_turns: 2,
+        used_turns: 3,
         used_dollars: 2,
-        limit_meter: null,
+        unpriced: 1,
         reply_event_id: replied.eventID,
         report_event_id: replied.eventID,
         failure_event_id: null,
@@ -156,12 +146,7 @@ test('it builds the same tasks and runs live and after a rebuild', async () => {
 test('it keeps the report of a run through its later replies, and none for another run, live and after a rebuild', async () => {
   const ctx = await setupTest();
 
-  const run = {
-    taskID: 'task-1',
-    threadID: 'thread-1',
-    limits: { turns: 1, dollars: null },
-    startedBy: null,
-  };
+  const run = { taskID: 'task-1', threadID: 'thread-1', startedBy: null };
 
   await ctx.appendTask(
     TASK_KINDS.created,
@@ -207,11 +192,7 @@ test('it keeps a forgotten task and its runs gone live and after a rebuild, and 
     startedBy: 'task-9',
   };
 
-  const run = {
-    threadID: 'thread-1',
-    limits: { turns: null, dollars: null },
-    startedBy: null,
-  };
+  const run = { threadID: 'thread-1', startedBy: null };
 
   await ctx.appendTask(TASK_KINDS.created, 'task-1', task, 1000);
   await ctx.appendRun(TASK_KINDS.runOpened, 'run-1', { ...run, taskID: 'task-1' }, 2000);
@@ -340,7 +321,7 @@ test('it keeps what the rules of a task cover until the task comes back from a s
 
   const definition = { ...buildMockDefinition() };
   const created = { isOngoing: false, definition, startedBy: null };
-  const changed = { fields: ['turns'], definition, covered: definition };
+  const changed = { fields: ['report'], definition, covered: definition };
 
   await ctx.appendTask(TASK_KINDS.created, 'task-1', created, 1000);
   await ctx.appendTask(TASK_KINDS.changed, 'task-1', changed, 2000);

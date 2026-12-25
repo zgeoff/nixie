@@ -54,7 +54,6 @@ const ZONE = 'Europe/London';
 
 // A Tuesday, when London's clocks read UTC.
 const START_MS = Date.parse('2027-03-02T18:00:00Z');
-const DEFAULT_WAKE_LIMIT = 20;
 
 export interface AssistantHostOptions {
   // The operations the user is asked about first.
@@ -63,7 +62,7 @@ export interface AssistantHostOptions {
   // The user's own rules decide in place of asks, with the app's own settings of consent.
   readonly isRuled?: boolean;
 
-  // How many wakes in a row threads may give each other.
+  // How many wakes in a row the user lets threads give each other. Left out, the user sets none.
   readonly wakeLimit?: number;
 
   // The operations whose tools the model holds from the start, for a model that loads the rest. Left
@@ -85,7 +84,6 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
   const scripted = buildScriptedProvider();
   const storage = createOutsideStorage().storage;
   const model = { contextWindow: 200_000 };
-  const wakeLimit = options.wakeLimit ?? DEFAULT_WAKE_LIMIT;
 
   // A test holds the pictures that come by post until this resolves.
   const post = { arrives: Promise.resolve() };
@@ -186,14 +184,6 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       ownerName: 'your human',
       isOwner: (actor) => actor.id === USER.id,
       findPrice: () => Promise.resolve(prices.dollarsEach),
-
-      // A model that is gone has no price.
-      hasPrices: (_wired, taskModel) =>
-        Promise.resolve(
-          prices.dollarsEach !== null &&
-            (taskModel === null || taskModels.some((one) => one.name === taskModel)),
-        ),
-      wakeLimit,
       rules: {
         offer: (wired, task, grant, cause) =>
           rules.offerGrant(wired, task, { ...grant, actorID: ASSISTANT.id }, cause),
@@ -209,7 +199,7 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
       userID: USER.id,
       operationsFor: (kind) => columns.get(kind) ?? WORK,
       isKindNamed: () => true,
-      wakeLimit: { times: wakeLimit, tells: 'conversation' },
+      wakeLimit: { times: (wired) => tasks.readWakeLimit(wired), tells: 'conversation' },
       isRecordSearchable: true,
       giveFiles: filing.give,
     });
@@ -356,6 +346,10 @@ export async function startAssistantHost(options: AssistantHostOptions = {}) {
 
     return result.value;
   };
+
+  if (options.wakeLimit !== undefined) {
+    await act('tasks.set-wake-limit', { times: options.wakeLimit });
+  }
 
   const readQuestions = async () => {
     const reader = testHost.host.capability(USER, ['kernel.questions']);

@@ -41,7 +41,7 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
 
   const v1ConfigFile = join(folder, 'config.yaml');
 
-  // v1's config file, which sets no task run limit until a test writes one.
+  // v1's config file, which sets nothing for tasks until a test writes one that does.
   writeFileSync(v1ConfigFile, 'models: {}\n');
 
   const seeded = seedV1TaskSource(data, nowMs);
@@ -93,8 +93,6 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
     ownerName: 'Robin',
     isOwner: (actor) => actor.id === owner.id,
     findPrice: () => Promise.resolve(null),
-    hasPrices: () => Promise.resolve(false),
-    wakeLimit: 20,
     rules: null,
   });
 
@@ -253,12 +251,12 @@ async function setupTest(data: V1TaskSource, answer: ConversionResult) {
     writeV1Config: (text: string) => {
       writeFileSync(v1ConfigFile, text);
     },
-    readLimits: async () => {
-      const result = await ownerCapability.act('tasks.limits', {});
+    readWakeLimit: async () => {
+      const result = await ownerCapability.act('tasks.read-wake-limit', {});
 
-      invariant(result.kind === 'done', 'the owner reads the limits');
+      invariant(result.kind === 'done', 'the owner reads the wake limit');
 
-      return result.value.limits;
+      return result.value;
     },
   };
 }
@@ -352,7 +350,7 @@ test('it brings a task over with its model, skills, accounts and report', async 
       {
         what: 'v1 task schedule digest',
         detail:
-          "created as a task and paused, because v2 can't hold it yet to the connections of each tool (notes.list: k7). Check on its page what it may do, then resume it there. Its v1 definition set what v2 leaves out: the skill knots, which v2 doesn't have; its caps on the calls of notes.list in a run, since v2 limits a run by turns and dollars",
+          "created as a task and paused, because v2 can't hold it yet to the connections of each tool (notes.list: k7). Check on its page what it may do, then resume it there. Its v1 definition set what v2 leaves out: the skill knots, which v2 doesn't have; its caps on the calls of notes.list in a run, since v2 sets no cap on the calls of one task",
       },
     ],
     tasks: [
@@ -1137,70 +1135,95 @@ test('it converts a due one-off and a repeating task that each run once at start
   });
 });
 
-test("it sets v1's task run limits as the owner through tasks.set-limits, and lists each meter v1 set", async () => {
+test("it sets v1's hop limit as how many times in a row threads may wake each other, and lists it", async () => {
   const ctx = await setupTest(buildMockV1TaskSource(), { kind: 'done', value: null });
 
-  ctx.writeV1Config(
-    [
-      'models:',
-      '  limits:',
-      '    taskRun:',
-      '      default: { turns: 40 }',
-      '      max: { turns: 100, dollars: 5 }',
-      '',
-    ].join('\n'),
-  );
+  ctx.writeV1Config('tasks: { messaging: { hopLimit: 8 } }\n');
 
   const report = await ctx.convertOnHost();
+  const wakeLimit = await ctx.readWakeLimit();
 
-  expect(report.applied).toStrictEqual([
-    { what: 'v1 task run limit default.turns', detail: 'set to 40' },
-    { what: 'v1 task run limit max.turns', detail: 'set to 100' },
-    { what: 'v1 task run limit max.dollars', detail: 'set to 5' },
+  expect({
+    applied: report.applied,
+    unrepresentable: report.unrepresentable,
+    wakeLimit,
+  }).toStrictEqual({
+    applied: [
+      {
+        what: 'v1 setting tasks.messaging.hopLimit',
+        detail: 'set to 8, how many times in a row the conversation and tasks may wake each other',
+      },
+    ],
+    unrepresentable: [],
+    wakeLimit: { times: 8, isDamaged: false },
+  });
+});
+
+test("it sets v1's hop limit as the owner", async () => {
+  const ctx = await setupTest(buildMockV1TaskSource(), { kind: 'done', value: null });
+
+  ctx.writeV1Config('tasks: { messaging: { hopLimit: 8 } }\n');
+
+  await ctx.convert();
+
+  expect(ctx.acts).toStrictEqual([
+    { role: 'owner', operation: 'tasks.set-wake-limit', input: { times: 8 } },
   ]);
+});
 
-  const limits = await ctx.readLimits();
+test('it reports a hop limit over what v2 takes, and leaves the default', async () => {
+  const ctx = await setupTest(buildMockV1TaskSource(), { kind: 'done', value: null });
 
-  expect(limits).toStrictEqual({
-    default: { turns: 40, dollars: null },
-    max: { turns: 100, dollars: 5 },
+  ctx.writeV1Config('tasks: { messaging: { hopLimit: 5000 } }\n');
+
+  const report = await ctx.convertOnHost();
+  const wakeLimit = await ctx.readWakeLimit();
+
+  expect({
+    applied: report.applied,
+    unrepresentable: report.unrepresentable,
+    wakeLimit,
+  }).toStrictEqual({
+    applied: [],
+    unrepresentable: [
+      {
+        what: 'v1 setting tasks.messaging.hopLimit',
+        detail: expect.stringContaining("v2 doesn't take 5000, so it keeps its own default. "),
+      },
+    ],
+    wakeLimit: { times: 20, isDamaged: false },
   });
 });
 
-test("it lists v1's task run limits as unrepresentable when tasks.set-limits refuses them, and sets none", async () => {
+test('it reports a hop limit v1 could not have read, and acts nothing', async () => {
+  const ctx = await setupTest(buildMockV1TaskSource(), { kind: 'done', value: null });
+
+  ctx.writeV1Config('tasks: { messaging: { hopLimit: lots } }\n');
+
+  const report = await ctx.convert();
+
+  expect({ acts: ctx.acts, unrepresentable: report.unrepresentable }).toStrictEqual({
+    acts: [],
+    unrepresentable: [
+      {
+        what: 'v1 setting tasks.messaging.hopLimit',
+        detail: "it isn't a whole number above 0, so v2 keeps its own default",
+      },
+    ],
+  });
+});
+
+test('it acts nothing for a v1 config that sets no task run limit and the default hop limit', async () => {
   const ctx = await setupTest(buildMockV1TaskSource(), { kind: 'done', value: null });
 
   ctx.writeV1Config(
     [
       'models:',
       '  limits:',
-      '    taskRun:',
-      '      default: { turns: 200 }',
-      '      max: { turns: 100 }',
+      '    taskRun: { default: {}, max: {} }',
+      'tasks: { messaging: { hopLimit: 20 } }',
       '',
     ].join('\n'),
-  );
-
-  const report = await ctx.convertOnHost();
-
-  expect({ applied: report.applied, unrepresentable: report.unrepresentable }).toStrictEqual({
-    applied: [],
-    unrepresentable: [{ what: 'v1 task run limits', detail: expect.stringContaining('over-max') }],
-  });
-
-  const limits = await ctx.readLimits();
-
-  expect(limits).toStrictEqual({
-    default: { turns: null, dollars: null },
-    max: { turns: null, dollars: null },
-  });
-});
-
-test('it acts nothing for a v1 config that sets no task run limit', async () => {
-  const ctx = await setupTest(buildMockV1TaskSource(), { kind: 'done', value: null });
-
-  ctx.writeV1Config(
-    ['models:', '  limits:', '    taskRun: { default: {}, max: {} }', ''].join('\n'),
   );
 
   const report = await ctx.convert();
@@ -1216,7 +1239,7 @@ test('it acts nothing for a v1 config that sets no task run limit', async () => 
   });
 });
 
-test("it lists v1's task run limits as unrepresentable when the v1 config file isn't YAML, and acts nothing", async () => {
+test("it lists v1's task settings as unrepresentable when the v1 config file isn't YAML, and acts nothing", async () => {
   const ctx = await setupTest(buildMockV1TaskSource(), { kind: 'done', value: null });
 
   ctx.writeV1Config('models: [unclosed\n');
@@ -1226,12 +1249,12 @@ test("it lists v1's task run limits as unrepresentable when the v1 config file i
   expect({ acts: ctx.acts, unrepresentable: report.unrepresentable }).toStrictEqual({
     acts: [],
     unrepresentable: [
-      { what: 'v1 task run limits', detail: "the v1 config file isn't YAML v1 could read" },
+      { what: 'v1 task settings', detail: "the v1 config file isn't YAML v1 could read" },
     ],
   });
 });
 
-test("it keeps v1's dollar limits and an armed schedule's task while the task model has no prices", async () => {
+test("it creates the task of a v1 schedule without the limits v1 set, and says once for the config and once for the task that they don't come over", async () => {
   const afterMs = Date.parse('2026-03-01T12:00:00Z');
 
   const ctx = await setupTest(
@@ -1250,22 +1273,39 @@ test("it keeps v1's dollar limits and an armed schedule's task while the task mo
   );
 
   ctx.writeV1Config(
-    ['models:', '  limits:', '    taskRun:', '      default: { turns: 40, dollars: 2 }', ''].join(
-      '\n',
-    ),
+    [
+      'models:',
+      '  limits:',
+      '    taskRun:',
+      '      default: { turns: 40, dollars: 2 }',
+      '      max: { turns: 100 }',
+      '',
+    ].join('\n'),
   );
 
   const report = await ctx.convertOnHost();
-  const limits = await ctx.readLimits();
   const tasks = await ctx.readTasks();
 
   expect({
+    applied: report.applied,
     unrepresentable: report.unrepresentable,
-    limits,
     tasks: tasks.map((task) => ({ name: task.name, state: task.state })),
   }).toStrictEqual({
-    unrepresentable: [],
-    limits: { default: { turns: 40, dollars: 2 }, max: { turns: null, dollars: null } },
+    applied: [
+      {
+        what: 'v1 task schedule digest',
+        detail: expect.toEndWith(
+          '. Its v1 definition set what v2 leaves out: its own limits on a task run (dollars: 1), since a task in v2 has no limit on turns or dollars',
+        ),
+      },
+    ],
+    unrepresentable: [
+      {
+        what: 'v1 task run limits',
+        detail:
+          "the limits that v1's config set on the turns and dollars of a task run don't come over, because a task in v2 has no limit on turns or dollars",
+      },
+    ],
     tasks: [{ name: 'Digest', state: 'waiting' }],
   });
 });

@@ -976,33 +976,6 @@ test('it approves a card with a tap, and opens no window for a card that had cha
   });
 });
 
-test('it takes a tap before you forget the task limits, because no task then has one', async () => {
-  const ctx = await setupTest();
-  const nixie = await ctx.startHost();
-
-  ctx.attach(nixie);
-
-  const laptop = await ctx.signIn(nixie, 'laptop');
-
-  await ctx.addPasskey(laptop.client);
-
-  const set = await laptop.client.act('tasks.set-limits', { max: { dollars: 5 } });
-  const read = await nixie.you.act('tasks.limits', {});
-
-  invariant(read.kind === 'done', `the limits read ended ${read.kind}`);
-
-  const subject = read.sources?.find((source) => source.type === 'tasks.settings');
-
-  invariant(subject !== undefined, 'the read names the settings it opened');
-
-  const forgotten = await laptop.client.act('kernel.forget', { subject });
-
-  expect({ set: set.kind, forgotten }).toMatchObject({
-    set: 'done',
-    forgotten: { kind: 'needs-tap', level: 'recent' },
-  });
-});
-
 type Ctx = Awaited<ReturnType<typeof setupTest>>;
 
 type ShownPage = Awaited<ReturnType<Ctx['openShownPage']>>;

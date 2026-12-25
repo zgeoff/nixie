@@ -15,8 +15,9 @@ import { readTaskName } from '../state/read-task-name.ts';
 import { readTask } from '../state/read-task.ts';
 import type { TaskParts } from '../types.ts';
 import { cutToLine } from '../view/cut-to-line.ts';
-import { startedByView } from '../view/task-view.ts';
+import { startedByView, usedView } from '../view/task-view.ts';
 import { toStartedByView } from '../view/to-started-by-view.ts';
+import { toUsedView } from '../view/to-used-view.ts';
 import { notFoundRefusal } from './change-refusal.ts';
 
 const PAGE_RUNS = 50;
@@ -48,8 +49,7 @@ const runView = z.object({
 
   // Why it failed, or null. It can hold what a provider said, so a surface marks it.
   failure: field.outsideText().nullable(),
-  turns: z.number(),
-  dollars: z.number(),
+  ...usedView.shape,
 
   // The first line of its report, or the whole of it for one run. It can repeat what the task read
   // outside, so a surface marks it.
@@ -162,8 +162,7 @@ async function readRunViews(
       outcome: row.state,
       failure:
         failure === null ? null : [failure.text, failure.lastError].filter(Boolean).join(' '),
-      turns: row.used_turns,
-      dollars: row.used_dollars,
+      ...toUsedView(row),
       report: (isWhole ? report?.text : line?.text) ?? null,
       isReportCut: !isWhole && line?.isCut === true,
       openedAtMs: row.opened_at_ms,

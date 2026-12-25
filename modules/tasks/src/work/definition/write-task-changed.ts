@@ -3,7 +3,6 @@ import { TASK_SUBJECT_TYPE } from '../../constants.ts';
 import { toSubjectID } from '../../to-subject-id.ts';
 import type { TasksScope } from '../../types.ts';
 import { writeModelsTaken } from '../runs/write-models-taken.ts';
-import { writePricesFound } from '../runs/write-prices-found.ts';
 import { readBriefStarter } from '../started/read-brief-starter.ts';
 import { writeTaskWait } from '../triggers/write-task-wait.ts';
 import type { TaskItem, TaskParts, WholeTask } from '../types.ts';
@@ -56,7 +55,6 @@ export async function writeTaskChanged(
 
   if (before.definition.model !== task.definition.model) {
     await writeModelsTaken(tx, parts);
-    await writePricesFound(tx, parts);
 
     // An ongoing task works on with its own model, so a turn that waits for one looks again.
     if (task.thread_id !== null) {

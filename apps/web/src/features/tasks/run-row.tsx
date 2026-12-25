@@ -9,7 +9,7 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
-import { formatMeter } from './format-meter.ts';
+import { formatUsed } from './format-used.ts';
 import type { TaskRun } from './types.ts';
 
 export interface RunRowProps {
@@ -45,7 +45,7 @@ export function RunRow(props: RunRowProps): ReactNode {
           .with('failed', () => 'failed')
           .with('stopped', () => 'stopped')
           .exhaustive()}{' '}
-        · {formatMeter('turns', run.turns, null)} · {formatMeter('dollars', run.dollars, null)}
+        · {formatUsed(run)}
       </span>
       <span className={pageStyles.muted}>
         Opened <ShownTime atMs={run.openedAtMs} />

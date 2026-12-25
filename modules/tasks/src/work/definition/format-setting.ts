@@ -21,8 +21,6 @@ export function formatSetting(
     .with('places', () => formatNames(definition.places))
     .with('persona', () => formatFlag(definition.context.persona))
     .with('memory', () => formatFlag(definition.context.memory))
-    .with('turns', () => String(definition.limits.turns ?? 'The default'))
-    .with('dollars', () => String(definition.limits.dollars ?? 'The default'))
     .with('report', () =>
       match(definition.report)
         .with('wake', () => 'Wakes the assistant')

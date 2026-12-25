@@ -61,7 +61,7 @@ export interface ChosenModel<Profile> extends Pick<
 > {
   readonly profile: Profile;
 
-  // Whether nixie knows what the model costs, so a dollar limit can hold on it.
+  // Whether nixie knows what the model costs.
   readonly isPriced: boolean;
 
   // The most pictures one request takes, and their bytes in all. Left out, the agent's own limits.
