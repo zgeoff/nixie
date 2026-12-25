@@ -5,6 +5,7 @@ test.each([
   ['address sam@shop.example', 'address sam@shop.example'],
   ['address @known', 'address "@known"'],
   ['address', 'any address'],
+  ['host not', 'host "not"'],
   ['address sam@sh\u{43E}p.example', 'address "sam@sh\u{43E}p.example" (xn--shp-ted.example)'],
   ['address s\u{430}m@shop.example', 'address "sU+0430m@shop.example"'],
   ['room Kitchen, host shop.example', 'room "Kitchen, host shop.example"'],
