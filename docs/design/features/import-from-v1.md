@@ -63,14 +63,14 @@ These are easy to overlook, and today's importers leave most of them out:
   has no gateway to apply it to.
 - **v1's suggested rules, and the counts of how often a rule fired.** The rules in v2 are new ones,
   so their counts start again. The changes you made to your rules stay readable in the history.
-- **The lists of blocked places in v1's history.** v1 writes the whole list into the record of every
-  change to its two block rules. Each block comes over as an entry in [places](places.md), and a
-  forget of that entry couldn't reach those lists. So each record keeps who changed the rule, when,
-  and whether a place was added or removed, and loses the list. The history then no longer says
-  which place you once unblocked. The old records of a place that has no entry here lose their words
-  too. A place can still stand in the answer to a call that one of the two rules stopped, until you
-  forget that conversation. The report says so. Any other rule keeps its sentence, so a place that
-  it names stays in the history when you forget the entry.
+- **The lists of blocked places in the history.** Each blocked place comes over as an entry in
+  [places](places.md), which alone keeps the list, so a forget of the entry reaches it. In the
+  history, each change to the two block rules keeps who changed the rule, when, and whether a place
+  was added or removed, without the list. The history then no longer says which place you once
+  unblocked. The old records of a place that has no entry here keep no words either. The answer to a
+  call that one of the two rules stopped can name a place, and it stays until you forget its
+  conversation. The report says so. Any other rule keeps its sentence, so a place that it names
+  stays in the history when you forget the entry.
 
 Each one stays in the report with its count of rows and this reason.
 
