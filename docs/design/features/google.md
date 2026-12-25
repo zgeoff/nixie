@@ -286,7 +286,8 @@ const mailSend = {
   drops the HTML, by `clears`. A stored draft can't be edited on its card.
 - **`mail-read` calls `tagLinks` in its `record`,** with the text and the link targets that the HTML
   reader returns, or with `links: []` for plain text. When it answers null, the transcript ended, so
-  the read fails and says so.
+  the read fails and says so. The plain text of a draft comes as the draft holds it, because the
+  assistant may write it into a new one.
 - **A draft that changed in Gmail** fails its attempt, because its digest differs from the saved
   one. The refusal says to read it again with `mail-read`, which saves its people, subject, words,
   files and digest for a new card.

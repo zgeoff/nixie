@@ -6,7 +6,7 @@ import { pageToken } from '../sends/page-token.ts';
 import type { ServiceDeps } from '../sends/types.ts';
 import { accountIDSchema } from '../state/account-id-schema.ts';
 import { toRefusedError } from '../wire/to-refused-error.ts';
-import { toShown } from '../words/to-shown.ts';
+import { cutShown } from '../words/cut-shown.ts';
 import { buildSearchQuery } from './build-search-query.ts';
 import { FILES_URL, FILE_FIELDS } from './constants.ts';
 import { fileID } from './file-id.ts';
@@ -125,7 +125,7 @@ export function buildDriveSearch(deps: ServiceDeps) {
       for (const file of found.files) {
         files.push({
           fileID: await writeSeenFile(tx, asked.accountID, file),
-          name: toShown(file.facts.name),
+          name: cutShown(file.facts.name),
           type: pickFileType(file.facts.mimeType),
           bytes: file.bytes,
           modifiedAt: file.modifiedAt,

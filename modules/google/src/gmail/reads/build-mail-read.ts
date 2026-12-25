@@ -9,6 +9,7 @@ import type { GoogleOptions } from '../../types.ts';
 import type { Gmail, GmailDraft } from '../../wire/gmail/create-gmail.ts';
 import type { GmailMessage, GmailPart } from '../../wire/gmail/parse-gmail-message.ts';
 import { collectTextParts } from '../../words/collect-text-parts.ts';
+import { cutShown } from '../../words/cut-shown.ts';
 import { toShown } from '../../words/to-shown.ts';
 import { DRAFT_SUBJECT_TYPE, MESSAGE_SUBJECT_TYPE, THREAD_SUBJECT_TYPE } from '../constants.ts';
 import type { GmailRefusal } from '../gmail-refusal.ts';
@@ -157,10 +158,16 @@ export function buildMailRead(deps: MailReadDeps) {
       const unsupported = found.words.kind === 'unsupported';
       const words = found.words.kind === 'read' ? found.words.read : { text: '', links: [] };
 
-      const text =
-        deps.options.tagLinks === null
+      const draftText =
+        item.kind === 'draft' && item.facts.text.trim() !== '' ? item.facts.text : null;
+
+      const linkedText =
+        deps.options.tagLinks === null || draftText !== null
           ? renderLinkAddresses(words)
           : await deps.options.tagLinks(tx.wired, { cause: asked.cause }, words);
+
+      // The words of a draft stay as they are, because the assistant may write them into a new one.
+      const text = draftText ?? linkedText;
 
       if (text === null) {
         return refuse<GmailRefusal>({ kind: 'no-conversation' });
@@ -184,7 +191,7 @@ export function buildMailRead(deps: MailReadDeps) {
         cc: toShownList(facts.cc),
         bcc: toShownList(bcc),
         recipients: facts.to.length + facts.cc.length + bcc.length,
-        subject: toShown(facts.subject),
+        subject: item.kind === 'draft' ? cutShown(facts.subject) : toShown(facts.subject),
         atMs: item.kind === 'draft' ? null : item.facts.atMs,
         text: unsupported ? null : shown,
         part: number,

@@ -197,3 +197,20 @@ test('it marks every text of a stranger, whatever it copies', async () => {
 
   expect(schema.match(/"field":"outside-text"/gu)).toHaveLength(8);
 });
+
+test('it gives the words of a draft as the draft holds them, so they can be written back', async () => {
+  const ctx = await setupTest();
+
+  const text = 'See the [L1 cache](https://shed.example/l1).';
+  const mail = { to: ['sam@example.org'], subject: '[L1] ladder', text };
+
+  const written = await ctx.act('google.mail-draft', mail);
+
+  invariant(written.kind === 'done', `the draft ended ${written.kind}`);
+
+  const draft = z.object({ draftID: z.string() }).parse(written.value);
+
+  const read = await ctx.act('google.mail-read', { draftID: draft.draftID });
+
+  expect(read).toMatchObject({ kind: 'done', value: { subject: '[L1] ladder', text } });
+});
