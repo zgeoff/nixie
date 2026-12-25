@@ -17,6 +17,7 @@ import {
   restoreBackup,
   writeBackup,
 } from '@heynixie/store-sqlite';
+import type { ReadVolume } from '@heynixie/store-sqlite';
 import { isOneOf, systemClock } from '@zgeoff/std';
 import type { Clock } from '@zgeoff/std';
 import { match } from 'ts-pattern';
@@ -83,6 +84,9 @@ export interface CommandIO extends Pick<NixieModelPorts, 'openRuntime' | 'readGu
   // The origins on this machine where a tool server may be. The test build passes that of its own
   // stand-in. Left out, as nixie itself leaves it, there are none, and no setting adds one.
   readonly toolServerOrigins?: readonly string[];
+
+  // Reads how full a disk is, for the test build alone. Left out, the system says.
+  readonly readVolume?: ReadVolume;
 }
 
 const usage =

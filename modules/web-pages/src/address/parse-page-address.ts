@@ -1,5 +1,6 @@
 import { parseContact } from '@heynixie/kernel';
 import { hasExplicitPort } from './has-explicit-port.ts';
+import { parseWebURL } from './parse-web-url.ts';
 
 // The address of a page. The rules, the secret scan and the request all take what is here, so none
 // judges a form that another doesn't use.
@@ -22,14 +23,10 @@ export type ParsedAddress =
   | { readonly kind: 'invalid'; readonly reason: string };
 
 export function parsePageAddress(text: string): ParsedAddress {
-  const url = URL.parse(text);
+  const url = parseWebURL(text);
 
-  if (url === null || (url.protocol !== 'https:' && url.protocol !== 'http:')) {
+  if (url === null) {
     return { kind: 'invalid', reason: 'nixie reads only a whole http or https address' };
-  }
-
-  if (url.username !== '' || url.password !== '') {
-    return { kind: 'invalid', reason: 'the address holds a user name or a password' };
   }
 
   const contact = parseContact(`${url.protocol}//${url.host}`);

@@ -21,6 +21,7 @@ import { buildStandInNetwork } from './build-stand-in-network.ts';
 import { buildSwitchedRuntime } from './build-switched-runtime.ts';
 import { formatKillLine } from './format-kill-line.ts';
 import { installWithToolServer, signedInServerSchema } from './install-with-tool-server.ts';
+import { makeSwitchedVolumeReader } from './make-switched-volume-reader.ts';
 import { parseFaultPoint } from './parse-fault-point.ts';
 
 // nixie refuses a setting it doesn't know, so the test build's own never reach it
@@ -30,6 +31,7 @@ const {
   NIXIE_TEST_SANDBOX_HOST_OFF_PATH: sandboxHostOffPath,
   NIXIE_TEST_TOOL_SERVER: toolServer,
   NIXIE_TEST_TOOL_SERVER_ORIGIN: toolServerOrigin,
+  NIXIE_TEST_DISK_FULL_PATH: diskFullPath,
   NIXIE_TEST_STAND_INS: standIns,
   ...env
 } = process.env;
@@ -89,6 +91,7 @@ process.exitCode = await runNixieCommand({
   stopRequested,
   clock,
   toolServerOrigins: toolServerOrigin === undefined ? [] : [toolServerOrigin],
+  readVolume: makeSwitchedVolumeReader(diskFullPath),
   openNetwork: (settings) => {
     const origins = z.record(z.string(), z.string()).parse(JSON.parse(standIns ?? '{}'));
 

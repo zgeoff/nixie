@@ -349,6 +349,11 @@ export const controlRoutes = {
     input: z.strictObject({ state: toolServerStateSchema.optional() }),
     output: z.strictObject({ url: z.string(), state: toolServerStateSchema }),
   },
+  updateDisk: {
+    path: '/control/update-disk',
+    input: z.strictObject({ state: z.enum(['full', 'real']) }),
+    output: z.strictObject({ state: z.enum(['full', 'real']) }),
+  },
   shipBackup: {
     path: '/control/ship-backup',
 

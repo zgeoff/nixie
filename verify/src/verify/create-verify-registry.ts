@@ -196,7 +196,7 @@ export function createVerifyRegistry(env: Env): Wringer {
     .action({
       name: 'sandbox-host',
       summary:
-        "Make nixie's check of its sandbox host fail with --state off, so the failures page has something to show, or pass again with --state on. It moves the clock a minute, so nixie checks at once",
+        "Make nixie's check of its sandbox host fail with --state off, so the failures page and the health page have something to show, or pass again with --state on. It moves the clock a minute, so nixie checks at once",
       effect: 'write',
       input: controlRoutes.updateSandboxHost.input,
       data: controlRoutes.updateSandboxHost.output,
@@ -210,6 +210,15 @@ export function createVerifyRegistry(env: Env): Wringer {
       input: controlRoutes.toolServer.input,
       data: controlRoutes.toolServer.output,
       run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.toolServer, input),
+    })
+    .action({
+      name: 'disk',
+      summary:
+        'Make nixie read its disk as 93% full with --state full, or as it is again with --state real. It fills no disk. It moves the clock a minute, so nixie checks at once',
+      effect: 'write',
+      input: controlRoutes.updateDisk.input,
+      data: controlRoutes.updateDisk.output,
+      run: (input, ctx) => postControl(ctx.drivers.http, controlRoutes.updateDisk, input),
     })
     .action({
       name: 'stage-backup',

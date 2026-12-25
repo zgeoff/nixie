@@ -261,15 +261,18 @@ async function openHost(
     readLastShownAtMs: live.readLastShownAtMs,
     checks: [
       createStoreCheck(opened.store),
-      createDiskCheck({
-        paths: [
-          settings.dataPath,
-          settings.filesDir,
-          settings.backup?.folder,
-          settings.requestCopies?.folder,
-        ].filter((path) => path !== null && path !== undefined),
-        fullPercent: DISK_FULL_PERCENT,
-      }),
+      createDiskCheck(
+        {
+          paths: [
+            settings.dataPath,
+            settings.filesDir,
+            settings.backup?.folder,
+            settings.requestCopies?.folder,
+          ].filter((path) => path !== null && path !== undefined),
+          fullPercent: DISK_FULL_PERCENT,
+        },
+        io.readVolume,
+      ),
       createFilesCheck(keptFolder),
     ],
     ...started.model,
