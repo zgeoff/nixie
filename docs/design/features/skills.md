@@ -352,7 +352,7 @@ page, the line in the conversation and the files of a skill in a code run. The i
 like this:
 
 - It brings every skill of yours, and switches off one that v1's list for the conversation doesn't
-  name, so a task that names it keeps it.
+  name.
 - When a skill of the assistant's has the same name as one of yours, yours comes in as a separate
   record beside it.
 - It gives the tools that a skill covers their v2 names, and reports each one that v2 doesn't have.
