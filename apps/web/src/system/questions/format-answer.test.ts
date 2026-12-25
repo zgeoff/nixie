@@ -88,6 +88,17 @@ test.each<[AnswerResult, string]>([
   [
     {
       kind: 'answered',
+      result: {
+        kind: 'sent',
+        actionID: 'a-1',
+        outcome: { kind: 'abandoned', by: 'stop', mayHaveGone: true },
+      },
+    },
+    'Approved. It may have gone through. nixie will not try to send it again.',
+  ],
+  [
+    {
+      kind: 'answered',
       result: { kind: 'sending', actionID: 'a-1', sendID: 's-1' },
     },
     'Approved. nixie is sending it.',

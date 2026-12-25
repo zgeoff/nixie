@@ -74,6 +74,7 @@ function formatResult(result: AnsweredResult): string {
         .with(
           { kind: 'failed', mayHaveGone: true },
           { kind: 'failed', tooLate: true },
+          { kind: 'abandoned', mayHaveGone: true },
           (outcome) => `Approved. ${describeUnfinished({ ...sent, outcome })}`,
         )
         .with(
