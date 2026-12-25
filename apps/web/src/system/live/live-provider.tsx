@@ -46,6 +46,7 @@ const systemWatches: readonly LiveWatch[] = [
   { eventKindPrefix: 'kernel.reach-ruled', operations: ['kernel.status'] },
   { eventKindPrefix: 'kernel.action-edited', operations: ['kernel.result'] },
   { eventKindPrefix: 'kernel.action-settled', operations: ['kernel.result'] },
+  { eventKindPrefix: 'kernel.send-', operations: ['kernel.result'] },
   { eventKindPrefix: ERASED_EVENT_KIND, operations: ['kernel.result'] },
   { eventKindPrefix: '', operations: ['kernel.activity'] },
 ];

@@ -433,3 +433,49 @@ test('it reads nothing for an action that ran at once', async () => {
 
   expect(ctx.countReads()).toBe(0);
 });
+
+test('it says that a pause holds a send whose next try nixie plans during the pause', async () => {
+  const ctx = setupTest();
+  const sends = [{ sendID: 'send-1', outcome: 'pending', state: 'queued', sources: [] }] as const;
+
+  ctx.updateAction({ kind: 'sending', actionID: 'action-1', sendID: 'send-1' }, 'sending', sends);
+
+  const rendered = renderWithRouter(
+    <LiveProvider onRefused={() => {}}>
+      <CardOutcomeText
+        actionID="action-1"
+        outcome={{
+          kind: 'answered',
+          choice: 'approve',
+          answer: {
+            kind: 'answered',
+            result: { kind: 'sending', actionID: 'action-1', sendID: 'send-1' },
+          },
+        }}
+        questionID="question-1"
+      />
+    </LiveProvider>,
+    { nixie: ctx.nixie },
+  );
+
+  await waitFor(() => {
+    expect(ctx.countReads()).toBe(2);
+  });
+
+  ctx.updateAction(
+    {
+      kind: 'sending',
+      actionID: 'action-1',
+      sendID: 'send-1',
+      heldBy: [{ subject: { type: 'kernel.everything', id: 'all' }, reason: 'paused', sinceMs: 1 }],
+    },
+    'sending',
+    sends,
+  );
+
+  ctx.pushEvent('kernel.send-retry-scheduled');
+
+  await expect(
+    rendered.findByText('Approved. nixie sends it once the hold ends.'),
+  ).resolves.toBeInTheDocument();
+});
