@@ -57,7 +57,7 @@ function setupTest() {
           targetKeyFile,
         },
         [
-          v1Reminders(),
+          v1Reminders({ ownerZone: 'UTC', readNowMs: () => 0, carryAfterMs: () => {} }),
           v1Tasks({
             taskTools: [],
             ownerZone: 'UTC',

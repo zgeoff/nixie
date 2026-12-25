@@ -1,17 +1,19 @@
-export { buildReminderTimer } from './operations/build-reminder-timer.ts';
-export { REMINDER_EVENT_KINDS, REMINDER_SUBJECT_TYPE, REMINDER_TIMER_TOPIC } from './constants.ts';
+export {
+  DEFAULT_MIN_GAP_MINUTES,
+  REMINDER_EVENT_KINDS,
+  REMINDER_SUBJECT_TYPE,
+  REMINDER_TIMER_TOPIC,
+} from './constants.ts';
+
 export { parseReminderEvent } from './state/parse-reminder-event.ts';
+export { toStoredContent } from './operations/to-stored-content.ts';
 export { createReminders } from './create-reminders.ts';
 
 export type {
-  ReminderCancelledPayload,
-  ReminderDeliveredPayload,
+  ReminderContent,
   ReminderEvent,
   ReminderEventKind,
-  ReminderOccurrence,
   ReminderOptions,
-  ReminderRescheduledPayload,
-  ReminderSetPayload,
   ReminderState,
-  ReminderView,
+  ReminderWhen,
 } from './types.ts';
