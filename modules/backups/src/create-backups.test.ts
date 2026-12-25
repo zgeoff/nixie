@@ -308,6 +308,30 @@ test('#recordReceipts lets an ask through right after the job sent the set that 
   });
 });
 
+test('#recordReceipts keeps a set received that the round was about to withdraw', async () => {
+  const ctx = await setupTest();
+
+  await ctx.round();
+  await ctx.forgetNote();
+
+  // The job answers after the round read which sets wait, and an ask records it first.
+  ctx.staging.setFloorHook(() => {
+    ctx.publish(1);
+
+    return ctx.recordReceipts();
+  });
+
+  await ctx.round();
+
+  expect({
+    received: await ctx.readKind('backups.received'),
+    withdrawn: await ctx.readKind('backups.withdrawn'),
+  }).toStrictEqual({
+    received: [{ kind: 'present', payload: { set: 1, outcome: 'published', failure: null } }],
+    withdrawn: [],
+  });
+});
+
 test('#recordReceipts lets the ask go on when the folder cannot be read', async () => {
   const ctx = await setupTest();
 
