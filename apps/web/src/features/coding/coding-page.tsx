@@ -32,16 +32,9 @@ export function CodingPage(): ReactNode {
           sentence="The coding service did not load."
         />
       ) : null}
-      {read.data?.canConnect === false ? (
-        <p>This nixie has no way to reach a coding service.</p>
-      ) : null}
-      {read.isSuccess && read.data.canConnect && service === null ? (
-        <p>No coding service is connected.</p>
-      ) : null}
+      {read.isSuccess && service === null ? <p>No coding service is connected.</p> : null}
       {service === null ? null : <ServiceState service={service} />}
-      {read.data?.canConnect === true ? (
-        <ConnectForm key={service?.url ?? 'none'} service={service} />
-      ) : null}
+      {read.isSuccess ? <ConnectForm key={service?.url ?? 'none'} service={service} /> : null}
     </main>
   );
 }

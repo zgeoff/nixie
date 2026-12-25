@@ -3,6 +3,14 @@ import { pickATCReply } from './pick-atc-reply.ts';
 
 test.each([
   {
+    code: 'internal',
+    procedure: 'session.spawn',
+    isKeyed: true,
+    kind: 'unknown',
+    canClear: null,
+  },
+  { code: 'internal', procedure: 'session.get', isKeyed: false, kind: 'refused', canClear: false },
+  {
     code: 'outcome_unknown',
     procedure: 'session.spawn',
     isKeyed: true,

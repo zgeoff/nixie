@@ -6,9 +6,9 @@ import { render } from '../../system/test-utils/render.tsx';
 import { CodingPage } from './coding-page.tsx';
 import type { ConnectedService } from './types.ts';
 
-function setupTest(canConnect: boolean, service: ConnectedService | null) {
+function setupTest(service: ConnectedService | null) {
   const stub = buildStubNixie({
-    'coding.read-service': { canConnect, service },
+    'coding.read-service': { service },
     'coding.connect': { serviceID: 'service-1' },
     'coding.disconnect': { letGo: 2 },
   });
@@ -24,7 +24,7 @@ function setupTest(canConnect: boolean, service: ConnectedService | null) {
 }
 
 test('it connects a service with the machines you list, then takes the key off the page', async () => {
-  const ctx = setupTest(true, null);
+  const ctx = setupTest(null);
 
   const address = await ctx.page.findByLabelText('Address');
 
@@ -61,7 +61,7 @@ test('it connects a service with the machines you list, then takes the key off t
 });
 
 test('it asks for a new key once the service refused the one it has', async () => {
-  const ctx = setupTest(true, {
+  const ctx = setupTest({
     url: 'https://coding.example/',
     within: null,
     targets: ['studio/default'],
@@ -78,7 +78,7 @@ test('it asks for a new key once the service refused the one it has', async () =
 });
 
 test('it disconnects on a second press', async () => {
-  const ctx = setupTest(true, {
+  const ctx = setupTest({
     url: 'https://coding.example/',
     within: null,
     targets: ['studio/default'],
@@ -95,12 +95,4 @@ test('it disconnects on a second press', async () => {
   await waitFor(() => {
     expect(ctx.readPresses()).toStrictEqual([{ operation: 'coding.disconnect', input: {} }]);
   });
-});
-
-test('it shows no form when this nixie has no way to a coding service', async () => {
-  const ctx = setupTest(false, null);
-
-  await ctx.page.findByText('This nixie has no way to reach a coding service.');
-
-  expect(ctx.page.queryByRole('form')).toBeNull();
 });

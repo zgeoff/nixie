@@ -183,6 +183,18 @@ test.each([
   });
 });
 
+test('it refuses a list that is empty because a machine names no target', async () => {
+  const ctx = setupTest();
+
+  const reply = await ctx.service.list(ctx.line, ['cloud']);
+
+  expect(reply).toStrictEqual({
+    kind: 'refused',
+    canClear: false,
+    reason: 'write its machine as daemon/target, such as studio/default',
+  });
+});
+
 test('it reads what a session waits for, its last reply, its prompt and its newest turns', async () => {
   const ctx = setupTest();
 

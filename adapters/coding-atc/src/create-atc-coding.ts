@@ -170,6 +170,12 @@ async function readCursor(line: ServiceLine): Promise<Reply<string>> {
   }
 }
 
+const UNREADABLE_TARGET = {
+  kind: 'refused',
+  canClear: false,
+  reason: 'write its machine as daemon/target, such as studio/default',
+} as const;
+
 async function startSession(
   line: ServiceLine,
   brief: Brief,
@@ -178,11 +184,7 @@ async function startSession(
   const target = parseTarget(brief.target);
 
   if (target === null) {
-    return {
-      kind: 'refused',
-      canClear: false,
-      reason: 'write its machine as daemon/target, such as studio/default',
-    };
+    return UNREADABLE_TARGET;
   }
 
   const spawned = await runATCCall(
@@ -285,6 +287,10 @@ async function listSessions(
       folder: entry.cwd,
       state: toListedState(entry),
     }));
+
+  if (sessions.length === 0 && targets.some((target) => parseTarget(target) === null)) {
+    return UNREADABLE_TARGET;
+  }
 
   const machines = targets.map((target) => parseTarget(target)).filter((target) => target !== null);
   const notUp = pickDaemonNotUp(listed.value.daemons, machines);

@@ -23,7 +23,7 @@ export type CallAnswer<Value> = Extract<ServiceReply<Value>, { kind: 'ok' | 'mis
 
 interface Called {
   readonly line: ServiceLine;
-  readonly service: NonNullable<CodingParts['service']>;
+  readonly service: CodingParts['service'];
   readonly connected: ConnectedService;
 }
 
@@ -42,7 +42,7 @@ export async function runServiceCall<Value>(
 ): Promise<CallAnswer<Value>> {
   const connected = await context.read(readService);
 
-  if (connected === null || parts.service === null) {
+  if (connected === null) {
     throw new SendRefusedError('No coding service is connected.', { changed: 'nothing' });
   }
 

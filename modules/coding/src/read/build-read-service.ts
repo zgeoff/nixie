@@ -3,7 +3,7 @@ import type { Operation } from '@heynixie/kernel';
 import { z } from 'zod';
 import { CHANGES_CODING } from '../constants.ts';
 import { readService } from '../state/read-service.ts';
-import type { CodingParts, CodingScope } from '../types.ts';
+import type { CodingScope } from '../types.ts';
 
 const connected = z.object({
   url: z.string(),
@@ -14,16 +14,14 @@ const connected = z.object({
   keyRefused: z.string().nullable(),
 });
 
-const serviceOutput = z.object({
-  // Whether this nixie has a way to a coding service at all.
-  canConnect: z.boolean(),
-  service: connected.nullable(),
-});
+const serviceOutput = z.object({ service: connected.nullable() });
 
 // The Coding page's own read.
-export function buildReadService(
-  parts: Pick<CodingParts, 'service'>,
-): Operation<CodingScope, Record<string, never>, z.output<typeof serviceOutput>> {
+export function buildReadService(): Operation<
+  CodingScope,
+  Record<string, never>,
+  z.output<typeof serviceOutput>
+> {
   return {
     description: 'Reads which coding service is connected, and whether it takes its key.',
     input: z.strictObject({}),
@@ -34,7 +32,6 @@ export function buildReadService(
       const service = await readService(tx);
 
       return done({
-        canConnect: parts.service !== null,
         service:
           service === null
             ? null

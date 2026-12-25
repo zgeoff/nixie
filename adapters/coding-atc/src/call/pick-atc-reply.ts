@@ -40,6 +40,11 @@ export function pickATCReply(call: FailedCall): Failure {
     return { kind: 'unknown', reason: code };
   }
 
+  // The gateway gives it too for an answer that it can't read, after the daemon did what was asked.
+  if (code === 'internal' && call.isKeyed) {
+    return { kind: 'unknown', reason: code };
+  }
+
   if (code === 'daemon_unavailable') {
     return call.isKeyed
       ? { kind: 'unknown', reason: code }
