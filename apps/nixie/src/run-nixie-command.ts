@@ -372,7 +372,7 @@ export async function runNixieCommand(io: CommandIO): Promise<number> {
   const log = createLog({
     // print ends each line itself.
     write: (text) => {
-      io.print(text.trimEnd());
+      io.print(escapeControls(text.trimEnd()));
     },
     clock,
     level: settings.NIXIE_LOG_LEVEL ?? 'info',
