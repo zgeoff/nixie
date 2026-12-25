@@ -19,6 +19,9 @@ export const THREAD_TASKS_STORY: StoryPart = {
     // What a wait asks for shows only here.
     { operation: 'tasks.list', input: {} },
   ],
+
+  // The most uses of each operation, by its name.
+  dataKeys: ['clear.maxActions'],
 };
 
 const CONVERSATION = 'threads.conversation-1';
@@ -38,6 +41,8 @@ async function writeOneTime(nixie: StoryNixie): Promise<void> {
             name: 'Check the frost',
             brief: 'Say if frost is near.',
             when: { on: 'time.at', match: { at: '2026-03-02T13:00:00Z' } },
+            report: 'wake',
+            actions: [],
           },
         },
       ],
@@ -58,10 +63,7 @@ async function writeOneTime(nixie: StoryNixie): Promise<void> {
 
 // The second task still works on its first time when the next one comes, so it doesn't hear that one.
 async function writeRepeats(nixie: StoryNixie): Promise<void> {
-  const ongoing = await writeWaitingTask(nixie, 'Count the slugs', {
-    ongoing: true,
-    actions: ['time_now'],
-  });
+  const ongoing = await writeWaitingTask(nixie, 'Count the slugs', { ongoing: true });
 
   await nixie.act('tasks.stop', { taskID: ongoing });
 
@@ -92,6 +94,7 @@ async function writeWaitingTask(
   const created = await nixie.act('tasks.create', {
     name,
     brief: 'Do it each morning.',
+    actions: [],
     when: {
       on: 'time.repeats',
       match: { schedule: { repeat: { frequency: 'daily', at: ['08:00'] } } },

@@ -7,6 +7,7 @@ test('it builds an ended delegated task with the given fields in place', () => {
     is_conversation: 0,
     state: 'running',
     definition_id: null,
+    definition_hash: null,
     created_sequence: 2,
     read_cursor: 0,
   });

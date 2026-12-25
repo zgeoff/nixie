@@ -5,7 +5,6 @@ test.each([
   ['running', 'at work', true],
   ['waiting', 'waiting', true],
   ['paused', 'paused', true],
-  ['limited', 'paused at its limit until you raise it', true],
   ['done', 'done', false],
   ['failed', 'failed', false],
   ['stopped', 'stopped', false],

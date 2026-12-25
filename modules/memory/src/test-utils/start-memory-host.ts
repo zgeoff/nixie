@@ -20,6 +20,7 @@ const THREAD_REACH = [
   'memory.restore',
   'memory.pin',
   'memory.move-topic',
+  'memory.undo',
   'memory.recall',
   'memory.list-unused',
   'memory.context',
@@ -40,8 +41,8 @@ export interface MemoryHostOptions {
   // whether only the owner's messages came in as the asking turn began. Left out: they did
   readonly probeOwnTurn?: () => boolean;
 
-  // whether tasks may write the assistant's notes about itself. Left out: every thread may.
-  readonly allowsOwnNotes?: boolean;
+  // whether tasks may write the assistant's notes about itself, or which. Left out: every thread may.
+  readonly allowsOwnNotes?: boolean | ((threadID: string) => boolean);
 
   // memory gets no port that says which tasks may write those notes
   readonly omitsOwnNotesPort?: true;
@@ -82,10 +83,11 @@ export async function startMemoryHost(options: MemoryHostOptions = {}) {
     owner: host.capability(),
     assistant: capabilityAllExcept(host.host, built, ASSISTANT, []),
 
-    // The assistant at work on a thread, which its changes and reads then name.
-    inThread: (threadID: string) =>
+    // The assistant at work on a thread, which its changes and reads then name. The threads that
+    // started that one come after it.
+    inThread: (...threadIDs: readonly string[]) =>
       host.host.capability(ASSISTANT, THREAD_REACH, {
-        cause: [{ type: 'threads.thread', id: threadID }],
+        cause: threadIDs.map((id) => ({ type: 'threads.thread', id })),
       }),
     writeLetter: () =>
       host.write(built.letters, async (tx) => {
@@ -231,7 +233,14 @@ function buildMemoryFeatures(options: MemoryHostOptions, reported: SearchFailure
     probeOwnTurn: () => Promise.resolve(options.probeOwnTurn?.() ?? true),
     ...(options.omitsOwnNotesPort === true
       ? {}
-      : { readOwnNotesGrant: () => Promise.resolve(options.allowsOwnNotes ?? true) }),
+      : {
+          readOwnNotesGrant: (_wired, threadID) => {
+            const allows = options.allowsOwnNotes ?? true;
+            const isGranted = typeof allows === 'function' ? allows(threadID) : allows;
+
+            return Promise.resolve(isGranted);
+          },
+        }),
   });
 
   const letters = buildLetters();

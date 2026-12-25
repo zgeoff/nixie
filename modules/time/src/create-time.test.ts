@@ -1243,3 +1243,24 @@ test.each([
 
   expect(words).toBe(row.words);
 });
+
+test('it tells a waiter when a time that came late was due', async () => {
+  const ctx = await setupTest('2027-06-01T10:00Z');
+
+  const dueAtMs = Date.parse('2027-06-01T11:00Z');
+  const told: (number | null)[] = [];
+
+  ctx.script.onPicked = (_tx, fired) => {
+    told.push(fired.dueAtMs);
+
+    return Promise.resolve();
+  };
+
+  await ctx.create('time.at', { at: dueAtMs });
+
+  ctx.waitTo('2027-06-01T13:00Z');
+
+  await ctx.passTo('2027-06-01T13:01Z');
+
+  expect(told).toStrictEqual([dueAtMs]);
+});

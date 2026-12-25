@@ -7,8 +7,8 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { waitFor } from '@zgeoff/testing';
 import invariant from 'tiny-invariant';
 import { z } from 'zod';
-import { startNixieHost } from '../start/start-nixie-host.ts';
 import { systemIDs } from '../start/system-ids.ts';
+import { startInlineNixie } from '../start/test-utils/start-inline-nixie.ts';
 import { buildJourneyClock } from './build-journey-clock.ts';
 import { buildSearchTurn } from './build-search-turn.ts';
 import { copyImportedJourneyStore } from './copy-imported-journey-store.ts';
@@ -64,7 +64,7 @@ async function setupTest() {
       return owner.id;
     },
     startHost: async (store: InstalledStore) => {
-      const started = await startNixieHost(
+      const started = await startInlineNixie(
         { ...store, homeZone: 'UTC' },
         {
           clock,
@@ -558,7 +558,9 @@ test("it gives the model v1's public note, its own v1 reminders and, once you ap
   const listedReminder = z.object({ name: z.string(), state: z.string() });
   const readNote = z.object({ kind: z.literal('note'), body: z.string() });
   const notesJSON: unknown = JSON.parse(resultOf('toolu_notes') ?? 'null');
-  const tasksJSON: unknown = JSON.parse(resultOf('toolu_tasks') ?? 'null');
+
+  // What each task is about stands in a block of its own, after the JSON on the first line.
+  const tasksJSON: unknown = JSON.parse(resultOf('toolu_tasks')?.split('\n')[0] ?? 'null');
   const remindersJSON: unknown = JSON.parse(resultOf('toolu_reminders') ?? 'null');
 
   // the title of each linked note follows the note's own line, in a block for text from outside

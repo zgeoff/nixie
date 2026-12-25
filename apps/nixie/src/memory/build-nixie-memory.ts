@@ -20,6 +20,9 @@ export interface NixieMemoryNeeds
   readonly readRecord: ThreadsService['readRecord'];
   readonly readLinksTo: ReadLinksTo;
   readonly settings: NixieMemorySettings;
+
+  // Whether the task on a thread was given notes about the assistant itself.
+  readonly readTaskOwnNotes: (wired: WiredRead, threadID: string) => Promise<boolean>;
 }
 
 // Memory as the standard distribution wires it. A message has no thread in its ID, so nixie looks for
@@ -56,8 +59,11 @@ export function buildNixieMemory(needs: NixieMemoryNeeds) {
     },
     probeOwnTurn: (wired, action) => probeOwnTurn(needs, wired, action),
 
-    // No task has a grant for the assistant's own notes yet.
-    readOwnNotesGrant: (_wired, threadID) => Promise.resolve(threadID === CONVERSATION_THREAD_ID),
+    // The conversation writes the assistant's notes about itself, and a task only when it was given that.
+    readOwnNotesGrant: (wired, threadID) =>
+      threadID === CONVERSATION_THREAD_ID
+        ? Promise.resolve(true)
+        : needs.readTaskOwnNotes(wired, threadID),
   });
 }
 

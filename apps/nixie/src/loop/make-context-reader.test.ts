@@ -116,6 +116,7 @@ async function setupTest(
         name,
         brief: 'Say how the beds look.',
         when,
+        actions: when.on === 'conversation.quiet' ? ['conversation.quiet'] : [],
         ...more,
       });
 

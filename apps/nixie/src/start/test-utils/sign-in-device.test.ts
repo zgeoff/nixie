@@ -6,9 +6,9 @@ import { throwHookFailure } from '@heynixie/store-sqlite/test-utils';
 import { systemClock } from '@zgeoff/std';
 import invariant from 'tiny-invariant';
 import { writeInstalledStore } from '../../test-utils/write-installed-store.ts';
-import { startNixieHost } from '../start-nixie-host.ts';
 import { systemIDs } from '../system-ids.ts';
 import { signInDevice } from './sign-in-device.ts';
+import { startInlineNixie } from './start-inline-nixie.ts';
 
 async function setupTest() {
   const folder = mkdtempSync(join(tmpdir(), 'nixie-sign-in-'));
@@ -19,7 +19,7 @@ async function setupTest() {
 
   const store = await writeInstalledStore(folder);
 
-  const started = await startNixieHost(
+  const started = await startInlineNixie(
     { ...store, homeZone: 'UTC' },
     {
       clock: systemClock,
