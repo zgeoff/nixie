@@ -44,7 +44,7 @@ export function ImageTile(props: ImageTileProps): ReactNode {
         search={{ ...props.search, image: image.imageID }}
         to="/images"
       >
-        {image.fileID === null ? null : <Thumbnail alt={label} file={image.fileID} />}
+        {image.fileID === null ? null : <Thumbnail alt={label} fileID={image.fileID} />}
         <span className={styles.name}>{label}</span>
       </Link>
       {marks.length === 0 ? null : <span className={pageStyles.muted}>{marks.join(' · ')}</span>}

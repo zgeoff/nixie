@@ -96,7 +96,7 @@ function FileFieldLine(props: FileFieldLineProps): ReactNode {
 
   return (
     <>
-      <Thumbnail alt={facts.name} file={props.field.file.id} />
+      <Thumbnail alt={facts.name} fileID={props.field.file.id} />
       {line}
     </>
   );

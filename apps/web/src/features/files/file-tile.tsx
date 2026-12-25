@@ -120,7 +120,7 @@ function ImagePreview(props: NamedFileProps): ReactNode {
         }}
         type="button"
       >
-        <Thumbnail alt={props.file.name} file={props.file.id} />
+        <Thumbnail alt={props.file.name} fileID={props.file.id} />
       </button>
       {opening > 0 ? (
         <FullImage
