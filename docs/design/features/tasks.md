@@ -19,7 +19,7 @@ await act('tasks.create', {
   brief: 'Compare the price of slate tiles with last week. Say when one drops by a tenth.',
   ongoing: true, // left out: a fresh start each time
   when: { on: 'time.repeats', match: { schedule } }, // any trigger
-  actions: ['web', 'notebook.read'], // left out: the clock alone. One card asks for all
+  actions: ['web', 'notebook.read'], // left out: the clock, and memory's reads. One card asks for all
 
   // places: ['address sam@shop.example'], // NEW: where it may send without asking each time
   limits: { turns: 20, dollars: 0.5 },
@@ -55,8 +55,10 @@ Where a line gives no reason from how v2 is built, the change was asked for.
   alone, and your earlier yes stands for the rest. The change applies at once, as in v1.
 - **A task that starts now gets every tool a task may use, unless the assistant narrows it.** In v1
   the assistant names each tool. Your rules are the limit. A task that starts later, or more than
-  once, gets the clock alone when it names none, as in v1.
-- **A task gets memory, unless the assistant leaves it out.**
+  once, gets the clock alone when it names none, as in v1, beside memory's read tools.
+- **A task gets memory, unless the assistant leaves it out.** In v1 it gets none until the assistant
+  asks for it. As in v1, the tools that read memory then join the task's list by themselves, and one
+  that writes joins only when the list names it.
 - **A task with a list of tools can wait only for a time and for the triggers in that list.** To
   start on a mail or to wait for one partway, it names `mail.arrived` there. In v2 one tool sets
   every wait, so the name of the tool doesn't say what a task may wait for.
@@ -181,6 +183,7 @@ await act('agent.interrupt', { threadID }); // ends the turn that works now
   readTaskGrant, // rules: the task that a card of rules is for
   readTaskName, // the agent: the name of a task's thread
   readTaskContext, // the agent: whether the task has the persona and memory
+  needsPrice, // models: whether the task has a dollar limit, so its model needs a price
   readTaskModel, // NEW. models, through buildAgentModel: the model the task asked for, or null
   readTaskSkills, // NEW. skills: the names a task was given
   runType, // NEW. google: the type of a task run, so it can count those that missed an account
@@ -675,8 +678,9 @@ await parts.work.begin(tx.wired, threadID, {
   happened isn't sent again.
 - **The model service goes silent.** The agent ends the request and tries again. After too many
   tries the task run fails, and the assistant hears why.
-- **You remove the task's model.** The next task run on it fails after its tries, and the assistant
-  hears which name is gone. It gives the task another model with `tasks.change`.
+- **You remove the task's model.** The task waits, and its page says which name is gone. It goes on
+  once you bring the name back, or once the assistant gives it another model with `tasks.change`. A
+  task run that waits for a model takes the new one at once.
 - **Your stored limits can't be read.** `tasks.create`, `tasks.change` and `tasks.raise-limits` are
   refused. A start from a trigger opens held, as at a limit, and says why. It goes on as soon as you
   set the limits, so no start is lost.
@@ -717,7 +721,9 @@ cleanup of old transcripts and a list page with a stop button. The steps left:
    package.
 3. Keep a task run open for the waits it set itself, and add `asks`.
 4. Tell each start when the last one was.
-5. Let `tasks.create` take any trigger that a task may wait for among its tools.
+5. Let `tasks.create` take any trigger that a task may wait for among its tools. Give a task that
+   starts later, or more than once, the clock alone when it names no tools. Today it gets every
+   tool. Add the tools that read memory to the list of each task that has memory.
 6. Add `report`, `skills`, `accounts`, `ownNotes` and `model` to `tasks.create`, and hold a task run
    that reports at its limit. Put memory's refusal of facts about the assistant itself in the same
    change, unless memory brought it already. Let rules open the card, and let a task start a task.

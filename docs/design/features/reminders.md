@@ -323,9 +323,9 @@ hourly repeat on its start date. What is left:
    times it came. Then set its timer as you, with one `reminders.edit` that starts from the time v1
    last handled. The timers never start later than now, so when v1 skipped a time that is still to
    come, skip each time up to it with `reminders.skip`. Then move a snoozed time with
-   `reminders.snooze`. Your activity shows these actions for each repeat. A snooze that ended after
-   v1 stopped stops the import, because a snooze refuses a past time. The refusal says to start v1
-   and let the reminder come.
+   `reminders.snooze`. Your activity shows these actions for each repeat. When a snooze ended after
+   v1 stopped, leave the snooze out. The time that was snoozed is past too and v1 never handled it,
+   so the timer is due, and the reminder comes late at the first start.
 4. Change the grants, the starter rule and the tools' words in `apps/nixie`, and the grants in
    `apps/small`. Take `seesAll` out of both.
 5. Finish the page. Take the two entries on reminders out of `expected-differences.json` in

@@ -73,8 +73,10 @@ and the assistant can do none of it.
   what was written since the upgrade, where v1 could often go back and keep it.
 - **The plain Kubernetes files and the upgrade guide go.** The component covers Kubernetes, and the
   release notes say what an upgrade does.
-- **`nixie reset` goes.** "Start fresh" in the [conversation](conversation.md) covers a clean start.
-  To erase everything, delete the data folder and install again.
+- **`nixie reset` goes, all but `nixie reset --only memories`,** which
+  [memory](memory.md#the-commands-on-the-host) has. "Start fresh" in the
+  [conversation](conversation.md) covers a clean start. To erase everything, delete the data folder
+  and install again.
 
 Everything else stays as in v1. A builder could overlook these eight:
 
@@ -244,7 +246,6 @@ services:
 | `nixie task-raise <id> [--turns <n>] [--dollars <n>]`                       | Lets a task that is held at a limit go on, up to the new one |
 | `nixie rules list`, `nixie mandates list`, `nixie mandates end`             | Lists the rules, lists the mandates, and ends one            |
 | `nixie proposals list`, `nixie proposals approve`, `nixie proposals reject` | Lists the waiting cards, and answers one                     |
-| `nixie passkey-code`                                                        | Prints a code that adds a passkey                            |
 
 These pages hold the rest: [rules](rules.md#the-hosts-commands), [devices](devices.md),
 [memory](memory.md#the-commands-on-the-host) and [spending](spending.md).

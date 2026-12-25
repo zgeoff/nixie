@@ -54,7 +54,7 @@ Everything else stays as in v1. These behaviours are easy to miss:
 - The line in the conversation opens to all that differs from your version of the skill. Its Undo
   puts your version back, or removes a skill that only the assistant wrote.
 - `skills.retire` with `retired: false` brings a retired skill back.
-- A task that names no skills gets none.
+- A task only reads skills, and one that names no skills gets none.
 - The assistant may write the text of a skill that it retired again, which brings that skill back.
 - The conversation opens with the list of skills, cut to 2% of the model's window. When the
   descriptions don't fit, it gives names alone.
@@ -130,9 +130,9 @@ code({ readSkill: skilling.readFolder, … }); // NEW
 
 // Who may call what
 'skills.read': ['you', 'conversation', 'tasks'],
-'skills.write': ['you', 'conversation', 'tasks'],
-'skills.edit': ['you', 'conversation', 'tasks'],
-'skills.retire': ['you', 'conversation', 'tasks'],
+'skills.write': ['you', 'conversation'], // a task only reads
+'skills.edit': ['you', 'conversation'],
+'skills.retire': ['you', 'conversation'],
 'skills.list': ['you'],
 'skills.open': ['you'], // NEW, and the two below
 'skills.switch': ['you'],
@@ -149,9 +149,9 @@ There are three layers: yours, the assistant's, and the ones that features bring
 
 - One skill is **in force** for a name: the assistant's active one, else yours. Everything that
   takes a name means that one.
-- The caller decides where a change goes. The conversation and tasks write in the assistant's layer.
-  You write in yours, also when the assistant's skill is in force for the name. That one stays in
-  front until it is retired.
+- The caller decides where a change goes. The conversation writes in the assistant's layer. You
+  write in yours, also when the assistant's skill is in force for the name. That one stays in front
+  until it is retired.
 - A skill that a feature brings has the feature's name in front, such as `screens:widgets`. It comes
   from code at each start, leaves no event, and goes when the feature goes. The check on names
   refuses a colon, so nobody can write under such a name, and it stays apart from a `widgets` of
@@ -172,8 +172,7 @@ operation with a name ask this one port. The catalog and the gate ask it too, ea
 that the app hands them. An operation finds its thread with `findAskingThread(tx.action.cause)`.
 When you ask yourself, there is no thread, and you have every skill in force.
 
-- A name off the list is refused as `not-listed`, before a card shows. A task may still write a
-  skill under a name that no skill has.
+- A name off the list is refused as `not-listed`, before a card shows.
 - The list of a task holds names, so it follows a skill that the assistant changes while the task
   works.
 - `pickNamed` takes the asking action and the names. It says that all of them are found, or gives
@@ -342,20 +341,22 @@ assistant's.
 Built: read, write, edit with `body` or `append`, retire, a restore that is a tool of its own today,
 the checks, the list, the gate for the conversation, and versions. The steps left:
 
-1. Keep `files` a list, and take `isOwner`. Add the rest of `TextEdit` with the card, once
+1. Take `skills.write`, `skills.edit`, `skills.retire` and `skills.restore` away from tasks, in both
+   apps.
+2. Keep `files` a list, and take `isOwner`. Add the rest of `TextEdit` with the card, once
    `libs/text-edit` is built.
-2. Record `isUserWorded` and add the two refusals that rest on whose words they are and who retired.
-3. Take `readListed` in place of the conversation's thread, in the catalog and the operations, put
+3. Record `isUserWorded` and add the two refusals that rest on whose words they are and who retired.
+4. Take `readListed` in place of the conversation's thread, in the catalog and the operations, put
    `makeGate` in place of `gate`, and add `pickNamed`, `readFolder` and the missing names. The list
    of a task joins once tasks has `readTaskSkills`.
-4. Add `included`, and opening an included skill by its `name` with `skills.open`, with the first
+5. Add `included`, and opening an included skill by its `name` with `skills.open`, with the first
    feature that brings a skill, which is [wall screens](wall-screens.md).
-5. Put the restore into `skills.retire`, and add `skills.open`, `skills.switch` and
+6. Put the restore into `skills.retire`, and add `skills.open`, `skills.switch` and
    `skills.notices`.
-6. Build the page and the line in the conversation.
-7. Declare the effects, and let the import from v1 add `skills.write` to a rule that allows an edit
+7. Build the page and the line in the conversation.
+8. Declare the effects, and let the import from v1 add `skills.write` to a rule that allows an edit
    or a retirement.
-8. Let the import bring every skill of yours. It leaves out one that v1's list for the conversation
+9. Let the import bring every skill of yours. It leaves out one that v1's list for the conversation
    doesn't name, and it has to switch that skill off instead, so a task that names it keeps it. It
    also has to turn `devices:widgets` in a task's list into `screens:widgets`. When a skill of the
    assistant's has the same name as one of yours, yours comes in as a separate record beside it,

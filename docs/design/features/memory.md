@@ -56,9 +56,10 @@ export function memory(options: MemoryOptions) {
 - **A fact cites any record nixie keeps, not only an event of the log.** `sourceIDs` takes a
   message, a note, a photo or an action. Forgetting one version of a cited note leaves the citation
   whole.
-- **A new task reads memory and gets its tools, unless whoever starts it leaves them out.** In v1 a
-  task had neither until it was given them. It still writes facts about the assistant only when you
-  allow that for the task.
+- **A new task reads memory, unless whoever starts it leaves memory out.** In v1 a task had none
+  until it was given it. As in v1, a task with a list of tools gets those that read memory by
+  itself, and one that writes only when the list names it. A task still writes facts about the
+  assistant only when you allow that for the task.
 - **Related facts come as context after the step, not inside another tool's result.** Reminders,
   tasks, coding jobs and skills then never know that memory exists, and a forget leaves no copy in
   their results.
@@ -81,8 +82,11 @@ You lose these:
   button of a notice. A folded topic always shows its 3 newest facts, the order had one value, and
   "Keep" left the fact as it was.
 
-This is an addition:
+These are additions:
 
+- The page also lists the facts that are new this week, that end within 30 days or that never came
+  up, and it opens a topic. You can move, retire, restore or forget several facts at once. v1's page
+  lists the active, the retired and the forgotten facts, and finds one by a search.
 - You can correct a fact on the page, where v1 let you only pin, retire, restore and forget. This
   was asked for.
 
@@ -158,18 +162,20 @@ const remember = makeMemoryContext({
 // Who may call what
 const threads = ['conversation', 'tasks'];
 ({
-  'memory.remember': ['you', ...threads], // the same for edit, retire, pin and recall
+  'memory.remember': ['you', ...threads],
+  'memory.recall': ['you', ...threads, 'host'], // the same for edit, retire and pin. NEW: 'host'
   'memory.move-topic': ['you', ...threads], // NEW
   'memory.list-unused': ['you', ...threads], // NEW
   'memory.context': ['you', 'context'], // each turn's own read, which no model sees as a tool
-  'memory.forget': ['you'], // the same for restore, notices and undo
+  'memory.forget': ['you', 'host'], // the same for restore. NEW: 'host', for its commands
+  'memory.notices': ['you'], // the same for undo
   'memory.list': ['you'], // NEW
   'memory.list-citing': ['you'], // NEW
   'memory.read-versions': ['you'], // NEW
 });
 
-// Memory needs no starter rule of its own. allow-reads covers its reads, and allow-undoable-changes
-// covers its writes. consent.neverAsk holds memory.context, so only a deny keeps it from a turn.
+// allow-reads covers the reads, and allow-undoable-changes covers the writes. A forget from the host
+// has a starter rule of its own, allow-host-memory. consent.neverAsk holds memory.context, so only a deny keeps it from a turn.
 ```
 
 For `probeOwnTurn`, the app reads two things that are built. `readCalls` gives the place in the log
