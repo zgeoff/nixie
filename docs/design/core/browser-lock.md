@@ -82,7 +82,8 @@ type LockEvents = {
   deadline lives in memory. A restart may lock up to one minute early and never late.
 - Input that names an older lock, or that comes after the deadline, changes nothing.
 - `canRunLocked` is always true for `devices.read-lock`, `devices.lock` and `devices.sign-out`, and
-  otherwise reads the `whileLocked` option. The web server and the guard both ask it.
+  otherwise reads the `whileLocked` option. The web server and the guard both ask it. The standard
+  distribution passes one operation there, `calls.hang-up` after an idle lock.
 - A locked browser can lock again, so a lock that you pressed offline still cancels an unlock on its
   way.
 - The lock number goes up by one at each lock you press, each unlock and each change of the idle
@@ -152,9 +153,6 @@ type LockEvents = {
 
 ## Not built yet
 
-- **Calls.** The standard distribution passes neither `onLockByHand` nor `whileLocked`, so a locked
-  browser can lock again, unlock, read its lock and sign out, and nothing else.
-  [Calls](../features/calls.md) needs both.
 - Nobody has recorded that a real laptop that slept past its deadline wakes covered.
 
 ## Builder decides
