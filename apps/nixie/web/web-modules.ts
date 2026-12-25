@@ -14,13 +14,18 @@ import {
   vaultModule,
 } from '@heynixie/web/modules';
 
-// The list of tasks shows when each wait comes next, and only the feature that keeps that time says
-// when it moves. Neither feature knows the other, so the distribution joins them here.
+const WAIT_READS = ['tasks.list', 'tasks.read', 'tasks.runs'] as const;
+
+// The pages of tasks show when each wait comes next and which times went by, and only the feature that
+// keeps a time says so. Neither feature knows the other, so the distribution joins them here.
 const taskWaits: WebModule<string> = {
   name: 'task-waits',
   watches: [
-    { eventKindPrefix: 'time.', operations: ['tasks.list'] },
-    { eventKindPrefix: 'conversation.quiet-', operations: ['tasks.list'] },
+    { eventKindPrefix: 'time.', operations: WAIT_READS },
+
+    // a time that came late or was skipped has no event but the end of its timer
+    { eventKindPrefix: 'timers.fired', operations: WAIT_READS },
+    { eventKindPrefix: 'conversation.quiet-', operations: WAIT_READS },
   ],
 };
 

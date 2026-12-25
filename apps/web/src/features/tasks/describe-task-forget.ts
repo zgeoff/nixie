@@ -5,7 +5,7 @@ import { TASK_SUBJECT_TYPE } from './constants.ts';
 export async function describeTaskForget(
   subject: SubjectRef,
   read: ReadAct,
-): Promise<ForgetDescription | null> {
+): Promise<ForgetDescription<'tasks'> | null> {
   if (subject.type !== TASK_SUBJECT_TYPE) {
     return null;
   }

@@ -25,7 +25,7 @@ export function TaskRow(props: TaskRowProps): ReactNode {
         {name}
       </Link>
       {task.about === null ? null : <p className={about}>{task.about}</p>}
-      <TaskFacts task={task} />
+      <TaskFacts isSplit={false} task={task} />
       {task.report === null ? null : (
         <p className={about}>Last report: {formatOutsideText(task.report)}</p>
       )}

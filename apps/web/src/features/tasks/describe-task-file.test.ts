@@ -5,8 +5,14 @@ import { describeTaskFile } from './describe-task-file.ts';
 import { buildMockTask } from './test-utils/build-mock-task.ts';
 
 test.each([
-  ['tasks/task-1', { label: 'From the task “Seed order”', to: '/tasks/task-1' }],
-  ['tasks/task-1/run-4', { label: 'From the task “Seed order”', to: '/tasks/task-1' }],
+  [
+    'tasks/task-1',
+    { label: 'From the task “Seed order”', to: '/tasks/task-1?thread=tasks%2Ftask-1' },
+  ],
+  [
+    'tasks/task-1/run-4',
+    { label: 'From the task “Seed order”', to: '/tasks/task-1?thread=tasks%2Ftask-1%2Frun-4' },
+  ],
   ['tasks/task-2', { label: 'From a task that was since forgotten' }],
   ['conversation', null],
   [null, null],

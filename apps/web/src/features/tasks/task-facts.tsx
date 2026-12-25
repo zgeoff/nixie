@@ -6,20 +6,29 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { formatMeter } from './format-meter.ts';
+import { formatOpenActions } from './format-open-actions.ts';
 import { formatTaskState } from './format-task-state.ts';
 import type { Task } from './types.ts';
+import { useOpenActions } from './use-open-actions.ts';
 
 export interface TaskFactsProps {
   readonly task: Task;
+
+  // Whether to say how many of its actions have begun, which takes a read of its own for each task.
+  readonly isSplit: boolean;
 }
 
 // How a task stands: its state, what starts it and when, whom it waits for, and what it has used.
 export function TaskFacts(props: TaskFactsProps): ReactNode {
   const task = props.task;
   const run = task.run;
+  const isPaused = task.state === 'paused';
+  const actions = useOpenActions(task.taskID, task.openActions > 0 && (props.isSplit || isPaused));
 
-  // A pause lets the step under way end first.
-  const isPauseRequested = task.state === 'paused' && task.isStepping;
+  // A pause lets the request and the actions under way end first. Until nixie says which of the open
+  // actions have begun, one may have.
+  const mayStillAct = task.openActions > 0 && (actions === null || actions.begun.length > 0);
+  const isPauseRequested = isPaused && (task.isAsking || mayStillAct);
   const state = isPauseRequested ? 'pause requested' : formatTaskState(task.state);
 
   return (
@@ -27,7 +36,7 @@ export function TaskFacts(props: TaskFactsProps): ReactNode {
       <p className={pageStyles.muted}>
         {state} · last active <ShownTime atMs={task.lastActiveAtMs} />
         {task.isOngoing ? ' · ongoing' : null}
-        {task.openActions === 0 ? null : ` · ${formatOpenActions(task.openActions)}`}
+        {task.openActions === 0 ? null : ` · ${formatOpenActions(task.openActions, actions)}`}
       </p>
       {task.startedBy === null ? null : (
         <p className={pageStyles.muted}>
@@ -106,8 +115,4 @@ export function TaskFacts(props: TaskFactsProps): ReactNode {
       {task.problem === null ? null : <p role="status">{formatOutsideText(task.problem)}</p>}
     </>
   );
-}
-
-function formatOpenActions(count: number): string {
-  return count === 1 ? '1 action under way' : `${count} actions under way`;
 }

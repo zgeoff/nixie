@@ -1,14 +1,9 @@
 import { expect, test } from 'bun:test';
-import { waitFor, within } from '@testing-library/react';
+import { within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { CatchUpContext } from '../../system/live/catch-up-context.ts';
-import { LiveProvider } from '../../system/live/live-provider.tsx';
-import { buildLiveStreams } from '../../system/test-utils/build-live-streams.ts';
-import { buildMockWireEvent } from '../../system/test-utils/build-mock-wire-event.ts';
 import { buildStubNixie } from '../../system/test-utils/build-stub-nixie.ts';
-import { buildStubTimer } from '../../system/test-utils/build-stub-timer.ts';
 import { renderWithRouter } from '../../system/test-utils/render-with-router.tsx';
-import { tasksModule } from './tasks-module.tsx';
 import { TasksPage } from './tasks-page.tsx';
 import { buildMockTask } from './test-utils/build-mock-task.ts';
 import type { Task } from './types.ts';
@@ -151,49 +146,101 @@ test('it offers no pause that you can press while the page catches up', async ()
   await expect(rendered.findByRole('button', { name: 'Pause' })).resolves.toBeDisabled();
 });
 
-test('it reads the tasks once for a burst of events, so none of them drops the read before it', async () => {
-  const ctx = setupTest([buildMockTask()]);
-  const streams = buildLiveStreams();
-  const timer = buildStubTimer();
+test('it shows the work beside the tasks after those at work, with what waits for you first', async () => {
+  const ctx = setupTest([
+    buildMockTask({ taskID: 'task-1', name: 'Water the ferns', state: 'waiting' }),
+    buildMockTask({ taskID: 'task-2', name: 'Turn the compost', state: 'running' }),
+  ]);
 
-  const rendered = renderWithRouter(
-    <LiveProvider onRefused={() => {}}>
-      <TasksPage />
-    </LiveProvider>,
-    {
-      modules: [tasksModule],
-      nixie: {
-        ...ctx.stub.nixie,
-        client: { ...ctx.stub.nixie.client, follow: streams.clientFollow },
-        startTimer: timer.startTimer,
+  ctx.stub.updateValue('tasks.list', {
+    tasks: [
+      buildMockTask({ taskID: 'task-1', name: 'Water the ferns', state: 'waiting' }),
+      buildMockTask({ taskID: 'task-2', name: 'Turn the compost', state: 'running' }),
+    ],
+    otherWork: [
+      {
+        label: 'Greenhouse visits',
+        rows: [
+          {
+            subject: { type: 'visits.visit', id: 'v-1' },
+            name: 'Check the vents',
+            how: 'started',
+            state: 'at work',
+            waitsForYou: false,
+            lastEventAtMs: 1_800_000_000_000,
+            href: '/visits/v-1',
+          },
+          {
+            subject: { type: 'visits.visit', id: 'v-2' },
+            name: 'Count the pots',
+            how: 'joined',
+            state: null,
+            waitsForYou: true,
+            lastEventAtMs: null,
+            href: '/visits/v-2',
+          },
+        ],
       },
-    },
-  );
-
-  await rendered.findByRole('listitem', { name: 'Water the ferns' });
-
-  const countReads = () => ctx.stub.calls.filter((call) => call.operation === 'tasks.list').length;
-  const before = countReads();
-  const pending = timer.countPending();
-
-  for (const seq of [1, 2, 3]) {
-    streams.opened[0]?.push({
-      kind: 'event',
-      event: buildMockWireEvent({ seq, eventKind: 'agent.message' }),
-    });
-  }
-
-  await waitFor(() => {
-    expect(timer.countPending()).toBeGreaterThan(pending);
+      { label: 'Orchard visits', rows: [] },
+    ],
   });
 
-  const during = countReads();
+  const rendered = renderWithRouter(<TasksPage />, { nixie: ctx.stub.nixie });
 
-  timer.advance(1000);
+  const region = await rendered.findByRole('region', { name: 'Greenhouse visits' });
 
-  await waitFor(() => {
-    expect(countReads()).toBe(before + 1);
+  const regions = rendered.getAllByRole('region').map((one) => one.getAttribute('aria-label'));
+
+  expect({
+    regions: regions.slice(0, 3),
+    rows: within(region)
+      .getAllByRole('listitem')
+      .map((row) => row.textContent),
+    href: within(region).getByRole('link', { name: 'Count the pots' }).getAttribute('href'),
+    empty: rendered.queryByRole('region', { name: 'Orchard visits' }),
+  }).toStrictEqual({
+    regions: ['At work', 'Greenhouse visits', 'Waiting or held'],
+    rows: [
+      'Count the potswaits for you · runs outside nixie, which follows it and did not start it',
+      expect.stringMatching(
+        /^Check the ventsat work · runs outside nixie, which started it · last event /u,
+      ),
+    ],
+    href: '/visits/v-2',
+    empty: null,
+  });
+});
+
+test('it leaves the other work out while you pick a state of tasks', async () => {
+  const ctx = setupTest([]);
+
+  ctx.stub.updateValue('tasks.list', {
+    tasks: [buildMockTask({ state: 'paused' })],
+    otherWork: [
+      {
+        label: 'Greenhouse visits',
+        rows: [
+          {
+            subject: { type: 'visits.visit', id: 'v-1' },
+            name: 'Check the vents',
+            how: 'started',
+            state: null,
+            waitsForYou: false,
+            lastEventAtMs: null,
+            href: '/visits/v-1',
+          },
+        ],
+      },
+    ],
   });
 
-  expect(during).toBe(before);
+  const rendered = renderWithRouter(<TasksPage />, { nixie: ctx.stub.nixie });
+
+  await rendered.findByRole('region', { name: 'Greenhouse visits' });
+  await ctx.user.click(rendered.getByRole('button', { name: 'Paused' }));
+
+  expect({
+    other: rendered.queryByRole('region', { name: 'Greenhouse visits' }),
+    task: rendered.getByRole('listitem', { name: 'Water the ferns' }).tagName,
+  }).toStrictEqual({ other: null, task: 'LI' });
 });

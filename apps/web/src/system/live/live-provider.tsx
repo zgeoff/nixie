@@ -42,10 +42,12 @@ const systemWatches: readonly LiveWatch[] = [
   { eventKindPrefix: 'kernel.action-edited', operations: ['kernel.result'] },
   { eventKindPrefix: 'kernel.action-settled', operations: ['kernel.result'] },
   { eventKindPrefix: ERASED_EVENT_KIND, operations: ['kernel.result'] },
-
-  // Activity reads up to 200 records a page.
-  { eventKindPrefix: '', operations: ['kernel.activity'], isBursty: true },
+  { eventKindPrefix: '', operations: ['kernel.activity'] },
 ];
+
+// Activity changes on every event and reads up to 200 records a page, so a busy turn reads it at
+// most once a second.
+const batchedOperations: ReadonlySet<OperationName> = new Set(['kernel.activity']);
 
 const batchDelayMs = 1000;
 
@@ -70,10 +72,6 @@ export function LiveProvider(props: LiveProviderProps): ReactNode {
 
   const [feed] = useState(() => {
     const watches = [...systemWatches, ...modules.flatMap((module) => module.watches ?? [])];
-
-    const batchedOperations = new Set(
-      watches.flatMap((watch) => (watch.isBursty === true ? watch.operations : [])),
-    );
 
     // Answers whether the page now shows what nixie holds.
     const readOperation = async (operation: OperationName, event: WireEvent | null) => {

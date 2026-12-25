@@ -2,7 +2,8 @@ import type { Origin, ReadAct, SourceThread } from '../../system/modules/types.t
 import { formatTaskSubject } from './format-task-subject.ts';
 import { toPlaceHash } from './to-place-hash.ts';
 
-// The page of the task that runs the thread. null for any other thread, and for a forgotten task.
+// The page of the task that runs the thread, opened at that thread, because each start of a one-off has
+// a thread of its own. null for any other thread, and for a forgotten task.
 export async function describeTaskThread(
   thread: SourceThread,
   read: ReadAct,
@@ -21,7 +22,7 @@ export async function describeTaskThread(
     ? null
     : {
         label: formatTaskSubject(name),
-        to: `/tasks/${taskID}`,
+        to: `/tasks/${taskID}?thread=${encodeURIComponent(thread.threadID)}`,
         ...(thread.atMs === null ? {} : { hash: toPlaceHash(thread.atMs) }),
       };
 }

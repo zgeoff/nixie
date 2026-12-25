@@ -1,9 +1,9 @@
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { css } from '../../styled-system/css';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
+import { OtherTaskLink } from './other-task-link.tsx';
 import type { WholeTask } from './types.ts';
 
 export interface UnreadListProps {
@@ -53,9 +53,5 @@ function Sender(props: SenderProps): ReactNode {
     return props.from === 'user' ? 'You' : 'The conversation';
   }
 
-  return (
-    <Link className={pageStyles.link} params={{ taskID: props.taskID }} to="/tasks/$taskID">
-      Another task
-    </Link>
-  );
+  return <OtherTaskLink place={null} taskID={props.taskID} />;
 }

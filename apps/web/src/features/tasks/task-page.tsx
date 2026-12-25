@@ -4,7 +4,6 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
 import { ForgetConfirmation } from '../../system/forget/forget-confirmation.tsx';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -12,21 +11,26 @@ import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { TASK_SUBJECT_TYPE } from './constants.ts';
 import { isStoppable } from './format-task-state.ts';
+import { LoadFailure } from './load-failure.tsx';
 import { PassedList } from './passed-list.tsx';
+import { PastStart } from './past-start.tsx';
+import { pickPastThread } from './pick-past-thread.ts';
 import { RuleOffer } from './rule-offer.tsx';
 import { RunRow } from './run-row.tsx';
-import { TaskCard } from './task-card.tsx';
 import { TaskChangeForm } from './task-change-form.tsx';
 import { TaskControls } from './task-controls.tsx';
 import { TaskFacts } from './task-facts.tsx';
 import { TaskGiven } from './task-given.tsx';
 import { TaskMessageBox } from './task-message-box.tsx';
 import { TaskThread } from './task-thread.tsx';
-import type { ChangeOffer, WholeTask } from './types.ts';
+import type { OfferedRules, WholeTask } from './types.ts';
 import { UnreadList } from './unread-list.tsx';
 
 export interface TaskPageProps {
   readonly taskID: string;
+
+  // the thread that a link asks for, or null for the newest
+  readonly threadID: string | null;
 }
 
 // One task: how it stands, what it was given, its runs and its thread, with everything you may do to it.
@@ -60,10 +64,17 @@ export function TaskPage(props: TaskPageProps): ReactNode {
       </Link>
       {task.isPending ? <p className={pageStyles.muted}>Loading the task…</p> : null}
       {task.isError ? (
-        <p role="alert">The task did not load. {describeCallError(task.error)}</p>
+        <LoadFailure
+          error={task.error}
+          onRetry={() => {
+            void task.refetch();
+          }}
+          sentence="The task did not load."
+        />
       ) : null}
       {task.data === undefined ? null : (
         <TaskView
+          askedThreadID={props.threadID}
           onForgotten={(mayLeaveQuotes) => {
             setForgotten({ mayLeaveQuotes });
           }}
@@ -76,6 +87,7 @@ export function TaskPage(props: TaskPageProps): ReactNode {
 
 interface TaskViewProps {
   readonly task: WholeTask;
+  readonly askedThreadID: string | null;
   readonly onForgotten: (mayLeaveQuotes: boolean) => void;
 }
 
@@ -85,15 +97,18 @@ function TaskView(props: TaskViewProps): ReactNode {
   const task = props.task;
   const nixie = useNixieClient();
   const [open, setOpen] = useState<'change' | 'forget' | null>(null);
-  const [offer, setOffer] = useState<ChangeOffer | null>(null);
+  const [offered, setOffered] = useState<OfferedRules | null>(null);
   const runs = useQuery(buildOperationQuery(nixie, 'tasks.runs', { taskID: task.taskID }));
   const isOpen = isStoppable(task.state);
+  const pastThreadID = pickPastThread(task, props.askedThreadID);
+  const threadID = pastThreadID ?? task.threadID;
+  const isWorking = task.state === 'running' || task.isAsking;
 
   return (
     <>
       <h1 className={pageStyles.heading}>{task.name ?? 'A forgotten task'}</h1>
-      <TaskFacts task={task} />
-      <TaskCard task={task} />
+      {pastThreadID === null ? null : <PastStart taskID={task.taskID} threadID={pastThreadID} />}
+      <TaskFacts isSplit={true} task={task} />
       <TaskControls shownBy="tasks.read" task={task} threadID={task.threadID} />
       <p className={words}>{task.brief ?? 'Its brief is forgotten.'}</p>
       <TaskGiven task={task} />
@@ -103,7 +118,7 @@ function TaskView(props: TaskViewProps): ReactNode {
           <p className={words}>{formatOutsideText(task.report)}</p>
         </section>
       )}
-      {offer === null ? null : <RuleOffer isChangeWaiting={offer.isWaiting} rules={offer.rules} />}
+      {offered === null ? null : <RuleOffer rules={offered} />}
       {open === null ? (
         <div className={pageStyles.actions}>
           {isOpen ? (
@@ -132,9 +147,7 @@ function TaskView(props: TaskViewProps): ReactNode {
       ) : null}
       {open === 'change' ? (
         <TaskChangeForm
-          onChanged={(offered) => {
-            setOffer(offered);
-          }}
+          onChanged={setOffered}
           onClosed={() => {
             setOpen(null);
           }}
@@ -164,14 +177,29 @@ function TaskView(props: TaskViewProps): ReactNode {
         </section>
       )}
       {runs.isError ? (
-        <p role="alert">Its runs did not load. {describeCallError(runs.error)}</p>
+        <LoadFailure
+          error={runs.error}
+          onRetry={() => {
+            void runs.refetch();
+          }}
+          sentence="Its runs did not load."
+        />
       ) : null}
       <PassedList passed={task.passed} />
-      {task.threadID === null ? null : (
-        <TaskThread key={task.threadID} taskID={task.taskID} threadID={task.threadID} />
+      {threadID === null ? null : (
+        <TaskThread
+          isAtWork={isWorking && pastThreadID === null}
+          key={threadID}
+          taskID={task.taskID}
+          threadID={threadID}
+        />
       )}
       <UnreadList messages={task.unread} />
-      {isOpen ? <TaskMessageBox taskID={task.taskID} /> : null}
+      {isOpen ? (
+        <TaskMessageBox taskID={task.taskID} />
+      ) : (
+        <p className={pageStyles.muted}>This task has ended, so it takes no more messages.</p>
+      )}
     </>
   );
 }

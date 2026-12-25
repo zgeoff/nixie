@@ -8,8 +8,9 @@ function setupTest() {
   const task = buildMockWholeTask({
     when: { on: 'time.repeats', match: { every: 'day' } },
     actions: ['notebook'],
-    limits: { turns: 5, dollars: null, uses: { notebook_write: 2 } },
+    limits: { turns: 5, dollars: null },
     model: 'Quick',
+    skills: ['grafting'],
   });
 
   return {
@@ -18,10 +19,13 @@ function setupTest() {
   };
 }
 
-test('it shows a list with nothing in it apart from no list', () => {
-  const draft = buildTaskDraft(buildMockWholeTask({ actions: [], skills: null }));
+test.each([
+  { actions: [], text: 'nothing' },
+  { actions: null, text: '' },
+])('it tells no tool apart from every tool: $text', (row) => {
+  const draft = buildTaskDraft(buildMockWholeTask({ actions: row.actions }));
 
-  expect([draft.actions, draft.skills]).toStrictEqual(['nothing', '']);
+  expect(draft.actions).toBe(row.text);
 });
 
 test('it changes nothing when you edit nothing', () => {
@@ -45,9 +49,8 @@ test.each<{ edits: Partial<TaskDraft>; fields: object }>([
     fields: { places: ['address sam@shop.example'] },
   },
   { edits: { turns: '', dollars: '1.5' }, fields: { limits: { turns: null, dollars: 1.5 } } },
-  { edits: { uses: '' }, fields: { limits: { uses: null } } },
-  { edits: { uses: 'shed_dig: 3' }, fields: { limits: { uses: { shed_dig: 3 } } } },
   { edits: { model: ' ' }, fields: { model: null } },
+  { edits: { skills: '' }, fields: { skills: [] } },
   { edits: { skills: 'pruning' }, fields: { skills: ['pruning'] } },
   { edits: { accounts: 'post' }, fields: { accounts: ['post'] } },
   { edits: { hasMemory: false }, fields: { context: { persona: true, memory: false } } },
@@ -66,10 +69,6 @@ test.each<{ edits: Partial<TaskDraft>; sentence: string }>([
   {
     edits: { turns: '1.5' },
     sentence: 'A limit is a number above 0, or nothing. Turns have no decimals.',
-  },
-  {
-    edits: { uses: 'shed_dig 3' },
-    sentence: 'Write each cap on a line of its own, such as notebook_write: 5.',
   },
 ])('it says what is wrong with $edits', (row) => {
   const ctx = setupTest();

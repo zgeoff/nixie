@@ -10,12 +10,10 @@ import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { formatMeter } from './format-meter.ts';
-import type { TaskRuns } from './types.ts';
-
-type Run = TaskRuns['runs'][number];
+import type { TaskRun } from './types.ts';
 
 export interface RunRowProps {
-  readonly run: Run;
+  readonly run: TaskRun;
 
   // left out on the page of the task itself
   readonly isNamed: boolean;
@@ -31,7 +29,12 @@ export function RunRow(props: RunRowProps): ReactNode {
       <span>
         {props.isNamed ? (
           <>
-            <Link className={pageStyles.link} params={{ taskID: run.taskID }} to="/tasks/$taskID">
+            <Link
+              className={pageStyles.link}
+              params={{ taskID: run.taskID }}
+              search={{ thread: run.threadID }}
+              to="/tasks/$taskID"
+            >
               {run.name}
             </Link>
             {' · '}

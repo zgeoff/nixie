@@ -38,12 +38,6 @@ export function PassedList(props: PassedListProps): ReactNode {
                 </>
               )}
               Due <ShownTime atMs={time.dueAtMs} /> · {formatPassedReason(time)}
-              {time.reason === null && time.cameAtMs !== null ? (
-                <>
-                  {' '}
-                  at <ShownTime atMs={time.cameAtMs} />
-                </>
-              ) : null}
             </span>
           </li>
         ))}

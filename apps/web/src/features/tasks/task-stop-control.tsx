@@ -6,6 +6,7 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { formatOutsideText } from '../../system/text/format-outside-text.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { TASK_SUBJECT_TYPE } from './constants.ts';
+import { LoadFailure } from './load-failure.tsx';
 import type { OpenActions } from './pick-open-actions.ts';
 import { pickOpenActions } from './pick-open-actions.ts';
 import { TaskPressButton } from './task-press-button.tsx';
@@ -53,23 +54,31 @@ export function TaskStopControl(props: TaskStopControlProps): ReactNode {
         {task.startsOn === null ? null : ' Nothing starts it again.'}
       </span>
       {activity.isPending ? <span>Looking for what it has under way…</span> : null}
-      {activity.isError ? <span>nixie could not list what it has under way.</span> : null}
-      {activity.data === undefined ? null : (
-        <OpenActionList actions={pickOpenActions(activity.data.records)} />
-      )}
-      {activity.isPending ? null : (
-        <TaskPressButton
-          failure="The task did not stop."
-          input={{ taskID: task.taskID }}
-          label="Stop the task"
-          onDone={() => {
-            setOpen(false);
+      {activity.isError ? (
+        <LoadFailure
+          error={activity.error}
+          onRetry={() => {
+            void activity.refetch();
           }}
-          operation="tasks.stop"
-          shown={task}
-          shownBy={props.shownBy}
+          sentence="What it has under way did not load."
         />
-      )}
+      ) : null}
+      {activity.isSuccess ? (
+        <>
+          <OpenActionList actions={pickOpenActions(activity.data.records)} />
+          <TaskPressButton
+            failure="The task did not stop."
+            input={{ taskID: task.taskID }}
+            label="Stop the task"
+            onDone={() => {
+              setOpen(false);
+            }}
+            operation="tasks.stop"
+            shown={task}
+            shownBy={props.shownBy}
+          />
+        </>
+      ) : null}
       <button
         onClick={() => {
           setOpen(false);

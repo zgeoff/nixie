@@ -1,43 +1,33 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
-import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
+import { buildOperationKey } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
+import { LoadFailure } from './load-failure.tsx';
 import { PassedList } from './passed-list.tsx';
 import { RunRow } from './run-row.tsx';
 
-const OUTCOMES = ['done', 'failed', 'stopped'] as const;
 const FIRST_PAGE: string | null = null;
-
-type Outcome = (typeof OUTCOMES)[number];
 
 // What every task did before: each run that ended, newest first, below the times that came late or were
 // skipped.
 export function EndedRunsPage(): ReactNode {
   const nixie = useNixieClient();
-  const [taskID, setTaskID] = useState('');
-  const [outcome, setOutcome] = useState<Outcome | ''>('');
-  const tasks = useQuery(buildOperationQuery(nixie, 'tasks.list', { include: 'all' }));
-
-  const filter = {
-    ...(taskID === '' ? {} : { taskID }),
-    ...(outcome === '' ? {} : { outcome }),
-  };
 
   const pages = useInfiniteQuery({
-    queryKey: [...buildOperationKey('tasks.runs'), 'pages', filter],
-    queryFn: (context) =>
-      runRead(nixie, 'tasks.runs', {
-        ...filter,
-        ...(context.pageParam === null ? {} : { cursor: context.pageParam }),
-      }),
+    queryKey: [...buildOperationKey('tasks.runs'), 'pages'],
+    queryFn: (context) => {
+      const input = context.pageParam === null ? {} : { cursor: context.pageParam };
+
+      return runRead(nixie, 'tasks.runs', input);
+    },
     initialPageParam: FIRST_PAGE,
     getNextPageParam: (page) => page.cursor,
   });
+
+  const passed = pages.data?.pages[0]?.passed;
 
   const runs = (pages.data?.pages ?? [])
     .flatMap((page) => page.runs)
@@ -49,58 +39,26 @@ export function EndedRunsPage(): ReactNode {
         Tasks
       </Link>
       <h1 className={pageStyles.heading}>Past runs</h1>
-      <div className={pageStyles.form}>
-        <label>
-          Task{' '}
-          <select
-            onChange={(event) => {
-              setTaskID(event.target.value);
-            }}
-            value={taskID}
-          >
-            <option value="">Every task</option>
-            {(tasks.data?.tasks ?? []).map((task) => (
-              <option key={task.taskID} value={task.taskID}>
-                {task.name ?? 'A forgotten task'}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Outcome{' '}
-          <select
-            onChange={(event) => {
-              setOutcome(OUTCOMES.find((one) => one === event.target.value) ?? '');
-            }}
-            value={outcome}
-          >
-            <option value="">Any outcome</option>
-            {OUTCOMES.map((one) => (
-              <option key={one} value={one}>
-                {one}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
       {pages.isPending ? <p className={pageStyles.muted}>Loading the runs…</p> : null}
       {pages.isError ? (
-        <p role="alert">
-          The runs did not load. {describeCallError(pages.error)}{' '}
-          <button
-            className={pageStyles.button}
-            onClick={() => {
-              void pages.refetch();
-            }}
-            type="button"
-          >
-            Load them again
-          </button>
-        </p>
+        <LoadFailure
+          error={pages.error}
+          onRetry={() => {
+            void pages.refetch();
+          }}
+          sentence="The list of past runs did not load."
+        />
       ) : null}
-      <PassedList passed={pages.data?.pages[0]?.passed ?? []} />
+      {passed === undefined ? null : (
+        <p className={pageStyles.muted}>
+          {passed.length === 0
+            ? 'No time came late or was skipped in the last 7 days.'
+            : 'The late and skipped times are those of the last 7 days.'}
+        </p>
+      )}
+      <PassedList passed={passed ?? []} />
       {pages.isSuccess && runs.length === 0 ? (
-        <p className={pageStyles.muted}>No run has ended this way.</p>
+        <p className={pageStyles.muted}>No task run has ended.</p>
       ) : null}
       <ul aria-label="Past runs" className={pageStyles.list}>
         {runs.map((run) => (

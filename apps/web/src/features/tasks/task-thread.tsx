@@ -1,11 +1,10 @@
-import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Link, useLocation } from '@tanstack/react-router';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useLocation } from '@tanstack/react-router';
 import type { ReactNode, RefCallback } from 'react';
-import { Fragment, useCallback, useRef } from 'react';
+import { Fragment, useCallback, useEffect, useRef } from 'react';
 import { css } from '../../styled-system/css';
 import { buildOperationKey, buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { runRead } from '../../system/act/run-read.ts';
-import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { useShownThread } from '../../system/live/use-shown-thread.ts';
 import { useWebModules } from '../../system/modules/use-web-modules.ts';
 import { pageStyles } from '../../system/shell/page-styles.ts';
@@ -14,16 +13,21 @@ import { ReplyText } from '../../system/text/reply-text.tsx';
 import { useThreadNotes } from '../../system/timeline/use-thread-notes.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { collectTimeline } from './collect-timeline.ts';
+import { LoadFailure } from './load-failure.tsx';
+import { OtherTaskLink } from './other-task-link.tsx';
+import { parsePlaceHash } from './parse-place-hash.ts';
 import { pickPlaceMessage } from './pick-place-message.ts';
 import type { TaskTurn, ThreadEntry } from './types.ts';
 
 export interface TaskThreadProps {
   readonly taskID: string;
   readonly threadID: string;
+
+  // Whether the task works in this thread. A held task keeps its turn open and does nothing in it.
+  readonly isAtWork: boolean;
 }
 
 const PAGE_MESSAGES = 50;
-const MOST_MARKED = 200;
 const FIRST_PAGE: string | null = null;
 const timeline = css({ display: 'flex', flexDirection: 'column', gap: '3' });
 
@@ -50,23 +54,24 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
 
   const turns = useQuery(buildOperationQuery(nixie, 'agent.turns', { threadID, sinceMs: 0 }));
   const entries = (pages.data?.pages ?? []).flatMap((page) => page.entries).toReversed();
-
-  // Only the newest, as many as one read takes.
-  const sentIDs = entries
-    .filter((entry) => 'sentBy' in entry)
-    .map((entry) => entry.messageID)
-    .slice(-MOST_MARKED);
-
-  const marks = useQuery({
-    ...buildOperationQuery(nixie, 'tasks.read-unwoken', { messageIDs: sentIDs }),
-    enabled: sentIDs.length > 0,
-    placeholderData: keepPreviousData,
-  });
-
   const hash = useLocation({ select: (location) => location.hash });
+  const placeAtMs = parsePlaceHash(hash);
+  const hasEarlier = pages.hasNextPage;
 
   // A page drawn from the cache can lack the message that the link names, so it waits for the read.
-  const placeID = pages.isFetchedAfterMount ? pickPlaceMessage(entries, hash) : null;
+  const canPlace = placeAtMs !== null && pages.isFetchedAfterMount;
+  const placeID = canPlace ? pickPlaceMessage({ entries, hasEarlier }, placeAtMs) : null;
+
+  // A failed read stops the search, until you load it again.
+  const isSeeking = canPlace && placeID === null && hasEarlier && !pages.isError;
+  const isFetching = pages.isFetching;
+  const fetchNextPage = pages.fetchNextPage;
+
+  useEffect(() => {
+    if (isSeeking && !isFetching) {
+      void fetchNextPage();
+    }
+  }, [isSeeking, isFetching, fetchNextPage]);
 
   // Once for each link, so what comes later doesn't move the page again.
   const shownHash = useRef<string | null>(null);
@@ -82,8 +87,6 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
     [hash],
   );
 
-  const unwoken = new Set<string>(marks.data?.unwoken);
-
   const notes = useThreadNotes(
     threadID,
     entries.map((entry) => ({
@@ -98,15 +101,22 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
       <h2 className={pageStyles.subheading}>What it read and said</h2>
       {pages.isPending ? <p className={pageStyles.muted}>Loading its messages…</p> : null}
       {pages.isError ? (
-        <p role="alert">Its messages did not load. {describeCallError(pages.error)}</p>
+        <LoadFailure
+          error={pages.error}
+          onRetry={() => {
+            void pages.refetch();
+          }}
+          sentence="Its messages did not load."
+        />
       ) : null}
       {turns.isError ? (
-        <p role="alert">What its turns did, did not load. {describeCallError(turns.error)}</p>
-      ) : null}
-      {marks.isError ? (
-        <p role="alert">
-          Which messages woke nobody did not load. {describeCallError(marks.error)}
-        </p>
+        <LoadFailure
+          error={turns.error}
+          onRetry={() => {
+            void turns.refetch();
+          }}
+          sentence="What its turns did, did not load."
+        />
       ) : null}
       {notes.isFailed ? (
         <p role="alert">
@@ -116,12 +126,15 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
           </button>
         </p>
       ) : null}
-      {pages.hasNextPage ? (
+      {isSeeking ? (
+        <p className={pageStyles.muted}>Looking for the message that the link names…</p>
+      ) : null}
+      {hasEarlier ? (
         <button
           className={pageStyles.button}
           disabled={pages.isFetchingNextPage}
           onClick={() => {
-            void pages.fetchNextPage();
+            void fetchNextPage();
           }}
           type="button"
         >
@@ -131,12 +144,11 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
       <ol aria-label="Messages" className={timeline}>
         {collectTimeline(entries, turns.data ?? []).map((item) =>
           item.kind === 'turn' ? (
-            <TurnLine key={`turn/${item.turn.turnID}`} turn={item.turn} />
+            <TurnLine isAtWork={props.isAtWork} key={`turn/${item.turn.turnID}`} turn={item.turn} />
           ) : (
             <Fragment key={item.entry.messageID}>
               <EntryItem
                 entry={item.entry}
-                isUnwoken={unwoken.has(item.entry.messageID)}
                 ownTaskID={props.taskID}
                 placeRef={item.entry.messageID === placeID ? showPlace : undefined}
               />
@@ -151,13 +163,16 @@ export function TaskThread(props: TaskThreadProps): ReactNode {
 
 interface TurnLineProps {
   readonly turn: TaskTurn;
+  readonly isAtWork: boolean;
 }
 
 function TurnLine(props: TurnLineProps): ReactNode {
   const turn = props.turn;
   const tools = turn.tools;
+  const isAtWork = turn.endedAtMs === null && props.isAtWork;
+  const hasEndedWell = turn.outcome === 'finished' || turn.outcome === null;
 
-  if (turn.endedAtMs !== null && turn.outcome === 'finished' && tools.length === 0) {
+  if (tools.length === 0 && !isAtWork && hasEndedWell) {
     return null;
   }
 
@@ -175,7 +190,7 @@ function TurnLine(props: TurnLineProps): ReactNode {
           </ul>
         </details>
       )}
-      {turn.endedAtMs === null ? <span role="status">At work…</span> : null}
+      {isAtWork ? <span role="status">At work…</span> : null}
       {turn.outcome === 'failed' ? <span>This turn failed.</span> : null}
       {turn.outcome === 'interrupted' ? <span>This turn was interrupted.</span> : null}
       {turn.outcome === 'limit' ? <span>This turn stopped at its limit of steps.</span> : null}
@@ -189,8 +204,6 @@ interface EntrySpeakerProps {
 }
 
 interface EntryItemProps extends EntrySpeakerProps {
-  readonly isUnwoken: boolean;
-
   // Set on the message that the page opens at.
   readonly placeRef: RefCallback<HTMLLIElement> | undefined;
 }
@@ -216,7 +229,6 @@ function EntryItem(props: EntryItemProps): ReactNode {
       <strong className={speaker}>
         <EntrySpeaker entry={entry} ownTaskID={props.ownTaskID} />
       </strong>
-      {props.isUnwoken ? <p className={pageStyles.muted}>This did not wake its reader.</p> : null}
       {text === null ? (
         <span className={pageStyles.muted}>— forgotten</span>
       ) : (
@@ -241,16 +253,15 @@ function EntrySpeaker(props: EntrySpeakerProps): ReactNode {
     return `nixie · ${entry.sentBy.feature}`;
   }
 
-  const [area, taskID] = entry.sentBy.thread.split('/');
+  const threadID = entry.sentBy.thread;
+  const [area, taskID] = threadID.split('/');
 
   if (taskID === props.ownTaskID) {
     return 'The task';
   }
 
   return area === 'tasks' && taskID !== undefined ? (
-    <Link className={pageStyles.link} params={{ taskID }} to="/tasks/$taskID">
-      Another task
-    </Link>
+    <OtherTaskLink place={{ threadID, atMs: entry.atMs }} taskID={taskID} />
   ) : (
     'The conversation'
   );

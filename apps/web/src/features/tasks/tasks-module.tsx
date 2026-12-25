@@ -1,8 +1,8 @@
 import type { AnyRoute } from '@tanstack/react-router';
-import { createRoute, useParams } from '@tanstack/react-router';
+import { createRoute, useParams, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import invariant from 'tiny-invariant';
-import type { LiveWatch, WebModule } from '../../system/modules/types.ts';
+import type { WebModule } from '../../system/modules/types.ts';
 import { buildMessageSend } from '../../system/unsent/build-message-send.ts';
 import { TASK_READS, TASK_SUBJECT_TYPE, THREAD_READS } from './constants.ts';
 import { describeTaskFile } from './describe-task-file.ts';
@@ -16,12 +16,8 @@ import { TasksPage } from './tasks-page.tsx';
 import { useTaskNotices } from './use-task-notices.tsx';
 
 // The distribution also watches each feature that a task can wait for.
-const WATCHES: readonly LiveWatch[] = [
-  {
-    eventKindPrefix: 'tasks.',
-    operations: [...TASK_READS, ...THREAD_READS, 'tasks.limits'],
-    isBursty: true,
-  },
+const WATCHES: NonNullable<WebModule<'tasks'>['watches']> = [
+  { eventKindPrefix: 'tasks.', operations: [...TASK_READS, ...THREAD_READS, 'tasks.limits'] },
 
   // a pause and a limit each hold a task, and a skip or a postpone moves its next time
   { eventKindPrefix: 'kernel.held', operations: TASK_READS },
@@ -29,10 +25,10 @@ const WATCHES: readonly LiveWatch[] = [
   { eventKindPrefix: 'kernel.question-', operations: TASK_READS },
 
   // a task's turn begins, uses tools and ends
-  { eventKindPrefix: 'agent.', operations: [...TASK_READS, ...THREAD_READS], isBursty: true },
+  { eventKindPrefix: 'agent.', operations: [...TASK_READS, ...THREAD_READS] },
 
   // your message to the conversation also moves the next time of a task that waits for quiet
-  { eventKindPrefix: 'threads.', operations: [...TASK_READS, ...THREAD_READS], isBursty: true },
+  { eventKindPrefix: 'threads.', operations: [...TASK_READS, ...THREAD_READS] },
 ];
 
 export const tasksModule: WebModule<'tasks'> = {
@@ -66,8 +62,12 @@ export const tasksModule: WebModule<'tasks'> = {
 function TaskRoute(): ReactNode {
   const params: Record<string, string | undefined> = useParams({ strict: false });
   const taskID = params['taskID'];
+  const search: Record<string, unknown> = useSearch({ strict: false });
+  const thread = search['thread'];
 
   invariant(taskID !== undefined, 'the task route names a task');
 
-  return <TaskPage key={taskID} taskID={taskID} />;
+  return (
+    <TaskPage key={taskID} taskID={taskID} threadID={typeof thread === 'string' ? thread : null} />
+  );
 }

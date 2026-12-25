@@ -12,7 +12,7 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { buildChangeInput } from './build-change-input.ts';
 import type { TaskDraft } from './build-task-draft.ts';
 import { buildTaskDraft } from './build-task-draft.ts';
-import type { ChangeOffer, WholeTask } from './types.ts';
+import type { OfferedRules, WholeTask } from './types.ts';
 import { useTaskRefresh } from './use-task-refresh.ts';
 
 export interface TaskChangeFormProps {
@@ -20,7 +20,7 @@ export interface TaskChangeFormProps {
   readonly onClosed: () => void;
 
   // told what the change asks you to allow, or null for nothing
-  readonly onChanged: (offer: ChangeOffer | null) => void;
+  readonly onChanged: (rules: OfferedRules | null) => void;
 }
 
 const field = css({ display: 'flex', flexDirection: 'column', fontSize: 'sm', gap: '1' });
@@ -55,14 +55,9 @@ const TEXT_FIELDS: readonly {
   },
   { name: 'turns', label: 'Most turns for each run. Empty takes the usual limit', rows: 1 },
   { name: 'dollars', label: 'Most dollars for each run. Empty takes the usual limit', rows: 1 },
-  { name: 'uses', label: 'Most uses of a tool in a run, such as notebook_write: 5', rows: 2 },
   { name: 'model', label: 'Model. Empty is the usual one', rows: 1 },
-  {
-    name: 'skills',
-    label: 'Skills, one on each line. Empty gives every skill, "nothing" gives none',
-    rows: 2,
-  },
-  { name: 'accounts', label: 'Connected accounts, one on each line', rows: 2 },
+  { name: 'skills', label: 'Skills, one on each line. Empty gives none', rows: 2 },
+  { name: 'accounts', label: 'Connected accounts, one on each line. Empty gives none', rows: 2 },
 ];
 
 const TICKS = [
@@ -94,12 +89,7 @@ export function TaskChangeForm(props: TaskChangeFormProps): ReactNode {
       return runForValue(press, built.input);
     },
     onSuccess: (changed) => {
-      const offer =
-        changed.rules === null
-          ? null
-          : { rules: changed.rules, isWaiting: changed.kind === 'waits' };
-
-      props.onChanged(offer);
+      props.onChanged(changed.rules);
       props.onClosed();
     },
     onSettled: refresh,
@@ -114,6 +104,7 @@ export function TaskChangeForm(props: TaskChangeFormProps): ReactNode {
         change.mutate();
       }}
     >
+      {task.startsWhen === null ? null : <p>It starts: {task.startsWhen}</p>}
       {TEXT_FIELDS.map((one) => (
         <label className={field} key={one.name}>
           {one.label}
