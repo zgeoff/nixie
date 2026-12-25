@@ -2,7 +2,6 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { match } from 'ts-pattern';
 import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { PressWait } from '../../system/act/press-wait.tsx';
@@ -26,7 +25,7 @@ const quiet = css({ color: 'textMuted', fontSize: 'sm' });
 const toggle = css({ color: 'link', textDecoration: 'underline' });
 
 // One line under a turn for a version of a skill that nixie saved in it, with the rule that let it.
-// It opens to the changed words.
+// It opens to all that differs from your version of the skill.
 export function SkillNotice(props: SkillNoticeProps): ReactNode {
   const [isOpen, setOpen] = useState(false);
   const notice = props.notice;
@@ -83,13 +82,13 @@ function NoticeChange(props: SkillNoticeProps): ReactNode {
         <p role="alert">The change did not load. {describeCallError(opened.error)}</p>
       ) : null}
       {opened.data === undefined ? null : (
-        <OpenedChange after={opened.data.contents} before={opened.data.before} />
+        <FileChanges
+          after={opened.data.contents}
+          before={opened.data.yours ?? []}
+          label="Skill changes"
+        />
       )}
-      {match(notice.undo)
-        .with('available', () => <NoticeControls notice={notice} />)
-        .with('undone', () => <p role="status">Undone.</p>)
-        .with('changed-since', () => <p>The skill changed after this version.</p>)
-        .exhaustive()}
+      <NoticeUndo notice={notice} />
       <Link className={toggle} params={{ skillID: notice.skillID }} to="/skills/$skillID">
         Open the skill
       </Link>
@@ -97,63 +96,42 @@ function NoticeChange(props: SkillNoticeProps): ReactNode {
   );
 }
 
-interface OpenedChangeProps {
-  readonly before: Parameters<typeof FileChanges>[0]['before'] | null;
-  readonly after: Parameters<typeof FileChanges>[0]['after'];
-}
-
-function OpenedChange(props: OpenedChangeProps): ReactNode {
-  return props.before === null ? (
-    <p>What came before it was forgotten, so its changes can't be shown.</p>
-  ) : (
-    <FileChanges after={props.after} before={props.before} label="Skill changes" />
-  );
-}
-
-const controls = css({ display: 'flex', flexWrap: 'wrap', gap: '2' });
-
-function NoticeControls(props: SkillNoticeProps): ReactNode {
+function NoticeUndo(props: SkillNoticeProps): ReactNode {
   const notice = props.notice;
-  const undo = usePress('skills.undo', notice);
   const retire = usePress('skills.retire', notice);
   const readAgain = useSkillReads();
 
-  const change = useMutation({
-    mutationFn: async (picked: 'undo' | 'retire') => {
-      await match(picked)
-        .with('undo', () => runOperation(undo, { changeID: notice.changeID }))
-        .with('retire', () => runOperation(retire, { name: notice.name }))
-        .exhaustive();
-    },
+  const undo = useMutation({
+    mutationFn: () => runOperation(retire, { name: notice.name }),
     onSettled: readAgain,
   });
 
+  if (undo.isSuccess) {
+    return <p role="status">Undone.</p>;
+  }
+
+  if (!notice.isInForce) {
+    return <p>This version is no longer in force.</p>;
+  }
+
   return (
     <>
-      <div className={controls}>
+      <p>
+        {notice.hasYours ? 'Undo puts back your version.' : 'Undo removes the skill.'}{' '}
         <button
-          disabled={change.isPending}
+          className={toggle}
+          disabled={undo.isPending}
           onClick={() => {
-            change.mutate('undo');
+            undo.mutate();
           }}
           type="button"
         >
           Undo
         </button>
-        <button
-          disabled={change.isPending}
-          onClick={() => {
-            change.mutate('retire');
-          }}
-          type="button"
-        >
-          {notice.hasYours ? 'Put yours back' : 'Remove the skill'}
-        </button>
-      </div>
-      <PressWait press={undo} />
+      </p>
       <PressWait press={retire} />
-      {change.isError ? (
-        <p role="alert">{describePressError('The change did not finish.', change.error)}</p>
+      {undo.isError ? (
+        <p role="alert">{describePressError('The undo did not finish.', undo.error)}</p>
       ) : null}
     </>
   );

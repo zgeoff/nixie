@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { describeCallError } from '../../system/errors/describe-call-error.ts';
 import { DAMAGED_MAY_LEAVE_QUOTES_TEXT } from '../../system/forget/constants.ts';
@@ -91,37 +90,7 @@ function SkillView(props: SkillViewProps): ReactNode {
       {skill.state === 'in-force' ? <SkillSwitch skill={skill} /> : null}
       <SkillControls onForgotten={props.onForgotten} skill={skill} />
       <SkillEditor skill={skill} />
-      {skill.state === 'in-force' ? null : <SkillFiles skill={skill} />}
       <SkillHistory skill={skill} />
     </article>
-  );
-}
-
-interface SkillFilesProps {
-  readonly skill: OpenedSkill;
-}
-
-const fileText = css({ fontFamily: 'mono', fontSize: 'xs', whiteSpace: 'pre-wrap' });
-
-function SkillFiles(props: SkillFilesProps): ReactNode {
-  const skill = props.skill;
-
-  return (
-    <section aria-label="Files" className={pageStyles.stack}>
-      <h2 className={pageStyles.subheading}>Files</h2>
-      <p className={pageStyles.muted}>
-        {skill.state === 'retired'
-          ? 'Bring the skill back to edit it.'
-          : "To edit this skill, retire the assistant's skill of this name first."}
-      </p>
-      <ul aria-label="Files" className={pageStyles.list}>
-        {skill.contents.map((file) => (
-          <li aria-label={file.path} key={file.path}>
-            <p>{file.path}</p>
-            <pre className={fileText}>{file.text}</pre>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }

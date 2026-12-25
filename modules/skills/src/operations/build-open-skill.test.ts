@@ -6,7 +6,7 @@ function setupTest() {
   return startSkillsHost();
 }
 
-test("it opens the assistant's first change to a skill of yours against your words", async () => {
+test("it opens the assistant's change to a skill of yours beside your words", async () => {
   const ctx = await setupTest();
 
   await ctx.writeWords('you', 'garden', 'Water at dawn.');
@@ -17,13 +17,6 @@ test("it opens the assistant's first change to a skill of yours against your wor
   const written = skills.find((skill) => skill.layer === 'assistant');
 
   const opened = await ctx.open(written?.skillID ?? '');
-
-  const yours = [
-    {
-      path: 'SKILL.md',
-      text: '---\nname: garden\ndescription: About garden.\n---\nWater at dawn.\n',
-    },
-  ];
 
   expect(opened).toMatchObject({
     kind: 'done',
@@ -37,14 +30,18 @@ test("it opens the assistant's first change to a skill of yours against your wor
           text: '---\nname: garden\ndescription: About garden.\n---\nWater at dusk.\n',
         },
       ],
-      before: yours,
-      yours,
+      yours: [
+        {
+          path: 'SKILL.md',
+          text: '---\nname: garden\ndescription: About garden.\n---\nWater at dawn.\n',
+        },
+      ],
       history: [{ kind: 'write', version: 1, actorID: 'assistant' }],
     },
   });
 });
 
-test('it opens an older version, with nothing before the first', async () => {
+test('it opens an older version, and none that the skill never had', async () => {
   const ctx = await setupTest();
 
   await ctx.writeWords('you', 'garden', 'Water at dawn.');
@@ -52,17 +49,18 @@ test('it opens an older version, with nothing before the first', async () => {
 
   const [skill] = await ctx.listSkills();
   const first = await ctx.open(skill?.skillID ?? '', 1);
-  const newest = await ctx.open(skill?.skillID ?? '');
+  const missing = await ctx.open(skill?.skillID ?? '', 3);
 
-  invariant(first.kind === 'done' && newest.kind === 'done', 'both versions opened');
-
-  expect({ first: first.value.before, newest: newest.value.before }).toStrictEqual({
-    first: [],
-    newest: first.value.contents,
+  expect({ first, missing }).toMatchObject({
+    first: {
+      kind: 'done',
+      value: { contents: [{ text: expect.stringContaining('Water at dawn.') }], yours: null },
+    },
+    missing: { kind: 'refused', refusal: { kind: 'not-found' } },
   });
 });
 
-test('it says that what came before is gone once you forget it', async () => {
+test("it opens no skill of yours behind the assistant's once you forget yours", async () => {
   const ctx = await setupTest();
 
   await ctx.writeWords('you', 'garden', 'Water at dawn.');
@@ -81,7 +79,7 @@ test('it says that what came before is gone once you forget it', async () => {
   const gone = await ctx.open(yours.skillID);
 
   expect({ opened, gone }).toMatchObject({
-    opened: { kind: 'done', value: { before: null, yours: null } },
+    opened: { kind: 'done', value: { yours: null } },
     gone: { kind: 'refused', refusal: { kind: 'not-found' } },
   });
 });

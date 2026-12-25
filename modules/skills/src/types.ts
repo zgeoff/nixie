@@ -1,5 +1,4 @@
 import type { ActionOrigin, Actor, SubjectRef, WiredRead, WiredReadPort } from '@heynixie/kernel';
-import type { SkillBodyClear } from './schema/skill-body-clear-schema.ts';
 import type { HeldSkills } from './state/create-held-skills.ts';
 import type { SkillVersions } from './state/create-skill-versions.ts';
 
@@ -47,18 +46,18 @@ export interface ListedSkill {
   // every file but SKILL.md, sorted
   readonly files: readonly string[];
 
-  // false once the user switched the name off for every thread with no list of its own
+  // false once the user switched the name off for the conversation
   readonly isOn: boolean;
 
-  // Whether the user wrote a version of it, or changed the words of one on its card, since it was last
-  // retired. The assistant can't retire such a skill.
+  // Whether the user changed the words of it on a card. The assistant can't retire such a skill, until
+  // it writes the skill anew under the retired name.
   readonly isUserWorded: boolean;
 
   // whether the user made its last retirement, which the assistant can't reverse
   readonly isRetiredByYou: boolean;
 }
 
-// One change of a skill, as the notices and an undo read it.
+// One change of a skill, as its history and the notices read it.
 export interface SkillChange {
   readonly changeID: string;
   readonly seq: number;
@@ -66,15 +65,18 @@ export interface SkillChange {
   readonly actorID: string;
   readonly kind: 'write' | 'edit' | 'retire' | 'restore';
 
-  // the version's number, and its content hash, or null for a change that wrote no version
+  // the version it wrote or kept: its number and its content hash
   readonly number: number;
-  readonly version: string | null;
+  readonly version: string;
 
-  // what the change says of itself, or null for a change that wrote no version
-  readonly written: SkillBodyClear | null;
+  // the action that made it, or null for a change that an import carried over
+  readonly actionID: string | null;
 
-  // the change it reversed, or null
-  readonly undoes: string | null;
+  // whether the user approved it on a card
+  readonly isAsked: boolean;
+
+  // whether no skill had the name before it
+  readonly isNew: boolean;
 }
 
 export interface SkillWithChanges {

@@ -4,6 +4,8 @@ import { parseVersionsClear } from '@heynixie/versions';
 import { SKILL_SUBJECT_TYPE, SWITCHED_KIND } from '../constants.ts';
 import { checkWrittenSkill } from '../definitions/check-written-skill.ts';
 import { skillBodyClearSchema } from '../schema/skill-body-clear-schema.ts';
+import type { SkillBodyClear } from '../schema/skill-body-clear-schema.ts';
+import { skillStateClearSchema } from '../schema/skill-state-clear-schema.ts';
 import { switchedClearSchema } from '../schema/switched-clear-schema.ts';
 import type { ListedSkill, Skill, SkillChange, SkillWithChanges, SkillsOptions } from '../types.ts';
 import { parseSkillBody } from './parse-skill-body.ts';
@@ -30,9 +32,6 @@ interface Held {
   readonly erased: boolean;
   readonly skill: Omit<ListedSkill, 'layer' | 'isOn'>;
   readonly changes: readonly SkillChange[];
-
-  // the content hashes that held your words, so an undo that puts one back keeps them yours
-  readonly yourVersions: ReadonlySet<string>;
 }
 
 interface Unheld {
@@ -50,9 +49,7 @@ type ProjectedEvent = Parameters<MemoryProjection['apply']>[0];
 const PREFIX = `${SKILL_SUBJECT_TYPE}-`;
 
 // Each skill's instructions, paths and changes, and the switches, held after each commit and rebuilt by
-
 // the replay at start. The layer is the first writer's.
-
 export function createHeldSkills(isOwner: SkillsOptions['isOwner']): HeldSkills {
   const held = new Map<string, Held>();
 
@@ -84,11 +81,15 @@ export function createHeldSkills(isOwner: SkillsOptions['isOwner']): HeldSkills 
     }
   };
 
-  // A retirement or a restore keeps the version and its words.
+  // A retirement or a restore keeps the version and its text.
   const applyState = (event: ProjectedEvent, before: Held | undefined) => {
     const clear = parseVersionsClear(event.kind, event.clear);
     const isRetired = clear.change === 'retire';
     const state = isRetired ? 'retired' : 'active';
+
+    // The assistant can't retire a skill with your words, and can't restore one that you retired. So
+    // when it brings one back, it wrote the skill anew.
+    const isWrittenAnew = !isRetired && !isOwner({ id: event.actorID });
     const waiting = unheld.get(event.subject.id);
 
     if (before === undefined && waiting !== undefined) {
@@ -103,9 +104,10 @@ export function createHeldSkills(isOwner: SkillsOptions['isOwner']): HeldSkills 
           ...before.skill,
           number: clear.version,
           state,
+          isUserWorded: before.skill.isUserWorded && !isWrittenAnew,
           isRetiredByYou: isRetired ? isOwner({ id: event.actorID }) : before.skill.isRetiredByYou,
         },
-        changes: [...before.changes, buildSkillChange(event, null)],
+        changes: [...before.changes, buildStateChange(event, before.skill.version)],
       });
     }
   };
@@ -119,17 +121,11 @@ export function createHeldSkills(isOwner: SkillsOptions['isOwner']): HeldSkills 
       return;
     }
 
-    const change = buildSkillChange(event, skill.version);
+    const clear = parseStored(event.kind, skillBodyClearSchema, event.clear);
+    const change = buildBodyChange(event, clear, skill.version);
     const waiting = unheld.get(event.subject.id);
 
     unheld.delete(event.subject.id);
-
-    const yourVersions = before?.yourVersions ?? new Set<string>();
-
-    const isUserWorded =
-      change.written?.isUserWorded === true ||
-      yourVersions.has(skill.version) ||
-      (before?.skill.isUserWorded === true && change.written?.isRevival !== true);
 
     held.set(event.subject.id, {
       seq: event.seq,
@@ -146,11 +142,10 @@ export function createHeldSkills(isOwner: SkillsOptions['isOwner']): HeldSkills 
         coveredTools: skill.coveredTools,
         body: skill.body,
         files: [...skill.files.keys()].filter((path) => path !== 'SKILL.md').toSorted(),
-        isUserWorded,
+        isUserWorded: clear.isUserWorded || before?.skill.isUserWorded === true,
         isRetiredByYou: before?.skill.isRetiredByYou ?? false,
       },
       changes: [...(before?.changes ?? []), change],
-      yourVersions: isUserWorded ? new Set([...yourVersions, skill.version]) : yourVersions,
     });
   };
 
@@ -215,9 +210,19 @@ export function createHeldSkills(isOwner: SkillsOptions['isOwner']): HeldSkills 
   };
 }
 
-// version is the content hash of what the change wrote, or null for one that wrote nothing.
+function buildStateChange(event: ProjectedEvent, version: string): SkillChange {
+  const clear = parseStored(event.kind, skillStateClearSchema, event.clear);
 
-function buildSkillChange(event: ProjectedEvent, version: string | null): SkillChange {
+  return {
+    ...buildChange(event, version),
+    actionID: clear.actionID ?? null,
+    isAsked: clear.isAsked ?? false,
+    isNew: false,
+  };
+}
+
+// version is the content hash of what the change wrote or kept.
+function buildChange(event: ProjectedEvent, version: string) {
   const clear = parseVersionsClear(event.kind, event.clear);
 
   // The skill type declares no flags, so versions never writes one.
@@ -231,15 +236,11 @@ function buildSkillChange(event: ProjectedEvent, version: string | null): SkillC
     kind,
     number: clear.version,
     version,
-    written: version === null ? null : parseStored(event.kind, skillBodyClearSchema, event.clear),
-    undoes: clear.undoes ?? null,
   };
 }
 
 // Null for a version that this release can't read, or whose files no longer pass the checks. The
-
 // index leaves that skill out and keeps the others.
-
 function pickReadableSkill(eventKind: string, payload: JsonObject): Skill | null {
   try {
     const body = parseSkillBody(eventKind, payload);
@@ -253,6 +254,19 @@ function pickReadableSkill(eventKind: string, payload: JsonObject): Skill | null
 
     throw error;
   }
+}
+
+function buildBodyChange(
+  event: ProjectedEvent,
+  clear: SkillBodyClear,
+  version: string,
+): SkillChange {
+  return {
+    ...buildChange(event, version),
+    actionID: clear.actionID,
+    isAsked: clear.isAsked,
+    isNew: clear.isNew,
+  };
 }
 
 function isBodyKind(kind: string): boolean {

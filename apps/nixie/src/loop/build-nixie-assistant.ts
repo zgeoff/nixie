@@ -124,20 +124,9 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
   const words = createModelWords({ readZone, files: needs.files.readThreadFile });
   const instructing = instructions(SESSION_PARTS);
 
-  // The conversation has every skill that is on, and so does each task. A thread of anything else has none.
-  const readListed = async (wired: WiredRead, threadID: string): Promise<ThreadSkills> => {
-    if (threadID === CONVERSATION_THREAD_ID) {
-      return 'all';
-    }
-
-    const taskName = await tasked.readTaskName(wired, threadID);
-
-    return taskName === null ? null : 'all';
-  };
-
   const skilling = skills({
     isOwner,
-    readListed,
+    readListed: readThreadSkills,
     renderOutsideText: (text) => renderOutsideText(text, newFence()),
   });
 
@@ -319,6 +308,13 @@ export function buildNixieAssistant(actors: Actors, parts: NixieParts, needs: Ni
       tasked.feature,
     ] as const,
   };
+}
+
+// The conversation has every skill that is on. A task names no skills, so it has none.
+function readThreadSkills(_wired: WiredRead, threadID: string): Promise<ThreadSkills> {
+  const listed = threadID === CONVERSATION_THREAD_ID ? 'all' : null;
+
+  return Promise.resolve(listed);
 }
 
 // The device the owner writes from: the one their session signed in on.

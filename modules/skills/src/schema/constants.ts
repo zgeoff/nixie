@@ -178,10 +178,7 @@ export const retireInputSchema = z.strictObject({
   name: z.string().describe('The name of a skill you wrote, such as invoice-format.'),
 });
 
-export const retireOutputSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('retired'), name: z.string() }),
-  z.strictObject({ kind: z.literal('restored'), name: z.string() }),
-]);
+export const retireOutputSchema = z.strictObject({ name: z.string(), retired: z.boolean() });
 
 export type RetireOutput = z.infer<typeof retireOutputSchema>;
 
@@ -231,9 +228,6 @@ export const openOutputSchema = z.strictObject({
 
   contents: z.array(fileViewSchema),
 
-  // what was in force for the name until that version, or null once it is forgotten
-  before: z.array(fileViewSchema).nullable(),
-
   // the skill of the user's that it stands in front of, if any
   yours: z.array(fileViewSchema).nullable(),
 
@@ -267,23 +261,13 @@ const noticeSchema = z.strictObject({
   // no skill had the name
   isNew: z.boolean(),
 
-  // one of the user's is behind it
+  // one of the user's is behind it, so an undo puts it back
   hasYours: z.boolean(),
-  undo: z.enum(['available', 'undone', 'changed-since']),
+
+  // whether that version is the one in force for the name
+  isInForce: z.boolean(),
 });
 
 export type SkillNotice = z.infer<typeof noticeSchema>;
 
 export const noticesOutputSchema = z.array(noticeSchema);
-export const undoInputSchema = z.strictObject({ changeID: z.string() });
-export const undoOutputSchema = z.strictObject({ state: z.enum(['in-force', 'retired']) });
-
-export type UndoOutput = z.infer<typeof undoOutputSchema>;
-
-export const undoRefusalSchema = z.discriminatedUnion('kind', [
-  notFoundSchema,
-  z.strictObject({ kind: z.literal('changed-since') }),
-  z.strictObject({ kind: z.literal('version-forgotten') }),
-]);
-
-export type UndoRefusal = z.infer<typeof undoRefusalSchema>;

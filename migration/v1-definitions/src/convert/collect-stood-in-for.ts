@@ -1,9 +1,9 @@
 import { checkWrittenSkill } from '@heynixie/skills';
 import type { ConversionAct, ImportedSkill } from '../types.ts';
 
-// The owner's skills whose name a skill in force of the assistant holds. An act of the owner would
-// change that one, so these come in as records, each at the time of the one that stands in for it. A
-// skill that fails the checks is left to its act, which reports why.
+// The owner's skills whose name a skill in force of the assistant holds. These come in as records
+// beside that one, each at its time. A skill that fails the checks is left to its act, which reports
+// why.
 export function collectStoodInFor(
   acts: readonly ConversionAct[],
   written: readonly ImportedSkill[],

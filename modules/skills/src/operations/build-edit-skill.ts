@@ -12,7 +12,7 @@ import { buildEditedFiles } from './build-edited-files.ts';
 import { describeEdit } from './describe-edit.ts';
 import type { EditedText } from './describe-edit.ts';
 import { describeSkillRefusal } from './describe-skill-refusal.ts';
-import { pickSkillWrite } from './pick-skill-write.ts';
+import { pickReplaced, pickSkillWrite } from './pick-skill-write.ts';
 import type { SkillWriteStep } from './pick-skill-write.ts';
 import { readNamed } from './read-named.ts';
 import { toChangeImpact } from './to-change-impact.ts';
@@ -77,7 +77,7 @@ export function buildEditSkill(kit: SkillsKit, parts: SkillsParts) {
         return step;
       }
 
-      const output = await writeSkill(tx, parts.versions, asker, step);
+      const output = await writeSkill(tx, parts.versions, step);
 
       return done(output);
     },
@@ -106,13 +106,15 @@ async function readEditChoice(
 
   const edited = buildEditedFiles(whole, input);
 
-  return edited.kind === 'refused'
-    ? edited
-    : pickSkillWrite(skills, asker, {
-        name: skill.name,
-        base: skill.version,
-        files: edited.files,
-      });
+  if (edited.kind === 'refused') {
+    return edited;
+  }
+
+  // Your edit of the assistant's skill goes over your own of the name, if you have one.
+  const named = skills.filter((entry) => entry.name === skill.name);
+  const base = pickReplaced(named, asker)?.version ?? null;
+
+  return pickSkillWrite(skills, asker, { name: skill.name, base, files: edited.files });
 }
 
 async function readEditedText(

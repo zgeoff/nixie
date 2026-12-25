@@ -5,18 +5,17 @@ import { openInputSchema, openOutputSchema, openRefusalSchema } from '../schema/
 import type { FileView, OpenOutput } from '../schema/constants.ts';
 import type { SkillsScope } from '../state/create-skill-versions.ts';
 import { toFileList } from '../state/to-file-list.ts';
-import type { SkillChange, SkillWithChanges, SkillsParts } from '../types.ts';
+import type { SkillWithChanges, SkillsParts } from '../types.ts';
 import { READ_IMPACT } from './constants.ts';
 import { toListedView } from './to-listed-view.ts';
 
-// One skill in any layer at any version, for your page: its files, what was in force before that
-
-// version, the skill of yours behind it, and every change of it.
+// One skill in any layer at any version, for your page: its files, the skill of yours behind it, and
+// every change of it.
 
 export function buildOpenSkill(kit: SkillsKit, parts: SkillsParts) {
   return kit.operation({
     description:
-      'Opens a skill at any version, with its files, what was in force before that version, and its history.',
+      'Opens a skill at any version, with its files, the skill of yours behind it, and its history.',
     input: openInputSchema,
     output: openOutputSchema,
     refusal: openRefusalSchema,
@@ -30,15 +29,11 @@ export function buildOpenSkill(kit: SkillsKit, parts: SkillsParts) {
 
       const number = input.version ?? found?.skill.number;
 
-      const change = found?.changes.find(
-        (entry) => entry.version !== null && entry.number === number,
-      );
-
-      if (found === undefined || change === undefined) {
+      if (found === undefined || number === undefined) {
         return refuse({ kind: 'not-found' });
       }
 
-      const contents = await readFiles(tx, parts, found.skill.item.id, change.number);
+      const contents = await readFiles(tx, parts, found.skill.item.id, number);
 
       if (contents === null) {
         return refuse({ kind: 'not-found' });
@@ -47,7 +42,6 @@ export function buildOpenSkill(kit: SkillsKit, parts: SkillsParts) {
       return done<OpenOutput>({
         ...toListedView(parts.held.list(), found.skill),
         contents,
-        before: await readBefore(tx, parts, found, change),
         yours: await readYours(tx, parts, found),
         history: found.changes.toReversed().map((entry) => ({
           changeID: entry.changeID,
@@ -61,6 +55,7 @@ export function buildOpenSkill(kit: SkillsKit, parts: SkillsParts) {
   });
 }
 
+// Null for a version that is forgotten, or that never was.
 async function readFiles(
   tx: ReadTx<SkillsScope>,
   parts: SkillsParts,
@@ -76,33 +71,13 @@ async function readFiles(
     : null;
 }
 
-// What the name meant until the change: another skill it stands in for from then on, nothing for a new
-
-// or a revived one, or else the version before it.
-
+// SKILL.md first, then the other files by path.
 function compareFiles(left: FileView, right: FileView): number {
   if (left.path === 'SKILL.md' || right.path === 'SKILL.md') {
     return left.path === 'SKILL.md' ? -1 : 1;
   }
 
   return left.path < right.path ? -1 : 1;
-}
-
-function readBefore(
-  tx: ReadTx<SkillsScope>,
-  parts: SkillsParts,
-  found: SkillWithChanges,
-  change: SkillChange,
-): Promise<FileView[] | null> {
-  const follows = change.written?.follows ?? null;
-
-  if (follows !== null) {
-    return readFiles(tx, parts, follows.skillID, follows.number);
-  }
-
-  return change.kind === 'write' || change.written?.isRevival === true || change.number === 1
-    ? Promise.resolve([])
-    : readFiles(tx, parts, found.skill.item.id, change.number - 1);
 }
 
 function readYours(
@@ -124,5 +99,3 @@ function readYours(
     ? Promise.resolve(null)
     : readFiles(tx, parts, behind.item.id, behind.number);
 }
-
-// SKILL.md first, then the other files by path, or null for a version that is forgotten.

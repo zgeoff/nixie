@@ -24,7 +24,7 @@ export function SkillsPage(): ReactNode {
       <h1 className={pageStyles.heading}>Skills</h1>
       <p className={pageStyles.muted}>
         The assistant reads a skill before work that matches it. A skill you turn off stays out of
-        the conversation, and out of each task that doesn't name it.
+        the conversation.
       </p>
       <label className={pageStyles.check}>
         <input

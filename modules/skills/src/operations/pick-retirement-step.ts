@@ -1,14 +1,15 @@
 import { isNameRefused } from '../lists/is-name-refused.ts';
 import { pickInForce } from '../lists/pick-in-force.ts';
 import type { RetireRefusal } from '../schema/constants.ts';
-import type { ListedSkill, RetirementRequest, SkillAsker } from '../types.ts';
+import type { ListedSkill, RetirementRequest, SkillAsker, SkillLayer } from '../types.ts';
 
 export type RetirementStep =
   | { readonly kind: 'change'; readonly skill: ListedSkill }
   | { readonly kind: 'refused'; readonly refusal: RetireRefusal };
 
-// The skill to retire or restore. The user retires the skill in force and restores a retired one while
-// none is in force. The assistant reaches only what is its own, in its words and by its choice.
+// The skill to retire or restore. The user retires the skill in force, and restores a retired one of
+// either layer, their own first. The assistant reaches only what is its own, in its words and by its
+// choice.
 export function pickRetirementStep(
   skills: readonly ListedSkill[],
   asker: SkillAsker,
@@ -47,25 +48,28 @@ function pickRetired(named: readonly ListedSkill[], asker: SkillAsker): ListedSk
 }
 
 function pickRestored(named: readonly ListedSkill[], asker: SkillAsker): ListedSkill | string {
-  const isNameFree = pickInForce(named).length === 0;
-
   if (asker.isYou) {
-    const retired =
-      named.find((skill) => skill.layer === 'yours') ??
-      named.find((skill) => skill.layer === 'assistant');
-
-    return retired !== undefined && isNameFree
-      ? retired
-      : 'You can only restore a retired skill, and only while its name is free.';
+    return (
+      findRestorable(named, 'yours') ??
+      findRestorable(named, 'assistant') ??
+      'You can only restore a retired skill, and only while no other skill of yours has its name.'
+    );
   }
 
-  const own = named.find((skill) => skill.layer === 'assistant');
+  const own = findRestorable(named, 'assistant');
 
-  if (own === undefined || !isNameFree) {
+  if (own === undefined || pickInForce(named).length > 0) {
     return 'You can only restore a skill you retired, and only while its name is free.';
   }
 
   return own.isRetiredByYou
     ? "You can't restore this skill, because you aren't the one who retired it."
     : own;
+}
+
+// The retired skill of the layer, while no active one of the layer has the name.
+function findRestorable(named: readonly ListedSkill[], layer: SkillLayer): ListedSkill | undefined {
+  const inLayer = named.filter((skill) => skill.layer === layer);
+
+  return inLayer.some((skill) => skill.state === 'active') ? undefined : inLayer.at(-1);
 }

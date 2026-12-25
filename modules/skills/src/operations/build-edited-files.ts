@@ -3,7 +3,6 @@ import invariant from 'tiny-invariant';
 import { MAX_FILE_BYTES } from '../definitions/constants.ts';
 import type { EditInput, EditRefusal } from '../schema/constants.ts';
 import type { Skill, SkillFile } from '../types.ts';
-import { collectUnseenProblems } from './collect-unseen-problems.ts';
 
 export type EditedFiles =
   | { readonly kind: 'edited'; readonly files: readonly SkillFile[] }
@@ -22,12 +21,6 @@ export function buildEditedFiles(skill: Skill, edit: EditInput): EditedFiles {
         problems: [`No file at ${path}. Read the skill to see its files.`],
       },
     };
-  }
-
-  const unseen = collectUnseenProblems(edit);
-
-  if (unseen.length > 0) {
-    return { kind: 'refused', refusal: { kind: 'refused', problems: [...unseen] } };
   }
 
   const original = edit.path === undefined ? skill.body : text;

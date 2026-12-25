@@ -106,12 +106,18 @@ export async function startSkillsHost(options: SkillsHostOptions = {}) {
         openInputSchema.parse({ skillID, ...(version === undefined ? {} : { version }) }),
       ),
 
-    // Writes a skill whose SKILL.md holds the words, over the version in force when there is one. by is
-    // you, or the thread that the assistant works on.
+    // Writes a skill whose SKILL.md holds the words, over the version that the writer replaces when there
+    // is one. by is you, or the thread that the assistant works on.
     writeWords: async (by: string, name: string, words: string) => {
       const listed = await listSkills();
 
-      const current = listed.find((skill) => skill.name === name && skill.state === 'in-force');
+      const current = listed.find(
+        (skill) =>
+          skill.name === name &&
+          (by === 'you'
+            ? skill.layer === 'yours' && skill.state !== 'retired'
+            : skill.state === 'in-force'),
+      );
 
       const input = {
         name,

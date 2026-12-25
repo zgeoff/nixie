@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { match } from 'ts-pattern';
-import { css } from '../../styled-system/css';
 import { buildOperationQuery } from '../../system/act/build-operation-query.ts';
 import { formatActor } from '../../system/actors/format-actor.ts';
 import { useActors } from '../../system/actors/use-actors.ts';
@@ -11,6 +10,8 @@ import { pageStyles } from '../../system/shell/page-styles.ts';
 import { ShownTime } from '../../system/shell/shown-time.tsx';
 import { useNixieClient } from '../../system/utils/use-nixie-client.ts';
 import { FileChanges } from './file-changes.tsx';
+import { readRefusalKind } from './read-refusal-kind.ts';
+import { SkillFilesList } from './skill-files-list.tsx';
 import type { OpenedSkill, SkillChange } from './types.ts';
 
 export interface SkillHistoryProps {
@@ -85,8 +86,6 @@ interface VersionViewProps {
   readonly version: number;
 }
 
-const fileText = css({ fontFamily: 'mono', fontSize: 'xs', whiteSpace: 'pre-wrap' });
-
 function VersionView(props: VersionViewProps): ReactNode {
   const nixie = useNixieClient();
   const [isAgainstYours, setAgainstYours] = useState(false);
@@ -94,6 +93,16 @@ function VersionView(props: VersionViewProps): ReactNode {
   const opened = useQuery(
     buildOperationQuery(nixie, 'skills.open', { skillID: props.skillID, version: props.version }),
   );
+
+  const isFirst = props.version === 1;
+
+  const previous = useQuery({
+    ...buildOperationQuery(nixie, 'skills.open', {
+      skillID: props.skillID,
+      version: props.version - 1,
+    }),
+    enabled: !isFirst,
+  });
 
   if (opened.data === undefined) {
     return opened.isError ? (
@@ -104,7 +113,8 @@ function VersionView(props: VersionViewProps): ReactNode {
   }
 
   const skill = opened.data;
-  const before = isAgainstYours ? skill.yours : skill.before;
+  const older = isFirst ? [] : previous.data?.contents;
+  const before = (isAgainstYours ? skill.yours : null) ?? older;
 
   return (
     <div className={pageStyles.stack}>
@@ -120,22 +130,32 @@ function VersionView(props: VersionViewProps): ReactNode {
           Compare with your skill
         </label>
       )}
-      {before === null ? (
-        <p>What came before it was forgotten, so its changes can't be shown.</p>
+      {before === undefined ? (
+        <MissingVersion error={previous.error} />
       ) : (
         <FileChanges after={skill.contents} before={before} label="Changed words" />
       )}
       <details>
         <summary>All its files</summary>
-        <ul aria-label="All its files" className={pageStyles.list}>
-          {skill.contents.map((file) => (
-            <li aria-label={file.path} key={file.path}>
-              <p>{file.path}</p>
-              <pre className={fileText}>{file.text}</pre>
-            </li>
-          ))}
-        </ul>
+        <SkillFilesList files={skill.contents} label="All its files" />
       </details>
     </div>
+  );
+}
+
+interface MissingVersionProps {
+  // why the version before did not load, or null while it loads
+  readonly error: unknown;
+}
+
+function MissingVersion(props: MissingVersionProps): ReactNode {
+  if (props.error === null) {
+    return <p className={pageStyles.muted}>Loading the version before…</p>;
+  }
+
+  return readRefusalKind(props.error) === 'not-found' ? (
+    <p>What came before it was forgotten, so its changes can't be shown.</p>
+  ) : (
+    <p role="alert">The version before did not load. {describeCallError(props.error)}</p>
   );
 }

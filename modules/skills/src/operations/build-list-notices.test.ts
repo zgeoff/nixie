@@ -25,7 +25,7 @@ test('it gives each write of the assistant newest first, and none of yours', asy
       number: 1,
       isNew: true,
       hasYours: false,
-      undo: 'available',
+      isInForce: true,
     },
     {
       changeID: expect.any(String),
@@ -37,7 +37,7 @@ test('it gives each write of the assistant newest first, and none of yours', asy
       number: 1,
       isNew: false,
       hasYours: true,
-      undo: 'available',
+      isInForce: true,
     },
   ]);
 });
@@ -56,7 +56,57 @@ test('it gives none for a change that you approved on a card', async () => {
 
   const notices = await ctx.readNotices();
 
-  expect(notices.map((notice) => [notice.number, notice.undo])).toStrictEqual([
-    [1, 'changed-since'],
+  expect(notices.map((notice) => [notice.number, notice.isInForce])).toStrictEqual([[1, false]]);
+});
+
+test('it gives one for a skill that the assistant writes again under the name it retired, also with the same text', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeWords('conversation', 'garden', 'Water at dawn.');
+  await ctx.assistantIn('conversation').act('skills.retire', { name: 'garden' });
+  await ctx.writeWords('conversation', 'garden', 'Water at dawn.');
+  await ctx.assistantIn('conversation').act('skills.retire', { name: 'garden' });
+  await ctx.writeWords('conversation', 'garden', 'Water at dusk.');
+
+  const notices = await ctx.readNotices();
+
+  expect(notices.map((notice) => [notice.number, notice.isNew, notice.isInForce])).toStrictEqual([
+    [2, false, true],
+    [1, false, false],
+    [1, true, false],
   ]);
+});
+
+test('it gives one for a skill that the assistant restores, and none for one that you restore', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeWords('conversation', 'garden', 'Water at dawn.');
+  await ctx.assistantIn('conversation').act('skills.retire', { name: 'garden' });
+  await ctx.assistantIn('conversation').act('skills.restore', { name: 'garden' });
+  await ctx.you().act('skills.retire', { name: 'garden' });
+  await ctx.you().act('skills.restore', { name: 'garden' });
+
+  const notices = await ctx.readNotices();
+
+  expect(notices.map((notice) => [notice.isNew, notice.isInForce])).toStrictEqual([
+    [false, true],
+    [true, true],
+  ]);
+});
+
+test('it says that a version is no longer in force once you retire the skill, across a restart too', async () => {
+  const ctx = await setupTest();
+
+  await ctx.writeWords('you', 'garden', 'Water at dawn.');
+  await ctx.writeWords('conversation', 'garden', 'Water at dusk.');
+  await ctx.you().act('skills.retire', { name: 'garden' });
+  await ctx.restart();
+
+  const notices = await ctx.readNotices();
+  const words = await ctx.readWords('conversation', 'garden');
+
+  expect({ inForce: notices.map((notice) => notice.isInForce), words }).toStrictEqual({
+    inForce: [false],
+    words: 'Water at dawn.\n',
+  });
 });

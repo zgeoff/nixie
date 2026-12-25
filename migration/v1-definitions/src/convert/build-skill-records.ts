@@ -19,12 +19,12 @@ const IMPORTED_CLEAR = {
   actionID: null,
   isUserWorded: false,
   isAsked: false,
-  isRevival: false,
-  follows: null,
+  isNew: false,
 } as const;
 
-// A written skill becomes a skill in the layer of who wrote it, written at v1's approval time and retired after it when v1 retired it, so the assistant can restore it. It names each v1
-// record of the skill as copied from, so forgetting the skill erases them too.
+// A written skill becomes a skill in the layer of who wrote it, written at v1's approval time and
+// retired after it when v1 retired it, so the assistant can restore it. It names each v1 record of the
+// skill as copied from, so forgetting the skill erases them too.
 export function buildSkillRecords(
   skill: ImportedSkill,
   identity: RecordIdentity,
