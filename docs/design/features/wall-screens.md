@@ -118,8 +118,10 @@ const kit = defineFeature<ScreensTables>()({
   uses: {
     files: files.use(),
     messages: threads.messages.use({ tapped, changed }),
-    triggers: threads.triggers.offer({ offers: SCREENS_OFFERS }), // changed. Its optional
-    // formatMatch (NEW, threads) says what it waits for: "the Hallway tablet goes offline"
+    triggers: threads.triggers.offer({
+      offers: SCREENS_OFFERS, // changed
+      readMatchWords, // reads the screen's name: "the Hallway tablet goes offline"
+    }),
     ...(draw === null ? {} : { draw }), // a disposable sandbox with one slot, from options.drawing
   },
 });

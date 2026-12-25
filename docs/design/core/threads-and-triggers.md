@@ -106,6 +106,10 @@ interface OfferOptions<S extends Scope, Offers extends TriggerMap> {
 
   // What the match is about, such as an account or a mail thread. A forget of any ends the wait.
   readCopies?(tx: ReadTx<S>, asked: AskedWait<Offers>): Promise<readonly SubjectRef[]>;
+
+  // What a wait asks for, in words the user reads, such as 'every Monday at 09:00'. zone is the
+  // user's. Left out, or null, the feature has no words for it.
+  readMatchWords?(tx: ReadTx<S>, asked: AskedWait<Offers>, zone: string): Promise<string | null>;
 }
 
 type AskedRecent<Offers> = AskedWait<Offers> & {
@@ -190,6 +194,10 @@ type SetWait =
 // Each Recent also carries its message type, so the agent can word it. Only threads can set the key
 // that holds the type.
 type Recent = { atMs: number; type: string; value: JsonValue; copies: readonly SubjectRef[] };
+
+// What a wait asks for, in words for a card or a page. null when nothing offers the trigger, the
+// match no longer fits it, or the feature has no words for it. The caller then chooses what to show.
+await kit.uses.waits.describe(tx.wired, when); // → 'every Monday at 09:00 (Europe/Paris)'
 
 // The message that tells a thread that its own wait broke. The words say that it goes on when the
 // trigger returns.
@@ -340,22 +348,6 @@ Setting and ending:
 - How the worker's next round is timed for an hour's absence.
 
 ## Not built yet
-
-- **`formatMatch`**, an optional function on a trigger. It gives what a wait asks for in words a
-  person reads. The threads module owns it.
-
-  ```ts
-  interface Trigger {
-    // …existing members
-    // 'every Monday at 09:00'. zone is the reader's, such as 'Europe/Paris'. Left out, a reader shows
-    // the trigger's description.
-    formatMatch?(match: Match, zone: string): string;
-  }
-  ```
-
-  These features need it: [tasks](../features/tasks.md), [mail](../features/mail.md),
-  [Google](../features/google.md), [texts](../features/texts.md) and
-  [wall screens](../features/wall-screens.md).
 
 - No feature offers `mail.arrived`, `texts.arrived`, `google.mail-arrived` or `screens.changed`.
 - No feature calls `setForAsker` or gives a trigger `readRecent`, so no sent mail waits 7 days for

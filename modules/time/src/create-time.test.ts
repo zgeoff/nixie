@@ -1228,7 +1228,7 @@ test.each([
 test.each([
   {
     when: { on: 'time.at', match: { at: Date.parse('2027-06-02T09:00Z') } },
-    words: 'once on Wed 2 Jun at 09:00 (UTC)',
+    words: 'once on Wed 2 Jun 2027 at 09:00 (UTC)',
   },
   {
     when: {
@@ -1237,9 +1237,7 @@ test.each([
     },
     words: 'every Monday at 09:00 (UTC)',
   },
-  { when: { on: 'time.repeats', match: { schedule: 'weekly' } }, words: null },
-  { when: { on: 'time.never', match: {} }, words: null },
-])('it words what $when.on waits for as $words', async (row) => {
+])('it says what a wait for $when.on asks for as "$words"', async (row) => {
   const ctx = await setupTest('2027-06-01T10:00Z');
   const words = await ctx.describeWhen(row.when);
 

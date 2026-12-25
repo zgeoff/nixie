@@ -12,7 +12,7 @@ import { buildClock } from '../test-utils/build-clock.ts';
 import { buildLetters } from '../test-utils/build-letters.ts';
 import type { Letter } from '../test-utils/build-letters.ts';
 import { threads } from '../threads.ts';
-import type { BrokenWait, Fired, StoppedWait, ThreadsTables, When } from '../types.ts';
+import type { BrokenWait, Fired, StoppedWait, ThreadsTables } from '../types.ts';
 
 async function setupTest() {
   const user: Actor = { id: 'user', label: 'User' };
@@ -221,10 +221,6 @@ async function setupTest() {
     readWait: (key: string) =>
       running.host.read(current.parts.chores.feature, (tx) =>
         current.parts.chores.waits.read(tx.wired, key),
-      ),
-    describeWhen: (when: When) =>
-      running.host.read(current.parts.chores.feature, (tx) =>
-        current.parts.chores.waits.describe(tx.wired, when),
       ),
     readWaitID: async (key: string): Promise<string> => {
       const wait = await running.host.read(current.parts.chores.feature, (tx) =>
@@ -1016,13 +1012,6 @@ test('it keeps the wait its waiter set again while it heard its last firing', as
     },
     stopped: [],
   });
-});
-
-test('it words a wait with the description of a trigger that has no words for its match', async () => {
-  const ctx = await setupTest();
-  const words = await ctx.describeWhen({ on: 'letters.arrived', match: {} });
-
-  expect(words).toBe('A letter arrives.');
 });
 
 test('it tells the source once of a wait that its waiter stopped while it heard its last firing', async () => {

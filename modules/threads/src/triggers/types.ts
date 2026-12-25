@@ -36,11 +36,6 @@ export interface Trigger<Match = unknown, V = unknown> {
   // It comes once for each wait, such as one time. Left out, it may come again.
   readonly comesOnce?: true;
 
-  // What a wait asks for, in words a person reads, such as each Monday at 09:00. zone is the IANA
-  // zone of whoever reads them. Left out, the description stands for every match.
-  // oxlint-disable-next-line typescript/method-signature-style -- a method's parameter is bivariant, so the service holds every trigger as one type and hands each only a match its own schema read
-  formatMatch?(match: Match, zone: string): string;
-
   // The type of the message a firing delivers, which a threads.messages.use() of the same feature
   // declares.
   readonly message: MessageType<V>;
@@ -145,6 +140,11 @@ export interface OfferOptions<S extends Scope, Offers extends TriggerMap> {
   // wait.
   // oxlint-disable-next-line typescript/method-signature-style -- a method's parameter is bivariant, so the service holds every offer as one type and hands each only a match its own schema read
   readCopies?(tx: ReadTx<S>, asked: AskedWait<Offers>): Promise<readonly SubjectRef[]>;
+
+  // What a wait asks for, in words the user reads, such as "every Monday at 09:00". zone is the
+  // user's IANA zone. Left out, or null, the feature has no words for it.
+  // oxlint-disable-next-line typescript/method-signature-style -- a method's parameter is bivariant, so the service holds every offer as one type and hands each only a match its own schema read
+  readMatchWords?(tx: ReadTx<S>, asked: AskedWait<Offers>, zone: string): Promise<string | null>;
 
   // Somebody waits from now on, or asks for something else under the same wait. Runs in the
   // setter's commit, as the feature, such as to set a timer for the wait. Setting a wait again with
@@ -383,8 +383,8 @@ export interface Waits {
   readonly pickTooLateAtMs: (when: When) => number | null;
   readonly stop: (wired: WiredTx, key: string) => Promise<void>;
 
-  // What someone waits for, in words the user reads: the trigger's own for the match, or its
-  // description. null while nothing offers the trigger, or once the match no longer fits it.
+  // What someone waits for, in words the user reads. null while nothing offers the trigger, once the
+  // match no longer fits it, or when the feature that offers it has no words for the match.
   readonly describe: (wired: WiredRead, when: When) => Promise<string | null>;
 
   // null for no wait under the key, one past its end, or one whose match was forgotten.

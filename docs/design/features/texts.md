@@ -220,9 +220,13 @@ const arrivedTrigger = {
     body: z.string().min(1).optional(), // part of the words, in any case
   }),
   whileRunning: 'count',
-  formatMatch, // threads' new option: "a text with 'garden' in it", for the lists and the cards
   message: textArrived, // { textID, from, body }, both texts as outside text
 };
+
+threads.triggers.offer({
+  offers: { arrived: arrivedTrigger },
+  readMatchWords, // "a text with 'garden' in it", for the lists and the cards
+});
 
 await kit.uses.triggers.fire(tx.wired, 'arrived', {
   fromMs: text.receivedAtMs, // a wait that ended before the text came doesn't hear it
@@ -304,8 +308,8 @@ or the connected number with buttons to replace its key and to disconnect it.
 
 ## How it's built
 
-Nothing is built yet, and the core has what the feature needs, apart from a trigger's `formatMatch`.
-The rule for numbers you know waits for [places](places.md). Build it in this order:
+Nothing is built yet, and the core has what the feature needs. The rule for numbers you know waits
+for [places](places.md). Build it in this order:
 
 1. `modules/texts` with the in-memory provider: sending, the poll, the trigger and the reads.
 2. `adapters/texts-twilio`, from v1's `adapters/phone-twilio`.
