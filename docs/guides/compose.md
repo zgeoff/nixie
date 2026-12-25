@@ -98,6 +98,14 @@ To go back, stop nixie, then follow
 `nixie` command there as `docker compose run --rm nixie <command>`. To start the older release, put
 its images back in `compose.yaml`.
 
+To list the copies, newest first, run this command in place of the `ls` there. Take the folder on
+the first line: `nixie.db.schema-104-2` is newer than `nixie.db.schema-104`, also when their dates
+are the same.
+
+```bash
+docker compose run --rm --no-deps --entrypoint sh nixie -c 'ls -lt /data/nixie.db.schema-*[0-9]/nixie.db'
+```
+
 ## Restore a backup
 
 A restore replaces the store, and loses what nixie wrote since the backup. On a new host, do steps 1

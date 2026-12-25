@@ -44,6 +44,9 @@ await you.act('images.disconnect', { provider: 'openai' });
 - **A forget leaves the words of the request that drew the picture,** by the
   [decision on forgetting](../../decisions/0072-forget-is-narrow.md). It still takes the picture,
   its prompt in the library, its name and each result that showed them.
+- **The short ID of a forgotten picture reads as "not found",** by the
+  [decision on short IDs](../../decisions/0074-short-ids-are-global.md). v1 says that the picture
+  was forgotten.
 - **You can forget a picture that a waiting action uses.** v1 refuses until you cancel the action.
   In v2 the forget withdraws the question itself, as it does for every other item, and a draw that
   hasn't left fails with no charge.
@@ -274,8 +277,8 @@ const draw = kit.operation({
 | `profile`           | A profile from `images.profiles`. Left out, the default                                    |
 | `referenceImageIDs` | Up to 4 pictures that the provider sees beside the prompt                                  |
 
-- **Refused before any charge,** by `kind`: `no-image` and `forgotten`, each with the picture's ID;
-  and `no-profile`, `not-connected` and `takes-no-picture`, each with the profiles and their models.
+- **Refused before any charge,** by `kind`: `no-image`, with the picture's ID; and `no-profile`,
+  `not-connected` and `takes-no-picture`, each with the profiles and their models.
 - **Refused by the provider or its reply:** `provider-refused`, with the provider's words, and
   `failed`, for a failure that was billed and for a picture that can't be kept. Both list the
   profiles, and the assistant decides whether to try another.
@@ -312,12 +315,17 @@ back, for everything else, such as a draw that never went. The port belongs to
 
 ### The other operations
 
+Naming, pinning, reading, editing or forgetting a forgotten picture is refused. By its short ID the
+refusal is `no-image`, because that ID resolves to "not found". By its full ID, which your page
+uses, the refusal is `forgotten`, and `images.read` adds the source picture's ID, if it has one, for
+the page's link.
+
 | Operation                    | Input                                                           | Result, and what it refuses                                                                                                                                                                                                                        | Impact                     |
 | ---------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
 | `images.import`              | `fileID`                                                        | `{ imageID, size, fileID }` with the picture shown. Refuses a file that the thread can't open, and one that isn't a picture                                                                                                                        | changes data, undoable     |
 | `images.list`                | `isPinned?`, `isForgotten?`, `fromImageID?`, `limit?`, `after?` | Newest first, 20 a page and at most 50. Each has its ID, file ID, name, prompt, pin, source picture, origin, time and `isForgotten`. The page passes `isForgotten: false`                                                                          | read                       |
-| `images.read`                | `imageID`, `region?`                                            | The same facts for one picture, and the picture shown, whole or the part that `region` names, enlarged. Refuses an unknown picture, and a forgotten one as `forgotten`, with its source picture's ID for the page's link                           | read                       |
-| `images.name`                | `imageID`, `name` up to 200 characters, or null                 | Refuses an unknown or forgotten picture                                                                                                                                                                                                            | changes data, undoable     |
+| `images.read`                | `imageID`, `region?`                                            | The same facts for one picture, and the picture shown, whole or the part that `region` names, enlarged. Refuses an unknown picture                                                                                                                 | read                       |
+| `images.name`                | `imageID`, `name` up to 200 characters, or null                 | Refuses an unknown picture                                                                                                                                                                                                                         | changes data, undoable     |
 | `images.pin`, `images.unpin` | `imageID`                                                       | The same                                                                                                                                                                                                                                           | changes data, undoable     |
 | `images.forget`              | `imageID`                                                       | The same. When `isOwner` is false, it also refuses an import                                                                                                                                                                                       | changes data, not undoable |
 | `images.profiles`            | none                                                            | Each profile's name, its model, whether its provider is connected, and which is the default. No price                                                                                                                                              | read                       |

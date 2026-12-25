@@ -264,6 +264,20 @@ test('it tells a browser that the assistant asks you to take over the computer',
   ]);
 });
 
+test('it tells a browser again, silently, once the ask to take over is withdrawn', async () => {
+  const notified = await startNotifiedNixie();
+  const phone = await notified.addBrowser('Potting shed phone');
+
+  await notified.askToTakeOver();
+  await notified.passUntil(() => phone.listReceived().length > 0);
+  await notified.withdrawAsk();
+  await notified.passUntil(() => phone.listReceived().length > 1);
+
+  expect(phone.listReceived().slice(1)).toStrictEqual([
+    { text: 'Nothing waits for you now.', link: 'https://nixie.example/approvals', isLoud: false },
+  ]);
+});
+
 test('it sends nothing to a browser that signed out', async () => {
   const notified = await startNotifiedNixie();
   const laptop = await notified.addBrowser('Seed ledger laptop');

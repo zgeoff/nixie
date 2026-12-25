@@ -10,7 +10,7 @@ import type { NixieClient } from '../../system/types.ts';
 import type { LiveDesktop, ScreenViewer, StartViewer } from './types.ts';
 
 export interface LiveDesktopOptions {
-  readonly canvas: HTMLCanvasElement;
+  readonly target: HTMLElement;
   readonly startViewer: StartViewer;
   readonly onChange: (desktop: LiveDesktop) => void;
 
@@ -48,7 +48,7 @@ export const STARTING: LiveDesktop = {
 // How long the page waits before it asks again for a desktop that moves.
 export const MOVING_RETRY_MS = 2000;
 
-// Shows the desktop live on the canvas until it ends or the caller stops it.
+// Shows the desktop live in the element until it ends or the caller stops it.
 export function startLiveDesktop(
   nixie: Pick<NixieClient, 'openSocket' | 'sessionSignal' | 'startLastingTimer' | 'startTimer'>,
   options: LiveDesktopOptions,
@@ -90,7 +90,7 @@ export function startLiveDesktop(
     state.viewer?.stop();
     state.farewell = null;
 
-    state.viewer = options.startViewer(options.canvas, {
+    state.viewer = options.startViewer(options.target, {
       send: (bytes) => {
         state.connection?.send(bytes);
       },

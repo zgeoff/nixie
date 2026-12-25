@@ -22,8 +22,7 @@ export async function writeFetchEnd(
     if (transcript?.id !== intent.transcriptID) {
       return refuse({
         kind: 'failed',
-        reason:
-          'the conversation started afresh, or the call ended, while the page was fetched, so fetch the page again by its URL',
+        reason: 'the session ended while the page was fetched, so fetch the page again by its URL',
       });
     }
   }
