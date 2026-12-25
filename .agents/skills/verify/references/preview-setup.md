@@ -21,7 +21,7 @@ into the chat:
 ```bash
 export STICKYBEAK_URL=<address>
 export STICKYBEAK_TOKEN="$(<command>)"
-bun verify <verify_command>
+bun verify use --target preview
 ```
 
 Without both variables, report the preview check as blocked.
