@@ -3286,6 +3286,7 @@ declare module '@heynixie/contract' {
     readonly 'models.keep-copies': {
       readonly input: {
         readonly forHours: number | 'always' | null;
+        readonly drop?: boolean;
       };
       readonly output: {
         readonly isOn: boolean;
