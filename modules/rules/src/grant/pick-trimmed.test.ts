@@ -64,7 +64,7 @@ test.each([
   { title: 'leaves a rule that you changed since', places: [], isUnchanged: false, kind: 'leave' },
   {
     title: 'leaves a rule that lost nothing',
-    places: ['host seeds.test', 'host *.slate.test'],
+    places: ['host *.slate.test', 'host seeds.test'],
     isUnchanged: true,
     kind: 'leave',
   },

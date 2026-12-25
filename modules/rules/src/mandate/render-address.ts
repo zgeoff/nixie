@@ -14,7 +14,7 @@ export function renderAddress(address: string, renderValue: (text: string) => st
     return renderValue(`${name}${renderCodes(domain)}`);
   }
 
-  return `${renderValue(`${name}${domain}`)} (${ascii})`;
+  return `${renderValue(`${name}${domain}`)} (${renderValue(ascii)})`;
 }
 
 const BEYOND_ASCII = /[^ -~]/gu;

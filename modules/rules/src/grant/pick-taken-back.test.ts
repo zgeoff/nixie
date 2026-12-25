@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { RuleBody } from '../types.ts';
 import { pickTakenBack } from './pick-taken-back.ts';
 
 test.each([
@@ -204,4 +205,25 @@ test('it takes the card back whole beside the exception that an earlier card gav
   });
 
   expect(picked).toStrictEqual({ kind: 'gone' });
+});
+
+test.each<[string, RuleBody['except'], 'leave' | 'gone']>([
+  [
+    'still there',
+    [{ effects: ['garden.*'], subjects: [{ type: 'tasks.task', id: 'tidy' }] }],
+    'leave',
+  ],
+  ['gone by now', [{ actors: ['guest'] }], 'gone'],
+])('it reads an exception that you had changed before a trim as %s', (_title, except, kind) => {
+  const picked = pickTakenBack({
+    change: 'excepted',
+    blocks: 0,
+    leftFor: { type: 'tasks.task', id: 'tidy' },
+    granted: { name: 'ask', ruling: 'ask' },
+    current: { name: 'ask', ruling: 'ask', except },
+    isUnchanged: false,
+    isTaskOver: true,
+  });
+
+  expect(picked.kind).toBe(kind);
 });
