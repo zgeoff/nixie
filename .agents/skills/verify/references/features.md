@@ -13,6 +13,8 @@
 - [skills](feature-skills.md): Read, change, switch off and undo a skill
 - [notebook](feature-notebook.md): Browse, retire and forget notes
 - [reminders](feature-reminders.md): Set a reminder, and see it come due
+- [screens](feature-screens.md): Sign a screen in with a code, and show something on it
+- [widgets](feature-widgets.md): Put widgets on a screen, tap one, and forget one
 
 ## Approvals
 

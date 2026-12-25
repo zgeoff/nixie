@@ -1,0 +1,54 @@
+# widgets
+
+The assistant writes small pages, called widgets, and lays them out on a screen. The user taps one,
+and the assistant hears it.
+
+## Sub-features
+
+- layout: a screen is split into regions, and each region shows one instance of a widget with its
+  own inputs.
+- change: new inputs reach an open page at once, with no reload.
+- tap: a page sends an event. One that asks for the wake starts a turn, and any other waits for the
+  next turn.
+- saved-layout: the assistant saves a layout under a name, and puts it back later.
+- widget-row: on `/screens`, each widget opens to its instances, their inputs, where they show, and
+  its files as text.
+- forget: a retired widget has "Forget", then "Forget it for good".
+- site: publishing a widget that fetches from a site asks first, with the address and how often on
+  the card.
+- package: the assistant adds an npm package for its widgets. Can't be driven: the test build has no
+  image that unpacks one.
+
+## How a user reaches it
+
+- Look at a wall screen, or open "Screen" in the main navigation.
+- Open "Screens" in the main navigation, under "Widgets".
+
+## How to drive it
+
+Start fresh, because a second sign-in as `hallway tablet` adds an ID to both names. Sign in, and
+name the user's own browser in the calls, because it is a screen too. Write a widget, publish it and
+place it:
+
+```wringer
+bun verify action script-reply --text 'The tides are up.' --calls '{"steps":[{"tool":"skills_read","input":{"name":"screens:widgets"}},{"tool":"screens_list","input":{}},{"tool":"screens_write_widget","input":{"name":"Tides","manifest":{},"put":[{"path":"index.html","text":"<h1 id=port></h1><button id=go>Refresh</button><script>const draw = () => { port.textContent = nixie.inputs.port }; draw(); nixie.onInputsChanged(draw); go.onclick = () => nixie.send(`refresh`, {}, { wake: true })</script>"}]}},{"tool":"screens_publish_widget","input":{"widgetID":{"from":"screens_write_widget","field":"widgetID"},"revision":1}},{"tool":"screens_add_instance","input":{"widgetID":{"from":"screens_write_widget","field":"widgetID"},"name":"Harbour","inputs":{"port":"North"}}},{"tool":"screens_set_layout","input":{"screenID":{"from":"screens_list","where":{"name":"hallway tablet"},"field":"screenID"},"columns":["1fr"],"rows":["1fr"],"regions":[{"region":"main","column":1,"row":1}]}},{"tool":"screens_place","input":{"screenID":{"from":"screens_list","where":{"name":"hallway tablet"},"field":"screenID"},"region":"main","instanceID":{"from":"screens_add_instance","field":"instanceID"}}}]}'
+bun verify action post-message --text 'Put the tides on my screen.'
+bun verify browser goto /my-screen
+bun verify browser snapshot --until-text 'North'
+```
+
+Queue the reply to the tap before you press "Refresh" in the page, by its ref, because no other
+locator looks inside a page. Read what the assistant heard with `model input`. To change the open
+page, queue `screens_set_inputs` with `"merge":{"port":"South"}`.
+
+To forget the widget, queue calls that clear the layout with `screens_set_layout` and
+`"clear":true`, then retire the instance and the widget with `screens_retire`. Open `/screens`,
+press the widget's name, "Forget", then "Forget it for good".
+
+## Gotchas
+
+- nixie holds back a widget's first write until the assistant has read the skill `screens:widgets`
+  in the same conversation.
+- An approval starts a turn of its own. Queue a reply for it, and wait for that turn before you send
+  the next message, or one turn takes both.
+- A widget can be retired only when no screen and no saved layout holds it.
