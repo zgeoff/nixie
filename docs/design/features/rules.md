@@ -352,8 +352,7 @@ of places covers only an action that has a destination, or one that contacts not
 the list, such as a read of a page there. This needs a change in how rules match (NEW). At the
 task's places, the rule covers an effect in `neverStanding` too, such as a click, as in v1. That
 holds for a place given as a pattern or a list, such as `*.shop.example` or `@known`. The rule never
-holds an effect in `alwaysAsk`, so such an action still asks. The card names each operation that may
-still ask, with the reason, such as an ask rule that reads the call.
+holds an effect in `alwaysAsk`, so such an action still asks.
 
 A change that gives a task more opens a card of its own, which shows each limit, skill and account
 before and after. The change itself applies at once. When the task changes while a card waits, nixie
